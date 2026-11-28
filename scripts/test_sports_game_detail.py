@@ -110,5 +110,20 @@ class Fetch(unittest.TestCase):
         self.assertEqual((gd.money(124), gd.money(-148), gd.money(None)), ('+124', '−148', ''))
 
 
+class Saved(unittest.TestCase):
+    def test_a_kept_detail_comes_back_and_old_games_are_dropped(self):
+        import tempfile
+        d = gd.build(load('espn_nba_pre.json'), 'basketball/nba')
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(gd.saved(tmp, 'basketball/nba', '1'))
+            gd.keep(tmp, 'basketball/nba', '1', d); self.assertEqual(gd.saved(tmp, 'basketball/nba', '1'), d)
+            old = gd.KEEP; gd.KEEP = 2
+            try:
+                for n in (2, 3, 4): gd.keep(tmp, 'basketball/nba', str(n), d)
+            finally: gd.KEEP = old
+            self.assertIsNone(gd.saved(tmp, 'basketball/nba', '1')); self.assertIsNotNone(gd.saved(tmp, 'basketball/nba', '4'))
+            self.assertIsNone(gd.saved('/nonexistent/x', 'a', 'b'))
+
+
 if __name__ == '__main__':
     unittest.main()

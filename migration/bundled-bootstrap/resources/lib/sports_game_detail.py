@@ -448,6 +448,43 @@ def fetch(path, event_id, get=None, now=None, live=False):
     return detail
 
 
+KEEP = 40   # games kept on the phone
+
+
+def _file(profile, path, event_id):
+    import os
+    return os.path.join(str(profile), 'addon_data', 'service.kodi.ios.bootstrap', 'sports-detail', re.sub(r'[^A-Za-z0-9_.-]', '_', '%s_%s' % (path, event_id)) + '.json')
+
+
+def saved(profile, path, event_id):
+    """The detail last kept for this game (any age), or None: the page draws it at once and then asks ESPN again. Never raises."""
+    try:
+        import json
+        with open(_file(profile, path, event_id), encoding='utf-8') as handle:
+            data = json.load(handle)
+        return data if isinstance(data, dict) and data.get('away') else None
+    except Exception:
+        return None
+
+
+def keep(profile, path, event_id, detail):
+    """Write the detail down (atomically) and drop the oldest games beyond KEEP. Never raises."""
+    try:
+        import json
+        import os
+        target = _file(profile, path, event_id)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        temp = target + '.tmp'
+        with open(temp, 'w', encoding='utf-8') as handle:
+            json.dump(detail, handle, separators=(',', ':'))
+        os.replace(temp, target)
+        old = sorted((os.path.join(os.path.dirname(target), n) for n in os.listdir(os.path.dirname(target)) if n.endswith('.json')), key=os.path.getmtime)
+        for stale in old[:-KEEP]:
+            os.remove(stale)
+    except Exception:
+        pass
+
+
 def forget():
     with _lock:
         _cache.clear()

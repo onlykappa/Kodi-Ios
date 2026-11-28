@@ -215,6 +215,8 @@ def run(game, provider=None, clock=time.time, search=False):
             self.detail_busy = False
             self.pics = {}
             threading.Thread(target=self.load_crests,daemon=True).start()
+            profile = xbmcvfs.translatePath('special://profile/')
+            self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
             self.load_detail()
             if search:
                 self.find_sources()
@@ -276,6 +278,9 @@ def run(game, provider=None, clock=time.time, search=False):
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
+            stamp = (id(self.detail),self.tab,when,len(self.pics))
+            if getattr(self,'_fed_stamp',None) == stamp:return   # nothing it draws from has changed (draw runs every second)
+            self._fed_stamp = stamp
             rows = feed.rows(self.detail,self.tab,when,self.pics)
             shown = getattr(self,'_fed',{})
             values = {'tab':self.tab}
@@ -309,6 +314,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     else:
                         detail = gd.fetch(str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],live=live)
                     if detail is not None:
+                        gd.keep(xbmcvfs.translatePath('special://profile/'),str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],detail)
                         with self.lock:
                             if self.stop.is_set():return
                             self.detail = detail
