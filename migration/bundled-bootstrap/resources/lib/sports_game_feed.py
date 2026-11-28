@@ -261,7 +261,8 @@ def schedule_tab(d, when_text):
     out = [slot('title', t1='Schedule')]
     for s in d['sessions']:
         state = {'in': '[COLOR %s]Live[/COLOR]' % RED, 'post': grey('Done')}.get(s['state'], '')
-        out.append(slot('status', t1=s['name'], r=(state + '  ' if state else '') + (when_text(s['start']) if when_text and s['start'] else '')))
+        day, _, clock = (when_text(s['start']) if when_text and s['start'] else '').partition(' \u00b7 ')   # "Fri, Nov 27" over "5:30 AM", as the reference
+        out.append(slot('sched', t1=s['name'], t2=state, r=day, c1=clock))
     return [card(out)]
 
 

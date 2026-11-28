@@ -9,9 +9,9 @@ import sports_game_feed as feed
 TAB_IDS = {'stats': 9021, 'plays': 9022, 'standings': 9023}
 BAR_BASE = 52000
 SLOTS = feed.SLOTS
-HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
+HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'sched': 126, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
            'empty': 300, 'gap': 40}
-CARDED = ('title', 'head', 'ohead', 'row', 'status', 'stat', 'odds', 'play', 'plays', 'drive', 'note', 'empty')
+CARDED = ('title', 'head', 'ohead', 'row', 'status', 'sched', 'stat', 'odds', 'play', 'plays', 'drive', 'note', 'empty')
 ICON = {'clock': 'clock-regular.png', 'tv': 'desktop.png', 'weather': 'cloud-sun.png', 'person': 'flag.png', 'pin': 'location-dot.png'}
 PHOTO = 66
 COL = 72     # width of one figure column (seven fit right of the name)
@@ -81,6 +81,11 @@ def slot(p, n):
             b += picture(h)
             b += name(h, 520, 520, 'p_foot')
             b += u.text(p, S + 330, 0, W - 360, h, prop('r'), 'p_foot', p.WHITE, 'right')
+        elif f == 'sched':
+            b += u.text(p, L, 20, 420, 50, prop('t1'), 'p_foot_b', p.WHITE)
+            b += u.text(p, L, 70, 420, 44, prop('t2'), 'p_cap', p.GREY)
+            b += u.text(p, R - 420, 20, 420, 50, prop('r'), 'p_foot_b', p.WHITE, 'right')
+            b += u.text(p, R - 420, 70, 420, 44, prop('c1'), 'p_cap', p.GREY, 'right')
         elif f == 'stat':
             b += u.text(p, L, 18, 300, 62, prop('c1'), 'p_h2', p.WHITE)
             b += u.text(p, R - 300, 18, 300, 62, prop('c2'), 'p_h2', p.WHITE, 'right')

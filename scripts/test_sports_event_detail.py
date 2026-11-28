@@ -41,8 +41,8 @@ class Rows(unittest.TestCase):
         self.assertLessEqual(len(rows), feed.SLOTS)
 
     def test_schedule_and_standings(self):
-        rows = feed.rows(D, 'plays', '', None, lambda start: 'DAY'); status = [r for r in rows if r['form'] == 'status']
-        self.assertEqual([r['t1'] for r in status][-1], 'Race'); self.assertTrue(status[-1]['r'].endswith('DAY'))
+        rows = feed.rows(D, 'plays', '', None, lambda start: 'DAY'); status = [r for r in rows if r['form'] == 'sched']
+        self.assertEqual([r['t1'] for r in status][-1], 'Race'); self.assertEqual(status[-1]['r'], 'DAY')
         rows = feed.rows(D, 'standings'); self.assertEqual([r['t1'] for r in rows if r['form'] == 'title'][:2], ['Drivers', 'Constructors'])
 
     def test_labels_and_no_results(self):
