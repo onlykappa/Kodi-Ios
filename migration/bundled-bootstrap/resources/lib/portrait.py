@@ -1188,13 +1188,17 @@ def video_nav(original):
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
  episode_chips=('<control type="list" id="48"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
   '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick>Action(ParentDir)</onclick><onclick>Container.Update($INFO[ListItem.FolderPath])</onclick>'
+  '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
+  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there; a plain replace shows the arc tapped
+  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath],replace)</onclick>'
   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
   '<content>$VAR[Portrait_Season_Chips_Path]</content>'
   '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES,season_chip(False),season_chip(True))
  library_chips=('<control type="list" id="47"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
   '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick>Action(ParentDir)</onclick><onclick>Container.Update($INFO[ListItem.FolderPath])</onclick>'
+  '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
+  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there; a plain replace shows the arc tapped
+  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath],replace)</onclick>'
   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
   '<content>$INFO[Container(52).ListItem.Property(KodiIOS.SeasonsPath)]</content>'
   '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES_LIBRARY,season_chip(False),season_chip(True))

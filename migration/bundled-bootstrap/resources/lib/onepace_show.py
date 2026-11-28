@@ -28,12 +28,13 @@ def fetch(url,timeout=25):
  request=urllib.request.Request(url,headers={'User-Agent':UA,'Accept-Language':'en'})
  with urllib.request.urlopen(request,timeout=timeout) as answer:return answer.read().decode('utf-8','replace')
 
-def seasons(profile,get=None,now=time.time,force=False):
+def seasons(profile,get=None,now=time.time,force=False,stale_ok=False):
  """(seasons, error): the show as onepace.seasons lists it. Read from the site at most hourly and kept in the profile; when the site cannot be read the kept copy
- is used and the reason returned (a first run with no kept copy gives [] and the reason)."""
+ is used and the reason returned (a first run with no kept copy gives [] and the reason). `stale_ok` (a page opening, ISSUE-507): a kept copy of any age is returned at once, never waiting for the
+ site (the service looks for changes every hour and refreshes the copy); only with no copy at all is the site read."""
  get=get or fetch
  path=folder(profile)/CACHE;kept=read_json(path,{})
- if not force and kept.get('seasons') and kept.get('schema')==SCHEMA and 0<=now()-float(kept.get('at') or 0)<FRESH:return kept['seasons'],''
+ if not force and kept.get('seasons') and kept.get('schema')==SCHEMA and (stale_ok or 0<=now()-float(kept.get('at') or 0)<FRESH):return kept['seasons'],''
  try:
   found=onepace.seasons(onepace.parse_watch(get(onepace.WATCH)))
   if not found:raise ValueError('the watch page listed no arcs')
@@ -153,7 +154,7 @@ def run(monitor,profile,ready,foreground,notify,log,get=None,now=time.time):
  `monitor` has waitForAbort / abortRequested; nothing here can stop the service."""
  while not ready():
   if monitor.waitForAbort(5):return
- if monitor.waitForAbort(120):return
+ if monitor.waitForAbort(20):return   # ISSUE-507: soon after start, so the saved copy is fresh before the owner looks (pages open from it without waiting)
  while not monitor.abortRequested():
   if foreground():
    try:check(profile,get,notify,log,now)

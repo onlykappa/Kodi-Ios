@@ -9,6 +9,7 @@ sys.path.insert(0,os.path.join(HERE,'resources','lib'))
 import choice_sheet
 import page_wait
 import sports_model as sm
+import sports_rows as srow
 import sports_provider
 import sports_game_page as page
 import sports_reminders as sr
@@ -69,7 +70,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
              'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
-             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL}
+             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
@@ -82,6 +83,11 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             color = str(game[side].get('color') or '')
             if len(color) == 6 and all(c in '0123456789abcdefABCDEF' for c in color):props[side+'.tint'] = glow(color)
         else:props[side+'.name'] = ''
+    if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
+        props['event'] = 'true'
+        props['event.sub'] = str(game.get('venue') or '')
+        url = srow.league_url(game, False)
+        props['away.crest'] = url if crests is None else crests.get(url,'')
     if game:
         until = sm.until_text(game['start'],now)
         week = game.get('week')
@@ -89,7 +95,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
                       'checked':checked_text(checked,now),
                       'info.title':game.get('league_name','')+(' · Week %d' % week if week else ''),
                       'info.sub':sm.day_label(game['start'],now,offset)+' at '+sm.clock_text(game['start'],offset)})
-        props.update({'hero.lines':str(min(3,max(_lines(props[side+'.name'],11) for side in ('away','home')))),
+        props.update({'hero.lines':str(min(3,_lines(props['away.name'],24))) if props['event'] else str(min(3,max(_lines(props[side+'.name'],11) for side in ('away','home')))),
                       'league':game['league'],'starts':sm.start_text(game['start'],now,offset),
                       'clock':sm.clock_text(game['start'],offset),'day':sm.day_label(game['start'],now,offset),
                       'sources.count':str(len(sources)) if sources else '',
@@ -100,7 +106,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             scores = (game['away'].get('score'),game['home'].get('score'))
             live_clock = sm.live_clock(game,now)   # counted down second by second between ESPN answers
             if None not in scores:props.update({'clock':'%s – %s' % scores,'when':live_clock})
-            else:props.update({'clock':live_clock,'when':''})
+            else:props.update({'clock':live_clock,'when':'[COLOR FFFF453A][B]\u25cf LIVE[/B][/COLOR]' if props['event'] else ''})
     elif state=='error':props['error.title']="Can't load this game right now"
     elif state=='loading':props.update({'hero.lines':'1'})
     else:props.update(state='gone',**{'error.title':'This game is no longer listed'})
@@ -260,7 +266,7 @@ def run(game, provider=None, clock=time.time, search=False):
             try:
                 import sports_logos
                 with self.lock:current=self.data
-                urls = [current[side].get('crest','') for side in ('away','home')] if current else []
+                urls = ([srow.league_url(current, False)] if srow.is_event(current) else [current[side].get('crest','') for side in ('away','home')]) if current else []
                 found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),urls)
                 with self.lock:
                     if found and not self.stop.is_set():

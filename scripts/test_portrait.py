@@ -224,8 +224,10 @@ class PortraitTests(unittest.TestCase):
   variable=re.search(r'<variable name="Portrait_Season_Chips_Path">(.*?)</variable>',portrait.VARIABLES.replace('&amp;','&')).group(1)
   self.assertIn('info=seasons&tmdb_type=tv&tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)]',variable)
   self.assertIn('condition="!String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id))"',variable)   # no id, no request (build 615 log)
-  self.assertEqual([c.text for c in row.findall('onclick')],['Action(ParentDir)','Container.Update($INFO[ListItem.FolderPath])'])
-  self.assertNotIn('replace',''.join(c.text for c in row.findall('onclick')))   # replace clears the history
+  clicks=row.findall('onclick')
+  self.assertEqual([c.text for c in clicks],['Action(ParentDir)','Container.Update($INFO[ListItem.FolderPath])','Container.Update($INFO[ListItem.FolderPath],replace)'])
+  # every other show goes up and across; only One Pace's arc chips replace the page (ISSUE-507: for a plugin folder the parent reloads late and won), and replace clears the history
+  self.assertEqual([c.get('condition') for c in clicks],['!String.IsEqual(ListItem.Property(onepace),true)']*2+['String.IsEqual(ListItem.Property(onepace),true)'])
   self.assertIsNotNone(root.find(".//control[@id='9900']/control[@id='48']"))   # in the page's own scroll
  def test_no_infolabel_markup_inside_conditions(self):
   # ISSUE-333 (owner log 218a6000, "Misplaced [" / "Error parsing boolean expression"): Kodi cannot parse $INFO[...]

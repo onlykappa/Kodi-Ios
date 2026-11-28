@@ -44,7 +44,7 @@ def directory(handle, params):
     import xbmcgui
     import xbmcplugin
     show, profile = _load()
-    found, error = show.seasons(profile)
+    found, error = show.seasons(profile, stale_ok=True)   # ISSUE-507: open from the saved copy at once
     if not found:
         xbmcgui.Dialog().notification(SHOW, 'Cannot reach One Pace right now' + (' (%s)' % error if error else ''), xbmcgui.NOTIFICATION_INFO, 4000)
         xbmcplugin.endOfDirectory(handle, succeeded=False)
@@ -100,7 +100,7 @@ def play(handle, params):
     import xbmcgui
     import xbmcplugin
     show, profile = _load()
-    found, _ = show.seasons(profile)
+    found, _ = show.seasons(profile, stale_ok=True)
     target = show.play_target(found, params.get('season', '0'), params.get('episode', '0'), 'japanese' if params.get('prefer') == 'japanese' else 'dub')
     if not target:
         xbmcgui.Dialog().notification(SHOW, 'This episode is not available yet', xbmcgui.NOTIFICATION_INFO, 4000)
@@ -131,7 +131,7 @@ def download(params):
     import xbmc
     import xbmcgui
     show, profile = _load()
-    found, _ = show.seasons(profile)
+    found, _ = show.seasons(profile, stale_ok=True)
     import debrid_drive
     queued, failed, japanese = show.download(profile, found, lambda *a: debrid_drive.queue_direct(*a),
                                              params.get('season') or None, params.get('episode') or None,

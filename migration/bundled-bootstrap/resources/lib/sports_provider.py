@@ -25,6 +25,8 @@ def _get():
     mode = os.environ.get('KODI_IOS_SPORTS', '')
     if mode == 'down':
         return sports_model.Sample(fail=True)
+    if mode == 'events':
+        return sports_model.Sample(offset=sports_model.device_offset(), events=True)
     if mode == 'quiet':
         return sports_model.Sample(offset=sports_model.device_offset(), quiet=True)
     if mode == 'sample':

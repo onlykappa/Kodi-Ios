@@ -183,6 +183,24 @@ TMP = ['']
 KEEP = []
 
 
+class Sluggish(unittest.TestCase):
+    # ISSUE-507 (owner log d6d60b58): opening One Pace waited for the site when the saved copy was an hour old; tapping an arc chip went back to the arc list
+    def test_a_page_opens_from_a_saved_copy_of_any_age_without_the_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            net = Net(); show.seasons(tmp, net, lambda: 1000.0); self.assertEqual(net.calls, 1)
+            later = lambda: 1000.0 + show.FRESH * 30
+            self.assertEqual(show.seasons(tmp, net, later, stale_ok=True)[1], ''); self.assertEqual(net.calls, 1)      # an old copy, still no network
+            show.seasons(tmp, net, later); self.assertEqual(net.calls, 2)                                          # the hourly check still reads the site
+        with tempfile.TemporaryDirectory() as tmp:
+            net = Net(); self.assertEqual(len(show.seasons(tmp, net, stale_ok=True)[0]), 3); self.assertEqual(net.calls, 1)   # no copy at all: the site is read
+    def test_the_routes_and_the_service_use_it(self):
+        text = (OVERLAY / 'resources/lib/ios_onepace.py').read_text(); self.assertEqual(text.count('stale_ok=True'), 3)
+    def test_an_arc_chip_replaces_the_page_instead_of_going_up_and_across(self):
+        text = (LIB / 'portrait.py').read_text()
+        self.assertEqual(text.count('Container.Update($INFO[ListItem.FolderPath],replace)'), 2)
+        self.assertEqual(text.count('condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)'), 2)
+
+
 class SearchArt(unittest.TestCase):
     # ISSUE-503 (owner screenshots IMG_0754, IMG_0757): One Pace had no picture in search; the owner chose a poster
     def test_the_entry_has_the_chosen_poster_and_the_first_arcs_picture_as_fanart(self):
