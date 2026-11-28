@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Season selector options</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-11-28: the season chip row mis-taps at the screen edge on every show; would a different control help? Four options for the same show page. Text only (no artwork); episode thumbnails are drawn stand-ins. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--s2:#2c2c2e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1500px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px}
+.shots{display:flex;gap:22px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}
+.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:640px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:40px 12px 0;font-size:13px}
+.back{color:#fff;font-size:22px;position:absolute;left:16px;top:32px}
+.hero{height:96px;margin:6px -12px 0;background:linear-gradient(#1d2a3a,#000);display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:22px;font-weight:800}
+.play{margin:10px 0 8px;height:40px;border-radius:20px;background:#fff;color:#000;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.ep{display:flex;gap:9px;margin-top:10px}.th{width:96px;height:54px;border-radius:7px;background:#232326;flex:none;position:relative}
+.th::after{content:"";position:absolute;left:38px;top:19px;border-left:14px solid #ddd;border-top:8px solid transparent;border-bottom:8px solid transparent}
+.ep b{display:block;font-size:13px}.ep span{color:var(--grey);font-size:11px}
+/* A */
+.dd{margin:6px 0 4px;height:44px;border-radius:22px;background:var(--s2);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-weight:700;font-size:14px}
+.dd small{color:var(--grey);font-weight:500;font-size:11.5px;margin-left:6px}.chev{color:var(--grey);font-size:15px}
+.menu{position:absolute;left:12px;right:12px;top:262px;background:rgba(44,44,46,.97);border-radius:16px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.menu div{padding:11px 14px;border-top:1px solid var(--sep);display:flex;justify-content:space-between;font-size:13.5px;min-height:44px;align-items:center}
+.menu div:first-child{border-top:0}.menu .on{font-weight:700}.menu .on::after{content:"✓";color:var(--blue)}.menu i{color:var(--grey);font-style:normal;font-size:11.5px}
+/* B */
+.step{margin:6px 0 4px;height:44px;display:flex;align-items:center;gap:8px}
+.step .ar{width:44px;height:44px;border-radius:22px;background:var(--s2);display:grid;place-items:center;font-size:20px}.step .mid{flex:1;height:44px;border-radius:22px;background:var(--s2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;gap:6px}
+.step .mid small{color:var(--grey);font-weight:500;font-size:11.5px}
+/* C */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:6px 0 4px}
+.grid div{height:40px;border-radius:20px;background:var(--s2);display:grid;place-items:center;font-size:11.5px;font-weight:600;text-align:center;padding:0 4px;line-height:1.1}
+.grid .on{background:#fff;color:#000}.more{color:var(--blue);font-size:12.5px;text-align:center;margin:4px 0 2px;font-weight:600}
+/* D */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}.sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:var(--s1);border-radius:24px 24px 0 0;padding:8px 12px}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 8px}.sheet h5{text-align:center;font-size:16px;font-weight:800;margin-bottom:8px}
+.sheet .rows{background:var(--s2);border-radius:14px;overflow:hidden}.sheet .rows div{padding:9px 14px;border-top:1px solid var(--sep);display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:13.5px}
+.sheet .rows div:first-child{border-top:0}.sheet .rows span{color:var(--grey);font-size:11.5px}.sheet .rows .on b::after{content:"  ✓";color:var(--blue)}
+.sheet .done{position:absolute;right:16px;top:12px;color:var(--blue);font-weight:700;font-size:14px}
+.rec{outline:2px solid var(--blue);outline-offset:6px;border-radius:46px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Season selector: four options</h1><p>Today a sideways row of pills: the last pill is cut by the screen edge and a tap on it can open the pill before it, on every show. Each option below is one big control (44 pt or more) that never sits half off the screen, and works for a show with 38 seasons (One Pace) as well as one with 3. Shown on the same show page. Recommended: A, with D's sheet as the list when a show has more than about eight seasons.</p></div>
+<div class="board"><div class="shots">
+
+<div class="slot"><div class="n">OPTION A</div><h2>Dropdown capsule</h2>
+<div class="pf rec"><div class="ps"><span class="back">‹</span><div class="hero">One Pace</div><div class="play">▶ Play Syrup Village</div>
+<div class="dd"><span>Season 3<small>Syrup Village</small></span><span class="chev">⌄</span></div>
+<div class="ep"><div class="th"></div><div><b>1. Enter: Captain Usopp</b><span>29m · English dub</span></div></div><div class="ep"><div class="th"></div><div><b>2. Captain Kuro</b><span>22m · English dub</span></div></div>
+<div class="menu"><div><span>Romance Dawn</span><i>4 eps</i></div><div><span>Orange Town</span><i>3 eps</i></div><div class="on"><span>Syrup Village</span></div><div><span>Gaimon</span><i>1 ep</i></div><div><span>Baratie</span><i>8 eps</i></div><div><span>Arlong Park</span><i>10 eps</i></div></div>
+</div></div><div class="cap"><b>One tap target</b> under Play. Tapping opens a menu of seasons (scrolls); the current one is ticked. Closed, it shows the season and its name.</div></div>
+
+<div class="slot"><div class="n">OPTION B</div><h2>Previous / next stepper</h2>
+<div class="pf"><div class="ps"><span class="back">‹</span><div class="hero">One Pace</div><div class="play">▶ Play Syrup Village</div>
+<div class="step"><div class="ar">‹</div><div class="mid">Season 3<small>of 38</small></div><div class="ar">›</div></div>
+<div class="ep"><div class="th"></div><div><b>1. Enter: Captain Usopp</b><span>29m · English dub</span></div></div><div class="ep"><div class="th"></div><div><b>2. Captain Kuro</b><span>22m · English dub</span></div></div><div class="ep"><div class="th"></div><div><b>3. The Slope</b><span>25m · English dub</span></div></div>
+</div></div><div class="cap"><b>Arrows step one season</b>; tapping the middle opens the full list (sheet D). Fast for going through in order, slow to jump far.</div></div>
+
+<div class="slot"><div class="n">OPTION C</div><h2>Wrapped pills</h2>
+<div class="pf"><div class="ps"><span class="back">‹</span><div class="hero">Shrinking</div><div class="play">▶ Play Season 2</div>
+<div class="grid"><div>Season 1</div><div class="on">Season 2</div><div>Season 3</div></div><div class="more">All seasons</div>
+<div class="ep"><div class="th"></div><div><b>1. Episode One</b><span>31m</span></div></div><div class="ep"><div class="th"></div><div><b>2. Episode Two</b><span>29m</span></div></div><div class="ep"><div class="th"></div><div><b>3. Episode Three</b><span>33m</span></div></div>
+</div></div><div class="cap"><b>No sideways scroll</b>: up to six pills in two rows, all fully on screen; "All seasons" opens the list sheet for longer shows. Keeps today's look, but takes more room.</div></div>
+
+<div class="slot"><div class="n">OPTION D</div><h2>Season sheet</h2>
+<div class="pf"><div class="ps"><span class="back">‹</span><div class="hero">One Pace</div><div class="play">▶ Play Syrup Village</div>
+<div class="dd"><span>Season 3<small>Syrup Village</small></span><span class="chev">⌄</span></div>
+<div class="ep"><div class="th"></div><div><b>1. Enter: Captain Usopp</b><span>29m</span></div></div>
+<div class="dim"></div><div class="sheet"><div class="grab"></div><h5>Seasons</h5><span class="done">Done</span><div class="rows"><div><b>Romance Dawn</b><span>4 episodes</span></div><div><b>Orange Town</b><span>3 episodes</span></div><div class="on"><b>Syrup Village</b><span>7 episodes</span></div><div><b>Gaimon</b><span>1 episode</span></div><div><b>Baratie</b><span>8 episodes</span></div><div><b>Arlong Park</b><span>10 episodes</span></div><div><b>Loguetown</b><span>3 episodes</span></div></div></div>
+</div></div><div class="cap"><b>The same list as a bottom sheet</b> (like the version picker): room for episode counts, download state, "Japanese only" tags. Best for long shows.</div></div>
+
+</div></div></body></html>
