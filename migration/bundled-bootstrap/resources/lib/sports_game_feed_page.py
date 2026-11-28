@@ -23,8 +23,8 @@ def tabs(p):
     for n, (key, ident) in enumerate(TAB_IDS.items()):
         x = n * w
         on = 'String.IsEqual(Window().Property(tab),%s)' % key
-        out += u.text(p, x, 0, w, 112, feed.TAB_LABELS[key], 'p_foot_b', p.WHITE, 'center').replace('</control>', '<visible>%s</visible></control>' % on)
-        out += u.text(p, x, 0, w, 112, feed.TAB_LABELS[key], 'p_foot_b', p.GREY, 'center').replace('</control>', '<visible>!%s</visible></control>' % on)
+        out += u.text(p, x, 0, w, 112, u.P('tablabel.' + key), 'p_foot_b', p.WHITE, 'center').replace('</control>', '<visible>%s</visible></control>' % on)
+        out += u.text(p, x, 0, w, 112, u.P('tablabel.' + key), 'p_foot_b', p.GREY, 'center').replace('</control>', '<visible>!%s</visible></control>' % on)
         out += p.image(x + w // 2 - 80, 106, 160, 6, p.MEDIA + 'white.png', p.WHITE, '<visible>%s</visible>' % on, border='')
         out += u.tap(p, ident, x, 0, w, 118)
     out += p.image(0, 116, p.WIDTH, 2, p.MEDIA + 'white.png', p.SEP)

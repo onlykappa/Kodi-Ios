@@ -12,6 +12,11 @@ A picture the phone does not have yet is left empty (`img` ''): the page draws n
 SLOTS = 56
 TABS = ('stats', 'plays', 'standings')
 TAB_LABELS = {'stats': 'Stats', 'plays': 'Play-By-Play', 'standings': 'Standings'}
+RACE_LABELS = {'stats': 'Results', 'plays': 'Schedule', 'standings': 'Standings'}   # the same three tabs for a race weekend
+
+
+def labels(detail):
+    return RACE_LABELS if (detail or {}).get('kind') == 'racing' else TAB_LABELS
 GREY = 'FF8E8E93'
 CELLS = 7
 GREEN, RED, ORANGE = 'FF30D158', 'FFFF453A', 'FFFF9F0A'
@@ -232,14 +237,61 @@ def info_slots(d, when=''):
     rows = [r for r in rows if r[2]]
     if not rows:
         return []
-    return [slot('gap'), slot('ginfo', t1='Game Information')] + [slot('info', glyph=g, t1='%s  %s' % (grey(label + ':'), text)) for g, label, text in rows]
+    return [slot('gap'), slot('ginfo', t1='Race Information' if d.get('kind') == 'racing' else 'Game Information')] + [slot('info', glyph=g, t1='%s  %s' % (grey(label + ':'), text)) for g, label, text in rows]
 
 
-def rows(detail, tab, when='', pictures=None):
+# ---------------------------------------------------------------- a race weekend
+def results_tab(d, pictures):
+    """Each session's finishing order, the latest session in full (22 drivers), earlier ones as their top five."""
+    done = [s for s in d['sessions'] if s['order']]
+    cards = []
+    for n, s in enumerate(reversed(done)):
+        shown = s['order'] if n == 0 else s['order'][:5]
+        live = s['state'] == 'in'
+        out = [slot('title', t1=s['name'] + ('  ' + '[COLOR %s]Live[/COLOR]' % RED if live else '')), slot('head', t1='Driver', **cells(['Pos']))]
+        for i, r in enumerate(shown, 1):
+            out.append(slot('row', t1=r['name'], img=pic(pictures, r['photo']), ik='photo', **cells([str(i)])))
+        cards.append(card(out))
+    if not cards:
+        cards.append(card([slot('empty', t1='No results yet', t2='The order appears here once a session has run.')]))
+    return cards
+
+
+def schedule_tab(d, when_text):
+    out = [slot('title', t1='Schedule')]
+    for s in d['sessions']:
+        state = {'in': '[COLOR %s]Live[/COLOR]' % RED, 'post': grey('Done')}.get(s['state'], '')
+        out.append(slot('status', t1=s['name'], r=(state + '  ' if state else '') + (when_text(s['start']) if when_text and s['start'] else '')))
+    return [card(out)]
+
+
+def race_standings(d, pictures):
+    cards = []
+    for title, key in (('Drivers', 'drivers'), ('Constructors', 'teams')):
+        rows = d.get(key) or []
+        if rows:
+            out = [slot('title', t1=title), slot('head', t1='', **cells(['PTS']))]
+            for r in rows:
+                out.append(slot('row', t1='%d   %s' % (r['rank'], r['name']), img=pic(pictures, r['photo']), ik='photo', **cells([r['points']])))
+            cards.append(card(out))
+    return cards or [card([slot('empty', t1='Standings are not available yet', t2='They appear here once ESPN has them.')])]
+
+
+def rows(detail, tab, when='', pictures=None, when_text=None):
     """The slots of one tab (at most SLOTS). `when` is the game's time as the page words it ('Today at 2:00 PM'); `pictures` maps an address to the file on the phone."""
     if not detail:
         return [slot('empty', t1='Loading the game', t2='The details appear here in a moment.')]
     tab = tab if tab in TABS else 'stats'
+    if detail.get('kind') == 'racing':
+        cards = results_tab(detail, pictures) if tab == 'stats' else schedule_tab(detail, when_text) if tab == 'plays' else race_standings(detail, pictures)
+        out = []
+        for n, c in enumerate(cards):
+            out += ([slot('gap')] if n else []) + c
+        tail = info_slots(detail, when)
+        body = out[:SLOTS - len(tail)]
+        if body and body[-1]['pos'] in ('mid', 'first'):
+            body[-1]['pos'] = 'last' if body[-1]['pos'] == 'mid' else 'only'
+        return body + tail
     cards = stats_tab(detail, pictures) if tab == 'stats' else plays_tab(detail, pictures, when) if tab == 'plays' else standings_tab(detail, pictures)
     out = []
     for n, c in enumerate(cards):

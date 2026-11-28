@@ -15,6 +15,7 @@ import sports_game_page as page
 import sports_game_detail as gd
 import sports_game_feed as feed
 import sports_game_feed_page as feed_page
+import sports_event_detail as ed
 import sports_reminders as sr
 
 BACK_KEYS = (9,10,92,110)
@@ -278,12 +279,15 @@ def run(game, provider=None, clock=time.time, search=False):
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
-            stamp = (id(self.detail),self.tab,when,len(self.pics))
+            stamp = (id(self.detail),self.tab,when,len(self.pics),srow.is_event(self.data) if self.data else False)
             if getattr(self,'_fed_stamp',None) == stamp:return   # nothing it draws from has changed (draw runs every second)
             self._fed_stamp = stamp
-            rows = feed.rows(self.detail,self.tab,when,self.pics)
+            race = srow.is_event(self.data) if self.data else False
+            labels = feed.RACE_LABELS if race or (self.detail or {}).get('kind') == 'racing' else feed.TAB_LABELS
+            rows = feed.rows(self.detail,self.tab,when,self.pics,self.when_text)
             shown = getattr(self,'_fed',{})
             values = {'tab':self.tab}
+            values.update({'tablabel.'+key:text for key,text in labels.items()})
             for n in range(feed_page.SLOTS):
                 row = rows[n] if n < len(rows) else None
                 for key in ('form','pos','t1','t2','r','img','ik','hi','glyph','ca','cb') + tuple('c%d' % i for i in range(1,feed.CELLS+1)):
@@ -297,6 +301,11 @@ def run(game, provider=None, clock=time.time, search=False):
                 values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
             self._fed = values
 
+        def when_text(self,start):
+            """'Fri, Nov 27 · 5:30 AM' in the phone's time for a session's start."""
+            offset = sm.device_offset(clock())
+            return sm.day_label(start,clock(),offset) + ' \u00b7 ' + sm.clock_text(start,offset)
+
         def load_detail(self):
             """The game's details from ESPN (off the main thread), then their pictures; drawn when each arrives."""
             with self.lock:
@@ -307,10 +316,20 @@ def run(game, provider=None, clock=time.time, search=False):
                 try:
                     live = (current or {}).get('state') == 'live'
                     sample = os.environ.get('KODI_IOS_SPORTS_DETAIL')   # the rig cannot reach ESPN: a saved summary stands in
-                    if sample:
+                    if sample and 'f1' in sample:
+                        import json
+                        board = json.load(open(sample,encoding='utf-8'))
+                        detail = ed.build(board,json.load(open(sample.replace('scoreboard','standings'),encoding='utf-8')),board['events'][0]['id'])
+                    elif sample:
                         import json
                         with open(sample,encoding='utf-8') as handle:
                             detail = gd.build(json.load(handle),'basketball/nba' if 'nba' in sample else 'football/nfl')
+                    elif current and srow.is_event(current):   # a race weekend (golf has no detail yet: the page shows its information only)
+                        detail = ed.fetch(str(current.get('path') or ''),game_id.rsplit(':',1)[-1],live=live) if str(current.get('path') or '') in ed.PATHS else None
+                        if detail is None and str(current.get('path') or '') not in ed.PATHS:   # another event: no results feed yet, so the tabs say so and the information shows
+                            venue = current.get('venue') or ('','')
+                            venue = venue if isinstance(venue,(tuple,list)) else (str(venue),'')
+                            detail = {'kind':'racing','state':'pre','name':current.get('title') or '','sessions':[],'drivers':[],'teams':[],'info':{'tv':'','venue':venue[0],'place':venue[1]}}
                     else:
                         detail = gd.fetch(str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],live=live)
                     if detail is not None:
@@ -321,7 +340,7 @@ def run(game, provider=None, clock=time.time, search=False):
                             self.draw()
                         try:
                             import sports_logos
-                            found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),gd.pictures(detail))
+                            found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),ed.pictures(detail) if detail.get('kind') == 'racing' else gd.pictures(detail))
                         except Exception:found = {}
                         with self.lock:
                             if found and not self.stop.is_set():
