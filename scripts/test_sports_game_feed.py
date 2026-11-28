@@ -48,6 +48,14 @@ class Rows(unittest.TestCase):
         self.assertTrue(players[0]['t1'].count('[COLOR'), 1); self.assertEqual(players[0]['c1'].isdigit(), True)
         self.assertTrue(any(r['form'] == 'head' and r['t1'] == 'Bench' for r in rows))
 
+    def test_team_stats_begin_with_the_current_score(self):
+        for d, label, texts in ((NBA, 'Points', ('108', '105')), (NFL, 'Score', None)):
+            stat = [r for r in feed.rows(d, 'stats') if r['form'] == 'stat']
+            self.assertEqual(stat[0]['t1'], label)
+            if texts: self.assertEqual((stat[0]['c1'], stat[0]['c2']), texts)
+            self.assertNotEqual(stat[1]['t1'], label)
+        self.assertEqual([r['t1'] for r in feed.rows(PRE, 'stats') if r['form'] == 'stat'][0], 'Points per Game')   # a game not started has no score row
+
     def test_card_positions_round_only_the_first_and_last_slot(self):
         for tab in feed.TABS:
             rows = feed.rows(NFL, tab)

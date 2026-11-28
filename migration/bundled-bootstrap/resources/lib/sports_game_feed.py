@@ -162,10 +162,21 @@ def key_players_card(d, pictures):
     return card(out)
 
 
+def score_row(d):
+    """The current score as the first team stat ("Points", away on the left), from the line score's totals; None when there is no score yet. Owner (2026-11-28, a live NBA game): Team Stats began with Field Goal %, not the score."""
+    rows = ((d.get('linescore') or {}).get('rows')) or []
+    try:
+        a, b = int(rows[0]['total']), int(rows[1]['total'])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None
+    return {'label': 'Points' if d['kind'] == 'basketball' else 'Score', 'a': float(a), 'b': float(b), 'a_text': str(a), 'b_text': str(b)}
+
+
 def stats_tab(d, pictures):
     cards = [odds_card(d)]
     if d['state'] != 'pre':
-        cards += [line_card(d, pictures), stats_card(d, 'Team Stats', d.get('team_stats'))]
+        first = score_row(d)
+        cards += [line_card(d, pictures), stats_card(d, 'Team Stats', ([first] if first else []) + list(d.get('team_stats') or []))]
         cards += basketball_cards(d, pictures) if d['kind'] == 'basketball' else football_cards(d, pictures)
     else:
         cards += [stats_card(d, 'Season Stats', d.get('season_stats')), key_players_card(d, pictures)]
