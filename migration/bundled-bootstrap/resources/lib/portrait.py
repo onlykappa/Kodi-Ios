@@ -1187,33 +1187,38 @@ def chip_text(color,when=''):
  return (label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b',color,'center','<scroll>false</scroll>'+both('!'+has))+
          label(0,8,250,96,'$INFO[ListItem.Property(KodiIOS.ChipShort)]','p_cap',color,'center','<scroll>false</scroll>'+both(has)))
 
+# Owner (2026-11-28, option A of the season selector mockups): the sideways row of season pills mis-tapped its partly shown last pill on every show. A season is now chosen from one
+# "Season 3 \u2304" link at the right of the Episodes heading, which opens a sheet that scrolls (season_menu.py, pages.season_menu_sheet): first season at the top, the shown season ticked.
+SEASON_MENU_RUN=('RunScript(service.kodi.ios.bootstrap,season_menu,mode=%s)')
+SEASON_MENU_ACTIONS=(
+ ('Container.Content(seasons)',SEASON_MENU_RUN%'seasons'),
+ ('Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id)) + String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/)',
+  SEASON_MENU_RUN%'tmdb'),
+ ('Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.SeasonsPath))',
+  SEASON_MENU_RUN%'library'))
+
+def season_selector():
+ """The Episodes heading with the season link at its right (one 118-unit tap target), shown on a seasons page with more than one season and on an episodes page that has its seasons."""
+ seasons='Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)'
+ visible='[%s] | [%s] | [%s]'%(seasons,SEASON_EPISODES,SEASON_EPISODES_LIBRARY)
+ clicks=''.join('<onclick condition="%s">%s</onclick>'%(e(c),e(a)) for c,a in SEASON_MENU_ACTIONS)
+ button=('<control type="button" id="9005"><left>%d</left><top>6</top><width>700</width><height>118</height><label></label><texturefocus /><texturenofocus />%s</control>')%(WIDTH-SIDE-700,clicks)
+ return ('<control type="group"><width>%d</width><height>130</height><visible>%s</visible>'%(WIDTH,visible)+
+  label(SIDE,6,400,118,'Episodes','p_h2',WHITE,'left','<scroll>false</scroll>')+
+  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll>')+
+  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT)+button+'</control>')
+
 def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
   chip_text('FF000000' if on else WHITE)+'</control>')
- chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
+ chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>1</height><orientation>horizontal</orientation>'
   '<ondown>60</ondown><onup condition="%s">9002</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
+  '<itemlayout width="268" height="1"></itemlayout><focusedlayout width="268" height="1"></focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)')
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
  # skin onclick can stop). That page now carries the same season row, read from the show's seasons folder; a tap goes
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
- episode_chips=('<control type="list" id="48"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-  '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there (the plugin's parent reloads late); a plain update opens the arc tapped ('replace' cleared the history: Back then showed the add-on's file list)
-  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-  '<content>$VAR[Portrait_Season_Chips_Path]</content>'
-  '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES,season_chip(False),season_chip(True))
- library_chips=('<control type="list" id="47"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-  '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there (the plugin's parent reloads late); a plain update opens the arc tapped ('replace' cleared the history: Back then showed the add-on's file list)
-  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-  '<content>$INFO[Container(52).ListItem.Property(KodiIOS.SeasonsPath)]</content>'
-  '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES_LIBRARY,season_chip(False),season_chip(True))
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%s</onup><scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
@@ -1240,25 +1245,11 @@ def video_nav(original):
  show_page=('<control type="grouplist" id="9900"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
   '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
-  '%s%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),chips,episode_chips,library_chips,
+  '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
   episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)','',EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
   episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),''))
- # Owner (build 229): "If i scroll down after i select a season the season selecter disappears". Once the page has
- # scrolled, the same seasons (the folder's own listing, cached by the add-on) stay pinned under the Back button. A tap
- # selects that season in the page's own row (SetFocus absolute takes a 0-based index; CurrentItem is 1-based).
- # ISSUE-493 (owner screenshot IMG_0693, 2026-11-26: "the season bar appears at top when it shouldn't, it should only appear when I scroll down"): HasPrevious on a group list is true
- # from the first pixel of scroll (Kodi's CGUIControlGroupList::GetCondition: scroll value > 0), so the pinned row appeared above the page's own season row and hid the header. The page's
- # own row is the last thing before the episode list, so the list is scrolled to its end (!HasNext) exactly when that row has left the screen.
- pinned_visible='Container.Content(seasons) + Container(9900).HasPrevious + !Container(9900).HasNext'
- pinned=('<control type="group"><visible>%s</visible>'%pinned_visible+
-  '<animation effect="fade" start="0" end="100" time="180">Visible</animation><animation effect="fade" start="100" end="0" time="120">Hidden</animation>'+
-  image(0,0,WIDTH,300,MEDIA+'white.png','FF000000')+image(0,300,WIDTH,60,MEDIA+'fade_down.png')+
-  ('<control type="list" id="49"><left>%d</left><top>170</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-   '<onup>9001</onup><ondown>60</ondown><scrolltime tween="cubic">250</scrolltime>'
-   '<onclick>SetFocus(50,$INFO[Container(49).CurrentItem],absolute)</onclick><onclick>Control.Move(50,-1)</onclick>'
-   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-   '<content>$INFO[Container.FolderPath]</content></control>')%(SIDE,WIDTH-SIDE,pinned_chip(False),pinned_chip(True))+'</control>')
- body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+pinned+back+plain_title+refresh+bell_button()+'</controls>')
+ # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
+ body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
 
 SEASON_EPISODES=('Container.Content(episodes) + String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/) + '
@@ -1268,13 +1259,6 @@ SEASON_EPISODES_LIBRARY='Container.Content(episodes) + !String.IsEmpty(Container
 def season_chip(focused):
  """ISSUE-334: a season on an episodes page: white for the season the page shows."""
  on='String.IsEqual(ListItem.Season,Container(52).ListItem.Season)'
- return ('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+
-  surface(0,8,250,96,'pill_96.png',WHITE,48,'<visible>%s</visible>'%on)+surface(0,8,250,96,'glass_96.png',WHITE,48,'<visible>!%s</visible>'%on)+
-  chip_text('FF000000',on)+chip_text(WHITE,'!'+on)+'</control>')
-
-def pinned_chip(focused):
- """A season in the pinned row: white when it is the season the page shows (the row on the page decides)."""
- on='String.IsEqual(ListItem.Label,Container(50).ListItem.Label)'
  return ('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+
   surface(0,8,250,96,'pill_96.png',WHITE,48,'<visible>%s</visible>'%on)+surface(0,8,250,96,'glass_96.png',WHITE,48,'<visible>!%s</visible>'%on)+
   chip_text('FF000000',on)+chip_text(WHITE,'!'+on)+'</control>')

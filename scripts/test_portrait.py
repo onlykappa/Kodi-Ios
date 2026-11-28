@@ -215,20 +215,20 @@ class PortraitTests(unittest.TestCase):
   self.assertNotIn('RunScript(special://xbmc/addons/service.kodi.ios.bootstrap/',text)
   path,argv=d.target(['default.py','download','kind=season','season=2']);self.assertTrue(path.endswith('download.py'));self.assertEqual(argv[1:],['kind=season','season=2'])
   path,argv=d.target(['default.py']);self.assertTrue(path.endswith('recover.py'))
- def test_episode_page_keeps_the_season_row(self):
-  # ISSUE-334 (owner, build 502): tapping a season opened its episodes page without the season row.
+ def test_episode_page_keeps_the_season_selector(self):
+  # ISSUE-334 (owner, build 502): tapping a season opened its episodes page without the season row. Option A (2026-11-28): the row is now one "Season ⌄" link that opens season_menu.
   xml=portrait.portrait_files(self.skin,self.profile)['portrait/MyVideoNav.xml'].decode()
-  root=ET.fromstring(xml);row=root.find(".//control[@id='48']")
-  self.assertIsNotNone(row);self.assertIn('Container.Content(episodes)',row.findtext('visible'))
-  self.assertEqual(row.findtext('content'),'$VAR[Portrait_Season_Chips_Path]')
+  root=ET.fromstring(xml);link=root.find(".//control[@id='9900']//control[@id='9005']")
+  self.assertIsNotNone(link)
+  clicks=link.findall('onclick');self.assertEqual(len(clicks),3)
+  self.assertEqual([c.text for c in clicks],['RunScript(service.kodi.ios.bootstrap,season_menu,mode=%s)'%m for m in ('seasons','tmdb','library')])   # the script reads the page itself (an infolabel in a skin action came back empty)
+  self.assertIsNone(root.find(".//control[@id='48']")); self.assertIsNone(root.find(".//control[@id='47']")); self.assertIsNone(root.find(".//control[@id='49']"))   # no season pills any more
+  self.assertEqual(root.find(".//control[@id='50']").findtext('height'),'1')   # the seasons container stays (the page reads its selected season) but draws nothing
   variable=re.search(r'<variable name="Portrait_Season_Chips_Path">(.*?)</variable>',portrait.VARIABLES.replace('&amp;','&')).group(1)
   self.assertIn('info=seasons&tmdb_type=tv&tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)]',variable)
   self.assertIn('condition="!String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id))"',variable)   # no id, no request (build 615 log)
-  clicks=row.findall('onclick')
-  self.assertEqual([c.text for c in clicks],['Action(ParentDir)','Container.Update($INFO[ListItem.FolderPath])','Container.Update($INFO[ListItem.FolderPath])'])
-  # every other show goes up and across; only One Pace's arc chips use a plain update (ISSUE-507: for a plugin folder the parent reloads late and won); `replace` would clear the history
-  self.assertEqual([c.get('condition') for c in clicks],['!String.IsEqual(ListItem.Property(onepace),true)']*2+['String.IsEqual(ListItem.Property(onepace),true)'])
-  self.assertIsNotNone(root.find(".//control[@id='9900']/control[@id='48']"))   # in the page's own scroll
+  self.assertIn('Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)',xml)   # one season: no selector row
+  self.assertIsNone(root.find(".//control[@id='9006']"))   # no pinned season control (owner, 2026-11-28): the link beside Episodes is the one place
  def test_no_infolabel_markup_inside_conditions(self):
   # ISSUE-333 (owner log 218a6000, "Misplaced [" / "Error parsing boolean expression"): Kodi cannot parse $INFO[...]
   # inside a condition; a bare infolabel is compared instead (GUIInfoManager: string bools translate param 2).

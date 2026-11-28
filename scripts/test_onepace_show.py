@@ -195,11 +195,15 @@ class Sluggish(unittest.TestCase):
             net = Net(); self.assertEqual(len(show.seasons(tmp, net, stale_ok=True)[0]), 3); self.assertEqual(net.calls, 1)   # no copy at all: the site is read
     def test_the_routes_and_the_service_use_it(self):
         text = (OVERLAY / 'resources/lib/ios_onepace.py').read_text(); self.assertEqual(text.count('stale_ok=True'), 3)
-    def test_an_arc_chip_replaces_the_page_instead_of_going_up_and_across(self):
-        text = (LIB / 'portrait.py').read_text()
-        self.assertNotIn(',replace)', text.split('SHOW_VARS=')[0].split('def video_nav')[1].split('episode_chips=')[1][:900])   # replace cleared the history: Back landed on the add-on's file list
-        self.assertEqual(text.count('condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)'), 2)
-        self.assertEqual(text.count('<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'), 2)   # One Pace: a plain update
+    def test_an_arc_pick_updates_the_page_instead_of_going_up_and_across(self):
+        # ISSUE-507, now through the season menu (ISSUE-516): One Pace goes straight into the arc, every other show goes up one page and across; `replace` would clear the history
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('season_menu', ROOT / 'migration/bundled-bootstrap/season_menu.py'); menu = importlib.util.module_from_spec(spec); spec.loader.exec_module(menu)
+        arc = [{'label': 'Orange Town', 'path': 'plugin://plugin.video.kodi.ios.watch/?action=onepace&season=2', 'season': 2}]
+        other = [{'label': 'Season 2', 'path': 'plugin://plugin.video.themoviedb.helper/?info=details&season=2', 'season': 2}]
+        self.assertEqual(menu.after('library', arc, 0), ['Container.Update("%s")' % arc[0]['path']])
+        self.assertEqual(menu.after('tmdb', other, 0), ['Action(ParentDir)', 'Container.Update("%s")' % other[0]['path']])
+        self.assertNotIn('replace', ''.join(menu.after('library', arc, 0) + menu.after('tmdb', other, 0)))
     def test_a_season_page_keeps_play_and_download(self):
         # ISSUE-509 (owner log cb100bd2, IMG_0771): opening a season hid Play and Download on every streaming show
         text = (LIB / 'portrait.py').read_text()
