@@ -12,6 +12,9 @@ import sports_model as sm
 import sports_rows as srow
 import sports_provider
 import sports_game_page as page
+import sports_game_detail as gd
+import sports_game_feed as feed
+import sports_game_feed_page as feed_page
 import sports_reminders as sr
 
 BACK_KEYS = (9,10,92,110)
@@ -206,7 +209,13 @@ def run(game, provider=None, clock=time.time, search=False):
             self.auto_asked = time.monotonic()   # the page's own first search (find_sources at open) counts as the first ask
             self.sources = []
             self.crests = {}
+            self.tab = 'stats'
+            self.detail = None
+            self.detail_at = 0.0
+            self.detail_busy = False
+            self.pics = {}
             threading.Thread(target=self.load_crests,daemon=True).start()
+            self.load_detail()
             if search:
                 self.find_sources()
             self.draw()
@@ -239,6 +248,8 @@ def run(game, provider=None, clock=time.time, search=False):
                         if self.stop.is_set():return
                         live=(self.data or {}).get('state')=='live'
                         self.draw()
+                    if clock()-self.detail_at>=(gd.TTL_LIVE if live else gd.TTL_OTHER):
+                        self.load_detail()
                     if clock()-last>=(LIVE_EVERY if live else 30):
                         self.refresh(reload=False)
                         last=clock()
@@ -256,11 +267,66 @@ def run(game, provider=None, clock=time.time, search=False):
                 # The tap handler also writes play.error; a refresh must still clear it.
                 if key=='play.error' or getattr(self,'_shown',{}).get(key)!=value:self.setProperty(key,value)
             self._shown = props.copy()
+            self.draw_feed(props.get('info.sub',''))
             if self.sources:   # the best source's Crew folder is listed now, not at the tap
                 best = str((self.sources[0] if self.sources else {}).get('play') or '')
                 if getattr(self, '_warmed', None) != best:
                     self._warmed = best
                     threading.Thread(target=warm_best, args=(list(self.sources),), daemon=True).start()
+
+        def draw_feed(self,when=''):
+            """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
+            rows = feed.rows(self.detail,self.tab,when,self.pics)
+            shown = getattr(self,'_fed',{})
+            values = {'tab':self.tab}
+            for n in range(feed_page.SLOTS):
+                row = rows[n] if n < len(rows) else None
+                for key in ('form','pos','t1','t2','r','img','ik','hi','glyph','ca','cb') + tuple('c%d' % i for i in range(1,feed.CELLS+1)):
+                    values['feed.%d.%s' % (n,key)] = (row or {}).get(key,'')
+            for key,value in values.items():
+                if shown.get(key) != value:self.setProperty(key,value)
+            for n,row in enumerate(rows[:feed_page.SLOTS]):
+                if row['form'] == 'stat' and shown.get('bar.%d' % n) != row['pct']:
+                    try:self.getControl(feed_page.BAR_BASE+n).setPercent(float(row['pct'] or 0))
+                    except Exception:pass
+                values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
+            self._fed = values
+
+        def load_detail(self):
+            """The game's details from ESPN (off the main thread), then their pictures; drawn when each arrives."""
+            with self.lock:
+                if self.detail_busy:return
+                self.detail_busy = True
+                current = self.data
+            def work():
+                try:
+                    live = (current or {}).get('state') == 'live'
+                    sample = os.environ.get('KODI_IOS_SPORTS_DETAIL')   # the rig cannot reach ESPN: a saved summary stands in
+                    if sample:
+                        import json
+                        with open(sample,encoding='utf-8') as handle:
+                            detail = gd.build(json.load(handle),'basketball/nba' if 'nba' in sample else 'football/nfl')
+                    else:
+                        detail = gd.fetch(str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],live=live)
+                    if detail is not None:
+                        with self.lock:
+                            if self.stop.is_set():return
+                            self.detail = detail
+                            self.draw()
+                        try:
+                            import sports_logos
+                            found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),gd.pictures(detail))
+                        except Exception:found = {}
+                        with self.lock:
+                            if found and not self.stop.is_set():
+                                self.pics = found
+                                self.draw()
+                except Exception as error:log('sports: detail: %s' % type(error).__name__)
+                finally:
+                    with self.lock:
+                        self.detail_busy = False
+                        self.detail_at = clock()
+            threading.Thread(target=work,daemon=True).start()
 
         def load_crests(self):
             """The teams' real crests, downloaded once and kept on the phone; the page draws first (a ring with the code) and gains them a moment later."""
@@ -314,16 +380,10 @@ def run(game, provider=None, clock=time.time, search=False):
             elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
                 try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
                 except Exception:pass
-            elif ident==page.INFO_OPEN:
-                with self.lock: current=self.data
-                if current is not None:
-                    import sports_game_facts
-                    if sports_game_facts.run(current,clock=clock):   # Play was tapped on the Info page
-                        with self.lock:sources=list(self.sources)
-                        if sources:
-                            import sports_loop_router
-                            self.start_play(sports_loop_router.automatic_source(sources))
-                    with self.lock:self.draw()
+            elif ident in feed_page.TAB_IDS.values():
+                with self.lock:
+                    self.tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
+                    self.draw()
             elif ident==page.AUTO:
                 with self.lock: sources=list(self.sources)
                 if sources:

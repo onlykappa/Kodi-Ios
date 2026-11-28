@@ -1,0 +1,253 @@
+"""The rows the redesigned game page draws under its tabs (owner mockups 2026-11-28): Stats, Play-By-Play and Standings, each ending with the game's information.
+
+`rows(detail, tab, when, pictures)` turns sports_game_detail's data into a flat list of slots; the page (sports_game_page.py) draws up to SLOTS of them, each by its
+`form`, and sports_game.py writes their properties. Pure. A slot is {'form', 'pos', 't1', 't2', 'r', 'c1'..'c7', 'img', 'ik' ('photo' for a player's picture, 'logo'), 'hi', 'pct', 'glyph', 'ca', 'cb'}:
+  form  'title' (a card's heading, with the team logo left of it when `img`), 'head' (a table's column titles), 'ohead' (the odds table's),  'row' (a player or team: picture, name, up to seven
+        figures, right-aligned), 'status' (picture, name, one line of text on the right), 'stat' (two figures and a label over a split bar), 'odds' (a team, spread,
+        total, moneyline: two lines each), 'play' (when, then the text and a second line), 'drive' (a team's drive: logo, name, result, summary), 'note' (small grey text),
+        'ginfo' (the "Game Information" heading), 'info' (an icon and a line), 'empty' (a centred message), 'gap'.
+  pos   'only' / 'first' / 'mid' / 'last': the slot's place in its grouped card (rounded ends), '' for a slot with no card.
+A picture the phone does not have yet is left empty (`img` ''): the page draws nothing there, never a placeholder."""
+
+SLOTS = 56
+TABS = ('stats', 'plays', 'standings')
+TAB_LABELS = {'stats': 'Stats', 'plays': 'Play-By-Play', 'standings': 'Standings'}
+GREY = 'FF8E8E93'
+CELLS = 7
+GREEN, RED, ORANGE = 'FF30D158', 'FFFF453A', 'FFFF9F0A'
+
+
+def tint(color):
+    """An 'FFRRGGBB' colour for a stat bar from ESPN's 'rrggbb' team colour, lifted when it would vanish on black."""
+    c = str(color or '').strip().lstrip('#')
+    if len(c) != 6 or any(x not in '0123456789abcdefABCDEF' for x in c):
+        return 'FF8E8E93'
+    rgb = [int(c[i:i + 2], 16) for i in (0, 2, 4)]
+    light = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255
+    if light < 0.22:
+        mix = 0.5
+        rgb = [round(v + (255 - v) * mix) for v in rgb]
+    return 'FF%02X%02X%02X' % tuple(rgb)
+
+
+def grey(text):
+    return '[COLOR %s]%s[/COLOR]' % (GREY, text)
+
+
+def slot(form, **kw):
+    s = {'form': form, 'pos': '', 't1': '', 't2': '', 'r': '', 'img': '', 'ik': 'logo', 'hi': '', 'pct': '', 'glyph': '', 'ca': '', 'cb': ''}
+    s.update({'c%d' % i: '' for i in range(1, CELLS + 1)})
+    s.update(kw)
+    return s
+
+
+def cells(values):
+    """{'c1'..'c7'}: the figures right-aligned, so a short table uses the right-hand columns."""
+    values = [str(v) for v in values][-CELLS:]
+    out = {'c%d' % i: '' for i in range(1, CELLS + 1)}
+    for n, v in enumerate(values):
+        out['c%d' % (CELLS - len(values) + n + 1)] = v
+    return out
+
+
+def result_text(result):
+    color = RED if result == 'Live' else GREEN if result in ('Touchdown', 'Field Goal', 'Rushing TD', 'Passing TD') else GREY
+    return '[COLOR %s]%s[/COLOR]' % (color, result) if result else ''
+
+
+def play(**kw):
+    """A play row: 'play' (the text on up to two lines) or, with a second line (score, spot), the taller 'plays'."""
+    return slot('plays' if kw.get('t2') else 'play', **kw)
+
+
+def card(slots):
+    """The slots of one grouped card with their `pos`."""
+    slots = [s for s in slots if s]
+    for n, s in enumerate(slots):
+        s['pos'] = 'only' if len(slots) == 1 else 'first' if n == 0 else 'last' if n == len(slots) - 1 else 'mid'
+    return slots
+
+
+def pic(pictures, url):
+    return (pictures or {}).get(url or '', '')
+
+
+def name_text(name, pos=''):
+    return name + (('  ' + grey(pos)) if pos else '')
+
+
+# ---------------------------------------------------------------- stats
+def odds_card(d):
+    o = d.get('odds')
+    if not o:
+        return None
+    out = [slot('title', t1='Betting Odds'), slot('ohead', t1='Team', c5='Spread', c6='Total', c7='Moneyline')]
+    for r in o['rows']:
+        out.append(slot('odds', t1=r['team'], c5='%s[CR]%s' % (r['spread'] or '–', r['spread_odds']) if r['spread'] else '–',
+                        c6='%s[CR]%s' % (r['total'], r['total_odds']) if r['total'] else '–', c7=r['moneyline'] or '–'))
+    out.append(slot('note', t1='Odds provided by %s' % o['provider'] if o.get('provider') else 'Odds'))
+    return card(out)
+
+
+def line_card(d, pictures):
+    ls = d.get('linescore')
+    if not ls:
+        return None
+    out = [slot('head', t1='', **cells(ls['head']))]
+    for r in ls['rows']:
+        out.append(slot('row', t1=r['name'], img=pic(pictures, r['logo']), **cells(r['cells'] + [r['total']])))
+    return card(out)
+
+
+def stats_card(d, title, rows):
+    if not rows:
+        return None
+    out = [slot('title', t1=title)]
+    ca, cb = tint(d['away']['color']), tint(d['home']['color'])
+    for r in rows:
+        total = (r['a'] or 0) + (r['b'] or 0)
+        out.append(slot('stat', t1=r['label'], c1=r['a_text'], c2=r['b_text'], pct=str(int(round(100.0 * (r['a'] or 0) / total))) if total else '50', ca=ca, cb=cb))
+    return card(out)
+
+
+def basketball_cards(d, pictures):
+    cards = []
+    for t in d['players']:
+        out = [slot('title', t1=t['name'], img=pic(pictures, t['logo']))]
+        for g in t['groups']:
+            if not g['rows']:
+                continue
+            out.append(slot('head', t1=g['name'], **cells(t['head'] if g['name'] == 'Starters' else [''] * len(t['head']))))
+            for r in g['rows']:
+                out.append(slot('row', t1=name_text(r['name'], r['pos']), img=pic(pictures, r['photo']), ik='photo', **cells(r['cells'])))
+        cards.append(card(out))
+    return cards
+
+
+def football_cards(d, pictures):
+    cards = []
+    for t in d['players']:
+        out = [slot('title', t1=t['title']), slot('head', t1='Player', **cells(t['head']))]
+        for r in t['rows']:
+            out.append(slot('row', t1=name_text(r['name'], '%s · %s' % (r['pos'], r['team']) if r['pos'] else r['team']), img=pic(pictures, r['photo']), ik='photo', **cells(r['cells'])))
+        cards.append(card(out))
+    return cards
+
+
+def injury_card(d, pictures):
+    rows = d.get('injuries') or []
+    if not rows:
+        return None
+    out = [slot('title', t1='Injuries')]
+    for r in rows:
+        color = RED if r['status'].lower().startswith('out') else ORANGE
+        out.append(slot('status', t1=name_text(r['name'], '%s · %s' % (r['pos'], r['team']) if r['pos'] else r['team']), img=pic(pictures, r['photo']), ik='photo',
+                        r='[COLOR %s]%s[/COLOR]' % (color, r['status'])))
+    return card(out)
+
+
+def key_players_card(d, pictures):
+    rows = d.get('leaders') or []
+    if not rows:
+        return None
+    out = [slot('title', t1='Key Players')]
+    for r in rows:
+        out.append(slot('status', t1=name_text(r['name'], '%s · %s' % (r['pos'], r['team']) if r['pos'] else r['team']), img=pic(pictures, r['photo']), ik='photo',
+                        r='%s %s' % (grey(r['cat']), r['value'])))
+    return card(out)
+
+
+def stats_tab(d, pictures):
+    cards = [odds_card(d)]
+    if d['state'] != 'pre':
+        cards += [line_card(d, pictures), stats_card(d, 'Team Stats', d.get('team_stats'))]
+        cards += basketball_cards(d, pictures) if d['kind'] == 'basketball' else football_cards(d, pictures)
+    else:
+        cards += [stats_card(d, 'Season Stats', d.get('season_stats')), key_players_card(d, pictures)]
+    cards.append(injury_card(d, pictures))
+    return [c for c in cards if c]
+
+
+# ---------------------------------------------------------------- plays
+def plays_tab(d, pictures, when=''):
+    if d['state'] == 'pre':
+        return [card([slot('empty', t1='No plays yet', t2=('Plays appear here from the start, %s, and update every few seconds.' % when) if when else 'Plays appear here once the game starts.')])]
+    cards = []
+    if d['kind'] == 'basketball':
+        out = []
+        for p in d['plays']:
+            out.append(play(c1=p['clock'], c2=p['when'], t1=p['text'], t2=grey(p['score']) if p['score'] else ''))
+        if out:
+            cards.append(card(out))
+    else:
+        out = []
+        for dr in d['drives']:
+            out.append(slot('drive', t1=dr['name'], t2=result_text(dr['result']), c1=dr['summary'], img=pic(pictures, dr['logo']), hi='1' if dr['live'] else ''))
+            for p in dr['plays'][:3]:
+                out.append(play(c1=p['down'], c2='Q%s %s' % (p['period'], p['clock']) if p['period'] else p['clock'], t1=p['text'], t2=grey(p['spot']) if p['spot'] else ''))
+        if out:
+            cards.append(card(out))
+        sc = [slot('title', t1='Scoring Plays')]
+        for p in d['scoring']:
+            sc.append(play(c1=p['when'], c2=p['clock'], t1=p['text'], t2=grey(p['score'])))
+        if len(sc) > 1:
+            cards.append(card(sc))
+    if not cards:
+        cards.append(card([slot('empty', t1='No plays yet', t2='They appear here as the game goes on.')]))
+    return cards
+
+
+# ---------------------------------------------------------------- standings
+def standings_tab(d, pictures):
+    cards = []
+    for g in d.get('standings') or []:
+        out = [slot('title', t1=g['title']), slot('head', t1='', **cells(g['head']))]
+        for r in g['rows']:
+            out.append(slot('row', t1='%d   %s' % (r['rank'], r['name']), img=pic(pictures, r['logo']), hi='1' if r['mine'] else '', **cells(r['cells'])))
+        cards.append(card(out))
+    forms = d.get('form') or []
+    if forms:
+        out = [slot('title', t1='Recent Form')]
+        for f in forms:
+            letters = '  '.join('[COLOR %s]%s[/COLOR]' % (GREEN if x == 'W' else RED, x) for x in f['results'])
+            out.append(slot('status', t1=f['name'], img=pic(pictures, f['logo']), r=letters, hi='1'))
+            for g in f['games']:
+                color = GREEN if g['result'].startswith('W') else RED
+                out.append(slot('status', t1=grey(g['when']), r='[COLOR %s]%s[/COLOR]' % (color, g['result'])))
+        cards.append(card(out))
+    series = (d.get('info') or {}).get('series')
+    if series:
+        cards.append(card([slot('title', t1='Season Series'), slot('note', t1=series)]))
+    if not cards:
+        cards.append(card([slot('empty', t1='Standings are not available yet', t2='They appear here once ESPN has them for this game.')]))
+    return cards
+
+
+# ---------------------------------------------------------------- information
+def info_slots(d, when=''):
+    """The Game Information block that closes every tab: time, TV, weather, officials, then the location last."""
+    i = d.get('info') or {}
+    rows = [('clock', 'Time', when or ''), ('tv', 'TV', i.get('tv', '')), ('weather', 'Weather', i.get('weather', '')), ('person', 'Officials', i.get('officials', '')),
+            ('pin', 'Location', ', '.join(x for x in (i.get('venue', ''), i.get('place', '')) if x))]
+    rows = [r for r in rows if r[2]]
+    if not rows:
+        return []
+    return [slot('gap'), slot('ginfo', t1='Game Information')] + [slot('info', glyph=g, t1='%s  %s' % (grey(label + ':'), text)) for g, label, text in rows]
+
+
+def rows(detail, tab, when='', pictures=None):
+    """The slots of one tab (at most SLOTS). `when` is the game's time as the page words it ('Today at 2:00 PM'); `pictures` maps an address to the file on the phone."""
+    if not detail:
+        return [slot('empty', t1='Loading the game', t2='The details appear here in a moment.')]
+    tab = tab if tab in TABS else 'stats'
+    cards = stats_tab(detail, pictures) if tab == 'stats' else plays_tab(detail, pictures, when) if tab == 'plays' else standings_tab(detail, pictures)
+    out = []
+    for n, c in enumerate(cards):
+        if n:
+            out.append(slot('gap'))
+        out += c
+    tail = info_slots(detail, when)
+    body = out[:SLOTS - len(tail)]
+    if body and body[-1]['pos'] in ('mid', 'first'):   # cut inside a card: round its new last row
+        body[-1]['pos'] = 'last' if body[-1]['pos'] == 'mid' else 'only'
+    return body + tail   # the game's information always closes the tab; a long box score is cut instead

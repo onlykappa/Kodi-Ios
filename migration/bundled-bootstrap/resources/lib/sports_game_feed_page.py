@@ -1,0 +1,123 @@
+"""The tabs and the rows under them on the game page (owner mockups 2026-11-28; the rows are sports_game_feed.py's slots).
+
+Three plain text tabs (Stats, Play-By-Play, Standings: no pills, the shown one white and underlined), then SLOTS slots, each a group of one fixed height per form. A slot
+draws by its `feed.N.form` property; the page's script fills the properties (sports_game.py). A player's picture is a circle cut from the photo, a team's a logo, and
+a picture the phone does not have yet draws nothing. Coordinates are portrait units (1080 wide), as the rest of the game page."""
+import status_ui as u
+import sports_game_feed as feed
+
+TAB_IDS = {'stats': 9021, 'plays': 9022, 'standings': 9023}
+BAR_BASE = 52000
+SLOTS = feed.SLOTS
+HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
+           'empty': 300, 'gap': 40}
+CARDED = ('title', 'head', 'ohead', 'row', 'status', 'stat', 'odds', 'play', 'plays', 'drive', 'note', 'empty')
+ICON = {'clock': 'clock-regular.png', 'tv': 'desktop.png', 'weather': 'cloud-sun.png', 'person': 'flag.png', 'pin': 'location-dot.png'}
+PHOTO = 66
+COL = 72     # width of one figure column (seven fit right of the name)
+
+
+def tabs(p):
+    """The tab row: three equal buttons, the shown one white with an underline, the others grey."""
+    w, out = p.WIDTH // 3, ''
+    for n, (key, ident) in enumerate(TAB_IDS.items()):
+        x = n * w
+        on = 'String.IsEqual(Window().Property(tab),%s)' % key
+        out += u.text(p, x, 0, w, 112, feed.TAB_LABELS[key], 'p_foot_b', p.WHITE, 'center').replace('</control>', '<visible>%s</visible></control>' % on)
+        out += u.text(p, x, 0, w, 112, feed.TAB_LABELS[key], 'p_foot_b', p.GREY, 'center').replace('</control>', '<visible>!%s</visible></control>' % on)
+        out += p.image(x + w // 2 - 80, 106, 160, 6, p.MEDIA + 'white.png', p.WHITE, '<visible>%s</visible>' % on, border='')
+        out += u.tap(p, ident, x, 0, w, 118)
+    out += p.image(0, 116, p.WIDTH, 2, p.MEDIA + 'white.png', p.SEP)
+    return out
+
+
+def slot(p, n):
+    key = 'feed.%d.' % n
+    prop = lambda name: u.P(key + name)
+    S, W = p.SIDE, 972
+    L, R = S + 30, S + W - 30
+    out = ''
+    form_prop = lambda f: 'String.IsEqual(Window().Property(%sform),%s)' % (key, f)
+
+    def figures(h, font='p_cap', color=None, y=0, height=None):
+        b = ''
+        for i in range(1, feed.CELLS + 1):
+            x = R - (feed.CELLS - i + 1) * COL
+            b += u.text(p, x, y, COL, height or h, prop('c%d' % i), font, color or p.WHITE, 'right')
+        return b
+
+    def picture(h, x=None):
+        x = L if x is None else x
+        has_img, photo = u.has(key + 'img'), 'String.IsEqual(Window().Property(%sik),photo)' % key
+        b = p.image(x, (h - PHOTO) // 2, PHOTO, PHOTO, prop('img'), p.WHITE, '<visible>%s + %s</visible>' % (has_img, photo), ' aligny="top">scale', p.MEDIA + 'avatar_s.png', background=True)
+        b += p.image(x, (h - PHOTO) // 2, PHOTO, PHOTO, prop('img'), p.WHITE, '<visible>%s + !%s</visible>' % (has_img, photo), '>keep', background=True)
+        return b
+
+    def name(h, width_with_img, width_plain, font='p_foot_b'):
+        left = L + PHOTO + 22
+        a = u.text(p, left, 0, width_with_img, h, prop('t1'), font, p.WHITE).replace('</control>', '<visible>%s</visible></control>' % u.has(key + 'img'))
+        b = u.text(p, L, 0, width_plain, h, prop('t1'), font, p.WHITE).replace('</control>', '<visible>%s</visible></control>' % u.neg(u.has(key + 'img')))
+        return a + b
+
+    for f, h in HEIGHTS.items():
+        b = u.row_back(p, key, W, h) if f in CARDED else ''
+        if f == 'title':
+            b += u.text(p, S, 0, W, h, prop('t1'), 'p_h3', p.WHITE, 'center')
+            b += p.image(L, (h - 56) // 2, 56, 56, prop('img'), p.WHITE, '<visible>%s</visible>' % u.has(key + 'img'), '>keep', background=True)
+        elif f in ('head', 'ohead'):
+            b += u.text(p, L, 0, 360, h, prop('t1'), 'p_cap', p.GREY)
+            if f == 'head':
+                b += figures(h, 'p_cap', p.GREY)
+            else:
+                for cx, c in ((330, 'c5'), (610, 'c6'), (860, 'c7')):
+                    b += u.text(p, cx - 110, 0, 220, h, prop(c), 'p_cap', p.GREY, 'center')
+        elif f == 'row':
+            b += p.image(S, 0, W, h, p.MEDIA + 'white.png', '14FFFFFF', '<visible>%s</visible>' % u.has(key + 'hi'))
+            b += picture(h)
+            avail = R - feed.CELLS * COL
+            b += name(h, avail - (L + PHOTO + 22) - 8, avail - L - 8, 'p_foot')
+            b += figures(h, 'p_cap')
+        elif f == 'status':
+            b += picture(h)
+            b += name(h, 520, 520, 'p_foot')
+            b += u.text(p, S + 330, 0, W - 360, h, prop('r'), 'p_foot', p.WHITE, 'right')
+        elif f == 'stat':
+            b += u.text(p, L, 18, 300, 62, prop('c1'), 'p_h2', p.WHITE)
+            b += u.text(p, R - 300, 18, 300, 62, prop('c2'), 'p_h2', p.WHITE, 'right')
+            b += u.text(p, S + 200, 18, W - 400, 62, prop('t1'), 'p_foot', p.GREY, 'center')
+            b += ('<control type="progress" id="%d"><left>%d</left><top>98</top><width>%d</width><height>14</height>'
+                  '<texturebg border="7" colordiffuse="%s">%swhite.png</texturebg><lefttexture /><midtexture border="7" colordiffuse="%s">%swhite.png</midtexture>'
+                  '<righttexture /><overlaytexture /></control>') % (BAR_BASE + n, L, W - 60, prop('cb'), p.MEDIA, prop('ca'), p.MEDIA)
+        elif f == 'odds':
+            b += u.text(p, L, 0, 200, h, prop('t1'), 'p_foot_b', p.WHITE)
+            for cx, c, font in ((330, 'c5', 'p_foot'), (610, 'c6', 'p_foot'), (860, 'c7', 'p_foot_b')):
+                b += p.label(cx - 110, 0, 220, h, prop(c), font, p.WHITE, 'center', '<scroll>false</scroll>')
+        elif f in ('play', 'plays'):
+            b += u.text(p, L, 18, 200, 46, prop('c1'), 'p_foot_b', p.ACCENT)
+            b += u.text(p, L, 64, 200, 44, prop('c2'), 'p_cap', p.GREY)
+            b += p.textbox(S + 260, 16, W - 290, 92, prop('t1'), 'p_foot', p.WHITE)
+            if f == 'plays':
+                b += u.text(p, S + 260, 114, W - 290, 44, prop('t2'), 'p_cap', p.GREY)
+        elif f == 'drive':
+            b += p.image(S, 0, W, h, p.MEDIA + 'white.png', '14FFFFFF', '<visible>%s</visible>' % u.has(key + 'hi'))
+            b += picture(h)
+            b += u.text(p, L + PHOTO + 22, 14, 420, 52, prop('t1'), 'p_foot_b', p.WHITE)
+            b += u.text(p, L + PHOTO + 22, 64, 420, 44, prop('t2'), 'p_cap', p.GREY)
+            b += u.text(p, S + 400, 0, W - 430, h, prop('c1'), 'p_cap', p.GREY, 'right')
+        elif f == 'note':
+            b += u.text(p, L, 0, W - 60, h, prop('t1'), 'p_cap', p.GREY)
+        elif f == 'ginfo':
+            b += u.text(p, S, 20, W, 84, prop('t1'), 'p_h3', p.WHITE, 'center')
+        elif f == 'info':
+            for glyph, icon in ICON.items():
+                b += p.icon(S + 6, (h - 44) // 2, 44, icon, p.WHITE, '<visible>String.IsEqual(Window().Property(%sglyph),%s)</visible>' % (key, glyph))
+            b += p.label(S + 80, 0, W - 90, h, prop('t1'), 'p_foot', p.WHITE, 'left', '<wrapmultiline>true</wrapmultiline><scroll>false</scroll>')
+        elif f == 'empty':
+            b += u.text(p, S, 70, W, 70, prop('t1'), 'p_h3', p.WHITE, 'center')
+            b += p.textbox(S + 80, 150, W - 160, 130, prop('t2'), 'p_foot', p.GREY).replace('<autoscroll>', '<align>center</align><autoscroll>')
+        out += u.group(p, h, b, form_prop(f))
+    return out
+
+
+def feed_slots(p):
+    return ''.join(slot(p, n) for n in range(SLOTS))

@@ -201,10 +201,8 @@ class Structure(unittest.TestCase):
         ids=[c.get('id') for c in root.iter('control') if c.get('id')]
         self.assertEqual(len(ids),len(set(ids)))
         self.assertNotIn('!(',xml);self.assertNotIn('…',xml)
-        self.assertIn('None yet',xml)
         self.assertIn('Check now',xml)
         self.assertIn('Window().Property(away.tint)',xml)
-        self.assertIn('Window().Property(info.title)',xml)
         self.assertIn('Searching for sources',xml)
         self.assertIn('Window().Property(away.crest)',xml)
         self.assertIn('Window().Property(home.crest)',xml)

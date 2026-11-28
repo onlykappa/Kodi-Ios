@@ -1,6 +1,7 @@
 """The game page (owner mockup page 6, 2026-11-19): the two teams on their colours, the time, Remind me / Play, Sources, Game info."""
 import status_ui as u
 import sports_hero as hero
+import sports_game_feed_page as feed_page
 
 WINDOW = 'IOSSportsGame.xml'
 BACK, REFRESH, LIST, RETRY = 9001, 9002, 9300, 9003
@@ -70,27 +71,20 @@ def page(p):
     content += u.group(p, 134, p.textbox(92, 0, 896, 120, u.P('remind.note'), 'p_sub', p.GREY).replace('<autoscroll>', '<align>center</align><autoscroll>'),
                        'String.IsEqual(Window().Property(state),empty) + !String.IsEmpty(Window().Property(remind.note))')
     heading = u.text(p, p.SIDE, 43, 700, 70, 'Sources', 'p_h2')
-    content += u.group(p, 134, heading, u.has('hero.lines')) + _sources(p)
-    # None yet: when it was last looked at, and a link to look again now (mockup page 6).
-    none = u.card(p, p.SIDE, 0, 972, 190)
-    none += u.text(p, 92, 28, 600, 70, 'None yet', 'p_h3')
-    none += u.text(p, 92, 98, 600, 56, u.P('checked'), 'p_sub', p.GREY)
-    none += u.link(p, SEARCH_RETRY, 650, 36, 338, 118, 'Check now')
-    content += u.group(p, 190, none, 'String.IsEqual(Window().Property(state),empty)')
+    content += u.group(p, 134, heading, 'String.IsEqual(Window().Property(state),ready)') + _sources(p)
+    # No source yet: the note above says what Remind me does; "Check now" looks again (the big "None yet" card went with the redesign).
+    content += u.group(p, 118, u.link(p, SEARCH_RETRY, 290, 0, 500, 118, 'Check now', 'center'), 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))')
     searching = u.card(p, p.SIDE, 0, 972, 180) + u.text(p, 97, 48, 886, 80, 'Searching for sources', 'p_h3', align='center')
     content += u.group(p, 180, searching, 'String.IsEqual(Window().Property(state),searching)')
     error = p.textbox(108, 118, 864, 160, u.P('error.title'), 'p_h2').replace('<autoscroll>', '<align>center</align><autoscroll>')
     error += p.pill_button(RETRY, 270, 320, 540, 134, 'Try again', [('', 'noop')], 'primary', extra='<visible>String.IsEqual(Window().Property(state),error)</visible>')
     content += u.group(p, 520, error, u.has('error.title'))
     content += u.group(p, 160, p.textbox(92, 21, 896, 120, u.P('play.error'), 'p_sub', p.GREY), u.has('play.error'))
-    # Game info: one card that opens the facts page (kickoff, venue, recent form, standings).
-    content += u.group(p, 134, u.text(p, p.SIDE, 43, 700, 70, 'Game info', 'p_h2'), u.has('hero.lines') + ' + !String.IsEqual(Window().Property(state),error)')
-    info = u.card(p, p.SIDE, 0, 972, 190)
-    info += u.text(p, 92, 28, 760, 70, u.P('info.title'), 'p_h3') + u.text(p, 92, 98, 760, 56, u.P('info.sub'), 'p_sub', p.GREY)
-    info += u.glyph(p, 940, 79, 32, 'chevron-right.png', p.GREY)
-    info += u.tap(p, INFO_OPEN, p.SIDE, 0, 972, 190)
-    content += u.group(p, 230, info, u.has('hero.lines') + ' + !String.IsEqual(Window().Property(state),error)')
-    content += u.group(p, 260, '')
+    # ISSUE-510 (owner mockups 2026-11-28): the game's details are part of the page, under three plain text tabs (Stats, Play-By-Play, Standings), ending with its
+    # information, the venue last: no "Game info" card, no second page.
+    content += u.group(p, 130, feed_page.tabs(p), 'true')
+    content += feed_page.feed_slots(p)
+    content += u.group(p, 220, '')
     body = p.backdrop()
     body += ('<control type="grouplist" id="%d"><top>0</top><width>1080</width><bottom>0</bottom>'
              '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
