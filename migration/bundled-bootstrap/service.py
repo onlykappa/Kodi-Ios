@@ -493,6 +493,22 @@ def run():
    except Exception as error:xbmc.log('Kodi iOS loop: check failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
    if monitor.waitForAbort(900):return
  threading.Thread(target=loop_quiet_loop,daemon=True).start()
+ # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
+ def loop_notice_loop():
+  import loop_notice
+  def folder():
+   if not xbmc.getCondVisibility('System.HasAddon(%s)'%loop_notice.ADDON):return ''
+   return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
+  loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+ threading.Thread(target=loop_notice_loop,daemon=True).start()
+ # The Crew's version window as a portrait sheet (owner-approved board, crew_notice.py): only the exact pinned files, checked every 20 s.
+ def crew_notice_loop():
+  import crew_notice
+  def folder():
+   if not xbmc.getCondVisibility('System.HasAddon(%s)'%crew_notice.ADDON):return ''
+   return xbmcvfs.translatePath(xbmcaddon.Addon(crew_notice.ADDON).getAddonInfo('path'))
+  crew_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+ threading.Thread(target=crew_notice_loop,daemon=True).start()
  # Crew's client lacks the parseDOM name its own downloaded streamers call (build 616 log: "Streamer [generic] failed"): added once at start, for Movies and TV too.
  def crew_alias():
   try:
@@ -606,6 +622,10 @@ def run():
  import background_box
  threading.Thread(target=background_box.watch,args=(lambda:background_box.read_box(xbmc,xbmcgui),
   lambda text:notices.add(profile,'problem','Elementum Burst',text),monitor.waitForAbort),daemon=True).start()
+ # Add-on install progress for the add-on page (install_progress.py): Kodi's background box copied into Window(Home) properties.
+ import install_progress
+ threading.Thread(target=install_progress.watch,args=(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty,
+  monitor.waitForAbort),daemon=True).start()
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():
@@ -791,7 +811,7 @@ def drive_uploads(monitor,home,profile):
    return debrid_drive.slow_cellular(cell_state,cache_tune.link_kind(),rate,time.time())
   except Exception:return False
  def debrid_loop():
-  import alldebrid,debrid_drive,prepare_downloads,transfer_control
+  import alldebrid,debrid_account,debrid_drive,prepare_downloads,transfer_control
   delay=10
   def remember_shows(jobs):
    try:
@@ -828,7 +848,8 @@ def drive_uploads(monitor,home,profile):
      xbmc.log('Kodi iOS transfers: AirPlay is over, resumed %s'%', '.join(lifted),xbmc.LOGINFO)
      notices.note('info','Uploads running again','AirPlay is over, so downloads and uploads to Google Drive continue.')
    except Exception as error:xbmc.log('Kodi iOS transfers: AirPlay pause check failed: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
-   try:token=xbmcaddon.Addon('plugin.video.umbrella').getSetting('alldebridtoken')
+   try:
+    import debrid_token;token=debrid_token.get()
    except Exception:token=''
    # A version played from the source page keeps downloading onto the phone after playback (Elementum's keep
    # downloading): once nothing plays, AllDebrid takes it to Drive and Elementum drops it (owner, build 160).
@@ -886,7 +907,7 @@ def drive_uploads(monitor,home,profile):
      return debrid_ready.copy(q,profile,with_link,name,size,parent,going,progress,key,
                               log=lambda text:xbmc.log('Kodi iOS AllDebrid: '+diagnostics.redact(text),xbmc.LOGINFO),hold=slowdown.holding,
                               quality=quality)
-    delay=debrid_drive.step(profile,alldebrid.AllDebrid(token),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
+    delay=debrid_drive.step(profile,alldebrid.AllDebrid(token,observe=debrid_account.observer()),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
                             keep_going=lambda:not monitor.abortRequested() and not transfer_control.paused(profile,'up') and not wifi_only_hold() and not slow_cell_hold(),on_done=done,
                             cancelled=lambda:transfer_control.cancelled_copies(profile),
                             forget=lambda h:transfer_control.clear_cancelled(profile,h),

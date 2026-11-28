@@ -24,7 +24,7 @@ def rpc(xbmc,method,params):
 
 def outdated(xbmc,xbmcvfs=None):
  """[{'id','name','icon','version'}] of the outdated add-ons, or None when Kodi's list cannot be read. The ids come from Kodi's own listing through xbmcvfs.listdir
- (JSON-RPC Files.GetDirectory refuses addons://outdated/, ISSUE-496); the names, icons and installed versions from Addons.GetAddons."""
+ (JSON-RPC Files.GetDirectory refuses addons://outdated/, ISSUE-506); the names, icons and installed versions from Addons.GetAddons."""
  try:
   if xbmcvfs is None:import xbmcvfs
   dirs,files=xbmcvfs.listdir(addon_outdated.LISTING)

@@ -25,7 +25,7 @@ def updates(files):
 
 def ids_from_listing(entries):
     """Add-on ids from the names Kodi's own listing gives back (xbmcvfs.listdir of addons://outdated/: bare ids, or whole paths), in Kodi's order, without the
-    "Update all" / "Allow updates" entries. ISSUE-496 (owner screenshot IMG_0740, build 792): the page asked JSON-RPC Files.GetDirectory, which Kodi 21.3 refuses for
+    "Update all" / "Allow updates" entries. ISSUE-506 (owner screenshot IMG_0740, build 792): the page asked JSON-RPC Files.GetDirectory, which Kodi 21.3 refuses for
     addons://outdated/ (CFileUtils::RemoteAccessAllowed lists only a few paths, among the add-on ones only addons://sources), so the list was never readable."""
     out = []
     for entry in entries or []:
