@@ -31,6 +31,35 @@ class Detail(unittest.TestCase):
         urls = ed.pictures(D); self.assertEqual(len(urls), len(set(urls))); self.assertTrue(urls)
 
 
+class OpenF1(unittest.TestCase):
+    def detail(self):
+        d = ed.build(BOARD, TABLE, BOARD['events'][0]['id'])
+        files = {'sessions?': 'openf1_sessions.json', 'drivers?': 'openf1_drivers.json', 'session_result': 'openf1_result.json', 'stints': 'openf1_stints.json', 'weather': 'openf1_weather.json'}
+        ed.enrich(d, lambda url: load(next(f for k, f in files.items() if k in url)))
+        return d
+
+    def test_team_tyre_time_and_conditions_are_added_to_the_latest_session(self):
+        d = self.detail(); q = d['sessions'][-2]
+        self.assertEqual([(r['team'], r['tyre'], r['time']) for r in q['order'][:2]], [('Mercedes', 'S', '1:21.695'), ('Mercedes', 'S', '1:21.823')])
+        self.assertEqual(d['weather']['Air Temp'], '71.8\u00b0F'); self.assertEqual(d['weather']['Pressure'], '1,017.8 mbar'); self.assertEqual(d['weather']['Direction'], '328\u00b0 NW')
+        self.assertNotIn('team', d['sessions'][0]['order'][0])                      # an earlier session keeps the plain order
+
+    def test_formats(self):
+        self.assertEqual((ed.lap_text(82.557), ed.lap_text(59.9), ed.lap_text(None)), ('1:22.557', '59.900', ''))
+        self.assertEqual(ed.result_time({'duration': 5400.5, 'gap_to_leader': 0}, True), '1:30:00.500'); self.assertEqual(ed.result_time({'gap_to_leader': 1.5}, True), '+1.500')
+        self.assertEqual(ed.result_time({'gap_to_leader': '+1 LAP'}, True), '+1 LAP'); self.assertEqual(ed.result_time({'dnf': True}, True), 'DNF')
+
+    def test_openf1_not_answering_leaves_the_espn_data(self):
+        d = ed.build(BOARD, TABLE, BOARD['events'][0]['id'])
+        def boom(url): raise OSError('x')
+        ed.enrich(d, boom); self.assertIsNone(d['weather']); self.assertNotIn('team', d['sessions'][-2]['order'][0])
+
+    def test_rows_show_driver_forms_and_the_conditions_card(self):
+        rows = feed.rows(self.detail(), 'stats', 'Today'); drivers = [r for r in rows if r['form'] == 'driver']
+        self.assertEqual((len(drivers), drivers[0]['t2'], drivers[0]['c3']), (22, 'Mercedes', '1:21.695')); self.assertIn('Track Conditions', [r['t1'] for r in rows])
+        cond = [r for r in rows if r['form'] == 'cond']; self.assertEqual((cond[0]['c1'], cond[0]['c4'], cond[1]['c3']), ('Air Temp', '71.8\u00b0F', 'Direction'))
+
+
 class Rows(unittest.TestCase):
     def test_results_show_the_latest_session_in_full_and_the_information_closes_the_tab(self):
         rows = feed.rows(D, 'stats', 'Today at 10:00 AM'); titles = [r['t1'] for r in rows if r['form'] == 'title']

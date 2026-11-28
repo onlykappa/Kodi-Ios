@@ -11,7 +11,102 @@ HEADSHOT = 'https://a.espncdn.com/combiner/i?img=/i/headshots/rpm/players/full/%
 PATHS = ('racing/f1',)
 SESSION_NAMES = {'FP1': 'Practice 1', 'FP2': 'Practice 2', 'FP3': 'Practice 3', 'Qual': 'Qualifying', 'Race': 'Race', 'SQ': 'Sprint Qualifying', 'Sprint': 'Sprint'}
 MAX_ORDER, MAX_STANDING = 22, 10
+OPENF1 = 'https://api.openf1.org/v1/'
+TYRE = {'SOFT': 'S', 'MEDIUM': 'M', 'HARD': 'H', 'INTERMEDIATE': 'I', 'WET': 'W'}
 _cache = {}
+
+
+def _last_name(text):
+    import unicodedata
+    plain = unicodedata.normalize('NFKD', str(text or '')).encode('ascii', 'ignore').decode().lower()
+    return plain.replace('.', ' ').split()[-1] if plain.split() else ''
+
+
+def lap_text(seconds):
+    """82.557 -> '1:22.557'; a figure that is not a number gives ''."""
+    try:
+        s = float(seconds)
+    except (TypeError, ValueError):
+        return ''
+    m, rest = divmod(s, 60)
+    return '%d:%06.3f' % (m, rest) if m else '%.3f' % rest
+
+
+def result_time(row, race):
+    """The time column of one OpenF1 session_result row: the best lap of a practice or qualifying, the winner's time or the gap in a race."""
+    if row.get('dns'):
+        return 'DNS'
+    if row.get('dsq'):
+        return 'DSQ'
+    if row.get('dnf'):
+        return 'DNF'
+    dur, gap = row.get('duration'), row.get('gap_to_leader')
+    if isinstance(dur, list):   # qualifying: Q1, Q2, Q3: the last one set
+        dur = next((x for x in reversed(dur) if x), None)
+    if isinstance(gap, list):
+        gap = next((x for x in reversed(gap) if x is not None), None)
+    if race:
+        if isinstance(gap, str):
+            return gap
+        if gap:
+            return '+%.3f' % gap
+        total = float(dur or 0)
+        return '%d:%02d:%06.3f' % (total // 3600, total % 3600 // 60, total % 60) if total else ''
+    return lap_text(dur)
+
+
+def compass(degrees):
+    return ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')[int((float(degrees) + 22.5) % 360 // 45)]
+
+
+def weather(row):
+    """Track conditions in the phone's US units (the owner's reference), or None."""
+    try:
+        f = lambda c: '%.1f\u00b0F' % (float(c) * 9 / 5 + 32)
+        return {'Air Temp': f(row['air_temperature']), 'Humidity': '%d%%' % round(float(row['humidity'])), 'Pressure': '{:,.1f} mbar'.format(float(row['pressure'])),
+                'Track Temp': f(row['track_temperature']), 'Speed': '%d mph' % round(float(row['wind_speed']) * 2.23694),
+                'Direction': '%d\u00b0 %s' % (round(float(row['wind_direction'])), compass(row['wind_direction'])), 'rain': bool(row.get('rainfall'))}
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def enrich(detail, get):
+    """Add team, tyre and time to each driver's row of the sessions that have run, and the track conditions, from OpenF1 (api.openf1.org). The ESPN data stays as it
+    is when OpenF1 does not answer, so nothing here may raise."""
+    try:
+        starts = [s['start'] for s in detail['sessions'] if s['start']]
+        if not starts:
+            return detail
+        from datetime import datetime, timezone
+        iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%dT%H:%M')
+        found = get('%ssessions?date_start%%3E=%s&date_start%%3C=%s' % (OPENF1, iso(min(starts) - 3600), iso(max(starts) + 3600))) or []
+        keys = {}
+        for f in found:
+            t = _epoch(str(f.get('date_start', ''))[:16] + 'Z')
+            if t:
+                keys[t] = f
+        ran = [s for s in detail['sessions'] if s['order']]
+        for n, s in enumerate(reversed(ran[-1:] if ran else [])):
+            match = min(keys, key=lambda t: abs(t - s['start'])) if keys else None
+            if match is None or abs(match - s['start']) > 900:
+                continue
+            key, race = keys[match]['session_key'], keys[match].get('session_type') == 'Race'
+            drivers = {_last_name(d.get('last_name')): d for d in get('%sdrivers?session_key=%s' % (OPENF1, key)) or []}
+            number = {d['driver_number']: _last_name(d.get('last_name')) for d in drivers.values()}
+            results = {number.get(r['driver_number'], ''): r for r in get('%ssession_result?session_key=%s' % (OPENF1, key)) or []}
+            stints = {}
+            for st in get('%sstints?session_key=%s' % (OPENF1, key)) or []:
+                stints[number.get(st['driver_number'], '')] = TYRE.get(str(st.get('compound')).upper(), '')
+            for r in s['order']:
+                last = _last_name(r['name'])
+                r['team'] = _text((drivers.get(last) or {}).get('team_name'))
+                r['tyre'] = stints.get(last, '')
+                r['time'] = result_time(results[last], race) if last in results else ''
+            rows = get('%sweather?session_key=%s' % (OPENF1, key)) or []
+            detail['weather'] = weather(rows[-1]) if rows else None
+    except Exception:
+        pass
+    return detail
 
 
 def _text(v):
@@ -79,7 +174,7 @@ def build(scoreboard, standings, event_id):
         elif 'Constructor' in _text(g.get('name')):
             teams = _standing(g, 'team')
     return {'kind': 'racing', 'state': state, 'name': _text(event.get('name')), 'sessions': ss, 'drivers': drivers, 'teams': teams,
-            'info': {'tv': tv, 'venue': _text(circuit.get('fullName')), 'place': ', '.join(x for x in (addr.get('city'), addr.get('country')) if x)}}
+            'weather': None, 'info': {'tv': tv, 'venue': _text(circuit.get('fullName')), 'place': ', '.join(x for x in (addr.get('city'), addr.get('country')) if x)}}
 
 
 def pictures(detail):
@@ -103,6 +198,8 @@ def fetch(path, event_id, get=None, now=None, live=False):
             import sports_espn
             get = sports_espn.fetch_json
         detail = build(get(SCOREBOARD % path), get(STANDINGS % path), event_id)
+        if detail is not None:
+            enrich(detail, get)
     except Exception:
         return None
     if detail is not None:

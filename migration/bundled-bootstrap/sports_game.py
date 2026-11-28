@@ -320,6 +320,9 @@ def run(game, provider=None, clock=time.time, search=False):
                         import json
                         board = json.load(open(sample,encoding='utf-8'))
                         detail = ed.build(board,json.load(open(sample.replace('scoreboard','standings'),encoding='utf-8')),board['events'][0]['id'])
+                        folder = os.path.dirname(sample)
+                        files = {'sessions?':'openf1_sessions.json','drivers?':'openf1_drivers.json','session_result':'openf1_result.json','stints':'openf1_stints.json','weather':'openf1_weather.json'}
+                        ed.enrich(detail,lambda url:json.load(open(os.path.join(folder,next(f for k,f in files.items() if k in url)),encoding='utf-8')))   # OpenF1 stand-ins for the rig
                     elif sample:
                         import json
                         with open(sample,encoding='utf-8') as handle:

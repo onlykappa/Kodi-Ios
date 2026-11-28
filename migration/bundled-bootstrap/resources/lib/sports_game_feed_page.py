@@ -9,9 +9,9 @@ import sports_game_feed as feed
 TAB_IDS = {'stats': 9021, 'plays': 9022, 'standings': 9023}
 BAR_BASE = 52000
 SLOTS = feed.SLOTS
-HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'sched': 126, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
+HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'sched': 126, 'driver': 126, 'cond': 140, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
            'empty': 300, 'gap': 40}
-CARDED = ('title', 'head', 'ohead', 'row', 'status', 'sched', 'stat', 'odds', 'play', 'plays', 'drive', 'note', 'empty')
+CARDED = ('title', 'head', 'ohead', 'row', 'status', 'sched', 'driver', 'cond', 'stat', 'odds', 'play', 'plays', 'drive', 'note', 'empty')
 ICON = {'clock': 'clock-regular.png', 'tv': 'desktop.png', 'weather': 'cloud-sun.png', 'person': 'flag.png', 'pin': 'location-dot.png'}
 PHOTO = 66
 COL = 72     # width of one figure column (seven fit right of the name)
@@ -86,6 +86,21 @@ def slot(p, n):
             b += u.text(p, L, 70, 420, 44, prop('t2'), 'p_cap', p.GREY)
             b += u.text(p, R - 420, 20, 420, 50, prop('r'), 'p_foot_b', p.WHITE, 'right')
             b += u.text(p, R - 420, 70, 420, 44, prop('c1'), 'p_cap', p.GREY, 'right')
+        elif f == 'driver':
+            b += u.text(p, L, 0, 56, h, prop('c1'), 'p_foot', p.GREY)
+            b += p.image(L + 60, (h - PHOTO) // 2, PHOTO, PHOTO, prop('img'), p.WHITE, '<visible>%s</visible>' % u.has(key + 'img'), ' aligny="top">scale', p.MEDIA + 'avatar_s.png', background=True)
+            left = L + 60 + PHOTO + 22
+            nm = lambda x: u.text(p, x, 14, 400, 50, prop('t1'), 'p_foot_b', p.WHITE)
+            b += nm(left).replace('</control>', '<visible>%s</visible></control>' % u.has(key + 'img'))
+            b += nm(L + 60).replace('</control>', '<visible>%s</visible></control>' % u.neg(u.has(key + 'img')))
+            b += u.text(p, left, 64, 400, 44, prop('t2'), 'p_cap', p.GREY).replace('</control>', '<visible>%s</visible></control>' % u.has(key + 'img'))
+            b += u.text(p, L + 60, 64, 400, 44, prop('t2'), 'p_cap', p.GREY).replace('</control>', '<visible>%s</visible></control>' % u.neg(u.has(key + 'img')))
+            b += u.text(p, R - 270, 0, 70, h, prop('c2'), 'p_foot_b', p.WHITE, 'center')
+            b += u.text(p, R - 190, 0, 190, h, prop('c3'), 'p_foot', p.WHITE, 'right')
+        elif f == 'cond':
+            for i, cx in enumerate((L + 110, (L + R) // 2, R - 110)):
+                b += u.text(p, cx - 150, 14, 300, 50, prop('c%d' % (i + 1)), 'p_cap', p.GREY, 'center')
+                b += u.text(p, cx - 150, 66, 300, 54, prop('c%d' % (i + 4)), 'p_foot', p.WHITE, 'center')
         elif f == 'stat':
             b += u.text(p, L, 18, 300, 62, prop('c1'), 'p_h2', p.WHITE)
             b += u.text(p, R - 300, 18, 300, 62, prop('c2'), 'p_h2', p.WHITE, 'right')

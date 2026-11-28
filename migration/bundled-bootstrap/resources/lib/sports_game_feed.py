@@ -241,6 +241,13 @@ def info_slots(d, when=''):
 
 
 # ---------------------------------------------------------------- a race weekend
+TYRES = {'S': 'FFFF453A', 'M': 'FFFFD60A', 'H': 'FFFFFFFF', 'I': 'FF30D158', 'W': 'FF0A84FF'}
+
+
+def tyre_text(letter):
+    return '[COLOR %s]%s[/COLOR]' % (TYRES.get(letter, GREY), letter) if letter else ''
+
+
 def results_tab(d, pictures):
     """Each session's finishing order, the latest session in full (22 drivers), earlier ones as their top five."""
     done = [s for s in d['sessions'] if s['order']]
@@ -248,10 +255,22 @@ def results_tab(d, pictures):
     for n, s in enumerate(reversed(done)):
         shown = s['order'] if n == 0 else s['order'][:5]
         live = s['state'] == 'in'
-        out = [slot('title', t1=s['name'] + ('  ' + '[COLOR %s]Live[/COLOR]' % RED if live else '')), slot('head', t1='Driver', **cells(['Pos']))]
+        out = [slot('title', t1=s['name'] + ('  ' + '[COLOR %s]Live[/COLOR]' % RED if live else ''))]
+        full = any(r.get('time') for r in shown)   # OpenF1 answered: team, tyre and time as the reference
+        out.append(slot('head', t1='Driver', **cells(['Tyre', 'Time'] if full else ['Pos'])))
         for i, r in enumerate(shown, 1):
-            out.append(slot('row', t1=r['name'], img=pic(pictures, r['photo']), ik='photo', **cells([str(i)])))
+            if full:
+                out.append(slot('driver', t1=r['name'], t2=r.get('team', ''), img=pic(pictures, r['photo']), ik='photo', c1=str(i), c2=tyre_text(r.get('tyre')), c3=r.get('time', '')))
+            else:
+                out.append(slot('row', t1=r['name'], img=pic(pictures, r['photo']), ik='photo', **cells([str(i)])))
         cards.append(card(out))
+    w = d.get('weather')
+    if w and cards:   # right under the latest session, ahead of the earlier ones (a long list is cut at the end)
+        names = ('Air Temp', 'Humidity', 'Pressure', 'Track Temp', 'Speed', 'Direction')
+        out = [slot('title', t1='Track Conditions')]
+        for a in (0, 3):
+            out.append(slot('cond', c1=names[a], c2=names[a + 1], c3=names[a + 2], c4=w[names[a]], c5=w[names[a + 1]], c6=w[names[a + 2]]))
+        cards.insert(1, card(out))
     if not cards:
         cards.append(card([slot('empty', t1='No results yet', t2='The order appears here once a session has run.')]))
     return cards
