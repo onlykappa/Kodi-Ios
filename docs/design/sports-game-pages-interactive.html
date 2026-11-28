@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sports game pages: interactive</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Interactive: scroll inside the phone, tap the tabs, switch the game above. Owner (IMG_0774 to IMG_0776, 2026-11-28): Game info is part of the page, scrolling, not a button; the venue is at the very bottom; recent form and standings are redone; live games show play by play, stats and standings; football and basketball first. Logos and player pictures are fetched from ESPN at runtime in the app and never committed: this file draws team-coloured stand-ins, the picture sent to the owner has the real logos. Every name, number and time is made up. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.14);--blue:#0a84ff;--bt:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:24px 16px 48px}
+.top{max-width:1100px;margin:0 auto 18px}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:28px;font-weight:800;margin-bottom:6px}.top p{color:#b4b4ba;font-size:14px;line-height:1.5;max-width:860px}
+.pick{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}.pick button{background:#1c1c1e;color:#fff;border:1px solid #2c2c2e;border-radius:18px;padding:9px 15px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}.pick button.on{background:#fff;color:#000}
+.stage{max-width:1100px;margin:0 auto;display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.pframe{width:390px;height:844px;border-radius:52px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f;flex:none}
+.screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:#000}
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:40px}.scroll::-webkit-scrollbar{display:none}
+.notes{flex:1;min-width:280px;max-width:520px;color:var(--grey);font-size:13.5px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:0 0 8px}.notes ul{padding-left:18px;margin:0 0 14px}.notes li{margin-bottom:5px}.notes b{color:#fff}
+/* page */
+.glow{position:absolute;left:0;right:0;top:0;height:420px;pointer-events:none}
+.bar{position:sticky;top:0;z-index:6;height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#000 60%,rgba(0,0,0,0))}
+.bar .back{color:var(--bt);font-size:30px;line-height:1;width:36px;padding-top:4px}.bar .mini{opacity:0;transition:opacity .15s;display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px}
+.bar .mini img,.bar .mini i{width:24px;height:24px;border-radius:12px;display:block}.bar.s .mini{opacity:1}.bar .sp{width:36px}
+.hero{position:relative;padding:0 14px 6px;text-align:center}
+.lg{color:var(--grey);font-size:12px;font-weight:800;letter-spacing:.08em;margin-top:4px}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:16px;gap:4px}
+.team b{display:block;font-size:16px;font-weight:700;margin-top:8px}.team span{color:var(--grey);font-size:13px}
+.crest{width:74px;height:74px;margin:0 auto;display:grid;place-items:center}.crest img,.crest i{width:74px;height:74px;border-radius:37px;display:block;object-fit:contain}.crest img{border-radius:0}
+.mid b{display:block;font-size:34px;font-weight:800;letter-spacing:.01em;line-height:1.05}.mid span{display:block;color:var(--grey);font-size:12.5px;margin-top:4px}.mid .lv{color:var(--red);font-weight:800;font-size:12px;letter-spacing:.05em}
+.mid.t b{font-size:26px}
+.act{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0 4px}
+.cta{height:48px;min-width:200px;padding:0 24px;border-radius:24px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;background:#fff;color:#000}.cta svg{width:17px;height:17px;fill:currentColor}
+.note{color:var(--grey);font-size:12.5px;text-align:center;max-width:280px;line-height:1.4}.note b{color:#fff;font-weight:600}
+.tabs{position:sticky;top:52px;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 14px 10px;background:linear-gradient(#000 78%,rgba(0,0,0,0))}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border:0;background:rgba(120,120,128,.24);color:#fff;border-radius:18px;padding:8px 15px;font:600 13.5px Inter,system-ui,sans-serif;cursor:pointer}.tabs button.on{background:#fff;color:#000}
+.body{padding:2px 14px 0}
+h4{font-size:17px;font-weight:800;margin:20px 4px 8px;display:flex;justify-content:space-between;align-items:baseline}h4 small{color:var(--grey);font-size:12px;font-weight:600}
+.card{background:var(--s1);border-radius:16px;overflow:hidden}
+.row{position:relative;display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:46px}.row+.row::before,.pl+.pl::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-size:14px;font-weight:600}.row .t span{color:var(--grey);font-size:12px}.row .v{color:var(--grey);font-size:13.5px;text-align:right}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:11px 14px;position:relative;font-size:14px}.kv+.kv::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}.kv b{font-weight:600}.kv span{color:var(--grey);text-align:right}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--grey);font-weight:600;font-size:11.5px;text-align:right;padding:8px 6px}td{padding:9px 6px;text-align:right;border-top:1px solid var(--sep);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:14px}th:last-child,td:last-child{padding-right:14px}td.n{font-weight:600}td .p{color:var(--grey);font-weight:500;font-size:11.5px;margin-left:4px}
+tr.hi td{background:rgba(255,255,255,.07);font-weight:700}tr.cut td{border-top:2px dashed rgba(235,235,245,.28)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:8px;vertical-align:0}
+.cmp{padding:6px 14px 12px}.cmp .h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--grey);margin-top:12px}.cmp .h b{color:#fff;font-size:14px;font-weight:700}
+.cmp .bars{display:flex;gap:4px;height:6px;margin-top:6px}.cmp .bars div{height:6px;border-radius:3px;background:var(--s2);flex:1;position:relative;overflow:hidden}.cmp .bars i{position:absolute;top:0;bottom:0;border-radius:3px}.cmp .bars .l i{right:0}.cmp .bars .r i{left:0}
+.chips{display:flex;gap:5px}.chips i{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;color:#000}.chips .w{background:var(--green)}.chips .l{background:var(--red);color:#fff}
+.form{padding:12px 14px;position:relative}.form+.form::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}.form .a{display:flex;align-items:center;justify-content:space-between}.form .a b{font-size:14px;font-weight:700;display:flex;align-items:center;gap:9px}
+.form ul{list-style:none;margin-top:8px}.form li{display:flex;justify-content:space-between;color:var(--grey);font-size:12.5px;padding:3px 0}.form li em{font-style:normal;color:#fff;font-weight:600}
+.lead{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lead .c{background:var(--s1);border-radius:16px;padding:12px}.lead .c small{color:var(--grey);font-size:11px;font-weight:700;letter-spacing:.05em}.lead .c .p{display:flex;gap:9px;align-items:center;margin-top:8px}.lead .c b{display:block;font-size:13.5px;font-weight:700}.lead .c span{color:var(--grey);font-size:12px}
+.av{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;flex:none}
+.odds{padding:12px 14px}.odds .pb{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0 6px;gap:2px}.odds .pb div{height:8px}.odds .lab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--grey)}.odds .lab b{color:#fff}
+.drive{padding:12px 14px;position:relative}.drive+.drive::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}.drive .h{display:flex;justify-content:space-between;align-items:center}.drive .h b{display:flex;align-items:center;gap:8px;font-size:14px}.drive .h b img,.drive .h b i{width:20px;height:20px;border-radius:10px;display:block}.drive .h span{color:var(--grey);font-size:12px;white-space:nowrap}.drive .h b{flex-wrap:nowrap;white-space:nowrap}
+.res{white-space:nowrap;display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:6px;margin-left:8px}.res.td{background:rgba(48,209,88,.2);color:var(--green)}.res.fg{background:rgba(10,132,255,.22);color:var(--bt)}.res.no{background:var(--s2);color:var(--grey)}.res.cur{background:rgba(255,69,58,.2);color:var(--red)}
+.pl{position:relative;display:grid;grid-template-columns:62px 1fr;gap:10px;padding:10px 0 9px}.pl+.pl::before{left:0}.pl .d{color:var(--bt);font-size:12px;font-weight:700;line-height:1.3}.pl .d small{display:block;color:var(--grey);font-weight:500}.pl .x{font-size:13.5px;line-height:1.35}.pl .x small{display:block;color:var(--grey);font-size:12px;margin-top:2px}
+.tl{padding:6px 14px}.tl .pl{grid-template-columns:54px 1fr}.sc{font-variant-numeric:tabular-nums;font-weight:800}
+.foot{margin:22px 4px 0}.foot h4{margin:0 0 8px}.foot .i{display:flex;gap:10px;padding:7px 0;font-size:13.5px;color:var(--grey)}.foot .i b{color:#fff;font-weight:600;display:inline-block;min-width:76px}.foot .i svg{width:17px;height:17px;fill:none;stroke:var(--grey);stroke-width:1.8;flex:none;margin-top:1px}
+.hint{color:var(--dim);font-size:11.5px;text-align:center;margin:14px 0 4px}
+</style></head><body>
+<div class="top"><span class="mk">MOCKUP, not Kodi</span><h1>Sports game pages: scroll and tap</h1>
+<p>Interactive: scroll inside the phone, tap the tabs, and switch the game here. Game info is part of the page now (no button, no separate page) and the venue closes every page. Live games get Play-by-Play and Stats; every game gets Standings, form, odds and injuries.</p>
+<div class="pick" id="pick"></div></div>
+<div class="stage"><div class="pframe"><div class="screen"><div class="scroll" id="scroll"></div></div></div>
+<div class="notes" id="notes"></div></div>
+<script>
+const LOGOS={};
+const C={pit:'#ffb612',cle:'#ff3c00',kc:'#e31837',buf:'#00338d',bos:'#007a33',den:'#0e2240',orl:'#0057b8',wsh:'#c8102e'};
+const NAME={pit:'Steelers',cle:'Browns',kc:'Chiefs',buf:'Bills',bos:'Celtics',den:'Nuggets',orl:'Magic',wsh:'Wizards'};
+const logo=(t,s)=>LOGOS[t]?`<img src="${LOGOS[t]}" style="width:${s}px;height:${s}px">`:`<i style="width:${s}px;height:${s}px;background:${C[t]};border-radius:${s/2}px"></i>`;
+const av=(t,n)=>`<div class="av" style="background:${C[t]};color:${['pit','den'].includes(t)?'#000':'#fff'}">${n}</div>`;
+const bell='<svg viewBox="0 0 24 24"><path d="M12 22a2.4 2.4 0 0 0 2.4-2.4h-4.8A2.4 2.4 0 0 0 12 22zm7-6V11a7 7 0 0 0-5-6.7V3.5a2 2 0 0 0-4 0v.8A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>';
+const play='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const chips=s=>`<div class="chips">${s.split('').map(c=>`<i class="${c=='W'?'w':'l'}">${c}</i>`).join('')}</div>`;
+const form=(t,rec,ss,games)=>`<div class="form"><div class="a"><b>${logo(t,22)}${NAME[t]}</b>${chips(ss)}</div><ul>${games.map(g=>`<li><span>${g[0]}</span><em>${g[1]}</em></li>`).join('')}</ul></div>`;
+const cmp=(rows,a,b)=>`<div class="card cmp">${rows.map(r=>{const t=r[1]+r[2]||1,pa=Math.round(100*r[1]/t),pb=100-pa;return `<div class="h"><b>${r[3]||r[1]}</b><span>${r[0]}</span><b>${r[4]||r[2]}</b></div><div class="bars"><div class="l"><i style="width:${pa}%;background:${C[a]}"></i></div><div class="r"><i style="width:${pb}%;background:${C[b]}"></i></div></div>`}).join('')}</div>`;
+const foot=(g)=>`<div class="foot"><h4>Game information</h4>
+<div class="i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Time</b>${g.time}</span></div>
+<div class="i"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span><b>TV</b>${g.tv}</span></div>
+${g.weather?`<div class="i"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 1 1 1-7.9A5 5 0 0 1 18 11a3.5 3.5 0 0 1-1 7z"/></svg><span><b>Weather</b>${g.weather}</span></div>`:''}
+${g.officials?`<div class="i"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span><b>Officials</b>${g.officials}</span></div>`:''}
+<div class="i"><svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span><b>Venue</b>${g.venue}</span></div></div>`;
+const tbl=(head,rows,hi)=>`<div class="card"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map((r,i)=>`<tr class="${hi&&hi.includes(i)?'hi':''}${r.cut?' cut':''}">${r.cells.map((c,j)=>`<td class="${j==0?'n':''}">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const GAMES={
+nfl_live:{sport:'NFL',a:'pit',h:'cle',as:17,hs:14,live:true,clock:'Q3 · 8:41',sub:'2nd & 6 · CLE 32',league:'NFL · WEEK 12',rec:['7-3','5-5'],tabs:['Play-by-Play','Stats','Standings','Info'],
+ game:{time:'Thu, Nov 27 · 12:00 PM',tv:'CBS · Paramount+',weather:'41°F · wind 9 mph · cloudy',officials:'Referee Brad Allen',venue:'Acrisure Stadium · Pittsburgh, Pennsylvania'},
+ best:'The Loop · 1080p · English'},
+nfl_up:{sport:'NFL',a:'kc',h:'buf',when:'4:25 PM',ago:'Sun · in 2 days',league:'NFL · WEEK 12',rec:['9-1','8-2'],tabs:['Info','Standings'],
+ game:{time:'Sun, Nov 30 · 4:25 PM',tv:'CBS · Paramount+',weather:'Forecast 29°F · light snow · wind 14 mph',officials:'Referee Carl Cheffers',venue:'Highmark Stadium · Orchard Park, New York'}},
+nba_live:{sport:'NBA',a:'bos',h:'den',as:88,hs:91,live:true,clock:'Q3 · 4:12',sub:'DEN on a 9–2 run',league:'NBA',rec:['24-5','21-8'],tabs:['Play-by-Play','Stats','Standings','Info'],
+ game:{time:'Fri, Nov 28 · 7:30 PM',tv:'ESPN',officials:'Crew chief Tony Brothers',venue:'Ball Arena · Denver, Colorado'},best:'Sports Hub · 720p · English'},
+nba_up:{sport:'NBA',a:'orl',h:'wsh',when:'2:00 PM',ago:'Today · in 3 h 39 min',league:'NBA',rec:['7-10','7-12'],tabs:['Info','Standings'],
+ game:{time:'Today · 2:00 PM',tv:'NBA League Pass',venue:'Capital One Arena · Washington, DC'}}};
+const KEYS=[['nfl_live','Football · live'],['nfl_up','Football · not live'],['nba_live','Basketball · live'],['nba_up','Basketball · not live']];
+let cur='nfl_live',tab=0;
+/* ---------- content builders ---------- */
+function pbpNFL(){const d=(t,res,cls,time,plays,cur)=>`<div class="drive"><div class="h"><b>${logo(t,20)}${NAME[t]}<span class="res ${cls}">${res}</span></b><span>${time}</span></div>${plays}</div>`;
+ const p=(dn,tx,sub,clk)=>`<div class="pl"><div class="d">${dn}<small>${clk}</small></div><div class="x">${tx}${sub?`<small>${sub}</small>`:''}</div></div>`;
+ return `<h4>Live<small>updates every 5 s</small></h4><div class="card">${d('pit','Live drive','cur','6 plays · 41 yds · 3:12',
+ p('2nd & 6','B. Thompson pass short right to P. Freiermuth for 5 yards','Ball on CLE 32','8:41')+p('1st & 10','J. Warren rush up the middle for 4 yards','','9:17')+p('3rd & 7','B. Thompson pass deep left to G. Pickens for 21 yards, first down','','9:49'))}
+ ${d('cle','Punt','no','5 plays · 19 yds · 2:48',p('4th & 8','D. Hatfield punts 44 yards, fair catch at PIT 30','','13:02')+p('3rd & 8','D. Watson sacked by T. Watt for −7 yards','','13:41'))}
+ ${d('pit','Touchdown','td','9 plays · 75 yds · 4:51',p('1st & Goal','B. Thompson 2 yard rush, TD. Extra point good','PIT 17 · CLE 14','14:03'))}</div>
+ <h4>Scoring<small>Final in 1h 12m</small></h4><div class="card tl"><div class="pl"><div class="d">Q3<small>14:03</small></div><div class="x">PIT touchdown: B. Thompson 2 yard rush<small>PIT 17 – CLE 14</small></div></div><div class="pl"><div class="d">Q2<small>0:41</small></div><div class="x">CLE field goal: A. Gonzalez 47 yards<small>PIT 10 – CLE 14</small></div></div><div class="pl"><div class="d">Q2<small>6:20</small></div><div class="x">CLE touchdown: D. Watson 6 yard pass to J. Jeudy<small>PIT 10 – CLE 11</small></div></div></div>`}
+function pbpNBA(){const p=(t,tx,sc,clk)=>`<div class="pl"><div class="d">${clk}<small>${t}</small></div><div class="x">${tx}<small class="sc">${sc}</small></div></div>`;
+ return `<h4>Live<small>updates every 5 s</small></h4><div class="card tl">${p('DEN','N. Jokic makes driving layup (A. Gordon assists)','BOS 88 – DEN 91','4:12')+p('BOS','J. Tatum misses 26-foot three point jumper','BOS 88 – DEN 89','4:31')+p('DEN','J. Murray makes 18-foot pullup jump shot','BOS 88 – DEN 89','4:44')+p('BOS','D. White makes two point shot','BOS 88 – DEN 87','5:02')+p('DEN','Timeout: Denver, full','','5:21')+p('DEN','N. Jokic defensive rebound','','5:33')+p('BOS','J. Brown misses driving layup','','5:35')}</div>
+ <h4>Line score</h4>${tbl(['','1','2','3','4','T'],[{cells:['BOS','27','24','37','–','88']},{cells:['DEN','22','31','38','–','91']}],[])}`}
+function statsNFL(){return `<h4>Line score</h4>${tbl(['','1','2','3','4','T'],[{cells:['PIT','7','3','7','–','17']},{cells:['CLE','7','7','0','–','14']}],[])}
+ <h4>Team stats<small>PIT · CLE</small></h4>${cmp([['Total yards',312,271],['Passing',201,164],['Rushing',111,107],['1st downs',17,14],['3rd down',55,40,'5/9','4/10'],['Turnovers',1,2],['Possession',17.4,14.8,'17:24','14:51'],['Penalties',4,6,'4–31','6–52']].filter(Boolean).map(r=>r),'pit','cle')}
+ <h4>Leaders</h4><div class="lead"><div class="c"><small>PASSING · PIT</small><div class="p">${av('pit','BT')}<div><b>B. Thompson</b><span>18/26 · 201 · 1 TD</span></div></div></div><div class="c"><small>PASSING · CLE</small><div class="p">${av('cle','DW')}<div><b>D. Watson</b><span>14/24 · 164 · 1 TD</span></div></div></div><div class="c"><small>RUSHING · PIT</small><div class="p">${av('pit','JW')}<div><b>J. Warren</b><span>14 car · 71 yds</span></div></div></div><div class="c"><small>RUSHING · CLE</small><div class="p">${av('cle','JF')}<div><b>J. Ford</b><span>11 car · 58 yds</span></div></div></div></div>
+ <h4>Passing</h4>${tbl(['Player','C/ATT','YDS','TD','INT'],[{cells:['B. Thompson <span class="p">PIT</span>','18/26','201','1','0']},{cells:['D. Watson <span class="p">CLE</span>','14/24','164','1','1']}],[])}
+ <h4>Receiving</h4>${tbl(['Player','REC','YDS','LONG','TD'],[{cells:['G. Pickens <span class="p">PIT</span>','5','92','31','0']},{cells:['P. Freiermuth <span class="p">PIT</span>','4','47','19','1']},{cells:['J. Jeudy <span class="p">CLE</span>','5','71','27','1']},{cells:['A. Cooper <span class="p">CLE</span>','3','38','16','0']}],[])}
+ <h4>Defense</h4>${tbl(['Player','TOT','SOLO','SACK','TFL'],[{cells:['T. Watt <span class="p">PIT</span>','6','5','1.0','2']},{cells:['M. Garrett <span class="p">CLE</span>','5','4','0.0','1']},{cells:['C. Heyward <span class="p">PIT</span>','3','2','1.0','1']}],[])}`}
+function statsNBA(){return `<h4>Team stats<small>BOS · DEN</small></h4>${cmp([['Field goals',44,48,'33/75','36/75'],['3-pointers',38,31,'11/29','9/29'],['Rebounds',33,37,'33','37'],['Assists',21,24,'21','24'],['Turnovers',9,6,'9','6'],['Points in paint',32,40,'32','40'],['Fast break',9,12,'9','12']],'bos','den')}
+ <h4>Boston</h4>${tbl(['Player','MIN','PTS','REB','AST'],[{cells:['J. Tatum','29','24','7','4']},{cells:['J. Brown','27','19','5','3']},{cells:['D. White','26','14','4','5']},{cells:['J. Holiday','24','9','3','6']},{cells:['K. Porzingis','21','12','6','1']}],[])}
+ <h4>Denver</h4>${tbl(['Player','MIN','PTS','REB','AST'],[{cells:['N. Jokic','28','27','11','9']},{cells:['J. Murray','27','21','2','6']},{cells:['M. Porter Jr.','26','15','6','2']},{cells:['A. Gordon','25','11','5','3']},{cells:['C. Braun','19','8','3','1']}],[])}`}
+function standNFL(g){const r=(c,w,l,pct,own)=>({cells:c.concat([w,l,pct])});
+ return `<h4>AFC North<small>Week 12</small></h4>${tbl(['','W','L','PCT','PF','PA'],[{cells:['<span class="dot" style="background:#ffb612"></span>Steelers','7','3','.700','248','201']},{cells:['<span class="dot" style="background:#311d00"></span>Ravens','6','4','.600','271','219']},{cells:['<span class="dot" style="background:#ff3c00"></span>Browns','5','5','.500','212','230']},{cells:['<span class="dot" style="background:#fb4f14"></span>Bengals','3','7','.300','203','271']}],g.a=='pit'?[0,2]:[])}
+ <h4>AFC playoff picture<small>seeds</small></h4>${tbl(['','W','L','PCT','STRK'],[{cells:['1  Chiefs','9','1','.900','W4']},{cells:['2  Bills','8','2','.800','W2']},{cells:['3  Steelers','7','3','.700','W1']},{cells:['4  Texans','6','4','.600','L1']},{cells:['5  Ravens','6','4','.600','W3']},{cells:['6  Chargers','6','4','.600','W1']},{cells:['7  Broncos','6','5','.545','W2'],cut:0},{cells:['8  Browns','5','5','.500','L1'],cut:1}],g.a=='pit'?[2,7]:[0,1])}
+ <div class="hint">The two teams are highlighted. Tap a row to open the team.</div>`}
+function standNBA(g){return `<h4>Eastern Conference</h4>${tbl(['','W','L','PCT','GB','L10'],[{cells:['1  Celtics','24','5','.828','–','8-2']},{cells:['2  Knicks','20','8','.714','3.5','7-3']},{cells:['3  Cavaliers','19','9','.679','4.5','6-4']},{cells:['4  Magic','13','14','.481','10.5','5-5']},{cells:['5  Hawks','13','15','.464','11','4-6']},{cells:['6  Heat','12','15','.444','11.5','5-5']},{cells:['7  Pistons','11','15','.423','12','6-4'],cut:1},{cells:['8  Pacers','11','17','.393','13','3-7']},{cells:['9  Wizards','7','12','.368','10.5','4-6']}],g.a=='bos'?[0]:[3,8])}
+ <h4>Western Conference</h4>${tbl(['','W','L','PCT','GB','L10'],[{cells:['1  Thunder','24','3','.889','–','9-1']},{cells:['2  Nuggets','21','8','.724','4','7-3']},{cells:['3  Rockets','19','9','.679','5.5','7-3']},{cells:['4  Lakers','17','10','.630','7','6-4']}],g.a=='bos'?[1]:[])}`}
+function infoBlock(g,k){const nfl=g.sport=='NFL',a=g.a,h=g.h;
+ const odds=nfl?(k=='nfl_up'?['BUF −2.5','O/U 47.5',58,42,'Bills 58%','Chiefs 42%']:['PIT −3.0','O/U 41.5',62,38,'Steelers 62%','Browns 38%']):(k=='nba_up'?['ORL −3.5','O/U 221.5',61,39,'Magic 61%','Wizards 39%']:['DEN −2.5','O/U 226.5',44,56,'Celtics 44%','Nuggets 56%']);
+ const ca=odds[4].split(' ')[0],cb=odds[5].split(' ')[0];
+ const o=`<h4>${g.live?'Win probability':'Odds'}<small>${odds[0]} · ${odds[1]}</small></h4><div class="card odds"><div class="lab"><span><b>${odds[4]}</b></span><span><b>${odds[5]}</b></span></div><div class="pb"><div style="flex:${odds[2]};background:${C[a=='kc'?'buf':a=='orl'?'orl':a]}"></div><div style="flex:${odds[3]};background:${C[h=='buf'?'kc':h]}"></div></div><div class="lab"><span>${g.live?'live model':'Provided by the odds feed'}</span><span>${g.live?'updated 0:05 ago':''}</span></div></div>`;
+ const fm=nfl?(k=='nfl_up'?form('kc','9-1','WWWLW',[['Sun · at LV','W 31–17'],['Sun · vs TB','W 27–24'],['Mon · at DEN','L 16–19'],['Sun · vs BUF','W 24–21']])+form('buf','8-2','WWLWW',[['Sun · at MIA','W 28–14'],['Sun · vs DET','W 31–26'],['Sun · at KC','L 21–24'],['Sun · vs HOU','W 20–13']]):form('pit','7-3','WLWWW',[['Sun · at BAL','W 27–24'],['Sun · vs CIN','W 24–17'],['Mon · at LAC','L 13–20'],['Sun · vs DEN','W 27–5']])+form('cle','5-5','LLWLW',[['Sun · vs NO','L 14–17'],['Sun · at JAX','L 10–19'],['Sun · vs MIA','W 24–10'],['Sun · at NYJ','L 17–20']])):(k=='nba_up'?form('orl','7-10','WLWLL',[['Tue · at CHA','W 105–98'],['Sun · vs IND','L 99–108'],['Fri · at BOS','W 112–110'],['Wed · vs NYK','L 94–103']])+form('wsh','7-12','LWWWL',[['Tue · vs DET','L 101–110'],['Sun · at PHI','W 117–108'],['Fri · vs TOR','W 121–115'],['Wed · at MIA','W 109–106']]):form('bos','24-5','WWWLW',[['Wed · at PHX','W 122–107'],['Mon · vs MIA','W 118–101'],['Sat · at LAL','W 111–106'],['Thu · vs NYK','L 104–109']])+form('den','21-8','WWLWW',[['Wed · vs SAC','W 126–111'],['Mon · at UTA','W 119–112'],['Sat · vs MIN','L 108–114'],['Thu · at OKC','W 117–113']]));
+ const INJ={nfl_live:[['C. Heyward · DT','pit','Questionable'],['N. Chubb · DE','cle','Out']],nfl_up:[['T. Kelce · TE','kc','Questionable'],['M. Hamilton · S','buf','Out']],nba_live:[['K. Porzingis · C','bos','Questionable'],['P. Watson · F','den','Out']],nba_up:[['F. Wagner · F','orl','Out'],['K. Kuzma · F','wsh','Questionable']]}[k];
+ const inj=`<h4>Injuries</h4><div class="card">${INJ.map(x=>`<div class="row"><div class="t"><b>${x[0]}</b><span>${NAME[x[1]]}</span></div><div class="v" style="color:var(${x[2]=='Out'?'--red':'--orange'})">${x[2]}</div></div>`).join('')}</div>`;
+ const cm=nfl?`<h4>Matchup<small>season</small></h4>${cmp([['Points per game',27.4,23.1,'27.4','23.1'],['Yards per game',372,341,'372','341'],['Points allowed',20.1,22.9,'20.1','22.9'],['Turnover margin',60,40,'+5','+1']],a,h)}`:`<h4>Matchup<small>season</small></h4>${cmp([['Points per game',a=='orl'?108.2:117.4,a=='orl'?110.9:119.8,a=='orl'?'108.2':'117.4',a=='orl'?'110.9':'119.8'],['Rebounds',a=='orl'?44.1:46.0,a=='orl'?43.2:44.8,a=='orl'?'44.1':'46.0',a=='orl'?'43.2':'44.8'],['Assists',a=='orl'?24.6:27.1,a=='orl'?26.1:28.3,a=='orl'?'24.6':'27.1',a=='orl'?'26.1':'28.3'],['3-point %',a=='orl'?35.2:38.4,a=='orl'?34.1:37.0,a=='orl'?'35.2%':'38.4%',a=='orl'?'34.1%':'37.0%']],a,h)}`;
+ const LEAD={nfl_live:[['B. Thompson','2,512 yds · 19 TD'],['D. Watson','1,988 yds · 12 TD']],nfl_up:[['P. Mahomes','2,841 yds · 22 TD'],['J. Allen','2,603 yds · 21 TD']],nba_live:[['J. Tatum','28.4 ppg'],['N. Jokic','27.9 ppg']],nba_up:[['P. Banchero','24.6 ppg'],['K. Walker','22.1 ppg']]}[k];
+ const ini=n=>n.split(' ').map(x=>x[0]).join('').slice(0,2);
+ const lead=`<h4>Season leaders</h4><div class="lead"><div class="c"><small>${nfl?'PASSING':'POINTS'} · ${NAME[a].toUpperCase()}</small><div class="p">${av(a,ini(LEAD[0][0]))}<div><b>${LEAD[0][0]}</b><span>${LEAD[0][1]}</span></div></div></div><div class="c"><small>${nfl?'PASSING':'POINTS'} · ${NAME[h].toUpperCase()}</small><div class="p">${av(h,ini(LEAD[1][0]))}<div><b>${LEAD[1][0]}</b><span>${LEAD[1][1]}</span></div></div></div></div>`;
+ return o+cm+lead+fm.replace(/^/,'<h4>Recent form<small>last 5</small></h4><div class="card">')+'</div>'+inj}
+function page(k){const g=GAMES[k],a=g.a,h=g.h,t=g.tabs[tab];
+ let body='';
+ if(t=='Play-by-Play')body=g.sport=='NFL'?pbpNFL():pbpNBA();
+ else if(t=='Stats')body=g.sport=='NFL'?statsNFL():statsNBA();
+ else if(t=='Standings')body=g.sport=='NFL'?standNFL(g):standNBA(g);
+ else body=infoBlock(g,k);
+ const score=g.live;
+ return `<div class="glow" style="background:radial-gradient(70% 90% at 14% 18%,${C[a]}66,transparent 70%),radial-gradient(70% 90% at 86% 18%,${C[h]}55,transparent 70%)"></div>
+ <div class="bar" id="bar"><div class="back">‹</div><div class="mini">${logo(a,24)}<span class="sc">${g.as??''}</span><span style="color:var(--grey);font-size:12px;font-weight:600">${g.live?g.clock:g.when}</span><span class="sc">${g.hs??''}</span>${logo(h,24)}</div><div class="sp"></div></div>
+ <div class="hero"><div class="lg">${g.league}</div><div class="teams"><div class="team"><div class="crest">${logo(a,74)}</div><b>${NAME[a]}</b><span>${g.rec[0]}</span></div>
+ <div class="mid ${score?'':'t'}">${score?`<span class="lv">● LIVE</span><b>${g.as} – ${g.hs}</b><span>${g.clock}</span><span>${g.sub}</span>`:`<b>${g.when}</b><span>${g.ago}</span>`}</div>
+ <div class="team"><div class="crest">${logo(h,74)}</div><b>${NAME[h]}</b><span>${g.rec[1]}</span></div></div>
+ <div class="act"><div class="cta">${score?play+'Play':bell+'Remind me'}</div><div class="note">${score?'<b>Best source:</b> '+g.best:'No source yet. Tap <b>Remind me</b> for a notification when one is ready.'}</div></div></div>
+ <div class="tabs" id="tabs">${g.tabs.map((x,i)=>`<button class="${i==tab?'on':''}" data-i="${i}">${x}</button>`).join('')}</div>
+ <div class="body">${body}${foot(g.game)}<div class="hint">End of page</div></div>`}
+function draw(keepScroll){const el=document.getElementById('scroll');const y=keepScroll?el.scrollTop:0;el.innerHTML=page(cur);el.scrollTop=keepScroll?Math.min(y,260):0;
+ el.onscroll=()=>document.getElementById('bar').classList.toggle('s',el.scrollTop>230);
+ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=+b.dataset.i;draw(true);const s=document.getElementById('scroll');s.scrollTop=Math.max(s.scrollTop,0)});
+ notes()}
+function notes(){const g=GAMES[cur];document.getElementById('notes').innerHTML=g.live?`<h3>A live ${g.sport} game</h3><ul><li><b>Play-by-Play</b> opens first: the current drive (or the latest plays), then earlier drives, the scoring plays and the line score.</li><li><b>Stats</b>: team comparison bars, leaders, then the player tables (passing, receiving, defense; or each team's box score).</li><li><b>Standings</b> with both teams highlighted and the playoff line.</li><li><b>Info</b>: win probability, matchup, season leaders, recent form, injuries.</li><li>The score and clock stay pinned at the top while you scroll.</li><li>Game information, with the <b>venue last</b>, closes every tab.</li></ul>`:`<h3>A ${g.sport} game that has not started</h3><ul><li><b>Info</b> opens first: odds, a season matchup comparison, season leaders, recent form with scores, injuries.</li><li><b>Standings</b> with both teams highlighted (the division and playoff picture for football, the conference for basketball).</li><li>Remind me stays under the teams, and becomes Play when a source is ready.</li><li>Game information, <b>venue last</b>, closes the page: no Info button, no second page.</li></ul>`}
+document.getElementById('pick').innerHTML=KEYS.map(k=>`<button data-k="${k[0]}" class="${k[0]==cur?'on':''}">${k[1]}</button>`).join('');
+document.querySelectorAll('#pick button').forEach(b=>b.onclick=()=>{cur=b.dataset.k;tab=0;document.querySelectorAll('#pick button').forEach(x=>x.classList.toggle('on',x===b));draw(false)});
+draw(false);
+</script></body></html>

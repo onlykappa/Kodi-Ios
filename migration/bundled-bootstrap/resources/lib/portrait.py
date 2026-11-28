@@ -1108,26 +1108,38 @@ def show_header(ids_down):
  """A show's header is ordinary page content, so the same vertical page moves art, controls and episodes."""
  art_h=840;logo='$INFO[ListItem.Art(tvshow.clearlogo)]'
  # A selected season has its own next playable episode; the child episode page uses the container fallback.
+ # ISSUE-509 (owner log cb100bd2, IMG_0771: "when I click a season it hides the play and download", all shows): a season's own page (Container.Content(episodes)) of a streaming show (TMDb Helper) or One Pace
+ # carries Play and Download too, read from the page's episode list (52) and its folder; a downloaded show already had Play there.
+ TMDB_EP='String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/)'
+ ONE_PACE_EP='!String.IsEmpty(Container(52).ListItem.Property(onepace))'
+ STREAM_EP='Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + ['+TMDB_EP+' | '+ONE_PACE_EP+']'
  play=[(DOWNLOADED_SHOW+' + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayPath))','PlayMedia($ESCINFO[Container(50).ListItem.Property(KodiIOS.PlayPath)])'),
        (DOWNLOADED_SHOW+' + Container.Content(seasons) + String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayPath))','PlayMedia($ESCINFO[Container.Property(KodiIOS.PlayPath)])'),
        (DOWNLOADED_SHOW+' + Container.Content(episodes)','PlayMedia($ESCINFO[Container.Property(KodiIOS.PlayPath)])'),
-       ('!'+DOWNLOADED_SHOW,'PlayMedia($ESCINFO[Container(60).ListItemAbsolute(0).FileNameAndPath])')]
+       ('!'+DOWNLOADED_SHOW+' + Container.Content(seasons)','PlayMedia($ESCINFO[Container(60).ListItemAbsolute(0).FileNameAndPath])'),
+       (STREAM_EP,'PlayMedia($ESCINFO[Container(52).ListItemAbsolute(0).FileNameAndPath])')]
  header=('<control type="group"><width>%d</width><height>744</height>'%WIDTH+
   image(0,0,WIDTH,art_h,'$VAR[Portrait_Show_Art]',WHITE,'','>scale',background=True)+
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
   '<control type="image"><left>140</left><top>430</top><width>800</width><height>230</height><aspectratio aligny="bottom">keep</aspectratio><texture>%s</texture></control>'%logo+
   label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
   label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%GREEN,'p_foot',GREY,'center')+'</control>')
- play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+']'
+ play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'
  play_button=pill_button(9002,SIDE,0,WIDTH-2*SIDE,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
   '<visible>%s</visible><onup>9001</onup><ondown condition="%s">52</ondown><ondown condition="%s">50</ondown><ondown condition="%s">9003</ondown>'%(
    play_visible,'Container.Content(episodes)','['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)'),inline=True)
  header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  ONE_PACE='!String.IsEmpty(Container(50).ListItem.Property(onepace))'   # ISSUE-499: One Pace arcs download through the app's own route, not Elementum
- download_visible='Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']'
+ download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
+ DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
+  'title=$ESCINFO[ListItem.TVShowTitle],year=$INFO[ListItem.Year],tvshow.tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)])')
  header+='<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(WIDTH,DL_SHIFT,download_visible,
-  pill_button(9003,SIDE,0,WIDTH-2*SIDE,DL_H,'Download $VAR[Portrait_Season_Short]',[(ONE_PACE,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(50).ListItem.Season])'),('',DOWNLOAD_SEASON)],'glass',ICONS+'download.png',
-              '<visible>%s</visible><onup>9002</onup><ondown>50</ondown>'%download_visible,inline=True))
+  pill_button(9003,SIDE,0,WIDTH-2*SIDE,DL_H,'Download $VAR[Portrait_Season_Short]',[
+   ('Container.Content(seasons) + '+ONE_PACE,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(50).ListItem.Season])'),
+   ('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON),
+   ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
+   ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
+              '<visible>%s</visible><onup>9002</onup><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
  header+='<control type="group"><width>%d</width><height>160</height><control type="textbox"><left>%d</left><top>0</top><width>%d</width><height>132</height><font>p_foot</font><textcolor>%s</textcolor><label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control></control>'%(WIDTH,SIDE,WIDTH-2*SIDE,GREY)
  return header
 
@@ -1189,16 +1201,16 @@ def video_nav(original):
  episode_chips=('<control type="list" id="48"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
   '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
   '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there; a plain replace shows the arc tapped
-  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath],replace)</onclick>'
+  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there (the plugin's parent reloads late); a plain update opens the arc tapped ('replace' cleared the history: Back then showed the add-on's file list)
+  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
   '<content>$VAR[Portrait_Season_Chips_Path]</content>'
   '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES,season_chip(False),season_chip(True))
  library_chips=('<control type="list" id="47"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
   '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
   '<onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)</onclick><onclick condition="!String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there; a plain replace shows the arc tapped
-  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath],replace)</onclick>'
+  # ISSUE-507 (owner log d6d60b58): for One Pace the pair went back to the arc list and stayed there (the plugin's parent reloads late); a plain update opens the arc tapped ('replace' cleared the history: Back then showed the add-on's file list)
+  '<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'
   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
   '<content>$INFO[Container(52).ListItem.Property(KodiIOS.SeasonsPath)]</content>'
   '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES_LIBRARY,season_chip(False),season_chip(True))
@@ -1305,7 +1317,7 @@ SHOW_VARS+=''.join('<variable name="Portrait_Show_%s"><value condition="%s + !St
 SHOW_VARS+='<variable name="Portrait_Show_Play_Label"><value condition="%s + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.PlayLabel)]</value><value condition="%s">$INFO[Container.Property(KodiIOS.PlayLabel)]</value><value>Play $VAR[Portrait_Season_Short]</value></variable>'%(DOWNLOADED_SHOW,DOWNLOADED_SHOW)
 SHOW_VARS+='<variable name="Portrait_Chip_Label"><value condition="!String.IsEmpty(ListItem.Property(KodiIOS.ChipLabel))">$INFO[ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">Season $INFO[ListItem.Season]</value><value>$INFO[ListItem.Label]</value></variable>'
 # "Season 4" (or Specials), not the season's long name, on the Play and Download buttons (owner, build 229).
-SHOW_VARS+='<variable name="Portrait_Season_Short"><value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(Container(50).ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(Container(50).ListItem.Season)">Season $INFO[Container(50).ListItem.Season]</value><value>$INFO[Container(50).ListItem.Label]</value></variable>'
+SHOW_VARS+='<variable name="Portrait_Season_Short"><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(52).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="Container.Content(episodes) + String.IsEqual(Container(52).ListItem.Season,0)">Specials</value><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Season)">Season $INFO[Container(52).ListItem.Season]</value><value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(Container(50).ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(Container(50).ListItem.Season)">Season $INFO[Container(50).ListItem.Season]</value><value>$INFO[Container(50).ListItem.Label]</value></variable>'
 
 # Settings › Customisation › Info Page: rows under the plot, from TMDb Helper, each behind Fuse's own switch
 # (settings_page.INFO). (key, title, TMDb Helper info, setting, only for, landscape thumbnails)

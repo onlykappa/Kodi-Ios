@@ -85,7 +85,8 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         else:props[side+'.name'] = ''
     if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
         props['event'] = 'true'
-        props['event.sub'] = str(game.get('venue') or '')
+        venue = game.get('venue') or ''
+        props['event.sub'] = ' \u00b7 '.join(str(x) for x in venue if x) if isinstance(venue, (tuple, list)) else str(venue)   # ESPN's venue is (name, place)
         url = srow.league_url(game, False)
         props['away.crest'] = url if crests is None else crests.get(url,'')
     if game:

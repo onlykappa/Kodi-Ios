@@ -197,8 +197,17 @@ class Sluggish(unittest.TestCase):
         text = (OVERLAY / 'resources/lib/ios_onepace.py').read_text(); self.assertEqual(text.count('stale_ok=True'), 3)
     def test_an_arc_chip_replaces_the_page_instead_of_going_up_and_across(self):
         text = (LIB / 'portrait.py').read_text()
-        self.assertEqual(text.count('Container.Update($INFO[ListItem.FolderPath],replace)'), 2)
+        self.assertNotIn(',replace)', text.split('SHOW_VARS=')[0].split('def video_nav')[1].split('episode_chips=')[1][:900])   # replace cleared the history: Back landed on the add-on's file list
         self.assertEqual(text.count('condition="!String.IsEqual(ListItem.Property(onepace),true)">Action(ParentDir)'), 2)
+        self.assertEqual(text.count('<onclick condition="String.IsEqual(ListItem.Property(onepace),true)">Container.Update($INFO[ListItem.FolderPath])</onclick>'), 2)   # One Pace: a plain update
+    def test_a_season_page_keeps_play_and_download(self):
+        # ISSUE-509 (owner log cb100bd2, IMG_0771): opening a season hid Play and Download on every streaming show
+        text = (LIB / 'portrait.py').read_text()
+        self.assertIn("STREAM_EP='Container.Content(episodes) + !'+DOWNLOADED_SHOW", text)
+        self.assertIn("play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'", text)
+        self.assertIn('PlayMedia($ESCINFO[Container(52).ListItemAbsolute(0).FileNameAndPath])', text)
+        self.assertIn("('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)", text); self.assertIn("('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON)", text)   # one route per page: the old pair ran both for One Pace
+        self.assertIn('Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.ChipLabel))', text)
 
 
 class SearchArt(unittest.TestCase):
@@ -228,7 +237,7 @@ class Pages(unittest.TestCase):
     def test_the_show_page_reads_the_arc_name_and_downloads_through_our_route(self):
         text = (LIB / 'portrait.py').read_text()
         self.assertIn('Portrait_Chip_Label"><value condition="!String.IsEmpty(ListItem.Property(KodiIOS.ChipLabel))">', text)
-        self.assertIn('Portrait_Season_Short"><value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">', text)
+        self.assertIn('<value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.ChipLabel)]', text)
         self.assertIn("action=onepace_download&season=$INFO[Container(50).ListItem.Season]", text)
         self.assertIn("[System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']", text)
 

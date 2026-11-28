@@ -57,6 +57,9 @@ class GamePage(unittest.TestCase):
         props, _ = game_page.model(game, NOW, 0, crests={rows.league_url(game, False): '/p/f1-big.png'})
         self.assertEqual((props['event'], props['away.crest'], props['event.sub']), ('true', '/p/f1-big.png', 'Lusail International Circuit'))
         self.assertEqual((props['away.name'], props['hero.lines']), ('Qatar Airways Qatar Grand Prix', '2'))
+        withplace = dict(game, venue=('Lusail International Circuit', 'Lusail, Qatar'))   # ESPN's venue is (name, place): the page printed "('', '')" (owner screenshot IMG_0764)
+        self.assertEqual(game_page.model(withplace, NOW, 0)[0]['event.sub'], 'Lusail International Circuit \u00b7 Lusail, Qatar')
+        self.assertEqual(game_page.model(dict(game, venue=('', '')), NOW, 0)[0]['event.sub'], '')
         team, _ = game_page.model(copy.deepcopy(provider.game('epl-1')), NOW, 0)
         self.assertEqual((team['event'], team['event.sub']), ('', ''))
         live = copy.deepcopy(game); live['state'] = 'live'; live['clock'] = 'Lap 12'

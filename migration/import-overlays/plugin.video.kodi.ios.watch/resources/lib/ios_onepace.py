@@ -66,6 +66,7 @@ def directory(handle, params):
             tag.setPlot(r['plot'])
             li.setProperty('IsPlayable', 'true')
             li.setProperty('onepace', 'true')
+            li.setProperty('KodiIOS.ChipLabel', arc['title'])   # "Play Orange Town" / "Download Orange Town" on the arc's page (portrait.py Portrait_Season_Short)
             li.setProperty('KodiIOS.SeasonsPath', url())   # the arc row on the episode page (portrait.py library_chips reads it), as for a downloaded show
             li.setArt(art(r, 'thumb'))
             li.setProperty('onepace_japanese_only', 'true' if r['japanese_only'] else '')

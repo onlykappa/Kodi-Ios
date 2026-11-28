@@ -225,8 +225,8 @@ class PortraitTests(unittest.TestCase):
   self.assertIn('info=seasons&tmdb_type=tv&tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)]',variable)
   self.assertIn('condition="!String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id))"',variable)   # no id, no request (build 615 log)
   clicks=row.findall('onclick')
-  self.assertEqual([c.text for c in clicks],['Action(ParentDir)','Container.Update($INFO[ListItem.FolderPath])','Container.Update($INFO[ListItem.FolderPath],replace)'])
-  # every other show goes up and across; only One Pace's arc chips replace the page (ISSUE-507: for a plugin folder the parent reloads late and won), and replace clears the history
+  self.assertEqual([c.text for c in clicks],['Action(ParentDir)','Container.Update($INFO[ListItem.FolderPath])','Container.Update($INFO[ListItem.FolderPath])'])
+  # every other show goes up and across; only One Pace's arc chips use a plain update (ISSUE-507: for a plugin folder the parent reloads late and won); `replace` would clear the history
   self.assertEqual([c.get('condition') for c in clicks],['!String.IsEqual(ListItem.Property(onepace),true)']*2+['String.IsEqual(ListItem.Property(onepace),true)'])
   self.assertIsNotNone(root.find(".//control[@id='9900']/control[@id='48']"))   # in the page's own scroll
  def test_no_infolabel_markup_inside_conditions(self):
