@@ -82,6 +82,7 @@ def page(p):
     content += u.group(p, 160, p.textbox(92, 21, 896, 120, u.P('play.error'), 'p_sub', p.GREY), u.has('play.error'))
     # ISSUE-510 (owner mockups 2026-11-28): the game's details are part of the page, under three plain text tabs (Stats, Play-By-Play, Standings), ending with its
     # information, the venue last: no "Game info" card, no second page.
+    content += feed_page.map_card(p)
     content += u.group(p, 130, feed_page.tabs(p), 'true')
     content += feed_page.feed_slots(p)
     content += u.group(p, 220, '')

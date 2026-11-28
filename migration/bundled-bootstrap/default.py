@@ -29,7 +29,22 @@ if __name__=='__main__':
   try:
    import xbmcgui;xbmcgui.Window(10000).setProperty('KodiIOS.SportsSeen',str(time.time()));xbmcgui.Window(10000).setProperty('KodiIOS.SportsPoke','1')   # and the service looks for sources now
   except Exception:pass
- try:runpy.run_path(path,run_name='__main__')
- except Exception as error:
-  diagnostics.log_exception(xbmc,'ui',error,page=page);raise
- finally:diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+ twice=False
+ if page.startswith('sports') and page not in ('sports_jet_run','sports_remind'):
+  # Owner log 90250176: three taps on Sports within a second started three hubs at once, each taking 2.4 s on a cold start (alone about 1.5 s): while a page of this name
+  # was started less than 6 s ago and is still open, another tap is ignored. The mark is cleared when the page closes.
+  try:
+   import xbmcgui;home=xbmcgui.Window(10000);mark='KodiIOS.Opening.'+page;began_at=home.getProperty(mark)
+   if began_at and time.time()-float(began_at)<6:twice=True
+   else:home.setProperty(mark,str(time.time()))
+  except Exception:pass
+ if twice:write('Kodi iOS page: %s is already opening, extra tap ignored'%page)
+ else:
+  try:runpy.run_path(path,run_name='__main__')
+  except Exception as error:
+   diagnostics.log_exception(xbmc,'ui',error,page=page);raise
+  finally:
+   diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+   if page.startswith('sports'):
+    try:import xbmcgui;xbmcgui.Window(10000).clearProperty('KodiIOS.Opening.'+page)
+    except Exception:pass

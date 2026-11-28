@@ -257,7 +257,7 @@ def results_tab(d, pictures):
         live = s['state'] == 'in'
         out = [slot('title', t1=s['name'] + ('  ' + '[COLOR %s]Live[/COLOR]' % RED if live else ''))]
         full = any(r.get('time') for r in shown)   # OpenF1 answered: team, tyre and time as the reference
-        out.append(slot('head', t1='Driver', **cells(['Tyre', 'Time'] if full else ['Pos'])))
+        out.append(slot('head', t1='Driver', **(dict(cells([]), c4='Tyre', c7='Time') if full else cells(['Pos']))))
         for i, r in enumerate(shown, 1):
             if full:
                 out.append(slot('driver', t1=r['name'], t2=r.get('team', ''), img=pic(pictures, r['photo']), ik='photo', c1=str(i), c2=tyre_text(r.get('tyre')), c3=r.get('time', '')))

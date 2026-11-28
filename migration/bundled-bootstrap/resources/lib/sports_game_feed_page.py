@@ -17,6 +17,31 @@ PHOTO = 66
 COL = 72     # width of one figure column (seven fit right of the name)
 
 
+MAP_H = 880
+MAP_CARS, MAP_CAR_ID = 24, 53000     # the cars are controls the script moves (sports_game.update_map)
+SIDE = 54                            # portrait.SIDE: the card's left edge (the script cannot import the skin generator)
+MAP_X, MAP_Y, DOT = 46, 112, 36      # the picture's place in the card (skin units) and a car's dot
+
+
+def map_card(p):
+    """The live map of the cars (sports_f1_map): a card above the tabs while a session is on. `map.image` is the track, drawn once; each car is a dot in its team colour with
+    its letters over it, a control the page's script moves."""
+    assert p.SIDE == SIDE
+    S, W = p.SIDE, 972
+    out = u.card(p, S, 0, W, MAP_H - 30)
+    out += u.text(p, S, 8, W, 100, 'Live Map  [COLOR FFFF453A]LIVE[/COLOR]', 'p_h3', p.WHITE, 'center')
+    out += p.image(S + MAP_X, MAP_Y, 880, 660, u.P('map.image'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has('map.image'))
+    for n in range(MAP_CARS):
+        key = 'map.%d.' % n
+        dot = p.image(0, 0, DOT, DOT, p.MEDIA + 'avatar_s.png', 'FF000000') + p.image(3, 3, DOT - 6, DOT - 6, p.MEDIA + 'avatar_s.png', u.P(key + 'color'))
+        dot += u.text(p, -30, -34, DOT + 60, 34, u.P(key + 'code'), 'p_cap', p.WHITE, 'center')
+        out += ('<control type="group" id="%d"><left>-200</left><top>-200</top><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'
+                % (MAP_CAR_ID + n, DOT, DOT, u.has(key + 'code'), dot))
+    out += u.text(p, S + 40, 770, 600, 70, u.P('map.sub'), 'p_cap', p.GREY)
+    out += u.text(p, S + W - 440, 770, 400, 70, u.P('map.count'), 'p_cap', p.GREY, 'right')
+    return u.group(p, MAP_H, out, u.has('map.on'))
+
+
 def tabs(p):
     """The tab row: three equal buttons, the shown one white with an underline, the others grey."""
     w, out = p.WIDTH // 3, ''
@@ -26,7 +51,9 @@ def tabs(p):
         out += u.text(p, x, 0, w, 112, u.P('tablabel.' + key), 'p_foot_b', p.WHITE, 'center').replace('</control>', '<visible>%s</visible></control>' % on)
         out += u.text(p, x, 0, w, 112, u.P('tablabel.' + key), 'p_foot_b', p.GREY, 'center').replace('</control>', '<visible>!%s</visible></control>' % on)
         out += p.image(x + w // 2 - 80, 106, 160, 6, p.MEDIA + 'white.png', p.WHITE, '<visible>%s</visible>' % on, border='')
-        out += u.tap(p, ident, x, 0, w, 118)
+        tap = u.tap(p, ident, x, 0, w, 118)
+        tap = tap.replace('<texturefocus colordiffuse="14FFFFFF">%swhite.png</texturefocus>' % p.MEDIA, '<texturefocus />')   # no grey box behind a tapped tab (owner, build 810)
+        out += tap.replace('<texturenofocus />', '<texturenofocus /><onclick>SetProperty(tab,%s)</onclick>' % key)   # the skin sets the tab; the script follows (sports_game.draw_feed)
     out += p.image(0, 116, p.WIDTH, 2, p.MEDIA + 'white.png', p.SEP)
     return out
 

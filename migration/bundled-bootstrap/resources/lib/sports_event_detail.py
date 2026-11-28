@@ -85,6 +85,13 @@ def enrich(detail, get):
             t = _epoch(str(f.get('date_start', ''))[:16] + 'Z')
             if t:
                 keys[t] = f
+        detail['map'] = None   # the live map (sports_f1_map): the OpenF1 session that is on, and the weekend's sessions to take the track from
+        live = next((s for s in detail['sessions'] if s['state'] == 'in' and s['start']), None)
+        near = lambda s: min(keys, key=lambda t: abs(t - s['start'])) if keys else None
+        if live is not None and near(live) is not None and abs(near(live) - live['start']) <= 900:
+            found_live = keys[near(live)]
+            detail['map'] = {'key': found_live['session_key'], 'name': live['name'], 'circuit': found_live.get('circuit_key'),
+                             'keys': [keys[t]['session_key'] for t in sorted(keys, reverse=True)]}
         ran = [s for s in detail['sessions'] if s['order']]
         for n, s in enumerate(reversed(ran[-1:] if ran else [])):
             match = min(keys, key=lambda t: abs(t - s['start'])) if keys else None
@@ -174,7 +181,7 @@ def build(scoreboard, standings, event_id):
         elif 'Constructor' in _text(g.get('name')):
             teams = _standing(g, 'team')
     return {'kind': 'racing', 'state': state, 'name': _text(event.get('name')), 'sessions': ss, 'drivers': drivers, 'teams': teams,
-            'weather': None, 'info': {'tv': tv, 'venue': _text(circuit.get('fullName')), 'place': ', '.join(x for x in (addr.get('city'), addr.get('country')) if x)}}
+            'weather': None, 'map': None, 'info': {'tv': tv, 'venue': _text(circuit.get('fullName')), 'place': ', '.join(x for x in (addr.get('city'), addr.get('country')) if x)}}
 
 
 def pictures(detail):

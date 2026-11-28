@@ -16,6 +16,7 @@ import sports_game_detail as gd
 import sports_game_feed as feed
 import sports_game_feed_page as feed_page
 import sports_event_detail as ed
+import sports_f1_map as fmap
 import sports_reminders as sr
 
 BACK_KEYS = (9,10,92,110)
@@ -211,10 +212,17 @@ def run(game, provider=None, clock=time.time, search=False):
             self.sources = []
             self.crests = {}
             self.tab = 'stats'
+            self.setProperty('tab','stats')
             self.detail = None
             self.detail_at = 0.0
             self.detail_busy = False
             self.pics = {}
+            self.map_track = ''
+            self.map_fit = None
+            self.map_cars = {}
+            self.map_at = 0.0
+            self.map_busy = False
+            self.map_shown = ''
             threading.Thread(target=self.load_crests,daemon=True).start()
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
@@ -253,6 +261,7 @@ def run(game, provider=None, clock=time.time, search=False):
                         self.draw()
                     if clock()-self.detail_at>=(gd.TTL_LIVE if live else gd.TTL_OTHER):
                         self.load_detail()
+                    self.update_map()
                     if clock()-last>=(LIVE_EVERY if live else 30):
                         self.refresh(reload=False)
                         last=clock()
@@ -282,24 +291,86 @@ def run(game, provider=None, clock=time.time, search=False):
             stamp = (id(self.detail),self.tab,when,len(self.pics),srow.is_event(self.data) if self.data else False)
             if getattr(self,'_fed_stamp',None) == stamp:return   # nothing it draws from has changed (draw runs every second)
             self._fed_stamp = stamp
+            shown_tab = self.getProperty('tab')   # the tab buttons set it in the skin (SetProperty); the rows follow
+            if shown_tab in feed.TABS:self.tab = shown_tab
             race = srow.is_event(self.data) if self.data else False
             labels = feed.RACE_LABELS if race or (self.detail or {}).get('kind') == 'racing' else feed.TAB_LABELS
             rows = feed.rows(self.detail,self.tab,when,self.pics,self.when_text)
             shown = getattr(self,'_fed',{})
-            values = {'tab':self.tab}
+            values = {}
             values.update({'tablabel.'+key:text for key,text in labels.items()})
             for n in range(feed_page.SLOTS):
                 row = rows[n] if n < len(rows) else None
                 for key in ('form','pos','t1','t2','r','img','ik','hi','glyph','ca','cb') + tuple('c%d' % i for i in range(1,feed.CELLS+1)):
                     values['feed.%d.%s' % (n,key)] = (row or {}).get(key,'')
             for key,value in values.items():
-                if shown.get(key) != value:self.setProperty(key,value)
+                if shown.get(key,'') != value:self.setProperty(key,value)   # a key never written is already empty: no write (each one takes Kodi's graphics lock)
             for n,row in enumerate(rows[:feed_page.SLOTS]):
                 if row['form'] == 'stat' and shown.get('bar.%d' % n) != row['pct']:
                     try:self.getControl(feed_page.BAR_BASE+n).setPercent(float(row['pct'] or 0))
                     except Exception:pass
                 values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
             self._fed = values
+
+        def update_map(self):
+            """The live map of the cars (F1 only, while a session is on): every 3 s a new picture; with no session on the card is gone."""
+            wanted = (self.detail or {}).get('map')
+            if not wanted:
+                if self.map_shown:
+                    self.map_shown = ''
+                    for key in ('map.on','map.image','map.sub','map.count'):self.setProperty(key,'')
+                    self.map_cars = {}
+                return
+            if self.map_busy or time.monotonic()-self.map_at < 3:return
+            self.map_busy = True
+            self.map_at = time.monotonic()
+            def work():
+                try:
+                    profile = xbmcvfs.translatePath('special://profile/')
+                    folder = os.environ.get('KODI_IOS_F1_MAP')   # the rig cannot reach OpenF1: saved answers stand in
+                    if folder:
+                        import json
+                        def get(url):
+                            name = 'openf1_drivers.json' if 'drivers?' in url else 'openf1_outline_rows.json' if 'location' in url and 'driver_number' in url else 'openf1_cars.json' if 'location' in url else 'openf1_laps.json'
+                            return json.load(open(os.path.join(folder,name),encoding='utf-8'))
+                    else:
+                        import sports_espn
+                        get = sports_espn.fetch_json
+                    if self.map_fit is None:   # the track, once: a picture; the cars are controls moved over it
+                        points = fmap.outline(get,wanted['keys'],wanted.get('circuit'),profile)
+                        if not points:return
+                        fitting = fmap.fit(points)
+                        data = fmap.png(fmap.track(points,fitting))
+                        where = os.path.join(profile,'addon_data','service.kodi.ios.bootstrap','sports-map')
+                        os.makedirs(where,exist_ok=True)
+                        target = os.path.join(where,'track-%d.png' % int(time.time()))
+                        with open(target,'wb') as handle:handle.write(data)
+                        self.map_fit = fitting
+                        self.map_track = target
+                    from datetime import datetime, timedelta, timezone
+                    since = (datetime.now(timezone.utc)-timedelta(seconds=6)).strftime('%Y-%m-%dT%H:%M:%S')
+                    cars = fmap.cars(get,wanted['key'],since)[:feed_page.MAP_CARS]
+                    if not cars:return
+                    with self.lock:
+                        if self.stop.is_set():return
+                        self.setProperty('map.image',self.map_track)
+                        for n,(code,color,xy) in enumerate(cars):
+                            x,y = fmap.spot(xy,self.map_fit)
+                            if self.map_cars.get(n) != (code,color):
+                                self.map_cars[n] = (code,color)
+                                self.setProperty('map.%d.code' % n,code);self.setProperty('map.%d.color' % n,'FF'+color.lstrip('#').upper())
+                            try:self.getControl(feed_page.MAP_CAR_ID+n).setPosition(int(feed_page.MAP_X+x-feed_page.DOT/2+feed_page.SIDE),int(feed_page.MAP_Y+y-feed_page.DOT/2))
+                            except Exception:pass
+                        for n in range(len(cars),feed_page.MAP_CARS):
+                            if self.map_cars.pop(n,None):self.setProperty('map.%d.code' % n,'')
+                        if self.map_shown != 'on':
+                            self.map_shown = 'on'
+                            self.setProperty('map.on','true')
+                        self.setProperty('map.sub',wanted['name'])
+                        self.setProperty('map.count','%d cars' % len(cars))
+                except Exception as error:log('sports: map: %s' % type(error).__name__)
+                finally:self.map_busy = False
+            threading.Thread(target=work,daemon=True).start()
 
         def when_text(self,start):
             """'Fri, Nov 27 · 5:30 AM' in the phone's time for a session's start."""
@@ -323,6 +394,7 @@ def run(game, provider=None, clock=time.time, search=False):
                         folder = os.path.dirname(sample)
                         files = {'sessions?':'openf1_sessions.json','drivers?':'openf1_drivers.json','session_result':'openf1_result.json','stints':'openf1_stints.json','weather':'openf1_weather.json'}
                         ed.enrich(detail,lambda url:json.load(open(os.path.join(folder,next(f for k,f in files.items() if k in url)),encoding='utf-8')))   # OpenF1 stand-ins for the rig
+                        if os.environ.get('KODI_IOS_F1_MAP'):detail['map'] = {'key':11424,'name':'Qualifying \u00b7 Q1','circuit':150,'keys':[11424]}   # the rig: a session is on
                     elif sample:
                         import json
                         with open(sample,encoding='utf-8') as handle:

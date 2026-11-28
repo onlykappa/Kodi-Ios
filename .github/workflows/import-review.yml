@@ -184,6 +184,7 @@ jobs:
           python3 -B scripts/test_sports_game_detail.py
           python3 -B scripts/test_sports_game_feed.py
           python3 -B scripts/test_sports_event_detail.py
+          python3 -B scripts/test_sports_f1_map.py
           python3 -B scripts/test_header_icons.py
           python3 -B scripts/test_sports_hybrid.py
           python3 -B scripts/test_sports_sources_prefetch.py

@@ -204,6 +204,7 @@ class Structure(unittest.TestCase):
         self.assertIn('Check now',xml)
         self.assertIn('Window().Property(away.tint)',xml)
         self.assertIn('Searching for sources',xml)
+        self.assertIn('SetProperty(tab,plays)',xml); self.assertNotIn('14FFFFFF</texturefocus>'+'<texturenofocus /><onclick>SetProperty(tab',xml)   # the skin changes the tab itself
         self.assertIn('Window().Property(away.crest)',xml)
         self.assertIn('Window().Property(home.crest)',xml)
         clock=next(c for c in root.iter('control') if c.findtext('label')=='$INFO[Window().Property(clock)]')
@@ -230,6 +231,7 @@ class Controller(unittest.TestCase):
             def setProperty(self,key,value):
                 if self.closed:writes_after_close.append(key)
                 self.props[key]=value
+            def getProperty(self,key):return self.props.get(key,'')
             def close(self):self.closed=True
             def doModal(self):
                 self.onInit()

@@ -49,6 +49,15 @@ class OpenF1(unittest.TestCase):
         self.assertEqual(ed.result_time({'duration': 5400.5, 'gap_to_leader': 0}, True), '1:30:00.500'); self.assertEqual(ed.result_time({'gap_to_leader': 1.5}, True), '+1.500')
         self.assertEqual(ed.result_time({'gap_to_leader': '+1 LAP'}, True), '+1 LAP'); self.assertEqual(ed.result_time({'dnf': True}, True), 'DNF')
 
+    def test_a_session_that_is_on_gives_the_live_map_its_session_and_the_weekend_keys(self):
+        import copy
+        board = copy.deepcopy(BOARD); board['events'][0]['competitions'][3]['status']['type']['state'] = 'in'
+        d = ed.build(board, TABLE, board['events'][0]['id'])
+        files = {'sessions?': 'openf1_sessions.json', 'drivers?': 'openf1_drivers.json', 'session_result': 'openf1_result.json', 'stints': 'openf1_stints.json', 'weather': 'openf1_weather.json'}
+        ed.enrich(d, lambda url: load(next(f for k, f in files.items() if k in url)))
+        self.assertEqual((d['map']['key'], d['map']['name'], d['map']['circuit']), (11424, 'Qualifying', 150)); self.assertEqual(d['map']['keys'][0], 11428)
+        self.assertIsNone(self.detail()['map'])                                      # nothing on: no map
+
     def test_openf1_not_answering_leaves_the_espn_data(self):
         d = ed.build(BOARD, TABLE, BOARD['events'][0]['id'])
         def boom(url): raise OSError('x')
