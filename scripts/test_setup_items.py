@@ -141,6 +141,21 @@ class SignInPages(unittest.TestCase):
         for needle in ('control_id == 1006', 'AlarmClock(drivesignin', 'IOSSignInDrive.xml', "KodiIOS.code", "KodiIOS.expires", 'except Exception:\\n            return QRDialogProgress("pin-dialog.xml"'):
             self.assertIn(needle, text)
 
+    def test_build_patches_trakt_inside_the_app(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('build_ipa', ROOT / 'scripts/build_customized_ipa.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / 'script.trakt'
+            os.makedirs(folder / 'resources/lib')
+            (folder / 'addon.xml').write_text('<addon id="script.trakt" version="3.9.0">')
+            (folder / 'resources/lib/traktapi.py').write_text(tp.OLD)
+            entries = build.patch_trakt(Path(root))
+            self.assertEqual(len(entries), 1)
+            self.assertIn('IOSSignInTrakt.xml', (folder / 'resources/lib/traktapi.py').read_text())
+            self.assertEqual(build.patch_trakt(Path(root) / 'nothing'), [])
+
     def test_trakt_patch_only_touches_the_pinned_version(self):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, 'resources/lib'))

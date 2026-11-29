@@ -191,6 +191,19 @@ def patch_drive(addonroot):
   path.write_bytes(data.replace(old,new))
  return [{'path':'addons/'+DRIVE_COMMON+name,'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
 
+def patch_trakt(addonroot):
+ """Trakt's sign-in dialog as the app's page (trakt_patch.py): script.trakt is inside the app here (read-only on the phone: the run-time check logged PermissionError, build 829), so the one line is changed while building."""
+ folder=addonroot/'script.trakt'
+ if not folder.is_dir():return []
+ import sys
+ lib=str(ROOT/'migration/bundled-bootstrap/resources/lib')
+ if lib not in sys.path:sys.path.insert(0,lib)
+ import trakt_patch
+ path=folder/trakt_patch.RELATIVE;before=path.read_bytes()
+ result=trakt_patch.apply(str(folder))
+ assert result in ('patched','already'),'Unexpected Trakt source: '+result
+ return [{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
+
 # Roadmap 1E.2: Kodi's build ships ~200 add-ons; Kodi scans every addon.xml at launch and each binary add-on carries its own
 # dylib (about 230 MB unpacked of 850 MB). This app plays video: it never uses PVR clients, music-tracker audio decoders,
 # game cores, visualisations, screensavers (except Kodi's built-in black/dim), the audio rippers, rare image decoders,
@@ -753,6 +766,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  pruned=prune_unused_addons(addonroot,system)
  navigation_files=_nav.patch_skin(addonroot/'skin.arctic.fuse.3') if (addonroot/'skin.arctic.fuse.3').is_dir() else []
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
+ drive_files+=patch_trakt(addonroot)
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
  import fetch_crew_remote;fetch_crew_remote.stage(bootstrap)   # Crew's four remote modules, pinned: the fallback copy for a phone that cannot download them (step 25)  # the Deck page (add_deck_picker) may already be in it
