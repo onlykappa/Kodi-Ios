@@ -83,7 +83,7 @@ GLYPH = {'skin': ('✎', 'var(--purple)'), 'interface': ('◐', 'var(--blue)'), 
          'system': ('⚙', 'var(--silver)'), 'display': ('▭', 'var(--blue)'), 'audio': ('♪', 'var(--orange)'), 'input': ('⌨', 'var(--silver)'), 'network': ('≋', 'var(--teal)'), 'power': ('ϟ', 'var(--green)'),
          'addons': ('◇', 'var(--purple)'), 'logging': ('☰', 'var(--silver)'), 'videos': ('▶', 'var(--blue)'), 'discs': ('◎', 'var(--silver)'), 'language': ('A', 'var(--teal)'), 'subs': ('cc', 'var(--green)'),
          'pictures': ('▨', 'var(--orange)'), 'general': ('⚙', 'var(--silver)'), 'widgets': ('▦', 'var(--blue)'), 'keys': ('⚿', 'var(--orange)'), 'tv': ('▭', 'var(--purple)'), 'play': ('▶', 'var(--green)'),
-         'sort': ('⇅', 'var(--teal)'), 'trakt': ('T', 'var(--red)'), 'excl': ('⊘', 'var(--orange)'), 'scrob': ('◉', 'var(--green)'), 'sync': ('⟳', 'var(--blue)'), 'regional': ('◍', 'var(--blue)'),
+         'sort': ('⇅', 'var(--teal)'), 'expert': ('✦', 'var(--red)'), 'other': ('☰', 'var(--silver)'), 'trakt': ('T', 'var(--red)'), 'excl': ('⊘', 'var(--orange)'), 'scrob': ('◉', 'var(--green)'), 'sync': ('⟳', 'var(--blue)'), 'regional': ('◍', 'var(--blue)'),
          'screensaver': ('▭', 'var(--teal)'), 'lock': ('⛨', 'var(--orange)'), 'search': ('⌕', 'var(--silver)'), 'about': ('i', 'var(--silver)')}
 
 
@@ -207,28 +207,57 @@ def build():
                      'A page with hidden settings ends with "8 more settings in Expert"; tapping Show changes the level after a confirmation.',
                      [slot(lv, '<b>F1.</b> The level picker.'), slot(hidden, '<b>F2.</b> A page that hides some settings.')]))
     # ---- G: add-on settings
-    tmdb = (phone('<div class="nav"><div class="back" style="color:var(--bt)">Cancel</div><div class="act" style="font-weight:700">Done</div></div>'
+    tmdb = (phone(nav('Settings') +
                   '<div style="text-align:center;margin:6px 0 12px"><div style="width:68px;height:68px;border-radius:16px;background:linear-gradient(145deg,#01b4e4,#0d253f);margin:0 auto 8px;display:grid;place-items:center;font-weight:800">T</div>'
                   '<b style="font-size:20px">TMDb Helper</b><div style="color:var(--grey);font-size:12.5px;margin-top:2px">Version 6.18.1 · Settings</div></div>' +
                   grp(row('General', 'Language, artwork', True, 'general'), row('Widgets', '', True, 'widgets'), row('Library', 'Kodi library', True, 'library'), row('API Keys', '2 set', True, 'keys')) +
-                  foot('Changes are saved when you tap Done. Cancel throws them away.')))
+                  foot('Changes save as you make them.')))
     tmdb_general = page('TMDb Helper', 'General', sh('Language') + grp(row('MPAA rating prefix', '', True), row('Language and country', 'English (US)', True), row('Ignore region release filter', toggle=False),
                                                               row('English plot fallback', toggle=False)) + sh('Artwork') + grp(row('TMDb artwork quality', 'Highest', True), row('Prefer fallbacks in English', toggle=False)) +
                         sh('Local information') + grp(row('Details from the Kodi library', 'Disabled', True), row('Refresh cached library details', '', False, cls='blue')) + foot('Adds text to the start of the MPAA rating. Cached items need to be refreshed.'), 'Done')
     trakt = page('Add-ons', 'Trakt', sh('Account') + grp(row('User', 'your-trakt-name', False), row('Authorise your Trakt account', '', True, cls='blue')) +
                  foot('How do I authorize the Trakt add-on to access my trakt.tv account?') + sh('Sync') + grp(row('Exclusions', '', True, 'excl'), row('Scrobbling', 'On', True, 'scrob'), row('Synchronisation', 'Every 6 hours', True, 'sync')) +
                  sh('Connection') + grp(row('Override proxy', toggle=False), row('Proxy URI', '', False, off=True), row('Proxy port', '0', False, off=True), row('Username', '', False, off=True), row('Password', '', False, off=True)) +
-                 foot('Proxy fields turn on with Override proxy.') + sh('Advanced') + grp(slider('Startup delay (s)', '0', 0), row('Enable debug mode', toggle=False)), 'Done')
+                 foot('Proxy fields turn on with Override proxy.') + sh('Advanced') + grp(slider('Startup delay (s)', '0', 0), row('Enable debug mode', toggle=False)))
     umb = page('Add-ons', 'Umbrella', sh('Appearance') + grp(row('Icon package', 'Umbrella', True), row('Menu icon type', 'Traditional', True), row('Provider labels, e.g. (IMDb)', toggle=True), row('Highlight colour', 'FFFFFF33', True)) +
                sh('Language') + grp(row('API language', 'English', True), row('Certification country', 'United States', True), row('Certification prefix', '', True)) +
                sh('Movie years') + grp(row('Movie year sort order', 'Popular', True), row('TMDb movie years: min votes', '500', True), row('IMDb movie years: min votes', '10000', True),
-                                      row('API language for original titles', toggle=True)), 'Done')
+                                      row('API language for original titles', toggle=True)))
     out.append(board('G · ADD-ON SETTINGS', 'The add-on\'s tabs become a menu; every add-on gets the same pages',
                      'TMDb Helper, Trakt, Umbrella, Elementum and every other add-on use the same window, so one design covers them all. The page opens with the add-on\'s icon, name and version, then its categories as rows '
-                     '(what were the General / Widgets / Library / API Keys tabs); each row opens a normal category page (G2 to G4). Cancel and Done keep Kodi\'s behaviour: changes apply on Done. '
+                     '(what were the General / Widgets / Library / API Keys tabs); each row opens a normal category page (G2 to G4). Owner, 2026-11-29: no Cancel and Done; every change saves as it is made and Back is how you finish. '
                      'Rows Kodi greys out until another setting is on (Proxy URI) stay readable and say what turns them on.',
                      [slot(tmdb, '<b>G1.</b> The add-on page: no tabs.'), slot(tmdb_general, '<b>G2.</b> A category (TMDb Helper › General).'), slot(trakt, '<b>G3.</b> Trakt: grouped, with dependent rows dimmed.'),
                       slot(umb, '<b>G4.</b> Umbrella: one line each.')]))
+    # ---- L: level picker, second version (owner 2026-11-29: "2 could be cleaner")
+    def level_row(name, line, on=False):
+        return '<div class="row"><div class="t"><b>%s</b><span>%s</span></div>%s</div>' % (e(name), e(line), '<div class="ck">✓</div>' if on else '')
+    behind = (nav('Player') + '<h3>Videos</h3>' + grp(row('Play next video automatically', '', True), row('Skip steps', '', True), row('Skip delay', '1000', True)) + '<div style="height:12px"></div>' +
+                   grp(row('Display refresh rate', 'Off', True), row('Sync playback to display', toggle=False)) + '<div class="grp" style="margin-top:10px">' + row('Settings level', 'Standard', True) + '</div>')
+    pick = lambda current, note: sheet_over(behind, 'Settings level', grp(level_row('Basic', 'Only what most people use', current == 'Basic'), level_row('Standard', 'The usual settings', current == 'Standard'),
+                                                                        level_row('Advanced', 'More, for people who tune things', current == 'Advanced'), level_row('Expert', 'Every Kodi setting', current == 'Expert')) +
+                                            '<div class="foot">%s</div>' % e(note), 360)
+    out.append(board('L · SETTINGS LEVEL, CLEANER', 'The level picker: a checkmark instead of "Current", one short line each, no arrows',
+                     'The first picker used chevrons (they mean "opens something") and a "Current" word, and the Expert line wrapped onto two lines. Now it is a plain choice list like iOS: a blue checkmark on the level in use, '
+                     'one short line under each name, tap a row and the sheet closes (no Cancel needed: swipe down or tap outside). The note under the list changes with the level, so the warning only shows when Expert is on.',
+                     [slot(pick('Standard', 'Standard shows the settings most people need.'), '<b>L1.</b> Standard is on.'), slot(pick('Expert', 'Expert shows every Kodi setting. Some of them can break playback.'), '<b>L2.</b> Expert is on: the warning appears.')]))
+    # ---- M: add-on page, second version (owner 2026-11-29: no Cancel / Done, the category list cleaner)
+    def addon_head(name, sub, glyph, grad):
+        return ('<div style="text-align:center;margin:4px 0 14px"><div style="width:72px;height:72px;border-radius:17px;background:%s;margin:0 auto 9px;display:grid;place-items:center;font-weight:800;font-size:26px">%s</div>'
+                '<b style="font-size:21px">%s</b><div style="color:var(--grey);font-size:12.5px;margin-top:3px">%s</div></div>') % (grad, glyph, e(name), e(sub))
+    addon = phone(nav('Settings') + addon_head('TMDb Helper', 'Version 6.18.1', 'T', 'linear-gradient(145deg,#01b4e4,#0d253f)') +
+                  grp(row('General', '', True, 'general', sub='Language, region, artwork'), row('Widgets', '', True, 'widgets', sub='Lists on your Home screen'), row('Library', '', True, 'library', sub='Kodi library and updates'),
+                      row('API keys', '', True, 'keys', sub='TMDb, Trakt, Fanart')) + '<div style="height:10px"></div>' +
+                  grp(row('Sync', '', True, 'sync', sub='Trakt and watched status'), row('Players', '', True, 'play', sub='Where videos open from'), row('Other', '', True, 'other', sub='Everything else'), row('Expert', '', True, 'expert', sub='For troubleshooting')) +
+                  foot('Changes save as you make them. Back when you are done.'))
+    cat = page('TMDb Helper', 'General', sh('Language') + grp(row('MPAA rating prefix', '', True), row('Language and country', 'English', True), row('Ignore region release filter', toggle=True),
+                                                           row('Fallback English plot', toggle=False)) + sh('Artwork') + grp(row('TMDb artwork quality', 'Highest', True), row('Prefer fallbacks in English', toggle=False)) +
+               sh('Local information') + grp(row('Details from Kodi library', 'Disabled', True), row('Refresh cached details', '', False, cls='blue')) + foot('Each switch is saved the moment you flip it.'))
+    out.append(board('M · ADD-ON PAGE, CLEANER', 'No Cancel or Done; the category list has icons and one grey line of what is inside',
+                     'Owner, 2026-11-29: settings save as they are changed, and Back is the way out (undoing a change is just changing it back), so Cancel and Done are gone from both pages. '
+                     'The category list was flat rows with "15 settings" on each; now each row has an icon tile like iOS Settings, the name, and one grey line saying what is inside (written from the add-on\'s own setting names), then a chevron. '
+                     'The add-on\'s icon, name and version sit above, as on iOS\'s app settings pages. The category page (M2) is the same page as every other category, with nothing at the bottom.',
+                     [slot(addon, '<b>M1.</b> The add-on page.'), slot(cat, '<b>M2.</b> A category: nothing at the bottom, a switch saves when flipped.')]))
     # ---- H: customisation
     cust = page('Settings', 'Customisation', sh('Configure') + grp(row('Customise shortcuts and widgets', '', True), row('Focus widgets on startup', toggle=False)) +
                 sh('Menu') + grp(row('Position', 'Top', True), row('Appearance', 'Text', True), row('Header', 'Date', True)) + sh('Spotlight') + grp(row('Slide', toggle=False), row('Button', 'Info', True)) +
@@ -297,7 +326,7 @@ def build():
              '<li>Every row at least 118 x 118 units and <b>one line</b> in a smaller text (13 pt, <code>p_foot</code>; owner: wrapping rows are worse): the app shortens the long names it knows (a small table: "Hardware acceleration (VTBox)") and moves long values into the picker; an unknown add-on label that still does not fit gets a second line rather than being cut (DEC-050), which should be rare. Disabled rows no dimmer than 65 %; tap targets per row, exactly its own size (as in the Notifications fix).</li>'
              '<li>The Settings home page (the old board B) is not changed in this round: the Settings level row sits at the bottom of each section page instead.</li><li>Landscape (video OSD settings) and Fuse\'s own dialogs stay as they are.</li>'
              '<li>Roll out in steps: the shared row look and the picker first, then category pages, then add-on pages. Each step is a pull request with desktop-rig screenshots with the longest real labels (Umbrella), and a device check.</li></ul>'
-             '<p><b>To decide:</b> (1) the Standard / Expert row (board F; now at the bottom of each section page) or keep a pill; (2) whether Cancel and Done stay on add-on pages (this mockup keeps them, because Kodi only saves add-on settings on OK); (3) an "unsaved changes" mark on the add-on page.</p></section>')
+             '<p><b>To decide:</b> (1) the Standard / Expert row (board F; now at the bottom of each section page) or keep a pill; (2) decided: no Cancel and Done on add-on pages (settings save as they change, Back is the way out); was: whether they stay (Kodi only saves add-on settings on OK); (3) an "unsaved changes" mark on the add-on page.</p></section>')
     intro = ('<div class="intro"><span class="mk">MOCKUP</span><h1>Settings: one iOS-style design for every page</h1>'
              '<p>Owner, 2026-11-29: the settings pages are hard to read (tabs and pills hard to see, flat rows, "…" everywhere) and should follow Apple\'s Settings: menus inside menus. '
              'Mockup in a browser (not Kodi, not the phone). The names and values are examples of real Kodi and add-on settings. Nothing is coded yet; this is for approval.</p></div>')
