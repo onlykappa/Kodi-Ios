@@ -2,6 +2,13 @@
 import os,sys
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'resources','lib'))
 
+def _opener():
+ """native_open.open_url when this build has the r9 framework, else None (no Open link row)."""
+ try:
+  import native_open
+  return native_open.open_url if native_open.library() is not None else None
+ except Exception:return None
+
 def run(argv=()):
  import xbmc,xbmcgui
  import choice_sheet,debrid_signin_ui,notices
@@ -12,7 +19,7 @@ def run(argv=()):
   import xbmcvfs;profile=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
  except Exception:pass
  import debrid_account
- result=debrid_signin_ui.run(choose,lambda:xbmc.executebuiltin('Dialog.Close(all,true)'),notices.note,manage='manage' in argv,profile=profile,health=debrid_account.shared_health())
+ result=debrid_signin_ui.run(choose,lambda:xbmc.executebuiltin('Dialog.Close(all,true)'),notices.note,manage='manage' in argv,profile=profile,health=debrid_account.shared_health(),open_link=_opener())
  xbmc.log('Kodi iOS AllDebrid sign-in: %s'%result,xbmc.LOGINFO)
 
 if __name__=='__main__':run(sys.argv[1:])

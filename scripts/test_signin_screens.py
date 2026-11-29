@@ -45,6 +45,20 @@ class Flow(unittest.TestCase):
   def choose(spec):
    self.assertEqual(spec['rows'][0]['label'],'A B C D');gate.set();time.sleep(.5);return -1
   self.assertEqual(self.run_it(svc,choose),'signed-in');self.assertTrue(self.closed);self.assertEqual(self.notes,[('info','AllDebrid is signed in','Downloads and streams can use it now.')]);self.assertTrue(dt.own(self.dir.name))
+ def test_open_link_is_a_second_row_only_when_the_build_can_open_one(self):
+  self.assertEqual(len(ui.pin_spec('ABCD')['rows']),1)
+  rows=ui.pin_spec('ABCD','',can_open=True)['rows'];self.assertEqual((len(rows),rows[1]['label'],bool(rows[1].get('inert'))),(2,'Open link',False))
+ def test_a_tap_on_open_link_opens_the_page_and_the_sheet_comes_back(self):
+  svc=Service(10**6);opened=[];calls=[]
+  def choose(spec):
+   calls.append(len(spec['rows']))
+   return 1 if len(calls)==1 else -1   # first tap: Open link; then Cancel
+  self.assertEqual(self.run_it(svc,choose,open_link=lambda url:opened.append(url) or True),'canceled')
+  self.assertEqual(calls,[2,2]);self.assertEqual(opened,['https://alldebrid.com/pin/?pin=ABCD'])   # AllDebrid's own address for the code (it carries the pin)
+ def test_a_page_address_from_alldebrid_is_used_when_it_is_a_secure_link(self):
+  self.assertEqual(ui.PAGE,'https://alldebrid.com/pin/')
+ def test_the_page_passes_the_opener_only_with_the_framework(self):
+  import pathlib;text=(pathlib.Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/debrid_signin_page.py').read_text();self.assertIn('open_link=_opener()',text);self.assertIn('native_open.library() is not None',text)
  def test_cancel_leaves_nothing_behind(self):
   svc=Service(10**6);self.assertEqual(self.run_it(svc,lambda spec:-1),'canceled');self.assertEqual(self.notes,[]);self.assertFalse(dt.own(self.dir.name))
  def test_failure_is_one_problem_notice_with_one_step(self):

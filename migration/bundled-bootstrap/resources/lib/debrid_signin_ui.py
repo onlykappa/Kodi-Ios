@@ -19,12 +19,16 @@ OUTCOME_TEXT = {
 }
 
 
-def pin_spec(pin, url=''):
-    """The sheet for a pending sign-in: the code is the first row; Cancel is the button."""
+PAGE = 'https://alldebrid.com/pin/'
+
+
+def pin_spec(pin, url='', can_open=False):
+    """The sheet for a pending sign-in: the code is the first row, then (when this build can open a link) Open link; Cancel is the button."""
     page = 'alldebrid.com/pin'
-    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code',
-            'rows': [{'label': ' '.join(str(pin)), 'detail': 'Enter it at %s on any device. It works for 10 minutes.' % page, 'inert': True}],
-            'button': 'Cancel'}
+    rows = [{'label': ' '.join(str(pin)), 'detail': 'Enter it at %s on any device. It works for 10 minutes.' % page, 'inert': True}]
+    if can_open:   # owner, 2026-11-29: a direct Open link instead of typing the address
+        rows.append({'label': 'Open link', 'detail': 'Opens AllDebrid in Safari. Come back to Kodi afterwards.'})
+    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel'}
 
 
 def signed_in_spec():
@@ -33,7 +37,7 @@ def signed_in_spec():
             'button': 'Done'}
 
 
-def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None):
+def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None):
     """Sign in (or, when already signed in with `manage`, sign out). Returns 'signed-in', 'signed-out', 'canceled' or the outcome name of a failure."""
     if debrid_token.own(profile) or manage:
         if choose(signed_in_spec()) == 0:
@@ -42,10 +46,11 @@ def run(choose, close, notify, request=alldebrid.default_request, manage=False, 
             return 'signed-out'
         return 'canceled'
     stop, shown, result = threading.Event(), threading.Event(), {}
-    spec = {}
+    spec, where = {}, {}
 
     def show(pin, url):
-        spec.update(pin_spec(pin, url))
+        spec.update(pin_spec(pin, url, can_open=open_link is not None))
+        where['url'] = url if str(url or '').startswith('https://') else PAGE   # AllDebrid's own address for this code, else its pin page
         shown.set()
 
     def work():
@@ -64,8 +69,12 @@ def run(choose, close, notify, request=alldebrid.default_request, manage=False, 
     worker = threading.Thread(target=work, daemon=True)
     worker.start()
     shown.wait(30)
-    if spec:
-        choose(spec)                                   # blocks until Cancel or until the worker closes it
+    while spec:
+        picked = choose(spec)                          # blocks until Cancel, a tap on Open link, or until the worker closes it
+        if picked == 1 and open_link is not None and worker.is_alive():
+            open_link(where['url'])                    # Safari; the sheet comes back when the person returns to Kodi
+            continue
+        break
     stop.set()
     worker.join(10)
     if result.get('ok'):
