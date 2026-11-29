@@ -40,6 +40,77 @@ def save_level(profile, level):
         json.dump({'level': level}, f)
 
 
+def build_items(xbmcgui, rows, spacer=False):
+    """List items for the category window: kind header | switch | button (| spacer: room for the Cancel / Done bar), pos only | first | mid | last (the rounded group), label, value, on."""
+    items = []
+    for i, r in enumerate(rows):
+        item = xbmcgui.ListItem(r['label'])
+        if r['type'] == 'title':
+            item.setProperty('kind', 'header')
+            item.setProperty('label', r['label'].upper())
+        else:
+            off = not r['enabled']
+            kind = 'switch' if r['kind'] == 'switch' else 'button'
+            before = i > 0 and rows[i - 1]['type'] == 'row'
+            after = i + 1 < len(rows) and rows[i + 1]['type'] == 'row'
+            item.setProperty('pos', 'mid' if before and after else 'last' if before else 'first' if after else 'only')
+            item.setProperty('kind', kind)
+            item.setProperty('label', DIM % r['label'] if off else r['label'])
+            item.setProperty('value', (DIM % r['value'] if off else r['value']) if kind == 'button' else '')
+            item.setProperty('on', 'true' if r['on'] else '')
+        items.append(item)
+    if spacer:
+        end = xbmcgui.ListItem('')
+        end.setProperty('kind', 'spacer')
+        items.append(end)
+    return items
+
+
+def stepper(xbmcgui, dialog, r, s):
+    """The number stepper sheet (IOSNumberStepper.xml): minus and plus move the value one step; Done returns it, Cancel None."""
+    span = cat.number_range(s)
+    if not span:
+        typed = dialog.numeric(0, r['label'], str(s.get('value')))      # no usable range: Kodi's keyboard
+        try:
+            return None if typed in ('', None) else (float(typed) if isinstance(s.get('value'), float) else int(float(typed)))
+        except ValueError:
+            return None
+    state = {'s': dict(s), 'done': False}
+
+    class Stepper(xbmcgui.WindowXMLDialog):
+        def show_value(self):
+            v = state['s'].get('value')
+            self.setProperty('value', cat.value_text(state['s']))
+            self.setProperty('range', 'From %s to %s' % (span[0], span[1]) if span else '')
+            return v
+
+        def onInit(self):
+            self.setProperty('heading', r['label'])
+            self.show_value()
+            self.setFocusId(9902)
+
+        def onClick(self, control):
+            if control in (9903, 9904):
+                nxt = cat.step_value(state['s'], -1 if control == 9903 else 1)
+                if nxt is not None:
+                    state['s']['value'] = nxt
+                    self.show_value()
+            elif control == 9902:
+                state['done'] = True
+                self.close()
+            elif control == 9901:
+                self.close()
+
+        def onAction(self, action):
+            if action.getId() in BACK:
+                self.close()
+
+    sheet = Stepper('IOSNumberStepper.xml', HERE, 'Default', '1080i')
+    sheet.doModal()
+    del sheet
+    return state['s'].get('value') if state['done'] and state['s'].get('value') != s.get('value') else None
+
+
 def run(section, category):
     import xbmc
     import xbmcgui
@@ -96,25 +167,7 @@ def run(section, category):
             if hidden > 0 and self.level != 'expert':
                 self.rows.append({'type': 'title', 'label': ''})
                 self.rows.append({'type': 'row', 'id': '__level', 'label': '%d more in Expert' % hidden, 'kind': 'level', 'value': 'Show', 'on': False, 'enabled': True, 'help': '', 'setting': {}})
-            items = []
-            for i, r in enumerate(self.rows):
-                item = xbmcgui.ListItem(r['label'])
-                if r['type'] == 'title':
-                    if not r['label'] and not any(x['type'] == 'row' for x in self.rows[i + 1:i + 2]):
-                        pass
-                    item.setProperty('kind', 'header')
-                    item.setProperty('label', r['label'].upper())
-                else:
-                    off = not r['enabled']
-                    kind = 'switch' if r['kind'] == 'switch' else 'button'
-                    before = i > 0 and self.rows[i - 1]['type'] == 'row'
-                    after = i + 1 < len(self.rows) and self.rows[i + 1]['type'] == 'row'
-                    item.setProperty('pos', 'mid' if before and after else 'last' if before else 'first' if after else 'only')
-                    item.setProperty('kind', kind)
-                    item.setProperty('label', DIM % r['label'] if off else r['label'])
-                    item.setProperty('value', (DIM % r['value'] if off else r['value']) if kind == 'button' else '')
-                    item.setProperty('on', 'true' if r['on'] else '')
-                items.append(item)
+            items = build_items(xbmcgui, self.rows)
             lst = self.getControl(LIST)
             lst.reset()
             lst.addItems(items)
@@ -164,7 +217,7 @@ def run(section, category):
                     return
                 self.write(r['id'], options[pick][1])
             elif kind == 'number':
-                value = stepper(r, s)
+                value = stepper(xbmcgui, dialog, r, s)
                 if value is None:
                     return
                 self.write(r['id'], value)
@@ -179,50 +232,6 @@ def run(section, category):
                 return
             xbmc.sleep(150)
             self.fill(keep=n)
-
-    def stepper(r, s):
-        """The number stepper sheet (IOSNumberStepper.xml): minus and plus move the value one step; Done returns it, Cancel None."""
-        span = cat.number_range(s)
-        if not span:
-            typed = dialog.numeric(0, r['label'], str(s.get('value')))      # no usable range: Kodi's keyboard
-            try:
-                return None if typed in ('', None) else (float(typed) if isinstance(s.get('value'), float) else int(float(typed)))
-            except ValueError:
-                return None
-        state = {'s': dict(s), 'done': False}
-
-        class Stepper(xbmcgui.WindowXMLDialog):
-            def show_value(self):
-                v = state['s'].get('value')
-                self.setProperty('value', cat.value_text(state['s']))
-                self.setProperty('range', 'From %s to %s' % (span[0], span[1]) if span else '')
-                return v
-
-            def onInit(self):
-                self.setProperty('heading', r['label'])
-                self.show_value()
-                self.setFocusId(9902)
-
-            def onClick(self, control):
-                if control in (9903, 9904):
-                    nxt = cat.step_value(state['s'], -1 if control == 9903 else 1)
-                    if nxt is not None:
-                        state['s']['value'] = nxt
-                        self.show_value()
-                elif control == 9902:
-                    state['done'] = True
-                    self.close()
-                elif control == 9901:
-                    self.close()
-
-            def onAction(self, action):
-                if action.getId() in BACK:
-                    self.close()
-
-        sheet = Stepper('IOSNumberStepper.xml', HERE, 'Default', '1080i')
-        sheet.doModal()
-        del sheet
-        return state['s'].get('value') if state['done'] and state['s'].get('value') != s.get('value') else None
 
     page = Page('IOSSettingsCategory.xml', HERE, 'Default', '1080i')
     page.doModal()

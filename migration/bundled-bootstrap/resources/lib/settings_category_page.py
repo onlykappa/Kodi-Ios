@@ -5,6 +5,7 @@ import status_ui as u
 
 WINDOW = 'IOSSettingsCategory.xml'
 LIST, BACK = 9310, 9001
+BAR_CANCEL, BAR_DONE = 9311, 9312   # the add-on settings pages: Cancel and Done at the bottom (Window property bar)
 ROW, HEAD = 140, 120
 PAD = 43
 VALUE_W = 400            # the room the value (and the chevron) may take on the right of a row
@@ -47,6 +48,7 @@ def page(p):
     def layouts(focused):
         tag = 'focusedlayout' if focused else 'itemlayout'
         return ('<%s height="%d" width="%d" condition="%s">%s</%s>' % (tag, HEAD, w, kind('header'), header(), tag) +
+                '<%s height="%d" width="%d" condition="%s"></%s>' % (tag, 220, w, kind('spacer'), tag) +      # room under the last row for the Cancel / Done bar
                 '<%s height="%d" width="%d">%s</%s>' % (tag, ROW, w, row(focused), tag))
     lst = ('<control type="list" id="%d"><left>%d</left><top>330</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
            '<scrolltime tween="cubic" easing="out">200</scrolltime><onup>%d</onup>%s%s</control>') % (LIST, p.SIDE, w, BACK, layouts(False), layouts(True))
@@ -54,7 +56,11 @@ def page(p):
     nav = (p.image(0, 0, p.WIDTH, 190, M + 'white.png', p.BG) + p.image(0, 190, p.WIDTH, 60, M + 'fade_down.png') +
            p.nav_button(BACK, p.SIDE, 36, 'chevron-left.png', [('', 'Close')], '<ondown>%d</ondown>' % LIST) +
            p.label(p.SIDE + 128, 36, 600, 118, '$INFO[Window().Property(parent)]', 'p_body', p.ACCENT, 'left', '<scroll>false</scroll>'))
-    body = p.backdrop() + lst + title + nav
+    bar_vis = '<visible>!String.IsEmpty(Window().Property(bar))</visible>'
+    bar = (p.image(0, p.HEIGHT - 330, p.WIDTH, 330, M + 'fade_up.png', 'FF000000', bar_vis) +
+           p.pill_button(BAR_CANCEL, p.SIDE, p.HEIGHT - 128 - 70, 440, 128, 'Cancel', [('', 'noop')], 'glass', '', bar_vis + '<onup>%d</onup><onright>%d</onright>' % (LIST, BAR_DONE)) +
+           p.pill_button(BAR_DONE, p.WIDTH - p.SIDE - 440, p.HEIGHT - 128 - 70, 440, 128, 'Done', [('', 'noop')], 'primary', '', bar_vis + '<onup>%d</onup><onleft>%d</onleft>' % (LIST, BAR_CANCEL)))
+    body = p.backdrop() + lst + title + nav + bar
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s settings category -->\n<window><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, LIST, body)
 
