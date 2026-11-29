@@ -133,7 +133,7 @@ def short(text):
 def sheet_drop(props):
  """How far the sheet comes down so it is as tall as its parts (N2), in notice_page.DROP_STEP steps: the head (taller with a poster), the banner, what happened, the list,
  the timeline and the fixes with Technical details. A page longer than the sheet gets '0' and scrolls."""
- content=270+(notice_page.POSTER_EXTRA if props.get('poster') else 0)+(notice_page.BANNER_H if props.get('banner.title') else 0)+380
+ content=270+(notice_page.POSTER_EXTRA if props.get('poster') else 0)+(notice_page.BANNER_H if props.get('banner.title') else 0)+(380 if not props.get('compact') else 230)
  content+=(86+notice_page.LIST_H*sum(1 for n in range(4) if props.get('list.%d.title'%n))) if props.get('list.title') else 0
  content+=230 if props.get('tl.1.text') else 0
  rows=sum(1 for k in ('fix0','fix1','fix2') if props.get(k+'.label'))+(1 if props.get('tech.available') else 0)
@@ -160,7 +160,8 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
   props.update({'tl.%d.time'%n:str(step.get('time') or ''),'tl.%d.text'%n:str(step.get('text') or ''),
                 'tl.%d.tint'%n:tone.get(step.get('colour_kind'),'FF8E8E93') if step else ''})
  props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] else '',
-              tint=('FF30D158' if help_['good'] else 'FFFF9F0A' if help_['warn'] else tint))
+              tint=('FF30D158' if help_['good'] and not help_.get('generic') else 'FFFF9F0A' if help_['warn'] else tint),
+              compact='' if (help_['safe'] or len(str(help_['happened']))>70) else 'true')
  name=notice_help.poster_name(item)
  props['poster']=(posters(name) or '') if (posters and name) else ''
  # Mockups C to I: a banner for the state (waiting / needs you / done), and a short list (what is waiting, what is new, what to try).
@@ -180,7 +181,7 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
                 'list.%d.poster'%n:(posters(notice_help.poster_name({'kind':'problem','text':t+': '})) or '') if (t and posters and listing and listing[0].startswith('WAITING')) else ''})
  rows=[n for n in range(4) if props.get('list.%d.title'%n)]
  for n in range(4):props['list.%d.pos'%n]='' if n not in rows else 'only' if len(rows)==1 else 'first' if n==rows[0] else 'last' if n==rows[-1] else 'mid'
- if help_['good']:props['icon']='circle-check.png'
+ if help_['good'] and not help_.get('generic'):props['icon']='circle-check.png'
  for n in range(3):
   label,sub,action=help_['fixes'][n] if n<len(help_['fixes']) else ('','','')
   props.update({'fix%d.label'%n:label,'fix%d.action'%n:action})
