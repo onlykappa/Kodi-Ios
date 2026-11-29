@@ -62,5 +62,40 @@ class Order(unittest.TestCase):
         self.assertEqual(sorted(s['addon'] for s, _ in got), sorted(s['addon'] for s in self.S))
 
 
+class Checked(unittest.TestCase):
+    def test_lines_chips_heading_and_bar_come_from_what_was_measured(self):
+        import sports_source_check as sc
+        self.assertEqual(rows.check_line({'state': 'working', 'ratio': 1.4}), ('Working \u00b7 1.4\u00d7 real time', 'green'))
+        self.assertEqual(rows.check_line({'state': 'slow'})[1], 'orange')
+        self.assertEqual(rows.check_line({'state': 'dead', 'why': 'no video came'}), ('Not working \u00b7 no video came', 'red'))
+        self.assertIsNone(rows.check_line({'state': 'untested'}))
+        self.assertEqual(rows.check_chips({'height': 1080, 'fps': 59, 'kbps': 9500}, []), [('A', '1080p', True), ('B', '59 fps', False), ('C', '9.5 Mbps', False)])
+        snap = {'checked': 4, 'total': 36, 'found': 1, 'target': 3, 'finished': False}
+        self.assertEqual(rows.check_heading(snap, True), 'Checked 4 of 36')
+        self.assertEqual(rows.check_heading(snap, False), 'Checked 4 of 36')   # left halfway: still says how far it got
+        self.assertEqual(rows.check_heading(dict(snap, checked=5, found=3, finished=True), False), '3 best found')
+        self.assertEqual(rows.check_heading({'checked': 2, 'total': 2, 'found': 1, 'target': 3, 'finished': True}, False), '2 checked \u00b7 1 working')
+        self.assertEqual(rows.check_heading(dict(snap, checked=0), True), 'Checked 0 of 36')
+        self.assertIsNone(rows.check_heading(dict(snap, checked=0), False))
+        self.assertEqual(rows.check_bar(snap, True), ('1', ''))                                  # 4 of 36 is about a tenth
+        self.assertEqual(rows.check_bar({'checked': 1, 'total': 2, 'found': 0, 'target': 3, 'finished': False}, True), ('5', ''))   # 1 of 2 is half, not full
+        self.assertEqual(rows.check_bar(dict(snap, found=3, finished=True), False), ('10', 'true'))
+        self.assertEqual(rows.check_bar(None, True), ('', ''))
+
+    def test_a_measured_working_source_leads_and_overrides_the_history_line(self):
+        import sports_source_check as sc
+        a, b = {'id': 'a', 'addon': 'Crew A', 'quality': '720p'}, {'id': 'b', 'addon': 'Crew B', 'quality': '720p'}
+        checks = {'a': {'state': 'dead', 'why': 'no video', 'at': NOW}, 'b': {'state': 'working', 'height': 1080, 'fps': 60, 'kbps': 8000, 'ratio': 1.5, 'at': NOW}}
+        got = rows.arrange([a, b], {}, NOW, reorder=True, checks=checks)
+        self.assertEqual([s['id'] for s, _ in got], ['b', 'a'])
+        self.assertTrue(got[0][1]['best'])
+        self.assertEqual(got[0][1]['status'], 'Working \u00b7 1.5\u00d7 real time')
+        self.assertEqual(got[0][1]['chips'][0], ('A', '1080p', True))
+        self.assertEqual(got[1][1]['status'], 'Not working \u00b7 no video')
+        # an old result is ignored
+        old = {'b': dict(checks['b'], at=NOW - 5000)}
+        self.assertEqual(rows.arrange([a, b], {}, NOW, reorder=True, checks=old)[0][1]['status'], 'Checked when played')
+
+
 if __name__ == '__main__':
     unittest.main()

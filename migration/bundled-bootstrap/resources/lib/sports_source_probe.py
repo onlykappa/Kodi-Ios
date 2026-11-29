@@ -1,0 +1,143 @@
+"""The Kodi side of the source checker (sports_source_check.py): real HTTP, and how each kind of source gives up its stream address.
+
+ - Scrapers (JetExtractors), independent and FawaNews sources: their stream address is asked for without playing anything.
+ - Crew and Loop sources: only Kodi's player can open them. They are test-played windowed, one at a time; the moment the player has the real stream the address is read:
+   an ordinary address: the player is stopped at once and the checker measures it; a local-proxy address: the stream is watched for a few seconds with the same clock check
+   a real play uses (sports_stream_health.Watch), which also gives the measured picture size and bitrate. While this runs the Home property KodiIOS.SourceCheck holds the time.
+Nothing here is imported unless a game page asks for checks. Never raises into the page: a failure is a result.
+"""
+import json
+import re
+import time
+import urllib.request
+from urllib.parse import parse_qsl
+
+import sports_source_check as sc
+
+FLAG = 'KodiIOS.SourceCheck'
+PLAY_WAIT = 9.0        # seconds for Kodi's player to hand over the real stream address
+WATCH_LIMIT = 9.0      # seconds a local-proxy stream is watched
+UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'
+
+
+def fetch(url, headers, timeout, max_bytes):
+    """(status, body, seconds): at most max_bytes of the answer, timed."""
+    request = urllib.request.Request(url, headers=dict({'User-Agent': UA}, **(headers or {})))
+    began = time.monotonic()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            body = answer.read(max_bytes)
+            return answer.status, body, time.monotonic() - began
+    except urllib.error.HTTPError as error:
+        return error.code, b'', time.monotonic() - began
+
+
+def split_address(address):
+    """'https://h/x.m3u8|User-Agent=..' -> (address, headers)."""
+    address, sep, tail = str(address or '').partition('|')
+    return address, (dict(parse_qsl(tail, keep_blank_values=True)) if sep else {})
+
+
+def is_loopback(address):
+    return bool(re.match(r'https?://(127\.0\.0\.1|localhost|\[::1\])[:/]', address or ''))
+
+
+class Resolver:
+    """resolve(source) for the Checker. `window` is xbmcgui.Window(10000); `player` xbmc.Player()."""
+    def __init__(self, xbmc, xbmcgui, log=lambda text: None, clock=time.monotonic, sleep=time.sleep):
+        self.xbmc, self.xbmcgui, self.log, self.clock, self.sleep = xbmc, xbmcgui, log, clock, sleep
+        self.home = xbmcgui.Window(10000)
+
+    def __call__(self, source):
+        value = json.loads(source.get('play') or '{}')
+        kind = value.get('e')
+        if kind in ('TheCrewRoute', 'TheLoopRoute'):
+            return self.test_play(value, kind)
+        import sports_fawa
+        import sports_independent
+        if kind == sports_fawa.NAME:
+            return sports_fawa.resolve(value['l']['address']), {}
+        if kind == sports_independent.NAME:
+            return sports_independent.resolve(value['l']['address'], note=self.log)
+        return self.scraper(value)
+
+    def scraper(self, value):
+        import sports_jet
+        module, reason = sports_jet.import_jet()
+        if module is None:
+            return None
+        from jetextractors.models import JetLink
+        extractor = module.get_extractor(value['e'])
+        if extractor is None:
+            return None
+        link = JetLink.from_dict(value['l'])
+        for final in sports_jet.candidates(module, extractor, link):
+            if getattr(final, 'resolveurl', False):
+                return None   # needs ResolveURL, which only plays
+            address, headers = split_address(final.address)
+            headers.update(final.headers or {})
+            if address.startswith('http'):
+                return address, headers
+        return None
+
+    def busy(self):
+        return bool(self.xbmc.Player().isPlaying())
+
+    def test_play(self, value, kind):
+        """Play the route windowed until Kodi has the real stream. Returns (address, headers) to measure, or a finished result dict."""
+        import sports_native_routes
+        route = value['l']['address']
+        if sports_native_routes.route_kind(route) != kind:
+            return None
+        if self.busy():
+            raise RuntimeError('something is playing')
+        if kind == 'TheCrewRoute':
+            import sports_crew_routes
+            route = sports_crew_routes.refresh_link(value['l'])
+        sports_native_routes.prepare_proxy([route])
+        player = self.xbmc.Player()
+        real = ''
+        self.home.setProperty(FLAG, str(int(time.time())))
+        try:
+            player.play(route, windowed=True)
+            began = self.clock()
+            while self.clock() - began < PLAY_WAIT:
+                try:
+                    current = str(player.getPlayingFile() or '')
+                except Exception:
+                    current = ''
+                if current and current != route and not current.startswith('plugin://'):
+                    real = current
+                    break
+                self.sleep(.25)
+            if not real:
+                return {'state': sc.DEAD, 'why': 'no stream came', 'tries': 1}
+            address, headers = split_address(real)
+            if not is_loopback(address):
+                return address, headers   # measured by the checker once the player is stopped
+            return self.watch(player)
+        finally:
+            try:   # only stop what this check started: a person's own Play tap must not be cut off by a check still finishing
+                now_playing = str(player.getPlayingFile() or '') if player.isPlaying() else ''
+                if not now_playing or now_playing == route or now_playing == real or now_playing.startswith('plugin://'):
+                    player.stop()
+            except Exception:
+                pass
+            self.home.clearProperty(FLAG)
+
+    def watch(self, player):
+        """A local-proxy stream cannot be read from outside: watch it play for a few seconds and judge the clock, like a real play."""
+        import sports_stream_health as sh
+        watch, began = sh.Watch(), self.clock()
+        verdict = 'wait'
+        while self.clock() - began < WATCH_LIMIT and verdict == 'wait':
+            try:
+                position = player.getTime() if player.isPlaying() else None
+            except Exception:
+                position = None
+            verdict = watch.feed(self.clock(), position, sh.read_stats(self.xbmc.getInfoLabel))
+            self.sleep(.5)
+        stats = watch.stats or {}
+        if verdict == 'good':
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
+        return {'state': sc.DEAD, 'why': watch.reason or 'no picture', 'tries': 1}

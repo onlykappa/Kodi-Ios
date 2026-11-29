@@ -26,6 +26,29 @@ def ago_text(seconds):
     return '%d d ago' % (seconds // 86400)
 
 
+def check_heading(snap, running):
+    """Beside "Sources": 'Checked 4 of 36' while it goes (or when it was left halfway), '3 best found' when it stopped with enough, '2 checked \u00b7 1 working' when every source
+    was checked; None when there is nothing to say. Kept short: the line is about 22 letters wide."""
+    if not snap or not snap.get('total'):
+        return None
+    if not snap.get('checked'):
+        return 'Checked 0 of %d' % snap['total'] if running else None
+    if snap.get('found', 0) >= snap.get('target', 3) and snap.get('finished'):
+        return '%d best found' % snap['found']
+    if snap.get('finished'):
+        return '%d checked \u00b7 %d working' % (snap['checked'], snap['found'])
+    return 'Checked %d of %d' % (snap['checked'], snap['total'])
+
+
+def check_bar(snap, running):
+    """(0-10, done): the progress bar is how many sources were checked out of all of them; it is full and green only when the check is finished (everything checked, or enough found)."""
+    if not snap or not snap.get('total'):
+        return '', ''
+    if snap.get('finished'):
+        return '10', 'true'
+    return str(max(0, min(10, int(round(10.0 * snap['checked'] / snap['total']))))), ''
+
+
 def heading_text(searching, checked, now):
     """Beside "Sources": 'Checking…' while a search runs, then 'Based on past plays' (the rows say how each source did when it was played, not a test just now)."""
     if searching:
@@ -69,7 +92,31 @@ def chips(item, reported=''):
     return out
 
 
-def arrange(sources, data, now=None, reorder=True):
+def check_line(result):
+    """(line, dot colour) for a source the checker measured (sports_source_check), or None when it said nothing usable."""
+    state = (result or {}).get('state')
+    if state == 'working':
+        return 'Working \u00b7 %.1f\u00d7 real time' % max(1.0, float(result.get('ratio') or 1.0)) if result.get('ratio') and result.get('ratio') != 1.0 else 'Working', GREEN
+    if state == 'slow':
+        return 'Slow \u00b7 just under real time', ORANGE
+    if state == 'dead':
+        return 'Not working \u00b7 %s' % (str(result.get('why') or 'no video').strip() or 'no video'), RED
+    return None
+
+
+def check_chips(result, fallback):
+    """The chips from what the checker measured (picture size, frame rate, bitrate), else the ones already known."""
+    out = []
+    if (result or {}).get('height'):
+        out.append(('A', '%dp' % result['height'], result['height'] >= 1080))
+    if (result or {}).get('fps'):
+        out.append(('B', '%d fps' % int(result['fps']), False))
+    if (result or {}).get('kbps'):
+        out.append(('C', '%.1f Mbps' % (float(result['kbps']) / 1000), False))
+    return out or fallback
+
+
+def arrange(sources, data, now=None, reorder=True, checks=None):
     """The sources in the order the page lists them, each with what its row says: [(source, info)], info = {'status','dot','chips','best'}.
     Best (one source at most) is the one that worked with the best score and is not known dead; it leads, the rest follow by score, a stable order for equal scores.
     `reorder=False` keeps the order given (nothing is known yet) and only fills in what each row says."""
@@ -82,9 +129,26 @@ def arrange(sources, data, now=None, reorder=True):
     best = played[0] if played else None
     if best is not None and reorder:
         ranked = [best] + [s for s in ranked if s is not best]
+    import sports_source_check as sc
+    fresh_checks = {}
+    for source in ranked:
+        result = (checks or {}).get(sc.source_key(source))
+        if result and sc.fresh(result, now):
+            fresh_checks[id(source)] = result
+    working = [s for s in ranked if (fresh_checks.get(id(s)) or {}).get('state') == sc.WORKING]
+    if working:   # measured beats remembered: the best Working source (picture, bitrate, speed) leads
+        best = min(working, key=lambda s: sc.rank(fresh_checks[id(s)]))
+        ranked = [best] + sorted([s for s in ranked if s is not best], key=lambda s: (0 if id(s) in fresh_checks and fresh_checks[id(s)].get('state') == sc.WORKING else 1,
+                                                                                       sc.rank(fresh_checks[id(s)]) if id(s) in fresh_checks else (9,)))
     out = []
     for source in ranked:
         item = store.data.get(source.get('addon') or '')
         status, dot = record(item, now)
-        out.append((source, {'status': status, 'dot': dot, 'chips': chips(item, source.get('quality') or ''), 'best': source is best}))
+        chip_list = chips(item, source.get('quality') or '')
+        result = fresh_checks.get(id(source))
+        line = check_line(result)
+        if line:
+            status, dot = line
+            chip_list = check_chips(result, chip_list)
+        out.append((source, {'status': status, 'dot': dot, 'chips': chip_list, 'best': source is best}))
     return out

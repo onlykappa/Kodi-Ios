@@ -71,7 +71,7 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
@@ -80,10 +80,14 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     sources = sm.order_sources(game['sources']) if game else []
     infos = {}
     if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
-        arranged = source_rows.arrange(sources, health, now, reorder=bool(health))
+        arranged = source_rows.arrange(sources, health, now, reorder=bool(health or checks), checks=checks)
         sources = [s for s, _ in arranged]
         infos = {id(s): i for s, i in arranged}
     props['sources.head'] = source_rows.heading_text(searching, checked, now) if sources else ''
+    said = source_rows.check_heading(check, checking) if sources else None
+    if said:
+        props['sources.head'] = said
+    props['sources.bar'], props['sources.bar.done'] = source_rows.check_bar(check, checking) if sources and (checking or (check or {}).get('checked')) else ('', '')
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -236,6 +240,12 @@ def run(game, provider=None, clock=time.time, search=False):
             self.map_at = 0.0
             self.map_busy = False
             self.map_shown = ''
+            self.check_stop = threading.Event()   # the source checker (sports_source_check): one run per page, stopped by Play or by leaving
+            self.check_thread = None
+            self.check_results = {}
+            self.check_snap = None
+            self.checking = False
+            self.load_checks()
             threading.Thread(target=self.load_crests,daemon=True).start()
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
@@ -294,12 +304,77 @@ def run(game, provider=None, clock=time.time, search=False):
                 self._health_stamp = stamp
             return getattr(self,'_health_data',{})
 
+        def check_store(self):
+            import sports_source_check as sc
+            return sc.Store(os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap'),'sports-source-checks.json'),clock)
+
+        def load_checks(self):
+            """Saved results at once (a page opened halfway through a check shows them and carries on from there)."""
+            try:self.check_results = self.check_store().get(game_id)
+            except Exception:self.check_results = {}
+
+        def checks_wanted(self):
+            """Only for a game that is on or about to start, when nothing plays, on Wi-Fi, and when the setting allows it (Settings > Activity > Check sources)."""
+            try:
+                import xbmcaddon
+                if not xbmcaddon.Addon('service.kodi.ios.bootstrap').getSettingBool('source_check'):return False
+            except Exception:pass
+            data = self.data or {}
+            if not (data.get('state') == 'live' or 0 <= (data.get('start') or 0) - clock() < 1800):return False
+            try:
+                if xbmc.Player().isPlaying():return False
+            except Exception:return False
+            try:
+                import cache_tune
+                if cache_tune.link_kind() == 'cellular':return False
+            except Exception:pass
+            return True
+
+        def start_checks(self):
+            if self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
+            sources = list(self.sources)
+            def work():
+                import sports_source_check as sc,sports_source_probe as sp,sports_stream_health as sh
+                self.checking = True
+                try:
+                    store = self.check_store()
+                    health = sh.open_health()
+                    import sports_merge
+                    history = lambda s:health.score(s.get('addon') or '',sports_merge.quality_rank(s.get('quality')))
+                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log),sp.fetch,clock,log,history=history)
+                    def on_update(snap):
+                        self.check_snap,self.check_results = snap,store.get(game_id)
+                        if not self.stop.is_set():self.draw()
+                    self.check_snap = checker.snapshot(game_id,sources)
+                    log('sports: source check: %d of %d already checked' % (self.check_snap['checked'],self.check_snap['total']))
+                    snap = checker.run(game_id,sources,self.check_stop,on_update)
+                    log('sports: source check: done, %d of %d checked, %d working' % (snap['checked'],snap['total'],snap['found']))
+                except Exception as error:
+                    log('sports: source check: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
+                finally:
+                    self.checking = False
+                    if not self.stop.is_set():
+                        try:self.draw()
+                        except Exception:pass
+            self.check_thread = threading.Thread(target=work,daemon=True)
+            self.check_thread.start()
+
+        def end_checks(self,wait=0):
+            """Stop the checker (a tap on Play, or leaving the page); `wait` lets a test-play in progress finish stopping first."""
+            self.check_stop.set()
+            if wait and self.check_thread is not None:self.check_thread.join(wait)
+
         def draw(self,error=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
             # A live game with no source yet is still being looked for: "Searching for sources", not "None yet" (auto_wanted).
             searching = searching or auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed)
+            if self.check_snap is None and self.check_results and self.sources:   # saved results from an earlier visit: the count and bar show at once
+                import sports_source_check as sc
+                class _Saved:
+                    get = staticmethod(lambda g:self.check_results)
+                self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,self.sources)
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
-                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health())
+                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking)
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
@@ -307,6 +382,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 if key=='play.error' or getattr(self,'_shown',{}).get(key)!=value:self.setProperty(key,value)
             self._shown = props.copy()
             self.draw_feed(props.get('info.sub',''))
+            self.start_checks()
             if self.sources:   # the best source's Crew folder is listed now, not at the tap
                 best = str((self.sources[0] if self.sources else {}).get('play') or '')
                 if getattr(self, '_warmed', None) != best:
@@ -567,6 +643,7 @@ def run(game, provider=None, clock=time.time, search=False):
             if sports_match.blocked(latest,clock()):   # ESPN says it is over (or its state is stale): a source for it would only open a dead stream
                 self.setProperty('play.error','This game is not live any more.')
                 return
+            self.end_checks(3.0)   # a test-play in progress ends before the real one starts
             if not sports_match.LAUNCH.begin(game_id):return   # a tap is already opening this game
             release=lambda:sports_match.LAUNCH.end(game_id)
             pending=[]
@@ -616,6 +693,7 @@ def run(game, provider=None, clock=time.time, search=False):
             if action.getId() in BACK_KEYS:self.finish()
 
         def finish(self):
+            self.end_checks()
             with self.lock:
                 self.stop.set()
                 if self.search_token:
@@ -630,7 +708,7 @@ def run(game, provider=None, clock=time.time, search=False):
     import page_cover
     with page_cover.covering():   # the window under this opaque page stops drawing while it is open
         window.doModal()
-    if hasattr(window,'stop'):window.stop.set()
+    if hasattr(window,'stop'):window.stop.set();window.end_checks()
     del window
 
 

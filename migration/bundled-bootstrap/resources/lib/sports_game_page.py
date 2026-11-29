@@ -55,6 +55,22 @@ def _chips(p, key, y):
     return out
 
 
+def bar(p):
+    """The source check's progress bar (docs/design/source-check-mockups.html): a pill, grey track filled in tenths, blue while checking and green when done.
+    Round ends are circles (dot.png) with a flat piece between them, so the shape is the same at any length."""
+    x0, w, h, y = p.SIDE + 4, 972 - 8, 14, 8
+    def pill(width, color, visible=''):
+        extra = '<visible>%s</visible>' % visible if visible else ''
+        return (p.image(x0, y, h, h, p.MEDIA + 'dot.png', color, extra) + p.image(x0 + h // 2, y, width - h, h, p.MEDIA + 'white.png', color, extra) +
+                p.image(x0 + width - h, y, h, h, p.MEDIA + 'dot.png', color, extra))
+    body = pill(w, 'FF3A3A3C')
+    for n in range(1, 11):
+        for done, color in ((False, p.ACCENT), (True, p.GREEN)):
+            cond = 'String.IsEqual(Window().Property(sources.bar),%d) + %sString.IsEqual(Window().Property(sources.bar.done),true)' % (n, '' if done else '!')
+            body += pill(max(h * 2, w * n // 10), color, cond)
+    return body
+
+
 def _sources(p):
     out = ''
     for n in range(SLOTS):
@@ -103,7 +119,8 @@ def page(p):
     content += u.group(p, 134, p.textbox(92, 0, 896, 120, u.P('remind.note'), 'p_sub', p.GREY).replace('<autoscroll>', '<align>center</align><autoscroll>'),
                        'String.IsEqual(Window().Property(state),empty) + !String.IsEmpty(Window().Property(remind.note))')
     heading = u.text(p, p.SIDE, 43, 700, 70, 'Sources', 'p_h2') + u.text(p, p.SIDE + 520, 43, 452, 70, u.P('sources.head'), 'p_sub', p.GREY, 'right')   # "Checking..." / "Based on past plays"
-    content += u.group(p, 134, heading, 'String.IsEqual(Window().Property(state),ready)') + _sources(p)
+    content += u.group(p, 134, heading, 'String.IsEqual(Window().Property(state),ready)')
+    content += u.group(p, 36, bar(p), 'String.IsEqual(Window().Property(state),ready) + !String.IsEmpty(Window().Property(sources.bar))') + _sources(p)
     # No source yet: the note above says what Remind me does; "Check now" looks again (the big "None yet" card went with the redesign).
     content += u.group(p, 118, u.link(p, SEARCH_RETRY, 290, 0, 500, 118, 'Check now', 'center'), 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))')
     searching = u.card(p, p.SIDE, 0, 972, 180) + u.text(p, 97, 48, 886, 80, 'Searching for sources', 'p_h3', align='center')
