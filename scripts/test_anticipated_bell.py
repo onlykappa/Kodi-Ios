@@ -210,7 +210,7 @@ class Skin(unittest.TestCase):
         self.assertIn('KodiIOS.Bell.Tmdb', xml)
         self.assertIn('Container(50).ListItem.Property(tvshow.tmdb_id)', xml)
         self.assertIn('anticipated_bell', xml)
-        # off = outline, on = filled: both with the black edge under them
+        # off a little quieter, on at full strength: the glossy gold bell
         for name in self.p.BELL_TEXTURES:
             self.assertIn(name, xml)
 
@@ -276,7 +276,7 @@ class UpcomingSheet(unittest.TestCase):
         got = sheet.props('Severance', {}, {'alert': True, 'auto': False, 'on': True}, [1])
         self.assertEqual((got['title'], got['alert'], got['auto'], got['rows'], got['sub']), ('Severance', 'on', 'off', 'true', 'Upcoming episodes'))
         self.assertEqual(sheet.props('X', {}, {'alert': False, 'auto': False, 'on': False}, [])['sub'], 'No new episodes announced')
-        xml = self.p.bell_button(); self.assertIn('KodiIOS.Bell.Dot', xml); self.assertIn(self.p.BELL_GOLD, xml)
+        xml = self.p.bell_button(); self.assertIn('KodiIOS.Bell.Dot', xml); self.assertIn(self.p.BELL_RED, xml); self.assertIn('bell_gold.png', xml); self.assertNotIn('!!', xml)
         self.assertEqual(bell.PROP_DOT, 'KodiIOS.Bell.Dot')
 
 

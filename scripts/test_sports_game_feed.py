@@ -93,5 +93,40 @@ class Rows(unittest.TestCase):
         self.assertEqual(feed.tint('ff0000'), 'FFFF0000'); self.assertNotEqual(feed.tint('0e2240'), 'FF0E2240'); self.assertEqual(feed.tint(''), 'FF8E8E93')
 
 
+class QuarterPicker(unittest.TestCase):
+    """Owner 2026-11-29: the Play-By-Play showed only the last quarter; a pill per quarter picks one."""
+    def detail(self, n=60):
+        plays = [{'when': w, 'clock': '%d:00' % (i % 12), 'text': '%s play %d' % (w, i), 'score': '', 'scoring': False}
+                 for w, count in (('Q4', n), ('Q3', n), ('Q2', 5), ('Q1', 5), ('OT', 3)) for i in range(count)]   # newest first
+        return {'kind': 'basketball', 'state': 'in', 'plays': plays, 'info': {}}
+
+    def test_periods_and_the_default(self):
+        d = self.detail()
+        self.assertEqual(feed.periods(d), ['Q1', 'Q2', 'Q3', 'Q4', 'OT']); self.assertEqual(feed.current_period(d), 'OT')
+        self.assertEqual(feed.periods({'kind': 'football', 'state': 'in', 'plays': []}), []); self.assertEqual(feed.periods(dict(d, state='pre')), [])
+
+    def test_each_quarter_shows_only_its_own_plays(self):
+        d = self.detail()
+        for q in ('Q1', 'Q2', 'Q3', 'Q4', 'OT'):
+            got = [r for r in feed.rows(d, 'plays', '', {}, None, q) if r['form'] == 'play']
+            self.assertTrue(got, q); self.assertEqual({r['c2'] for r in got}, {q})
+        self.assertEqual({r['c2'] for r in feed.rows(d, 'plays', '', {}, None) if r['form'] == 'play'}, {'OT'})   # opens on the latest quarter
+        self.assertEqual({r['c2'] for r in feed.rows(d, 'plays', '', {}, None, 'bogus') if r['form'] == 'play'}, {'OT'})
+
+    def test_a_long_quarter_is_cut_with_a_note_and_the_information_still_closes(self):
+        d = self.detail(); d['info'] = {'venue': 'Arena', 'place': 'Town'}
+        got = feed.rows(d, 'plays', '', {}, None, 'Q4')
+        self.assertLessEqual(len(got), feed.SLOTS)
+        self.assertEqual([r['t1'] for r in got if r['form'] == 'note'], ['Showing the latest %d of 60 plays in Q4' % feed.PLAYS_SHOWN])
+        self.assertEqual(got[-1]['form'], 'info')
+
+    def test_the_page_has_a_pill_for_each_period(self):
+        import xml.etree.ElementTree as ET, sports_game_feed_page as page, portrait
+        root = ET.fromstring('<w>%s</w>' % page.quarters(portrait))
+        for ident in page.QTR_IDS.values():
+            c = root.find(".//control[@id='%d']" % ident); self.assertIsNotNone(c, ident); self.assertGreaterEqual(int(c.findtext('height')), 118)
+        self.assertEqual(list(page.QTR_IDS), list(feed.PERIODS))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -288,17 +288,25 @@ def run(game, provider=None, clock=time.time, search=False):
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
-            stamp = (id(self.detail),self.tab,when,len(self.pics),srow.is_event(self.data) if self.data else False)
+            stamp = (id(self.detail),self.tab,getattr(self,'quarter',''),when,len(self.pics),srow.is_event(self.data) if self.data else False)
             if getattr(self,'_fed_stamp',None) == stamp:return   # nothing it draws from has changed (draw runs every second)
             self._fed_stamp = stamp
             shown_tab = self.getProperty('tab')   # the tab buttons set it in the skin (SetProperty); the rows follow
             if shown_tab in feed.TABS:self.tab = shown_tab
             race = srow.is_event(self.data) if self.data else False
             labels = feed.RACE_LABELS if race or (self.detail or {}).get('kind') == 'racing' else feed.TAB_LABELS
-            rows = feed.rows(self.detail,self.tab,when,self.pics,self.when_text)
+            quarters = feed.periods(self.detail) if (self.detail and self.tab == 'plays') else []
+            quarter = getattr(self,'quarter','')
+            if quarters and quarter not in quarters:quarter = quarters[-1]   # the latest quarter until one is picked
+            self.quarters = quarters
+            rows = feed.rows(self.detail,self.tab,when,self.pics,self.when_text,quarter)
             shown = getattr(self,'_fed',{})
             values = {}
             values.update({'tablabel.'+key:text for key,text in labels.items()})
+            values['qtr.on'] = 'true' if quarters else ''
+            for n,key in enumerate(feed.PERIODS):
+                values['qtr.%d.label' % n] = key if key in quarters else ''
+                values['qtr.%d.sel' % n] = '1' if key == quarter and key in quarters else ''
             for n in range(feed_page.SLOTS):
                 row = rows[n] if n < len(rows) else None
                 for key in ('form','pos','t1','t2','r','img','ik','hi','glyph','ca','cb') + tuple('c%d' % i for i in range(1,feed.CELLS+1)):
@@ -462,10 +470,21 @@ def run(game, provider=None, clock=time.time, search=False):
                     with self.lock:self.fetching=False
             threading.Thread(target=fetch,daemon=True).start()
 
+        def pick_quarter(self,ident,how):
+            """A quarter pill (focus or click): the Play-By-Play shows that quarter."""
+            key = next(k for k,v in feed_page.QTR_IDS.items() if v == ident)
+            if key in getattr(self,'quarters',()) and key != getattr(self,'quarter',''):
+                log('sports: quarter %s (%s)' % (key,how))
+                with self.lock:
+                    self.quarter = key
+                    self.draw()
+
         def onFocus(self,ident):
             """A tap on a tab focuses it first; on the phone the click that should follow did not arrive (log 97b3e358: control 9022 "not handled", the page only scrolled), so the tab also
             changes when it gets focus."""
-            if ident in feed_page.TAB_IDS.values():
+            if ident in feed_page.QTR_IDS.values():
+                self.pick_quarter(ident,'focus')
+            elif ident in feed_page.TAB_IDS.values():
                 tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
                 if tab != self.tab:
                     log('sports: tab %s (focus)' % tab)
@@ -492,6 +511,8 @@ def run(game, provider=None, clock=time.time, search=False):
             elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
                 try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
                 except Exception:pass
+            elif ident in feed_page.QTR_IDS.values():
+                self.pick_quarter(ident,'click')
             elif ident in feed_page.TAB_IDS.values():
                 with self.lock:
                     self.tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)

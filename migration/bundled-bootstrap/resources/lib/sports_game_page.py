@@ -84,14 +84,20 @@ def page(p):
     # information, the venue last: no "Game info" card, no second page.
     content += feed_page.map_card(p)
     content += u.group(p, 130, feed_page.tabs(p), 'true')
+    content += u.group(p, feed_page.QTR_H, feed_page.quarters(p), u.has('qtr.on'))   # the Play-By-Play's quarter pills
     content += feed_page.feed_slots(p)
-    content += u.group(p, 220, '')
+    # Kodi's group list scrolls to its very end when the LAST focusable control in it is focused (GUIControlGroupList.cpp: GUI_MSG_FOCUSED). The tabs were that control, so every tap
+    # on Play-By-Play or Standings threw the page to the bottom (owner, 2026-11-29: "it sends me to the bottom"). A one-unit control at the foot of the page is the last one instead.
+    content += u.group(p, 220, '<control type="button" id="%d"><left>0</left><top>0</top><width>1</width><height>1</height><label></label><texturefocus /><texturenofocus /></control>' % END_STOP)
     body = p.backdrop()
     body += ('<control type="grouplist" id="%d"><top>0</top><width>1080</width><bottom>0</bottom>'
              '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
              '<scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>') % (LIST, content)
     body += p.tabbar('library')
     return '<?xml version="1.0" encoding="UTF-8"?>\n<window><defaultcontrol always="false">9001</defaultcontrol><controls>%s</controls></window>' % body
+
+
+END_STOP = 9099   # the inert last control of the page (see page())
 
 
 def files(p):

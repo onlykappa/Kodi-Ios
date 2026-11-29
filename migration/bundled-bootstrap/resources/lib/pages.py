@@ -828,7 +828,11 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   '%s%s</control>'
   '<control type="group"><left>-4000</left><top>-4000</top><width>10</width><height>10</height><visible>false</visible>'
   '<control type="progress" id="10"><width>10</width><height>10</height><texturebg /><lefttexture /><midtexture /><righttexture /></control></control>'
-  '</controls></window>\n')%(marker,w,long_h,card,cancel)
+  # A background wait (no opening card) swallowed every tap meant for the page behind it (owner, 2026-11-29, log b279369a: Play pressed three times while Crew's source search showed
+  # this circle: "DialogBusy.xml control 0 (not handled)"). A tap anywhere on that circle now closes it, so the next tap reaches the page.
+  '<control type="button" id="9851"><left>-2000</left><top>-2000</top><width>6000</width><height>6000</height><label></label><texturefocus /><texturenofocus />'
+  '<onclick>Dialog.Close(busydialognocancel,true)</onclick><onclick>Dialog.Close(busydialog,true)</onclick><visible>%s</visible></control>'
+  '</controls></window>\n')%(marker,w,long_h,card,cancel,no)
 
 # Board 09, option A (owner, 2026-11-12): while Elementum's Burst asks the torrent sites, a card in the style of the
 # opening card (board 04) says what is happening, instead of only the pill. Burst opens it (build_customized_ipa
@@ -1072,6 +1076,7 @@ def season_episodes_sheet(p):
  body=back+head+seg+lst+_white_button(p,9741,S,btn_y,w,P('button'),'<onup>9740</onup>')
  return _sheet(p,SEASON_EPISODES,'Build Season every episode (board F)',9740,h,body)
 
+FADE_H=170   # a list's foot fades over this much of its last row (owner, 2026-11-29: "it doesnt fade": 90 was too little to see on a phone)
 SEASON_MENU='IOSSeasonMenu.xml';MENU_LIST=9760;MENU_DONE=9761;MENU_ROWS=7;MENU_STRIP=44
 def season_menu_sheet(p):
  """IOSSeasonMenu.xml (owner-approved option A, 2026-11-28: "Season 3 ⌄" at the right of the Episodes heading): the show's seasons as a bottom sheet, first season at the top, the shown
@@ -1095,7 +1100,7 @@ def season_menu_sheet(p):
   '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>')%(MENU_LIST,S,w,list_h,MENU_DONE,rh,row(False),rh,row(True))
  # Owner (build 812): "some people may not scroll down and miss seasons": while more rows are below, the list's bottom edge fades into the sheet and a small chevron says there is more.
  more='<visible>Container(%d).HasNext</visible>'%MENU_LIST
- lst+=(p.image(S,170+list_h-90,w,90,M+'fade_tint.png',p.SURFACE2,more,border=0)+p.icon(S+(w-44)//2,170+list_h,44,'chevron-down.png',p.GREY,more))
+ lst+=(p.image(S,170+list_h-FADE_H,w,FADE_H,M+'fade_tint.png',p.SURFACE2,more,border=0)+p.icon(S+(w-44)//2,170+list_h,44,'chevron-down.png',p.GREY,more))
  scrim=('<control type="button" id="9099"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(W,p.HEIGHT-h)
  return _sheet(p,SEASON_MENU,'Season selector menu (option A)',MENU_LIST,h,head+done+lst).replace('<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),scrim+'<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),1)
 
@@ -1135,7 +1140,7 @@ def bell_sheet(p,waiting=False):
   '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%d</onup><ondown>%d</ondown><scrolltime tween="cubic" easing="out">300</scrolltime>'
   '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>'%(BELL_LIST,S,y_list,w,lh,BELL_DONE,BELL_ALERT,rh,row(False),rh,row(True))+
-  p.image(S,y_list+lh-90,w,90,M+'fade_tint.png',p.SURFACE2,more)+p.icon(S+(w-44)//2,y_list+lh,44,'chevron-down.png',p.GREY,more)+'</control>')
+  p.image(S,y_list+lh-FADE_H,w,FADE_H,M+'fade_tint.png',p.SURFACE2,more)+p.icon(S+(w-44)//2,y_list+lh,44,'chevron-down.png',p.GREY,more)+'</control>')
  wait=(p.image(S,y_list,w,WAIT_H,M+'round.png',p.SURFACE2,border=32)+
   p.image(S+30,y_list+(WAIT_H-120)//2,120,120,M+'round.png','29FFC93C',border=32)+p.icon(S+30+24,y_list+(WAIT_H-120)//2+24,72,'calendar.png',p.BELL_GOLD)+
   p.label(S+190,y_list+34,w-190-30,64,P('waittitle'),'p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+

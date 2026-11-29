@@ -7,6 +7,8 @@ import status_ui as u
 import sports_game_feed as feed
 
 TAB_IDS = {'stats': 9021, 'plays': 9022, 'standings': 9023}
+QTR_IDS = {'Q1': 9031, 'Q2': 9032, 'Q3': 9033, 'Q4': 9034, 'OT': 9035}   # the Play-By-Play's quarter pills
+QTR_H = 130
 BAR_BASE = 52000
 SLOTS = feed.SLOTS
 HEIGHTS = {'title': 118, 'head': 84, 'ohead': 84, 'row': 112, 'status': 112, 'sched': 126, 'driver': 126, 'cond': 140, 'stat': 150, 'odds': 140, 'play': 126, 'plays': 172, 'drive': 124, 'note': 90, 'ginfo': 126, 'info': 112,
@@ -55,6 +57,26 @@ def tabs(p):
         tap = tap.replace('<texturefocus colordiffuse="14FFFFFF">%swhite.png</texturefocus>' % p.MEDIA, '<texturefocus />')   # no grey box behind a tapped tab (owner, build 810)
         out += tap.replace('<texturenofocus />', '<texturenofocus /><onclick>SetProperty(tab,%s)</onclick>' % key)   # the skin sets the tab; the script follows (sports_game.draw_feed)
     out += p.image(0, 116, p.WIDTH, 2, p.MEDIA + 'white.png', p.SEP)
+    return out
+
+
+def quarters(p):
+    """The Play-By-Play's quarter pills (owner, 2026-11-29: "a way to select a quarter"): Q1 to Q4 and OT, the ones with plays, the chosen one filled white.
+    The script writes qtr.N.label (N is the pill's position) and qtr.N.sel; a pill is a button the script follows on focus as well as on click, as the tabs are."""
+    n_pills, gap = len(QTR_IDS), 16
+    w = (972 - gap * (n_pills - 1)) // n_pills
+    out = ''
+    for n, (key, ident) in enumerate(QTR_IDS.items()):
+        x = p.SIDE + n * (w + gap)
+        label = 'qtr.%d.' % n
+        have = u.has(label + 'label')
+        sel = 'String.IsEqual(Window().Property(%ssel),1)' % label
+        out += p.image(x, 26, w, 78, p.MEDIA + 'pill_96.png', p.WHITE, '<visible>%s + %s</visible>' % (have, sel), border=39)
+        out += p.image(x, 26, w, 78, p.MEDIA + 'pill_96.png', 'FF2C2C2E', '<visible>%s + !%s</visible>' % (have, sel), border=39)
+        out += u.text(p, x, 26, w, 78, u.P(label + 'label'), 'p_foot_b', 'FF000000', 'center').replace('</control>', '<visible>%s</visible></control>' % sel)
+        out += u.text(p, x, 26, w, 78, u.P(label + 'label'), 'p_foot_b', p.WHITE, 'center').replace('</control>', '<visible>!%s</visible></control>' % sel)
+        tap = u.tap(p, ident, x, 6, w, 118).replace('<texturefocus colordiffuse="14FFFFFF">%swhite.png</texturefocus>' % p.MEDIA, '<texturefocus />')
+        out += tap.replace('</control>', '<visible>%s</visible></control>' % have)
     return out
 
 

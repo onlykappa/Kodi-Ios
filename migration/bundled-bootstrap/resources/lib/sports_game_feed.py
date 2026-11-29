@@ -188,14 +188,41 @@ def stats_tab(d, pictures):
 
 
 # ---------------------------------------------------------------- plays
-def plays_tab(d, pictures, when=''):
+PERIODS = ('Q1', 'Q2', 'Q3', 'Q4', 'OT')   # the Play-By-Play's pills; every overtime is one "OT"
+PLAYS_SHOWN = 44
+
+
+def period_of(play):
+    when = str(play.get('when') or '')
+    return 'OT' if when.startswith('OT') else when
+
+
+def periods(d):
+    """The quarters that have plays, in game order (basketball only; [] otherwise)."""
+    if d.get('kind') != 'basketball' or d.get('state') == 'pre':
+        return []
+    have = {period_of(p) for p in d.get('plays') or []}
+    return [x for x in PERIODS if x in have]
+
+
+def current_period(d):
+    """The latest quarter with plays: the one the Play-By-Play opens on."""
+    got = periods(d)
+    return got[-1] if got else ''
+
+
+def plays_tab(d, pictures, when='', quarter=''):
     if d['state'] == 'pre':
         return [card([slot('empty', t1='No plays yet', t2=('Plays appear here from the start, %s, and update every few seconds.' % when) if when else 'Plays appear here once the game starts.')])]
     cards = []
     if d['kind'] == 'basketball':
         out = []
-        for p in d['plays']:
+        quarter = quarter if quarter in periods(d) else current_period(d)
+        mine = [p for p in d['plays'] if not quarter or period_of(p) == quarter]   # newest first
+        for p in mine[:PLAYS_SHOWN]:
             out.append(play(c1=p['clock'], c2=p['when'], t1=p['text'], t2=grey(p['score']) if p['score'] else ''))
+        if len(mine) > PLAYS_SHOWN:
+            out.append(slot('note', t1='Showing the latest %d of %d plays in %s' % (PLAYS_SHOWN, len(mine), quarter)))
         if out:
             cards.append(card(out))
     else:
@@ -311,7 +338,7 @@ def race_standings(d, pictures):
     return cards or [card([slot('empty', t1='Standings are not available yet', t2='They appear here once ESPN has them.')])]
 
 
-def rows(detail, tab, when='', pictures=None, when_text=None):
+def rows(detail, tab, when='', pictures=None, when_text=None, quarter=''):
     """The slots of one tab (at most SLOTS). `when` is the game's time as the page words it ('Today at 2:00 PM'); `pictures` maps an address to the file on the phone."""
     if not detail:
         return [slot('empty', t1='Loading the game', t2='The details appear here in a moment.')]
@@ -326,7 +353,7 @@ def rows(detail, tab, when='', pictures=None, when_text=None):
         if body and body[-1]['pos'] in ('mid', 'first'):
             body[-1]['pos'] = 'last' if body[-1]['pos'] == 'mid' else 'only'
         return body + tail
-    cards = stats_tab(detail, pictures) if tab == 'stats' else plays_tab(detail, pictures, when) if tab == 'plays' else standings_tab(detail, pictures)
+    cards = stats_tab(detail, pictures) if tab == 'stats' else plays_tab(detail, pictures, when, quarter) if tab == 'plays' else standings_tab(detail, pictures)
     out = []
     for n, c in enumerate(cards):
         if n:

@@ -497,7 +497,7 @@ def run():
  def loop_notice_loop():
   import loop_notice
   def folder():
-   if not xbmc.getCondVisibility('System.HasAddon(%s)'%loop_notice.ADDON):return ''
+   if not xbmc.getCondVisibility('System.AddonIsEnabled(%s)'%loop_notice.ADDON):return ''   # log b279369a: HasAddon was true for an add-on Kodi could not load ("Unknown addon id" every 20 s)
    return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
   loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=loop_notice_loop,daemon=True).start()
@@ -784,7 +784,11 @@ def drive_uploads(monitor,home,profile):
   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
-  if status!=200:raise driveupload.refresh_error(status)
+  if status!=200:
+   try:code=str((json.loads(answer) or {}).get('error') or '')[:60]
+   except Exception:code=''
+   xbmc.log('Kodi iOS Drive: sign-in refresh answered HTTP %s%s'%(status,' (%s)'%code if code else ''),xbmc.LOGINFO)   # the server's error code only (e.g. invalid_grant), so a log says why Google refused
+   raise driveupload.refresh_error(status)
   return json.loads(answer)
  drive=driveupload.Drive(driveupload.token_source(accounts.get_accounts,accounts.save_account,refresh),send)
  drive.copy_piece=native_copier

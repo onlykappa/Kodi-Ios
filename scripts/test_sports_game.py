@@ -213,8 +213,9 @@ class Structure(unittest.TestCase):
         self.assertGreaterEqual(int(clock.findtext('left')),314)
         self.assertLessEqual(int(clock.findtext('left'))+int(clock.findtext('width')),767)
         for c in root.iter('control'):
-            if c.get('type')=='button' and c.findtext('enable')!='false':
+            if c.get('type')=='button' and c.findtext('enable')!='false' and c.get('id')!='9099':   # 9099: the inert last control (a tab is not the list's last focusable: no jump to the page's end)
                 self.assertGreaterEqual(int(c.findtext('height')),118)
+        self.assertIsNotNone(root.find(".//control[@id='9099']"))
         text=(BOOT/'resources/lib/portrait.py').read_text()
         self.assertIn('sports_game_page.files(ns)',text)
         self.assertIn('Path(sports_game_page.__file__)',text)

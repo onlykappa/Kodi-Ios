@@ -346,10 +346,14 @@ def arc(size,stroke,degrees):
  return shape(size,inside,3)
 
 _GLYPHS={}
+def _bell_picture():
+ """The show page's bell: the gold bell emoji the owner chose (2026-11-29, "this bell"), Noto Color Emoji rendered to resources/media/bell_gold.png (Apache 2.0, see NOTICE.txt there)."""
+ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','media','bell_gold.png'),'rb') as handle:return handle.read()
+
 def header_glyphs():
  """The round-5 header textures, drawn once per process (supersampled, so not cheap)."""
  if not _GLYPHS:_GLYPHS.update({'ring_arc.png':arc(132,5,150),'hdr_ring.png':arc(128,3,360),'hdr_gear.png':shape(96,gear_inside),'hdr_refresh.png':shape(96,refresh_inside),
-  **{'bell_%s.png'%k:shape(96,bell_inside(k),3) for k in ('line','fill','halo_line','halo_fill')}})
+  'bell_gold.png':_bell_picture()})
  return _GLYPHS
 
 
@@ -378,11 +382,11 @@ def bell_inside(kind):
   if filled:return grown or _bell_strokes(u,v,r)
   return (grown and not _bell_body(u,v,-r)) or _bell_strokes(u,v,r)
  return inside
-BELL_TEXTURES=('bell_line.png','bell_fill.png','bell_halo_line.png','bell_halo_fill.png')
+BELL_TEXTURES=('bell_gold.png',)
 
 def textures():
  return {**header_glyphs(),'round.png':rounded(96,96,32),'round_s.png':rounded(64,64,26),'menu_round.png':rounded(160,160,64),**{'menu_%s.png'%k:skin_textures.corner_texture(types_ns(),160,64,t,b) for k,t,b in (('first',True,False),('last',False,True))},'glass_card.png':glass(160,44,(44,44,46,245),(255,255,255,26)),
-         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:t**1.3,(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
+         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:min(1.0,t**0.9*1.0),(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
          
          'hero_fade.png':fade(lambda t:0 if t<0.3 else ((t-0.3)/0.7)**1.25),
          'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
@@ -1160,10 +1164,9 @@ def bell_button():
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
   '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
-  layer('bell_halo_line.png','FF000000','!'+on)+layer('bell_halo_fill.png','FF000000',on)+
-  layer('bell_line.png',BELL_GOLD,'!'+on)+layer('bell_fill.png',BELL_GOLD,on)+
+  layer('bell_gold.png','B3FFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # the glossy gold bell; a little quieter while the show is not followed
   # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
-  image(off+BELL_SIZE-46,off+8,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
+  image(off+BELL_SIZE-34,off+4,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
 
 # ISSUE-312: opening a favourite show sets these (favourites_import_page.mark_show); the show's in-progress episode says Continue.
 # ISSUE-333 (owner log 218a6000: "Misplaced [" / "Error parsing boolean expression"): Kodi cannot parse $INFO[...] inside a

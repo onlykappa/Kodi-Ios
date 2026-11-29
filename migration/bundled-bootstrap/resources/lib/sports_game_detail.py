@@ -34,7 +34,7 @@ NFL_TABLES = (('passing', 'Passing', ('C/ATT', 'YDS', 'TD', 'INT'), 1), ('rushin
               ('receiving', 'Receiving', ('REC', 'YDS', 'LONG', 'TD'), 4), ('defensive', 'Defense', ('TOT', 'SOLO', 'SACKS', 'TFL'), 4))
 STANDING_COLUMNS = {'basketball': (('wins', 'W'), ('losses', 'L'), ('winPercent', 'PCT'), ('gamesBehind', 'GB'), ('streak', 'STRK')),
                     'football': (('wins', 'W'), ('losses', 'L'), ('winPercent', 'PCT'), ('pointsFor', 'PF'), ('pointsAgainst', 'PA'))}
-MAX_PLAYS, MAX_DRIVES, MAX_STANDING_ROWS, MAX_INJURIES = 30, 6, 16, 4
+MAX_PLAYS, MAX_DRIVES, MAX_STANDING_ROWS, MAX_INJURIES = 480, 6, 16, 4   # a whole game's plays, so the Play-By-Play can show any quarter
 
 
 def _text(v):
