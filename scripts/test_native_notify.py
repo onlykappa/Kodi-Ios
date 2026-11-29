@@ -149,7 +149,8 @@ class Framework(unittest.TestCase):
         for name in ('kodi_notify_ask', 'kodi_notify_status', 'kodi_notify_post', 'kodi_notify_cancel'):
             self.assertIn('visibility("default"))) ' , text); self.assertRegex(text, r'__attribute__\(\(visibility\("default"\)\)\) \w+ %s\(' % name)
         self.assertIn('-framework UserNotifications', text); self.assertIn('#import <UserNotifications/UserNotifications.h>', text)
-        self.assertEqual(json.loads((ROOT / 'migration/glassbar-ios/source-lock.json').read_text())['build_tag'], 'kodi-glassbar-r8')
+        lock = json.loads((ROOT / 'migration/glassbar-ios/source-lock.json').read_text())
+        self.assertEqual(lock['framework_release']['tag'], 'kodi-glassbar-r8')   # built on macOS 2026-11-29 (the four kodi_notify_* functions are exported); pinned with its sha256
 
 
 if __name__ == '__main__':
