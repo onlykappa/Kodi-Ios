@@ -800,6 +800,9 @@ def drive_uploads(monitor,home,profile):
   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
+  home_window=xbmcgui.Window(10000)
+  if status==200:home_window.clearProperty('KodiIOS.DriveSignedOut')
+  elif status in (400,401):home_window.setProperty('KodiIOS.DriveSignedOut','1')   # a failed open says why (ios_watch_dialog.drive_note); signing in again saves a new token and the next refresh clears it
   if status!=200:
    try:code=str((json.loads(answer) or {}).get('error') or '')[:60]
    except Exception:code=''

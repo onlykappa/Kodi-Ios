@@ -539,6 +539,43 @@ class DownloadedShows(unittest.TestCase):
         text = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_library.py').read_text()
         self.assertGreaterEqual(text.count('KodiIOS.ShowTmdb'), 2)
 
+    def test_a_one_season_show_opens_on_its_episodes_and_still_gets_the_bell(self):
+        import portrait as p
+        cond = p.bell_shown()
+        self.assertIn('Container.Content(episodes)', cond); self.assertIn('Container.Property(KodiIOS.ShowTmdb)', cond)
+        lookup = bell.Lookup('k', fetch=lambda t: {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 5, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}, fetch_season=lambda t, n: {})
+        props = {}
+        class Win:
+            setProperty = lambda s, k, v: props.__setitem__(k, v)
+            clearProperty = lambda s, k: props.pop(k, None)
+        class Mon:
+            n = 0
+            def waitForAbort(self, t):
+                Mon.n += 1; return Mon.n > 2
+        info = {'Container(50).ListItem.Property(tvshow.tmdb_id)': '', 'Container.Content': 'episodes', 'Container.Property(KodiIOS.ShowTmdb)': '77'}
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            orig = bell.Lookup; bell.Lookup = lambda key: lookup
+            try:
+                bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+            finally:
+                bell.Lookup = orig
+        self.assertEqual(props.get(bell.PROP_TMDB), '77')
+        props.clear(); info.pop('Container.Property(KodiIOS.ShowTmdb)')   # a streaming season page (no folder id): no bell
+        Mon.n = 0
+        with tempfile.TemporaryDirectory() as profile:
+            orig = bell.Lookup; bell.Lookup = lambda key: lookup
+            try:
+                bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+            finally:
+                bell.Lookup = orig
+        self.assertNotIn(bell.PROP_TMDB, props)
+
+    def test_the_failed_open_says_when_drive_needs_a_new_sign_in(self):
+        text = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_watch_dialog.py').read_text()
+        self.assertIn("Google Drive needs you to sign in again", text); self.assertGreaterEqual(text.count('drive_note()'), 2)
+        self.assertIn("KodiIOS.DriveSignedOut", (ROOT / 'migration/bundled-bootstrap/service.py').read_text())
+
     def test_settings_has_a_notifications_row(self):
         text = (ROOT / 'migration/bundled-bootstrap/resources/lib/settings_page.py').read_text()
         self.assertIn("R(9175,'Notifications','RunScript(service.kodi.ios.bootstrap,notify_test)'", text)

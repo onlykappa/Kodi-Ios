@@ -188,7 +188,7 @@ def interrupted(error):
  name=type(error).__name__
  return name in ('Stop','Canceled') or 'deferred' in str(error).lower() or 'still being checked' in str(error).lower()
 
-def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_going=lambda:True,log=lambda *args,**kwargs:None,notify=None,auto_allowed=True):
+def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_going=lambda:True,log=lambda *args,**kwargs:None,notify=None,auto_allowed=True,schedule=None):
  """One bounded opening pass. Dependencies allow future release dates and restarts to be tested now."""
  now=clock();today=datetime.datetime.fromtimestamp(now,datetime.timezone.utc).date();started=now;attempted=queued=0
  sweep.last={'deferred':False,'unresolved':0,'checked':0}   # read by the runtime to decide whether to look again
@@ -202,6 +202,9 @@ def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_goi
    details=get_show(ident)
    if not isinstance(details,dict) or str(details.get('id'))!=ident:raise ValueError('Show metadata unavailable')
    episodes={}
+   if schedule and show.get('alert'):   # the show's dated upcoming episodes are handed to iOS as notifications for their air dates, so they alert with Kodi closed (replaced each check: a date that moved moves with it)
+    try:schedule(show,details)
+    except Exception as error:log('alert_schedule_failed',error=type(error).__name__)
    dated=None
    if show.get('waiting') and show.get('alert') and notify:   # the season it waited on now has a date or an episode: say so once, then follow it as usual
     dated=day((details.get('next_episode_to_air') or {}).get('air_date')) if (details.get('next_episode_to_air') or {}).get('season_number')==show['waiting'] else None

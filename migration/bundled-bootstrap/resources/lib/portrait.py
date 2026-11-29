@@ -1156,7 +1156,9 @@ BELL_SIZE=112
 def bell_shown():
  """True while the open show is the one the bell service found something for (an upcoming episode, or a season announced with no date)."""
  prop='Window(Home).Property(KodiIOS.Bell.%s)'
- return 'Container.Content(seasons) + !String.IsEmpty(%s) + [String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id)) | String.IsEqual(%s,Container.Property(KodiIOS.ShowTmdb))]'%(prop%'Tmdb',prop%'Tmdb',prop%'Tmdb')   # ISSUE-333; a downloaded show's id is the folder's KodiIOS.ShowTmdb
+ mine='String.IsEqual(%s,Container.Property(KodiIOS.ShowTmdb))'%(prop%'Tmdb')   # a downloaded show: its TMDb id is the folder's KodiIOS.ShowTmdb, on its seasons page and on its episodes page (a show with one season opens straight on the episodes)
+ item='String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop%'Tmdb')
+ return '!String.IsEmpty(%s) + [[Container.Content(seasons) + %s] | [[Container.Content(seasons) | Container.Content(episodes)] + %s]]'%(prop%'Tmdb',item,mine)   # ISSUE-333
 def next_line():
  """The line under Download (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29; built 2026-11-29): "Next: Season 3 · Episode 1 · Fri 21 Nov" in blue, or in gold
  "Season 3 announced · Date to be announced" while nothing is dated. A tap opens the bell's sheet. Hidden when there is nothing to come (the bell is hidden then too)."""

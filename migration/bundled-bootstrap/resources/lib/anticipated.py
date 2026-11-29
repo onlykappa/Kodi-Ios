@@ -367,9 +367,10 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
     shown = None
     while not monitor.waitForAbort(1.0):
         tmdb = (getinfo('Container(50).ListItem.Property(tvshow.tmdb_id)') or '').strip()
-        if not tmdb and getinfo('Container.Content') == 'seasons':   # a downloaded show: its TMDb id is a property of the folder (KodiIOS.ShowTmdb)
+        content = getinfo('Container.Content')
+        if not tmdb and content in ('seasons', 'episodes'):   # a downloaded show: its TMDb id is a property of the folder (KodiIOS.ShowTmdb), on its seasons page and on its episodes page
             tmdb = (getinfo('Container.Property(KodiIOS.ShowTmdb)') or '').strip()
-        if getinfo('Container.Content') != 'seasons':
+        elif content != 'seasons':
             tmdb = ''
         if tmdb == shown:
             continue

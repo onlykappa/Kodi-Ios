@@ -84,6 +84,11 @@ def pass_once(profile,window,keep_going,log,auto_allowed=True):
    try:current=json.loads(window.getProperty(watch.AUTO) or '{}')
    except ValueError:current={}
    if current.get('request_id')==ident:window.clearProperty(watch.AUTO)
+ def schedule(show,details):
+  # Alert me, for good: every dated upcoming episode of a followed show goes to iOS for 9:00 on its air date (native_notify), whenever this check sees it.
+  import anticipated
+  episodes=anticipated.ahead(details,lambda n:get('/tv/%s/season/%d'%(show['tmdb'],n)))
+  anticipated.schedule_alerts(show['tmdb'],show.get('title',''),episodes,True)
  def allowed():
   return keep_going() and not watch.batch_active(window) and not any(transfer_control.paused(profile,k) for k in transfer_control.KINDS)
  def notify(show,episode):
@@ -100,7 +105,7 @@ def pass_once(profile,window,keep_going,log,auto_allowed=True):
    except Exception:pass
   return True
  return watch.sweep(profile,show,lambda ident,n:get('/tv/%s/season/%d'%(ident,n)),existing,download,keep_going=allowed,log=log,
-                    notify=notify,auto_allowed=auto_allowed)
+                    notify=notify,auto_allowed=auto_allowed,schedule=schedule)
 
 def run(monitor,profile,ready):
  import xbmc,xbmcaddon,xbmcgui,app_state,diagnostics

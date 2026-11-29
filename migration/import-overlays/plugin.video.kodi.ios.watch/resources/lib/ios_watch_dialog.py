@@ -89,16 +89,23 @@ def choosing(player=None,argv=None):
  flag=len(argv)>2 and 'ios_choose=1' in str(argv[2]).lstrip('?').split('&')
  return flag or bool(getattr(player,'ignore_default',False))
 
+def drive_note():
+ """Said under a failed open when the cause is known: Google refused the saved Drive sign-in (the service sets KodiIOS.DriveSignedOut), which fails every copy on Drive with a 502."""
+ try:
+  import xbmcgui
+  return ' Google Drive needs you to sign in again (Settings > Accounts).' if xbmcgui.Window(10000).getProperty('KodiIOS.DriveSignedOut') else ''
+ except Exception:return ''
+
 def choose_player(player):
  import xbmc,xbmcgui,xbmcaddon,xbmcvfs
  player.allow_playlist=False
  home=xbmcgui.Window(10000);home.clearProperty(RESUME_PROPERTY);home.clearProperty(NEXT_PROPERTY)
  resume=continuing()
  if getattr(player,'_ios_copy_selected',False):
-  xbmcgui.Dialog().ok('Downloaded copy','The completed copy could not be opened. Check the file or Drive connection. No replacement download was started.')
+  xbmcgui.Dialog().ok('Downloaded copy','The completed copy could not be opened.'+(drive_note() or ' Check the file or Drive connection.')+' No replacement download was started.')
   return None
  if getattr(player,'_ios_resume_selected',False):
-  xbmcgui.Dialog().ok('Continue Watching','The saved playback could not be opened. Try again or use Choose source. No new download was started.')
+  xbmcgui.Dialog().ok('Continue Watching','The saved playback could not be opened.'+(drive_note() or ' Try again or use Choose source.')+' No new download was started.')
   return None
  details=player.details;art=getattr(details,'art',{}) or {};info=getattr(details,'infolabels',{}) or {}
  settings=xbmcaddon.Addon('plugin.video.kodi.ios.watch')

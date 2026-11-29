@@ -95,6 +95,32 @@ class Schedules(unittest.TestCase):
         lib = FakeLib(); nn.use(lib)
         self.assertFalse(sr.native_before('g2', 'X', int(time.time()) + 300, True)); self.assertEqual(lib.posted, [])
 
+    def test_the_periodic_check_schedules_the_alert_shows_upcoming_episodes_only(self):
+        import tempfile, episode_watch as watch
+        calls = []
+        with tempfile.TemporaryDirectory() as profile:
+            bell.flip(profile, '9', 'Arcane', 'alert', {'season': 3, 'episode': 1}, now=1000)
+            bell.flip(profile, '10', 'Other', 'auto', {'season': 1, 'episode': 1}, now=1000)   # auto-download only: no alert, nothing scheduled
+            shows = {'9': {'id': 9, 'status': 'Returning Series', 'seasons': [], 'next_episode_to_air': None}, '10': {'id': 10, 'status': 'Returning Series', 'seasons': [], 'next_episode_to_air': None}}
+            watch.sweep(profile, lambda i: shows[i], lambda i, n: {'episodes': []}, lambda s, r: False, lambda s, r: 'queued', clock=lambda: 5000.0,
+                        schedule=lambda show, details: calls.append(show['tmdb']))
+        self.assertEqual(calls, ['9'])
+
+    def test_a_failing_schedule_never_stops_the_check(self):
+        import tempfile, episode_watch as watch
+        logged = []
+        def boom(show, details):
+            raise OSError('x')
+        with tempfile.TemporaryDirectory() as profile:
+            bell.flip(profile, '9', 'Arcane', 'alert', {'season': 3, 'episode': 1}, now=1000)
+            watch.sweep(profile, lambda i: {'id': 9, 'status': 'Returning Series', 'seasons': [], 'next_episode_to_air': None}, lambda i, n: {'episodes': []}, lambda s, r: False, lambda s, r: 'queued',
+                        clock=lambda: 5000.0, schedule=boom, log=lambda event, **k: logged.append(event))
+        self.assertIn('alert_schedule_failed', logged); self.assertNotIn('check_deferred', logged)
+
+    def test_the_runtime_passes_its_schedule_to_the_check(self):
+        text = (BOOT / 'resources/lib/episode_watch_runtime.py').read_text()
+        self.assertIn('schedule=schedule', text); self.assertIn('anticipated.schedule_alerts(', text)
+
 
 class TestButton(unittest.TestCase):
     def tearDown(self):
