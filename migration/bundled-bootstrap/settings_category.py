@@ -164,9 +164,9 @@ def run(section, category):
             self.everything = fetch('expert') if self.level != 'expert' else settings
             self.rows = cat.rows(groups, settings, localize, self.level)
             hidden = len(self.everything) - len(settings)
-            if hidden > 0 and self.level != 'expert':
+            if hidden > 0 or self.level != 'standard':      # the Settings level (mockup board F): a row at the end of the page that opens the picker
                 self.rows.append({'type': 'title', 'label': ''})
-                self.rows.append({'type': 'row', 'id': '__level', 'label': '%d more in Expert' % hidden, 'kind': 'level', 'value': 'Show', 'on': False, 'enabled': True, 'help': '', 'setting': {}})
+                self.rows.append({'type': 'row', 'id': '__level', 'label': 'Settings level', 'kind': 'level', 'value': cat.LEVEL_NAMES.get(self.level, 'Standard'), 'on': False, 'enabled': True, 'help': '', 'setting': {}})
             items = build_items(xbmcgui, self.rows)
             lst = self.getControl(LIST)
             lst.reset()
@@ -199,9 +199,12 @@ def run(section, category):
             s = r['setting']
             kind = r['kind']
             if kind == 'level':
-                if dialog.yesno('Settings level', 'Show every Kodi setting? Some of them can break playback.', nolabel='Cancel', yeslabel='Show Expert'):
-                    self.level = 'expert'
-                    save_level(profile, 'expert')
+                names = [lv for lv in cat.LEVELS]
+                spec = {'heading': 'Settings level', 'sub': 'Which settings these pages show', 'rows': [{'label': cat.LEVEL_NAMES[lv], 'detail': 'Current' if lv == self.level else cat.LEVEL_HELP[lv]} for lv in names]}
+                pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
+                if 0 <= pick < len(names) and names[pick] != self.level:
+                    self.level = names[pick]
+                    save_level(profile, self.level)
                     self.fill()
                 return
             if not r['enabled']:

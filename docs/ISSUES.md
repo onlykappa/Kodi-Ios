@@ -7095,3 +7095,7 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Rig (desktop Kodi, not the phone): TMDb Helper's page (8 categories), its General category, a switch toggled, nothing written until Done and then `ignore_regionreleasefilter` true in the add-on's settings; Elementum's Kodi library category (older format). Umbrella is not installed in the rig; its page falls back to Kodi's own dialog when no settings.xml is found.
 - Known limits: long add-on labels ("Use fallback English plot translation") end with "..." next to a switch or value because add-on authors' texts are not shortened by us; level 3 and 4 settings and settings with a hidden flag are not shown; "unsaved changes" is the leave-without-saving question rather than a mark. Owner decision still open: Cancel and Done kept (the bar), a mark for unsaved changes.
 - Retest on the phone: Settings > Accounts, open an add-on's manage row.
+
+## ISSUE-523: Settings level picker (mockup board F, 2026-11-29)
+- The row at the end of a category page ("Settings level", shown when the level is not Standard or some settings are hidden) opens the choice sheet with Basic, Standard, Advanced and Expert (a line under each) instead of a yes/no question about Expert; the choice is kept in `settings-level.json` (Kodi's own level is not exposed to JSON-RPC) and the page refills. Rig: the sheet opens; at Expert the Videos page shows the extra settings. Not on the phone.
+- Owner decision still open: a Settings level row on each section page instead of (or as well as) this row.

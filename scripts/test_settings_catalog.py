@@ -105,6 +105,18 @@ class Synthesized(unittest.TestCase):
         self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
 
 
+class Levels(unittest.TestCase):
+    def test_every_level_has_a_name_and_a_line_for_the_picker(self):
+        import settings_catalog as c
+        self.assertEqual(set(c.LEVELS), set(c.LEVEL_NAMES))
+        self.assertEqual(set(c.LEVELS), set(c.LEVEL_HELP))
+
+    def test_the_level_row_opens_a_picker_not_a_yes_no_question(self):
+        source = (BOOT / 'settings_category.py').read_text()
+        self.assertIn("'Settings level'", source)
+        self.assertNotIn('Show Expert', source)
+
+
 class Stepper(unittest.TestCase):
     def test_the_number_stepper_window_is_registered_and_valid(self):
         import settings_category_page as page

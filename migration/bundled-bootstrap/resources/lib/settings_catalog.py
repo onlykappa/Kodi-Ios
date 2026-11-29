@@ -6,7 +6,9 @@ import re
 import xml.etree.ElementTree as ET
 
 LEVELS = ('basic', 'standard', 'advanced', 'expert')   # Kodi's own names, in order
-LEVEL_NAMES = {'standard': 'Standard', 'advanced': 'Advanced', 'expert': 'Expert'}
+LEVEL_NAMES = {'basic': 'Basic', 'standard': 'Standard', 'advanced': 'Advanced', 'expert': 'Expert'}
+LEVEL_HELP = {'basic': 'Only the settings most people use', 'standard': 'The usual settings', 'advanced': 'More settings for people who know what they are changing',
+              'expert': 'Every Kodi setting. Some of them can break playback'}
 CHOICE_MAX = 400   # a list of options longer than this (a language list) is still a picker; it just scrolls
 
 # short names for the settings whose Kodi label does not fit one line at the page's text size (the owner: one line, smaller text, nothing cut)
