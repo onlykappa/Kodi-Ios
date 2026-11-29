@@ -105,6 +105,20 @@ class Synthesized(unittest.TestCase):
         self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
 
 
+class SkinList(unittest.TestCase):
+    def test_the_shared_list_rounds_groups_and_keeps_the_flat_slab_for_pages_without_pos(self):
+        import xml.etree.ElementTree as ET
+        xml = portrait.settings_page.skin_list_page(portrait)
+        ET.fromstring(xml.split('\n', 2)[2])
+        for name in ('row_only.png', 'row_first.png', 'row_last.png'):
+            self.assertIn(name, xml)
+        self.assertIn('String.IsEmpty(ListItem.Property(pos))', xml)      # the AI Upscale pages set no pos and stay flat
+        sys.path.insert(0, str(BOOT))
+        import skin_settings_page as k
+        self.assertEqual(k.plain('- Customise highlight colour'), 'Highlight colour')
+        self.assertEqual(k.plain('Colour scheme'), 'Colour scheme')
+
+
 class Levels(unittest.TestCase):
     def test_every_level_has_a_name_and_a_line_for_the_picker(self):
         import settings_catalog as c

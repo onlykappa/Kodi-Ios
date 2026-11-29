@@ -539,9 +539,17 @@ def skin_list_page(p):
  L=lambda k:'$INFO[ListItem.Property(%s)]'%k
  kind=lambda k:'String.IsEqual(ListItem.Property(kind),%s)'%k
  def layout(focused):
-  bg=(p.image(0,0,w,ROW,M+'white.png','1AFFFFFF','<visible>%s</visible>'%'!%s'%kind('title')) if focused else '')
-  return (p.image(0,0,w,ROW,M+'white.png',p.SURFACE,'<visible>!%s</visible>'%kind('title'))+bg+
-          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s</visible>'%kind('title'))+
+  pos=lambda k:'String.IsEqual(ListItem.Property(pos),%s)'%k
+  def shapes(color):
+   # a row of a rounded group (the pos property: only | first | mid | last, as on the Settings category pages); a page that sets no pos keeps the flat slab
+   row='!%s'%kind('title')
+   out=p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + String.IsEmpty(ListItem.Property(pos))</visible>'%row)
+   for name,texture in (('only','row_only.png'),('first','row_first.png'),('last','row_last.png')):
+    out+=p.image(0,0,w,ROW,M+texture,color,'<visible>%s + %s</visible>'%(row,pos(name)),border=43)
+   return out+p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + %s</visible>'%(row,pos('mid')))
+  bg=shapes('1AFFFFFF') if focused else ''
+  return (shapes(p.SURFACE)+bg+
+          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s + !%s + !%s</visible>'%(kind('title'),pos('last'),pos('only')))+
           # group title: small grey words sitting on the page, as the Settings pages have
           p.label(PAD,0,w-2*PAD,ROW,L('label'),'p_h3',p.GREY,'left','<aligny>bottom</aligny><scroll>false</scroll><visible>%s + String.IsEmpty(ListItem.Property(note))</visible>'%kind('title'))+
           # Settings › AI Upscale: a grey note under a group (wrapped), and a grey second line under a row; a row with no

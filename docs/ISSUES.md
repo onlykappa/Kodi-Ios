@@ -7099,3 +7099,6 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 ## ISSUE-523: Settings level picker (mockup board F, 2026-11-29)
 - The row at the end of a category page ("Settings level", shown when the level is not Standard or some settings are hidden) opens the choice sheet with Basic, Standard, Advanced and Expert (a line under each) instead of a yes/no question about Expert; the choice is kept in `settings-level.json` (Kodi's own level is not exposed to JSON-RPC) and the page refills. Rig: the sheet opens; at Expert the Videos page shows the extra settings. Not on the phone.
 - Owner decision still open: a Settings level row on each section page instead of (or as well as) this row.
+
+## ISSUE-524: Customisation and the other Fuse list pages get the rounded groups (mockup board H, 2026-11-29)
+- The shared list (`settings_page.skin_list_page`, IOSSkinList.xml) draws a row of a rounded group when the item has `pos` (only | first | mid | last) and the old flat slab when it has none (the AI Upscale pages set none and are unchanged). `skin_settings_page.py` sets `pos` and shortens Fuse labels ("- Customise highlight colour" reads "Highlight colour"). Rig render of Skin Settings > Appearance. Not on the phone.
