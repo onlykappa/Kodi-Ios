@@ -105,6 +105,28 @@ class Synthesized(unittest.TestCase):
         self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
 
 
+class Hidden(unittest.TestCase):
+    def test_skip_delay_is_left_out_and_skip_steps_stays(self):
+        import settings_catalog as c
+        settings = {i: {'id': i, 'label': i, 'type': 'integer', 'value': 1, 'enabled': True} for i in ('videoplayer.seeksteps', 'videoplayer.seekdelay')}
+        rows = c.rows([(None, ['videoplayer.seeksteps', 'videoplayer.seekdelay'])], settings, str)
+        self.assertEqual([r['id'] for r in rows if r['type'] == 'row'], ['videoplayer.seeksteps'])
+
+
+class Units(unittest.TestCase):
+    def test_a_number_shows_kodis_unit_and_its_word_for_the_bottom_of_the_range(self):
+        import settings_catalog as c
+        delay = {'type': 'integer', 'value': 750, 'minimum': 0, 'maximum': 3000, 'step': 250, 'control': {'type': 'spinner', 'formatlabel': '{0:d} ms', 'minimumlabel': 'None'}}
+        self.assertEqual(c.value_text(delay), '750 ms')
+        self.assertEqual(c.value_text(dict(delay, value=0)), 'None')
+
+    def test_a_multi_choice_says_how_many_are_on(self):
+        import settings_catalog as c
+        steps = {'type': 'list', 'value': [-10, 10, 30], 'control': {'type': 'list', 'multiselect': True}}
+        self.assertEqual(c.value_text(steps), '3 selected')
+        self.assertEqual(c.value_text(dict(steps, value=[])), 'None')
+
+
 class OneLine(unittest.TestCase):
     def test_a_unit_after_a_comma_moves_to_the_value(self):
         import settings_catalog as c
@@ -148,6 +170,8 @@ class Levels(unittest.TestCase):
         import settings_catalog as c
         self.assertEqual(set(c.LEVELS), set(c.LEVEL_NAMES))
         self.assertEqual(set(c.LEVELS), set(c.LEVEL_HELP))
+        self.assertEqual(set(c.LEVELS), set(c.LEVEL_NOTE))
+        self.assertTrue(all(len(t) <= 34 for t in c.LEVEL_HELP.values()))       # one short line each, as in board L
 
     def test_the_level_row_opens_a_picker_not_a_yes_no_question(self):
         source = (BOOT / 'settings_category.py').read_text()
@@ -164,9 +188,10 @@ class Stepper(unittest.TestCase):
         self.assertEqual(len(name), 1)
         root = ET.fromstring(files[name[0]].decode().split('\n', 2)[2])
         ids = {c.get('id') for c in root.iter('control') if c.get('id')}
-        self.assertEqual(ids, {str(i) for i in (page.S_CANCEL, page.S_DONE, page.S_MINUS, page.S_PLUS)})
+        self.assertEqual(ids, {str(i) for i in (page.S_CLOSE, page.S_MINUS, page.S_PLUS)})       # no Cancel or Done (owner, 2026-11-29): each tap saves, tap outside closes
         text = files[name[0]].decode()
-        self.assertIn('\u2212', text)       # a minus and a plus, as approved
+        self.assertIn('minus.png', text)       # a minus and a plus, as approved
+        self.assertIn('plus.png', text)
 
 
 class Wiring(unittest.TestCase):

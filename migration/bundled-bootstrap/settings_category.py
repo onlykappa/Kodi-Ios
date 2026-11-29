@@ -73,39 +73,40 @@ def build_items(xbmcgui, rows, spacer=False):
     return items
 
 
-def stepper(xbmcgui, dialog, r, s):
-    """The number stepper sheet (IOSNumberStepper.xml): minus and plus move the value one step; Done returns it, Cancel None."""
+def stepper(xbmcgui, dialog, r, s, save):
+    """The number stepper sheet (IOSNumberStepper.xml, board E2): minus and plus move the value one step and `save(value)` writes it at once; tap outside or Back closes. A setting with no
+    usable range uses Kodi's keyboard. Returns the last value saved, or None when nothing changed."""
     span = cat.number_range(s)
     if not span:
         typed = dialog.numeric(0, r['label'], str(s.get('value')))      # no usable range: Kodi's keyboard
         try:
-            return None if typed in ('', None) else (float(typed) if isinstance(s.get('value'), float) else int(float(typed)))
+            value = None if typed in ('', None) else (float(typed) if isinstance(s.get('value'), float) else int(float(typed)))
         except ValueError:
             return None
-    state = {'s': dict(s), 'done': False}
+        if value is not None:
+            save(value)
+        return value
+    state = {'s': dict(s), 'saved': None}
 
     class Stepper(xbmcgui.WindowXMLDialog):
         def show_value(self):
-            v = state['s'].get('value')
             self.setProperty('value', cat.value_text(state['s']))
-            self.setProperty('range', 'From %s to %s' % (span[0], span[1]) if span else '')
-            return v
+            self.setProperty('range', 'From %s to %s' % (span[0], span[1]))
 
         def onInit(self):
             self.setProperty('heading', r['label'])
             self.show_value()
-            self.setFocusId(9902)
+            self.setFocusId(9904)
 
         def onClick(self, control):
             if control in (9903, 9904):
                 nxt = cat.step_value(state['s'], -1 if control == 9903 else 1)
                 if nxt is not None:
                     state['s']['value'] = nxt
+                    state['saved'] = nxt
+                    save(nxt)
                     self.show_value()
-            elif control == 9902:
-                state['done'] = True
-                self.close()
-            elif control == 9901:
+            elif control == 9905:
                 self.close()
 
         def onAction(self, action):
@@ -115,7 +116,16 @@ def stepper(xbmcgui, dialog, r, s):
     sheet = Stepper('IOSNumberStepper.xml', HERE, 'Default', '1080i')
     sheet.doModal()
     del sheet
-    return state['s'].get('value') if state['done'] and state['s'].get('value') != s.get('value') else None
+    return state['saved']
+
+
+def pick_one(xbmcgui, dialog, choice_sheet, heading, labels, current, details=None):
+    """A choice as the checkmark sheet (owner-approved board E): a blue check on the one in use, tap a row to choose, tap outside to close. The sheet holds eight rows; a longer list
+    (fonts, languages) uses the skin's own select list, which scrolls. Returns the index chosen or -1."""
+    if len(labels) > choice_sheet.MAX_ROWS:
+        return dialog.select(heading, labels, preselect=current if current >= 0 else 0)
+    spec = {'heading': heading, 'check': True, 'rows': [{'label': label, 'detail': (details or {}).get(i, ''), 'current': i == current} for i, label in enumerate(labels)]}
+    return choice_sheet.choose(spec, xbmcgui=xbmcgui)
 
 
 def run(section, category):
@@ -207,7 +217,8 @@ def run(section, category):
             kind = r['kind']
             if kind == 'level':
                 names = [lv for lv in cat.LEVELS]
-                spec = {'heading': 'Settings level', 'sub': 'Which settings these pages show', 'rows': [{'label': cat.LEVEL_NAMES[lv], 'detail': 'Current' if lv == self.level else cat.LEVEL_HELP[lv]} for lv in names]}
+                spec = {'heading': 'Settings level', 'check': True, 'foot': cat.LEVEL_NOTE[self.level],
+                        'rows': [{'label': cat.LEVEL_NAMES[lv], 'detail': cat.LEVEL_HELP[lv], 'current': lv == self.level} for lv in names]}
                 pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
                 if 0 <= pick < len(names) and names[pick] != self.level:
                     self.level = names[pick]
@@ -221,16 +232,12 @@ def run(section, category):
                 self.write(r['id'], not r['on'])
             elif kind == 'choice':
                 options = cat.option_rows(s)
-                spec = {'heading': r['label'], 'sub': r['help'][:140], 'rows': [{'label': label, 'detail': 'Current' if value == s.get('value') else ''} for label, value in options]}
-                pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
+                pick = pick_one(xbmcgui, dialog, choice_sheet, r['label'], [label for label, _ in options], [value for _, value in options].index(s.get('value')) if s.get('value') in [v for _, v in options] else -1)
                 if not (0 <= pick < len(options)):
                     return
                 self.write(r['id'], options[pick][1])
             elif kind == 'number':
-                value = stepper(xbmcgui, dialog, r, s)
-                if value is None:
-                    return
-                self.write(r['id'], value)
+                stepper(xbmcgui, dialog, r, s, lambda value: self.write(r['id'], value))
             elif kind == 'text':
                 typed = dialog.input(r['label'], str(s.get('value') or ''), type=xbmcgui.INPUT_ALPHANUM, option=xbmcgui.ALPHANUM_HIDE_INPUT if (s.get('control') or {}).get('hidden') else 0)
                 if typed is None or (typed == '' and not dialog.yesno(r['label'], 'Clear this setting?')):

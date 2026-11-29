@@ -7,9 +7,13 @@ import xml.etree.ElementTree as ET
 
 LEVELS = ('basic', 'standard', 'advanced', 'expert')   # Kodi's own names, in order
 LEVEL_NAMES = {'basic': 'Basic', 'standard': 'Standard', 'advanced': 'Advanced', 'expert': 'Expert'}
-LEVEL_HELP = {'basic': 'Only the settings most people use', 'standard': 'The usual settings', 'advanced': 'More settings for people who know what they are changing',
-              'expert': 'Every Kodi setting. Some of them can break playback'}
+LEVEL_HELP = {'basic': 'Only what most people use', 'standard': 'The usual settings', 'advanced': 'More, for people who tune things', 'expert': 'Every Kodi setting'}   # one line each (board L)
+LEVEL_NOTE = {'basic': 'Basic shows only what most people use.', 'standard': 'Standard shows the settings most people need.', 'advanced': 'Advanced shows more settings for tuning playback and the library.',
+              'expert': 'Expert shows every Kodi setting. Some of them can break playback.'}
 CHOICE_MAX = 400   # a list of options longer than this (a language list) is still a picker; it just scrolls
+
+# Settings our pages leave out (Kodi keeps them at their value): Skip delay only matters when several skip steps are on and presses come fast, and nobody changes it (owner, 2026-11-29).
+HIDDEN = {'videoplayer.seekdelay'}
 
 # short names for the settings whose Kodi label does not fit one line at the page's text size (the owner: one line, smaller text, nothing cut)
 SHORT = {
@@ -96,15 +100,22 @@ def value_text(s):
                 return short_value(option.get('label') or '')
         return short_value(value)
     if kind == 'number':
+        if control.get('minimumlabel') and value == s.get('minimum'):      # Kodi's own word for the bottom of a range ("None": skip delay 0)
+            return str(control['minimumlabel'])
         if isinstance(value, float):
             text = ('%.2f' % value).rstrip('0').rstrip('.')
         else:
             text = str(value)
+        template = str(control.get('formatlabel') or '')
+        if '{0' in template:                                                  # Kodi's unit text, e.g. "{0:d} ms" (owner: "it needs a label")
+            return re.sub(r'\{0[^}]*\}', text, template)
         return text + (' %' if _percent(control) else '')
     if kind == 'text':
         if (s.get('control') or {}).get('hidden'):
             return '•' * min(8, len(str(value or '')))
         return str(value or '')
+    if s.get('type') == 'list' and isinstance(value, list):       # a multi-choice (Skip steps): how many are on
+        return '%d selected' % len(value) if value else 'None'
     return ''
 
 
@@ -127,7 +138,7 @@ def rows(groups, settings, localize, level='standard'):
     """The page: [{'type': 'title'|'row', ...}] in Kodi's order. `groups` from parse_groups, `settings` {id: JSON-RPC setting}, `localize(id) -> text`."""
     out = []
     for label_id, ids in groups:
-        shown = [settings[i] for i in ids if i in settings]
+        shown = [settings[i] for i in ids if i in settings and i not in HIDDEN]
         if not shown:
             continue
         title = localize(label_id) if label_id else ''

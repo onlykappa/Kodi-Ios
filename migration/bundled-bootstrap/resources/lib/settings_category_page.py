@@ -77,27 +77,30 @@ def files(p):
     return {p.FOLDER + '/' + WINDOW: page(p).encode(), p.FOLDER + '/' + STEPPER: stepper_window(p).encode()}
 
 
-# The number stepper: a bottom sheet for a number setting (replaces Kodi's numeric keyboard). Heading, the value large with its range under it, a minus and a plus, Cancel and Done.
+# The number stepper (owner-approved board E2): a bottom sheet with the value large, a minus and a plus (the same dark grey circles as the subtitle test) and the range under them. Each tap
+# saves at once; there is no Cancel or Done: tap outside the sheet or press Back to close it.
 STEPPER = 'IOSNumberStepper.xml'
-S_CANCEL, S_DONE, S_MINUS, S_PLUS = 9901, 9902, 9903, 9904
-S_H = 700
+S_CLOSE, S_MINUS, S_PLUS = 9905, 9903, 9904
+S_H = 640
 
 
 def stepper_window(p):
     W, M, S = p.WIDTH, p.MEDIA, p.SIDE
     P = lambda k: '$INFO[Window().Property(%s)]' % k
-    top = p.HEIGHT - S_H - 120
-    btn = lambda i, x, glyph, left, right: (
-        p.image(x, top + 300, 200, 200, M + 'pill_96.png', p.SURFACE, '', border=48) +
-        p.label(x, top + 300, 200, 200, glyph, 'p_large', p.WHITE, 'center', '<scroll>false</scroll>') +
-        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>200</width><height>200</height><label></label><texturefocus /><texturenofocus /><onleft>%d</onleft><onright>%d</onright><ondown>%d</ondown></control>' % (i, x, top + 300, left, right, S_DONE))
-    sheet = (p.image(0, 0, W, p.HEIGHT, M + 'white.png', '99000000') +
+    top = p.HEIGHT - S_H - 70
+    circle = 200
+    btn = lambda i, x, icon, left, right: (
+        p.image(x, top + 300, circle, circle, M + 'pill_96.png', p.SURFACE, '', border=circle // 2) +
+        p.icon(x + (circle - 72) // 2, top + 300 + (circle - 72) // 2, 72, icon, p.WHITE) +
+        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus /><onleft>%d</onleft><onright>%d</onright></control>' % (i, x, top + 300, circle, circle, left, right))
+    sheet = ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
+             '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus></control>' % (S_CLOSE, W, p.HEIGHT, M, M) +
              p.image(S, top, W - 2 * S, S_H, M + 'row_only.png', p.SURFACE2, '', border=43) +
-             p.label(S + 43, top + 24, W - 2 * S - 86, 120, P('heading'), 'p_h3', p.WHITE, 'center', '<scroll>false</scroll>') +
+             p.image((W - 108) // 2, top + 18, 108, 10, M + 'pill_56.png', '4DEBEBF5', '', border=5) +
+             p.label(S + 43, top + 44, W - 2 * S - 86, 100, P('heading'), 'p_h3', p.WHITE, 'center', '<scroll>false</scroll>') +
              p.label(S + 43, top + 130, W - 2 * S - 86, 170, P('value'), 'p_large', p.WHITE, 'center', '<scroll>false</scroll>') +
-             p.label(S + 43, top + 500, W - 2 * S - 86, 60, P('range'), 'p_foot', p.GREY, 'center', '<scroll>false</scroll>') +
-             btn(S_MINUS, W // 2 - 300, '−', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 100, '+', S_MINUS, S_PLUS) +
-             '<control type="button" id="%d"><left>%d</left><top>%d</top><width>400</width><height>118</height><label>Cancel</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><onright>%d</onright></control>' % (S_CANCEL, S + 60, top + S_H - 150, p.ACCENT, p.ACCENT, S_MINUS, S_DONE) +
-             '<control type="button" id="%d"><left>%d</left><top>%d</top><width>400</width><height>118</height><label>Done</label><font>p_h3</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><onleft>%d</onleft></control>' % (S_DONE, W - S - 60 - 400, top + S_H - 150, p.ACCENT, p.ACCENT, S_PLUS, S_CANCEL))
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s number stepper -->\n<window><defaultcontrol always="true">%d</defaultcontrol>'
-            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_DONE, sheet)
+             p.label(S + 43, top + 520, W - 2 * S - 86, 60, P('range'), 'p_foot', p.GREY, 'center', '<scroll>false</scroll>') +
+             btn(S_MINUS, W // 2 - 260, 'minus.png', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 60, 'plus.png', S_MINUS, S_PLUS))
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s number stepper -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+            '<animation effect="slide" start="0,300" end="0,0" time="240" tween="cubic" easing="out">WindowOpen</animation>'
+            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_PLUS, sheet)
