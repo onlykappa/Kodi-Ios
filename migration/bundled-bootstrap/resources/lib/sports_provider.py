@@ -56,7 +56,7 @@ def real():
         else:
             import sports_hybrid
             espn.ttl = sports_hybrid.TTL
-            _real[0] = sports_hybrid.HybridProvider(espn, crew_sources)
+            _real[0] = sports_hybrid.HybridProvider(espn, sources_for)
     return _real[0]
 
 
@@ -159,6 +159,86 @@ def crew_sources(game, sleep=time.sleep, clock=time.monotonic, fresh=False):
             _scans[0] -= 1
             if _scans[0] <= 0:   # another game's search may still be reading
                 home.clearProperty('KodiIOS.SportsCrewOnlyLeague')
+
+
+LOOP_SECONDS = 45     # the longest The Loop's providers are asked for one game when The Crew had nothing
+LOOP_PROVIDERS = 6    # at most this many of its providers, best first (sports_loop_routes.PRIORITY), two at a time
+
+
+def sources_for(game, fresh=False):
+    """The sources of one game: The Crew's; when Crew has none (or is not there), The Loop's as a fallback (owner, 2026-11-29: "we need the loop in case the crew doesn't work").
+    KODI_IOS_SPORTS_LOOP=off keeps Crew only."""
+    found = []
+    try:
+        found = list(crew_sources(game, fresh=fresh) or [])
+    except Exception as error:
+        _log('sources: Crew failed (%s); trying The Loop' % type(error).__name__)
+    if found or os.environ.get('KODI_IOS_SPORTS_LOOP', '') == 'off':
+        return found
+    try:
+        loop = loop_sources(game)
+    except Exception as error:
+        _log('sources: The Loop failed (%s)' % type(error).__name__)
+        loop = []
+    if loop:
+        _log('sources: Crew had none; The Loop gave %d' % len(loop))
+    return loop
+
+
+def _log(text):
+    try:
+        import xbmc
+        xbmc.log('Kodi iOS Sports: ' + text, xbmc.LOGINFO)
+    except ImportError:
+        pass
+
+
+def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS, providers=LOOP_PROVIDERS):
+    """The sources The Loop has for this one game: its providers (sports_loop_routes) are listed two at a time, best first, for at most `budget` seconds; each listing that has the
+    game gives its streams, which are merged and matched like Crew's. [] when the add-on is not there or nothing matches. Never raises."""
+    import threading
+    import sports_jet
+    import sports_merge
+    if discover is None:
+        import sports_loop_routes
+        import sports_crew_routes
+        if not sports_jet._folder('plugin.video.the-loop'):
+            return []
+        discover = lambda **kw: sports_loop_routes.discover(read=sports_crew_routes._listing, **kw)   # the same listing as Crew's: its busy dialog is hidden
+    workers = list(discover(schedule=[game]))[:providers]
+    records, lock = [], threading.Lock()
+    began = clock()
+    stop = threading.Event()
+    gate = threading.Semaphore(2)
+
+    def work(worker):
+        with gate:
+            if stop.is_set():
+                return
+            try:
+                items = worker.get_items() or []
+            except Exception as error:
+                _log('loop: %s failed (%s)' % (getattr(worker, 'name', '?'), type(error).__name__))
+                return
+            found = []
+            for item in items:
+                try:
+                    found += sports_jet.records(item, worker.name, int(time.time()))
+                except Exception:
+                    continue
+            if found:
+                with lock:
+                    records.extend(found)
+
+    threads = [threading.Thread(target=work, args=(w,), daemon=True) for w in workers]
+    for t in threads:
+        t.start()
+    while any(t.is_alive() for t in threads) and clock() - began < budget:
+        time.sleep(0.2)
+    stop.set()
+    with lock:
+        every = list(records)
+    return _match(game, sports_merge.merge(every, ()))
 
 
 def sm_unavailable():

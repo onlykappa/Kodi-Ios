@@ -618,3 +618,8 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - **Owner:** "sure do the 4 backups update pr and merge it if this is good".
 - **Decision:** the four preserved archives without a stated license (plugin.video.jetproxy, repository.umbrella, crew-remote-modules, script.module.go; see docs/SOURCE-PRESERVED-ARCHIVES-RIGHTS.md) stay in this private repository only. They are never published in a public release or a shared IPA. A public release of the app is a separate decision.
 - **Merge:** the owner authorized merging PR #56 into `main` if the workflow run and checks are green. No release is published by the merge; the IPA from the manual workflow run is a prerelease test build.
+
+## DEC-067: The Loop is the fallback source when The Crew has none (owner, 2026-11-29)
+
+- **Owner:** "yeah we need the loop in case the crew doesn't work, we will deep dive the fix if it doesn't work".
+- **Decision:** Sports sources are The Crew's first (DEC-065 stays); when Crew has nothing for a game (or fails), The Loop's providers (`sports_loop_routes`, best first, six at most, two at a time, 45 s) are asked for that one game and their streams are merged and matched like Crew's. No background Loop walking, no Loop work while Crew has sources. `KODI_IOS_SPORTS_LOOP=off` keeps Crew only. Earlier Loop attempts failed or blocked (22 minutes, HTTP 403); whether it works on the phone is unknown until a log shows `sources: Crew had none; The Loop gave N` or a `loop:` failure line.
