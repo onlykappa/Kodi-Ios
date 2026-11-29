@@ -1072,34 +1072,81 @@ def season_episodes_sheet(p):
  body=back+head+seg+lst+_white_button(p,9741,S,btn_y,w,P('button'),'<onup>9740</onup>')
  return _sheet(p,SEASON_EPISODES,'Build Season every episode (board F)',9740,h,body)
 
-SEASON_MENU='IOSSeasonMenu.xml';MENU_LIST=9760;MENU_DONE=9761;MENU_ROWS=7
+SEASON_MENU='IOSSeasonMenu.xml';MENU_LIST=9760;MENU_DONE=9761;MENU_ROWS=7;MENU_STRIP=44
 def season_menu_sheet(p):
  """IOSSeasonMenu.xml (owner-approved option A, 2026-11-28: "Season 3 ⌄" at the right of the Episodes heading): the show's seasons as a bottom sheet, first season at the top, the shown
  season ticked, a list (9760) that scrolls for a show with many seasons (One Pace has 38) and opens with the shown season in view. season_menu.py fills it: Window().Property(title) over
  the list's rows (Label, Property(on) for the shown season). A tap on a row picks it; Done or a tap outside closes."""
  M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S;rh=124
  P=lambda k:'$INFO[Window().Property(%s)]'%k
- list_h=MENU_ROWS*rh;h=list_h+250
+ list_h=MENU_ROWS*rh;h=list_h+250+MENU_STRIP
  head=p.label(S,70,w,84,P('title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')
  done=('<control type="button" id="%d"><left>%d</left><top>56</top><width>240</width><height>118</height><label>Done</label><font>p_btn</font>'
   '<textcolor>%s</textcolor><focusedcolor>FF64D2FF</focusedcolor><align>right</align><aligny>center</aligny><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(MENU_DONE,W-S-240,p.ACCENT)
  def row(focused):
-  return ((p.image(0,0,w,rh,M+'white.png','14FFFFFF') if focused else '')+
-   p.image(30,rh-2,w-30,2,M+'white.png',p.SEP)+
+  return (p.image(30,rh-2,w-30,2,M+'white.png',p.SEP)+
    p.label(30,0,w-170,rh,'$INFO[ListItem.Label]','p_body',p.WHITE,'left','<scroll>false</scroll><visible>!String.IsEmpty(ListItem.Property(on))</visible>')+
    p.label(30,0,w-170,rh,'$INFO[ListItem.Label]','p_body',p.WHITE,'left','<scroll>false</scroll><visible>String.IsEmpty(ListItem.Property(on))</visible>')+
    p.label(w-330,0,230,rh,'$INFO[ListItem.Label2]','p_cap',p.GREY,'right','<scroll>false</scroll>')+
    p.image(w-90,(rh-44)//2,44,44,p.ICONS+'check.png',p.ACCENT,'<visible>!String.IsEmpty(ListItem.Property(on))</visible>','>keep'))
- lst=(p.image(S,170,w,list_h,M+'round.png',p.SURFACE2,border=32)+
+ lst=(p.image(S,170,w,list_h+MENU_STRIP,M+'round.png',p.SURFACE2,border=32)+
   '<control type="list" id="%d"><left>%d</left><top>170</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%d</onup><scrolltime tween="cubic" easing="out">300</scrolltime>'
   '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>')%(MENU_LIST,S,w,list_h,MENU_DONE,rh,row(False),rh,row(True))
  # Owner (build 812): "some people may not scroll down and miss seasons": while more rows are below, the list's bottom edge fades into the sheet and a small chevron says there is more.
  more='<visible>Container(%d).HasNext</visible>'%MENU_LIST
- anim='<animation effect="rotate" end="180" center="auto" time="0" condition="true">Conditional</animation>'
- lst+=(p.image(S,170+list_h-120,w,120,M+'fade_down.png',p.SURFACE2,more+anim,border=0)+p.icon(S+(w-44)//2,170+list_h-62,44,'chevron-down.png',p.GREY,more))
+ lst+=(p.image(S,170+list_h-90,w,90,M+'fade_tint.png',p.SURFACE2,more,border=0)+p.icon(S+(w-44)//2,170+list_h,44,'chevron-down.png',p.GREY,more))
  scrim=('<control type="button" id="9099"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(W,p.HEIGHT-h)
  return _sheet(p,SEASON_MENU,'Season selector menu (option A)',MENU_LIST,h,head+done+lst).replace('<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),scrim+'<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),1)
+
+BELL_SHEET='IOSBellSheet.xml';BELL_LIST=9770;BELL_ALERT=9771;BELL_AUTO=9772;BELL_DONE=9773;BELL_ROWS=4
+def bell_sheet(p):
+ """IOSBellSheet.xml (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29): the bell's sheet. The show's name, "Upcoming episodes", Done; COMING UP: the next
+ episodes as rows (a date block, "Season 3 · Episode 1", the weekday and title, a chip "in 6 days") in a list (9770) that scrolls with a fade and a chevron while more are below; TRACK THIS
+ SHOW: two switch rows, Alert me (9771) and Add to downloads automatically (9772). anticipated_bell.py fills it: Window().Property(title|sub|alert|auto|rows), list items day, month, title, sub, chip, soon."""
+ M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S;rh=132;lh=BELL_ROWS*rh
+ P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
+ y_title=64;y_list_head=250;y_list=y_list_head+70;STRIP=44;y_track=y_list+lh+STRIP+34;y_sw=y_track+70;sw_h=150
+ h=y_sw+2*sw_h+90
+ def switch(x,y,prop):
+  tw,th,kd=112,56,46
+  on='String.IsEqual(Window().Property(%s),on)'%prop;off='!%s'%on
+  track=lambda c,col:p.image(x,y,tw,th,M+'pill_56.png',col,'<visible>%s</visible>'%c,border=28)
+  knob=lambda c,kx:p.image(kx,y+(th-kd)//2,kd,kd,M+'avatar_s.png',p.WHITE,'<visible>%s</visible>'%c)
+  return track(on,p.GREEN)+track(off,'FF39393D')+knob(on,x+tw-5-kd)+knob(off,x+5)
+ head=(p.label(S,y_title,w,76,P('title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+
+  p.label(S,y_title+74,w,54,P('sub'),'p_foot',p.GREY,'center','<scroll>false</scroll>'))
+ done=('<control type="button" id="%d"><left>%d</left><top>50</top><width>240</width><height>118</height><label>Done</label><font>p_btn</font>'
+  '<textcolor>%s</textcolor><focusedcolor>FF64D2FF</focusedcolor><align>right</align><aligny>center</aligny><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(BELL_DONE,W-S-240,p.ACCENT)
+ sec=lambda y,text,cond='true':'<control type="group"><visible>%s</visible>'%cond+p.label(S+20,y,w,60,text,'p_cap',p.GREY,'left','<scroll>false</scroll>')+'</control>'
+ def row(focused):
+  return (p.image(150,rh-2,w-150,2,M+'white.png',p.SEP)+
+   p.label(10,18,120,64,'$INFO[ListItem.Property(day)]','p_h3',p.WHITE,'center','<scroll>false</scroll>')+
+   p.label(10,76,120,40,'$INFO[ListItem.Property(month)]','p_cap',p.GREY,'center','<scroll>false</scroll>')+
+   p.label(150,14,w-150-250,60,'$INFO[ListItem.Label]','p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(150,70,w-150-250,50,'$INFO[ListItem.Property(sub)]','p_cap',p.GREY,'left','<scroll>false</scroll>')+
+   p.surface(w-236,(rh-56)//2,210,56,'pill_56.png','3300A0FF',28,'<visible>String.IsEmpty(ListItem.Property(soon))</visible>')+
+   p.surface(w-236,(rh-56)//2,210,56,'pill_56.png','3330D158',28,'<visible>!String.IsEmpty(ListItem.Property(soon))</visible>')+
+   p.label(w-236,(rh-56)//2,210,56,'$INFO[ListItem.Property(chip)]','p_cap',p.ACCENT,'center','<scroll>false</scroll><visible>String.IsEmpty(ListItem.Property(soon))</visible>')+
+   p.label(w-236,(rh-56)//2,210,56,'$INFO[ListItem.Property(chip)]','p_cap',p.GREEN,'center','<scroll>false</scroll><visible>!String.IsEmpty(ListItem.Property(soon))</visible>'))
+ more='<visible>Container(%d).HasNext</visible>'%BELL_LIST
+ lst=('<control type="group"><visible>%s</visible>'%has('rows')+p.image(S,y_list,w,lh+STRIP,M+'round.png',p.SURFACE2,border=32)+
+  '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+  '<onup>%d</onup><ondown>%d</ondown><scrolltime tween="cubic" easing="out">300</scrolltime>'
+  '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>'%(BELL_LIST,S,y_list,w,lh,BELL_DONE,BELL_ALERT,rh,row(False),rh,row(True))+
+  p.image(S,y_list+lh-90,w,90,M+'fade_tint.png',p.SURFACE2,more)+p.icon(S+(w-44)//2,y_list+lh,44,'chevron-down.png',p.GREY,more)+'</control>')
+ def switch_row(i,y,ident,prop,title,detail,up,down):
+  return (p.image(S,y,w,sw_h,M+'round.png',p.SURFACE2,border=32,extra='') if False else '')+(
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
+   '<texturefocus /><texturenofocus /><onup>%d</onup><ondown>%d</ondown><onclick>noop</onclick></control>')%(ident,S,y,w,sw_h,up,down)+(
+   p.label(S+30,y+18,w-230,60,title,'p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(S+30,y+80,w-230,56,detail,'p_cap',p.GREY,'left','<scroll>false</scroll>')+switch(S+w-48-112,y+(sw_h-56)//2,prop))
+ track_card=p.image(S,y_sw,w,2*sw_h,M+'round.png',p.SURFACE2,border=32)
+ rows=(switch_row(0,y_sw,BELL_ALERT,'alert','Alert me','A notification when an episode comes out',BELL_LIST,BELL_AUTO)+
+       p.image(S+30,y_sw+sw_h-1,w-30,2,M+'white.png',p.SEP)+
+       switch_row(1,y_sw+sw_h,BELL_AUTO,'auto','Add to downloads automatically','New episodes download when they are out',BELL_ALERT,BELL_ALERT))
+ body=head+done+sec(y_list_head+10,'COMING UP',has('rows'))+lst+sec(y_track,'TRACK THIS SHOW')+track_card+rows
+ return _sheet(p,BELL_SHEET,'The bell: upcoming episodes and the two switches',BELL_ALERT,h,body)
 
 # Build 192 (quick wins): Kodi's toasts and volume bar as iOS banners instead of Fuse's corner pill. The controls'
 # Info (Custom_1193) is the episode card of board 08 (info_card). Kodi fills 400/401/402 (icon, heading, text) and
@@ -1202,7 +1249,7 @@ def info_card():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: info card (board 08) -->\n'
          '<window type="dialog" id="1193"><zorder>3</zorder><defaultcontrol always="true">9500</defaultcontrol><controls>%s</controls></window>\n')%body
 
-HANDMADE={SEARCHING,SEASON_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
+HANDMADE={SEARCHING,SEASON_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
 
 SLIDER='DialogSlider.xml';TRACK_MENU_OPEN='KodiIOS.TrackMenu'
 def slider_quiet(original):
@@ -1242,6 +1289,7 @@ def files(p,read):
       p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
       p.FOLDER+'/'+SEASON_EPISODES:season_episodes_sheet(p),   # Build Season F: every episode
       p.FOLDER+'/'+SEASON_MENU:season_menu_sheet(p),   # the season selector's menu
+      p.FOLDER+'/'+BELL_SHEET:bell_sheet(p),   # the bell: upcoming episodes and the two switches
       '1080i/'+BUSY:busy_dialog('Kodi-iOS player controls: busy pill','font_main_bold'),
       p.FOLDER+'/'+NOTIFY:notification_dialog(p.MARKER,p.SIDE,150,p.WIDTH-2*p.SIDE,'p_foot_b','p_foot'),
       p.FOLDER+'/'+VOLUME:volume_dialog(p.MARKER,(p.WIDTH-640)//2,150,640,'p_foot_b'),

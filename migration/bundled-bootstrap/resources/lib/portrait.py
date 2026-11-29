@@ -254,7 +254,7 @@ def glass(size,radius,fill,stroke):
   return (mix(0),mix(1),mix(2),int(255*min(a,1)))
  return png(size,size,pixel)
 
-def fade(alpha):return png(64,256,lambda x,y:(0,0,0,int(255*alpha(y/255))))
+def fade(alpha,color=(0,0,0)):return png(64,256,lambda x,y:color+(int(255*alpha(y/255)),))
 
 def triangle(size):
  def alpha(x,y):
@@ -382,7 +382,8 @@ BELL_TEXTURES=('bell_line.png','bell_fill.png','bell_halo_line.png','bell_halo_f
 
 def textures():
  return {**header_glyphs(),'round.png':rounded(96,96,32),'round_s.png':rounded(64,64,26),'menu_round.png':rounded(160,160,64),**{'menu_%s.png'%k:skin_textures.corner_texture(types_ns(),160,64,t,b) for k,t,b in (('first',True,False),('last',False,True))},'glass_card.png':glass(160,44,(44,44,46,245),(255,255,255,26)),
-         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),
+         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:t**1.3,(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
+         
          'hero_fade.png':fade(lambda t:0 if t<0.3 else ((t-0.3)/0.7)**1.25),
          'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
          'thumb_mask.png':rounded(400,225,20),'tile_mask.png':rounded(80,80,18),'dot.png':rounded(24,24,12),'scrub_card.png':scrub_card(470,264,26,5),'skip_arrow.png':skip_arrow(160,8),'knob.png':rounded(48,48,24),'clear48.png':png(4,48,lambda x,y:(0,0,0,0)),
@@ -1144,9 +1145,10 @@ def show_header(ids_down):
  return header
 
 BELL_SIZE=112
+BELL_GOLD='FFFFC93C';BELL_RED='FFFF453A'
 def bell_button():
  """The anticipated-episodes bell, top right of a show page, opposite Back. Visible only while the open show is the one the
- service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a white outline; on: filled white.
+ service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a gold outline; on: a filled gold bell.
  The 150-unit touch area is the nav buttons'."""
  prop=lambda k:'Window(Home).Property(KodiIOS.Bell.%s)'%k
  shown=('Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop('Tmdb'),prop('Tmdb')))   # ISSUE-333
@@ -1159,7 +1161,9 @@ def bell_button():
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
   '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
   layer('bell_halo_line.png','FF000000','!'+on)+layer('bell_halo_fill.png','FF000000',on)+
-  layer('bell_line.png',WHITE,'!'+on)+layer('bell_fill.png',WHITE,on)+'</control>')
+  layer('bell_line.png',BELL_GOLD,'!'+on)+layer('bell_fill.png',BELL_GOLD,on)+
+  # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
+  image(off+BELL_SIZE-46,off+8,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
 
 # ISSUE-312: opening a favourite show sets these (favourites_import_page.mark_show); the show's in-progress episode says Continue.
 # ISSUE-333 (owner log 218a6000: "Misplaced [" / "Error parsing boolean expression"): Kodi cannot parse $INFO[...] inside a

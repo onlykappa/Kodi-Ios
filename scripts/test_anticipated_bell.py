@@ -233,5 +233,52 @@ class Skin(unittest.TestCase):
             self.assertIn("'%s'" % page, source)
 
 
+
+class UpcomingSheet(unittest.TestCase):
+    """The bell's sheet of 2026-11-29 (owner-approved mockup): the upcoming episodes, the two switches, and the red dot."""
+    TODAY = __import__('datetime').date(2026, 11, 29)
+    DETAILS = {'next_episode_to_air': {'season_number': 3, 'episode_number': 1, 'air_date': '2026-12-05'}, 'seasons': [{'season_number': 3, 'air_date': '2026-12-05'}]}
+
+    def season(self, n):
+        return {'episodes': [{'episode_number': i, 'name': 'Episode 2' if i == 2 else 'Name %d' % i, 'air_date': (__import__('datetime').date(2026, 12, 5) + __import__('datetime').timedelta(days=7 * (i - 1))).isoformat()} for i in range(1, 10)] + [{'episode_number': 0, 'air_date': '2026-11-01'}]}
+
+    def test_the_episodes_still_to_come_soonest_first_never_more_than_six(self):
+        got = bell.ahead(self.DETAILS, self.season, self.TODAY)
+        self.assertEqual(len(got), bell.MAX_AHEAD); self.assertEqual((got[0]['season'], got[0]['episode'], got[0]['date']), (3, 1, '2026-12-05'))
+        self.assertEqual([e['date'] for e in got], sorted(e['date'] for e in got))
+
+    def test_a_season_with_only_a_date_counts_as_its_first_episode_and_a_failed_read_keeps_the_next(self):
+        def boom(n): raise OSError('x')
+        self.assertEqual([(e['season'], e['episode']) for e in bell.ahead(self.DETAILS, boom, self.TODAY)], [(3, 1)])
+        self.assertEqual(bell.ahead({}, boom, self.TODAY), []); self.assertEqual(bell.ahead(None, boom, self.TODAY), [])
+
+    def test_rows_say_how_soon_and_what_each_episode_is(self):
+        rows = bell.sheet_rows(bell.ahead(self.DETAILS, self.season, self.TODAY), self.TODAY)
+        self.assertEqual((rows[0]['day'], rows[0]['month'], rows[0]['title'], rows[0]['chip'], rows[0]['soon']), ('05', 'DEC', 'Season 3 \u00b7 Episode 1', 'in 6 days', 'true'))
+        self.assertEqual(rows[0]['sub'], 'Saturday \u00b7 Name 1'); self.assertEqual(rows[1]['sub'], 'Saturday')      # a title "Episode 2" is no name
+        self.assertEqual(rows[1]['soon'], ''); self.assertEqual((bell.in_days(self.TODAY, self.TODAY), bell.in_days(self.TODAY.replace(day=30), self.TODAY)), ('today', 'tomorrow'))
+
+    def test_the_sheet_window_has_the_list_the_switches_and_the_scroll_hint(self):
+        import pages, xml.etree.ElementTree as ET
+        xml = pages.bell_sheet(self.p); root = ET.fromstring(xml)
+        for ident in (pages.BELL_LIST, pages.BELL_ALERT, pages.BELL_AUTO, pages.BELL_DONE):
+            self.assertIsNotNone(root.find(".//control[@id='%d']" % ident), ident)
+        self.assertIn('Container(%d).HasNext' % pages.BELL_LIST, xml); self.assertIn('pill_56.png', xml)
+        self.assertIn(pages.BELL_SHEET, pages.HANDMADE)
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap'))
+        import portrait
+        self.p = portrait
+
+    def test_the_script_props_and_the_dot(self):
+        import anticipated_bell as sheet
+        got = sheet.props('Severance', {}, {'alert': True, 'auto': False, 'on': True}, [1])
+        self.assertEqual((got['title'], got['alert'], got['auto'], got['rows'], got['sub']), ('Severance', 'on', 'off', 'true', 'Upcoming episodes'))
+        self.assertEqual(sheet.props('X', {}, {'alert': False, 'auto': False, 'on': False}, [])['sub'], 'No new episodes announced')
+        xml = self.p.bell_button(); self.assertIn('KodiIOS.Bell.Dot', xml); self.assertIn(self.p.BELL_GOLD, xml)
+        self.assertEqual(bell.PROP_DOT, 'KodiIOS.Bell.Dot')
+
+
 if __name__ == '__main__':
     unittest.main()

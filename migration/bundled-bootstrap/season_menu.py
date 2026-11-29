@@ -126,7 +126,12 @@ def run(argv=None, xbmc=None, xbmcgui=None):
             if action.getId() in (9, 10, 92, 216, 247, 257, 275, 61467, 61448):
                 self.close()
 
-    menu = Menu(WINDOW, HERE, 'Default', '1080i')
+    try:
+        menu = Menu(WINDOW, HERE, 'Default', '1080i')
+    except RuntimeError:   # a window file made since Kodi loaded the skin: listing the folder makes Kodi pick it up
+        import xbmcvfs
+        xbmcvfs.listdir(xbmcvfs.translatePath('special://skin/portrait/'))
+        menu = Menu(WINDOW, HERE, 'Default', '1080i')
     try:
         menu.doModal()
     finally:
