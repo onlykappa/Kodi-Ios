@@ -1168,7 +1168,7 @@ def next_line():
   label(SIDE+30,8,w-130,h,text,'p_foot_b',ACCENT,'left','<scroll>false</scroll><visible>%s</visible>'%dated)+
   label(SIDE+30,8,w-130,h,text,'p_foot_b',BELL_GOLD,'left','<scroll>false</scroll><visible>%s</visible>'%waiting)+
   icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',ACCENT,'<visible>%s</visible>'%dated)+icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',BELL_GOLD,'<visible>%s</visible>'%waiting)+
-  '<control type="button" id="9006"><left>%d</left><top>0</top><width>%d</width><height>120</height><label></label><texturefocus /><texturenofocus /><onclick>%s</onclick></control>'%(SIDE,w,e(click)))
+  '<control type="button" id="9007"><left>%d</left><top>0</top><width>%d</width><height>120</height><label></label><texturefocus /><texturenofocus /><onclick>%s</onclick></control>'%(SIDE,w,e(click)))
  return '<control type="group"><width>%d</width><height>128</height><visible>%s + !String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Next))</visible>%s</control>'%(WIDTH,bell_shown(),body)
 BELL_GOLD='FFFFC93C';BELL_RED='FFFF453A'
 def bell_button():

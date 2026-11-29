@@ -371,14 +371,14 @@ class NextLine(unittest.TestCase):
     def test_the_line_is_in_the_show_header_between_download_and_the_plot(self):
         import portrait as p, xml.etree.ElementTree as ET
         header = p.show_header('50'); ET.fromstring('<w>%s</w>' % header)
-        self.assertIn('KodiIOS.Bell.Next', header); self.assertIn('id="9006"', header)
-        self.assertLess(header.index('id="9003"'), header.index('id="9006"')); self.assertLess(header.index('id="9006"'), header.index('Portrait_Show_Plot'))
+        self.assertIn('KodiIOS.Bell.Next', header); self.assertIn('id="9007"', header)
+        self.assertLess(header.index('id="9003"'), header.index('id="9007"')); self.assertLess(header.index('id="9007"'), header.index('Portrait_Show_Plot'))
 
     def test_it_follows_the_bell_and_opens_its_sheet(self):
         import portrait as p
         line = p.next_line()
         self.assertIn(p.bell_shown(), line); self.assertIn('anticipated_bell', line); self.assertIn('KodiIOS.Bell.Wait', line); self.assertIn(p.BELL_GOLD, line)
-        self.assertGreaterEqual(int(line.split('id="9006"')[1].split('<height>')[1].split('<')[0]), 118)
+        self.assertGreaterEqual(int(line.split('id="9007"')[1].split('<height>')[1].split('<')[0]), 118)
 
     def test_the_wait_flag_is_set_and_cleared(self):
         lookup = bell.Lookup('k', fetch=lambda t: {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 3, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}, fetch_season=lambda t, n: {})
