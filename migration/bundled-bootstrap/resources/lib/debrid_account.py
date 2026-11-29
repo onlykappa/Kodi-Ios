@@ -23,7 +23,7 @@ MAX_WAIT = 600
 CODES = {
     'AUTH_MISSING_APIKEY': source_contract.ACCOUNT_REQUIRED, 'AUTH_BAD_APIKEY': source_contract.ACCOUNT_REQUIRED,
     'MUST_BE_PREMIUM': source_contract.ACCOUNT_REQUIRED, 'MAGNET_MUST_BE_PREMIUM': source_contract.ACCOUNT_REQUIRED,
-    'FREE_TRIAL_LIMIT_REACHED': source_contract.ACCOUNT_REQUIRED, 'ACCOUNT_INVALID': source_contract.ACCOUNT_REQUIRED, 'DISCONTINUED': source_contract.ACCOUNT_REQUIRED,
+    'FREE_TRIAL_LIMIT_REACHED': source_contract.ACCOUNT_REQUIRED, 'ACCOUNT_INVALID': source_contract.ACCOUNT_REQUIRED,
     'AUTH_BLOCKED': source_contract.REFUSED, 'AUTH_USER_BANNED': source_contract.REFUSED, 'NO_SERVER': source_contract.REFUSED,
     'MAGNET_TOO_MANY_ACTIVE': source_contract.REFUSED, 'MAGNET_TOO_MANY': source_contract.REFUSED, 'LINK_TOO_MANY_DOWNLOADS': source_contract.REFUSED,
     'LINK_HOST_LIMIT_REACHED': source_contract.REFUSED,
@@ -49,7 +49,7 @@ def outcome_for(error):
     return source_contract.classify(error)
 
 
-AUTH_CODES = ('AUTH_BLOCKED', 'AUTH_BAD_APIKEY', 'AUTH_MISSING_APIKEY', 'AUTH_USER_BANNED', 'ACCOUNT_INVALID', 'DISCONTINUED')   # the saved sign-in itself was refused: the person is needed (not a busy server, not a title that is not cached)
+AUTH_CODES = ('AUTH_BLOCKED', 'AUTH_BAD_APIKEY', 'AUTH_MISSING_APIKEY', 'AUTH_USER_BANNED', 'ACCOUNT_INVALID')   # the saved sign-in itself was refused: the person is needed (not a busy server, not a title that is not cached)
 
 
 def record(health, error=None):
@@ -69,7 +69,7 @@ def record(health, error=None):
 def verify(token, health, request=alldebrid.default_request):
     """One small call (the account's own details) so a key AllDebrid refuses shows up now, not at the next copy: feeds the same record as every other call. Returns True when AllDebrid accepted the key."""
     try:
-        alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/user')
+        alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/v4/user')   # versioned like every other call: the bare /user path answers DISCONTINUED (build 841 log), which made a working key look refused
         verify.last = 'accepted'
         return True
     except alldebrid.Problem as error:
