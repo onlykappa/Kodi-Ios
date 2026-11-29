@@ -128,8 +128,8 @@ class SettingsPages(unittest.TestCase):
   self.assertEqual(Path(script),BOOT/'library_scan.py');self.assertEqual(argv,[script])
  def test_navigation_skips_the_hidden_updates_banner(self):
   root=self.read('Settings.xml');card=[c for c in root.iter('control') if c.get('id')=='9101'][0]
-  downs=[(o.get('condition'),o.text) for o in card.findall('ondown')]
-  self.assertEqual([t for _,t in downs],['9102','9111']);self.assertTrue(downs[1][0].startswith('!['))
+  downs=[(o.get('condition'),o.text) for o in card.findall('ondown') if not 9800<int(o.text)<9900]   # the setup card's rows are tested in test_setup_items.py
+  self.assertEqual([t for _,t in downs],['9102','9111']);self.assertTrue('![' in downs[1][0])
   ids=[c.get('id') for c in root.iter('control') if c.get('id')];self.assertEqual(len(ids),len(set(ids)))
  def back_top(self,root):
   return int([g for g in root.iter('control') if g.get('type')=='group' and any(c.get('id')=='9001' for c in g)][0].findtext('top'))

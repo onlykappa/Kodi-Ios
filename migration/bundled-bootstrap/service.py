@@ -65,6 +65,8 @@ def run():
     provider=sports_provider.real()
     began=time.time();provider.refresh(block=True)
     live=bool(provider.live_games())
+    if not live:   # a game about to kick off, or kicked off and still "pre" at ESPN: look every 10 s so it shows as live the moment ESPN says so
+     now=time.time();live=any(now-600<=g['start']<=now+120 for g in provider.upcoming_games())
     if not said[1]:   # build 620 log had no sign of this loop: say once that it saved an answer, and how long ESPN took
      said[1]=True;xbmc.log('Kodi iOS Sports: background refresh: ESPN saved in %.1f s (%d live)'%(time.time()-began,len(provider.live_games())),xbmc.LOGINFO)
    except Exception as error:
@@ -216,6 +218,10 @@ def run():
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
   threading.Thread(target=episode_watch_runtime.run,args=(monitor,profile,setup_done.is_set),daemon=True).start()
+  # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
+  import onepace_show,app_state
+  threading.Thread(target=onepace_show.run,args=(monitor,profile,setup_done.is_set,app_state.foreground,
+                   lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
   import anticipated,source_match,xbmcgui
   threading.Thread(target=anticipated.bell_service,args=(monitor,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
@@ -281,6 +287,7 @@ def run():
     provider_fallback_hooks.install(str(source_window.parent.parent/'modules/sources.py'))
     resolver=source_window.parents[1]/'debrid/alldebrid.py'
     if umbrella_recovery.hook(resolver):xbmc.log('Kodi iOS setup added selected-stream link recovery to Umbrella AllDebrid',xbmc.LOGINFO)
+    if umbrella_recovery.cache_hook(resolver):xbmc.log('Kodi iOS setup added the unlock cache to Umbrella AllDebrid',xbmc.LOGINFO)
    if xbmc.getCondVisibility('System.HasAddon(plugin.video.umbrella)') and xbmc.getCondVisibility('System.HasAddon(script.module.cocoscrapers)'):
     umbrella=xbmcaddon.Addon('plugin.video.umbrella')
     if umbrella_defaults(umbrella.getSetting,umbrella.setSetting):xbmc.log('Kodi iOS setup set Umbrella to CocoScrapers',xbmc.LOGINFO)
@@ -438,6 +445,11 @@ def run():
    notices.add(profile,'general',title,text,action=action)
    try:xbmcgui.Dialog().notification(title,text,xbmcgui.NOTIFICATION_INFO,6000)
    except Exception:pass
+   if 'source is ready' in text:   # a real iPhone notification too (the "15 minutes before" one is scheduled with iOS when the reminder is set, so it is not repeated here)
+    try:
+     import native_notify
+     native_notify.send(title,text,0,native_notify.ident_for('sport-source',title))
+    except Exception:pass
   sports_reminders.watch(xbmcvfs.translatePath('special://profile/'),sports_provider.get,notify,monitor.waitForAbort,
                          log=lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_reminder_loop,daemon=True).start()
@@ -488,11 +500,27 @@ def run():
    except Exception as error:xbmc.log('Kodi iOS loop: check failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
    if monitor.waitForAbort(900):return
  threading.Thread(target=loop_quiet_loop,daemon=True).start()
+ # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes.
+ # The Settings setup card (docs/design/setup-items-in-settings-mockups.html): what the phone still needs, kept as Home window properties (setup_state.loop).
+ def setup_card_loop():
+  import setup_state;setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
+ threading.Thread(target=setup_card_loop,daemon=True).start()
+ # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes
+ def notify_status_loop():
+  import native_notify,notify_test
+  home=xbmcgui.Window(10000);shown=None
+  while True:
+   try:
+    text=notify_test.status_text(native_notify.status())
+    if text!=shown:home.setProperty(notify_test.PROP,text);shown=text
+   except Exception:pass
+   if monitor.waitForAbort(30):return
+ threading.Thread(target=notify_status_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice
   def folder():
-   if not xbmc.getCondVisibility('System.HasAddon(%s)'%loop_notice.ADDON):return ''
+   if not xbmc.getCondVisibility('System.AddonIsEnabled(%s)'%loop_notice.ADDON):return ''   # log b279369a: HasAddon was true for an add-on Kodi could not load ("Unknown addon id" every 20 s)
    return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
   loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=loop_notice_loop,daemon=True).start()
@@ -504,6 +532,15 @@ def run():
    return xbmcvfs.translatePath(xbmcaddon.Addon(crew_notice.ADDON).getAddonInfo('path'))
   crew_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=crew_notice_loop,daemon=True).start()
+ # Trakt's sign-in dialog as the app's sign-in page (trakt_patch.py): script.trakt arrives after install, so check now and every 10 minutes.
+ def trakt_page_loop():
+  import trakt_patch
+  def folder():
+   return xbmcvfs.translatePath(xbmcaddon.Addon('script.trakt').getAddonInfo('path')) if xbmc.getCondVisibility('System.HasAddon(script.trakt)') else ''
+  while True:
+   trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   if monitor.waitForAbort(600):return
+ threading.Thread(target=trakt_page_loop,daemon=True).start()
  # Crew's client lacks the parseDOM name its own downloaded streamers call (build 616 log: "Streamer [generic] failed"): added once at start, for Movies and TV too.
  def crew_alias():
   try:
@@ -537,7 +574,7 @@ def run():
  import cache_tune   # roadmap 1B.3: Kodi's cache read factor follows Wi-Fi / cellular, set as a video is about to open
  threading.Thread(target=open_timing.watch,args=(xbmcgui.Window(10000),lambda:xbmc.getCondVisibility('Player.HasVideo + Player.Playing'),
                   lambda text:xbmc.log(text,xbmc.LOGINFO),monitor.waitForAbort),
-                  kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO)),
+                  kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'alive':lambda:xbmc.getCondVisibility('Player.HasVideo'),'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO)),
                           'probe':lambda:{'media':xbmc.getCondVisibility('Player.HasMedia'),'video':xbmc.getCondVisibility('Player.HasVideo')}},daemon=True).start()
  # DEC-039 V2: each video starts with its own Saturation (Picture menu: this video, its show, or the default).
  def saturation_loop():
@@ -621,19 +658,29 @@ def run():
  import install_progress
  threading.Thread(target=install_progress.watch,args=(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty,
   monitor.waitForAbort),daemon=True).start()
- # ISSUE-267: the add-ons the app patches stay its own copies (a repository update had hidden them; no copy ran).
- try:
-  import pinned_addons
-  write=lambda text:xbmc.log(text,xbmc.LOGINFO)
-  pinned_addons.block_updates(pinned_addons.addons_database(xbmcvfs.translatePath('special://database/')),log=write)
-  moved=pinned_addons.restore(xbmcvfs.translatePath('special://home/addons/'),xbmcvfs.translatePath('special://xbmc/addons/'),
-                              xbmcvfs.translatePath('special://temp/shadowed-addons/'),log=write)
-  if moved:
-   xbmc.executebuiltin('UpdateLocalAddons');monitor.waitForAbort(3)
-   notices.add(profile,'general','Add-ons put back',"%s had been updated from a repository without the app's fixes; the app's own copies are back. Restart Kodi iOS to finish."%
-               ' and '.join({'plugin.googledrive':'Google Drive','script.module.clouddrive.common':'its library',
-                             'plugin.video.elementum':'Elementum','script.elementum.burst':'Burst'}.get(a,a) for a,_,_ in moved))
- except Exception as error:diagnostics.log_exception(xbmc,'pinned_addons',error)
+ # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
+ # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
+ def put_back():
+  try:
+   import pinned_addons
+   write=lambda text:xbmc.log(text,xbmc.LOGINFO)
+   pinned_addons.block_updates(pinned_addons.addons_database(xbmcvfs.translatePath('special://database/')),log=write)
+   moved=pinned_addons.restore(xbmcvfs.translatePath('special://home/addons/'),xbmcvfs.translatePath('special://xbmc/addons/'),
+                               xbmcvfs.translatePath('special://temp/shadowed-addons/'),log=write)
+   if moved:
+    xbmc.executebuiltin('UpdateLocalAddons');monitor.waitForAbort(3)
+    notices.add(profile,'general','Add-ons put back',"%s had been updated from a repository without the app's fixes; the app's own copies are back. Restart Kodi iOS to finish."%
+                ' and '.join({'plugin.googledrive':'Google Drive','script.module.clouddrive.common':'its library',
+                              'plugin.video.elementum':'Elementum','script.elementum.burst':'Burst'}.get(a,a) for a,_,_ in moved))
+  except Exception as error:diagnostics.log_exception(xbmc,'pinned_addons',error)
+ put_back()
+ class AddonWatch(xbmc.Monitor):
+  def onNotification(self,sender,method,data):
+   if str(method).startswith('Addon.'):threading.Timer(5,put_back).start()
+ addon_watch=AddonWatch()   # kept referenced for the life of the service
+ def pinned_loop():
+  while not monitor.waitForAbort(300):put_back()
+ threading.Thread(target=pinned_loop,daemon=True).start()
  # Kept Elementum videos go to Google Drive in the background, never during playback.
  try:
   if xbmcaddon.Addon().getSettingBool('drive_upload') or xbmcaddon.Addon().getSettingBool('prepare_downloads'):
@@ -769,7 +816,14 @@ def drive_uploads(monitor,home,profile):
   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
-  if status!=200:raise driveupload.refresh_error(status)
+  home_window=xbmcgui.Window(10000)
+  if status==200:home_window.clearProperty('KodiIOS.DriveSignedOut')
+  elif status in (400,401):home_window.setProperty('KodiIOS.DriveSignedOut',__import__('accounts').token_mark(refresh_token))   # `accounts` here is Drive's account store: the app's own accounts module by name   # a failed open says why (ios_watch_dialog.drive_note); signing in again saves a new token and the next refresh clears it
+  if status!=200:
+   try:code=str((json.loads(answer) or {}).get('error') or '')[:60]
+   except Exception:code=''
+   xbmc.log('Kodi iOS Drive: sign-in refresh answered HTTP %s%s'%(status,' (%s)'%code if code else ''),xbmc.LOGINFO)   # the server's error code only (e.g. invalid_grant), so a log says why Google refused
+   raise driveupload.refresh_error(status)
   return json.loads(answer)
  drive=driveupload.Drive(driveupload.token_source(accounts.get_accounts,accounts.save_account,refresh),send)
  drive.copy_piece=native_copier

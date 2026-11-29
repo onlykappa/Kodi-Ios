@@ -246,7 +246,7 @@ class Provider(unittest.TestCase):
         p = self.provider(answers=self.answers())
         props, chosen, slots = sports_live.load(p, now=NOW, offset=0)
         self.assertEqual(props['state'], 'ok')
-        self.assertEqual(props['g.1.gn'], 'NBA')
+        self.assertEqual(props['g.1.pos'], 'only')
         self.assertEqual(props['g.1.clock'], 'Q4 · 1:00')
         self.assertEqual(slots, {})   # no sources yet: nothing to play
 

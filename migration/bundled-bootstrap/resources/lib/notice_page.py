@@ -12,6 +12,9 @@ FIX1, FIX2, TECH, SHARE = 9702, 9703, 9704, 9705   # DEC-046: the other fixes, T
 FACTS = 5
 HIT = 118
 LINE = 196      # one log record: time and level, then up to three lines of text
+POSTER_W, POSTER_H, POSTER_EXTRA = 150, 222, 40   # the hero poster (2:3) and the extra head room it needs
+BANNER_H, LIST_H = 190, 130
+DROP_STEP = 30   # the sheet's fit is set in steps of this many units (notifications.sheet_drop)
 LEVELS = (('error', 'FFFF453A'), ('warning', 'FFFF9F0A'), ('info', 'FF8E8E93'))
 
 
@@ -42,13 +45,39 @@ def sheet(p):
     plain, tech = u.neg(has('tech')), has('tech')
     wrap = '<wrapmultiline>true</wrapmultiline>'
     close = p.close_button(CLOSE, W - S - HIT + 13, top + 40, navigation='<ondown>%d</ondown>' % ACTION)
-    head = (p.surface(S, top + 64, 110, 110, 'round_s.png', P('tint'), 24) +
-            p.icon(S + 27, top + 91, 56, p.ICONS + P('icon'), p.WHITE) +
-            p.label(S + 140, top + 52, w - 140 - HIT, 140, P('title'), 'p_h3', p.WHITE, 'left', wrap + '<aligny>top</aligny>') +
-            p.label(S + 140, top + 196, w - 140, 50, P('ago'), 'p_cap', p.GREY, 'left', '<scroll>false</scroll>'))
+    no_poster, poster = u.neg(has('poster')), has('poster')
+    head = ('<control type="group"><visible>%s</visible>%s%s%s%s</control>' % (no_poster,
+            p.surface(S, top + 64, 110, 110, 'round_s.png', P('tint'), 24),
+            p.icon(S + 27, top + 91, 56, p.ICONS + P('icon'), p.WHITE),
+            p.label(S + 140, top + 52, w - 140 - HIT, 140, P('title'), 'p_h3', p.WHITE, 'left', wrap + '<aligny>top</aligny>'),
+            p.label(S + 140, top + 196, w - 140, 50, P('ago'), 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')) +
+            # A film's poster (the app's cached copy from TMDb), the title beside it (mockups C and E)
+            '<control type="group"><visible>%s</visible>%s%s%s%s</control>' % (poster,
+            p.image(S, top + 64, POSTER_W, POSTER_H, M + 'white.png', u.SURF2, '', diffuse=M + 'poster27.png'),
+            p.image(S, top + 64, POSTER_W, POSTER_H, P('poster'), p.WHITE, '', '>scale', M + 'poster27.png', background=True),
+            p.label(S + POSTER_W + 36, top + 52, w - POSTER_W - 36 - HIT, 190, P('title'), 'p_h3', p.WHITE, 'left', wrap + '<aligny>top</aligny>'),
+            p.label(S + POSTER_W + 36, top + 250, w - POSTER_W - 36, 50, P('ago'), 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')))
     # The plain view, stacked (N2, owner-approved; ISSUE-319): what happened, the timeline when there is one, what you
     # can do and Technical details. A grouplist closes up the parts that are not there, so a notice without a timeline
     # or without fixes leaves no gap.
+    tone = lambda part: part
+    banner = ('<control type="group"><height>%d</height><visible>%s + %s</visible>' % (BANNER_H, plain, has('banner.title')) +
+              p.image(S, 0, w, BANNER_H - 24, M + 'round.png', P('banner.tint'), border=32) +
+              u.glyph(p, S + 52, 62, 40, p.ICONS + P('banner.icon'), P('banner.color')) +
+              p.label(S + 100, 14, w - 130, 56, P('banner.title'), 'p_foot_b', p.WHITE, 'left', '<scroll>false</scroll>') +
+              p.label(S + 100, 66, w - 130, 100, P('banner.text'), 'p_foot', p.WHITE, 'left', wrap + '<aligny>top</aligny>') + '</control>')
+    lst = ('<control type="group"><height>86</height><visible>%s + %s</visible>%s</control>' % (plain, has('list.title'), p.label(S + 12, 18, w - 24, 56, P('list.title'), 'p_foot_b', p.GREY, 'left', '<scroll>false</scroll>')))
+    for n in range(4):
+        k = 'list.%d.' % n
+        lst += ('<control type="group"><height>%d</height><visible>%s + %s</visible>' % (LIST_H, plain, has(k + 'title')) +
+                u.row_back(p, k, w, LIST_H, color=p.SURFACE2) +
+                p.image(S + 30, (LIST_H - 81) // 2, 54, 81, M + 'white.png', u.SURF2, '<visible>%s</visible>' % has(k + 'poster'), diffuse=M + 'poster16.png') +
+                p.image(S + 30, (LIST_H - 81) // 2, 54, 81, P(k + 'poster'), p.WHITE, '<visible>%s</visible>' % has(k + 'poster'), '>scale', M + 'poster16.png', background=True) +
+                '<control type="group"><visible>%s</visible>%s%s</control>' % (has(k + 'poster'),
+                    p.textbox(S + 110, 16, w - 140, 54, P(k + 'title'), 'p_body', p.WHITE), p.label(S + 110, 76, w - 140, 40, P(k + 'sub'), 'p_foot', p.GREY, 'left', '<scroll>false</scroll>')) +
+                '<control type="group"><visible>%s</visible>%s%s</control>' % (u.neg(has(k + 'poster')),
+                    p.textbox(S + 30, 16, w - 60, 54, P(k + 'title'), 'p_body', p.WHITE), p.label(S + 30, 76, w - 60, 40, P(k + 'sub'), 'p_foot', p.GREY, 'left', '<scroll>false</scroll>')) +
+                '</control>')
     card = ('<control type="group"><height>380</height><visible>%s</visible>' % plain +
             p.image(S, 0, w, 360, M + 'round.png', p.SURFACE2, border=32) +
             '<control type="group"><left>%d</left>' % S +
@@ -79,8 +108,9 @@ def sheet(p):
                     p.label(S + 30, 22, w - 140, 56, P(key + 'label'), 'p_body', tint, 'left', '<scroll>false</scroll>') +
                     p.label(S + 30, 80, w - 140, 46, P(key + 'sub'), 'p_foot', p.GREY, 'left', '<scroll>false</scroll>') +
                     p.icon(S + w - 70, 55, 40, 'chevron-right.png', p.GREY) + '</control>')
+    spacer = '<control type="group"><height>%d</height><visible>%s</visible></control>' % (POSTER_EXTRA, poster)   # a poster is taller than the tile
     stack = ('<control type="grouplist"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-             '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>') % (top + 270, W, height - 270, card + timeline + actions)
+             '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>') % (top + 270, W, height - 270, spacer + banner + card + lst + timeline + actions)
     # Technical details: the facts as a table, the kodi.log lines, Share Log.
     facts = '<control type="group"><top>%d</top><visible>%s</visible>' % (top + 270, tech)
     facts += u.link(p, TECH + 100, S - 10, -10, 420, 118, '‹ What happened', align='left')
@@ -100,13 +130,11 @@ def sheet(p):
                _log_item(p, False) + _log_item(p, True) + '</control></control>')
     share = '<control type="group"><visible>%s</visible>%s</control>' % (
         tech, p.pill_button(SHARE, S, p.HEIGHT - 170, w, 124, 'Share Log', [('', 'noop')], 'glass', '', '<onup>%d</onup>' % LOG))
-    # N2: "the sheet is as tall as what it says". The plain view holds 270 (head) + 380 + 230 + 24 + 4 x 150 = 1504
-    # at most; the sheet comes down by the room left under that and by every part that is not there (the slides add up).
-    slide = lambda d, cond: ('<animation effect="slide" start="0,0" end="0,%d" time="200" tween="cubic" easing="out" '
-                             'condition="%s">Conditional</animation>') % (d, cond)
-    fit = slide(height - 1504 - 90, plain) + slide(230, '%s + %s' % (plain, u.neg(has('tl.1.text'))))
-    for key in ('fix0.', 'fix1.', 'fix2.', 'tech.'):
-        fit += slide(ROW, '%s + %s' % (plain, u.neg(shown(key))))
+    # N2: "the sheet is as tall as what it says". notifications.detail_properties adds up the parts that are there (head, banner, what happened, the list,
+    # the timeline, the fixes) and sets `drop`, the room left, in steps of DROP_STEP; the sheet comes down by that much (a long page keeps drop 0 and scrolls).
+    slide = lambda d: ('<animation effect="slide" start="0,0" end="0,%d" time="200" tween="cubic" easing="out" '
+                       'condition="String.IsEqual(Window().Property(drop),%d) + %s">Conditional</animation>') % (d, d, plain)
+    fit = ''.join(slide(d) for d in range(DROP_STEP, height, DROP_STEP))
     body = ('<control type="button" id="%d"><width>%d</width><height>%d</height><texturefocus colordiffuse="80000000">%swhite.png</texturefocus>'
             '<texturenofocus colordiffuse="80000000">%swhite.png</texturenofocus><onclick>Close</onclick></control>' % (DIM, W, p.HEIGHT, M, M) +
             '<control type="group">'

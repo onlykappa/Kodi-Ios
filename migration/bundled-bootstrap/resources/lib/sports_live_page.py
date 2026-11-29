@@ -15,6 +15,7 @@ Properties (sports_live.py sets them; every one is read here):
 """
 import status_ui as u
 import sports_page as sp
+import sports_upcoming_page as up
 
 WINDOW = 'IOSSportsLive.xml'
 BACK, REFRESH, RETRY, SEE_UPCOMING = sp.BACK, sp.REFRESH, sp.RETRY, 9106
@@ -79,42 +80,44 @@ def _detail_row(p, key):
         grey('<visible>%s</visible>' % rz, u.P(key + 'yd'), 'FFFF453A'))
 
 
-def header(p, g, with_sub):
-    """A league's header: its logo, name and a chevron (not a button), "College Football" under NCAAF. A hairline above it, but not on the first."""
-    key, h = 'g.%d.' % g, HEAD_SUB_H if with_sub else HEAD_H
-    cond = u.has(key + ('gs' if with_sub else 'hp'))   # hp: a header with no subtitle (set by sports_live.py), gs: one with
-    body = '' if g == 1 else p.image(PAD, 0, p.WIDTH - 2 * PAD, 2, p.MEDIA + 'white.png', LINE)
-    body += p.image(PAD + 22, (h - 64) // 2 + 6, 64, 64, u.P(key + 'gl'), p.WHITE, '<visible>%s</visible>' % u.has(key + 'gl'), '>keep')
-    ty = 16 if with_sub else 24
-    body += ('<control type="grouplist"><left>%d</left><top>%d</top><width>600</width><height>52</height><orientation>horizontal</orientation>'
-             '<itemgap>10</itemgap><usecontrolcoords>true</usecontrolcoords>'
-             '<control type="label"><width>auto</width><height>52</height><font>p_foot_b</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny>'
-             '<scroll>false</scroll><label>%s</label></control>%s</control>') % (
-        PAD + 22 + 64 + 24, ty, u.P(key + 'gn'), p.icon(0, 10, 32, 'chevron-right.png', p.GREY))
-    if with_sub:
-        body += u.text(p, PAD + 22 + 64 + 24, 68, 700, 40, u.P(key + 'gs'), 'p_cap', p.GREY)
-    return u.group(p, h, body, cond)
+RED = 'FFFF453A'
+
+
+def _live_tag(p, key, x, y, w, extra=''):
+    """A red dot and "LIVE" centred in the box (the dot is a drawn circle: the font has no bullet), then `extra` in grey after it."""
+    dot = p.image(0, 13, 14, 14, p.MEDIA + 'avatar_s.png', RED, '<aspectratio>stretch</aspectratio>')
+    label = lambda value, color: ('<control type="label"><width>auto</width><height>40</height><font>p_cap</font><textcolor>%s</textcolor><aligny>center</aligny>'
+                                  '<scroll>false</scroll><label>%s</label></control>') % (color, value)
+    return ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>40</height><orientation>horizontal</orientation><align>center</align>'
+            '<itemgap>8</itemgap><usecontrolcoords>true</usecontrolcoords>%s%s%s</control>') % (x, y, w, dot, label('LIVE', RED), (label(extra, p.GREY) if extra else ''))
 
 
 def head_row(p, g):
-    """One live game as a compact row (see the module docstring)."""
-    w = p.WIDTH - 2 * PAD
+    """One live game in the Upcoming row (owner mockup, 2026-11-28; sports_upcoming_page.game_row): each team's logo with its name and record, in the middle a red
+    LIVE tag, the score and the clock; a race or tournament is one centred stack (its logo, name and "LIVE · Qualifying")."""
     P, key = u.P, 'g.%d.' % g
-    body = p.image(PAD, 0, w, 2, p.MEDIA + 'white.png', LINE, '<visible>%s</visible>' % u.neg(u.has(key + 'gn')))   # a hairline between rows, none under a header
-    body += '<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height><visible>%s</visible>' % (PAD, w, ROW_H, u.has(key + 'h.name'))
-    body += _team(p, key + 'a.', 0, 54)
-    body += _team(p, key + 'h.', w - NAME_W, w - COL + 188)
-    body += u.text(p, 188, SCORE_Y, SCORE_W, SCORE_H, P(key + 'a.score'), 'p_score', p.WHITE, 'center')
-    body += u.text(p, w - COL, SCORE_Y, SCORE_W, SCORE_H, P(key + 'h.score'), 'p_score', p.WHITE, 'center')
-    body += _clock_row(p, key, 64, u.has(key + 'dn')) + _clock_row(p, key, 89, u.neg(u.has(key + 'dn'))) + _detail_row(p, key)
-    body += '</control>'
-    # An event with no second side (a Formula 1 weekend, a golf tournament): its title and the session that is on, centred (owner, 2026-11-21: Vegas was on and F1 was missing)
-    body += ('<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height><visible>%s</visible>' % (PAD, w, ROW_H, u.neg(u.has(key + 'h.name')))
-             + u.text(p, 0, 46, w, 80, P(key + 'et'), 'p_h3', p.WHITE, 'center')
-             + u.text(p, 0, 132, w, 60, P(key + 'clock'), 'p_pill', p.GREY, 'center') + '</control>')
-    body += ('<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>'
-             '<texturefocus colordiffuse="18FFFFFF">%swhite.png</texturefocus><texturenofocus /></control>') % (CARD0 + g - 1, PAD, w, ROW_H, p.MEDIA)
-    return u.group(p, ROW_H, body, u.has(key + 'a.name'))
+    width, h, colw = p.WIDTH - 2 * p.SIDE, up.ROW_H, (p.WIDTH - 2 * p.SIDE - up.TIME_W) // 2
+    mid = p.SIDE + colw
+    both = u.has(key + 'h.name')
+    team = u.row_back(p, key, width, h)
+    for side, t, x in (('away', 'a', p.SIDE), ('home', 'h', mid + up.TIME_W)):
+        k = key + t + '.'
+        lx = x + (colw - up.LOGO) // 2
+        team += p.image(lx, 28, up.LOGO, up.LOGO, P(k + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(k + 'crest'))
+        team += p.image(lx + 23, 51, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(k + 'crest')))
+        team += u.text(p, x, 120, colw, 46, P(k + 'short'), 'p_foot_b', p.WHITE, 'center')
+        team += u.text(p, x, 166, colw, 40, P(k + 'rec'), 'p_cap', p.GREY, 'center')
+    team += _live_tag(p, key, mid, 42, up.TIME_W)
+    team += u.text(p, mid, 84, up.TIME_W, 56, P(key + 'score'), 'p_pill', p.WHITE, 'center')
+    team += u.text(p, mid, 142, up.TIME_W, 40, P(key + 'clock'), 'p_cap', p.GREY, 'center')
+    event = u.row_back(p, key, width, h)
+    lx = p.SIDE + (width - up.LOGO) // 2
+    event += p.image(lx, 28, up.LOGO, up.LOGO, P(key + 'el'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'el'))
+    event += p.image(lx + 23, 51, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'el')))
+    event += u.text(p, p.SIDE + 20, 120, width - 40, 46, P(key + 'et'), 'p_foot_b', p.WHITE, 'center')
+    event += _live_tag(p, key, p.SIDE, 166, width, '\u00b7 ' + '$INFO[Window().Property(%sclock)]' % key)
+    body = u.group(p, h, team, both) + u.group(p, h, event, u.neg(both)) + u.tap(p, CARD0 + g - 1, p.SIDE, 0, width, h)
+    return u.group(p, h, body, u.has(key + 'a.name'))
 
 
 def chip_id(rows, n):
@@ -153,7 +156,7 @@ def page(p):
     head += u.text(p, S, 160, w, 110, 'Live Now', 'p_large') + u.text(p, S, 268, w, 56, P('sub'), 'p_sub', p.GREY)
     items = ''   # no league chips on Live Now (owner, 2026-11-20): the cards start under the subtitle
     for g in range(1, GAMES + 1):
-        items += header(p, g, False) + header(p, g, True) + head_row(p, g)
+        items += head_row(p, g)
     items += u.group(p, 150, u.text(p, S, 0, w, 150, P('more'), 'p_sub', p.GREY, 'center'), u.has('more'))
     items += u.group(p, 360, '', 'true')
     listing = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'

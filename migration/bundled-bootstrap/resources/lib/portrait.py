@@ -11,7 +11,7 @@ refreshes the rows from the owner's widget lists and reloads the skin when the p
 import sys
 import hashlib,json,os,re,struct,zlib,xml.etree.ElementTree as ET
 import importlib.util as _iu
-for _name in ('status_ui','notifications_skin','sports_edit_button','sports_upcoming_page','sports_hero'):   # sports_edit_button: the Edit capsule on the three Sports pages; sports_upcoming_page: the hub reuses its game rows
+for _name in ('status_ui','notifications_skin','sports_edit_button','sports_upcoming_page','sports_hero','sports_game_feed','sports_game_feed_page'):   # sports_edit_button: the Edit capsule on the three Sports pages; sports_upcoming_page: the hub reuses its game rows
  _shared=_iu.spec_from_file_location(_name,os.path.join(os.path.dirname(os.path.abspath(__file__)),_name+'.py'))
  _module=_iu.module_from_spec(_shared);sys.modules[_name]=_module;_shared.loader.exec_module(_module)
 _spec=_iu.spec_from_file_location('score_font',os.path.join(os.path.dirname(os.path.abspath(__file__)),'score_font.py'))
@@ -48,6 +48,8 @@ _spec=_iu.spec_from_file_location('sports_edit_page',os.path.join(os.path.dirnam
 sports_edit_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_edit_page)
 _spec=_iu.spec_from_file_location('sports_remind_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_remind_page.py'))
 sports_remind_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_remind_page)
+_spec=_iu.spec_from_file_location('signin_dialogs',os.path.join(os.path.dirname(os.path.abspath(__file__)),'signin_dialogs.py'))
+signin_dialogs=_iu.module_from_spec(_spec);_spec.loader.exec_module(signin_dialogs)
 _spec=_iu.spec_from_file_location('copy_problems_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'copy_problems_page.py'))
 copy_problems_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(copy_problems_page)
 _spec=_iu.spec_from_file_location('favourites_report_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'favourites_report_page.py'))
@@ -259,7 +261,7 @@ def glass(size,radius,fill,stroke):
   return (mix(0),mix(1),mix(2),int(255*min(a,1)))
  return png(size,size,pixel)
 
-def fade(alpha):return png(64,256,lambda x,y:(0,0,0,int(255*alpha(y/255))))
+def fade(alpha,color=(0,0,0)):return png(64,256,lambda x,y:color+(int(255*alpha(y/255)),))
 
 def triangle(size):
  def alpha(x,y):
@@ -351,10 +353,17 @@ def arc(size,stroke,degrees):
  return shape(size,inside,3)
 
 _GLYPHS={}
+def _bell_picture(grey=False):
+ """The show page's bell: the gold bell emoji the owner chose (2026-11-29, "this bell"), Noto Color Emoji (Apache 2.0) kept as text in bell_art.py."""
+ import importlib.util as _iu2
+ spec=_iu2.spec_from_file_location('bell_art',os.path.join(os.path.dirname(os.path.abspath(__file__)),'bell_art.py'))   # by path: portrait is loaded without the add-on's lib folder on sys.path in some runs (CI)
+ module=_iu2.module_from_spec(spec);spec.loader.exec_module(module)
+ return module.grey_png() if grey else module.png()
+
 def header_glyphs():
  """The round-5 header textures, drawn once per process (supersampled, so not cheap)."""
  if not _GLYPHS:_GLYPHS.update({'ring_arc.png':arc(132,5,150),'hdr_ring.png':arc(128,3,360),'hdr_gear.png':shape(96,gear_inside),'hdr_refresh.png':shape(96,refresh_inside),
-  **{'bell_%s.png'%k:shape(96,bell_inside(k),3) for k in ('line','fill','halo_line','halo_fill')}})
+  'bell_gold.png':_bell_picture(),'bell_grey.png':_bell_picture(True)})
  return _GLYPHS
 
 
@@ -383,11 +392,12 @@ def bell_inside(kind):
   if filled:return grown or _bell_strokes(u,v,r)
   return (grown and not _bell_body(u,v,-r)) or _bell_strokes(u,v,r)
  return inside
-BELL_TEXTURES=('bell_line.png','bell_fill.png','bell_halo_line.png','bell_halo_fill.png')
+BELL_TEXTURES=('bell_gold.png','bell_grey.png')
 
 def textures():
  return {**header_glyphs(),'round.png':rounded(96,96,32),'round_s.png':rounded(64,64,26),'menu_round.png':rounded(160,160,64),**{'menu_%s.png'%k:skin_textures.corner_texture(types_ns(),160,64,t,b) for k,t,b in (('first',True,False),('last',False,True))},'glass_card.png':glass(160,44,(44,44,46,245),(255,255,255,26)),
-         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),
+         'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:min(1.0,t**0.9*1.0),(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
+         
          'hero_fade.png':fade(lambda t:0 if t<0.3 else ((t-0.3)/0.7)**1.25),
          'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
          'thumb_mask.png':rounded(400,225,20),'tile_mask.png':rounded(80,80,18),'dot.png':rounded(24,24,12),'scrub_card.png':scrub_card(470,264,26,5),'skip_arrow.png':skip_arrow(160,8),'knob.png':rounded(48,48,24),'clear48.png':png(4,48,lambda x,y:(0,0,0,0)),
@@ -536,7 +546,7 @@ def gear(x,y,extra=''):
  updates='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
  return ('<control type="group"><left>%d</left><top>%d</top><width>108</width><height>108</height>'%(x,y)+
   header_button(9206,0,0,'gear.png',SETTINGS,extra)+
-  '<control type="group"><left>78</left><top>-4</top><visible>%s</visible>'%updates+
+  '<control type="group"><left>78</left><top>-4</top><visible>[%s] | !String.IsEmpty(Window(Home).Property(KodiIOS.SetupDot))</visible>'%updates+
   image(0,0,36,36,MEDIA+'dot.png','FF000000')+image(4,4,28,28,MEDIA+'dot.png','FFFF453A')+'</control></control>')
 
 REFRESHING='Window(Home).Property(Portrait.Refreshing)'
@@ -553,6 +563,23 @@ def refresh_button(x,y,tab,extra=''):
   icon(off,off,HDR_BOX,'circle-check.png',GREEN,'<visible>%s</visible>'%done)+
   '<control type="button" id="9208"><left>-5</left><top>-5</top><width>118</width><height>118</height><texturefocus /><texturenofocus />'
   '<onclick condition="!%s">%s</onclick>%s<animation effect="fade" start="100" end="65" time="0" condition="Control.HasFocus(9208)">Conditional</animation></control></control>'%(busy,refresh_rows_action(tab),extra))
+
+def setup_banner(tab):
+ """Home only: the banner for a service that needs the person (setup_banner.py, owner mockup 2026-11-29). Sign in goes to its page; Not now hides it for a day."""
+ if tab!='home':return ''
+ w=WIDTH-2*SIDE;h=330;P='$INFO[Window(Home).Property(KodiIOS.SetupBanner.%s)]'
+ btn=lambda id,x,bw,fill,fg,text,act:('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>96</height><label>[B]%s[/B]</label><font>p_foot_b</font>'
+  '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+  '<texturefocus border="48" colordiffuse="%s">%spill_96.png</texturefocus><texturenofocus border="48" colordiffuse="%s">%spill_96.png</texturenofocus>'
+  '<onclick>%s</onclick></control>')%(id,x,h-130,bw,text,fg,fg,fill,MEDIA,fill,MEDIA,act)
+ return ('<control type="group"><left>%d</left><top>190</top><width>%d</width><height>%d</height><visible>!String.IsEmpty(Window(Home).Property(KodiIOS.SetupBanner.title))</visible>'%(SIDE,w,h)+
+  '<animation effect="slide" start="0,-40" end="0,0" time="260" tween="cubic" easing="out">Visible</animation><animation effect="fade" start="0" end="100" time="200">Visible</animation>'+
+  surface(0,0,w,h,'group.png','FF2C2C2E',RADIUS_BANNER)+surface(36,36,90,90,'tile100.png','FF4A3F10',26)+label(36,36,90,90,'[B]![/B]','p_h3','FFFFD60A','center')+
+  label(150,22,w-190,64,P%'title','p_body',WHITE,'left','<scroll>false</scroll>')+
+  label(150,92,w-190,90,P%'sub','p_foot',GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+
+  btn(9261,36,(w-72-24)*5//9,WHITE,'FF000000','Sign in','RunScript(service.kodi.ios.bootstrap,setup_banner_action,open)')+
+  btn(9262,36+(w-72-24)*5//9+24,(w-72-24)*4//9,'FF3A3A3C',WHITE,'Not now','RunScript(service.kodi.ios.bootstrap,setup_banner_action,dismiss)')+'</control>')
+RADIUS_BANNER=50
 
 def refreshed_toast(tab,title):
  """'New picks on Home': under the header for a moment after a refresh."""
@@ -859,7 +886,7 @@ def hero(spotlight,title,tab='home',variables=None):
      cached_content('Portrait_Cache_Hero_%s'%tab,'$INFO[%s]'%spotlight_path(spotlight),variables,spotlight,tab),
      image(0,0,WIDTH,HERO,MEDIA+'hero_fade.png'),image(0,0,WIDTH,420,MEDIA+'fade_down.png'),
      label(SIDE,40,header_width(tab),120,title,'p_large'),
-     header_buttons(46,tab,'<ondown>4000</ondown>')+refreshed_toast(tab,title),
+     header_buttons(46,tab,'<ondown>4000</ondown>')+refreshed_toast(tab,title)+setup_banner(tab),
      HERO-560,WIDTH-240,info,
      label(SIDE,HERO-560,WIDTH-2*SIDE,250,'$INFO[%s.Label]'%info,'p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(%s.Art(clearlogo))</visible>'%info),
      label(SIDE,HERO-296,WIDTH-2*SIDE,56,meta,'p_foot',GREY,'center'),
@@ -1113,45 +1140,80 @@ def show_header(ids_down):
  """A show's header is ordinary page content, so the same vertical page moves art, controls and episodes."""
  art_h=840;logo='$INFO[ListItem.Art(tvshow.clearlogo)]'
  # A selected season has its own next playable episode; the child episode page uses the container fallback.
+ # ISSUE-509 (owner log cb100bd2, IMG_0771: "when I click a season it hides the play and download", all shows): a season's own page (Container.Content(episodes)) of a streaming show (TMDb Helper) or One Pace
+ # carries Play and Download too, read from the page's episode list (52) and its folder; a downloaded show already had Play there.
+ TMDB_EP='String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/)'
+ ONE_PACE_EP='!String.IsEmpty(Container(52).ListItem.Property(onepace))'
+ STREAM_EP='Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + ['+TMDB_EP+' | '+ONE_PACE_EP+']'
  play=[(DOWNLOADED_SHOW+' + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayPath))','PlayMedia($ESCINFO[Container(50).ListItem.Property(KodiIOS.PlayPath)])'),
        (DOWNLOADED_SHOW+' + Container.Content(seasons) + String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayPath))','PlayMedia($ESCINFO[Container.Property(KodiIOS.PlayPath)])'),
        (DOWNLOADED_SHOW+' + Container.Content(episodes)','PlayMedia($ESCINFO[Container.Property(KodiIOS.PlayPath)])'),
-       ('!'+DOWNLOADED_SHOW,'PlayMedia($ESCINFO[Container(60).ListItemAbsolute(0).FileNameAndPath])')]
+       ('!'+DOWNLOADED_SHOW+' + Container.Content(seasons)','PlayMedia($ESCINFO[Container(60).ListItemAbsolute(0).FileNameAndPath])'),
+       (STREAM_EP,'PlayMedia($ESCINFO[Container(52).ListItemAbsolute(0).FileNameAndPath])')]
  header=('<control type="group"><width>%d</width><height>744</height>'%WIDTH+
   image(0,0,WIDTH,art_h,'$VAR[Portrait_Show_Art]',WHITE,'','>scale',background=True)+
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
   '<control type="image"><left>140</left><top>430</top><width>800</width><height>230</height><aspectratio aligny="bottom">keep</aspectratio><texture>%s</texture></control>'%logo+
   label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
   label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%GREEN,'p_foot',GREY,'center')+'</control>')
- play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+']'
+ play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'
  play_button=pill_button(9002,SIDE,0,WIDTH-2*SIDE,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
   '<visible>%s</visible><onup>9001</onup><ondown condition="%s">52</ondown><ondown condition="%s">50</ondown><ondown condition="%s">9003</ondown>'%(
    play_visible,'Container.Content(episodes)','['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)'),inline=True)
  header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
- download_visible='Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)'
+ ONE_PACE='!String.IsEmpty(Container(50).ListItem.Property(onepace))'   # ISSUE-499: One Pace arcs download through the app's own route, not Elementum
+ download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
+ DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
+  'title=$ESCINFO[ListItem.TVShowTitle],year=$INFO[ListItem.Year],tvshow.tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)])')
  header+='<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(WIDTH,DL_SHIFT,download_visible,
-  pill_button(9003,SIDE,0,WIDTH-2*SIDE,DL_H,'Download $VAR[Portrait_Season_Short]',[('',DOWNLOAD_SEASON)],'glass',ICONS+'download.png',
-              '<visible>%s</visible><onup>9002</onup><ondown>50</ondown>'%download_visible,inline=True))
+  pill_button(9003,SIDE,0,WIDTH-2*SIDE,DL_H,'Download $VAR[Portrait_Season_Short]',[
+   ('Container.Content(seasons) + '+ONE_PACE,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(50).ListItem.Season])'),
+   ('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON),
+   ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
+   ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
+              '<visible>%s</visible><onup>9002</onup><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
+ header+=next_line()
  header+='<control type="group"><width>%d</width><height>160</height><control type="textbox"><left>%d</left><top>0</top><width>%d</width><height>132</height><font>p_foot</font><textcolor>%s</textcolor><label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control></control>'%(WIDTH,SIDE,WIDTH-2*SIDE,GREY)
  return header
 
 BELL_SIZE=112
+def bell_shown():
+ """True while the open show is the one the bell service found something for (an upcoming episode, or a season announced with no date)."""
+ prop='Window(Home).Property(KodiIOS.Bell.%s)'
+ mine='String.IsEqual(%s,Container.Property(KodiIOS.ShowTmdb))'%(prop%'Tmdb')   # a downloaded show: its TMDb id is the folder's KodiIOS.ShowTmdb, on its seasons page and on its episodes page (a show with one season opens straight on the episodes)
+ item='String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop%'Tmdb')
+ return '!String.IsEmpty(%s) + [[Container.Content(seasons) + %s] | [[Container.Content(seasons) | Container.Content(episodes)] + %s]]'%(prop%'Tmdb',item,mine)   # ISSUE-333
+def next_line():
+ """The line under Download (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29; built 2026-11-29): "Next: Season 3 · Episode 1 · Fri 21 Nov" in blue, or in gold
+ "Season 3 announced · Date to be announced" while nothing is dated. A tap opens the bell's sheet. Hidden when there is nothing to come (the bell is hidden then too)."""
+ text='$INFO[Window(Home).Property(KodiIOS.Bell.Next)]'
+ waiting='!String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))';dated='String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))'
+ w=WIDTH-2*SIDE;h=104
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window(Home).Property(KodiIOS.Bell.Tmdb)],title=$ESCINFO[ListItem.TVShowTitle])')
+ body=(surface(SIDE,8,w,h,'round_s.png','290A84FF',26,'<visible>%s</visible>'%dated)+surface(SIDE,8,w,h,'round_s.png','1FFFC93C',26,'<visible>%s</visible>'%waiting)+
+  label(SIDE+30,8,w-130,h,text,'p_foot_b',ACCENT,'left','<scroll>false</scroll><visible>%s</visible>'%dated)+
+  label(SIDE+30,8,w-130,h,text,'p_foot_b',BELL_GOLD,'left','<scroll>false</scroll><visible>%s</visible>'%waiting)+
+  icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',ACCENT,'<visible>%s</visible>'%dated)+icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',BELL_GOLD,'<visible>%s</visible>'%waiting)+
+  '<control type="button" id="9007"><left>%d</left><top>0</top><width>%d</width><height>120</height><label></label><texturefocus /><texturenofocus /><onclick>%s</onclick></control>'%(SIDE,w,e(click)))
+ return '<control type="group"><width>%d</width><height>128</height><visible>%s + !String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Next))</visible>%s</control>'%(WIDTH,bell_shown(),body)
+BELL_GOLD='FFFFC93C';BELL_RED='FFFF453A'
 def bell_button():
  """The anticipated-episodes bell, top right of a show page, opposite Back. Visible only while the open show is the one the
- service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a white outline; on: filled white.
+ service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a gold outline; on: a filled gold bell.
  The 150-unit touch area is the nav buttons'."""
  prop=lambda k:'Window(Home).Property(KodiIOS.Bell.%s)'%k
- shown=('Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop('Tmdb'),prop('Tmdb')))   # ISSUE-333
+ shown=bell_shown()
  on='!String.IsEmpty(%s)'%prop('On')
  c=54;off=c-BELL_SIZE//2
  layer=lambda name,color,vis:image(off,off,BELL_SIZE,BELL_SIZE,MEDIA+name,color,'<visible>%s</visible>'%vis,'>keep')
- click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)],'
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window(Home).Property(KodiIOS.Bell.Tmdb)],'
         'title=$ESCINFO[ListItem.TVShowTitle])')
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
   '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
-  layer('bell_halo_line.png','FF000000','!'+on)+layer('bell_halo_fill.png','FF000000',on)+
-  layer('bell_line.png',WHITE,'!'+on)+layer('bell_fill.png',WHITE,on)+'</control>')
+  layer('bell_grey.png','FFFFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # grey while the show is not tracked, the glossy gold bell once a switch is on (owner, 2026-11-29)
+  # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
+  image(off+BELL_SIZE-34,off+4,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
 
 # ISSUE-312: opening a favourite show sets these (favourites_import_page.mark_show); the show's in-progress episode says Continue.
 # ISSUE-333 (owner log 218a6000: "Misplaced [" / "Error parsing boolean expression"): Kodi cannot parse $INFO[...] inside a
@@ -1167,34 +1229,50 @@ def episode_item(focused):
   image(SIDE+thumb_w//2-48,18+thumb_h//2-48,96,96,MEDIA+'glass_96.png')+icon(SIDE+thumb_w//2-18,18+thumb_h//2-20,40,MEDIA+'play.png')+
   episode_badges(SIDE,18,thumb_w,thumb_h)+
   textbox(SIDE+thumb_w+30,30,WIDTH-2*SIDE-thumb_w-30,116,'$INFO[ListItem.Episode,,. ]$INFO[ListItem.Title]','p_h3',WHITE)+
-  label(SIDE+thumb_w+30,160,WIDTH-2*SIDE-thumb_w-30,48,'$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]','p_cap',GREY)+
+  label(SIDE+thumb_w+30,160,WIDTH-2*SIDE-thumb_w-30,48,'$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  ·  ]','p_cap',GREY)+
   label(SIDE+thumb_w+30,206,WIDTH-2*SIDE-thumb_w-30,40,'$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',ACCENT,'left','<visible>%s</visible>'%SHOW_CONTINUE)+
   # Owner (build 698 screenshot): the description was cut after two lines. Four lines fit (about 36 units each) and the card is 20 units taller to hold them.
   textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,150,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
 
+def chip_text(color,when=''):
+ """A season chip's text. An arc (One Pace, ISSUE-499) has a short name in KodiIOS.ChipShort: long arc names do not fit a 250-unit chip in the bold 35 size, so they use the 30 size."""
+ has='!String.IsEmpty(ListItem.Property(KodiIOS.ChipShort))'
+ both=lambda c:'<visible>%s</visible>'%(c if not when else '%s + %s'%(when,c))
+ return (label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b',color,'center','<scroll>false</scroll>'+both('!'+has))+
+         label(0,8,250,96,'$INFO[ListItem.Property(KodiIOS.ChipShort)]','p_cap',color,'center','<scroll>false</scroll>'+both(has)))
+
+# Owner (2026-11-28, option A of the season selector mockups): the sideways row of season pills mis-tapped its partly shown last pill on every show. A season is now chosen from one
+# "Season 3 \u2304" link at the right of the Episodes heading, which opens a sheet that scrolls (season_menu.py, pages.season_menu_sheet): first season at the top, the shown season ticked.
+SEASON_MENU_RUN=('RunScript(service.kodi.ios.bootstrap,season_menu,mode=%s)')
+SEASON_MENU_ACTIONS=(
+ ('Container.Content(seasons)',SEASON_MENU_RUN%'seasons'),
+ ('Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id)) + String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/)',
+  SEASON_MENU_RUN%'tmdb'),
+ ('Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.SeasonsPath))',
+  SEASON_MENU_RUN%'library'))
+
+def season_selector():
+ """The Episodes heading with the season link at its right (one 118-unit tap target), shown on a seasons page with more than one season and on an episodes page that has its seasons."""
+ seasons='Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)'
+ visible='[%s] | [%s] | [%s]'%(seasons,SEASON_EPISODES,SEASON_EPISODES_LIBRARY)
+ clicks=''.join('<onclick condition="%s">%s</onclick>'%(e(c),e(a)) for c,a in SEASON_MENU_ACTIONS)
+ button=('<control type="button" id="9005"><left>%d</left><top>6</top><width>700</width><height>118</height><label></label><texturefocus /><texturenofocus />%s</control>')%(WIDTH-SIDE-700,clicks)
+ return ('<control type="group"><width>%d</width><height>130</height><visible>%s</visible>'%(WIDTH,visible)+
+  label(SIDE,6,400,118,'Episodes','p_h2',WHITE,'left','<scroll>false</scroll>')+
+  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll>')+
+  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT)+button+'</control>')
+
 def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
-  label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b','FF000000' if on else WHITE,'center')+'</control>')
- chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
+  chip_text('FF000000' if on else WHITE)+'</control>')
+ chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>1</height><orientation>horizontal</orientation>'
   '<ondown>60</ondown><onup condition="%s">9002</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
+  '<itemlayout width="268" height="1"></itemlayout><focusedlayout width="268" height="1"></focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)')
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
  # skin onclick can stop). That page now carries the same season row, read from the show's seasons folder; a tap goes
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
- episode_chips=('<control type="list" id="48"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-  '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick>Action(ParentDir)</onclick><onclick>Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-  '<content>$VAR[Portrait_Season_Chips_Path]</content>'
-  '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES,season_chip(False),season_chip(True))
- library_chips=('<control type="list" id="47"><left>%d</left><top>0</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-  '<ondown>52</ondown><onup>9001</onup><scrolltime tween="cubic">250</scrolltime><visible>%s</visible>'
-  '<onclick>Action(ParentDir)</onclick><onclick>Container.Update($INFO[ListItem.FolderPath])</onclick>'
-  '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-  '<content>$INFO[Container(52).ListItem.Property(KodiIOS.SeasonsPath)]</content>'
-  '</control>')%(SIDE,WIDTH-SIDE,SEASON_EPISODES_LIBRARY,season_chip(False),season_chip(True))
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%s</onup><scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
@@ -1215,28 +1293,17 @@ def video_nav(original):
  plain_title=label(SIDE+136,36,WIDTH-2*SIDE-136,108,'$VAR[Portrait_Page_Title]','p_h2',WHITE,'left','<visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>')
  refresh=nav_button(9010,WIDTH-SIDE-108,36,'arrows-rotate.png',
   'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=library_refresh)','<ondown>53</ondown>',
-  'String.StartsWith(Container.FolderPath,plugin://plugin.video.kodi.ios.watch/) + String.Contains(Container.FolderPath,action=library)')
+  'String.StartsWith(Container.FolderPath,plugin://plugin.video.kodi.ios.watch/) + String.Contains(Container.FolderPath,action=library) + ![%s]'%bell_shown())   # the bell takes this place on a show page that has one (owner, 2026-11-29)
  # One scroll owner for the complete show page. The native portrait handoff keeps this viewport lazy and
  # shares each vertical pan between the header and the episode list, including drags that begin on a card.
  show_page=('<control type="grouplist" id="9900"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
   '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
-  '%s%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),chips,episode_chips,library_chips,
+  '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
   episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)','',EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
   episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),''))
- # Owner (build 229): "If i scroll down after i select a season the season selecter disappears". Once the page has
- # scrolled, the same seasons (the folder's own listing, cached by the add-on) stay pinned under the Back button. A tap
- # selects that season in the page's own row (SetFocus absolute takes a 0-based index; CurrentItem is 1-based).
- pinned_visible='Container.Content(seasons) + Container(9900).HasPrevious'
- pinned=('<control type="group"><visible>%s</visible>'%pinned_visible+
-  '<animation effect="fade" start="0" end="100" time="180">Visible</animation><animation effect="fade" start="100" end="0" time="120">Hidden</animation>'+
-  image(0,0,WIDTH,300,MEDIA+'white.png','FF000000')+image(0,300,WIDTH,60,MEDIA+'fade_down.png')+
-  ('<control type="list" id="49"><left>%d</left><top>170</top><width>%d</width><height>112</height><orientation>horizontal</orientation>'
-   '<onup>9001</onup><ondown>60</ondown><scrolltime tween="cubic">250</scrolltime>'
-   '<onclick>SetFocus(50,$INFO[Container(49).CurrentItem],absolute)</onclick><onclick>Control.Move(50,-1)</onclick>'
-   '<itemlayout width="268" height="112">%s</itemlayout><focusedlayout width="268" height="112">%s</focusedlayout>'
-   '<content>$INFO[Container.FolderPath]</content></control>')%(SIDE,WIDTH-SIDE,pinned_chip(False),pinned_chip(True))+'</control>')
- body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+pinned+back+plain_title+refresh+bell_button()+'</controls>')
+ # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
+ body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
 
 SEASON_EPISODES=('Container.Content(episodes) + String.StartsWith(Container.FolderPath,plugin://plugin.video.themoviedb.helper/) + '
@@ -1248,16 +1315,7 @@ def season_chip(focused):
  on='String.IsEqual(ListItem.Season,Container(52).ListItem.Season)'
  return ('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+
   surface(0,8,250,96,'pill_96.png',WHITE,48,'<visible>%s</visible>'%on)+surface(0,8,250,96,'glass_96.png',WHITE,48,'<visible>!%s</visible>'%on)+
-  label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b','FF000000','center','<visible>%s</visible>'%on)+
-  label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b',WHITE,'center','<visible>!%s</visible>'%on)+'</control>')
-
-def pinned_chip(focused):
- """A season in the pinned row: white when it is the season the page shows (the row on the page decides)."""
- on='String.IsEqual(ListItem.Label,Container(50).ListItem.Label)'
- return ('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+
-  surface(0,8,250,96,'pill_96.png',WHITE,48,'<visible>%s</visible>'%on)+surface(0,8,250,96,'glass_96.png',WHITE,48,'<visible>!%s</visible>'%on)+
-  label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b','FF000000','center','<visible>%s</visible>'%on)+
-  label(0,8,250,96,'$VAR[Portrait_Chip_Label]','p_foot_b',WHITE,'center','<visible>!%s</visible>'%on)+'</control>')
+  chip_text('FF000000',on)+chip_text(WHITE,'!'+on)+'</control>')
 
 GRID='Container.Content(movies) | Container.Content(tvshows)'
 GRID_LARGE='String.IsEqual(Skin.String(Portrait.Grid),large)'   # Settings › Customisation › View Types
@@ -1295,9 +1353,9 @@ SHOW_VARS=('<variable name="Portrait_Show_Art"><value condition="!String.IsEmpty
 SHOW_VARS+=''.join('<variable name="Portrait_Show_%s"><value condition="%s + !String.IsEmpty(Container.Property(KodiIOS.Show%s))">$INFO[Container.Property(KodiIOS.Show%s)]</value><value>$INFO[ListItem.%s]</value></variable>'%
  (name,DOWNLOADED_SHOW,name,name,label) for name,label in (('Plot','Plot'),('Year','Year'),('Rating','Rating'),('Genres','Genre')))
 SHOW_VARS+='<variable name="Portrait_Show_Play_Label"><value condition="%s + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.PlayLabel)]</value><value condition="%s">$INFO[Container.Property(KodiIOS.PlayLabel)]</value><value>Play $VAR[Portrait_Season_Short]</value></variable>'%(DOWNLOADED_SHOW,DOWNLOADED_SHOW)
-SHOW_VARS+='<variable name="Portrait_Chip_Label"><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">Season $INFO[ListItem.Season]</value><value>$INFO[ListItem.Label]</value></variable>'
+SHOW_VARS+='<variable name="Portrait_Chip_Label"><value condition="!String.IsEmpty(ListItem.Property(KodiIOS.ChipLabel))">$INFO[ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">Season $INFO[ListItem.Season]</value><value>$INFO[ListItem.Label]</value></variable>'
 # "Season 4" (or Specials), not the season's long name, on the Play and Download buttons (owner, build 229).
-SHOW_VARS+='<variable name="Portrait_Season_Short"><value condition="String.IsEqual(Container(50).ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(Container(50).ListItem.Season)">Season $INFO[Container(50).ListItem.Season]</value><value>$INFO[Container(50).ListItem.Label]</value></variable>'
+SHOW_VARS+='<variable name="Portrait_Season_Short"><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(52).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="Container.Content(episodes) + String.IsEqual(Container(52).ListItem.Season,0)">Specials</value><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Season)">Season $INFO[Container(52).ListItem.Season]</value><value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(Container(50).ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(Container(50).ListItem.Season)">Season $INFO[Container(50).ListItem.Season]</value><value>$INFO[Container(50).ListItem.Label]</value></variable>'
 
 # Settings › Customisation › Info Page: rows under the plot, from TMDb Helper, each behind Fuse's own switch
 # (settings_page.INFO). (key, title, TMDb Helper info, setting, only for, landscape thumbnails)
@@ -1578,7 +1636,7 @@ def context_menu(original):
 
 def deck_row(focused):
  """One version on the Deck page: headline, features, size and source; the best match carries a badge."""
- w=WIDTH-2*SIDE;h=236;dark='FF000000';text=dark if focused else WHITE;sub='B3000000' if focused else GREY;dim='80000000' if focused else DIM
+ w=WIDTH-2*SIDE;h=290;dark='FF000000';text=dark if focused else WHITE;sub='B3000000' if focused else GREY;dim='80000000' if focused else DIM
  card=surface(0,0,w,h-24,'round.png','FFF5F5F7' if focused else 'F22C2C2E',32)
  badge=('<control type="group"><right>28</right><top>26</top><width>250</width><height>56</height>'
   '<visible>!String.IsEmpty(ListItem.Property(badge))</visible>'+
@@ -1587,7 +1645,10 @@ def deck_row(focused):
  # Room for the badge; long headlines end in "..." instead of scrolling.
  return (card+label(40,22,w-320,70,'$INFO[ListItem.Property(headline)]','p_h3',text,'left','<scroll>false</scroll>')+
   label(40,92,w-80,56,'$INFO[ListItem.Property(tags)]','p_foot',sub)+
-  label(40,146,w-80,50,'$INFO[ListItem.Property(meta)]','p_foot',dim)+badge)
+  label(40,146,w-80,50,'$INFO[ListItem.Property(meta)]','p_foot',dim)+
+  # ISSUE-500: one line for this network's speed (streams, once measured); amber when the version is too heavy for it
+  label(40,196,w-80,50,'$INFO[ListItem.Property(fit)]','p_foot','FF1A8F3A' if focused else GREEN,'left','<scroll>false</scroll><visible>String.IsEmpty(ListItem.Property(fitwarn))</visible>')+
+  label(40,196,w-80,50,'$INFO[ListItem.Property(fit)]','p_foot','FFB26A00' if focused else 'FFFF9F0A','left','<scroll>false</scroll><visible>!String.IsEmpty(ListItem.Property(fitwarn))</visible>')+badge)
 
 def links_row(focused):
  """One link on the All Links page (board 16): the release as the title, up to four tag pills (AV1 in orange: it
@@ -1628,7 +1689,7 @@ def deck_page(original=''):
  sub=label(SIDE,top+poster_h+150,WIDTH-2*SIDE,56,'%s  ·  %s'%(prop('quality_label'),prop('count_label')),'p_sub',GREY)
  lst=('<control type="list" id="32503"><left>%d</left><top>%d</top><width>%d</width><bottom>40</bottom><orientation>vertical</orientation>'
   '<onup>32500</onup><scrolltime tween="cubic" easing="out">300</scrolltime>'
-  '<itemlayout height="236">%s</itemlayout><focusedlayout height="236">%s</focusedlayout></control>')%(SIDE,top+poster_h+230,WIDTH-2*SIDE,deck_row(False),deck_row(True))
+  '<itemlayout height="290">%s</itemlayout><focusedlayout height="290">%s</focusedlayout></control>')%(SIDE,top+poster_h+230,WIDTH-2*SIDE,deck_row(False),deck_row(True))
  back=nav_button(32500,SIDE,36,'chevron-left.png','Close','<ondown>32503</ondown><ondown>32504</ondown>')
  # Roadmap 2.1 (board 16): "Show All Links" opens this page in mode "all": a compact bar (back, All Links, the sort
  # menu), a large title, then every link with tag pills. The quality page keeps the poster header and list 32503.
@@ -1829,6 +1890,7 @@ def portrait_files(skin,profile):
  files.update(sports_game_facts_page.files(ns))   # the game's facts page (owner mockup page 8)
  files.update(sports_opening_page.files(ns))
  files.update(sports_leagues_page.files(ns))
+ files.update(signin_dialogs.files(ns))   # Drive's and Trakt's sign-in dialogs, redrawn (owner mockup, 2026-11-29)
  files.update(sports_remind_page.files(ns))   # Sports › Remind me, the reminder sheet (owner mockup page 7)
  files.update(sports_edit_page.files(ns))   # Sports › Edit, the league sheet (owner mockups B1-B2)
  files.update(copy_problems_page.files(ns))   # Settings › Library › Download problems (approved mockup)
@@ -1951,7 +2013,7 @@ def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__)):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())

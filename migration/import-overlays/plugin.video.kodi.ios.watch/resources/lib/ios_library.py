@@ -652,7 +652,8 @@ def _directory(handle,params):
   search=lib.artwork('tv',show,'',key,art_cache,None,cached_only=True)
   details=dict(search,**lib.show_details(search.get('tmdb_id'),key,art_cache,None,cached_only=True))
   props.update({'KodiIOS.ShowPlot':details.get('plot',''),'KodiIOS.ShowYear':str(details.get('year') or year),
-                'KodiIOS.ShowRating':str(details.get('rating') or ''),'KodiIOS.ShowGenres':' / '.join(details.get('genres') or [])})
+                'KodiIOS.ShowRating':str(details.get('rating') or ''),'KodiIOS.ShowGenres':' / '.join(details.get('genres') or []),
+                'KodiIOS.ShowTmdb':str(details.get('tmdb_id') or '')})   # the bell on a downloaded show needs the show's TMDb id (owner, 2026-11-29)
   if params.get('season') is None:rows=season_rows(rows,params,lib,art_cache,key)
   else:
    # A season's episodes carry where the show's season list is, so the page can draw the season row above them (owner 2026-11-20:
@@ -662,7 +663,7 @@ def _directory(handle,params):
   if not rows:rows=[empty_show_row(details)]
  else:
   props={key:'' for key in ('KodiIOS.DownloadedShow','KodiIOS.PlayLabel','KodiIOS.PlayPath','KodiIOS.PlayResume',
-                           'KodiIOS.ShowPlot','KodiIOS.ShowYear','KodiIOS.ShowRating','KodiIOS.ShowGenres')}
+                           'KodiIOS.ShowPlot','KodiIOS.ShowYear','KodiIOS.ShowRating','KodiIOS.ShowGenres','KodiIOS.ShowTmdb')}
  if not show_page and (not folder or merge):
   try:rows+=local_rows(kind,show if (local or merge) else '',year,local_entries(kind,lib),lib,art_cache,key,get,cached_only=True,any_year=merge)
   except OSError as error:

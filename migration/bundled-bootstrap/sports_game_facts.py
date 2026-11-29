@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,os.path.join(HERE,'resources','lib'))
 import page_wait
 import sports_model as sm
+import sports_rows as srow
 import sports_game_facts_page as page
 import sports_game_info as info_mod
 import sports_game as game_page
@@ -86,7 +87,7 @@ def run(game, clock=time.time):
             """Real crests for the hero (now) and the standings rows (once the table is known): downloaded once, kept on the phone."""
             try:
                 import sports_logos
-                urls = [game[side].get('crest','') for side in ('away','home')]
+                urls = [srow.league_url(game, False)] if srow.is_event(game) else [game[side].get('crest','') for side in ('away','home')]
                 if table and self.info and self.info.get('standings'):
                     urls += [r['crest'] for v in self.info['standings']['views'] for r in v['rows']]
                 found = sports_logos.crests(profile,urls)

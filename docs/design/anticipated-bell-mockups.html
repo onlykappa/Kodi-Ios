@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upcoming episodes from the bell</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-11-29: tapping the bell on a show with future episodes should list them and let the person track the show, as the bell does today (Alert me, Add to downloads automatically). Text only; the hero is a drawn stand-in. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--s2:#2c2c2e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
+.shots{display:flex;gap:22px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:640px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:0 12px;font-size:13px}
+.back{position:absolute;left:16px;top:34px;font-size:26px}.bell{position:absolute;right:16px;top:32px;width:36px;height:36px;display:grid;place-items:center;font-size:21px}
+.bell.on{color:#fff}.bell b{position:absolute;right:-2px;top:-2px;width:9px;height:9px;border-radius:50%;background:#ff453a}
+.hero{height:150px;margin:0 -12px;background:linear-gradient(#2a2440,#12101c 70%,#000);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;font-size:25px;font-weight:800}
+.play{margin:8px 0 7px;height:44px;border-radius:22px;background:#fff;color:#000;font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:7px}
+.dl{height:44px;border-radius:22px;background:var(--s2);font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.12)}
+.next{margin:10px 2px 0;height:44px;border-radius:12px;background:rgba(10,132,255,.14);color:var(--blue);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:600;font-size:12.5px}
+.hdr{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 0;height:40px}.hdr h3{font-size:19px;font-weight:800}.link{color:var(--blue);font-weight:600;font-size:13px}
+.ep{display:flex;gap:9px;margin-top:9px}.th{width:96px;height:54px;border-radius:7px;background:#232326;flex:none}.ep b{display:block;font-size:13px}.ep span{color:var(--grey);font-size:11px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}.sheet{position:absolute;left:0;right:0;bottom:0;top:84px;background:var(--s1);border-radius:24px 24px 0 0;padding:8px 14px}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 10px}.sheet h5{font-size:19px;font-weight:800;text-align:center}.sub{color:var(--grey);font-size:12px;text-align:center;margin:3px 0 12px}
+.done{position:absolute;right:16px;top:14px;color:var(--blue);font-weight:700;font-size:14px}.sec{color:var(--grey);font-size:11px;font-weight:700;letter-spacing:.06em;margin:10px 4px 6px}
+.card{background:var(--s2);border-radius:14px;overflow:hidden}.row{display:flex;align-items:center;gap:10px;padding:0 13px;min-height:52px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .d{width:42px;text-align:center;line-height:1.1}.row .d b{display:block;font-size:17px}.row .d span{font-size:9.5px;color:var(--grey);font-weight:700;letter-spacing:.05em}
+.row .t{flex:1}.row .t b{display:block;font-size:13px}.row .t span{color:var(--grey);font-size:11px}.chip{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:rgba(10,132,255,.2);color:var(--blue)}.chip.soon{background:rgba(48,209,88,.2);color:var(--green)}
+.sw{width:44px;height:26px;border-radius:13px;background:#39393d;position:relative;flex:none}.sw::after{content:"";position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff}.sw.on{background:var(--green)}.sw.on::after{left:20px}
+.row .t i{font-style:normal;color:var(--grey);font-size:11px;display:block;margin-top:1px}
+.rec{outline:2px solid var(--blue);outline-offset:6px;border-radius:46px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Upcoming episodes, from the bell</h1><p>The bell stays top right on a show that has an episode still to come, and gets a small red dot when something new is announced. Tapping it opens a sheet: the next episodes with their dates, then the same two switches as today (Alert me, Add to downloads automatically), so tracking works as it does now. A one-line "Next: ..." under Play and Download is the other way in.</p></div>
+<div class="board"><div class="shots">
+<div class="slot"><div class="n">1</div><h2>The show page</h2><div class="pf"><div class="ps"><span class="back">‹</span><span class="bell on">🔔<b></b></span><div class="hero">Severance</div>
+<div class="play">▶ Play Season 2</div><div class="dl">⤓ Download Season 2</div><div class="next"><span>Next: Season 3 · Episode 1</span><span>Fri 21 Nov ›</span></div>
+<div class="hdr"><h3>Episodes</h3><span class="link">Season 2 ⌄</span></div>
+<div class="ep"><div class="th"></div><div><b>1. Hello, Ms. Cobel</b><span>52m</span></div></div><div class="ep"><div class="th"></div><div><b>2. Goodbye, Mrs. Selvig</b><span>49m</span></div></div></div></div>
+<div class="cap"><b>Two ways in:</b> the bell, or the blue "Next:" line (hidden when there is nothing to come). Both open the same sheet.</div></div>
+<div class="slot"><div class="n">2</div><h2>Tap the bell</h2><div class="pf rec"><div class="ps"><span class="back" style="opacity:.4">‹</span><div class="hero" style="opacity:.5">Severance</div><div class="dim"></div>
+<div class="sheet"><div class="grab"></div><h5>Severance</h5><div class="sub">Upcoming episodes</div><span class="done">Done</span>
+<div class="sec">COMING UP</div><div class="card">
+<div class="row"><div class="d"><b>21</b><span>NOV</span></div><div class="t"><b>Season 3 · Episode 1</b><span>Friday · 9:00 PM</span></div><span class="chip soon">in 6 days</span></div>
+<div class="row"><div class="d"><b>28</b><span>NOV</span></div><div class="t"><b>Season 3 · Episode 2</b><span>Friday · 9:00 PM</span></div><span class="chip">in 13 days</span></div>
+<div class="row"><div class="d"><b>05</b><span>DEC</span></div><div class="t"><b>Season 3 · Episode 3</b><span>Friday · 9:00 PM</span></div><span class="chip">in 20 days</span></div></div>
+<div class="sec">TRACK THIS SHOW</div><div class="card">
+<div class="row"><div class="t"><b>Alert me</b><i>A notification when an episode comes out</i></div><div class="sw on"></div></div>
+<div class="row"><div class="t"><b>Add to downloads automatically</b><i>New episodes download when they are out</i></div><div class="sw"></div></div></div>
+</div></div></div><div class="cap"><b>Dates from TMDb.</b> Up to six episodes are listed; a season with only a date shows "Season 3 · Episode 1". The switches are the ones that exist today.</div></div>
+<div class="slot"><div class="n">3</div><h2>Nothing announced</h2><div class="pf"><div class="ps"><span class="back" style="opacity:.4">‹</span><div class="hero" style="opacity:.5">Breaking Bad</div><div class="dim"></div>
+<div class="sheet" style="top:330px"><div class="grab"></div><h5>Breaking Bad</h5><div class="sub">No new episodes announced</div><span class="done">Done</span>
+<div class="sec">TRACK THIS SHOW</div><div class="card"><div class="row"><div class="t"><b>Alert me</b><i>We will tell you when a new season is announced</i></div><div class="sw"></div></div></div></div></div></div>
+<div class="cap">A show that has ended shows no bell at all today; this is only for a show you can still follow, such as a returning series between seasons.</div></div>
+</div></div></body></html>

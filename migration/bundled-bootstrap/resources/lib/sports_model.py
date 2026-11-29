@@ -260,7 +260,7 @@ class Sample:
     """A provider with the approved boards' sample data, times relative to `now` (default: 6:45 PM today, so the first game is in
     45 minutes). Used by the tests and the rig; `fail=True` makes every call raise SportsUnavailable."""
 
-    def __init__(self, now=None, offset=0, fail=False, quiet=False):
+    def __init__(self, now=None, offset=0, fail=False, quiet=False, events=False):
         self.offset = offset
         self.fail = fail
         ticking = now is None   # the rig (no fixed `now`): the basketball and football clocks count down for real; tests keep fixed data
@@ -302,6 +302,13 @@ class Sample:
             g('nfl-2', 'NFL', 'American football', 'upcoming', _team('KC', 'Kansas City Chiefs'), _team('BUF', 'Buffalo Bills'), at(1, 20, 15), joiner='at'),
             g('epl-2', 'EPL', 'Soccer', 'upcoming', _team('MCI', 'Manchester City'), _team('BHA', 'Brighton & Hove Albion'), at(6, 12, 30), lname='Premier League'),
         ]
+        if events:   # the rig (KODI_IOS_SPORTS=events): a race and a tournament, games with no second side (ISSUE-508)
+            ev = lambda gid, lg, lname, sport, title, start, venue: {
+                'id': gid, 'league': lg, 'league_name': lname, 'sport': sport, 'state': 'upcoming', 'away': dict(_team(lg, title), code=lg, crest=''),
+                'home': {'code': '', 'name': '', 'score': None, 'crest': ''}, 'joiner': 'vs', 'start': start, 'clock': '', 'left': None, 'sources': [],
+                'title': title, 'venue': venue}
+            self.upcoming += [ev('espn:F1:1', 'F1', 'Formula 1', 'Motorsport', 'Qatar Airways Qatar Grand Prix', now + 59 * 60, 'Lusail International Circuit'),
+                              ev('espn:PGA:1', 'PGA', 'PGA Tour', 'Golf', 'Hero World Challenge', at(1, 7, 0), 'Albany Golf Course')]
         if quiet:
             self.live = []   # nothing live: the grey Live Now tile
         self._leagues = [('EPL', 'Premier League', 'Soccer'), ('LIGA', 'La Liga', 'Soccer'), ('UCL', 'UEFA Champions League', 'Soccer'),

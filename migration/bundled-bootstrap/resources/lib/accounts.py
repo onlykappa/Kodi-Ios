@@ -35,7 +35,20 @@ SERVICES=[
 # Extra rows under the services (ids 9611...).
 LINKS=[('Profiles & Login Screen','user.png','FF0A84FF','RunScript(service.kodi.ios.bootstrap,profiles_page)')]
 
-def status(service,installed,get_setting,drive_accounts=(),own=None):
+ATTENTION='RunScript(service.kodi.ios.bootstrap,drive_attention)'   # what a service that needs the person again opens: the page that says what is needed
+
+def token_mark(refresh_token):
+ """A short fingerprint of a refresh token, kept in KodiIOS.DriveSignedOut instead of the token: which saved sign-in Google refused."""
+ import hashlib
+ return hashlib.sha1(str(refresh_token or '').encode('utf-8')).hexdigest()[:12] if refresh_token else '1'
+
+def refused(mark,drive_accounts):
+ """True while the saved Drive sign-in is the one Google refused (mark from token_mark). Signing in again saves another token, which ends it at once."""
+ if not mark:return False
+ if mark=='1':return bool(drive_accounts)
+ return any(token_mark(((a.get('access_tokens') or {}).get('refresh_token'))) == mark for a in drive_accounts)
+
+def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed_out=False):
  """{'signed','text','button','action'} for one service. get_setting(id) reads the add-on's setting ('' if unset);
  drive_accounts: Google Drive's saved accounts (dicts with a 'name')."""
  prefix=service.get('prefix','')
@@ -47,6 +60,8 @@ def status(service,installed,get_setting,drive_accounts=(),own=None):
   return {'signed':False,'text':'Not signed in','button':'Sign In','action':service['sign_in']}
  if service.get('drive'):
   names=[str(a.get('name') or '').strip() for a in drive_accounts]
+  if drive_accounts and drive_signed_out:   # Google refused the saved sign-in (invalid_grant): signed in on paper, no use in practice
+   return {'signed':False,'attention':True,'text':'Sign in required','button':'','action':ATTENTION}
   if drive_accounts:
    shown=', '.join(n for n in names if n) or 'Signed in'
    return {'signed':True,'text':shown,'button':'','action':service['manage']}
@@ -82,5 +97,5 @@ def properties(states,profile_name,thumb=''):
  for n,(service,state) in enumerate(zip(SERVICES,states),1):
   props.update({'acct.%d.name'%n:service['name'],'acct.%d.icon'%n:service['icon'],'acct.%d.tint'%n:service['tint'],
                 'acct.%d.text'%n:state['text'],'acct.%d.signed'%n:'true' if state['signed'] else '',
-                'acct.%d.button'%n:state['button']})
+                'acct.%d.button'%n:state['button'],'acct.%d.attention'%n:'true' if state.get('attention') else ''})
  return props

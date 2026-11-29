@@ -7,7 +7,7 @@ this add-on. Without a page this is the recovery script, as the add-on's script 
 """
 import os,runpy,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
-PAGES=('addon_changelog','addon_search','addon_zip','debrid_signin_page','export_logs','notifications','cast','airplay_settings','speed','accounts_page','profiles_page','favourites_page','favourites_manager','favourites_import_page','anticipated_bell','settings_search','addon_updates','navigation_menu','check_updates','download','library_scan','prepare_check','library_status','tool_pages','refresh_rows','customise_counts','customise_rows','sports','sports_live','sports_jet_run','next_episode','tracks','resume_uploads','section_page','settings_category','subtitle_test','addon_settings','skin_settings_page','upscale_test','upscale_settings','library_manager','library_repair_page','picture_page','copy_problems','quality_choice','sports_upcoming','sports_leagues','sports_edit','sports_game','sports_league','recover')
+PAGES=('addon_changelog','addon_search','addon_zip','notify_test','setup_open','setup_banner_action','open_url','drive_attention','debrid_signin_page','export_logs','notifications','cast','airplay_settings','speed','accounts_page','profiles_page','favourites_page','favourites_manager','favourites_import_page','anticipated_bell','settings_search','addon_updates','navigation_menu','check_updates','download','season_menu','library_scan','prepare_check','library_status','tool_pages','refresh_rows','customise_counts','customise_rows','sports','sports_live','sports_jet_run','next_episode','tracks','resume_uploads','section_page','settings_category','subtitle_test','addon_settings','skin_settings_page','upscale_test','upscale_settings','library_manager','library_repair_page','picture_page','copy_problems','quality_choice','sports_upcoming','sports_leagues','sports_edit','sports_game','sports_league','recover')
 
 def target(argv):
  """(script path, its argv) for RunScript's arguments."""
@@ -29,7 +29,22 @@ if __name__=='__main__':
   try:
    import xbmcgui;xbmcgui.Window(10000).setProperty('KodiIOS.SportsSeen',str(time.time()));xbmcgui.Window(10000).setProperty('KodiIOS.SportsPoke','1')   # and the service looks for sources now
   except Exception:pass
- try:runpy.run_path(path,run_name='__main__')
- except Exception as error:
-  diagnostics.log_exception(xbmc,'ui',error,page=page);raise
- finally:diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+ twice=False
+ if page.startswith('sports') and page not in ('sports_jet_run','sports_remind'):
+  # Owner log 90250176: three taps on Sports within a second started three hubs at once, each taking 2.4 s on a cold start (alone about 1.5 s): while a page of this name
+  # was started less than 6 s ago and is still open, another tap is ignored. The mark is cleared when the page closes.
+  try:
+   import xbmcgui;home=xbmcgui.Window(10000);mark='KodiIOS.Opening.'+page;began_at=home.getProperty(mark)
+   if began_at and time.time()-float(began_at)<6:twice=True
+   else:home.setProperty(mark,str(time.time()))
+  except Exception:pass
+ if twice:write('Kodi iOS page: %s is already opening, extra tap ignored'%page)
+ else:
+  try:runpy.run_path(path,run_name='__main__')
+  except Exception as error:
+   diagnostics.log_exception(xbmc,'ui',error,page=page);raise
+  finally:
+   diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+   if page.startswith('sports'):
+    try:import xbmcgui;xbmcgui.Window(10000).clearProperty('KodiIOS.Opening.'+page)
+    except Exception:pass

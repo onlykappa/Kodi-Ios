@@ -11,7 +11,7 @@ import sports_model as sm
 
 NAME_MAX = 16   # characters that fit under a logo at 13 pt (policy 4.2): a longer club name falls back to its code, never cut
 FORMS = (1, 2)
-KEYS = ('clock', 'tag', 'lines', 'title', 'pos', 'away.name', 'away.rec', 'away.logo', 'home.name', 'home.rec', 'home.logo')   # every property a row sets
+KEYS = ('clock', 'tag', 'lines', 'title', 'evline', 'event.logo', 'pos', 'away.name', 'away.rec', 'away.logo', 'home.name', 'home.rec', 'home.logo')   # every property a row sets
 
 
 def team_name(team, fighter=False):
@@ -32,8 +32,20 @@ def crest_url(team):
     return sports_logos.small(team.get('crest'))
 
 
+def is_event(game):
+    """A game with no second side: a golf tournament, a race weekend (a title, no two teams)."""
+    return not (game['home'].get('name') and game['away'].get('name'))
+
+
+def league_url(game, small=True):
+    """The league's logo address for an event (ISSUE-508: the logo takes the place of the team crests), '' for a league without one."""
+    import sports_logos
+    url = sports_logos.url_for(game.get('league'))
+    return (sports_logos.small(url) if small else url) if url else ''
+
+
 def crest_urls(games):
-    return [u for g in games for u in (crest_url(g['away']), crest_url(g['home'])) if u]
+    return [u for g in games for u in ((league_url(g),) if is_event(g) else (crest_url(g['away']), crest_url(g['home']))) if u]
 
 
 def row_props(game, now, offset, crests=None, pos=''):
@@ -41,9 +53,12 @@ def row_props(game, now, offset, crests=None, pos=''):
     if not game:
         return {}
     crests = crests or {}
-    two = bool(game['home'].get('name')) and bool(game['away'].get('name'))
+    two = not is_event(game)
     out = {'clock': sm.clock_text(game['start'], offset), 'tag': game['league'], 'lines': '1' if two else '2',
-           'title': game.get('title') or sm.versus(game), 'pos': pos}
+           'title': game.get('title') or sm.versus(game), 'pos': pos,
+           # an event row is one centred stack: the league logo, its title, then "F1 · 10:00 AM" (the time in bold white)
+           'evline': '' if two else '%s \u00b7 [B][COLOR FFFFFFFF]%s[/COLOR][/B]' % (game['league'], sm.clock_text(game['start'], offset)),
+           'event.logo': '' if two else crests.get(league_url(game), '')}
     for side in ('away', 'home'):
         team = game[side]
         out.update({side + '.name': team_name(team, game.get('sport') == 'Combat sports') if two else '', side + '.rec': str(team.get('record') or '') if two else '',

@@ -152,6 +152,24 @@ DRIVE_SERVICE_FILTER = b"""        if type(services) != list:
 """
 
 DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.request.urlopen(req)\n',b'response = _open_url(req)\n'),
+ # Owner (2026-11-29): the sign-in dialog shows a QR code and a code, but a phone cannot scan its own screen. An "Open link" button (1004, next to Cancel) opens the page the QR code points to, which
+ # already carries the code (.../signin/<code>), in Safari (open_url.py, framework r9). Coming back to Kodi resumes the wait for the sign-in.
+ ('clouddrive/common/ui/dialog.py',b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)",
+  b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n        elif control_id == 1004:\n            import xbmc\n            self.setProperty('KodiIOS.opened', 'true')\n            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,open_url,url=%s)' % (getattr(self, 'open_link', None) or self.qr_code))\n        elif control_id == 1005:\n            self.canceled = True\n            self.close()\n        elif control_id == 1006:\n            import xbmc\n            self.canceled = True\n            self.close()\n            xbmc.executebuiltin('AlarmClock(drivesignin,RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video),00:02,silent)')\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)"),
+ ('resources/skins/default/1080i/pin-dialog.xml',b"        <!-- Cancel button -->\n",
+  b"        <!-- Remind me later (the Kodi iOS app): closes the page; the Settings setup card keeps the item until it is done -->\n        <control type=\"button\" id=\"1005\">\n            <left>210</left>\n            <top>350</top>\n            <width>300</width>\n            <height>100</height>\n            <font>font12_title</font>\n            <textcolor>FFFFFFFF</textcolor>\n            <label>Remind me later</label>\n            <align>center</align>\n            <aligny>center</aligny>\n        </control>\n        <!-- Open link button (the Kodi iOS app: a phone cannot scan its own QR code) -->\n        <control type=\"button\" id=\"1004\">\n            <left>530</left>\n            <top>350</top>\n            <width>300</width>\n            <height>100</height>\n            <font>font12_title</font>\n            <textcolor>FFFFFFFF</textcolor>\n            <label>Open link</label>\n            <align>center</align>\n            <aligny>center</aligny>\n        </control>\n        <!-- Cancel button -->\n"),
+
+ # Owner (2026-11-29): the sign-in page in the app's style (signin_dialogs.py draws IOSSignInDrive.xml). The code and the time left reach it as window properties; if the skin file is missing the plain dialog still opens.
+ ('clouddrive/common/ui/dialog.py',b'        return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)',
+  b'        try:\n            import xbmcaddon\n            return QRDialogProgress("IOSSignInDrive.xml", xbmcaddon.Addon("service.kodi.ios.bootstrap").getAddonInfo("path"), "Default", "1080i", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)\n        except Exception:\n            return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)'),
+ ('clouddrive/common/ui/dialog.py',b'        self.getControl(self._heading_control).setLabel(self.heading)\n',b"        self.getControl(self._heading_control).setLabel(self.heading)\n        self.setProperty('KodiIOS.code', ' '.join(self.qr_code.rsplit('/', 1)[-1]))\n"),
+ # The wait for the sign-in looks every 3 s instead of every 5 (the person is back from Safari and waiting), so the page closes sooner.
+ ('clouddrive/common/ui/signin.py',b"            if int(remaining) % 5 == 0 or remaining == 1:\n",b"            if int(remaining) % 3 == 0 or remaining == 1:\n"),
+ # Owner (2026-11-29, iCloud Private Relay): the link the Open link button opens carries a proof only this app can make, SHA-256(password:pin), so the owner's sign-in server (patch_signin_server.py)
+ # accepts the browser whatever its network address. The QR code keeps the plain address.
+ ('clouddrive/common/ui/signin.py',b"        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n",
+  b"        import hashlib\n        self.pin_dialog.open_link = signin_server + '/signin/%s?k=%s' % (pin_info['pin'], hashlib.sha256((pin_info['password'] + ':' + pin_info['pin']).encode()).hexdigest())\n        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n"),
+ ('clouddrive/common/ui/signin.py',b"            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))",b"            self.pin_dialog.setProperty('KodiIOS.expires', 'Expires in %d:%02d' % divmod(int(remaining), 60))\n            self.pin_dialog.setProperty('KodiIOS.secs', str(int(remaining)))\n            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))"),
  ('clouddrive/common/remote/request.py',b'import urllib\n',b'import urllib\n'+TLS),
  # The sign-in screen first calls /ip with no headers, so Python sent its default "Python-urllib" user agent,
  # which Cloudflare answers with error 1010 on a *.workers.dev sign-in server. Give every request a user agent.
@@ -178,6 +196,19 @@ def patch_drive(addonroot):
   data=path.read_bytes();assert data.count(old)==1,'Unexpected Drive source: '+name
   path.write_bytes(data.replace(old,new))
  return [{'path':'addons/'+DRIVE_COMMON+name,'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
+
+def patch_trakt(addonroot):
+ """Trakt's sign-in dialog as the app's page (trakt_patch.py): script.trakt is inside the app here (read-only on the phone: the run-time check logged PermissionError, build 829), so the one line is changed while building."""
+ folder=addonroot/'script.trakt'
+ if not folder.is_dir():return []
+ import sys
+ lib=str(ROOT/'migration/bundled-bootstrap/resources/lib')
+ if lib not in sys.path:sys.path.insert(0,lib)
+ import trakt_patch
+ path=folder/trakt_patch.RELATIVE;before=path.read_bytes()
+ result=trakt_patch.apply(str(folder))
+ assert result in ('patched','already'),'Unexpected Trakt source: '+result
+ return [{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
 
 # Roadmap 1E.2: Kodi's build ships ~200 add-ons; Kodi scans every addon.xml at launch and each binary add-on carries its own
 # dylib (about 230 MB unpacked of 850 MB). This app plays video: it never uses PVR clients, music-tracker audio decoders,
@@ -741,6 +772,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  pruned=prune_unused_addons(addonroot,system)
  navigation_files=_nav.patch_skin(addonroot/'skin.arctic.fuse.3') if (addonroot/'skin.arctic.fuse.3').is_dir() else []
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
+ drive_files+=patch_trakt(addonroot)
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
  import fetch_crew_remote;fetch_crew_remote.stage(bootstrap)   # Crew's four remote modules, pinned: the fallback copy for a phone that cannot download them (step 25)  # the Deck page (add_deck_picker) may already be in it

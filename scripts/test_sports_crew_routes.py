@@ -18,6 +18,47 @@ def entry(label, route, folder=True):
 def source(name='Crew NBA', quality='', route='?action=play&url=fixture'):
  return {'addon':name, 'quality':quality, 'play':json.dumps({'e':crew.NAME, 'l':{'address':ROOT+route}})}
 
+class Home:
+ def __init__(self): self.p={}
+ def getProperty(self,k): return self.p.get(k,'')
+ def setProperty(self,k,v): self.p[k]=v
+
+
+class SharedWarm(unittest.TestCase):
+ """Owner log e142140e (build 810): the game page's warm listing and the play queue are different Python scripts; the second one re-listed Crew's folders (about 3 s). They now share through the Home window."""
+ LINK={'address':ROOT+'?action=play&url=fixture'}
+ def run_once(self,home,found='plugin://found'):
+  calls=[]
+  def walk(link,read=None): calls.append(1); crew._LISTED[0]+=2; crew._bump_shared(); crew._bump_shared(); return found
+  crew._WARM.clear()
+  with patch.object(crew,'_home',lambda:home), patch.object(crew,'_refresh_link',walk):
+   return crew.refresh_link(self.LINK), calls
+ def test_a_second_script_uses_the_first_ones_link_and_lists_nothing(self):
+  home=Home(); first,calls=self.run_once(home); self.assertEqual((first,len(calls)),('plugin://found',1))
+  second,calls=self.run_once(home); self.assertEqual((second,len(calls)),('plugin://found',0))     # a new script: no in-process memory, the Home window's record
+ def test_another_listing_since_makes_the_record_stale(self):
+  home=Home(); self.run_once(home)
+  with patch.object(crew,'_home',lambda:home): crew._bump_shared()                                   # Crew was listed again (opening another folder clears its link rules)
+  again,calls=self.run_once(home); self.assertEqual(len(calls),1)
+ def test_an_old_record_or_another_route_is_not_used(self):
+  home=Home(); self.run_once(home)
+  record=json.loads(home.p[crew.SHARED_WARM]); record['at']-=crew.WARM_FOR+1; home.p[crew.SHARED_WARM]=json.dumps(record)
+  self.assertEqual(self.run_once(home)[1],[1])
+  home=Home(); self.run_once(home); record=json.loads(home.p[crew.SHARED_WARM]); record['route']=ROOT+'?other'; home.p[crew.SHARED_WARM]=json.dumps(record)
+  self.assertEqual(self.run_once(home)[1],[1])
+ def test_a_listing_still_running_in_another_script_is_waited_for(self):
+  home=Home(); crew._WARM.clear(); now=[1000.0]
+  home.p[crew.SHARED_RUNNING]=json.dumps({'route':self.LINK['address'],'at':now[0]})
+  home.p[crew.SHARED_LISTED]='4'
+  def sleep(seconds):   # the other script finishes while this one waits
+   now[0]+=seconds
+   if now[0]>1000.5: home.p[crew.SHARED_RUNNING]=''; home.p[crew.SHARED_WARM]=json.dumps({'route':self.LINK['address'],'found':'plugin://theirs','listed':4,'at':now[0]})
+  with patch.object(crew,'_home',lambda:home): got=crew._shared_warm(self.LINK['address'],wait=8,sleep=sleep,clock=lambda:now[0])
+  self.assertEqual(got,'plugin://theirs')
+ def test_no_home_window_changes_nothing(self):
+  with patch.object(crew,'_home',lambda:None): self.assertIsNone(crew._shared_warm('x',wait=1)); self.assertEqual(crew._shared_count(),0); crew._bump_shared()
+
+
 class Tests(unittest.TestCase):
  def test_failed_folder_yields_before_another_folder_is_read(self):
   calls=[]
