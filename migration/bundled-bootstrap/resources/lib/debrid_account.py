@@ -49,10 +49,27 @@ def outcome_for(error):
     return source_contract.classify(error)
 
 
+AUTH_CODES = ('AUTH_BLOCKED', 'AUTH_BAD_APIKEY', 'AUTH_MISSING_APIKEY', 'AUTH_USER_BANNED', 'ACCOUNT_INVALID')   # the saved sign-in itself was refused: the person is needed (not a busy server, not a title that is not cached)
+
+
 def record(health, error=None):
-    """Feed one call's result into the shared source health under the name `debrid`. None = success. `empty` (not cached) costs nothing."""
+    """Feed one call's result into the shared source health under the name `debrid`. None = success. `empty` (not cached) costs nothing.
+    When AllDebrid refuses the saved sign-in the code is kept as `auth` (the Settings setup card shows "sign in needed" from it); a success clears it."""
     if health is not None:
         health.record(SOURCE, source_contract.OK if error is None else outcome_for(error))
+        code = getattr(error, 'code', None) if isinstance(error, alldebrid.Problem) else None
+        entry = health.data.setdefault(SOURCE, {})
+        if error is None and entry.pop('auth', None) is not None:
+            health._save()
+        elif code in AUTH_CODES and entry.get('auth') != code:
+            entry['auth'] = code
+            health._save()
+
+
+def auth_problem(data):
+    """The AUTH code AllDebrid last refused the saved sign-in with, from a source-health file's data, else ''."""
+    entry = (data or {}).get(SOURCE) or {}
+    return entry.get('auth') if entry.get('auth') in AUTH_CODES else ''
 
 
 def unavailable(health, now=None):

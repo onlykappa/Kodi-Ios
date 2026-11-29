@@ -60,155 +60,50 @@ class Wording(unittest.TestCase):
 
 
 class CleanCard(unittest.TestCase):
-    """Owner, 2026-11-21 (the approved rows, ISSUE-437): compact hairline rows. No LIVE word and no Watch button; each team's logo at its edge with its short name
-    under it, its score beside the logo in the condensed score font; the white clock, the football and the grey situation line in the middle."""
+    """Owner, 2026-11-28 (the Upcoming format): the same rows as Upcoming, one card, with a red LIVE tag, the score and the clock where the start time is."""
     def setUp(self):
         self.xml = lp.page(portrait)
         self.root = ET.fromstring(self.xml)
-        self.w = portrait.WIDTH - 2 * lp.PAD
 
-    def test_there_is_no_live_word_and_no_play_button(self):
-        self.assertNotIn('<label>LIVE</label>', self.xml)
-        self.assertNotIn('Watch', self.xml)
+    def test_a_row_has_a_live_tag_the_score_and_the_clock_between_the_teams(self):
+        self.assertIn('<label>LIVE</label>', self.xml)
+        for name in ('score', 'clock', 'a.short', 'h.short', 'a.rec', 'h.rec', 'a.crest', 'h.crest', 'pos'):
+            self.assertIn('Window().Property(g.1.%s)' % name, self.xml)
+        self.assertNotIn('p_score', self.xml)
 
-    def test_the_middle_column_is_centred_on_the_page_with_room_for_the_clock(self):
-        mw = self.w - 2 * lp.COL
-        self.assertEqual(lp.PAD + lp.COL + mw / 2, portrait.WIDTH / 2)
-        self.assertGreaterEqual(mw, 300)                                                     # "Q4 · 14:14" and the football fit side by side
+    def test_rows_are_the_upcoming_size_and_the_card_rounds_its_ends(self):
+        self.assertEqual(lp.up.ROW_H, 228)
+        self.assertIn('row_first.png', self.xml); self.assertIn('row_last.png', self.xml); self.assertIn('row_only.png', self.xml)
 
-    def test_scores_sit_beside_the_logos_in_the_score_font(self):
-        self.assertIn('<left>188</left><top>%d</top><width>%d</width><height>%d</height>' % (lp.SCORE_Y, lp.SCORE_W, lp.SCORE_H), self.xml)
-        self.assertIn('<font>p_score</font>', self.xml)
-        self.assertGreaterEqual(lp.SCORE_W, 150)                                             # three digits (an NBA score) fit
-        self.assertGreater(188, 54 + lp.LOGO)                                                # a clear gap between the away logo and its score
+    def test_no_league_headers_any_more(self):
+        self.assertFalse(hasattr(lp, 'header')); self.assertNotIn('Window().Property(g.1.gn)', self.xml)
 
-    def test_rows_are_compact_and_everything_fits_inside_the_row(self):
-        self.assertEqual(lp.ROW_H, 239)                                                      # 89 pt, measured from the owner's reference
-        self.assertLessEqual(lp.NAME_Y + lp.NAME_H, lp.ROW_H)
-        self.assertLessEqual(lp.LOGO_Y + lp.LOGO, lp.NAME_Y)
-        self.assertLessEqual(lp.SCORE_Y + lp.SCORE_H, lp.ROW_H)
-
-    def test_football_icon_shows_only_on_the_side_that_has_the_ball(self):
-        for side in 'ah':
-            self.assertIn('String.IsEqual(Window().Property(g.1.ball),%s)' % side, self.xml)
-        self.assertIn('football.png', self.xml)
-
-    def test_the_yard_line_turns_red_only_in_the_red_zone(self):
-        self.assertIn('String.IsEqual(Window().Property(g.1.rz),true)', self.xml)
-        self.assertIn('!String.IsEqual(Window().Property(g.1.rz),true)', self.xml)
-        self.assertIn('FFFF453A', self.xml)
-
-    def test_a_header_has_no_line_under_it_and_a_row_only_has_one_when_no_header_sits_above(self):
-        self.assertIn('<visible>String.IsEmpty(Window().Property(g.2.gn))</visible>', self.xml)   # a row's own hairline: none where its league's header is
-        self.assertIn('Window().Property(g.2.hp)', self.xml)
-        self.assertIn('Window().Property(g.2.gs)', self.xml)
-
-    def test_headers_are_not_buttons(self):
-        for with_sub in (False, True):
-            self.assertNotIn('type="button"', lp.header(portrait, 2, with_sub))                # a header only labels its league; it is not tappable
-
-
-class DarkCrests(unittest.TestCase):
-    """Owner, 2026-11-21 (ESPN logos on a black page): the dark-page logo first (Iowa's own is black), the plain one when there is none."""
-    def test_dark_address(self):
-        self.assertEqual(ctl.dark_crest('https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png'), 'https://a.espncdn.com/i/teamlogos/ncaa/500-dark/2294.png')
-        self.assertEqual(ctl.dark_crest('https://example.com/x.png'), '')
-        self.assertEqual(ctl.dark_crest(''), '')
-
-    def png(self, pixel, size=8):
-        import struct
-        import zlib
-        rows = b''.join(b'\0' + bytes(c for _ in range(size) for c in pixel) for _ in range(size))
-        chunk = lambda tag, data: struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
-        return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
-
-    def test_only_a_near_black_logo_gets_the_dark_version(self):
-        import tempfile
-        black, green = 'https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png', 'https://a.espncdn.com/i/teamlogos/ncaa/500/2429.png'
-        asked = []
-
-        def get(url):
-            asked.append(url)
-            if 'w=96' in url:   # the small version measured first
-                return self.png((0, 0, 0, 255)) if '2294' in url else self.png((0, 80, 53, 255))
-            return b'\x89PNG' + b'0' * 200
-        got = ctl.with_crests({'g.1.a.crest': black, 'g.1.h.crest': green}, tempfile.mkdtemp(), get=get)
-        self.assertTrue(got['g.1.a.crest'] and got['g.1.h.crest'])
-        self.assertIn('https://a.espncdn.com/i/teamlogos/ncaa/500-dark/2294.png', asked)    # Iowa: the dark-page logo
-        self.assertIn(green, asked)                                                         # Charlotte green keeps its own colours
-        self.assertNotIn('https://a.espncdn.com/i/teamlogos/ncaa/500-dark/2429.png', asked)
-
-    def test_a_missing_dark_logo_falls_back_to_the_plain_one(self):
-        import tempfile
-        url, asked = 'https://a.espncdn.com/i/teamlogos/ncaa/500/1.png', []
-
-        def get(u):
-            asked.append(u)
-            if 'w=96' in u:
-                return self.png((0, 0, 0, 255))
-            if '500-dark' in u:
-                raise OSError('404')
-            return b'\x89PNG' + b'0' * 200
-        got = ctl.with_crests({'g.1.a.crest': url}, tempfile.mkdtemp(), get=get)
-        self.assertTrue(got['g.1.a.crest'].endswith('.png'))
-        self.assertEqual(asked[-1], url)
-
-    def test_the_measurement_is_remembered(self):
-        import tempfile
-        import sports_logos
-        profile, calls = tempfile.mkdtemp(), []
-        url = 'https://a.espncdn.com/i/teamlogos/ncaa/500/2294.png'
-        get = lambda u: calls.append(u) or self.png((0, 0, 0, 255))
-        self.assertTrue(sports_logos.needs_dark(profile, url, get))
-        self.assertTrue(sports_logos.needs_dark(profile, url, get))
-        self.assertEqual(len(calls), 1)
-        self.assertAlmostEqual(sports_logos.brightness(self.png((255, 255, 255, 255))), 1.0, places=2)
-        self.assertIsNone(sports_logos.brightness(b'\x89PNG not really'))
-
-
-class EventRow(unittest.TestCase):
-    """Owner, 2026-11-21: Formula 1 (the Las Vegas race) was on and not listed. An event has one title and no two teams: its row says the title and the session."""
-    def test_an_event_without_a_second_side_carries_its_title(self):
-        game={'id':'espn:F1:600','league':'F1','league_name':'Formula 1','sport':'Motorsport','state':'live','start':0,'sources':[],'clock':'Race','title':'Heineken Las Vegas Grand Prix',
-              'away':{'name':'Heineken Las Vegas Grand Prix','short':'Heineken Las Vegas Grand Prix','code':'F1','score':None},'home':{'name':'','short':'','code':'','score':None}}
-        p=ctl.game_props(1,game,True)
-        self.assertEqual((p['g.1.et'],p['g.1.clock'],p['g.1.h.name'],p['g.1.gn']),('Heineken Las Vegas Grand Prix','Race','','Formula 1'))
-        two=ctl.game_props(1,dict(game,home={'name':'B','short':'B','code':'B','score':1},away={'name':'A','short':'A','code':'A','score':2}),True)
-        self.assertEqual(two['g.1.et'],'')                                                  # a two-team game never shows the event row
-    def test_the_page_draws_the_event_row_only_when_there_is_no_home_team(self):
-        xml=lp.page(portrait)
-        self.assertIn('String.IsEmpty(Window().Property(g.1.h.name))',xml);self.assertIn('Window().Property(g.1.et)',xml)
-        self.assertIn('!String.IsEmpty(Window().Property(g.1.h.name))',xml)               # and the two-team layout only when there is one
+    def test_an_event_row_has_its_league_logo_title_and_live_tag(self):
+        for name in ('el', 'et'):
+            self.assertIn('Window().Property(g.1.%s)' % name, self.xml)
 
 
 class Grouping(unittest.TestCase):
-    """Owner, 2026-11-21: NFL games with NFL games, NBA with NBA; a header (logo, name, chevron) over each league's first game; live games only."""
+    """Owner, 2026-11-28: live games only, one card in the order they started; records, the score as one figure, an event's league logo."""
     def game(self, league, n, **kw):
         g = {'id': '%s-%d' % (league, n), 'league': league, 'league_name': kw.pop('league_name', league), 'sport': 'x', 'state': 'live', 'start': 0, 'sources': [],
-             'away': {'name': 'Away Team', 'short': 'Away', 'code': 'AWY', 'score': 1}, 'home': {'name': 'Home Team', 'short': 'Home', 'code': 'HOM', 'score': 2}}
+             'away': {'name': 'Away Team', 'short': 'Away', 'code': 'AWY', 'score': 1, 'record': '7-3'}, 'home': {'name': 'Home Team', 'short': 'Home', 'code': 'HOM', 'score': 2}}
         g.update(kw)
         return g
 
-    def test_leagues_are_together_big_ones_first_and_the_order_inside_is_kept(self):
-        games = [self.game('NBA', 1), self.game('EPL', 1), self.game('NFL', 1), self.game('NBA', 2), self.game('NFL', 2), self.game('LIGA', 1), self.game('EPL', 2)]
-        self.assertEqual([g['id'] for g in ctl.grouped(games)], ['NFL-1', 'NFL-2', 'NBA-1', 'NBA-2', 'EPL-1', 'EPL-2', 'LIGA-1'])
+    def test_one_card_in_the_order_the_games_started(self):
+        games = [self.game('NBA', 1, start=300), self.game('NFL', 1, start=100), self.game('NBA', 2, start=200)]
+        p, _ = props(games, 'All')
+        self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NFL-1', 'NBA-2', 'NBA-1'])
+        self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['first', 'mid', 'last'])
+        p, _ = props(games[:1], 'All'); self.assertEqual(p['g.1.pos'], 'only')
 
-    def test_only_the_first_game_of_a_league_carries_its_header(self):
-        p, _ = props([self.game('NBA', 1), self.game('NFL', 1), self.game('NBA', 2)], 'All')
-        self.assertEqual([p['g.%d.gn' % n] for n in (1, 2, 3)], ['NFL', 'NBA', ''])
-        self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NFL-1', 'NBA-1', 'NBA-2'])
-        self.assertEqual(p['g.3.gl'], '')
-
-    def test_header_titles(self):
-        self.assertEqual(ctl.league_title(self.game('NCAAF', 1, league_name='College Football')), ('NCAAF', 'College Football'))
-        self.assertEqual(ctl.league_title(self.game('NBA', 1)), ('NBA', ''))
-        self.assertEqual(ctl.league_title(self.game('EPL', 1, league_name='Premier League')), ('Premier League', ''))
-        self.assertEqual(ctl.league_title(self.game('UCL', 1, league_name='UEFA Champions League')), ('UCL', ''))
-
-    def test_the_subtitle_header_and_the_plain_one_are_told_apart(self):
-        p, _ = props([self.game('NCAAF', 1, league_name='College Football'), self.game('NBA', 1)], 'All')
-        by = {p['g.%d.gn' % n]: (p['g.%d.gs' % n], p['g.%d.hp' % n]) for n in (1, 2)}
-        self.assertEqual(by, {'NBA': ('', 'true'), 'NCAAF': ('College Football', '')})
+    def test_score_record_and_an_events_logo(self):
+        p, _ = props([self.game('NBA', 1)], 'All')
+        self.assertEqual((p['g.1.score'], p['g.1.a.rec'], p['g.1.h.rec']), ('1 \u2013 2', '7-3', ''))
+        event = self.game('F1', 1, away={'name': 'Qatar Grand Prix', 'short': '', 'code': 'F1'}, home={}, title='Qatar Grand Prix', clock='Qualifying')
+        p, _ = props([event], 'All')
+        self.assertEqual((p['g.1.et'], p['g.1.score'], p['g.1.clock']), ('Qatar Grand Prix', '', 'Qualifying'))
 
     def test_a_name_that_does_not_fit_is_its_code(self):
         team = lambda short, code: {'short': short, 'name': short, 'code': code}
@@ -217,23 +112,6 @@ class Grouping(unittest.TestCase):
         self.assertEqual(ctl.team_label(team('Tennessee Tech', 'TNTC')), 'TNTC')
         self.assertEqual(ctl.team_label(team('Mississippi State Bulldogs', '')), 'Mississippi State Bulldogs')   # no code to use
 
-    def test_football_situation_and_possession_follow_the_data(self):
-        game = self.game('NCAAF', 1, detail='2nd & 10', yard='WVU 45', ball='h')
-        p, _ = props([game], 'All')
-        self.assertEqual((p['g.1.dn'], p['g.1.yd'], p['g.1.ball'], p['g.1.rz']), ('2nd & 10', 'WVU 45', 'h', ''))
-        game = self.game('NCAAF', 1, detail='1st & 10', yard='JSU 15', ball='a', redzone=True)
-        p, _ = props([game], 'All')
-        self.assertEqual((p['g.1.ball'], p['g.1.rz']), ('a', 'true'))
-        p, _ = props([self.game('NCAAF', 1, ball='x')], 'All')
-        self.assertEqual((p['g.1.ball'], p['g.1.dn']), ('', ''))                          # no possession known: no football
-
-    def test_headers_get_the_dark_league_logo_and_college_leagues_a_glyph(self):
-        import tempfile
-        p, _ = props([self.game('NHL', 1), self.game('NCAAF', 1)], 'All')
-        got = ctl.with_crests(dict(p), tempfile.mkdtemp(), get=lambda url: b'\x89PNG' + b'0' * 200)
-        self.assertTrue(got['g.1.gl'].endswith('NHL-dark.png'))
-        self.assertEqual(got['g.2.gl'], ctl.FOOTBALL_ICON)
-
 
 class Properties(unittest.TestCase):
     def test_the_approved_board(self):
@@ -241,25 +119,24 @@ class Properties(unittest.TestCase):
         self.assertEqual((p['state'], chosen, p['sub']), ('ok', 'All', '4 games on now · updated just now'))
         self.assertEqual([p['chip.%d' % n] for n in range(5)], ['All', 'NBA', 'NFL', 'NHL', 'UCL'])
         self.assertEqual((p['chip.0.on'], p['chip.1.on'], p['chips.rows']), ('true', '', '1'))
-        # grouped by league, the big leagues first (owner, 2026-11-21): NFL, NBA, NHL, then the rest
-        self.assertEqual([p['g.%d.gn' % n] for n in (1, 2, 3, 4)], ['NFL', 'NBA', 'NHL', 'UCL'])
-        self.assertEqual((p['g.4.clock'], p['g.4.a.name'], p['g.4.h.name']), ('67′', 'Borussia Mönchengladbach', 'Brighton & Hove Albion'))
-        self.assertEqual((p['g.4.a.score'], p['g.4.h.score']), ('2', '1'))   # a score beside each logo
-        self.assertEqual((p['g.2.clock'], p['g.2.a.score'], p['g.2.h.score']), ('Q3 · 4:12', '88', '91'))
+        row = lambda name: next(n for n in range(1, 5) if p['g.%d.a.name' % n] == name)   # the order is the order the games started
+        g = row('Borussia Mönchengladbach')
+        self.assertEqual((p['g.%d.clock' % g], p['g.%d.h.name' % g], p['g.%d.score' % g]), ('67′', 'Brighton & Hove Albion', '2 \u2013 1'))
+        self.assertEqual((p['g.2.clock'] if False else p['g.%d.clock' % row('Boston Celtics')], p['g.%d.score' % row('Boston Celtics')]), ('Q3 · 4:12', '88 \u2013 91'))
 
     def test_unused_slots_are_cleared_so_nothing_stale_stays(self):
         p, _ = props()
         for g in (5, 12):
             self.assertEqual([v for k, v in p.items() if k.startswith('g.%d.' % g) and v], [])
-        self.assertEqual((p['g.3.a.score'], p['g.3.h.score']), ('1', '1'))   # the NHL row: a score, cleared when the slot is empty
-        self.assertEqual(p['g.3.a.name'], 'Toronto Maple Leafs')   # away and home alike: the card's two names (sample NHL game)
+        self.assertEqual(next(p['g.%d.score' % n] for n in range(1, 5) if p['g.%d.a.name' % n] == 'Toronto Maple Leafs'), '1 \u2013 1')   # the NHL row: a score, cleared when the slot is empty
+        
 
     def test_a_tie_has_no_leader_and_a_game_without_sources_can_be_searched(self):
         games = SAMPLE.live_games()
         nhl = next(g for g in games if g['league'] == 'NHL')
         nhl['sources'] = []
         p, _ = props(games)
-        row = next(g for g in range(1, 5) if p['g.%d.gn' % g] == 'NHL')
+        row = next(g for g in range(1, 5) if p['g.%d.a.name' % g] == 'Toronto Maple Leafs')
         self.assertTrue(p['g.%d.id' % row])   # a tap on the card opens the game page, where the sources are looked for
 
     def test_no_source_rows_on_the_live_page_any_more(self):
@@ -271,7 +148,7 @@ class Properties(unittest.TestCase):
 
     def test_a_league_chip_filters_and_a_stale_choice_falls_back_to_all(self):
         p, chosen = props(chosen='NBA')
-        self.assertEqual((chosen, p['sub'], p['chip.1.on'], p['chip.0.on'], p['g.1.gn'], p['g.2.gn']), ('NBA', '1 game on now · updated just now', 'true', '', 'NBA', ''))
+        self.assertEqual((chosen, p['sub'], p['chip.1.on'], p['chip.0.on'], p['g.1.pos'], p['g.2.pos']), ('NBA', '1 game on now · updated just now', 'true', '', 'only', ''))
         p, chosen = props(chosen='WNBA')
         self.assertEqual((chosen, p['sub']), ('All', '4 games on now · updated just now'))
 

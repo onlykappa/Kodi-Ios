@@ -76,10 +76,10 @@ def grouped(games):
 
 def _empty_game(g):
     props = {}
-    for k in ('id', 'clock', 'ball', 'dn', 'yd', 'rz', 'gn', 'gs', 'hp', 'gl', 'et'):
+    for k in ('id', 'clock', 'et', 'el', 'pos', 'score'):
         props['g.%d.%s' % (g, k)] = ''
     for t in 'ah':
-        for k in ('name', 'short', 'score', 'crest'):
+        for k in ('name', 'short', 'crest', 'rec'):
             props['g.%d.%s.%s' % (g, t, k)] = ''
     return props
 
@@ -92,18 +92,16 @@ def game_props(g, game, first=False):
     props['g.%d.id' % g] = game.get('id') or ''
     for t, team in (('a', away), ('h', home)):
         props.update({'g.%d.%s.name' % (g, t): team.get('name') or '', 'g.%d.%s.crest' % (g, t): team.get('crest') or '',
-                      'g.%d.%s.short' % (g, t): team_label(team),
-                      'g.%d.%s.score' % (g, t): '' if team.get('score') is None else str(team['score'])})
+                      'g.%d.%s.short' % (g, t): team_label(team), 'g.%d.%s.rec' % (g, t): str(team.get('record') or '')})
     if not home.get('name'):   # a race weekend, a tournament: one title, no two teams (Formula 1, golf): the row draws the title and the session
         props['g.%d.et' % g] = game.get('title') or away.get('name') or ''
-    props['g.%d.dn' % g] = game.get('detail') or ''                           # football: "2nd & 10"
-    props['g.%d.yd' % g] = game.get('yard') or ''                             # football: "WVU 45"
-    props['g.%d.rz' % g] = 'true' if game.get('redzone') and game.get('yard') else ''   # inside the 20: the yard line is red
-    props['g.%d.ball' % g] = game.get('ball') if game.get('ball') in ('a', 'h') else ''   # which side has the ball; it moves with every ESPN answer
-    if first:
-        props['g.%d.gn' % g], props['g.%d.gs' % g] = league_title(game)
-        props['g.%d.hp' % g] = '' if props['g.%d.gs' % g] else 'true'   # the header without a subtitle
-        props['g.%d.gl' % g] = str(game.get('league') or '')                  # the code for now: with_crests turns it into the logo's file
+        try:
+            import sports_rows
+            props['g.%d.el' % g] = sports_rows.league_url(game)   # the league's logo takes the crests' place (with_crests turns it into the file)
+        except Exception:
+            pass
+    scores = [away.get('score'), home.get('score')]
+    props['g.%d.score' % g] = ' \u2013 '.join(str(x) for x in scores) if None not in scores and home.get('name') else ''   # "88 – 91"
     return props
 
 
@@ -113,6 +111,7 @@ def with_crests(props, profile, get=None):
     addresses are dropped (nothing is drawn for them)."""
     import sports_logos
     urls = [props.get('g.%d.%s.crest' % (g, t)) or '' for g in range(1, lp.GAMES + 1) for t in 'ah']
+    urls += [props.get('g.%d.el' % g) or '' for g in range(1, lp.GAMES + 1)]   # an event's league logo
     download = lambda wanted: sports_logos.crests(profile, wanted, get) if get is not None else sports_logos.crests(profile, wanted)
     # The page is black: a logo that is near black (Iowa's) is fetched from ESPN's dark-page folder instead; every other team keeps its coloured logo.
     probe = (lambda url: sports_logos.needs_dark(profile, url, get)) if get is not None else (lambda url: sports_logos.needs_dark(profile, url))
@@ -127,11 +126,8 @@ def with_crests(props, profile, get=None):
             key = 'g.%d.%s.crest' % (g, t)
             if key in props:
                 props[key] = found.get(props[key], '')
-        key = 'g.%d.gl' % g
-        code = props.get(key) or ''
-        if code:
-            fetch = (lambda c: sports_logos.fetch_dark(profile, c, get)) if get is not None else (lambda c: sports_logos.fetch_dark(profile, c))
-            props[key] = FOOTBALL_ICON if code == 'NCAAF' else BASKETBALL_ICON if code == 'NCAAB' else fetch(code)
+        if props.get('g.%d.el' % g):
+            props['g.%d.el' % g] = found.get(props['g.%d.el' % g], '')
     return props
 
 
@@ -156,7 +152,7 @@ def props_for(games, chosen, upcoming, now, offset, updated):
     codes = sm.league_codes(games)
     if chosen not in codes:
         chosen = 'All'
-    shown = grouped(sm.filter_league(games, None if chosen == 'All' else chosen))
+    shown = sorted(sm.filter_league(games, None if chosen == 'All' else chosen), key=lambda game: game.get('start') or 0)   # one card, in the order the games started (owner mockup, 2026-11-28)
     props = {'state': 'ok', 'none.title': '', 'none.text': '', 'none.button': '', 'more': ''}
     if not games:
         props['state'] = 'none'
@@ -177,6 +173,9 @@ def props_for(games, chosen, upcoming, now, offset, updated):
     props.update(_chips(codes, chosen))
     for g in range(1, lp.GAMES + 1):
         props.update(game_props(g, shown[g - 1], g == 1 or shown[g - 2].get('league') != shown[g - 1].get('league')) if g <= len(shown) else _empty_game(g))
+        if g <= len(shown):
+            last = min(len(shown), lp.GAMES)
+            props['g.%d.pos' % g] = 'only' if last == 1 else 'first' if g == 1 else 'last' if g == last else 'mid'
     extra = len(shown) - lp.GAMES
     if extra > 0:
         props['more'] = '%s not shown.' % sm.count_text(extra, 'more game')

@@ -33,11 +33,18 @@ def run():
   try:
    import debrid_token;return debrid_token.has()
   except Exception:return False
+ def signed_out():
+  mark=xbmcgui.Window(10000).getProperty('KodiIOS.DriveSignedOut')
+  return bool(mark) and accounts.refused(mark,drive_accounts())
  def states():
   out=[]
+  sample=xbmcgui.Window(10000).getProperty('KodiIOS.AccountsSample')   # the rig: 'attention' draws the Google Drive row as Google having refused its sign-in
   for s in accounts.SERVICES:
    ok=True if s.get('own') else installed(s['addon'])
-   out.append(accounts.status(s,ok,reader(s['addon']) if ok else (lambda key:''),drive_accounts() if ok and s.get('drive') else (),own=own_signed))
+   if sample == 'attention' and s.get('drive'):
+    out.append(accounts.status(s,True,lambda key:'',[{'name':'Kannon Bryan'}],drive_signed_out=True));continue
+   out.append(accounts.status(s,ok,reader(s['addon']) if ok else (lambda key:''),drive_accounts() if ok and s.get('drive') else (),own=own_signed,
+                              drive_signed_out=signed_out()))
   return out
 
  class Page(xbmcgui.WindowXMLDialog):

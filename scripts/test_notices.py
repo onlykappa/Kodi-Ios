@@ -134,8 +134,13 @@ class OverlapTests(unittest.TestCase):
      self.assertFalse(overlap,'labels overlap: %r and %r'%(a[4],b[4]))
  def test_every_button_is_at_least_44_pt_tall(self):
   root=ET.fromstring(portrait.notices_page().split('\n',2)[2])
+  import notifications_skin as ns
+  # A message row is stacked from parts (title, text, Fix, end); each part has its own tap area of exactly its own height, all opening the row.
+  # The row is the target: its smallest form (a one-line title and nothing else) is the title part plus the end part, and that must be 44 pt.
+  parts=set(range(ns.TAP_HEAD+1,ns.TAP_HEAD+portrait.NOTICE_ROWS+1))|set(range(ns.TAP_TEXT+1,ns.TAP_TEXT+portrait.NOTICE_ROWS+1))|set(range(ns.TAP_END+1,ns.TAP_END+portrait.NOTICE_ROWS+1))
+  self.assertGreaterEqual(ns.PAD+ns.TITLE_LINE+ns.END_H,118)
   for c in root.iter('control'):
-   if c.get('type')=='button' and c.findtext('height'):self.assertGreaterEqual(int(c.findtext('height')),118,c.get('id'))
+   if c.get('type')=='button' and c.findtext('height') and int(c.get('id') or 0) not in parts:self.assertGreaterEqual(int(c.findtext('height')),118,c.get('id'))
   for g in root.iter('control'):
    inner=g.find("control[@type='button']")
    if g.get('type')=='group' and inner is not None and inner.findtext('height') is None and g.findtext('height'):

@@ -39,11 +39,17 @@ def segmented(p, filters, prop='filter', y=308, base=9101):
 # their content, 30 pt tiles, the text right under the title, Fix as a text action, repeats folded into one row.
 RUN_H = 172                    # 64 pt: a 44 pt poster and 9 pt above and below
 TILE, PAD = 81, 24             # 30 pt tiles, 9 pt row padding
+POSTER_W, POSTER_H = 54, 81    # a title's poster in the tile's place, 2:3
+CHEV = 40                      # room for the row's chevron at its right edge
 TEXT_X = 140                   # from the card's left edge: tile 32 + 81 + 27
 TITLE_LINE, TEXT_LINE = 52, 46
 TIME_W = 190
 END_H = 43                     # the last 16 pt of every row (rounded at the card's bottom)
-TITLE_CHARS, TITLE_CHARS_CHIP, TEXT_CHARS = 27, 23, 47   # characters a line surely holds (p_pill 40 / p_foot 35); lines()
+FIX_H = 118                    # the Fix action's part: a full 44 pt tap target of its own (it was 70 with a button hanging over its neighbours)
+TAP_HEAD, TAP_TEXT, TAP_END, TAP_FIX = 9500, 9700, 9800, 9600   # + the row's number: the ids of a row's tap areas
+TITLE_CHARS, TITLE_CHARS_CHIP, TEXT_CHARS = 27, 23, 47
+TITLE_W = 972 - 140 - 190 - 20 - 40   # the title's room beside the time and the chevron (tw in message()); a folded repeat's chip takes 94 of it
+CHIP_W = 94   # characters a line surely holds (p_pill 40 / p_foot 35); lines()
 
 
 def lines(text, per_line, most):
@@ -117,13 +123,19 @@ def message(p, n):
     plain = lambda h: p.image(S, 0, w, h, M + 'white.png', p.SURFACE)
     out = ''
 
+    def lead(top):
+        """The row's picture: the kind's coloured tile with its glyph, or the title's poster (54 x 81, 2:3) when the notice names a film or show."""
+        no_poster, poster = '<visible>%s</visible>' % u.neg(u.has(key + 'poster')), '<visible>%s</visible>' % u.has(key + 'poster')
+        px, py = S + 32 + (TILE - POSTER_W) // 2, top + (TILE - POSTER_H) // 2
+        return (p.image(S + 32, top, TILE, TILE, M + 'r21.png', P(key + 'tint'), no_poster, border=21) +
+                u.glyph(p, S + 32 + TILE // 2 - 19, top + TILE // 2 - 19, 38, p.ICONS + P(key + 'icon'), P(key + 'glyph'), no_poster) +
+                p.image(px, py, POSTER_W, POSTER_H, M + 'white.png', u.SURF2, poster, diffuse=M + 'poster16.png') +
+                p.image(px, py, POSTER_W, POSTER_H, P(key + 'poster'), p.WHITE, poster, '>scale', M + 'poster16.png', background=True))
+
     def tile_again(head_h, cond):
         """The tile once more, drawn from the next part (a one-line title's header is shorter than the tile, and the next
         part's background is drawn after it)."""
-        top = PAD - head_h
-        return ('<control type="group"><visible>%s</visible>%s%s</control>' % (
-            cond, p.image(S + 32, top, TILE, TILE, M + 'r21.png', P(key + 'tint'), border=21),
-            u.glyph(p, S + 32 + TILE // 2 - 19, top + TILE // 2 - 19, 38, p.ICONS + P(key + 'icon'), P(key + 'glyph'))))
+        return '<control type="group"><visible>%s</visible>%s</control>' % (cond, lead(PAD - head_h))
 
     one = eq('tl', 1)
     head1 = PAD + TITLE_LINE
@@ -132,28 +144,30 @@ def message(p, n):
         b = (p.image(S, 0, w, h, M + 'row_first.png', p.SURFACE, '<visible>%s</visible>' % first, border='43,43,43,0') +
              '<control type="group"><visible>![%s]</visible>%s</control>' % (first, plain(h)) +
              p.image(S + TEXT_X, 0, w - TEXT_X, 3, M + 'white.png', '1FEBEBF5', '<visible>![%s]</visible>' % first))
-        # One tap area for the whole row: it reaches under the text, Fix and end parts that follow (they have no button
-        # of their own; Fix and the next row's title are later in the window, so they stay on top).
-        b += u.tap(p, 9500 + n, S, 0, w, h + 4 * TEXT_LINE + 6 + 70 + END_H)
+        # Every part of a row has its own tap area of exactly its own height (owner, 2026-11-29: "the taps are not aligned with
+        # the notifications, you have to tap lower"). The old single button reached 208 units into the row below, over its title.
+        b += u.tap(p, TAP_HEAD + n, S, 0, w, h)
         if tl > 1:   # a one-line title's tile is drawn by the next part (tile_again): drawn twice, its tint would double
-            b += p.image(S + 32, PAD, TILE, TILE, M + 'r21.png', P(key + 'tint'), border=21)
-            b += u.glyph(p, S + 32 + TILE // 2 - 19, PAD + TILE // 2 - 19, 38, p.ICONS + P(key + 'icon'), P(key + 'glyph'))
-        tw = w - TEXT_X - TIME_W - 20
+            b += lead(PAD)
+        tw = w - TEXT_X - TIME_W - 20 - CHEV
+        b += p.icon(S + w - 32 - CHEV + 6, PAD + (TITLE_LINE - 34) // 2, 34, 'chevron-right.png', p.DIM)   # the row opens
         if tl == 1:
-            # The title, then the "×2" chip of folded repeats right after it.
-            b += ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
-                  '<orientation>horizontal</orientation><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'
-                  '<control type="label"><width max="%d">auto</width><height>%d</height><font>p_pill</font><textcolor>%s</textcolor>'
-                  '<aligny>center</aligny><scroll>false</scroll><label>%s</label></control>'
-                  '<control type="group"><width>78</width><height>%d</height><visible>%s</visible>%s%s</control>'
-                  '</control>') % (S + TEXT_X, PAD, tw, TITLE_LINE, tw - 100, TITLE_LINE, p.WHITE, P(key + 'title'),
-                                   TITLE_LINE, u.has(key + 'count'),
-                                   p.image(0, 7, 78, 38, M + 'r21.png', '1FEBEBF5', border=12),
-                                   u.text(p, 0, 7, 78, 38, P(key + 'count'), 'p_cap', p.GREY, 'center'))
+            # The title, then the "×2" chip of folded repeats right after it. With no chip the title may use the whole width (a title that fits
+            # one line there is one line: the row is not made taller for room the chip would have taken).
+            for chip_on in (True, False):
+                b += ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><visible>%s</visible>'
+                      '<orientation>horizontal</orientation><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'
+                      '<control type="label"><width max="%d">auto</width><height>%d</height><font>p_pill</font><textcolor>%s</textcolor>'
+                      '<aligny>center</aligny><scroll>false</scroll><label>%s</label></control>%s'
+                      '</control>') % (S + TEXT_X, PAD, tw, TITLE_LINE, u.has(key + 'count') if chip_on else u.neg(u.has(key + 'count')),
+                                       tw - 100 if chip_on else tw, TITLE_LINE, p.WHITE, P(key + 'title'),
+                                       ('<control type="group"><width>78</width><height>%d</height>%s%s</control>' % (
+                                           TITLE_LINE, p.image(0, 7, 78, 38, M + 'r21.png', '1FEBEBF5', border=12),
+                                           u.text(p, 0, 7, 78, 38, P(key + 'count'), 'p_cap', p.GREY, 'center'))) if chip_on else '')
         else:
             b += p.textbox(S + TEXT_X, PAD, tw, tl * TITLE_LINE, P(key + 'title'), 'p_pill', p.WHITE)
             b += '<control type="group"><visible>%s</visible>%s</control>' % (
-                u.has(key + 'count'), u.text(p, S + w - 32 - TIME_W, PAD + TITLE_LINE, TIME_W, TITLE_LINE, P(key + 'count'), 'p_cap', p.GREY, 'right'))
+                u.has(key + 'count'), u.text(p, S + w - 32 - CHEV - TIME_W, PAD + TITLE_LINE, TIME_W, TITLE_LINE, P(key + 'count'), 'p_cap', p.GREY, 'right'))
         # The time, with the unread dot just before it.
         b += ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
               '<orientation>horizontal</orientation><align>right</align><itemgap>12</itemgap><usecontrolcoords>true</usecontrolcoords>'
@@ -161,21 +175,22 @@ def message(p, n):
               '<texture colordiffuse="%s">%savatar_s.png</texture><visible>%s</visible></control>'
               '<control type="label"><width max="%d">auto</width><height>%d</height><font>p_foot</font><textcolor>%s</textcolor>'
               '<aligny>center</aligny><scroll>false</scroll><label>%s</label></control></control>') % (
-                  S + w - 32 - TIME_W, PAD, TIME_W, TITLE_LINE, TITLE_LINE, u.BLUE, M, u.has(key + 'unread'),
+                  S + w - 32 - CHEV - TIME_W, PAD, TIME_W, TITLE_LINE, TITLE_LINE, u.BLUE, M, u.has(key + 'unread'),
                   TIME_W - 32, TITLE_LINE, p.GREY, P(key + 'ago'))
         out += u.group(p, h, b, '%s + %s' % (on, eq('tl', tl)))
     for ll in (1, 2, 3, 4):
         h = 6 + ll * TEXT_LINE
-        b = plain(h) + tile_again(head1, one)
+        b = plain(h) + tile_again(head1, one) + u.tap(p, TAP_TEXT + n, S, 0, w, h)
         b += p.textbox(S + TEXT_X, 4, w - TEXT_X - 32, ll * TEXT_LINE, P(key + 'text'), 'p_foot', p.GREY)
         out += u.group(p, h, b, '%s + %s' % (on, eq('ll', ll)))
     # Fix: a blue text action under the text (was a capsule beside it, which took the text's width).
-    fix = plain(70) + tile_again(head1, '%s + String.IsEmpty(Window().Property(%sll))' % (one, key)) + ('<control type="button" id="%d"><left>%d</left><top>-24</top><width>260</width><height>118</height>'
+    fix = plain(FIX_H) + tile_again(head1, '%s + String.IsEmpty(Window().Property(%sll))' % (one, key)) + ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>118</height>'
                        '<label>%s ›</label><font>p_foot_b</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor>'
-                       '<align>left</align><aligny>center</aligny><textoffsetx>0</textoffsetx><texturefocus /><texturenofocus /></control>') % (
+                       '<align>left</align><aligny>top</aligny><textoffsetx>0</textoffsetx><textoffsety>4</textoffsety><texturefocus /><texturenofocus /></control>') % (
                            9600 + n, S + TEXT_X, P(key + 'fix'), p.ACCENT, p.ACCENT)
-    out += u.group(p, 70, fix, '%s + %s' % (on, u.has(key + 'fix')))
-    end = (p.image(S, 0, w, END_H, M + 'row_last.png', p.SURFACE, '<visible>%s</visible>' % last, border='43,0,43,43') +
+    out += u.group(p, FIX_H, fix, '%s + %s' % (on, u.has(key + 'fix')))
+    end = (u.tap(p, TAP_END + n, S, 0, w, END_H) +
+           p.image(S, 0, w, END_H, M + 'row_last.png', p.SURFACE, '<visible>%s</visible>' % last, border='43,0,43,43') +
            '<control type="group"><visible>![%s]</visible>%s</control>' % (last, plain(END_H)) +
            tile_again(head1, '%s + String.IsEmpty(Window().Property(%sll)) + String.IsEmpty(Window().Property(%sfix))' % (one, key, key)))
     out += u.group(p, END_H, end, on)

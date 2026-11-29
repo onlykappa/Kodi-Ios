@@ -8,7 +8,7 @@ visible for GRACE seconds while no video is opening or playing, it is closed. No
 """
 import time
 
-GRACE = 4.0   # seconds a busy dialog may stay up before it is closed
+GRACE = 2.5   # seconds a busy dialog may stay up before it is closed
 NAMES = ('busydialognocancel', 'busydialog')
 
 

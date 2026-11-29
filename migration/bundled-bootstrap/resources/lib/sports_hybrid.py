@@ -42,13 +42,15 @@ def log(text):
 class HybridProvider:
     """The contract the pages use (sports_model.py), backed by ESPN for the games and by `crew_sources(game)` for sources."""
 
-    def __init__(self, espn, crew_sources, clock=time.time, store=None):
+    def __init__(self, espn, crew_sources, clock=time.time, store=None, extra_sources=None):
         self.espn, self.crew_sources, self.clock = espn, crew_sources, clock
+        self.extra_sources = extra_sources   # more sources for the same game (The Loop's), asked at the same time as Crew's and added as they arrive
         self.read, self.write = store if store is not None else window_store()
         self.shared_at = {}   # game id -> when the shared list that gave its sources was published
         self.lock = threading.Lock()
         self.found = {}      # game id -> sources Crew gave for it
         self.searches = {}   # token -> {'game', 'state': 'searching' | 'done' | 'error'}
+        self.asked_extra = set()   # game ids The Loop was already asked for (once per game until Kodi restarts)
 
     # -- games and leagues: ESPN only
     def refresh(self, block=False):
@@ -129,24 +131,71 @@ class HybridProvider:
             self._adopt()
             known = bool(self.found.get(game_id))
             self.searches[token] = {'game': game_id, 'state': 'done' if known else 'searching'}   # sources already found for it: nothing to look for
-        if known:
-            return token
-
-        def work():
-            state = 'error'
-            try:
-                sources = list((self.crew_sources(game, fresh=True) if fresh else self.crew_sources(game)) or [])
+        if known:   # Crew's sources are already there (the service's prefetch found them): The Loop's still join them, once per game
+            if self.extra_sources:
                 with self.lock:
-                    if sources:
-                        self.found[game_id] = sources
-                if sources:
-                    self._publish(game_id, sources)
-                state = 'done'
-            except Exception as error:   # Crew not open, a scan that never answered: the page says so
-                log('sources for %s: %s' % (game_id, type(error).__name__))
+                    first = game_id not in self.asked_extra
+                    self.asked_extra.add(game_id)
+                if first:
+                    def more_only():
+                        try:
+                            with self.lock:
+                                have = list(self.found.get(game_id) or [])
+                            extra = list(self.extra_sources(game) or [])
+                            with self.lock:
+                                seen = {x.get('id') for x in self.found.get(game_id, [])}
+                                joined = list(self.found.get(game_id, [])) + [x for x in extra if x.get('id') not in seen]
+                                self.found[game_id] = joined or have
+                            if extra:
+                                self._publish(game_id, self.found[game_id])
+                        except Exception as error:
+                            log('sources for %s (extra): %s' % (game_id, type(error).__name__))
+                    threading.Thread(target=more_only, daemon=True).start()
+            return token
+        with self.lock:
+            self.asked_extra.add(game_id)
+
+        outcome = {'left': 1 + (1 if self.extra_sources else 0), 'ok': False}
+
+        parts = {'crew': [], 'extra': []}
+
+        def add(kind, sources):
+            """Join these sources to the game's: Crew's first, then The Loop's whenever they arrive; left for every script."""
             with self.lock:
-                if token in self.searches:
-                    self.searches[token]['state'] = state
+                parts[kind] = list(sources)
+                have, seen = [], set()
+                for x in parts['crew'] + parts['extra']:
+                    if x.get('id') not in seen:
+                        seen.add(x.get('id'))
+                        have.append(x)
+                if have:
+                    self.found[game_id] = have
+            if sources:
+                self._publish(game_id, have)
+
+        def finish(ok):
+            with self.lock:
+                outcome['left'] -= 1
+                outcome['ok'] = outcome['ok'] or ok
+                last = outcome['left'] <= 0
+                if last and token in self.searches:
+                    self.searches[token]['state'] = 'done' if (outcome['ok'] or self.found.get(game_id)) else 'error'
+
+        def one(ask, label):
+            ok = False
+            try:
+                add(label, list(ask() or []))
+                ok = True
+            except Exception as error:   # Crew not open, a scan that never answered: the page says so (only when nothing else found any)
+                log('sources for %s (%s): %s' % (game_id, label, type(error).__name__))
+            finish(ok)
+
+        def crew():
+            return self.crew_sources(game, fresh=True) if fresh else self.crew_sources(game)
+
+        if self.extra_sources:
+            threading.Thread(target=one, args=(lambda: self.extra_sources(game), 'extra'), daemon=True).start()
+        work = lambda: one(crew, 'crew')
         threading.Thread(target=work, daemon=True).start()
         return token
 

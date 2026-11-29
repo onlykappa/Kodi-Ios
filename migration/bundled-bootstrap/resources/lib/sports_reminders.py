@@ -4,6 +4,7 @@
 in the background; a notification goes out once per reason, and the page's button turns into Play when a source exists. Kept in
 sports-reminders.json in the add-on's data folder. Pure apart from that file, so it is host-tested.
 """
+import time
 import json
 import os
 
@@ -39,6 +40,21 @@ def title_of(game):
     return '%s %s %s' % (away, game.get('joiner') or 'vs', home) if home else away   # a tournament or race weekend has just its title
 
 
+def native_before(gid, title, start, on, now=None):
+    """The "15 minutes before" reminder as a real iPhone notification (native_notify): iOS keeps it and shows it even when Kodi is closed. Off (or already past) cancels it.
+    Never raises: a build without the notification framework just keeps the in-app reminder."""
+    try:
+        import native_notify
+        ident = 'sport-before-%s' % gid
+        when = int(start or 0) - BEFORE
+        if on and when > (time.time() if now is None else now):
+            return native_notify.send(title or 'Game', 'Starts in 15 minutes.', when, ident)
+        native_notify.cancel(ident)
+    except Exception:
+        pass
+    return False
+
+
 def set_reminder(profile, game, on_source=True, before=True):
     """Turn a reminder on for a game (both off removes it). Returns the saved record or None."""
     data = load(profile)
@@ -46,12 +62,14 @@ def set_reminder(profile, game, on_source=True, before=True):
     if not (on_source or before):
         data.pop(gid, None)
         save(profile, data)
+        native_before(gid, '', 0, False)
         return None
     old = data.get(gid, {})
     data[gid] = {'title': title_of(game), 'start': int(game.get('start') or 0), 'league': game.get('league', ''),
                  'on_source': bool(on_source), 'before': bool(before),
                  'told_source': bool(old.get('told_source')) and bool(on_source), 'told_before': bool(old.get('told_before')) and bool(before)}
     save(profile, data)
+    native_before(gid, data[gid]['title'], data[gid]['start'], bool(before))
     return data[gid]
 
 

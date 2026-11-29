@@ -181,6 +181,11 @@ jobs:
           python3 -B scripts/test_sports_logos.py
           python3 -B scripts/test_sports_reminders.py
           python3 -B scripts/test_sports_game_info.py
+          python3 -B scripts/test_sports_game_detail.py
+          python3 -B scripts/test_sports_game_feed.py
+          python3 -B scripts/test_sports_event_detail.py
+          python3 -B scripts/test_sports_f1_map.py
+          python3 -B scripts/test_season_menu.py
           python3 -B scripts/test_header_icons.py
           python3 -B scripts/test_sports_hybrid.py
           python3 -B scripts/test_sports_sources_prefetch.py
@@ -335,9 +340,16 @@ jobs:
           python3 -B scripts/test_episode_watch.py
           python3 -B scripts/test_favourites_import.py
           python3 -B scripts/test_anticipated_bell.py
+          python3 -B scripts/test_native_notify.py
+          python3 -B scripts/test_setup_items.py
+          python3 -B scripts/test_signin_server_patch.py
+          python3 -B scripts/test_sports_kickoff.py
+          python3 -B scripts/test_sports_loop_fallback.py
+          python3 -B scripts/test_sports_source_rows.py
           python3 -B scripts/test_favourites_flow.py
           python3 -B scripts/test_season_sources.py
           python3 -B scripts/test_airplay_diagnostics.py
+          python3 -B scripts/test_drive_read_stats.py
           python3 -B scripts/test_playback_retention.py
           python3 -B scripts/test_fast_open.py
           python3 -B scripts/test_remote_media.py
@@ -347,6 +359,7 @@ jobs:
           python3 -B scripts/test_umbrella_recovery.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py
+          python3 -B scripts/test_notification_taps.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
           # Native receiver resume regression gate (also part of the full native run):
@@ -372,6 +385,11 @@ jobs:
           python3 -B scripts/test_library_status.py
           python3 -B scripts/test_downloaded_play.py
           python3 -B scripts/test_choose_source.py
+          python3 -B scripts/test_onepace.py
+          python3 -B scripts/test_onepace_show.py
+          python3 -B scripts/test_season_status.py
+          python3 -B scripts/test_sports_events.py
+          python3 -B scripts/test_connection_speed.py
           python3 -B scripts/test_resume_now.py
           python3 -B scripts/test_slow_copy.py
           python3 -B scripts/test_signin_server.py
@@ -404,6 +422,11 @@ jobs:
           python3 -B scripts/test_episode_card.py
           python3 -B scripts/test_page_watch.py
           python3 -B scripts/test_choose_source.py
+          python3 -B scripts/test_onepace.py
+          python3 -B scripts/test_onepace_show.py
+          python3 -B scripts/test_season_status.py
+          python3 -B scripts/test_sports_events.py
+          python3 -B scripts/test_connection_speed.py
       - name: Acquire public pinned sources and build review ZIP
         run: |
           python3 -B scripts/build_import_review.py --foundation-report reports/ios-foundation-addon-audit.json --output "$RUNNER_TEMP/kodi-import-review"

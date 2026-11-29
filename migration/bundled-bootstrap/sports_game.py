@@ -9,8 +9,15 @@ sys.path.insert(0,os.path.join(HERE,'resources','lib'))
 import choice_sheet
 import page_wait
 import sports_model as sm
+import sports_source_rows as source_rows
+import sports_rows as srow
 import sports_provider
 import sports_game_page as page
+import sports_game_detail as gd
+import sports_game_feed as feed
+import sports_game_feed_page as feed_page
+import sports_event_detail as ed
+import sports_f1_map as fmap
 import sports_reminders as sr
 
 BACK_KEYS = (9,10,92,110)
@@ -64,13 +71,19 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
              'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
-             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL}
+             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
+    infos = {}
+    if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
+        arranged = source_rows.arrange(sources, health, now, reorder=bool(health))
+        sources = [s for s, _ in arranged]
+        infos = {id(s): i for s, i in arranged}
+    props['sources.head'] = source_rows.heading_text(searching, checked, now) if sources else ''
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -82,6 +95,12 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             color = str(game[side].get('color') or '')
             if len(color) == 6 and all(c in '0123456789abcdefABCDEF' for c in color):props[side+'.tint'] = glow(color)
         else:props[side+'.name'] = ''
+    if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
+        props['event'] = 'true'
+        venue = game.get('venue') or ''
+        props['event.sub'] = ' \u00b7 '.join(str(x) for x in venue if x) if isinstance(venue, (tuple, list)) else str(venue)   # ESPN's venue is (name, place)
+        url = srow.league_url(game, False)
+        props['away.crest'] = url if crests is None else crests.get(url,'')
     if game:
         until = sm.until_text(game['start'],now)
         week = game.get('week')
@@ -89,7 +108,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
                       'checked':checked_text(checked,now),
                       'info.title':game.get('league_name','')+(' · Week %d' % week if week else ''),
                       'info.sub':sm.day_label(game['start'],now,offset)+' at '+sm.clock_text(game['start'],offset)})
-        props.update({'hero.lines':str(min(3,max(_lines(props[side+'.name'],11) for side in ('away','home')))),
+        props.update({'hero.lines':str(min(3,_lines(props['away.name'],24))) if props['event'] else str(min(3,max(_lines(props[side+'.name'],11) for side in ('away','home')))),
                       'league':game['league'],'starts':sm.start_text(game['start'],now,offset),
                       'clock':sm.clock_text(game['start'],offset),'day':sm.day_label(game['start'],now,offset),
                       'sources.count':str(len(sources)) if sources else '',
@@ -100,7 +119,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             scores = (game['away'].get('score'),game['home'].get('score'))
             live_clock = sm.live_clock(game,now)   # counted down second by second between ESPN answers
             if None not in scores:props.update({'clock':'%s – %s' % scores,'when':live_clock})
-            else:props.update({'clock':live_clock,'when':''})
+            else:props.update({'clock':live_clock,'when':'[COLOR FFFF453A][B]\u25cf LIVE[/B][/COLOR]' if props['event'] else ''})
     elif state=='error':props['error.title']="Can't load this game right now"
     elif state=='loading':props.update({'hero.lines':'1'})
     else:props.update(state='gone',**{'error.title':'This game is no longer listed'})
@@ -118,18 +137,24 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         values = {}
         if n < len(sources):
             source = sources[n]
-            tag = source.get('tag') if source.get('tag') in ('best','good') else 'plain'
+            info = infos.get(id(source)) or {'status': 'Checked when played', 'dot': 'grey', 'chips': [], 'best': False}
+            tag = 'best' if info['best'] else 'plain'
             title = source['addon']
-            detail = ' · '.join(value for value in (source['quality'],source['language']) if value) or 'Quality not reported'
-            if source.get('also'):detail += '\nAlso on '+', '.join(source['also'])
-            title_cols,detail_cols = {'best':(20,22),'good':(16,18),'plain':(27,30)}[tag]
-            title_lines = _lines(title,title_cols)
-            detail_lines = sum(_lines(line,detail_cols) for line in detail.splitlines())
-            values = {'title':title,'detail':detail,'tag':tag,
+            status = info['status']
+            if source.get('language') and source['language'] != 'English':status += ' \u00b7 ' + source['language']   # a commentary language other than English is still said
+            if source.get('also'):status += ' \u00b7 Also on ' + ', '.join(source['also'])
+            title_cols = 20 if tag == 'best' else 27
+            title_lines = min(2,_lines(title,title_cols))
+            status_lines = min(2,_lines(status,27))
+            chips = {key:text for key,text,_ in info['chips']}
+            mask = ''.join(k for k in source_rows.CHIP_KEYS if k in chips)
+            values = {'title':title,'detail':status,'status':status,'dot':info['dot'],'tag':tag,'chips':mask,
+                      'chipA':chips.get('A',''),'chipB':chips.get('B',''),'chipC':chips.get('C',''),
+                      'chipAk':'strong' if any(k == 'A' and strong for k,_,strong in info['chips']) else 'plain',
                       'code':''.join(w[0] for w in title.split())[:2].upper(),
-                      'form':str(page.FORMS.index((title_lines,detail_lines))),
+                      'form':str(page.FORMS.index((title_lines,status_lines,1 if mask else 0))),
                       'pos':'only' if len(sources)==1 else 'first' if n==0 else 'last' if n==len(sources)-1 else 'mid'}
-        for key in ('title','detail','tag','code','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
+        for key in ('title','detail','status','dot','tag','chips','chipA','chipB','chipC','chipAk','code','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
     return props,sources
 
 
@@ -199,7 +224,22 @@ def run(game, provider=None, clock=time.time, search=False):
             self.auto_asked = time.monotonic()   # the page's own first search (find_sources at open) counts as the first ask
             self.sources = []
             self.crests = {}
+            self.tab = 'stats'
+            self.setProperty('tab','stats')
+            self.detail = None
+            self.detail_at = 0.0
+            self.detail_busy = False
+            self.pics = {}
+            self.map_track = ''
+            self.map_fit = None
+            self.map_cars = {}
+            self.map_at = 0.0
+            self.map_busy = False
+            self.map_shown = ''
             threading.Thread(target=self.load_crests,daemon=True).start()
+            profile = xbmcvfs.translatePath('special://profile/')
+            self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
+            self.load_detail()
             if search:
                 self.find_sources()
             self.draw()
@@ -232,35 +272,203 @@ def run(game, provider=None, clock=time.time, search=False):
                         if self.stop.is_set():return
                         live=(self.data or {}).get('state')=='live'
                         self.draw()
+                    if clock()-self.detail_at>=(gd.TTL_LIVE if live else gd.TTL_OTHER):
+                        self.load_detail()
+                    self.update_map()
                     if clock()-last>=(LIVE_EVERY if live else 30):
                         self.refresh(reload=False)
                         last=clock()
             threading.Thread(target=tick,daemon=True).start()
+
+        def health(self):
+            """What this phone has learned about each source (sports_stream_health's file), read again only when it changed: a source that was just played shows its record at once."""
+            path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap'),'sports-source-health.json')
+            try:stamp = os.path.getmtime(path)
+            except OSError:return {}
+            if getattr(self,'_health_stamp',None) != stamp:
+                try:
+                    import json
+                    with open(path,encoding='utf-8') as handle:data = json.load(handle)
+                    self._health_data = data if isinstance(data,dict) else {}
+                except (OSError,ValueError):self._health_data = {}
+                self._health_stamp = stamp
+            return getattr(self,'_health_data',{})
 
         def draw(self,error=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
             # A live game with no source yet is still being looked for: "Searching for sources", not "None yet" (auto_wanted).
             searching = searching or auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed)
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
-                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests)
+                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health())
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
                 # The tap handler also writes play.error; a refresh must still clear it.
                 if key=='play.error' or getattr(self,'_shown',{}).get(key)!=value:self.setProperty(key,value)
             self._shown = props.copy()
+            self.draw_feed(props.get('info.sub',''))
             if self.sources:   # the best source's Crew folder is listed now, not at the tap
                 best = str((self.sources[0] if self.sources else {}).get('play') or '')
                 if getattr(self, '_warmed', None) != best:
                     self._warmed = best
                     threading.Thread(target=warm_best, args=(list(self.sources),), daemon=True).start()
 
+        def draw_feed(self,when=''):
+            """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
+            stamp = (id(self.detail),self.tab,getattr(self,'quarter',''),when,len(self.pics),srow.is_event(self.data) if self.data else False)
+            if getattr(self,'_fed_stamp',None) == stamp:return   # nothing it draws from has changed (draw runs every second)
+            self._fed_stamp = stamp
+            shown_tab = self.getProperty('tab')   # the tab buttons set it in the skin (SetProperty); the rows follow
+            if shown_tab in feed.TABS:self.tab = shown_tab
+            race = srow.is_event(self.data) if self.data else False
+            labels = feed.RACE_LABELS if race or (self.detail or {}).get('kind') == 'racing' else feed.TAB_LABELS
+            quarters = feed.periods(self.detail) if (self.detail and self.tab == 'plays') else []
+            quarter = getattr(self,'quarter','')
+            if quarters and quarter not in quarters:quarter = quarters[-1]   # the latest quarter until one is picked
+            self.quarters = quarters
+            rows = feed.rows(self.detail,self.tab,when,self.pics,self.when_text,quarter)
+            shown = getattr(self,'_fed',{})
+            values = {}
+            values.update({'tablabel.'+key:text for key,text in labels.items()})
+            values['qtr.on'] = 'true' if quarters else ''
+            for n,key in enumerate(feed.PERIODS):
+                values['qtr.%d.label' % n] = key if key in quarters else ''
+                values['qtr.%d.sel' % n] = '1' if key == quarter and key in quarters else ''
+            for n in range(feed_page.SLOTS):
+                row = rows[n] if n < len(rows) else None
+                for key in ('form','pos','t1','t2','r','img','ik','hi','glyph','ca','cb') + tuple('c%d' % i for i in range(1,feed.CELLS+1)):
+                    values['feed.%d.%s' % (n,key)] = (row or {}).get(key,'')
+            for key,value in values.items():
+                if shown.get(key,'') != value:self.setProperty(key,value)   # a key never written is already empty: no write (each one takes Kodi's graphics lock)
+            for n,row in enumerate(rows[:feed_page.SLOTS]):
+                if row['form'] == 'stat' and shown.get('bar.%d' % n) != row['pct']:
+                    try:self.getControl(feed_page.BAR_BASE+n).setPercent(float(row['pct'] or 0))
+                    except Exception:pass
+                values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
+            self._fed = values
+
+        def update_map(self):
+            """The live map of the cars (F1 only, while a session is on): every 3 s a new picture; with no session on the card is gone."""
+            wanted = (self.detail or {}).get('map')
+            if not wanted:
+                if self.map_shown:
+                    self.map_shown = ''
+                    for key in ('map.on','map.image','map.sub','map.count'):self.setProperty(key,'')
+                    self.map_cars = {}
+                return
+            if self.map_busy or time.monotonic()-self.map_at < 3:return
+            self.map_busy = True
+            self.map_at = time.monotonic()
+            def work():
+                try:
+                    profile = xbmcvfs.translatePath('special://profile/')
+                    folder = os.environ.get('KODI_IOS_F1_MAP')   # the rig cannot reach OpenF1: saved answers stand in
+                    if folder:
+                        import json
+                        def get(url):
+                            name = 'openf1_drivers.json' if 'drivers?' in url else 'openf1_outline_rows.json' if 'location' in url and 'driver_number' in url else 'openf1_cars.json' if 'location' in url else 'openf1_laps.json'
+                            return json.load(open(os.path.join(folder,name),encoding='utf-8'))
+                    else:
+                        import sports_espn
+                        get = sports_espn.fetch_json
+                    if self.map_fit is None:   # the track, once: a picture; the cars are controls moved over it
+                        points = fmap.outline(get,wanted['keys'],wanted.get('circuit'),profile)
+                        if not points:return
+                        fitting = fmap.fit(points)
+                        data = fmap.png(fmap.track(points,fitting))
+                        where = os.path.join(profile,'addon_data','service.kodi.ios.bootstrap','sports-map')
+                        os.makedirs(where,exist_ok=True)
+                        target = os.path.join(where,'track-%d.png' % int(time.time()))
+                        with open(target,'wb') as handle:handle.write(data)
+                        self.map_fit = fitting
+                        self.map_track = target
+                    from datetime import datetime, timedelta, timezone
+                    since = (datetime.now(timezone.utc)-timedelta(seconds=6)).strftime('%Y-%m-%dT%H:%M:%S')
+                    cars = fmap.cars(get,wanted['key'],since)[:feed_page.MAP_CARS]
+                    if not cars:return
+                    with self.lock:
+                        if self.stop.is_set():return
+                        self.setProperty('map.image',self.map_track)
+                        for n,(code,color,xy) in enumerate(cars):
+                            x,y = fmap.spot(xy,self.map_fit)
+                            if self.map_cars.get(n) != (code,color):
+                                self.map_cars[n] = (code,color)
+                                self.setProperty('map.%d.code' % n,code);self.setProperty('map.%d.color' % n,'FF'+color.lstrip('#').upper())
+                            try:self.getControl(feed_page.MAP_CAR_ID+n).setPosition(int(feed_page.MAP_X+x-feed_page.DOT/2+feed_page.SIDE),int(feed_page.MAP_Y+y-feed_page.DOT/2))
+                            except Exception:pass
+                        for n in range(len(cars),feed_page.MAP_CARS):
+                            if self.map_cars.pop(n,None):self.setProperty('map.%d.code' % n,'')
+                        if self.map_shown != 'on':
+                            self.map_shown = 'on'
+                            self.setProperty('map.on','true')
+                        self.setProperty('map.sub',wanted['name'])
+                        self.setProperty('map.count','%d cars' % len(cars))
+                except Exception as error:log('sports: map: %s' % type(error).__name__)
+                finally:self.map_busy = False
+            threading.Thread(target=work,daemon=True).start()
+
+        def when_text(self,start):
+            """'Fri, Nov 27 · 5:30 AM' in the phone's time for a session's start."""
+            offset = sm.device_offset(clock())
+            return sm.day_label(start,clock(),offset) + ' \u00b7 ' + sm.clock_text(start,offset)
+
+        def load_detail(self):
+            """The game's details from ESPN (off the main thread), then their pictures; drawn when each arrives."""
+            with self.lock:
+                if self.detail_busy:return
+                self.detail_busy = True
+                current = self.data
+            def work():
+                try:
+                    live = (current or {}).get('state') == 'live'
+                    sample = os.environ.get('KODI_IOS_SPORTS_DETAIL')   # the rig cannot reach ESPN: a saved summary stands in
+                    if sample and 'f1' in sample:
+                        import json
+                        board = json.load(open(sample,encoding='utf-8'))
+                        detail = ed.build(board,json.load(open(sample.replace('scoreboard','standings'),encoding='utf-8')),board['events'][0]['id'])
+                        folder = os.path.dirname(sample)
+                        files = {'sessions?':'openf1_sessions.json','drivers?':'openf1_drivers.json','session_result':'openf1_result.json','stints':'openf1_stints.json','weather':'openf1_weather.json'}
+                        ed.enrich(detail,lambda url:json.load(open(os.path.join(folder,next(f for k,f in files.items() if k in url)),encoding='utf-8')))   # OpenF1 stand-ins for the rig
+                        if os.environ.get('KODI_IOS_F1_MAP'):detail['map'] = {'key':11424,'name':'Qualifying \u00b7 Q1','circuit':150,'keys':[11424]}   # the rig: a session is on
+                    elif sample:
+                        import json
+                        with open(sample,encoding='utf-8') as handle:
+                            detail = gd.build(json.load(handle),'basketball/nba' if 'nba' in sample else 'football/nfl')
+                    elif current and srow.is_event(current):   # a race weekend (golf has no detail yet: the page shows its information only)
+                        detail = ed.fetch(str(current.get('path') or ''),game_id.rsplit(':',1)[-1],live=live) if str(current.get('path') or '') in ed.PATHS else None
+                        if detail is None and str(current.get('path') or '') not in ed.PATHS:   # another event: no results feed yet, so the tabs say so and the information shows
+                            venue = current.get('venue') or ('','')
+                            venue = venue if isinstance(venue,(tuple,list)) else (str(venue),'')
+                            detail = {'kind':'racing','state':'pre','name':current.get('title') or '','sessions':[],'drivers':[],'teams':[],'info':{'tv':'','venue':venue[0],'place':venue[1]}}
+                    else:
+                        detail = gd.fetch(str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],live=live)
+                    if detail is not None:
+                        gd.keep(xbmcvfs.translatePath('special://profile/'),str((current or {}).get('path') or ''),game_id.rsplit(':',1)[-1],detail)
+                        with self.lock:
+                            if self.stop.is_set():return
+                            self.detail = detail
+                            self.draw()
+                        try:
+                            import sports_logos
+                            found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),ed.pictures(detail) if detail.get('kind') == 'racing' else gd.pictures(detail))
+                        except Exception:found = {}
+                        with self.lock:
+                            if found and not self.stop.is_set():
+                                self.pics = found
+                                self.draw()
+                except Exception as error:log('sports: detail: %s' % type(error).__name__)
+                finally:
+                    with self.lock:
+                        self.detail_busy = False
+                        self.detail_at = clock()
+            threading.Thread(target=work,daemon=True).start()
+
         def load_crests(self):
             """The teams' real crests, downloaded once and kept on the phone; the page draws first (a ring with the code) and gains them a moment later."""
             try:
                 import sports_logos
                 with self.lock:current=self.data
-                urls = [current[side].get('crest','') for side in ('away','home')] if current else []
+                urls = ([srow.league_url(current, False)] if srow.is_event(current) else [current[side].get('crest','') for side in ('away','home')]) if current else []
                 found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),urls)
                 with self.lock:
                     if found and not self.stop.is_set():
@@ -289,6 +497,29 @@ def run(game, provider=None, clock=time.time, search=False):
                     with self.lock:self.fetching=False
             threading.Thread(target=fetch,daemon=True).start()
 
+        def pick_quarter(self,ident,how):
+            """A quarter pill (focus or click): the Play-By-Play shows that quarter."""
+            key = next(k for k,v in feed_page.QTR_IDS.items() if v == ident)
+            if key in getattr(self,'quarters',()) and key != getattr(self,'quarter',''):
+                log('sports: quarter %s (%s)' % (key,how))
+                with self.lock:
+                    self.quarter = key
+                    self.draw()
+
+        def onFocus(self,ident):
+            """A tap on a tab focuses it first; on the phone the click that should follow did not arrive (log 97b3e358: control 9022 "not handled", the page only scrolled), so the tab also
+            changes when it gets focus."""
+            if ident in feed_page.QTR_IDS.values():
+                self.pick_quarter(ident,'focus')
+            elif ident in feed_page.TAB_IDS.values():
+                tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
+                if tab != self.tab:
+                    log('sports: tab %s (focus)' % tab)
+                    with self.lock:
+                        self.tab = tab
+                        self.setProperty('tab',tab)
+                        self.draw()
+
         def onClick(self,ident):
             if ident==page.BACK:self.finish()
             elif ident==page.RETRY and self.search_failed:
@@ -307,16 +538,14 @@ def run(game, provider=None, clock=time.time, search=False):
             elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
                 try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
                 except Exception:pass
-            elif ident==page.INFO_OPEN:
-                with self.lock: current=self.data
-                if current is not None:
-                    import sports_game_facts
-                    if sports_game_facts.run(current,clock=clock):   # Play was tapped on the Info page
-                        with self.lock:sources=list(self.sources)
-                        if sources:
-                            import sports_loop_router
-                            self.start_play(sports_loop_router.automatic_source(sources))
-                    with self.lock:self.draw()
+            elif ident in feed_page.QTR_IDS.values():
+                self.pick_quarter(ident,'click')
+            elif ident in feed_page.TAB_IDS.values():
+                with self.lock:
+                    self.tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
+                    self.setProperty('tab',self.tab)
+                    log('sports: tab %s (click)' % self.tab)
+                    self.draw()
             elif ident==page.AUTO:
                 with self.lock: sources=list(self.sources)
                 if sources:

@@ -94,7 +94,7 @@ def quiet(part, xml):
 
 def game_row(p, key, ident, form, width):
     """One game row, the approved Apple Sports layout (docs/design/sports-list-rows.html): form 1 is two teams (logo, short name, record under it)
-    with the league tag over the start time between them; form 2 (a tournament or race: no second side) is its wrapped title and the same tag and time.
+    with the league tag over the start time between them; form 2 (a tournament or race: no second side) is one centred stack: the league logo, the title, then the tag and time (ISSUE-508).
     Type sizes are the policy's three: time 15 pt (p_pill), name 13 pt (p_foot_b), record and tag 11 pt (p_cap). The hub's Up next reuses it."""
     h = ROW_H
     colw = (width - TIME_W) // 2
@@ -110,11 +110,16 @@ def game_row(p, key, ident, form, width):
             b += u.text(p, x, 120, colw, 46, u.P(k + 'name'), 'p_foot_b', p.WHITE, 'center')
             b += u.text(p, x, 166, colw, 40, u.P(k + 'rec'), 'p_cap', p.GREY, 'center')
         tx = mid
+        b += u.text(p, tx, 66, TIME_W, 40, u.P(key + 'tag'), 'p_cap', p.GREY, 'center')   # the league tag and time sit at the row's middle, between the teams
+        b += u.text(p, tx, 108, TIME_W, 56, u.P(key + 'clock'), 'p_pill', p.WHITE, 'center')
     else:
-        b += p.textbox(p.SIDE + 43, 36, width - TIME_W - 130, 156, u.P(key + 'title'), 'p_foot_b', p.WHITE)
-        tx = p.SIDE + width - TIME_W - 30
-    b += u.text(p, tx, 66, TIME_W, 40, u.P(key + 'tag'), 'p_cap', p.GREY, 'center')   # the league tag and time sit at the row's middle, between the teams
-    b += u.text(p, tx, 108, TIME_W, 56, u.P(key + 'clock'), 'p_pill', p.WHITE, 'center')
+        # ISSUE-508 (owner mockup, 2026-11-28): an event is one side, so one centred stack at the same row height as a game: the league logo
+        # where the crests go, the title, then "F1 · 10:00 AM". Without the logo yet, the same neutral ring a crest gets.
+        lx = p.SIDE + (width - LOGO) // 2
+        b += p.image(lx, 28, LOGO, LOGO, u.P(key + 'event.logo'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'event.logo'))
+        b += p.image(lx + 23, 51, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'event.logo')))
+        b += u.text(p, p.SIDE + 20, 120, width - 40, 46, u.P(key + 'title'), 'p_foot_b', p.WHITE, 'center')
+        b += u.text(p, p.SIDE + 20, 166, width - 40, 40, u.P(key + 'evline'), 'p_cap', p.GREY, 'center')
     return quiet('rows', b) + tap   # the tap area stays on top whatever the scroll test leaves out
 
 

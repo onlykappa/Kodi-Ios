@@ -64,7 +64,10 @@ def props_for(overview, now, offset):
         props['live.badge'] = ''
         props['live.title'] = 'Nothing live right now'
         text = ''
-        if overview.get('next') is not None:
+        if overview.get('starting'):   # kicked off, ESPN has not flipped them to live yet
+            props['live.title'] = 'Games are starting'
+            text = '%s kicked off. Scores appear in a moment.' % sm.count_text(overview['starting'], 'game')
+        if overview.get('next') is not None and not overview.get('starting'):
             day = sm.day_label(overview['next'], now, offset)
             when = '' if day == 'Today' else ' tomorrow' if day == 'Tomorrow' else ' ' + day
             text = 'Next game starts%s at %s.' % (when, sm.clock_text(overview['next'], offset))
@@ -84,9 +87,12 @@ def props_for(overview, now, offset):
     return props
 
 
+KICKOFF_GRACE = 600   # ESPN keeps a game "pre" for a few minutes after kickoff (rig, 2026-11-29: 2:54 after a 1 PM kickoff, four games still pre): it stays in the lists, not gone
+
+
 def up_next(games, now, offset, count=sp.NEXT_ROWS):
     """The games for the hub's Up next: today's games that have not started, soonest first (owner, 2026-11-20: today's only, not every game)."""
-    return sorted((g for g in games if g.get('state') == 'upcoming' and g['start'] >= now and sm.day_label(g['start'], now, offset) == 'Today'),
+    return sorted((g for g in games if g.get('state') == 'upcoming' and g['start'] >= now - KICKOFF_GRACE and sm.day_label(g['start'], now, offset) == 'Today'),
                   key=lambda g: g['start'])[:count]
 
 
@@ -125,7 +131,9 @@ def load(provider, now=None, offset=None, refresh=False):
             provider.refresh()
         overview = provider.overview()
         try:
-            overview['upcoming'] = len([g for g in provider.upcoming_games() if g['start'] >= now])   # the tile says "59 games"
+            games = provider.upcoming_games()
+            overview['upcoming'] = len([g for g in games if g['start'] >= now - KICKOFF_GRACE])   # the tile says "59 games"
+            overview['starting'] = len([g for g in games if now - KICKOFF_GRACE <= g['start'] < now])
         except Exception:
             pass
         return props_for(overview, now, offset)

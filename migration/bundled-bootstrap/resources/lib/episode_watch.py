@@ -82,7 +82,7 @@ def option(profile,tmdb,key):
  if not show:return False
  return bool(show.get(key,key=='auto'))
 
-def set_option(profile,tmdb,title,key,value,floor=(1,1),preference=None,now=None):
+def set_option(profile,tmdb,title,key,value,floor=(1,1),preference=None,now=None,waiting=False):
  """Switch 'alert' or 'auto' for one show. Turning either on starts following from now (floor = the first upcoming
  episode), so nothing that already aired is alerted or downloaded behind the owner's back. With both off the show is no
  longer followed, unless a season plan still waits on it."""
@@ -100,6 +100,7 @@ def set_option(profile,tmdb,title,key,value,floor=(1,1),preference=None,now=None
   if value and not was:
    show['since']=now;show['floor']=[int(floor[0]),int(floor[1])]
   show[key]=bool(value)
+  if value and waiting:show['waiting']=int(floor[0])   # a season announced with nothing dated: Alert me also says when a date appears
   if title:show['title']=str(title)
   if key=='auto' and value and preference:show['preference']={k:preference[k] for k in ('quality','hdr','codec','source','size','strict_quality') if k in preference}
   if not show.get('alert',False) and not show.get('auto',True) and not show.get('planned'):state['shows'].pop(tmdb,None)
@@ -187,7 +188,7 @@ def interrupted(error):
  name=type(error).__name__
  return name in ('Stop','Canceled') or 'deferred' in str(error).lower() or 'still being checked' in str(error).lower()
 
-def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_going=lambda:True,log=lambda *args,**kwargs:None,notify=None,auto_allowed=True):
+def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_going=lambda:True,log=lambda *args,**kwargs:None,notify=None,auto_allowed=True,schedule=None):
  """One bounded opening pass. Dependencies allow future release dates and restarts to be tested now."""
  now=clock();today=datetime.datetime.fromtimestamp(now,datetime.timezone.utc).date();started=now;attempted=queued=0
  sweep.last={'deferred':False,'unresolved':0,'checked':0}   # read by the runtime to decide whether to look again
@@ -201,6 +202,21 @@ def sweep(profile,get_show,get_season,existing,download,clock=time.time,keep_goi
    details=get_show(ident)
    if not isinstance(details,dict) or str(details.get('id'))!=ident:raise ValueError('Show metadata unavailable')
    episodes={}
+   if schedule and show.get('alert'):   # the show's dated upcoming episodes are handed to iOS as notifications for their air dates, so they alert with Kodi closed (replaced each check: a date that moved moves with it)
+    try:schedule(show,details)
+    except Exception as error:log('alert_schedule_failed',error=type(error).__name__)
+   dated=None
+   if show.get('waiting') and show.get('alert') and notify:   # the season it waited on now has a date or an episode: say so once, then follow it as usual
+    dated=day((details.get('next_episode_to_air') or {}).get('air_date')) if (details.get('next_episode_to_air') or {}).get('season_number')==show['waiting'] else None
+    dated=dated or next((day(r.get('air_date')) for r in details.get('seasons') or [] if r.get('season_number')==show['waiting'] and day(r.get('air_date'))),None)
+    if dated:
+     try:sent=notify(show,{'season_number':show['waiting'],'episode_number':1,'air_date':dated.isoformat(),'dated':True,'name':''}) is not False
+     except Exception as error:sent=False;log('alert_deferred',error=type(error).__name__)
+     if sent:
+      def dated_set(state):
+       target=state['shows'].get(ident)
+       if target:target.pop('waiting',None)
+      update(profile,dated_set);log('season_dated',season=show['waiting'])
    planned=show.get('planned') or {}
    pending_seasons={int(k.split(':')[0]) for k,v in planned.items() if v.get('status')!='owned'}
    for number in sorted(set(seasons(details,show,today))|pending_seasons):

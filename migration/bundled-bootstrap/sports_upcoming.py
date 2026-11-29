@@ -20,7 +20,7 @@ BACK_KEYS = (9, 10, 92, 110)
 
 def model(games, updated, now, offset, league='All', state='ready', logos=None, slots=None):
     """Pure window projection. All wording/grouping/filter choices come from the Sports contract."""
-    future = [g for g in games if g['state'] == 'upcoming' and g['start'] >= now]
+    future = [g for g in games if g['state'] == 'upcoming' and g['start'] >= now - 600]   # a kicked-off game ESPN still calls pre stays (sports.KICKOFF_GRACE)
     codes = sm.league_codes(future)
     league = league if league in codes else 'All'
     shown = sm.filter_league(future, None if league == 'All' else league)

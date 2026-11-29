@@ -1,8 +1,8 @@
 """Notification center page (the bell in the hub headers): live Elementum downloads, the Google Drive upload, then
 earlier messages. The layout is portrait/IOSNotifications.xml, written by portrait.py; this fills it."""
-import os,sys,threading
+import os,re,sys,threading
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'resources','lib'))
-import page_wait,notice_page,notices,prepare_downloads,transfer_artwork,drivelibrary,library_tools,transfer_control
+import page_wait,notice_page,notice_help,notices,prepare_downloads,transfer_artwork,drivelibrary,library_tools,transfer_control
 
 ICON={'download':('download.png','330A84FF'),'drive':('circle-check.png','3330D158'),'problem':('triangle-exclamation.png','33FF453A'),
       'update':('circle-down.png','330A84FF'),'info':('circle-info.png','33FF9F0A'),'general':('bell.png','338E8E93')}
@@ -71,7 +71,7 @@ def ring_texture(pct):
  except (TypeError,ValueError):pct=0
  return 'ring_%02d.png'%max(0,min(20,int(round(pct/5.0))))
 
-def message_properties(items,filter_key,now=None):
+def message_properties(items,filter_key,now=None,posters=None):
  """Window properties for the Earlier rows under the chosen filter, and the empty state."""
  kinds=notices.FILTERS.get(filter_key,notices.KINDS);shown=fold([i for i in items if i.get('kind','info') in kinds])[:ROWS]
  props={'has.msg':'true' if shown else ''}
@@ -83,22 +83,24 @@ def message_properties(items,filter_key,now=None):
   i=shown[n-1] if n<=len(shown) else {}
   glyph,tint=ICON.get(i.get('kind'),ICON['info']) if i else ('','')
   if i and i.get('action')==IMPORT_REPORT:glyph,tint=('star.png','33FFD60A')   # mockup N: the Favourites star
+  if i and re.match(r'(?i)add-?ons?\b',str(i.get('title') or '')):glyph,tint=('circle-down.png','33BF5AF2')   # mockup A: add-on updates are purple
   # Build 194 (board 5): one grouped card; the tile is the kind's colour at 18 %, its glyph the full colour.
   pos='' if not i else 'only' if len(shown)==1 else 'first' if n==1 else 'last' if n==len(shown) else 'mid'
-  import notice_help
   help_=notice_help.explain(i) if i else {'title':'','line':'','fixes':[],'good':True}
   fixable=bool(i and i.get('kind')=='problem' and help_['fixes'] and help_['fixes'][0][2] not in ('share_log',))
   props.update({'msg.%d.fix'%n:'Fix' if fixable else 'Review' if i and i.get('action')==IMPORT_REPORT and 'need a look' in str(i.get('text') or '') else ''})
   props.update({'msg.%d.title'%n:help_['title'] if i else '','msg.%d.text'%n:(help_['line'] or i.get('text','')) if i else '','msg.%d.ago'%n:notices.ago(i['time'],now) if i else '',
                 'msg.%d.icon'%n:glyph,'msg.%d.tint'%n:('2E'+tint[2:]) if tint else '','msg.%d.glyph'%n:('FF'+tint[2:]) if tint else '',
-                'msg.%d.pos'%n:pos,'msg.%d.unread'%n:'true' if i and not i.get('was_read') else ''})
+                'msg.%d.pos'%n:pos,'msg.%d.unread'%n:'true' if i and not i.get('was_read') else '',
+                'msg.%d.poster'%n:(posters(notice_help.poster_name(i)) or '') if (i and posters and notice_help.poster_name(i)) else ''})
   # C1: the row's height parts (title lines, text lines), the folded-repeat chip and the Today / Earlier headings.
   folded=int(i.get('folded') or 1) if i else 1
   title=props['msg.%d.title'%n];text=props['msg.%d.text'%n]
+  chip='\u00d7%d'%folded if folded>1 and not re.match(r'\d+ add-on updates',title) else ''
   section=('TODAY' if _time.localtime(float(i.get('time') or 0))[:3]==today else 'EARLIER') if i else ''
-  props.update({'msg.%d.tl'%n:str(ns.lines(title,ns.TITLE_CHARS_CHIP if folded>1 else ns.TITLE_CHARS,3) or 1) if i else '',
+  props.update({'msg.%d.tl'%n:str(ns.lines_in(title,40,ns.TITLE_W-(ns.CHIP_W if chip else 0),3) or 1) if i else '',
                 'msg.%d.ll'%n:str(ns.lines(text,ns.TEXT_CHARS,4)) if i and text else '',
-                'msg.%d.count'%n:'\u00d7%d'%folded if folded>1 else '',
+                'msg.%d.count'%n:chip,
                 'msg.%d.section'%n:section if section and section!=last_section else ''})
   if section:last_section=section
  # C1: Today and Earlier are separate cards, so a row is first / last within its own section.
@@ -128,10 +130,22 @@ def short(text):
  import re
  return re.sub(r'/(?:private/)?var/(?:mobile|containers)/\S*?/((?:[^/\s"]+/)?[^/\s"]+)(?=["\s,:)]|$)',r'…/\1',str(text))
 
-def detail_properties(item,records,now=None,profile=None):
+def sheet_drop(props):
+ """How far the sheet comes down so it is as tall as its parts (N2), in notice_page.DROP_STEP steps: the head (taller with a poster), the banner, what happened, the list,
+ the timeline and the fixes with Technical details. A page longer than the sheet gets '0' and scrolls."""
+ content=270+(notice_page.POSTER_EXTRA if props.get('poster') else 0)+(notice_page.BANNER_H if props.get('banner.title') else 0)+380
+ content+=(86+notice_page.LIST_H*sum(1 for n in range(4) if props.get('list.%d.title'%n))) if props.get('list.title') else 0
+ content+=230 if props.get('tl.1.text') else 0
+ rows=sum(1 for k in ('fix0','fix1','fix2') if props.get(k+'.label'))+(1 if props.get('tech.available') else 0)
+ content+=24+150*rows
+ room=1780-90-content
+ return str(room//notice_page.DROP_STEP*notice_page.DROP_STEP) if room>=notice_page.DROP_STEP else '0'
+
+def detail_properties(item,records,now=None,profile=None,posters=None,waiting=None):
  """Window properties for the details sheet (portrait/IOSNoticeDetail.xml) and its log rows [(label, label2, level)]."""
  import time as _time
  glyph,tint=ICON.get(item.get('kind'),ICON['info'])
+ records=notices.relevant(item,records)   # only the lines about this notice
  worst=next((r for level in ('error','fatal','warning') for r in reversed(records) if r['level']==level),None)
  props={'title':item.get('title',''),'icon':glyph,'tint':tint,
         'ago':' · '.join(x for x in (KIND_WORDS.get(item.get('kind'),'Kodi iOS'),notices.ago(item['time'],now) if item.get('time') else '') if x),
@@ -147,6 +161,25 @@ def detail_properties(item,records,now=None,profile=None):
                 'tl.%d.tint'%n:tone.get(step.get('colour_kind'),'FF8E8E93') if step else ''})
  props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] else '',
               tint=('FF30D158' if help_['good'] else 'FFFF9F0A' if help_['warn'] else tint))
+ name=notice_help.poster_name(item)
+ props['poster']=(posters(name) or '') if (posters and name) else ''
+ # Mockups C to I: a banner for the state (waiting / needs you / done), and a short list (what is waiting, what is new, what to try).
+ tones={'orange':('FFFF9F0A','circle-info.png'),'red':('FFFF453A','triangle-exclamation.png'),'green':('FF30D158','circle-check.png')}
+ banner=help_.get('banner')
+ color,bicon=tones.get(banner[0],('','')) if banner else ('','')
+ props.update({'banner.title':banner[1] if banner else '','banner.text':banner[2] if banner else '','banner.tint':('26'+color[2:]) if color else '',
+               'banner.color':color,'banner.icon':bicon})
+ listing=help_.get('list')
+ if not listing and waiting and re.search(r'(?i)sign in to google drive',str(item.get('title') or '')):
+  rows=waiting()
+  if rows:listing=('WAITING FOR IT \u00b7 %d'%len(rows),[(t,sub,'') for t,sub in rows[:4]])
+ props['list.title']=listing[0] if listing else ''
+ for n in range(4):
+  t,sub,_=listing[1][n] if listing and n<len(listing[1]) else ('','','')
+  props.update({'list.%d.title'%n:t,'list.%d.sub'%n:sub,
+                'list.%d.poster'%n:(posters(notice_help.poster_name({'kind':'problem','text':t+': '})) or '') if (t and posters and listing and listing[0].startswith('WAITING')) else ''})
+ rows=[n for n in range(4) if props.get('list.%d.title'%n)]
+ for n in range(4):props['list.%d.pos'%n]='' if n not in rows else 'only' if len(rows)==1 else 'first' if n==rows[0] else 'last' if n==rows[-1] else 'mid'
  if help_['good']:props['icon']='circle-check.png'
  for n in range(3):
   label,sub,action=help_['fixes'][n] if n<len(help_['fixes']) else ('','','')
@@ -156,6 +189,7 @@ def detail_properties(item,records,now=None,profile=None):
  # N2 board: the fixes and Technical details are one grouped list; each row's place gives its rounded ends.
  props.update({'tech.label':'Technical details' if props['tech.available'] else '',
                'tech.sub':'What the app logged, Share Log' if props['tech.available'] else ''})
+ props['drop']=sheet_drop(props)
  shown=[k for k in ('fix0','fix1','fix2','tech') if props.get(k+'.label')]
  for k in ('fix0','fix1','fix2','tech'):
   props[k+'.pos']='' if k not in shown else 'only' if len(shown)==1 else 'first' if k==shown[0] else 'last' if k==shown[-1] else 'mid'
@@ -168,6 +202,18 @@ def detail_properties(item,records,now=None,profile=None):
   rows.append((short(notices.plain_record(r)),'%s · %s%s'%(when,r['level'].capitalize(),' · %d times'%count if count>1 else ''),
                r['level'] if r['level'] in ('error','warning') else 'info'))
  return props,rows
+
+def waiting_rows(profile):
+ """What waits on a stopped Google Drive sign-in: [(title, what it is waiting to do)] from the copy queue, each video once."""
+ try:
+  import debrid_drive
+  seen,rows=set(),[]
+  for j in debrid_drive.load(profile).get('jobs',[]):
+   title=str(j.get('title') or '').strip()
+   if j.get('status') in ('done','failed') or not title or title.lower() in seen:continue
+   seen.add(title.lower());rows.append((title,'Copy to Google Drive'))
+  return rows
+ except Exception:return []
 
 def records_for(profile,item,log_path=None):
  """The kodi.log records kept for a message; for one from before they were kept, read now from this launch's log."""
@@ -227,9 +273,21 @@ def run():
    threading.Thread(target=self.art_loop,daemon=True).start()
   def set_all(self,props):
    for key,value in props.items():self.setProperty(key,value)
+  def poster_of(self,name):
+   """A film or show's poster already on the phone (transfer_artwork's cache); '' until it has been fetched."""
+   try:return transfer_artwork.describe(name,drivelibrary.load_json(transfer_artwork.cache_path(profile),{}))['poster'] or ''
+   except Exception:return ''
   def show_messages(self):
-   props,self.shown=message_properties(self.items,self.filter)
+   props,self.shown=message_properties(self.items,self.filter,posters=self.poster_of)
    props['filter']=self.filter;self.set_all(props);self.update_empty()
+   self.poster_names=[notice_help.poster_name(i) for i in self.shown if notice_help.poster_name(i)]
+  def show_posters(self):
+   """Posters arrive after the page is open (art_loop): set the rows' once they are there."""
+   for n,item in enumerate(self.shown,1):
+    name=notice_help.poster_name(item)
+    if name:
+     path=self.poster_of(name)
+     if path!=self.getProperty('msg.%d.poster'%n):self.setProperty('msg.%d.poster'%n,path)
   def update_empty(self):
    live=self.filter in ('all','downloads') and (self.getProperty('has.dl') or self.getProperty('has.up') or self.getProperty('has.prepare'))
    self.setProperty('empty','' if (self.shown or live) else 'true')
@@ -257,7 +315,8 @@ def run():
     # Owner (build 356): the pill said "3 running" while this page showed one copy: every copy lane has its card.
     copies=['up.']+['up.%d.'%k for k in range(2,notifications_skin.COPIES+1)]
     pairs += [(pre,ups[n] if n<len(ups) else {}) for n,pre in enumerate(copies)]+[('prepare.',current)]
-    self.artnames=[j.get('name') or j['title'] for j in jobs]
+    self.artnames=[j.get('name') or j['title'] for j in jobs]+list(getattr(self,'poster_names',[]))
+    self.show_posters()
     bars={pre:bar for pre,_,bar in notifications_skin.cards()}
     # C1: the running rows are one grouped card: first / mid / last in page order (notifications_skin.cards()).
     live=[pre for pre,_,_ in notifications_skin.cards() if dict(pairs).get(pre)]
@@ -360,6 +419,7 @@ def run():
    self.finish();xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,favourites_import_page,report)')
    return True
   def onClick(self,control):
+   if 9700<control<=9700+ROWS or 9800<control<=9800+ROWS:control=9500+control%100   # a row's text and end parts open it like its title part (notifications_skin.message)
    if control==9001:self.finish()
    elif (9600<control<=9600+ROWS or 9501<=control<=9500+ROWS) and self.report_row(control%100):
     pass   # mockup N (owner, 2026-11-15): the import's message opens the report page
@@ -401,7 +461,7 @@ def run():
      # An AirPlay message opens the AirPlay check: the last Play on TV as steps, and what to try.
      import tool_windows;tool_windows.open_airplay(profile);return
     sheet=Detail(notice_page.SHEET,home,'Default','1080i')
-    sheet.setup(*detail_properties(item,records_for(profile,item,log_path),profile=profile))
+    sheet.setup(*detail_properties(item,records_for(profile,item,log_path),profile=profile,posters=self.poster_of,waiting=lambda:waiting_rows(profile)))
     sheet.doModal();chosen=sheet.chosen;del sheet
     self.run_fix(item,chosen)
 

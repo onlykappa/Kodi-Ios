@@ -64,6 +64,9 @@ WARM_FOR = 120   # seconds a warmed link is trusted
 WAIT_FOR = 8     # seconds a tap waits for a warm listing of its own link that is already running
 _INFLIGHT = {}   # route -> Event set when its listing ends
 _LOCK = __import__('threading').Lock()
+# Owner log e142140e (build 810): the warm listing of a game page and the play queue ran in different Python scripts, so the in-process _WARM and _INFLIGHT above never met: a tap 1 s after the page
+# opened re-listed Crew's two folders (1.0 s + 1.9 s) beside the warm one (1.1 s + 2.3 s). The same facts now also live on the Home window, which every script shares.
+SHARED_LISTED, SHARED_WARM, SHARED_RUNNING = 'KodiIOS.CrewListed', 'KodiIOS.CrewWarm', 'KodiIOS.CrewWarmRunning'
 
 
 ANIMATING = 15.0   # fps: Kodi draws about 3 a second when nothing moves (scroll_probe.ANIMATING)
@@ -99,10 +102,59 @@ def listing(path, session=None, playback=False):
     if not playback:
         yield_to_screen()
     _LISTED[0] += 1
+    _bump_shared()
     try:
         return _listing(path, session, playback)
     finally:
         _LISTED[0] += 1
+        _bump_shared()
+
+
+def _bump_shared():
+    """Count this Crew listing for every script (a link another script found is only good while no listing came after it)."""
+    try:
+        home = _home()
+        if home:
+            home.setProperty(SHARED_LISTED, str(_shared_count(home) + 1))
+    except Exception:
+        pass
+
+
+def _shared_count(home=None):
+    try:
+        home = home or _home()
+        return int(home.getProperty(SHARED_LISTED) or 0) if home else 0
+    except (ValueError, TypeError, AttributeError):
+        return 0
+
+
+def _shared_warm(route, wait=0.0, sleep=None, clock=None):
+    """The link another script (the game page's warm listing) found for this route, when it is fresh and no Crew listing has been made since; waits up to `wait` seconds for a listing of this
+    route that is still running. None otherwise. Never raises."""
+    import json
+    import time as _t
+    sleep, clock = sleep or _t.sleep, clock or _t.time
+    try:
+        home = _home()
+        if not home:
+            return None
+        until = clock() + wait
+        while True:
+            try:
+                running = json.loads(home.getProperty(SHARED_RUNNING) or 'null')
+            except ValueError:
+                running = None
+            if not (running and running.get('route') == route and 0 <= clock() - running.get('at', 0) < WAIT_FOR + 7):
+                break
+            if clock() >= until:
+                break
+            sleep(0.2)
+        record = json.loads(home.getProperty(SHARED_WARM) or 'null')
+        if record and record.get('route') == route and record.get('found') and record.get('listed') == _shared_count(home) and 0 <= clock() - record.get('at', 0) < WARM_FOR:
+            return record['found']
+    except Exception:
+        pass
+    return None
 
 
 def _listing(path, session=None, playback=False):
@@ -208,11 +260,37 @@ def refresh_link(link, read=None):
                 sports_jet.log('sports: Crew link was refreshed when the game page opened (%.0f s ago); no folder is listed now' % (time.time() - kept[2]))
                 return kept[0]
             _WARM.pop(route, None)
+            shared = _shared_warm(route, wait=WAIT_FOR)   # another script (the game page's warm listing) may have it, or be making it now
+            if shared:
+                import sports_jet
+                sports_jet.log('sports: Crew link was found by the game page\'s own listing; no folder is listed now')
+                _WARM[route] = (shared, _LISTED[0], time.time())
+                return shared
+            try:   # tell the other scripts a listing of this route is running (the play queue waits for it instead of making a second one)
+                import json
+                home = _home()
+                if home:
+                    home.setProperty(SHARED_RUNNING, json.dumps({'route': route, 'at': time.time()}))
+            except Exception:
+                pass
             found = _refresh_link(link, read)
             _WARM[route] = (found, _LISTED[0], time.time())
+            try:
+                import json
+                home = _home()
+                if home:
+                    home.setProperty(SHARED_WARM, json.dumps({'route': route, 'found': found, 'listed': _shared_count(home), 'at': time.time()}))
+            except Exception:
+                pass
             return found
         finally:
             if mine:
+                try:
+                    home = _home()
+                    if home:
+                        home.setProperty(SHARED_RUNNING, '')
+                except Exception:
+                    pass
                 with _LOCK:
                     _INFLIGHT.pop(route, None)
                 running.set()

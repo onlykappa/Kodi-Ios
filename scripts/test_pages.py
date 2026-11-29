@@ -171,7 +171,7 @@ class Pages(unittest.TestCase):
    # (Kodi's Back), in a group that fades in after 2 s.
    self.assertIsNone(root.find('visible'),rel)
    taps=[c for c in root.iter('control') if c.get('type') in ('button','list')]
-   self.assertEqual([(c.get('id'),c.findtext('label'),c.findtext('onclick')) for c in taps],[('9850','Cancel','Action(Back)')],rel)
+   self.assertEqual([(c.get('id'),c.findtext('label'),c.findtext('onclick')) for c in taps],[('9850','Cancel','Action(Back)'),('9851','','Dialog.Close(busydialognocancel,true)')],rel)   # 9851: a tap on a background wait's circle closes it (owner, 2026-11-29)
    # DEC-037 (owner, 2026-11-12): Cancel only on the opening card; any other wait is the white spinning circle.
    self.assertIn('<visible>!String.IsEmpty(Window(home).Property(IOSOpen.Title))</visible></control>',xml,rel)
    # Boards 04/05 (DEC-036): the opening card with a sliding bar replaces the ring; the only ring is the bell's.
