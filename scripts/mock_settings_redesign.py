@@ -134,6 +134,8 @@ def page(back, title, body, right=''):
 
 
 def sheet_over(behind, title, body, top):
+    if behind.startswith('<div class="pframe"><div class="ps">'):      # the page behind the sheet is drawn without its own phone frame
+        behind = behind[len('<div class="pframe"><div class="ps">'):-len('</div></div>')]
     return phone('<div style="opacity:.45">%s</div><div class="dim"></div><div class="sheet" style="top:%dpx"><div class="grab"></div><h4>%s</h4>%s</div>' % (behind, top, e(title), body))
 
 
@@ -184,28 +186,30 @@ def build():
                       slot(page('Player', 'Videos', videos), '<b>D3.</b> Videos: one line each.')]))
     # ---- E: pickers
     base_disp = page('System', 'Display', display)
-    pick1 = sheet_over(base_disp, 'Monitor', grp(row('Default', '', False, cls='') .replace('<div class="t"><b>Default</b></div>', '<div class="t"><b>Default</b></div><div class="ck">✓</div>'), row('Built-in display', '')) +
-                       '<div class="foot" style="text-align:center">Tap a choice. It is saved at once.</div>', 470)
+    def crow(name, on=False, line=''):
+        return '<div class="row"><div class="t"><b>%s</b>%s</div>%s</div>' % (e(name), ('<span>%s</span>' % e(line)) if line else '', '<div class="ck">✓</div>' if on else '')
+    pick1 = sheet_over(base_disp, 'Monitor', grp(crow('Default', True), crow('Built-in display')) + '<div class="foot" style="text-align:center">Tap a choice. It is saved at once.</div>', 470)
     behind_v = page('Player', 'Videos', videos)
-    pick2 = sheet_over(behind_v, 'Skip delay', '<div class="grp"><div class="row"><div class="t"><b>750 ms</b><span>Wait this long after the last tap before skipping</span></div><div class="stp"><div>−</div><div>+</div></div></div></div>'
-                       '<div class="foot" style="text-align:center">50 ms steps · 250 to 3000 ms</div><div class="prim">Done</div>', 520)
+    circ = lambda g, dim=False: '<div style="width:62px;height:62px;border-radius:50%%;background:var(--s1);display:grid;place-items:center;font-size:30px;font-weight:400;line-height:1;%s">%s</div>' % ('color:rgba(235,235,245,.3)' if dim else '', g)
+    pick2 = sheet_over(behind_v, 'Skip delay', '<div style="text-align:center;font-size:54px;font-weight:800;margin:8px 0 14px">1000</div>'
+                       '<div style="display:flex;gap:22px;justify-content:center">%s%s</div><div class="foot" style="text-align:center;margin-top:14px">From 0 to 3000 · steps of 250 · saved as you tap</div>' % (circ('−'), circ('+')), 450)
     pick3 = sheet_over(behind_v, 'Skip steps', grp(row('-10 min', toggle=True), row('-5 min', toggle=True), row('-3 min', toggle=True), row('-60 s', toggle=True), row('-30 s', toggle=True), row('-10 s', toggle=False), row('+10 s', toggle=True)) +
-                       '<div class="prim">Done</div>', 300)
-    out.append(board('E · PICKERS', 'Tapping a row opens a small sheet: a list with a tick, a stepper, or a list of switches',
-                     'Kodi\'s left and right arrows beside a value (hard to hit, easy to pass the choice you wanted) are replaced by a picker sheet. A list of choices shows a tick on the current one and saves on tap. '
-                     'A number shows a stepper, or a slider when the range is wide. A multi-choice (Skip steps) is a list of switches. Text and passwords open the iPhone keyboard as they do now.',
-                     [slot(pick1, '<b>E1.</b> A choice (Monitor).'), slot(pick2, '<b>E2.</b> A number (Skip delay).'), slot(pick3, '<b>E3.</b> A multi-choice (Skip steps).')]))
-    # ---- F: level
-    lv = sheet_over(phone(nav('Settings') + '<h3>Settings</h3>' + grp(row('Settings level', 'Standard', True, 'general'))), 'Settings level',
-                    grp('<div class="row"><div class="t"><b>Standard</b><span>The settings most people use</span></div><div class="ck">✓</div></div>'
-                        '<div class="row"><div class="t"><b>Advanced</b><span>Adds settings for tuning playback and the library</span></div></div>'
-                        '<div class="row"><div class="t"><b>Expert</b><span>Every Kodi setting, including ones that can break playback</span></div></div>') +
-                    '<div class="foot">Pages show a line like "12 more settings in Expert" when something is hidden by this.</div>', 400)
-    hidden = page('System', 'Display', grp(row('Monitor', 'Default', True), row('Display mode', 'Full screen', True)) + '<div class="grp" style="margin-top:10px"><div class="lock">▯ 8 more settings in Expert. <span style="color:var(--bt);margin-left:auto">Show</span></div></div>')
-    out.append(board('F · SETTINGS LEVEL', 'The Standard / Expert pill becomes one row with a picker',
-                     'It sat in the corner of every page and was hard to see. Now it lives in Settings home (and is repeated at the bottom of a page that hides settings), and says what each level adds. '
-                     'A page with hidden settings ends with "8 more settings in Expert"; tapping Show changes the level after a confirmation.',
-                     [slot(lv, '<b>F1.</b> The level picker.'), slot(hidden, '<b>F2.</b> A page that hides some settings.')]))
+                       '<div class="foot" style="text-align:center">Each switch is saved when you flip it.</div>', 300)
+    out.append(board('E · PICKERS (UPDATED)', 'Every picker is the same plain sheet: a checkmark list, a number stepper, or switches. No Cancel or Done',
+                     'Owner, 2026-11-29: the level picker "could be cleaner" and Cancel / Done are not needed because settings save as they change. So every picker follows the level picker (board L): a choice shows a blue checkmark on the one in use '
+                     '(no arrows, no "Current" word), one short line at most, tap a row and the sheet closes. A number (E2) shows its value large with a dark grey minus and plus (the same buttons as the subtitle test) and its range; each tap saves. '
+                     'A multi-choice (E3) is a list of switches that save as they flip. Swipe down or tap outside to close any of them. A very long list (languages) scrolls inside the same sheet.',
+                     [slot(pick1, '<b>E1.</b> A choice (Monitor).'), slot(pick2, '<b>E2.</b> A number (Skip delay): new, was built without a mockup.'), slot(pick3, '<b>E3.</b> A multi-choice (Skip steps).')]))
+    # ---- F: level (updated 2026-11-29)
+    cat_level = page('Player', 'Videos', grp(row('Play next video automatically', '', True), row('Skip steps', '', True), row('Skip delay', '1000', True)) + '<div style="height:12px"></div>' +
+                     grp(row('Display refresh rate', 'Off', True), row('Sync playback to display', toggle=False)) + '<div style="height:12px"></div>' + grp(row('Settings level', 'Standard', True)))
+    sec_level = page('Settings', 'Player', player + foot('How videos, music and pictures play, and which languages and subtitles they use.') + '<div style="height:6px"></div>' + grp(row('Settings level', 'Standard', True, 'general')) +
+                     foot('Standard shows the settings most people need.'))
+    out.append(board('F · SETTINGS LEVEL (UPDATED)', 'The level is one row at the bottom of a page; the picker is board L',
+                     'Built version: a category page that has settings hidden by the level (or is not on Standard) ends with a <b>Settings level</b> row showing the current level (F1). Tapping it opens the picker from board L. '
+                     'The old "8 more settings in Expert · Show" line is gone. <b>To decide:</b> F2 shows the same row at the bottom of each section page (Player, System ...), so the level can be changed without opening a category. '
+                     'Say yes and it is added there too; say no and it stays only on category pages.',
+                     [slot(cat_level, '<b>F1.</b> Built: the row on a category page.'), slot(sec_level, '<b>F2.</b> Option: the same row on a section page.')]))
     # ---- G: add-on settings
     tmdb = (phone(nav('Settings') +
                   '<div style="text-align:center;margin:6px 0 12px"><div style="width:68px;height:68px;border-radius:16px;background:linear-gradient(145deg,#01b4e4,#0d253f);margin:0 auto 8px;display:grid;place-items:center;font-weight:800">T</div>'
@@ -282,15 +286,16 @@ def build():
         return phone('<div style="position:absolute;left:0;right:0;top:0;background:var(--s1);border-radius:0 0 22px 22px;padding:46px 14px 16px"><div style="display:flex;justify-content:space-between;color:var(--bt);font-size:15px;font-weight:600;height:30px"><span>Cancel</span><b style="color:#fff">Test subtitles</b><span>Preview</span></div>' + tabs + '<div class="grp">' + rows_html + '</div><div class="prim" style="margin-top:10px">Apply to all videos</div></div>' +
                      sample % (60, size, color, extra_css))
     btn = '<div style="width:34px;height:34px;border-radius:50%%;background:var(--s1);display:grid;place-items:center;font-weight:700;font-size:18px">%s</div>'
-    step = lambda label, val, arrows=False: '<div class="row"><div class="t"><b>%s</b></div><div class="v">%s</div><div style="display:flex;gap:8px">%s%s</div></div>' % (label, val, btn % ('‹' if arrows else '−'), btn % ('›' if arrows else '+'))
-    j1 = player(step('Size', '42') + step('Font', 'DejaVu Sans', True) + step('Position', 'Bottom of screen', True) + step('Style', 'Normal', True), 0, 18, '#fff', 'text-shadow:0 0 3px #000,0 0 3px #000')
+    dimmed = lambda g, d: g if not d else '<span style="color:rgba(235,235,245,.3)">%s</span>' % g
+    step = lambda label, val, arrows=False, dec_dim=False, inc_dim=False: '<div class="row"><div class="t"><b>%s</b></div><div class="v">%s</div><div style="display:flex;gap:8px">%s%s</div></div>' % (label, val, btn % dimmed('‹' if arrows else '−', dec_dim), btn % dimmed('›' if arrows else '+', inc_dim))
+    j1 = player(step('Size', '42') + step('Font', 'Default', True, True) + step('Position', 'Screen bottom', True) + step('Style', 'Normal', True, True), 0, 18, '#fff', 'text-shadow:0 0 3px #000,0 0 3px #000')
     j2 = player(step('Colour', 'Yellow', True) + step('Opacity', '100 %') + step('Border size', '25 %') + step('Border colour', 'Black', True), 1, 18, '#ffd60a', 'text-shadow:0 0 3px #000,0 0 3px #000')
-    j3 = player(step('Background', 'Box', True) + step('Colour', 'Black', True) + step('Opacity', '70 %') + step('Blur', '0 %'), 2, 18, '#fff', 'background:rgba(0,0,0,.7);padding:3px 8px;border-radius:4px')
+    j3 = player(step('Background', 'Box', True) + step('Colour', 'Black', True) + step('Opacity', '70 %') + step('Blur', '0 %', False, True), 2, 18, '#fff', 'background:rgba(0,0,0,.7);padding:3px 8px;border-radius:4px')
     out.append(board('J · TEST SUBTITLES', 'A button opens a black player with sample subtitles: three tabs on a panel at the top',
                      'Owner: "a button that opens a black video player that has text as subtitles and we could test different styles ... then apply to all", and "position can be with size, font too; colour and border together". '
                      '<b>Test subtitles</b> (a row of Player) plays a black sample with a sample subtitle, drawn by Kodi itself. The panel is at the <b>top</b> (Kodi draws subtitles at the bottom of the screen, where a bottom panel would hide them) '
                      'and has three tabs: <b>Text</b> (size, font, position, style), <b>Colour</b> (colour, opacity, border size and colour) and <b>Background</b> (type, colour, opacity, blur). Numbers (size, opacity, border size, blur) step with − and +; choices (font, position, style, colour, background) switch with ‹ and ›; the sample changes at once. '
-                     '<b>Preview</b> slides the panel away to see the whole screen (a Top of screen position needs it) and becomes <b>Controls</b>. <b>Apply to all videos</b> keeps the values (Kodi has one subtitle style for every video); Cancel puts everything back.',
+                     '<b>Preview</b> slides the panel away to see the whole screen (a Top of screen position needs it) and becomes <b>Controls</b>. <b>Apply to all videos</b> keeps the values (Kodi has one subtitle style for every video); Cancel puts everything back. <b>Updated 2026-11-29:</b> every − + ‹ › button is the same dark grey circle with its symbol exactly in the middle (an end of the range only dims the symbol), and choice values are short ("Screen bottom", "Default") so nothing ends in dots.',
                      [slot(j1, '<b>J1.</b> Text.'), slot(j2, '<b>J2.</b> Colour (and border).'), slot(j3, '<b>J3.</b> Background.')]))
     # ---- K: every other page
     regional = page('Interface', 'Regional', sh('Language') + grp(row('Language', 'English', True), row('Region', 'USA (12h)', True), row('Character set', 'Default', True)) + sh('Format') + grp(row('Timezone country', 'United States', True), row('Timezone', 'America/New_York', True), row('Short date', 'MM/DD/YYYY', True), row('Time format', '12 hour', True)) + foot('How dates, times and numbers are written.'))
