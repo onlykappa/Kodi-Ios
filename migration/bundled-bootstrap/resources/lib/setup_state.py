@@ -79,6 +79,19 @@ def alldebrid_refused(xbmcvfs):
         return ''
 
 
+def verify_alldebrid(request=None):
+    """Ask AllDebrid once whether it still accepts the saved key (debrid_account.verify); what it says reaches the setup card and Accounts through the shared source-health file."""
+    try:
+        import debrid_account
+        import debrid_token
+        token = debrid_token.get()
+        if not token:
+            return None
+        return debrid_account.verify(token, debrid_account.shared_health(), **({'request': request} if request else {}))
+    except Exception:
+        return None
+
+
 def drive_accounts(xbmcaddon, xbmcvfs):
     try:
         import pinned_addons
@@ -110,7 +123,11 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
     shown = {}
     import setup_banner
     banner_done = False
+    verify_at = clock() + 15   # AllDebrid is asked once soon after start, then every half hour
     while True:
+        if clock() >= verify_at:
+            verify_at = clock() + 1800
+            verify_alldebrid()
         try:
             states = gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, lambda: drive_accounts(xbmcaddon, xbmcvfs), own_signed)
             props = tracker.update(states, clock(), snoozed(home.getProperty(SNOOZED)))

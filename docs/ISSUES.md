@@ -7347,3 +7347,11 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Not changed: how notices are created, folded or marked read, the Running now cards, rings, speeds and the top bar.
 - Checks: `test_notification_taps.py` (new), `test_notice_log.py`, `test_notices.py` (the 44 pt rule now treats a row's parts as one target), desktop Kodi rig screenshots of the list and the update, Man Of Steel, Drive sign-in, movie and Elementum sheets (rig, not the phone). Needs the owner's phone: tap alignment, scrolling a long sheet, real posters.
 - Not done: the Drive sign-in sheet's "Waiting for it" list and the app update's "What is new" need real data on the phone (tests cover them); add-on updates show a count only (the updater gives no names).
+
+## ISSUE-533: AllDebrid refusal was invisible until a copy failed, and Accounts never showed it (owner build 830 screenshots, 2026-11-29) - host-tested; not run on the phone
+
+- **Symptom:** Settings and Accounts were all green although the day before a copy had waited because AllDebrid blocked the saved key.
+- **Root cause:** (1) build 830 predates the ISSUE-531 fix; (2) that fix only noted a refusal after a real call failed, and only drew it on the Settings card and Home banner, not on Accounts.
+- **Fix:** the app asks AllDebrid one small question (`/user`, `debrid_account.verify`) 15 s after start and every 30 minutes, which feeds the same record; Accounts now shows AllDebrid yellow "Sign in required" (tap: a fresh code) when the key is refused. If AllDebrid still accepts the key, green is correct.
+- **Regression protection:** `scripts/test_setup_items.py` (VerifyKey, AccountsPage).
+- **Not verified:** on the phone; whether the owner's key is actually refused today is unknown.

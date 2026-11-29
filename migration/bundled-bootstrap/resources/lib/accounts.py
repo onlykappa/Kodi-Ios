@@ -48,7 +48,7 @@ def refused(mark,drive_accounts):
  if mark=='1':return bool(drive_accounts)
  return any(token_mark(((a.get('access_tokens') or {}).get('refresh_token'))) == mark for a in drive_accounts)
 
-def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed_out=False):
+def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed_out=False,own_refused=False):
  """{'signed','text','button','action'} for one service. get_setting(id) reads the add-on's setting ('' if unset);
  drive_accounts: Google Drive's saved accounts (dicts with a 'name')."""
  prefix=service.get('prefix','')
@@ -56,6 +56,8 @@ def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed
   return {'signed':False,'text':'Not installed','button':'Install','action':'InstallAddon(%s)'%service['addon']}
  if service.get('own'):   # the app's own sign-in (debrid_token): not an add-on setting
   signed=bool(own and own(service['own']))
+  if signed and own_refused:   # AllDebrid refused the saved key (blocked network, bad key): signed in on paper only, like Drive when Google refuses (ISSUE-531)
+   return {'signed':False,'attention':True,'text':'Sign in required','button':'','action':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
   if signed:return {'signed':True,'text':'Signed in','button':'','action':service['manage']}
   return {'signed':False,'text':'Not signed in','button':'Sign In','action':service['sign_in']}
  if service.get('drive'):
