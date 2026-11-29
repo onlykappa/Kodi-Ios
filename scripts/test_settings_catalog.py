@@ -105,6 +105,20 @@ class Synthesized(unittest.TestCase):
         self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
 
 
+class Stepper(unittest.TestCase):
+    def test_the_number_stepper_window_is_registered_and_valid(self):
+        import settings_category_page as page
+        import xml.etree.ElementTree as ET
+        files = page.files(portrait)
+        name = [k for k in files if k.endswith('IOSNumberStepper.xml')]
+        self.assertEqual(len(name), 1)
+        root = ET.fromstring(files[name[0]].decode().split('\n', 2)[2])
+        ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+        self.assertEqual(ids, {str(i) for i in (page.S_CANCEL, page.S_DONE, page.S_MINUS, page.S_PLUS)})
+        text = files[name[0]].decode()
+        self.assertIn('\u2212', text)       # a minus and a plus, as approved
+
+
 class Wiring(unittest.TestCase):
     def test_section_rows_open_our_page_and_it_is_registered(self):
         self.assertIn('settings_category', (BOOT / 'section_page.py').read_text())

@@ -16,6 +16,7 @@ SHORT = {
     'Ignore different video versions on scan': 'Ignore other video versions',
     'Update library on startup': 'Update library at startup',
     'Hide progress of library updates': 'Hide library update progress',
+    'Adjust display refresh rate': 'Display refresh rate',
 }
 
 

@@ -60,4 +60,30 @@ def page(p):
 
 
 def files(p):
-    return {p.FOLDER + '/' + WINDOW: page(p).encode()}
+    return {p.FOLDER + '/' + WINDOW: page(p).encode(), p.FOLDER + '/' + STEPPER: stepper_window(p).encode()}
+
+
+# The number stepper: a bottom sheet for a number setting (replaces Kodi's numeric keyboard). Heading, the value large with its range under it, a minus and a plus, Cancel and Done.
+STEPPER = 'IOSNumberStepper.xml'
+S_CANCEL, S_DONE, S_MINUS, S_PLUS = 9901, 9902, 9903, 9904
+S_H = 700
+
+
+def stepper_window(p):
+    W, M, S = p.WIDTH, p.MEDIA, p.SIDE
+    P = lambda k: '$INFO[Window().Property(%s)]' % k
+    top = p.HEIGHT - S_H - 120
+    btn = lambda i, x, glyph, left, right: (
+        p.image(x, top + 300, 200, 200, M + 'pill_96.png', p.SURFACE, '', border=48) +
+        p.label(x, top + 300, 200, 200, glyph, 'p_large', p.WHITE, 'center', '<scroll>false</scroll>') +
+        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>200</width><height>200</height><label></label><texturefocus /><texturenofocus /><onleft>%d</onleft><onright>%d</onright><ondown>%d</ondown></control>' % (i, x, top + 300, left, right, S_DONE))
+    sheet = (p.image(0, 0, W, p.HEIGHT, M + 'white.png', '99000000') +
+             p.image(S, top, W - 2 * S, S_H, M + 'row_only.png', p.SURFACE2, '', border=43) +
+             p.label(S + 43, top + 24, W - 2 * S - 86, 120, P('heading'), 'p_h3', p.WHITE, 'center', '<scroll>false</scroll>') +
+             p.label(S + 43, top + 130, W - 2 * S - 86, 170, P('value'), 'p_large', p.WHITE, 'center', '<scroll>false</scroll>') +
+             p.label(S + 43, top + 500, W - 2 * S - 86, 60, P('range'), 'p_foot', p.GREY, 'center', '<scroll>false</scroll>') +
+             btn(S_MINUS, W // 2 - 300, '−', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 100, '+', S_MINUS, S_PLUS) +
+             '<control type="button" id="%d"><left>%d</left><top>%d</top><width>400</width><height>118</height><label>Cancel</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><onright>%d</onright></control>' % (S_CANCEL, S + 60, top + S_H - 150, p.ACCENT, p.ACCENT, S_MINUS, S_DONE) +
+             '<control type="button" id="%d"><left>%d</left><top>%d</top><width>400</width><height>118</height><label>Done</label><font>p_h3</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><onleft>%d</onleft></control>' % (S_DONE, W - S - 60 - 400, top + S_H - 150, p.ACCENT, p.ACCENT, S_PLUS, S_CANCEL))
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s number stepper -->\n<window><defaultcontrol always="true">%d</defaultcontrol>'
+            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_DONE, sheet)
