@@ -91,6 +91,7 @@ def message_properties(items,filter_key,now=None,posters=None):
   props.update({'msg.%d.fix'%n:'Fix' if fixable else 'Review' if i and i.get('action')==IMPORT_REPORT and 'need a look' in str(i.get('text') or '') else ''})
   props.update({'msg.%d.title'%n:help_['title'] if i else '','msg.%d.text'%n:(help_['line'] or i.get('text','')) if i else '','msg.%d.ago'%n:notices.ago(i['time'],now) if i else '',
                 'msg.%d.icon'%n:glyph,'msg.%d.tint'%n:('2E'+tint[2:]) if tint else '','msg.%d.glyph'%n:('FF'+tint[2:]) if tint else '',
+                'msg.%d.tone'%n:{'0A84FF':'blue','30D158':'green','FF453A':'red','FF9F0A':'orange','8E8E93':'grey','FFD60A':'yellow','BF5AF2':'purple'}.get(tint[2:] if tint else '',''),
                 'msg.%d.pos'%n:pos,'msg.%d.unread'%n:'true' if i and not i.get('was_read') else '',
                 'msg.%d.poster'%n:(posters(notice_help.poster_name(i)) or '') if (i and posters and notice_help.poster_name(i)) else ''})
   # C1: the row's height parts (title lines, text lines), the folded-repeat chip and the Today / Earlier headings.

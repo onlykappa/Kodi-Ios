@@ -357,7 +357,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     health = sh.open_health()
                     import sports_merge
                     history = lambda s:health.score(s.get('addon') or '',sports_merge.quality_rank(s.get('quality')))
-                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log),sp.fetch,clock,log,history=history,**({'target':1} if only is not None else {}))
+                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log,play=only is not None),sp.fetch,clock,log,history=history,**({'target':1} if only is not None else {}))
                     def on_update(snap):
                         self.check_snap,self.check_results = snap,store.get(game_id)
                         if not self.stop.is_set():self.draw()
@@ -393,11 +393,14 @@ def run(game, provider=None, clock=time.time, search=False):
             import sports_source_check as sc
             self.sheet_source = source
             when,rows = source_rows.sheet_rows(self.check_results.get(sc.source_key(source)),clock())
+            if when == 'Checked when you play it':   # a Crew or Loop source: what happened when it was played before
+                past = source_rows.sheet_history((self.health() or {}).get(source.get('addon') or ''),clock())
+                if past:when,rows = past
             if getattr(self,'sheet_again',False):when = 'Checking\u2026'
             self.setProperty('sheet.title',str(source.get('addon') or 'Source'))
             self.setProperty('sheet.when',when)
             import sports_source_probe as probe_mod
-            self.setProperty('sheet.again','true' if probe_mod.checkable(source) else '')   # a Crew or Loop source is never test-played, so there is nothing to check again
+            self.setProperty('sheet.note','' if probe_mod.checkable(source) else 'Check again opens this stream in the player for a few seconds, then stops it.')
             for n,(tone,label,value) in enumerate(rows):
                 self.setProperty('sheet.%d.tone' % n,tone);self.setProperty('sheet.%d.label' % n,label);self.setProperty('sheet.%d.value' % n,value)
             self.setProperty('sheet.on','true')

@@ -129,6 +129,28 @@ def sheet_rows(result, now=None):
     return when, [found, playlist, arrives, rate]
 
 
+def sheet_history(item, now=None):
+    """The sheet of a source that is only judged when played (Crew, Loop): what this phone saw when it was played. None when it never was.
+    ('From past plays', [(tone, label, value)] x4): how often it worked, the last play, the picture and the bitrate."""
+    item = item or {}
+    worked, failed = int(item.get('ok') or 0), int(item.get('fail') or 0)
+    if not worked + failed:
+        return None
+    now = time.time() if now is None else now
+    share = worked / (worked + failed)
+    tone = 'ok' if share >= .75 else 'warn' if share >= .4 else 'bad'
+    last_ok, last_fail = float(item.get('ok_at') or 0), float(item.get('fail_at') or 0)
+    if last_fail > last_ok:
+        why = str(item.get('why') or '').strip()
+        last = ('bad', 'Last play', ('failed \u00b7 ' + why) if why else 'failed')
+    else:
+        last = ('ok', 'Last play', 'worked \u00b7 ' + ago_text(now - last_ok) if last_ok else 'worked')
+    picture = ' \u00b7 '.join(x for x in ('%dp' % int(item['height']) if item.get('height') else '', '%d fps' % int(item['fps']) if item.get('fps') else '') if x)
+    return 'From past plays', [(tone, 'Worked', '%d of %d plays' % (worked, worked + failed)), last,
+                               ('ok' if picture else 'none', 'Picture', picture or '\u2013'),
+                               ('ok' if item.get('kbps') else 'none', 'Bitrate seen', '%.1f Mbps' % (float(item['kbps']) / 1000) if item.get('kbps') else '\u2013')]
+
+
 def check_chips(result, fallback):
     """The chips from what the checker measured (picture size, frame rate, bitrate), else the ones already known."""
     out = []

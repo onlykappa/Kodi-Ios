@@ -171,8 +171,6 @@ class Run(unittest.TestCase):
         self.assertLessEqual(len(json.load(open(self.path))), sc.KEEP_GAMES)
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class FakeWindow:
@@ -210,7 +208,7 @@ class Resolve(unittest.TestCase):
 
         class Gui:
             Window = staticmethod(lambda ident: window)
-        resolver = sp.Resolver(Xbmc, Gui, router=router)
+        resolver = sp.Resolver(Xbmc, Gui, router=router, play=True)
         source = {'id': 'x', 'addon': 'Loop TV', 'play': json.dumps({'e': 'TheLoopRoute', 'l': {'address': self.ROUTE}})}
         return resolver, source, world, window, sp
 
@@ -258,3 +256,15 @@ class Resolve(unittest.TestCase):
             resolver(source)
         self.assertEqual(calls, [])
         self.assertEqual(world['stopped'], 0)
+
+    def test_without_play_a_crew_or_loop_source_is_never_opened(self):
+        def router(queue, log, **kw):
+            raise AssertionError('the page check must not play a source')
+        resolver, source, world, window, sp = self.make(router)
+        quiet = sp.Resolver(resolver.xbmc, resolver.xbmcgui, router=router)
+        self.assertIsNone(quiet(source))
+        self.assertFalse(sp.checkable(source))
+
+
+if __name__ == '__main__':
+    unittest.main()

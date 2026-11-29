@@ -114,5 +114,14 @@ class Sheet(unittest.TestCase):
         self.assertEqual({t for t, _, _ in items}, {'none'})
 
 
+    def test_a_played_source_shows_its_history_and_an_unplayed_one_nothing(self):
+        when, items = rows.sheet_history({'ok': 1, 'fail': 6, 'fail_at': 200, 'ok_at': 100, 'why': 'stopped before it began', 'height': 720}, 300)
+        self.assertEqual(when, 'From past plays')
+        self.assertEqual(items[0], ('bad', 'Worked', '1 of 7 plays'))
+        self.assertEqual(items[1][0], 'bad')
+        self.assertEqual(items[2][2], '720p')
+        self.assertIsNone(rows.sheet_history({}, 300))
+
+
 if __name__ == '__main__':
     unittest.main()

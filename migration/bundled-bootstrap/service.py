@@ -516,6 +516,13 @@ def run():
    except Exception:pass
    if monitor.waitForAbort(30):return
  threading.Thread(target=notify_status_loop,daemon=True).start()
+ # The Loop's JetExtractors progress boxes are hidden (jet_dialog_hider.py); any other progress box is left alone.
+ def jet_dialog_loop():
+   import jet_dialog_hider
+   hider=jet_dialog_hider.Hider(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
+                                lambda:xbmc.executebuiltin('Dialog.Close(progressdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   jet_dialog_hider.watch(hider,monitor.waitForAbort)
+ threading.Thread(target=jet_dialog_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice

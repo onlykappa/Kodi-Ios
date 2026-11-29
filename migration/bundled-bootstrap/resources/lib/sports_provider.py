@@ -219,7 +219,9 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
     stop.set()
     with lock:
         every = list(records)
-    return _match(game, sports_merge.merge(every, ()))
+    matched = _match(game, sports_merge.merge(every, ()))
+    _log('loop: %d provider(s) asked, %d stream(s) found, %d matched this game' % (len(workers), len(every), len(matched or [])))
+    return matched
 
 
 def sm_unavailable():
