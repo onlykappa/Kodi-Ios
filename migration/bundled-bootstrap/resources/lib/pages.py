@@ -1094,6 +1094,10 @@ def season_menu_sheet(p):
   '<control type="list" id="%d"><left>%d</left><top>170</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%d</onup><scrolltime tween="cubic" easing="out">300</scrolltime>'
   '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>')%(MENU_LIST,S,w,list_h,MENU_DONE,rh,row(False),rh,row(True))
+ # Owner (build 812): "some people may not scroll down and miss seasons": while more rows are below, the list's bottom edge fades into the sheet and a small chevron says there is more.
+ more='<visible>Container(%d).HasNext</visible>'%MENU_LIST
+ anim='<animation effect="rotate" end="180" center="auto" time="0" condition="true">Conditional</animation>'
+ lst+=(p.image(S,170+list_h-120,w,120,M+'fade_down.png',p.SURFACE2,more+anim,border=0)+p.icon(S+(w-44)//2,170+list_h-62,44,'chevron-down.png',p.GREY,more))
  scrim=('<control type="button" id="9099"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(W,p.HEIGHT-h)
  return _sheet(p,SEASON_MENU,'Season selector menu (option A)',MENU_LIST,h,head+done+lst).replace('<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),scrim+'<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),1)
 

@@ -462,6 +462,18 @@ def run(game, provider=None, clock=time.time, search=False):
                     with self.lock:self.fetching=False
             threading.Thread(target=fetch,daemon=True).start()
 
+        def onFocus(self,ident):
+            """A tap on a tab focuses it first; on the phone the click that should follow did not arrive (log 97b3e358: control 9022 "not handled", the page only scrolled), so the tab also
+            changes when it gets focus."""
+            if ident in feed_page.TAB_IDS.values():
+                tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
+                if tab != self.tab:
+                    log('sports: tab %s (focus)' % tab)
+                    with self.lock:
+                        self.tab = tab
+                        self.setProperty('tab',tab)
+                        self.draw()
+
         def onClick(self,ident):
             if ident==page.BACK:self.finish()
             elif ident==page.RETRY and self.search_failed:
@@ -483,6 +495,8 @@ def run(game, provider=None, clock=time.time, search=False):
             elif ident in feed_page.TAB_IDS.values():
                 with self.lock:
                     self.tab = next(k for k,v in feed_page.TAB_IDS.items() if v == ident)
+                    self.setProperty('tab',self.tab)
+                    log('sports: tab %s (click)' % self.tab)
                     self.draw()
             elif ident==page.AUTO:
                 with self.lock: sources=list(self.sources)

@@ -95,6 +95,7 @@ def slot(p, n):
             b += u.text(p, L, 0, 360, h, prop('t1'), 'p_cap', p.GREY)
             if f == 'head':
                 b += figures(h, 'p_cap', p.GREY)
+                b += u.text(p, R - 360, 0, 360, h, prop('r'), 'p_cap', p.GREY, 'right')   # a legend's second team (the figures are narrow columns)
             else:
                 for cx, c in ((330, 'c5'), (610, 'c6'), (860, 'c7')):
                     b += u.text(p, cx - 110, 0, 220, h, prop(c), 'p_cap', p.GREY, 'center')

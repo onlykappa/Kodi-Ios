@@ -109,9 +109,12 @@ def stats_card(d, title, rows):
         return None
     out = [slot('title', t1=title)]
     ca, cb = tint(d['away']['color']), tint(d['home']['color'])
+    # Owner (build 812): "the numbers do not line up ... why is there a % next to it": a legend says which colour is which team, and a percentage row shows its % on the figure.
+    out.append(slot('head', t1='[COLOR %s]\u25cf[/COLOR] %s' % (ca, d['away']['abbr']), r='%s [COLOR %s]\u25cf[/COLOR]' % (d['home']['abbr'], cb)))
     for r in rows:
         total = (r['a'] or 0) + (r['b'] or 0)
-        out.append(slot('stat', t1=r['label'], c1=r['a_text'], c2=r['b_text'], pct=str(int(round(100.0 * (r['a'] or 0) / total))) if total else '50', ca=ca, cb=cb))
+        pct = r['label'].rstrip().endswith('%')
+        out.append(slot('stat', t1=r['label'], c1=r['a_text'] + ('%' if pct and not r['a_text'].endswith('%') else ''), c2=r['b_text'] + ('%' if pct and not r['b_text'].endswith('%') else ''), pct=str(int(round(100.0 * (r['a'] or 0) / total))) if total else '50', ca=ca, cb=cb))
     return card(out)
 
 

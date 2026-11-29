@@ -73,6 +73,7 @@ class Skin(unittest.TestCase):
         lst = root.find(".//control[@id='%d']" % pages.MENU_LIST); self.assertEqual(lst.get('type'), 'list')
         self.assertEqual(int(lst.findtext('height')), pages.MENU_ROWS * 124)   # seven whole rows: no row is cut at the bottom while it rests
         self.assertIn("ListItem.Property(on)", xml); self.assertIn('check.png', xml)
+        self.assertIn('Container(%d).HasNext' % pages.MENU_LIST, xml)   # a fade and a chevron while more rows are below
         self.assertIsNotNone(root.find(".//control[@id='%d']" % pages.MENU_DONE)); self.assertIsNotNone(root.find(".//control[@id='9099']"))
         self.assertIn(pages.SEASON_MENU, pages.HANDMADE)
 
