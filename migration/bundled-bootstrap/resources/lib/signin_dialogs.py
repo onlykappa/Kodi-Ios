@@ -1,0 +1,87 @@
+"""The sign-in pages for Google Drive and Trakt, drawn in the app's style (owner-approved docs/design/sign-in-pages-mockups.html, 2026-11-29).
+
+Both add-ons draw their own plain dialog (Drive: a teal box with a QR code; Trakt: a code on a grey card). The same sheet replaces them:
+a tile, "Sign in to <name>", what is happening, YOUR CODE in big letters with the time left, Open link (the main button: no typing,
+no scanning), Remind me later, Cancel, and one line under them. The add-on's own code feeds it through window properties
+(KodiIOS.code, KodiIOS.expires, KodiIOS.link). The XML goes in the add-on's `portrait` skin folder, which Kodi picks on this phone's
+1080 x 2090 screen; the add-on's landscape file stays for any other screen.
+"""
+TINT_DRIVE = 'FF1A9E5C'
+TINT_TRAKT = 'FFED1C24'
+
+DRIVE = {'file': 'IOSSignInDrive.xml', 'icon': 'cloud.png', 'tint': TINT_DRIVE, 'title': 'Sign in to Google Drive',
+         'sub': 'Google asked for a new sign-in. It takes about a minute.',
+         'foot': 'Open link opens Safari with the code already filled in. Come back to Kodi afterwards.',
+         'open': 1004, 'later': 1005, 'cancel': 1003, 'hidden': ('label', 1000), 'extra': (('image', 1001), ('textbox', 1002))}
+TRAKT = {'file': 'IOSSignInTrakt.xml', 'icon': 'circle-check.png', 'tint': TINT_TRAKT, 'title': 'Sign in to Trakt',
+         'sub': 'Trakt needs you to link this phone.',
+         'foot': 'Open link opens trakt.tv/activate. Enter the code there if it asks.',
+         'open': 207, 'later': 201, 'cancel': 206, 'hidden': ('label', 203), 'extra': (('label', 205),), 'code_control': 204,
+         'expires': 'The code works for 10 minutes.', 'open_action': 'RunScript(service.kodi.ios.bootstrap,open_url,url=https://trakt.tv/activate)',
+         'cancel_action': 'Action(PreviousMenu)'}
+
+SHEET_H = 1300
+SIDE = 54
+
+
+def window(p, spec):
+    """The dialog XML (p: the portrait module). Controls the add-on's code still sets (labels, QR image, text box) are kept, invisible."""
+    W = p.WIDTH - 2 * SIDE
+    top = p.HEIGHT - SHEET_H
+    P = lambda k: '$INFO[Window().Property(KodiIOS.%s)]' % k
+    has = lambda k: '!String.IsEmpty(Window().Property(KodiIOS.%s))' % k
+    body = p.image(0, 0, p.WIDTH, p.HEIGHT, p.MEDIA + 'white.png', '99000000')   # tapping outside does nothing: Cancel is the way out
+    sheet = p.surface(0, top, p.WIDTH, SHEET_H + 120, 'group.png', p.SURFACE, 64)
+    sheet += p.surface((p.WIDTH - 72) // 2, top + 20, 72, 10, 'pill_56.png', 'FF5A5A5F', 5)
+    sheet += p.surface((p.WIDTH - 140) // 2, top + 64, 140, 140, 'tile100.png', spec['tint'], 40)
+    sheet += p.icon((p.WIDTH - 84) // 2, top + 92, 84, spec['icon'], p.WHITE)
+    sheet += p.label(SIDE, top + 224, W, 90, '[B]%s[/B]' % spec['title'], 'p_h3', p.WHITE, 'center')
+    sheet += p.label(SIDE + 40, top + 316, W - 80, 110, spec['sub'], 'p_foot', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+    sheet += p.surface(SIDE, top + 450, W, 270, 'group.png', p.SURFACE2, 50)
+    sheet += p.label(SIDE, top + 472, W, 50, '[B]YOUR CODE[/B]', 'p_cap', p.GREY, 'center')
+    if spec.get('code_control'):   # Trakt's own dialog sets this label (the code) itself
+        sheet += ('<control type="label" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>120</height><font>p_title</font><textcolor>%s</textcolor>'
+                  '<align>center</align><aligny>center</aligny><scroll>false</scroll></control>' % (spec['code_control'], SIDE, top + 520, W, p.WHITE))
+        sheet += p.label(SIDE, top + 650, W, 50, spec['expires'], 'p_foot', p.GREY, 'center')
+    else:
+        sheet += p.label(SIDE, top + 520, W, 120, '[B]%s[/B]' % P('code'), 'p_title', p.WHITE, 'center', '<scroll>false</scroll>')
+        sheet += p.label(SIDE, top + 650, W, 50, P('expires'), 'p_foot', p.GREY, 'center', '<visible>%s</visible>' % has('expires'))
+    click = lambda ident: ('<onclick>%s</onclick>' % spec['open_action'] if ident == spec['open'] and spec.get('open_action') else
+                           '<onclick>%s</onclick>' % spec['cancel_action'] if ident == spec['cancel'] and spec.get('cancel_action') else '')
+    pill = lambda ident, y, fill, text, onup, ondown: (
+        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>128</height>'
+        '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+        '<texturefocus border="64" colordiffuse="%s">%spill_128.png</texturefocus><texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus>'
+        '%s%s%s</control>' % (ident, SIDE, y, W, text, 'FF000000' if fill == p.WHITE else p.WHITE, 'FF000000' if fill == p.WHITE else p.WHITE,
+                            fill, p.MEDIA, fill, p.MEDIA, '<onup>%d</onup>' % onup, '<ondown>%d</ondown>' % ondown, click(ident)))
+    sheet += pill(spec['open'], top + 750, p.WHITE, 'Open link', spec['cancel'], spec['later'])
+    sheet += pill(spec['later'], top + 894, p.SURFACE2, 'Remind me later', spec['open'], spec['cancel'])
+    cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>100</height><label>%s</label><font>p_body</font>'
+              '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
+              '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (spec['cancel'], SIDE, top + 1036, W, 'Cancel', p.GREY, p.WHITE, spec['later'], spec['open'], click(spec['cancel'])))
+    sheet += cancel
+    sheet += p.label(SIDE + 30, top + 1146, W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+    kept = ''
+    for kind, ident in (spec['hidden'],) + tuple(spec['extra']):
+        kept += '<control type="%s" id="%d"><left>0</left><top>0</top><width>10</width><height>10</height><visible>false</visible>%s</control>' % (
+            kind, ident, '<font>p_cap</font>' if kind != 'image' else '')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+            '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
+            '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'
+            '<animation effect="fade" start="100" end="0" time="140">WindowClose</animation>'
+            '<controls>%s</controls></window>\n') % (p.MARKER, spec['open'], body + sheet + kept)
+
+
+def spaced(code):
+    """'12717F' -> '1 2 7 1 7 F': the code in big, easy-to-read letters."""
+    return ' '.join(str(code or ''))
+
+
+def minutes(seconds):
+    seconds = max(0, int(seconds))
+    return 'Expires in %d:%02d' % divmod(seconds, 60)
+
+
+def files(p):
+    """{skin file: bytes}: Kodi finds these in the skin when the window is opened with this add-on's path (the add-ons' own dialogs are pointed at them by a patch)."""
+    return {p.FOLDER + '/' + spec['file']: window(p, spec).encode() for spec in (DRIVE, TRAKT)}

@@ -48,6 +48,8 @@ _spec=_iu.spec_from_file_location('sports_edit_page',os.path.join(os.path.dirnam
 sports_edit_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_edit_page)
 _spec=_iu.spec_from_file_location('sports_remind_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_remind_page.py'))
 sports_remind_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_remind_page)
+_spec=_iu.spec_from_file_location('signin_dialogs',os.path.join(os.path.dirname(os.path.abspath(__file__)),'signin_dialogs.py'))
+signin_dialogs=_iu.module_from_spec(_spec);_spec.loader.exec_module(signin_dialogs)
 _spec=_iu.spec_from_file_location('copy_problems_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'copy_problems_page.py'))
 copy_problems_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(copy_problems_page)
 _spec=_iu.spec_from_file_location('favourites_report_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'favourites_report_page.py'))
@@ -557,6 +559,23 @@ def refresh_button(x,y,tab,extra=''):
   '<control type="button" id="9208"><left>-5</left><top>-5</top><width>118</width><height>118</height><texturefocus /><texturenofocus />'
   '<onclick condition="!%s">%s</onclick>%s<animation effect="fade" start="100" end="65" time="0" condition="Control.HasFocus(9208)">Conditional</animation></control></control>'%(busy,refresh_rows_action(tab),extra))
 
+def setup_banner(tab):
+ """Home only: the banner for a service that needs the person (setup_banner.py, owner mockup 2026-11-29). Sign in goes to its page; Not now hides it for a day."""
+ if tab!='home':return ''
+ w=WIDTH-2*SIDE;h=330;P='$INFO[Window(Home).Property(KodiIOS.SetupBanner.%s)]'
+ btn=lambda id,x,bw,fill,fg,text,act:('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>96</height><label>[B]%s[/B]</label><font>p_foot_b</font>'
+  '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+  '<texturefocus border="48" colordiffuse="%s">%spill_96.png</texturefocus><texturenofocus border="48" colordiffuse="%s">%spill_96.png</texturenofocus>'
+  '<onclick>%s</onclick></control>')%(id,x,h-130,bw,text,fg,fg,fill,MEDIA,fill,MEDIA,act)
+ return ('<control type="group"><left>%d</left><top>190</top><width>%d</width><height>%d</height><visible>!String.IsEmpty(Window(Home).Property(KodiIOS.SetupBanner.title))</visible>'%(SIDE,w,h)+
+  '<animation effect="slide" start="0,-40" end="0,0" time="260" tween="cubic" easing="out">Visible</animation><animation effect="fade" start="0" end="100" time="200">Visible</animation>'+
+  surface(0,0,w,h,'group.png','FF2C2C2E',RADIUS_BANNER)+surface(36,36,90,90,'tile100.png','FF4A3F10',26)+label(36,36,90,90,'[B]![/B]','p_h3','FFFFD60A','center')+
+  label(150,22,w-190,64,P%'title','p_body',WHITE,'left','<scroll>false</scroll>')+
+  label(150,92,w-190,90,P%'sub','p_foot',GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+
+  btn(9261,36,(w-72-24)*5//9,WHITE,'FF000000','Sign in','RunScript(service.kodi.ios.bootstrap,setup_banner_action,open)')+
+  btn(9262,36+(w-72-24)*5//9+24,(w-72-24)*4//9,'FF3A3A3C',WHITE,'Not now','RunScript(service.kodi.ios.bootstrap,setup_banner_action,dismiss)')+'</control>')
+RADIUS_BANNER=50
+
 def refreshed_toast(tab,title):
  """'New picks on Home': under the header for a moment after a refresh."""
  done='String.IsEqual(%s,done.%s)'%(REFRESHING,tab);w=560;h=96
@@ -862,7 +881,7 @@ def hero(spotlight,title,tab='home',variables=None):
      cached_content('Portrait_Cache_Hero_%s'%tab,'$INFO[%s]'%spotlight_path(spotlight),variables,spotlight,tab),
      image(0,0,WIDTH,HERO,MEDIA+'hero_fade.png'),image(0,0,WIDTH,420,MEDIA+'fade_down.png'),
      label(SIDE,40,header_width(tab),120,title,'p_large'),
-     header_buttons(46,tab,'<ondown>4000</ondown>')+refreshed_toast(tab,title),
+     header_buttons(46,tab,'<ondown>4000</ondown>')+refreshed_toast(tab,title)+setup_banner(tab),
      HERO-560,WIDTH-240,info,
      label(SIDE,HERO-560,WIDTH-2*SIDE,250,'$INFO[%s.Label]'%info,'p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(%s.Art(clearlogo))</visible>'%info),
      label(SIDE,HERO-296,WIDTH-2*SIDE,56,meta,'p_foot',GREY,'center'),
@@ -1866,6 +1885,7 @@ def portrait_files(skin,profile):
  files.update(sports_game_facts_page.files(ns))   # the game's facts page (owner mockup page 8)
  files.update(sports_opening_page.files(ns))
  files.update(sports_leagues_page.files(ns))
+ files.update(signin_dialogs.files(ns))   # Drive's and Trakt's sign-in dialogs, redrawn (owner mockup, 2026-11-29)
  files.update(sports_remind_page.files(ns))   # Sports › Remind me, the reminder sheet (owner mockup page 7)
  files.update(sports_edit_page.files(ns))   # Sports › Edit, the league sheet (owner mockups B1-B2)
  files.update(copy_problems_page.files(ns))   # Settings › Library › Download problems (approved mockup)
@@ -1985,7 +2005,7 @@ def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__)):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())

@@ -530,6 +530,15 @@ def run():
    return xbmcvfs.translatePath(xbmcaddon.Addon(crew_notice.ADDON).getAddonInfo('path'))
   crew_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=crew_notice_loop,daemon=True).start()
+ # Trakt's sign-in dialog as the app's sign-in page (trakt_patch.py): script.trakt arrives after install, so check now and every 10 minutes.
+ def trakt_page_loop():
+  import trakt_patch
+  def folder():
+   return xbmcvfs.translatePath(xbmcaddon.Addon('script.trakt').getAddonInfo('path')) if xbmc.getCondVisibility('System.HasAddon(script.trakt)') else ''
+  while True:
+   trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   if monitor.waitForAbort(600):return
+ threading.Thread(target=trakt_page_loop,daemon=True).start()
  # Crew's client lacks the parseDOM name its own downloaded streamers call (build 616 log: "Streamer [generic] failed"): added once at start, for Movies and TV too.
  def crew_alias():
   try:

@@ -84,7 +84,7 @@ def properties(rows):
              'KodiIOS.SetupDot': 'true' if open_items else ''}
     for n in range(1, MAX_ROWS + 1):
         row = rows[n - 1] if n <= len(rows) else {}
-        for field in ('name', 'sub', 'tag', 'kind', 'icon', 'tint', 'action'):
+        for field in ('key', 'name', 'sub', 'tag', 'kind', 'icon', 'tint', 'action'):
             props['KodiIOS.Setup.%d.%s' % (n, field)] = row.get(field, '')
     return props
 

@@ -11,6 +11,11 @@ import native_notify as nn
 import portrait
 import setup_items as si
 import setup_state as ss
+import signin_dialogs as sd
+import trakt_patch as tp
+import setup_banner as sb
+import tempfile, os
+from xml.dom import minidom
 import settings_page
 
 
@@ -110,6 +115,66 @@ class DriveDialog(unittest.TestCase):
         self.assertIn('id=\\"1005\\"', text)
         self.assertIn('<label>Remind me later</label>', text)
         self.assertIn('control_id == 1005', text)
+
+
+class SignInPages(unittest.TestCase):
+    def test_pages_parse_and_keep_the_ids_the_addons_code_uses(self):
+        for spec in (sd.DRIVE, sd.TRAKT):
+            xml = sd.window(portrait, spec)
+            doc = minidom.parseString(xml.encode())
+            ids = {c.getAttribute('id') for c in doc.getElementsByTagName('control') if c.getAttribute('id')}
+            self.assertTrue({str(spec['open']), str(spec['later']), str(spec['cancel']), str(spec['hidden'][1])} <= ids)
+            self.assertIn('Open link', xml)
+            self.assertIn('Remind me later', xml)
+            self.assertIn('Cancel', xml)
+        self.assertIn('id="204"', sd.window(portrait, sd.TRAKT))   # the code label Trakt's own dialog fills
+        self.assertIn('trakt.tv/activate', sd.window(portrait, sd.TRAKT))
+        self.assertEqual(sd.spaced('12717F'), '1 2 7 1 7 F')
+        self.assertEqual(sd.minutes(112), 'Expires in 1:52')
+
+    def test_pages_are_written_with_the_portrait_files(self):
+        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml'})
+
+    def test_drive_dialog_patches_exist(self):
+        text = (ROOT / 'scripts/build_customized_ipa.py').read_text()
+        for needle in ('IOSSignInDrive.xml', "KodiIOS.code", "KodiIOS.expires", 'except Exception:\\n            return QRDialogProgress("pin-dialog.xml"'):
+            self.assertIn(needle, text)
+
+    def test_trakt_patch_only_touches_the_pinned_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, 'resources/lib'))
+            open(os.path.join(folder, 'addon.xml'), 'w').write('<addon id="script.trakt" version="3.9.0">')
+            open(os.path.join(folder, 'resources/lib/traktapi.py'), 'w').write('x\n' + tp.OLD + 'y\n')
+            self.assertEqual(tp.apply(folder), 'patched')
+            self.assertEqual(tp.apply(folder), 'already')
+            self.assertIn('IOSSignInTrakt.xml', open(os.path.join(folder, 'resources/lib/traktapi.py')).read())
+            open(os.path.join(folder, 'addon.xml'), 'w').write('<addon id="script.trakt" version="4.0.0">')
+            self.assertIn('not the pinned', tp.apply(folder))
+            self.assertEqual(tp.apply(''), 'no Trakt folder')
+
+
+class Banner(unittest.TestCase):
+    ROWS = [{'key': 'alldebrid', 'kind': 'red', 'action': 'A'}, {'key': 'drive', 'kind': 'yellow', 'action': 'D'}, {'key': 'trakt', 'kind': 'grey', 'action': 'T'}]
+
+    def test_yellow_first_then_red_and_never_for_optional(self):
+        self.assertEqual(sb.pick(self.ROWS)['key'], 'drive')
+        self.assertEqual(sb.pick(self.ROWS)['title'], 'Google Drive needs you to sign in')
+        self.assertEqual(sb.pick(self.ROWS[:1])['title'], 'Sign in to AllDebrid')
+        self.assertIsNone(sb.pick(self.ROWS[2:]))
+        self.assertEqual(sb.properties(None)['KodiIOS.SetupBanner.title'], '')
+
+    def test_not_now_hides_it_for_a_day(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(sb.hidden_until(folder), 0.0)
+            sb.dismiss(folder, 1000)
+            self.assertEqual(sb.hidden_until(folder), 1000 + 24 * 3600)
+
+    def test_home_draws_the_banner_only_on_home_with_its_two_buttons(self):
+        xml = portrait.setup_banner('home')
+        self.assertIn('id="9261"', xml)
+        self.assertIn('id="9262"', xml)
+        self.assertEqual(portrait.setup_banner('tv'), '')
+        self.assertEqual(portrait.setup_banner('movies'), '')
 
 
 if __name__ == '__main__':

@@ -93,10 +93,20 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
     home.setProperty('KodiIOS.SetupLoop', 'true')
     tracker = setup_items.Tracker()
     shown = {}
+    import setup_banner
+    banner_done = False
     while True:
         try:
             states = gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, lambda: drive_accounts(xbmcaddon, xbmcvfs), own_signed)
             props = tracker.update(states, clock(), snoozed(home.getProperty(SNOOZED)))
+            if not banner_done and props.get('KodiIOS.SetupV'):   # once per app start: the first look at the card
+                banner_done = True
+                import time as _time
+                profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+                if _time.time() >= setup_banner.hidden_until(profile):
+                    rows = [{'key': props['KodiIOS.Setup.%d.key' % n], 'kind': props['KodiIOS.Setup.%d.kind' % n], 'action': props['KodiIOS.Setup.%d.action' % n]}
+                            for n in range(1, setup_items.MAX_ROWS + 1) if props.get('KodiIOS.Setup.%d.kind' % n)]
+                    props.update(setup_banner.properties(setup_banner.pick(rows)))
             for key, value in props.items():
                 if shown.get(key) != value:
                     home.setProperty(key, value)
