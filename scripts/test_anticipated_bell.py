@@ -503,5 +503,48 @@ class OutNow(unittest.TestCase):
         self.assertEqual(sheet.PLAY % ('9', '3', '2'), 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=tv&tmdb_id=9&season=3&episode=2')
 
 
+class DownloadedShows(unittest.TestCase):
+    """The bell and the Next line on a downloaded show too (owner, 2026-11-29): the folder carries the show's TMDb id, and the bell takes the refresh circle's place."""
+    sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap'))
+
+    def test_the_service_reads_the_folders_show_id_when_the_item_has_none(self):
+        lookup = bell.Lookup('k', fetch=lambda t: {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 2, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}, fetch_season=lambda t, n: {})
+        props = {}
+        class Win:
+            setProperty = lambda s, k, v: props.__setitem__(k, v)
+            clearProperty = lambda s, k: props.pop(k, None)
+        class Mon:
+            n = 0
+            def waitForAbort(self, t):
+                Mon.n += 1; return Mon.n > 2
+        info = {'Container(50).ListItem.Property(tvshow.tmdb_id)': '', 'Container.Content': 'seasons', 'Container.Property(KodiIOS.ShowTmdb)': '77'}
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            orig = bell.Lookup; bell.Lookup = lambda key: lookup
+            try:
+                bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+            finally:
+                bell.Lookup = orig
+        self.assertEqual(props.get(bell.PROP_TMDB), '77')
+
+    def test_the_skin_accepts_either_id_and_the_bell_replaces_the_refresh_circle(self):
+        import portrait as p
+        cond = p.bell_shown()
+        self.assertIn('Container.Property(KodiIOS.ShowTmdb)', cond); self.assertIn('Container(50).ListItem.Property(tvshow.tmdb_id)', cond)
+        self.assertNotIn('Container(50).ListItem.Property(tvshow.tmdb_id)],', p.bell_button())   # the tap reads the service's id, not the item's
+        self.assertIn('KodiIOS.Bell.Tmdb', p.bell_button())
+        self.assertTrue("![%s]'%bell_shown()" in (ROOT / 'migration/bundled-bootstrap/resources/lib/portrait.py').read_text())   # the refresh circle hides while the bell shows
+
+    def test_the_library_plugin_gives_the_folder_the_shows_id(self):
+        text = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_library.py').read_text()
+        self.assertGreaterEqual(text.count('KodiIOS.ShowTmdb'), 2)
+
+    def test_settings_has_a_notifications_row(self):
+        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/settings_page.py').read_text()
+        self.assertIn("R(9175,'Notifications','RunScript(service.kodi.ios.bootstrap,notify_test)'", text)
+        import notify_test
+        self.assertEqual(notify_test.status_text(None), 'Not in this build'); self.assertEqual(notify_test.status_text(1), 'On'); self.assertIn('Off', notify_test.status_text(2))
+
+
 if __name__ == '__main__':
     unittest.main()

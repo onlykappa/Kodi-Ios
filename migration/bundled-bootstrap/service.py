@@ -498,6 +498,17 @@ def run():
    except Exception as error:xbmc.log('Kodi iOS loop: check failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
    if monitor.waitForAbort(900):return
  threading.Thread(target=loop_quiet_loop,daemon=True).start()
+ # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes.
+ def notify_status_loop():
+  import native_notify,notify_test
+  home=xbmcgui.Window(10000);shown=None
+  while True:
+   try:
+    text=notify_test.status_text(native_notify.status())
+    if text!=shown:home.setProperty(notify_test.PROP,text);shown=text
+   except Exception:pass
+   if monitor.waitForAbort(30):return
+ threading.Thread(target=notify_status_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice

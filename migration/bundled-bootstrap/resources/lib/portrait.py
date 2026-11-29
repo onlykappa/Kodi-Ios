@@ -1156,14 +1156,14 @@ BELL_SIZE=112
 def bell_shown():
  """True while the open show is the one the bell service found something for (an upcoming episode, or a season announced with no date)."""
  prop='Window(Home).Property(KodiIOS.Bell.%s)'
- return 'Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop%'Tmdb',prop%'Tmdb')   # ISSUE-333
+ return 'Container.Content(seasons) + !String.IsEmpty(%s) + [String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id)) | String.IsEqual(%s,Container.Property(KodiIOS.ShowTmdb))]'%(prop%'Tmdb',prop%'Tmdb',prop%'Tmdb')   # ISSUE-333; a downloaded show's id is the folder's KodiIOS.ShowTmdb
 def next_line():
  """The line under Download (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29; built 2026-11-29): "Next: Season 3 · Episode 1 · Fri 21 Nov" in blue, or in gold
  "Season 3 announced · Date to be announced" while nothing is dated. A tap opens the bell's sheet. Hidden when there is nothing to come (the bell is hidden then too)."""
  text='$INFO[Window(Home).Property(KodiIOS.Bell.Next)]'
  waiting='!String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))';dated='String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))'
  w=WIDTH-2*SIDE;h=104
- click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)],title=$ESCINFO[ListItem.TVShowTitle])')
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window(Home).Property(KodiIOS.Bell.Tmdb)],title=$ESCINFO[ListItem.TVShowTitle])')
  body=(surface(SIDE,8,w,h,'round_s.png','290A84FF',26,'<visible>%s</visible>'%dated)+surface(SIDE,8,w,h,'round_s.png','1FFFC93C',26,'<visible>%s</visible>'%waiting)+
   label(SIDE+30,8,w-130,h,text,'p_foot_b',ACCENT,'left','<scroll>false</scroll><visible>%s</visible>'%dated)+
   label(SIDE+30,8,w-130,h,text,'p_foot_b',BELL_GOLD,'left','<scroll>false</scroll><visible>%s</visible>'%waiting)+
@@ -1180,7 +1180,7 @@ def bell_button():
  on='!String.IsEmpty(%s)'%prop('On')
  c=54;off=c-BELL_SIZE//2
  layer=lambda name,color,vis:image(off,off,BELL_SIZE,BELL_SIZE,MEDIA+name,color,'<visible>%s</visible>'%vis,'>keep')
- click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)],'
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window(Home).Property(KodiIOS.Bell.Tmdb)],'
         'title=$ESCINFO[ListItem.TVShowTitle])')
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
@@ -1267,7 +1267,7 @@ def video_nav(original):
  plain_title=label(SIDE+136,36,WIDTH-2*SIDE-136,108,'$VAR[Portrait_Page_Title]','p_h2',WHITE,'left','<visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>')
  refresh=nav_button(9010,WIDTH-SIDE-108,36,'arrows-rotate.png',
   'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=library_refresh)','<ondown>53</ondown>',
-  'String.StartsWith(Container.FolderPath,plugin://plugin.video.kodi.ios.watch/) + String.Contains(Container.FolderPath,action=library)')
+  'String.StartsWith(Container.FolderPath,plugin://plugin.video.kodi.ios.watch/) + String.Contains(Container.FolderPath,action=library) + ![%s]'%bell_shown())   # the bell takes this place on a show page that has one (owner, 2026-11-29)
  # One scroll owner for the complete show page. The native portrait handoff keeps this viewport lazy and
  # shares each vertical pan between the header and the episode list, including drags that begin on a card.
  show_page=('<control type="grouplist" id="9900"><left>0</left><top>0</top><width>%d</width><height>%d</height>'

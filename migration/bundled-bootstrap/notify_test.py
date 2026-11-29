@@ -9,6 +9,13 @@ import native_notify as nn
 
 DELAY = 10
 HEADING = 'Test notification'
+PROP = 'KodiIOS.NotifyStatus'   # the value on Settings > Notifications
+SHORT = {nn.NOT_ASKED: 'Not set up', nn.ALLOWED: 'On', nn.REFUSED: 'Off in iPhone Settings', nn.ASKING: 'Asking'}
+
+
+def status_text(state):
+    """What Settings shows beside Notifications."""
+    return 'Not in this build' if state is None else SHORT.get(state, '')
 
 
 def message(state):
@@ -32,6 +39,10 @@ def run(xbmc=None, xbmcgui=None, wait=time.sleep, clock=time.time):
             state = nn.status()
             if state not in (nn.NOT_ASKED, nn.ASKING):
                 break
+    try:
+        xbmcgui.Window(10000).setProperty(PROP, status_text(state))
+    except Exception:
+        pass
     text, go = message(state)
     xbmcgui.Dialog().ok(HEADING, text)
     sent = False
