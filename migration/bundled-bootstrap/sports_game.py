@@ -340,7 +340,9 @@ def run(game, provider=None, clock=time.time, search=False):
                     if xbmc.Player().isPlaying():return
                 except Exception:return
             elif self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
-            sources = [only] if only is not None else list(self.sources)
+            import sports_source_probe as probe_mod
+            sources = [only] if only is not None else [s for s in self.sources if probe_mod.checkable(s)]
+            if not sources:return   # Crew and Loop sources are only judged when played: nothing to check, no bar
             home = xbmcgui.Window(10000)
             running = home.getProperty('KodiIOS.SourceChecking')   # one check at a time on the phone: there is one player (owner log 96635bbe: pages opened in a row each started their own)
             try:busy = bool(running) and clock() - float(running.rsplit('@',1)[-1]) < 300
@@ -394,6 +396,8 @@ def run(game, provider=None, clock=time.time, search=False):
             if getattr(self,'sheet_again',False):when = 'Checking\u2026'
             self.setProperty('sheet.title',str(source.get('addon') or 'Source'))
             self.setProperty('sheet.when',when)
+            import sports_source_probe as probe_mod
+            self.setProperty('sheet.again','true' if probe_mod.checkable(source) else '')   # a Crew or Loop source is never test-played, so there is nothing to check again
             for n,(tone,label,value) in enumerate(rows):
                 self.setProperty('sheet.%d.tone' % n,tone);self.setProperty('sheet.%d.label' % n,label);self.setProperty('sheet.%d.value' % n,value)
             self.setProperty('sheet.on','true')
@@ -410,7 +414,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 import sports_source_check as sc
                 class _Saved:
                     get = staticmethod(lambda g:self.check_results)
-                self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,self.sources)
+                self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,[s for s in self.sources if __import__('sports_source_probe').checkable(s)])
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
                                        sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking)
             if self.search_failed and not self.sources:

@@ -316,5 +316,5 @@ def detail_model(item, records=(), profile=None):
     if profile is not None and not item.get('timeline'):
         item['timeline'] = notice_models.steps_for(profile, item)
     out = explain(item)
-    out['timeline'] = notice_models.timeline(item, records)
+    out['timeline'] = notice_models.timeline(item)   # only real events; raw log lines stay in Technical details (owner, 2026-11-29: cut off and unrelated)
     return out

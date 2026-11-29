@@ -51,9 +51,11 @@ def enable_family(rpc, log):
 
 def apply(wanted, rpc, state_file, log=lambda text: None):
     """Make the Loop add-on match the setting. rpc(method, params) -> result dict; state_file is a path in the profile. Returns 'disabled', 'enabled' or ''."""
+    say(log, 'wanted', 'loop: setting says %s' % ('pause it' if wanted else 'keep it on'))   # an older build's saved choice (id loop_quiet) kept the Loop switched off for good; the setting has a new id now
     try:
         details = (rpc('Addons.GetAddonDetails', {'addonid': LOOP, 'properties': ['enabled']}) or {}).get('addon') or {}
-    except Exception:
+    except Exception as error:
+        say(log, 'rpc', 'loop: could not ask Kodi about the add-on (%s)' % type(error).__name__)
         return ''
     if not details:   # Kodi does not know the add-on (not installed, or never registered): with the setting off say so in the log, once
         if not wanted:

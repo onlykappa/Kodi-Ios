@@ -161,7 +161,7 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
                 'tl.%d.tint'%n:tone.get(step.get('colour_kind'),'FF8E8E93') if step else ''})
  props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] and not help_.get('generic') else '',
               tint=('FF30D158' if help_['good'] and not help_.get('generic') else 'FFFF9F0A' if help_['warn'] else tint),
-              compact='' if (help_['safe'] or len(str(help_['happened']))>70) else 'true')
+              compact='' if (help_['safe'] or len(str(help_['happened']))>110) else 'true')
  name=notice_help.poster_name(item)
  props['poster']=(posters(name) or '') if (posters and name) else ''
  # Mockups C to I: a banner for the state (waiting / needs you / done), and a short list (what is waiting, what is new, what to try).

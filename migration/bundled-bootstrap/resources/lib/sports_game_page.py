@@ -172,7 +172,7 @@ def sheet(p):
         body += u.text(p, S + 440, y, w - 440 - 32, 116, u.P(k + 'value'), 'p_sub', p.GREY, 'right')
     body += p.pill_button(SHEET_PLAY, PILL_X, top + 220 + 4 * 116 + 40, PILL_W, 128, 'Play this source', [('', 'noop')], 'primary', 'play.png', inline=True,
                           extra='<onup>%d</onup><ondown>%d</ondown>' % (SHEET_CLOSE, SHEET_AGAIN))
-    body += u.link(p, SHEET_AGAIN, PILL_X, top + 220 + 4 * 116 + 190, PILL_W, 118, 'Check again', 'center', 'p_body')
+    body += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('sheet.again'), u.link(p, SHEET_AGAIN, PILL_X, top + 220 + 4 * 116 + 190, PILL_W, 118, 'Check again', 'center', 'p_body'))
     body += p.textbox(S + 20, top + 220 + 4 * 116 + 320, w - 40, 160, 'Working means the first seconds of video arrive at least as fast as they play. Nothing is played on screen while checking.', 'p_sub', p.GREY)
     return u.group(p, p.HEIGHT, '<control type="group"><top>0</top>%s</control>' % body, on)
 

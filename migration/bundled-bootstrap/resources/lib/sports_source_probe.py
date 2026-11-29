@@ -43,6 +43,17 @@ def is_loopback(address):
     return bool(re.match(r'https?://(127\.0\.0\.1|localhost|\[::1\])[:/]', address or ''))
 
 
+ROUTE_KINDS = ('TheCrewRoute', 'TheLoopRoute')
+
+
+def checkable(source):
+    """True when a source can be looked at without playing it (a plain stream address); Crew and Loop sources cannot, so the page does not count or test them."""
+    try:
+        return json.loads(source.get('play') or '{}').get('e') not in ROUTE_KINDS
+    except (ValueError, AttributeError):
+        return False
+
+
 class Resolver:
     """resolve(source) for the Checker. `window` is xbmcgui.Window(10000); `player` xbmc.Player()."""
     def __init__(self, xbmc, xbmcgui, log=lambda text: None, clock=time.monotonic, sleep=time.sleep, router=None):
@@ -54,8 +65,8 @@ class Resolver:
         value = json.loads(source.get('play') or '{}')
         kind = value.get('e')
         self.addon = source.get('addon') or ''
-        if kind in ('TheCrewRoute', 'TheLoopRoute'):
-            return self.test_play(value, kind)
+        if kind in ROUTE_KINDS:
+            return None   # Crew and Loop sources only open in Kodi's player: they are never test-played (owner, 2026-11-29: it opened pickers and made the app lag)
         import sports_fawa
         import sports_independent
         if kind == sports_fawa.NAME:
@@ -85,45 +96,6 @@ class Resolver:
 
     def busy(self):
         return bool(self.xbmc.Player().isPlaying())
-
-    def test_play(self, value, kind):
-        """Open the source the way a Play tap does (sports_loop_router.play: it prepares Crew's link, answers Crew's quality picker, closes Kodi's "playback failed"
-        box, keeps Crew's own progress box silent and judges the picture with the same clock check). One source in the queue; when it plays, its picture size, frame rate
-        and bitrate are read and the player is stopped. Returns a finished result dict. A person's own Play tap (a newer request) raises InterruptedError and ends the run."""
-        route = value['l']['address']
-        import sports_native_routes
-        if sports_native_routes.route_kind(route) != kind:
-            return None
-        if self.busy():
-            raise sc.Busy('something is playing')
-        source = {'play': json.dumps(value, separators=(',', ':')), 'addon': self.addon or 'Sports'}
-        router = self.router
-        if router is None:
-            import sports_loop_router
-            router = sports_loop_router.play
-        import sports_stream_health as sh
-        player = self.xbmc.Player()
-        replaced = False
-        self.home.setProperty(FLAG, str(int(time.time())))
-        try:
-            try:
-                router([source], self.log, timeout=ROUTER_TIMEOUT, auto_pick=True, pinned=True)
-            except InterruptedError as error:
-                if 'newer play request' in str(error):
-                    replaced = True   # the person tapped Play: their stream is on now, not ours to stop
-                    raise
-                return {'state': sc.DEAD, 'why': 'no picture in time', 'tries': 1}
-            except Exception:
-                return {'state': sc.DEAD, 'why': 'would not play', 'tries': 1}
-            stats = sh.read_stats(self.xbmc.getInfoLabel)
-            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
-        finally:
-            try:   # only stop what a check started: a person's own Play tap must not be cut off
-                if not replaced:
-                    player.stop()
-            except Exception:
-                pass
-            self.home.clearProperty(FLAG)
 
     def watch(self, player):
         """A local-proxy stream cannot be read from outside: watch it play for a few seconds and judge the clock, like a real play."""

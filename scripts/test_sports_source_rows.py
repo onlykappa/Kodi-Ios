@@ -110,7 +110,7 @@ class Sheet(unittest.TestCase):
         items = rows.sheet_rows({'state': 'dead', 'why': 'could not open', 'at': 100}, 110)[1]
         self.assertEqual([t for t, _, _ in items], ['bad', 'none', 'none', 'none'])
         when, items = rows.sheet_rows(None)
-        self.assertEqual(when, 'Not checked yet')
+        self.assertEqual(when, 'Checked when you play it')
         self.assertEqual({t for t, _, _ in items}, {'none'})
 
 

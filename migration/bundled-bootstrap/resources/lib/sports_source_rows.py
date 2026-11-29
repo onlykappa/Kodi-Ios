@@ -110,7 +110,7 @@ def sheet_rows(result, now=None):
     now = time.time() if now is None else now
     state = (result or {}).get('state')
     if not result or state in (None, 'untested'):
-        return 'Not checked yet', [('none', label, '\u2013') for label in ('Found a stream', 'Playlist reads', 'Video arrives', 'Bitrate seen')]
+        return 'Checked when you play it', [('none', label, '\u2013') for label in ('Found a stream', 'Playlist reads', 'Video arrives', 'Bitrate seen')]
     age = max(0, int(now - float(result.get('at') or now)))
     when = 'Checked %s' % ('just now' if age < 5 else '%d seconds ago' % age if age < 90 else ago_text(age))
     why = str(result.get('why') or 'no video').strip()
