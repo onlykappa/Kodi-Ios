@@ -347,6 +347,7 @@ jobs:
           python3 -B scripts/test_umbrella_recovery.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py
+          python3 -B scripts/test_subtitle_test.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
           # Native receiver resume regression gate (also part of the full native run):

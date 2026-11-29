@@ -89,6 +89,16 @@ def rows(categories, settings_of):
     return out
 
 
+# Rows a section has beyond Kodi's categories: Settings > Player > Test subtitles (subtitle_test.py).
+TEST_SUBTITLES = '__subtitle_test'
+EXTRA = {'player': [{'id': TEST_SUBTITLES, 'name': 'Test subtitles', 'sub': 'Try the size, colour and background', 'icon': 'closed-captioning.png', 'tint': GREEN}]}
+
+
+def with_extra(section, rows_):
+    """The section's category rows plus the rows of its own (at most MAX_ROWS)."""
+    return (list(rows_) + EXTRA.get(section, []))[:MAX_ROWS]
+
+
 def properties(section, rows_):
     """Window properties for IOSSection.xml."""
     title, _, foot = SECTIONS[section]

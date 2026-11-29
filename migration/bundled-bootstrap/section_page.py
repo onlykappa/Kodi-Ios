@@ -26,7 +26,7 @@ def run(section):
     title, window, _ = sr.SECTIONS[section]
     categories = (rpc(xbmc, 'Settings.GetCategories', {'section': section, 'level': 'standard'}) or {}).get('categories') or []
     settings_of = lambda cat: (rpc(xbmc, 'Settings.GetSettings', {'level': 'standard', 'filter': {'section': section, 'category': cat}}) or {}).get('settings') or []
-    rows = sr.rows(categories, settings_of)
+    rows = sr.with_extra(section, sr.rows(categories, settings_of))
 
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
@@ -44,6 +44,9 @@ def run(section):
             elif ROW_BASE < control <= ROW_BASE + len(rows):
                 chosen = rows[control - ROW_BASE - 1]
                 self.close()
+                if chosen['id'] == sr.TEST_SUBTITLES:   # a row of ours: the sample player
+                    xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,subtitle_test)')
+                    return
                 # Opened from a row: the page shows just that category (its chip row is hidden), titled with its name.
                 home = xbmcgui.Window(10000)
                 home.setProperty('KodiIOS.CategoryPage', chosen['name'])
