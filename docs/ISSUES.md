@@ -7317,3 +7317,11 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - **Fix:** the same 10-minute grace in Up next, the Upcoming page and the count; the Live card says "Games are starting" while games sit in that gap; the service looks every 10 s around a kickoff.
 - **Regression protection:** `scripts/test_sports_kickoff.py` (in import-review.yml), `test_sports_upcoming`.
 - **Not verified:** on the phone (next kickoff).
+
+## ISSUE-530: The Loop never showed under Sources: the app had switched it off (owner log 0931a804, 2026-11-29) - host-tested; not run on the phone
+
+- **Symptom:** game pages listed only Crew sources; the log said `EXCEPTION: Unknown addon id 'plugin.video.the-loop'` each time a game page opened.
+- **Root cause:** "Pause The Loop's background work" (`loop_quiet`, build 615) defaulted to on and disabled the Loop add-on at every start; Kodi treats a disabled add-on as unknown, so DEC-067's Loop sources were skipped.
+- **Fix:** the setting now defaults to off (the app switches the Loop back on, only because it was the app that disabled it). Source rows also lose "14 h ago / 2 d ago", the heading says "Based on past plays" (the numbers are earlier plays, not a test just now), and the frame rate and bitrate are plain text beside one resolution pill.
+- **Regression protection:** `test_sports_source_rows.py`, `test_sports_game.py`, `test_loop_quiet.py`.
+- **Not verified:** that the Loop then returns sources (its own scrapers failed to import in build 615); the next log will say.

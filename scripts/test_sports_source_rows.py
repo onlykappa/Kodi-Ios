@@ -17,16 +17,17 @@ class Words(unittest.TestCase):
 
     def test_the_heading(self):
         self.assertEqual(rows.heading_text(True, NOW - 100, NOW), 'Checking…')
-        self.assertEqual([rows.heading_text(False, NOW - s, NOW) for s in (2, 12, 130, 2 * H + 5)], ['Checked just now', 'Checked 12 s ago', 'Checked 2 min ago', 'Checked 2 h ago'])
+        self.assertEqual([rows.heading_text(False, NOW - s, NOW) for s in (2, 130, 2 * H + 5)], ['Based on past plays'] * 3)   # not a test just now
         self.assertEqual(rows.heading_text(False, None, NOW), '')
 
     def test_the_track_record_line_and_dot(self):
         self.assertEqual(rows.record(None, NOW), ('Checked when played', 'grey'))
-        self.assertEqual(rows.record({'ok': 5, 'ok_at': NOW - 2 * H}, NOW), ('Worked 5 of 5 · 2 h ago', 'green'))
-        self.assertEqual(rows.record({'ok': 3, 'fail': 1, 'ok_at': NOW - 30 * H}, NOW), ('Worked 3 of 4 · yesterday', 'green'))
-        self.assertEqual(rows.record({'fail': 2, 'fail_at': NOW - H}, NOW), ('Failed 2 of 2 · 1 h ago', 'red'))
+        self.assertEqual(rows.record({'ok': 5, 'ok_at': NOW - 2 * H}, NOW), ('Worked 5 of 5', 'green'))
+        self.assertEqual(rows.record({'ok': 3, 'fail': 1, 'ok_at': NOW - 30 * H}, NOW), ('Worked 3 of 4', 'green'))
+        self.assertEqual(rows.record({'fail': 2, 'fail_at': NOW - H}, NOW), ('Failed 2 of 2', 'red'))
         self.assertEqual(rows.record({'ok': 1, 'fail': 2, 'ok_at': NOW - 5 * H, 'fail_at': NOW - H, 'why': 'stalled twice'}, NOW), ('Worked 1 of 3 · stalled twice', 'orange'))
         self.assertEqual(rows.record({'ok': 1, 'fail': 2, 'ok_at': NOW - H, 'fail_at': NOW - 5 * H}, NOW)[1], 'orange')   # worked last, but mostly failed
+        self.assertEqual(rows.record({'ok': 1, 'fail': 8, 'ok_at': NOW - 5 * H, 'fail_at': NOW - H}, NOW), ('Worked 1 of 9', 'orange'))   # no "14 h ago"
 
     def test_chips_are_measured_or_what_the_addon_reports(self):
         self.assertEqual(rows.chips({'height': 1080, 'fps': 30, 'kbps': 4800}), [('A', '1080p', True), ('B', '30 fps', False), ('C', '4.8 Mbps', False)])

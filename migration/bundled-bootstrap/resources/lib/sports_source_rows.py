@@ -27,35 +27,29 @@ def ago_text(seconds):
 
 
 def heading_text(searching, checked, now):
-    """Beside "Sources": 'Checking…' while a search runs, then 'Checked 12 s ago' / 'Checked 2 min ago'."""
+    """Beside "Sources": 'Checking…' while a search runs, then 'Based on past plays' (the rows say how each source did when it was played, not a test just now)."""
     if searching:
         return 'Checking…'
-    if checked is None:
-        return ''
-    seconds = max(0, int(now - checked))
-    if seconds < 60:
-        return 'Checked %d s ago' % seconds if seconds >= 5 else 'Checked just now'
-    if seconds < 3600:
-        return 'Checked %d min ago' % (seconds // 60)
-    return 'Checked %d h ago' % (seconds // 3600)
+    return '' if checked is None else 'Based on past plays'
 
 
-def record(item, now):
-    """(line, dot colour) from one source's record ({'ok','fail','ok_at','fail_at','why',...}); a source never played is 'Checked when played'."""
+def record(item, now=None):
+    """(line, dot colour) from one source's record ({'ok','fail','ok_at','fail_at','why',...}); a source never played is 'Checked when played'.
+    No "14 h ago" (owner, 2026-11-29): the count says it, and a failed last time says why."""
     item = item or {}
     worked, failed = int(item.get('ok') or 0), int(item.get('fail') or 0)
     total = worked + failed
     if not total:
         return 'Checked when played', GREY
     last_ok, last_fail = float(item.get('ok_at') or 0), float(item.get('fail_at') or 0)
-    when = ago_text(now - max(last_ok, last_fail))
     if not failed:
-        return 'Worked %d of %d · %s' % (worked, total, when), GREEN
+        return 'Worked %d of %d' % (worked, total), GREEN
     if not worked:
-        return 'Failed %d of %d · %s' % (failed, total, when), RED
+        return 'Failed %d of %d' % (failed, total), RED
     if last_fail > last_ok:   # it has not worked since it last failed: say why
-        return 'Worked %d of %d · %s' % (worked, total, str(item.get('why') or '').strip() or when), ORANGE
-    return 'Worked %d of %d · %s' % (worked, total, when), (GREEN if worked / total >= .75 else ORANGE)
+        why = str(item.get('why') or '').strip()
+        return 'Worked %d of %d%s' % (worked, total, ' \u00b7 ' + why if why else ''), ORANGE
+    return 'Worked %d of %d' % (worked, total), (GREEN if worked / total >= .75 else ORANGE)
 
 
 def chips(item, reported=''):

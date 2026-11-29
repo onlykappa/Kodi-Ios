@@ -14,8 +14,8 @@ SOURCE, SLOTS = 50000, 24
 # A source row (owner mockup, 2026-11-29): the name (1-2 lines), a row of chips when the picture is known (0/1), the track-record line (1-2 lines).
 FORMS = tuple((title, status, chips) for title in (1, 2) for status in (1, 2) for chips in (0, 1))
 TITLE_LINE, DETAIL_LINE, CHIP_ROW = 66, 51, 70
-CHIP_W = {'A': 150, 'B': 160, 'C': 210}   # a chip's width by what it holds (resolution, frame rate, bitrate); a row packs the ones it has from the left
-CHIP_GAP = 14
+CHIP_W = {'A': 150, 'B': 110, 'C': 190}   # a chip's width by what it holds (resolution, frame rate, bitrate); a row packs the ones it has from the left
+CHIP_GAP = 24
 DOT = 22
 MASKS = tuple(m for m in ('A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'))
 
@@ -41,13 +41,15 @@ def _chips(p, key, y):
         for letter in mask:
             w = CHIP_W[letter]
             text = u.P(key + 'chip' + letter)
-            if letter == 'A':
+            if letter == 'A':   # the picture size is the one pill (like Best): green tint from 1080p, a soft grey tint below
                 body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', '3330D158', '<visible>String.IsEqual(Window().Property(%schipAk),strong)</visible>' % key, border=28)
-                body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', p.SURFACE2, '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible>' % key, border=28)
+                body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', '24EBEBF5', '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible>' % key, border=28)
                 body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREEN, 'center').replace('</control>', '<visible>String.IsEqual(Window().Property(%schipAk),strong)</visible></control>' % key)
-                body += u.text(p, x, y, w, 56, text, 'p_cap', p.WHITE, 'center').replace('</control>', '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible></control>' % key)
-            else:
-                body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', p.SURFACE2, border=28) + u.text(p, x, y, w, 56, text, 'p_cap', p.WHITE, 'center')
+                body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREY, 'center').replace('</control>', '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible></control>' % key)
+            else:   # frame rate and bitrate are plain grey text, not pills: "59 fps · 9.5 Mbps"
+                if letter == 'C' and 'B' in mask:
+                    body += u.text(p, x - 24, y, 24, 56, '\u00b7', 'p_cap', p.GREY, 'center')
+                body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREY, 'left')
             x += w + CHIP_GAP
         out += '<control type="group"><visible>String.IsEqual(Window().Property(%schips),%s)</visible>%s</control>' % (key, mask, body)
     return out
@@ -100,7 +102,7 @@ def page(p):
     content += u.group(p, 182, on, no_source + ' + !String.IsEmpty(Window().Property(remind.on))')
     content += u.group(p, 134, p.textbox(92, 0, 896, 120, u.P('remind.note'), 'p_sub', p.GREY).replace('<autoscroll>', '<align>center</align><autoscroll>'),
                        'String.IsEqual(Window().Property(state),empty) + !String.IsEmpty(Window().Property(remind.note))')
-    heading = u.text(p, p.SIDE, 43, 700, 70, 'Sources', 'p_h2') + u.text(p, p.SIDE + 520, 43, 452, 70, u.P('sources.head'), 'p_sub', p.GREY, 'right')   # "Checking..." / "Checked 12 s ago"
+    heading = u.text(p, p.SIDE, 43, 700, 70, 'Sources', 'p_h2') + u.text(p, p.SIDE + 520, 43, 452, 70, u.P('sources.head'), 'p_sub', p.GREY, 'right')   # "Checking..." / "Based on past plays"
     content += u.group(p, 134, heading, 'String.IsEqual(Window().Property(state),ready)') + _sources(p)
     # No source yet: the note above says what Remind me does; "Check now" looks again (the big "None yet" card went with the redesign).
     content += u.group(p, 118, u.link(p, SEARCH_RETRY, 290, 0, 500, 118, 'Check now', 'center'), 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))')

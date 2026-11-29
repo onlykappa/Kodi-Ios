@@ -2,7 +2,7 @@
 
 Build 615's log: the Loop add-on logged "Analytics poll: playback detected but no session synced yet" 56 times in 7 minutes, and its JetExtractors
 scrapers failed to import (`cannot import name 'config'`) and retried in the background. Nothing in the app uses the Loop (Sports sources come from The Crew),
-so while the setting "Pause The Loop's background work" is on (default) the add-on is disabled; switching the setting off enables it again, but only if
+so while the setting "Pause The Loop's background work" is on the add-on is disabled; switching the setting off enables it again (and since 2026-11-29 off is the default: game pages ask the Loop for sources, and an add-on that is disabled is "Unknown addon id" to Kodi, so every game page got none), but only if
 this app disabled it (an add-on the owner disabled themselves is left alone).
 """
 import json

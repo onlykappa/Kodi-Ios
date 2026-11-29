@@ -54,12 +54,12 @@ class Projection(unittest.TestCase):
         self.assertEqual(sources[0]['addon'],names[1]); self.assertEqual(sources[-1]['addon'],names[0])
         self.assertEqual((props['source.0.tag'],props['source.0.dot'],props['source.0.chips'],props['source.0.chipA'],props['source.0.chipB'],props['source.0.chipC'],props['source.0.chipAk']),
                          ('best','green','ABC','1080p','30 fps','4.8 Mbps','strong'))
-        self.assertEqual(props['source.0.status'],'Worked 5 of 5 \u00b7 2 h ago'); self.assertEqual((props['source.1.tag'],props['source.1.dot']),('plain','red'))
+        self.assertEqual(props['source.0.status'],'Worked 5 of 5'); self.assertEqual((props['source.1.tag'],props['source.1.dot']),('plain','red'))
         self.assertEqual(int(props['source.0.form']),page.FORMS.index((1,1,1)))
 
     def test_the_sources_heading_says_checking_then_how_long_ago(self):
         self.assertEqual(game_page.model(self.game,NOW,0,searching=True,checked=NOW)[0]['sources.head'],'Checking\u2026')
-        self.assertEqual(game_page.model(self.game,NOW,0,checked=NOW-130)[0]['sources.head'],'Checked 2 min ago')
+        self.assertEqual(game_page.model(self.game,NOW,0,checked=NOW-130)[0]['sources.head'],'Based on past plays')
 
     def test_unknown_quality_has_readable_copy_without_empty_separator(self):
         self.game['sources']=self.game['sources'][:1]
