@@ -98,5 +98,21 @@ class Checked(unittest.TestCase):
         self.assertEqual(rows.arrange([a, b], {}, NOW, reorder=True, checks=old)[0][1]['status'], 'Checked when played')
 
 
+class Sheet(unittest.TestCase):
+    def test_a_working_source_shows_four_green_checks_with_what_was_measured(self):
+        when, items = rows.sheet_rows({'state': 'working', 'height': 1080, 'fps': 30, 'kbps': 9500, 'ratio': 1.4, 'at': 100}, 120)
+        self.assertEqual(when, 'Checked 20 seconds ago')
+        self.assertEqual([t for t, _, _ in items], ['ok'] * 4)
+        self.assertEqual([v for _, _, v in items][1:], ['1080p \u00b7 30 fps', '1.4\u00d7 real time', '9.5 Mbps'])
+
+    def test_slow_dead_and_unchecked_sources_say_so(self):
+        self.assertEqual(rows.sheet_rows({'state': 'slow', 'height': 720, 'at': 100}, 110)[1][2][0], 'warn')
+        items = rows.sheet_rows({'state': 'dead', 'why': 'could not open', 'at': 100}, 110)[1]
+        self.assertEqual([t for t, _, _ in items], ['bad', 'none', 'none', 'none'])
+        when, items = rows.sheet_rows(None)
+        self.assertEqual(when, 'Not checked yet')
+        self.assertEqual({t for t, _, _ in items}, {'none'})
+
+
 if __name__ == '__main__':
     unittest.main()

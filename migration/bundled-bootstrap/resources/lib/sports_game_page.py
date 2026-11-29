@@ -10,6 +10,7 @@ AUTO = 9005
 REMIND, REMIND_ON = 9006, 9008      # Remind me / Reminder on (two buttons, one visible at a time) (board C of docs/design/sports-game-mockups.html)
 INFO_OPEN = 9011                    # the "Game info" card (opens the game's Info / Standings page)
 OTHER = 9012                        # "Other sources (3)" under the best-source line: jumps to the list
+SHEET_DIM, SHEET_PLAY, SHEET_AGAIN, SHEET_CLOSE = 9070, 9071, 9072, 9073   # the tap-a-source sheet (docs/design/source-check-mockups.html board 4)
 SOURCE, SLOTS = 50000, 24
 # A source row (owner mockup, 2026-11-29): the name (1-2 lines), a row of chips when the picture is known (0/1), the track-record line (1-2 lines).
 FORMS = tuple((title, status, chips) for title in (1, 2) for status in (1, 2) for chips in (0, 1))
@@ -143,10 +144,37 @@ def page(p):
              '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
              '<scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>') % (LIST, content)
     body += p.tabbar('library')
+    body += '<control type="group"><visible>%s</visible><top>0</top><left>0</left>%s</control>' % (u.has('sheet.on'), sheet(p))
     return '<?xml version="1.0" encoding="UTF-8"?>\n<window><defaultcontrol always="false">9001</defaultcontrol><controls>%s</controls></window>' % body
 
 
 END_STOP = 9099   # the inert last control of the page (see page())
+
+
+def sheet(p):
+    """What was checked for one source, over the page: four checks, Play this source, Check again. Shown while the window property sheet.on is set."""
+    W, S, M = p.WIDTH, p.SIDE, p.MEDIA
+    w, H, top = W - 2 * S, 1230, p.HEIGHT - 1230
+    on = u.has('sheet.on')
+    body = ('<control type="button" id="%d"><width>%d</width><height>%d</height><texturefocus colordiffuse="99000000">%swhite.png</texturefocus>'
+            '<texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus></control>' % (SHEET_DIM, W, p.HEIGHT, M, M))
+    body += p.image(0, top, W, H + 140, M + 'sheet_bg.png', p.SURFACE, border=102)
+    body += p.image((W - 100) // 2, top + 22, 100, 14, M + 'dot.png', '4DFFFFFF', border=7)
+    body += u.text(p, S, top + 60, w - 140, 80, u.P('sheet.title'), 'p_h2', p.WHITE, 'left')
+    body += u.text(p, S, top + 142, w, 50, u.P('sheet.when'), 'p_sub', p.GREY, 'left')
+    body += p.close_button(SHEET_CLOSE, W - S - 118, top + 40, navigation='<ondown>%d</ondown>' % SHEET_PLAY)
+    body += p.image(S, top + 220, w, 4 * 116, M + 'round.png', p.SURFACE2, border=32)
+    for n in range(4):
+        k, y = 'sheet.%d.' % n, top + 220 + n * 116
+        for tone, glyph, color in (('ok', 'circle-check.png', p.GREEN), ('warn', 'triangle-exclamation.png', 'FFFF9F0A'), ('bad', 'circle-xmark.png', 'FFFF453A'), ('none', 'circle-minus.png', p.GREY)):
+            body += u.glyph(p, S + 32, y + 38, 40, p.ICONS + glyph, color, '<visible>String.IsEqual(Window().Property(%stone),%s)</visible>' % (k, tone))
+        body += u.text(p, S + 100, y, 420, 116, u.P(k + 'label'), 'p_body', p.WHITE, 'left')
+        body += u.text(p, S + 440, y, w - 440 - 32, 116, u.P(k + 'value'), 'p_sub', p.GREY, 'right')
+    body += p.pill_button(SHEET_PLAY, PILL_X, top + 220 + 4 * 116 + 40, PILL_W, 128, 'Play this source', [('', 'noop')], 'primary', 'play.png', inline=True,
+                          extra='<onup>%d</onup><ondown>%d</ondown>' % (SHEET_CLOSE, SHEET_AGAIN))
+    body += u.link(p, SHEET_AGAIN, PILL_X, top + 220 + 4 * 116 + 190, PILL_W, 118, 'Check again', 'center', 'p_body')
+    body += p.textbox(S + 20, top + 220 + 4 * 116 + 320, w - 40, 160, 'Working means the first seconds of video arrive at least as fast as they play. Nothing is played on screen while checking.', 'p_sub', p.GREY)
+    return u.group(p, p.HEIGHT, '<control type="group"><top>0</top>%s</control>' % body, on)
 
 
 def files(p):

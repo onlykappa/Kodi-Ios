@@ -104,6 +104,31 @@ def check_line(result):
     return None
 
 
+def sheet_rows(result, now=None):
+    """The tap-a-source sheet (docs/design/source-check-mockups.html board 4): ('Checked 20 seconds ago', [(tone, label, value)] x4), tone ok / warn / bad / none.
+    Found a stream, Playlist reads, Video arrives, Bitrate seen; what was not measured says '-' in grey."""
+    now = time.time() if now is None else now
+    state = (result or {}).get('state')
+    if not result or state in (None, 'untested'):
+        return 'Not checked yet', [('none', label, '\u2013') for label in ('Found a stream', 'Playlist reads', 'Video arrives', 'Bitrate seen')]
+    age = max(0, int(now - float(result.get('at') or now)))
+    when = 'Checked %s' % ('just now' if age < 5 else '%d seconds ago' % age if age < 90 else ago_text(age))
+    why = str(result.get('why') or 'no video').strip()
+    height, fps, kbps, ratio = int(result.get('height') or 0), int(result.get('fps') or 0), float(result.get('kbps') or 0), float(result.get('ratio') or 0)
+    if state == 'dead' and why == 'could not open':
+        return when, [('bad', 'Found a stream', 'could not open'), ('none', 'Playlist reads', '\u2013'), ('none', 'Video arrives', '\u2013'), ('none', 'Bitrate seen', '\u2013')]
+    found = ('ok', 'Found a stream', '')
+    playlist = ('ok', 'Playlist reads', ' \u00b7 '.join(x for x in ('%dp' % height if height else '', '%d fps' % fps if fps else '') if x)) if height or fps else ('bad' if state == 'dead' else 'none', 'Playlist reads', '\u2013')
+    if state == 'working':
+        arrives = ('ok', 'Video arrives', '%.1f\u00d7 real time' % ratio if ratio else 'yes')
+    elif state == 'slow':
+        arrives = ('warn', 'Video arrives', 'slower than real time')
+    else:
+        arrives = ('bad', 'Video arrives', why)
+    rate = ('ok', 'Bitrate seen', '%.1f Mbps' % (kbps / 1000)) if kbps else ('none', 'Bitrate seen', '\u2013')
+    return when, [found, playlist, arrives, rate]
+
+
 def check_chips(result, fallback):
     """The chips from what the checker measured (picture size, frame rate, bitrate), else the ones already known."""
     out = []

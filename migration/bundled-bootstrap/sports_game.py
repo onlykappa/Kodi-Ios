@@ -242,6 +242,8 @@ def run(game, provider=None, clock=time.time, search=False):
             self.map_shown = ''
             self.check_stop = threading.Event()   # the source checker (sports_source_check): one run per page, stopped by Play or by leaving
             self.check_thread = None
+            self.sheet_source = None
+            self.sheet_again = False
             self.check_results = {}
             self.check_snap = None
             self.checking = False
@@ -330,9 +332,15 @@ def run(game, provider=None, clock=time.time, search=False):
             except Exception:pass
             return True
 
-        def start_checks(self):
-            if self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
-            sources = list(self.sources)
+        def start_checks(self,only=None):
+            """The page's own check of every source; `only` is one source re-tested because the person asked (Check again on its sheet)."""
+            if only is not None:
+                if self.check_thread is not None and self.check_thread.is_alive():return
+                try:
+                    if xbmc.Player().isPlaying():return
+                except Exception:return
+            elif self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
+            sources = [only] if only is not None else list(self.sources)
             home = xbmcgui.Window(10000)
             running = home.getProperty('KodiIOS.SourceChecking')   # one check at a time on the phone: there is one player (owner log 96635bbe: pages opened in a row each started their own)
             try:busy = bool(running) and clock() - float(running.rsplit('@',1)[-1]) < 300
@@ -347,18 +355,25 @@ def run(game, provider=None, clock=time.time, search=False):
                     health = sh.open_health()
                     import sports_merge
                     history = lambda s:health.score(s.get('addon') or '',sports_merge.quality_rank(s.get('quality')))
-                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log),sp.fetch,clock,log,history=history)
+                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log),sp.fetch,clock,log,history=history,**({'target':1} if only is not None else {}))
                     def on_update(snap):
                         self.check_snap,self.check_results = snap,store.get(game_id)
                         if not self.stop.is_set():self.draw()
-                    self.check_snap = checker.snapshot(game_id,sources)
-                    log('sports: source check: %d of %d already checked' % (self.check_snap['checked'],self.check_snap['total']))
-                    snap = checker.run(game_id,sources,self.check_stop,on_update)
+                    if only is None:
+                        self.check_snap = checker.snapshot(game_id,sources)
+                        log('sports: source check: %d of %d already checked' % (self.check_snap['checked'],self.check_snap['total']))
+                    snap = checker.run(game_id,sources,self.check_stop,on_update if only is None else (lambda snap:None))
                     log('sports: source check: done, %d of %d checked, %d working' % (snap['checked'],snap['total'],snap['found']))
                 except Exception as error:
                     log('sports: source check: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
                 finally:
                     self.checking = False
+                    if only is not None:
+                        try:
+                            self.check_results = self.check_store().get(game_id)
+                            self.sheet_again = False
+                            if self.sheet_source is only:self.show_sheet(only)
+                        except Exception:pass
                     if home.getProperty('KodiIOS.SourceChecking').startswith(game_id+'@'):home.clearProperty('KodiIOS.SourceChecking')
                     if not self.stop.is_set():
                         try:self.draw()
@@ -370,6 +385,22 @@ def run(game, provider=None, clock=time.time, search=False):
             """Stop the checker (a tap on Play, or leaving the page); `wait` lets a test-play in progress finish stopping first."""
             self.check_stop.set()
             if wait and self.check_thread is not None:self.check_thread.join(wait)
+
+        def show_sheet(self,source):
+            """The tap-a-source sheet: what was checked for this source (sports_source_rows.sheet_rows)."""
+            import sports_source_check as sc
+            self.sheet_source = source
+            when,rows = source_rows.sheet_rows(self.check_results.get(sc.source_key(source)),clock())
+            if getattr(self,'sheet_again',False):when = 'Checking\u2026'
+            self.setProperty('sheet.title',str(source.get('addon') or 'Source'))
+            self.setProperty('sheet.when',when)
+            for n,(tone,label,value) in enumerate(rows):
+                self.setProperty('sheet.%d.tone' % n,tone);self.setProperty('sheet.%d.label' % n,label);self.setProperty('sheet.%d.value' % n,value)
+            self.setProperty('sheet.on','true')
+
+        def close_sheet(self):
+            self.sheet_source = None
+            self.setProperty('sheet.on','')
 
         def draw(self,error=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
@@ -634,13 +665,32 @@ def run(game, provider=None, clock=time.time, search=False):
                 if sources:
                     import sports_loop_router
                     self.start_play(sports_loop_router.automatic_source(sources))
+            elif ident in (page.SHEET_DIM,page.SHEET_CLOSE):self.close_sheet()
+            elif ident==page.SHEET_PLAY and getattr(self,'sheet_source',None) is not None:
+                # Only this button (and Play under the title, which picks the best) starts a stream: a source's own sheet, then its Play (owner, 2026-11-29).
+                source = self.sheet_source
+                with self.lock:every=list(self.sources)
+                self.close_sheet()
+                import sports_loop_router
+                # That source first and, if it is dead or freezes, the game's other sources by itself (owner, 2026-11-20).
+                self.start_play(sports_loop_router.tapped_source(source,every))
+            elif ident==page.SHEET_AGAIN and getattr(self,'sheet_source',None) is not None:
+                import sports_source_check as sc
+                source = self.sheet_source
+                self.end_checks(3.0)
+                self.check_stop = threading.Event()
+                try:self.check_store().forget(game_id,sc.source_key(source))
+                except Exception:pass
+                self.check_results.pop(sc.source_key(source),None)
+                self.sheet_again = True
+                self.show_sheet(source)
+                self.start_checks(only=source)
+                if self.check_thread is None or not self.check_thread.is_alive():
+                    self.sheet_again = False;self.show_sheet(source)
             elif page.SOURCE<=ident<page.SOURCE+page.SLOTS*len(page.FORMS):
                 n=(ident-page.SOURCE)//len(page.FORMS)
-                with self.lock:source=self.sources[n] if n<len(self.sources) else None;every=list(self.sources)
-                if source is not None:
-                    import sports_loop_router
-                    # A tap opens that source and, if it is dead or freezes, goes on to the game's other sources by itself (owner, 2026-11-20).
-                    self.start_play(sports_loop_router.tapped_source(source,every))
+                with self.lock:source=self.sources[n] if n<len(self.sources) else None
+                if source is not None:self.show_sheet(source)   # a tap on a row shows what was checked; it does not start a stream
 
         def start_play(self,source):
             self.setProperty('play.error','')
@@ -694,6 +744,8 @@ def run(game, provider=None, clock=time.time, search=False):
                 except Exception:pass
 
         def onAction(self,action):
+            if action.getId() in BACK_KEYS and self.getProperty('sheet.on'):   # Back closes the sheet first, then the page
+                self.close_sheet();return
             import gesture_note
             if not hasattr(self,'_gestures'):self._gestures=gesture_note.Tracker(lambda text:__import__('xbmc').log(text,__import__('xbmc').LOGINFO))
             self._gestures.feed(action)

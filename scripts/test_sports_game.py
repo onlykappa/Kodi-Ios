@@ -291,12 +291,28 @@ class Controller(unittest.TestCase):
             self.assertTrue(window.fetching)
             ident=page.SOURCE+int(window.props['source.0.form'])
             window.onClick(ident)
+            self.assertEqual(window.props['sheet.on'],'true')   # a tap on a row opens its sheet; nothing plays yet
+            window.onClick(page.SHEET_PLAY)
             window.onClick(page.SOURCE+len(page.FORMS)+int(window.props['source.1.form']))
+            window.onClick(page.SHEET_PLAY)
             release.set();until(lambda:not window.fetching)
         _,played=self.exercise(provider,scenario)
         self.assertEqual(played.call_count,2)
         self.assertEqual([call.args[0]['id'] for call in played.call_args_list],
                          [source['id'] for source in provider.game('epl-1')['sources']])
+
+    def test_a_row_tap_only_opens_its_sheet_and_close_plays_nothing(self):
+        provider=sm.Sample(now=NOW)
+        def scenario(window):
+            until(lambda:not window.fetching)
+            window.onClick(page.SOURCE+int(window.props['source.0.form']))
+            self.assertEqual(window.props['sheet.on'],'true')
+            self.assertEqual(window.props['sheet.title'],window.props['source.0.title'])
+            self.assertEqual(window.props['sheet.0.label'],'Found a stream')
+            window.onClick(page.SHEET_CLOSE)
+            self.assertEqual(window.props['sheet.on'],'')
+        _,played=self.exercise(provider,scenario)
+        self.assertEqual(played.call_count,0)
 
     def test_background_read_picks_up_sources_without_forcing_another_scan(self):
         provider=sm.Sample(now=NOW)
@@ -390,10 +406,10 @@ class Controller(unittest.TestCase):
         def scenario(window):
             until(lambda:not window.fetching)
             ident=page.SOURCE+int(window.props['source.0.form'])
-            window.onClick(ident)
+            window.onClick(ident);window.onClick(page.SHEET_PLAY)
             self.assertEqual(window.props['play.error'],"Can't play this source right now. Try another source.")
             self.assertNotIn('raw-play-error',str(window.props))
-            window.onClick(ident)
+            window.onClick(ident);window.onClick(page.SHEET_PLAY)
             self.assertEqual(window.props['play.error'],'')
         _,played=self.exercise(provider,scenario,play=[RuntimeError('raw-play-error'),None])
         self.assertEqual(played.call_count,2)
@@ -402,7 +418,7 @@ class Controller(unittest.TestCase):
     def test_refresh_clears_a_previous_play_failure(self):
         def scenario(window):
             until(lambda:not window.fetching)
-            window.onClick(page.SOURCE+int(window.props['source.0.form']))
+            window.onClick(page.SOURCE+int(window.props['source.0.form']));window.onClick(page.SHEET_PLAY)
             self.assertTrue(window.props['play.error'])
             window.refresh()
             until(lambda:not window.fetching)
