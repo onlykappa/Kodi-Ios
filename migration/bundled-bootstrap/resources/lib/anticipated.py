@@ -19,6 +19,7 @@ PROP_TMDB = 'KodiIOS.Bell.Tmdb'      # the show the bell below is for
 PROP_NEXT = 'KodiIOS.Bell.Next'      # "Next: Season 5 · Episode 1 · Fri 21 Nov"
 PROP_ON = 'KodiIOS.Bell.On'          # 'true' when either switch is on (the bell is filled)
 PROP_DOT = 'KodiIOS.Bell.Dot'        # 'true' when the show is followed (a switch is on) and an episode has still to come: the bell's red dot
+ENDED = ('Ended', 'Canceled')
 MAX_AHEAD = 6                        # episodes the sheet lists
 
 
@@ -50,6 +51,32 @@ def upcoming(details, today=None):
         day, number = min(future)
         return {'season': number, 'episode': 1, 'date': day.isoformat()}
     return None
+
+
+def waiting(details, today=None):
+    """{'season': n} for a show that is still going and has another season announced with no date and no episode yet (TMDb lists the season without an air date), else None.
+    A show with something dated to come is `upcoming`, not waiting; an ended or cancelled show never is."""
+    today = today or datetime.date.today()
+    if not isinstance(details, dict) or upcoming(details, today) or str(details.get('status') or '') in ENDED:
+        return None
+    rows = [r for r in details.get('seasons') or [] if isinstance(r, dict) and isinstance(r.get('season_number'), int) and r['season_number'] >= 1]
+    last = max([r['season_number'] for r in rows if _day(r.get('air_date')) and _day(r.get('air_date')) <= today] or [0])
+    nxt = details.get('next_episode_to_air')
+    if isinstance(nxt, dict) and isinstance(nxt.get('season_number'), int) and nxt['season_number'] >= 1 and not _day(nxt.get('air_date')):
+        return {'season': nxt['season_number']}
+    undated = [r['season_number'] for r in rows if not _day(r.get('air_date')) and r['season_number'] > last]
+    return {'season': min(undated)} if undated else None
+
+
+def waiting_label(wait):
+    """The line under Download on the show page."""
+    return 'Season %s announced \u00b7 Date to be announced' % wait['season']
+
+
+def waiting_texts(wait):
+    """(title, body) of the sheet's card."""
+    return ('Season %s is announced' % wait['season'],
+            'No episodes or release date are out yet. We check again every day and tell you the moment one appears.')
 
 
 def label(info):
@@ -91,7 +118,7 @@ def ahead(details, fetch_season, today=None, limit=MAX_AHEAD):
             day = _day(season.get('air_date')) or (_day(nxt.get('air_date')) if isinstance(nxt, dict) and nxt.get('season_number') == n else None)
             if day and day >= today:
                 out.append({'season': n, 'episode': int((nxt or {}).get('episode_number') or 1) if isinstance(nxt, dict) and nxt.get('season_number') == n else 1,
-                            'date': day.isoformat(), 'name': ''})
+                            'date': day.isoformat(), 'name': '', 'premiere': not (isinstance(nxt, dict) and nxt.get('season_number') == n)})
     out.sort(key=lambda e: (e['date'], e['season'], e['episode']))
     seen, unique = set(), []
     for e in out:
@@ -119,8 +146,11 @@ def sheet_rows(episodes, today=None):
             continue
         name = (e.get('name') or '').strip()
         generic = not name or name.lower().startswith('episode ')
-        out.append({'day': '%02d' % day.day, 'month': day.strftime('%b').upper(), 'title': 'Season %s \u00b7 Episode %s' % (e['season'], e['episode']),
-                    'sub': day.strftime('%A') + ('' if generic else ' \u00b7 ' + name), 'chip': in_days(day, today), 'soon': 'true' if (day - today).days <= 7 else ''})
+        title, sub = 'Season %s \u00b7 Episode %s' % (e['season'], e['episode']), day.strftime('%A') + ('' if generic else ' \u00b7 ' + name)
+        if e.get('premiere'):   # a season with a date and no episode list yet (mockup state 3)
+            title, sub = 'Season %s premieres' % e['season'], 'Episode list not out yet'
+        out.append({'day': '%02d' % day.day, 'month': day.strftime('%b').upper(), 'title': title,
+                    'sub': sub, 'chip': in_days(day, today), 'soon': 'true' if (day - today).days <= 7 else ''})
     return out
 
 
@@ -137,16 +167,19 @@ def rows(state):
             row('Add to downloads automatically', 'Searches and downloads each one when it airs', state['auto'])]
 
 
-def flip(profile, tmdb, title, which, info, preference=None, now=None):
+def flip(profile, tmdb, title, which, info, preference=None, now=None, waiting=False):
     """Flip one switch ('alert' or 'auto') for a show whose next episode is `info`. Returns the new switches."""
     now_on = not watch.option(profile, tmdb, which)
     watch.set_option(profile, tmdb, title, which, now_on, floor=(info['season'], info['episode']),
-                     preference=preference if which == 'auto' else None, now=now)
+                     preference=preference if which == 'auto' else None, now=now, waiting=waiting)
     return switches(profile, tmdb)
 
 
 def alert_text(show, episode):
     """(title, text) of the notification for an episode that came out."""
+    if episode.get('dated'):   # a season that was announced with nothing dated now has a date
+        day = _day(episode.get('air_date'))
+        return show.get('title') or 'New season', 'Season %s has a date: %s.' % (episode.get('season_number'), day.strftime('%a %d %b').replace(' 0', ' ') if day else 'to be announced')
     name = (episode.get('name') or '').strip()
     where = 'Season %s · Episode %s' % (episode.get('season_number'), episode.get('episode_number'))
     return show.get('title') or 'New episode', '%s%s is out now.' % (where, ' (%s)' % name if name and not name.lower().startswith('episode ') else '')
@@ -175,6 +208,12 @@ class Lookup:
         info = upcoming(details, today)
         self.cache[tmdb] = (self.clock(), info)
         return info
+
+    def waiting(self, tmdb, today=None):
+        """{'season': n} while the show has a season announced with nothing dated yet (see `waiting`), else None."""
+        tmdb = str(tmdb)
+        self.upcoming(tmdb, today)
+        return waiting(self.records.get(tmdb), today)
 
     def episodes(self, tmdb, today=None):
         """The episodes still to come ([] when none); one more TMDb read per season the sheet lists, kept with the show's record."""
@@ -210,13 +249,14 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
         if tmdb == shown:
             continue
         shown = tmdb
-        info = None
+        info = wait = None
         if tmdb.isdigit():
             try:
                 if lookup is None:
                     key = key_source()
                     lookup = Lookup(key) if key else None
                 info = lookup.upcoming(tmdb) if lookup else None
+                wait = None if info or not lookup else lookup.waiting(tmdb)
             except Exception as error:
                 log('bell_lookup_failed', error=type(error).__name__)
         if info:
@@ -224,6 +264,11 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
             on = switches(profile, tmdb)['on']
             window.setProperty(PROP_ON, 'true' if on else '')
             window.setProperty(PROP_DOT, 'true' if on else '')   # followed, and an episode still to come (info is None otherwise)
+            window.setProperty(PROP_TMDB, tmdb)
+        elif wait:   # announced, nothing dated: the bell is there, never the red dot (mockup state 1)
+            window.setProperty(PROP_NEXT, waiting_label(wait))
+            window.setProperty(PROP_ON, 'true' if switches(profile, tmdb)['on'] else '')
+            window.clearProperty(PROP_DOT)
             window.setProperty(PROP_TMDB, tmdb)
         else:
             for name in (PROP_TMDB, PROP_NEXT, PROP_ON, PROP_DOT):

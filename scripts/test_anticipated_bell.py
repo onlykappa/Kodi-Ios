@@ -280,5 +280,91 @@ class UpcomingSheet(unittest.TestCase):
         self.assertEqual(bell.PROP_DOT, 'KodiIOS.Bell.Dot')
 
 
+class WaitingSeason(unittest.TestCase):
+    """A season announced with no date or episode yet (owner-approved mockup docs/design/season-announced-mockups.html, 2026-11-29)."""
+    TODAY = datetime.date(2026, 11, 15)
+    SHOW = {'status': 'Returning Series', 'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}, {'season_number': 2, 'air_date': '2024-11-09'}, {'season_number': 3, 'air_date': None}]}
+
+    def test_an_undated_season_after_the_aired_ones_is_waiting(self):
+        self.assertEqual(bell.waiting(self.SHOW, self.TODAY), {'season': 3})
+        self.assertIsNone(bell.upcoming(self.SHOW, self.TODAY))
+
+    def test_a_dated_season_is_upcoming_not_waiting(self):
+        dated = dict(self.SHOW, seasons=self.SHOW['seasons'][:2] + [{'season_number': 3, 'air_date': '2027-03-14'}])
+        self.assertIsNone(bell.waiting(dated, self.TODAY)); self.assertEqual(bell.upcoming(dated, self.TODAY)['season'], 3)
+
+    def test_ended_shows_and_junk_never_wait(self):
+        for details in (None, {}, dict(self.SHOW, status='Ended'), dict(self.SHOW, status='Canceled'),
+                        {'status': 'Returning Series', 'seasons': [{'season_number': 0, 'air_date': None}]},
+                        {'status': 'Returning Series', 'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}]}):
+            self.assertIsNone(bell.waiting(details, self.TODAY), details)
+
+    def test_an_undated_next_episode_is_waiting(self):
+        self.assertEqual(bell.waiting({'status': 'Returning Series', 'next_episode_to_air': {'season_number': 4, 'episode_number': 1, 'air_date': None}, 'seasons': []}, self.TODAY), {'season': 4})
+
+    def test_texts_and_label(self):
+        self.assertEqual(bell.waiting_label({'season': 3}), 'Season 3 announced \u00b7 Date to be announced')
+        self.assertEqual(bell.waiting_texts({'season': 3})[0], 'Season 3 is announced')
+
+    def test_a_date_with_no_episode_list_is_a_premiere_row(self):
+        details = {'seasons': [{'season_number': 3, 'air_date': '2027-03-14'}]}
+        got = bell.ahead(details, lambda n: {'episodes': []}, self.TODAY)
+        self.assertTrue(got[0]['premiere'])
+        row = bell.sheet_rows(got, self.TODAY)[0]
+        self.assertEqual((row['title'], row['sub'], row['day'], row['month']), ('Season 3 premieres', 'Episode list not out yet', '14', 'MAR'))
+
+    def test_the_lookup_reports_waiting_and_the_service_gives_the_bell_no_dot(self):
+        lookup = bell.Lookup('k', fetch=lambda t: self.SHOW, fetch_season=lambda t, n: {})
+        self.assertEqual(lookup.waiting('9', self.TODAY), {'season': 3})
+        props = {}
+        class Win:
+            setProperty = lambda s, k, v: props.__setitem__(k, v)
+            clearProperty = lambda s, k: props.pop(k, None)
+        class Mon:
+            n = 0
+            def waitForAbort(self, t):
+                Mon.n += 1; return Mon.n > 2
+        info = {'Container(50).ListItem.Property(tvshow.tmdb_id)': '9', 'Container.Content': 'seasons'}
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            orig = bell.Lookup; bell.Lookup = lambda key: lookup
+            try:
+                bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+            finally:
+                bell.Lookup = orig
+        self.assertEqual(props.get(bell.PROP_TMDB), '9'); self.assertNotIn(bell.PROP_DOT, props)
+        self.assertEqual(props.get(bell.PROP_NEXT), 'Season 3 announced \u00b7 Date to be announced')
+
+    def test_alert_text_for_a_season_that_got_a_date(self):
+        title, text = bell.alert_text({'title': 'Arcane'}, {'season_number': 3, 'air_date': '2027-03-14', 'dated': True})
+        self.assertEqual((title, text), ('Arcane', 'Season 3 has a date: Sun 14 Mar.'))
+
+    def test_the_waiting_sheet(self):
+        import portrait, pages, xml.etree.ElementTree as ET
+        xml = pages.bell_sheet(portrait, True); root = ET.fromstring(xml)
+        self.assertIsNone(root.find(".//control[@id='%d']" % pages.BELL_LIST))
+        for ident in (pages.BELL_ALERT, pages.BELL_AUTO, pages.BELL_DONE):
+            self.assertIsNotNone(root.find(".//control[@id='%d']" % ident), ident)
+        self.assertIn('waittitle', xml); self.assertIn(pages.BELL_WAITING, pages.HANDMADE)
+        self.assertLess(len(xml), len(pages.bell_sheet(portrait)))
+
+    def test_the_sheet_props_carry_the_card(self):
+        import anticipated_bell as sheet
+        got = sheet.props('Arcane', None, {'alert': False, 'auto': False, 'on': False}, [], {'season': 3})
+        self.assertEqual((got['sub'], got['rows'], got['waittitle']), ('Upcoming episodes', '', 'Season 3 is announced'))
+
+    def test_following_a_waiting_season_alerts_when_it_gets_a_date(self):
+        import tempfile, episode_watch as watch
+        with tempfile.TemporaryDirectory() as profile:
+            bell.flip(profile, '9', 'Arcane', 'alert', {'season': 3, 'episode': 1}, now=1000, waiting=True)
+            self.assertEqual(watch.load(profile)['shows']['9']['waiting'], 3)
+            sent = []
+            details = {'id': 9, 'status': 'Returning Series', 'seasons': [{'season_number': 3, 'air_date': '2027-03-14'}], 'next_episode_to_air': None}
+            watch.sweep(profile, lambda i: details, lambda i, n: {'episodes': []}, lambda s, r: False, lambda s, r: 'queued',
+                        clock=lambda: 5000.0, notify=lambda show, row: sent.append(row) or True)
+            self.assertEqual([(r['season_number'], r.get('dated')) for r in sent], [(3, True)])
+            self.assertNotIn('waiting', watch.load(profile)['shows']['9'])
+
+
 if __name__ == '__main__':
     unittest.main()
