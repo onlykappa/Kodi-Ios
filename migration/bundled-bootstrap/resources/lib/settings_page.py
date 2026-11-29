@@ -36,7 +36,7 @@ FUSE='skin.arctic.fuse.3'
 
 # iOS metrics at 2.687 units/pt: 52pt rows, 26pt group corners, 31pt icon tiles, 34pt between groups.
 ROW=140;ROW2=170;RADIUS=70;TILE=84;GLYPH=66;GAP=90;PAD=43;TEXT_X=PAD+TILE+38
-TILE_BG='FF161618';RED='FFFF453A';BLUE='FF0A84FF';GREEN='FF30D158'
+TILE_BG='FF161618';RED='FFFF453A';BLUE='FF0A84FF';GREEN='FF30D158';YELLOW='FFFFD60A'
 PURPLE='FFBF5AF2';ORANGE='FFFF9F0A';TEAL='FF64D2FF';PINK='FFFF6AB0';SILVER='FFAEAEB2'
 
 def toggle(p,on):
@@ -444,6 +444,7 @@ def search_window(p):
 def account_row(p,n,y,first,moves,w):
  P=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
  signed='!String.IsEmpty(Window().Property(acct.%d.signed))'%n
+ attention='!String.IsEmpty(Window().Property(acct.%d.attention))'%n   # signed in once, but needs the person again (Google Drive after Google refused the saved sign-in): yellow
  button='!String.IsEmpty(Window().Property(acct.%d.button))'%n
  h=ROW2;tile=100;right=w-PAD
  xml=('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s</control>'
@@ -454,8 +455,10 @@ def account_row(p,n,y,first,moves,w):
        p.label(x,y+24,w-x-300,64,P('name'),'p_body')+
        p.image(x,y+106,22,22,p.MEDIA+'dot.png',GREEN,'<visible>%s</visible>'%signed)+
        p.label(x+34,y+88,w-x-334,56,P('text'),'p_foot',GREEN,'left','<visible>%s</visible>'%signed)+
-       p.label(x,y+88,w-x-300,56,P('text'),'p_foot',p.GREY,'left','<visible>!%s</visible>'%signed)+
-       p.icon(right-34,y+(h-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%signed)+
+       p.image(x,y+106,22,22,p.MEDIA+'dot.png',YELLOW,'<visible>%s</visible>'%attention)+
+       p.label(x+34,y+88,w-x-334,56,P('text'),'p_foot',YELLOW,'left','<visible>%s</visible>'%attention)+
+       p.label(x,y+88,w-x-300,56,P('text'),'p_foot',p.GREY,'left','<visible>![%s | %s]</visible>'%(signed,attention))+
+       p.icon(right-34,y+(h-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s | %s</visible>'%(signed,attention))+
        '<control type="group"><left>%d</left><top>%d</top><visible>%s</visible>'%(right-230,y+(h-72)//2,button)+
        p.surface(0,0,230,72,'pill_72.png',BLUE,36)+p.label(0,0,230,72,P('button'),'p_foot_b',p.WHITE,'center')+'</control>')
  return xml

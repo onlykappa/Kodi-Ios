@@ -21,6 +21,7 @@ PROP_NEXT = 'KodiIOS.Bell.Next'      # "Next: Season 5 · Episode 1 · Fri 21 No
 PROP_ON = 'KodiIOS.Bell.On'          # 'true' when either switch is on (the bell is filled)
 PROP_DOT = 'KodiIOS.Bell.Dot'        # 'true' when the show is followed (a switch is on) and an episode has still to come: the bell's red dot
 ENDED = ('Ended', 'Canceled')
+RETURNING = ('Returning Series', 'In Production', 'Planned')   # TMDb's own word for a show that is still going
 PROP_WAIT = 'KodiIOS.Bell.Wait'      # 'true' while the Next line is the gold "announced, no date" one
 OUT_DAYS, MAX_OUT = 30, 2           # the sheet's OUT NOW: episodes out in the last 30 days, the newest two
 MAX_AHEAD = 6                        # episodes the sheet lists
@@ -68,7 +69,11 @@ def waiting(details, today=None):
     if isinstance(nxt, dict) and isinstance(nxt.get('season_number'), int) and nxt['season_number'] >= 1 and not _day(nxt.get('air_date')):
         return {'season': nxt['season_number']}
     undated = [r['season_number'] for r in rows if not _day(r.get('air_date')) and r['season_number'] > last]
-    return {'season': min(undated)} if undated else None
+    if undated:
+        return {'season': min(undated)}
+    if str(details.get('status') or '') in RETURNING:   # still going, nothing dated and no new season listed: waiting for one (owner, 2026-11-29: FROM "should be getting another season" but TMDb lists none yet)
+        return {'season': last + 1, 'idle': True}
+    return None
 
 
 def waiting_label(wait):
@@ -78,6 +83,8 @@ def waiting_label(wait):
 
 def waiting_texts(wait):
     """(title, body) of the sheet's card."""
+    if wait.get('idle'):
+        return ('Waiting for a new season', 'TMDb has no new season or episode for this show yet. Alert me tells you when one appears.')
     return ('Season %s is announced' % wait['season'],
             'No episodes or release date are out yet. We check again every day and tell you the moment one appears.')
 
@@ -388,10 +395,15 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
             except Exception as error:
                 log('bell_lookup_failed', error=type(error).__name__)
         on = bool(tmdb.isdigit() and switches(profile, tmdb)['on'])
+        if tmdb:
+            log('bell_state', tmdb=tmdb, upcoming=bool(info), waiting=bool(wait), idle=bool(wait and wait.get('idle')), out=len(out), tracked=on)   # why a show has a bell or not, for the next log
         fresh = on and any(out_key(e) not in seen_keys(profile, tmdb) for e in out)   # tracked, and something out the person has not looked at: the red dot
         if info or wait or (on and out):   # the bell: something to come, a season announced with no date, or (tracked) something out
             if info:
                 window.setProperty(PROP_NEXT, label(info))
+                window.clearProperty(PROP_WAIT)
+            elif wait and wait.get('idle'):   # nothing announced: the bell only, no Next line
+                window.clearProperty(PROP_NEXT)
                 window.clearProperty(PROP_WAIT)
             elif wait:
                 window.setProperty(PROP_NEXT, waiting_label(wait))

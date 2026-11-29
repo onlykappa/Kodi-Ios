@@ -169,6 +169,77 @@ class TestButton(unittest.TestCase):
         self.assertIn("'notify_test'", (BOOT / 'default.py').read_text())
 
 
+class DriveSignIn(unittest.TestCase):
+    """The Accounts page's yellow "Sign in required", its sheet, and the Open link button of the Drive sign-in dialog (owner, 2026-11-29)."""
+    def test_the_drive_row_needs_attention_only_for_the_refused_sign_in(self):
+        import accounts
+        saved = [{'name': 'Kannon', 'access_tokens': {'refresh_token': 'old'}}]
+        mark = accounts.token_mark('old')
+        self.assertTrue(accounts.refused(mark, saved)); self.assertFalse(accounts.refused(mark, [{'name': 'Kannon', 'access_tokens': {'refresh_token': 'new'}}]))   # signing in again ends it
+        self.assertFalse(accounts.refused('', saved)); self.assertTrue(accounts.refused('1', saved)); self.assertFalse(accounts.refused('1', []))
+        service = next(x for x in accounts.SERVICES if x.get('drive'))
+        got = accounts.status(service, True, lambda k: '', saved, drive_signed_out=True)
+        self.assertEqual((got['signed'], got.get('attention'), got['text'], got['action']), (False, True, 'Sign in required', accounts.ATTENTION))
+        fine = accounts.status(service, True, lambda k: '', saved)
+        self.assertEqual((fine['signed'], fine.get('attention'), fine['text']), (True, None, 'Kannon'))
+        props = accounts.properties([got if x is service else accounts.status(x, False, lambda k: '') for x in accounts.SERVICES], 'Me')
+        n = accounts.SERVICES.index(service) + 1
+        self.assertEqual((props['acct.%d.attention' % n], props['acct.%d.signed' % n]), ('true', ''))
+
+    def test_the_skin_draws_the_attention_state_yellow(self):
+        import portrait, settings_page
+        xml = settings_page.account_row(portrait, 4, 100, False, ([], []), 1080) if hasattr(settings_page, 'account_row') else ''
+        self.assertIn('acct.4.attention', xml); self.assertIn(settings_page.YELLOW, xml)
+
+    def test_the_sheet_and_the_open_link_button(self):
+        import drive_attention
+        spec = drive_attention.spec()
+        self.assertEqual(spec['sub'], 'Sign in required'); self.assertEqual(spec['rows'][0]['label'], 'Sign in again'); self.assertTrue(spec['rows'][1]['inert'])
+        self.assertIn('_add_account', drive_attention.SIGN_IN)
+        calls = []
+        class Xbmc:
+            executebuiltin = staticmethod(lambda text: calls.append(text))
+        import choice_sheet
+        orig = choice_sheet.choose
+        choice_sheet.choose = lambda spec, xbmcgui=None: 0
+        try:
+            drive_attention.run(Xbmc, object())
+        finally:
+            choice_sheet.choose = orig
+        self.assertEqual(calls, [drive_attention.SIGN_IN])
+        import importlib.util
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        spec_b = importlib.util.spec_from_file_location('build_customized_ipa', ROOT / 'scripts/build_customized_ipa.py'); b = importlib.util.module_from_spec(spec_b); spec_b.loader.exec_module(b)
+        names = [p[0] for p in b.DRIVE_PATCHES]
+        self.assertIn('clouddrive/common/ui/dialog.py', names); self.assertIn('resources/skins/default/1080i/pin-dialog.xml', names)
+        joined = b''.join(p[2] for p in b.DRIVE_PATCHES if p[0].endswith(('dialog.py', 'pin-dialog.xml')))
+        self.assertIn(b'open_url,url=%s', joined); self.assertIn(b'Open link', joined); self.assertIn(b'id="1004"', joined)
+
+    def test_open_url_only_hands_ios_web_addresses(self):
+        import native_open
+        class Lib:
+            seen = []
+            def kodi_open_url(self, address):
+                self.seen.append(address.decode()); return 1
+        lib = Lib(); native_open.use(lib)
+        try:
+            self.assertTrue(native_open.open_url('https://kodi-signin.example.workers.dev/signin/12717F')); self.assertEqual(lib.seen, ['https://kodi-signin.example.workers.dev/signin/12717F'])
+            for bad in ('', 'javascript:alert(1)', 'file:///etc/passwd', 'https://a b', 'plugin://x'):
+                self.assertFalse(native_open.open_url(bad), bad)
+        finally:
+            native_open.use(None); native_open._lib[1] = True
+        self.assertFalse(native_open.open_url('https://example.com'))   # no framework: nothing happens
+
+    def test_the_script_logs_and_the_framework_exports_it(self):
+        import open_url
+        logs = []
+        class Xbmc:
+            LOGINFO = 1
+            log = staticmethod(lambda text, level=0: logs.append(text))
+        self.assertFalse(open_url.run(Xbmc, ['url=https://example.com'])); self.assertIn('not opened', logs[0])
+        self.assertIn('kodi_open_url', (ROOT / 'migration/glassbar-ios/build-glassbar.sh').read_text())
+
+
 class Framework(unittest.TestCase):
     def test_the_build_script_exports_the_four_functions_and_links_the_framework(self):
         text = (ROOT / 'migration/glassbar-ios/build-glassbar.sh').read_text()
@@ -176,7 +247,7 @@ class Framework(unittest.TestCase):
             self.assertIn('visibility("default"))) ' , text); self.assertRegex(text, r'__attribute__\(\(visibility\("default"\)\)\) \w+ %s\(' % name)
         self.assertIn('-framework UserNotifications', text); self.assertIn('#import <UserNotifications/UserNotifications.h>', text)
         lock = json.loads((ROOT / 'migration/glassbar-ios/source-lock.json').read_text())
-        self.assertEqual(lock['framework_release']['tag'], 'kodi-glassbar-r8')   # built on macOS 2026-11-29 (the four kodi_notify_* functions are exported); pinned with its sha256
+        self.assertIn(lock['framework_release']['tag'], ('kodi-glassbar-r8', 'kodi-glassbar-r9'))   # built on macOS 2026-11-29 (the four kodi_notify_* functions are exported); pinned with its sha256
 
 
 if __name__ == '__main__':

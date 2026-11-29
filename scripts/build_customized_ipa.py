@@ -152,6 +152,13 @@ DRIVE_SERVICE_FILTER = b"""        if type(services) != list:
 """
 
 DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.request.urlopen(req)\n',b'response = _open_url(req)\n'),
+ # Owner (2026-11-29): the sign-in dialog shows a QR code and a code, but a phone cannot scan its own screen. An "Open link" button (1004, next to Cancel) opens the page the QR code points to, which
+ # already carries the code (.../signin/<code>), in Safari (open_url.py, framework r9). Coming back to Kodi resumes the wait for the sign-in.
+ ('clouddrive/common/ui/dialog.py',b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)",
+  b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n        elif control_id == 1004:\n            import xbmc\n            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,open_url,url=%s)' % self.qr_code)\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)"),
+ ('resources/skins/default/1080i/pin-dialog.xml',b"        <!-- Cancel button -->\n",
+  b"        <!-- Open link button (the Kodi iOS app: a phone cannot scan its own QR code) -->\n        <control type=\"button\" id=\"1004\">\n            <left>530</left>\n            <top>350</top>\n            <width>300</width>\n            <height>100</height>\n            <font>font12_title</font>\n            <textcolor>FFFFFFFF</textcolor>\n            <label>Open link</label>\n            <align>center</align>\n            <aligny>center</aligny>\n        </control>\n        <!-- Cancel button -->\n"),
+
  ('clouddrive/common/remote/request.py',b'import urllib\n',b'import urllib\n'+TLS),
  # The sign-in screen first calls /ip with no headers, so Python sent its default "Python-urllib" user agent,
  # which Cloudflare answers with error 1010 on a *.workers.dev sign-in server. Give every request a user agent.

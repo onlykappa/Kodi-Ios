@@ -294,10 +294,15 @@ class WaitingSeason(unittest.TestCase):
         self.assertIsNone(bell.waiting(dated, self.TODAY)); self.assertEqual(bell.upcoming(dated, self.TODAY)['season'], 3)
 
     def test_ended_shows_and_junk_never_wait(self):
-        for details in (None, {}, dict(self.SHOW, status='Ended'), dict(self.SHOW, status='Canceled'),
-                        {'status': 'Returning Series', 'seasons': [{'season_number': 0, 'air_date': None}]},
-                        {'status': 'Returning Series', 'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}]}):
+        for details in (None, {}, dict(self.SHOW, status='Ended'), dict(self.SHOW, status='Canceled'), {'status': 'Ended', 'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}]}, {'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}]}):
             self.assertIsNone(bell.waiting(details, self.TODAY), details)
+
+    def test_a_returning_show_with_nothing_announced_is_waiting_for_a_new_season(self):
+        # FROM (owner, 2026-11-29): TMDb lists no new season, but the show is still going: the bell is there, the sheet says so, Alert me waits for one.
+        got = bell.waiting({'status': 'Returning Series', 'seasons': [{'season_number': 1, 'air_date': '2022-01-01'}, {'season_number': 4, 'air_date': '2026-04-19'}]}, self.TODAY)
+        self.assertEqual(got, {'season': 5, 'idle': True})
+        self.assertEqual(bell.waiting({'status': 'In Production', 'seasons': []}, self.TODAY), {'season': 1, 'idle': True})
+        self.assertEqual(bell.waiting_texts(got)[0], 'Waiting for a new season')
 
     def test_an_undated_next_episode_is_waiting(self):
         self.assertEqual(bell.waiting({'status': 'Returning Series', 'next_episode_to_air': {'season_number': 4, 'episode_number': 1, 'air_date': None}, 'seasons': []}, self.TODAY), {'season': 4})
@@ -475,7 +480,7 @@ class OutNow(unittest.TestCase):
             show = {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 3, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}
             props = self.run_service(show, {}, profile, False)
             self.assertEqual(props.get(bell.PROP_TMDB), '9'); self.assertEqual(props.get(bell.PROP_ON), ''); self.assertNotIn(bell.PROP_DOT, props)
-            gone = self.run_service(dict(self.SHOW, last_episode_to_air=dict(self.SHOW['last_episode_to_air'], air_date=datetime.date.today().isoformat())), {'episodes': [{'episode_number': 2, 'air_date': datetime.date.today().isoformat()}]}, profile, False)
+            gone = self.run_service(dict(self.SHOW, status='Ended', last_episode_to_air=dict(self.SHOW['last_episode_to_air'], air_date=datetime.date.today().isoformat())), {'episodes': [{'episode_number': 2, 'air_date': datetime.date.today().isoformat()}]}, profile, False)
             self.assertNotIn(bell.PROP_TMDB, gone)   # out episodes alone do not bring the bell to a show that is not tracked
 
     def test_the_bell_is_grey_until_tracked(self):

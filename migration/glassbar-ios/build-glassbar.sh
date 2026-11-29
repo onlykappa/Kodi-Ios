@@ -16,6 +16,7 @@
 # r8: real iPhone notifications (kodi_notify_ask, kodi_notify_status, kodi_notify_post, kodi_notify_cancel; native_notify.py): Python hands the app a title, a text
 # and the time to show it, and iOS shows it (a banner on the lock screen and in Notification Center) even while Kodi is closed. Written on Linux and NOT yet
 # compiled or run anywhere: the first macOS build is its first test.
+# r9: open a link in Safari (kodi_open_url; native_open.py): the Google Drive sign-in dialog's "Open link" button, because a QR code cannot be scanned by the phone that shows it.
 # Usage: build-glassbar.sh OUT_DIR
 set -euo pipefail
 [[ "$(uname -s)" == Darwin ]] || { echo 'BLOCKED: macOS with the iPhoneOS SDK is required.' >&2; exit 2; }
@@ -646,6 +647,20 @@ __attribute__((visibility("default"))) void kodi_notify_cancel(const char *ident
     });
 }
 
+// ---- r9: open a link in Safari ----------------------------------------------------------------------------------------
+// Python calls kodi_open_url(address) with an http or https address (the Google Drive sign-in page with its code in the address). Returns 1 when it was handed to iOS,
+// -1 for anything else. Any thread. Kodi goes to the background while Safari is in front; coming back resumes it.
+__attribute__((visibility("default"))) int kodi_open_url(const char *address) {
+    if (!address || !address[0]) return -1;
+    NSString *text = [NSString stringWithUTF8String:address];
+    NSURL *url = text ? [NSURL URLWithString:text] : nil;
+    if (!url || !([url.scheme isEqualToString:@"https"] || [url.scheme isEqualToString:@"http"])) return -1;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    });
+    return 1;
+}
+
 OBJC
 FW="$OUT/KodiGlassBar.framework"; rm -rf "$FW"; mkdir -p "$FW"
 xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=$MIN_IOS -fobjc-arc -O2 -dynamiclib \
@@ -665,6 +680,6 @@ cat > "$FW/Info.plist" <<PLIST
 <key>MinimumOSVersion</key><string>$MIN_IOS</string>
 </dict></plist>
 PLIST
-nm -gU "$FW/KodiGlassBar" | grep -E ' _kodi_(glassbar_(show|select|take_tap|set_native_owner|native_owner)|search_(show|focus|set|take|context)|pick_(zip|take)|notify_(ask|status|post|cancel))$'
+nm -gU "$FW/KodiGlassBar" | grep -E ' _kodi_(glassbar_(show|select|take_tap|set_native_owner|native_owner)|search_(show|focus|set|take|context)|pick_(zip|take)|notify_(ask|status|post|cancel)|open_url)$'
 lipo -info "$FW/KodiGlassBar"
 (cd "$OUT" && zip -qry KodiGlassBar.framework.zip KodiGlassBar.framework && shasum -a 256 KodiGlassBar.framework.zip | tee KodiGlassBar.framework.zip.sha256)
