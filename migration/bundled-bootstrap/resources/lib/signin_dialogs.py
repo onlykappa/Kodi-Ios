@@ -47,7 +47,7 @@ def window(p, spec):
     else:
         sheet += p.label(SIDE, top + 520, W, 120, '[B]%s[/B]' % P('code'), 'p_title', p.WHITE, 'center', '<scroll>false</scroll>')
         sheet += p.label(SIDE, top + 650, W, 50, P('expires'), 'p_foot', p.GREY, 'center', '<visible>%s</visible>' % has('expires'))
-    click = lambda ident: ('<onclick>%s</onclick>' % spec['open_action'] if ident == spec['open'] and spec.get('open_action') else
+    click = lambda ident: ('<onclick>SetProperty(KodiIOS.opened,true)</onclick><onclick>%s</onclick>' % spec['open_action'] if ident == spec['open'] and spec.get('open_action') else
                            '<onclick>%s</onclick>' % spec['cancel_action'] if ident == spec['cancel'] and spec.get('cancel_action') else '')
     pill = lambda ident, y, fill, text, onup, ondown: (
         '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>128</height>'
@@ -66,7 +66,12 @@ def window(p, spec):
               '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
               '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (spec['cancel'], SIDE, top + 1106, W, 'Cancel', p.GREY, p.WHITE, spec['later'], spec['new'], click(spec['cancel'])))
     sheet += cancel
-    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+    opened = 'KodiIOS.opened'
+    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center',
+                     '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(Window().Property(%s))</visible>' % opened)
+    # After Open link: say what is going on, so nobody starts over while Safari is still at Google (owner log 5b0f5286: a new code at that moment ended the first one).
+    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, 'Finish signing in in Safari, then come back. This page closes by itself when you are signed in. Only tap Get a new code if something went wrong.',
+                     'p_cap', p.WHITE, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>!String.IsEmpty(Window().Property(%s))</visible>' % opened)
     kept = ''
     for kind, ident in (spec['hidden'],) + tuple(spec['extra']):
         kept += '<control type="%s" id="%d"><left>0</left><top>0</top><width>10</width><height>10</height><visible>false</visible>%s</control>' % (
