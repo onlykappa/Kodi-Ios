@@ -347,8 +347,9 @@ def arc(size,stroke,degrees):
 
 _GLYPHS={}
 def _bell_picture():
- """The show page's bell: the gold bell emoji the owner chose (2026-11-29, "this bell"), Noto Color Emoji rendered to resources/media/bell_gold.png (Apache 2.0, see NOTICE.txt there)."""
- with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','media','bell_gold.png'),'rb') as handle:return handle.read()
+ """The show page's bell: the gold bell emoji the owner chose (2026-11-29, "this bell"), Noto Color Emoji (Apache 2.0) kept as text in bell_art.py."""
+ import bell_art
+ return bell_art.png()
 
 def header_glyphs():
  """The round-5 header textures, drawn once per process (supersampled, so not cheap)."""

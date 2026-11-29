@@ -1,2 +1,0 @@
-bell_gold.png is the bell emoji (U+1F514) of Noto Color Emoji by Google, licensed under the Apache License 2.0
-(https://github.com/googlefonts/noto-emoji), rendered to a 192-pixel PNG. The show page's bell uses it (portrait.bell_button).
