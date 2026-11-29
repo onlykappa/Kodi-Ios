@@ -105,6 +105,30 @@ class Synthesized(unittest.TestCase):
         self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
 
 
+class OneLine(unittest.TestCase):
+    def test_a_unit_after_a_comma_moves_to_the_value(self):
+        import settings_catalog as c
+        self.assertEqual(c.tidy('button', 'Library update delay on startup, seconds', '300'), ('Library update delay on startup', '300 s'))
+
+    def test_a_parenthetical_goes_before_anything_is_cut(self):
+        import settings_catalog as c
+        self.assertEqual(c.tidy('button', 'Language and country', 'English (United States of America)'), ('Language and country', 'English'))
+        self.assertEqual(c.tidy('button', 'Language', 'English (United States)'), ('Language', 'English (United States)'))      # it fits, so it stays
+
+    def test_a_cut_never_ends_on_a_small_word(self):
+        import settings_catalog as c
+        label, _ = c.tidy('button', 'Get additional details from the local Kodi library database when it is needed', 'Disabled')
+        self.assertFalse(label.split()[-1].lower() in c.STOP)
+
+    def test_nothing_ever_ends_in_dots_or_scrolls(self):
+        import settings_catalog as c
+        for kind, label, value in (('button', 'Remove Elementum duplicates from the library and the local copy of every season', 'Yes'), ('switch', 'Use fallback English plot translations for every movie in the library', ''),
+                                   ('button', 'Short', 'A very long value that goes on and on and on and on and on and on')):
+            l, v = c.tidy(kind, label, value)
+            self.assertNotIn('...', l + v)
+            self.assertLessEqual(c.plan(kind, l, v)[1:], (2, 2))      # fits at a real size, not the scrolling tier
+
+
 class SkinList(unittest.TestCase):
     def test_the_shared_list_rounds_groups_and_keeps_the_flat_slab_for_pages_without_pos(self):
         import xml.etree.ElementTree as ET

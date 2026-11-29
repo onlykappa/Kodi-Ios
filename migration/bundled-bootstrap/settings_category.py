@@ -58,6 +58,13 @@ def build_items(xbmcgui, rows, spacer=False):
             item.setProperty('label', DIM % r['label'] if off else r['label'])
             item.setProperty('value', (DIM % r['value'] if off else r['value']) if kind == 'button' else '')
             item.setProperty('on', 'true' if r['on'] else '')
+            text_label, text_value = cat.tidy(kind, r['label'], r['value'] if kind == 'button' else '')
+            item.setProperty('label', DIM % text_label if off else text_label)
+            item.setProperty('value', (DIM % text_value if off else text_value) if kind == 'button' else '')
+            split, lt, vt = cat.plan(kind, text_label, text_value)
+            item.setProperty('split', split)
+            item.setProperty('lt', str(lt))
+            item.setProperty('vt', str(vt))
         items.append(item)
     if spacer:
         end = xbmcgui.ListItem('')

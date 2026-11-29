@@ -213,3 +213,94 @@ def apply_dependencies(synth, settings):
             s['enabled'] = kind in (2, 3)
         elif sid in ('subtitles.shadowcolorpick', 'subtitles.shadowopacity') and kind is not None:
             s['enabled'] = kind == 1
+
+
+# One-line rows with no "...": each label and value gets the largest text size (tier 0 = 38, 1 = 34, 2 = 30 units, all bold) that fits the room it has; a text that does not fit even at the
+# smallest size (tier 3) scrolls instead of being cut. A row with a value shares its width between label and value in the split that needs the smallest sizes (a short value like "300" leaves
+# the label most of the row). The skin's font is not available to Python, so widths are estimated per character (Inter Bold, rig renders 2026-11-29) with a margin.
+ROW_W, ROW_PAD, SWITCH_W, CHEVRON = 972, 43, 130, 60
+SPLITS = (('a', 340), ('s', 200), ('x', 130), ('l', 500))      # (name, the value's room); the label gets what is left of the row
+CHAR_UNITS = (20.0, 17.9, 15.8)          # an average character's width at tiers 0, 1 and 2
+MARGIN = 1.1
+FONTS = ('p_set0', 'p_set1', 'p_set2', 'p_set2')
+
+
+def fit_tier(text, room):
+    """0, 1 or 2 when the text fits `room` (canvas units) at that size, else 3 (scrolls)."""
+    count = len(str(text or ''))
+    for tier, per in enumerate(CHAR_UNITS):
+        if count * per * MARGIN <= room:
+            return tier
+    return 3
+
+
+def label_room(split_value_room):
+    return ROW_W - 2 * ROW_PAD - split_value_room - CHEVRON
+
+
+def plan(kind, label, value):
+    """(split, label tier, value tier) for a row."""
+    if kind == 'switch':
+        return 'a', fit_tier(label, ROW_W - 2 * ROW_PAD - SWITCH_W - 30), 0
+    if not value:
+        return 'a', fit_tier(label, ROW_W - 2 * ROW_PAD - CHEVRON), 0
+    best = None
+    for name, room in SPLITS:
+        lt, vt = fit_tier(label, label_room(room)), fit_tier(value, room)
+        key = (max(lt, vt), lt + vt)
+        if best is None or key < best[0]:
+            best = (key, name, lt, vt)
+    return best[1], best[2], best[3]
+
+
+STOP = {'the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'from', 'with', 'and', 'or', 'at', 'by', 'is', 'are', 'as', 'that', 'this', 'your'}
+UNITS = {'seconds': 's', 'second': 's', 'minutes': 'min', 'minute': 'min', 'hours': 'h', 'hour': 'h', 'days': 'days', 'milliseconds': 'ms', 'ms': 'ms', 'mb': 'MB', 'gb': 'GB', 'kb': 'KB'}
+
+
+def _worst(kind, label, value):
+    split, lt, vt = plan(kind, label, value)
+    return max(lt, vt)
+
+
+def _words_to_fit(text, other, kind, is_label, value_for_label=''):
+    """The text cut at a word boundary (no dots) until the row fits at the smallest size."""
+    words = str(text).split()
+    while len(words) > 1:
+        words.pop()
+        while len(words) > 1 and words[-1].lower() in STOP:      # never end on "the", "from", "of" ...
+            words.pop()
+        cut = ' '.join(words)
+        worst = _worst(kind, cut, other) if is_label else _worst(kind, other, cut)
+        if worst <= 2:
+            return cut
+    return ' '.join(words)
+
+
+def tidy(kind, label, value):
+    """(label, value) for one line with no "..." and no scrolling (owner, 2026-11-29: "english only so it doesn't do ..."; a scrolling label "makes no sense"): a text that does not fit even at
+    the smallest size loses what matters least, in this order: a unit after a comma in the label moves to the value ("Library update delay, seconds" 300 -> "Library update delay" 300 s), a
+    parenthetical in the label or value ("English (United States)" -> "English"), then trailing words."""
+    label, value = str(label or ''), str(value or '')
+    head, comma, tail = label.rpartition(', ')
+    if comma and tail.lower() in UNITS and value and kind != 'switch':      # the unit belongs with the number, whether or not the row is tight
+        label, value = head, '%s %s' % (value, UNITS[tail.lower()])
+    if _worst(kind, label, value) <= 2:
+        return label, value
+    for _ in range(2):
+        if ' (' in value:
+            value = value.split(' (')[0].strip()
+        if _worst(kind, label, value) <= 2:
+            return label, value
+        if ' (' in label:
+            label = label.split(' (')[0].strip()
+        if _worst(kind, label, value) <= 2:
+            return label, value
+    if fit_tier(value, value_room_max()) > 2:
+        value = _words_to_fit(value, label, kind, False)
+    if _worst(kind, label, value) > 2:
+        label = _words_to_fit(label, value, kind, True)
+    return label, value
+
+
+def value_room_max():
+    return max(room for _, room in SPLITS)

@@ -58,7 +58,7 @@ class Model(unittest.TestCase):
         m = meta()
         self.assertEqual(st.value_text('color', m['subtitles.colorpick']), 'White')
         self.assertEqual(st.value_text('color', {'value': 'FF123456'}), '#FF123456')
-        self.assertEqual(st.value_text('choice', m['subtitles.align']), 'Bottom of screen')
+        self.assertEqual(st.value_text('choice', m['subtitles.align']), 'Screen bottom')       # short enough for one line, never cut with dots
         self.assertEqual(st.value_text('percent', m['subtitles.opacity']), '100 %')
 
     def test_change_writes_through_kodi_and_remembers(self):
@@ -137,8 +137,11 @@ class Sheet(unittest.TestCase):
         background, _, _ = test.properties(meta(), 'background')
         self.assertEqual((background['row.0.arrows'], background['row.1.arrows']), ('true', 'true'))
         xml = page.page(portrait)
-        self.assertIn('\u2039', xml)
-        self.assertIn('\u2212', xml)
+        for icon in ('chevron-left.png', 'chevron-right.png', 'minus.png', 'plus.png'):     # the symbols are icons, exactly centred in the circle (owner: text glyphs sat off-centre)
+            self.assertIn(icon, xml)
+        # every button is the same dark grey circle (an end of the range only dims the symbol)
+        self.assertEqual(xml.count('colordiffuse="33FFFFFF"'), 0)
+        self.assertEqual((page.CIRCLE - page.GLYPH) % 2, 0)       # the symbol sits exactly in the middle
 
     def test_a_dependent_row_is_shown_but_off(self):
         props, _, _ = test.properties(meta(), 'background')

@@ -98,6 +98,21 @@ def _range(kind, m):
     return low, high, step
 
 
+SHORT = {'Bottom of screen': 'Screen bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Screen top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}
+VALUE_CHARS = 14        # what the sheet's value column holds on one line at its text size
+
+
+def fit(label):
+    """A choice's words on one line, never cut with dots (owner: "I never want it to say ..."): known long names are shortened, anything else loses its last words."""
+    label = SHORT.get(label, label)
+    if label.startswith('Default ') and len(label) > VALUE_CHARS:
+        return 'Default'
+    words = label.split()
+    while len(words) > 1 and len(' '.join(words)) > VALUE_CHARS:
+        words.pop()
+    return ' '.join(words)
+
+
 def value_text(kind, m):
     value = m.get('value')
     if kind == 'color':
@@ -105,8 +120,8 @@ def value_text(kind, m):
     if kind == 'choice':
         for option, label in m.get('options') or []:
             if option == value:
-                return label
-        return str(value)
+                return fit(label)
+        return fit(str(value))
     if kind == 'percent':
         return '%d %%' % value
     if isinstance(value, float):

@@ -2,6 +2,8 @@
 title, then groups: a small grey capital header, one rounded inset card of rows (rounded at the first and last row only, a hairline between rows starting inside the text), each row one line:
 the label on the left, the value in grey and a chevron on the right, or a switch. List items carry the properties kind (header | switch | button), pos (only | first | mid | last), label, value, on."""
 import status_ui as u
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 WINDOW = 'IOSSettingsCategory.xml'
 LIST, BACK = 9310, 9001
@@ -29,14 +31,20 @@ def page(p):
         # the hairline between rows, starting inside the text (not above the first row)
         out += p.image(PAD, 0, w - PAD, 2, M + 'white.png', p.SEP, '<visible>%s + [%s | %s]</visible>' % (is_row, pos('mid'), pos('last')))
         label_w = w - 2 * PAD - (SWITCH_W + 30 if False else 0)
-        # button: label, value (grey, right) and a chevron
+        # button: label, value (grey, right) and a chevron; switch: the label gets the room, the switch is on the right. Each text has four tiers (catalog.fit_tier): sizes 38, 34, 30 and a
+        # scroll for what still does not fit, so nothing is ever cut with "...". A row with a value is split three ways (catalog.SPLITS) so a short value leaves the label the room.
         has = '!String.IsEmpty(ListItem.Property(value))'
-        out += p.label(PAD, 0, w - 2 * PAD - VALUE_W, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s + %s</visible>' % (kind('button'), has))
-        out += p.label(PAD, 0, w - 2 * PAD - 60, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s + String.IsEmpty(ListItem.Property(value))</visible>' % kind('button'))
-        out += p.label(w - PAD - VALUE_W + 10, 0, VALUE_W - 60, ROW, L('value'), 'p_pill', p.GREY, 'right', '<scroll>false</scroll><visible>%s</visible>' % kind('button'))
+        tier = lambda prop, n: 'String.IsEqual(ListItem.Property(%s),%d)' % (prop, n)
+        import settings_catalog as cat
+        for n, font in enumerate(cat.FONTS):
+            scroll = 'true' if n == 3 else 'false'
+            for name, room in cat.SPLITS:
+                split = 'String.IsEqual(ListItem.Property(split),%s)' % name
+                out += p.label(PAD, 0, cat.label_room(room), ROW, L('label'), font, p.WHITE, 'left', '<scroll>%s</scroll><visible>%s + %s + %s + %s</visible>' % (scroll, kind('button'), has, split, tier('lt', n)))
+                out += p.label(w - PAD - room - cat.CHEVRON + 20, 0, room, ROW, L('value'), font, p.GREY, 'right', '<scroll>%s</scroll><visible>%s + %s + %s + %s</visible>' % (scroll, kind('button'), has, split, tier('vt', n)))
+            out += p.label(PAD, 0, w - 2 * PAD - 60, ROW, L('label'), font, p.WHITE, 'left', '<scroll>%s</scroll><visible>%s + String.IsEmpty(ListItem.Property(value)) + %s</visible>' % (scroll, kind('button'), tier('lt', n)))
+            out += p.label(PAD, 0, w - 2 * PAD - SWITCH_W - 30, ROW, L('label'), font, p.WHITE, 'left', '<scroll>%s</scroll><visible>%s + %s</visible>' % (scroll, kind('switch'), tier('lt', n)))
         out += p.icon(w - PAD - 34, (ROW - 34) // 2, 34, 'chevron-right.png', p.DIM, '<visible>%s</visible>' % kind('button'))
-        # switch: the label gets the room, the switch is on the right
-        out += p.label(PAD, 0, w - 2 * PAD - SWITCH_W - 30, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s</visible>' % kind('switch'))
         out += p.image(w - PAD - SWITCH_W, (ROW - 58) // 2, SWITCH_W, 58, M + 'toggle_on.png', p.WHITE, '<visible>%s + !String.IsEmpty(ListItem.Property(on))</visible>' % kind('switch'))
         out += p.image(w - PAD - SWITCH_W, (ROW - 58) // 2, SWITCH_W, 58, M + 'toggle_off.png', p.WHITE, '<visible>%s + String.IsEmpty(ListItem.Property(on))</visible>' % kind('switch'))
         return out

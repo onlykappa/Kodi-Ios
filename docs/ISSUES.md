@@ -7102,3 +7102,9 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 
 ## ISSUE-524: Customisation and the other Fuse list pages get the rounded groups (mockup board H, 2026-11-29)
 - The shared list (`settings_page.skin_list_page`, IOSSkinList.xml) draws a row of a rounded group when the item has `pos` (only | first | mid | last) and the old flat slab when it has none (the AI Upscale pages set none and are unchanged). `skin_settings_page.py` sets `pos` and shortens Fuse labels ("- Customise highlight colour" reads "Highlight colour"). Rig render of Skin Settings > Appearance. Not on the phone.
+
+## ISSUE-525: No "..." anywhere on the settings pages; subtitle sheet buttons uniform (owner, 2026-11-29)
+- Owner: "I never want it to say ...", "english only so it doesn't do ...", a scrolling label "makes no sense", and the −/+ and arrow buttons "should be uniform, in the centre, dark grey".
+- Rows: each label and value gets the largest bold size that fits (38, 34 or 30 units, `settings_catalog.fit_tier`), a short value hands its room to a long label (four splits), and a text that still does not fit loses what matters least in this order: a unit after a comma moves to the value ("Library update delay on startup, seconds" 300 -> "...startup" "300 s"), a parenthetical ("English (United States)" -> "English"), then trailing words (never ending on "the", "from"...). Nothing scrolls or ends in dots. `settings_catalog.tidy`, tests in `test_settings_catalog.py` (OneLine).
+- Subtitle sheet: every −, +, ‹ and › is the same dark grey circle with its symbol drawn as an icon exactly centred (text glyphs sat off-centre); an end of the range dims the symbol only. Choice values are short ("Screen bottom", "Default").
+- Rig renders only (not the phone): Elementum Kodi library, TMDb Helper General, Test subtitles Text and Background tabs.

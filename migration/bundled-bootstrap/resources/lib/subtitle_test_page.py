@@ -10,6 +10,7 @@ TABS_MAX, ROWS_MAX = 3, 4
 TAB_W = (313, 313, 314)                     # three equal tabs that exactly fill the row (972 units less two gaps of 16)
 ROW_H = 150
 HIT = 118
+CIRCLE, GLYPH = 92, 52       # the round button and the symbol inside it
 
 
 def page(p):
@@ -56,14 +57,14 @@ def page(p):
                  p.image(S + 340, (ROW_H - 52) // 2, 52, 52, M + 'dot.png', P(k + 'swatch'), '<visible>%s</visible>' % has(k + 'swatch')) +
                  p.label(S + 340 + 70, 0, 250, ROW_H, P(k + 'value'), 'p_body', p.GREY, 'left', '<scroll>false</scroll><visible>%s</visible>' % has(k + 'swatch')) +
                  p.label(S + 340, 0, 320, ROW_H, P(k + 'value'), 'p_body', p.GREY, 'left', '<scroll>false</scroll><visible>%s</visible>' % u.neg(has(k + 'swatch'))) +
+                 # every button is the same dark grey circle with its symbol drawn as an icon, exactly centred (a text glyph sat off-centre); an end of the range only dims the symbol.
+                 # Numbers step with minus and plus; choices and colours (font, position, style, colour, background) switch with arrows.
                  ''.join(
-                     p.image(x, (ROW_H - 92) // 2, 92, 92, M + 'pill_96.png', p.SURFACE, '<visible>%s</visible>' % has(k + flag), border=46) +
-                     p.image(x, (ROW_H - 92) // 2, 92, 92, M + 'pill_96.png', '33FFFFFF', '<visible>%s</visible>' % u.neg(has(k + flag)), border=46) +
-                     ''.join(p.label(x, (ROW_H - 92) // 2, 92, 92, glyph, 'p_h2', color, 'center',
-                                     '<scroll>false</scroll><visible>%s + %s</visible>' % (has(k + flag) if bright else u.neg(has(k + flag)), shape))
-                             # numbers step with minus and plus; choices and colours (font, position, style, colour, background) switch with arrows
-                             for shape, glyphs in ((has(k + 'arrows'), ('\u2039', '\u203a')), (u.neg(has(k + 'arrows')), ('\u2212', '+')))
-                             for glyph, bright, color in ((glyphs[0 if flag == 'dec' else 1], True, p.WHITE), (glyphs[0 if flag == 'dec' else 1], False, p.DIM))) +
+                     p.image(x, (ROW_H - CIRCLE) // 2, CIRCLE, CIRCLE, M + 'pill_96.png', p.SURFACE, '', border=CIRCLE // 2) +
+                     ''.join(p.icon(x + (CIRCLE - GLYPH) // 2, (ROW_H - GLYPH) // 2, GLYPH, icon, color, '<visible>%s + %s</visible>' % (on, shape))
+                             for shape, icons in ((has(k + 'arrows'), ('chevron-left.png', 'chevron-right.png')), (u.neg(has(k + 'arrows')), ('minus.png', 'plus.png')))
+                             for icon in (icons[0 if flag == 'dec' else 1],)
+                             for on, color in ((has(k + flag), p.WHITE), (u.neg(has(k + flag)), p.DIM))) +
                      ''
                      for x, flag in ((minus_x, 'dec'), (plus_x, 'inc'))) +
                  '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus /><onup>%d</onup><onright>%d</onright></control>' % (
