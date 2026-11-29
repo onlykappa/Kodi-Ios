@@ -9,6 +9,7 @@ sys.path.insert(0,os.path.join(HERE,'resources','lib'))
 import choice_sheet
 import page_wait
 import sports_model as sm
+import sports_source_rows as source_rows
 import sports_rows as srow
 import sports_provider
 import sports_game_page as page
@@ -70,13 +71,19 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
              'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
              'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
+    infos = {}
+    if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
+        arranged = source_rows.arrange(sources, health, now, reorder=bool(health))
+        sources = [s for s, _ in arranged]
+        infos = {id(s): i for s, i in arranged}
+    props['sources.head'] = source_rows.heading_text(searching, checked, now) if sources else ''
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -130,18 +137,24 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         values = {}
         if n < len(sources):
             source = sources[n]
-            tag = source.get('tag') if source.get('tag') in ('best','good') else 'plain'
+            info = infos.get(id(source)) or {'status': 'Checked when played', 'dot': 'grey', 'chips': [], 'best': False}
+            tag = 'best' if info['best'] else 'plain'
             title = source['addon']
-            detail = ' · '.join(value for value in (source['quality'],source['language']) if value) or 'Quality not reported'
-            if source.get('also'):detail += '\nAlso on '+', '.join(source['also'])
-            title_cols,detail_cols = {'best':(20,22),'good':(16,18),'plain':(27,30)}[tag]
-            title_lines = _lines(title,title_cols)
-            detail_lines = sum(_lines(line,detail_cols) for line in detail.splitlines())
-            values = {'title':title,'detail':detail,'tag':tag,
+            status = info['status']
+            if source.get('language') and source['language'] != 'English':status += ' \u00b7 ' + source['language']   # a commentary language other than English is still said
+            if source.get('also'):status += ' \u00b7 Also on ' + ', '.join(source['also'])
+            title_cols = 20 if tag == 'best' else 27
+            title_lines = min(2,_lines(title,title_cols))
+            status_lines = min(2,_lines(status,27))
+            chips = {key:text for key,text,_ in info['chips']}
+            mask = ''.join(k for k in source_rows.CHIP_KEYS if k in chips)
+            values = {'title':title,'detail':status,'status':status,'dot':info['dot'],'tag':tag,'chips':mask,
+                      'chipA':chips.get('A',''),'chipB':chips.get('B',''),'chipC':chips.get('C',''),
+                      'chipAk':'strong' if any(k == 'A' and strong for k,_,strong in info['chips']) else 'plain',
                       'code':''.join(w[0] for w in title.split())[:2].upper(),
-                      'form':str(page.FORMS.index((title_lines,detail_lines))),
+                      'form':str(page.FORMS.index((title_lines,status_lines,1 if mask else 0))),
                       'pos':'only' if len(sources)==1 else 'first' if n==0 else 'last' if n==len(sources)-1 else 'mid'}
-        for key in ('title','detail','tag','code','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
+        for key in ('title','detail','status','dot','tag','chips','chipA','chipB','chipC','chipAk','code','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
     return props,sources
 
 
@@ -267,12 +280,26 @@ def run(game, provider=None, clock=time.time, search=False):
                         last=clock()
             threading.Thread(target=tick,daemon=True).start()
 
+        def health(self):
+            """What this phone has learned about each source (sports_stream_health's file), read again only when it changed: a source that was just played shows its record at once."""
+            path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap'),'sports-source-health.json')
+            try:stamp = os.path.getmtime(path)
+            except OSError:return {}
+            if getattr(self,'_health_stamp',None) != stamp:
+                try:
+                    import json
+                    with open(path,encoding='utf-8') as handle:data = json.load(handle)
+                    self._health_data = data if isinstance(data,dict) else {}
+                except (OSError,ValueError):self._health_data = {}
+                self._health_stamp = stamp
+            return getattr(self,'_health_data',{})
+
         def draw(self,error=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
             # A live game with no source yet is still being looked for: "Searching for sources", not "None yet" (auto_wanted).
             searching = searching or auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed)
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
-                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests)
+                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health())
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():

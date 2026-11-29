@@ -39,18 +39,33 @@ class Projection(unittest.TestCase):
         self.assertEqual((props['league'],props['starts'],props['clock'],props['day']),
                          ('EPL','Starts in 45 min','7:30 PM','Today'))
         self.assertEqual((props['away.code'],props['away.name'],props['home.code']),('ARS','Arsenal','CHE'))
-        self.assertEqual(props['source.0.detail'],'1080p · English\nAlso on Loop TV')
+        self.assertEqual(props['source.0.status'],'Checked when played · Also on Loop TV'); self.assertEqual((props['source.0.dot'],props['source.0.chipA'],props['source.0.chips']),('grey','1080p','A'))   # nothing played yet: the add-on's own size as the one chip
         self.assertEqual((props['source.0.code'],props['source.1.code']),('TL','LG'))
-        self.assertEqual((props['source.0.tag'],props['source.1.tag']),('best','good'))
+        self.assertEqual((props['source.0.tag'],props['source.1.tag']),('plain','plain'))   # "Best" only from evidence: nothing has played, so nothing is called best
         self.assertEqual(props['sources.count'],'2')
         self.assertIs(sources[0],self.game['sources'][0])
         self.assertEqual(sources[0]['play'],self.game['sources'][0]['play'])
+
+
+    def test_a_source_that_has_played_is_best_and_leads_with_its_chips_and_record(self):
+        names=[s['addon'] for s in self.game['sources']]
+        health={names[1]:{'ok':5,'ok_at':NOW-7200,'height':1080,'fps':30,'kbps':4800},names[0]:{'fail':2,'fail_at':NOW-3600}}
+        props,sources=game_page.model(self.game,NOW,0,health=health)
+        self.assertEqual(sources[0]['addon'],names[1]); self.assertEqual(sources[-1]['addon'],names[0])
+        self.assertEqual((props['source.0.tag'],props['source.0.dot'],props['source.0.chips'],props['source.0.chipA'],props['source.0.chipB'],props['source.0.chipC'],props['source.0.chipAk']),
+                         ('best','green','ABC','1080p','30 fps','4.8 Mbps','strong'))
+        self.assertEqual(props['source.0.status'],'Worked 5 of 5 \u00b7 2 h ago'); self.assertEqual((props['source.1.tag'],props['source.1.dot']),('plain','red'))
+        self.assertEqual(int(props['source.0.form']),page.FORMS.index((1,1,1)))
+
+    def test_the_sources_heading_says_checking_then_how_long_ago(self):
+        self.assertEqual(game_page.model(self.game,NOW,0,searching=True,checked=NOW)[0]['sources.head'],'Checking\u2026')
+        self.assertEqual(game_page.model(self.game,NOW,0,checked=NOW-130)[0]['sources.head'],'Checked 2 min ago')
 
     def test_unknown_quality_has_readable_copy_without_empty_separator(self):
         self.game['sources']=self.game['sources'][:1]
         self.game['sources'][0].update(quality='',language='',also=[],tag='')
         props,_=game_page.model(self.game,NOW,0)
-        self.assertEqual(props['source.0.detail'],'Quality not reported')
+        self.assertEqual((props['source.0.status'],props['source.0.chips']),('Checked when played',''))   # no size known: no chips
 
     def test_a_white_or_light_team_colour_never_washes_the_hero_out(self):
         # Owner, 2026-11-20: "the colors seem to flash white ... then goes to all white". Cologne's ESPN colour is ffffff.
@@ -90,9 +105,9 @@ class Projection(unittest.TestCase):
         self.assertEqual(props['away.name'],'Borussia Mönchengladbach')
         self.assertEqual(props['home.name'],'Brighton & Hove Albion')
         self.assertEqual(props['away.crest'],self.game['away']['crest'])
-        title,detail=page.FORMS[int(props['source.1.form'])]
-        self.assertGreater(title,1);self.assertGreater(detail,1)
-        self.assertGreaterEqual(detail,6)  # This fixture needs six lines in the desktop Kodi text column.
+        title,status,chips=page.FORMS[int(props['source.1.form'])]   # the row's name and track-record line wrap, never cut with "..."
+        self.assertGreater(title,1);self.assertGreater(status,1)
+        self.assertEqual(status,2)   # the track-record line is at most two lines; a longer one wraps in the row, it is never cut
         self.assertEqual(props['source.1.title'],source['addon'])
         self.assertIn('French Canadian commentary',props['source.1.detail'])
         self.assertIn('Sports Hub',props['source.1.detail'])
