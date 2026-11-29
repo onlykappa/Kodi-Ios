@@ -65,6 +65,8 @@ def run():
     provider=sports_provider.real()
     began=time.time();provider.refresh(block=True)
     live=bool(provider.live_games())
+    if not live:   # a game about to kick off, or kicked off and still "pre" at ESPN: look every 10 s so it shows as live the moment ESPN says so
+     now=time.time();live=any(now-600<=g['start']<=now+120 for g in provider.upcoming_games())
     if not said[1]:   # build 620 log had no sign of this loop: say once that it saved an answer, and how long ESPN took
      said[1]=True;xbmc.log('Kodi iOS Sports: background refresh: ESPN saved in %.1f s (%d live)'%(time.time()-began,len(provider.live_games())),xbmc.LOGINFO)
    except Exception as error:

@@ -43,9 +43,13 @@ class Projection(unittest.TestCase):
         self.assertEqual(selected,'NBA')
 
     def test_started_games_leave_upcoming_and_stale_slots_are_cleared(self):
-        props,rows,_,_=upcoming.model(self.games,self.provider.now,self.games[0]['start']+1,0)
+        props,rows,_,_=upcoming.model(self.games,self.provider.now,self.games[0]['start']+601,0)   # started more than ten minutes ago (ESPN's lag is shorter)
         self.assertNotIn('epl-1',[r['game']['id'] for r in rows])
         self.assertEqual(props['row.119.title'],'')
+
+    def test_a_game_that_just_kicked_off_stays_until_espn_calls_it_live(self):
+        props,rows,_,_=upcoming.model(self.games,self.provider.now,self.games[0]['start']+1,0)
+        self.assertIn('epl-1',[r['game']['id'] for r in rows])
 
     def test_long_names_fall_back_to_the_code_and_nothing_is_cut(self):
         game=dict(self.games[0],away={'name':'Borussia Mönchengladbach','short':'Borussia Mönchengladbach','code':'BMG','record':'3-4-5'},home={'name':'Brighton & Hove Albion','short':'Brighton','code':'BHA','record':''})

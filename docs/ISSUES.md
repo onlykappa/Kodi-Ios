@@ -7309,3 +7309,11 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - **Fix:** the Settings setup card (DEC-068), the gear dot, a Remind me later button on Drive's sign-in dialog. Rig: all four rows, DONE for 5 s then gone, yellow card, All done card, focus moves into and out of the card, tapping a row opens its sign-in (AllDebrid answered "offline" because the rig has no network).
 - **Regression protection:** `scripts/test_setup_items.py` (in import-review.yml).
 - **Not verified:** the phone, Drive's dialog button (build-time patch), Notifications turning DONE after iOS answers, Trakt.
+
+## ISSUE-529: Sports hub dropped games that had just kicked off (owner log 7f41f254, 2026-11-29) - host-tested only
+
+- **Symptom:** NFL games had just started; the hub said "Nothing live right now, next game 12:30 PM" and the 1 PM games were in neither Live now nor Up next.
+- **Root cause:** ESPN keeps a game "pre" for minutes after kickoff (checked against ESPN's own feed at 18:02:54Z: four 18:00Z games still pre, two live). The parser keeps such a game as upcoming for 10 minutes, but Up next, the Upcoming page and its count dropped it at the start time.
+- **Fix:** the same 10-minute grace in Up next, the Upcoming page and the count; the Live card says "Games are starting" while games sit in that gap; the service looks every 10 s around a kickoff.
+- **Regression protection:** `scripts/test_sports_kickoff.py` (in import-review.yml), `test_sports_upcoming`.
+- **Not verified:** on the phone (next kickoff).
