@@ -159,7 +159,7 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
   step=help_['timeline'][n-1] if n<=len(help_['timeline']) else {}
   props.update({'tl.%d.time'%n:str(step.get('time') or ''),'tl.%d.text'%n:str(step.get('text') or ''),
                 'tl.%d.tint'%n:tone.get(step.get('colour_kind'),'FF8E8E93') if step else ''})
- props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] else '',
+ props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] and not help_.get('generic') else '',
               tint=('FF30D158' if help_['good'] and not help_.get('generic') else 'FFFF9F0A' if help_['warn'] else tint),
               compact='' if (help_['safe'] or len(str(help_['happened']))>70) else 'true')
  name=notice_help.poster_name(item)
@@ -186,10 +186,10 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
   label,sub,action=help_['fixes'][n] if n<len(help_['fixes']) else ('','','')
   props.update({'fix%d.label'%n:label,'fix%d.action'%n:action})
   props['fix%d.sub'%n]=sub
- props['tech.available']='' if help_['good'] and not records else 'true'
+ props['tech.available']='' if help_['good'] and not help_.get('generic') and not records else 'true'
  # N2 board: the fixes and Technical details are one grouped list; each row's place gives its rounded ends.
  props.update({'tech.label':'Technical details' if props['tech.available'] else '',
-               'tech.sub':'What the app logged, Share Log' if props['tech.available'] else ''})
+               'tech.sub':'What the app logged \u00b7 Share log' if props['tech.available'] else ''})
  props['drop']=sheet_drop(props)
  shown=[k for k in ('fix0','fix1','fix2','tech') if props.get(k+'.label')]
  for k in ('fix0','fix1','fix2','tech'):

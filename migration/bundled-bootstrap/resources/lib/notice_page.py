@@ -88,7 +88,8 @@ def sheet(p):
             '</control></control>')
     small = ('<control type="group"><height>230</height><visible>%s + %s</visible>' % (plain, has('compact')) +
             p.image(S, 0, w, 210, M + 'round.png', p.SURFACE2, border=32) +
-            p.label(S + 30, 30, w - 60, 150, P('happened'), 'p_pill_s', p.WHITE, 'left', wrap + '<aligny>center</aligny>') + '</control>')
+            '<control type="group"><left>%d</left>' % S + p.label(30, 22, w - 60, 46, 'WHAT HAPPENED', 'p_foot_b', p.GREY) +
+            p.label(30, 74, w - 60, 120, P('happened'), 'p_pill_s', p.WHITE, 'left', wrap + '<aligny>top</aligny>') + '</control></control>')
     steps = ''
     for n in range(1, 4):
         k = 'tl.%d.' % n
