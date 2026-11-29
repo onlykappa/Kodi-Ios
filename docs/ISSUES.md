@@ -7355,3 +7355,8 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - **Fix:** the app asks AllDebrid one small question (`/user`, `debrid_account.verify`) 15 s after start and every 30 minutes, which feeds the same record; Accounts now shows AllDebrid yellow "Sign in required" (tap: a fresh code) when the key is refused. If AllDebrid still accepts the key, green is correct.
 - **Regression protection:** `scripts/test_setup_items.py` (VerifyKey, AccountsPage).
 - **Not verified:** on the phone; whether the owner's key is actually refused today is unknown.
+
+## ISSUE-534: Build 840 owner test: AllDebrid check left no trace; notification redesign looked unchanged (log afde7b26, 2026-11-29) - host-tested
+
+- **AllDebrid:** the log held no line about the new check, so nobody could tell whether it ran or what AllDebrid said. It now logs `AllDebrid check: accepted | refused: <code> | not reached | no key saved`. Green on Accounts and Settings means AllDebrid accepted the key when asked.
+- **Notifications:** PR 60 is in build 840 (the list with tiles, chevrons, title case, whole-row taps was rig-checked against the phone screenshot). Posters show only for titles with art on the phone; banners and lists show on the detail sheets of copy, Drive sign-in, update, add-on and upload notices. Generic notices (a source is resting, Elementum, New episode) keep a simple sheet. A stale "Update available: build 840" notice survives after installing 840: noted, not fixed yet.

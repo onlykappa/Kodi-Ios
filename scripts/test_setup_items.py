@@ -158,6 +158,16 @@ class VerifyKey(unittest.TestCase):
             self.assertTrue(da.verify('KEY', health, request=good))
             self.assertEqual(da.auth_problem(health.data), '')
 
+    def test_what_the_check_found_is_logged(self):
+        import setup_state
+        said = []
+        with tempfile.TemporaryDirectory() as folder:
+            health = source_health.Health(os.path.join(folder, 'h.json'))
+            da.verify('KEY', health, request=self.reply({'status': 'error', 'error': {'code': 'AUTH_BLOCKED', 'message': 'x'}}))
+            self.assertEqual(da.verify.last, 'refused: AUTH_BLOCKED')
+            da.verify('KEY', health, request=self.reply({'status': 'success', 'data': {}}))
+            self.assertEqual(da.verify.last, 'accepted')
+
     def test_no_key_asks_nothing(self):
         import setup_state
         self.assertIsNone(setup_state.verify_alldebrid(request=lambda *a, **k: b''))

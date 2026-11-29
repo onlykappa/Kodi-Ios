@@ -70,9 +70,17 @@ def verify(token, health, request=alldebrid.default_request):
     """One small call (the account's own details) so a key AllDebrid refuses shows up now, not at the next copy: feeds the same record as every other call. Returns True when AllDebrid accepted the key."""
     try:
         alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/user')
+        verify.last = 'accepted'
         return True
-    except (alldebrid.Problem, alldebrid.Busy):
+    except alldebrid.Problem as error:
+        verify.last = 'refused: %s' % (getattr(error, 'code', '') or 'problem')
         return False
+    except alldebrid.Busy as error:
+        verify.last = 'not reached: %s' % (getattr(error, 'kind', '') or 'busy')
+        return False
+
+
+verify.last = ''   # what the last verify() said, for the log
 
 
 def auth_problem(data):
