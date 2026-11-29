@@ -104,11 +104,11 @@ def stepper_window(p):
     W, M, S = p.WIDTH, p.MEDIA, p.SIDE
     P = lambda k: '$INFO[Window().Property(%s)]' % k
     top = p.HEIGHT - S_H - 70
-    circle = 200
+    circle = 150      # pill_150.png is a 150 x 150 circle
     btn = lambda i, x, icon, left, right: (
-        p.image(x, top + 300, circle, circle, M + 'pill_96.png', p.SURFACE, '', border=circle // 2) +
-        p.icon(x + (circle - 72) // 2, top + 300 + (circle - 72) // 2, 72, icon, p.WHITE) +
-        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus /><onleft>%d</onleft><onright>%d</onright></control>' % (i, x, top + 300, circle, circle, left, right))
+        p.image(x, top + 320, circle, circle, M + 'pill_150.png', p.SURFACE, '', border=75) +
+        p.icon(x + (circle - 88) // 2, top + 320 + (circle - 88) // 2, 88, icon, p.WHITE) +
+        '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus /><onleft>%d</onleft><onright>%d</onright></control>' % (i, x, top + 320, circle, circle, left, right))
     sheet = ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
              '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus></control>' % (S_CLOSE, W, p.HEIGHT, M, M) +
              p.image(S, top, W - 2 * S, S_H, M + 'row_only.png', p.SURFACE2, '', border=43) +
@@ -116,7 +116,7 @@ def stepper_window(p):
              p.label(S + 43, top + 44, W - 2 * S - 86, 100, P('heading'), 'p_h3', p.WHITE, 'center', '<scroll>false</scroll>') +
              p.label(S + 43, top + 130, W - 2 * S - 86, 170, P('value'), 'p_large', p.WHITE, 'center', '<scroll>false</scroll>') +
              p.label(S + 43, top + 520, W - 2 * S - 86, 60, P('range'), 'p_foot', p.GREY, 'center', '<scroll>false</scroll>') +
-             btn(S_MINUS, W // 2 - 260, 'minus.png', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 60, 'plus.png', S_MINUS, S_PLUS))
+             btn(S_MINUS, W // 2 - 200, 'minus.png', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 50, 'plus.png', S_MINUS, S_PLUS))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s number stepper -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="slide" start="0,300" end="0,0" time="240" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_PLUS, sheet)

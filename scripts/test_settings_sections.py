@@ -54,4 +54,15 @@ class Xml(unittest.TestCase):
   page=(BOOT/'section_page.py').read_text()
   self.assertIn("settings_category",page)   # a category opens our page (settings_category.py), which falls back to Kodi's own window
 
+class LevelRow(unittest.TestCase):
+    def test_every_section_ends_with_the_settings_level_row_and_keeps_it_when_full(self):
+        import section_rows as sr
+        many = [{'id': str(i), 'name': 'c%d' % i, 'sub': '', 'icon': 'gear.png', 'tint': sr.BLUE} for i in range(12)]
+        for section in sr.SECTIONS:
+            rows = sr.with_extra(section, many, 'Expert')
+            self.assertEqual(rows[-1]['id'], sr.LEVEL_ROW)
+            self.assertEqual((rows[-1]['name'], rows[-1]['sub']), ('Settings level', 'Expert'))
+            self.assertLessEqual(len(rows), sr.MAX_ROWS)
+
+
 if __name__=='__main__':unittest.main()

@@ -191,9 +191,9 @@ class Sheet(unittest.TestCase):
 class Entry(unittest.TestCase):
     def test_player_section_gets_the_row_and_others_do_not(self):
         rows = sr.with_extra('player', [{'id': 'videoplayer', 'name': 'Videos'}])
-        self.assertEqual([r['id'] for r in rows], ['videoplayer', sr.TEST_SUBTITLES])
-        self.assertEqual(rows[-1]['name'], 'Test subtitles')
-        self.assertEqual(len(sr.with_extra('system', [{'id': 'display'}])), 1)
+        self.assertEqual([r['id'] for r in rows], ['videoplayer', sr.TEST_SUBTITLES, sr.LEVEL_ROW])      # the Settings level row is last on every section (board F2)
+        self.assertEqual(rows[1]['name'], 'Test subtitles')
+        self.assertEqual([r['id'] for r in sr.with_extra('system', [{'id': 'display'}])], ['display', sr.LEVEL_ROW])
         self.assertLessEqual(len(sr.with_extra('player', [{'id': str(n)} for n in range(9)])), sr.MAX_ROWS)
 
     def test_the_section_page_opens_the_test(self):

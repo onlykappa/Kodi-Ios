@@ -94,9 +94,18 @@ TEST_SUBTITLES = '__subtitle_test'
 EXTRA = {'player': [{'id': TEST_SUBTITLES, 'name': 'Test subtitles', 'sub': 'Try the size, colour and background', 'icon': 'closed-captioning.png', 'tint': GREEN}]}
 
 
-def with_extra(section, rows_):
-    """The section's category rows plus the rows of its own (at most MAX_ROWS)."""
-    return (list(rows_) + EXTRA.get(section, []))[:MAX_ROWS]
+LEVEL_ROW = '__settings_level'
+
+
+def level_row(level_name):
+    """The last row of every section page (owner-approved board F2): the Settings level, with the level in use under it."""
+    return {'id': LEVEL_ROW, 'name': 'Settings level', 'sub': level_name, 'icon': 'sliders.png', 'tint': SILVER}
+
+
+def with_extra(section, rows_, level_name='Standard'):
+    """The section's category rows plus the rows of its own and the Settings level row (at most MAX_ROWS; the extra rows always stay)."""
+    extra = EXTRA.get(section, []) + [level_row(level_name)]
+    return list(rows_)[:MAX_ROWS - len(extra)] + extra
 
 
 def properties(section, rows_):
