@@ -157,7 +157,7 @@ def main():
         reports.append(scenario('e_boxtext_colour', [page.TAB + 2, page.PLUS + 0, page.PLUS + 0, page.PLUS + 0, page.MINUS + 1, page.MINUS + 1], video))
         restore(original)
         # F: the Top position and a bold italic style, the whole screen compared (the sheet away)
-        reports.append(scenario('f_top_bolditalic', [page.TAB + 0, page.PLUS + 2, page.PLUS + 3, page.PLUS + 3, page.PLUS + 3], video, top=0, preview=True))
+        reports.append(scenario('f_top_bolditalic', [page.TAB + 0, page.PLUS + 2, page.PLUS + 3, page.PLUS + 3, page.PLUS + 3], video, top=150, preview=True))   # below the Cancel and Controls labels, which only the test shows
         restore(original)
         # C: Cancel puts everything back
         stop_player()

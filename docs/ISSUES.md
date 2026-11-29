@@ -7078,3 +7078,13 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Checks: `test_settings_catalog.py` (new); desktop Kodi rig renders of Subtitles, Regional and System (not the phone).
 - Not done yet: rounded group corners (the shared list draws flat rows), number steppers (a numeric keyboard for now), add-on settings pages (board G), the Settings home page (held), the Settings level as a picker row (mockup F), and device checks.
 - `test_settings_sections.py` has one failure on main before this branch: the Settings home rows route no PVR section.
+
+## ISSUE-520: Test subtitles lacked the box colour and opacity rows; Box and Top compared with a played file (2026-11-29)
+- Found in the desktop Kodi rig: with Background set to a box, the sheet showed only Background and Blur. Kodi refuses to read `subtitles.bgcolorpick` and `subtitles.bgopacity` while the background is none, so they were never in the list, and the sheet's refresh only updated rows it already had.
+- Fix: `subtitle_test.py` refresh adds settings that became readable and re-applies the dependencies; `test_subtitle_test.py` covers it.
+- Rig comparison, test sheet against a separately played file (`scripts/rig_subtitle_compare.py`; screenshots not committed): yellow big no border, a box in orange, a box in yellow, "Box (text)" in white: 0 differing pixels each (a black box on the black sample picture cannot show, so the visible colours are what proves it). Top position with bold italic: same text and placement to within 1 px (the sample clip and the file differ in resolution). Cancel restores every value.
+- The rig's Kodi crashed in some runs after a box scenario (the known Kodi 21.3 desktop crash on stopping a box background; `safe_stop` reduces it but it is not gone). Not seen as a phone problem; the phone still needs the owner's check.
+- Device retest: Settings > Player > Test subtitles on the phone, choose a box and a colour, Apply, play a downloaded file.
+
+## ISSUE-521: Number settings use a stepper (2026-11-29)
+- Number rows on the settings category pages open `IOSNumberStepper.xml` (a bottom sheet: heading, large value, minus and plus, Cancel and Done) instead of Kodi's numeric keyboard; a setting with no usable range still uses the keyboard. Rig: Videos > Skip delay 750, plus once, Done: Kodi's value became 1000. Not checked on the phone.
