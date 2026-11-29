@@ -401,5 +401,107 @@ class NextLine(unittest.TestCase):
         self.assertTrue(props[bell.PROP_NEXT].startswith('Next: Season 3')); self.assertNotIn(bell.PROP_WAIT, props)
 
 
+class OutNow(unittest.TestCase):
+    """The bell changes of 2026-11-29 (approved mockup docs/design/bell-watch-mockups.html): grey/gold bell, the red dot for unseen episodes that are out, OUT NOW with Watch."""
+    TODAY = datetime.date(2026, 11, 29)
+    sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap'))
+    SHOW = {'status': 'Returning Series', 'last_episode_to_air': {'season_number': 3, 'episode_number': 2, 'air_date': '2026-11-29', 'name': 'B'}, 'seasons': [{'season_number': 3, 'air_date': '2026-11-24'}]}
+    SEASON = {'episodes': [{'episode_number': 1, 'air_date': '2026-11-24', 'name': 'A', 'runtime': 54}, {'episode_number': 2, 'air_date': '2026-11-29', 'name': 'B', 'runtime': 51},
+                           {'episode_number': 3, 'air_date': '2026-12-06', 'name': 'C'}, {'episode_number': 0, 'air_date': '2026-09-01', 'name': 'old'}]}
+
+    def test_released_is_the_recent_out_episodes_newest_first(self):
+        got = bell.released(self.SHOW, lambda n: self.SEASON, self.TODAY)
+        self.assertEqual([(e['season'], e['episode'], e['date']) for e in got], [(3, 2, '2026-11-29'), (3, 1, '2026-11-24')])
+        self.assertEqual(len(bell.released(self.SHOW, lambda n: self.SEASON, self.TODAY, limit=1)), 1)
+
+    def test_nothing_recent_nothing_out_and_junk(self):
+        for details in (None, {}, {'last_episode_to_air': None}, {'last_episode_to_air': {'season_number': 0, 'air_date': '2026-11-28'}}, {'last_episode_to_air': {'season_number': 2, 'episode_number': 1, 'air_date': '2026-01-01'}}):
+            self.assertEqual(bell.released(details, lambda n: {'episodes': []}, self.TODAY), [], details)
+
+    def test_the_last_episode_alone_when_the_season_does_not_answer(self):
+        def boom(n):
+            raise OSError('x')
+        got = bell.released(self.SHOW, boom, self.TODAY)
+        self.assertEqual([(e['season'], e['episode']) for e in got], [(3, 2)])
+
+    def test_out_rows_words(self):
+        rows = bell.out_rows(bell.released(self.SHOW, lambda n: self.SEASON, self.TODAY), self.TODAY)
+        self.assertEqual((rows[0]['title'], rows[0]['sub'], rows[0]['key']), ('Season 3 \u00b7 Episode 2', 'Out today \u00b7 51m', '3:2'))
+        self.assertEqual(rows[1]['sub'], 'Out 5 days ago \u00b7 54m')
+
+    def test_seen_is_remembered_per_show(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            self.assertEqual(bell.seen_keys(profile, '9'), set())
+            self.assertTrue(bell.mark_seen(profile, '9', ['3:1'])); self.assertTrue(bell.mark_seen(profile, '9', ['3:2']))
+            self.assertEqual(bell.seen_keys(profile, '9'), {'3:1', '3:2'}); self.assertEqual(bell.seen_keys(profile, '10'), set())
+
+    def run_service(self, details, season, profile, tracked, shown='9'):
+        import tempfile
+        lookup = bell.Lookup('k', fetch=lambda t: details, fetch_season=lambda t, n: season)
+        props = {}
+        class Win:
+            setProperty = lambda s, k, v: props.__setitem__(k, v)
+            clearProperty = lambda s, k: props.pop(k, None)
+        class Mon:
+            n = 0
+            def waitForAbort(self, t):
+                Mon.n += 1; return Mon.n > 2
+        info = {'Container(50).ListItem.Property(tvshow.tmdb_id)': shown, 'Container.Content': 'seasons'}
+        if tracked:
+            bell.flip(profile, shown, 'Show', 'alert', {'season': 3, 'episode': 1}, now=1000)
+        orig, today = bell.Lookup, datetime.date
+        bell.Lookup = lambda key: lookup
+        try:
+            bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+        finally:
+            bell.Lookup = orig
+        return props
+
+    def test_a_tracked_show_with_an_unseen_episode_out_has_the_gold_bell_and_the_dot(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            show = dict(self.SHOW, last_episode_to_air=dict(self.SHOW['last_episode_to_air'], air_date=datetime.date.today().isoformat()))
+            season = {'episodes': [{'episode_number': 2, 'air_date': datetime.date.today().isoformat(), 'name': 'B'}]}
+            props = self.run_service(show, season, profile, True)
+            self.assertEqual((props.get(bell.PROP_ON), props.get(bell.PROP_DOT), props.get(bell.PROP_TMDB)), ('true', 'true', '9')); self.assertNotIn(bell.PROP_NEXT, props)
+            bell.mark_seen(profile, '9', ['3:2'])   # the sheet was opened
+            props = self.run_service(show, season, profile, False)
+            self.assertNotIn(bell.PROP_DOT, props); self.assertEqual(props.get(bell.PROP_ON), 'true')
+
+    def test_an_untracked_show_gets_the_bell_only_for_something_to_come_and_it_is_grey(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            show = {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 3, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}
+            props = self.run_service(show, {}, profile, False)
+            self.assertEqual(props.get(bell.PROP_TMDB), '9'); self.assertEqual(props.get(bell.PROP_ON), ''); self.assertNotIn(bell.PROP_DOT, props)
+            gone = self.run_service(dict(self.SHOW, last_episode_to_air=dict(self.SHOW['last_episode_to_air'], air_date=datetime.date.today().isoformat())), {'episodes': [{'episode_number': 2, 'air_date': datetime.date.today().isoformat()}]}, profile, False)
+            self.assertNotIn(bell.PROP_TMDB, gone)   # out episodes alone do not bring the bell to a show that is not tracked
+
+    def test_the_bell_is_grey_until_tracked(self):
+        import portrait as p
+        xml = p.bell_button()
+        self.assertIn('bell_grey.png', xml); self.assertIn('bell_gold.png', xml)
+        self.assertEqual(p.header_glyphs()['bell_grey.png'][:4], b'\x89PNG'); self.assertNotEqual(p.header_glyphs()['bell_grey.png'], p.header_glyphs()['bell_gold.png'])
+
+    def test_the_sheet_variants_and_their_windows(self):
+        import portrait, pages, xml.etree.ElementTree as ET, anticipated_bell as sheet
+        names = [n for n, m, o, r in pages.BELL_VARIANTS]
+        self.assertEqual(len(names), len(set(names))); self.assertTrue(set(names) <= pages.HANDMADE)
+        for n, m, o, r in pages.BELL_VARIANTS:
+            root = ET.fromstring(pages.bell_sheet(portrait, mode=m, out=o, rows=r))
+            self.assertEqual(root.find(".//control[@id='%d']" % pages.BELL_OUT) is not None, o > 0, n)
+            self.assertEqual(root.find(".//control[@id='%d']" % pages.BELL_LIST) is not None, m == 'list', n)
+        self.assertEqual(sheet.window_name(pages.bell_name, [1] * 6, None, []), pages.BELL_SHEET); self.assertEqual(sheet.window_name(pages.bell_name, [1], None, [1, 2]), 'IOSBellList12.xml')
+        self.assertEqual(sheet.window_name(pages.bell_name, [], {'season': 3}, [1]), 'IOSBellWait1.xml')
+        self.assertEqual(sheet.window_name(pages.bell_name, [], None, [1, 2, 3]), 'IOSBellNone2.xml')
+
+    def test_the_sub_line_and_watch_address(self):
+        import anticipated_bell as sheet
+        state = {'alert': False, 'auto': False, 'on': False}
+        self.assertEqual(sheet.props('X', None, state, [], None, [1])['sub'], 'New episodes')
+        self.assertEqual(sheet.PLAY % ('9', '3', '2'), 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=tv&tmdb_id=9&season=3&episode=2')
+
+
 if __name__ == '__main__':
     unittest.main()

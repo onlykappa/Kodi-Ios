@@ -346,17 +346,17 @@ def arc(size,stroke,degrees):
  return shape(size,inside,3)
 
 _GLYPHS={}
-def _bell_picture():
+def _bell_picture(grey=False):
  """The show page's bell: the gold bell emoji the owner chose (2026-11-29, "this bell"), Noto Color Emoji (Apache 2.0) kept as text in bell_art.py."""
  import importlib.util as _iu2
  spec=_iu2.spec_from_file_location('bell_art',os.path.join(os.path.dirname(os.path.abspath(__file__)),'bell_art.py'))   # by path: portrait is loaded without the add-on's lib folder on sys.path in some runs (CI)
  module=_iu2.module_from_spec(spec);spec.loader.exec_module(module)
- return module.png()
+ return module.grey_png() if grey else module.png()
 
 def header_glyphs():
  """The round-5 header textures, drawn once per process (supersampled, so not cheap)."""
  if not _GLYPHS:_GLYPHS.update({'ring_arc.png':arc(132,5,150),'hdr_ring.png':arc(128,3,360),'hdr_gear.png':shape(96,gear_inside),'hdr_refresh.png':shape(96,refresh_inside),
-  'bell_gold.png':_bell_picture()})
+  'bell_gold.png':_bell_picture(),'bell_grey.png':_bell_picture(True)})
  return _GLYPHS
 
 
@@ -385,7 +385,7 @@ def bell_inside(kind):
   if filled:return grown or _bell_strokes(u,v,r)
   return (grown and not _bell_body(u,v,-r)) or _bell_strokes(u,v,r)
  return inside
-BELL_TEXTURES=('bell_gold.png',)
+BELL_TEXTURES=('bell_gold.png','bell_grey.png')
 
 def textures():
  return {**header_glyphs(),'round.png':rounded(96,96,32),'round_s.png':rounded(64,64,26),'menu_round.png':rounded(160,160,64),**{'menu_%s.png'%k:skin_textures.corner_texture(types_ns(),160,64,t,b) for k,t,b in (('first',True,False),('last',False,True))},'glass_card.png':glass(160,44,(44,44,46,245),(255,255,255,26)),
@@ -1185,7 +1185,7 @@ def bell_button():
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
   '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
-  layer('bell_gold.png','B3FFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # the glossy gold bell; a little quieter while the show is not followed
+  layer('bell_grey.png','FFFFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # grey while the show is not tracked, the glossy gold bell once a switch is on (owner, 2026-11-29)
   # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
   image(off+BELL_SIZE-34,off+4,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
 

@@ -7,6 +7,7 @@ show page and sets the window properties the skin's bell reads; anticipated_bell
 """
 import datetime
 import json
+import os
 import time
 import urllib.parse
 import urllib.request
@@ -21,6 +22,7 @@ PROP_ON = 'KodiIOS.Bell.On'          # 'true' when either switch is on (the bell
 PROP_DOT = 'KodiIOS.Bell.Dot'        # 'true' when the show is followed (a switch is on) and an episode has still to come: the bell's red dot
 ENDED = ('Ended', 'Canceled')
 PROP_WAIT = 'KodiIOS.Bell.Wait'      # 'true' while the Next line is the gold "announced, no date" one
+OUT_DAYS, MAX_OUT = 30, 2           # the sheet's OUT NOW: episodes out in the last 30 days, the newest two
 MAX_AHEAD = 6                        # episodes the sheet lists
 
 
@@ -130,6 +132,83 @@ def ahead(details, fetch_season, today=None, limit=MAX_AHEAD):
     return unique[:limit]
 
 
+def released(details, fetch_season, today=None, days=OUT_DAYS, limit=MAX_OUT):
+    """The episodes that came out in the last `days` days, newest first: [{'season', 'episode', 'date', 'name', 'runtime'}]. Read from the season TMDb says the last episode belongs to;
+    when that season's list does not answer, the last episode alone. [] when nothing recent is out."""
+    today = today or datetime.date.today()
+    if not isinstance(details, dict):
+        return []
+    last = details.get('last_episode_to_air')
+    if not (isinstance(last, dict) and isinstance(last.get('season_number'), int) and last['season_number'] >= 1):
+        return []
+    def fresh(day):
+        return bool(day) and day <= today and (today - day).days <= days
+    out = []
+    try:
+        record = fetch_season(last['season_number']) or {}
+    except Exception:
+        record = {}
+    for ep in record.get('episodes') or []:
+        day = _day(ep.get('air_date'))
+        if fresh(day) and isinstance(ep.get('episode_number'), int):
+            out.append({'season': last['season_number'], 'episode': ep['episode_number'], 'date': day.isoformat(), 'name': str(ep.get('name') or '').strip(), 'runtime': ep.get('runtime') or 0})
+    if not out and fresh(_day(last.get('air_date'))):
+        out.append({'season': last['season_number'], 'episode': int(last.get('episode_number') or 1), 'date': last['air_date'], 'name': str(last.get('name') or '').strip(), 'runtime': last.get('runtime') or 0})
+    out.sort(key=lambda e: (e['date'], e['season'], e['episode']), reverse=True)
+    return out[:limit]
+
+
+def out_key(episode):
+    return '%s:%s' % (episode['season'], episode['episode'])
+
+
+def out_rows(episodes, today=None):
+    """The sheet's OUT NOW rows: [{'title': 'Season 3 \u00b7 Episode 2', 'sub': 'Out today \u00b7 51m', 'season', 'episode', 'key'}]."""
+    today = today or datetime.date.today()
+    rows = []
+    for e in episodes:
+        day = _day(e.get('date'))
+        if not day:
+            continue
+        n = (today - day).days
+        when = 'Out today' if n <= 0 else 'Out yesterday' if n == 1 else 'Out %d days ago' % n
+        run = ' \u00b7 %dm' % e['runtime'] if e.get('runtime') else ''
+        rows.append({'title': 'Season %s \u00b7 Episode %s' % (e['season'], e['episode']), 'sub': when + run, 'season': str(e['season']), 'episode': str(e['episode']), 'key': out_key(e)})
+    return rows
+
+
+SEEN = os.path.join('addon_data', 'service.kodi.ios.bootstrap', 'bell-seen.json')
+
+
+def seen_keys(profile, tmdb):
+    """The out episodes of this show the person has already looked at (the bell's red dot is for the others)."""
+    try:
+        with open(os.path.join(profile, SEEN), encoding='utf-8') as handle:
+            return set((json.load(handle) or {}).get(str(tmdb)) or [])
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def mark_seen(profile, tmdb, keys):
+    """Remember these out episodes as looked at (the sheet opening does this); a write that fails only means the dot shows again."""
+    path = os.path.join(profile, SEEN)
+    try:
+        try:
+            with open(path, encoding='utf-8') as handle:
+                data = json.load(handle) or {}
+        except (OSError, ValueError):
+            data = {}
+        data[str(tmdb)] = sorted(set(data.get(str(tmdb)) or []) | set(keys))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        temporary = path + '.tmp'
+        with open(temporary, 'w', encoding='utf-8') as handle:
+            json.dump(data, handle)
+        os.replace(temporary, path)
+        return True
+    except OSError:
+        return False
+
+
 def in_days(day, today=None):
     """'today', 'tomorrow', 'in 6 days' for the sheet's chip."""
     today = today or datetime.date.today()
@@ -166,6 +245,35 @@ def rows(state):
         return {'label': label_, 'detail': detail, 'switch': bool(on)}   # G3: a real switch, no On/Off tag
     return [row('Alert me', 'A notification when a new episode comes out', state['alert']),
             row('Add to downloads automatically', 'Searches and downloads each one when it airs', state['auto'])]
+
+
+EPISODE_HOUR = 9   # an air date has no time of day: the phone's notification comes at 9:00 that morning
+
+
+def episode_ident(tmdb, episode):
+    return 'ep-%s-%s-%s' % (tmdb, episode['season'], episode['episode'])
+
+
+def schedule_alerts(tmdb, title, episodes, on, notifier=None, today=None):
+    """Alert me as real iPhone notifications: each dated episode still to come is handed to iOS for 9:00 on its air date (it shows with Kodi closed); switching the alert off cancels them.
+    `notifier` is native_notify (tests pass a fake). Returns how many were scheduled."""
+    if notifier is None:
+        import native_notify as notifier
+    today = today or datetime.date.today()
+    count = 0
+    for e in episodes:
+        day = _day(e.get('date'))
+        if not day:
+            continue
+        ident = episode_ident(tmdb, e)
+        if on and day >= today:
+            when = notifier.morning(day, EPISODE_HOUR)
+            if day == today and when <= time.time():
+                continue   # today's morning has passed: the in-app alert covers it
+            count += 1 if notifier.send(title or 'New episode', 'Season %s \u00b7 Episode %s is out today.' % (e['season'], e['episode']), when, ident) else 0
+        else:
+            notifier.cancel(ident)
+    return count
 
 
 def flip(profile, tmdb, title, which, info, preference=None, now=None, waiting=False):
@@ -210,6 +318,20 @@ class Lookup:
         self.cache[tmdb] = (self.clock(), info)
         return info
 
+    def _season(self, tmdb, n):
+        kept = self.seasons.get((tmdb, n))
+        if kept and self.clock() - kept[0] < TTL:
+            return kept[1]
+        record = self.fetch_season(tmdb, n)
+        self.seasons[(tmdb, n)] = (self.clock(), record)
+        return record
+
+    def released(self, tmdb, today=None):
+        """The episodes out in the last 30 days (newest two), [] when none."""
+        tmdb = str(tmdb)
+        self.upcoming(tmdb, today)
+        return released(self.records.get(tmdb), lambda n: self._season(tmdb, n), today)
+
     def waiting(self, tmdb, today=None):
         """{'season': n} while the show has a season announced with nothing dated yet (see `waiting`), else None."""
         tmdb = str(tmdb)
@@ -251,6 +373,7 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
             continue
         shown = tmdb
         info = wait = None
+        out = []
         if tmdb.isdigit():
             try:
                 if lookup is None:
@@ -258,20 +381,26 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
                     lookup = Lookup(key) if key else None
                 info = lookup.upcoming(tmdb) if lookup else None
                 wait = None if info or not lookup else lookup.waiting(tmdb)
+                out = lookup.released(tmdb) if lookup else []
             except Exception as error:
                 log('bell_lookup_failed', error=type(error).__name__)
-        if info:
-            window.setProperty(PROP_NEXT, label(info))
-            on = switches(profile, tmdb)['on']
+        on = bool(tmdb.isdigit() and switches(profile, tmdb)['on'])
+        fresh = on and any(out_key(e) not in seen_keys(profile, tmdb) for e in out)   # tracked, and something out the person has not looked at: the red dot
+        if info or wait or (on and out):   # the bell: something to come, a season announced with no date, or (tracked) something out
+            if info:
+                window.setProperty(PROP_NEXT, label(info))
+                window.clearProperty(PROP_WAIT)
+            elif wait:
+                window.setProperty(PROP_NEXT, waiting_label(wait))
+                window.setProperty(PROP_WAIT, 'true')
+            else:
+                window.clearProperty(PROP_NEXT)
+                window.clearProperty(PROP_WAIT)
             window.setProperty(PROP_ON, 'true' if on else '')
-            window.setProperty(PROP_DOT, 'true' if on else '')   # followed, and an episode still to come (info is None otherwise)
-            window.clearProperty(PROP_WAIT)
-            window.setProperty(PROP_TMDB, tmdb)
-        elif wait:   # announced, nothing dated: the bell is there, never the red dot (mockup state 1)
-            window.setProperty(PROP_NEXT, waiting_label(wait))
-            window.setProperty(PROP_ON, 'true' if switches(profile, tmdb)['on'] else '')
-            window.clearProperty(PROP_DOT)
-            window.setProperty(PROP_WAIT, 'true')
+            if fresh:
+                window.setProperty(PROP_DOT, 'true')
+            else:
+                window.clearProperty(PROP_DOT)
             window.setProperty(PROP_TMDB, tmdb)
         else:
             for name in (PROP_TMDB, PROP_NEXT, PROP_ON, PROP_DOT, PROP_WAIT):

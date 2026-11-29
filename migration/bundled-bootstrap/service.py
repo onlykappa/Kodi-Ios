@@ -443,6 +443,11 @@ def run():
    notices.add(profile,'general',title,text,action=action)
    try:xbmcgui.Dialog().notification(title,text,xbmcgui.NOTIFICATION_INFO,6000)
    except Exception:pass
+   if 'source is ready' in text:   # a real iPhone notification too (the "15 minutes before" one is scheduled with iOS when the reminder is set, so it is not repeated here)
+    try:
+     import native_notify
+     native_notify.send(title,text,0,native_notify.ident_for('sport-source',title))
+    except Exception:pass
   sports_reminders.watch(xbmcvfs.translatePath('special://profile/'),sports_provider.get,notify,monitor.waitForAbort,
                          log=lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_reminder_loop,daemon=True).start()

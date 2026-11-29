@@ -8,6 +8,11 @@
     <setting id="check_now" type="action" label="32014"><level>0</level><data>RunScript(special://xbmc/addons/service.kodi.ios.bootstrap/check_updates.py)</data><control type="button" format="action"/></setting>
    </group>
   </category>
+  <category id="notifications" label="32032">
+    <group id="1">
+    <setting id="notify_test" type="action" label="32033"><level>0</level><data>RunScript(service.kodi.ios.bootstrap,notify_test)</data><control type="button" format="action"/><help>Sends a notification to this iPhone ten seconds later, to check that alerts reach the lock screen. The first time iOS asks to allow notifications.</help></setting>
+    </group>
+  </category>
   <category id="library" label="32015">
    <group id="1">
     <setting id="follow_episodes" type="boolean" label="32016"><level>0</level><default>true</default><control type="toggle"/><help>After you download a show or episode, check for newly aired episodes when Kodi opens or returns to the screen. Follow your chosen quality and save to Google Drive. No continuous episode searches; future and undated episodes wait.</help></setting>

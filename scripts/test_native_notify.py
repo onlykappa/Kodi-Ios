@@ -1,0 +1,156 @@
+"""Real iPhone notifications (native_notify.py, notify_test.py, the framework's r8 functions): the bridge with a fake framework, the schedules, the settings button."""
+import datetime
+import json
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = ROOT / 'migration/bundled-bootstrap'
+sys.path.insert(0, str(BOOT / 'resources/lib'))
+sys.path.insert(0, str(BOOT))
+import native_notify as nn
+import anticipated as bell
+import sports_reminders as sr
+
+
+class FakeLib:
+    def __init__(self, state=nn.ALLOWED):
+        self.state, self.posted, self.cancelled, self.asked = state, [], [], 0
+    def kodi_notify_status(self):
+        return self.state
+    def kodi_notify_ask(self):
+        self.asked += 1
+        self.state = nn.ALLOWED
+    def kodi_notify_post(self, ident, title, text, epoch):
+        self.posted.append((ident.decode(), title.decode(), text.decode(), epoch))
+        return 1
+    def kodi_notify_cancel(self, ident):
+        self.cancelled.append(ident.decode())
+
+
+class Bridge(unittest.TestCase):
+    def tearDown(self):
+        nn.use(None)
+
+    def test_without_the_framework_everything_is_quietly_false(self):
+        nn.use(None); nn._lib[1] = True   # looked, found nothing
+        self.assertFalse(nn.available()); self.assertIsNone(nn.status()); self.assertFalse(nn.ask()); self.assertFalse(nn.send('a', 'b')); self.assertFalse(nn.cancel('x'))
+
+    def test_send_posts_with_its_id_title_text_and_time(self):
+        lib = FakeLib(); nn.use(lib)
+        self.assertTrue(nn.send('Severance', 'Season 3 · Episode 1 is out today.', 1800000000, 'ep-1'))
+        self.assertEqual(lib.posted, [('ep-1', 'Severance', 'Season 3 · Episode 1 is out today.', 1800000000.0)]); self.assertEqual(lib.asked, 0)
+
+    def test_the_first_send_asks_ios_for_permission(self):
+        lib = FakeLib(nn.NOT_ASKED); nn.use(lib)
+        self.assertTrue(nn.send('a', 'b')); self.assertEqual(lib.asked, 1)
+
+    def test_an_empty_message_is_not_sent_and_a_generated_id_is_stable(self):
+        lib = FakeLib(); nn.use(lib)
+        self.assertFalse(nn.send('', '')); self.assertEqual(lib.posted, [])
+        self.assertEqual(nn.ident_for('a', 1), nn.ident_for('a', 1)); self.assertNotEqual(nn.ident_for('a', 1), nn.ident_for('a', 2))
+
+    def test_a_failing_framework_never_raises(self):
+        class Bad(FakeLib):
+            def kodi_notify_post(self, *a):
+                raise OSError('x')
+        nn.use(Bad()); self.assertFalse(nn.send('a', 'b'))
+
+    def test_morning_is_nine_local_on_that_day(self):
+        got = datetime.datetime.fromtimestamp(nn.morning('2026-12-05'))
+        self.assertEqual((got.year, got.month, got.day, got.hour, got.minute), (2026, 12, 5, 9, 0))
+
+
+class Schedules(unittest.TestCase):
+    def tearDown(self):
+        nn.use(None)
+
+    EPS = [{'season': 3, 'episode': 1, 'date': '2999-12-05'}, {'season': 3, 'episode': 2, 'date': '2999-12-12'}, {'season': 3, 'episode': 3, 'date': None}]
+
+    def test_alert_me_schedules_each_dated_episode_for_its_morning(self):
+        lib = FakeLib(); nn.use(lib)
+        self.assertEqual(bell.schedule_alerts('9', 'Severance', self.EPS, True, nn, datetime.date(2026, 11, 29)), 2)
+        self.assertEqual([p[0] for p in lib.posted], ['ep-9-3-1', 'ep-9-3-2']); self.assertEqual(lib.posted[0][2], 'Season 3 · Episode 1 is out today.')
+        self.assertEqual(datetime.datetime.fromtimestamp(lib.posted[0][3]).hour, 9)
+
+    def test_switching_it_off_cancels_them(self):
+        lib = FakeLib(); nn.use(lib)
+        bell.schedule_alerts('9', 'Severance', self.EPS, False, nn, datetime.date(2026, 11, 29))
+        self.assertEqual(lib.cancelled, ['ep-9-3-1', 'ep-9-3-2']); self.assertEqual(lib.posted, [])
+
+    def test_the_before_reminder_is_scheduled_with_ios_and_cancelled(self):
+        lib = FakeLib(); nn.use(lib)
+        start = int(time.time()) + 3600
+        game = {'id': 'g1', 'away': {'name': 'Nets'}, 'home': {'name': 'Hornets'}, 'joiner': 'at', 'league': 'nba', 'start': start}
+        with tempfile.TemporaryDirectory() as profile:
+            sr.set_reminder(profile, game, on_source=False, before=True)
+            self.assertEqual(lib.posted[0][:3], ('sport-before-g1', 'Nets at Hornets', 'Starts in 15 minutes.')); self.assertEqual(lib.posted[0][3], float(start - sr.BEFORE))
+            sr.set_reminder(profile, game, on_source=False, before=False)
+        self.assertEqual(lib.cancelled, ['sport-before-g1'])
+
+    def test_a_game_that_starts_within_fifteen_minutes_schedules_nothing(self):
+        lib = FakeLib(); nn.use(lib)
+        self.assertFalse(sr.native_before('g2', 'X', int(time.time()) + 300, True)); self.assertEqual(lib.posted, [])
+
+
+class TestButton(unittest.TestCase):
+    def tearDown(self):
+        nn.use(None)
+
+    def run_it(self, lib):
+        import notify_test
+        nn.use(lib)
+        shown, logged = [], []
+        class Dialog:
+            def ok(self, heading, text):
+                shown.append(text)
+        class Gui:
+            Dialog = staticmethod(lambda: Dialog())
+        class Xbmc:
+            LOGINFO = 1
+            log = staticmethod(lambda text, level=0: logged.append(text))
+        clock = [0.0]
+        def tick(seconds):
+            clock[0] += seconds
+        sent = notify_test.run(Xbmc, Gui, wait=tick, clock=lambda: clock[0])
+        return sent, shown, logged
+
+    def test_allowed_sends_a_notification_ten_seconds_later(self):
+        lib = FakeLib(); sent, shown, logged = self.run_it(lib)
+        self.assertTrue(sent); self.assertIn('10 seconds', shown[0]); self.assertEqual(lib.posted[0][:3], ('kodi-test', 'Kodi', 'Test notification: iPhone alerts work.'))
+        self.assertEqual(lib.posted[0][3], 10.0); self.assertTrue(any('sent' in t for t in logged))
+
+    def test_not_asked_asks_first(self):
+        lib = FakeLib(nn.NOT_ASKED); sent, shown, logged = self.run_it(lib)
+        self.assertTrue(sent); self.assertEqual(lib.asked, 1)
+
+    def test_refused_says_where_to_turn_it_on(self):
+        lib = FakeLib(nn.REFUSED); sent, shown, logged = self.run_it(lib)
+        self.assertFalse(sent); self.assertIn('iPhone Settings', shown[0]); self.assertEqual(lib.posted, [])
+
+    def test_without_the_framework_it_says_so(self):
+        nn._lib[0], nn._lib[1] = None, True
+        import notify_test
+        self.assertEqual(notify_test.message(None)[1], False); self.assertIn('framework', notify_test.message(None)[0])
+
+    def test_the_setting_and_page_exist(self):
+        settings = (BOOT / 'resources/settings.xml').read_text()
+        self.assertIn('RunScript(service.kodi.ios.bootstrap,notify_test)', settings)
+        self.assertIn('msgctxt "#32033"', (BOOT / 'resources/language/resource.language.en_gb/strings.po').read_text())
+        self.assertIn("'notify_test'", (BOOT / 'default.py').read_text())
+
+
+class Framework(unittest.TestCase):
+    def test_the_build_script_exports_the_four_functions_and_links_the_framework(self):
+        text = (ROOT / 'migration/glassbar-ios/build-glassbar.sh').read_text()
+        for name in ('kodi_notify_ask', 'kodi_notify_status', 'kodi_notify_post', 'kodi_notify_cancel'):
+            self.assertIn('visibility("default"))) ' , text); self.assertRegex(text, r'__attribute__\(\(visibility\("default"\)\)\) \w+ %s\(' % name)
+        self.assertIn('-framework UserNotifications', text); self.assertIn('#import <UserNotifications/UserNotifications.h>', text)
+        self.assertEqual(json.loads((ROOT / 'migration/glassbar-ios/source-lock.json').read_text())['build_tag'], 'kodi-glassbar-r8')
+
+
+if __name__ == '__main__':
+    unittest.main()

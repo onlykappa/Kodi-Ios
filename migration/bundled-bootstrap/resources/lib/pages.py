@@ -1104,15 +1104,29 @@ def season_menu_sheet(p):
  scrim=('<control type="button" id="9099"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(W,p.HEIGHT-h)
  return _sheet(p,SEASON_MENU,'Season selector menu (option A)',MENU_LIST,h,head+done+lst).replace('<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),scrim+'<control type="group"><left>0</left><top>%d</top>'%(p.HEIGHT-h),1)
 
-BELL_SHEET='IOSBellSheet.xml';BELL_WAITING='IOSBellWaiting.xml';BELL_LIST=9770;BELL_ALERT=9771;BELL_AUTO=9772;BELL_DONE=9773;BELL_ROWS=4
-def bell_sheet(p,waiting=False):
+BELL_SHEET='IOSBellSheet.xml';BELL_WAITING='IOSBellWaiting.xml';BELL_LIST=9770;BELL_ALERT=9771;BELL_AUTO=9772;BELL_DONE=9773;BELL_OUT=9774;BELL_ROWS=4;BELL_OUT_ROW=124
+def bell_name(mode,out=0,rows=4):
+ """The bell sheet's window for what is to come (mode 'list' with 1 to 4 rows, 'wait' or 'none') and how many episodes are out (0 to 2): the cards fit their rows, so there is one window each."""
+ rows=min(max(rows,1),BELL_ROWS)
+ if mode=='list':return BELL_SHEET if (rows,out)==(BELL_ROWS,0) else 'IOSBellList%d%d.xml'%(rows,out)
+ return BELL_WAITING if (mode,out)==('wait',0) else 'IOSBell%s%d.xml'%(mode.title(),out)
+BELL_VARIANTS=[(bell_name('list',o,r),'list',o,r) for o in (0,1,2) for r in range(1,BELL_ROWS+1)]+[(bell_name(m,o),m,o,BELL_ROWS) for m,o in (('wait',0),)+tuple((m,o) for o in (1,2) for m in ('wait','none'))]
+def bell_sheet(p,waiting=False,out=0,mode=None,rows=BELL_ROWS):
  """IOSBellSheet.xml (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29): the bell's sheet. The show's name, "Upcoming episodes", Done; COMING UP: the next
  episodes as rows (a date block, "Season 3 · Episode 1", the weekday and title, a chip "in 6 days") in a list (9770) that scrolls with a fade and a chevron while more are below; TRACK THIS
  SHOW: two switch rows, Alert me (9771) and Add to downloads automatically (9772). waiting=True is IOSBellWaiting.xml (docs/design/season-announced-mockups.html, approved 2026-11-29):
- a season is announced but no date or episode is out, so COMING UP holds one card (title and body from the window properties waittitle, waitbody) and the sheet is shorter. anticipated_bell.py fills it: Window().Property(title|sub|alert|auto|rows), list items day, month, title, sub, chip, soon."""
- M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S;rh=132;lh=BELL_ROWS*rh
+ a season is announced but no date or episode is out, so COMING UP holds one card (title and body from the window properties waittitle, waitbody) and the sheet is shorter.
+ out (1 or 2) adds OUT NOW above it (docs/design/bell-watch-mockups.html, approved 2026-11-29): the episodes that came out, a list (9774) whose rows each have a Watch pill; mode 'none' has no COMING UP at all. anticipated_bell.py fills it: Window().Property(title|sub|alert|auto|rows), list items day, month, title, sub, chip, soon."""
+ n_rows=min(max(rows,1),BELL_ROWS)
+ M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S;rh=132;lh=n_rows*rh
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
- y_title=64;y_list_head=250;y_list=y_list_head+70;STRIP=44;WAIT_H=300;y_track=y_list+(WAIT_H if waiting else lh+STRIP)+34;y_sw=y_track+70;sw_h=150
+ mode=mode or ('wait' if waiting else 'list');waiting=mode=='wait'
+ y_title=64;y_out_head=250;STRIP=44 if n_rows==BELL_ROWS else 0;WAIT_H=300;orh=BELL_OUT_ROW   # the strip under a full list holds the chevron
+ y_out=y_out_head+70;out_h=out*orh
+ y_list_head=y_out+out_h+34 if out else y_out_head
+ y_list=y_list_head+70
+ y_track=(y_list+(WAIT_H if waiting else lh+STRIP)+34) if mode!='none' else y_list_head
+ y_sw=y_track+70;sw_h=150
  h=y_sw+2*sw_h+90
  def switch(x,y,prop):
   tw,th,kd=112,56,46
@@ -1126,7 +1140,7 @@ def bell_sheet(p,waiting=False):
   '<textcolor>%s</textcolor><focusedcolor>FF64D2FF</focusedcolor><align>right</align><aligny>center</aligny><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(BELL_DONE,W-S-240,p.ACCENT)
  sec=lambda y,text,cond='true':'<control type="group"><visible>%s</visible>'%cond+p.label(S+20,y,w,60,text,'p_cap',p.GREY,'left','<scroll>false</scroll>')+'</control>'
  def row(focused):
-  return (p.image(150,rh-2,w-150,2,M+'white.png',p.SEP)+
+  return (p.image(150,rh-2,w-150,2,M+'white.png',p.SEP,'<visible>String.IsEmpty(ListItem.Property(last))</visible>')+   # no line under the last row
    p.label(10,18,120,64,'$INFO[ListItem.Property(day)]','p_h3',p.WHITE,'center','<scroll>false</scroll>')+
    p.label(10,76,120,40,'$INFO[ListItem.Property(month)]','p_cap',p.GREY,'center','<scroll>false</scroll>')+
    p.label(150,14,w-150-250,60,'$INFO[ListItem.Label]','p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
@@ -1139,12 +1153,23 @@ def bell_sheet(p,waiting=False):
  lst=('<control type="group"><visible>%s</visible>'%has('rows')+p.image(S,y_list,w,lh+STRIP,M+'round.png',p.SURFACE2,border=32)+
   '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
   '<onup>%d</onup><ondown>%d</ondown><scrolltime tween="cubic" easing="out">300</scrolltime>'
-  '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>'%(BELL_LIST,S,y_list,w,lh,BELL_DONE,BELL_ALERT,rh,row(False),rh,row(True))+
+  '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>'%(BELL_LIST,S,y_list,w,lh,BELL_OUT if out else BELL_DONE,BELL_ALERT,rh,row(False),rh,row(True))+
   p.image(S,y_list+lh-FADE_H,w,FADE_H,M+'fade_tint.png',p.SURFACE2,more)+p.icon(S+(w-44)//2,y_list+lh,44,'chevron-down.png',p.GREY,more)+'</control>')
  wait=(p.image(S,y_list,w,WAIT_H,M+'round.png',p.SURFACE2,border=32)+
   p.image(S+30,y_list+(WAIT_H-120)//2,120,120,M+'round.png','29FFC93C',border=32)+p.icon(S+30+24,y_list+(WAIT_H-120)//2+24,72,'calendar.png',p.BELL_GOLD)+
   p.label(S+190,y_list+34,w-190-30,64,P('waittitle'),'p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
   p.textbox(S+190,y_list+104,w-190-30,170,P('waitbody'),'p_cap',p.GREY))
+ def out_row(focused):
+  return (p.image(30,orh-2,w-30,2,M+'white.png',p.SEP,'<visible>String.IsEmpty(ListItem.Property(last))</visible>')+
+   p.label(30,12,w-30-230,58,'$INFO[ListItem.Label]','p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(30,64,w-30-230,46,'$INFO[ListItem.Property(sub)]','p_cap',p.GREY,'left','<scroll>false</scroll>')+
+   p.surface(w-200,(orh-60)//2,176,60,'pill_56.png',p.WHITE,30)+
+   p.image(w-200+26,(orh-60)//2+17,26,26,M+'play.png','FF000000')+
+   p.label(w-200+60,(orh-60)//2,110,60,'Watch','p_cap','FF000000','left','<scroll>false</scroll>'))
+ out_list=(p.image(S,y_out,w,out_h,M+'round.png',p.SURFACE2,border=32)+
+  '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+  '<onup>%d</onup><ondown>%d</ondown><scrolltime tween="cubic" easing="out">300</scrolltime>'
+  '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout></control>'%(BELL_OUT,S,y_out,w,out_h,BELL_DONE,BELL_LIST if mode=='list' else BELL_ALERT,orh,out_row(False),orh,out_row(True)))
  def switch_row(i,y,ident,prop,title,detail,up,down):
   return (p.image(S,y,w,sw_h,M+'round.png',p.SURFACE2,border=32,extra='') if False else '')+(
    '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
@@ -1152,11 +1177,11 @@ def bell_sheet(p,waiting=False):
    p.label(S+30,y+18,w-230,60,title,'p_foot_b',p.WHITE,'left','<scroll>false</scroll>')+
    p.label(S+30,y+80,w-230,56,detail,'p_cap',p.GREY,'left','<scroll>false</scroll>')+switch(S+w-48-112,y+(sw_h-56)//2,prop))
  track_card=p.image(S,y_sw,w,2*sw_h,M+'round.png',p.SURFACE2,border=32)
- rows=(switch_row(0,y_sw,BELL_ALERT,'alert','Alert me','We will tell you when a date or episode appears' if waiting else 'A notification when an episode comes out',BELL_DONE if waiting else BELL_LIST,BELL_AUTO)+
+ switch_rows=(switch_row(0,y_sw,BELL_ALERT,'alert','Alert me','We will tell you when a date or episode appears' if waiting else 'A notification when an episode comes out',(BELL_LIST if mode=='list' else BELL_OUT if out else BELL_DONE),BELL_AUTO)+
        p.image(S+30,y_sw+sw_h-1,w-30,2,M+'white.png',p.SEP)+
        switch_row(1,y_sw+sw_h,BELL_AUTO,'auto','Add to downloads automatically','New episodes download when they are out',BELL_ALERT,BELL_ALERT))
- body=head+done+sec(y_list_head+10,'COMING UP','true' if waiting else has('rows'))+(wait if waiting else lst)+sec(y_track,'TRACK THIS SHOW')+track_card+rows
- return _sheet(p,BELL_WAITING if waiting else BELL_SHEET,'The bell: a season announced with no date yet' if waiting else 'The bell: upcoming episodes and the two switches',BELL_ALERT,h,body)
+ body=head+done+(sec(y_out_head+10,'OUT NOW')+out_list if out else '')+(sec(y_list_head+10,'COMING UP',has('rows')) if mode=='list' else sec(y_list_head+10,'COMING UP') if waiting else '')+(wait if waiting else lst if mode=='list' else '')+sec(y_track,'TRACK THIS SHOW')+track_card+switch_rows
+ return _sheet(p,bell_name(mode,out,n_rows),'The bell: %s (%d rows), %d out'%(mode,n_rows,out),BELL_ALERT,h,body)
 
 # Build 192 (quick wins): Kodi's toasts and volume bar as iOS banners instead of Fuse's corner pill. The controls'
 # Info (Custom_1193) is the episode card of board 08 (info_card). Kodi fills 400/401/402 (icon, heading, text) and
@@ -1259,7 +1284,7 @@ def info_card():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: info card (board 08) -->\n'
          '<window type="dialog" id="1193"><zorder>3</zorder><defaultcontrol always="true">9500</defaultcontrol><controls>%s</controls></window>\n')%body
 
-HANDMADE={SEARCHING,SEASON_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
+HANDMADE={SEARCHING,SEASON_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,*(n for n,_,_,_ in BELL_VARIANTS),NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
 
 SLIDER='DialogSlider.xml';TRACK_MENU_OPEN='KodiIOS.TrackMenu'
 def slider_quiet(original):
@@ -1299,7 +1324,7 @@ def files(p,read):
       p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
       p.FOLDER+'/'+SEASON_EPISODES:season_episodes_sheet(p),   # Build Season F: every episode
       p.FOLDER+'/'+SEASON_MENU:season_menu_sheet(p),   # the season selector's menu
-      p.FOLDER+'/'+BELL_SHEET:bell_sheet(p),p.FOLDER+'/'+BELL_WAITING:bell_sheet(p,True),   # the bell: upcoming episodes and the two switches
+      **{p.FOLDER+'/'+n:bell_sheet(p,mode=m,out=o,rows=r) for n,m,o,r in BELL_VARIANTS},   # the bell: upcoming episodes and the two switches
       '1080i/'+BUSY:busy_dialog('Kodi-iOS player controls: busy pill','font_main_bold'),
       p.FOLDER+'/'+NOTIFY:notification_dialog(p.MARKER,p.SIDE,150,p.WIDTH-2*p.SIDE,'p_foot_b','p_foot'),
       p.FOLDER+'/'+VOLUME:volume_dialog(p.MARKER,(p.WIDTH-640)//2,150,640,'p_foot_b'),

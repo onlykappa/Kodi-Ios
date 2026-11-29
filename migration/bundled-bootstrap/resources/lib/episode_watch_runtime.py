@@ -93,6 +93,11 @@ def pass_once(profile,window,keep_going,log,auto_allowed=True):
   notices.add(profile,'info',title,text)
   try:xbmcgui.Dialog().notification(title,text,xbmcgui.NOTIFICATION_INFO,6000)
   except Exception:pass
+  if episode.get('dated'):   # a season that was announced with no date now has one: a real iPhone notification as well (an aired episode's is scheduled for its morning, see anticipated_bell)
+   try:
+    import native_notify
+    native_notify.send(title,text,0,'season-dated-%s-%s'%(show.get('tmdb'),episode.get('season_number')))
+   except Exception:pass
   return True
  return watch.sweep(profile,show,lambda ident,n:get('/tv/%s/season/%d'%(ident,n)),existing,download,keep_going=allowed,log=log,
                     notify=notify,auto_allowed=auto_allowed)
