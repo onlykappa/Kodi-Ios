@@ -1,4 +1,4 @@
-"""The Loop as a fallback source (owner, 2026-11-29: "we need the loop in case the crew doesn't work"): Crew first; The Loop's providers only when Crew has nothing."""
+"""The Loop's sources (owner, 2026-11-29: "we need the loop in case the crew doesn't work", then "more sources the better"): asked for with Crew's, merged, never in the way of Crew's."""
 import os
 import sys
 import time
@@ -59,29 +59,67 @@ class LoopSources(unittest.TestCase):
         self.assertEqual(sorted(asked), ['P0', 'P1', 'P2'])
 
 
-class Fallback(unittest.TestCase):
-    def test_crew_first_the_loop_only_when_crew_has_nothing(self):
-        with patch.object(sp, 'crew_sources', return_value=[{'id': 'c'}]), patch.object(sp, 'loop_sources', side_effect=AssertionError('asked')):
-            self.assertEqual(sp.sources_for(GAME), [{'id': 'c'}])
-        with patch.object(sp, 'crew_sources', return_value=[]), patch.object(sp, 'loop_sources', return_value=[{'id': 'l'}]):
-            self.assertEqual(sp.sources_for(GAME), [{'id': 'l'}])
+class Alongside(unittest.TestCase):
+    """The Loop's sources join Crew's for every game (owner, 2026-11-29: "more sources the better"): asked at the same time, added as each arrives."""
+    def hybrid(self, crew, extra, found=None):
+        import sports_hybrid
+        class Espn:
+            def game(self, gid):
+                return dict(GAME)
+            def refresh(self, block=False):
+                pass
+        h = sports_hybrid.HybridProvider(Espn(), crew, store=(lambda: '{}', lambda text: None), extra_sources=extra)
+        if found:
+            h.found[GAME['id']] = found
+        return h
 
-    def test_crew_failing_falls_back_and_a_loop_failure_is_an_empty_list(self):
-        with patch.object(sp, 'crew_sources', side_effect=RuntimeError('crew')), patch.object(sp, 'loop_sources', return_value=[{'id': 'l'}]):
-            self.assertEqual(sp.sources_for(GAME), [{'id': 'l'}])
-        with patch.object(sp, 'crew_sources', return_value=[]), patch.object(sp, 'loop_sources', side_effect=OSError('loop')):
-            self.assertEqual(sp.sources_for(GAME), [])
+    def wait(self, h, token):
+        end = time.monotonic() + 5
+        while h.searching_game(GAME['id'], token) and time.monotonic() < end:
+            time.sleep(0.02)
 
-    def test_the_switch_keeps_crew_only(self):
-        with patch.dict(os.environ, {'KODI_IOS_SPORTS_LOOP': 'off'}), patch.object(sp, 'crew_sources', return_value=[]), patch.object(sp, 'loop_sources', side_effect=AssertionError('asked')):
-            self.assertEqual(sp.sources_for(GAME), [])
+    def test_both_are_asked_and_their_sources_are_merged_crew_first(self):
+        h = self.hybrid(lambda g, fresh=False: [{'id': 'c1'}, {'id': 'c2'}], lambda g: [{'id': 'l1'}, {'id': 'c1'}])
+        token = h.request_game(GAME['id']); self.wait(h, token)
+        self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1', 'c2', 'l1'])   # Crew's first, then The Loop's, no duplicate
+        self.assertFalse(h.game_search_failed(token))
 
-    def test_the_fresh_flag_reaches_crew_and_the_provider_uses_this_function(self):
-        seen = []
-        with patch.object(sp, 'crew_sources', side_effect=lambda g, fresh=False: seen.append(fresh) or [{'id': 'c'}]):
-            sp.sources_for(GAME, fresh=True)
-        self.assertEqual(seen, [True])
-        self.assertIn('HybridProvider(espn, sources_for)', (ROOT / 'migration/bundled-bootstrap/resources/lib/sports_provider.py').read_text())
+    def test_the_search_ends_only_when_both_have_answered(self):
+        gate = []
+        def slow(g):
+            time.sleep(0.4); gate.append(1); return [{'id': 'l1'}]
+        h = self.hybrid(lambda g, fresh=False: [{'id': 'c1'}], slow)
+        token = h.request_game(GAME['id'])
+        time.sleep(0.15)
+        self.assertTrue(h.searching_game(GAME['id'], token)); self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1'])   # Crew's are already there
+        self.wait(h, token); self.assertEqual(gate, [1])
+
+    def test_a_failing_loop_never_hides_crew_and_a_failing_crew_never_hides_the_loop(self):
+        def boom(*a, **k):
+            raise OSError('x')
+        h = self.hybrid(lambda g, fresh=False: [{'id': 'c1'}], boom); t = h.request_game(GAME['id']); self.wait(h, t)
+        self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1']); self.assertFalse(h.game_search_failed(t))
+        h = self.hybrid(boom, lambda g: [{'id': 'l1'}]); t = h.request_game(GAME['id']); self.wait(h, t)
+        self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['l1']); self.assertFalse(h.game_search_failed(t))
+
+    def test_nothing_from_either_and_both_failing_is_an_error(self):
+        def boom(*a, **k):
+            raise OSError('x')
+        h = self.hybrid(boom, boom); t = h.request_game(GAME['id']); self.wait(h, t)
+        self.assertTrue(h.game_search_failed(t))
+
+    def test_sources_found_earlier_get_the_loops_added_once(self):
+        calls = []
+        h = self.hybrid(lambda g, fresh=False: [], lambda g: calls.append(1) or [{'id': 'l1'}], found=[{'id': 'c1'}])
+        h.request_game(GAME['id']); end = time.monotonic() + 3
+        while len(h.found[GAME['id']]) < 2 and time.monotonic() < end:
+            time.sleep(0.02)
+        h.request_game(GAME['id']); time.sleep(0.1)
+        self.assertEqual(sorted(x['id'] for x in h.found[GAME['id']]), ['c1', 'l1']); self.assertEqual(calls, [1])
+
+    def test_the_real_provider_passes_the_loop_unless_switched_off(self):
+        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/sports_provider.py').read_text()
+        self.assertIn("HybridProvider(espn, crew_sources, extra_sources=more)", text); self.assertIn("KODI_IOS_SPORTS_LOOP", text)
 
     def test_without_the_loop_installed_nothing_is_asked(self):
         import sports_jet

@@ -56,7 +56,8 @@ def real():
         else:
             import sports_hybrid
             espn.ttl = sports_hybrid.TTL
-            _real[0] = sports_hybrid.HybridProvider(espn, sources_for)
+            more = None if os.environ.get('KODI_IOS_SPORTS_LOOP', '') == 'off' else loop_sources   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
+            _real[0] = sports_hybrid.HybridProvider(espn, crew_sources, extra_sources=more)
     return _real[0]
 
 
@@ -163,26 +164,6 @@ def crew_sources(game, sleep=time.sleep, clock=time.monotonic, fresh=False):
 
 LOOP_SECONDS = 45     # the longest The Loop's providers are asked for one game when The Crew had nothing
 LOOP_PROVIDERS = 6    # at most this many of its providers, best first (sports_loop_routes.PRIORITY), two at a time
-
-
-def sources_for(game, fresh=False):
-    """The sources of one game: The Crew's; when Crew has none (or is not there), The Loop's as a fallback (owner, 2026-11-29: "we need the loop in case the crew doesn't work").
-    KODI_IOS_SPORTS_LOOP=off keeps Crew only."""
-    found = []
-    try:
-        found = list(crew_sources(game, fresh=fresh) or [])
-    except Exception as error:
-        _log('sources: Crew failed (%s); trying The Loop' % type(error).__name__)
-    if found or os.environ.get('KODI_IOS_SPORTS_LOOP', '') == 'off':
-        return found
-    try:
-        loop = loop_sources(game)
-    except Exception as error:
-        _log('sources: The Loop failed (%s)' % type(error).__name__)
-        loop = []
-    if loop:
-        _log('sources: Crew had none; The Loop gave %d' % len(loop))
-    return loop
 
 
 def _log(text):
