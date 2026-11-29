@@ -12,7 +12,7 @@ TINT_TRAKT = 'FFED1C24'
 DRIVE = {'file': 'IOSSignInDrive.xml', 'icon': 'cloud.png', 'tint': TINT_DRIVE, 'title': 'Sign in to Google Drive',
          'sub': 'Google asked for a new sign-in. It takes about a minute.',
          'foot': 'Open link opens Safari with the code already filled in. Come back to Kodi afterwards.',
-         'open': 1004, 'later': 1005, 'cancel': 1003, 'new': 1006, 'hidden': ('label', 1000), 'extra': (('image', 1001), ('textbox', 1002))}
+         'open': 1004, 'later': 1005, 'cancel': 1003, 'new': 1006, 'hold': True, 'hidden': ('label', 1000), 'extra': (('image', 1001), ('textbox', 1002))}
 TRAKT = {'file': 'IOSSignInTrakt.xml', 'icon': 'circle-check.png', 'tint': TINT_TRAKT, 'title': 'Sign in to Trakt',
          'sub': 'Trakt needs you to link this phone.',
          'foot': 'Open link opens trakt.tv/activate. Enter the code there if it asks.',
@@ -29,6 +29,9 @@ def window(p, spec):
     """The dialog XML (p: the portrait module). Controls the add-on's code still sets (labels, QR image, text box) are kept, invisible."""
     W = p.WIDTH - 2 * SIDE
     top = p.HEIGHT - SHEET_H
+    # Drive: for the first minute after Open link the ways out are hidden (owner logs 2c9ef6ae/5b0f5286: coming back from Safari after 25-35 s, a tap landed on Cancel or Get a new code and ended a
+    # sign-in that was about to finish). The page shows them again when 120 s or less of the code's 3 minutes are left.
+    away = ('<visible>String.IsEmpty(Window().Property(KodiIOS.opened)) | Integer.IsLess(Window().Property(KodiIOS.secs),120)</visible>' if spec.get('hold') else '')
     P = lambda k: '$INFO[Window().Property(KodiIOS.%s)]' % k
     has = lambda k: '!String.IsEmpty(Window().Property(KodiIOS.%s))' % k
     body = p.image(0, 0, p.WIDTH, p.HEIGHT, p.MEDIA + 'white.png', '99000000')   # tapping outside does nothing: Cancel is the way out
@@ -53,24 +56,24 @@ def window(p, spec):
         '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>128</height>'
         '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
         '<texturefocus border="64" colordiffuse="%s">%spill_128.png</texturefocus><texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus>'
-        '%s%s%s</control>' % (ident, SIDE, y, W, text, 'FF000000' if fill == p.WHITE else p.WHITE, 'FF000000' if fill == p.WHITE else p.WHITE,
-                            fill, p.MEDIA, fill, p.MEDIA, '<onup>%d</onup>' % onup, '<ondown>%d</ondown>' % ondown, click(ident)))
+        '%s%s%s%s</control>' % (ident, SIDE, y, W, text, 'FF000000' if fill == p.WHITE else p.WHITE, 'FF000000' if fill == p.WHITE else p.WHITE,
+                            fill, p.MEDIA, fill, p.MEDIA, '<onup>%d</onup>' % onup, '<ondown>%d</ondown>' % ondown, click(ident), away if ident == spec['later'] else ''))
     # A code that ran out, or one the page did not take: a fresh one (the page closes and the sign-in starts again).
     sheet += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>80</height><label>[B]Get a new code[/B]</label><font>p_foot_b</font>'
               '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
-              '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (spec['new'], SIDE, top + 728, W, p.ACCENT, p.WHITE, spec['cancel'], spec['open'],
-                                                                 ''.join('<onclick>%s</onclick>' % a for a in spec.get('new_action', '').split('|') if a)))
+              '<onup>%d</onup><ondown>%d</ondown>%s%s</control>' % (spec['new'], SIDE, top + 728, W, p.ACCENT, p.WHITE, spec['cancel'], spec['open'],
+                                                                 ''.join('<onclick>%s</onclick>' % a for a in spec.get('new_action', '').split('|') if a), away))
     sheet += pill(spec['open'], top + 820, p.WHITE, 'Open link', spec['new'], spec['later'])
     sheet += pill(spec['later'], top + 964, p.SURFACE2, 'Remind me later', spec['open'], spec['cancel'])
     cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>100</height><label>%s</label><font>p_body</font>'
               '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
-              '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (spec['cancel'], SIDE, top + 1106, W, 'Cancel', p.GREY, p.WHITE, spec['later'], spec['new'], click(spec['cancel'])))
+              '<onup>%d</onup><ondown>%d</ondown>%s%s</control>' % (spec['cancel'], SIDE, top + 1106, W, 'Cancel', p.GREY, p.WHITE, spec['later'], spec['new'], click(spec['cancel']), away))
     sheet += cancel
     opened = 'KodiIOS.opened'
     sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center',
                      '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(Window().Property(%s))</visible>' % opened)
     # After Open link: say what is going on, so nobody starts over while Safari is still at Google (owner log 5b0f5286: a new code at that moment ended the first one).
-    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, 'Finish signing in in Safari, then come back. This page closes by itself when you are signed in. Only tap Get a new code if something went wrong.',
+    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, 'Finish signing in in Safari, then come back. This page closes by itself when you are signed in. If it takes too long, the buttons come back in a moment.',
                      'p_cap', p.WHITE, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>!String.IsEmpty(Window().Property(%s))</visible>' % opened)
     kept = ''
     for kind, ident in (spec['hidden'],) + tuple(spec['extra']):

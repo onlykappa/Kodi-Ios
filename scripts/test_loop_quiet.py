@@ -1,4 +1,4 @@
-"""The Loop's background work stays off while the setting is on, and only an add-on this app switched off is switched back on."""
+"""The Loop's background work stays off while the setting is on; with it off (default since 2026-11-29) the Loop is switched on whoever switched it off."""
 import os,sys,tempfile,unittest
 from pathlib import Path
 sys.dont_write_bytecode=True
@@ -19,10 +19,14 @@ class Quiet(unittest.TestCase):
         self.assertEqual(self.run_(True),'');self.assertEqual([c for c in self.calls if c[0]=='Addons.SetAddonEnabled'],[('Addons.SetAddonEnabled',False)])
     def test_off_switches_it_back_only_if_this_app_switched_it_off(self):
         self.run_(True);self.assertEqual(self.run_(False),'enabled');self.assertTrue(self.enabled)
-    def test_an_add_on_the_owner_disabled_is_left_alone(self):
-        self.enabled=False;self.assertEqual(self.run_(False),'');self.assertFalse(self.enabled)
-        self.assertEqual(self.run_(True),'');self.assertFalse(self.enabled)   # already off: nothing to do and nothing recorded
-        self.assertEqual(self.run_(False),'');self.assertFalse(self.enabled)
+    def test_with_the_setting_off_a_loop_that_is_off_is_switched_on_even_if_the_app_did_not_switch_it_off(self):
+        self.enabled=False
+        self.assertEqual(self.run_(False),'enabled');self.assertTrue(self.enabled)
+        self.assertTrue(any('switched on' in line for line in self.logs))
+        self.assertEqual(self.run_(False),'')   # already on: nothing more
+    def test_with_the_setting_on_an_off_loop_stays_off(self):
+        self.enabled=False
+        self.assertEqual(self.run_(True),'');self.assertFalse(self.enabled)
     def test_not_installed_or_rpc_failing_is_quiet(self):
         self.installed=False;self.assertEqual(self.run_(True),'')
         def boom(method,params):raise RuntimeError('x')

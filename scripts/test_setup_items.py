@@ -157,6 +157,8 @@ class SignInPages(unittest.TestCase):
         self.assertIn('id="204"', sd.window(portrait, sd.TRAKT))   # the code label Trakt's own dialog fills
         self.assertIn('trakt.tv/activate', sd.window(portrait, sd.TRAKT))
         self.assertIn('KodiIOS.opened', sd.window(portrait, sd.DRIVE))
+        self.assertIn('Integer.IsLess(Window().Property(KodiIOS.secs),120)', sd.window(portrait, sd.DRIVE))   # the ways out are hidden for the first minute after Open link
+        self.assertNotIn('KodiIOS.secs', sd.window(portrait, sd.TRAKT))
         self.assertIn('SetProperty(KodiIOS.opened,true)', sd.window(portrait, sd.TRAKT))
         self.assertEqual(sd.spaced('12717F'), '1 2 7 1 7 F')
         self.assertEqual(sd.minutes(112), 'Expires in 1:52')
@@ -166,7 +168,7 @@ class SignInPages(unittest.TestCase):
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()
-        for needle in ('control_id == 1006', "self.setProperty('KodiIOS.opened', 'true')", 'AlarmClock(drivesignin', 'IOSSignInDrive.xml', "KodiIOS.code", "KodiIOS.expires", 'except Exception:\\n            return QRDialogProgress("pin-dialog.xml"'):
+        for needle in ('control_id == 1006', "KodiIOS.secs", 'int(remaining) % 3 == 0', "self.setProperty('KodiIOS.opened', 'true')", 'AlarmClock(drivesignin', 'IOSSignInDrive.xml', "KodiIOS.code", "KodiIOS.expires", 'except Exception:\\n            return QRDialogProgress("pin-dialog.xml"'):
             self.assertIn(needle, text)
 
     def test_build_patches_trakt_inside_the_app(self):

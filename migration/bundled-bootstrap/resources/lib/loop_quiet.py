@@ -25,10 +25,12 @@ def apply(wanted, rpc, state_file, log=lambda text: None):
         _save(state_file, {'disabled': True})
         log('loop: paused (its analytics poll and scraper retries were running in the background)')
         return 'disabled'
-    if not wanted and ours and not enabled:
-        rpc('Addons.SetAddonEnabled', {'addonid': LOOP, 'enabled': True})
+    if not wanted and not enabled:
+        # Owner, 2026-11-29 (log 2c9ef6ae: still "Unknown addon id 'plugin.video.the-loop'" on every game page): game pages ask the Loop for sources, so with the
+        # setting off the add-on is switched on whoever turned it off (the old rule only undid a pause this app had made itself, and its note was missing).
+        answer = rpc('Addons.SetAddonEnabled', {'addonid': LOOP, 'enabled': True})
         _save(state_file, {})
-        log('loop: switched back on')
+        log('loop: switched on (%s)' % (answer if isinstance(answer, str) else (answer or {}).get('result') or (answer or {}).get('error') or 'no answer'))
         return 'enabled'
     return ''
 
