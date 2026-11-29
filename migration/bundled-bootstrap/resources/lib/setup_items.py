@@ -18,6 +18,8 @@ ITEMS = [
     ('notify', 'Notifications', 'Episode and game alerts', False, 'bell.png', 'FFFF453A', 'RunScript(service.kodi.ios.bootstrap,notify_test)'),
 ]
 ATTENTION_SUB = 'Google needs you to sign in again'
+ATTENTION_TEXT = {'alldebrid': 'AllDebrid refused this phone. Open its e-mail, or sign in again'}   # per item; others use ATTENTION_SUB
+ATTENTION_ACTION = {'alldebrid': 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
 DONE_SUB = 'Signed in. You are all set'
 
 
@@ -48,7 +50,8 @@ class Tracker:
                 continue
             self.finished.pop(key, None)
             if state == ATTENTION:
-                rows.append({'key': key, 'name': name, 'sub': ATTENTION_SUB, 'tag': 'SIGN IN NEEDED', 'kind': 'yellow', 'icon': glyph, 'tint': tint, 'action': action})
+                rows.append({'key': key, 'name': name, 'sub': ATTENTION_TEXT.get(key, ATTENTION_SUB), 'tag': 'SIGN IN NEEDED', 'kind': 'yellow', 'icon': glyph, 'tint': tint,
+                             'action': ATTENTION_ACTION.get(key, action)})
             elif required:
                 rows.append({'key': key, 'name': name, 'sub': sub, 'tag': 'REQUIRED', 'kind': 'red', 'icon': glyph, 'tint': tint, 'action': action})
             elif key not in snoozed:
@@ -89,10 +92,10 @@ def properties(rows):
     return props
 
 
-def states_from(alldebrid_signed, drive, trakt_signed, notify_status, installed_trakt=True):
+def states_from(alldebrid_signed, drive, trakt_signed, notify_status, installed_trakt=True, alldebrid_refused=False):
     """{key: state} from what the service gathered. drive is 'signed', 'refused' or 'none'; notify_status is native_notify's number or None."""
     import native_notify
-    states = {'alldebrid': DONE if alldebrid_signed else TODO,
+    states = {'alldebrid': (ATTENTION if alldebrid_refused else DONE) if alldebrid_signed else TODO,
               'drive': {'signed': DONE, 'refused': ATTENTION}.get(drive, TODO)}
     states['trakt'] = DONE if trakt_signed else (TODO if installed_trakt else UNKNOWN)
     if notify_status is None:

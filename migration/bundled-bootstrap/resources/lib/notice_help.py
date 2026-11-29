@@ -14,6 +14,7 @@ FIX_ACTIONS = {
     'library_files': 'RunScript(service.kodi.ios.bootstrap,library_manager)',
     'problems': 'RunScript(service.kodi.ios.bootstrap,copy_problems)',
     'accounts': 'RunScript(service.kodi.ios.bootstrap,accounts_page)',
+    'alldebrid_again': 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)',
     'share_log': 'RunScript(service.kodi.ios.bootstrap,export_logs)',
     'setup': 'RunScript(service.kodi.ios.bootstrap,recover)',
     'upscale': 'RunScript(service.kodi.ios.bootstrap,upscale_settings)',
@@ -68,7 +69,7 @@ def _copy_problem(item, video):
            'fixes': [('Open Download problems', 'Everything that stopped, in one place', 'problems'),
                      ('Retry now', 'Try the copy again straight away', 'retry_copies')]}
     if blocked:
-        out['fixes'].insert(0, ('Open Accounts', 'Check AllDebrid is signed in', 'accounts'))
+        out['fixes'].insert(0, ('Sign in to AllDebrid again', 'A new code, or open the e-mail AllDebrid sent', 'alldebrid_again'))
     return out
 
 

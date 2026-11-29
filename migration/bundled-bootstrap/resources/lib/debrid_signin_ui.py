@@ -37,9 +37,9 @@ def signed_in_spec():
             'button': 'Done'}
 
 
-def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None):
+def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None, again=False):
     """Sign in (or, when already signed in with `manage`, sign out). Returns 'signed-in', 'signed-out', 'canceled' or the outcome name of a failure."""
-    if debrid_token.own(profile) or manage:
+    if (debrid_token.own(profile) and not again) or manage:   # `again`: AllDebrid refused the saved key, so signing in again is the point (the setup card's yellow row)
         if choose(signed_in_spec()) == 0:
             debrid_account.sign_out(profile)
             notify('info', 'AllDebrid signed out', 'This phone no longer holds a key.')

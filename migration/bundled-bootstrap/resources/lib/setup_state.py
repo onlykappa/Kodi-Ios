@@ -59,9 +59,24 @@ def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
             if accounts.status(service, True, reader(service['addon']))['signed']:
                 trakt = True
     import native_notify
-    states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present)
+    states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present,
+                                     alldebrid_refused=bool(alldebrid_refused(xbmcvfs)))
     states.update(sample_states(home.getProperty(SAMPLE)))
     return states
+
+
+def alldebrid_refused(xbmcvfs):
+    """The AUTH code AllDebrid last refused the saved sign-in with (the shared source-health file), else ''."""
+    try:
+        import json
+        import os
+        import debrid_account
+        import source_health
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+        with open(path, encoding='utf-8') as handle:
+            return debrid_account.auth_problem(json.load(handle))
+    except Exception:
+        return ''
 
 
 def drive_accounts(xbmcaddon, xbmcvfs):

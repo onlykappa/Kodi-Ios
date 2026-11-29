@@ -19,7 +19,7 @@ def run(argv=()):
   import xbmcvfs;profile=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
  except Exception:pass
  import debrid_account
- result=debrid_signin_ui.run(choose,lambda:xbmc.executebuiltin('Dialog.Close(all,true)'),notices.note,manage='manage' in argv,profile=profile,health=debrid_account.shared_health(),open_link=_opener())
+ result=debrid_signin_ui.run(choose,lambda:xbmc.executebuiltin('Dialog.Close(all,true)'),notices.note,manage='manage' in argv,again='again' in argv,profile=profile,health=debrid_account.shared_health(),open_link=_opener())
  xbmc.log('Kodi iOS AllDebrid sign-in: %s'%result,xbmc.LOGINFO)
 
 if __name__=='__main__':run(sys.argv[1:])

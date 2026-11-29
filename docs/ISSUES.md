@@ -7325,3 +7325,11 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - **Fix:** the setting now defaults to off (the app switches the Loop back on, only because it was the app that disabled it). Source rows also lose "14 h ago / 2 d ago", the heading says "Based on past plays" (the numbers are earlier plays, not a test just now), and the frame rate and bitrate are plain text beside one resolution pill.
 - **Regression protection:** `test_sports_source_rows.py`, `test_sports_game.py`, `test_loop_quiet.py`.
 - **Not verified:** that the Loop then returns sources (its own scrapers failed to import in build 615); the next log will say.
+
+## ISSUE-531: A copy waited because AllDebrid refused the saved sign-in, and nothing on Settings said so (owner log 072040ff, 2026-11-29) - host-tested; not run on the phone
+
+- **Symptom:** a Problems notice, "Man Of Steel is waiting: AllDebrid blocked the sign-in from this network" (from the day before); the Settings setup card had no yellow row for it as it does for Google Drive.
+- **Root cause:** the card only asked whether an AllDebrid key exists. A key that AllDebrid has blocked (AUTH_BLOCKED: it wants the person to confirm this network by e-mail) or no longer accepts still counts as signed in.
+- **Fix:** `debrid_account.record` keeps the AUTH code in the shared source-health file when AllDebrid refuses the saved key and clears it on the next success; the card shows AllDebrid yellow "SIGN IN NEEDED" (and the Home banner can use it); its action opens the AllDebrid page straight at a new code (`debrid_signin_page again`); the notice's first button is now "Sign in to AllDebrid again".
+- **Regression protection:** `scripts/test_setup_items.py`, `test_notice_log.py`.
+- **Not verified:** on the phone. If AllDebrid blocked the network, the e-mail still has to be opened once.

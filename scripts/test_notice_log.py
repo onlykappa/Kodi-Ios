@@ -169,7 +169,7 @@ class Explained(unittest.TestCase):
  def test_copies_and_unknown_problems(self):
   import notice_help as nh
   blocked=nh.explain({'kind':'problem','title':"Couldn't download to Google Drive",'text':'Fall 2 Deadpoint: AllDebrid blocked the sign-in'})
-  self.assertEqual((blocked['title'],blocked['warn'],blocked['fixes'][0][2]),('Fall 2 Deadpoint is waiting',True,'accounts'))
+  self.assertEqual((blocked['title'],blocked['warn'],blocked['fixes'][0][2]),('Fall 2 Deadpoint is waiting',True,'alldebrid_again'))
   # ISSUE-277 (owner screenshot, build 430): news that mentions AllDebrid is not a failed copy.
   fetching=nh.explain({'kind':'download','title':'AllDebrid is fetching it','text':'Rick and Morty · S2 E7'})
   self.assertEqual(fetching['title'],'AllDebrid is fetching Rick and Morty · S2 E7');self.assertNotIn('stopped',fetching['happened'])

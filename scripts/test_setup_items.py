@@ -14,6 +14,9 @@ import setup_state as ss
 import signin_dialogs as sd
 import trakt_patch as tp
 import setup_banner as sb
+import debrid_account as da
+import alldebrid
+import source_health
 import tempfile, os
 from xml.dom import minidom
 import settings_page
@@ -115,6 +118,29 @@ class DriveDialog(unittest.TestCase):
         self.assertIn('id=\\"1005\\"', text)
         self.assertIn('<label>Remind me later</label>', text)
         self.assertIn('control_id == 1005', text)
+
+
+class AllDebridRefused(unittest.TestCase):
+    def test_a_refused_saved_sign_in_is_yellow_with_its_own_action(self):
+        states = si.states_from(True, 'signed', True, nn.ALLOWED, alldebrid_refused=True)
+        self.assertEqual(states['alldebrid'], si.ATTENTION)
+        props = si.Tracker().update(states, 0)
+        self.assertEqual((props['KodiIOS.Setup.1.key'], props['KodiIOS.Setup.1.kind'], props['KodiIOS.Setup.1.tag']), ('alldebrid', 'yellow', 'SIGN IN NEEDED'))
+        self.assertIn('debrid_signin_page,again', props['KodiIOS.Setup.1.action'])
+        self.assertEqual(si.states_from(False, 'signed', True, nn.ALLOWED, alldebrid_refused=True)['alldebrid'], si.TODO)   # no key at all stays plain red
+
+    def test_the_refusal_is_remembered_until_something_works(self):
+        with tempfile.TemporaryDirectory() as folder:
+            health = source_health.Health(os.path.join(folder, 'h.json'))
+            da.record(health, alldebrid.Problem('blocked', 'AUTH_BLOCKED'))
+            self.assertEqual(da.auth_problem(health.data), 'AUTH_BLOCKED')
+            self.assertEqual(da.auth_problem(source_health.Health(os.path.join(folder, 'h.json')).data), 'AUTH_BLOCKED')   # saved
+            da.record(health, alldebrid.Problem('busy', 'MAINTENANCE'))   # a busy server does not change it
+            self.assertEqual(da.auth_problem(health.data), 'AUTH_BLOCKED')
+            da.record(health)
+            self.assertEqual(da.auth_problem(health.data), '')
+            da.record(health, alldebrid.Problem('full', 'MAGNET_TOO_MANY'))   # a limit is not the account
+            self.assertEqual(da.auth_problem(health.data), '')
 
 
 class SignInPages(unittest.TestCase):
