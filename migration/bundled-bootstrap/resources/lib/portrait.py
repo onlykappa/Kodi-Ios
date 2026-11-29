@@ -539,7 +539,7 @@ def gear(x,y,extra=''):
  updates='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
  return ('<control type="group"><left>%d</left><top>%d</top><width>108</width><height>108</height>'%(x,y)+
   header_button(9206,0,0,'gear.png',SETTINGS,extra)+
-  '<control type="group"><left>78</left><top>-4</top><visible>%s</visible>'%updates+
+  '<control type="group"><left>78</left><top>-4</top><visible>[%s] | !String.IsEmpty(Window(Home).Property(KodiIOS.SetupDot))</visible>'%updates+
   image(0,0,36,36,MEDIA+'dot.png','FF000000')+image(4,4,28,28,MEDIA+'dot.png','FFFF453A')+'</control></control>')
 
 REFRESHING='Window(Home).Property(Portrait.Refreshing)'

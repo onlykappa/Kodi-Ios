@@ -499,6 +499,11 @@ def run():
    if monitor.waitForAbort(900):return
  threading.Thread(target=loop_quiet_loop,daemon=True).start()
  # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes.
+ # The Settings setup card (docs/design/setup-items-in-settings-mockups.html): what the phone still needs, kept as Home window properties (setup_state.loop).
+ def setup_card_loop():
+  import setup_state;setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
+ threading.Thread(target=setup_card_loop,daemon=True).start()
+ # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes
  def notify_status_loop():
   import native_notify,notify_test
   home=xbmcgui.Window(10000);shown=None

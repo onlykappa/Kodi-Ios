@@ -322,6 +322,64 @@ def badges_preview(p):
  return ('<control type="group"><width>%d</width><height>%d</height>%s</control>'%(p.WIDTH,h+30,xml)+
          footer(p,'A preview of the badges you have on.',90)+spacer(30))
 
+# --- Setup card (owner-approved docs/design/setup-items-in-settings-mockups.html): what the phone still needs, under Master user ---
+SETUP_V='Window(Home).Property(KodiIOS.SetupV)'
+SETUP_NONE='String.IsEmpty(%s)'%SETUP_V
+SETUP_VARIANTS=[(n,note) for n in range(1,5) for note in (False,True)]
+SETUP_HEAD=100;SETUP_ROW=190;SETUP_NOTE=80
+SETUP_KINDS=(('red',RED,'26FF453A',230),('yellow',YELLOW,'26FFD60A',350),('grey','FF8E8E93','1FEBEBF5',230),('green',GREEN,'2630D158',190))
+def setup_id(v,k):return 9810+v*10+k
+def setup_cond(v):
+ n,note=SETUP_VARIANTS[v];return 'String.IsEqual(%s,%d%s)'%(SETUP_V,n,'n' if note else '')
+def setup_card(p,v):
+ """One setup card (count and DONE note fixed by the variant); every text comes from the KodiIOS.Setup.* window properties."""
+ n,note=SETUP_VARIANTS[v];w=p.WIDTH-2*p.SIDE;h=SETUP_HEAD+SETUP_ROW*n+(SETUP_NOTE if note else 0)
+ P=lambda k,key='':'$INFO[Window(Home).Property(KodiIOS.Setup%s)]'%(('.%d.%s'%(key,k)) if key else k)
+ outline={'red':'59FF453A','yellow':'66FFD60A','green':'5930D158'}
+ xml=''.join(p.surface(p.SIDE-3,-3,w+6,h+6,'group.png',color,RADIUS+3,'<visible>String.IsEqual(Window(Home).Property(KodiIOS.SetupKind),%s)</visible>'%kind) for kind,color in outline.items())
+ xml+=p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)
+ xml+=p.label(p.SIDE+PAD,18,w-2*PAD-300,64,P('Head'),'p_foot_b',p.WHITE)+p.label(p.SIDE+w-PAD-400,18,400,64,P('Left'),'p_foot',p.GREY,'right')
+ rows=''
+ for k in range(1,n+1):
+  y=SETUP_HEAD+(k-1)*SETUP_ROW;rid=setup_id(v,k);x=TEXT_X
+  rows+=('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s%s</control>'
+         %(rid,y,w,SETUP_ROW,highlight(p,w,SETUP_ROW),clicks(p,'RunScript(service.kodi.ios.bootstrap,setup_open,%d)'%k),'@NAV%d@'%rid))
+  rows+=p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP)
+  rows+=p.surface(PAD,y+(SETUP_ROW-TILE)//2,TILE,TILE,'tile84.png',P('tint',k),24)+p.icon(PAD+(TILE-GLYPH)//2,y+(SETUP_ROW-GLYPH)//2,GLYPH,p.ICONS+P('icon',k),p.WHITE)
+  rows+=p.label(x,y+22,w-x-380,56,P('name',k),'p_body')
+  rows+=p.label(x,y+78,w-x-380,100,P('sub',k),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+  for kind,fg,bg,pw in SETUP_KINDS:
+   rows+=('<control type="group"><left>%d</left><top>%d</top><visible>String.IsEqual(Window(Home).Property(KodiIOS.Setup.%d.kind),%s)</visible>'%(w-PAD-pw,y+(SETUP_ROW-56)//2,k,kind)+
+          p.surface(0,0,pw,56,'pill_56.png',bg,28)+p.label(0,0,pw,56,P('tag',k),'p_cap',fg,'center')+'</control>')
+ if note:rows+=p.label(PAD,SETUP_HEAD+SETUP_ROW*n+8,w-2*PAD,60,'Done. This card hides itself in 5 seconds.','p_foot',p.GREY,'left')
+ return ('<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>'%(p.WIDTH,h,setup_cond(v))+xml+
+         '<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,rows))
+
+def setup_moves(moves):
+ """Navigation around the setup cards: 9101 goes down into the visible card, the row after the card goes up into its last row."""
+ first=lambda v:setup_id(v,1);last=lambda v:setup_id(v,SETUP_VARIANTS[v][0])
+ def only_none(entries):return [(' + '.join(c for c in (cond,SETUP_NONE) if c),t) for cond,t in entries]
+ moves[9101]=(moves[9101][0],[(setup_cond(v),first(v)) for v in range(len(SETUP_VARIANTS))]+only_none(moves[9101][1]))
+ moves[9102]=([(setup_cond(v),last(v)) for v in range(len(SETUP_VARIANTS))]+only_none(moves[9102][0]),moves[9102][1])
+ moves[9111]=([(UPDATES,9102)]+[('![%s] + %s'%(UPDATES,setup_cond(v)),last(v)) for v in range(len(SETUP_VARIANTS))]+[('![%s] + %s'%(UPDATES,SETUP_NONE),9101)],moves[9111][1])
+ for v in range(len(SETUP_VARIANTS)):
+  n=SETUP_VARIANTS[v][0]
+  for k in range(1,n+1):
+   moves[setup_id(v,k)]=([('',setup_id(v,k-1) if k>1 else 9101)],[('',setup_id(v,k+1))] if k<n else [(UPDATES,9102),('![%s]'%UPDATES,9111)])
+ return moves
+
+def setup_cards(p,moves):
+ """All the variants, followed by the gap they need (only the visible one takes room)."""
+ out=''
+ for v in range(len(SETUP_VARIANTS)):
+  xml=setup_card(p,v)
+  n=SETUP_VARIANTS[v][0]
+  for k in range(1,n+1):
+   rid=setup_id(v,k);up,down=moves[rid]
+   xml=xml.replace('@NAV%d@'%rid,nav_xml(p,(up,down)))
+  out+=spacer(40,setup_cond(v))+xml
+ return out
+
 def root_ids():
  ids=[(9100,''),(9101,''),(9102,UPDATES)]
  for group in ROOT:ids+=[(r[0],'') for r in group]
@@ -331,8 +389,8 @@ def custom_ids():
  return [(r[0],'') for _,rows,_ in CUSTOM for r in rows]
 
 def root_list(p):
- moves=nav(root_ids())
- body=search_field(p,moves[9100])+spacer(40)+profile_card(p,moves[9101])+spacer(40,UPDATES)+updates_banner(p,moves)+spacer(GAP)
+ moves=setup_moves(nav(root_ids()))
+ body=search_field(p,moves[9100])+spacer(40)+profile_card(p,moves[9101])+setup_cards(p,moves)+spacer(40,UPDATES)+updates_banner(p,moves)+spacer(GAP)
  for group in ROOT:body+=card(p,group,moves)+spacer(GAP)
  body+=('<control type="group"><width>%d</width><height>120</height>'%p.WIDTH+
         p.label(p.SIDE,0,p.WIDTH-2*p.SIDE,60,'Kodi $INFO[System.BuildVersionShort]$INFO[Window(Home).Property(KodiIOS.Build), (build ,)]'

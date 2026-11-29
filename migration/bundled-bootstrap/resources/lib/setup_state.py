@@ -1,0 +1,107 @@
+"""Gathers what the Settings setup card needs (setup_items.py) from the running app: AllDebrid, Google Drive, Trakt, iOS notification permission.
+Everything reads local state only; no network. The rig can force states with the Home property KodiIOS.SetupSample ("drive:attention,trakt:done")."""
+import accounts
+import setup_items
+
+SAMPLE = 'KodiIOS.SetupSample'
+SNOOZED = 'KodiIOS.SetupSnoozed'      # keys the person chose "Remind me later" for; a window property, so it lasts until the app is closed
+VALID = (setup_items.TODO, setup_items.DONE, setup_items.ATTENTION, setup_items.UNKNOWN)
+
+
+def sample_states(text):
+    """{'drive': 'attention', ...} from "drive:attention,trakt:done"; unknown keys and states are ignored."""
+    out = {}
+    for part in str(text or '').replace(';', ',').split(','):
+        key, _, state = part.strip().partition(':')
+        if key in [i[0] for i in setup_items.ITEMS] and state in VALID:
+            out[key] = state
+    return out
+
+
+def snoozed(text):
+    return {k for k in str(text or '').split(',') if k}
+
+
+def snooze(text, key):
+    return ','.join(sorted(snoozed(text) | {key}))
+
+
+def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
+    """{key: state} for setup_items.ITEMS. drive_accounts() and own_signed() are the same readers the Accounts page uses."""
+    home = xbmcgui.Window(10000)
+
+    def installed(addon):
+        return xbmc.getCondVisibility('System.HasAddon(%s)' % addon)
+
+    def reader(addon):
+        try:
+            a = xbmcaddon.Addon(addon)
+        except Exception:
+            return lambda key: ''
+
+        def get(key):
+            try:
+                return a.getSetting(key)
+            except Exception:
+                return ''
+        return get
+    drive = 'none'
+    accts = drive_accounts()
+    if accts:
+        drive = 'refused' if accounts.refused(home.getProperty('KodiIOS.DriveSignedOut'), accts) else 'signed'
+    by_key = {s['key']: s for s in accounts.SERVICES}
+    trakt = False
+    present = False
+    for key in ('trakt', 'elementum', 'tmdb'):
+        service = by_key[key]
+        if installed(service['addon']):
+            present = True
+            if accounts.status(service, True, reader(service['addon']))['signed']:
+                trakt = True
+    import native_notify
+    states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present)
+    states.update(sample_states(home.getProperty(SAMPLE)))
+    return states
+
+
+def drive_accounts(xbmcaddon, xbmcvfs):
+    try:
+        import pinned_addons
+        pinned_addons.use_clouddrive(xbmcaddon, xbmcvfs)
+        from clouddrive.common.account import AccountManager
+        store = AccountManager(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.googledrive').getAddonInfo('profile')))
+        return list((store.get_accounts() or {}).values())
+    except Exception:
+        return []
+
+
+def own_signed(key):
+    try:
+        import debrid_token
+        return debrid_token.has()
+    except Exception:
+        return False
+
+
+def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
+    """Keeps the KodiIOS.Setup* Home properties current: every 3 s, every second while a DONE row counts down. Returns when Kodi closes."""
+    import time
+    clock = time_source or time.monotonic
+    home = xbmcgui.Window(10000)
+    if home.getProperty('KodiIOS.SetupLoop'):   # one loop only (the service, or the rig's setup_open loop)
+        return
+    home.setProperty('KodiIOS.SetupLoop', 'true')
+    tracker = setup_items.Tracker()
+    shown = {}
+    while True:
+        try:
+            states = gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, lambda: drive_accounts(xbmcaddon, xbmcvfs), own_signed)
+            props = tracker.update(states, clock(), snoozed(home.getProperty(SNOOZED)))
+            for key, value in props.items():
+                if shown.get(key) != value:
+                    home.setProperty(key, value)
+                    shown[key] = value
+        except Exception as error:
+            xbmc.log('Kodi iOS setup card: %s' % type(error).__name__, xbmc.LOGWARNING)
+        if monitor.waitForAbort(1 if tracker.waiting() else 3):
+            return
