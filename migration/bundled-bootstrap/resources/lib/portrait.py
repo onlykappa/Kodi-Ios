@@ -72,6 +72,10 @@ _spec=_iu.spec_from_file_location('library_freeup_page',os.path.join(os.path.dir
 library_freeup_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(library_freeup_page)
 _spec=_iu.spec_from_file_location('notice_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'notice_page.py'))
 notice_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(notice_page)
+_spec=_iu.spec_from_file_location('subtitle_test_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'subtitle_test_page.py'))
+subtitle_test_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(subtitle_test_page)
+_spec=_iu.spec_from_file_location('settings_category_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'settings_category_page.py'))
+settings_category_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(settings_category_page)
 _spec=_iu.spec_from_file_location('transfers_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'transfers_page.py'))
 transfers_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(transfers_page)
 _spec=_iu.spec_from_file_location('library_tools_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'library_tools_page.py'))
@@ -167,7 +171,8 @@ FONTS=[('p_large','Inter-Bold.ttf',92),('p_title','Inter-Bold.ttf',78),('p_h2','
        ('p_h3','Inter-Bold.ttf',46),('p_body','Inter-Regular.ttf',44),('p_sub','Inter-Regular.ttf',40),
        ('p_foot','Inter-Regular.ttf',35),('p_foot_b','Inter-Bold.ttf',35),('p_cap','Inter-Regular.ttf',30),
        ('p_tab','Inter-Bold.ttf',27),('p_tile','Inter-Bold.ttf',38),('p_btn','Inter-Bold.ttf',46),
-       ('p_pill','Inter-Bold.ttf',40),('p_pill_s','Inter-Regular.ttf',35)]   # Notifications' rows
+       ('p_pill','Inter-Bold.ttf',40),('p_pill_s','Inter-Regular.ttf',35),
+       ('p_set0','Inter-Bold.ttf',38),('p_set1','Inter-Bold.ttf',34),('p_set2','Inter-Bold.ttf',30)]   # settings rows: the size that fits one line (settings_catalog.fit_tier)   # Notifications' rows
 # Approved Sports states (boards 14–15) use a 20 pt headline; the neighbouring tokens are 17 and 22 pt.
 FONTS.append(('p_state_title','Inter-Bold.ttf',54))
 # Live Now's scores (owner, 2026-11-21): a condensed bold like the ESPN app's. Barlow Condensed ExtraBold, SIL Open Font License (resources/fonts/OFL-BarlowCondensed.md),
@@ -1900,6 +1905,9 @@ def portrait_files(skin,profile):
  files.update(library_freeup_page.files(ns))   # board F, Free Up Space (L8)
  # Notifications › a message's details with its part of kodi.log (notice_page.py).
  files.update(notice_page.files(ns))
+ # Settings > Player > Test subtitles (subtitle_test.py).
+ files.update(subtitle_test_page.files(ns))
+ files.update(settings_category_page.files(ns))
  # The Transfers page (speed graph), opened from a transfer card in Notifications (transfers_page.py).
  files.update(transfers_page.files(ns))
  # Library tools: Queue, Phone space, History and AirPlay check (library_tools_page.py).
@@ -2005,7 +2013,7 @@ def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())

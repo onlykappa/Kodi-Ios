@@ -39,6 +39,17 @@ def skin_expressions(xbmcvfs):
     return ss.expressions(texts)
 
 
+def plain(label):
+    """A Fuse label shortened for one line: "- Customise highlight colour" reads "Highlight colour" (the dash only marks it as a sub-setting of the one above)."""
+    text = label.strip()
+    if text.startswith('- '):
+        text = text[2:]
+    for lead in ('Customise ', 'Customize '):
+        if text.startswith(lead) and len(text) > len(lead):
+            text = text[len(lead)].upper() + text[len(lead) + 1:]
+    return text
+
+
 def run(section=None):
     import xbmc
     import xbmcgui
@@ -116,10 +127,15 @@ def run(section=None):
         def fill(self, keep=None):
             self.entries = self.current()
             items = []
-            for e in self.entries:
-                item = xbmcgui.ListItem(text(e['label']))
+            for i, e in enumerate(self.entries):
+                label = plain(text(e['label']))
+                item = xbmcgui.ListItem(label)
                 item.setProperty('kind', e['kind'])
-                item.setProperty('label', text(e['label']))
+                if e['kind'] != 'title':      # the rounded group: the first and last row of a run of rows are rounded
+                    before = i > 0 and self.entries[i - 1]['kind'] != 'title'
+                    after = i + 1 < len(self.entries) and self.entries[i + 1]['kind'] != 'title'
+                    item.setProperty('pos', 'mid' if before and after else 'last' if before else 'first' if after else 'only')
+                item.setProperty('label', label)
                 item.setProperty('value', text(e['value']) if e['kind'] == 'button' else '')
                 item.setProperty('on', 'true' if e['kind'] == 'switch' and e['selected'] and test(e['selected']) else '')
                 items.append(item)

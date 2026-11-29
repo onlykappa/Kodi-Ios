@@ -602,21 +602,29 @@ def skin_list_page(p):
  L=lambda k:'$INFO[ListItem.Property(%s)]'%k
  kind=lambda k:'String.IsEqual(ListItem.Property(kind),%s)'%k
  def layout(focused):
-  bg=(p.image(0,0,w,ROW,M+'white.png','1AFFFFFF','<visible>%s</visible>'%'!%s'%kind('title')) if focused else '')
-  return (p.image(0,0,w,ROW,M+'white.png',p.SURFACE,'<visible>!%s</visible>'%kind('title'))+bg+
-          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s</visible>'%kind('title'))+
+  pos=lambda k:'String.IsEqual(ListItem.Property(pos),%s)'%k
+  def shapes(color):
+   # a row of a rounded group (the pos property: only | first | mid | last, as on the Settings category pages); a page that sets no pos keeps the flat slab
+   row='!%s'%kind('title')
+   out=p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + String.IsEmpty(ListItem.Property(pos))</visible>'%row)
+   for name,texture in (('only','row_only.png'),('first','row_first.png'),('last','row_last.png')):
+    out+=p.image(0,0,w,ROW,M+texture,color,'<visible>%s + %s</visible>'%(row,pos(name)),border=43)
+   return out+p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + %s</visible>'%(row,pos('mid')))
+  bg=shapes('1AFFFFFF') if focused else ''
+  return (shapes(p.SURFACE)+bg+
+          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s + !%s + !%s</visible>'%(kind('title'),pos('last'),pos('only')))+
           # group title: small grey words sitting on the page, as the Settings pages have
           p.label(PAD,0,w-2*PAD,ROW,L('label'),'p_h3',p.GREY,'left','<aligny>bottom</aligny><scroll>false</scroll><visible>%s + String.IsEmpty(ListItem.Property(note))</visible>'%kind('title'))+
           # Settings › AI Upscale: a grey note under a group (wrapped), and a grey second line under a row; a row with no
           # value on the right gets the width a value would take (rig: "Upscale new downl..." was cut).
           p.textbox(PAD,14,w-2*PAD,ROW-14,L('label'),'p_cap',p.GREY).replace('<control type="textbox">','<control type="textbox"><visible>!String.IsEmpty(ListItem.Property(note))</visible>',1)+
-          p.label(PAD,0,w-2*PAD-420,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-420,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2+4,w-2*PAD-420,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-400,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-400,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2+4,w-2*PAD-400,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
           p.label(PAD,ROW//2+4,w-2*PAD-200,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(w-PAD-400,0,330,ROW,L('value'),'p_body',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
+          p.label(w-PAD-400,0,360,ROW,L('value'),'p_foot',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
           p.icon(w-PAD-34,(ROW-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%kind('button'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_on.png',p.WHITE,'<visible>%s + !String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_off.png',p.WHITE,'<visible>%s + String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch')))
