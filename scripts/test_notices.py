@@ -200,4 +200,14 @@ class OnePerSeasonRequest(unittest.TestCase):
    self.assertIn('batch',(Path(dd.__file__).parent/f).read_text())
 
 
+class StaleUpdate(unittest.TestCase):
+    def test_an_update_notice_for_an_installed_build_is_hidden(self):
+        old={'kind':'update','title':'Update available: build 840'}
+        self.assertTrue(notices.stale_update(old,840))
+        self.assertTrue(notices.stale_update(old,845))
+        self.assertFalse(notices.stale_update(old,839))
+        self.assertFalse(notices.stale_update(old,0))   # no build number known: nothing is hidden
+        self.assertFalse(notices.stale_update({'kind':'problem','title':'build 1'},900))
+
+
 if __name__=='__main__':unittest.main()
