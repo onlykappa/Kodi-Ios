@@ -1,0 +1,287 @@
+"""Writes docs/design/settings-redesign-mockups.html: every Settings page redone in the iOS Settings pattern (menus inside menus, inset grouped lists, grey values, pickers,
+the detail level as a row, add-on settings as a menu instead of tabs). Owner, 2026-11-29: "i want a full redesign ... full mocks of all pages before u code them".
+Evidence class: MOCKUP (docs/design/APPLE-UI-POLICY.md section 9): HTML in a browser, not Kodi. Setting names and values are examples of what Kodi and the add-ons really have.
+usage: python3 -B scripts/mock_settings_redesign.py"""
+import html
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+OUT = Path(__file__).resolve().parents[1] / 'docs/design/settings-redesign-mockups.html'
+e = html.escape
+
+CSS = """
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--bt:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--purple:#bf5af2;--teal:#64d2ff;--pink:#ff375f;--silver:#8e8e93}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board,.notes{max-width:1280px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p,.notes p,.notes li{color:#b4b4ba;font-size:15px;line-height:1.55;max-width:920px;margin-bottom:8px}
+.notes ul{margin:4px 0 8px 22px}.notes b,.intro b{color:#fff}
+.board{margin-top:34px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--bt);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:21px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:920px;margin-bottom:16px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:10px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;padding:46px 14px 14px;font-size:14px}
+.nav{display:flex;justify-content:space-between;align-items:center;height:36px;margin-bottom:2px}
+.back{font-size:15px;color:var(--bt);font-weight:600;display:flex;align-items:center;gap:2px}.back i{font-style:normal;font-size:24px;font-weight:300;line-height:1}
+.navt{font-size:16px;font-weight:700;position:absolute;left:0;right:0;text-align:center;top:52px;pointer-events:none}
+.act{color:var(--bt);font-size:15px;font-weight:600}
+.ps h3{font-size:31px;font-weight:800;letter-spacing:-.01em;margin:4px 2px 10px}
+.search{background:var(--s2);border-radius:11px;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--grey);font-size:15px;margin-bottom:12px}
+.sh{color:var(--grey);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin:16px 8px 6px}
+.grp{background:var(--s1);border-radius:14px;overflow:hidden}
+.row{position:relative;display:flex;align-items:center;gap:11px;min-height:50px;padding:9px 12px}
+.row+.row::before{content:"";position:absolute;top:0;left:12px;right:0;height:1px;background:var(--sep)}
+.row.ic+.row.ic::before{left:58px}
+.tile{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff}
+.row .t{flex:1 1 auto;min-width:44%}.row .t b{display:block;font-weight:500;font-size:15px;line-height:1.28}
+.row .t span{display:block;color:var(--grey);font-size:12.5px;line-height:1.35;margin-top:1px}
+.row .v{color:var(--grey);font-size:15px;text-align:right;max-width:50%;line-height:1.28;flex:0 1 auto}
+.row .ch{color:var(--dim);font-size:17px;font-weight:600;flex:none;margin-left:-4px}
+.row.off .t b{color:rgba(235,235,245,.62)}.row.off .v{color:rgba(235,235,245,.42)}
+.row.blue .t b{color:var(--bt)}.row.red .t b{color:var(--red)}
+.tg{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tg.on{background:var(--green)}.tg.on::after{left:20px}
+.foot{color:var(--grey);font-size:12.5px;line-height:1.4;margin:6px 10px 0}
+.sl{display:block;padding:11px 12px 14px}.sl .top{display:flex;justify-content:space-between;font-size:15px;font-weight:500}.sl .top span{color:var(--grey);font-weight:400}
+.track{position:relative;height:4px;border-radius:2px;background:rgba(235,235,245,.22);margin:15px 6px 0}.track i{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:2px}
+.track em{position:absolute;top:-10px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);margin-left:-12px}
+.sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.35);flex:none}
+.prof{display:flex;gap:12px;align-items:center;background:var(--s1);border-radius:14px;padding:12px;margin-bottom:6px}
+.prof .av{width:54px;height:54px;border-radius:50%;background:#7b88c4;display:grid;place-items:center;font-weight:700;font-size:20px;flex:none}
+.prof b{display:block;font-size:17px}.prof span{display:block;color:var(--grey);font-size:12.5px;margin-top:2px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s2);border-radius:24px 24px 0 0;padding:8px 14px 16px}
+.grab{width:36px;height:5px;border-radius:3px;background:rgba(235,235,245,.3);margin:0 auto 8px}
+.sheet h4{font-size:17px;font-weight:700;text-align:center;margin-bottom:10px}
+.sheet .grp{background:var(--s1)}
+.ck{color:var(--bt);font-size:17px;font-weight:700;flex:none}
+.stp{display:flex;gap:0;background:var(--s2);border-radius:9px;overflow:hidden;flex:none}.stp div{width:42px;height:30px;display:grid;place-items:center;font-size:18px;font-weight:600}.stp div+div{border-left:1px solid var(--sep)}
+.cards{display:flex;gap:10px;margin-bottom:8px}.cards .c{flex:1;background:var(--s1);border-radius:12px;padding:9px 10px;font-size:12.5px;line-height:1.35;color:var(--grey)}.cards .c b{display:block;color:#fff;font-size:14px;margin-bottom:2px}
+.prim{height:46px;border-radius:23px;background:#fff;color:#000;display:grid;place-items:center;font-weight:700;font-size:15.5px;margin-top:10px}
+.lock{display:flex;gap:9px;align-items:center;padding:10px 12px;font-size:13.5px;color:var(--grey);line-height:1.35}
+.tree{display:flex;gap:14px;flex-wrap:wrap;align-items:stretch}
+.tree .col{background:#121214;border:1px solid #26272b;border-radius:12px;padding:12px 14px;min-width:210px;max-width:290px;flex:1}
+.tree .col h5{font-size:12px;letter-spacing:.06em;color:var(--bt);margin-bottom:6px;text-transform:uppercase}
+.tree .col li{color:#c8c8ce;font-size:13px;line-height:1.5;margin-left:16px}
+.tree .arrow{align-self:center;color:#55565c;font-size:26px}
+table{border-collapse:collapse;width:100%;max-width:1180px;margin:8px 0 16px;font-size:13px}
+th,td{border:1px solid #2a2b30;padding:8px 10px;text-align:left;vertical-align:top;line-height:1.45}th{background:#16171a;color:#d8d8de}td{color:#b4b4ba}
+code{background:#16171a;padding:1px 5px;border-radius:4px;font-size:12px;color:#e8e8ee}
+"""
+
+GLYPH = {'skin': ('✎', 'var(--purple)'), 'interface': ('◐', 'var(--blue)'), 'custom': ('≡', '#d1d1d6'), 'player': ('▶', 'var(--green)'), 'media': ('▤', 'var(--orange)'), 'library': ('▣', 'var(--blue)'),
+         'upscale': ('✦', 'var(--purple)'), 'drive': ('☁', 'var(--blue)'), 'fav': ('★', 'var(--orange)'), 'update': ('↓', 'var(--green)'), 'recover': ('✚', 'var(--red)'), 'services': ('⌁', 'var(--teal)'),
+         'system': ('⚙', 'var(--silver)'), 'display': ('▭', 'var(--blue)'), 'audio': ('♪', 'var(--orange)'), 'input': ('⌨', 'var(--silver)'), 'network': ('≋', 'var(--teal)'), 'power': ('ϟ', 'var(--green)'),
+         'addons': ('◇', 'var(--purple)'), 'logging': ('☰', 'var(--silver)'), 'videos': ('▶', 'var(--blue)'), 'discs': ('◎', 'var(--silver)'), 'language': ('A', 'var(--teal)'), 'subs': ('cc', 'var(--green)'),
+         'pictures': ('▨', 'var(--orange)'), 'general': ('⚙', 'var(--silver)'), 'widgets': ('▦', 'var(--blue)'), 'keys': ('⚿', 'var(--orange)'), 'tv': ('▭', 'var(--purple)'), 'play': ('▶', 'var(--green)'),
+         'sort': ('⇅', 'var(--teal)'), 'trakt': ('T', 'var(--red)'), 'excl': ('⊘', 'var(--orange)'), 'scrob': ('◉', 'var(--green)'), 'sync': ('⟳', 'var(--blue)'), 'regional': ('◍', 'var(--blue)'),
+         'screensaver': ('▭', 'var(--teal)'), 'lock': ('⛨', 'var(--orange)'), 'search': ('⌕', 'var(--silver)'), 'about': ('i', 'var(--silver)')}
+
+
+def tile(key):
+    g, c = GLYPH[key]
+    return '<div class="tile" style="background:%s">%s</div>' % (c, e(g))
+
+
+def row(label, value='', chev=False, key=None, sub='', toggle=None, off=False, cls=''):
+    left = tile(key) if key else ''
+    right = ''
+    if value:
+        right += '<div class="v">%s</div>' % e(value)
+    if toggle is not None:
+        right += '<div class="tg%s"></div>' % (' on' if toggle else '')
+    if chev:
+        right += '<div class="ch">›</div>'
+    return '<div class="row%s%s%s">%s<div class="t"><b>%s</b>%s</div>%s</div>' % (' ic' if key else '', ' off' if off else '', (' ' + cls) if cls else '', left, e(label),
+                                                                                  ('<span>%s</span>' % e(sub)) if sub else '', right)
+
+
+def slider(label, value, pct):
+    return '<div class="sl"><div class="top">%s<span>%s</span></div><div class="track"><i style="width:%d%%"></i><em style="left:%d%%"></em></div></div>' % (e(label), e(value), pct, pct)
+
+
+def grp(*rows):
+    return '<div class="grp">%s</div>' % ''.join(rows)
+
+
+def sh(text):
+    return '<div class="sh">%s</div>' % e(text)
+
+
+def foot(text):
+    return '<div class="foot">%s</div>' % e(text)
+
+
+def phone(inner):
+    return '<div class="pframe"><div class="ps">%s</div></div>' % inner
+
+
+def nav(back='Settings', right='', title=''):
+    return '<div class="nav"><div class="back"><i>‹</i>%s</div>%s%s</div>' % (e(back), ('<div class="act">%s</div>' % e(right)) if right else '', ('<div class="navt">%s</div>' % e(title)) if title else '')
+
+
+def page(back, title, body, right=''):
+    return phone(nav(back, right) + '<h3>%s</h3>' % e(title) + body)
+
+
+def sheet_over(behind, title, body, top):
+    return phone('<div style="opacity:.45">%s</div><div class="dim"></div><div class="sheet" style="top:%dpx"><div class="grab"></div><h4>%s</h4>%s</div>' % (behind, top, e(title), body))
+
+
+def slot(frame, cap):
+    return '<div class="slot">%s<div class="cap">%s</div></div>' % (frame, cap)
+
+
+def board(letter, title, text, slots):
+    return '<section class="board"><div class="n">%s</div><h2>%s</h2><p>%s</p><div class="shots">%s</div></section>' % (letter, e(title), text, ''.join(slots))
+
+
+def build():
+    out = []
+    # ---- A: map
+    out.append('<section class="board"><div class="n">A · HOW IT IS ORGANISED</div><h2>Menus inside menus, like iOS Settings: one list per page, no tabs</h2>'
+               '<p>Every page is a list. A row with a chevron opens the next list; a row with a switch or a grey value changes right there or in a small picker. The tabs and pills at the top of today\'s pages '
+               '(Library / General / Videos, General / Widgets / Library / API Keys) become rows in a menu, one level up, so nothing is hidden sideways and nothing is cut off.</p>'
+               '<div class="tree"><div class="col"><h5>1 · Settings</h5><ul><li>Account card</li><li>Skin, Interface, Customisation</li><li>Player, Media, Library, AI Upscale</li><li>Services, System, PVR, Games</li><li>Google Drive, Favourites, Updates, Recovery</li><li>Detail level</li></ul></div>'
+               '<div class="arrow">›</div><div class="col"><h5>2 · A section</h5><ul><li>System: Display, Audio, Input, Network, Power saving, Add-ons, Logging</li><li>Player: Videos, Discs, Language, Subtitles, Pictures</li><li>Media, Interface, Services, PVR, Games the same way</li></ul></div>'
+               '<div class="arrow">›</div><div class="col"><h5>3 · A category</h5><ul><li>Groups of rows (inset cards)</li><li>Switch, value, slider, colour, text, action rows</li><li>A group\'s footer explains it</li></ul></div>'
+               '<div class="arrow">›</div><div class="col"><h5>4 · A picker</h5><ul><li>A small sheet of choices with a tick</li><li>Number: stepper or slider</li><li>Text: the iPhone keyboard</li></ul></div></div>'
+               '<div class="tree" style="margin-top:14px"><div class="col"><h5>Add-on settings</h5><ul><li>Settings › System › Add-ons › an add-on, or its own Settings button</li></ul></div><div class="arrow">›</div>'
+               '<div class="col"><h5>The add-on page</h5><ul><li>Its icon, name, version</li><li>Its categories as rows (what the tabs were)</li><li>Cancel and Done</li></ul></div><div class="arrow">›</div><div class="col"><h5>A category</h5><ul><li>Same list as any category</li></ul></div></div></section>')
+    # ---- B: root
+    root = ('<div class="prof"><div class="av">AB</div><div><b>Profile name</b><span>Accounts, sign-ins and profiles</span></div><div class="ch" style="margin-left:auto;color:var(--dim)">›</div></div>' +
+            sh('Kodi iOS') + grp(row('Skin', 'Arctic Fuse 3', True, 'skin'), row('Interface', '', True, 'interface'), row('Customisation', '', True, 'custom')) +
+            sh('Playback and library') + grp(row('Player', '', True, 'player'), row('Media', '', True, 'media'), row('Library', '', True, 'library'), row('AI Upscale', 'Off', True, 'upscale')))
+    root2 = (grp(row('Services', '', True, 'services'), row('System', '', True, 'system'), row('PVR & Live TV', '', True, 'tv'), row('Games', '', True, 'play')) +
+             sh('Your data') + grp(row('Google Drive', 'Signed in', True, 'drive'), row('Favourites', '', True, 'fav'), row('Check for updates', 'Build 825', True, 'update')) +
+             sh('Detail') + grp(row('Settings level', 'Standard', True, 'general', sub='How many settings each page shows')) + foot('Standard shows what most people need. Expert shows every Kodi setting.') +
+             sh('If something is wrong') + grp(row('iPhone navigation and recovery', '', True, 'recover')))
+    b1 = phone('<div class="nav"><div class="back"><i>‹</i></div></div><h3>Settings</h3><div class="search">⌕ Search settings</div>' + root)
+    b2 = phone('<div style="height:8px"></div>' + root2)
+    out.append(board('B · SETTINGS', 'The home page: an account card, then groups with icon tiles, values in grey and chevrons',
+                     'Same entries as today, in the iOS pattern: a large title, a search field (settings search stays), the account card, then inset rounded groups. Values show on the right in grey. '
+                     'The Standard / Expert pill that sat on every page becomes one row here, <b>Settings level</b>, with a picker (board F), so it is in one place and the pages are quiet.',
+                     [slot(b1, '<b>B1.</b> Top of Settings.'), slot(b2, '<b>B2.</b> Scrolled: the rest, the level row and recovery.')]))
+    # ---- C: sections
+    system = grp(row('Display', '1206 × 2622', True, 'display'), row('Audio', 'iPhone speaker', True, 'audio'), row('Input', '', True, 'input'), row('Network', 'Wi-Fi', True, 'network'),
+                 row('Power saving', 'Off', True, 'power'), row('Add-ons', '', True, 'addons'), row('Logging', 'Off', True, 'logging'))
+    player = grp(row('Videos', 'Sync to display off', True, 'videos'), row('Discs', '', True, 'discs'), row('Language', 'English', True, 'language'), row('Subtitles', 'Size 42', True, 'subs'), row('Pictures', 'Slideshow 5 s', True, 'pictures'))
+    out.append(board('C · A SECTION', 'The category pills become a menu: each row says what it holds and what is set',
+                     'System, Player, Media, Interface, Services, PVR and Games all use this one page (it already exists for most; the rows get the new look). One line under the title says what the section is for.',
+                     [slot(page('Settings', 'System', system + foot('Display, sound, input and the rest of how Kodi runs on this iPhone.')), '<b>C1.</b> System.'),
+                      slot(page('Settings', 'Player', player + foot('How videos, music and pictures play, and which languages and subtitles they use.')), '<b>C2.</b> Player.')]))
+    # ---- D: leaf pages
+    display = (sh('General') + grp(row('Monitor', 'Default', True), row('Display mode', 'Full screen', True, off=True, sub='Fixed on iPhone'), row('Resolution', '1206 × 2622', False)) + foot('The iPhone picks the resolution; it cannot be changed.') +
+               sh('Refresh rate') + grp(row('Allow 3:2 pulldown refresh rates', toggle=False, off=True), row('Allow double refresh rates', toggle=False, off=True)) + foot('These need a display that can change its refresh rate. This iPhone cannot, so they are off.') +
+               sh('Stereoscopic 3D') + grp(row('Stereoscopic 3D mode', 'Disabled', True), row('Preferred mode', 'Same as movie', True)))
+    subtitles = (sh('Appearance') + grp(row('Position on screen', 'Bottom of screen', True), row('Font', 'Default DejaVu Sans', True), row('Size', '42', True), row('Style', 'Normal', True)) +
+                 sh('Colour') + grp(row('Colour', '#FFFFFFFF', True, ), row('Border colour', '#FF000000', True)) +
+                 sh('Effects') + grp(slider('Opacity', '100 %', 100), slider('Border size', '25 %', 25), slider('Blur', '0 %', 0), row('Background type', 'No background', True)) + foot('Styles for text based subtitles.'))
+    videos = (sh('Actions') + grp(row('Play next video automatically', toggle=True), row('Skip steps', '-10 min, -5 min, -3 min, -60 s and 3 more', True), row('Skip delay', '750 ms', True)) +
+              sh('Playback') + grp(row('Sync playback to display', toggle=False), row('Minimise black bars', 'Off', True), row('Display 4:3 videos as', 'Normal', True)) +
+              sh('Processing') + grp(row('Render method', 'Auto detect', True), row('Allow hardware acceleration - VTBox', toggle=True)) + foot('Turn this off only if videos show wrong colours or stutter.'))
+    out.append(board('D · A CATEGORY PAGE', 'Inset groups with a header and a footer; values in grey; the whole label always shows',
+                     'Replaces Kodi\'s flat rows. A <b>choice</b> shows its value in grey with a chevron and opens a picker (board E); a <b>switch</b> toggles in place; a <b>slider</b> is two lines (label and value above, slider below) '
+                     'so it is wide enough to use; a <b>colour</b> shows its swatch. Labels that are long wrap onto a second line instead of ending in "…" ("Allow hardware acceleration - VTBox", the Skip steps list). '
+                     'A row Kodi has switched off stays readable (65 % grey) and says why in its second line or the footer. There is no tab strip and no pill in the header: back, and the title.',
+                     [slot(page('System', 'Display', display), '<b>D1.</b> Display (System).'), slot(page('Player', 'Subtitles', subtitles), '<b>D2.</b> Subtitles: sliders and colours.'),
+                      slot(page('Player', 'Videos', videos), '<b>D3.</b> Videos: long labels wrap.')]))
+    # ---- E: pickers
+    base_disp = page('System', 'Display', display)
+    pick1 = sheet_over(base_disp, 'Monitor', grp(row('Default', '', False, cls='') .replace('<div class="t"><b>Default</b></div>', '<div class="t"><b>Default</b></div><div class="ck">✓</div>'), row('Built-in display', '')) +
+                       '<div class="foot" style="text-align:center">Tap a choice. It is saved at once.</div>', 470)
+    behind_v = page('Player', 'Videos', videos)
+    pick2 = sheet_over(behind_v, 'Skip delay', '<div class="grp"><div class="row"><div class="t"><b>750 ms</b><span>Wait this long after the last tap before skipping</span></div><div class="stp"><div>−</div><div>+</div></div></div></div>'
+                       '<div class="foot" style="text-align:center">50 ms steps · 250 to 3000 ms</div><div class="prim">Done</div>', 520)
+    pick3 = sheet_over(behind_v, 'Skip steps', grp(row('-10 min', toggle=True), row('-5 min', toggle=True), row('-3 min', toggle=True), row('-60 s', toggle=True), row('-30 s', toggle=True), row('-10 s', toggle=False), row('+10 s', toggle=True)) +
+                       '<div class="prim">Done</div>', 300)
+    out.append(board('E · PICKERS', 'Tapping a row opens a small sheet: a list with a tick, a stepper, or a list of switches',
+                     'Kodi\'s left and right arrows beside a value (hard to hit, easy to pass the choice you wanted) are replaced by a picker sheet. A list of choices shows a tick on the current one and saves on tap. '
+                     'A number shows a stepper, or a slider when the range is wide. A multi-choice (Skip steps) is a list of switches. Text and passwords open the iPhone keyboard as they do now.',
+                     [slot(pick1, '<b>E1.</b> A choice (Monitor).'), slot(pick2, '<b>E2.</b> A number (Skip delay).'), slot(pick3, '<b>E3.</b> A multi-choice (Skip steps).')]))
+    # ---- F: level
+    lv = sheet_over(phone(nav('Settings') + '<h3>Settings</h3>' + grp(row('Settings level', 'Standard', True, 'general'))), 'Settings level',
+                    grp('<div class="row"><div class="t"><b>Standard</b><span>The settings most people use</span></div><div class="ck">✓</div></div>'
+                        '<div class="row"><div class="t"><b>Advanced</b><span>Adds settings for tuning playback and the library</span></div></div>'
+                        '<div class="row"><div class="t"><b>Expert</b><span>Every Kodi setting, including ones that can break playback</span></div></div>') +
+                    '<div class="foot">Pages show a line like "12 more settings in Expert" when something is hidden by this.</div>', 400)
+    hidden = page('System', 'Display', grp(row('Monitor', 'Default', True), row('Display mode', 'Full screen', True)) + '<div class="grp" style="margin-top:10px"><div class="lock">▯ 8 more settings in Expert. <span style="color:var(--bt);margin-left:auto">Show</span></div></div>')
+    out.append(board('F · SETTINGS LEVEL', 'The Standard / Expert pill becomes one row with a picker',
+                     'It sat in the corner of every page and was hard to see. Now it lives in Settings home (and is repeated at the bottom of a page that hides settings), and says what each level adds. '
+                     'A page with hidden settings ends with "8 more settings in Expert"; tapping Show changes the level after a confirmation.',
+                     [slot(lv, '<b>F1.</b> The level picker.'), slot(hidden, '<b>F2.</b> A page that hides some settings.')]))
+    # ---- G: add-on settings
+    tmdb = (phone('<div class="nav"><div class="back" style="color:var(--bt)">Cancel</div><div class="act" style="font-weight:700">Done</div></div>'
+                  '<div style="text-align:center;margin:6px 0 12px"><div style="width:68px;height:68px;border-radius:16px;background:linear-gradient(145deg,#01b4e4,#0d253f);margin:0 auto 8px;display:grid;place-items:center;font-weight:800">T</div>'
+                  '<b style="font-size:20px">TMDb Helper</b><div style="color:var(--grey);font-size:12.5px;margin-top:2px">Version 6.18.1 · Settings</div></div>' +
+                  grp(row('General', 'Language, artwork', True, 'general'), row('Widgets', '', True, 'widgets'), row('Library', 'Kodi library', True, 'library'), row('API Keys', '2 set', True, 'keys')) +
+                  foot('Changes are saved when you tap Done. Cancel throws them away.')))
+    tmdb_general = page('TMDb Helper', 'General', sh('Language') + grp(row('MPAA rating prefix', '', True), row('Language and country', 'English (United States)', True), row('Ignore region release filter', toggle=False),
+                                                              row('Use fallback English plot translation', toggle=False)) + sh('Artwork') + grp(row('TMDb artwork quality', 'Highest', True), row('Prefer fallbacks in English', toggle=False)) +
+                        sh('Local information') + grp(row('Get additional details from the Kodi library', 'Disabled', True), row('Refresh cached Kodi Library details', '', False, cls='blue')) + foot('Adds text to the start of the MPAA rating. Cached items need to be refreshed.'), 'Done')
+    trakt = page('Add-ons', 'Trakt', sh('Account') + grp(row('User', 'your-trakt-name', False), row('Trakt account authorization', '', True, cls='blue')) +
+                 foot('How do I authorize the Trakt add-on to access my trakt.tv account?') + sh('Sync') + grp(row('Exclusions', '', True, 'excl'), row('Scrobbling', 'On', True, 'scrob'), row('Synchronisation', 'Every 6 hours', True, 'sync')) +
+                 sh('Connection') + grp(row('Override proxy', toggle=False), row('Proxy URI', '', False, off=True), row('Proxy port', '0', False, off=True), row('Username', '', False, off=True), row('Password', '', False, off=True)) +
+                 foot('Proxy fields turn on with Override proxy.') + sh('Advanced') + grp(slider('Startup delay (s)', '0', 0), row('Enable debug mode', toggle=False)), 'Done')
+    umb = page('Add-ons', 'Umbrella', sh('Appearance') + grp(row('Icon package', 'Umbrella', True), row('Menu icon type', 'Traditional', True), row('Add meta provider labels, for example (IMDb)', toggle=True), row('Highlight colour', 'FFFFFF33', True)) +
+               sh('Language') + grp(row('API language', 'English', True), row('Certification country (MPAA)', 'United States', True), row('Certification prefix', '', True)) +
+               sh('Movie years') + grp(row('Movie year sort order', 'Popular', True), row('TMDb movie years: minimum votes', '500', True), row('IMDb movie years: minimum votes', '10000', True),
+                                      row('Use API language for original language titles', toggle=True)), 'Done')
+    out.append(board('G · ADD-ON SETTINGS', 'The add-on\'s tabs become a menu; every add-on gets the same pages',
+                     'TMDb Helper, Trakt, Umbrella, Elementum and every other add-on use the same window, so one design covers them all. The page opens with the add-on\'s icon, name and version, then its categories as rows '
+                     '(what were the General / Widgets / Library / API Keys tabs); each row opens a normal category page (G2 to G4). Cancel and Done keep Kodi\'s behaviour: changes apply on Done. '
+                     'Rows Kodi greys out until another setting is on (Proxy URI) stay readable and say what turns them on.',
+                     [slot(tmdb, '<b>G1.</b> The add-on page: no tabs.'), slot(tmdb_general, '<b>G2.</b> A category (TMDb Helper › General).'), slot(trakt, '<b>G3.</b> Trakt: grouped, with dependent rows dimmed.'),
+                      slot(umb, '<b>G4.</b> Umbrella: long labels wrap, nothing cut.')]))
+    # ---- H: customisation
+    cust = page('Settings', 'Customisation', sh('Configure') + grp(row('Customise shortcuts and widgets', '', True), row('Focus widgets on startup', toggle=False)) +
+                sh('Menu') + grp(row('Position', 'Top', True), row('Appearance', 'Text', True), row('Header', 'Date', True)) + sh('Spotlight') + grp(row('Slide', toggle=False), row('Button', 'Info', True)) +
+                foot('How the Home and Library pages look and which rows they show.'))
+    posterb = page('Customisation', 'Poster badges', sh('Badges') + grp(row('Show rating badge', toggle=True), row('Show new-episode badge', toggle=True), row('Show downloaded badge', toggle=False)) + foot('Small marks on posters.'))
+    out.append(board('H · CUSTOMISATION', 'The pages that already look like Settings get the same rows',
+                     'Customisation, Poster badges, Video controls, Tabs and rows, Info page and View types keep their contents; only the row look changes to match (grey values, chevrons, inset groups, footers).',
+                     [slot(cust, '<b>H1.</b> Customisation.'), slot(posterb, '<b>H2.</b> A sub-page with switches.')]))
+    # ---- I: search and states
+    srch = phone('<div class="nav"><div class="back"><i>‹</i>Settings</div></div><h3>Search</h3><div class="search" style="color:#fff">⌕ subtitle<span style="margin-left:auto;color:var(--grey)">✕</span></div>' +
+                 sh('Player › Subtitles') + grp(row('Size', '42', True), row('Font', 'Default DejaVu Sans', True), row('Background type', 'No background', True)) + sh('Player › Language') + grp(row('Preferred subtitle language', 'Original', True)) +
+                 sh('Add-ons') + grp(row('OpenSubtitles', '', True, 'addons')))
+    states = page('Player', 'Discs', sh('Blu-ray') + grp(row('Play Blu-ray discs with menus', toggle=False, off=True, sub='Needs a Blu-ray drive. None is connected.')) + foot('This iPhone has no disc drive, so disc settings are read-only.') +
+                  sh('Reset') + grp(row('Reset above settings to default', '', False, cls='red')) + foot('Asks first. Only the settings above are reset.'))
+    out.append(board('I · SEARCH AND STATES', 'Search shows the page each result lives on; unavailable and destructive rows follow one rule',
+                     'Search keeps working across every page (results grouped by where they are, each opening its picker or page). A row that cannot be used says why in a second line; a reset or other destructive row is red and asks first. '
+                     'Nothing is dimmed below 65 % (today\'s 30 % is unreadable).', [slot(srch, '<b>I1.</b> Settings search.'), slot(states, '<b>I2.</b> Unavailable and destructive rows.')]))
+    # ---- notes
+    notes = ('<section class="notes"><div class="n" style="color:var(--bt);font-size:13px;font-weight:700;letter-spacing:.06em;margin-top:34px">FOR THE CODING AGENT</div><h2 style="font-size:21px;margin:2px 0 8px">How it is built, and what does not change</h2>'
+             '<p><b>Why this needs new windows.</b> Kodi draws its settings pages from a few row templates (button, switch, spinner, slider, edit, colour). They cannot wrap a long label, cannot colour a value differently from its label, cannot round a group\'s corners '
+             'and cannot open a picker. I tested label wrapping in the desktop rig: it is not supported on those templates. So category pages, add-on pages and pickers are drawn by our own windows (like Profiles, Accounts and the section pages already are), '
+             'reading and writing the settings through Kodi\'s own APIs, so every page and every add-on is covered without per-page work.</p>'
+             '<table><tr><th>Piece</th><th>Source of the content</th><th>Writes with</th></tr>'
+             '<tr><td>Category pages (Display, Subtitles, Videos ...)</td><td><code>Settings.GetCategories</code> and <code>Settings.GetSettings</code> (JSON-RPC): label, help text, type, options, min / max, level, whether it is enabled</td><td><code>Settings.SetSettingValue</code></td></tr>'
+             '<tr><td>Add-on settings</td><td>the add-on\'s <code>resources/settings.xml</code> (categories, groups, settings, dependencies) and its <code>strings.po</code> labels</td><td><code>xbmcaddon.Addon.setSetting</code> on Done</td></tr>'
+             '<tr><td>Section pages</td><td>existing <code>section_page.py</code> / <code>section_rows.py</code> (icons, summaries)</td><td>-</td></tr>'
+             '<tr><td>Settings level</td><td><code>Settings.GetSettingValue(&quot;general.settinglevel&quot;)</code></td><td><code>Settings.SetSettingValue</code></td></tr>'
+             '<tr><td>Text, password, file and folder, colour</td><td>Kodi\'s own dialogs (keyboard, file browser), opened from the row</td><td>the dialog</td></tr></table>'
+             '<ul><li>Reuse <code>settings_page</code> (row, card, header helpers, switch and chevron textures), <code>section_rows</code>, <code>choice_sheet</code> (the picker sheet), <code>status_ui</code>; add no new colour, radius or font size (policy section 4).</li>'
+             '<li>Every row at least 118 x 118 units; labels and values wrap, never "..." (DEC-050); disabled rows no dimmer than 65 %; tap targets per row, exactly its own size (as in the Notifications fix).</li>'
+             '<li>Landscape (video OSD settings) and Fuse\'s own dialogs stay as they are.</li>'
+             '<li>Roll out in steps: the shared row look and the picker first, then category pages, then add-on pages. Each step is a pull request with desktop-rig screenshots with the longest real labels (Umbrella), and a device check.</li></ul>'
+             '<p><b>To decide:</b> (1) the Standard / Expert row (board F) or keep a pill; (2) whether Cancel and Done stay on add-on pages (this mockup keeps them, because Kodi only saves add-on settings on OK); (3) an "unsaved changes" mark on the add-on page.</p></section>')
+    intro = ('<div class="intro"><span class="mk">MOCKUP</span><h1>Settings: one iOS-style design for every page</h1>'
+             '<p>Owner, 2026-11-29: the settings pages are hard to read (tabs and pills hard to see, flat rows, "…" everywhere) and should follow Apple\'s Settings: menus inside menus. '
+             'Mockup in a browser (not Kodi, not the phone). The names and values are examples of real Kodi and add-on settings. Nothing is coded yet; this is for approval.</p></div>')
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Settings redesign mockups</title><style>%s</style></head><body>%s%s%s</body></html>'
+            % (CSS, intro, ''.join(out), notes))
+
+
+if __name__ == '__main__':
+    OUT.write_text(build(), encoding='utf-8')
+    print(OUT)
