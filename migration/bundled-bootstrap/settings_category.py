@@ -95,7 +95,7 @@ def run(section, category):
             hidden = len(self.everything) - len(settings)
             if hidden > 0 and self.level != 'expert':
                 self.rows.append({'type': 'title', 'label': ''})
-                self.rows.append({'type': 'row', 'id': '__level', 'label': '%d more settings in Expert' % hidden, 'kind': 'level', 'value': 'Show', 'on': False, 'enabled': True, 'help': '', 'setting': {}})
+                self.rows.append({'type': 'row', 'id': '__level', 'label': '%d more in Expert' % hidden, 'kind': 'level', 'value': 'Show', 'on': False, 'enabled': True, 'help': '', 'setting': {}})
             items = []
             for i, r in enumerate(self.rows):
                 item = xbmcgui.ListItem(r['label'])

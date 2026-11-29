@@ -29,7 +29,9 @@ def page(p):
         out += p.image(PAD, 0, w - PAD, 2, M + 'white.png', p.SEP, '<visible>%s + [%s | %s]</visible>' % (is_row, pos('mid'), pos('last')))
         label_w = w - 2 * PAD - (SWITCH_W + 30 if False else 0)
         # button: label, value (grey, right) and a chevron
-        out += p.label(PAD, 0, w - 2 * PAD - VALUE_W, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s</visible>' % kind('button'))
+        has = '!String.IsEmpty(ListItem.Property(value))'
+        out += p.label(PAD, 0, w - 2 * PAD - VALUE_W, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s + %s</visible>' % (kind('button'), has))
+        out += p.label(PAD, 0, w - 2 * PAD - 60, ROW, L('label'), 'p_pill', p.WHITE, 'left', '<scroll>false</scroll><visible>%s + String.IsEmpty(ListItem.Property(value))</visible>' % kind('button'))
         out += p.label(w - PAD - VALUE_W + 10, 0, VALUE_W - 60, ROW, L('value'), 'p_pill', p.GREY, 'right', '<scroll>false</scroll><visible>%s</visible>' % kind('button'))
         out += p.icon(w - PAD - 34, (ROW - 34) // 2, 34, 'chevron-right.png', p.DIM, '<visible>%s</visible>' % kind('button'))
         # switch: the label gets the room, the switch is on the right
