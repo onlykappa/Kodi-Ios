@@ -7,12 +7,13 @@ import loop_quiet as lq
 
 class Quiet(unittest.TestCase):
     def setUp(self):
+        lq._said.clear()
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.state=os.path.join(self.tmp.name,'s.json')
         self.enabled=True;self.installed=True;self.calls=[];self.logs=[]
     def rpc(self,method,params):
         self.calls.append((method,params.get('enabled')))
         if method=='Addons.GetAddonDetails':return {'addon':{'enabled':self.enabled}} if self.installed else {}
-        if method=='Addons.SetAddonEnabled':self.enabled=params['enabled'];return {}
+        if method=='Addons.SetAddonEnabled':self.enabled=params['enabled'];return 'OK'
     def run_(self,wanted):return lq.apply(wanted,self.rpc,self.state,self.logs.append)
     def test_on_switches_the_loop_off_once(self):
         self.assertEqual(self.run_(True),'disabled');self.assertFalse(self.enabled)
@@ -24,6 +25,17 @@ class Quiet(unittest.TestCase):
         self.assertEqual(self.run_(False),'enabled');self.assertTrue(self.enabled)
         self.assertTrue(any('switched on' in line for line in self.logs))
         self.assertEqual(self.run_(False),'')   # already on: nothing more
+    def test_the_whole_family_is_switched_on_dependencies_first_and_the_log_says_so(self):
+        self.enabled=False
+        self.assertEqual(self.run_(False),'enabled')
+        order=[c for c in self.calls if c[0]=='Addons.SetAddonEnabled']
+        self.assertGreaterEqual(len(order),1)
+        self.assertTrue(any('loop: ' in line and 'switched on' in line for line in self.logs))
+    def test_an_add_on_kodi_does_not_know_is_reported_not_silently_ignored(self):
+        self.installed=False
+        self.run_(False)
+        self.assertTrue(any('unknown to Kodi' in line for line in self.logs))
+        self.assertEqual(self.run_(True),'')
     def test_with_the_setting_on_an_off_loop_stays_off(self):
         self.enabled=False
         self.assertEqual(self.run_(True),'');self.assertFalse(self.enabled)

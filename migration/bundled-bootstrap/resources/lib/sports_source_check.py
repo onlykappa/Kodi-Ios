@@ -207,6 +207,10 @@ def fresh(result, now):
     return False
 
 
+class Busy(Exception):
+    """Raised by a resolver when something else is playing: the run stops, and nothing is recorded for the source (it was not its fault)."""
+
+
 class Checker:
     def __init__(self, store, resolve, fetch, clock=time.time, log=lambda text: None, target=TARGET, workers=WORKERS, history=None):
         self.store, self.resolve, self.fetch, self.clock, self.log = store, resolve, fetch, clock, log
@@ -259,6 +263,12 @@ class Checker:
                     time.sleep(.05)
                 try:
                     resolved = self.resolve(source)
+                except Busy:
+                    self.log('source check: stopped, something else is playing')
+                    break
+                except InterruptedError:
+                    self.log('source check: stopped, a Play was tapped')
+                    break
                 except Exception as error:
                     self.log('source check: %s could not be opened (%s)' % (source.get('addon'), type(error).__name__))
                     record(source, key, {'state': DEAD, 'why': 'could not open', 'tries': int((saved or {}).get('tries') or 0) + 1})

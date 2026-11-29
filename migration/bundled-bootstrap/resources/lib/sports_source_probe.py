@@ -17,6 +17,7 @@ import sports_source_check as sc
 FLAG = 'KodiIOS.SourceCheck'
 PLAY_WAIT = 9.0        # seconds for Kodi's player to hand over the real stream address
 WATCH_LIMIT = 9.0      # seconds a local-proxy stream is watched
+ROUTER_TIMEOUT = 22    # seconds the app's own opening code may take for one source (a dead one is given up on sooner by its own checks)
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'
 
 
@@ -44,13 +45,15 @@ def is_loopback(address):
 
 class Resolver:
     """resolve(source) for the Checker. `window` is xbmcgui.Window(10000); `player` xbmc.Player()."""
-    def __init__(self, xbmc, xbmcgui, log=lambda text: None, clock=time.monotonic, sleep=time.sleep):
-        self.xbmc, self.xbmcgui, self.log, self.clock, self.sleep = xbmc, xbmcgui, log, clock, sleep
+    def __init__(self, xbmc, xbmcgui, log=lambda text: None, clock=time.monotonic, sleep=time.sleep, router=None):
+        self.xbmc, self.xbmcgui, self.log, self.clock, self.sleep, self.router = xbmc, xbmcgui, log, clock, sleep, router
+        self.addon = ''
         self.home = xbmcgui.Window(10000)
 
     def __call__(self, source):
         value = json.loads(source.get('play') or '{}')
         kind = value.get('e')
+        self.addon = source.get('addon') or ''
         if kind in ('TheCrewRoute', 'TheLoopRoute'):
             return self.test_play(value, kind)
         import sports_fawa
@@ -84,42 +87,39 @@ class Resolver:
         return bool(self.xbmc.Player().isPlaying())
 
     def test_play(self, value, kind):
-        """Play the route windowed until Kodi has the real stream. Returns (address, headers) to measure, or a finished result dict."""
-        import sports_native_routes
+        """Open the source the way a Play tap does (sports_loop_router.play: it prepares Crew's link, answers Crew's quality picker, closes Kodi's "playback failed"
+        box, keeps Crew's own progress box silent and judges the picture with the same clock check). One source in the queue; when it plays, its picture size, frame rate
+        and bitrate are read and the player is stopped. Returns a finished result dict. A person's own Play tap (a newer request) raises InterruptedError and ends the run."""
         route = value['l']['address']
+        import sports_native_routes
         if sports_native_routes.route_kind(route) != kind:
             return None
         if self.busy():
-            raise RuntimeError('something is playing')
-        if kind == 'TheCrewRoute':
-            import sports_crew_routes
-            route = sports_crew_routes.refresh_link(value['l'])
-        sports_native_routes.prepare_proxy([route])
+            raise sc.Busy('something is playing')
+        source = {'play': json.dumps(value, separators=(',', ':')), 'addon': self.addon or 'Sports'}
+        router = self.router
+        if router is None:
+            import sports_loop_router
+            router = sports_loop_router.play
+        import sports_stream_health as sh
         player = self.xbmc.Player()
-        real = ''
+        replaced = False
         self.home.setProperty(FLAG, str(int(time.time())))
         try:
-            player.play(route, windowed=True)
-            began = self.clock()
-            while self.clock() - began < PLAY_WAIT:
-                try:
-                    current = str(player.getPlayingFile() or '')
-                except Exception:
-                    current = ''
-                if current and current != route and not current.startswith('plugin://'):
-                    real = current
-                    break
-                self.sleep(.25)
-            if not real:
-                return {'state': sc.DEAD, 'why': 'no stream came', 'tries': 1}
-            address, headers = split_address(real)
-            if not is_loopback(address):
-                return address, headers   # measured by the checker once the player is stopped
-            return self.watch(player)
+            try:
+                router([source], self.log, timeout=ROUTER_TIMEOUT, auto_pick=True, pinned=True)
+            except InterruptedError as error:
+                if 'newer play request' in str(error):
+                    replaced = True   # the person tapped Play: their stream is on now, not ours to stop
+                    raise
+                return {'state': sc.DEAD, 'why': 'no picture in time', 'tries': 1}
+            except Exception:
+                return {'state': sc.DEAD, 'why': 'would not play', 'tries': 1}
+            stats = sh.read_stats(self.xbmc.getInfoLabel)
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
         finally:
-            try:   # only stop what this check started: a person's own Play tap must not be cut off by a check still finishing
-                now_playing = str(player.getPlayingFile() or '') if player.isPlaying() else ''
-                if not now_playing or now_playing == route or now_playing == real or now_playing.startswith('plugin://'):
+            try:   # only stop what a check started: a person's own Play tap must not be cut off
+                if not replaced:
                     player.stop()
             except Exception:
                 pass

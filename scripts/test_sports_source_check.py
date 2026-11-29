@@ -128,6 +128,15 @@ class Run(unittest.TestCase):
         self.assertEqual(store.get('g')['s0']['state'], sc.UNTESTED)
         self.assertEqual(snap['found'], 1)
 
+    def test_busy_or_a_play_tap_stops_the_run_and_marks_nothing_dead(self):
+        for error in (sc.Busy('playing'), InterruptedError('a newer play request replaced this queue')):
+            net = FakeNet({})
+            store = sc.Store(self.path, lambda: self.now[0])
+            def resolve(source, error=error):
+                raise error
+            snap = sc.Checker(store, resolve, net, lambda: self.now[0], target=3).run('g%s' % type(error).__name__, self.sources(3), threading.Event())
+            self.assertEqual(snap['checked'], 0)   # nothing recorded: the sources were not at fault
+
     def test_two_sources_behind_one_address_are_measured_once(self):
         checker, store, net = self.checker({'s0': 'same', 's1': 'same'}, target=5)
         checker.run('g', self.sources(2), threading.Event())
@@ -171,75 +180,81 @@ class FakeWindow:
         self.props = {}
     def setProperty(self, k, v):
         self.props[k] = v
+    def getProperty(self, k):
+        return self.props.get(k, '')
     def clearProperty(self, k):
         self.props.pop(k, None)
-
-
-class FakePlayer:
-    def __init__(self, world):
-        self.world = world
-    def isPlaying(self):
-        return self.world['playing']
-    def play(self, route, windowed=False):
-        self.world['played'].append((route, windowed))
-        self.world['playing'] = True
-        self.world['calls'] = 0
-    def getPlayingFile(self):
-        self.world['calls'] += 1
-        return self.world['file'](self.world['calls'])
-    def getTime(self):
-        return self.world['calls'] * 0.5
-    def stop(self):
-        self.world['stopped'] += 1
-        self.world['playing'] = False
 
 
 class Resolve(unittest.TestCase):
     ROUTE = 'plugin://plugin.video.the-loop/?mode=play&url=abc'
 
-    def make(self, file, busy=False):
+    def make(self, router, busy=False):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap'))
         import sports_source_probe as sp
-        world = {'playing': busy, 'played': [], 'stopped': 0, 'file': file, 'calls': 0}
+        world = {'playing': busy, 'stopped': 0}
         window = FakeWindow()
+
+        class Player:
+            def isPlaying(self):
+                return world['playing']
+            def stop(self):
+                world['stopped'] += 1
+                world['playing'] = False
+
         class Xbmc:
-            Player = staticmethod(lambda: FakePlayer(world))
+            Player = staticmethod(lambda: Player())
             @staticmethod
             def getInfoLabel(label):
                 return {'Player.Process(videoheight)': '1080', 'Player.Process(videofps)': '60', 'VideoPlayer.VideoBitrate': '8000'}.get(label, '')
+
         class Gui:
             Window = staticmethod(lambda ident: window)
-        clock = [0.0]
-        def sleep(seconds):
-            clock[0] += seconds
-        resolver = sp.Resolver(Xbmc, Gui, clock=lambda: clock[0], sleep=sleep)
-        source = {'id': 'x', 'play': json.dumps({'e': 'TheLoopRoute', 'l': {'address': self.ROUTE}})}
+        resolver = sp.Resolver(Xbmc, Gui, router=router)
+        source = {'id': 'x', 'addon': 'Loop TV', 'play': json.dumps({'e': 'TheLoopRoute', 'l': {'address': self.ROUTE}})}
         return resolver, source, world, window, sp
 
-    def test_an_ordinary_stream_address_is_read_and_the_player_stopped_at_once(self):
-        resolver, source, world, window, sp = self.make(lambda n: self.ROUTE if n < 3 else 'https://cdn.example/live/index.m3u8|User-Agent=Foo')
-        address, headers = resolver(source)
-        self.assertEqual((address, headers), ('https://cdn.example/live/index.m3u8', {'User-Agent': 'Foo'}))
-        self.assertEqual(world['stopped'], 1)
-        self.assertEqual(world['played'], [(self.ROUTE, True)])   # windowed
-        self.assertNotIn(sp.FLAG, window.props)   # the check flag is cleared again
-
-    def test_a_local_proxy_stream_is_judged_while_it_plays(self):
-        resolver, source, world, window, sp = self.make(lambda n: self.ROUTE if n < 2 else 'http://127.0.0.1:8123/stream.m3u8')
+    def test_a_source_that_plays_is_working_with_its_measured_picture_and_the_player_is_stopped(self):
+        seen = {}
+        def router(queue, log, **kw):
+            seen.update(queue=queue, kw=kw, flag=window.props.get(sp.FLAG))
+            return True
+        resolver, source, world, window, sp = self.make(router)
         result = resolver(source)
-        self.assertEqual(result['state'], sc.WORKING)
-        self.assertEqual((result['height'], result['fps'], result['kbps']), (1080, 60, 8000))
+        self.assertEqual((result['state'], result['height'], result['fps'], result['kbps']), (sc.WORKING, 1080, 60, 8000))
         self.assertEqual(world['stopped'], 1)
+        self.assertEqual(len(seen['queue']), 1)
+        self.assertEqual(seen['queue'][0]['addon'], 'Loop TV')
+        self.assertTrue(seen['kw']['auto_pick'])   # Crew's quality picker is answered by the app's own code, not left on screen
+        self.assertTrue(seen['flag'])
+        self.assertNotIn(sp.FLAG, window.props)
 
-    def test_no_stream_before_the_wait_is_over_is_not_working(self):
-        resolver, source, world, window, sp = self.make(lambda n: self.ROUTE)
+    def test_a_source_that_does_not_play_is_not_working_and_stops_the_player(self):
+        def router(queue, log, **kw):
+            raise RuntimeError('native queue exhausted')
+        resolver, source, world, window, sp = self.make(router)
         result = resolver(source)
-        self.assertEqual((result['state'], result['why']), (sc.DEAD, 'no stream came'))
+        self.assertEqual((result['state'], result['why']), (sc.DEAD, 'would not play'))
         self.assertEqual(world['stopped'], 1)
 
-    def test_nothing_is_test_played_while_a_video_is_playing(self):
-        resolver, source, world, window, sp = self.make(lambda n: self.ROUTE, busy=True)
-        with self.assertRaises(RuntimeError):
+    def test_a_timeout_is_not_working(self):
+        def router(queue, log, **kw):
+            raise InterruptedError('native sports opening timed out')
+        resolver, source, world, window, sp = self.make(router)
+        self.assertEqual(resolver(source)['why'], 'no picture in time')
+
+    def test_a_persons_own_play_tap_ends_the_run_and_is_never_stopped(self):
+        def router(queue, log, **kw):
+            raise InterruptedError('a newer play request replaced this queue')
+        resolver, source, world, window, sp = self.make(router)
+        with self.assertRaises(InterruptedError):
             resolver(source)
-        self.assertEqual(world['played'], [])
+        self.assertEqual(world['stopped'], 0)
+
+    def test_nothing_is_opened_while_a_video_is_playing(self):
+        calls = []
+        resolver, source, world, window, sp = self.make(lambda *a, **k: calls.append(1), busy=True)
+        with self.assertRaises(sc.Busy):
+            resolver(source)
+        self.assertEqual(calls, [])
         self.assertEqual(world['stopped'], 0)

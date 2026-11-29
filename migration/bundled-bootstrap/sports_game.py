@@ -333,6 +333,12 @@ def run(game, provider=None, clock=time.time, search=False):
         def start_checks(self):
             if self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
             sources = list(self.sources)
+            home = xbmcgui.Window(10000)
+            running = home.getProperty('KodiIOS.SourceChecking')   # one check at a time on the phone: there is one player (owner log 96635bbe: pages opened in a row each started their own)
+            try:busy = bool(running) and clock() - float(running.rsplit('@',1)[-1]) < 300
+            except ValueError:busy = False
+            if busy:return
+            home.setProperty('KodiIOS.SourceChecking','%s@%d' % (game_id,clock()))
             def work():
                 import sports_source_check as sc,sports_source_probe as sp,sports_stream_health as sh
                 self.checking = True
@@ -353,6 +359,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     log('sports: source check: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
                 finally:
                     self.checking = False
+                    if home.getProperty('KodiIOS.SourceChecking').startswith(game_id+'@'):home.clearProperty('KodiIOS.SourceChecking')
                     if not self.stop.is_set():
                         try:self.draw()
                         except Exception:pass

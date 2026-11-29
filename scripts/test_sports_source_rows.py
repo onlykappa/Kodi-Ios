@@ -80,6 +80,7 @@ class Checked(unittest.TestCase):
         self.assertEqual(rows.check_bar(snap, True), ('1', ''))                                  # 4 of 36 is about a tenth
         self.assertEqual(rows.check_bar({'checked': 1, 'total': 2, 'found': 0, 'target': 3, 'finished': False}, True), ('5', ''))   # 1 of 2 is half, not full
         self.assertEqual(rows.check_bar(dict(snap, found=3, finished=True), False), ('10', 'true'))
+        self.assertEqual(rows.check_bar({'checked': 1, 'total': 1, 'found': 0, 'target': 3, 'finished': True}, False), ('10', ''))   # all checked, none worked: full but not green
         self.assertEqual(rows.check_bar(None, True), ('', ''))
 
     def test_a_measured_working_source_leads_and_overrides_the_history_line(self):

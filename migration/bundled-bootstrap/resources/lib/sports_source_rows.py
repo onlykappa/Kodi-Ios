@@ -45,7 +45,7 @@ def check_bar(snap, running):
     if not snap or not snap.get('total'):
         return '', ''
     if snap.get('finished'):
-        return '10', 'true'
+        return '10', 'true' if snap.get('found') else ''   # full, green only when something worked
     return str(max(0, min(10, int(round(10.0 * snap['checked'] / snap['total']))))), ''
 
 
