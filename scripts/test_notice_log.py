@@ -127,6 +127,16 @@ class TapAMessage(unittest.TestCase):
   with patch.dict(sys.modules,kodi.modules),patch.object(notices,'downloads',lambda get=None:[]),patch.object(notices,'uploads',lambda p:[]):
    load('notifications_run',BOOT/'notifications.py').run()
   return kodi,ran
+ def test_a_rows_text_and_end_parts_open_it_like_its_title(self):
+  """Owner, 2026-11-29: each part of a row has its own tap area (notifications_skin.message); all three open the message."""
+  notices.add(self.profile,'problem','Kodi iOS Automatic Setup and Recovery','Check the log for more information.',now=BASE+9.5)
+  for tap in (9501,9701,9801):
+   seen={}
+   def look(w):seen.update(title=w.props.get('title'))
+   self.run_page([('IOSNotifications.xml',lambda w,t=tap:w.onClick(t)),(notice_page.SHEET,look),(notice_page.SHEET,lambda w:w.onClick(notice_page.CLOSE)),
+                  ('IOSNotifications.xml',lambda w:w.onClick(9001))])
+   self.assertEqual(seen.get('title'),'Setup and repair stopped',tap)
+
  def test_tapping_the_crash_shows_what_happened_and_the_log(self):
   notices.add(self.profile,'problem','Kodi iOS Automatic Setup and Recovery','Check the log for more information.',now=BASE+9.5)
   seen={}

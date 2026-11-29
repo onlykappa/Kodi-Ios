@@ -60,7 +60,7 @@ def grouped_text(text,count):
  rest=[p for p in rest if p]
  return ' \u00b7 '.join([head,'%d episodes'%count]+rest)
 
-def add(profile,kind,title,text='',action='',now=None,group=''):
+def add(profile,kind,title,text='',action='',now=None,group='',extra=None):
  """Record a message (newest first). The same message within a minute is not repeated.
  ISSUE-268 (owner: "per episode alerts should only appear when I download per episode, and full season alerts when I do a
  full season"): group is the season request a download came from (Build Season, Repair of several episodes, the quality
@@ -78,6 +78,7 @@ def add(profile,kind,title,text='',action='',now=None,group=''):
     save(profile,[old]+items[:n]+items[n+1:]);return old
  item={'id':'%d-%d'%(int(now*1000),len(items)),'time':now,'kind':kind,'title':title,'text':text,'action':action,'read':False}
  if group:item['group']=group
+ if extra:item.update({k:v for k,v in extra.items() if k not in item})   # what a detail page shows beyond the text (an update's installed build and release notes)
  save(profile,[item]+items);return item
 
 def note_group(kind,title,text='',action='',group=''):
@@ -191,6 +192,18 @@ def excerpt(records,when,title='',before=90,after=1,limit=30):
   if same:out.remove(same);r=dict(r,count=same.get('count',1)+1)
   out.append(r)
  return out[-limit:]
+
+def relevant(item,records):
+ """Only the log lines that are about this notice (owner, 2026-11-29: a movie notice listed a Crew version check and TMDb Helper errors, "explains nothing"): a line stays when
+ it names a word of the notice's title or text (four letters or more, not a generic one) or repeats the notice's own message. What was logged stays in the file Share Log sends."""
+ words={w.lower() for w in re.findall(r'[A-Za-z]{4,}',' '.join(str(item.get(k) or '') for k in ('title','text')))}-GENERIC-{'again','available','found','list','from','removed','sources','source','the','and'}
+ own=str(item.get('text') or '').strip().lower()[:30]
+ if not words:return list(records or [])   # nothing in the title tells what to look for ("Kodi iOS Automatic Setup"): keep what Kodi wrote around it
+ out=[]
+ for r in records or []:
+  low=plain_record(r).lower()+' '+str(r.get('text','')).lower()
+  if (own and len(own)>=8 and own in low) or any(w in low for w in words):out.append(r)
+ return out
 
 def attach_logs(profile,log_path,now=None,settle=2,window=900):
  """Copy each new message's part of kodi.log next to it (notice-logs/<id>.json). A message gets its lines once,
@@ -321,11 +334,11 @@ def engine_action(command,torrent,get=None):
  try:get(ENGINE+path);return True
  except Exception:return False
 
-def note(kind,title,text='',action=''):
+def note(kind,title,text='',action='',extra=None):
  """add() from any Kodi script (cast, updates, menus): the profile comes from Kodi. Never raises."""
  try:
   import xbmcvfs
-  return add(xbmcvfs.translatePath('special://profile/'),kind,title,text,action)
+  return add(xbmcvfs.translatePath('special://profile/'),kind,title,text,action,extra=extra)
  except Exception:return None
 
 def badge(profile,get=None,now=None):
