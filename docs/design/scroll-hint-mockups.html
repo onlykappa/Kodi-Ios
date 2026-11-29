@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scroll hints for the season menu and the upcoming episodes</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-11-29: a way to show there is more to scroll on both lists (the season menu, the bell's upcoming episodes). Two options each. Text only. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--s2:#2c2c2e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1500px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px}
+.shots{display:flex;gap:22px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:560px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;font-size:13px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.6)}.sheet{position:absolute;left:0;right:0;bottom:0;top:96px;background:var(--s1);border-radius:24px 24px 0 0;padding:8px 14px}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 8px}.sheet h5{text-align:center;font-size:17px;font-weight:800;margin-bottom:8px}.done{position:absolute;right:16px;top:14px;color:var(--blue);font-weight:700;font-size:14px}
+.list{position:relative;background:var(--s2);border-radius:14px;overflow:hidden;height:372px}.r{display:flex;align-items:center;justify-content:space-between;padding:0 14px;height:52px;border-top:1px solid var(--sep);font-size:13.5px}.r:first-child{border-top:0}.r i{font-style:normal;color:var(--grey);font-size:11px}
+.r.on{font-weight:700}.r.on::after{content:"✓";color:var(--blue)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,var(--s2) 72%)}.chev{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:var(--grey);font-size:20px}
+.pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);border-radius:16px;padding:6px 13px;font-size:12px;font-weight:700;display:flex;gap:6px;align-items:center}
+.bar{position:absolute;right:3px;top:8px;width:4px;height:70px;border-radius:2px;background:rgba(255,255,255,.4)}
+.ep{display:flex;align-items:center;gap:10px;padding:0 13px;height:62px;border-top:1px solid var(--sep)}.ep:first-child{border-top:0}.ep .d{width:42px;text-align:center;line-height:1.1}.ep .d b{display:block;font-size:17px}.ep .d span{font-size:9.5px;color:var(--grey);font-weight:700}.ep .t{flex:1}.ep .t b{display:block;font-size:13px}.ep .t span{color:var(--grey);font-size:11px}
+.chip{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:rgba(10,132,255,.2);color:var(--blue)}
+.rec{outline:2px solid var(--blue);outline-offset:6px;border-radius:46px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Showing there is more to scroll</h1><p>Two ways for each of the two lists. A fade with a chevron (what is built for the season menu now) says "more below" and disappears at the end of the list. A "31 more" pill says how much more, and works for a long list; it also disappears at the end. The tick marks the current season; the list opens on it.</p></div>
+<div class="board"><div class="shots">
+
+<div class="slot"><div class="n">SEASONS · OPTION 1</div><h2>Fade and chevron</h2><div class="pf rec"><div class="ps"><div class="dim"></div><div class="sheet"><div class="grab"></div><h5>Seasons</h5><span class="done">Done</span>
+<div class="list"><div class="r"><span>Romance Dawn</span></div><div class="r"><span>Orange Town</span></div><div class="r on"><span>Syrup Village</span></div><div class="r"><span>Gaimon</span></div><div class="r"><span>Baratie</span></div><div class="r"><span>Arlong Park</span></div><div class="r"><span>Loguetown</span></div><div class="fade"></div><div class="chev">⌄</div></div></div></div></div>
+<div class="cap"><b>Built.</b> The last row fades into the sheet and a chevron sits under it.</div></div>
+
+<div class="slot"><div class="n">SEASONS · OPTION 2</div><h2>"31 more" pill</h2><div class="pf"><div class="ps"><div class="dim"></div><div class="sheet"><div class="grab"></div><h5>Seasons</h5><span class="done">Done</span>
+<div class="list"><div class="r"><span>Romance Dawn</span></div><div class="r"><span>Orange Town</span></div><div class="r on"><span>Syrup Village</span></div><div class="r"><span>Gaimon</span></div><div class="r"><span>Baratie</span></div><div class="r"><span>Arlong Park</span></div><div class="r"><span>Loguetown</span></div><div class="bar"></div><div class="fade" style="height:60px"></div><div class="pill">⌄ 31 more</div></div></div></div></div>
+<div class="cap">A frosted pill with how many seasons are below, plus a thin scroll bar. Counts down as you scroll.</div></div>
+
+<div class="slot"><div class="n">UPCOMING EPISODES · OPTION 1</div><h2>Fade and chevron</h2><div class="pf"><div class="ps"><div class="dim"></div><div class="sheet"><div class="grab"></div><h5>Upcoming episodes</h5><span class="done">Done</span>
+<div class="list"><div class="ep"><div class="d"><b>21</b><span>NOV</span></div><div class="t"><b>S3 · E1</b><span>Friday · 9:00 PM</span></div><span class="chip">6 days</span></div><div class="ep"><div class="d"><b>28</b><span>NOV</span></div><div class="t"><b>S3 · E2</b><span>Friday</span></div><span class="chip">13 days</span></div><div class="ep"><div class="d"><b>05</b><span>DEC</span></div><div class="t"><b>S3 · E3</b><span>Friday</span></div><span class="chip">20 days</span></div><div class="ep"><div class="d"><b>12</b><span>DEC</span></div><div class="t"><b>S3 · E4</b><span>Friday</span></div><span class="chip">27 days</span></div><div class="ep"><div class="d"><b>19</b><span>DEC</span></div><div class="t"><b>S3 · E5</b><span>Friday</span></div><span class="chip">34 days</span></div><div class="ep"><div class="d"><b>26</b><span>DEC</span></div><div class="t"><b>S3 · E6</b><span>Friday</span></div><span class="chip">41 days</span></div><div class="fade"></div><div class="chev">⌄</div></div></div></div></div>
+<div class="cap">Same treatment on the bell's list of coming episodes.</div></div>
+
+<div class="slot"><div class="n">UPCOMING EPISODES · OPTION 2</div><h2>"4 more" pill</h2><div class="pf"><div class="ps"><div class="dim"></div><div class="sheet"><div class="grab"></div><h5>Upcoming episodes</h5><span class="done">Done</span>
+<div class="list"><div class="ep"><div class="d"><b>21</b><span>NOV</span></div><div class="t"><b>S3 · E1</b><span>Friday · 9:00 PM</span></div><span class="chip">6 days</span></div><div class="ep"><div class="d"><b>28</b><span>NOV</span></div><div class="t"><b>S3 · E2</b><span>Friday</span></div><span class="chip">13 days</span></div><div class="ep"><div class="d"><b>05</b><span>DEC</span></div><div class="t"><b>S3 · E3</b><span>Friday</span></div><span class="chip">20 days</span></div><div class="ep"><div class="d"><b>12</b><span>DEC</span></div><div class="t"><b>S3 · E4</b><span>Friday</span></div><span class="chip">27 days</span></div><div class="ep"><div class="d"><b>19</b><span>DEC</span></div><div class="t"><b>S3 · E5</b><span>Friday</span></div><span class="chip">34 days</span></div><div class="ep"><div class="d"><b>26</b><span>DEC</span></div><div class="t"><b>S3 · E6</b><span>Friday</span></div><span class="chip">41 days</span></div><div class="bar"></div><div class="fade" style="height:60px"></div><div class="pill">⌄ 4 more</div></div></div></div></div>
+<div class="cap">The pill says how many episodes are below.</div></div>
+
+</div></div></body></html>

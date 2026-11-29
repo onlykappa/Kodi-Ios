@@ -244,9 +244,9 @@ def standings_tab(d, pictures):
 
 # ---------------------------------------------------------------- information
 def info_slots(d, when=''):
-    """The Game Information block that closes every tab: time, TV, weather, officials, then the location last."""
+    """The Game Information block that closes every tab: time, weather, officials, then the location last."""
     i = d.get('info') or {}
-    rows = [('clock', 'Time', when or ''), ('tv', 'TV', i.get('tv', '')), ('weather', 'Weather', i.get('weather', '')), ('person', 'Officials', i.get('officials', '')),
+    rows = [('clock', 'Time', when or ''), ('weather', 'Weather', i.get('weather', '')), ('person', 'Officials', i.get('officials', '')),   # no TV row (owner, 2026-11-29)
             ('pin', 'Location', ', '.join(x for x in (i.get('venue', ''), i.get('place', '')) if x))]
     rows = [r for r in rows if r[2]]
     if not rows:
