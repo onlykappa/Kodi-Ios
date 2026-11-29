@@ -619,3 +619,16 @@ Step 3 rights review has an archive-by-archive inventory and a staged Segno BSD 
 Source step 3 Go graph audit: 179 module versions downloaded into scratch, with 62 selected in readonly ios/arm64 package resolution; selected napping declares GPL v3. Sources and licenses still require review and durable preservation; see ISSUE-405. The cloudscraper MIT notice is now staged, with vendored differences still under review.
 
 Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapter passed after adding the missing locked soupsieve dependency. Crew's service opened a local proxy but logged an unresolved buffer-write exception. This mixed-source rig does not prove complete clean lock-only staging, live playback, offline runtime or phone behavior (ISSUE-407).
+
+## AllDebrid extras — 2026-11-29 (planned, not started)
+
+Owner, 2026-11-29: asked what else AllDebrid offers beyond what the app already uses (magnet upload, status, files, link unlock: `alldebrid.py`), and asked for these four to be put on the roadmap. They wait until the current bug list (builds 841 and later) is tested and good. Endpoint names below are from memory of AllDebrid's public API and **must be checked against docs.alldebrid.com before coding**; nothing here is built or verified.
+
+1. **Instant cache check (first):** ask AllDebrid which magnet hashes are already cached, in one batch, before uploading. Sources would show "ready now" and dead ones would be skipped; today the app only learns a title is not cached after uploading it. Touches source ranking, so it needs its own tests and an owner phone check.
+2. **Streaming qualities:** for an unlocked link, AllDebrid may offer other stream qualities. Could help a weak connection or a file the phone cannot play. Check what it offers and whether Kodi plays it before deciding.
+3. **Delete and restart magnets:** clear failed or stuck magnets from the account, and restart a stuck one. Keeps the account tidy; must never delete anything the owner added by hand.
+4. **Hosts list:** which file hosts AllDebrid supports, so unsupported links are skipped early.
+
+Out of scope for now: `.torrent` file upload (the app sends magnet hashes only; most sources give magnets), saved links, history, link info and redirector.
+
+Rules for this work: the key and account details stay out of Git and logs; the key check already uses `/v4/user` (ISSUE record to follow with the build that fixed the bare `/user` false alarm).
