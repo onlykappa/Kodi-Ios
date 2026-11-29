@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import addon_settings_catalog as cat
 import settings_category as sc
 
-LIST, BACK_BUTTON, CANCEL, DONE = 9310, 9001, 9311, 9312
+LIST, BACK_BUTTON = 9310, 9001
 BACK = sc.BACK
 
 
@@ -39,23 +39,26 @@ def run(addon_id):
         xbmc.executebuiltin('Addon.OpenSettings(%s)' % addon_id)       # nothing we can show: Kodi's own dialog
         return
     dialog = xbmcgui.Dialog()
-    pending = {}
 
     def localize(label):
         label = str(label or '')
         if label.isdigit():
             number = int(label)
-            return (addon.getLocalizedString(number) if number >= 30000 else xbmc.getLocalizedString(number)) or label
+            # 30000 and up can be the add-on's own string or one of Kodi's (the ranges overlap): the add-on's first, then Kodi's; a label neither has is left out, never shown as a number
+            text = (addon.getLocalizedString(number) if number >= 30000 else '') or xbmc.getLocalizedString(number)
+            return text or ''
         return label
 
     def get(sid):
-        if sid in pending:
-            return pending[sid]
         return addon.getSetting(sid)
+
+    def put(sid, value):
+        addon.setSetting(sid, str(value))
 
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
-            self.setProperty('bar', 'true')
+            self.setProperty('heroicon', addon.getAddonInfo('icon') or '')
+            self.setProperty('herosub', 'Version %s' % addon.getAddonInfo('version') if addon.getAddonInfo('version') else '')
             self.where = None if len(categories) > 1 else 0       # None: the add-on's own page (its categories), else the category's index
             self.single = len(categories) == 1
             self.fill()
@@ -64,16 +67,22 @@ def run(addon_id):
             if self.where is None:
                 self.setProperty('title', name)
                 self.setProperty('parent', 'Settings')
-                self.rows = [{'type': 'row', 'id': '', 'label': localize(c['label']), 'kind': 'category', 'value': cat.category_summary(c, get, localize), 'on': False, 'enabled': True, 'setting': c} for c in categories]
+                self.setProperty('heroicon', addon.getAddonInfo('icon') or '')
+                self.rows = []
+                for c in categories:
+                    icon, tint = cat.category_icon(localize(c['label']))
+                    self.rows.append({'type': 'row', 'id': '', 'label': localize(c['label']), 'kind': 'category', 'value': cat.category_sub(c, localize, get), 'icon': 'special://skin/extras/icons/' + icon, 'tint': tint,
+                                      'on': False, 'enabled': True, 'setting': c})
             else:
                 category = categories[self.where]
+                self.setProperty('heroicon', '')
                 self.setProperty('title', localize(category['label']) if not self.single else name)
                 self.setProperty('parent', 'Settings' if self.single else name)
                 self.rows = cat.category_rows(category, localize, get)
             if self.rows and self.rows[0]['type'] != 'title':
                 self.rows.insert(0, {'type': 'title', 'label': ''})      # the same room under the large title as Kodi's categories have
                 keep = None if keep is None else keep + 1
-            items = sc.build_items(xbmcgui, self.rows, spacer=True)
+            items = sc.build_items(xbmcgui, self.rows)
             lst = self.getControl(LIST)
             lst.reset()
             lst.addItems(items)
@@ -85,12 +94,7 @@ def run(addon_id):
                 self.where = None
                 self.fill()
             else:
-                self.cancel()
-
-        def cancel(self):
-            if pending and not dialog.yesno(name, 'Leave without saving your changes?', nolabel='Keep editing', yeslabel='Leave'):
-                return
-            self.close()
+                self.close()
 
         def onAction(self, action):
             if action.getId() in BACK:
@@ -99,20 +103,10 @@ def run(addon_id):
         def onClick(self, control):
             if control == BACK_BUTTON:
                 self.back()
-            elif control == CANCEL:
-                self.cancel()
-            elif control == DONE:
-                self.save()
             elif control == LIST:
                 n = self.getControl(LIST).getSelectedPosition()
                 if 0 <= n < len(self.rows) and self.rows[n]['type'] == 'row':
                     self.tap(n)
-
-        def save(self):
-            for sid, value in pending.items():
-                addon.setSetting(sid, value)
-            pending.clear()
-            self.close()
 
         def tap(self, n):
             r = self.rows[n]
@@ -128,14 +122,15 @@ def run(addon_id):
             sid = r['id']
             current = get(sid)
             if kind == 'switch':
-                pending[sid] = 'false' if str(current).lower() == 'true' else 'true'
+                put(sid, 'false' if str(current).lower() == 'true' else 'true')
             elif kind == 'choice':
                 options = s['options']
-                spec = {'heading': r['label'], 'sub': '', 'rows': [{'label': localize(label), 'detail': 'Current' if str(value) == str(current) else ''} for label, value in options]}
-                pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
+                labels = [localize(label) for label, _ in options]
+                now = next((i for i, (_, value) in enumerate(options) if str(value) == str(current)), -1)
+                pick = sc.pick_one(xbmcgui, dialog, choice_sheet, r['label'], labels, now)
                 if not (0 <= pick < len(options)):
                     return
-                pending[sid] = str(options[pick][1])
+                put(sid, options[pick][1])
             elif kind == 'number':
                 low, high, step = s['range']
                 try:
@@ -143,27 +138,21 @@ def run(addon_id):
                 except (TypeError, ValueError):
                     now = low
                 pseudo = {'type': 'number' if isinstance(now, float) else 'integer', 'value': now, 'minimum': low, 'maximum': high, 'step': step, 'control': {}}
-                value = sc.stepper(xbmcgui, dialog, r, pseudo)
-                if value is None:
-                    return
-                pending[sid] = str(value)
+                sc.stepper(xbmcgui, dialog, r, pseudo, lambda value: put(sid, value))
             elif kind == 'text':
                 typed = dialog.input(r['label'], str(current or ''), type=xbmcgui.INPUT_ALPHANUM, option=xbmcgui.ALPHANUM_HIDE_INPUT if s.get('secret') else 0)
                 if typed is None or (typed == '' and current and not dialog.yesno(r['label'], 'Clear this setting?')):
                     return
-                pending[sid] = typed
+                put(sid, typed)
             elif kind == 'path':
                 picked = dialog.browse(0, r['label'], 'files', '', False, False, str(current or ''))
                 if not picked:
                     return
-                pending[sid] = picked
+                put(sid, picked)
             elif kind == 'action':
                 action = s.get('action') or ''
                 if not action:
                     return
-                for sid_, value in pending.items():      # an action can read the settings (a sign-in), so what was changed is saved first
-                    addon.setSetting(sid_, value)
-                pending.clear()
                 xbmc.executebuiltin(action)
                 return
             xbmc.sleep(100)

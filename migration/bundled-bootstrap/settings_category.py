@@ -40,7 +40,7 @@ def save_level(profile, level):
         json.dump({'level': level}, f)
 
 
-def build_items(xbmcgui, rows, spacer=False):
+def build_items(xbmcgui, rows):
     """List items for the category window: kind header | switch | button (| spacer: room for the Cancel / Done bar), pos only | first | mid | last (the rounded group), label, value, on."""
     items = []
     for i, r in enumerate(rows):
@@ -48,6 +48,15 @@ def build_items(xbmcgui, rows, spacer=False):
         if r['type'] == 'title':
             item.setProperty('kind', 'header')
             item.setProperty('label', r['label'].upper())
+        elif r['kind'] == 'category':       # an add-on's category row: icon tile, name, one grey line (board M1)
+            before = i > 0 and rows[i - 1]['type'] == 'row'
+            after = i + 1 < len(rows) and rows[i + 1]['type'] == 'row'
+            item.setProperty('pos', 'mid' if before and after else 'last' if before else 'first' if after else 'only')
+            item.setProperty('kind', 'category')
+            item.setProperty('label', r['label'])
+            item.setProperty('sub', r['value'])
+            item.setProperty('icon', r['icon'])
+            item.setProperty('tint', r['tint'])
         else:
             off = not r['enabled']
             kind = 'switch' if r['kind'] == 'switch' else 'button'
@@ -66,10 +75,6 @@ def build_items(xbmcgui, rows, spacer=False):
             item.setProperty('lt', str(lt))
             item.setProperty('vt', str(vt))
         items.append(item)
-    if spacer:
-        end = xbmcgui.ListItem('')
-        end.setProperty('kind', 'spacer')
-        items.append(end)
     return items
 
 

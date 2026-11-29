@@ -226,13 +226,45 @@ def category_rows(category, localize, get):
                                'enabled': holds(s['enable'], here, flat, get), 'setting': s})
         if not any(r['type'] == 'row' for r in group_rows):
             continue
-        if group['label'] and not titled and not (group_rows and group_rows[0]['type'] == 'title'):
-            rows.append({'type': 'title', 'label': localize(group['label']), 'id': '', 'kind': 'header', 'value': '', 'on': False, 'enabled': True, 'setting': {}})
+        heading = localize(group['label']) if group['label'] else ''
+        if heading and not titled and not (group_rows and group_rows[0]['type'] == 'title'):
+            rows.append({'type': 'title', 'label': heading, 'id': '', 'kind': 'header', 'value': '', 'on': False, 'enabled': True, 'setting': {}})
         rows.extend(group_rows)
     return rows
 
 
-def category_summary(category, get, localize):
-    """Words for the add-on's own page row: how many settings the category has."""
-    count = sum(1 for g in category['groups'] for s in g['settings'] if not s['hidden'] and s['kind'] != 'header')
-    return '%d setting%s' % (count, '' if count == 1 else 's')
+BLUE, PURPLE, GREEN, ORANGE, RED, TEAL, PINK, SILVER = 'FF0A84FF', 'FFBF5AF2', 'FF30D158', 'FFFF9F0A', 'FFFF453A', 'FF64D2FF', 'FFFF375F', 'FF8E8E93'
+# (keywords in a category's name, icon in the skin's icon folder, tile colour): the first match wins (board M1)
+CATEGORY_ICONS = (
+    (('general', 'main', 'basic'), 'gear.png', SILVER), (('widget', 'home', 'list', 'menu'), 'table-cells.png', BLUE), (('librar', 'collection', 'media'), 'folder.png', BLUE),
+    (('api', 'key', 'account', 'login', 'auth', 'sign'), 'key.png', ORANGE), (('sync', 'trakt', 'scrobbl', 'watched'), 'rotate.png', BLUE), (('player', 'play', 'stream', 'source'), 'play.png', GREEN),
+    (('expert', 'debug', 'troubleshoot', 'advanced', 'develop'), 'screwdriver-wrench.png', RED), (('network', 'connection', 'proxy', 'dns', 'language', 'region'), 'globe.png', TEAL),
+    (('art', 'image', 'picture', 'icon'), 'image.png', ORANGE), (('notif', 'alert'), 'bell.png', RED), (('cache', 'storage', 'download', 'cloud'), 'cloud.png', TEAL),
+    (('appear', 'theme', 'skin', 'colour', 'color', 'display'), 'palette.png', PURPLE), (('search', 'find'), 'magnifying-glass.png', SILVER), (('parental', 'privacy', 'security', 'lock'), 'lock.png', ORANGE),
+    (('subtitle', 'caption', 'audio', 'video'), 'film.png', PURPLE), (('other', 'misc', 'more'), 'ellipsis.png', SILVER))
+
+
+def category_icon(name):
+    """(icon file, tile colour) for a category from words in its name."""
+    low = str(name or '').lower()
+    for words, icon, color in CATEGORY_ICONS:
+        if any(w in low for w in words):
+            return icon, color
+    return 'sliders.png', SILVER
+
+
+def category_sub(category, localize, get, limit=34):
+    """One grey line of what is inside a category, from the names of its settings (as many as fit `limit` characters, whole names only; the first alone is cut at a word)."""
+    names = [r['label'] for r in category_rows(category, localize, get) if r['type'] == 'row']
+    out = ''
+    for name in names:
+        trial = name if not out else out + ', ' + name
+        if len(trial) > limit:
+            break
+        out = trial
+    if not out and names:
+        words = names[0].split()
+        while len(words) > 1 and len(' '.join(words)) > limit:
+            words.pop()
+        out = ' '.join(words)
+    return out

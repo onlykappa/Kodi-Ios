@@ -97,6 +97,21 @@ class Rows(unittest.TestCase):
         self.assertTrue(cat.holds(None, 0, flat, get))
 
 
+class Categories(unittest.TestCase):
+    def test_icons_follow_the_words_in_the_name(self):
+        self.assertEqual(cat.category_icon('API Keys')[0], 'key.png')
+        self.assertEqual(cat.category_icon('Widgets')[0], 'table-cells.png')
+        self.assertEqual(cat.category_icon('Expert')[0], 'screwdriver-wrench.png')
+        self.assertEqual(cat.category_icon('Zzz')[0], 'sliders.png')
+
+    def test_the_grey_line_names_what_is_inside_and_never_ends_in_dots(self):
+        c = cat.parse(V2)[0]
+        line = cat.category_sub(c, loc, lambda sid: '')
+        self.assertEqual(line, 'Prefix, Language, Auto update')
+        self.assertNotIn('...', line)
+        self.assertLessEqual(len(line), 34)
+
+
 class Wiring(unittest.TestCase):
     BOOT = ROOT / 'migration/bundled-bootstrap'
 
@@ -107,20 +122,18 @@ class Wiring(unittest.TestCase):
             self.assertIn('RunScript(service.kodi.ios.bootstrap,addon_settings,%s)' % addon, accounts)
             self.assertNotIn('Addon.OpenSettings(%s)' % addon, accounts)
 
-    def test_changes_are_kept_until_done_and_cancel_drops_them(self):
+    def test_changes_save_as_they_are_made_with_no_cancel_or_done(self):
         source = (self.BOOT / 'addon_settings.py').read_text()
-        self.assertIn('pending[sid]', source)
-        self.assertIn('addon.setSetting(sid, value)', source)       # written only in save() (Done) and before an action runs
-        self.assertIn('Leave without saving your changes?', source)
-
-    def test_the_window_has_the_cancel_and_done_bar_and_room_under_the_last_row(self):
+        self.assertIn('addon.setSetting(', source)
+        self.assertNotIn('pending', source)                          # no held changes (owner, 2026-11-29)
+        self.assertNotIn('Leave without saving', source)
         import portrait
         import settings_category_page as page
         xml = page.page(portrait)
-        self.assertIn('id="%d"' % page.BAR_CANCEL, xml)
-        self.assertIn('id="%d"' % page.BAR_DONE, xml)
-        self.assertIn('ListItem.Property(kind),spacer', xml)
-
+        self.assertNotIn('Cancel', xml)
+        self.assertNotIn('Done', xml)
+        self.assertIn('ListItem.Property(kind),category', xml)       # the icon row
+        self.assertIn('Window().Property(heroicon)', xml)             # the add-on's icon, name and version
 
 if __name__ == '__main__':
     unittest.main()

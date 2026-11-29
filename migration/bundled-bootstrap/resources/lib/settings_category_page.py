@@ -7,8 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 WINDOW = 'IOSSettingsCategory.xml'
 LIST, BACK = 9310, 9001
-BAR_CANCEL, BAR_DONE = 9311, 9312   # the add-on settings pages: Cancel and Done at the bottom (Window property bar)
-ROW, HEAD = 140, 120
+ROW, HEAD = 140, 140
+CAT_ROW = 140
 PAD = 43
 VALUE_W = 400            # the room the value (and the chevron) may take on the right of a row
 SWITCH_W = 130           # the switch
@@ -20,7 +20,7 @@ def page(p):
     L = lambda k: '$INFO[ListItem.Property(%s)]' % k
     kind = lambda k: 'String.IsEqual(ListItem.Property(kind),%s)' % k
     pos = lambda k: 'String.IsEqual(ListItem.Property(pos),%s)' % k
-    is_row = u.neg(kind('header'))
+    is_row = '!%s + !%s' % (kind('header'), kind('category'))
 
     def row(focused):
         back = ''
@@ -49,26 +49,42 @@ def page(p):
         out += p.image(w - PAD - SWITCH_W, (ROW - 58) // 2, SWITCH_W, 58, M + 'toggle_off.png', p.WHITE, '<visible>%s + String.IsEmpty(ListItem.Property(on))</visible>' % kind('switch'))
         return out
 
+    def category_row(focused):
+        # an add-on's category (board M1): an icon tile, the name, one grey line of what is inside, a chevron; the tile colour is a property (tint)
+        out = ''
+        for name, texture in (('only', 'row_only.png'), ('first', 'row_first.png'), ('last', 'row_last.png'), ('mid', 'white.png')):
+            out += p.image(0, 0, w, CAT_ROW, M + texture, p.SURFACE2 if focused else p.SURFACE, '<visible>%s</visible>' % pos(name), border=43 if name != 'mid' else '')
+        out += p.image(PAD + 112, CAT_ROW - 2, w - PAD - 112, 2, M + 'white.png', p.SEP, '<visible>%s | %s</visible>' % (pos('mid'), pos('first')))
+        tile = 80
+        out += p.image(PAD, (CAT_ROW - tile) // 2, tile, tile, M + 'tile100.png', '$INFO[ListItem.Property(tint)]', border=26)
+        out += p.icon(PAD + (tile - 44) // 2, (CAT_ROW - 44) // 2, 44, '$INFO[ListItem.Property(icon)]', p.WHITE)
+        out += p.label(PAD + 112, 14, w - PAD - 112 - 90, 60, L('label'), 'p_set0', p.WHITE, 'left', '<scroll>false</scroll>')
+        out += p.label(PAD + 112, 70, w - PAD - 112 - 90, 48, L('sub'), 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')
+        return out + p.icon(w - PAD - 34, (CAT_ROW - 34) // 2, 34, 'chevron-right.png', p.DIM)
+
     def header():
         # small grey capitals on the page, sitting just above the card
         return p.label(PAD, 0, w - 2 * PAD, HEAD, L('label'), 'p_cap', p.GREY, 'left', '<aligny>bottom</aligny><scroll>false</scroll>')
 
     def layouts(focused):
+        # ONE layout whose parts show by the item's kind (rig 2026-11-29: Kodi did not pick between several itemlayouts by condition, so the group headers never showed). Every row is ROW high:
+        # a header's small capitals sit at the bottom of its row, just above the card that follows.
         tag = 'focusedlayout' if focused else 'itemlayout'
-        return ('<%s height="%d" width="%d" condition="%s">%s</%s>' % (tag, HEAD, w, kind('header'), header(), tag) +
-                '<%s height="%d" width="%d" condition="%s"></%s>' % (tag, 220, w, kind('spacer'), tag) +      # room under the last row for the Cancel / Done bar
-                '<%s height="%d" width="%d">%s</%s>' % (tag, ROW, w, row(focused), tag))
+        part = lambda cond, inner: '<control type="group"><visible>%s</visible>%s</control>' % (cond, inner)
+        inner = (part(kind('header'), header()) + part(kind('category'), category_row(focused)) + part('!%s + !%s' % (kind('header'), kind('category')), row(focused)))
+        return '<%s height="%d" width="%d">%s</%s>' % (tag, ROW, w, inner, tag)
     lst = ('<control type="list" id="%d"><left>%d</left><top>330</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
            '<scrolltime tween="cubic" easing="out">200</scrolltime><onup>%d</onup>%s%s</control>') % (LIST, p.SIDE, w, BACK, layouts(False), layouts(True))
-    title = p.label(p.SIDE + PAD, 200, w - 2 * PAD, 140, '$INFO[Window().Property(title)]', 'p_large', p.WHITE, 'left', '<scroll>false</scroll>')
+    heroed = u.has('heroicon')
+    title = p.label(p.SIDE + PAD, 200, w - 2 * PAD, 140, '$INFO[Window().Property(title)]', 'p_large', p.WHITE, 'left', '<scroll>false</scroll><visible>%s</visible>' % u.neg(heroed))
+    # an add-on's own page (board M1): its icon, name and version in place of the large title
+    hero = (p.image(p.SIDE + PAD, 186, 128, 128, '$INFO[Window().Property(heroicon)]', p.WHITE, '<visible>%s</visible>' % heroed, '>keep', background=True) +
+            p.label(p.SIDE + PAD + 160, 176, w - 2 * PAD - 160, 90, '$INFO[Window().Property(title)]', 'p_title', p.WHITE, 'left', '<scroll>false</scroll><visible>%s</visible>' % heroed) +
+            p.label(p.SIDE + PAD + 160, 262, w - 2 * PAD - 160, 56, '$INFO[Window().Property(herosub)]', 'p_foot', p.GREY, 'left', '<scroll>false</scroll><visible>%s</visible>' % heroed))
     nav = (p.image(0, 0, p.WIDTH, 190, M + 'white.png', p.BG) + p.image(0, 190, p.WIDTH, 60, M + 'fade_down.png') +
            p.nav_button(BACK, p.SIDE, 36, 'chevron-left.png', [('', 'Close')], '<ondown>%d</ondown>' % LIST) +
            p.label(p.SIDE + 128, 36, 600, 118, '$INFO[Window().Property(parent)]', 'p_body', p.ACCENT, 'left', '<scroll>false</scroll>'))
-    bar_vis = '<visible>!String.IsEmpty(Window().Property(bar))</visible>'
-    bar = (p.image(0, p.HEIGHT - 330, p.WIDTH, 330, M + 'fade_up.png', 'FF000000', bar_vis) +
-           p.pill_button(BAR_CANCEL, p.SIDE, p.HEIGHT - 128 - 70, 440, 128, 'Cancel', [('', 'noop')], 'glass', '', bar_vis + '<onup>%d</onup><onright>%d</onright>' % (LIST, BAR_DONE)) +
-           p.pill_button(BAR_DONE, p.WIDTH - p.SIDE - 440, p.HEIGHT - 128 - 70, 440, 128, 'Done', [('', 'noop')], 'primary', '', bar_vis + '<onup>%d</onup><onleft>%d</onleft>' % (LIST, BAR_CANCEL)))
-    body = p.backdrop() + lst + title + nav + bar
+    body = p.backdrop() + lst + title + nav + hero
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s settings category -->\n<window><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, LIST, body)
 
