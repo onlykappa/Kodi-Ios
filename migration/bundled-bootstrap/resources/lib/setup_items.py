@@ -17,8 +17,8 @@ ITEMS = [
     ('trakt', 'Trakt', 'Watch history and recommendations', False, 'circle-check.png', 'FFED1C24', 'RunScript(script.trakt,action=auth_info)'),
     ('notify', 'Notifications', 'Episode and game alerts', False, 'bell.png', 'FFFF453A', 'RunScript(service.kodi.ios.bootstrap,notify_test)'),
 ]
-ATTENTION_SUB = 'Google needs you to sign in again'
-ATTENTION_TEXT = {'alldebrid': 'AllDebrid refused this phone. Open its e-mail, or sign in again'}   # per item; others use ATTENTION_SUB
+ATTENTION_SUB = 'Google needs your sign-in'
+ATTENTION_TEXT = {'alldebrid': 'AllDebrid refused your sign-in'}   # per item; others use ATTENTION_SUB
 ATTENTION_ACTION = {'alldebrid': 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
 DONE_SUB = 'Signed in. You are all set'
 

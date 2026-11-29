@@ -327,7 +327,7 @@ SETUP_V='Window(Home).Property(KodiIOS.SetupV)'
 SETUP_NONE='String.IsEmpty(%s)'%SETUP_V
 SETUP_VARIANTS=[(n,note) for n in range(1,5) for note in (False,True)]
 SETUP_HEAD=100;SETUP_ROW=190;SETUP_NOTE=80
-SETUP_KINDS=(('red',RED,'26FF453A',230),('yellow',YELLOW,'26FFD60A',350),('grey','FF8E8E93','1FEBEBF5',230),('green',GREEN,'2630D158',190))
+SETUP_KINDS=(('red',RED,'26FF453A',196),('yellow',YELLOW,'26FFD60A',270),('grey','FF8E8E93','1FEBEBF5',196),('green',GREEN,'2630D158',160))   # snug around the tag text, so the line beside it has room
 def setup_id(v,k):return 9810+v*10+k
 def setup_cond(v):
  n,note=SETUP_VARIANTS[v];return 'String.IsEqual(%s,%d%s)'%(SETUP_V,n,'n' if note else '')
@@ -346,8 +346,8 @@ def setup_card(p,v):
          %(rid,y,w,SETUP_ROW,highlight(p,w,SETUP_ROW),clicks(p,'RunScript(service.kodi.ios.bootstrap,setup_open,%d)'%k),'@NAV%d@'%rid))
   rows+=p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP)
   rows+=p.surface(PAD,y+(SETUP_ROW-TILE)//2,TILE,TILE,'tile84.png',P('tint',k),24)+p.icon(PAD+(TILE-GLYPH)//2,y+(SETUP_ROW-GLYPH)//2,GLYPH,p.ICONS+P('icon',k),p.WHITE)
-  rows+=p.label(x,y+22,w-x-380,56,P('name',k),'p_body')
-  rows+=p.label(x,y+78,w-x-380,100,P('sub',k),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+  rows+=p.label(x,y+22,w-x-340,56,P('name',k),'p_body')
+  rows+=p.label(x,y+78,w-x-340,100,P('sub',k),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
   for kind,fg,bg,pw in SETUP_KINDS:
    rows+=('<control type="group"><left>%d</left><top>%d</top><visible>String.IsEqual(Window(Home).Property(KodiIOS.Setup.%d.kind),%s)</visible>'%(w-PAD-pw,y+(SETUP_ROW-56)//2,k,kind)+
           p.surface(0,0,pw,56,'pill_56.png',bg,28)+p.label(0,0,pw,56,P('tag',k),'p_cap',fg,'center')+'</control>')
