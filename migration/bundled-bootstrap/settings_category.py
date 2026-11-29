@@ -1,0 +1,196 @@
+"""RunScript(service.kodi.ios.bootstrap,settings_category,<section>,<category>): one Kodi settings category (Display, Subtitles, Videos, Network ...) as a portrait page (owner-approved
+docs/design/settings-redesign-mockups.html boards D, E and K). Replaces Kodi's own category window (flat rows, a tab strip, left and right arrows): groups with a title, one line per row with
+the value in grey on the right, a switch that toggles in place, a picker sheet for a choice, a number that steps, the keyboard for text. What the page holds comes from Kodi itself
+(settings_catalog.py); anything this page cannot edit (folders, add-ons, actions, multi-choice) opens Kodi's own dialog. Drawn in portrait/IOSSkinList.xml (skin_list_page)."""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
+import settings_catalog as cat
+import section_rows as sr
+
+BACK = (9, 10, 92, 110)
+LIST = 9310
+BACK_BUTTON = 9001
+XML = 'special://xbmc/system/settings/settings.xml'
+LEVEL_FILE = 'addon_data/service.kodi.ios.bootstrap/settings-level.json'
+DIM = '[COLOR A6EBEBF5]%s[/COLOR]'
+
+
+def rpc(xbmc, method, params=None):
+    answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params or {}})))
+    return answer.get('result')
+
+
+def level_of(profile):
+    try:
+        with open(os.path.join(profile, LEVEL_FILE), encoding='utf-8') as f:
+            value = json.load(f).get('level')
+        return value if value in cat.LEVEL_NAMES else 'standard'
+    except (OSError, ValueError):
+        return 'standard'
+
+
+def save_level(profile, level):
+    path = os.path.join(profile, LEVEL_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'level': level}, f)
+
+
+def run(section, category):
+    import xbmc
+    import xbmcgui
+    import xbmcvfs
+    import choice_sheet
+    profile = xbmcvfs.translatePath('special://profile/')
+    handle = xbmcvfs.File(XML)
+    try:
+        xml_text = handle.read()
+    finally:
+        handle.close()
+    if isinstance(xml_text, bytes):
+        xml_text = xml_text.decode('utf-8', 'replace')
+    groups = cat.parse_groups(xml_text, section, category)
+    def native(window, name):
+        """Kodi's own page for the category (its heading and the way back to the section as the section page set them before)."""
+        home = xbmcgui.Window(10000)
+        home.setProperty('KodiIOS.CategoryPage', name)
+        home.setProperty('KodiIOS.CategorySection', section)
+        xbmc.executebuiltin('ActivateWindow(%s,%s)' % (window, category))
+    if section not in sr.SECTIONS or not groups:
+        native(sr.SECTIONS.get(section, ('', 'settings', ''))[1], category.title())
+        return
+    window_name = sr.SECTIONS[section][1]
+    title_id = cat.category_title(xml_text, section, category)
+    title = xbmc.getLocalizedString(title_id) if title_id else category.title()
+    localize = lambda label_id: xbmc.getLocalizedString(label_id)
+    labels = cat.setting_labels(xml_text, section, category)
+    dialog = xbmcgui.Dialog()
+
+    def fetch(level):
+        found = (rpc(xbmc, 'Settings.GetSettings', {'level': level, 'filter': {'section': section, 'category': category}}) or {}).get('settings') or []
+        settings = {s['id']: s for s in found}
+        wanted = [i for _, ids in groups for i in ids if i not in settings]
+        if wanted and level in ('advanced', 'expert'):   # settings Kodi's JSON-RPC leaves out (the subtitle colour pickers) are read by name
+            get = lambda sid: (rpc(xbmc, 'Settings.GetSettingValue', {'setting': sid}) or {}).get('value')
+            extra = cat.synthesize(wanted, labels, get, localize)
+            cat.apply_dependencies(extra, settings)
+            settings.update(extra)
+        return settings
+
+    class Page(xbmcgui.WindowXMLDialog):
+        def onInit(self):
+            self.setProperty('title', title)
+            self.setProperty('parent', sr.SECTIONS[section][0])
+            self.level = level_of(profile)
+            self.fill(first=True)
+
+        def fill(self, keep=None, first=False):
+            settings = fetch(self.level)
+            self.everything = fetch('expert') if self.level != 'expert' else settings
+            self.rows = cat.rows(groups, settings, localize, self.level)
+            hidden = len(self.everything) - len(settings)
+            if hidden > 0 and self.level != 'expert':
+                self.rows.append({'type': 'title', 'label': ''})
+                self.rows.append({'type': 'row', 'id': '__level', 'label': '%d more settings in Expert' % hidden, 'kind': 'level', 'value': 'Show', 'on': False, 'enabled': True, 'help': '', 'setting': {}})
+            items = []
+            for i, r in enumerate(self.rows):
+                item = xbmcgui.ListItem(r['label'])
+                if r['type'] == 'title':
+                    if not r['label'] and not any(x['type'] == 'row' for x in self.rows[i + 1:i + 2]):
+                        pass
+                    item.setProperty('kind', 'header')
+                    item.setProperty('label', r['label'].upper())
+                else:
+                    off = not r['enabled']
+                    kind = 'switch' if r['kind'] == 'switch' else 'button'
+                    before = i > 0 and self.rows[i - 1]['type'] == 'row'
+                    after = i + 1 < len(self.rows) and self.rows[i + 1]['type'] == 'row'
+                    item.setProperty('pos', 'mid' if before and after else 'last' if before else 'first' if after else 'only')
+                    item.setProperty('kind', kind)
+                    item.setProperty('label', DIM % r['label'] if off else r['label'])
+                    item.setProperty('value', (DIM % r['value'] if off else r['value']) if kind == 'button' else '')
+                    item.setProperty('on', 'true' if r['on'] else '')
+                items.append(item)
+            lst = self.getControl(LIST)
+            lst.reset()
+            lst.addItems(items)
+            index = keep if keep is not None and keep < len(items) else next((i for i, r in enumerate(self.rows) if r['type'] != 'title'), 0)
+            lst.selectItem(index)
+
+        def onAction(self, action):
+            if action.getId() in BACK:
+                self.leave()
+
+        def leave(self):
+            self.close()
+            section_page = 'RunScript(service.kodi.ios.bootstrap,section_page,%s)' % section
+            xbmc.executebuiltin(section_page)
+
+        def onClick(self, control):
+            if control == BACK_BUTTON:
+                self.leave()
+            elif control == LIST:
+                n = self.getControl(LIST).getSelectedPosition()
+                if 0 <= n < len(self.rows) and self.rows[n]['type'] == 'row':
+                    self.tap(n)
+
+        def write(self, setting_id, value):
+            rpc(xbmc, 'Settings.SetSettingValue', {'setting': setting_id, 'value': value})
+
+        def tap(self, n):
+            r = self.rows[n]
+            s = r['setting']
+            kind = r['kind']
+            if kind == 'level':
+                if dialog.yesno('Settings level', 'Show every Kodi setting? Some of them can break playback.', nolabel='Cancel', yeslabel='Show Expert'):
+                    self.level = 'expert'
+                    save_level(profile, 'expert')
+                    self.fill()
+                return
+            if not r['enabled']:
+                dialog.notification(title, 'This setting is off until the one above it is on', xbmcgui.NOTIFICATION_INFO, 2500, False)
+                return
+            if kind == 'switch':
+                self.write(r['id'], not r['on'])
+            elif kind == 'choice':
+                options = cat.option_rows(s)
+                spec = {'heading': r['label'], 'sub': r['help'][:140], 'rows': [{'label': label, 'detail': 'Current' if value == s.get('value') else ''} for label, value in options]}
+                pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
+                if not (0 <= pick < len(options)):
+                    return
+                self.write(r['id'], options[pick][1])
+            elif kind == 'number':
+                span = cat.number_range(s)
+                typed = dialog.numeric(0, r['label'], str(s.get('value')))
+                if typed in ('', None):
+                    return
+                try:
+                    value = float(typed) if isinstance(s.get('value'), float) else int(float(typed))
+                except ValueError:
+                    return
+                if span:
+                    value = max(span[0], min(span[1], value))
+                self.write(r['id'], value)
+            elif kind == 'text':
+                typed = dialog.input(r['label'], str(s.get('value') or ''), type=xbmcgui.INPUT_ALPHANUM, option=xbmcgui.ALPHANUM_HIDE_INPUT if (s.get('control') or {}).get('hidden') else 0)
+                if typed is None or (typed == '' and not dialog.yesno(r['label'], 'Clear this setting?')):
+                    return
+                self.write(r['id'], typed)
+            else:   # folders, add-ons, actions and multi-choice: Kodi's own page for this category has the dialog for it
+                self.close()
+                native(window_name, title)
+                return
+            xbmc.sleep(150)
+            self.fill(keep=n)
+
+    page = Page('IOSSettingsCategory.xml', HERE, 'Default', '1080i')
+    page.doModal()
+    del page
+
+
+if __name__ == '__main__':
+    run(*(sys.argv[1:3] if len(sys.argv) >= 3 else ('', '')))

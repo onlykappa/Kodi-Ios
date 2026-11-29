@@ -1,0 +1,123 @@
+"""Kodi's settings categories as portrait pages (owner-approved docs/design/settings-redesign-mockups.html boards D, E, K): the catalog that turns Kodi's settings.xml and JSON-RPC into rows. No Kodi."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = ROOT / 'migration/bundled-bootstrap'
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(BOOT / 'resources/lib'))
+sys.path.insert(0, str(BOOT))
+import settings_catalog as cat  # noqa: E402
+import settings_page  # noqa: E402,F401  (imports cleanly)
+import portrait  # noqa: E402
+
+XML = """<settings version="1"><section id="player" label="14200">
+<category id="subtitles" label="287"><group id="1" label="39186"><setting id="subtitles.fontname" label="14089"/><setting id="subtitles.fontsize" label="14093"/>
+<setting id="subtitles.colorpick" label="737"/><setting id="subtitles.bgopacity" label="746"/></group><group id="2"><setting id="subtitles.parsecaptions" label="39188"/></group>
+<group id="3" label="14235"><setting id="subtitles.missing"/></group></category>
+<category id="empty" label="0"></category></section>
+<section id="system" label="13000"><category id="display" label="14220"><group id="1" label="16000"><setting id="videoscreen.monitor" label="1"/></group></category></section></settings>"""
+
+
+def s(**kw):
+    base = {'id': 'x', 'label': 'X', 'type': 'boolean', 'value': False, 'enabled': True, 'control': {'type': 'toggle'}, 'help': ''}
+    base.update(kw)
+    return base
+
+
+class Parse(unittest.TestCase):
+    def test_groups_keep_kodis_order_and_titles(self):
+        groups = cat.parse_groups(XML, 'player', 'subtitles')
+        self.assertEqual([g[0] for g in groups], [39186, None, 14235])
+        self.assertEqual(groups[0][1], ['subtitles.fontname', 'subtitles.fontsize', 'subtitles.colorpick', 'subtitles.bgopacity'])
+        self.assertEqual(cat.parse_groups(XML, 'player', 'nothing'), [])
+        self.assertEqual(cat.category_title(XML, 'player', 'subtitles'), 287)
+        self.assertEqual(cat.setting_labels(XML, 'player', 'subtitles')['subtitles.colorpick'], 737)
+
+
+class Kinds(unittest.TestCase):
+    def test_what_a_tap_does(self):
+        self.assertEqual(cat.kind_of(s()), 'switch')
+        self.assertEqual(cat.kind_of(s(type='integer', control={'type': 'list'}, options=[{'label': 'a', 'value': 1}])), 'choice')
+        self.assertEqual(cat.kind_of(s(type='integer', minimum=12, maximum=74, step=2, control={'type': 'spinner'})), 'number')
+        self.assertEqual(cat.kind_of(s(type='string', control={'type': 'edit'})), 'text')
+        for native in ('action', 'path', 'addon', 'list'):
+            self.assertEqual(cat.kind_of(s(type=native)), 'native')
+        self.assertEqual(cat.kind_of(s(type='string', options=[{'label': 'a', 'value': 'a'}], control={'type': 'list', 'multiselect': True})), 'native')
+
+    def test_values_are_one_grey_line(self):
+        choice = s(type='integer', value=2, options=[{'label': 'Bottom of screen', 'value': 2}], control={'type': 'list'})
+        self.assertEqual(cat.value_text(choice), 'Bottom of screen')
+        self.assertEqual(cat.value_text(s(type='string', value='Default DejaVu Sans', options=[{'label': 'Default DejaVu Sans', 'value': 'Default DejaVu Sans'}])), 'DejaVu Sans')
+        self.assertEqual(cat.value_text(s(type='integer', value=75, minimum=0, maximum=0, control={'type': 'slider', 'format': 'percentage'})), '75 %')
+        self.assertEqual(cat.value_text(s(type='number', value=4.95, minimum=0.0, maximum=50.0, control={'type': 'slider'})), '4.95')
+        self.assertEqual(cat.value_text(s()), '')
+        self.assertEqual(cat.value_text(s(type='string', value='secret', control={'type': 'edit', 'hidden': True})), '•' * 6)
+
+    def test_long_labels_are_shortened_where_known(self):
+        self.assertEqual(cat.short_label('Allow hardware acceleration - VTBox'), 'Hardware acceleration (VTBox)')
+        self.assertEqual(cat.short_label('Brightness'), 'Brightness')
+
+
+class Numbers(unittest.TestCase):
+    def test_ranges_and_steps(self):
+        size = s(type='integer', value=42, minimum=12, maximum=74, step=2, control={'type': 'spinner'})
+        self.assertEqual(cat.number_range(size), (12, 74, 2))
+        self.assertEqual(cat.step_value(size, 1), 44)
+        size['value'] = 74
+        self.assertIsNone(cat.step_value(size, 1))
+        percent = s(type='integer', value=100, minimum=0, maximum=0, control={'type': 'slider', 'format': 'percentage'})
+        self.assertEqual(cat.number_range(percent), (0, 100, 5))   # Kodi reports a percent slider as 0 to 0
+        self.assertEqual(cat.step_value(percent, -1), 95)
+
+
+class Rows(unittest.TestCase):
+    def test_rows_follow_the_groups_and_skip_what_this_kodi_lacks(self):
+        settings = {'subtitles.fontname': s(id='subtitles.fontname', label='Font', type='string', value='DEFAULT', options=[{'label': 'Default DejaVu Sans', 'value': 'DEFAULT'}], control={'type': 'list'}),
+                    'subtitles.parsecaptions': s(id='subtitles.parsecaptions', label='Enable parsing for closed captions', value=True)}
+        out = cat.rows(cat.parse_groups(XML, 'player', 'subtitles'), settings, lambda i: {39186: 'Styles', 14235: 'Download'}.get(i, ''))
+        self.assertEqual([(r['type'], r.get('label')) for r in out], [('title', 'Styles'), ('row', 'Font'), ('title', ''), ('row', 'Enable parsing for closed captions')])   # the empty third group is not shown
+        self.assertEqual((out[1]['kind'], out[1]['value']), ('choice', 'DejaVu Sans'))
+        self.assertEqual((out[3]['kind'], out[3]['on']), ('switch', True))
+
+    def test_options_for_the_picker(self):
+        self.assertEqual(cat.option_rows(s(options=[{'label': 'A', 'value': 1}, {'label': 'B', 'value': 2}])), [('A', 1), ('B', 2)])
+
+
+class Synthesized(unittest.TestCase):
+    def test_colour_pickers_and_opacity_kodi_does_not_list_are_read_by_name(self):
+        values = {'subtitles.colorpick': 'FFFFD60A', 'subtitles.bgopacity': 70, 'subtitles.bordercolorpick': 'FF123456'}
+        got = cat.synthesize(list(values) + ['subtitles.other'], {'subtitles.colorpick': 737}, values.get, lambda i: 'Colour')
+        self.assertEqual(sorted(got), ['subtitles.bgopacity', 'subtitles.bordercolorpick', 'subtitles.colorpick'])
+        self.assertEqual((cat.kind_of(got['subtitles.colorpick']), cat.value_text(got['subtitles.colorpick'])), ('choice', 'Yellow'))
+        self.assertEqual(cat.value_text(got['subtitles.bordercolorpick']), '#FF123456')
+        self.assertEqual((cat.kind_of(got['subtitles.bgopacity']), cat.value_text(got['subtitles.bgopacity'])), ('number', '70 %'))
+
+    def test_dependencies_apply_as_in_kodis_own_page(self):
+        settings = {'subtitles.bordersize': {'value': 0}, 'subtitles.backgroundtype': {'value': 0}}
+        synth = cat.synthesize(['subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity'], {}, lambda sid: 'FF000000' if 'color' in sid else 80, lambda i: 'x')
+        cat.apply_dependencies(synth, settings)
+        self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [False, False, False])
+        settings['subtitles.backgroundtype']['value'] = 2
+        settings['subtitles.bordersize']['value'] = 25
+        cat.apply_dependencies(synth, settings)
+        self.assertEqual([synth[k]['enabled'] for k in ('subtitles.bordercolorpick', 'subtitles.bgcolorpick', 'subtitles.bgopacity')], [True, True, True])
+
+
+class Wiring(unittest.TestCase):
+    def test_section_rows_open_our_page_and_it_is_registered(self):
+        self.assertIn('settings_category', (BOOT / 'section_page.py').read_text())
+        self.assertIn("'settings_category'", (BOOT / 'default.py').read_text())
+        text = (BOOT / 'settings_category.py').read_text()
+        self.assertIn('IOSSettingsCategory.xml', text)
+        self.assertIn('ActivateWindow', text)   # a setting this page cannot edit opens Kodi's own page
+
+    def test_the_list_page_uses_the_smaller_one_line_text(self):
+        xml = portrait.settings_page.skin_list_page(portrait) if hasattr(portrait, 'settings_page') else ''
+        self.assertNotIn('p_body', xml)
+        self.assertNotIn('…', xml)
+
+
+if __name__ == '__main__':
+    unittest.main()

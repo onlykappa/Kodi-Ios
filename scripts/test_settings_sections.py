@@ -52,6 +52,6 @@ class Xml(unittest.TestCase):
  def test_script_is_registered_and_sets_the_properties(self):
   self.assertIn("'section_page'",(BOOT/'default.py').read_text())
   page=(BOOT/'section_page.py').read_text()
-  self.assertIn("KodiIOS.CategoryPage",page);self.assertIn("KodiIOS.CategorySection",page);self.assertIn("ActivateWindow(%s,%s)",page)
+  self.assertIn("settings_category",page)   # a category opens our page (settings_category.py), which falls back to Kodi's own window
 
 if __name__=='__main__':unittest.main()

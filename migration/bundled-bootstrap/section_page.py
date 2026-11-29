@@ -48,10 +48,8 @@ def run(section):
                     xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,subtitle_test)')
                     return
                 # Opened from a row: the page shows just that category (its chip row is hidden), titled with its name.
-                home = xbmcgui.Window(10000)
-                home.setProperty('KodiIOS.CategoryPage', chosen['name'])
-                home.setProperty('KodiIOS.CategorySection', section)
-                xbmc.executebuiltin('ActivateWindow(%s,%s)' % (window, chosen['id']))
+                # Our own page for the category (settings_category.py: groups, one line a row, pickers); Kodi's own window only if that page cannot be made.
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,settings_category,%s,%s)' % (section, chosen['id']))
 
     page = Page('IOSSection.xml', HERE, 'Default', '1080i')
     page.doModal()

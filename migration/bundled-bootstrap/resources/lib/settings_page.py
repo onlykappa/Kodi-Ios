@@ -547,13 +547,13 @@ def skin_list_page(p):
           # Settings › AI Upscale: a grey note under a group (wrapped), and a grey second line under a row; a row with no
           # value on the right gets the width a value would take (rig: "Upscale new downl..." was cut).
           p.textbox(PAD,14,w-2*PAD,ROW-14,L('label'),'p_cap',p.GREY).replace('<control type="textbox">','<control type="textbox"><visible>!String.IsEmpty(ListItem.Property(note))</visible>',1)+
-          p.label(PAD,0,w-2*PAD-420,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-420,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2+4,w-2*PAD-420,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-400,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-400,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2+4,w-2*PAD-400,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
           p.label(PAD,ROW//2+4,w-2*PAD-200,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(w-PAD-400,0,330,ROW,L('value'),'p_body',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
+          p.label(w-PAD-400,0,360,ROW,L('value'),'p_foot',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
           p.icon(w-PAD-34,(ROW-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%kind('button'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_on.png',p.WHITE,'<visible>%s + !String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_off.png',p.WHITE,'<visible>%s + String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch')))
