@@ -97,7 +97,7 @@ def settle(seconds=3):
     time.sleep(seconds)
 
 
-def scenario(name, steps, video):
+def scenario(name, steps, video, top=620, preview=False):
     """Open the test, make `steps` (a list of (button id)), shoot, Apply, play the file, shoot, compare. Returns a report dict."""
     original = values()
     stop_player()
@@ -106,8 +106,12 @@ def scenario(name, steps, video):
     for ident in steps:
         click(ident)
     settle(2)
+    if preview:                      # the sheet slides away so the whole screen (a Top position) is visible
+        click(page.PREVIEW, 2)
     test_shot = shot('cmp_%s_test' % name)
     test_values = values()
+    if preview:
+        click(page.PREVIEW, 2)
     click(page.APPLY, 3)
     settle(2)
     kept = values()
@@ -116,7 +120,7 @@ def scenario(name, steps, video):
     settle(9)
     file_shot = shot('cmp_%s_file' % name)
     stop_player()
-    a, b = region(test_shot), region(file_shot)
+    a, b = region(test_shot, top), region(file_shot, top)
     (box_a, ink_a), (box_b, ink_b) = ink(a), ink(b)
     diff = ImageChops.difference(a, b).convert('L')
     differing = sum(1 for v in diff.getdata() if v > 40)
@@ -145,6 +149,15 @@ def main():
         restore(original)
         # B: a box background, a green colour, smaller size
         reports.append(scenario('b_box_green', [page.TAB + 0, page.MINUS + 0, page.MINUS + 0, page.TAB + 1, page.PLUS + 0, page.PLUS + 0, page.PLUS + 0, page.TAB + 2, page.PLUS + 0, page.PLUS + 0], video))
+        restore(original)
+        # D: a box in a visible colour (the picture is black, so a black box would not show; black is the end of the colour list, so the arrows go back)
+        reports.append(scenario('d_box_colour', [page.TAB + 2, page.PLUS + 0, page.PLUS + 0, page.MINUS + 1, page.MINUS + 1, page.MINUS + 1], video))
+        restore(original)
+        # E: "Box (text)" (3) in a visible colour
+        reports.append(scenario('e_boxtext_colour', [page.TAB + 2, page.PLUS + 0, page.PLUS + 0, page.PLUS + 0, page.MINUS + 1, page.MINUS + 1], video))
+        restore(original)
+        # F: the Top position and a bold italic style, the whole screen compared (the sheet away)
+        reports.append(scenario('f_top_bolditalic', [page.TAB + 0, page.PLUS + 2, page.PLUS + 3, page.PLUS + 3, page.PLUS + 3], video, top=0, preview=True))
         restore(original)
         # C: Cancel puts everything back
         stop_player()

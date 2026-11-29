@@ -80,6 +80,9 @@ def run():
             for sid, m in fresh.items():
                 if sid in meta:
                     meta[sid].update(value=m['value'], enabled=m['enabled'])
+                else:       # Kodi will not read the box's colour and opacity while the background is none: they appear once a box is chosen
+                    meta[sid] = m
+            st.depend(meta)
             self.draw()
 
         def onAction(self, action):

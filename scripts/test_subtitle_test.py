@@ -144,6 +144,20 @@ class Sheet(unittest.TestCase):
         props, _, _ = test.properties(meta(), 'background')
         self.assertEqual((props['row.1.label'], props['row.1.off'], props['row.1.inc']), ('Colour', 'true', ''))
 
+    def test_the_box_colour_rows_appear_once_a_box_is_chosen(self):
+        # rig 2026-11-29: Kodi will not read the box's colour and opacity while the background is none, so they were never offered; the sheet's refresh adds them
+        source = (BOOT / 'subtitle_test.py').read_text()
+        self.assertIn('meta[sid] = m', source)
+        m = meta()
+        for sid in ('subtitles.bgcolorpick', 'subtitles.bgopacity'):
+            m.pop(sid, None)
+        self.assertEqual([r['label'] for r in st.rows('background', m)], ['Background'])
+        m['subtitles.backgroundtype']['value'] = 2
+        m['subtitles.bgcolorpick'] = {'type': 'string', 'value': 'FF000000', 'min': None, 'max': None, 'step': None, 'options': [], 'enabled': True}
+        m['subtitles.bgopacity'] = {'type': 'integer', 'value': 80, 'min': None, 'max': None, 'step': None, 'options': [], 'enabled': True}
+        st.depend(m)
+        self.assertEqual([r['label'] for r in st.rows('background', m)], ['Background', 'Colour', 'Opacity'])
+
     def test_an_unknown_tab_falls_back_to_the_first(self):
         self.assertEqual(test.properties(meta(), 'nothing')[1], 'text')
 
