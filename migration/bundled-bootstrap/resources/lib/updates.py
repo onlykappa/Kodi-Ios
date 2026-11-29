@@ -20,6 +20,12 @@ def newest(releases,current):
    best={'number':number,'name':release.get('name') or release['tag_name'],'asset':assets[0],'notes':release.get('body') or ''}
  return best
 
+def release_notes(body,most=4):
+ """The bullet lines of a release's text ("- Sports opens on the first tap"), for the update notice's "What is new"."""
+ import re
+ lines=[re.sub(r'^[-*\u2022]\s+','',l.strip()) for l in str(body or '').splitlines() if re.match(r'^\s*[-*\u2022]\s+\S',l)]
+ return [re.sub(r'[`*_]','',l)[:140] for l in lines][:most]
+
 def headers(token,binary=False):
  values={'User-Agent':'Kodi-iOS-updater','Accept':'application/octet-stream' if binary else 'application/vnd.github+json'}
  if token:values['Authorization']='Bearer '+token
@@ -77,7 +83,7 @@ def run(check_only=False):
   return None
  if check_only:
   import notices
-  notices.note('update',update['name']+' is available','Tap to update','RunScript(service.kodi.ios.bootstrap,check_updates)')
+  notices.note('update',update['name']+' is available','Tap to update','RunScript(service.kodi.ios.bootstrap,check_updates)',extra={'installed':current or 0,'notes':release_notes(update.get('notes'))})
   return update   # the bell shows it (no pop-up: owner choice)
  asset=update['asset'];size=int(asset.get('size') or 0)
  if not xbmcgui.Dialog().yesno('Update available','%s\n%.0f MB. Download it to the Files app now?'%(update['name'],size/1e6)):return None

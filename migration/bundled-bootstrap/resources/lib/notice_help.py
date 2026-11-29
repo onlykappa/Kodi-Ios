@@ -18,6 +18,7 @@ FIX_ACTIONS = {
     'share_log': 'RunScript(service.kodi.ios.bootstrap,export_logs)',
     'setup': 'RunScript(service.kodi.ios.bootstrap,recover)',
     'upscale': 'RunScript(service.kodi.ios.bootstrap,upscale_settings)',
+    'addon_updates': 'RunScript(service.kodi.ios.bootstrap,addon_updates)',
     'retry_copies': '',      # notifications.py: debrid_drive.retry_failed
 }
 
@@ -54,6 +55,7 @@ def _copy_problem(item, video):
         return {'title': "Couldn't copy %s" % video if video else "Couldn't download to Google Drive",
                 'line': 'This copy needs your attention', 'warn': True,
                 'happened': 'The copy stopped: %s.' % _plain(text),
+                'banner': ('red', 'Needs you', 'This copy stopped and will not carry on by itself.'),
                 'safe': 'No unverified copy replaced the original.',
                 'fixes': [('Open Download problems', 'See the reason and choose what to do', 'problems')]}
     blocked = re.search(r'(?i)blocked|sign-?in|unauthor|401|403', text)
@@ -66,6 +68,7 @@ def _copy_problem(item, video):
                         'them in.') if blocked else ('AllDebrid or the connection was busy. Copies wait and carry on by '
                                                      'themselves.') if busy else 'The copy to Google Drive stopped: %s.' % _plain(text),
            'warn': bool(blocked or busy),
+           'banner': ('orange', 'Waiting, not stopped', 'It tries again by itself; nothing needs doing unless it keeps waiting.') if (blocked or busy) else ('red', 'Needs you', 'The copy stopped.'),
            'fixes': [('Open Download problems', 'Everything that stopped, in one place', 'problems'),
                      ('Retry now', 'Try the copy again straight away', 'retry_copies')]}
     if blocked:
@@ -87,6 +90,7 @@ def _fetching(item, video):
 
 def _saved(item, video):
     return {'title': str(item.get('title') or 'Saved to Google Drive'), 'line': str(item.get('text') or ''), 'good': True,
+            'banner': ('green', 'Done', 'It is on Google Drive and ready to watch.'),
             'happened': str(item.get('text') or ''),
             'fixes': [('Open Library', 'See it in your Library', 'library_files')]}
 
@@ -109,6 +113,7 @@ def _drive_signin(item, video):
     return {'title': 'Sign in to Google Drive again', 'line': 'Copies and preparation wait for it',
             'happened': 'Google Drive refused the saved sign-in. Copies, uploads and preparation wait until you sign in again.',
             'safe': 'Nothing was lost: everything carries on from where it stopped.',
+            'banner': ('red', 'Needs you', 'Copies and preparation are paused until you sign in.'),
             'fixes': [('Open Accounts', 'Sign in to Google Drive', 'accounts')]}
 
 
@@ -121,6 +126,7 @@ def _kept_as_is(item, video):
 
 def _upscale_ready(item, video):
     return {'title': 'AI Upscale copy ready', 'line': str(item.get('text') or ''), 'good': True,
+            'banner': ('green', 'Done', 'The upscaled copy is ready.'),
             'happened': '%s now plays on the TV from its upscaled copy.' % (str(item.get('text') or 'This video')),
             'fixes': [('Open AI Upscale', 'See what is made and what waits', 'upscale')]}
 
@@ -133,7 +139,53 @@ def _quality_choice(item, video):
             'fixes': [('Choose', 'Use the best, pick another version, or keep looking', 'notice')]}
 
 
+def _uploaded(item, video):
+    return {'title': 'Uploaded to Google Drive', 'line': str(item.get('text') or ''), 'good': True,
+            'banner': ('green', 'Done', 'It is in Kodi Downloads and ready to watch.'),
+            'happened': str(item.get('text') or 'New videos were copied to Google Drive.'),
+            'fixes': [('Open Library status', 'See what arrived and what waits', 'library_status')]}
+
+
+def _elementum_toast(item, video):
+    return {'title': 'Elementum', 'line': 'Nothing found for that search',
+            'happened': 'Elementum looked for a match in its sources and found nothing for the last search.',
+            'list': ('WHAT YOU CAN TRY', [('Search again in a minute', 'New releases often appear later', ''), ('Pick another version', 'Choose a version lists what else exists', '')]),
+            'fixes': [('Open Download problems', 'Everything that stopped, in one place', 'problems')]}
+
+
+def _duplicates(item, video):
+    n = re.search(r'(?i)removed (\d+) duplicate sources?', '%s %s' % (item.get('title', ''), item.get('text', '')))
+    count = int(n.group(1)) if n else 0
+    return {'title': str(item.get('title') or ''), 'line': 'Removed %d duplicate source%s from the list' % (count, '' if count == 1 else 's'), 'good': True,
+            'happened': 'While looking for sources, %d repeated link%s %s removed from the list. Nothing is wrong and nothing was lost.' % (count, '' if count == 1 else 's', 'was' if count == 1 else 'were')}
+
+
+def _app_update(item, video):
+    build = re.search(r'(?i)build\s*(\d+)', str(item.get('title') or ''))
+    label = 'Update available: build %s' % build.group(1) if build else 'Update available'
+    mine = int(item.get('installed') or 0)
+    out = {'title': label, 'line': 'Tap to see what is new and install it',
+           'happened': ('Build %s is ready to download.' % build.group(1) if build else 'A newer build is ready to download.') + (' You have build %d.' % mine if mine else ''),
+           'fixes': [('Update now', 'Download it to the Files app', 'notice')]}
+    notes = [str(n) for n in (item.get('notes') or []) if str(n).strip()][:4]
+    if notes:
+        out['list'] = ('WHAT IS NEW', [(n, '', '') for n in notes])
+    return out
+
+
+def _addon_updates(item, video):
+    count = int(item.get('folded') or 1)
+    return {'title': '%d add-on updates' % count if count > 1 else 'Add-on update', 'line': 'Newer versions are available',
+            'happened': 'Newer versions of %s are available. Updating keeps them working with the sources they read.' % ('%d add-ons' % count if count > 1 else 'an add-on'),
+            'fixes': [('Open Add-on updates', 'See them and install them', 'addon_updates')]}
+
+
 RULES = (
+    (r'(?i)^elementum:\s*not found', _elementum_toast),
+    (r'(?i)removed \d+ duplicate sources?', _duplicates),
+    (r'(?i)^add-?ons?:\s*add-?on updates?', _addon_updates),
+    (r'(?i)^.*is available: tap to update|\(build \d+\) is available', _app_update),
+    (r'(?i)^uploaded to google drive', _uploaded),
     (r'(?i)^no real .* for season', _quality_choice),
     (r'tracks MP4 cannot preserve|MP4 can.t keep', _kept_tracks),
     (r'(?i)^kept as it is', _kept_as_is),
@@ -158,6 +210,32 @@ def _plain(text):
     return text.strip().rstrip('.') or 'no reason was given'
 
 
+_MARKUP = re.compile(r'\[/?(?:COLOR[^\]]*|B|I|LIGHT|UPPERCASE|LOWERCASE|CAPITALIZE|CR)\]', re.I)
+_SMALL = {'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'vs', 'with'}
+
+
+def clean_title(text):
+    """A notice's title for the list and the sheet: Kodi colour and style tags removed, and a title other add-ons wrote in capitals
+    (owner screenshot: THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH, in yellow) set in title case. Mixed case is left as it is."""
+    text = re.sub(r'\s+', ' ', _MARKUP.sub('', str(text or ''))).strip()
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) > 3 and not any(c.islower() for c in letters):
+        words = text.lower().split(' ')
+        text = ' '.join(w if (n and w in _SMALL) else re.sub(r"(^|[-/(:])([a-z])", lambda m: m.group(1) + m.group(2).upper(), w) for n, w in enumerate(words))
+    return text
+
+
+def poster_name(item):
+    """The film or show a notice is about, for its poster ('' when it names none): a title written as "Name (2026)", or the video its
+    text starts with ("Man Of Steel: AllDebrid blocked ...")."""
+    item = item or {}
+    title = clean_title(item.get('title'))
+    if re.search(r'\(\d{4}\)$', title):
+        return title
+    video = _video(item.get('text'))
+    return video if video and item.get('kind') in ('problem', 'drive', 'download') else ''
+
+
 def explain(item):
     item = item or {}
     joined = '%s: %s' % (item.get('title', ''), item.get('text', ''))
@@ -174,9 +252,17 @@ def explain(item):
     out.setdefault('safe', '')
     out.setdefault('good', False)
     out.setdefault('warn', False)
+    out.setdefault('fixes', [])
+    out.setdefault('banner', None)
+    out.setdefault('list', None)
+    if poster_name(item) and not out.get('line'):
+        out['line'] = 'Nothing to do'
+    if poster_name(item) and not out.get('happened'):
+        out['happened'] = 'The app showed this while it worked on this title. There is nothing to do.'
     if item.get('action') and not any(a == 'notice' for _, _, a in out['fixes']):
         out['fixes'].insert(0, ('Open', 'Where this happened', 'notice'))
     out['fixes'] = out['fixes'][:3]
+    out['title'] = clean_title(out.get('title'))
     import notice_models
     out['timeline'] = notice_models.timeline(item)
     return out
