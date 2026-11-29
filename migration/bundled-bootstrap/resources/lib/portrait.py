@@ -1148,17 +1148,35 @@ def show_header(ids_down):
    ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
    ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
               '<visible>%s</visible><onup>9002</onup><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
+ header+=next_line()
  header+='<control type="group"><width>%d</width><height>160</height><control type="textbox"><left>%d</left><top>0</top><width>%d</width><height>132</height><font>p_foot</font><textcolor>%s</textcolor><label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control></control>'%(WIDTH,SIDE,WIDTH-2*SIDE,GREY)
  return header
 
 BELL_SIZE=112
+def bell_shown():
+ """True while the open show is the one the bell service found something for (an upcoming episode, or a season announced with no date)."""
+ prop='Window(Home).Property(KodiIOS.Bell.%s)'
+ return 'Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop%'Tmdb',prop%'Tmdb')   # ISSUE-333
+def next_line():
+ """The line under Download (owner-approved mockup docs/design/anticipated-bell-mockups.html, 2026-11-29; built 2026-11-29): "Next: Season 3 · Episode 1 · Fri 21 Nov" in blue, or in gold
+ "Season 3 announced · Date to be announced" while nothing is dated. A tap opens the bell's sheet. Hidden when there is nothing to come (the bell is hidden then too)."""
+ text='$INFO[Window(Home).Property(KodiIOS.Bell.Next)]'
+ waiting='!String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))';dated='String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Wait))'
+ w=WIDTH-2*SIDE;h=104
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)],title=$ESCINFO[ListItem.TVShowTitle])')
+ body=(surface(SIDE,8,w,h,'round_s.png','290A84FF',26,'<visible>%s</visible>'%dated)+surface(SIDE,8,w,h,'round_s.png','1FFFC93C',26,'<visible>%s</visible>'%waiting)+
+  label(SIDE+30,8,w-130,h,text,'p_foot_b',ACCENT,'left','<scroll>false</scroll><visible>%s</visible>'%dated)+
+  label(SIDE+30,8,w-130,h,text,'p_foot_b',BELL_GOLD,'left','<scroll>false</scroll><visible>%s</visible>'%waiting)+
+  icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',ACCENT,'<visible>%s</visible>'%dated)+icon(WIDTH-SIDE-70,8+(h-40)//2,40,'chevron-right.png',BELL_GOLD,'<visible>%s</visible>'%waiting)+
+  '<control type="button" id="9006"><left>%d</left><top>0</top><width>%d</width><height>120</height><label></label><texturefocus /><texturenofocus /><onclick>%s</onclick></control>'%(SIDE,w,e(click)))
+ return '<control type="group"><width>%d</width><height>128</height><visible>%s + !String.IsEmpty(Window(Home).Property(KodiIOS.Bell.Next))</visible>%s</control>'%(WIDTH,bell_shown(),body)
 BELL_GOLD='FFFFC93C';BELL_RED='FFFF453A'
 def bell_button():
  """The anticipated-episodes bell, top right of a show page, opposite Back. Visible only while the open show is the one the
  service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a gold outline; on: a filled gold bell.
  The 150-unit touch area is the nav buttons'."""
  prop=lambda k:'Window(Home).Property(KodiIOS.Bell.%s)'%k
- shown=('Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,Container(50).ListItem.Property(tvshow.tmdb_id))'%(prop('Tmdb'),prop('Tmdb')))   # ISSUE-333
+ shown=bell_shown()
  on='!String.IsEmpty(%s)'%prop('On')
  c=54;off=c-BELL_SIZE//2
  layer=lambda name,color,vis:image(off,off,BELL_SIZE,BELL_SIZE,MEDIA+name,color,'<visible>%s</visible>'%vis,'>keep')

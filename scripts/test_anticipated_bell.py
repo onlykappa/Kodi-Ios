@@ -333,7 +333,7 @@ class WaitingSeason(unittest.TestCase):
             finally:
                 bell.Lookup = orig
         self.assertEqual(props.get(bell.PROP_TMDB), '9'); self.assertNotIn(bell.PROP_DOT, props)
-        self.assertEqual(props.get(bell.PROP_NEXT), 'Season 3 announced \u00b7 Date to be announced')
+        self.assertEqual(props.get(bell.PROP_NEXT), 'Season 3 announced \u00b7 Date to be announced'); self.assertEqual(props.get(bell.PROP_WAIT), 'true')
 
     def test_alert_text_for_a_season_that_got_a_date(self):
         title, text = bell.alert_text({'title': 'Arcane'}, {'season_number': 3, 'air_date': '2027-03-14', 'dated': True})
@@ -364,6 +364,41 @@ class WaitingSeason(unittest.TestCase):
                         clock=lambda: 5000.0, notify=lambda show, row: sent.append(row) or True)
             self.assertEqual([(r['season_number'], r.get('dated')) for r in sent], [(3, True)])
             self.assertNotIn('waiting', watch.load(profile)['shows']['9'])
+
+
+class NextLine(unittest.TestCase):
+    """The line under Download (the approved bell mockup, built 2026-11-29)."""
+    def test_the_line_is_in_the_show_header_between_download_and_the_plot(self):
+        import portrait as p, xml.etree.ElementTree as ET
+        header = p.show_header('50'); ET.fromstring('<w>%s</w>' % header)
+        self.assertIn('KodiIOS.Bell.Next', header); self.assertIn('id="9006"', header)
+        self.assertLess(header.index('id="9003"'), header.index('id="9006"')); self.assertLess(header.index('id="9006"'), header.index('Portrait_Show_Plot'))
+
+    def test_it_follows_the_bell_and_opens_its_sheet(self):
+        import portrait as p
+        line = p.next_line()
+        self.assertIn(p.bell_shown(), line); self.assertIn('anticipated_bell', line); self.assertIn('KodiIOS.Bell.Wait', line); self.assertIn(p.BELL_GOLD, line)
+        self.assertGreaterEqual(int(line.split('id="9006"')[1].split('<height>')[1].split('<')[0]), 118)
+
+    def test_the_wait_flag_is_set_and_cleared(self):
+        lookup = bell.Lookup('k', fetch=lambda t: {'status': 'Returning Series', 'next_episode_to_air': {'season_number': 3, 'episode_number': 1, 'air_date': '2999-01-01'}, 'seasons': []}, fetch_season=lambda t, n: {})
+        props = {}
+        class Win:
+            setProperty = lambda s, k, v: props.__setitem__(k, v)
+            clearProperty = lambda s, k: props.pop(k, None)
+        class Mon:
+            n = 0
+            def waitForAbort(self, t):
+                Mon.n += 1; return Mon.n > 2
+        info = {'Container(50).ListItem.Property(tvshow.tmdb_id)': '9', 'Container.Content': 'seasons'}
+        import tempfile
+        with tempfile.TemporaryDirectory() as profile:
+            orig = bell.Lookup; bell.Lookup = lambda key: lookup
+            try:
+                bell.bell_service(Mon(), profile, Win(), lambda k: info.get(k, ''), lambda: 'key')
+            finally:
+                bell.Lookup = orig
+        self.assertTrue(props[bell.PROP_NEXT].startswith('Next: Season 3')); self.assertNotIn(bell.PROP_WAIT, props)
 
 
 if __name__ == '__main__':

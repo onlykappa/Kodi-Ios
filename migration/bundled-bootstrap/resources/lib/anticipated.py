@@ -20,6 +20,7 @@ PROP_NEXT = 'KodiIOS.Bell.Next'      # "Next: Season 5 · Episode 1 · Fri 21 No
 PROP_ON = 'KodiIOS.Bell.On'          # 'true' when either switch is on (the bell is filled)
 PROP_DOT = 'KodiIOS.Bell.Dot'        # 'true' when the show is followed (a switch is on) and an episode has still to come: the bell's red dot
 ENDED = ('Ended', 'Canceled')
+PROP_WAIT = 'KodiIOS.Bell.Wait'      # 'true' while the Next line is the gold "announced, no date" one
 MAX_AHEAD = 6                        # episodes the sheet lists
 
 
@@ -264,12 +265,14 @@ def bell_service(monitor, profile, window, getinfo, key_source, log=lambda *a, *
             on = switches(profile, tmdb)['on']
             window.setProperty(PROP_ON, 'true' if on else '')
             window.setProperty(PROP_DOT, 'true' if on else '')   # followed, and an episode still to come (info is None otherwise)
+            window.clearProperty(PROP_WAIT)
             window.setProperty(PROP_TMDB, tmdb)
         elif wait:   # announced, nothing dated: the bell is there, never the red dot (mockup state 1)
             window.setProperty(PROP_NEXT, waiting_label(wait))
             window.setProperty(PROP_ON, 'true' if switches(profile, tmdb)['on'] else '')
             window.clearProperty(PROP_DOT)
+            window.setProperty(PROP_WAIT, 'true')
             window.setProperty(PROP_TMDB, tmdb)
         else:
-            for name in (PROP_TMDB, PROP_NEXT, PROP_ON, PROP_DOT):
+            for name in (PROP_TMDB, PROP_NEXT, PROP_ON, PROP_DOT, PROP_WAIT):
                 window.clearProperty(name)
