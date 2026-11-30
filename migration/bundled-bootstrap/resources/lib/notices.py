@@ -14,7 +14,8 @@ import drivelibrary
 from pathlib import Path
 
 MAX=50
-ENGINE='http://127.0.0.1:65220'
+import elementum_engine
+ENGINE='http://127.0.0.1:%d'%elementum_engine.PORT
 KINDS=('download','drive','problem','update','info','general')
 FILTERS={'all':KINDS,'general':('general','info','update'),'downloads':('download','drive'),'problems':('problem',)}
 

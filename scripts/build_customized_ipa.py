@@ -461,6 +461,12 @@ def _kodi_cloud(url):
     return elementum_cloud.route(url)
 
 """
+# Owner log f5a1b4a0 / 08ac8a87 (2026-11-30): the engine could not open its port at three launches in a row ("listen tcp :65220: bind: address already in use") while a connect to
+# 127.0.0.1:65220 was refused, so nothing was listening: iOS hands 49152-65535 to outgoing connections, 65220 and 65221 are in that range, and an outgoing socket of the phone held the
+# port. The engine's two ports move below that range (the app's own code reads elementum_engine.PORT; bootstrap.elementum_ports moves a phone that already saved the old ones).
+ELEMENTUM_PATCHES += [
+ ('resources/settings.xml',b'<setting id="local_port" label="30409" type="number" default="65221" />',b'<setting id="local_port" label="30409" type="number" default="18221" />'),
+ ('resources/settings.xml',b'<setting id="remote_port" label="30410" type="number" default="65220" />',b'<setting id="remote_port" label="30410" type="number" default="18220" />')]
 ELEMENTUM_PATCHES += [
  ('resources/site-packages/elementum/navigation.py',b'def _json(url):\n',ELEMENTUM_CLOUD+b'def _json(url):\n    if _kodi_cloud(url):return None\n    _kodi_engine()\n'),
  ('resources/site-packages/elementum/navigation.py',b'        if response.code == 300:\n',b'        if location and _kodi_cloud(location):return None\n        if response.code == 300:\n')]

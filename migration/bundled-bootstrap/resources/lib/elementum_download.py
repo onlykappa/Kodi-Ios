@@ -4,7 +4,8 @@ Elementum searches the sources; selected /download and /play redirects are inter
 before its local downloader starts. These helpers retain the existing movie/season/episode picker entry points.
 """
 import http.client,json,socket,threading,time,urllib.parse,urllib.request
-ENGINE='http://127.0.0.1:65220'
+import elementum_engine
+ENGINE='http://127.0.0.1:%d'%elementum_engine.PORT
 PLUGIN='plugin://plugin.video.elementum'
 
 def ids(kind,path='',values=None):

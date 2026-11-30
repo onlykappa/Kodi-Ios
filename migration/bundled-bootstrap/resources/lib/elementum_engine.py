@@ -5,7 +5,9 @@ runtime for nothing); whoever needs it asks here. The patched Elementum service 
 the window property below and then starts the engine in the same session, without restarting the add-on."""
 import urllib.error,urllib.request
 ADDON='plugin.video.elementum'
-URL='http://127.0.0.1:65220/'
+PORT=18220   # the engine's HTTP port; Elementum's own default 65220 lies in iOS's range for outgoing connections and was found taken three launches in a row (ISSUE-567)
+OLD_PORT=65220
+URL='http://127.0.0.1:%d/'%PORT
 WANTED='KodiIOS.ElementumEngine'  # Home window property; the service starts the engine when it reads '1'
 
 def running(url=URL,open_url=urllib.request.urlopen):
@@ -30,7 +32,7 @@ BUSY_TEXT='address already in use'
 def port_busy(log_text):
  """True when the engine's own log says it could not open its port (the engine then never runs in this session; the Go runtime cannot be started twice in one process)."""
  text=str(log_text or '')
- return 'PanicWithCode' in text and BUSY_TEXT in text and '65220' in text
+ return 'PanicWithCode' in text and BUSY_TEXT in text and ('%d'%PORT in text or '%d'%OLD_PORT in text)
 
 def ensure(want,wait,is_running=running,attempts=45,failed=lambda:False):
  """True once the engine answers. want() asks the Elementum service to start it (idempotent); wait() sleeps ~1 s and

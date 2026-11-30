@@ -56,7 +56,7 @@ class SeasonDownload(unittest.TestCase):
         '/download':'plugin://plugin.video.elementum/play?uri=x&type=episode&background=true'}
   class Opener:
    def open(self,url,timeout):
-    seen.append(url);path=url.split('65220',1)[1].split('?')[0]
+    seen.append(url);path=url.split('18220',1)[1].split('?')[0]
     if path in hops:
      h=email.message.Message();h['Location']=hops[path];raise urllib.error.HTTPError(url,302,'Found',h,None)
     class R:
@@ -64,8 +64,8 @@ class SeasonDownload(unittest.TestCase):
      def close(self):pass
     return R()
   last=dl.follow('plugin://plugin.video.elementum/show/95350/season/1/download',opener=Opener())
-  self.assertEqual(seen[0],'http://127.0.0.1:65220/show/95350/season/1/download')
-  self.assertEqual(last,'http://127.0.0.1:65220/play?uri=x&type=episode&background=true')
+  self.assertEqual(seen[0],'http://127.0.0.1:18220/show/95350/season/1/download')
+  self.assertEqual(last,'http://127.0.0.1:18220/play?uri=x&type=episode&background=true')
   self.assertIn("dl.follow(url)",(ROOT/'migration/bundled-bootstrap/download.py').read_text())
 
 class KodiStaysPaused(unittest.TestCase):

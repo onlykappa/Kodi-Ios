@@ -40,5 +40,32 @@ class Engine(unittest.TestCase):
         self.assertFalse(ee.died_at_start('/no/such/elementum.log'))
 
 
+class Ports(unittest.TestCase):
+    def test_the_engine_ports_are_below_the_range_ios_gives_to_outgoing_connections(self):
+        self.assertLess(ee.PORT, 49152)
+        self.assertEqual(ee.URL, 'http://127.0.0.1:%d/' % ee.PORT)
+
+    def test_a_phone_with_the_old_defaults_gets_the_new_ports_and_a_chosen_port_stays(self):
+        import bootstrap
+        saved = {'remote_port': '65220', 'local_port': '65221'}
+        self.assertEqual(sorted(bootstrap.elementum_ports(saved.get, saved.__setitem__)), ['local_port', 'remote_port'])
+        self.assertEqual(saved, {'remote_port': str(ee.PORT), 'local_port': str(ee.PORT + 1)})
+        mine = {'remote_port': '7000', 'local_port': '7001'}
+        self.assertEqual(bootstrap.elementum_ports(mine.get, mine.__setitem__), [])
+        self.assertEqual(mine, {'remote_port': '7000', 'local_port': '7001'})
+
+    def test_the_build_moves_the_defaults_and_no_app_code_names_the_old_port(self):
+        build = (ROOT / 'scripts/build_customized_ipa.py').read_text()
+        self.assertIn('default="18220"', build)
+        self.assertIn('default="18221"', build)
+        for path in (ROOT / 'migration/bundled-bootstrap').rglob('*.py'):
+            if path.name == 'elementum_engine.py' or '/test' in str(path):
+                continue
+            text = path.read_text()
+            for line in text.splitlines():
+                if '65220' in line and 'bootstrap.py' not in str(path):
+                    self.fail('%s still names the old port: %s' % (path.name, line.strip()[:100]))
+
+
 if __name__ == '__main__':
     unittest.main()

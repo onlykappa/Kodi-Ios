@@ -301,6 +301,9 @@ def run():
     engine=xbmcaddon.Addon('plugin.video.elementum')
     folder=elementum_defaults(updates.updates_folder(home).with_name('Elementum Downloads'),engine.getSetting,engine.setSetting)
     if folder:xbmc.log('Kodi iOS setup set Elementum downloads to '+folder,xbmc.LOGINFO)
+    from bootstrap import elementum_ports
+    moved=elementum_ports(engine.getSetting,engine.setSetting)
+    if moved:xbmc.log('Kodi iOS setup moved the Elementum engine ports below the range iOS uses for outgoing connections (%s)'%', '.join(moved),xbmc.LOGINFO)
     if elementum_upload_cap(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup capped Elementum torrent upload at 1 MB/s',xbmc.LOGINFO)
    except Exception as error:xbmc.log('Kodi iOS Elementum defaults skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   try:
@@ -1083,7 +1086,7 @@ def drive_uploads(monitor,home,profile):
   # Finished torrents still seeding in Elementum's folder go to Drive too (owner: nothing should stay on the phone).
   seeding=[]
   try:
-   torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:65220/torrents/list',timeout=5).read())
+   torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:%d/torrents/list'%__import__('elementum_engine').PORT,timeout=5).read())
    download=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.elementum').getSetting('download_path') or '')
    if download:seeding=driveupload.seeding_pending(download,torrents)
   except Exception:seeding=[]
