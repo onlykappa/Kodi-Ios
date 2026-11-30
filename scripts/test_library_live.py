@@ -42,5 +42,25 @@ class Live(unittest.TestCase):
         self.assertIn('number%3==2', source)
 
 
+class Needs(unittest.TestCase):
+    def test_videos_that_need_the_owner_are_named_next_to_the_headline(self):
+        index = {'videos': [dict(key='a%d' % n, kind='movie', state=st, hidden=False, show='', show_key='', season=0, episode=0, title='T', year='') for n, st in enumerate(['ready', 'ready', 'converting', 'problem', 'problem'])]}
+        view = {'rows': {'preparing': [], 'downloading': [], 'waiting': [], 'kept': []}, 'ready': 2, 'total': 5, 'kept': 0, 'pct': 40, 'checked': 'checked just now'}
+        props = library_rows.page_properties(view, False, index)
+        self.assertEqual(props['remaining'], '2 need you')
+
+
+class Refresh(unittest.TestCase):
+    def test_the_service_refresh_never_makes_urllib_a_local_name(self):
+        """ISSUE-562: `import urllib.error` inside refresh() made `urllib` local, so the server branch's urllib.parse raised UnboundLocalError."""
+        import ast
+        tree = ast.parse((BOOT / 'service.py').read_text())
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef) and fn.name == 'refresh':
+                names = [a.asname or a.name.split('.')[0] for n in ast.walk(fn) if isinstance(n, ast.Import) for a in n.names]
+                uses = [n for n in ast.walk(fn) if isinstance(n, ast.Name) and n.id == 'urllib']
+                self.assertFalse('urllib' in names and uses, 'service.refresh imports urllib locally')
+
+
 if __name__ == '__main__':
     unittest.main()

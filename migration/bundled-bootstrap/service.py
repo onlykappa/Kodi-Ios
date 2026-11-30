@@ -832,9 +832,9 @@ def drive_uploads(monitor,home,profile):
    direct=direct_signin.owns(refresh_token)
   except ImportError:direct=False
   if direct:
-   import urllib.error
+   from urllib.error import HTTPError as direct_error   # never `import urllib.error` here: that makes `urllib` a local name of this whole function, and the server branch below then failed with UnboundLocalError (ISSUE-562)
    try:status,answer=200,json.dumps(direct_signin.refresh(refresh_token))
-   except urllib.error.HTTPError as error:status,answer=error.code,json.dumps({'error':str(error.reason or '')})
+   except direct_error as error:status,answer=error.code,json.dumps({'error':str(error.reason or '')})
   else:
    server=signin_server.server(drive_addon.getSetting('sign-in-server'))
    body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()

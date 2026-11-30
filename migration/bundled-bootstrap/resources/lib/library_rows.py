@@ -215,6 +215,8 @@ def page_properties(view, checking=False, index=None):
     import work_state
     remaining=work_state.remaining_text(view.get('model')) if 'model' in view else ('about '+minutes_text(eta) if eta else '')
     props['remaining']=remaining+' to go' if remaining else ''
+    if index is not None and c['problems']:   # 80 + 27 is not 120 when 13 need the owner: the headline's right-hand note says so (owner, 2026-11-30)
+        props['remaining']='%d need you'%c['problems']
     cumulative=0
     for key,n in counts.items():
         cumulative+=n
