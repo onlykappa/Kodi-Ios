@@ -5,12 +5,16 @@ The log showed Apple's player waiting at 1101.4 s with the TV receiving about 0.
 STALL seconds, the stream is started again from where the TV was (one restart per cast); if that stalls too, one clear message instead of a silent spinner.
 
 Pure rules; the phone's actions are injected (airplay.restart, a notice)."""
+import re
 import time
 
 STALL = 25.0     # seconds the position may stay still while the TV is waiting to play
 GRACE = 30.0     # after a restart: how long it has to start moving again before it counts as stuck again
 HEALTHY = 60.0   # moving this long after a restart: the restart worked, a later stall may be restarted once more
 TEXT = 'The TV is not receiving the video fast enough. Move closer to the router or put the Apple TV on Ethernet, then try Play on TV again.'
+PRODUCING = 15.0   # a segment (video or audio) finished this recently: the phone is still making the movie, not hung
+PATIENCE = 90.0    # then the stall limit is this long (owner log 474232a6: a restart at 25 s threw away the segment being made and the cast took 54 s to start again)
+MADE = re.compile(r'copy: video segment \d+ in \d+ ms.*result 0|audio: copy segment=\d+ .*result=0')
 MOVED = 0.25     # seconds of position that count as movement
 
 
@@ -27,6 +31,15 @@ class Recover:
         self.moving_since = None
         self.told = False
         self.restarts = 0
+        self.made_at = None
+
+    def made(self, lines):
+        """The framework's log lines: a finished video or audio segment means the phone is still producing."""
+        if any(MADE.search(line) for line in lines):
+            self.made_at = self.now()
+
+    def producing(self):
+        return self.made_at is not None and self.now() - self.made_at <= PRODUCING
 
     def observe(self, player):
         """One look at Apple's player (the health sample's `player` dict). Returns 'restart', 'tell' or None."""
@@ -57,6 +70,8 @@ class Recover:
         if self.still_since is None:
             self.still_since = now
         limit = GRACE if self.restarts else STALL   # after a restart the stream gets GRACE seconds to start moving
+        if self.producing():
+            limit = max(limit, PATIENCE)   # segments are still being made: a restart would only start the same slow work again
         stuck = now - self.still_since
         if stuck < limit:
             return None
