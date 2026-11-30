@@ -175,9 +175,6 @@ DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.reques
   b"        from clouddrive.common.remote import google_direct as _gd\n        self.ip_before_pin = '' if _gd.enabled() else Request(signin_server + '/ip', None).request()\n"),
  ('clouddrive/common/ui/signin.py',b"                                                  signin_server + '/signin/%s' % pin_info['pin'],\n",
   b"                                                  pin_info.get('url') or signin_server + '/signin/%s' % pin_info['pin'],\n"),
- # Backing out of the Full library / App files only choice ends the sign-in quietly, instead of an error about a missing code.
- ('clouddrive/common/ui/signin.py',b"        if not pin_info:\n            raise Exception('Unable to retrieve a pin code')\n",
-  b"        if not pin_info:\n            if _gd.enabled():\n                return None\n            raise Exception('Unable to retrieve a pin code')\n"),
  ('clouddrive/common/remote/signin.py',b"    def create_pin(self, provider_name, request_params=None):\n",
   b"    def create_pin(self, provider_name, request_params=None):\n        from clouddrive.common.remote import google_direct as _gd\n        if _gd.enabled():\n            return _gd.create_pin(provider_name)\n"),
  ('clouddrive/common/remote/signin.py',b"    def register_networks(self, pin_info):\n",

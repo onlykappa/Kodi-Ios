@@ -21,13 +21,12 @@ How it is wired (all patches check the pinned source and fail the build if it ch
 - `service.py`: while a sign-in is open the app stays awake (`KodiIOS.GoogleSignIn`), so Safari can reach the one-time page.
 - `signin_dialogs.py`: the big line on the page says "SIGN IN WITH Google" instead of a code. A copy change only; not checked in the rig.
 
-## Two ways to sign in (owner, 2026-11-30: "share it without any of my stuff used and no cap")
-When a sign-in starts, a list asks: **Full library** (`drive.readonly` + `drive.file`: Kodi sees everything in that Drive; for the owner's own Drive) or **App files only**
-(`drive.file`: Kodi sees only what it creates in the person's own Drive; for friends). The light choice asks Google for a non-sensitive scope only, which should mean no
-restricted-scope review and no 100-user cap for those people (Google's scope page lists `drive.file` as non-sensitive; the cap on the Audience page should be checked after the first friend signs in).
+## One way to sign in (owner, 2026-11-30: "share it without any of my stuff used and no cap", "there is only one path")
+Every new sign-in asks Google only for `drive.file`: Kodi sees only the files and folders it creates itself in the person's own Drive. No choice is shown, no page or setting was added.
+Google lists `drive.file` as a non-sensitive scope, so this should mean no restricted-scope review and no 100-user cap (check the Audience page after the first friend signs in).
 - A friend's library is their own downloads, uploaded by the app to their own Drive. None of the owner's files are involved.
-- Open questions (need the phone): whether `drive.file` lists the folders and files the app created in a previous session; whether `/about` works with it (the add-on's sign-in reads it; shared-drive listing is allowed to fail).
-- Files someone puts into Drive by hand do not show up in "App files only".
+- The owner's existing sign-in (through the server, full read access) is not touched and keeps refreshing through the server. A new sign-in by the owner would be the light one too.
+- Files someone puts into Drive by hand do not show up. Open questions (need the phone): whether `drive.file` lists the folders and files the app created in an earlier session, and whether `/about` works with it (the add-on's sign-in reads it; shared-drive listing is allowed to fail).
 
 ## Safety nets
 - **No client in the build = nothing changes.** `google_direct.json` only exists when the build had a client; otherwise the server path runs as before.
