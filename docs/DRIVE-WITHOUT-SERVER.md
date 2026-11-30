@@ -46,3 +46,8 @@ Google lists `drive.file` as a non-sensitive scope, so this should mean no restr
   "cannot connect to the server" and the attempt times out into the fallback.
 - Whether Google accepts a loopback return for a desktop client with these scopes in your project (expected yes).
 - The sign-in page text in the rig and on the phone.
+
+## Host check (2026-11-30)
+`scripts/rig_google_direct.py` runs the real pinned add-on's own sign-in (patched as the build patches it) against a fake Google on the machine: the page's link goes to the fake Google, the browser lands on the
+one-time page on 127.0.0.1, the code is traded (the fake checks the PKCE verifier and the client secret), the account is saved with its tokens, and the add-on's own refresh asks Google. All steps passed.
+This does not cover the real Google, Safari, or iOS keeping the app awake.
