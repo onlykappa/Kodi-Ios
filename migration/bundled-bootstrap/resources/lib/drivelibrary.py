@@ -384,7 +384,7 @@ def save_json(path,data):
 
 def client():
  """(Drive, driveid) with the Google Drive add-on's first account, or (None, None) when it is not signed in."""
- import sys,urllib.request,xbmcaddon,xbmcvfs
+ import sys,urllib.error,urllib.request,xbmcaddon,xbmcvfs
  sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
  import driveupload
  import pinned_addons;pinned_addons.use_clouddrive(xbmcaddon,xbmcvfs)   # ISSUE-270: the app's patched copy
@@ -399,6 +399,12 @@ def client():
  driveid=(drives[0].get('id') if drives else None) or account.get('id')
  send=driveupload.sender(tls_context(),timeout=8)
  def refresh(refresh_token):
+  try:   # a sign-in made on this phone itself (google_direct.py, no server): Google answers; its refusal carries the HTTP code, as the server's did
+   from clouddrive.common.remote import google_direct
+   if google_direct.owns(refresh_token):
+    try:return google_direct.refresh(refresh_token)
+    except urllib.error.HTTPError as error:raise driveupload.refresh_error(error.code)
+  except ImportError:pass
   import signin_server;server=signin_server.server(drive_addon.getSetting('sign-in-server'))
   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})

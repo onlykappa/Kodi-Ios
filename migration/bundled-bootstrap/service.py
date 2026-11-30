@@ -705,6 +705,9 @@ def run():
    def why():
     # AirPlay playback has its own lifetime, even when background downloads are switched off.
     if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
+    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
+     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
+    except ValueError:pass
     if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
     if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
     # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
@@ -823,9 +826,18 @@ def drive_uploads(monitor,home,profile):
                    monitor.waitForAbort),kwargs={'log':lambda text:xbmc.log(text,xbmc.LOGINFO)},daemon=True).start()
  send=driveupload.sender(tls_context(),log=lambda message:xbmc.log(message,xbmc.LOGINFO),native=native)
  def refresh(refresh_token):
-  server=signin_server.server(drive_addon.getSetting('sign-in-server'))
-  body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
-  status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
+  try:   # a sign-in this phone made with Google itself (google_direct.py, no server): Google refreshes it
+   from clouddrive.common.remote import google_direct as direct_signin
+   direct=direct_signin.owns(refresh_token)
+  except ImportError:direct=False
+  if direct:
+   import urllib.error
+   try:status,answer=200,json.dumps(direct_signin.refresh(refresh_token))
+   except urllib.error.HTTPError as error:status,answer=error.code,json.dumps({'error':str(error.reason or '')})
+  else:
+   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
+   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
+   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
   home_window=xbmcgui.Window(10000)
   if status==200:home_window.clearProperty('KodiIOS.DriveSignedOut')
   elif status in (400,401):home_window.setProperty('KodiIOS.DriveSignedOut',__import__('accounts').token_mark(refresh_token))   # `accounts` here is Drive's account store: the app's own accounts module by name   # a failed open says why (ios_watch_dialog.drive_note); signing in again saves a new token and the next refresh clears it

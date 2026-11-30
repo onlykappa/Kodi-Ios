@@ -191,6 +191,7 @@ jobs:
           python3 -B scripts/test_sports_sources_prefetch.py
           python3 -B scripts/test_loop_quiet.py
           python3 -B scripts/test_subtitle_fonts.py
+          python3 -B scripts/test_google_direct.py
           python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
           python3 -B scripts/test_mp4_tracks.py
@@ -474,6 +475,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')
         env:
           KODI_IOS_PYTHON311: ${{ steps.py311.outputs.python-path }}
+          # The phone's own Google sign-in (google_direct.py): the owner's Google "desktop app" client. Both empty = the add-on keeps its sign-in server path.
+          # Repository variable GOOGLE_DESKTOP_CLIENT_ID and repository secret GOOGLE_DESKTOP_CLIENT_SECRET; they are written only into the IPA, never into the review ZIP.
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           # The bundle was just rebuilt from pinned, hash-checked sources; pin the IPA to that exact bundle.
           bundle_sha=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['sha256'])" "$RUNNER_TEMP/kodi-import-review/import-review-report.json")

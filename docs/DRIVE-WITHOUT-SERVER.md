@@ -1,52 +1,41 @@
-# Google Drive sign-in without the Cloudflare worker: feasibility (2026-11-30)
+# Google Drive sign-in without the Cloudflare worker (2026-11-30)
 
-Owner request: "investigate option 2 to remove the Cloudflare; it's not needed; it makes it easier when I share."
-This is an investigation only. Nothing is built, and nothing here was tried against Google or on the phone.
+Owner: "build the no-server drive sign in". Built as host-tested code; nothing here has run against Google or on the phone.
 
-## How it works today
-- The Drive add-on (`plugin.googledrive` 1.6.8, pinned) signs in through the owner's worker (`kodi-signin.<name>.workers.dev`,
-  upstream `cguZZman/signin-server` at 5923ee4, deployed by `.github/workflows/signin-server.yml`).
-- The worker holds the Google **web-application** client secret. The phone shows a code, the person signs in on a browser, the worker
-  exchanges the code, and the phone picks the tokens up. Refresh also goes through the worker.
-- Scopes asked for: `drive.readonly` (browse and play) plus `drive.file` (the files Kodi uploads).
+## What changed
+The Drive add-on (`plugin.googledrive` 1.6.8 with `script.module.clouddrive.common`, third-party and pinned) signs in through the owner's worker.
+A new module, `migration/bundled-bootstrap/resources/lib/google_direct.py`, lets the phone do the worker's job itself:
 
-## What "no server" would have to be
-The phone talks to Google directly: the app opens Google's consent page, gets the answer back, and refreshes tokens itself.
-There is no secret on the phone, so the protection is PKCE.
+1. **Sign-in starts:** a PKCE pair and a one-time state; a tiny web server on `127.0.0.1` (this phone only); Google's consent address whose
+   return address is that server. The sign-in page's QR code and **Open link** button carry Google's address.
+2. **Safari at Google:** the person signs in; Google sends Safari to `http://127.0.0.1:<port>/?code=...`; the one-time page answers "You are signed in. Go back to Kodi".
+3. **Back in Kodi:** the page asks every 3 s; when the code has arrived it is traded at `oauth2.googleapis.com/token` with the PKCE verifier and the client secret.
+4. **Refresh:** access tokens are refreshed straight from Google (the add-on's own calls and the app's uploads and library).
 
-| Way | Works for `drive.readonly`? | Notes |
-|---|---|---|
-| Device flow (code on a TV, approve elsewhere) | **No, as far as I know** | Google limits the scopes of this flow to a short list (profile, `drive.file`, `drive.appdata`, YouTube). I could not confirm the list from the search results; check "Allowed scopes for installed apps or devices" in Google's documentation. `drive.file` alone would break browsing the existing library. |
-| iOS-type OAuth client, custom URL scheme `com.googleusercontent.apps.<id>:/`, PKCE | **Yes, expected** | No client secret. Refresh needs only the client ID. This is the likely route. |
-| Desktop-type client with a loopback address (`http://127.0.0.1:port`) | Yes | The browser has to reach a server inside the app while Safari is in front; iOS suspends background apps. Fragile. |
+How it is wired (all patches check the pinned source and fail the build if it changes):
+- `build_customized_ipa.py`: `DRIVE_PATCHES` redirect `Signin.create_pin / register_networks / fetch_tokens_info / refresh_tokens`, the sign-in page (no `/ip` call, Google's address for QR and Open link,
+  5 minutes instead of 2) and the page's code line; `add_drive_direct()` copies `google_direct.py` into the add-on's common module and writes `google_direct.json` when a client is given.
+  The patches were applied to the real pinned sources and compiled while writing this.
+- `drivelibrary.py` and `service.py`: their own refresh calls ask Google for a token this phone got itself (a fingerprint of each refresh token is kept in
+  `addon_data/service.kodi.ios.bootstrap/google-direct.json`; the token itself is not), and the server for every other token.
+- `service.py`: while a sign-in is open the app stays awake (`KodiIOS.GoogleSignIn`), so Safari can reach the one-time page.
+- `signin_dialogs.py`: the big line on the page says "SIGN IN WITH Google" instead of a code. A copy change only; not checked in the rig.
 
-## What the iOS-client route would need
-1. **Google Cloud (owner):** a second OAuth client of type *iOS* with the app's bundle ID. Its reversed ID is the redirect scheme.
-2. **IPA build:** register that URL scheme in the app's Info.plist (`scripts/build_customized_ipa.py`). Nothing in the repo does this today.
-3. **A native handler:** something has to receive the return link and hand it to Python. Options: Kodi's own `application:openURL:`
-   (the repo uses a custom Kodi executable, so it can be added), or a small native piece that runs the sign-in session itself
-   (`ASWebAuthenticationSession`, which returns the answer without an app-wide handler), called from Python like the AirPlay framework.
-   This is the part that can only be proved on the phone.
-4. **Python:** PKCE (verifier, challenge), the token exchange and the refresh against `oauth2.googleapis.com`, stored where the add-on keeps its
-   accounts. The add-on's own refresh path currently calls the worker (`sign-in-server` setting, `resources/lib/signin_server.py`), so the
-   pinned add-on needs a patch (like `scripts/patch_signin_server.py` does for the server) so it refreshes directly.
-5. **Tests:** host tests for PKCE, the exchange and refresh with a fake Google; the real consent and refresh only on the phone.
+## Safety nets
+- **No client in the build = nothing changes.** `google_direct.json` only exists when the build had a client; otherwise the server path runs as before.
+- **Automatic fallback.** If a direct attempt runs over 100 s without Google's answer reaching the phone, sign-ins use the server path for the next 20 minutes.
+  "Get a new code" within the first 100 s stays direct.
+- Tokens from the server keep refreshing through the server; tokens from the phone refresh through Google. They never mix.
 
-## Things that do not change
-- **Verification:** `drive.readonly` is a restricted scope. Being an installed app or having no server does not remove Google's review.
-  An unpublished app stays limited (test users, 7-day refresh tokens). A published but unverified app can be used by up to 100 new users,
-  with a warning screen, and its refresh tokens no longer expire after 7 days (to confirm in the Cloud Console).
-- **Sharing:** a friend still signs in with their own Google account against the owner's Google app. They need no Google Cloud setup.
-  With no worker they also no longer depend on the owner's Cloudflare account.
-- **Existing sign-ins:** people already signed in through the worker keep working until they sign in again; both paths could coexist.
+## What the owner has to do
+1. Google Cloud › APIs & Services › Credentials › Create credentials › OAuth client ID › application type **Desktop app**, in the same project as the existing web client.
+2. Add the client id as the repository **variable** `GOOGLE_DESKTOP_CLIENT_ID` and the client secret as the repository **secret** `GOOGLE_DESKTOP_CLIENT_SECRET`.
+   Google does not treat a desktop client's secret as confidential, and it ends up inside the published IPA; it is never committed to Git or put in the review ZIP.
+3. Make sure the consent screen lists `drive.readonly` and `drive.file` (the web client already asks for both), then publish the app (see the earlier notes on verification).
+4. Run a build. Sign in to Google Drive again on the phone (Settings › Accounts); the first sign-in on this build is the test.
 
-## Risks and open questions
-- Whether the pinned add-on's refresh can be redirected to Google without breaking its token storage (to read in the add-on code).
-- Whether Google allows `drive.readonly` for an iOS client in this app type (expected yes; confirm when the client is made).
-- The native return path is the main unknown (item 3); it needs a build and the owner's phone.
-- The worker can stay as a fallback behind a setting until the direct route is proven.
-
-## Suggested order
-1. Owner: publish the existing Google app (fixes the 7-day sign-out now) and note what Google says about verification.
-2. Owner: create the iOS-type client and send the client ID (not a secret; it is public by design).
-3. Build in small steps: PKCE and refresh as host-tested Python, then the URL scheme and the native return, then a phone test with the worker still available.
+## What is not known yet (needs the phone)
+- Whether Safari reaches the one-time page while Kodi is in the background. The app stays awake with its silent audio, as for uploads; if iOS suspends it anyway, Safari shows
+  "cannot connect to the server" and the attempt times out into the fallback.
+- Whether Google accepts a loopback return for a desktop client with these scopes in your project (expected yes).
+- The sign-in page text in the rig and on the phone.

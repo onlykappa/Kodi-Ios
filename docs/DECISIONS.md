@@ -645,3 +645,9 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - **Guards:** only for a live or soon-to-start game, with nothing playing, off cellular, and while the setting "Check game sources in the background" is on (default). Tapping Play or leaving the page stops it; a test-play never stops a stream it did not start.
 - **Cost / risk:** a test-play can briefly take the iPhone's audio from another app; the Home property `KodiIOS.SourceCheck` marks a check in progress. Not measured on a phone yet.
 - **Not built:** the mockup's tap-a-source sheet with "Check again".
+
+## DEC-071: Google Drive sign-in without the Cloudflare worker (owner, 2026-11-30)
+- **Owner:** "ok build the no-server drive sign in" (after the feasibility note in docs/DRIVE-WITHOUT-SERVER.md; reason: easier to share, no worker to keep running).
+- **Decision:** the phone signs in to Google itself with a Google "desktop app" client (PKCE, return to a one-time page on 127.0.0.1) and refreshes tokens from Google (`google_direct.py`). The worker stays as the path for builds without a client and as an automatic fallback.
+- **Cost:** the client secret is inside the published IPA (Google does not treat a desktop client's secret as confidential); it is supplied as a repository secret, never committed. The add-on's pinned code is patched in more places (see the doc), so a pin update must re-check them.
+- **Not verified:** everything above is host-tested only; Google and the phone have not seen it.

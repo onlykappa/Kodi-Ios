@@ -11,7 +11,7 @@ TINT_TRAKT = 'FFED1C24'
 
 DRIVE = {'file': 'IOSSignInDrive.xml', 'icon': 'cloud.png', 'tint': TINT_DRIVE, 'title': 'Sign in to Google Drive',
          'sub': 'Google asked for a new sign-in. It takes about a minute.',
-         'foot': 'Open link opens Safari with the code already filled in. Come back to Kodi afterwards.',
+         'foot': 'Open link opens Safari to sign in. Come back to Kodi afterwards.',
          'open': 1004, 'later': 1005, 'cancel': 1003, 'new': 1006, 'hold': True, 'hidden': ('label', 1000), 'extra': (('image', 1001), ('textbox', 1002))}
 TRAKT = {'file': 'IOSSignInTrakt.xml', 'icon': 'circle-check.png', 'tint': TINT_TRAKT, 'title': 'Sign in to Trakt',
          'sub': 'Trakt needs you to link this phone.',
@@ -42,7 +42,9 @@ def window(p, spec):
     sheet += p.label(SIDE, top + 224, W, 90, '[B]%s[/B]' % spec['title'], 'p_h3', p.WHITE, 'center')
     sheet += p.label(SIDE + 40, top + 316, W - 80, 110, spec['sub'], 'p_foot', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
     sheet += p.surface(SIDE, top + 450, W, 270, 'group.png', p.SURFACE2, 50)
-    sheet += p.label(SIDE, top + 472, W, 50, '[B]YOUR CODE[/B]', 'p_cap', p.GREY, 'center')
+    # With the phone's own Google sign-in (google_direct.py) there is no code to read out: the page says what the big word is.
+    sheet += p.label(SIDE, top + 472, W, 50, '[B]YOUR CODE[/B]', 'p_cap', p.GREY, 'center', '<visible>String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
+    sheet += p.label(SIDE, top + 472, W, 50, '[B]SIGN IN WITH[/B]', 'p_cap', p.GREY, 'center', '<visible>!String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
     if spec.get('code_control'):   # Trakt's own dialog sets this label (the code) itself
         sheet += ('<control type="label" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>120</height><font>p_title</font><textcolor>%s</textcolor>'
                   '<align>center</align><aligny>center</aligny><scroll>false</scroll></control>' % (spec['code_control'], SIDE, top + 520, W, p.WHITE))
