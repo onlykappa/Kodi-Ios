@@ -79,6 +79,7 @@ ROOT=[
   # Settings > Notifications (owner, 2026-11-29: "I'm not seeing a notifications tab"): asks iOS for permission if needed and sends a test notification; the value is what iOS answered.
   R(9175,'Notifications','RunScript(service.kodi.ios.bootstrap,notify_test)','bell.png',RED,'$INFO[Window(Home).Property(KodiIOS.NotifyStatus)]'),
   R(9173,'Check for updates','RunScript(service.kodi.ios.bootstrap,check_updates)','cloud-arrow-down.png',GREEN),
+  R(9175,'How it works','RunScript(service.kodi.ios.bootstrap,how_it_works_page)','circle-info.png',SILVER),
   R(9174,'iPhone navigation / recovery','RunScript(service.kodi.ios.bootstrap,navigation_menu)','life-ring.png',RED)],
  # PVR & Live TV and Games are gone (owner, 2026-11-12): the app ships without the PVR clients and game cores
  # (build_customized_ipa.prune_unused_addons), so those pages had nothing to set.
@@ -809,7 +810,7 @@ def addon_settings_window(p,original,categories=True):
 def _module(name):
  spec=_iu.spec_from_file_location(name,os.path.join(os.path.dirname(os.path.abspath(__file__)),name+'.py'))
  module=_iu.module_from_spec(spec);spec.loader.exec_module(module);return module
-profiles_rows=_module('profiles_rows');favourites_rows=_module('favourites_rows');choice_sheet=_module('choice_sheet')
+profiles_rows=_module('profiles_rows');how_rows=_module('how_it_works_rows');favourites_rows=_module('favourites_rows');choice_sheet=_module('choice_sheet')
 
 def profile_row(p,n,w):
  """Profile n (shown while its name is set): picture or initials, its name and, for the current profile, "Signed in now"
@@ -926,6 +927,38 @@ def favourites_page(p):
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9001</defaultcontrol>'
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
 
+def how_steps_page(p):
+ """portrait/IOSHowSteps.xml for how_it_works_page.py (Settings > How it works, boards K2-K4, DEC-049): a large title, a lead line,
+ optionally the With Umbrella / Without switch (buttons 9020, 9021), then up to five numbered steps in one card. Window
+ properties: title, lead, switch, variant, steps, step.n.title / step.n.text. 9001 closes. Text wraps, never truncates."""
+ import importlib.util as _u,os as _os
+ _sp=_u.spec_from_file_location('notifications_skin',_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'notifications_skin.py'))
+ ns=_u.module_from_spec(_sp);_sp.loader.exec_module(ns)
+ w=p.WIDTH-2*p.SIDE;STEP=250;P=lambda k:'$INFO[Window().Property(%s)]'%k;x=PAD+100
+ def step(n):
+  return ('<control type="group"><visible>!String.IsEmpty(Window().Property(step.%d.title))</visible><width>%d</width><height>%d</height>'%(n,w,STEP)+
+   (p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP) if n>1 else '')+
+   p.image(PAD,32,64,64,p.MEDIA+'avatar_s.png','FF0A84FF')+p.label(PAD,32,64,64,str(n),'p_foot_b',p.WHITE,'center')+
+   p.label(x,24,w-x-PAD,64,P('step.%d.title'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(x,88,w-x-PAD,150,P('step.%d.text'%n),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
+ n_max=how_rows.MAX_STEPS
+ fit=''.join('<control type="group"><visible>String.IsEqual(Window().Property(steps),%d)</visible>'%k+
+  p.surface(p.SIDE,0,w,k*STEP,'group.png',p.SURFACE,RADIUS)+'</control>' for k in range(1,n_max+1))
+ shell=('<control type="group"><width>%d</width><height>%d</height>%s'%(p.WIDTH,n_max*STEP+40,fit)+
+  '<control type="grouplist" id="9310"><left>%d</left><top>0</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+  '<itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>%s</control></control>')%(p.SIDE,w,n_max*STEP,''.join(step(n) for n in range(1,n_max+1)))
+ switch=('<control type="group"><width>%d</width><height>130</height><visible>!String.IsEmpty(Window().Property(switch))</visible>'%p.WIDTH+
+  ns.segmented(p,how_rows.SWITCH,prop='variant',y=0,base=9020)+'</control>')
+ lead=('<control type="group"><width>%d</width><height>170</height>'%p.WIDTH+
+  p.label(p.SIDE+PAD,0,w-2*PAD,160,P('lead'),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
+ lst=('<control type="grouplist" id="9300"><left>0</left><top>200</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+      '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'%p.WIDTH+
+      p.label(p.SIDE+PAD,0,w-2*PAD,130,P('title'),'p_large',p.WHITE,'left','<scroll>false</scroll>')+
+      spacer(10)+lead+switch+shell+spacer(160)+'</control>')
+ page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[])+'</controls>'
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9001</defaultcontrol>'
+         '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
+
 def files(p,read):
  """{relative path: bytes} for the portrait folder and its textures."""
  out={p.FOLDER+'/Settings.xml':settings_window(p,read('Settings.xml')).encode(),
@@ -934,6 +967,7 @@ def files(p,read):
       p.FOLDER+'/IOSSkinList.xml':skin_list_page(p).encode(),
       p.FOLDER+'/IOSProfiles.xml':profiles_page(p).encode(),
       p.FOLDER+'/IOSFavourites.xml':favourites_page(p).encode(),
+      p.FOLDER+'/IOSHowSteps.xml':how_steps_page(p).encode(),
       p.FOLDER+'/IOSSettingsSearch.xml':search_window(p).encode(),
       p.FOLDER+'/IOSAddonUpdates.xml':addon_updates_page(p).encode(),
       p.FOLDER+'/'+choice_sheet.WINDOW:choice_sheet.window(p).encode(),

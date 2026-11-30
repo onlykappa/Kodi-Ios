@@ -1,5 +1,15 @@
 # Persistent progress
 
+## Settings > How it works coded — 2026-11-30
+
+Owner approved boards K1-K4 (DEC-049). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
+the Settings category page (IOSSection.xml) with seven rows; Watching, Downloading, Preparing, Watching on a TV, New episodes and
+Favourites open a numbered-steps page (new IOSHowSteps.xml, text wraps), Watching with a With Umbrella / Without switch; Sports is
+"Coming later" and does nothing. Words: resources/lib/how_it_works_rows.py, kept true to docs/HOW-IT-WORKS.md. 11 new host tests
+(words fit, clicks, XML, routing) and the settings, pages, favourites and bell suites pass. Row second lines are shorter than in the
+mockup so each fits one line. Not seen in Kodi or on the phone; rig check: open Settings, How it works, each row, flip the switch.
+No IPA, release or merge.
+
 ## TV handoff step1 reproduction candidate — 2026-11-20
 
 Step1 complete: native run44664113987 on5ccd958 passed19 observation checks. Prepared and long-GOP MP4 fixtures both reproduce copied target ready / converted target cold, followed by obsolete converted0; desired contract fails exactly four named assertions and no others. Long-GOP fixture confirms different copy/conversion grids. Details and step2 regression gate transition: [TV handoff reproduction](AIRPLAY-TV-HANDOFF-REPRO.md). This is native HTTP/cache/converter evidence, not AVPlayer/TV or full-suite validation. No runtime fix or release.
