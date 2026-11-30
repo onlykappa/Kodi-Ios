@@ -112,12 +112,25 @@ def run():
                     if st.change(execute, meta, self.shown[n]['id'], -1 if control < page.PLUS else 1) is not None:
                         self.refresh()
 
+    # The Settings pages that led here are dialogs over a window; Kodi does not switch to the full-screen video while a modal dialog is still open ("Activate of window refused because
+    # there are active modal dialogs"), so the video played under the Player page and the sample, black picture and subtitles were never on screen (owner log daf1ec37, build 849).
+    xbmc.executebuiltin('Dialog.Close(all,true)')
+    xbmc.sleep(400)
     player = xbmc.Player()
     player.play(clip)
     for _ in range(40):   # up to 10 s for the video to start
         if player.isPlayingVideo():
             break
         xbmc.sleep(250)
+    shown = xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)')
+    if not shown:
+        xbmc.executebuiltin('ActivateWindow(fullscreenvideo)')
+        for _ in range(12):
+            if xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)'):
+                shown = True
+                break
+            xbmc.sleep(250)
+    xbmc.log('Kodi iOS subtitle test: full-screen video %s' % ('on screen' if shown else 'NOT on screen'), xbmc.LOGINFO)
     xbmc.executebuiltin('PlayerControl(RepeatOne)')   # the clip is 3 minutes: it plays again while the test is open
     try:
         player.setSubtitles(subs)
