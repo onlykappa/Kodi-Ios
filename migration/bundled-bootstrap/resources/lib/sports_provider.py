@@ -56,8 +56,10 @@ def real():
         else:
             import sports_hybrid
             espn.ttl = sports_hybrid.TTL
-            more = None if os.environ.get('KODI_IOS_SPORTS_LOOP', '') == 'off' else loop_sources   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
-            _real[0] = sports_hybrid.HybridProvider(espn, crew_sources, extra_sources=more)
+            hybrid = sports_hybrid.HybridProvider(espn, crew_sources)
+            if os.environ.get('KODI_IOS_SPORTS_LOOP', '') != 'off':   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
+                hybrid.extra_sources = lambda game: loop_sources(game, report=lambda done, total: hybrid.report(game.get('id'), done, total))
+            _real[0] = hybrid
     return _real[0]
 
 
@@ -174,7 +176,7 @@ def _log(text):
         pass
 
 
-def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS, providers=LOOP_PROVIDERS):
+def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS, providers=LOOP_PROVIDERS, report=None):
     """The sources The Loop has for this one game: its providers (sports_loop_routes) are listed two at a time, best first, for at most `budget` seconds; each listing that has the
     game gives its streams, which are merged and matched like Crew's. [] when the add-on is not there or nothing matches. Never raises."""
     import threading
@@ -187,6 +189,9 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
             return []
         discover = lambda **kw: sports_loop_routes.discover(read=sports_crew_routes._listing, **kw)   # the same listing as Crew's: its busy dialog is hidden
     workers = list(discover(schedule=[game]))[:providers]
+    finished = [0]
+    say = report or (lambda done, total: None)   # (providers done, providers asked): the game page's "Searched n of N"
+    say(0, len(workers))
     records, lock = [], threading.Lock()
     began = clock()
     stop = threading.Event()
@@ -200,6 +205,9 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
                 items = worker.get_items() or []
             except Exception as error:
                 _log('loop: %s failed (%s)' % (getattr(worker, 'name', '?'), type(error).__name__))
+                with lock:
+                    finished[0] += 1
+                    say(finished[0], len(workers))
                 return
             found = []
             for item in items:
@@ -207,9 +215,11 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
                     found += sports_jet.records(item, worker.name, int(time.time()))
                 except Exception:
                     continue
-            if found:
-                with lock:
+            with lock:
+                if found:
                     records.extend(found)
+                finished[0] += 1
+                say(finished[0], len(workers))
 
     threads = [threading.Thread(target=work, args=(w,), daemon=True) for w in workers]
     for t in threads:
@@ -217,6 +227,7 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
     while any(t.is_alive() for t in threads) and clock() - began < budget:
         time.sleep(0.2)
     stop.set()
+    say(len(workers), len(workers))   # the budget is spent: nothing is left to wait for
     with lock:
         every = list(records)
     matched = _match(game, sports_merge.merge(every, ()))

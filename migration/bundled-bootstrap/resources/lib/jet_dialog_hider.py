@@ -20,7 +20,7 @@ class Hider:
             if str(self.heading() or '').strip().lower().startswith(PREFIX):
                 self.close()
                 self.closed += 1
-                if self.closed in (1, 10, 100):
+                if self.closed in (1, 10, 100, 1000):
                     self.log('loop: hid %d JetExtractors progress box(es)' % self.closed)
                 return True
         except Exception:
@@ -28,6 +28,6 @@ class Hider:
         return False
 
 
-def watch(hider, wait, every=0.3):
+def watch(hider, wait, every=0.05):   # a box is gone within 50 ms, like Crew's busy box
     while not wait(every):
         hider.tick()

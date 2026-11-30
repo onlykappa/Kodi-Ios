@@ -56,6 +56,9 @@ def heading_text(searching, checked, now):
     return '' if checked is None else 'Based on past plays'
 
 
+WHY_WORDS = {'stopped before picture': 'no picture appeared', 'timed out': 'too slow to start'}   # what the app logged, in words a person reads
+
+
 def record(item, now=None):
     """(line, dot colour) from one source's record ({'ok','fail','ok_at','fail_at','why',...}); a source never played is 'Checked when played'.
     No "14 h ago" (owner, 2026-11-29): the count says it, and a failed last time says why."""
@@ -71,6 +74,7 @@ def record(item, now=None):
         return 'Failed %d of %d' % (failed, total), RED
     if last_fail > last_ok:   # it has not worked since it last failed: say why
         why = str(item.get('why') or '').strip()
+        why = WHY_WORDS.get(why, why)
         return 'Worked %d of %d%s' % (worked, total, ' \u00b7 ' + why if why else ''), ORANGE
     return 'Worked %d of %d' % (worked, total), (GREEN if worked / total >= .75 else ORANGE)
 
@@ -141,7 +145,7 @@ def sheet_history(item, now=None):
     tone = 'ok' if share >= .75 else 'warn' if share >= .4 else 'bad'
     last_ok, last_fail = float(item.get('ok_at') or 0), float(item.get('fail_at') or 0)
     if last_fail > last_ok:
-        why = str(item.get('why') or '').strip()
+        why = WHY_WORDS.get(str(item.get('why') or '').strip(), str(item.get('why') or '').strip())
         last = ('bad', 'Last play', ('failed \u00b7 ' + why) if why else 'failed')
     else:
         last = ('ok', 'Last play', 'worked \u00b7 ' + ago_text(now - last_ok) if last_ok else 'worked')

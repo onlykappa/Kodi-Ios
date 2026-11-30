@@ -59,6 +59,9 @@ class Projection(unittest.TestCase):
 
     def test_the_sources_heading_says_checking_then_how_long_ago(self):
         self.assertEqual(game_page.model(self.game,NOW,0,searching=True,checked=NOW)[0]['sources.head'],'Checking\u2026')
+        props=game_page.model(self.game,NOW,0,searching=True,checked=NOW,progress=(3,7))[0]   # Crew and the Loop's providers still being asked: how far it is
+        self.assertEqual((props['sources.head'],props['sources.bar'],props['sources.bar.done']),('Searched 3 of 7','4',''))
+        self.assertNotEqual(game_page.model(self.game,NOW,0,progress=(7,7))[0]['sources.head'],'Searched 7 of 7')
         self.assertEqual(game_page.model(self.game,NOW,0,checked=NOW-130)[0]['sources.head'],'Based on past plays')
 
     def test_unknown_quality_has_readable_copy_without_empty_separator(self):

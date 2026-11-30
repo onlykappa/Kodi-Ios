@@ -103,6 +103,30 @@ class Sources(unittest.TestCase):
         self.assertTrue(wait_until(lambda: not p.searching_game(gid, token)))
         self.assertFalse(p.game_search_failed(token))
 
+    def test_the_search_is_over_when_crews_is_even_while_the_loop_is_still_asking(self):
+        gate = threading.Event()
+        crew_source = {'addon': 'Crew MUT', 'quality': '', 'language': 'English', 'play': '{}', 'id': 'c1'}
+        def slow_loop(game):
+            gate.wait(5)
+            return [{'addon': 'Loop FawaNews', 'quality': '', 'language': 'English', 'play': '{}', 'id': 'l1'}]
+        p = provider(lambda game: [crew_source])
+        p.extra_sources = slow_loop
+        gid = p.upcoming_games()[0]['id']
+        token = p.request_game(gid)
+        self.assertTrue(wait_until(lambda: not p.searching_game(gid, token)))   # not held for the Loop's slow providers
+        self.assertEqual([x['id'] for x in p.game(gid)['sources']], ['c1'])
+        p.report(gid, 2, 6)
+        self.assertEqual(p.search_progress(gid), (3, 7))   # Crew's one plus 2 of the Loop's 6 providers
+        gate.set()
+        self.assertTrue(wait_until(lambda: {x['id'] for x in p.game(gid)['sources']} == {'c1', 'l1'}))
+
+    def test_search_progress_is_silent_without_the_loop(self):
+        p = provider(lambda game: [{'addon': 'Crew', 'quality': '', 'language': 'English', 'play': '{}'}])
+        gid = p.upcoming_games()[0]['id']
+        token = p.request_game(gid)
+        self.assertTrue(wait_until(lambda: not p.searching_game(gid, token)))
+        self.assertIsNone(p.search_progress(gid))
+
     def test_a_game_that_is_no_longer_listed_cannot_be_searched(self):
         with self.assertRaises(sm.SportsUnavailable):
             provider(lambda game: []).request_game('espn:NHL:missing')

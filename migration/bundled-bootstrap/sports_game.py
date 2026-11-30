@@ -71,7 +71,7 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False, progress=None):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
@@ -88,6 +88,9 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     if said:
         props['sources.head'] = said
     props['sources.bar'], props['sources.bar.done'] = source_rows.check_bar(check, checking) if sources and (checking or (check or {}).get('checked')) else ('', '')
+    if sources and progress and progress[0] < progress[1] and not said:   # Crew and The Loop's providers are still being asked: say how far it is
+        props['sources.head'] = 'Searched %d of %d' % progress
+        props['sources.bar'], props['sources.bar.done'] = str(max(0, min(10, int(round(10.0 * progress[0] / progress[1]))))), ''
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -419,7 +422,8 @@ def run(game, provider=None, clock=time.time, search=False):
                     get = staticmethod(lambda g:self.check_results)
                 self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,[s for s in self.sources if __import__('sports_source_probe').checkable(s)])
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
-                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking)
+                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
+                                       getattr(provider,'search_progress',lambda *args:None)(game_id))
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
