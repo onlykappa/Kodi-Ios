@@ -79,5 +79,23 @@ class Room(unittest.TestCase):
         self.assertNotIn('store.line', p)
 
 
+class Sync(unittest.TestCase):
+    def test_a_loader_until_the_new_accounts_scan_has_finished(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertFalse(lm.syncing(d, 0, now=100))               # no switch made
+            lm.mark_syncing(d, now=100)
+            self.assertTrue(lm.syncing(d, 0, now=110))                # scan not done yet
+            self.assertTrue(lm.syncing(d, 50, now=110))               # the last scan ended before the switch
+            self.assertFalse(lm.syncing(d, 105, now=110))             # a scan finished after it
+            self.assertFalse(lm.syncing(d, 0, now=110))               # and the mark is gone
+            lm.mark_syncing(d, now=100)
+            self.assertFalse(lm.syncing(d, 0, now=100 + lm.SYNC_MAX + 1))   # never longer than two minutes
+
+    def test_terabytes(self):
+        self.assertEqual(lm._size(5120 * GB), '5 TB')
+        self.assertEqual(lm._size(1536 * GB), '1.5 TB')
+        self.assertEqual(lm._size(15 * GB), '15 GB')
+
+
 if __name__ == '__main__':
     unittest.main()

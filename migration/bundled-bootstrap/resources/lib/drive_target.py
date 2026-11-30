@@ -137,6 +137,8 @@ def rescan(profile=None):
         prepare_downloads.request(profile, 'account_changed', '')
         prepare_downloads.request_check(profile)
         library_index.refresh(profile)
+        import library_manager
+        library_manager.mark_syncing(os.path.join(str(profile), 'addon_data', 'service.kodi.ios.bootstrap'))
     except Exception:
         pass
 

@@ -7,6 +7,7 @@ fill() is pure so host tests can check every property the page reads.
 import json
 import os
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,7 +82,7 @@ def model(profile):
             row['art'] = poster('movie', {'title': row['title'], 'year': row.get('year')})
     return {'shows': show_rows, 'movies': movie_rows, 'storage': lf.storage(show_rows, movie_rows, ups, _room(state_dir)), 'index': index,
             'episodes': episodes, 'prep': prep, 'debrid': debrid, 'upscale': ups, 'fanart': fanart, 'watched': watched,
-            'driveid': tv_drive or movie_drive, 'tmdb': tmdb}
+            'driveid': tv_drive or movie_drive, 'tmdb': tmdb, 'syncing': syncing(state_dir, (index or {}).get('checked'))}
 
 
 def _room(state_dir):
@@ -95,7 +96,40 @@ def _room(state_dir):
 
 
 def _size(n):
+    """lf.size_text, dropping a needless ".0" and counting in TB from 1024 GB (a 5 TB account read "5120 GB")."""
+    if int(n or 0) >= 1024 ** 4:
+        return ('%.1f' % (n / 1024 ** 4)).rstrip('0').rstrip('.') + ' TB'
     return (lf.size_text(n) or '').replace('.0 ', ' ')
+
+
+SYNC_MARK = 'drive-syncing.json'
+SYNC_MAX = 120
+
+
+def mark_syncing(state_dir, now=None):
+    """drive_target.rescan: the account just changed; the pages wait (a loader) until the new account's scan has finished."""
+    try:
+        with open(os.path.join(state_dir, SYNC_MARK), 'w', encoding='utf-8') as handle:
+            json.dump({'time': time.time() if now is None else now}, handle)
+    except OSError:
+        pass
+
+
+def syncing(state_dir, checked, now=None):
+    """True while the account was changed less than SYNC_MAX seconds ago and the scan has not finished since (checked: when the last scan ended)."""
+    now = time.time() if now is None else now
+    try:
+        with open(os.path.join(state_dir, SYNC_MARK), encoding='utf-8') as handle:
+            began = float((json.load(handle) or {}).get('time') or 0)
+    except (OSError, ValueError, TypeError):
+        return False
+    if now - began > SYNC_MAX or float(checked or 0) >= began:
+        try:
+            os.remove(os.path.join(state_dir, SYNC_MARK))
+        except OSError:
+            pass
+        return False
+    return True
 
 
 def room_props(store):
@@ -411,6 +445,27 @@ def run():
                 xbmc.log('Kodi iOS library files: could not read saved state (%s)' % type(error).__name__, xbmc.LOGWARNING)
                 self.data = {'shows': [], 'movies': [], 'storage': lf.storage([], [])}
             self.draw()
+            if self.data.get('syncing'):   # the account just changed: the white loader stays until the new account's list is in (not "0 episodes" for a minute)
+                xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+                threading.Thread(target=self.wait_for_sync, daemon=True).start()
+
+        def wait_for_sync(self):
+            end = time.time() + SYNC_MAX
+            try:
+                while time.time() < end and not xbmc.Monitor().abortRequested():
+                    xbmc.sleep(1500)
+                    try:
+                        self.data = model(profile)
+                    except Exception:
+                        break
+                    if not self.data.get('syncing'):
+                        break
+            finally:
+                xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
+                try:
+                    self.draw()
+                except Exception:
+                    pass
 
         def draw(self):
             props, self.rows = fill(self.data, self.tab, self.sort, self.search, page.SLOTS, self.view)
