@@ -659,3 +659,9 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 
 ## DEC-073: Storage card says used of total (owner, 2026-11-30)
 - Approved mockup `docs/design/drive-storage-mockups.html`: Library > TV Shows / Movies shows "185 MB of 15 GB", a bar (blue = Kodi, grey = everything else in the account), "Kodi X · Other files Y" and the free space with the account's name; under 2 GB free the line turns orange and says to switch account in Settings. Google's storage answer is asked in the background (`drive_storage.py`, at most every 10 minutes) and kept per account; with no answer the card keeps its old wording. Tapping the card still opens Free Up Space (the mockup first said account choice; the existing tap was kept).
+
+## DEC-074: The README shows approved design mockups as pictures (owner, 2026-11-30; entered as DEC-070 on main, renumbered at the merge because DEC-070 was already the game pages)
+- The README is now a short front page (features, install, status, contributors); the old migration write-up moved unchanged to docs/PROJECT-HISTORY.md.
+- Its pictures are the owner-approved HTML mockups rendered to PNG (docs/images/: home, customisation, library, sports, notifications, settings; the first-run checklist and the Google Drive and AllDebrid sign-in pages, added 2026-11-30). They are mockups, not device or rig screenshots, and show no real artwork. The README says so under the table.
+- `scripts/check_project.py` still refuses every other image: only those exact paths are allowed (`README_IMAGES`). Rig screenshots still never go into Git.
+- Open for the owner: the Sports picture shows real team names and crests, and two pictures use real movie titles without artwork; swap for made-up names if preferred.
