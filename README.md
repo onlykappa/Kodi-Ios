@@ -45,13 +45,13 @@ Customisation lets you choose which tabs and rows appear on Home and drag them i
 <tr>
 <td width="46%" valign="top">
 
-### 🎬 Library and AI Upscale
+### 🎬 Library status
 
-Your Google Drive media, downloads with progress, a library manager, and prepared upscaled copies of lower-resolution files.
+Your Google Drive library at a glance: how many titles are ready, what is being checked or prepared, and what is uploading now, one file at a time. Drag the Up next list into the order you want.
 
 </td>
 <td width="54%" valign="top" align="center">
-<img src="docs/images/library.png" width="250" alt="AI Upscale">
+<img src="docs/images/library.png" width="250" alt="Library status">
 </td>
 </tr>
 <tr>
