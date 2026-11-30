@@ -120,6 +120,46 @@ class Model(unittest.TestCase):
         self.assertIn('This is how subtitles look.', text)
 
 
+class AutoStyle(unittest.TestCase):
+    def fake(self, override):
+        state = {'subtitles.overridestyles': override, 'subtitles.style': 0}
+
+        def execute(text):
+            q = json.loads(text)
+            p = q['params']
+            if q['method'] == 'Settings.GetSettingValue':
+                return json.dumps({'result': {'value': state[p['setting']]}} if p['setting'] in state else {'error': 'unknown'})
+            if q['method'] == 'Settings.SetSettingValue':
+                state[p['setting']] = p['value']
+                return json.dumps({'result': True})
+            return json.dumps({'result': {'settings': [{'id': 'subtitles.style', 'type': 'integer', 'value': state['subtitles.style'],
+                                                        'options': [{'value': 0, 'label': 'Normal'}, {'value': 2, 'label': 'Italics'}]}]}})
+        return execute, state
+
+    def test_auto_leads_the_style_choices_and_is_on_while_kodi_keeps_the_files_styles(self):
+        execute, state = self.fake(0)
+        m = st.fetch(execute)['subtitles.style']
+        self.assertEqual([label for _, label in m['options']], ['Auto', 'Normal', 'Italics'])
+        self.assertEqual(st.value_text('choice', m), 'Auto')
+        state['subtitles.overridestyles'] = 2
+        self.assertEqual(st.fetch(execute)['subtitles.style']['value'], 0)
+
+    def test_picking_a_style_turns_the_override_on_and_auto_turns_it_off(self):
+        execute, state = self.fake(0)
+        st.write(execute, 'subtitles.style', 2)
+        self.assertEqual((state['subtitles.style'], state['subtitles.overridestyles']), (2, 2))
+        st.write(execute, 'subtitles.style', st.AUTO)
+        self.assertEqual((state['subtitles.style'], state['subtitles.overridestyles']), (2, 0))   # the style value itself is not touched
+
+    def test_a_kodi_without_the_override_setting_is_left_alone(self):
+        def execute(text):
+            q = json.loads(text)
+            if q['method'] == 'Settings.GetSettingValue':
+                return json.dumps({'error': 'x'})
+            return json.dumps({'result': {'settings': [{'id': 'subtitles.style', 'type': 'integer', 'value': 0, 'options': [{'value': 0, 'label': 'Normal'}]}]}})
+        self.assertEqual([l for _, l in st.fetch(execute)['subtitles.style']['options']], ['Normal'])
+
+
 class Sheet(unittest.TestCase):
     def test_properties_for_a_tab(self):
         props, tab, shown = test.properties(meta(), 'colour')

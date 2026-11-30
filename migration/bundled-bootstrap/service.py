@@ -42,6 +42,9 @@ def run():
  xbmc.log('Kodi iOS startup: TLS roots %s'%('set from certifi for every add-on' if _TLS_ROOTS else 'left as they were (SSL_CERT_FILE %s)'%('is a file' if os.path.isfile(os.environ.get('SSL_CERT_FILE','')) else 'is not set; certifi not found')),xbmc.LOGINFO)
  xbmc.log('Kodi iOS startup: bootstrap entered (imports %.3fs: %s)'%(_IMPORT_SECONDS,', '.join('%s %.2f'%(b[0],b[1]-a[1]) for a,b in zip(_PARTS,_PARTS[1:]))),xbmc.LOGINFO)
  monitor=xbmc.Monitor()
+ try:
+  import subtitle_fonts;subtitle_fonts.run(xbmc,xbmcvfs)   # Kodi lists subtitle fonts only from special://home/media/Fonts, read at its start
+ except Exception as error:xbmc.log('Kodi iOS subtitle fonts: %s'%error,xbmc.LOGWARNING)
  root=Path(__file__).resolve().parent;profile=Path(xbmcvfs.translatePath('special://profile/')).resolve()
  diagnostics.configure(root,profile)
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',

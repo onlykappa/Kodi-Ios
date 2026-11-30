@@ -37,7 +37,25 @@ def fetch(execute):
             if value is not None:
                 out[sid] = {'type': 'string' if sid.endswith('colorpick') else 'integer', 'value': value, 'min': None, 'max': None, 'step': None, 'options': [], 'enabled': True}
     depend(out)
+    auto_style(execute, out)
     return out
+
+
+AUTO = -1   # Style "Auto": the subtitle file's own styling (italics, bold) is kept; any other Style overrides it (owner, build 850: "some movies auto italics")
+
+
+def auto_style(execute, meta):
+    """Puts "Auto" in front of Style's choices. Auto is subtitles.overridestyles = 0 (Kodi keeps a file's own styles); picking Normal, Bold, Italics or Bold italics turns
+    the override on (2: styles, not positions) and sets the style."""
+    style = meta.get('subtitles.style')
+    if not style:
+        return
+    override = (rpc(execute, 'Settings.GetSettingValue', {'setting': 'subtitles.overridestyles'}) or {}).get('value')
+    if override is None:
+        return
+    style['options'] = [(AUTO, 'Auto')] + list(style['options'])
+    if override == 0:
+        style['value'] = AUTO
 
 
 def depend(meta):
@@ -71,6 +89,12 @@ def snapshot(meta):
 
 
 def write(execute, sid, value):
+    if sid == 'subtitles.style':
+        auto = value == AUTO
+        if rpc(execute, 'Settings.GetSettingValue', {'setting': 'subtitles.overridestyles'}) is not None:
+            rpc(execute, 'Settings.SetSettingValue', {'setting': 'subtitles.overridestyles', 'value': 0 if auto else 2})
+        if auto:
+            return
     rpc(execute, 'Settings.SetSettingValue', {'setting': sid, 'value': value})
 
 
@@ -99,8 +123,9 @@ def _range(kind, m):
 
 
 # The five fonts the app brings (scripts/fetch_subtitle_fonts.py, migration/subtitle-fonts/source-lock.json), numbered so a label is short and the list sorts the same everywhere. Kodi
-# lists a font by its file name.
-FONT_LABELS = {'1-Inter.ttf': '1 Inter', '2-Roboto.ttf': '2 Roboto', '3-OpenSans.ttf': '3 Open Sans', '4-NotoSans.ttf': '4 Noto Sans', '5-Atkinson.ttf': '5 Atkinson'}
+# lists a font by the family name inside the file (desktop rig, 2026-11-30), older builds by the file name; both get the number.
+FONT_LABELS = {'1-Inter.ttf': '1 Inter', '2-Roboto.ttf': '2 Roboto', '3-OpenSans.ttf': '3 Open Sans', '4-NotoSans.ttf': '4 Noto Sans', '5-Atkinson.ttf': '5 Atkinson',
+               'Inter': '1 Inter', 'Roboto': '2 Roboto', 'Open Sans': '3 Open Sans', 'Noto Sans': '4 Noto Sans', 'Atkinson Hyperlegible': '5 Atkinson'}
 SHORT = dict({'Bottom of screen': 'Bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}, **FONT_LABELS)
 VALUE_CHARS = 14        # what the sheet's value column holds on one line at its text size
 

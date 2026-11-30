@@ -1,5 +1,5 @@
 """RunScript(service.kodi.ios.bootstrap,subtitle_test): Settings > Player > Test subtitles (owner-approved docs/design/settings-redesign-mockups.html, board J).
-Plays a black sample video with a sample subtitle file, so Kodi itself draws the subtitles, and shows the sheet (portrait/IOSSubtitleTest.xml) over it. Each step on a
+Plays a white sample video with a sample subtitle file, so Kodi itself draws the subtitles, and shows the sheet (portrait/IOSSubtitleTest.xml) over it. Each step on a
 row changes Kodi's subtitle setting at once and the sample is redrawn; "Apply to all videos" keeps the values (Kodi has one subtitle style for every video) and Cancel puts every value
 back. The sheet's content comes from subtitle_style.py."""
 import os

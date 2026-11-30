@@ -72,5 +72,25 @@ class Install(unittest.TestCase):
                          [('2 Roboto', '2-Roboto.ttf'), ('Default', 'Default')])
 
 
+class RuntimeCopy(unittest.TestCase):
+    def test_the_service_copies_the_fonts_where_kodi_lists_them_once(self):
+        import subtitle_fonts as sf
+        with tempfile.TemporaryDirectory() as t:
+            src, dst = Path(t) / 'xbmc', Path(t) / 'home'
+            src.mkdir()
+            for f in LOCK['fonts']:
+                (src / f['file']).write_bytes(b'font')
+            (src / 'readme.txt').write_bytes(b'x')
+            self.assertEqual(sf.install(str(src), str(dst)), sorted(f['file'] for f in LOCK['fonts']))
+            self.assertEqual(sf.install(str(src), str(dst)), [])   # already there: nothing copied again
+            (src / '1-Inter.ttf').write_bytes(b'a longer font')
+            self.assertEqual(sf.install(str(src), str(dst)), ['1-Inter.ttf'])
+            self.assertEqual(sf.install(str(Path(t) / 'missing'), str(dst)), [])
+
+    def test_the_picker_numbers_a_font_by_its_family_name_too(self):
+        self.assertEqual(cat.option_rows({'options': [{'label': 'Atkinson Hyperlegible', 'value': 'x'}, {'label': 'Open Sans', 'value': 'y'}]}),
+                         [('5 Atkinson', 'x'), ('3 Open Sans', 'y')])
+
+
 if __name__ == '__main__':
     unittest.main()
