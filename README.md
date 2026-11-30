@@ -147,8 +147,6 @@ Day-to-day state: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md)
 | `docs/` | Decisions, progress, issues, design mockups, guides |
 | `snapshot/`, `inventory/`, `reports/` | The sanitized configuration baseline, add-on inventory and validation reports |
 
-The original migration write-up (Steam Deck to iPhone, phases and review notes) is kept in [docs/PROJECT-HISTORY.md](docs/PROJECT-HISTORY.md).
-
 ## Credits and licenses
 
 Built on [Kodi](https://kodi.tv) (GPL-2.0-or-later). Bundled add-ons keep their own licenses. This repository has no single license file; check each component before reusing it.
