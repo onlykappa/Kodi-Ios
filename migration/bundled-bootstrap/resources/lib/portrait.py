@@ -165,14 +165,15 @@ VIDEO_ONLY={'DialogSeekBar.xml','Custom_1156_Buffering.xml','DialogFullScreenInf
             'Custom_1143_OSD_NextOverlay.xml','Custom_1145_OSD_InfoPanel.xml','Custom_1146_OSD_AudioStreams.xml',
             'Custom_1147_OSD_SubtitleStreams.xml','Custom_1148_OSD_VideoStreams.xml','Custom_1151_OSD_MusicInfoOverlay.xml',
             'Custom_1152_OSD_VideoInfoOverlay.xml','Custom_1153_OSD_VideoInfoOverlayTop.xml','Custom_1193_VideoOSDInfo.xml',
-            'IOSPlayOnTV.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSTrackMenu.xml','IOSPictureMenu.xml'}   # pages.play_on_tv, pages.track_menu, airplay_flow: Play on TV over video
+            'IOSPlayOnTV.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSSubtitleTest.xml'}   # subtitle_test_page.landscape; pages.play_on_tv, pages.track_menu, airplay_flow: Play on TV over video
 # iOS text styles at 2.687 units/pt (large title 34pt, title2 22pt, headline/body 17pt, subhead 15pt, footnote 13pt...).
 FONTS=[('p_large','Inter-Bold.ttf',92),('p_title','Inter-Bold.ttf',78),('p_h2','Inter-Bold.ttf',58),
        ('p_h3','Inter-Bold.ttf',46),('p_body','Inter-Regular.ttf',44),('p_sub','Inter-Regular.ttf',40),
        ('p_foot','Inter-Regular.ttf',35),('p_foot_b','Inter-Bold.ttf',35),('p_cap','Inter-Regular.ttf',30),
        ('p_tab','Inter-Bold.ttf',27),('p_tile','Inter-Bold.ttf',38),('p_btn','Inter-Bold.ttf',46),
        ('p_pill','Inter-Bold.ttf',40),('p_pill_s','Inter-Regular.ttf',35),
-       ('p_set0','Inter-Bold.ttf',38),('p_set1','Inter-Bold.ttf',34),('p_set2','Inter-Bold.ttf',30)]   # settings rows: the size that fits one line (settings_catalog.fit_tier)   # Notifications' rows
+       ('p_set0','Inter-Bold.ttf',44),('p_set1','Inter-Bold.ttf',39),('p_set2','Inter-Bold.ttf',34),
+       ('p_row','Inter-Bold.ttf',46),('p_row_sub','Inter-Regular.ttf',40)]   # settings rows: the size that fits one line (settings_catalog.fit_tier)   # Notifications' rows
 # Approved Sports states (boards 14–15) use a 20 pt headline; the neighbouring tokens are 17 and 22 pt.
 FONTS.append(('p_state_title','Inter-Bold.ttf',54))
 # Live Now's scores (owner, 2026-11-21): a condensed bold like the ESPN app's. Barlow Condensed ExtraBold, SIL Open Font License (resources/fonts/OFL-BarlowCondensed.md),
@@ -2006,7 +2007,7 @@ def refresh(skin,profile):
 
 # Written into 1080i by this module (portrait_files' '1080i/' entries, incl. pages.py's Play on TV), so they are not
 # inputs: as an input, any later rewrite of one (navigation's start-up patching) would rebuild and reload at each start.
-OWN_1080I={'VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
+OWN_1080I={'VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSSubtitleTest.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
 INPUTS='addon_data/service.kodi.ios.bootstrap/portrait-inputs.json'
 
 def fingerprint(skin,profile):

@@ -58,7 +58,7 @@ class Model(unittest.TestCase):
         m = meta()
         self.assertEqual(st.value_text('color', m['subtitles.colorpick']), 'White')
         self.assertEqual(st.value_text('color', {'value': 'FF123456'}), '#FF123456')
-        self.assertEqual(st.value_text('choice', m['subtitles.align']), 'Screen bottom')       # short enough for one line, never cut with dots
+        self.assertEqual(st.value_text('choice', m['subtitles.align']), 'Bottom')       # short enough for one line, never cut with dots
         self.assertEqual(st.value_text('percent', m['subtitles.opacity']), '100 %')
 
     def test_change_writes_through_kodi_and_remembers(self):
@@ -189,20 +189,20 @@ class Sheet(unittest.TestCase):
 
 
 class Entry(unittest.TestCase):
-    def test_player_section_gets_the_row_and_others_do_not(self):
+    def test_the_player_section_no_longer_has_the_row_it_is_in_the_subtitles_page(self):
         rows = sr.with_extra('player', [{'id': 'videoplayer', 'name': 'Videos'}])
-        self.assertEqual([r['id'] for r in rows], ['videoplayer', sr.TEST_SUBTITLES, sr.LEVEL_ROW])      # the Settings level row is last on every section (board F2)
-        self.assertEqual(rows[1]['name'], 'Test subtitles')
+        self.assertEqual([r['id'] for r in rows], ['videoplayer', sr.LEVEL_ROW])      # the Settings level row is last on every section (board F2)
+        self.assertIn("'__test'", (BOOT / 'settings_category.py').read_text())   # Test subtitles is the first row of Player > Subtitles (board J)
         self.assertEqual([r['id'] for r in sr.with_extra('system', [{'id': 'display'}])], ['display', sr.LEVEL_ROW])
         self.assertLessEqual(len(sr.with_extra('player', [{'id': str(n)} for n in range(9)])), sr.MAX_ROWS)
 
-    def test_the_section_page_opens_the_test(self):
-        self.assertIn('subtitle_test', (BOOT / 'section_page.py').read_text())
+    def test_the_subtitles_page_opens_the_test(self):
+        self.assertIn('subtitle_test', (BOOT / 'settings_category.py').read_text())
 
     def test_the_sample_clip_is_a_real_mp4(self):
         data = subtitle_clip.data()
         self.assertEqual(data[4:8], b'ftyp')
-        self.assertLess(len(data), 40000)
+        self.assertLess(len(data), 120000)   # 12 pictures a second: the phone's decoder gave up on one a second (log 0f810a5e)
 
 
 if __name__ == '__main__':

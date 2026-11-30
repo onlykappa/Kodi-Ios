@@ -7,8 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 WINDOW = 'IOSSettingsCategory.xml'
 LIST, BACK = 9310, 9001
-ROW, HEAD = 140, 140
-CAT_ROW = 140
+ROW, HEAD = 160, 160
+CAT_ROW = 184
 PAD = 43
 VALUE_W = 400            # the room the value (and the chevron) may take on the right of a row
 SWITCH_W = 130           # the switch
@@ -20,7 +20,7 @@ def page(p):
     L = lambda k: '$INFO[ListItem.Property(%s)]' % k
     kind = lambda k: 'String.IsEqual(ListItem.Property(kind),%s)' % k
     pos = lambda k: 'String.IsEqual(ListItem.Property(pos),%s)' % k
-    is_row = '!%s + !%s' % (kind('header'), kind('category'))
+    is_row = '!%s + !%s + !%s' % (kind('header'), kind('category'), kind('link'))
 
     def row(focused):
         back = ''
@@ -54,12 +54,19 @@ def page(p):
         out = ''
         for name, texture in (('only', 'row_only.png'), ('first', 'row_first.png'), ('last', 'row_last.png'), ('mid', 'white.png')):
             out += p.image(0, 0, w, CAT_ROW, M + texture, p.SURFACE2 if focused else p.SURFACE, '<visible>%s</visible>' % pos(name), border=43 if name != 'mid' else '')
-        out += p.image(PAD + 112, CAT_ROW - 2, w - PAD - 112, 2, M + 'white.png', p.SEP, '<visible>%s | %s</visible>' % (pos('mid'), pos('first')))
-        tile = 80
+        out += p.image(PAD + 128, CAT_ROW - 2, w - PAD - 128, 2, M + 'white.png', p.SEP, '<visible>%s | %s</visible>' % (pos('mid'), pos('first')))
+        tile = 96
         out += p.image(PAD, (CAT_ROW - tile) // 2, tile, tile, M + 'tile100.png', '$INFO[ListItem.Property(tint)]', border=26)
-        out += p.icon(PAD + (tile - 44) // 2, (CAT_ROW - 44) // 2, 44, '$INFO[ListItem.Property(icon)]', p.WHITE)
-        out += p.label(PAD + 112, 14, w - PAD - 112 - 90, 60, L('label'), 'p_set0', p.WHITE, 'left', '<scroll>false</scroll>')
-        out += p.label(PAD + 112, 70, w - PAD - 112 - 90, 48, L('sub'), 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')
+        out += p.icon(PAD + (tile - 54) // 2, (CAT_ROW - 54) // 2, 54, '$INFO[ListItem.Property(icon)]', p.WHITE)
+        out += p.label(PAD + 128, 26, w - PAD - 128 - 90, 66, L('label'), 'p_row', p.WHITE, 'left', '<scroll>false</scroll>')
+        out += p.label(PAD + 128, 96, w - PAD - 128 - 90, 56, L('sub'), 'p_row_sub', p.GREY, 'left', '<scroll>false</scroll>')
+        return out + p.icon(w - PAD - 34, (CAT_ROW - 34) // 2, 34, 'chevron-right.png', p.DIM)
+
+    def link_row(focused):
+        # Test subtitles (board J): the name in blue, one grey line under it, a chevron; a card of its own at the top of the Subtitles page
+        out = p.image(0, 0, w, CAT_ROW, M + 'row_only.png', p.SURFACE2 if focused else p.SURFACE, '', border=43)
+        out += p.label(PAD, 26, w - 2 * PAD - 90, 66, L('label'), 'p_row', p.ACCENT, 'left', '<scroll>false</scroll>')
+        out += p.label(PAD, 96, w - 2 * PAD - 90, 56, L('sub'), 'p_row_sub', p.GREY, 'left', '<scroll>false</scroll>')
         return out + p.icon(w - PAD - 34, (CAT_ROW - 34) // 2, 34, 'chevron-right.png', p.DIM)
 
     def header():
@@ -71,7 +78,7 @@ def page(p):
         # a header's small capitals sit at the bottom of its row, just above the card that follows.
         tag = 'focusedlayout' if focused else 'itemlayout'
         part = lambda cond, inner: '<control type="group"><visible>%s</visible>%s</control>' % (cond, inner)
-        inner = (part(kind('header'), header()) + part(kind('category'), category_row(focused)) + part('!%s + !%s' % (kind('header'), kind('category')), row(focused)))
+        inner = (part(kind('header'), header()) + part(kind('category'), category_row(focused)) + part(kind('link'), link_row(focused)) + part(is_row, row(focused)))
         return '<%s height="%d" width="%d">%s</%s>' % (tag, ROW, w, inner, tag)
     lst = ('<control type="list" id="%d"><left>%d</left><top>330</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
            '<scrolltime tween="cubic" easing="out">200</scrolltime><onup>%d</onup>%s%s</control>') % (LIST, p.SIDE, w, BACK, layouts(False), layouts(True))

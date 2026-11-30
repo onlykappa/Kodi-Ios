@@ -226,12 +226,12 @@ def apply_dependencies(synth, settings):
             s['enabled'] = kind == 1
 
 
-# One-line rows with no "...": each label and value gets the largest text size (tier 0 = 38, 1 = 34, 2 = 30 units, all bold) that fits the room it has; a text that does not fit even at the
+# One-line rows with no "...": each label and value gets the largest text size (tier 0 = 44, 1 = 39, 2 = 34 units, all bold) that fits the room it has; a text that does not fit even at the
 # smallest size (tier 3) scrolls instead of being cut. A row with a value shares its width between label and value in the split that needs the smallest sizes (a short value like "300" leaves
 # the label most of the row). The skin's font is not available to Python, so widths are estimated per character (Inter Bold, rig renders 2026-11-29) with a margin.
 ROW_W, ROW_PAD, SWITCH_W, CHEVRON = 972, 43, 130, 60
 SPLITS = (('a', 340), ('s', 200), ('x', 130), ('l', 500))      # (name, the value's room); the label gets what is left of the row
-CHAR_UNITS = (20.0, 17.9, 15.8)          # an average character's width at tiers 0, 1 and 2
+CHAR_UNITS = (23.2, 20.6, 18.0)          # an average character's width at tiers 0, 1 and 2 (sizes 44, 39 and 34 since the bigger menus, owner 2026-11-30)
 MARGIN = 1.1
 FONTS = ('p_set0', 'p_set1', 'p_set2', 'p_set2')
 

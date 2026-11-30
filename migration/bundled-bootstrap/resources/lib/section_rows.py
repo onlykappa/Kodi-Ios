@@ -89,9 +89,9 @@ def rows(categories, settings_of):
     return out
 
 
-# Rows a section has beyond Kodi's categories: Settings > Player > Test subtitles (subtitle_test.py).
+# Rows a section has beyond Kodi's categories: none now. Test subtitles moved into the Subtitles page (settings_category.py, mockup board J; owner, 2026-11-30).
 TEST_SUBTITLES = '__subtitle_test'
-EXTRA = {'player': [{'id': TEST_SUBTITLES, 'name': 'Test subtitles', 'sub': 'Try the size, colour and background', 'icon': 'closed-captioning.png', 'tint': GREEN}]}
+EXTRA = {}
 
 
 LEVEL_ROW = '__settings_level'

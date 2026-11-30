@@ -45,7 +45,8 @@ def properties(meta, tab):
         props.update({'row.%d.label' % n: r.get('label', ''), 'row.%d.value' % n: r.get('value', ''), 'row.%d.swatch' % n: r.get('swatch', ''),
                       'row.%d.dec' % n: 'true' if r.get('dec') and r.get('enabled', True) else '', 'row.%d.inc' % n: 'true' if r.get('inc') and r.get('enabled', True) else '',
                       'row.%d.arrows' % n: 'true' if r.get('kind') in ('choice', 'color') else '',
-                      'row.%d.off' % n: 'true' if r and not r.get('enabled', True) else ''})
+                      'row.%d.off' % n: 'true' if r and not r.get('enabled', True) else '',
+                      'row.%d.long' % n: 'true' if len(str(r.get('value', ''))) > page.LONG else ''})
     return props, tab, shown
 
 
@@ -117,6 +118,7 @@ def run():
         if player.isPlayingVideo():
             break
         xbmc.sleep(250)
+    xbmc.executebuiltin('PlayerControl(RepeatOne)')   # the clip is 3 minutes: it plays again while the test is open
     try:
         player.setSubtitles(subs)
         player.showSubtitles(True)
@@ -131,6 +133,7 @@ def run():
     del dialog
     if not state['applied']:
         st.restore(execute, original)
+    xbmc.executebuiltin('PlayerControl(RepeatOff)')
     st.safe_stop(execute, player.stop, lambda seconds: xbmc.sleep(int(seconds * 1000)))
     if state['applied']:
         xbmcgui.Dialog().notification('Subtitles', 'Saved for all videos', xbmcgui.NOTIFICATION_INFO, 2500, False)

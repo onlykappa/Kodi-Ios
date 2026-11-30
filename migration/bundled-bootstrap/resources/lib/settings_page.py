@@ -558,11 +558,12 @@ def accounts_page(p):
 
 # --- Section page: a section's categories as rows (owner-approved mockup docs/design/settings-pages-mockups.html, board 1) ---
 SECTION_ROWS=9
+SECTION_ROW=200
 def section_page(p):
  """portrait/IOSSection.xml for section_page.py: Interface, Player, Media, Services, System, PVR and Games open to their
  categories as rows (tile, name, what is set now) instead of Kodi's chip row. Properties title, subtitle, foot and
  for each row n: sec.n.name / .sub / .icon / .tint; button 9600+n opens category n (9001 closes)."""
- w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;h=ROW2;tile=100
+ w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;h=SECTION_ROW;tile=112   # bigger rows like iOS Settings (owner, 2026-11-30)
  order=[(9600+n,'') for n in range(1,SECTION_ROWS+1)]
  moves=nav(order)
  def row(n,y,first):
@@ -572,8 +573,8 @@ def section_page(p):
        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'
        %(9600+n,w,h,highlight(p,w,h),nav_xml(p,moves[9600+n])))
   if not first:xml+=p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP)
-  xml+=(p.surface(PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),28)+p.icon(PAD+15,(h-70)//2,70,icon_path(p,q('icon')),p.WHITE)+
-        p.label(x,22,w-x-90,64,q('name'),'p_body')+p.label(x,86,w-x-90,56,q('sub'),'p_foot',p.GREY)+
+  xml+=(p.surface(PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),30)+p.icon(PAD+19,(h-74)//2,74,icon_path(p,q('icon')),p.WHITE)+
+        p.label(x,28,w-x-90,70,q('name'),'p_row')+p.label(x,104,w-x-90,60,q('sub'),'p_row_sub',p.GREY)+
         p.icon(w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
   return xml
  body=''.join(row(n,0,n==1) for n in range(1,SECTION_ROWS+1))

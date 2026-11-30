@@ -80,5 +80,99 @@ def page(p):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s subtitle test -->\n<window><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>\n') % (p.MARKER, TAB, body)
 
 
+# --- the window the phone actually shows -------------------------------------------------------------------------------------------------
+# The sample video turns the phone to landscape, and Kodi lays a window out from the folder of the moment it loads it: a portrait window was stretched across the wide screen (ovals for
+# circles, rows spread out; owner log 0f810a5e, build 846). Like the other windows that sit over landscape playback (pages.play_on_tv) this one is written for Fuse's landscape 1920 x 1080
+# canvas, in 1080i, with no portrait copy (portrait.VIDEO_ONLY, portrait.OWN_1080I). 1 unit is about 0.37 pt, so every control is at least 118 units. The panel is centred (<centerleft>)
+# because the phone's landscape canvas is wider than 1920. Same control ids and properties as the portrait sketch above, so subtitle_test.py is unchanged.
+PANEL_W = 1700
+LROW = 118        # a tab, a button and a row of controls: 118 units is the 44 pt a finger needs
+LCIRCLE, LGLYPH = 68, 38
+COLS = 4
+LONG = 9      # a value longer than this many letters is drawn one size smaller so it is never cut ("Screen bottom")
+
+
+def landscape(p):
+    """A wide, short panel (owner, 2026-11-30: "more side to side instead of down"): Cancel, the title and Preview on top; the three tabs with Apply on the right; then the chosen tab's
+    settings side by side, each in its own card with its name above a minus (or left arrow), the value and a plus (or right arrow). About 45 % of the screen's height, so the video
+    and its subtitles keep the rest."""
+    M, ICONS = p.MEDIA, p.ICONS
+    P = lambda k: '$INFO[Window().Property(%s)]' % k
+    has = lambda k: '!String.IsEmpty(Window().Property(%s))' % k
+    none = lambda k: 'String.IsEmpty(Window().Property(%s))' % k
+    hidden = has('hide')
+    WHITE, GREY, DIM, ACCENT, SURF, SURF2 = 'FFFFFFFF', 'FF8E8E93', '66EBEBF5', 'FF0A84FF', 'FF1C1C1E', 'FF2C2C2E'
+
+    def img(x, y, w, h, tex, color=WHITE, extra='', border=''):
+        return ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture%s colordiffuse="%s">%s</texture>%s</control>'
+                % (x, y, w, h, ' border="%s"' % border if border else '', color, tex, extra))
+
+    def lab(x, y, w, h, text, font, color=WHITE, align='left', extra=''):
+        return ('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor>'
+                '<align>%s</align><aligny>center</aligny><scroll>false</scroll><label>%s</label>%s</control>' % (x, y, w, h, font, color, align, text, extra))
+
+    def btn(ident, x, y, w, h, nav='', label='', font='', color='', align='center'):
+        style = ('<font>%s</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>%s</align><aligny>center</aligny><textoffsetx>20</textoffsetx>' % (font, color, color, align)) if font else ''
+        return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label>%s</label>%s<texturefocus /><texturenofocus />%s</control>'
+                % (ident, x, y, w, h, label, style, nav))
+
+    bar_y, tabs_y, strip_y = 20, 150, 292
+    panel_h = strip_y + 44 + LROW + 34
+    tab_w, apply_w = 300, 420
+    # tabs (left) and Apply (right)
+    top_row = ''
+    for n in range(TABS_MAX):
+        k = 'tab.%d.' % n
+        sel = has(k + 'on')
+        x = 40 + n * (tab_w + 14)
+        nav = '<onup>%d</onup><ondown>%d</ondown><onleft>%d</onleft><onright>%d</onright>' % (CANCEL, MINUS, TAB + n - 1 if n else TAB, TAB + n + 1 if n < TABS_MAX - 1 else APPLY)
+        top_row += ('<control type="group"><visible>%s</visible>' % has(k + 'label') +
+                    img(x, tabs_y, tab_w, LROW, M + 'pill_96.png', SURF2, '<visible>!%s</visible>' % sel, border=48) +
+                    img(x, tabs_y, tab_w, LROW, M + 'pill_96.png', WHITE, '<visible>%s</visible>' % sel, border=48) +
+                    lab(x, tabs_y, tab_w, LROW, P(k + 'label'), 'font_head_bold', 'FFE5E5EA', 'center', '<visible>!%s</visible>' % sel) +
+                    lab(x, tabs_y, tab_w, LROW, P(k + 'label'), 'font_head_bold', 'FF000000', 'center', '<visible>%s</visible>' % sel) +
+                    btn(TAB + n, x, tabs_y, tab_w, LROW, nav) + '</control>')
+    apply_x = PANEL_W - 40 - apply_w
+    top_row += (img(apply_x, tabs_y, apply_w, LROW, M + 'pill_96.png', WHITE, '', border=48) + lab(apply_x, tabs_y, apply_w, LROW, 'Apply to all videos', 'font_head_bold', 'FF000000', 'center') +
+                btn(APPLY, apply_x, tabs_y, apply_w, LROW, '<onup>%d</onup><ondown>%d</ondown><onleft>%d</onleft>' % (PREVIEW, PLUS + COLS - 1, TAB + TABS_MAX - 1)))
+    # the settings of the chosen tab, side by side
+    cw = (PANEL_W - 80 - (COLS - 1) * 20) // COLS
+    strip = ''
+    for n in range(COLS):
+        k = 'row.%d.' % n
+        x0 = 40 + n * (cw + 20)
+        off = 'String.IsEqual(Window().Property(%soff),true)' % k
+        minus_x, plus_x = x0 + 12, x0 + cw - 12 - LCIRCLE
+        cy = strip_y + 44
+        circles = ''
+        for x, flag in ((minus_x, 'dec'), (plus_x, 'inc')):
+            circles += img(x, cy + (LROW - LCIRCLE) // 2, LCIRCLE, LCIRCLE, M + 'pill_96.png', SURF, '', border=LCIRCLE // 2)
+            for shape, icons in ((has(k + 'arrows'), ('chevron-left.png', 'chevron-right.png')), (none(k + 'arrows'), ('minus.png', 'plus.png'))):
+                icon = icons[0 if flag == 'dec' else 1]
+                for on, color in ((has(k + flag), WHITE), (none(k + flag), DIM)):
+                    circles += img(x + (LCIRCLE - LGLYPH) // 2, cy + (LROW - LGLYPH) // 2, LGLYPH, LGLYPH, ICONS + icon, color, '<visible>%s + %s</visible>' % (on, shape))
+        left_n = (PLUS + n - 1) if n else TAB
+        right_n = (MINUS + n + 1) if n < COLS - 1 else APPLY
+        strip += ('<control type="group"><visible>%s</visible>' % has(k + 'label') +
+                  img(x0, strip_y, cw, 44 + LROW + 14, M + 'row_only.png', SURF2, '', border=43) +
+                  lab(x0 + 24, strip_y + 2, cw - 48, 44, P(k + 'label'), 'font_main', GREY, 'left', '<visible>!%s</visible>' % off) +
+                  lab(x0 + 24, strip_y + 2, cw - 48, 44, P(k + 'label'), 'font_main', 'A68E8E93', 'left', '<visible>%s</visible>' % off) +
+                  img(x0 + 24 + LCIRCLE + 8, cy + (LROW - 30) // 2, 30, 30, M + 'dot.png', P(k + 'swatch'), '<visible>%s</visible>' % has(k + 'swatch')) +
+                  lab(x0 + 24 + LCIRCLE + 8 + 40, cy, cw - 2 * (LCIRCLE + 32) - 40, LROW, P(k + 'value'), 'font_head_bold', WHITE, 'left', '<visible>%s</visible>' % has(k + 'swatch')) +
+                  lab(x0 + LCIRCLE + 16, cy, cw - 2 * (LCIRCLE + 16), LROW, P(k + 'value'), 'font_head_bold', WHITE, 'center', '<visible>%s + %s</visible>' % (none(k + 'swatch'), none(k + 'long'))) +
+                  lab(x0 + LCIRCLE + 16, cy, cw - 2 * (LCIRCLE + 16), LROW, P(k + 'value'), 'font_main_bold', WHITE, 'center', '<visible>%s + %s</visible>' % (none(k + 'swatch'), has(k + 'long'))) + circles +
+                  btn(MINUS + n, minus_x - (LROW - LCIRCLE) // 2, cy, LROW, LROW, '<onup>%d</onup><onleft>%d</onleft><onright>%d</onright>' % (TAB, left_n if n else TAB, PLUS + n)) +
+                  btn(PLUS + n, plus_x - (LROW - LCIRCLE) // 2, cy, LROW, LROW, '<onup>%d</onup><onleft>%d</onleft><onright>%d</onright>' % (APPLY if n == COLS - 1 else TAB, MINUS + n, right_n)) + '</control>')
+    bar = (btn(CANCEL, 20, bar_y, 260, LROW, '<ondown>%d</ondown><onright>%d</onright>' % (TAB, PREVIEW), 'Cancel', 'font_huge', ACCENT, 'left') +
+           '<control type="group"><visible>%s</visible>%s</control>' % (none('hide'), lab(300, bar_y, PANEL_W - 600, LROW, 'Test subtitles', 'font_huge_bold', WHITE, 'center')) +
+           btn(PREVIEW, PANEL_W - 280, bar_y, 260, LROW, '<ondown>%d</ondown><onleft>%d</onleft>' % (APPLY, CANCEL), P('preview.label'), 'font_huge', ACCENT, 'right'))
+    slide = ('<animation effect="slide" start="0,-%d" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
+             '<animation effect="slide" start="0,0" end="0,-%d" time="240" tween="cubic" easing="out" condition="%s">Conditional</animation>') % (panel_h, panel_h + 80, hidden)
+    sheet = '<control type="group">' + slide + img(0, -80, PANEL_W, panel_h + 80, M + 'round.png', SURF, border=32) + top_row + strip + '</control>'
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: subtitle test sheet (navigation.patch_skin leaves this marker alone) -->\n'
+            '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
+            '<control type="group"><centerleft>50%%</centerleft><top>0</top><width>%d</width><height>%d</height>%s%s</control></controls></window>\n') % (TAB, PANEL_W, panel_h, sheet, bar)
+
+
 def files(p):
-    return {p.FOLDER + '/' + SHEET: page(p).encode()}
+    return {'1080i/' + SHEET: landscape(p).encode()}

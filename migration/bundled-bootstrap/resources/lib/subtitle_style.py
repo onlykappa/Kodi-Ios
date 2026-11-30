@@ -98,7 +98,7 @@ def _range(kind, m):
     return low, high, step
 
 
-SHORT = {'Bottom of screen': 'Screen bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Screen top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}
+SHORT = {'Bottom of screen': 'Bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}
 VALUE_CHARS = 14        # what the sheet's value column holds on one line at its text size
 
 
@@ -184,7 +184,7 @@ def change(execute, meta, sid, direction):
     return value
 
 
-def srt(seconds=600):
+def srt(seconds=180):
     """The sample subtitle file: one cue for the whole clip."""
     end = seconds - 1
     return '1\n00:00:00,000 --> %02d:%02d:%02d,000\n%s\n' % (end // 3600, end % 3600 // 60, end % 60, SAMPLE)

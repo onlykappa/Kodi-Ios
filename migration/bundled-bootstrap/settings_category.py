@@ -48,6 +48,11 @@ def build_items(xbmcgui, rows):
         if r['type'] == 'title':
             item.setProperty('kind', 'header')
             item.setProperty('label', r['label'].upper())
+        elif r['kind'] == 'link':           # a row of ours that opens something (Test subtitles): the name in blue, one grey line, a chevron
+            item.setProperty('pos', 'only')
+            item.setProperty('kind', 'link')
+            item.setProperty('label', r['label'])
+            item.setProperty('sub', r['value'])
         elif r['kind'] == 'category':       # an add-on's category row: icon tile, name, one grey line (board M1)
             before = i > 0 and rows[i - 1]['type'] == 'row'
             after = i + 1 < len(rows) and rows[i + 1]['type'] == 'row'
@@ -185,6 +190,8 @@ def run(section, category):
             settings = fetch(self.level)
             self.everything = fetch('expert') if self.level != 'expert' else settings
             self.rows = cat.rows(groups, settings, localize, self.level)
+            if (section, category) == ('player', 'subtitles'):   # the sample player's door is the first row of this page, in blue (mockup board J)
+                self.rows = [{'type': 'row', 'id': '__test', 'label': 'Test subtitles', 'kind': 'link', 'value': 'Try these settings', 'on': False, 'enabled': True, 'help': '', 'setting': {}}] + self.rows
             hidden = len(self.everything) - len(settings)
             if hidden > 0 or self.level != 'standard':      # the Settings level (mockup board F): a row at the end of the page that opens the picker
                 self.rows.append({'type': 'title', 'label': ''})
@@ -220,6 +227,10 @@ def run(section, category):
             r = self.rows[n]
             s = r['setting']
             kind = r['kind']
+            if kind == 'link':      # Test subtitles: the black sample player
+                self.close()
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,subtitle_test)')
+                return
             if kind == 'level':
                 names = [lv for lv in cat.LEVELS]
                 spec = {'heading': 'Settings level', 'check': True, 'foot': cat.LEVEL_NOTE[self.level],
