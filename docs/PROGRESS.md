@@ -1,5 +1,15 @@
 # Persistent progress
 
+## Settings > How it works coded — 2026-11-30
+
+Owner approved boards K1-K4 (DEC-049). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
+the Settings category page (IOSSection.xml) with seven rows; Watching, Downloading, Preparing, Watching on a TV, New episodes and
+Favourites open a numbered-steps page (new IOSHowSteps.xml, text wraps), Watching with a With Umbrella / Without switch; Sports is
+"Coming later" and does nothing. Words: resources/lib/how_it_works_rows.py, kept true to docs/HOW-IT-WORKS.md. 11 new host tests
+(words fit, clicks, XML, routing) and the settings, pages, favourites and bell suites pass. Row second lines are shorter than in the
+mockup so each fits one line. Not seen in Kodi or on the phone; rig check: open Settings, How it works, each row, flip the switch.
+No IPA, release or merge.
+
 ## Favourites import + anticipated-episodes bell — coded, host-tested — 2026-11-14
 
 Owner approved the mockups (DEC-047) and asked for the code. Draft PR #29. Library gets a Favourites row; Favourites has Import a List

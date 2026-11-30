@@ -4,6 +4,8 @@ A plain-language tour of what the app does and where each piece goes. The diagra
 pictures are in [docs/images](images/) for places that do not draw them. Everything here comes from the project's own docs and
 code (links at the end of each section). Where something is not confirmed on the owner's phone, it says so.
 
+> **In the app:** Settings, How it works shows the same steps in words (DEC-049; host-tested only, not yet seen on the phone).
+>
 > **Evidence:** diagrams are drawn from the documentation and source. They are not recordings of the app. Phone results need
 > the owner's iPhone; see each section's note.
 
