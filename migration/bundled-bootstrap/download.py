@@ -3,7 +3,7 @@ import os,sys
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),'resources','lib'))
 import elementum_download as dl,elementum_engine,notices
 
-def owned_copy(kind,title,year='',season='',episode=''):
+def owned_copy(kind,title,year='',season='',episode='',cloud=True):
  """The completed phone or Drive copy of this movie/episode (ios_downloaded.completed_copy, as Continue Watching
  uses), or None. A failed check never blocks a download."""
  if not title:return None
@@ -12,7 +12,7 @@ def owned_copy(kind,title,year='',season='',episode=''):
   lib=os.path.join(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')),'resources','lib')
   if lib not in sys.path:sys.path.append(lib)
   import ios_downloaded
-  return ios_downloaded.completed_copy(kind,title,year,season,episode,cloud=True)
+  return ios_downloaded.completed_copy(kind,title,year,season,episode,cloud=cloud)
  except Exception as error:
   try:xbmc.log('Kodi iOS download: duplicate check skipped (%s)'%type(error).__name__,xbmc.LOGWARNING)
   except Exception:pass
@@ -107,7 +107,11 @@ def run():
    if not choices:dialog.ok('Download','Could not list the episodes of season %s.'%season);return
    # Owner (build-132): ticking in Fuse's multi-select did not register, so OK came back empty and the page just
    # closed. One tap now picks one episode; "Several episodes..." keeps the tick list and says when none was ticked.
-   owned=[bool(check('episode',season,n)) for n,label in choices]
+   # Owner (2026-11-30, build 856: "download, select episode ... was super slow"): this asked for a strict copy check of every episode (52 for One Piece), one after another, each with
+   # its own busy ring and, on a miss, a live Google Drive lookup. The marks on the list now come from the phone's files and the saved Drive listing only (no network, no ring); the
+   # strict check runs below for the episodes actually picked.
+   quick=lambda n:False if args.get('replace')=='1' else bool(owned_copy('episode',title,'',season,n,cloud='cached'))
+   owned=[quick(n) for n,label in choices]
    labels=dl.mark_owned([label for n,label in choices],owned)
    pick=dialog.select('Season %s: which episode?'%season,labels+['Several episodes...'])
    xbmc.log('Kodi iOS download: season %s episode list, picked %s'%(season,pick),xbmc.LOGINFO)
@@ -117,6 +121,8 @@ def run():
     chosen=dialog.multiselect('Season %s: tick the episodes'%season,labels) or []
     xbmc.log('Kodi iOS download: ticked %s'%chosen,xbmc.LOGINFO)
     if not chosen:dialog.ok('Download','No episode was ticked. Tap an episode to tick it, then OK.');return
+   for i in chosen:
+    if not owned[i] and check('episode',season,choices[i][0]):owned[i]=True   # the strict check, for the picked episodes only
    again_chosen=[i for i in chosen if owned[i]]
    if again_chosen and not dialog.yesno('Already downloaded','%d of the chosen episodes %s already downloaded. Download %s again?'%(
      len(again_chosen),'is' if len(again_chosen)==1 else 'are','it' if len(again_chosen)==1 else 'them'),nolabel='Skip them',yeslabel='Download again'):

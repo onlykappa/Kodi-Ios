@@ -112,7 +112,10 @@ def follow(url,opener=None,hops=6,timeout=600,route=None,engine=None,cancel=None
  for _ in range(hops):
   if cancel and cancel():raise Canceled('Source search canceled')
   if route(url):return url
-  (gate or _torrent_gate)()   # not the AllDebrid route: this would start a torrent on the phone itself
+  # Not the AllDebrid route: a chosen torrent (Elementum's /play or /download) would start on the phone itself, so that is where the question belongs. A search is not a torrent
+  # starting (owner, 2026-11-30, build 856 log a54d32b6: Build Season fired 52 searches at once and the gate asked 52 times, "Download this torrent directly?", over the season sheet,
+  # before a single source was found).
+  if urllib.parse.urlsplit(url).path.rstrip('/') in ('/play','/download'):(gate or _torrent_gate)()
   if engine is not None:engine();engine=None
   if cancel and cancel():raise Canceled('Source search canceled')
   try:
