@@ -246,6 +246,33 @@ def run(args=()):
    self.setProperty('filter',self.filter);self.setProperty('title',library_rows.TITLES.get(self.filter,'Library status'))
    self.refresh(force=True)
    threading.Thread(target=self.loop,daemon=True).start()
+  def check_card(self,state):
+   """The live check card (docs/design/library-status-live-mockups.html): the scan's own progress, a video at a time, and Wi-Fi when it waits."""
+   import re
+   state=prepare_downloads.snapshot(profile)   # the scan's own record; the status model's copy is aligned to the converter and says "not running" for a scan
+   cur=state.get('current') or {}
+   on=bool(cur.get('running')) and cur.get('title')=='Movies and shows' and time.time()-float(cur.get('updated') or 0)<120
+   if not on:
+    self.check_began=None
+    for k in ('title','count','line','wait','left'):self.setProperty('check.'+k,'')
+    return
+   found=re.search(r'(\d+) of (\d+)',str(cur.get('stage') or ''))
+   pct=float(cur.get('progress') or 0)
+   if getattr(self,'check_began',None) is None or pct<getattr(self,'check_from',(0,0))[1]:self.check_began=time.time();self.check_from=(time.time(),pct)
+   began,first=self.check_from
+   left=''
+   if time.time()-began>=15 and pct>first:   # the time left comes from how fast it has counted since this page saw it
+    seconds=(time.time()-began)*(100-pct)/(pct-first)
+    left='%d min left'%max(1,round(seconds/60)) if seconds>=60 else 'under a minute left'
+   name=str(cur.get('stage') or '').split(' · ',1)[1] if ' · ' in str(cur.get('stage') or '') else ''
+   self.setProperty('check.title','Checking your library')
+   if found:self.check_last=found.groups()   # the compatibility stage names the video but not the count; the last count stays
+   last=getattr(self,'check_last',None)
+   self.setProperty('check.count','%s of %s'%last if last else '')
+   self.setProperty('check.line',name)
+   self.setProperty('check.wait','Paused · waiting for Wi-Fi' if state.get('wifi_hold') else '')
+   self.setProperty('check.left','' if state.get('wifi_hold') else left)
+   self.bar(library_page.CHECK_BAR,pct)
   def loop(self):
    monitor=xbmc.Monitor()
    while not page_wait.idle(self.stop,monitor,2):
@@ -269,6 +296,7 @@ def run(args=()):
     self.pools=pools
     self.setProperty('empty','' if items or (view.get('model') or {}).get('jobs') or view.get('total') else 'No downloaded videos here yet.')
     model=view.get('model') or {}
+    self.check_card(state)
     self.setProperty('queue','true' if model.get('next') or model.get('drive_next') or any(j.get('kind') in ('copy','upload','down') for j in model.get('jobs',[])) else '')
     self.setProperty('queue.label','Edit order' if model.get('next') else 'View queue')
     for k in ('title','text','button'):self.setProperty('need.'+k,(model.get('needs') or [{}])[0].get(k,''))
@@ -341,7 +369,7 @@ def run(args=()):
       r=i.get('row',{});iprops=i.get('props',{})
       values=dict(title=i.get('label',''),sub=i.get('label2',''),number=iprops.get('number',''),state=iprops.get('state',''),
                   pos=iprops.get('pos','only'),off=iprops.get('off',''),pct='%d%%'%int(r.get('pct') or 0) if key=='down' and i else '',
-                  poster=poster(r) if r and key=='down' else '')
+                  poster=poster(r) if r and key in ('down','next') else '')
       for k,v in values.items():self.setProperty('%s.%d.%s'%(key,n,k),v)
       if key=='down':
        self.bar(library_page.DOWN_BARS+n,r.get('pct') or 0)

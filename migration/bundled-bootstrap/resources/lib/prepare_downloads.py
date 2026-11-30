@@ -991,7 +991,7 @@ class Queue:
     continue
    if self.runtime and not beside:self.runtime.phase('Checking video %d of %d'%(number+1,len(found)),True)
    status.update(stage='Checking video %d of %d'%(number+1,len(found)),progress=100*(number+1)/max(1,len(found)),updated=self.clock())
-   if number%10==9 or number+1==len(found):self.commit()   # ISSUE-208: the state file every ten videos, not every one
+   if number%3==2 or number+1==len(found):self.commit()   # ISSUE-208: not every video; ISSUE-561: every third, so Library status counts up smoothly instead of in tens
    slot=key(item);seen.add(slot)
    recovering=[old for old,job in self.state['jobs'].items() if job['source']['id']==item['id'] and job.get('status')=='committing']
    if recovering:

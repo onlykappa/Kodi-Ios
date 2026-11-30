@@ -1,0 +1,46 @@
+"""Library status: the live check card, posters and "Next" on Up next (approved mockups library-status-live / library-status-upnext). No Kodi."""
+import sys
+import types
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOT = ROOT / 'migration/bundled-bootstrap'
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(BOOT / 'resources/lib'))
+sys.path.insert(0, str(BOOT))
+import library_page  # noqa: E402
+import library_rows  # noqa: E402
+import portrait  # noqa: E402
+
+
+class Live(unittest.TestCase):
+    def xml(self):
+        text = library_page.page(types.SimpleNamespace(**{k: getattr(portrait, k) for k in dir(portrait)}))
+        ET.fromstring(text)
+        return text
+
+    def test_the_page_has_the_check_card_and_its_bar(self):
+        text = self.xml()
+        self.assertIn('id="%d"' % library_page.CHECK_BAR, text)
+        for key in ('check.title', 'check.count', 'check.line', 'check.wait', 'check.left'):
+            self.assertIn('Property(%s)' % key, text)
+
+    def test_up_next_rows_carry_a_poster_and_a_place(self):
+        text = self.xml()
+        self.assertIn('Property(next.0.poster)', text)
+        self.assertIn('Property(next.0.number)', text)
+
+    def test_the_first_row_says_next_and_the_rest_are_numbered(self):
+        item = lambda n: {'kind': 'row', 'props': {'state': 'waiting'}, 'label': 'T%d' % n, 'row': {}}
+        out = library_rows.pools([item(n) for n in range(3)])
+        self.assertEqual([r['props']['number'] for r in out['next']], ['Next', '2', '3'])
+
+    def test_the_scan_saves_every_third_video(self):
+        source = (BOOT / 'resources/lib/prepare_downloads.py').read_text()
+        self.assertIn('number%3==2', source)
+
+
+if __name__ == '__main__':
+    unittest.main()

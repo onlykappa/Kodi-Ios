@@ -149,7 +149,7 @@ def pools(items):
     for key, rows in out.items():
         for n, item in enumerate(rows):
             item['props']['pos'] = 'only' if len(rows) == 1 else 'first' if n == 0 else 'last' if n == len(rows) - 1 else 'mid'
-            item['props']['number'] = str(n + 1) if key == 'next' else ''
+            item['props']['number'] = ('Next' if n == 0 else str(n + 1)) if key == 'next' else ''   # the mockup: the first says Next, the rest are numbered
             if key == 'ready':
                 item['label2'] = ready_quality(item.get('row') or {})
             elif item.get('label2'):
