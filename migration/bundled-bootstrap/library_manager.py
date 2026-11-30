@@ -79,9 +79,42 @@ def model(profile):
         movie_rows = library_index.movie_rows(index, watched)
         for row in movie_rows:
             row['art'] = poster('movie', {'title': row['title'], 'year': row.get('year')})
-    return {'shows': show_rows, 'movies': movie_rows, 'storage': lf.storage(show_rows, movie_rows, ups), 'index': index,
+    return {'shows': show_rows, 'movies': movie_rows, 'storage': lf.storage(show_rows, movie_rows, ups, _room(state_dir)), 'index': index,
             'episodes': episodes, 'prep': prep, 'debrid': debrid, 'upscale': ups, 'fanart': fanart, 'watched': watched,
             'driveid': tv_drive or movie_drive, 'tmdb': tmdb}
+
+
+def _room(state_dir):
+    """The saved storage figures of the downloads account (drive_storage.py), or None."""
+    try:
+        import drive_storage
+        held = drive_storage.held(state_dir)
+        return held or None
+    except Exception:
+        return None
+
+
+def _size(n):
+    return (lf.size_text(n) or '').replace('.0 ', ' ')
+
+
+def room_props(store):
+    """The storage card's properties when Google gave the account's storage: title, legend, free line, the two bars. Without it only the keys below are blanked."""
+    import drive_storage
+    out = {'store.quota': '', 'store.low': '', 'store.free': 'Space left is not available right now.', 'store.pct2': 0}
+    limit, used = int(store.get('limit') or 0), int(store.get('used') or 0)
+    if limit <= 0:
+        return out
+    ours = int(store['total'])
+    other = max(0, used - ours)
+    free = max(0, limit - used)
+    name = str(store.get('name') or '')
+    out.update({'store.quota': '1', 'store.low': '1' if free < drive_storage.LOW else '',
+                'store.line': '%s of %s' % (_size(ours) or '0 MB', _size(limit)),
+                'store.legend': 'Kodi %s · Other files %s' % (_size(ours) or '0 MB', _size(other) or '0 MB'),
+                'store.free': '%s free%s' % (_size(free) or '0 MB', ' · ' + name if name and not free < drive_storage.LOW else ' · switch account in Settings' if free < drive_storage.LOW else ''),
+                'store.pct': max(1, int(100 * ours / limit)) if ours else 0, 'store.pct2': min(100, max(int(100 * used / limit), 1 if ours else 0))})
+    return out
 
 
 def fill(data, tab='tv', sort='recent', search='', slots=30, view='list'):
@@ -89,12 +122,17 @@ def fill(data, tab='tv', sort='recent', search='', slots=30, view='list'):
     props = {'tab': tab, 'title': 'TV Shows' if tab == 'tv' else 'Movies', 'search': search, 'view': view,
              'sort.label': dict(SORTS)[sort]}
     store = data['storage']
-    props['store.line'] = '%s on Google Drive' % (lf.size_text(store['total']) or '0 MB')
-    legend = ['Shows %s' % (lf.size_text(store['shows']) or '0 MB'), 'Movies %s' % (lf.size_text(store['movies']) or '0 MB')]
-    if store['ai']:
-        legend.append('AI copies %s' % lf.size_text(store['ai']))
-    props['store.legend'] = ' · '.join(legend)
-    props['store.pct'] = int(100 * store['shows'] / store['total']) if store['total'] else 0
+    ours = store['total']
+    props.update(room_props(store))
+    if 'limit' in store and store['limit'] > 0:   # "185 MB of 15 GB" (docs/design/drive-storage-mockups.html, approved)
+        pass
+    else:
+        props['store.line'] = '%s on Google Drive' % (lf.size_text(ours) or '0 MB')
+        legend = ['Shows %s' % (lf.size_text(store['shows']) or '0 MB'), 'Movies %s' % (lf.size_text(store['movies']) or '0 MB')]
+        if store['ai']:
+            legend.append('AI copies %s' % lf.size_text(store['ai']))
+        props['store.legend'] = ' · '.join(legend)
+        props['store.pct'] = int(100 * store['shows'] / store['total']) if store['total'] else 0
     if tab == 'tv':
         rows = lf.sort_shows(lf.search(data['shows'], search), sort)
     else:
@@ -380,6 +418,8 @@ def run():
                 self.setProperty(key, str(value))
             try:
                 self.getControl(page.STORE_BAR).setPercent(float(props['store.pct']))
+                self.getControl(page.STORE_OURS).setPercent(float(props['store.pct']))
+                self.getControl(page.STORE_USED).setPercent(float(props['store.pct2']))
             except Exception:
                 pass
 

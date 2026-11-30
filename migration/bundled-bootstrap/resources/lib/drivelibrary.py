@@ -382,6 +382,8 @@ def save_json(path,data):
  finally:
   if os.path.exists(temp):os.unlink(temp)
 
+LAST_ACCOUNT=[None];LAST_NAME=['']
+
 def client():
  """(Drive, driveid) with the Google Drive add-on's first account, or (None, None) when it is not signed in."""
  import sys,urllib.error,urllib.request,xbmcaddon,xbmcvfs
@@ -395,7 +397,7 @@ def client():
  import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first (drive_target.py)
  found=accounts.get_accounts()
  if not found:return None,None
- account=next(iter(found.values()))
+ account=next(iter(found.values()));LAST_ACCOUNT[0]=next(iter(found));LAST_NAME[0]=drive_target.name_of(account)   # the downloads account's id (drive_storage keys its saved figures by it)
  drives=account.get('drives') or []
  driveid=(drives[0].get('id') if drives else None) or account.get('id')
  send=driveupload.sender(tls_context(),timeout=8)
@@ -445,6 +447,13 @@ def refresh_stale(state_dir,now=time.time,ttl=LISTING_TTL):
   if now()-hit.get('time',0)<ttl:continue
   kind,folder=slot.split(':',1)
   listing(kind,state_dir,folder or None,now=now,strict=True,fresh=True);done.append(slot)
+ try:   # the storage card's "used of total": asked in the background, at most every ten minutes (drive_storage.py)
+  import drive_storage
+  held=drive_storage.held(state_dir)
+  if not held or now()-float(held.get('time') or 0)>=drive_storage.TTL:
+   drive,_=client()
+   if drive and LAST_ACCOUNT[0]:drive_storage.refresh(state_dir,drive,LAST_ACCOUNT[0],now=now(),name=LAST_NAME[0])
+ except Exception:pass
  return done
 
 def completed_copy(kind,title,year,season,episode,state_dir,cached_only=False):

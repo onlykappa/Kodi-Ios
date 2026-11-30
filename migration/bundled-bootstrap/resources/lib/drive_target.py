@@ -118,6 +118,11 @@ def switch(account_id, state_dir, path=None):
         os.remove(os.path.join(state_dir, 'drive-library.json'))
     except OSError:
         pass
+    try:
+        import drive_storage
+        drive_storage.forget(state_dir)   # the old account's room
+    except Exception:
+        pass
     rescan()
 
 
