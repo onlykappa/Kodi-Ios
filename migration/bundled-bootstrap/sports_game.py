@@ -712,6 +712,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 self.setProperty('play.error','This game is not live any more.')
                 return
             self.end_checks(3.0)   # a test-play in progress ends before the real one starts
+            source = dict(source, game=latest or {})   # the opening card names the teams and shows their crests even for a link that carries no game (the Loop's)
             if not sports_match.LAUNCH.begin(game_id):return   # a tap is already opening this game
             release=lambda:sports_match.LAUNCH.end(game_id)
             pending=[]

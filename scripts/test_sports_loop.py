@@ -5,6 +5,7 @@ import sys
 import tempfile
 import types
 from unittest.mock import patch
+import time
 import unittest
 from pathlib import Path
 
@@ -295,6 +296,41 @@ class Provider(unittest.TestCase):
                     sp.get().overview()
         finally:
             sp.reset()
+
+
+
+class LoopListings(unittest.TestCase):
+    def test_a_path_read_lately_is_answered_from_memory_and_a_failure_is_not_kept(self):
+        import sports_provider
+        calls, now = [], [0.0]
+        def read(path):
+            calls.append(path)
+            if path == 'bad':
+                raise RuntimeError('no')
+            return [path]
+        get = sports_provider.cached_listing(read, clock=lambda: now[0], ttl=120, store={})
+        self.assertEqual(get('a'), ['a'])
+        self.assertEqual(get('a'), ['a'])
+        self.assertEqual(calls, ['a'])
+        now[0] = 121
+        get('a')
+        self.assertEqual(calls, ['a', 'a'])
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                get('bad')
+        self.assertEqual(calls.count('bad'), 2)
+
+    def test_finding_the_providers_counts_against_the_budget(self):
+        import sports_provider
+        import threading
+        gate = threading.Event()
+        def slow(**kw):
+            gate.wait(3)
+            return []
+        began = time.monotonic()
+        self.assertEqual(sports_provider.loop_sources({'id': 'g'}, discover=slow, budget=0.4), [])
+        self.assertLess(time.monotonic() - began, 2)
+        gate.set()
 
 
 if __name__ == '__main__':

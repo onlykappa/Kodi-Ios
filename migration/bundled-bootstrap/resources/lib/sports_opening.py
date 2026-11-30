@@ -4,12 +4,10 @@ import sports_opening_page as page
 OWNER='KodiIOS.SportsNativeOwner'
 
 def matchup(source):
+    game=game_of(source)
     try:
-        source=(source.get('native_queue') or [source])[0]
-        value=json.loads(source.get('play') or '{}')
-        game=value.get('l',{}).get('game',{})
         return '\n'.join(game[side]['name'] for side in ('away','home'))
-    except (ValueError,TypeError,KeyError):
+    except (TypeError,KeyError):
         return 'Live game'
 
 def game_of(source):
@@ -17,9 +15,12 @@ def game_of(source):
     try:
         first=(source.get('native_queue') or [source])[0]
         game=json.loads(first.get('play') or '{}').get('l',{}).get('game',{})
-        return game if isinstance(game,dict) else {}
+        if isinstance(game,dict) and game:return game
     except (ValueError,TypeError,AttributeError):
-        return {}
+        pass
+    # A Loop link carries no game of its own (owner, build 846: the card said just "at" and had no crests): the game page's game is used.
+    own=source.get('game')
+    return own if isinstance(own,dict) else {}
 
 
 def team_name(team):
@@ -87,7 +88,7 @@ FAILED_STAGE,FAILED_SUB='This game didn’t open','None of its sources worked.'
 
 def sub_text(elapsed,choice='',slow=False):
     """'Source 1 of 2 · 0:03' (the source part only when the queue has more than one); '... · You can cancel' once the wait is long."""
-    parts=['Source %s of %s'%tuple(choice.split('/'))] if choice else []
+    parts=['Source %s of %s'%tuple(choice.split('/'))] if choice and not choice.startswith('1/') else []   # said only once the first one did not work (owner: "checking sources 1 of 7" when it was just opening)
     parts.append(clock_text(elapsed))
     if slow:parts.append('You can cancel')
     return ' · '.join(parts)

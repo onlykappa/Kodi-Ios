@@ -176,6 +176,25 @@ def _log(text):
         pass
 
 
+_LISTINGS = {}      # Loop route -> (when, entries): its menus and each provider's list of games, shared by every game page
+LISTING_TTL = 120   # seconds a Loop listing answers again without asking the Loop (owner, build 846: the first game took over two minutes, each visit asked everything again)
+
+
+def cached_listing(read, clock=time.monotonic, ttl=LISTING_TTL, store=None):
+    """`read(path)` that answers a path it read in the last `ttl` seconds from memory. A failed read is never kept."""
+    kept = _LISTINGS if store is None else store
+
+    def get(path):
+        hit = kept.get(path)
+        now = clock()
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+        entries = read(path)
+        kept[path] = (now, entries)
+        return entries
+    return get
+
+
 def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS, providers=LOOP_PROVIDERS, report=None):
     """The sources The Loop has for this one game: its providers (sports_loop_routes) are listed two at a time, best first, for at most `budget` seconds; each listing that has the
     game gives its streams, which are merged and matched like Crew's. [] when the add-on is not there or nothing matches. Never raises."""
@@ -187,13 +206,31 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
         import sports_crew_routes
         if not sports_jet._folder('plugin.video.the-loop'):
             return []
-        discover = lambda **kw: sports_loop_routes.discover(read=sports_crew_routes._listing, **kw)   # the same listing as Crew's: its busy dialog is hidden
-    workers = list(discover(schedule=[game]))[:providers]
+        read = cached_listing(sports_crew_routes._listing)   # the same listing as Crew's (its busy dialog is hidden), remembered for two minutes
+        discover = lambda **kw: sports_loop_routes.discover(read=read, **kw)
+    # Finding the providers lists the Loop's menus, which can take a minute the first time: it counts against the same budget, and what it reads is kept for the next game.
+    found = {}
+
+    def look():
+        try:
+            found['workers'] = list(discover(schedule=[game]))[:providers]
+        except Exception as error:
+            found['error'] = error
+    began = clock()
+    looker = threading.Thread(target=look, daemon=True)
+    looker.start()
+    while looker.is_alive() and clock() - began < budget:
+        time.sleep(0.2)
+    if 'error' in found:
+        raise found['error']
+    if 'workers' not in found:
+        _log('loop: finding its providers took longer than %d s; they are read again next time' % budget)
+        return []
+    workers = found['workers']
     finished = [0]
     say = report or (lambda done, total: None)   # (providers done, providers asked): the game page's "Searched n of N"
     say(0, len(workers))
     records, lock = [], threading.Lock()
-    began = clock()
     stop = threading.Event()
     gate = threading.Semaphore(2)
 

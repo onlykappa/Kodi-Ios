@@ -30,6 +30,12 @@ class Tests(unittest.TestCase):
  def test_matchup_from_descriptor_not_url(self):
   self.assertEqual(opening.matchup({'play':json.dumps({'l':{'game':{'away':{'name':'Alpha'},'home':{'name':'Beta'}}}})}),'Alpha\nBeta')
   self.assertEqual(opening.matchup({'play':'not-json'}),'Live game')
+ def test_a_link_without_a_game_uses_the_game_page_s_game(self):
+  game={'away':{'name':'Pistons'},'home':{'name':'Magic'}}
+  loop={'play':json.dumps({'e':'TheLoopRoute','l':{'address':'plugin://x'}}),'game':game}
+  self.assertEqual(opening.matchup(loop),'Pistons\nMagic')
+  self.assertEqual(opening.game_of(loop),game)
+  self.assertEqual(opening.game_of({'play':'{}'}),{})
  def test_matchup_handles_long_team_names(self):
   long_name='A'*500
   value=opening.matchup({'play':json.dumps({'l':{'game':{'away':{'name':long_name},'home':{'name':'Beta'}}}})})
