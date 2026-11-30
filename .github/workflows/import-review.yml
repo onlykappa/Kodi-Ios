@@ -203,6 +203,7 @@ jobs:
           python3 -B scripts/test_prepare_accounts.py
           python3 -B scripts/test_library_live.py
           python3 -B scripts/test_log_hygiene.py
+          python3 -B scripts/test_elementum_engine.py
           python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
           python3 -B scripts/test_mp4_tracks.py

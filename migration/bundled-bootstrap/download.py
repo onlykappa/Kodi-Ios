@@ -61,6 +61,9 @@ def run():
   except (OSError,RuntimeError,TimeoutError):started=False
   finally:xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
   engine_missing=not started
+  if engine_missing and elementum_engine.died_at_start():
+   dialog.ok('Download','The download engine could not start because its network port is busy. Close Kodi completely and open it again, then try the download again.')
+   return
  wait=lambda:xbmc.Monitor().waitForAbort(1)
  def check(k,s='',e=''):
   # Library status › "Find a version without converting" (replace=1): the copy we have is the one being replaced.
