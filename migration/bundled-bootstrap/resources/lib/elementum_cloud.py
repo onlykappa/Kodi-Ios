@@ -167,6 +167,15 @@ def route(url,quiet=False,request_id=None):
             tracked={'tmdb':pick.get('show_tmdb'),'season':pick.get('season'),'episode':pick.get('episode')}
         # Owner screenshot (build 314): Build Season's picks often come with no torrent name, so the job, its Drive
         # folder and the Library card were the info-hash ("3c90db2e052…"). The season request carries the show's title.
+        if auto is None and not tracked.get('tmdb') and home is not None:
+            try:
+                import download_for
+                asked = download_for.asked(home, choice['name'] or '')
+            except Exception:
+                asked = {}
+            if asked:   # a hand download of one episode: its torrent name may carry no S01E01 (ISSUE-557)
+                tracked = {'tmdb': asked['tmdb'], 'season': asked['season'], 'episode': asked['episode'], 'title': asked['title']}
+                kind = 'episode'
         show_title = tracked.get('title') or ''
         if show_title and (not choice.get('name') or debrid_drive.is_hash(name)):
             s, e = choice.get('season') or tracked.get('season'), choice.get('episode') or tracked.get('episode')
@@ -177,7 +186,7 @@ def route(url,quiet=False,request_id=None):
         job = debrid_drive.queue(profile, {'id':choice['hash'], 'name':name}, kind,
                                  show_title or info.get('title') or drivelibrary.display_title(name),
                                  choice.get('season') or info.get('season') or tracked.get('season') or '',
-                                 choice.get('episode') or info.get('episode') or '', watch=mode == 1,show_tmdb=tracked.get('tmdb'),
+                                 choice.get('episode') or info.get('episode') or tracked.get('episode') or '', watch=mode == 1,show_tmdb=tracked.get('tmdb'),
                                  quality=((auto or {}).get('profile') or {}).get('quality') if (auto or {}).get('profile',{}).get('strict_quality') and not (auto or {}).get('_fallback')
                                  and not debrid_drive.fallback_known(profile, tracked.get('tmdb'), choice.get('season') or tracked.get('season'),
                                                                      ((auto or {}).get('profile') or {}).get('quality')) else '')

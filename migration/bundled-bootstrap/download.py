@@ -88,6 +88,11 @@ def run():
    home.setProperty('IOSSearch.Name',str(title));home.setProperty('IOSSearch.NameAt',str(_t.time()))
    home.setProperty('IOSSearch.Context','Season %s · Episode %s'%(season,e) if k=='episode' else ('%s'%year if year else ''))
   except Exception:pass
+  try:
+   import download_for
+   if k=='episode':download_for.say(xbmcgui.Window(10000),title,tmdb,season,e)   # the cloud route names the copy and files it under TV Shows (ISSUE-557)
+   else:download_for.clear(xbmcgui.Window(10000))
+  except Exception:pass
   if k=='episode':
    import episode_watch
    episode_watch.canceled(xbmcgui.Window(10000),{'tmdb':tmdb,'season':season,'episode':e},clear=True)
