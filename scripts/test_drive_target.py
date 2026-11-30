@@ -70,5 +70,19 @@ class Folders(unittest.TestCase):
         self.assertEqual(drive.folder(['Kodi Downloads']), 'F-Bearer T2')   # another downloads account: looked up again
 
 
+class Told(unittest.TestCase):
+    def test_the_log_names_the_downloads_account_once_and_again_when_it_changes(self):
+        lines = []
+        dt._told[0] = None
+        found = {'a@x': {'name': 'A'}, 'b@x': {'name': 'B'}}
+        dt.tell(found, 'b@x', lines.append)
+        dt.tell(found, 'b@x', lines.append)
+        dt.tell(found, 'a@x', lines.append)
+        self.assertEqual(len(lines), 2)
+        self.assertIn('2 of 2', lines[0])
+        self.assertNotIn('b@x', lines[0] + lines[1])
+        self.assertNotIn('B', lines[0].replace('Drive downloads account', ''))
+
+
 if __name__ == '__main__':
     unittest.main()

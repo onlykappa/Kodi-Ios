@@ -44,11 +44,39 @@ def set_target(account_id, path=None):
     os.replace(tmp, path)
 
 
+_told = [None]
+
+
+def tell(found, first, log=None):
+    """One log line whenever the downloads account changes (owner, 2026-11-30: the log could not show which account a copy went to). The account is named by its place
+    in the Accounts list and a short fingerprint of its id, never its name or address."""
+    if not first or first not in found:
+        return
+    import hashlib
+    where = '%d of %d' % (list(found).index(first) + 1, len(found))   # the position in the store's own order, before the downloads account is moved first
+    mark = (where, hashlib.sha1(first.encode()).hexdigest()[:6])
+    if _told[0] == mark:
+        return
+    _told[0] = mark
+    try:
+        if log is None:
+            import xbmc
+            log = lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO)
+        log('Drive downloads account: %s in the list (%s), %s saved' % (where, mark[1], 'choice' if saved(path_for_tell[0]) == first else 'no choice, the first'))
+    except Exception:
+        pass
+
+
+path_for_tell = [None]
+
+
 def ordered(get_accounts, path=None):
     """get_accounts() with the downloads account moved to the front (everything that takes "the first account" then takes it)."""
     def accounts():
         found = get_accounts() or {}
         first = target_id(found, path)
+        path_for_tell[0] = path
+        tell(found, first)
         if not first or next(iter(found)) == first:
             return found
         out = {first: found[first]}
