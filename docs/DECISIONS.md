@@ -638,8 +638,8 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - **Decision:** the link the Open link button opens carries `?k=` SHA-256(pin password + ":" + pin), a proof only the app can make. The owner's server (patched at deploy, `scripts/patch_signin_server.py`; each change must match exactly once and the server's own tests must pass) accepts a browser with a correct proof whatever its address and adds that address to the code's networks. A hand-typed code, or a link without the proof, is checked as before. The proof is a one-way hash: it cannot be used to poll for tokens (that needs the password). The QR code on the dialog keeps the plain address.
 - **Cost:** the same-network check no longer applies to links opened by the app. Anyone shown the full link (not the QR code) can start that one sign-in; the tokens still go only to the Kodi device that made the code, and the code lives 3 minutes.
 
-## DEC-070: The README shows six approved design mockups as pictures (owner, 2026-11-30)
+## DEC-070: The README shows approved design mockups as pictures (owner, 2026-11-30)
 - The README is now a short front page (features, install, status, contributors); the old migration write-up moved unchanged to docs/PROJECT-HISTORY.md.
-- Its pictures are the owner-approved HTML mockups rendered to PNG (docs/images/: home, customisation, library, sports, notifications, settings). They are mockups, not device or rig screenshots, and show no real artwork. The README says so under the table.
-- `scripts/check_project.py` still refuses every other image: only those six exact paths are allowed (`README_IMAGES`). Rig screenshots still never go into Git.
+- Its pictures are the owner-approved HTML mockups rendered to PNG (docs/images/: home, customisation, library, sports, notifications, settings; the first-run checklist and the Google Drive and AllDebrid sign-in pages, added 2026-11-30). They are mockups, not device or rig screenshots, and show no real artwork. The README says so under the table.
+- `scripts/check_project.py` still refuses every other image: only those exact paths are allowed (`README_IMAGES`). Rig screenshots still never go into Git.
 - Open for the owner: the Sports picture shows real team names and crests, and two pictures use real movie titles without artwork; swap for made-up names if preferred.

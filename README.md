@@ -102,6 +102,27 @@ Menus inside menus, rounded groups, one line per row, a Settings level from Basi
 
 Full steps, checksums and recovery: [docs/customized-ipa.md](docs/customized-ipa.md).
 
+## First things to do
+
+After the app opens, a short **Set up Kodi** checklist walks you through these. Skip any and finish later from Home.
+
+| Service | You need | Why |
+| --- | --- | --- |
+| **1 · Google Drive** (required) | A Google account | Keeps your library and downloads |
+| **2 · AllDebrid** (required) | An AllDebrid account | Finds the sources to play |
+| **3 · Trakt** (optional) | A Trakt account | Watch history and recommendations |
+| **4 · Notifications** (optional) | Allow them when iOS asks | Episode and game alerts |
+
+Each sign-in uses the same page: a **code**, an **Open link** button that opens the service in Safari, and **Remind me later**. Enter the code there, come back to Kodi, and the step gets a green tick. Anything you skip comes back as a **Finish setting up** card on Home until it is done.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/images/setup-checklist.png" width="200" alt="Set up Kodi checklist"><br><sub>1 · The checklist</sub></td>
+<td align="center" width="33%"><img src="docs/images/setup-drive.png" width="200" alt="Google Drive sign-in"><br><sub>2 · Google Drive sign-in</sub></td>
+<td align="center" width="33%"><img src="docs/images/setup-alldebrid.png" width="200" alt="AllDebrid sign-in"><br><sub>3 · AllDebrid sign-in</sub></td>
+</tr>
+</table>
+
 ## Status
 
 - **Builds and host tests:** every change is built and tested by CI (the `import-review` workflow).
