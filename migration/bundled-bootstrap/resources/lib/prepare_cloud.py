@@ -112,7 +112,7 @@ def process_one(q, keep_going, lane=None):
     with q.lock:   # build 191: a library check may change the list beside a conversion
         candidates = [(slot,j) for slot,j in q.state['jobs'].items() if j.get('status') not in ('done','superseded')
                       and not j.get('blocked') and not j.get('kept') and j.get('retry_after',0) <= q.clock()
-                      and slot not in running and (lane is None or known_repack(j))]
+                      and slot not in running and prep.mine(j) and (lane is None or known_repack(j))]
         # Owner log (build 368): the phone sat on mobile data 13:31-13:40 while preparation read and wrote whole movies. On
         # mobile data nothing new starts, unless the owner asked for that video now; the Library status says why.
         if candidates and on_cellular(q):

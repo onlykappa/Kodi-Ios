@@ -112,7 +112,7 @@ def list_page(xbmc, xbmcgui):
                     'rows': [{'label': drive_target.name_of(found[i]), 'current': i == current} for i in ids]}
             pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
             if 0 <= pick < len(ids) and ids[pick] != current:
-                drive_target.switch(ids[pick], state_dir())
+                drive_target.switch(ids[pick], state_dir(), was=current)
                 self.refresh()
                 say(xbmcgui, 'Downloads now go to %s' % drive_target.name_of(found[ids[pick]]))
 
@@ -144,8 +144,9 @@ def account_page(xbmc, xbmcgui, account_id):
             elif account is None:
                 self.close()
             elif control == 9611:
-                if drive_target.target_id(found) != account_id:
-                    drive_target.switch(account_id, state_dir())
+                was = drive_target.target_id(found)
+                if was != account_id:
+                    drive_target.switch(account_id, state_dir(), was=was)
                     self.refresh()
                     say(xbmcgui, 'Downloads now go to %s' % drive_target.name_of(account))
             elif control == 9612:

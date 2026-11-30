@@ -499,6 +499,23 @@ when Drive returns an ETag. A completed-but-unacknowledged upload is recovered b
    offset=next_offset;stream.seek(offset);progress(offset,size)
  raise RuntimeError('Drive did not confirm the prepared upload')
 
+def current_owner():
+ try:
+  import drive_target
+  return drive_target.saved()
+ except Exception:return ''
+
+def mine(job):
+ """A record of the downloads account now chosen. Another account's records are left as they are (owner, 2026-11-30: switching accounts and back made all 120 videos "working": the other account's scan had dropped them).
+ A record carries the account whose scan listed it; an untagged (older) one belongs to the account that held the downloads before the choice first moved (drive_target.legacy), and to everyone while that is not known."""
+ try:
+  import drive_target
+  tag=str(job.get('who') or '');now=current_owner()
+  if tag:return tag==now
+  old=drive_target.legacy()
+  return not old or old==now
+ except Exception:return True
+
 REQUESTS='preparation-requests.json'
 MOVES=('up','down')
 def request(profile,action,item_id):
@@ -1047,8 +1064,13 @@ class Queue:
      self.state['jobs'][slot]={'source':item,'status':'waiting','attempts':0,'retry_after':0}
   # A source modified/replaced by another client no longer owns its old work/session.
   with self.lock:
+   who=current_owner()
+   if who:
+    for slot in seen:   # records are tagged with the account whose scan listed them
+     job=self.state['jobs'].get(slot)
+     if job is not None and not job.get('who'):job['who']=who
    for slot,job in list(self.state['jobs'].items()):
-    if slot not in seen and job.get('status')!='committing' and job['source'].get('id')!=converting:
+    if slot not in seen and mine(job) and job.get('status')!='committing' and job['source'].get('id')!=converting:
      self.stage_cleanup(job);self.state['jobs'].pop(slot,None);self.state['sessions'].pop(slot,None)
      shutil.rmtree(self.work/slot,ignore_errors=True)
    self.state['library']=dict(counts,checked=self.clock(),items=entries)

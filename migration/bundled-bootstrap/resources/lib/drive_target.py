@@ -35,13 +35,33 @@ def target_id(accounts, path=None):
     return next(iter(accounts), '')
 
 
-def set_target(account_id, path=None):
+def set_target(account_id, path=None, was=None):
+    """Saves the downloads account. was: the account that held the downloads until now. The first time the choice moves away from it, it is kept as `legacy`: the owner of every
+    preparation record made before records were tagged with their account (prepare_downloads), so those records stay with it instead of being dropped by the other account's scan."""
     path = path or state_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        with open(path, encoding='utf-8') as handle:
+            before = json.load(handle) or {}
+    except (OSError, ValueError):
+        before = {}
+    data = {'account': str(account_id)}
+    legacy = before.get('legacy') or (str(was) if was and str(was) != str(account_id) else '')
+    if legacy:
+        data['legacy'] = legacy
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as handle:
-        json.dump({'account': str(account_id)}, handle)
+        json.dump(data, handle)
     os.replace(tmp, path)
+
+
+def legacy(path=None):
+    """The account that owns untagged records ('' while the choice has never moved)."""
+    try:
+        with open(path or state_path(), encoding='utf-8') as handle:
+            return str((json.load(handle) or {}).get('legacy') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
 
 
 _told = [None]
@@ -111,9 +131,9 @@ def after_removal(accounts, removed_id, path=None):
     return name_of(accounts[new])
 
 
-def switch(account_id, state_dir, path=None):
+def switch(account_id, state_dir, path=None, was=None):
     """Makes account_id the downloads account. The saved Library lists belong to the old account, so they are dropped (they are rebuilt from Drive in the background)."""
-    set_target(account_id, path)
+    set_target(account_id, path, was)
     try:
         os.remove(os.path.join(state_dir, 'drive-library.json'))
     except OSError:
