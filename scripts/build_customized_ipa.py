@@ -756,7 +756,21 @@ def allow_local_network(app):
  info['UIBackgroundModes']=modes
  path.write_bytes(plistlib.dumps(info,fmt=plistlib.FMT_BINARY))
 
-def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None):
+def install_fonts(fonts,base):
+ """The numbered subtitle fonts (scripts/fetch_subtitle_fonts.py) into special://xbmc/media/Fonts, where Kodi lists them under Settings > Player > Subtitles > Font; their licences
+ next to them in media/Fonts-licenses. Returns the file names installed ([] when no fonts were given)."""
+ if not fonts:return []
+ fonts=Path(fonts);names=[]
+ target=base/'media'/'Fonts';target.mkdir(parents=True,exist_ok=True)
+ for path in sorted((fonts/'Fonts').glob('*.ttf')):
+  assert not (target/path.name).exists(),'Unexpected font collision: '+path.name
+  shutil.copyfile(path,target/path.name);names.append(path.name)
+ notices=base/'media'/'Fonts-licenses';notices.mkdir(parents=True,exist_ok=True)
+ for path in sorted((fonts/'licenses').glob('*.txt')):shutil.copyfile(path,notices/path.name)
+ assert len(names)==5,'Expected the five subtitle fonts, got '+str(names)
+ return names
+
+def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
  target=work/'Kodi.app';shutil.copytree(app,target,symlinks=True)
@@ -770,6 +784,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
   assert not dest.exists(),'Unexpected bundled addon collision: '+name
   dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
  pruned=prune_unused_addons(addonroot,system)
+ subtitle_fonts=install_fonts(fonts,base)
  navigation_files=_nav.patch_skin(addonroot/'skin.arctic.fuse.3') if (addonroot/'skin.arctic.fuse.3').is_dir() else []
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
  drive_files+=patch_trakt(addonroot)
@@ -811,7 +826,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  for id in order+[BOOT]:
   assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT else {'optional':'true'}).text=id
  ET.indent(root);tree.write(system,encoding='utf-8',xml_declaration=True)
- return target,{'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
+ return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
 
 # Owner crash report (build 142, cpu_resource_fatal): iOS killed Kodi for CPU use, and part of it was Python compiling
 # source (builtin_compile / Py_CompileStringObject under import). The app bundle is read-only, so Python can never save
@@ -838,8 +853,8 @@ def precompile(app):
  assert after-before>sources//2,'Too few modules precompiled (%d of %d)'%(after-before,sources)
  return {'tag':PYC_TAG,'added':after-before,'sources':sources}
 
-def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None):
- staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers)
+def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
+ staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts)
  details['bytecode']=precompile(staged)
  # The shared native packer emits a diagnostic-only intermediate label; publish only the final verified customized report.
  with contextlib.redirect_stdout(io.StringIO()):report=unsigned(staged,output,deb)
@@ -879,4 +894,4 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
  (output/'ipa-report.json').write_text(json.dumps(report,indent=2)+'\n')
  print(json.dumps({k:v for k,v in report.items() if k not in {'native_inventory','bootstrap'}}))
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers)
+ p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');p.add_argument('--fonts',type=Path,help='the numbered subtitle fonts from fetch_subtitle_fonts.py');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers,a.fonts)

@@ -98,7 +98,10 @@ def _range(kind, m):
     return low, high, step
 
 
-SHORT = {'Bottom of screen': 'Bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}
+# The five fonts the app brings (scripts/fetch_subtitle_fonts.py, migration/subtitle-fonts/source-lock.json), numbered so a label is short and the list sorts the same everywhere. Kodi
+# lists a font by its file name.
+FONT_LABELS = {'1-Inter.ttf': '1 Inter', '2-Roboto.ttf': '2 Roboto', '3-OpenSans.ttf': '3 Open Sans', '4-NotoSans.ttf': '4 Noto Sans', '5-Atkinson.ttf': '5 Atkinson'}
+SHORT = dict({'Bottom of screen': 'Bottom', 'Bottom of video': 'Video bottom', 'Top of screen': 'Top', 'Top of video': 'Video top', 'Default DejaVu Sans': 'Default'}, **FONT_LABELS)
 VALUE_CHARS = 14        # what the sheet's value column holds on one line at its text size
 
 

@@ -167,8 +167,9 @@ def step_value(s, direction):
 
 
 def option_rows(s):
-    """[(label, value)] for a choice's picker."""
-    return [(str(o.get('label') or o.get('value')), o.get('value')) for o in s.get('options') or []]
+    """[(label, value)] for a choice's picker (the app's numbered subtitle fonts by their short names: "1 Inter")."""
+    import subtitle_style
+    return [(subtitle_style.FONT_LABELS.get(str(o.get('label') or o.get('value')), str(o.get('label') or o.get('value'))), o.get('value')) for o in s.get('options') or []]
 
 
 PALETTE = (('White', 'FFFFFFFF'), ('Yellow', 'FFFFD60A'), ('Cyan', 'FF64D2FF'), ('Green', 'FF30D158'), ('Orange', 'FFFF9F0A'), ('Pink', 'FFFF6AB0'), ('Grey', 'FFAEAEB2'), ('Black', 'FF000000'))
