@@ -32,6 +32,7 @@ class Recover:
         self.told = False
         self.restarts = 0
         self.made_at = None
+        self.waited = False
 
     def made(self, lines):
         """The framework's log lines: a finished video or audio segment means the phone is still producing."""
@@ -59,6 +60,7 @@ class Recover:
             self.position = position
             self.still_since = now
             self.moving_since = self.moving_since or now
+            self.waited = False
             if self.restarts and self.moving_since is not None and now - self.moving_since >= HEALTHY:
                 self.restarts, self.told, self.restarted_at = 0, False, None   # it works: the next stall may be restarted again
             return None
@@ -72,6 +74,9 @@ class Recover:
         limit = GRACE if self.restarts else STALL   # after a restart the stream gets GRACE seconds to start moving
         if self.producing():
             limit = max(limit, PATIENCE)   # segments are still being made: a restart would only start the same slow work again
+            if now - self.still_since >= STALL and not self.waited:
+                self.waited = True
+                self.log('airplay recover: the TV has not moved for %d s at %.1f s but segments are still being made; waiting up to %d s before starting again' % (now - self.still_since, position, PATIENCE))
         stuck = now - self.still_since
         if stuck < limit:
             return None
