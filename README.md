@@ -126,7 +126,7 @@ Each sign-in uses the same page: a **code**, an **Open link** button that opens 
 ## Status
 
 - **Builds and host tests:** every change is built and tested by CI (the `import-review` workflow).
-- **On a device:** the app has been installed and launched on an iPhone 16 Pro (iOS 27.0.1). Much of the newer interface has been checked in a desktop Kodi test rig and on the host but **not yet on the phone**; each change says which of those it was checked on.
+- **Beta:** the app is still in beta. Most pages have been tested on an iPhone 16 Pro (iOS 27.0.1), but expect rough edges. **Found a bug?** [Open an issue](https://github.com/onlykappa/Kodi-Ios/issues/new) and say what you tapped, what you expected and what happened.
 - **Not included:** the native Elementum engine is deferred, with no substitute service.
 - **Private data stays out of Git:** account state, tokens, Google Drive IDs, logs and media are never committed.
 
@@ -146,8 +146,6 @@ Day-to-day state: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md)
 | `scripts/` | Build, check, test and rig scripts |
 | `docs/` | Decisions, progress, issues, design mockups, guides |
 | `snapshot/`, `inventory/`, `reports/` | The sanitized configuration baseline, add-on inventory and validation reports |
-
-The original migration write-up (Steam Deck to iPhone, phases and review notes) is kept in [docs/PROJECT-HISTORY.md](docs/PROJECT-HISTORY.md).
 
 ## Credits and licenses
 
