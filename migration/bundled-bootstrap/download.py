@@ -32,6 +32,12 @@ def run():
   values.setdefault('year',str(tag.getYear() or ''))
  else:kind=args.get('kind','')
  dialog=xbmcgui.Dialog()
+ import busy_hold
+ def waiting(on):
+  """The loading circle stays until the episode list (or the engine) is ready: the watchdog that closes a circle nobody lowers (busy_watchdog.py) leaves it alone while this holds it (owner, 2026-11-30)."""
+  home=xbmcgui.Window(10000)
+  if on:busy_hold.hold(home);xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+  else:busy_hold.release(home);xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
  tmdb,season,episode=dl.ids(kind,path,values)
  if not tmdb:dialog.ok('Download','This item has no TMDb id, so Elementum cannot look it up.');return
  if kind=='tvshow':
@@ -56,10 +62,10 @@ def run():
  engine_missing=False
  if not elementum_engine.running():
   # Not started at launch (performance 1E.1): start it now, with the busy ring while it loads.
-  xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+  waiting(True)
   try:started=elementum_engine.ensure_here()
   except (OSError,RuntimeError,TimeoutError):started=False
-  finally:xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
+  finally:waiting(False)
   engine_missing=not started
   if engine_missing and elementum_engine.died_at_start():
    dialog.ok('Download','The download engine could not start because its network port is busy. Close Kodi completely and open it again, then try the download again.')
@@ -109,8 +115,11 @@ def run():
  if kind=='season':
   if pick==1:
    import json
-   answer=json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Files.GetDirectory','params':{
-    'directory':dl.season_path(tmdb,season),'media':'video','properties':['episode','title']}})))
+   waiting(True)
+   try:
+    answer=json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Files.GetDirectory','params':{
+     'directory':dl.season_path(tmdb,season),'media':'video','properties':['episode','title']}})))
+   finally:waiting(False)
    choices=dl.episode_choices(answer.get('result',{}).get('files'))
    if not choices:dialog.ok('Download','Could not list the episodes of season %s.'%season);return
    # Owner (build-132): ticking in Fuse's multi-select did not register, so OK came back empty and the page just
