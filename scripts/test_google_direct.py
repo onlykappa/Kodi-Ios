@@ -27,7 +27,7 @@ class Flow(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
         self.state = str(Path(self.tmp.name) / 'state.json'); self.clock = Clock(); gd.SESSIONS.clear()
         self.addCleanup(lambda: [gd._close(p) for p in list(gd.SESSIONS)])
-    def start(self): return gd.create_pin('googledrive', CFG, self.clock, self.state)
+    def start(self, scope=gd.FULL): return gd.create_pin('googledrive', CFG, self.clock, self.state, scope)
     def visit(self, info, **query):
         base = gd.SESSIONS[info['pin']]['redirect']
         try:
@@ -38,10 +38,27 @@ class Flow(unittest.TestCase):
         info = self.start(); q = urllib.parse.parse_qs(urllib.parse.urlsplit(info['url']).query)
         self.assertTrue(info['url'].startswith(gd.AUTH + '?'))
         self.assertEqual(q['client_id'], [CFG[0]]); self.assertEqual(q['code_challenge_method'], ['S256']); self.assertEqual(q['access_type'], ['offline'])
-        self.assertTrue(q['redirect_uri'][0].startswith('http://127.0.0.1:')); self.assertEqual(q['scope'][0].split(), gd.SCOPE.split())
+        self.assertTrue(q['redirect_uri'][0].startswith('http://127.0.0.1:')); self.assertEqual(q['scope'][0].split(), gd.FULL.split())
         verifier = gd.SESSIONS[info['pin']]['verifier']
         self.assertEqual(q['code_challenge'][0], gd.b64url(hashlib.sha256(verifier.encode()).digest())); self.assertGreaterEqual(len(verifier), 43)
         self.assertNotIn(CFG[1], info['url'])   # the secret never goes to the browser
+
+    def test_the_person_chooses_the_full_library_or_only_the_apps_own_files(self):
+        full = urllib.parse.parse_qs(urllib.parse.urlsplit(self.start(gd.FULL)['url']).query)['scope'][0].split()
+        light = urllib.parse.parse_qs(urllib.parse.urlsplit(self.start(gd.LIGHT)['url']).query)['scope'][0].split()
+        self.assertEqual(full, ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'])
+        self.assertEqual(light, ['https://www.googleapis.com/auth/drive.file'])   # the light sign-in never asks to read the whole Drive
+    def test_the_choice_sheet_names_both_ways_and_backing_out_starts_nothing(self):
+        seen = []
+        self.assertEqual(gd.choose_scope(lambda heading, labels: seen.append(labels) or 0), gd.FULL)
+        self.assertEqual(gd.choose_scope(lambda heading, labels: 1), gd.LIGHT)
+        self.assertIsNone(gd.choose_scope(lambda heading, labels: -1))
+        self.assertTrue(seen[0][0].startswith('Full library') and seen[0][1].startswith('App files only'))
+        before = len(gd.SESSIONS)
+        orig = gd.choose_scope; gd.choose_scope = lambda select=None: None
+        try: self.assertIsNone(gd.create_pin('googledrive', CFG, self.clock, self.state))
+        finally: gd.choose_scope = orig
+        self.assertEqual(len(gd.SESSIONS), before)   # no one-time page was opened
 
     def test_waiting_then_the_answer_is_traded_with_the_verifier_and_saved_as_this_phones_token(self):
         info = self.start(); self.assertEqual(gd.fetch(info, CFG, path=self.state), {})

@@ -29,7 +29,11 @@ import urllib.request
 
 AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
 TOKEN = 'https://oauth2.googleapis.com/token'
-SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file'
+FULL = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file'   # the owner: sees the whole Drive (a restricted scope: the app's 100-user cap counts these people)
+LIGHT = 'https://www.googleapis.com/auth/drive.file'   # friends: only what the app itself creates in their own Drive (a non-sensitive scope: no cap, no review)
+SCOPE = FULL
+CHOICES = (('Full library', 'Kodi can see everything in this Drive. For your own Drive.', FULL),
+           ('App files only', 'Private: Kodi sees only the files it uploads itself. No limits on friends.', LIGHT))
 LIFETIME = 300          # seconds a sign-in may take at Google (the page's timer is set to this)
 FAILED_AFTER = 100      # an attempt that ran this long without the code arriving counts as one that did not work
 FALLBACK_FOR = 1200     # then the next sign-ins use the add-on's own server for this long
@@ -142,9 +146,9 @@ def pkce():
     return verifier, b64url(hashlib.sha256(verifier.encode()).digest())
 
 
-def auth_url(client, redirect, state, challenge):
+def auth_url(client, redirect, state, challenge, scope=FULL):
     return AUTH + '?' + urllib.parse.urlencode({
-        'client_id': client, 'redirect_uri': redirect, 'response_type': 'code', 'scope': SCOPE, 'state': state,
+        'client_id': client, 'redirect_uri': redirect, 'response_type': 'code', 'scope': scope, 'state': state,
         'code_challenge': challenge, 'code_challenge_method': 'S256', 'access_type': 'offline', 'prompt': 'consent'})
 
 
@@ -179,11 +183,27 @@ def _handler(session):
     return Handler
 
 
-def create_pin(provider_name='googledrive', cfg=None, now=time.time, path=None):
-    """The add-on's pin_info for this sign-in: {'pin', 'password', 'url' (Google's page), 'expires_in'}. Starts the one-time web server on this phone."""
+def choose_scope(select=None):
+    """The scope the person picks (owner, 2026-11-30: "share it without any of my stuff used and no cap"): the full library for their own Drive, or only the files the app makes.
+    None when they back out. select(heading, labels) -> index or -1 (Kodi's list dialog by default)."""
+    if select is None:
+        try:
+            import xbmcgui
+            select = lambda heading, labels: xbmcgui.Dialog().select(heading, labels)
+        except Exception:
+            return FULL
+    index = select('Google Drive access', ['%s: %s' % (name, text) for name, text, _ in CHOICES])
+    return CHOICES[index][2] if 0 <= index < len(CHOICES) else None
+
+
+def create_pin(provider_name='googledrive', cfg=None, now=time.time, path=None, scope=None):
+    """The add-on's pin_info for this sign-in: {'pin', 'password', 'url' (Google's page), 'expires_in'}, or None when the person backs out of the choice. Starts the one-time web server on this phone."""
     cfg = cfg or config()
     if cfg is None:
         raise RuntimeError('No Google client in this build')
+    scope = scope or choose_scope()
+    if scope is None:
+        return None
     verifier, challenge = pkce()
     session = {'verifier': verifier, 'state': b64url(secrets.token_bytes(18)), 'code': '', 'error': '', 'began': now()}
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _handler(session))
@@ -204,9 +224,9 @@ def create_pin(provider_name='googledrive', cfg=None, now=time.time, path=None):
         mark(xbmcgui.Window(10000), now)
     except Exception:
         pass
-    log('opened the one-time page on this phone (port %d)' % server.server_address[1])
+    log('opened the one-time page on this phone (port %d, %s)' % (server.server_address[1], 'full library' if scope == FULL else 'app files only'))
     return {'pin': pin, 'password': b64url(secrets.token_bytes(8)), 'expires_in': LIFETIME, 'provider': provider_name,
-            'url': auth_url(cfg[0], session['redirect'], session['state'], challenge)}
+            'url': auth_url(cfg[0], session['redirect'], session['state'], challenge, scope)}
 
 
 def _close(pin):
@@ -271,7 +291,7 @@ def fetch(pin_info, cfg=None, post=None, now=time.time, path=None):
         pass
     log('signed in')
     return {'access_token': answer['access_token'], 'refresh_token': answer['refresh_token'], 'expires_in': int(answer.get('expires_in') or 3600),
-            'token_type': answer.get('token_type') or 'Bearer', 'scope': answer.get('scope') or SCOPE}
+            'token_type': answer.get('token_type') or 'Bearer', 'scope': answer.get('scope') or ''}
 
 
 def refresh(refresh_token, cfg=None, post=None):
