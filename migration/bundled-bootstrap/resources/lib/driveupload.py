@@ -658,7 +658,8 @@ def sender(context,timeout=STALL,log=lambda message:None,native=None):
    diagnostics.event(log,'drive_http','piece',status=308,elapsed_s=elapsed,mb_s=round(rate,2),**fields)
   else:diagnostics.event(log,'drive_http','response',status=status,elapsed_s=elapsed,response_bytes=len(answer),**fields)
   return status,answer_headers,answer
- return send
+ import upload_pace
+ return upload_pace.paced(send)   # bursts and rests, so the router's queue stays empty (upload_pace.py)
 
 class SignedOut(copy_errors.PermanentCopyError):
  """Google no longer accepts the saved Drive sign-in (the sign-in server's refresh answered 400/401: invalid_grant,

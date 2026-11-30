@@ -193,6 +193,7 @@ jobs:
           python3 -B scripts/test_subtitle_fonts.py
           python3 -B scripts/test_google_direct.py
           python3 -B scripts/test_drive_target.py
+          python3 -B scripts/test_upload_pace.py
           python3 -B scripts/test_drive_accounts_page.py
           python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
