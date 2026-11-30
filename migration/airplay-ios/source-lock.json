@@ -10,7 +10,7 @@
   "sha256": "45ea9033a8c0d0dca5525f6626694d70713688a692d389ccb2cc07ee878aa979"
  },
  "source_commit": "5ff3fd1c4bdf49b3639b75d986ee46cb8ceda135",
- "pin_note": "r78 candidate (owner, 2026-11-30, logs 474232a6 and 8b042592): the master playlist declares BANDWIDTH as four times the file's average and adds AVERAGE-BANDWIDTH (Apple logged 50 'Segment exceeds specified bandwidth' on a 1080p cast whose segments reached 3.2x the average); the audio copy log line carries shared_wait_ms. Run 46351544741 on 5ff3fd1: host tests, the end-to-end conversion and the iPhoneOS framework compile passed; the framework archive sha256 is the pin. Host evidence only: no phone result.",
+ "pin_note": "r78 candidate (r77 is an earlier release that was never pinned, so the number was skipped) (owner, 2026-11-30, logs 474232a6 and 8b042592): the master playlist declares BANDWIDTH as four times the file's average and adds AVERAGE-BANDWIDTH (Apple logged 50 'Segment exceeds specified bandwidth' on a 1080p cast whose segments reached 3.2x the average); the audio copy log line carries shared_wait_ms. Run 46351544741 on 5ff3fd1: host tests, the end-to-end conversion and the iPhoneOS framework compile passed; the framework archive sha256 is the pin. Host evidence only: no phone result.",
  "verified_run": 46351544741,
  "verified_host_run": 46351544741
 }

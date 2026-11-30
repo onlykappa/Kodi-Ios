@@ -153,7 +153,10 @@ class AirPlayLog(unittest.TestCase):
   tag=lock['framework_release']['tag'];number=int(re.fullmatch(r'kodi-airplay-r(\d+)',tag).group(1))
   self.assertGreaterEqual(number,48)
   self.assertRegex(lock['framework_release']['sha256'],r'^[0-9a-f]{64}$')
-  self.assertEqual(lock['previous']['tag'],'kodi-airplay-r%d'%(number-1))
+  # 'previous' is the pin before this one. A tag number can be used up by a release that was never pinned (r77, published 2026-11-26 and not used by any IPA; r78 followed r76).
+  previous=int(re.fullmatch(r'kodi-airplay-r(\d+)',lock['previous']['tag']).group(1))
+  self.assertIn(previous,(number-1,number-2))
+  if previous==number-2:self.assertIn('r%d'%(number-1),lock['pin_note'])   # the skipped number is named in the pin note
   # The digests come from each pin's own verified run (recorded in pin_note); a pin always names its run.
   self.assertRegex(lock['previous']['sha256'],r'^[0-9a-f]{64}$')
   self.assertNotEqual(lock['previous']['sha256'],lock['framework_release']['sha256'])
