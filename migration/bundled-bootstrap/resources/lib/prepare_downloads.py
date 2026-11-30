@@ -620,6 +620,10 @@ WATCH_NEXT=[lambda name:False]   # set by the service (watch_next.cached)
 def watch_next(job):
  try:return bool(WATCH_NEXT[0]((job.get('source') or {}).get('name','')))
  except Exception:return False
+HEAVY=6*1024**3   # a file this big (a 4K film) is made after the others, so the ready count moves (owner, 2026-11-30)
+def heavy(job):
+ try:return int((job.get('source') or {}).get('size') or 0)>=HEAVY
+ except (TypeError,ValueError):return False
 def order_key(slot,job):
  """The order videos are prepared in: the owner's choices first (Start now, Prepare next, ▲ ▼), then videos that
  only need repacking before ones that need re-encoding (owner, build 181: "quick movies first", so one AV1 film
@@ -629,7 +633,7 @@ def order_key(slot,job):
  checked_only=bool((job.get('cloud_output') or {}).get('0'))
  # F4 (PR #24): after the owner's own choices, what they will watch next (the started episode and the next ones in
  # Continue Watching, watch_next.py) goes before everything else.
- return (-job.get('priority',0),0 if watch_next(job) else 1,1 if job.get('repack') else 0,0 if checked_only else 1,1 if slow(job) else 0,
+ return (-job.get('priority',0),0 if watch_next(job) else 1,1 if heavy(job) else 0,1 if job.get('repack') else 0,0 if checked_only else 1,1 if slow(job) else 0,
          line_key((job.get('source') or {}).get('name','')),slot)
 
 def queue_order(state,now=None):
@@ -968,6 +972,12 @@ class Queue:
    # inspection waits for them (ISSUE-230) and nothing at all was listed, so the page sat on "Checking…". The Drive listing
    # (new, removed and changed videos) runs at once; the inspection keeps its request and runs when the queue is idle.
    inspection=False;self.inspection_pending=True
+  try:
+   import caption_repair
+   with self.lock:
+    freed=caption_repair.release(self.state)
+   if freed:self.log('preparation: %d videos no longer wait to be made again for their subtitle cues (a subtitle is downloaded when one starts)'%freed);self.commit()
+  except Exception:pass
   status={'title':'Movies and shows','stage':'Checking downloaded videos','progress':0,'queued':0,'running':True,'updated':self.clock()}
   converting=running_id(self.state) if beside else ''
   with self.lock:self.state['checking' if beside else 'current']=status

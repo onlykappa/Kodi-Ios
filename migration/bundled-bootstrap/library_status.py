@@ -286,7 +286,11 @@ def run(args=()):
     if self.checking and time.time()-self.checking>300:self.checking=0
     self.view=view
     import library_index
-    props=library_rows.page_properties(view,bool(self.checking),library_index.load(profile))   # DEC-052: the one index's counts
+    scan=state.get('current') or {}
+    scanning=bool(scan.get('running')) and scan.get('title')=='Movies and shows' and time.time()-float(scan.get('updated') or 0)<120
+    # A Refresh waits for the videos being made (ISSUE-230/246): say so instead of "checking now…" for as long as that takes.
+    waiting_check='waiting' if self.checking and time.time()-self.checking>20 and not scanning and any(j.get('status') not in ('done','superseded') for j in (state.get('jobs') or {}).values()) else bool(self.checking)
+    props=library_rows.page_properties(view,waiting_check,library_index.load(profile))   # DEC-052: the one index's counts
     for k,v in props.items():self.setProperty(k,v)
     items=library_rows.list_items(view,self.filter)
     self.items=items

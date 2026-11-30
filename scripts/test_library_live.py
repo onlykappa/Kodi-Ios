@@ -62,5 +62,13 @@ class Refresh(unittest.TestCase):
                 self.assertFalse('urllib' in names and uses, 'service.refresh imports urllib locally')
 
 
+class Wording(unittest.TestCase):
+    def test_a_refresh_that_waits_behind_the_queue_says_so(self):
+        view = {'rows': {'preparing': [], 'downloading': [], 'waiting': [], 'kept': []}, 'ready': 1, 'total': 2, 'kept': 0, 'pct': 50, 'checked': 'checked 3 min ago'}
+        self.assertIn('waiting for videos to finish', library_rows.page_properties(view, 'waiting')['sub'])
+        self.assertIn('checking now', library_rows.page_properties(view, True)['sub'])
+        self.assertIn('checked 3 min ago', library_rows.page_properties(view, False)['sub'])
+
+
 if __name__ == '__main__':
     unittest.main()

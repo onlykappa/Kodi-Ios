@@ -209,7 +209,7 @@ def page_properties(view, checking=False, index=None):
         view = dict(view, ready=c['ready'], total=c['total'], pct=round(100 * c['ready'] / max(1, c['total'])))
     total = sum(counts.values())
     eta = sum(float(r.get('eta_s') or 0) for group in rows.values() for r in group)
-    props = {'sub': 'Kodi Downloads on Google Drive · '+('checking now…' if checking else view['checked']),
+    props = {'sub': 'Kodi Downloads on Google Drive · '+(('waiting for videos to finish…' if checking == 'waiting' else 'checking now…') if checking else view['checked']),
              'headline': '%d of %d ready'%(view['ready'],view['total']) if view['total'] else 'Not checked yet',
              'ring': ring_name(view['pct']), 'pct': str(view['pct']), 'legend': ''}
     import work_state
