@@ -35,6 +35,11 @@ PATTERNS = {
 FORBIDDEN_EXTENSIONS = {'.ipa','.deb','.mobileprovision','.p12','.pfx','.zip','.zst','.tgz','.tar','.db','.sqlite','.sqlite3','.log','.mp4','.mkv','.mov','.avi','.mp3','.flac','.jpg','.jpeg','.png','.webp','.pem','.key','.so','.dll','.dylib','.exe','.strm'}
 ALLOWED_TOP_LEVEL = {'README.md','ROADMAP.md','.gitignore','migration','docs','scripts','inventory','snapshot','reports',
                      'AGENTS.md','CLAUDE.md','.agents','.claude'}   # agent instructions and project skills (DEC-026)
+# DEC-048 (owner, 2026-11-30): images are allowed in docs/images/ only, so the README and docs can show what the app does.
+# Mock screens and diagrams only: never film artwork, posters, logos, Apple fonts or marks (APPLE-UI-POLICY 5.4). 1.5 MB each.
+DOC_IMAGE_DIR = 'docs/images/'
+DOC_IMAGE_SUFFIXES = {'.png','.jpg','.jpeg','.webp'}
+DOC_IMAGE_MAX = 1_500_000
 ALLOWED_SUFFIXES = {'.md','.json','.py','.xml','.xsp','.po'}   # .po: Kodi add-on label strings (settings.xml needs numbered labels)
 PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portrait/build-kodi-ios.sh','migration/ios-portrait/kodi-21.3-portrait.patch',
                   '.github/workflows/glassbar-ios.yml','migration/glassbar-ios/build-glassbar.sh',
@@ -44,7 +49,7 @@ PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portr
                   'docs/design/transfers-simple-mockup.html','docs/design/library-status-mockups-r1.html',
                   'docs/design/sports-landing-mockups.html','docs/design/sports-approved-pages.html','docs/design/sports-list-day-options.html','docs/design/sports-live-now-redesign.html','docs/design/sports-live-now-mockups.html','docs/design/sports-upcoming-mockups.html','docs/design/sports-redesign-mockups.html','docs/design/sports-game-mockups.html','docs/design/sports-upcoming-filter-options.html','docs/design/sports-live-options.html','docs/design/sports-list-rows.html','docs/design/sports-home-tiles.html','docs/design/sports-opening-options.html','docs/design/sports-leagues-mockups.html',
                   'docs/design/player-subtitles-audio-mockups.html','docs/design/subtitles-menu-mockups.html','docs/design/subtitles-manage-mockups.html','docs/design/subtitles-autosync-mockup.html','docs/design/torrent-warning-mockup.html','docs/design/player-scrubber-mockup.html','docs/design/player-controls-mockup-r2.html','docs/design/player-continue-panel-mockup.html',
-                  'docs/design/settings-pages-mockups.html','docs/design/addon-info-mockups.html','docs/design/addon-pages-mockups.html','docs/design/addon-install-mockups.html','docs/design/favourites-manager-mockups.html','docs/design/play-on-tv-connecting-mockups.html',
+                  'docs/design/settings-pages-mockups.html','docs/design/how-it-works-mockups.html','docs/design/addon-info-mockups.html','docs/design/addon-pages-mockups.html','docs/design/addon-install-mockups.html','docs/design/favourites-manager-mockups.html','docs/design/play-on-tv-connecting-mockups.html',
                   'docs/design/fuse-windows-mockups.html','docs/design/ai-upscale-library-mockups.html','docs/design/queue-favourites-mockups.html','docs/design/notification-detail-mockups.html','docs/design/notifications-redesign-mockups.html','docs/design/library-show-mockups.html','docs/design/quality-choice-mockups.html','docs/design/unified-status-mockups.html','docs/design/stream-opening-mockups.html','docs/design/build442-mockups.html','docs/design/favourites-import-bell-mockups.html','docs/design/one-pace-japanese-only-mockup.html','docs/design/addon-updates-mockups.html','docs/design/version-onepace-queue-mockups.html','docs/design/sports-events-mockups.html','docs/design/sports-live-now-format-mockup.html','docs/design/sports-game-pages-interactive.html','docs/design/f1-live-map-mockup.html','docs/design/season-selector-mockups.html','docs/design/season-pinned-mockups.html','docs/design/anticipated-bell-mockups.html','docs/design/season-announced-mockups.html','docs/design/bell-watch-mockups.html','docs/design/sign-in-pages-mockups.html','docs/design/first-run-setup-mockups.html','docs/design/setup-in-settings-mockups.html','docs/design/setup-items-in-settings-mockups.html','docs/design/source-check-mockups.html','docs/design/scroll-hint-mockups.html'}   # owner mockups (self-contained pages, no images)
 
 # AirPlay MKV remuxer (migration/airplay-ios/remux): C sources, build and test scripts, licence files, its CI.
@@ -173,6 +178,9 @@ def check(source_userdata=None, git_history=False):
                         if any(v in text for v in needles):raise ValueError('private value')
             except Exception:issue(p,'invalid-preserved-source-archive')
             continue
+        if rel.as_posix().startswith(DOC_IMAGE_DIR) and p.suffix.lower() in DOC_IMAGE_SUFFIXES:
+            if p.stat().st_size>DOC_IMAGE_MAX:issue(p,'oversized-image')
+            continue   # a documentation image: no text checks apply
         if rel.parts[0] not in ALLOWED_TOP_LEVEL and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml','.github/workflows/signin-server.yml'}:issue(p,'unexpected-top-level-file')
         if p.name!='.gitignore' and p.suffix.lower() not in ALLOWED_SUFFIXES and rel.as_posix() not in {'migration/elementum-ios/probe-build.sh','migration/elementum-ios/build-ios-engine.sh','migration/airplay-ios/build-airplay.sh'} and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml','.github/workflows/signin-server.yml'}:issue(p,'unexpected-file-type')
         if p.suffix.lower() in FORBIDDEN_EXTENSIONS or '.private.' in p.name:issue(p,'private-or-runtime-file')
