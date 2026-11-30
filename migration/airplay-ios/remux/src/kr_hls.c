@@ -165,7 +165,10 @@ char *kr_hls_master_paths(gm_stream *s,const char *base,int compat,const char *v
     double dur = gm_stream_duration(s);
     int64_t size = (f && f->pb) ? avio_size(f->pb) : -1;
     double avg = (size > 0 && dur > 0) ? (double)size * 8.0 / dur : 30e6;
-    long bw = (long)fmax(8e6, avg * 2.5);  // over-declared: remux peaks run 1.5-2x the average
+    // r77 (owner, 2026-11-30, 1080p cast of a 4.3 Mbps-average file: Apple logged `-12318 Segment exceeds specified bandwidth`
+    // 50 times; its 6 s segments ran 1.7 to 10.2 MB, up to 3.2x the average; the 4K file's reached 4x): declare four times the
+    // average, and the average itself as AVERAGE-BANDWIDTH, so the peak a TV is told about is the peak it gets.
+    long bw = (long)fmax(8e6, avg * KR_PEAK_FACTOR);
     // r7 compat: the picture converted to H.264 High 8-bit SDR at most 1080p (kr_video).
     int v = compat ? kr_video_pick_stream(s) : gm_stream_selected_video(s);
     int w = 0, h = 0;
@@ -181,7 +184,9 @@ char *kr_hls_master_paths(gm_stream *s,const char *base,int compat,const char *v
         if (w > 0 && h > 0) kr_video_output_size(w, h, &w, &h);
         bw = (long)(kr_video_bitrate(w > 0 ? w : 1920, h > 0 ? h : 1080) * 1.5) + 640000;  // VBR peaks + audio
     }
-    sb_add(&b, "#EXT-X-STREAM-INF:BANDWIDTH=%ld,CODECS=\"%s%s%s\"", bw, vcodec, *tokens ? "," : "", tokens);
+    sb_add(&b, "#EXT-X-STREAM-INF:BANDWIDTH=%ld,", bw);
+    if (!compat && size > 0 && dur > 0 && avg < (double)bw) sb_add(&b, "AVERAGE-BANDWIDTH=%ld,", (long)avg);
+    sb_add(&b, "CODECS=\"%s%s%s\"", vcodec, *tokens ? "," : "", tokens);
     if (w > 0 && h > 0) sb_add(&b, ",RESOLUTION=%dx%d", w, h);
     if (fps > 0) sb_add(&b, ",FRAME-RATE=%.3f", fps);
     gm_color_info c;
