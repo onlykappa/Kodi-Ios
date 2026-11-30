@@ -6,7 +6,7 @@ Google Drive keeps its sign-ins in its own account store (clouddrive.common), so
 Sign-ins never leave the phone: this only reads whether they exist.
 """
 
-DRIVE='ActivateWindow(Videos,plugin://plugin.googledrive/,return)'
+DRIVE='RunScript(service.kodi.ios.bootstrap,drive_accounts_page)'   # the app's own account list (docs/design/drive-accounts-mockups.html)
 SECTIONS=('Streaming & Sources','Cloud & Tracking')
 
 # logins: (label, user-name setting, token setting); either may be '' when the add-on has no such setting.

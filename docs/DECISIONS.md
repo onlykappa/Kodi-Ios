@@ -651,3 +651,8 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - **Decision:** the phone signs in to Google itself with a Google "desktop app" client (PKCE, return to a one-time page on 127.0.0.1) and refreshes tokens from Google (`google_direct.py`). The worker stays as the path for builds without a client and as an automatic fallback.
 - **Cost:** the client secret is inside the published IPA (Google does not treat a desktop client's secret as confidential); it is supplied as a repository secret, never committed. The add-on's pinned code is patched in more places (see the doc), so a pin update must re-check them.
 - **Not verified:** everything above is host-tested only; Google and the phone have not seen it.
+
+## DEC-072: Google Drive account pages and the downloads account (owner, 2026-11-30)
+- **Owner:** approved docs/design/drive-accounts-mockups.html ("bang i approve"): the Accounts page's Google Drive row opens the account list; the list, one account's page, Remove account and Save downloads to are the app's own pages; Shared with me and Starred are removed for good (with the app-files sign-in they are always empty).
+- **Decision:** one account is the downloads account (`drive_target.py`, saved on this phone): uploads, the AllDebrid copies, the Library and the stream proxy all take it as "the first account"; with none saved it is the first account, as before. Switching drops the saved Library lists (they are rebuilt) and the upload folder cache is keyed by account. Remove account only removes it from this phone; it does not delete anything in Drive and does not end Google's access for other devices.
+- **Not verified on the phone:** everything here is host-tested and rendered in the desktop rig only.

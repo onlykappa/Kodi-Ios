@@ -392,6 +392,7 @@ def client():
  from clouddrive.common.remote.request import tls_context
  drive_addon=xbmcaddon.Addon('plugin.googledrive')
  accounts=AccountManager(xbmcvfs.translatePath(drive_addon.getAddonInfo('profile')))
+ import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first (drive_target.py)
  found=accounts.get_accounts()
  if not found:return None,None
  account=next(iter(found.values()))

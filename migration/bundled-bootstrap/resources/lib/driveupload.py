@@ -161,6 +161,7 @@ def remove_torrent(tid,get=None,engine='http://127.0.0.1:65220'):
 class Drive(object):
  def __init__(self,token,send):
   self.token=token;self.send=send;self.folders={}
+  self.scope=lambda:''   # which account the folder ids belong to (drive_target.saved): another downloads account must not reuse them
  def call(self,method,url,body=None,headers=None):
   headers=dict(headers or {});access=self.token();headers['Authorization']='Bearer '+access
   result=self.send(method,url,body,headers)
@@ -172,7 +173,7 @@ class Drive(object):
  def folder(self,parts):
   parent='root'
   for depth in range(len(parts)):
-   key='/'.join(parts[:depth+1])
+   key=self.scope()+'|'+'/'.join(parts[:depth+1])
    if key not in self.folders:
     name=parts[depth].replace('\\','\\\\').replace("'","\\'")
     q="name='%s' and mimeType='%s' and '%s' in parents and trashed=false"%(name,FOLDER,parent)

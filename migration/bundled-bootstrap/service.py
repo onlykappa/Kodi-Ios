@@ -801,6 +801,7 @@ def drive_uploads(monitor,home,profile):
  drive_addon=xbmcaddon.Addon('plugin.googledrive')
  if signin_server.migrate(drive_addon):xbmc.log('Kodi iOS Drive: sign-in server set to the owner worker',xbmc.LOGINFO)
  accounts=AccountManager(xbmcvfs.translatePath(drive_addon.getAddonInfo('profile')))
+ import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first: uploads, copies, the library and the proxy all take "the first account"
  native=None;native_reader=None;native_copier=None
  try:
   import native_http   # airplay is the module imported at the top; importing it here made it local (build-232 crash)
@@ -849,6 +850,7 @@ def drive_uploads(monitor,home,profile):
   return json.loads(answer)
  drive=driveupload.Drive(driveupload.token_source(accounts.get_accounts,accounts.save_account,refresh),send)
  drive.copy_piece=native_copier
+ drive.scope=drive_target.saved
  root=str(updates.updates_folder(home).with_name('Kodi Downloads'))
  state=str(profile/'addon_data/service.kodi.ios.bootstrap/drive-uploads.json')
  # Downloads through AllDebrid go straight to Drive (debrid_drive): its own loop, so a long copy never holds up the
