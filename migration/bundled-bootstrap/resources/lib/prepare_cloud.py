@@ -13,6 +13,12 @@ import preparation_runtime
 import diagnostics
 import resume_store
 
+def _revive(q):
+    """Starts the local Drive reader again if iOS closed its socket while the app slept (a test double without ensure() is left alone)."""
+    ensure=getattr(q.stream,'ensure',None)
+    return bool(ensure and ensure())
+
+
 
 # A re-pack (faster start) that fails on one of these converter errors would fail the same way every time.
 REPACK_STOPS=('MP4 packet','Picture subtitle packet','Subtitle decode','Subtitle encode')
@@ -238,6 +244,7 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
         completed = bool(main and int(current['size']) == int(main['size']) and current['md5Checksum'].lower() == main['md5Checksum'].lower())
         if not completed:
             if prep.identity(current) != prep.identity(item):raise RuntimeError('Drive source changed; preparation will rescan')
+            if _revive(q):q.log('preparation: the local Drive reader had been closed while the app slept; started again')   # build-854 log: every video then failed to be inspected
             source = q.stream.url(item['id'])
             if not main:
                 # r30: carry on from where the last run got to (Kodi closed, the app updated), if Drive still has it.
@@ -372,6 +379,7 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
                 finally:
                     heartbeat_stop.set()
                 main=outputs['0']
+            _revive(q)
             temp_id=main['id'];target=q.stream.url(temp_id)
             progress('Verifying the Drive file and seek index',82)
             try:

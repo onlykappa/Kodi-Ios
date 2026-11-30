@@ -288,9 +288,33 @@ class DriveStream(object):
                         except Exception:
                             pass
 
+        self.handler = Handler
         self.server = _Server(('127.0.0.1', 0), Handler)
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def alive(self, timeout=1.0):
+        """True while this server answers on its port (iOS closes the sockets of an app it suspends: the owner's build-854 log, `Accept of new connection failed: 9`)."""
+        import socket
+        try:
+            socket.create_connection(('127.0.0.1', self.port), timeout).close()
+            return True
+        except OSError:
+            return False
+
+    def ensure(self):
+        """Starts the server again, on a new port, if iOS closed its socket while the app slept. The links handed out before (url) carry the old port, so a
+        job asks for its link after calling this. Returns True when it had to restart."""
+        if self.alive():
+            return False
+        try:
+            self.server.server_close()
+        except Exception:
+            pass
+        self.server = _Server(('127.0.0.1', 0), self.handler)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return True
 
     def _fetch(self, item, start, end, fail_fast_range=False):
         """Bytes start..end of a Drive file, read whole, and the file's size; transient failures retried."""
