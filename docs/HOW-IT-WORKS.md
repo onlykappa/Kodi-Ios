@@ -4,7 +4,7 @@ A plain-language tour of what the app does and where each piece goes. The diagra
 pictures are in [docs/images](images/) for places that do not draw them. Everything here comes from the project's own docs and
 code (links at the end of each section). Where something is not confirmed on the owner's phone, it says so.
 
-> **In the app:** Settings, How it works shows the same steps in words (DEC-049; host-tested only, not yet seen on the phone).
+> **In the app:** Settings, How it works shows the same steps in words (DEC-071; host-tested only, not yet seen on the phone).
 >
 > **Evidence:** diagrams are drawn from the documentation and source. They are not recordings of the app. Phone results need
 > the owner's iPhone; see each section's note.
@@ -156,5 +156,22 @@ Sources: [FAVOURITES-IMPORT-BELL-RIG.md](FAVOURITES-IMPORT-BELL-RIG.md), [DECISI
 
 ## 7. Sports
 
-Planned, not built. Sports was deferred when the target was set (CHANGELOG, phase 2). It will be written up here once it exists
-and has been checked.
+Library, then Sports (DEC-054). Evidence: drawn from `docs/SOURCE-SPORTS.md`, `docs/SPORTS-HANDOFF.md` and the code; **live playback is
+still being tested on the phone and is not confirmed for every game**.
+
+```mermaid
+flowchart LR
+    A([Library, Sports]) --> B[ESPN gives the games<br/>schedule, scores, live or upcoming]
+    B --> C[Search for the same game<br/>league, both teams, start time]
+    C --> D[The Crew]
+    C --> E[The Loop<br/>where it is installed]
+    D --> F[Sources listed for the game]
+    E --> F
+    F --> G[Pick one and watch]
+    G --> H{Opens?}
+    H -- no --> I[Try another source]
+    H -- yes --> J([Playing])
+    B --> K[Remind me<br/>before a game starts]
+```
+
+Sources: [SOURCE-SPORTS.md](SOURCE-SPORTS.md), [SPORTS-HANDOFF.md](SPORTS-HANDOFF.md).

@@ -1,8 +1,8 @@
 # Persistent progress
 
-## Settings > How it works coded — 2026-11-30
+## Settings > How it works, rebased onto main — 2026-11-30
 
-Owner approved boards K1-K4 (DEC-049). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
+PR #29 merged to main without this page (it was pushed afterwards), so it was carried onto a fresh branch from main (renumbered DEC-070 images and DEC-071 K1-K4; the Settings row id is 9176 because main uses 9175 for Notifications). Sports exists on main now, so its row opens real steps with an honest "live playback still being tested" line instead of "Coming later". test_profiles_favourites has one failure that also fails on plain main (Favourites manager route). Owner approved boards K1-K4 (DEC-071). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
 the Settings category page (IOSSection.xml) with seven rows; Watching, Downloading, Preparing, Watching on a TV, New episodes and
 Favourites open a numbered-steps page (new IOSHowSteps.xml, text wraps), Watching with a With Umbrella / Without switch; Sports is
 "Coming later" and does nothing. Words: resources/lib/how_it_works_rows.py, kept true to docs/HOW-IT-WORKS.md. 11 new host tests

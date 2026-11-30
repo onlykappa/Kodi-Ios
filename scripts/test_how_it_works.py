@@ -1,4 +1,4 @@
-"""Settings > How it works (DEC-049, boards K1-K4): the words fit, the pages are routable and the clicks do what the mockups say."""
+"""Settings > How it works (DEC-071, boards K1-K4): the words fit, the pages are routable and the clicks do what the mockups say."""
 import importlib.util
 import sys
 import types
@@ -13,14 +13,12 @@ import how_it_works_rows as hw
 
 
 class Words(unittest.TestCase):
-    def test_every_row_but_sports_has_a_page_and_sports_is_coming_later(self):
+    def test_every_row_has_a_page_and_none_is_coming_later(self):
         keys = [r[0] for r in hw.ROWS]
         self.assertEqual(keys[-1], 'sports')
-        self.assertEqual(hw.COMING_LATER, ('sports',))
-        for k in keys[:-1]:
+        self.assertEqual(hw.COMING_LATER, ())
+        for k in keys:
             self.assertIn(k, hw.PAGES, k)
-        self.assertNotIn('sports', hw.PAGES)
-        self.assertEqual(dict((r[0], r[2]) for r in hw.ROWS)['sports'], 'Coming later')
 
     def test_text_fits_the_page(self):
         # one line of the row's second line is about 40 characters; a step title about 32; step text wraps to three lines (126)
@@ -56,13 +54,14 @@ class Words(unittest.TestCase):
         self.assertEqual(p['step.5.title'], '')
         self.assertEqual(hw.list_properties()['sec.8.name'], '')
         self.assertEqual(hw.list_properties()['rows'], '7')
+        self.assertEqual(hw.properties('sports')['steps'], '5')
 
     def test_claims_that_must_stay_true(self):
         text = repr(hw.PAGES)
         # Umbrella is optional and live-only; alerts never download (docs/HOW-IT-WORKS.md, anticipated.py, episode_watch.py)
         self.assertIn('no AI Upscale', text)
         self.assertIn('never downloads anything', text)
-        self.assertIn('Coming later', repr(hw.ROWS))
+        self.assertIn('still being tested on the phone', hw.PAGES['sports']['lead'])   # Sports is not device-confirmed (docs/SPORTS-HANDOFF.md)
 
 
 class Skin(unittest.TestCase):
@@ -123,13 +122,14 @@ class Clicks(unittest.TestCase):
         spec.loader.exec_module(self.page)
         self.gui = types.SimpleNamespace(WindowXMLDialog=FakeDialog)
 
-    def test_list_opens_a_page_and_sports_does_nothing(self):
-        # list: tap Watching (row 1), tap Sports (row 7); inside Watching: switch to Without, then close
-        FakeDialog.script = [[9601, 9607], [9021, 9001]]
+    def test_list_opens_a_page_per_row(self):
+        # list: tap Watching (row 1) then Sports (row 7); inside Watching: switch to Without, then close
+        FakeDialog.script = [[9601, 9607], [9021, 9001], []]
         self.page.show_list(self.gui)
         windows = [d.xml for d in FakeDialog.instances]
-        self.assertEqual(windows, ['IOSSection.xml', 'IOSHowSteps.xml'])      # Sports opened nothing
-        rows, steps = FakeDialog.instances
+        self.assertEqual(windows, ['IOSSection.xml', 'IOSHowSteps.xml', 'IOSHowSteps.xml'])
+        rows, steps, sports = FakeDialog.instances
+        self.assertEqual(sports.props['title'], 'Sports')
         self.assertEqual(rows.props['rows'], '7')
         self.assertEqual(steps.props['variant'], 'without')
         self.assertIn('Elementum', steps.props['step.2.title'])

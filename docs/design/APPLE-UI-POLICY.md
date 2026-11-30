@@ -265,7 +265,7 @@ A future native bridge could expose these settings to the skin, but that is a se
 ### 5.4 Artwork and assets
 
 Use artwork from the user's library or providers (TMDb, fanart) at runtime. Never commit film artwork, logos,
-screenshots, Apple fonts or Apple marks. `scripts/check_project.py` rejects image files in the repository except mock screens and diagrams in `docs/images/` (DEC-048, 1.5 MB each, never film artwork),
+screenshots, Apple fonts or Apple marks. `scripts/check_project.py` rejects image files in the repository except mock screens and diagrams in `docs/images/` (DEC-070, 1.5 MB each, never film artwork),
 and textures are generated in code.
 
 ### 5.5 Icons

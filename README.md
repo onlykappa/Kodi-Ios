@@ -27,8 +27,8 @@ code; the settings page is a mockup. Nothing here is a recording of the app.
 |---|---|---|---|---|
 | ![](docs/images/mock-how-to-watch.png) | ![](docs/images/mock-queue.png) | ![](docs/images/mock-movie-detail.png) | ![](docs/images/mock-bell-sheet.png) | ![](docs/images/mock-import-report.png) |
 
-More in the guide: watching on a TV (Roku and AirPlay), the new-episodes bell, and importing a Favourites list. Sports is planned and
-not built yet. A Settings page that explains the same things in words is designed in
+More in the guide: watching on a TV (Roku and AirPlay), the new-episodes bell, and importing a Favourites list. Sports (Library, Sports) is also in the guide; live playback is still being tested
+on the phone. A Settings page that explains the same things in words is designed in
 [docs/design/how-it-works-mockups.html](docs/design/how-it-works-mockups.html):
 
 ![Settings, How it works (mockup)](docs/images/mockup-settings-how-it-works.png)

@@ -638,7 +638,7 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - **Decision:** the link the Open link button opens carries `?k=` SHA-256(pin password + ":" + pin), a proof only the app can make. The owner's server (patched at deploy, `scripts/patch_signin_server.py`; each change must match exactly once and the server's own tests must pass) accepts a browser with a correct proof whatever its address and adds that address to the code's networks. A hand-typed code, or a link without the proof, is checked as before. The proof is a one-way hash: it cannot be used to poll for tokens (that needs the password). The QR code on the dialog keeps the plain address.
 - **Cost:** the same-network check no longer applies to links opened by the app. Anyone shown the full link (not the QR code) can start that one sign-in; the tokens still go only to the Kodi device that made the code, and the code lives 3 minutes.
 
-## DEC-048 — Documentation images allowed in docs/images/ (2026-11-30)
+## DEC-070 — Documentation images allowed in docs/images/ (2026-11-30)
 
 Owner: "i change the rules! i want images to be uploaded". Images (.png, .jpg, .jpeg, .webp, at most 1.5 MB each) are now allowed
 in docs/images/ only, so the README and docs can show what the app does: rendered diagrams and mock screens. Unchanged: no film
@@ -647,7 +647,7 @@ accounts, Drive IDs or logs stay out of Git unless the owner supplies one on pur
 remain forbidden. Each image is labelled by evidence class (mockup, desktop rig or device) in the page that uses it.
 scripts/check_project.py enforces the folder, the suffixes and the size.
 
-## DEC-049 — Settings > How it works page approved (2026-11-30)
+## DEC-071 — Settings > How it works page approved (2026-11-30)
 
 Owner, on docs/design/how-it-works-mockups.html: "i approve k1-4". Approved scope: boards K1 (the page: Watching, Downloading,
 Preparing, Watching on a TV, New episodes, Favourites, and Sports greyed "Coming later"), K2 and K3 (Watching, with a With

@@ -1,8 +1,8 @@
-"""Settings > How it works (DEC-049, mockup boards K1-K4 in docs/design/how-it-works-mockups.html).
+"""Settings > How it works (DEC-071, mockup boards K1-K4 in docs/design/how-it-works-mockups.html).
 
 Plain words for what each part of the app does. Pure data and window properties; how_it_works_page.py shows them. The wording
 follows docs/HOW-IT-WORKS.md and must stay true to the code: when behaviour changes, change the words here in the same commit.
-Sports is listed as "Coming later" and does nothing until it exists.
+Sports is on main (Library > Sports, DEC-054); its page says plainly that live playback is still being tested on the phone.
 """
 TITLE = 'How it works'
 LEAD = 'What each part of the app does, and where your downloads go.'
@@ -20,9 +20,9 @@ ROWS = (
     ('tv', 'Watching on a TV', 'Roku and AirPlay', 'tv.png', PURPLE),
     ('episodes', 'New episodes', 'The bell, alerts and downloads', 'bell.png', ORANGE),
     ('favourites', 'Favourites', 'Import a list and sort it', 'star.png', ORANGE),
-    ('sports', 'Sports', 'Coming later', 'circle-info.png', RED),
+    ('sports', 'Sports', 'Games, sources and reminders', 'trophy.png', RED),
 )
-COMING_LATER = ('sports',)
+COMING_LATER = ()   # rows that show but do not open; empty now that Sports exists
 
 PAGES = {
     'watching': {
@@ -89,6 +89,16 @@ PAGES = {
             ('Titles are looked up', 'A misspelling gets a choice, never a guess. The first name on your list is number 1.'),
             ('Read the report', 'Duplicates, questions and anything not found.'),
             ('Sort it', 'By list order, year, name, list or date added.'),
+        )},
+    'sports': {
+        'title': 'Sports',
+        'lead': 'Games come from ESPN; The Crew and The Loop supply the sources. Live playback is still being tested on the phone.',
+        'steps': (
+            ('Open Sports', 'Library, then Sports. Live now and upcoming games are listed.'),
+            ('Games come from ESPN', 'Schedules, scores and whether a game is live all come from ESPN.'),
+            ('Sources are found for the game', 'The Crew is searched for the same game, and The Loop too where it is installed.'),
+            ('Pick a source', 'Several can be listed. If one does not open, the app can try another.'),
+            ('Remind me', 'A reminder tells you before a game starts.'),
         )},
 }
 

@@ -79,7 +79,7 @@ ROOT=[
   # Settings > Notifications (owner, 2026-11-29: "I'm not seeing a notifications tab"): asks iOS for permission if needed and sends a test notification; the value is what iOS answered.
   R(9175,'Notifications','RunScript(service.kodi.ios.bootstrap,notify_test)','bell.png',RED,'$INFO[Window(Home).Property(KodiIOS.NotifyStatus)]'),
   R(9173,'Check for updates','RunScript(service.kodi.ios.bootstrap,check_updates)','cloud-arrow-down.png',GREEN),
-  R(9175,'How it works','RunScript(service.kodi.ios.bootstrap,how_it_works_page)','circle-info.png',SILVER),
+  R(9176,'How it works','RunScript(service.kodi.ios.bootstrap,how_it_works_page)','circle-info.png',SILVER),
   R(9174,'iPhone navigation / recovery','RunScript(service.kodi.ios.bootstrap,navigation_menu)','life-ring.png',RED)],
  # PVR & Live TV and Games are gone (owner, 2026-11-12): the app ships without the PVR clients and game cores
  # (build_customized_ipa.prune_unused_addons), so those pages had nothing to set.
@@ -928,7 +928,7 @@ def favourites_page(p):
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
 
 def how_steps_page(p):
- """portrait/IOSHowSteps.xml for how_it_works_page.py (Settings > How it works, boards K2-K4, DEC-049): a large title, a lead line,
+ """portrait/IOSHowSteps.xml for how_it_works_page.py (Settings > How it works, boards K2-K4, DEC-071): a large title, a lead line,
  optionally the With Umbrella / Without switch (buttons 9020, 9021), then up to five numbered steps in one card. Window
  properties: title, lead, switch, variant, steps, step.n.title / step.n.text. 9001 closes. Text wraps, never truncates."""
  import importlib.util as _u,os as _os
