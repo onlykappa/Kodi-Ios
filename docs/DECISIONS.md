@@ -386,3 +386,12 @@ names in capitals are skipped, a bare "(3)" is a watch count shown as 3×, "//" 
 (TMDb Helper's API key), keeps list order as rank, and ends with a report of duplicates, questions and names not found;
 sort by list order, year, name, list or date added; a movie stopped part-way offers Continue Watching. Alerts do not depend on
 the Library automatic-download setting. No IPA, release or merge; device behaviour is pending the owner's phone.
+
+## DEC-048 — Documentation images allowed in docs/images/ (2026-11-30)
+
+Owner: "i change the rules! i want images to be uploaded". Images (.png, .jpg, .jpeg, .webp, at most 1.5 MB each) are now allowed
+in docs/images/ only, so the README and docs can show what the app does: rendered diagrams and mock screens. Unchanged: no film
+artwork, posters, logos, Apple fonts or Apple marks; mock screens use placeholder colour; screenshots from the owner's phone,
+accounts, Drive IDs or logs stay out of Git unless the owner supplies one on purpose; video, audio and every other binary type
+remain forbidden. Each image is labelled by evidence class (mockup, desktop rig or device) in the page that uses it.
+scripts/check_project.py enforces the folder, the suffixes and the size.

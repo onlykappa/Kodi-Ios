@@ -31,6 +31,11 @@ PATTERNS = {
 FORBIDDEN_EXTENSIONS = {'.ipa','.deb','.mobileprovision','.p12','.pfx','.zip','.zst','.tgz','.tar','.db','.sqlite','.sqlite3','.log','.mp4','.mkv','.mov','.avi','.mp3','.flac','.jpg','.jpeg','.png','.webp','.pem','.key','.so','.dll','.dylib','.exe','.strm'}
 ALLOWED_TOP_LEVEL = {'README.md','ROADMAP.md','.gitignore','migration','docs','scripts','inventory','snapshot','reports',
                      'AGENTS.md','CLAUDE.md','.agents','.claude'}   # agent instructions and project skills (DEC-026)
+# DEC-048 (owner, 2026-11-30): images are allowed in docs/images/ only, so the README and docs can show what the app does.
+# Mock screens and diagrams only: never film artwork, posters, logos, Apple fonts or marks (APPLE-UI-POLICY 5.4). 1.5 MB each.
+DOC_IMAGE_DIR = 'docs/images/'
+DOC_IMAGE_SUFFIXES = {'.png','.jpg','.jpeg','.webp'}
+DOC_IMAGE_MAX = 1_500_000
 ALLOWED_SUFFIXES = {'.md','.json','.py','.xml','.xsp','.po'}   # .po: Kodi add-on label strings (settings.xml needs numbered labels)
 PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portrait/build-kodi-ios.sh','migration/ios-portrait/kodi-21.3-portrait.patch',
                   '.github/workflows/glassbar-ios.yml','migration/glassbar-ios/build-glassbar.sh',
@@ -40,7 +45,7 @@ PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portr
                   'docs/design/transfers-simple-mockup.html','docs/design/library-status-mockups-r1.html',
                   'docs/design/player-subtitles-audio-mockups.html',
                   'docs/design/settings-pages-mockups.html',
-                  'docs/design/fuse-windows-mockups.html','docs/design/ai-upscale-library-mockups.html','docs/design/queue-favourites-mockups.html','docs/design/notification-detail-mockups.html','docs/design/favourites-import-bell-mockups.html'}   # owner mockups (self-contained pages, no images)
+                  'docs/design/fuse-windows-mockups.html','docs/design/ai-upscale-library-mockups.html','docs/design/queue-favourites-mockups.html','docs/design/notification-detail-mockups.html','docs/design/favourites-import-bell-mockups.html','docs/design/how-it-works-mockups.html'}   # owner mockups (self-contained pages, no images)
 
 # AirPlay MKV remuxer (migration/airplay-ios/remux): C sources, build and test scripts, licence files, its CI.
 REMUX_FILES = {'migration/airplay-ios/remux/THIRD-PARTY-NOTICES',
@@ -131,6 +136,9 @@ def check(source_userdata=None, git_history=False):
     for p in allfiles:
         rel=p.relative_to(ROOT)
         if p.is_symlink():issue(p,'symlink-not-publishable');continue
+        if rel.as_posix().startswith(DOC_IMAGE_DIR) and p.suffix.lower() in DOC_IMAGE_SUFFIXES:
+            if p.stat().st_size>DOC_IMAGE_MAX:issue(p,'oversized-image')
+            continue   # a documentation image: no text checks apply
         if rel.parts[0] not in ALLOWED_TOP_LEVEL and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml','.github/workflows/signin-server.yml'}:issue(p,'unexpected-top-level-file')
         if p.name!='.gitignore' and p.suffix.lower() not in ALLOWED_SUFFIXES and rel.as_posix() not in {'migration/elementum-ios/probe-build.sh','migration/elementum-ios/build-ios-engine.sh','migration/airplay-ios/build-airplay.sh'} and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml','.github/workflows/signin-server.yml'}:issue(p,'unexpected-file-type')
         if p.suffix.lower() in FORBIDDEN_EXTENSIONS or '.private.' in p.name:issue(p,'private-or-runtime-file')

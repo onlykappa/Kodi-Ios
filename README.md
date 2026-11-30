@@ -4,6 +4,29 @@ Review baseline for moving a customized Kodi 21.3 Omega setup from Steam Deck to
 
 This pull request preserves the sanitized baseline, provisional iOS configuration and validated Phase 3 Drive integration for review. **Owner reports the diagnostic Kodi 21.3 ARM64 IPA installed and launched on iPhone 16 Pro/iOS 27.0.1.** Customized import, visuals, gestures, Google Drive and rollback are not yet device-verified. The owner now requires a single fully bundled unsigned IPA with automatic setup; native Elementum remains deferred, with no substitute or remote service.
 
+## How it works, at a glance
+
+Full guide with every diagram: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Evidence class: diagrams drawn from the project's docs and
+code; the settings page is a mockup. Nothing here is a recording of the app.
+
+**Watching.** Tap a title and pick how to watch. Umbrella appears only if you installed it.
+
+![How watching works](docs/images/how-it-works-watching.png)
+
+**Downloading.** One tap runs the whole trip to Google Drive, then the file is prepared so it plays in Kodi and over AirPlay.
+
+![How downloading works](docs/images/how-it-works-downloading.png)
+
+**Preparing.** Compatible video is copied as it is, and the prepared file replaces the original only after every check passes.
+
+![How preparing works](docs/images/how-it-works-preparing.png)
+
+More in the guide: watching on a TV (Roku and AirPlay), the new-episodes bell, and importing a Favourites list. Sports is planned and
+not built yet. A Settings page that explains the same things in words is designed in
+[docs/design/how-it-works-mockups.html](docs/design/how-it-works-mockups.html):
+
+![Settings, How it works (mockup)](docs/images/mockup-settings-how-it-works.png)
+
 ## What is here
 
 - `snapshot/userdata/`: 34 sanitized configuration files: both custom skin settings, menu/widget definitions, custom player definitions, two keymaps, 14 smart playlists, source placeholders and four safe GUI preferences.
