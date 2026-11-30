@@ -315,6 +315,14 @@ Inspect these before writing new layout code. Extend them instead of adding near
 - `settings_page.py`: grouped settings rows.
 - PR #9 (unmerged): `activity.py`, `activity_skin.py`, `IOSActivity.xml`, `Custom_1187_Activity.xml`.
 
+**Fix a shared look in its one source, never page by page (owner, 2026-11-30).** When a complaint is about something every page
+shows (the grey focus highlight that stayed after a tap, a corner radius, a press state, a font, a spacing), first find the
+single place all pages pass through and change it there. Examples: `portrait.touch_clean` / `phone_files` (the last step of
+`portrait_files` and `row_files`, which writes every portrait window without its resting highlight), the helpers named above,
+and the tokens in §4. Editing the same line in many page files leaves the next new page with the old look. Say in the report which
+source you changed and why no page needed its own edit; if a page truly needs an exception, add it to that source as a named
+rule, with a test.
+
 **Known duplication:** `portrait.pill_button` and `pages.pill_button` are two capsule implementations. Prefer
 consolidating to adding a third.
 

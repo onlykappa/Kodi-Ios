@@ -1837,6 +1837,38 @@ def hub_files(skin,profile,variables=None):
  out[SEARCH_FILE]=search_window(read(SEARCH_FILE)).encode()
  return out
 
+# Owner, 2026-11-30: "the grey select box that hangs when u tap something or slide off of it; i want it gone ... would be nice for pc but not a phone".
+# Kodi keeps the focus on whatever a finger last touched, so its focus highlight (a grey slab on a row, a grey capsule on a button) stayed on screen.
+# A phone has no cursor, so every portrait window is written without it: a button's focused picture becomes its normal one, and a list's focused layout
+# loses the faint white slab that only it drew. Tapping still works; only the resting highlight goes. (Remote or keyboard focus is no longer drawn on the phone.)
+def _tag(name):return r'<%s\b[^>]*?/>|<%s\b[^>]*?(?<!/)>(?:(?!</%s>).)*</%s>'%(name,name,name,name)   # self-closed, or with a picture; never reaches past its own closing tag
+_FOCUS_PAIR=re.compile(r'(?:%s)(\s*)((?:%s))'%(_tag('texturefocus'),_tag('texturenofocus')),re.S)
+_LONE_FOCUS=re.compile(_tag('texturefocus'),re.S)
+_IMAGE=re.compile(r'<control type="image">(?:(?!</control>).)*</control>',re.S)
+_SLAB=re.compile(r'colordiffuse="([0-9A-Fa-f]{2})FFFFFF"')
+_LAYOUT=re.compile(r'<itemlayout\b([^>]*)>(.*?)</itemlayout>(\s*)<focusedlayout\b([^>]*)>(.*?)</focusedlayout>',re.S)
+
+def _focus_slabs(match):
+ plain=match.group(2)
+ def keep(image):
+  slab=_SLAB.search(image.group(0))
+  return image.group(0) if image.group(0) in plain or not slab or int(slab.group(1),16)>0x30 else ''
+ return '<itemlayout%s>%s</itemlayout>%s<focusedlayout%s>%s</focusedlayout>'%(match.group(1),plain,match.group(3),match.group(4),_IMAGE.sub(keep,match.group(5)))
+
+def touch_clean(xml):
+ """xml (text) of a portrait window without its resting focus highlight (see above)."""
+ xml=_FOCUS_PAIR.sub(lambda m:m.group(2).replace('<texturenofocus','<texturefocus',1).replace('</texturenofocus>','</texturefocus>')+m.group(1)+m.group(2),xml)
+ xml=_LAYOUT.sub(_focus_slabs,xml)
+ return xml
+
+def phone_files(files):
+ """files ({relative path: bytes}) with every portrait window passed through touch_clean."""
+ for rel,data in files.items():
+  if rel.startswith(FOLDER+'/') and rel.endswith('.xml'):
+   text=data.decode('utf-8');clean=touch_clean(text)
+   if clean!=text:files[rel]=clean.encode('utf-8')
+ return files
+
 def portrait_files(skin,profile):
  """Every file of the portrait folder, derived from the current 1080i folder and widget lists."""
  skin=Path(skin);source=skin/'1080i';files={}
@@ -1924,7 +1956,7 @@ def portrait_files(skin,profile):
   if read(name):files['1080i/'+name]=player_osd.safe_inset(read(name),name in player_osd.HIDE_UNDER_OSD).encode()
  # Build 206: "Buffering 45%" over the video while Kodi fills its buffer.
  files['1080i/'+player_osd.BUFFER_WINDOW]=player_osd.buffering_window().encode()
- return files
+ return phone_files(files)
 
 def row_files(skin,profile):
  """Only the files the widget lists feed: the hubs (Home, Movies, TV) and their row variables, exactly as
@@ -1934,7 +1966,7 @@ def row_files(skin,profile):
  for name,data in hub_files(skin,profile,row_variables).items():files[FOLDER+'/'+name]=data
  files[FOLDER+'/Includes.xml']=includes(row_variables)
  files['1080i/'+LANDSCAPE_VARS]=landscape_variables(row_variables)
- return files
+ return phone_files(files)
 
 def refresh_rows(xbmc,invoke,skin,profile):
  """After Settings › Customisation › Tabs & Rows (owner, build 204: "ensure its quick"): the full refresh redrew every
