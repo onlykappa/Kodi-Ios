@@ -138,7 +138,7 @@ def pick_one(xbmcgui, dialog, choice_sheet, heading, labels, current, details=No
     return choice_sheet.choose(spec, xbmcgui=xbmcgui)
 
 
-def run(section, category):
+def run(section, category, setting=''):
     import xbmc
     import xbmcgui
     import xbmcvfs
@@ -201,6 +201,8 @@ def run(section, category):
             lst.reset()
             lst.addItems(items)
             index = keep if keep is not None and keep < len(items) else next((i for i, r in enumerate(self.rows) if r['type'] != 'title'), 0)
+            if first and setting:   # opened from Settings search: the row that was found
+                index = next((i for i, r in enumerate(self.rows) if r.get('id') == setting), index)
             lst.selectItem(index)
 
         def onAction(self, action):
@@ -272,4 +274,4 @@ def run(section, category):
 
 
 if __name__ == '__main__':
-    run(*(sys.argv[1:3] if len(sys.argv) >= 3 else ('', '')))
+    run(*(sys.argv[1:4] if len(sys.argv) >= 3 else ('', '')))

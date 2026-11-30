@@ -21,7 +21,9 @@ class SettingsSearch(unittest.TestCase):
   self.assertTrue(any(l=='Tabs & Rows' and w.startswith('Customisation') for l,w,_ in entries))
  def test_kodi_settings_open_their_section_at_the_category(self):
   entries=search.kodi_entries(KODI,NAMES.get)
-  self.assertIn(('Play next video automatically','Player › Videos','ActivateWindow(playersettings,videoplayer)'),entries)
+  self.assertIn(('Play next video automatically','Player › Videos','RunScript(service.kodi.ios.bootstrap,settings_category,player,videoplayer,videoplayer.autoplaynextitem)'),entries)   # our page, on that row
+  self.assertIn(('Videos','Player','RunScript(service.kodi.ios.bootstrap,settings_category,player,videoplayer)'),entries)   # a category result opens its page
+  self.assertFalse(any('ActivateWindow(' in a for _,w,a in entries))   # never Kodi's own settings window with its pills (owner, 2026-11-30)
   self.assertFalse(any(l=='Internal' for l,_,_ in entries))   # level 4 is hidden in Kodi too
   self.assertFalse(any(a.endswith(',x)') for _,_,a in entries))
   self.assertEqual(search.kodi_entries('<broken',NAMES.get),[])
