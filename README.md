@@ -126,11 +126,20 @@ Each sign-in uses the same page: a **code**, an **Open link** button that opens 
 ## Status
 
 - **Builds and host tests:** every change is built and tested by CI (the `import-review` workflow).
-- **Beta:** the app is still in beta. Most pages have been tested on an iPhone 16 Pro (iOS 27.0.1), but expect rough edges. **Found a bug?** [Open an issue](https://github.com/onlykappa/Kodi-Ios/issues/new) and say what you tapped, what you expected and what happened.
+- **Beta:** the app is still in beta. Most pages have been tested on an iPhone 16 Pro (iOS 27.0.1), but expect rough edges. Found a bug? See [Reporting a bug](#reporting-a-bug).
 - **Not included:** the native Elementum engine is deferred, with no substitute service.
 - **Private data stays out of Git:** account state, tokens, Google Drive IDs, logs and media are never committed.
 
 Day-to-day state: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md), [docs/ISSUES.md](docs/ISSUES.md), [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Reporting a bug
+
+Please attach the app's log: it is the fastest way to find what went wrong.
+
+1. In Kodi, open **Settings → Export diagnostic log**. A message says the log was saved.
+2. Open the iPhone **Files** app → **On My iPhone** → **Kodi** → **Kodi Logs**. The newest file is named like `Kodi-build-N-YYYYMMDDTHHMMSSZ.log`.
+3. [Open an issue](https://github.com/onlykappa/Kodi-Ios/issues/new). Say what you tapped, what you expected and what happened, then drag the `.log` file into the comment box. If GitHub says it is too big (25 MB), zip it first.
+4. **Read the log before you post it.** It hides web links, magnets and common passwords and tokens, but it cannot catch everything, and this repository is public. Delete anything personal.
 
 ## For contributors
 
