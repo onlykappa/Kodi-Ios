@@ -602,7 +602,8 @@ def run():
             import library_index
             n = library_index.remove(profile, [r['key'] for r in rows])
         except Exception as error:
-            xbmc.log('Kodi iOS remove: %s: %s' % (type(error).__name__, str(error)[:160]), xbmc.LOGWARNING)
+            import diagnostics
+            xbmc.log('Kodi iOS remove: %s: %s' % (type(error).__name__, diagnostics.error_text(error)[:160]), xbmc.LOGWARNING)
             n = 0
         xbmcgui.Dialog().notification('Remove from Library', 'Removed' if n else 'Already gone', xbmcgui.NOTIFICATION_INFO, 2500)
         return n

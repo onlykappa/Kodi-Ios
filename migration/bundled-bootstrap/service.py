@@ -44,7 +44,8 @@ def run():
  monitor=xbmc.Monitor()
  try:
   import subtitle_fonts;subtitle_fonts.run(xbmc,xbmcvfs)   # Kodi lists subtitle fonts only from special://home/media/Fonts, read at its start
- except Exception as error:xbmc.log('Kodi iOS subtitle fonts: %s'%error,xbmc.LOGWARNING)
+ except Exception as error:
+  import diagnostics;xbmc.log('Kodi iOS subtitle fonts: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
  root=Path(__file__).resolve().parent;profile=Path(xbmcvfs.translatePath('special://profile/')).resolve()
  diagnostics.configure(root,profile)
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',

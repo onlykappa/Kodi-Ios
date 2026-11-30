@@ -153,4 +153,14 @@ class SignedOutDriveDoesNotBlockStreams(unittest.TestCase):
   self.assertIn("if lookup_failed and kind_of(item)=='elementum':",src)   # a download still stops
 
 
+class Spelling(unittest.TestCase):
+    """Owner log e0dd119a: Continue Watching found no copy of "Naruto Shippuden" because the release is spelled "Shippuuden"."""
+    def test_a_long_title_matches_a_misspelled_release_but_a_short_one_stays_exact(self):
+        import ios_downloaded as d
+        self.assertTrue(d.has_title('Naruto Shippuuden S01E01', 'Naruto Shippuden'))
+        self.assertFalse(d.has_title('Fall', 'Fal'))
+        self.assertFalse(d.has_title('Naruto Shippuden', 'Naruto'))          # a different title (the sequel) is still different
+        self.assertFalse(d.has_title('Naruto', 'Naruto Shippuden'))
+
+
 if __name__=='__main__':unittest.main()
