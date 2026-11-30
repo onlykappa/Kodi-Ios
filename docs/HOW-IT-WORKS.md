@@ -7,6 +7,18 @@ code (links at the end of each section). Where something is not confirmed on the
 > **Evidence:** diagrams are drawn from the documentation and source. They are not recordings of the app. Phone results need
 > the owner's iPhone; see each section's note.
 
+## The screens
+
+Approved mockups (evidence class: mockup, rendered from `docs/design/`, not recordings of the app): how to watch, picking a quality,
+the download queue, the activity sheet, Library status, a movie being prepared, the finished movie with Play on TV, the bell, and
+the Favourites import. All are in [docs/images](images/) as `mock-*.png`.
+
+| | | | |
+|---|---|---|---|
+| ![](images/mock-how-to-watch.png) | ![](images/mock-pick-quality.png) | ![](images/mock-season-qualities.png) | ![](images/mock-queue.png) |
+| ![](images/mock-activity-sheet.png) | ![](images/mock-library-status.png) | ![](images/mock-movie-detail.png) | ![](images/mock-ready-play-on-tv.png) |
+| ![](images/mock-bell-off.png) | ![](images/mock-bell-sheet.png) | ![](images/mock-import-report.png) | ![](images/mock-favourites-grid.png) |
+
 ## 1. Watching something
 
 Tapping a movie or episode asks **How would you like to watch?** and lists what is available for that title. Umbrella is

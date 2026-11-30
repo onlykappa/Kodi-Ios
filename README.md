@@ -21,6 +21,12 @@ code; the settings page is a mockup. Nothing here is a recording of the app.
 
 ![How preparing works](docs/images/how-it-works-preparing.png)
 
+**The screens (mockups).** The approved designs for each part, rendered from `docs/design/`. Evidence class: mockup, not the app.
+
+| Watching | Downloading | Preparing | The bell | Favourites |
+|---|---|---|---|---|
+| ![](docs/images/mock-how-to-watch.png) | ![](docs/images/mock-queue.png) | ![](docs/images/mock-movie-detail.png) | ![](docs/images/mock-bell-sheet.png) | ![](docs/images/mock-import-report.png) |
+
 More in the guide: watching on a TV (Roku and AirPlay), the new-episodes bell, and importing a Favourites list. Sports is planned and
 not built yet. A Settings page that explains the same things in words is designed in
 [docs/design/how-it-works-mockups.html](docs/design/how-it-works-mockups.html):
