@@ -1,5 +1,6 @@
 """The storage-free preparation queue: Drive → RAM converter → Drive staging → original ID."""
 import json
+import threading
 import time
 import shutil
 import urllib.parse
@@ -175,7 +176,7 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
             eta_s=(now-mark[0])*(100-(pct or 0))/((pct or 0)-mark[1]);eta=prep.eta_text(eta_s)
         current=dict(title=item['name'],watch_next=prep.watch_next(job),stage='Step 3 of 3 · '+stage,kind='repack' if job.get('repack') else 'conv',progress=max(0,min(100,pct or 0)),indeterminate=pct is None,
                      queued=len(candidates),running=True,updated=now,read=speed[0],rate=speed[1],
-                     detail=prep.speed_text(*speed),eta=eta,eta_s=eta_s)
+                     detail=prep.speed_text(*speed),eta=eta,eta_s=eta_s,eta_at=now)
         # Build 177 (owner-approved movie sheet): upload speed, film done, pace and the expected size.
         sink=attempt['sink'];duration=float((job.get('probe') or {}).get('duration') or 0)
         if sink is not None:
@@ -309,6 +310,27 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
                     q.commit()
                 sink.on_confirmed=upload_tick
                 attempt['sink']=sink
+                # Owner (2026-11-30, build 854 log 031a5658: "sits at 41 mins for multiple mins"): while the converter waits on its uploads it reports nothing, so the card kept its last
+                # speed and time left for as long as the upload took (the pieces went from 4 MB/s to 0.2 MB/s). Every few seconds the card takes the upload's real speed and the
+                # time left at that speed (the conversion's own estimate keeps counting down; the longer of the two is shown).
+                heartbeat_stop=threading.Event()
+                def heartbeat():
+                    while not heartbeat_stop.wait(3):
+                        try:
+                            c=card()
+                            if not c or c.get('paused'):continue
+                            now=q.clock();up=sink.rate();fraction=attempt['fraction']
+                            total=sink.made if (sink.made_all and sink.made) else (int(sink.sent/fraction) if fraction>0.01 and sink.sent else 0)
+                            left=max(0,total-sink.sent) if total else 0
+                            counted=max(0.0,float(c.get('eta_s') or 0)-(now-float(c.get('eta_at') or now)))
+                            upload_eta=left/up if (up and left) else 0
+                            eta_s=max(counted,upload_eta)
+                            c.update(updated=now,up_rate=up,out_bytes=sink.sent,eta_s=eta_s,eta=prep.eta_text(eta_s) if eta_s else '',eta_at=now)
+                            if up or sink.made_rate():c['rate']=up or sink.made_rate()
+                            q.commit()
+                        except Exception as error:
+                            q.log('preparation: card refresh failed (%s)'%type(error).__name__)
+                threading.Thread(target=heartbeat,daemon=True).start()
                 if runtime:
                     runtime.stats=lambda:dict(original_stats() or {},**sink.stats())
                 def waiting():
@@ -347,6 +369,8 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
                 except Exception:
                     # Drop RAM buffers immediately. Complete staging objects are recorded for cleanup next time.
                     sink.close();sink.tracks.clear();raise
+                finally:
+                    heartbeat_stop.set()
                 main=outputs['0']
             temp_id=main['id'];target=q.stream.url(temp_id)
             progress('Verifying the Drive file and seek index',82)
