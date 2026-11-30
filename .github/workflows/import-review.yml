@@ -198,6 +198,7 @@ jobs:
           python3 -B scripts/test_drive_accounts_page.py
           python3 -B scripts/test_touch_clean.py
           python3 -B scripts/test_download_for.py
+          python3 -B scripts/test_account_switch.py
           python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
           python3 -B scripts/test_mp4_tracks.py

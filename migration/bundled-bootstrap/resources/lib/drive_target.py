@@ -118,6 +118,22 @@ def switch(account_id, state_dir, path=None):
         os.remove(os.path.join(state_dir, 'drive-library.json'))
     except OSError:
         pass
+    rescan()
+
+
+def rescan(profile=None):
+    """The preparation scan's video list and the Library index (Library status, Library > TV Shows / Movies) were made from the old account: empty them at once and ask for a new scan
+    (owner, 2026-11-30: after switching, Library status and TV Shows still showed the other account's videos)."""
+    try:
+        import xbmcvfs
+        import library_index
+        import prepare_downloads
+        profile = profile or xbmcvfs.translatePath('special://profile/')
+        prepare_downloads.request(profile, 'account_changed', '')
+        prepare_downloads.request_check(profile)
+        library_index.refresh(profile)
+    except Exception:
+        pass
 
 
 TINTS = ('FF0A84FF', 'FFBF5AF2', 'FF30B0C7', 'FFFF9F0A', 'FFFF6AB0', 'FF30D158')   # an account's initial circle, by its place in the list

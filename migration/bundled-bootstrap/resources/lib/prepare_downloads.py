@@ -550,6 +550,10 @@ def apply_to(state,requests,now):
  jobs={job['source']['id']:job for job in (state.get('jobs') or {}).values()}
  for request in requests:
   job=jobs.get(str(request.get('id')));action=request.get('action')
+  if action=='account_changed':
+   # Another Google account now holds the downloads (drive_target.switch): the videos listed so far belong to the old one. The list is emptied here and the next scan lists the new account.
+   state['library']=dict(items=[],checked=0);state['last_scan']=0
+   continue
   if not job:continue
   if action=='next':job['priority']=now
   # Owner (build 178): "start conversion now ... will override any current conversions": first in line, and
