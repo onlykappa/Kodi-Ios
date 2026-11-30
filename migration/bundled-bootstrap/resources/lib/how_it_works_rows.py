@@ -109,8 +109,9 @@ def properties(key, variant='umbrella'):
 
 def list_properties():
     """Window properties for IOSSection.xml (the page of rows, board K1)."""
-    props = {'title': TITLE, 'foot': FOOT, 'rows': str(len(ROWS))}
+    props = {'title': TITLE, 'intro': LEAD, 'foot': FOOT, 'rows': str(len(ROWS))}
     for n in range(1, 10):
         r = ROWS[n - 1] if n <= len(ROWS) else ('', '', '', '', '')
         props['sec.%d.name' % n], props['sec.%d.sub' % n], props['sec.%d.icon' % n], props['sec.%d.tint' % n] = r[1], r[2], r[3], r[4]
+        props['sec.%d.disabled' % n] = 'true' if r[0] in COMING_LATER else ''
     return props

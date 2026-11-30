@@ -1,9 +1,31 @@
 # Favourites import + anticipated-episodes bell: rig and device checklist
 
-Code is in draft PR #29 (branch `claude/modest-hopper-8z5ar8`). Approved mockups: `docs/design/favourites-import-bell-mockups.html`
-(boards G–J, DEC-047). **Nothing here has been seen in Kodi.** Host tests pass (`test_favourites_import.py`,
-`test_favourites_flow.py`, `test_anticipated_bell.py`); no desktop rig or phone was available when this was written. Please render
-with `python3 -B scripts/kodi_rig.py start` and label screenshots *desktop Kodi rig* (policy §9).
+PR #29 contains the original bell and import implementation. The Phase 1 review on `claude/modest-hopper-8z5ar8`
+compared boards G–J (DEC-047) and K1–K4 (DEC-049) with the portrait desktop rig.
+
+## Phase 1 results (2026-11-30)
+
+**Confirmed in the desktop Kodi rig.** Kodi 21.3 ran at 603 × 1167 with the checkout’s generated portrait XML.
+The rig used the Debian Kodi 21.3 executable and Fuse / TMDb Helper from existing build-859. The standard
+setup could not install packages without `sudo`, and its default build-275 asset returned 404. Automatic review
+stopped the initial startup after a Trakt request. The retest used an isolated profile with add-on services disabled,
+outbound connections blocked and a local TMDb fixture. The helper’s directory and skin ran in Kodi.
+
+| Surface | Confirmed in the desktop Kodi rig | Differences from the mockup |
+|---|---|---|
+| Bell and season menu | TMDb Helper returned `900001` in `Container(50).ListItem.Property(tvshow.tmdb_id)` on a seasons page with an upcoming fixture episode. The outline bell opened a sheet with the show name and date. Both options flipped independently, the bell filled, and an ended show with ID `900002` had no bell. The season menu displayed only Full season and Choose episodes. | The toggle actions use On/Off rows and a Cancel button. Board G3 shows switches and Done. |
+| Library and Favourites | Library showed the third row and its empty state. The input accepted a flattened numbered list. The report showed duplicates, a question and a missing title. Resolving the question increased the saved count from two to three. The grid showed rank and 3× watch-count badges. Changing to Name removed the rank badges and persisted on reopen. A separate text-file import distinguished a fixture HTTP 503 from an empty result. A partly watched fixture movie offered Continue Watching and Start Over. A fresh movie opened the watch add-on’s chooser. | Kodi’s keyboard and file picker plus reusable bottom sheets handle input and review. Boards I–J show a named-list step, share from Notes and a full report page. The offline chooser showed Download and Stream availability for the isolated profile. |
+| Settings > How it works | All six topics opened. Both Watching variants switched in place. Downloading showed steps 1–5. The list intro appeared and Sports stayed on the list when selected. | Kodi uses its back chevron, code-drawn glyphs and numbered text cards. The mockup also shows labelled back links and compact flow badges. |
+
+**Confirmed by host tests.** The parser handles the Notes annotations fixture. Alerts can fire once without searching for a download, including
+when Library automatic downloads are disabled. Import cancellation keeps completed matches and tells the user how to check the rest.
+
+**Unconfirmed on iPhone.** Native touch, keyboard paste from Notes, Files access, safe-area fit, live TMDb responses, notification
+delivery on open or foreground and actual automatic download behavior need device evidence. The rig used synthetic titles and no provider accounts.
+
+## Original checklist
+
+Use `python3 -B scripts/kodi_rig.py start` for a standard rig installation and label screenshots *desktop Kodi rig* (policy §9).
 
 ## 1. Bell on the show page (board G)
 - Open a TMDb Helper TV show page (seasons view) that has an upcoming episode (e.g. a returning anime). A bare bell sits top right,

@@ -3484,3 +3484,39 @@ Owner test 06:16–07:15: mobile data, then a better Wi-Fi source (~07:05), open
 - **Cause 2:** the converter (kr_prepare.c) saves only PGS picture subtitles beside the MP4; Naruto S1 E9–E16's only (English) subtitle is a DVD/VobSub picture subtitle, so it refuses to replace the file.
 - **Cause 3:** Download problems shows only AllDebrid copy problems; preparation problems live in Library status / the show page.
 - **Plan:** ROADMAP "Preparation repair roadmap — 2026-11-13" P1–P6. Not coded (owner: findings only).
+
+## ISSUE-227 — Show bell hidden and sheet title missing — fixed and retested in desktop Kodi
+
+Kodi logged `Misplaced [` for the bell’s visibility predicate. The seasons list already exposed the correct TMDb ID.
+Use the two raw infolabels in the comparison and expand the ID only in the click action. The click now uses the
+seasons container for the title and the sheet falls back to the already fetched show name if the label is empty.
+Desktop Kodi rendered both bell states and the named sheet, and hid the bell on an ended show. The host tests cover
+the predicate syntax, click arguments and lookup name.
+
+## ISSUE-228 — How it works showed truncated words in numbered badges — fixed and retested in desktop Kodi
+
+Kodi treated bare numbers as localization IDs. Use `$NUMBER[]` for the step badge. Wire the approved intro into
+the section list and disable the Sports row without a chevron. Place the Watching selector before the explanation.
+The rig rendered the numerals and both Watching variants, opened each topic and stayed on the list when Sports
+was selected. Host tests check number syntax, the intro and the disabled-row condition.
+
+## ISSUE-229 — Favourites treated lookup failures and incomplete imports as finished searches — fixed
+
+The matcher caught lookup exceptions as missing titles and did not report cancellation. Preserve completed matches
+and record failed lookups and cancellation explicitly. Real Kodi imported a fixture text file with one empty result
+and one HTTP 503 and rendered distinct report rows. Host regressions check both cases and the cancellation report.
+
+## ISSUE-230 — Standard desktop rig setup failed on this host — local workaround verified
+
+The setup expected `sudo` and its default build-275 IPA asset returned 404. A user-space Debian Kodi 21.3 and Xvfb
+ran with Fuse and Helper from existing build-859. The desktop sandbox denied the Linux device-monitor socket
+and the package’s HTTP control port did not start. Use an inert device monitor and loopback raw Kodi JSON-RPC
+for this rig only. Automatic review blocked the initial startup after an external Trakt request. Retests
+ran with an isolated profile, no add-on services, a loopback-only connection guard and local metadata fixtures.
+The production rig and app distribution were not changed by this workaround.
+
+## ISSUE-231 — UI guidance path and section test had stale baseline expectations — fixed
+
+The branch has no tracked `docs/images/` directory, so the UI checker rejected policy text naming it as an existing
+path. Describe the allowed image path as a pattern. The Settings section test expected PVR and Games routes
+after their intentional removal. It now asserts exactly those omissions while checking the supported routes.

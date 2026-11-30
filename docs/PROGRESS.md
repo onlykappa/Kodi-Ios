@@ -1,5 +1,14 @@
 # Persistent progress
 
+## Reimagined Phase 1 desktop verification — 2026-11-30
+
+Confirmed in the Kodi 21.3 desktop rig on `claude/modest-hopper-8z5ar8`. The bell now renders on the eligible
+TMDb Helper seasons page, uses the show name and hides on an ended show. Favourites import preserves matches
+and distinguishes failed lookups and cancellation from completed searches. Settings > How it works shows real
+step numbers, the list intro and a disabled Sports row. Both Watching variants and all six topic pages opened.
+See [the rig report](FAVOURITES-IMPORT-BELL-RIG.md) for the mockup comparison, offline fixture limits and outstanding iPhone checks.
+Regressions and setup failures are in ISSUE-227 through ISSUE-231. The Phase 1 gate is pending the owner’s reply.
+
 ## Settings > How it works coded — 2026-11-30
 
 Owner approved boards K1-K4 (DEC-049). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens

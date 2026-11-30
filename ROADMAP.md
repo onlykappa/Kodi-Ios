@@ -3,6 +3,10 @@
 Status: BLOCKED. Current phase: Phase 4 — diagnostic launch owner-confirmed; fully bundled IPA approved; Touch-r1 startup failure recorded; Touch-r2 device evidence pending. Phase 3 approved; Phase 5 unauthorized.
 Progress: 25/39 task IDs COMPLETE (64.10%); 14 awaiting implementation.
 
+The separate [Reimagined master prompt](docs/PROMPT-MASTER-CODEX.md) is at the Phase 1 owner gate on
+`claude/modest-hopper-8z5ar8`. The desktop rig verified the bell, Favourites import and How it works with
+synthetic provider data. [Rig results and device checks](docs/FAVOURITES-IMPORT-BELL-RIG.md).
+
 ## Rules and session protocol
 
 Only task IDs count toward progress; numbered subtasks do not. States: NOT STARTED, IN PROGRESS, BLOCKED, READY FOR REVIEW, COMPLETE. A checked task requires deliverable, passing validation, recorded evidence, updated docs and no unmet acceptance blocker. Device tasks require actual iPhone evidence. Never erase failures.

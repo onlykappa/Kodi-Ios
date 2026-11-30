@@ -146,6 +146,30 @@ class Flow(unittest.TestCase):
         dialog.typed = ''
         self.assertEqual(self.page.run_import(xbmc, gui, self.profile), 0)
 
+    def test_failed_search_names_are_shown_with_retry_instead_of_not_found(self):
+        def offline(query):
+            raise OSError('offline')
+        self.page.tmdb_search = lambda key: offline
+        xbmc, gui, dialog = fake_modules(None)
+        dialog.typed = '1. Naruto'
+        self.answers = [0, 0, -1]
+        self.assertEqual(self.page.run_import(xbmc, gui, self.profile), 0)
+        self.assertEqual([r['label'] for r in self.sheets[1]['rows']], ['Couldn’t look up'])
+        self.assertIn('Line 1: Naruto', dialog.text[0][1])
+        self.assertIn('retry', dialog.text[0][1])
+
+    def test_stopping_a_lookup_keeps_completed_matches_without_claiming_completion(self):
+        def stop_after_first(xbmc, gui, entries, key):
+            found = fm.run(entries[:1], self.page.tmdb_search(key))
+            found['cancelled'] = True
+            return found
+
+        with patch.object(self.page, 'match_all', stop_after_first):
+            self.answers = [0, -1]
+            self.assertEqual(self.run_import(), 1)
+        self.assertEqual(self.sheets[1]['heading'], 'Import stopped')
+        self.assertIn('remaining titles', self.sheets[1]['foot'])
+
     def test_opening_a_started_movie_asks_continue_and_a_show_opens_its_page(self):
         import favourites_rows as fr
         xbmc, gui, dialog = fake_modules(None)

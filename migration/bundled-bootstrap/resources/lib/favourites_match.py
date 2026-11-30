@@ -1,7 +1,7 @@
 """Match imported names to TMDb titles (the id TMDb Helper uses). Pure logic: `search` is injected (favourites_import_page.py
 passes a TMDb /search/multi call made with TMDb Helper's own API key, as the episode checks do).
 
-A name is one of three things, and the report says which:
+A completed lookup has one of three results:
   match    exactly one good title. It is added.
   question several plausible titles, or a misspelling that is close to something ("one peice"). The person picks one.
   missing  nothing plausible. The person can search by hand or skip.
@@ -106,20 +106,23 @@ def resolve(name, search, year=''):
 
 
 def run(entries, search, progress=None, cancelled=lambda: False):
-    """Resolve parse()'s entries. Returns {'matched': [...], 'questions': [...], 'missing': [...], 'duplicates': [...]}.
+    """Resolve parse()'s entries, keeping failed lookups and cancellation distinct from completed searches.
 
     Two names that resolve to the same TMDb id ("heavenly delusion" and "heavenly delusion ng") are a duplicate, added once."""
-    matched, questions, missing, same = [], [], [], []
+    matched, questions, missing, failed, same = [], [], [], [], []
+    stopped = False
     seen = {}
     for n, entry in enumerate(entries, 1):
         if cancelled():
+            stopped = True
             break
         if progress:
             progress(n, len(entries), entry['title'])
         try:
             status, found = resolve(entry['title'], search, entry.get('year', ''))
         except Exception:
-            status, found = 'missing', None
+            failed.append(entry)
+            continue
         if status == 'match':
             key = (found['kind'], found['tmdb'])
             row = dict(found, rank=entry['rank'], watched=entry.get('watched', 0), line=entry['line'], asked=entry['title'])
@@ -132,4 +135,5 @@ def run(entries, search, progress=None, cancelled=lambda: False):
             questions.append({'entry': entry, 'choices': found})
         else:
             missing.append(entry)
-    return {'matched': matched, 'questions': questions, 'missing': missing, 'duplicates': same}
+    return {'matched': matched, 'questions': questions, 'missing': missing, 'failed': failed,
+            'duplicates': same, 'cancelled': stopped}

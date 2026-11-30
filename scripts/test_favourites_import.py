@@ -136,16 +136,22 @@ class Matching(unittest.TestCase):
         self.assertEqual([m['title'] for m in out['missing']], ['zzzz'])
 
     def test_a_search_that_fails_never_stops_the_import(self):
-        def broken(query):
-            raise OSError('offline')
-        out = fm.run(fi.parse('1. Naruto')['entries'], broken)
-        self.assertEqual(len(out['missing']), 1)
+        def search(query):
+            if query == 'Naruto':
+                raise OSError('offline')
+            return [tv(7, 'Bleach', 30)]
+        out = fm.run(fi.parse('1. Naruto\n2. Bleach')['entries'], search)
+        self.assertEqual([r['title'] for r in out['failed']], ['Naruto'])
+        self.assertEqual([r['title'] for r in out['matched']], ['Bleach'])
+        self.assertEqual(out['missing'], [])
 
     def test_cancel_stops_between_names(self):
         calls = []
         out = fm.run(fi.parse('1. a1\n2. b2\n3. c3')['entries'], lambda q: calls.append(q) or [], cancelled=lambda: len(calls) >= 1)
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(out['missing']), 1)
+        self.assertTrue(out['cancelled'])
+        self.assertEqual(out['failed'], [])
 
 
 class Saving(unittest.TestCase):

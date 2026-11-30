@@ -57,6 +57,11 @@ class Words(unittest.TestCase):
         self.assertEqual(hw.list_properties()['sec.8.name'], '')
         self.assertEqual(hw.list_properties()['rows'], '7')
 
+    def test_intro_and_only_sports_are_marked_for_the_list(self):
+        props = hw.list_properties()
+        self.assertEqual(props['intro'], hw.LEAD)
+        self.assertEqual([n for n in range(1, 10) if props['sec.%d.disabled' % n]], [7])
+
     def test_claims_that_must_stay_true(self):
         text = repr(hw.PAGES)
         # Umbrella is optional and live-only; alerts never download (docs/HOW-IT-WORKS.md, anticipated.py, episode_watch.py)
@@ -78,6 +83,7 @@ class Skin(unittest.TestCase):
         for control in ('9001', '9020', '9021', '9310', '9300'):
             self.assertIn('id="%s"' % control, self.xml)
         for n in range(1, hw.MAX_STEPS + 1):
+            self.assertIn('$NUMBER[%d]' % n, self.xml)
             self.assertIn('Window().Property(step.%d.title)' % n, self.xml)
             self.assertIn('Window().Property(step.%d.text)' % n, self.xml)
         self.assertIn('wrapmultiline', self.xml)
@@ -89,6 +95,13 @@ class Skin(unittest.TestCase):
         self.assertIn('How it works', names)
         ids = [r[0] for group in settings_page.ROOT for r in group]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_the_shared_list_uses_the_guide_properties(self):
+        xml = next(v.decode() for k, v in self.files.items() if k.endswith('IOSSection.xml'))
+        controls = ET.fromstring(xml).findall('.//control[@type="button"]')
+        row = next(control for control in controls if control.get('id') == '9607')
+        self.assertEqual(row.findtext('enable'), 'String.IsEmpty(Window().Property(sec.7.disabled))')
+        self.assertIn('$INFO[Window().Property(intro)]', xml)
 
     def test_the_script_is_routable(self):
         self.assertIn("'how_it_works_page'", (BOOT / 'default.py').read_text())

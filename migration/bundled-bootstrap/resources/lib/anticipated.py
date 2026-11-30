@@ -102,7 +102,10 @@ class Lookup:
         hit = self.cache.get(tmdb)
         if hit and self.clock() - hit[0] < TTL:
             return hit[1]
-        info = upcoming(self.fetch(tmdb), today)
+        details = self.fetch(tmdb)
+        info = upcoming(details, today)
+        if info and isinstance(details.get('name'), str):
+            info['title'] = details['name'].strip()
         self.cache[tmdb] = (self.clock(), info)
         return info
 

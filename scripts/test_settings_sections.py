@@ -23,11 +23,15 @@ class Rows(unittest.TestCase):
   props=sr.properties('interface',rows)
   self.assertEqual(props['title'],'Interface');self.assertEqual(props['rows'],'2')
   self.assertEqual(props['sec.1.name'],'Skin');self.assertEqual(props['sec.3.name'],'')
- def test_every_section_has_a_window_and_the_home_rows_route_to_it(self):
-  src=(LIB/'settings_page.py').read_text()
+ def test_settings_home_routes_to_supported_sections(self):
+  actions={action for group in sp.ROOT for row in group for action in row[2].split('\x00')}
   for sec,(title,window,foot) in sr.SECTIONS.items():
-   self.assertIn('RunScript(service.kodi.ios.bootstrap,section_page,%s)'%sec,src)
-   self.assertNotIn("'ActivateWindow(%s)'"%window,src)                         # no row opens the chip page directly
+   route='RunScript(service.kodi.ios.bootstrap,section_page,%s)'%sec
+   if sec in ('pvr','games'):
+    self.assertNotIn(route,actions)                                          # iOS excludes the PVR clients and game cores
+   else:
+    self.assertIn(route,actions)
+   self.assertNotIn('ActivateWindow(%s)'%window,actions)                      # no row opens the chip page directly
    self.assertTrue(title and foot)
 
 class Xml(unittest.TestCase):

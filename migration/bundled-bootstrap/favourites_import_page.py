@@ -104,6 +104,7 @@ def report(xbmc, xbmcgui, profile, parsed, result, added, already, list_name):
     dialog = xbmcgui.Dialog()
     questions = list(result['questions'])
     missing = list(result['missing'])
+    failed = result['failed']
     total_added = len(added)
     while True:
         dup_count = len(parsed['duplicates']) + len(result['duplicates']) + len(already)
@@ -118,10 +119,18 @@ def report(xbmc, xbmcgui, profile, parsed, result, added, already, list_name):
         if missing:
             rows.append({'label': 'Not found', 'detail': 'Tap to see which', 'tag': str(len(missing)), 'tag_kind': 'warn'})
             kinds.append('missing')
-        spec = {'heading': 'Import finished',
+        if failed:
+            rows.append({'label': 'Couldn’t look up', 'detail': 'Tap to see which', 'tag': str(len(failed)), 'tag_kind': 'warn'})
+            kinds.append('failed')
+        foot = 'Nothing was removed from your list.'
+        if result['cancelled']:
+            foot = 'Import the list again to check the remaining titles.'
+        elif not rows and total_added == len(parsed['entries']):
+            foot = 'Everything on your list is in Favourites.'
+        spec = {'heading': 'Import stopped' if result['cancelled'] else 'Import finished',
                 'sub': '%d added to Favourites · %d lines read' % (total_added, parsed['lines']),
                 'rows': rows,
-                'foot': 'Nothing was removed from your list.' if rows else 'Everything on your list is in Favourites.'}
+                'foot': foot}
         choice = pick(xbmcgui, spec)
         if choice < 0 or choice >= len(kinds):
             return total_added
@@ -131,6 +140,9 @@ def report(xbmc, xbmcgui, profile, parsed, result, added, already, list_name):
         elif kind == 'missing':
             names = '\n'.join('Line %s: %s' % (e['line'], e['title']) for e in missing)
             dialog.textviewer('Not found', names + '\n\nCheck the spelling in your list and import it again, or search for them by hand.')
+        elif kind == 'failed':
+            names = '\n'.join('Line %s: %s' % (e['line'], e['title']) for e in failed)
+            dialog.textviewer('Couldn’t look up', names + '\n\nImport the list again to retry these lookups.')
         elif kind == 'ask':
             total_added += answer_questions(xbmcgui, profile, questions, list_name)
 
@@ -169,8 +181,9 @@ def run_import(xbmc, xbmcgui, profile):
         return 0
     result = match_all(xbmc, xbmcgui, parsed['entries'], key)
     added, already = fi.add(profile, result['matched'], list_name)
-    xbmc.log('Kodi iOS favourites import: %d lines, %d added, %d known, %d questions, %d not found' % (
-        parsed['lines'], len(added), len(already), len(result['questions']), len(result['missing'])), xbmc.LOGINFO)
+    xbmc.log('Kodi iOS favourites import: %d lines, %d added, %d known, %d questions, %d not found, %d lookup failures, stopped=%s' % (
+        parsed['lines'], len(added), len(already), len(result['questions']), len(result['missing']), len(result['failed']),
+        result['cancelled']), xbmc.LOGINFO)
     return report(xbmc, xbmcgui, profile, parsed, result, added, already, list_name)
 
 

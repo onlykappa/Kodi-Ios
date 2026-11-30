@@ -28,6 +28,7 @@ def run():
     if not info:
         dialog.ok('New episodes', 'There is no upcoming episode for this show right now.')
         return
+    title = title or info.get('title', '')
     home = xbmcgui.Window(10000)
     while True:
         state = bell.switches(profile, tmdb)

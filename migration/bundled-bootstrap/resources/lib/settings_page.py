@@ -502,20 +502,27 @@ SECTION_ROWS=9
 def section_page(p):
  """portrait/IOSSection.xml for section_page.py: Interface, Player, Media, Services, System, PVR and Games open to their
  categories as rows (tile, name, what is set now) instead of Kodi's chip row. Properties title, subtitle, foot and
- for each row n: sec.n.name / .sub / .icon / .tint; button 9600+n opens category n (9001 closes)."""
+ for each row n: sec.n.name / .sub / .icon / .tint / .disabled; button 9600+n opens category n (9001 closes).
+ An optional intro appears between the title and the card."""
  w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;h=ROW2;tile=100
  order=[(9600+n,'') for n in range(1,SECTION_ROWS+1)]
  moves=nav(order)
  def row(n,y,first):
   q=lambda k:'$INFO[Window().Property(sec.%d.%s)]'%(n,k)
+  enabled='String.IsEmpty(Window().Property(sec.%d.disabled))'%n
+  disabled='!'+enabled
   x=PAD+tile+38
   xml=('<control type="group"><visible>!String.IsEmpty(Window().Property(sec.%d.name))</visible><width>%d</width><height>%d</height>'%(n,w,h)+
-       '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'
-       %(9600+n,w,h,highlight(p,w,h),nav_xml(p,moves[9600+n])))
+       '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label><enable>%s</enable>%s%s</control>'
+       %(9600+n,w,h,enabled,highlight(p,w,h),nav_xml(p,moves[9600+n])))
   if not first:xml+=p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP)
   xml+=(p.surface(PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),28)+p.icon(PAD+15,(h-70)//2,70,icon_path(p,q('icon')),p.WHITE)+
-        p.label(x,22,w-x-90,64,q('name'),'p_body')+p.label(x,86,w-x-90,56,q('sub'),'p_foot',p.GREY)+
-        p.icon(w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+        '<control type="group"><visible>'+enabled+'</visible>'+
+        p.label(x,22,w-x-90,64,q('name'),'p_body')+
+        p.icon(w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>'+
+        '<control type="group"><visible>'+disabled+'</visible>'+
+        p.label(x,22,w-x-90,64,q('name'),'p_body',p.GREY)+'</control>'+
+        p.label(x,86,w-x-90,56,q('sub'),'p_foot',p.GREY)+'</control>')
   return xml
  body=''.join(row(n,0,n==1) for n in range(1,SECTION_ROWS+1))
  card_xml=('<control type="grouplist" id="9310"><left>%d</left><top>0</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>0</itemgap>'
@@ -527,10 +534,13 @@ def section_page(p):
         p.surface(p.SIDE,0,w,k*h,'group.png',p.SURFACE,RADIUS)+
         p.label(p.SIDE+PAD,k*h+14,w-2*PAD,140,P('foot'),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
  shell='<control type="group"><width>%d</width><height>%d</height>%s%s</control>'%(p.WIDTH,SECTION_ROWS*h+160,fit,card_xml)
+ intro=('<control type="group"><height>110</height><visible>!String.IsEmpty(Window().Property(intro))</visible>'+
+        p.label(p.SIDE+PAD,0,w-2*PAD,100,P('intro'),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+
+        '</control>')
  lst=('<control type="grouplist" id="9300"><left>0</left><top>200</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
       '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'%p.WIDTH+
       p.label(p.SIDE+PAD,0,w-2*PAD,130,P('title'),'p_large',p.WHITE,'left','<scroll>false</scroll>')+
-      '<control type="image"><height>14</height><texture /></control>'+shell+spacer(60)+'</control>')
+      '<control type="image"><height>14</height><texture /></control>'+intro+shell+spacer(60)+'</control>')
  page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[('','')])+'</controls>'
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9601</defaultcontrol>'
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
@@ -876,7 +886,7 @@ def how_steps_page(p):
  def step(n):
   return ('<control type="group"><visible>!String.IsEmpty(Window().Property(step.%d.title))</visible><width>%d</width><height>%d</height>'%(n,w,STEP)+
    (p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP) if n>1 else '')+
-   p.image(PAD,32,64,64,p.MEDIA+'avatar_s.png','FF0A84FF')+p.label(PAD,32,64,64,str(n),'p_foot_b',p.WHITE,'center')+
+   p.image(PAD,32,64,64,p.MEDIA+'avatar_s.png','FF0A84FF')+p.label(PAD,32,64,64,'$NUMBER[%d]'%n,'p_foot_b',p.WHITE,'center')+
    p.label(x,24,w-x-PAD,64,P('step.%d.title'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
    p.label(x,88,w-x-PAD,150,P('step.%d.text'%n),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
  n_max=how_rows.MAX_STEPS
@@ -892,7 +902,7 @@ def how_steps_page(p):
  lst=('<control type="grouplist" id="9300"><left>0</left><top>200</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
       '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'%p.WIDTH+
       p.label(p.SIDE+PAD,0,w-2*PAD,130,P('title'),'p_large',p.WHITE,'left','<scroll>false</scroll>')+
-      spacer(10)+lead+switch+shell+spacer(160)+'</control>')
+      spacer(10)+switch+lead+shell+spacer(160)+'</control>')
  page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[])+'</controls>'
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9001</defaultcontrol>'
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)

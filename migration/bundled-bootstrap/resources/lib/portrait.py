@@ -1003,12 +1003,12 @@ def bell_button():
  service found an upcoming episode for (anticipated.bell_service sets KodiIOS.Bell.*). Off: a white outline; on: filled white.
  The 150-unit touch area is the nav buttons'."""
  prop=lambda k:'Window(Home).Property(KodiIOS.Bell.%s)'%k
- shown=('Container.Content(seasons) + !String.IsEmpty(%s) + String.IsEqual(%s,$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)])'%(prop('Tmdb'),prop('Tmdb')))
+ show_id='Container(50).ListItem.Property(tvshow.tmdb_id)'
+ shown='Container.Content(seasons) + !String.IsEmpty({0}) + String.IsEqual({0},{1})'.format(prop('Tmdb'),show_id)
  on='!String.IsEmpty(%s)'%prop('On')
  c=54;off=c-BELL_SIZE//2
  layer=lambda name,color,vis:image(off,off,BELL_SIZE,BELL_SIZE,MEDIA+name,color,'<visible>%s</visible>'%vis,'>keep')
- click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)],'
-        'title=$ESCINFO[ListItem.TVShowTitle])')
+ click=('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[%s],title=$ESCINFO[Container(50).ListItem.TVShowTitle])'%show_id)
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
   '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+

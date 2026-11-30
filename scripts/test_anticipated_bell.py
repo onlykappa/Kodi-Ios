@@ -46,6 +46,12 @@ class Upcoming(unittest.TestCase):
         lookup.upcoming('5')
         self.assertEqual(calls, ['5', '5'])
 
+    def test_lookup_carries_the_show_name_for_the_bell_sheet(self):
+        lookup = bell.Lookup('unused', fetch=lambda _: {
+            'name': ' Harbor Signals ', 'next_episode_to_air': {
+                'season_number': 1, 'episode_number': 9, 'air_date': '2099-12-01'}})
+        self.assertEqual(lookup.upcoming('5', TODAY)['title'], 'Harbor Signals')
+
 
 class Switches(unittest.TestCase):
     def setUp(self):
@@ -170,6 +176,14 @@ class Skin(unittest.TestCase):
 
     def test_the_hit_area_is_the_navigation_buttons(self):
         self.assertIn('<width>%d</width><height>%d</height><texturefocus />' % (self.p.NAV_TOUCH, self.p.NAV_TOUCH), self.p.bell_button())
+
+    def test_bell_visibility_compares_info_labels_without_expansion(self):
+        import xml.etree.ElementTree as ET
+        group = ET.fromstring(self.p.bell_button())
+        show_id = 'Container(50).ListItem.Property(tvshow.tmdb_id)'
+        self.assertIn('String.IsEqual(Window(Home).Property(KodiIOS.Bell.Tmdb),%s)' % show_id, group.findtext('visible'))
+        self.assertIn('tmdb=$INFO[%s]' % show_id, group.findtext('./control/onclick'))
+        self.assertIn('$ESCINFO[Container(50).ListItem.TVShowTitle]', group.findtext('./control/onclick'))
 
     def test_library_has_a_favourites_row(self):
         names = [n for n, icon, action in self.p.LIBRARY]
