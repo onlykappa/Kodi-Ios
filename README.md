@@ -1,62 +1,60 @@
-# Kodi iOS Migration
+# Kodi iOS – Reimagined
 
-Review baseline for moving a customized Kodi 21.3 Omega setup from Steam Deck to an iPhone, with personal Google Drive media kept separate.
+**Kodi 21.3 rebuilt for the iPhone.** A portrait-first interface, your own Google Drive as a library, live sports with an automatic best-source button, AirPlay to your TV, and settings that look like they belong on an iPhone.
 
-This pull request preserves the sanitized baseline, provisional iOS configuration and validated Phase 3 Drive integration for review. **Owner reports the diagnostic Kodi 21.3 ARM64 IPA installed and launched on iPhone 16 Pro/iOS 27.0.1.** Customized import, visuals, gestures, Google Drive and rollback are not yet device-verified. The owner now requires a single fully bundled unsigned IPA with automatic setup; native Elementum remains deferred, with no substitute or remote service.
+> **Status: test builds.** Everything here is tested on one owner's iPhone, one bug list at a time. Expect rough edges, and read [what is verified and what is not](docs/PROGRESS.md) before relying on a feature. Releases are unsigned IPAs for sideloading.
 
-## What is here
+<!-- SCREENSHOTS: add the gallery here once the images are hosted (see docs/SCREENSHOT-GUIDE.md). Images are not stored in Git. -->
 
-- `snapshot/userdata/`: 34 sanitized configuration files: both custom skin settings, menu/widget definitions, custom player definitions, two keymaps, 14 smart playlists, source placeholders and four safe GUI preferences.
-- `inventory/addons.json`: all 79 user and 161 bundled manifests, dependencies, versions, enabled state where registered, and provisional review categories. Overlapping bundled/user versions are recorded separately.
-- `reports/`: full-backup verification metadata, snapshot hashes, reference inventory and local validation results.
-- `docs/`: inspection findings, sanitization policy, compatibility review, recovery notes and roadmap questions.
-- `scripts/check_project.py`: automated checks using only Python 3's standard library.
+## Highlights
 
-The full backup stays offline from this repository. It includes private settings, histories, databases and cached files and must never be pushed. A separate verified private account-state bundle preserves raw saved keys, logins, tokens and account databases for selective transfer. Neither archive is published. The working Steam Deck setup has not been modified.
+- **Made for a phone.** A portrait skin (Arctic Fuse 3 underneath) with a native tab bar and search, bigger iOS-style Settings pages, and sheets, pickers and steppers that behave like iOS.
+- **Google Drive library.** Sign in once with a code, copy what you download straight to your Drive, and play it back from there. The app shows what is copying, waiting or needs you, in one place.
+- **Sports.** Live games from ESPN, with the sources found for each game.
+  - **Play** picks the best source for you and opens it.
+  - Tap a source to see what was measured or how it did in past plays, then play it or check it again.
+  - Sources are counted and ranked as they arrive ("Searched 3 of 7"), and the opening card names the teams and shows their crests.
+- **Play on TV.** AirPlay with conversion, so more files start on the TV, with a clear status while it prepares.
+- **Notifications that explain themselves.** A clean notification centre, plain-words detail sheets with "what happened" and the fix, and Technical details when you want the log.
+- **Setup that tells you what is missing.** A card in Settings shows what still needs signing in (red = required, yellow = needs you, grey = optional) and hides itself when it is done.
+- **Test subtitles.** A black sample player with a sample subtitle, to try size, colour, position, background and five bundled fonts, then apply the result to every video.
+- **Updates.** The app checks this repository's releases and tells you when a newer build exists.
 
-## Decisions already made
+## Install
 
-- Umbrella will not be used on iOS. Its references remain in the historical baseline and are excluded from the active iOS target.
-- Do not install this baseline over either device's working configuration.
-- Do not copy Linux executables to iOS. Transfer compatible saved account state privately, after installing the corresponding add-ons; see [private account transfer](docs/private-account-transfer.md).
-- Google Drive media and authentication remain outside this repository.
-- Migration work belongs on `feature/ios-migration`; the pull request targets `main` and must not be merged without owner approval.
+1. Download the newest `Kodi-iOS-Customized-Touch-r10.ipa` from [Releases](https://github.com/onlykappa/Kodi-Ios/releases).
+2. Sign and install it with your own sideloader (the IPA is unsigned). Install it as an update over an earlier build to keep your data.
+3. Open the app and follow the setup card in Settings.
 
-## UI work
+More detail: [signing, setup and recovery](docs/customized-ipa.md).
 
-All UI changes follow the [Kodi iOS Apple UI policy](docs/design/APPLE-UI-POLICY.md). Agent instructions are in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md), and the vendored Apple guidance and its provenance are in [docs/design/apple-ui-resources.md](docs/design/apple-ui-resources.md). Check it with `python3 -B scripts/check_ui_guidance.py`.
+## What is in the box
 
-## Review and check
+| Piece | What it does |
+| --- | --- |
+| Kodi 21.3 (Omega) | The player and library engine, as the official iOS build |
+| Portrait skin | Generated pages for Home, Library, Sports, Settings, notifications and sheets (`migration/bundled-bootstrap`) |
+| Native tab bar | A glass tab bar and search field in UIKit |
+| Google Drive add-on | Library lists, copy and upload, with the app's own sign-in pages |
+| Sports | ESPN schedule plus source add-ons, checked and ranked on the phone |
+| AirPlay | Native framework for Play on TV |
 
-Read [the inspection report](docs/inspection.md), [compatibility report](docs/compatibility.md) and [roadmap notes](docs/roadmap.md).
+## Build and test it yourself
 
 ```sh
-python3 -B scripts/check_project.py
+python3 -B scripts/check_project.py      # repository checks (run before every commit)
+python3 -B scripts/kodi_rig.py setup     # desktop Kodi rig, once (about 15 minutes)
+python3 -B scripts/kodi_rig.py start
 ```
 
-On the original Deck, also compare against private source values before a commit or publication:
+The rig shows pages in real Kodi on a desktop; it is not an iPhone. Guide: [docs/design/KODI-RIG.md](docs/design/KODI-RIG.md). IPA builds run in GitHub Actions (`.github/workflows/import-review.yml`, Run workflow on a branch).
 
-```sh
-python3 -B scripts/check_project.py \
-  --source-userdata "$HOME/.var/app/tv.kodi.Kodi/data/userdata"
-```
+## Working on it
 
-These checks intentionally distinguish documented baseline issues from new missing files or references. Passing them does not mean the snapshot works on iOS.
+- Plan and progress: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md), [docs/ISSUES.md](docs/ISSUES.md), [docs/DECISIONS.md](docs/DECISIONS.md).
+- UI work follows the [Apple UI policy](docs/design/APPLE-UI-POLICY.md). Agent instructions: [AGENTS.md](AGENTS.md).
+- The original migration baseline (Steam Deck to iPhone) is kept as history in [docs/MIGRATION-BASELINE.md](docs/MIGRATION-BASELINE.md).
 
-Master plan: [ROADMAP.md](ROADMAP.md). Resume from [docs/PROGRESS.md](docs/PROGRESS.md); Phase 3 passed independent review; Phase 4 is authorized and has a diagnostic unsigned foundation candidate. Fully bundled IPA is now owner-approved and host-built; customized device acceptance remains blocked pending actual evidence.
+## Credits and licences
 
-Phase 2 static deliverable: [migration/ios](migration/ios) and [configuration review guide](docs/ios-configuration.md). Preferred official foundation is matching 21.3 ARM64; exact iOS 27.0.1 behavior and fully bundled configuration remain unverified. This configuration directory is separate from the diagnostic IPA.
-
-Phase 3: [Drive comparison and approved architecture](docs/google-drive.md). Approved CI resolved the local socket-test blocker (42 upstream tests passed). Credential-free configuration, two reproducible local add-on ZIPs and [setup/recovery instructions](docs/google-drive-setup.md) are ready for Phase 3 review; live authorization/playback and unsigned IPA assembly remain Phase 4. [Visual validation plan](docs/visual-validation-plan.md) adds real source comparison, simulator feasibility, device screenshots and final owner screenshot review for future authorized phases.
-
-Phase 4 partial host evidence: [unsigned diagnostic foundation](reports/unsigned-ipa-candidate.json), [source/skin and simulator findings](docs/phase4-source-findings.md), [owner installation/test procedure](docs/phase4-device-testing.md), and [184-entry capture checklist](reports/device-capture-roster.json). The candidate contains no migrated configuration or added Fuse/Drive add-ons; separate prepared files remain preserved. Device results and screenshots are pending; Phase 5 is unauthorized.
-
-Historical manual-import procedure (superseded): [iPhone import, integrity and rollback](docs/iphone-import.md). Use [automatic IPA instructions](docs/customized-ipa.md) for the current build. Keep the working diagnostic app. The kit is built from reviewed public sources; all private profiles and account transfers stay outside GitHub. [Host evidence](reports/phase4-import-validation.json) and [unchanged Deck verification](reports/phase4-source-immutability.json) are recorded separately from phone acceptance. All 184 screenshot requirements remain. No Phase 5, merge or release authorized.
-
-## Customized IPA ready for device testing
-
-[Download Kodi-iOS-Customized.ipa artifact](https://github.com/onlykappa/Kodi-Ios/actions/runs/41058684326/artifacts/12978745226) and follow [signing, automatic setup and recovery instructions](docs/customized-ipa.md). No manual Kodi ZIP import, file copying or profile transfer is required. This supersedes earlier separate-import instructions. 149 host tests and the actual Linux IPA build pass; no customized iPhone runtime result is claimed. Original diagnostic build remains fallback.
-
-## Current iPhone usability retest
-
-The owner reported Fuse navigation/settings failure in the earlier IPA. Use the revised [Touch-r1 download and retest instructions](docs/ios-touch-navigation.md). Host validation passes; actual iPhone usability has not yet been reverified. Prior IPA is retained for rollback.
+Built on [Kodi](https://kodi.tv) (GPL-2.0-or-later), the Arctic Fuse 3 skin, and the add-ons listed in [`migration/`](migration/) and [`inventory/addons.json`](inventory/addons.json), each under its own licence. Bundled subtitle fonts are Inter, Roboto, Open Sans, Noto Sans and Atkinson Hyperlegible, under the SIL Open Font License 1.1. This project is not affiliated with or endorsed by the Kodi Foundation or Apple.
