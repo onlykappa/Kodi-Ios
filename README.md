@@ -1,62 +1,133 @@
-# Kodi iOS Migration
+<div align="center">
 
-Review baseline for moving a customized Kodi 21.3 Omega setup from Steam Deck to an iPhone, with personal Google Drive media kept separate.
+# Kodi iOS
 
-This pull request preserves the sanitized baseline, provisional iOS configuration and validated Phase 3 Drive integration for review. **Owner reports the diagnostic Kodi 21.3 ARM64 IPA installed and launched on iPhone 16 Pro/iOS 27.0.1.** Customized import, visuals, gestures, Google Drive and rollback are not yet device-verified. The owner now requires a single fully bundled unsigned IPA with automatic setup; native Elementum remains deferred, with no substitute or remote service.
+### Kodi, rebuilt for iPhone. Portrait. Touch first. One app.
 
-## What is here
+A customized Kodi 21.3 for iPhone with its own portrait skin, a native tab bar, Google Drive, AirPlay and a built-in sports hub, packed into one unsigned IPA that sets itself up on first launch.
 
-- `snapshot/userdata/`: 34 sanitized configuration files: both custom skin settings, menu/widget definitions, custom player definitions, two keymaps, 14 smart playlists, source placeholders and four safe GUI preferences.
-- `inventory/addons.json`: all 79 user and 161 bundled manifests, dependencies, versions, enabled state where registered, and provisional review categories. Overlapping bundled/user versions are recorded separately.
-- `reports/`: full-backup verification metadata, snapshot hashes, reference inventory and local validation results.
-- `docs/`: inspection findings, sanitization policy, compatibility review, recovery notes and roadmap questions.
-- `scripts/check_project.py`: automated checks using only Python 3's standard library.
+[![CI](https://github.com/onlykappa/Kodi-Ios/actions/workflows/import-review.yml/badge.svg)](https://github.com/onlykappa/Kodi-Ios/actions/workflows/import-review.yml)
+![Kodi](https://img.shields.io/badge/Kodi-21.3_Omega-1f9ce0)
+![Platform](https://img.shields.io/badge/platform-iPhone_(iOS)-111827)
+![IPA](https://img.shields.io/badge/IPA-unsigned,_sideload-6b7280)
 
-The full backup stays offline from this repository. It includes private settings, histories, databases and cached files and must never be pushed. A separate verified private account-state bundle preserves raw saved keys, logins, tokens and account databases for selective transfer. Neither archive is published. The working Steam Deck setup has not been modified.
+[**Download**](https://github.com/onlykappa/Kodi-Ios/releases) · [Install](#install) · [Features](#features) · [Status](#status) · [For contributors](#for-contributors) · [History](docs/PROJECT-HISTORY.md)
 
-## Decisions already made
+</div>
 
-- Umbrella will not be used on iOS. Its references remain in the historical baseline and are excluded from the active iOS target.
-- Do not install this baseline over either device's working configuration.
-- Do not copy Linux executables to iOS. Transfer compatible saved account state privately, after installing the corresponding add-ons; see [private account transfer](docs/private-account-transfer.md).
-- Google Drive media and authentication remain outside this repository.
-- Migration work belongs on `feature/ios-migration`; the pull request targets `main` and must not be merged without owner approval.
+## Features
 
-## UI work
+<table>
+<tr>
+<td width="46%" valign="top">
 
-All UI changes follow the [Kodi iOS Apple UI policy](docs/design/APPLE-UI-POLICY.md). Agent instructions are in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md), and the vendored Apple guidance and its provenance are in [docs/design/apple-ui-resources.md](docs/design/apple-ui-resources.md). Check it with `python3 -B scripts/check_ui_guidance.py`.
+### 📱 Made for the phone
 
-## Review and check
+Home is built for touch: big targets, a hero with Play and Info, rows to continue watching, a live activity pill for downloads, and a native tab bar.
 
-Read [the inspection report](docs/inspection.md), [compatibility report](docs/compatibility.md) and [roadmap notes](docs/roadmap.md).
+</td>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/home.png" width="250" alt="Home">
+</td>
+</tr>
+<tr>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/customisation.png" width="250" alt="Customisation: Hubs and Widgets">
+</td>
+<td width="46%" valign="top">
 
-```sh
-python3 -B scripts/check_project.py
-```
+### 🧩 Make Home yours
 
-On the original Deck, also compare against private source values before a commit or publication:
+Customisation lets you choose which tabs and rows appear on Home and drag them into the order you want. Switch a tab off and it disappears.
 
-```sh
-python3 -B scripts/check_project.py \
-  --source-userdata "$HOME/.var/app/tv.kodi.Kodi/data/userdata"
-```
+</td>
+</tr>
+<tr>
+<td width="46%" valign="top">
 
-These checks intentionally distinguish documented baseline issues from new missing files or references. Passing them does not mean the snapshot works on iOS.
+### 🎬 Library status
 
-Master plan: [ROADMAP.md](ROADMAP.md). Resume from [docs/PROGRESS.md](docs/PROGRESS.md); Phase 3 passed independent review; Phase 4 is authorized and has a diagnostic unsigned foundation candidate. Fully bundled IPA is now owner-approved and host-built; customized device acceptance remains blocked pending actual evidence.
+Your Google Drive library at a glance: how many titles are ready, what is being checked or prepared, and what is uploading now, one file at a time. Drag the Up next list into the order you want.
 
-Phase 2 static deliverable: [migration/ios](migration/ios) and [configuration review guide](docs/ios-configuration.md). Preferred official foundation is matching 21.3 ARM64; exact iOS 27.0.1 behavior and fully bundled configuration remain unverified. This configuration directory is separate from the diagnostic IPA.
+</td>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/library.png" width="250" alt="Library status">
+</td>
+</tr>
+<tr>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/sports.png" width="250" alt="Sports">
+</td>
+<td width="46%" valign="top">
 
-Phase 3: [Drive comparison and approved architecture](docs/google-drive.md). Approved CI resolved the local socket-test blocker (42 upstream tests passed). Credential-free configuration, two reproducible local add-on ZIPs and [setup/recovery instructions](docs/google-drive-setup.md) are ready for Phase 3 review; live authorization/playback and unsigned IPA assembly remain Phase 4. [Visual validation plan](docs/visual-validation-plan.md) adds real source comparison, simulator feasibility, device screenshots and final owner screenshot review for future authorized phases.
+### 🏟️ Sports
 
-Phase 4 partial host evidence: [unsigned diagnostic foundation](reports/unsigned-ipa-candidate.json), [source/skin and simulator findings](docs/phase4-source-findings.md), [owner installation/test procedure](docs/phase4-device-testing.md), and [184-entry capture checklist](reports/device-capture-roster.json). The candidate contains no migrated configuration or added Fuse/Drive add-ons; separate prepared files remain preserved. Device results and screenshots are pending; Phase 5 is unauthorized.
+Live and upcoming games from ESPN, a page for every game with its sources, reminders and league filters.
 
-Historical manual-import procedure (superseded): [iPhone import, integrity and rollback](docs/iphone-import.md). Use [automatic IPA instructions](docs/customized-ipa.md) for the current build. Keep the working diagnostic app. The kit is built from reviewed public sources; all private profiles and account transfers stay outside GitHub. [Host evidence](reports/phase4-import-validation.json) and [unchanged Deck verification](reports/phase4-source-immutability.json) are recorded separately from phone acceptance. All 184 screenshot requirements remain. No Phase 5, merge or release authorized.
+</td>
+</tr>
+<tr>
+<td width="46%" valign="top">
 
-## Customized IPA ready for device testing
+### 🔔 Notifications that explain themselves
 
-[Download Kodi-iOS-Customized.ipa artifact](https://github.com/onlykappa/Kodi-Ios/actions/runs/41058684326/artifacts/12978745226) and follow [signing, automatic setup and recovery instructions](docs/customized-ipa.md). No manual Kodi ZIP import, file copying or profile transfer is required. This supersedes earlier separate-import instructions. 149 host tests and the actual Linux IPA build pass; no customized iPhone runtime result is claimed. Original diagnostic build remains fallback.
+Every notification has its own page: what happened, which title, and what to do about it. Taps land where you press.
 
-## Current iPhone usability retest
+</td>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/notifications.png" width="250" alt="Notifications">
+</td>
+</tr>
+<tr>
+<td width="54%" valign="top" align="center">
+<img src="docs/images/settings.png" width="250" alt="Settings">
+</td>
+<td width="46%" valign="top">
 
-The owner reported Fuse navigation/settings failure in the earlier IPA. Use the revised [Touch-r1 download and retest instructions](docs/ios-touch-navigation.md). Host validation passes; actual iPhone usability has not yet been reverified. Prior IPA is retained for rollback.
+### ⚙️ Settings that read like iOS Settings
+
+Menus inside menus, rounded groups, one line per row, a Settings level from Basic to Expert, add-on settings pages and a Test subtitles player.
+
+</td>
+</tr>
+</table>
+
+<sub>The pictures are the project's approved design mockups, not device screenshots.</sub>
+
+## Install
+
+1. Download `Kodi-iOS-Customized-Touch-r10.ipa` from the [Releases](https://github.com/onlykappa/Kodi-Ios/releases) page (a build is published when the owner approves it).
+2. Sign and install it with your own sideloader. The IPA is **unsigned** on purpose.
+3. Open the app and wait for the first-launch setup to finish. It installs the bundled add-ons and turns on the skin. No file copying or profile import is needed.
+
+Full steps, checksums and recovery: [docs/customized-ipa.md](docs/customized-ipa.md).
+
+## Status
+
+- **Builds and host tests:** every change is built and tested by CI (the `import-review` workflow).
+- **On a device:** the app has been installed and launched on an iPhone 16 Pro (iOS 27.0.1). Much of the newer interface has been checked in a desktop Kodi test rig and on the host but **not yet on the phone**; each change says which of those it was checked on.
+- **Not included:** the native Elementum engine is deferred, with no substitute service.
+- **Private data stays out of Git:** account state, tokens, Google Drive IDs, logs and media are never committed.
+
+Day-to-day state: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md), [docs/ISSUES.md](docs/ISSUES.md), [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## For contributors
+
+- **Work on a branch and open a pull request to `main`.** Never merge, release or publish an IPA without the owner's approval.
+- **Check before you commit:** `python3 -B scripts/check_project.py`. CI runs the full test list in `.github/workflows/import-review.yml`.
+- **UI changes** follow the [Apple UI policy](docs/design/APPLE-UI-POLICY.md). Most of the UI is Kodi skin XML generated by Python (`portrait.py`, `pages.py`), not SwiftUI.
+- **See a page in real Kodi** with the desktop test rig: [docs/design/KODI-RIG.md](docs/design/KODI-RIG.md). Rig screenshots are for review only and are not committed.
+- **Coding agents:** read [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md) first.
+
+| Folder | What is in it |
+| --- | --- |
+| `migration/` | The app: the bundled bootstrap add-on, the portrait skin generator, bundled add-ons, iOS configuration |
+| `scripts/` | Build, check, test and rig scripts |
+| `docs/` | Decisions, progress, issues, design mockups, guides |
+| `snapshot/`, `inventory/`, `reports/` | The sanitized configuration baseline, add-on inventory and validation reports |
+
+The original migration write-up (Steam Deck to iPhone, phases and review notes) is kept in [docs/PROJECT-HISTORY.md](docs/PROJECT-HISTORY.md).
+
+## Credits and licenses
+
+Built on [Kodi](https://kodi.tv) (GPL-2.0-or-later). Bundled add-ons keep their own licenses. This repository has no single license file; check each component before reusing it.
