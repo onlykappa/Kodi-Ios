@@ -43,6 +43,14 @@ library-status, activity-mockups-r4, season-pack, settings-pages, how-it-works).
    rig, not device.
 3. **The approved mockups rendered live** (what the previous attempts used). Fine as a fallback; say so in your report.
 
+## Library status: the owner's chosen showcase
+The owner picked `docs/images/mock-library-status-showcase.jpg` as the look for the Library status scene (evidence class: mockup).
+It has three states: **1 While checking** ("Checking your library", tiles instead of numbered circles, shows grouped by season, the
+first row says Next), **2 Uploading** ("Uploading now · 1 at a time", one card, one bar, the queue below says what starts when it
+finishes) and **3 Edit order** (a drag handle on every row, Done goes back). Rebuild these three screens from the approved
+library-status mockups in `docs/design/` and animate the move between them (the bar fills, a row slides up to Uploading now, the
+handles appear). Use real poster art on the tiles in place of the letter squares, with real titles.
+
 ## Storyboard (about 2:00)
 Title (≤2.5 s) · Home and the activity pill · Watching: How would you like to watch? (with or without Umbrella) · Downloading: season
 quality, Finding versions, the Queue filling, the Activity sheet with poster circles · Preparing: Library status, one movie's stages,
