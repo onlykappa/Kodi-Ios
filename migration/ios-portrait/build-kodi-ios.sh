@@ -14,6 +14,9 @@ fi
 test "$(git -C "$SRC" rev-parse HEAD)" = "$COMMIT" || { echo "Kodi tag $TAG moved"; exit 1; }
 # A restored cache holds a previously patched tree; start from the pinned tag each time.
 git -C "$SRC" checkout --quiet -- xbmc tools/depends
+# checkout restores tracked files but leaves files created by the previous patch.
+# Clean only the two known patch-created paths; retain the expensive depends cache.
+git -C "$SRC" clean -f -- xbmc/guilib/IOSScrub.h tools/depends/target/ffmpeg/kodi-ios-mkv-skip-attachments.patch
 git -C "$SRC" apply --check "$HERE/kodi-21.3-portrait.patch"
 git -C "$SRC" apply "$HERE/kodi-21.3-portrait.patch"
 # The existing r36 executable remains pinned until this candidate is built and checked.
