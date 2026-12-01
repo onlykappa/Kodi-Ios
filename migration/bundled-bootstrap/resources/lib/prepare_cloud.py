@@ -1,5 +1,6 @@
 """The storage-free preparation queue: Drive → RAM converter → Drive staging → original ID."""
 import json
+import threading
 import time
 import shutil
 import urllib.parse
@@ -11,6 +12,12 @@ import prepare_downloads as prep
 import preparation_runtime
 import diagnostics
 import resume_store
+
+def _revive(q):
+    """Starts the local Drive reader again if iOS closed its socket while the app slept (a test double without ensure() is left alone)."""
+    ensure=getattr(q.stream,'ensure',None)
+    return bool(ensure and ensure())
+
 
 
 # A re-pack (faster start) that fails on one of these converter errors would fail the same way every time.
@@ -105,7 +112,7 @@ def process_one(q, keep_going, lane=None):
     with q.lock:   # build 191: a library check may change the list beside a conversion
         candidates = [(slot,j) for slot,j in q.state['jobs'].items() if j.get('status') not in ('done','superseded')
                       and not j.get('blocked') and not j.get('kept') and j.get('retry_after',0) <= q.clock()
-                      and slot not in running and (lane is None or known_repack(j))]
+                      and slot not in running and prep.mine(j) and (lane is None or known_repack(j))]
         # Owner log (build 368): the phone sat on mobile data 13:31-13:40 while preparation read and wrote whole movies. On
         # mobile data nothing new starts, unless the owner asked for that video now; the Library status says why.
         if candidates and on_cellular(q):
@@ -175,7 +182,7 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
             eta_s=(now-mark[0])*(100-(pct or 0))/((pct or 0)-mark[1]);eta=prep.eta_text(eta_s)
         current=dict(title=item['name'],watch_next=prep.watch_next(job),stage='Step 3 of 3 · '+stage,kind='repack' if job.get('repack') else 'conv',progress=max(0,min(100,pct or 0)),indeterminate=pct is None,
                      queued=len(candidates),running=True,updated=now,read=speed[0],rate=speed[1],
-                     detail=prep.speed_text(*speed),eta=eta,eta_s=eta_s)
+                     detail=prep.speed_text(*speed),eta=eta,eta_s=eta_s,eta_at=now)
         # Build 177 (owner-approved movie sheet): upload speed, film done, pace and the expected size.
         sink=attempt['sink'];duration=float((job.get('probe') or {}).get('duration') or 0)
         if sink is not None:
@@ -237,6 +244,7 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
         completed = bool(main and int(current['size']) == int(main['size']) and current['md5Checksum'].lower() == main['md5Checksum'].lower())
         if not completed:
             if prep.identity(current) != prep.identity(item):raise RuntimeError('Drive source changed; preparation will rescan')
+            if _revive(q):q.log('preparation: the local Drive reader had been closed while the app slept; started again')   # build-854 log: every video then failed to be inspected
             source = q.stream.url(item['id'])
             if not main:
                 # r30: carry on from where the last run got to (Kodi closed, the app updated), if Drive still has it.
@@ -309,6 +317,27 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
                     q.commit()
                 sink.on_confirmed=upload_tick
                 attempt['sink']=sink
+                # Owner (2026-11-30, build 854 log 031a5658: "sits at 41 mins for multiple mins"): while the converter waits on its uploads it reports nothing, so the card kept its last
+                # speed and time left for as long as the upload took (the pieces went from 4 MB/s to 0.2 MB/s). Every few seconds the card takes the upload's real speed and the
+                # time left at that speed (the conversion's own estimate keeps counting down; the longer of the two is shown).
+                heartbeat_stop=threading.Event()
+                def heartbeat():
+                    while not heartbeat_stop.wait(3):
+                        try:
+                            c=card()
+                            if not c or c.get('paused'):continue
+                            now=q.clock();up=sink.rate();fraction=attempt['fraction']
+                            total=sink.made if (sink.made_all and sink.made) else (int(sink.sent/fraction) if fraction>0.01 and sink.sent else 0)
+                            left=max(0,total-sink.sent) if total else 0
+                            counted=max(0.0,float(c.get('eta_s') or 0)-(now-float(c.get('eta_at') or now)))
+                            upload_eta=left/up if (up and left) else 0
+                            eta_s=max(counted,upload_eta)
+                            c.update(updated=now,up_rate=up,out_bytes=sink.sent,eta_s=eta_s,eta=prep.eta_text(eta_s) if eta_s else '',eta_at=now)
+                            if up or sink.made_rate():c['rate']=up or sink.made_rate()
+                            q.commit()
+                        except Exception as error:
+                            q.log('preparation: card refresh failed (%s)'%type(error).__name__)
+                threading.Thread(target=heartbeat,daemon=True).start()
                 if runtime:
                     runtime.stats=lambda:dict(original_stats() or {},**sink.stats())
                 def waiting():
@@ -347,7 +376,10 @@ def _run(q, keep_going, lane, runtime, set_card, drop_card, card, candidates, sl
                 except Exception:
                     # Drop RAM buffers immediately. Complete staging objects are recorded for cleanup next time.
                     sink.close();sink.tracks.clear();raise
+                finally:
+                    heartbeat_stop.set()
                 main=outputs['0']
+            _revive(q)
             temp_id=main['id'];target=q.stream.url(temp_id)
             progress('Verifying the Drive file and seek index',82)
             try:

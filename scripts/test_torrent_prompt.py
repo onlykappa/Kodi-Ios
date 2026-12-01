@@ -56,7 +56,11 @@ class Prompt(unittest.TestCase):
 
 
 class Gate(unittest.TestCase):
-    def follow(self, gate, route=lambda url: False):
+    PLAY = 'plugin://plugin.video.elementum/play?uri=magnet%3A%3Fxt%3Durn%3Abtih%3Aabc'
+    SEARCH = 'plugin://plugin.video.elementum/show/1/season/1/episode/1/download'
+
+    def follow(self, gate, route=lambda url: False, url=None):
+        url = url or self.PLAY
         touched = []
         class Response:
             def read(self): return b''
@@ -64,7 +68,7 @@ class Gate(unittest.TestCase):
         class Opener:
             def open(self, url, timeout=0): touched.append(url); return Response()
         try:
-            ed.follow('plugin://plugin.video.elementum/movie/1/download', opener=Opener(), route=route, gate=gate)
+            ed.follow(url, opener=Opener(), route=route, gate=gate)
             return touched, None
         except ed.Canceled as error:
             return touched, error
@@ -76,6 +80,13 @@ class Gate(unittest.TestCase):
     def test_the_allDebrid_route_is_not_asked_about_and_the_gate_is_a_no_op_outside_kodi(self):
         asked = []; touched, _ = self.follow(lambda: asked.append(1), route=lambda url: True); self.assertEqual((asked, touched), ([], []))
         self.assertIsNone(ed._torrent_gate())
+    def test_a_search_is_not_a_torrent_starting_so_it_is_never_asked_about(self):
+        # Owner, 2026-11-30 (build 856 log a54d32b6): Build Season fired 52 searches at once and each asked "Download this torrent directly?" before one source was found.
+        asked = []
+        touched, error = self.follow(lambda: asked.append(1), url=self.SEARCH)
+        self.assertEqual((asked, len(touched), error), ([], 1, None))
+        touched, error = self.follow(lambda: asked.append(1), url=self.PLAY)
+        self.assertEqual((len(asked), len(touched)), (1, 1))   # a chosen torrent that AllDebrid did not take still asks
     def test_the_service_logs_the_hint_and_the_gate_is_wired_before_the_engine(self):
         service = (ROOT / 'migration/bundled-bootstrap/service.py').read_text(); self.assertIn('vpn_hint.line(found)', service); self.assertIn("KodiIOS.VPNLook", service)
         src = (ROOT / 'migration/bundled-bootstrap/resources/lib/elementum_download.py').read_text()
@@ -91,13 +102,21 @@ class Background(unittest.TestCase):
         started = []
         opener = type('O', (), {'open': lambda self, *a, **k: started.append(a) or (_ for _ in ()).throw(AssertionError('a request reached the engine'))})()
         with self.assertRaises(ed.Canceled):
-            ed.follow('plugin://plugin.video.elementum/library/play/show/1/season/1/episode/1', opener=opener, route=lambda url: False, engine=lambda: started.append('engine'), gate=ed.background_gate)
+            ed.follow('plugin://plugin.video.elementum/play?uri=magnet%3A%3Fxt%3Durn%3Abtih%3Aabc', opener=opener, route=lambda url: False, engine=lambda: started.append('engine'), gate=ed.background_gate)
         self.assertEqual(started, [])
     def test_the_followed_shows_job_uses_it_and_the_download_button_still_asks(self):
         run = (ROOT / 'migration/bundled-bootstrap/resources/lib/episode_watch_runtime.py').read_text()
         self.assertIn('gate=elementum_download.background_gate', run)
         dl = (ROOT / 'migration/bundled-bootstrap/download.py').read_text()
         self.assertIn('return dl.follow(url)', dl)   # no gate argument: the person's own download keeps the question
+
+
+class Picker(unittest.TestCase):
+    def test_the_episode_list_marks_owned_episodes_without_asking_drive_for_each_one(self):
+        # Owner, 2026-11-30 (build 856): Download > Choose episodes took a strict copy check, with its own busy ring, for every episode of a 52-episode season.
+        text = (ROOT / 'migration/bundled-bootstrap/download.py').read_text()
+        self.assertIn("cloud='cached'", text); self.assertNotIn("owned=[bool(check('episode',season,n)) for n,label in choices]", text)
+        self.assertIn("if not owned[i] and check('episode',season,choices[i][0]):owned[i]=True", text)   # the strict check, for the picked episodes only
 
 
 if __name__ == '__main__':

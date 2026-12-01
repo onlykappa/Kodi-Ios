@@ -153,14 +153,16 @@ def seeding_pending(root,torrents):
    found.append((path,parts,tid))
  return found
 
-def remove_torrent(tid,get=None,engine='http://127.0.0.1:65220'):
+def remove_torrent(tid,get=None,engine=None):
  """Elementum drops the torrent and its files (it stops seeding a copy Drive now has)."""
+ engine=engine or 'http://127.0.0.1:%d'%__import__('elementum_engine').PORT
  get=get or (lambda url:urllib.request.urlopen(url,timeout=15).read())
  get('%s/torrents/delete/%s?torrent=true&files=true&confirmation=true'%(engine,urllib.parse.quote(tid,safe='')))
 
 class Drive(object):
  def __init__(self,token,send):
   self.token=token;self.send=send;self.folders={}
+  self.scope=lambda:''   # which account the folder ids belong to (drive_target.saved): another downloads account must not reuse them
  def call(self,method,url,body=None,headers=None):
   headers=dict(headers or {});access=self.token();headers['Authorization']='Bearer '+access
   result=self.send(method,url,body,headers)
@@ -172,7 +174,7 @@ class Drive(object):
  def folder(self,parts):
   parent='root'
   for depth in range(len(parts)):
-   key='/'.join(parts[:depth+1])
+   key=self.scope()+'|'+'/'.join(parts[:depth+1])
    if key not in self.folders:
     name=parts[depth].replace('\\','\\\\').replace("'","\\'")
     q="name='%s' and mimeType='%s' and '%s' in parents and trashed=false"%(name,FOLDER,parent)
@@ -657,7 +659,8 @@ def sender(context,timeout=STALL,log=lambda message:None,native=None):
    diagnostics.event(log,'drive_http','piece',status=308,elapsed_s=elapsed,mb_s=round(rate,2),**fields)
   else:diagnostics.event(log,'drive_http','response',status=status,elapsed_s=elapsed,response_bytes=len(answer),**fields)
   return status,answer_headers,answer
- return send
+ import upload_pace
+ return upload_pace.paced(send)   # bursts and rests, so the router's queue stays empty (upload_pace.py)
 
 class SignedOut(copy_errors.PermanentCopyError):
  """Google no longer accepts the saved Drive sign-in (the sign-in server's refresh answered 400/401: invalid_grant,

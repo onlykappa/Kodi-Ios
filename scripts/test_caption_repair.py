@@ -10,6 +10,8 @@ BAD={'tracks':[{'id':1,'zero_length':False},{'id':2,'zero_length':True}]}
 GOOD={'tracks':[{'id':1,'zero_length':False}]}
 
 class Repair(unittest.TestCase):
+    def setUp(self):cr.REMAKE=True   # the re-make is off by default (owner, 2026-11-30); these test the rule itself
+    def tearDown(self):cr.REMAKE=False
     def test_the_revision_is_read_from_the_build_file(self):
         d=tempfile.mkdtemp();p=Path(d)/'build.json'
         p.write_text(json.dumps({'frameworks':{'airplay':{'tag':'kodi-airplay-r72'}}}));self.assertEqual(cr.revision(str(p)),72)
@@ -40,4 +42,32 @@ class Repair(unittest.TestCase):
         self.assertTrue(cr.carry({'fast_open':False,'layout_reason':'fragment_index'},dict(again))['fast_open'])   # other reasons are re-judged
         self.assertTrue(cr.carry(None,dict(again))['fast_open'])
         self.assertIn("caption_repair.carry(job.get('probe'),q.inspect_source(item,keep_going))",(LIB/'prepare_cloud.py').read_text())
+class Off(unittest.TestCase):
+    def test_the_remake_is_off_by_default_and_asks_for_nothing(self):
+        self.assertFalse(cr.REMAKE)
+        self.assertFalse(cr.due('u','k',{},installed=99,probe=lambda u:BAD))
+        asked={'fast_open':False,'layout_reason':cr.REASON}
+        self.assertTrue(cr.carry(asked,{'fast_open':True})['fast_open'])
+
+    def test_videos_already_asked_only_for_captions_go_back_to_done(self):
+        waiting={'status':'waiting','repack':True,'stream_only':True,'probe':{'fast_open':False,'layout_reason':cr.REASON}}
+        failed={'status':'failed','repack':True,'error':'x','probe':{'fast_open':False,'layout_reason':cr.REASON}}
+        other={'status':'waiting','repack':True,'probe':{'fast_open':False,'layout_reason':'fragment_index'}}
+        running={'status':'committing','repack':True,'probe':{'fast_open':False,'layout_reason':cr.REASON}}
+        kept={'status':'waiting','kept':True,'probe':{'fast_open':False,'layout_reason':cr.REASON}}
+        state={'jobs':{'a':waiting,'b':failed,'c':other,'d':running,'e':kept}}
+        self.assertEqual(cr.release(state),2)
+        self.assertEqual((waiting['status'],failed['status']),('done','done'))
+        self.assertNotIn('repack',waiting);self.assertNotIn('error',failed)
+        self.assertEqual((other['status'],running['status'],kept['status']),('waiting','committing','waiting'))
+
+class Order(unittest.TestCase):
+    def test_huge_files_are_made_after_the_others(self):
+        import prepare_downloads as pd
+        small={'source':{'name':'Show S01E01.mkv','size':2*1024**3}}
+        big={'source':{'name':'Film.2160p.mkv','size':20*1024**3}}
+        self.assertLess(pd.order_key('a',small),pd.order_key('b',big))
+        self.assertLess(pd.order_key('b',dict(big,priority=5)),pd.order_key('a',small))   # the owner's own choice still goes first
+
+
 if __name__=='__main__':unittest.main()

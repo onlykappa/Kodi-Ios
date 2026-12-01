@@ -91,7 +91,7 @@ class Card(unittest.TestCase):
     def test_the_source_count_only_when_there_is_more_than_one(self):
         o,props=self.make({'KodiIOS.SportsOpeningChoice':'2/3'});self.assertEqual(o.choice(),'2/3')
         props['KodiIOS.SportsOpeningChoice']='1/1';self.assertEqual(o.choice(),'');props['KodiIOS.SportsOpeningChoice']='junk';self.assertEqual(o.choice(),'')
-        self.assertEqual(op.sub_text(3.4,'2/3'),'Source 2 of 3 · 0:03');self.assertEqual(op.sub_text(14,'',True),'0:14 · You can cancel')
+        self.assertEqual(op.sub_text(3.4,'2/3'),'Source 2 of 3 · 0:03');self.assertEqual(op.sub_text(3.4,'1/7'),'0:03');self.assertEqual(op.sub_text(14,'',True),'0:14 · You can cancel')
     def test_fail_shows_the_failed_card_and_waits_for_back(self):
         o,_=self.make();shown={}
         o.window=NS(setProperty=lambda k,v:shown.__setitem__(k,v),setFocusId=lambda i:shown.__setitem__('focus',i),close=lambda:None)

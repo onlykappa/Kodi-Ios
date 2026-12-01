@@ -190,6 +190,22 @@ jobs:
           python3 -B scripts/test_sports_hybrid.py
           python3 -B scripts/test_sports_sources_prefetch.py
           python3 -B scripts/test_loop_quiet.py
+          python3 -B scripts/test_subtitle_fonts.py
+          python3 -B scripts/test_google_direct.py
+          python3 -B scripts/test_drive_target.py
+          python3 -B scripts/test_upload_pace.py
+          python3 -B scripts/test_drive_stream_revive.py
+          python3 -B scripts/test_drive_accounts_page.py
+          python3 -B scripts/test_touch_clean.py
+          python3 -B scripts/test_download_for.py
+          python3 -B scripts/test_account_switch.py
+          python3 -B scripts/test_drive_storage.py
+          python3 -B scripts/test_prepare_accounts.py
+          python3 -B scripts/test_library_live.py
+          python3 -B scripts/test_log_hygiene.py
+          python3 -B scripts/test_elementum_engine.py
+          python3 -B scripts/test_busy_hold.py
+          python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
           python3 -B scripts/test_mp4_tracks.py
           python3 -B scripts/test_sports_crew_patch.py
@@ -346,6 +362,7 @@ jobs:
           python3 -B scripts/test_sports_kickoff.py
           python3 -B scripts/test_sports_loop_fallback.py
           python3 -B scripts/test_sports_source_rows.py
+          python3 -B scripts/test_sports_source_check.py
           python3 -B scripts/test_favourites_flow.py
           python3 -B scripts/test_season_sources.py
           python3 -B scripts/test_airplay_diagnostics.py
@@ -359,6 +376,9 @@ jobs:
           python3 -B scripts/test_umbrella_recovery.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py
+          python3 -B scripts/test_subtitle_test.py
+          python3 -B scripts/test_settings_catalog.py
+          python3 -B scripts/test_addon_settings_catalog.py
           python3 -B scripts/test_notification_taps.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
@@ -461,14 +481,21 @@ jobs:
       - name: Acquire pinned Elementum client, iPhoneOS engine framework and kodi-six
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')
         run: python3 -B scripts/fetch_elementum_inputs.py --output "$RUNNER_TEMP/elementum-inputs"
+      - name: Acquire the five pinned subtitle fonts (numbered 1 to 5, SIL Open Font License)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')
+        run: python3 -B scripts/fetch_subtitle_fonts.py "$RUNNER_TEMP/subtitle-fonts"
       - name: Build and validate full customized unsigned ARM64 IPA
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')
         env:
           KODI_IOS_PYTHON311: ${{ steps.py311.outputs.python-path }}
+          # The phone's own Google sign-in (google_direct.py): the owner's Google "desktop app" client. Both empty = the add-on keeps its sign-in server path.
+          # Repository variable GOOGLE_DESKTOP_CLIENT_ID and repository secret GOOGLE_DESKTOP_CLIENT_SECRET; they are written only into the IPA, never into the review ZIP.
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
         run: |
           # The bundle was just rebuilt from pinned, hash-checked sources; pin the IPA to that exact bundle.
           bundle_sha=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['sha256'])" "$RUNNER_TEMP/kodi-import-review/import-review-report.json")
-          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs"
+          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs" --fonts "$RUNNER_TEMP/subtitle-fonts"
       # The owner installs the raw .ipa: publish it as a prerelease asset instead of a zipped artifact.
       - name: Publish raw IPA as a prerelease download
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')

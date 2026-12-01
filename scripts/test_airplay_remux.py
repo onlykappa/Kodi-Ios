@@ -56,7 +56,7 @@ class SeasonDownload(unittest.TestCase):
         '/download':'plugin://plugin.video.elementum/play?uri=x&type=episode&background=true'}
   class Opener:
    def open(self,url,timeout):
-    seen.append(url);path=url.split('65220',1)[1].split('?')[0]
+    seen.append(url);path=url.split('18220',1)[1].split('?')[0]
     if path in hops:
      h=email.message.Message();h['Location']=hops[path];raise urllib.error.HTTPError(url,302,'Found',h,None)
     class R:
@@ -64,8 +64,8 @@ class SeasonDownload(unittest.TestCase):
      def close(self):pass
     return R()
   last=dl.follow('plugin://plugin.video.elementum/show/95350/season/1/download',opener=Opener())
-  self.assertEqual(seen[0],'http://127.0.0.1:65220/show/95350/season/1/download')
-  self.assertEqual(last,'http://127.0.0.1:65220/play?uri=x&type=episode&background=true')
+  self.assertEqual(seen[0],'http://127.0.0.1:18220/show/95350/season/1/download')
+  self.assertEqual(last,'http://127.0.0.1:18220/play?uri=x&type=episode&background=true')
   self.assertIn("dl.follow(url)",(ROOT/'migration/bundled-bootstrap/download.py').read_text())
 
 class KodiStaysPaused(unittest.TestCase):
@@ -153,7 +153,10 @@ class AirPlayLog(unittest.TestCase):
   tag=lock['framework_release']['tag'];number=int(re.fullmatch(r'kodi-airplay-r(\d+)',tag).group(1))
   self.assertGreaterEqual(number,48)
   self.assertRegex(lock['framework_release']['sha256'],r'^[0-9a-f]{64}$')
-  self.assertEqual(lock['previous']['tag'],'kodi-airplay-r%d'%(number-1))
+  # 'previous' is the pin before this one. A tag number can be used up by a release that was never pinned (r77, published 2026-11-26 and not used by any IPA; r78 followed r76).
+  previous=int(re.fullmatch(r'kodi-airplay-r(\d+)',lock['previous']['tag']).group(1))
+  self.assertIn(previous,(number-1,number-2))
+  if previous==number-2:self.assertIn('r%d'%(number-1),lock['pin_note'])   # the skipped number is named in the pin note
   # The digests come from each pin's own verified run (recorded in pin_note); a pin always names its run.
   self.assertRegex(lock['previous']['sha256'],r'^[0-9a-f]{64}$')
   self.assertNotEqual(lock['previous']['sha256'],lock['framework_release']['sha256'])

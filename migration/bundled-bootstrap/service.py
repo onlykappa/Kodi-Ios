@@ -42,6 +42,10 @@ def run():
  xbmc.log('Kodi iOS startup: TLS roots %s'%('set from certifi for every add-on' if _TLS_ROOTS else 'left as they were (SSL_CERT_FILE %s)'%('is a file' if os.path.isfile(os.environ.get('SSL_CERT_FILE','')) else 'is not set; certifi not found')),xbmc.LOGINFO)
  xbmc.log('Kodi iOS startup: bootstrap entered (imports %.3fs: %s)'%(_IMPORT_SECONDS,', '.join('%s %.2f'%(b[0],b[1]-a[1]) for a,b in zip(_PARTS,_PARTS[1:]))),xbmc.LOGINFO)
  monitor=xbmc.Monitor()
+ try:
+  import subtitle_fonts;subtitle_fonts.run(xbmc,xbmcvfs)   # Kodi lists subtitle fonts only from special://home/media/Fonts, read at its start
+ except Exception as error:
+  import diagnostics;xbmc.log('Kodi iOS subtitle fonts: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
  root=Path(__file__).resolve().parent;profile=Path(xbmcvfs.translatePath('special://profile/')).resolve()
  diagnostics.configure(root,profile)
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
@@ -297,6 +301,9 @@ def run():
     engine=xbmcaddon.Addon('plugin.video.elementum')
     folder=elementum_defaults(updates.updates_folder(home).with_name('Elementum Downloads'),engine.getSetting,engine.setSetting)
     if folder:xbmc.log('Kodi iOS setup set Elementum downloads to '+folder,xbmc.LOGINFO)
+    from bootstrap import elementum_ports
+    moved=elementum_ports(engine.getSetting,engine.setSetting)
+    if moved:xbmc.log('Kodi iOS setup moved the Elementum engine ports below the range iOS uses for outgoing connections (%s)'%', '.join(moved),xbmc.LOGINFO)
     if elementum_upload_cap(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup capped Elementum torrent upload at 1 MB/s',xbmc.LOGINFO)
    except Exception as error:xbmc.log('Kodi iOS Elementum defaults skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   try:
@@ -485,7 +492,7 @@ def run():
  def busy_watchdog_loop():
   import busy_watchdog
   busy_watchdog.watch(lambda name:xbmc.getCondVisibility('Window.IsVisible(%s)'%name),
-                      lambda:xbmc.getCondVisibility('Player.HasMedia') or xbmc.getCondVisibility('Player.Caching') or bool(xbmcgui.Window(10000).getProperty('KodiIOS.ContinueOpening')),
+                      lambda:xbmc.getCondVisibility('Player.HasMedia') or xbmc.getCondVisibility('Player.Caching') or bool(xbmcgui.Window(10000).getProperty('KodiIOS.ContinueOpening')) or __import__('busy_hold').held(xbmcgui.Window(10000)),
                       lambda name:xbmc.executebuiltin('Dialog.Close(%s,true)'%name),monitor.waitForAbort,
                       log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=busy_watchdog_loop,daemon=True).start()
@@ -496,7 +503,7 @@ def run():
    return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}))).get('result') or {}
   if monitor.waitForAbort(2):return   # before the Loop's own service has imported its scrapers (build 616 log: 45 failing imports at launch)
   while True:
-   try:loop_quiet.apply(xbmcaddon.Addon().getSettingBool('loop_quiet'),rpc,str(profile/'addon_data/service.kodi.ios.bootstrap/loop-quiet.json'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   try:loop_quiet.apply(xbmcaddon.Addon().getSettingBool('loop_pause'),rpc,str(profile/'addon_data/service.kodi.ios.bootstrap/loop-quiet.json'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
    except Exception as error:xbmc.log('Kodi iOS loop: check failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
    if monitor.waitForAbort(900):return
  threading.Thread(target=loop_quiet_loop,daemon=True).start()
@@ -516,6 +523,13 @@ def run():
    except Exception:pass
    if monitor.waitForAbort(30):return
  threading.Thread(target=notify_status_loop,daemon=True).start()
+ # The Loop's JetExtractors progress boxes are hidden (jet_dialog_hider.py); any other progress box is left alone.
+ def jet_dialog_loop():
+   import jet_dialog_hider
+   hider=jet_dialog_hider.Hider(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
+                                lambda:xbmc.executebuiltin('Dialog.Close(progressdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   jet_dialog_hider.watch(hider,monitor.waitForAbort)
+ threading.Thread(target=jet_dialog_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice
@@ -695,6 +709,9 @@ def run():
    def why():
     # AirPlay playback has its own lifetime, even when background downloads are switched off.
     if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
+    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
+     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
+    except ValueError:pass
     if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
     if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
     # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
@@ -724,7 +741,7 @@ def run():
    recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO))
    threading.Thread(target=airplay_diagnostics.watch,args=(lib,profile,xbmcgui.Window(10000),lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),kwargs={'recover':recover},daemon=True).start()
    threading.Thread(target=airplay.relay,args=(lib,lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),
-                    kwargs={'keep':lambda lines:(library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
+                    kwargs={'keep':lambda lines:(recover.made(lines),library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
                                                   slow_note(lines))},daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS AirPlay log unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # Stays running for the rest of the session: Apple's AirPlay button in the top-right corner during playback.
@@ -788,6 +805,7 @@ def drive_uploads(monitor,home,profile):
  drive_addon=xbmcaddon.Addon('plugin.googledrive')
  if signin_server.migrate(drive_addon):xbmc.log('Kodi iOS Drive: sign-in server set to the owner worker',xbmc.LOGINFO)
  accounts=AccountManager(xbmcvfs.translatePath(drive_addon.getAddonInfo('profile')))
+ import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first: uploads, copies, the library and the proxy all take "the first account"
  native=None;native_reader=None;native_copier=None
  try:
   import native_http   # airplay is the module imported at the top; importing it here made it local (build-232 crash)
@@ -813,9 +831,18 @@ def drive_uploads(monitor,home,profile):
                    monitor.waitForAbort),kwargs={'log':lambda text:xbmc.log(text,xbmc.LOGINFO)},daemon=True).start()
  send=driveupload.sender(tls_context(),log=lambda message:xbmc.log(message,xbmc.LOGINFO),native=native)
  def refresh(refresh_token):
-  server=signin_server.server(drive_addon.getSetting('sign-in-server'))
-  body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
-  status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
+  try:   # a sign-in this phone made with Google itself (google_direct.py, no server): Google refreshes it
+   from clouddrive.common.remote import google_direct as direct_signin
+   direct=direct_signin.owns(refresh_token)
+  except ImportError:direct=False
+  if direct:
+   from urllib.error import HTTPError as direct_error   # never `import urllib.error` here: that makes `urllib` a local name of this whole function, and the server branch below then failed with UnboundLocalError (ISSUE-562)
+   try:status,answer=200,json.dumps(direct_signin.refresh(refresh_token))
+   except direct_error as error:status,answer=error.code,json.dumps({'error':str(error.reason or '')})
+  else:
+   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
+   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
+   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
   home_window=xbmcgui.Window(10000)
   if status==200:home_window.clearProperty('KodiIOS.DriveSignedOut')
   elif status in (400,401):home_window.setProperty('KodiIOS.DriveSignedOut',__import__('accounts').token_mark(refresh_token))   # `accounts` here is Drive's account store: the app's own accounts module by name   # a failed open says why (ios_watch_dialog.drive_note); signing in again saves a new token and the next refresh clears it
@@ -827,6 +854,7 @@ def drive_uploads(monitor,home,profile):
   return json.loads(answer)
  drive=driveupload.Drive(driveupload.token_source(accounts.get_accounts,accounts.save_account,refresh),send)
  drive.copy_piece=native_copier
+ drive.scope=drive_target.saved
  root=str(updates.updates_folder(home).with_name('Kodi Downloads'))
  state=str(profile/'addon_data/service.kodi.ios.bootstrap/drive-uploads.json')
  # Downloads through AllDebrid go straight to Drive (debrid_drive): its own loop, so a long copy never holds up the
@@ -1058,7 +1086,7 @@ def drive_uploads(monitor,home,profile):
   # Finished torrents still seeding in Elementum's folder go to Drive too (owner: nothing should stay on the phone).
   seeding=[]
   try:
-   torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:65220/torrents/list',timeout=5).read())
+   torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:%d/torrents/list'%__import__('elementum_engine').PORT,timeout=5).read())
    download=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.elementum').getSetting('download_path') or '')
    if download:seeding=driveupload.seeding_pending(download,torrents)
   except Exception:seeding=[]

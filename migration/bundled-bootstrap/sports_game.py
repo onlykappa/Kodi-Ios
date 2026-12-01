@@ -71,7 +71,7 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False, progress=None):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
@@ -80,10 +80,17 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     sources = sm.order_sources(game['sources']) if game else []
     infos = {}
     if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
-        arranged = source_rows.arrange(sources, health, now, reorder=bool(health))
+        arranged = source_rows.arrange(sources, health, now, reorder=bool(health or checks), checks=checks)
         sources = [s for s, _ in arranged]
         infos = {id(s): i for s, i in arranged}
     props['sources.head'] = source_rows.heading_text(searching, checked, now) if sources else ''
+    said = source_rows.check_heading(check, checking) if sources else None
+    if said:
+        props['sources.head'] = said
+    props['sources.bar'], props['sources.bar.done'] = source_rows.check_bar(check, checking) if sources and (checking or (check or {}).get('checked')) else ('', '')
+    if sources and progress and progress[0] < progress[1] and not said:   # Crew and The Loop's providers are still being asked: say how far it is
+        props['sources.head'] = 'Searched %d of %d' % progress
+        props['sources.bar'], props['sources.bar.done'] = str(max(0, min(10, int(round(10.0 * progress[0] / progress[1]))))), ''
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -236,6 +243,14 @@ def run(game, provider=None, clock=time.time, search=False):
             self.map_at = 0.0
             self.map_busy = False
             self.map_shown = ''
+            self.check_stop = threading.Event()   # the source checker (sports_source_check): one run per page, stopped by Play or by leaving
+            self.check_thread = None
+            self.sheet_source = None
+            self.sheet_again = False
+            self.check_results = {}
+            self.check_snap = None
+            self.checking = False
+            self.load_checks()
             threading.Thread(target=self.load_crests,daemon=True).start()
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
@@ -294,12 +309,121 @@ def run(game, provider=None, clock=time.time, search=False):
                 self._health_stamp = stamp
             return getattr(self,'_health_data',{})
 
+        def check_store(self):
+            import sports_source_check as sc
+            return sc.Store(os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap'),'sports-source-checks.json'),clock)
+
+        def load_checks(self):
+            """Saved results at once (a page opened halfway through a check shows them and carries on from there)."""
+            try:self.check_results = self.check_store().get(game_id)
+            except Exception:self.check_results = {}
+
+        def checks_wanted(self):
+            """Only for a game that is on or about to start, when nothing plays, on Wi-Fi, and when the setting allows it (Settings > Activity > Check sources)."""
+            try:
+                import xbmcaddon
+                if not xbmcaddon.Addon('service.kodi.ios.bootstrap').getSettingBool('source_check'):return False
+            except Exception:pass
+            data = self.data or {}
+            if not (data.get('state') == 'live' or 0 <= (data.get('start') or 0) - clock() < 1800):return False
+            try:
+                if xbmc.Player().isPlaying():return False
+            except Exception:return False
+            try:
+                import cache_tune
+                if cache_tune.link_kind() == 'cellular':return False
+            except Exception:pass
+            return True
+
+        def start_checks(self,only=None):
+            """The page's own check of every source; `only` is one source re-tested because the person asked (Check again on its sheet)."""
+            if only is not None:
+                if self.check_thread is not None and self.check_thread.is_alive():return
+                try:
+                    if xbmc.Player().isPlaying():return
+                except Exception:return
+            elif self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
+            import sports_source_probe as probe_mod
+            sources = [only] if only is not None else [s for s in self.sources if probe_mod.checkable(s)]
+            if not sources:return   # Crew and Loop sources are only judged when played: nothing to check, no bar
+            home = xbmcgui.Window(10000)
+            running = home.getProperty('KodiIOS.SourceChecking')   # one check at a time on the phone: there is one player (owner log 96635bbe: pages opened in a row each started their own)
+            try:busy = bool(running) and clock() - float(running.rsplit('@',1)[-1]) < 300
+            except ValueError:busy = False
+            if busy:return
+            home.setProperty('KodiIOS.SourceChecking','%s@%d' % (game_id,clock()))
+            def work():
+                import sports_source_check as sc,sports_source_probe as sp,sports_stream_health as sh
+                self.checking = True
+                try:
+                    store = self.check_store()
+                    health = sh.open_health()
+                    import sports_merge
+                    history = lambda s:health.score(s.get('addon') or '',sports_merge.quality_rank(s.get('quality')))
+                    checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log,play=only is not None),sp.fetch,clock,log,history=history,**({'target':1} if only is not None else {}))
+                    def on_update(snap):
+                        self.check_snap,self.check_results = snap,store.get(game_id)
+                        if not self.stop.is_set():self.draw()
+                    if only is None:
+                        self.check_snap = checker.snapshot(game_id,sources)
+                        log('sports: source check: %d of %d already checked' % (self.check_snap['checked'],self.check_snap['total']))
+                    snap = checker.run(game_id,sources,self.check_stop,on_update if only is None else (lambda snap:None))
+                    log('sports: source check: done, %d of %d checked, %d working' % (snap['checked'],snap['total'],snap['found']))
+                except Exception as error:
+                    log('sports: source check: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
+                finally:
+                    self.checking = False
+                    if only is not None:
+                        try:
+                            self.check_results = self.check_store().get(game_id)
+                            self.sheet_again = False
+                            if self.sheet_source is only:self.show_sheet(only)
+                        except Exception:pass
+                    if home.getProperty('KodiIOS.SourceChecking').startswith(game_id+'@'):home.clearProperty('KodiIOS.SourceChecking')
+                    if not self.stop.is_set():
+                        try:self.draw()
+                        except Exception:pass
+            self.check_thread = threading.Thread(target=work,daemon=True)
+            self.check_thread.start()
+
+        def end_checks(self,wait=0):
+            """Stop the checker (a tap on Play, or leaving the page); `wait` lets a test-play in progress finish stopping first."""
+            self.check_stop.set()
+            if wait and self.check_thread is not None:self.check_thread.join(wait)
+
+        def show_sheet(self,source):
+            """The tap-a-source sheet: what was checked for this source (sports_source_rows.sheet_rows)."""
+            import sports_source_check as sc
+            self.sheet_source = source
+            when,rows = source_rows.sheet_rows(self.check_results.get(sc.source_key(source)),clock())
+            if when == 'Checked when you play it':   # a Crew or Loop source: what happened when it was played before
+                past = source_rows.sheet_history((self.health() or {}).get(source.get('addon') or ''),clock())
+                if past:when,rows = past
+            if getattr(self,'sheet_again',False):when = 'Checking\u2026'
+            self.setProperty('sheet.title',str(source.get('addon') or 'Source'))
+            self.setProperty('sheet.when',when)
+            import sports_source_probe as probe_mod
+            self.setProperty('sheet.note','' if probe_mod.checkable(source) else 'Check again opens this stream in the player for a few seconds, then stops it.')
+            for n,(tone,label,value) in enumerate(rows):
+                self.setProperty('sheet.%d.tone' % n,tone);self.setProperty('sheet.%d.label' % n,label);self.setProperty('sheet.%d.value' % n,value)
+            self.setProperty('sheet.on','true')
+
+        def close_sheet(self):
+            self.sheet_source = None
+            self.setProperty('sheet.on','')
+
         def draw(self,error=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
             # A live game with no source yet is still being looked for: "Searching for sources", not "None yet" (auto_wanted).
             searching = searching or auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed)
+            if self.check_snap is None and self.check_results and self.sources:   # saved results from an earlier visit: the count and bar show at once
+                import sports_source_check as sc
+                class _Saved:
+                    get = staticmethod(lambda g:self.check_results)
+                self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,[s for s in self.sources if __import__('sports_source_probe').checkable(s)])
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
-                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health())
+                                       sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
+                                       getattr(provider,'search_progress',lambda *args:None)(game_id))
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
@@ -307,6 +431,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 if key=='play.error' or getattr(self,'_shown',{}).get(key)!=value:self.setProperty(key,value)
             self._shown = props.copy()
             self.draw_feed(props.get('info.sub',''))
+            self.start_checks()
             if self.sources:   # the best source's Crew folder is listed now, not at the tap
                 best = str((self.sources[0] if self.sources else {}).get('play') or '')
                 if getattr(self, '_warmed', None) != best:
@@ -551,13 +676,32 @@ def run(game, provider=None, clock=time.time, search=False):
                 if sources:
                     import sports_loop_router
                     self.start_play(sports_loop_router.automatic_source(sources))
+            elif ident in (page.SHEET_DIM,page.SHEET_CLOSE):self.close_sheet()
+            elif ident==page.SHEET_PLAY and getattr(self,'sheet_source',None) is not None:
+                # Only this button (and Play under the title, which picks the best) starts a stream: a source's own sheet, then its Play (owner, 2026-11-29).
+                source = self.sheet_source
+                with self.lock:every=list(self.sources)
+                self.close_sheet()
+                import sports_loop_router
+                # That source first and, if it is dead or freezes, the game's other sources by itself (owner, 2026-11-20).
+                self.start_play(sports_loop_router.tapped_source(source,every))
+            elif ident==page.SHEET_AGAIN and getattr(self,'sheet_source',None) is not None:
+                import sports_source_check as sc
+                source = self.sheet_source
+                self.end_checks(3.0)
+                self.check_stop = threading.Event()
+                try:self.check_store().forget(game_id,sc.source_key(source))
+                except Exception:pass
+                self.check_results.pop(sc.source_key(source),None)
+                self.sheet_again = True
+                self.show_sheet(source)
+                self.start_checks(only=source)
+                if self.check_thread is None or not self.check_thread.is_alive():
+                    self.sheet_again = False;self.show_sheet(source)
             elif page.SOURCE<=ident<page.SOURCE+page.SLOTS*len(page.FORMS):
                 n=(ident-page.SOURCE)//len(page.FORMS)
-                with self.lock:source=self.sources[n] if n<len(self.sources) else None;every=list(self.sources)
-                if source is not None:
-                    import sports_loop_router
-                    # A tap opens that source and, if it is dead or freezes, goes on to the game's other sources by itself (owner, 2026-11-20).
-                    self.start_play(sports_loop_router.tapped_source(source,every))
+                with self.lock:source=self.sources[n] if n<len(self.sources) else None
+                if source is not None:self.show_sheet(source)   # a tap on a row shows what was checked; it does not start a stream
 
         def start_play(self,source):
             self.setProperty('play.error','')
@@ -567,6 +711,8 @@ def run(game, provider=None, clock=time.time, search=False):
             if sports_match.blocked(latest,clock()):   # ESPN says it is over (or its state is stale): a source for it would only open a dead stream
                 self.setProperty('play.error','This game is not live any more.')
                 return
+            self.end_checks(3.0)   # a test-play in progress ends before the real one starts
+            source = dict(source, game=latest or {})   # the opening card names the teams and shows their crests even for a link that carries no game (the Loop's)
             if not sports_match.LAUNCH.begin(game_id):return   # a tap is already opening this game
             release=lambda:sports_match.LAUNCH.end(game_id)
             pending=[]
@@ -610,12 +756,15 @@ def run(game, provider=None, clock=time.time, search=False):
                 except Exception:pass
 
         def onAction(self,action):
+            if action.getId() in BACK_KEYS and self.getProperty('sheet.on'):   # Back closes the sheet first, then the page
+                self.close_sheet();return
             import gesture_note
             if not hasattr(self,'_gestures'):self._gestures=gesture_note.Tracker(lambda text:__import__('xbmc').log(text,__import__('xbmc').LOGINFO))
             self._gestures.feed(action)
             if action.getId() in BACK_KEYS:self.finish()
 
         def finish(self):
+            self.end_checks()
             with self.lock:
                 self.stop.set()
                 if self.search_token:
@@ -630,7 +779,7 @@ def run(game, provider=None, clock=time.time, search=False):
     import page_cover
     with page_cover.covering():   # the window under this opaque page stops drawing while it is open
         window.doModal()
-    if hasattr(window,'stop'):window.stop.set()
+    if hasattr(window,'stop'):window.stop.set();window.end_checks()
     del window
 
 

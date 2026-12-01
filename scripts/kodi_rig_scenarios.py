@@ -22,7 +22,7 @@ import prepare_downloads  # noqa: E402
 import transfer_history  # noqa: E402
 import work_state  # noqa: E402
 
-SCENARIOS = ('running', 'airplay', 'paused', 'network', 'queued', 'idle', 'stale', 'long', 'lanes', 'season')
+SCENARIOS = ('running', 'airplay', 'paused', 'network', 'queued', 'idle', 'stale', 'long', 'lanes', 'season', 'checking', 'checking_wifi')
 GB = 1024 ** 3
 MB = 1024 ** 2
 LONG_TITLE = 'A.Very.Long.Movie.Title.That.Goes.On.And.On.Past.Sixty.Characters.2026.1080p.mkv'
@@ -120,7 +120,7 @@ def scenario(name, now):
     if name == 'network':
         cur = None
         network = [{'key': 'drive', 'until': now + 60, 'why': 'Waiting for the network'}]
-    if name in ('queued', 'idle', 'stale', 'season'):
+    if name in ('queued', 'idle', 'stale', 'season', 'checking', 'checking_wifi'):
         cur = None
     if name == 'idle':
         items = [dict(e, state='ready') for e in items]
@@ -134,6 +134,10 @@ def scenario(name, now):
                                'kind': 'repack', 'stage': 'Step 3 of 3 · Making it start faster', 'rate': 4.8 * MB},
                          '3': {'title': 'Naruto.Shippuden.S01E07.1080p.mkv', 'running': True, 'updated': now, 'progress': 22,
                                'kind': 'repack', 'stage': 'Step 3 of 3 · Making it start faster', 'rate': 5.2 * MB}}
+    if name in ('checking', 'checking_wifi'):   # the live check card (docs/design/library-status-live-mockups.html)
+        prep['current'] = {'title': 'Movies and shows', 'stage': 'Checking video 14 of 120 · S1 E14 · Naruto Shippuuden', 'progress': 11.7, 'running': True, 'updated': now}
+        if name == 'checking_wifi':
+            prep['wifi_hold'] = True
     debrid = debrid_state(now, copying)
     built = work_state.build({'prep': prep, 'runtime': {}, 'debrid': debrid, 'phone': [], 'torrents': [], 'paused': paused,
                               'slow': slow, 'needs': needs, 'network': network}, now if name != 'stale' else now - 60)

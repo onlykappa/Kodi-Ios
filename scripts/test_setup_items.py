@@ -143,6 +143,48 @@ class AllDebridRefused(unittest.TestCase):
             self.assertEqual(da.auth_problem(health.data), '')
 
 
+class VerifyKey(unittest.TestCase):
+    def reply(self, body):
+        import json as _json
+        return lambda method, url, data=None, headers=None, timeout=30: _json.dumps(body).encode()
+
+    def test_a_blocked_key_is_found_by_one_small_call_and_a_good_answer_clears_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            health = source_health.Health(os.path.join(folder, 'h.json'))
+            blocked = self.reply({'status': 'error', 'error': {'code': 'AUTH_BLOCKED', 'message': 'blocked'}})
+            self.assertFalse(da.verify('KEY', health, request=blocked))
+            self.assertEqual(da.auth_problem(health.data), 'AUTH_BLOCKED')
+            good = self.reply({'status': 'success', 'data': {'user': {}}})
+            self.assertTrue(da.verify('KEY', health, request=good))
+            self.assertEqual(da.auth_problem(health.data), '')
+
+    def test_what_the_check_found_is_logged(self):
+        import setup_state
+        said = []
+        with tempfile.TemporaryDirectory() as folder:
+            health = source_health.Health(os.path.join(folder, 'h.json'))
+            da.verify('KEY', health, request=self.reply({'status': 'error', 'error': {'code': 'AUTH_BLOCKED', 'message': 'x'}}))
+            self.assertEqual(da.verify.last, 'refused: AUTH_BLOCKED')
+            da.verify('KEY', health, request=self.reply({'status': 'success', 'data': {}}))
+            self.assertEqual(da.verify.last, 'accepted')
+
+    def test_no_key_asks_nothing(self):
+        import setup_state
+        self.assertIsNone(setup_state.verify_alldebrid(request=lambda *a, **k: b''))
+
+
+class AccountsPage(unittest.TestCase):
+    def test_accounts_shows_alldebrid_yellow_when_it_refused_the_saved_key(self):
+        import accounts
+        service = next(x for x in accounts.SERVICES if x['key'] == 'alldebrid')
+        ok = accounts.status(service, True, lambda k: '', own=lambda k: True)
+        self.assertEqual((ok['signed'], ok['text']), (True, 'Signed in'))
+        bad = accounts.status(service, True, lambda k: '', own=lambda k: True, own_refused=True)
+        self.assertEqual((bad['signed'], bad.get('attention'), bad['text']), (False, True, 'Sign in required'))
+        self.assertIn('debrid_signin_page,again', bad['action'])
+        self.assertEqual(accounts.status(service, True, lambda k: '', own=lambda k: False, own_refused=True)['text'], 'Not signed in')   # no key at all: plain
+
+
 class SignInPages(unittest.TestCase):
     def test_pages_parse_and_keep_the_ids_the_addons_code_uses(self):
         for spec in (sd.DRIVE, sd.TRAKT):

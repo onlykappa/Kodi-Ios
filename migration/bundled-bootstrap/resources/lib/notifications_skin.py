@@ -46,6 +46,7 @@ TITLE_LINE, TEXT_LINE = 52, 46
 TIME_W = 190
 END_H = 43                     # the last 16 pt of every row (rounded at the card's bottom)
 FIX_H = 118                    # the Fix action's part: a full 44 pt tap target of its own (it was 70 with a button hanging over its neighbours)
+TONES = (('blue', '0A84FF'), ('green', '30D158'), ('red', 'FF453A'), ('orange', 'FF9F0A'), ('grey', '8E8E93'), ('yellow', 'FFD60A'), ('purple', 'BF5AF2'))   # a tile's colour by name
 TAP_HEAD, TAP_TEXT, TAP_END, TAP_FIX = 9500, 9700, 9800, 9600   # + the row's number: the ids of a row's tap areas
 TITLE_CHARS, TITLE_CHARS_CHIP, TEXT_CHARS = 27, 23, 47
 TITLE_W = 972 - 140 - 190 - 20 - 40   # the title's room beside the time and the chevron (tw in message()); a folded repeat's chip takes 94 of it
@@ -127,8 +128,14 @@ def message(p, n):
         """The row's picture: the kind's coloured tile with its glyph, or the title's poster (54 x 81, 2:3) when the notice names a film or show."""
         no_poster, poster = '<visible>%s</visible>' % u.neg(u.has(key + 'poster')), '<visible>%s</visible>' % u.has(key + 'poster')
         px, py = S + 32 + (TILE - POSTER_W) // 2, top + (TILE - POSTER_H) // 2
-        return (p.image(S + 32, top, TILE, TILE, M + 'r21.png', P(key + 'tint'), no_poster, border=21) +
-                u.glyph(p, S + 32 + TILE // 2 - 19, top + TILE // 2 - 19, 38, p.ICONS + P(key + 'icon'), P(key + 'glyph'), no_poster) +
+        # The tile's colours are fixed per tone and picked by a visible condition. A colour read from a window property (`$INFO[Window().Property(...)]`) is looked up in
+        # the TOP window, so while a notice sheet was open every tile went white and its glyph vanished (owner, build 843); visible conditions use this window.
+        tiles = ''
+        for tone, rgb in TONES:
+            cond = '<visible>%s + String.IsEqual(Window().Property(%stone),%s)</visible>' % (u.neg(u.has(key + 'poster')), key, tone)
+            tiles += (p.image(S + 32, top, TILE, TILE, M + 'r21.png', '2E' + rgb, cond, border=21) +
+                      u.glyph(p, S + 32 + TILE // 2 - 19, top + TILE // 2 - 19, 38, p.ICONS + P(key + 'icon'), 'FF' + rgb, cond))
+        return (tiles +
                 p.image(px, py, POSTER_W, POSTER_H, M + 'white.png', u.SURF2, poster, diffuse=M + 'poster16.png') +
                 p.image(px, py, POSTER_W, POSTER_H, P(key + 'poster'), p.WHITE, poster, '>scale', M + 'poster16.png', background=True))
 

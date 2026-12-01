@@ -425,6 +425,15 @@ def next_what(job):
     return 'prepare'
 
 
+def _mine(job):
+    """A record of the Google account now chosen for downloads (another account's records are kept but not queued or listed)."""
+    try:
+        import prepare_downloads
+        return prepare_downloads.mine(job)
+    except Exception:
+        return True
+
+
 def _next(prep, running_name):
     """Up next, in the order the queue picks: [{'title', 'what', 'size', 'id'}]."""
     try:
@@ -434,7 +443,8 @@ def _next(prep, running_name):
         order = lambda slot, job: (-job.get('priority', 0), 1 if job.get('repack') else 0, slot)
     jobs = [(slot, j) for slot, j in ((prep or {}).get('jobs') or {}).items()
             if j.get('status') in ('waiting', 'paused') and not j.get('kept') and not j.get('blocked')
-            and (j.get('source') or {}).get('name') not in (running_name, _title(running_name) if running_name else None)]
+            and (j.get('source') or {}).get('name') not in (running_name, _title(running_name) if running_name else None)
+            and _mine(j)]
     jobs.sort(key=lambda pair: order(*pair))
     return [{'id': str((j.get('source') or {}).get('id', '')), 'title': _title((j.get('source') or {}).get('name', '')),
              'what': next_what(j), 'size': int((j.get('source') or {}).get('size') or 0)}

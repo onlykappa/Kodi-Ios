@@ -8,6 +8,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import section_rows as sr
+import settings_catalog as cat
+import settings_category as sc
 
 BACK = (9, 10, 92, 110)
 ROW_BASE = 9600
@@ -26,13 +28,27 @@ def run(section):
     title, window, _ = sr.SECTIONS[section]
     categories = (rpc(xbmc, 'Settings.GetCategories', {'section': section, 'level': 'standard'}) or {}).get('categories') or []
     settings_of = lambda cat: (rpc(xbmc, 'Settings.GetSettings', {'level': 'standard', 'filter': {'section': section, 'category': cat}}) or {}).get('settings') or []
-    rows = sr.rows(categories, settings_of)
+    import xbmcvfs
+    profile = xbmcvfs.translatePath('special://profile/')
+    rows = sr.with_extra(section, sr.rows(categories, settings_of), cat.LEVEL_NAMES.get(sc.level_of(profile), 'Standard'))
 
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
             self.setProperty('title', title)
             for key, value in sr.properties(section, rows).items():
                 self.setProperty(key, value)
+
+        def pick_level(self, n):
+            import choice_sheet
+            current = sc.level_of(profile)
+            names = list(cat.LEVELS)
+            spec = {'heading': 'Settings level', 'check': True, 'foot': cat.LEVEL_NOTE[current],
+                    'rows': [{'label': cat.LEVEL_NAMES[lv], 'detail': cat.LEVEL_HELP[lv], 'current': lv == current} for lv in names]}
+            pick = choice_sheet.choose(spec, xbmcgui=xbmcgui)
+            if 0 <= pick < len(names) and names[pick] != current:
+                sc.save_level(profile, names[pick])
+                rows[n - 1]['sub'] = cat.LEVEL_NAMES[names[pick]]
+                self.setProperty('sec.%d.sub' % n, rows[n - 1]['sub'])
 
         def onAction(self, action):
             if action.getId() in BACK:
@@ -43,12 +59,16 @@ def run(section):
                 self.close()
             elif ROW_BASE < control <= ROW_BASE + len(rows):
                 chosen = rows[control - ROW_BASE - 1]
+                if chosen['id'] == sr.LEVEL_ROW:     # the Settings level picker (board L), then this page stays open with the new level under the row
+                    self.pick_level(control - ROW_BASE)
+                    return
                 self.close()
+                if chosen['id'] == sr.TEST_SUBTITLES:   # a row of ours: the sample player
+                    xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,subtitle_test)')
+                    return
                 # Opened from a row: the page shows just that category (its chip row is hidden), titled with its name.
-                home = xbmcgui.Window(10000)
-                home.setProperty('KodiIOS.CategoryPage', chosen['name'])
-                home.setProperty('KodiIOS.CategorySection', section)
-                xbmc.executebuiltin('ActivateWindow(%s,%s)' % (window, chosen['id']))
+                # Our own page for the category (settings_category.py: groups, one line a row, pickers); Kodi's own window only if that page cannot be made.
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,settings_category,%s,%s)' % (section, chosen['id']))
 
     page = Page('IOSSection.xml', HERE, 'Default', '1080i')
     page.doModal()

@@ -382,9 +382,11 @@ def save_json(path,data):
  finally:
   if os.path.exists(temp):os.unlink(temp)
 
+LAST_ACCOUNT=[None];LAST_NAME=['']
+
 def client():
  """(Drive, driveid) with the Google Drive add-on's first account, or (None, None) when it is not signed in."""
- import sys,urllib.request,xbmcaddon,xbmcvfs
+ import sys,urllib.error,urllib.request,xbmcaddon,xbmcvfs
  sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
  import driveupload
  import pinned_addons;pinned_addons.use_clouddrive(xbmcaddon,xbmcvfs)   # ISSUE-270: the app's patched copy
@@ -392,13 +394,20 @@ def client():
  from clouddrive.common.remote.request import tls_context
  drive_addon=xbmcaddon.Addon('plugin.googledrive')
  accounts=AccountManager(xbmcvfs.translatePath(drive_addon.getAddonInfo('profile')))
+ import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first (drive_target.py)
  found=accounts.get_accounts()
  if not found:return None,None
- account=next(iter(found.values()))
+ account=next(iter(found.values()));LAST_ACCOUNT[0]=next(iter(found));LAST_NAME[0]=drive_target.name_of(account)   # the downloads account's id (drive_storage keys its saved figures by it)
  drives=account.get('drives') or []
  driveid=(drives[0].get('id') if drives else None) or account.get('id')
  send=driveupload.sender(tls_context(),timeout=8)
  def refresh(refresh_token):
+  try:   # a sign-in made on this phone itself (google_direct.py, no server): Google answers; its refusal carries the HTTP code, as the server's did
+   from clouddrive.common.remote import google_direct
+   if google_direct.owns(refresh_token):
+    try:return google_direct.refresh(refresh_token)
+    except urllib.error.HTTPError as error:raise driveupload.refresh_error(error.code)
+  except ImportError:pass
   import signin_server;server=signin_server.server(drive_addon.getSetting('sign-in-server'))
   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
@@ -438,6 +447,13 @@ def refresh_stale(state_dir,now=time.time,ttl=LISTING_TTL):
   if now()-hit.get('time',0)<ttl:continue
   kind,folder=slot.split(':',1)
   listing(kind,state_dir,folder or None,now=now,strict=True,fresh=True);done.append(slot)
+ try:   # the storage card's "used of total": asked in the background, at most every ten minutes (drive_storage.py)
+  import drive_storage
+  held=drive_storage.held(state_dir)
+  if not held or now()-float(held.get('time') or 0)>=drive_storage.TTL:
+   drive,_=client()
+   if drive and LAST_ACCOUNT[0]:drive_storage.refresh(state_dir,drive,LAST_ACCOUNT[0],now=now(),name=LAST_NAME[0])
+ except Exception:pass
  return done
 
 def completed_copy(kind,title,year,season,episode,state_dir,cached_only=False):

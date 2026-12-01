@@ -72,6 +72,10 @@ _spec=_iu.spec_from_file_location('library_freeup_page',os.path.join(os.path.dir
 library_freeup_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(library_freeup_page)
 _spec=_iu.spec_from_file_location('notice_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'notice_page.py'))
 notice_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(notice_page)
+_spec=_iu.spec_from_file_location('subtitle_test_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'subtitle_test_page.py'))
+subtitle_test_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(subtitle_test_page)
+_spec=_iu.spec_from_file_location('settings_category_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'settings_category_page.py'))
+settings_category_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(settings_category_page)
 _spec=_iu.spec_from_file_location('transfers_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'transfers_page.py'))
 transfers_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(transfers_page)
 _spec=_iu.spec_from_file_location('library_tools_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'library_tools_page.py'))
@@ -161,13 +165,15 @@ VIDEO_ONLY={'DialogSeekBar.xml','Custom_1156_Buffering.xml','DialogFullScreenInf
             'Custom_1143_OSD_NextOverlay.xml','Custom_1145_OSD_InfoPanel.xml','Custom_1146_OSD_AudioStreams.xml',
             'Custom_1147_OSD_SubtitleStreams.xml','Custom_1148_OSD_VideoStreams.xml','Custom_1151_OSD_MusicInfoOverlay.xml',
             'Custom_1152_OSD_VideoInfoOverlay.xml','Custom_1153_OSD_VideoInfoOverlayTop.xml','Custom_1193_VideoOSDInfo.xml',
-            'IOSPlayOnTV.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSTrackMenu.xml','IOSPictureMenu.xml'}   # pages.play_on_tv, pages.track_menu, airplay_flow: Play on TV over video
+            'IOSPlayOnTV.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSSubtitleTest.xml'}   # subtitle_test_page.landscape; pages.play_on_tv, pages.track_menu, airplay_flow: Play on TV over video
 # iOS text styles at 2.687 units/pt (large title 34pt, title2 22pt, headline/body 17pt, subhead 15pt, footnote 13pt...).
 FONTS=[('p_large','Inter-Bold.ttf',92),('p_title','Inter-Bold.ttf',78),('p_h2','Inter-Bold.ttf',58),
        ('p_h3','Inter-Bold.ttf',46),('p_body','Inter-Regular.ttf',44),('p_sub','Inter-Regular.ttf',40),
        ('p_foot','Inter-Regular.ttf',35),('p_foot_b','Inter-Bold.ttf',35),('p_cap','Inter-Regular.ttf',30),
        ('p_tab','Inter-Bold.ttf',27),('p_tile','Inter-Bold.ttf',38),('p_btn','Inter-Bold.ttf',46),
-       ('p_pill','Inter-Bold.ttf',40),('p_pill_s','Inter-Regular.ttf',35)]   # Notifications' rows
+       ('p_pill','Inter-Bold.ttf',40),('p_pill_s','Inter-Regular.ttf',35),
+       ('p_set0','Inter-Bold.ttf',44),('p_set1','Inter-Bold.ttf',39),('p_set2','Inter-Bold.ttf',34),
+       ('p_row','Inter-Bold.ttf',46),('p_row_sub','Inter-Regular.ttf',40)]   # settings rows: the size that fits one line (settings_catalog.fit_tier)   # Notifications' rows
 # Approved Sports states (boards 14–15) use a 20 pt headline; the neighbouring tokens are 17 and 22 pt.
 FONTS.append(('p_state_title','Inter-Bold.ttf',54))
 # Live Now's scores (owner, 2026-11-21): a condensed bold like the ESPN app's. Barlow Condensed ExtraBold, SIL Open Font License (resources/fonts/OFL-BarlowCondensed.md),
@@ -1831,6 +1837,38 @@ def hub_files(skin,profile,variables=None):
  out[SEARCH_FILE]=search_window(read(SEARCH_FILE)).encode()
  return out
 
+# Owner, 2026-11-30: "the grey select box that hangs when u tap something or slide off of it; i want it gone ... would be nice for pc but not a phone".
+# Kodi keeps the focus on whatever a finger last touched, so its focus highlight (a grey slab on a row, a grey capsule on a button) stayed on screen.
+# A phone has no cursor, so every portrait window is written without it: a button's focused picture becomes its normal one, and a list's focused layout
+# loses the faint white slab that only it drew. Tapping still works; only the resting highlight goes. (Remote or keyboard focus is no longer drawn on the phone.)
+def _tag(name):return r'<%s\b[^>]*?/>|<%s\b[^>]*?(?<!/)>(?:(?!</%s>).)*</%s>'%(name,name,name,name)   # self-closed, or with a picture; never reaches past its own closing tag
+_FOCUS_PAIR=re.compile(r'(?:%s)(\s*)((?:%s))'%(_tag('texturefocus'),_tag('texturenofocus')),re.S)
+_LONE_FOCUS=re.compile(_tag('texturefocus'),re.S)
+_IMAGE=re.compile(r'<control type="image">(?:(?!</control>).)*</control>',re.S)
+_SLAB=re.compile(r'colordiffuse="([0-9A-Fa-f]{2})FFFFFF"')
+_LAYOUT=re.compile(r'<itemlayout\b([^>]*)>(.*?)</itemlayout>(\s*)<focusedlayout\b([^>]*)>(.*?)</focusedlayout>',re.S)
+
+def _focus_slabs(match):
+ plain=match.group(2)
+ def keep(image):
+  slab=_SLAB.search(image.group(0))
+  return image.group(0) if image.group(0) in plain or not slab or int(slab.group(1),16)>0x30 else ''
+ return '<itemlayout%s>%s</itemlayout>%s<focusedlayout%s>%s</focusedlayout>'%(match.group(1),plain,match.group(3),match.group(4),_IMAGE.sub(keep,match.group(5)))
+
+def touch_clean(xml):
+ """xml (text) of a portrait window without its resting focus highlight (see above)."""
+ xml=_FOCUS_PAIR.sub(lambda m:m.group(2).replace('<texturenofocus','<texturefocus',1).replace('</texturenofocus>','</texturefocus>')+m.group(1)+m.group(2),xml)
+ xml=_LAYOUT.sub(_focus_slabs,xml)
+ return xml
+
+def phone_files(files):
+ """files ({relative path: bytes}) with every portrait window passed through touch_clean."""
+ for rel,data in files.items():
+  if rel.startswith(FOLDER+'/') and rel.endswith('.xml'):
+   text=data.decode('utf-8');clean=touch_clean(text)
+   if clean!=text:files[rel]=clean.encode('utf-8')
+ return files
+
 def portrait_files(skin,profile):
  """Every file of the portrait folder, derived from the current 1080i folder and widget lists."""
  skin=Path(skin);source=skin/'1080i';files={}
@@ -1900,6 +1938,9 @@ def portrait_files(skin,profile):
  files.update(library_freeup_page.files(ns))   # board F, Free Up Space (L8)
  # Notifications › a message's details with its part of kodi.log (notice_page.py).
  files.update(notice_page.files(ns))
+ # Settings > Player > Test subtitles (subtitle_test.py).
+ files.update(subtitle_test_page.files(ns))
+ files.update(settings_category_page.files(ns))
  # The Transfers page (speed graph), opened from a transfer card in Notifications (transfers_page.py).
  files.update(transfers_page.files(ns))
  # Library tools: Queue, Phone space, History and AirPlay check (library_tools_page.py).
@@ -1915,7 +1956,7 @@ def portrait_files(skin,profile):
   if read(name):files['1080i/'+name]=player_osd.safe_inset(read(name),name in player_osd.HIDE_UNDER_OSD).encode()
  # Build 206: "Buffering 45%" over the video while Kodi fills its buffer.
  files['1080i/'+player_osd.BUFFER_WINDOW]=player_osd.buffering_window().encode()
- return files
+ return phone_files(files)
 
 def row_files(skin,profile):
  """Only the files the widget lists feed: the hubs (Home, Movies, TV) and their row variables, exactly as
@@ -1925,7 +1966,7 @@ def row_files(skin,profile):
  for name,data in hub_files(skin,profile,row_variables).items():files[FOLDER+'/'+name]=data
  files[FOLDER+'/Includes.xml']=includes(row_variables)
  files['1080i/'+LANDSCAPE_VARS]=landscape_variables(row_variables)
- return files
+ return phone_files(files)
 
 def refresh_rows(xbmc,invoke,skin,profile):
  """After Settings › Customisation › Tabs & Rows (owner, build 204: "ensure its quick"): the full refresh redrew every
@@ -1998,14 +2039,14 @@ def refresh(skin,profile):
 
 # Written into 1080i by this module (portrait_files' '1080i/' entries, incl. pages.py's Play on TV), so they are not
 # inputs: as an input, any later rewrite of one (navigation's start-up patching) would rebuild and reload at each start.
-OWN_1080I={'VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
+OWN_1080I={'VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSSubtitleTest.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
 INPUTS='addon_data/service.kodi.ios.bootstrap/portrait-inputs.json'
 
 def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())

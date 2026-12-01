@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -71,6 +71,16 @@ class BundleTests(unittest.TestCase):
   receipt=patch_drive(self.root/'addons');self.assertEqual(len(receipt),len({n for n,_,_ in DRIVE_PATCHES}))
   for name,_,after in DRIVE_PATCHES:self.assertIn(after,(base/name).read_bytes())
   with self.assertRaises(AssertionError):patch_drive(self.root/'addons')
+ def test_the_phones_own_google_sign_in_is_added_with_a_client_only_when_one_is_given(self):
+  folder=self.root/'addons'/DRIVE_COMMON/'clouddrive/common/remote';folder.mkdir(parents=True)
+  receipt=add_drive_direct(self.root/'addons')
+  self.assertEqual((folder/'google_direct.py').read_bytes(),(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib/google_direct.py').read_bytes());self.assertFalse((folder/'google_direct.json').exists());self.assertEqual(len(receipt),1)
+  with self.assertRaises(AssertionError):add_drive_direct(self.root/'addons')   # never silently over an existing file
+  (folder/'google_direct.py').unlink()
+  receipt=add_drive_direct(self.root/'addons','id.apps.example','s3cret')
+  self.assertEqual(json.loads((folder/'google_direct.json').read_text()),{'client_id':'id.apps.example','client_secret':'s3cret'})
+  self.assertNotIn('s3cret',json.dumps(receipt));self.assertEqual(len(receipt),2)
+  self.assertEqual(add_drive_direct(self.root/'nothing'),[])   # no Drive add-on in this build
  # Roadmap 1E.2
  def test_unused_binary_addons_are_pruned_and_needed_ones_kept(self):
   with tempfile.TemporaryDirectory() as t:
@@ -155,10 +165,10 @@ class BundleTests(unittest.TestCase):
   return inputs
  def test_elementum_engine_bundled_in_frameworks_and_patched_for_ios(self):
   app,receipt=prepare(self.app,self.bundle,self.sha,self.root/'work',self.elementum_inputs());base=app/'AppData/AppHome'
-  self.assertTrue((app/'Frameworks/elementum.framework/elementum').is_file());self.assertTrue((app/'Frameworks/KodiAirPlay.framework/KodiAirPlay').is_file());self.assertEqual(receipt['elementum']['frameworks'],['Frameworks/KodiAirPlay.framework']);self.assertEqual(len(receipt['elementum']['patches']),5)
+  self.assertTrue((app/'Frameworks/elementum.framework/elementum').is_file());self.assertTrue((app/'Frameworks/KodiAirPlay.framework/KodiAirPlay').is_file());self.assertEqual(receipt['elementum']['frameworks'],['Frameworks/KodiAirPlay.framework']);self.assertEqual(len(receipt['elementum']['patches']),6)
   daemon=(base/'addons'/ELEMENTUM/'resources/site-packages/elementum/daemon.py').read_bytes()
   site=base/'addons'/ELEMENTUM/'resources/site-packages/elementum'
-  for _,_,after in ELEMENTUM_PATCHES:self.assertIn(after,daemon+(site/'osarch.py').read_bytes()+(site/'service.py').read_bytes()+(site/'rpc.py').read_bytes()+(site/'navigation.py').read_bytes())
+  for _,_,after in ELEMENTUM_PATCHES:self.assertIn(after,daemon+(site/'osarch.py').read_bytes()+(site/'service.py').read_bytes()+(site/'rpc.py').read_bytes()+(site/'navigation.py').read_bytes()+(base/'addons'/ELEMENTUM/'resources/settings.xml').read_bytes())
   self.assertFalse((base/'addons'/ELEMENTUM/'resources/site-packages/platform_detect/libraries').exists())
   self.assertIn(b'ios_crash_guard()\n',daemon);self.assertIn(b'engine-starting',daemon)
   self.assertIn(b'deck_picker.run(title_encoded, items)',(site/'rpc.py').read_bytes())

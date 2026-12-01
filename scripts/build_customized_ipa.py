@@ -162,13 +162,27 @@ DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.reques
  # Owner (2026-11-29): the sign-in page in the app's style (signin_dialogs.py draws IOSSignInDrive.xml). The code and the time left reach it as window properties; if the skin file is missing the plain dialog still opens.
  ('clouddrive/common/ui/dialog.py',b'        return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)',
   b'        try:\n            import xbmcaddon\n            return QRDialogProgress("IOSSignInDrive.xml", xbmcaddon.Addon("service.kodi.ios.bootstrap").getAddonInfo("path"), "Default", "1080i", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)\n        except Exception:\n            return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)'),
- ('clouddrive/common/ui/dialog.py',b'        self.getControl(self._heading_control).setLabel(self.heading)\n',b"        self.getControl(self._heading_control).setLabel(self.heading)\n        self.setProperty('KodiIOS.code', ' '.join(self.qr_code.rsplit('/', 1)[-1]))\n"),
+ ('clouddrive/common/ui/dialog.py',b'        self.getControl(self._heading_control).setLabel(self.heading)\n',b"        self.getControl(self._heading_control).setLabel(self.heading)\n        if self.qr_code.startswith('https://accounts.google.com/'):\n            self.setProperty('KodiIOS.direct', 'true')\n            self.setProperty('KodiIOS.code', 'G o o g l e')\n        else:\n            self.setProperty('KodiIOS.code', ' '.join(self.qr_code.rsplit('/', 1)[-1]))\n"),
  # The wait for the sign-in looks every 3 s instead of every 5 (the person is back from Safari and waiting), so the page closes sooner.
  ('clouddrive/common/ui/signin.py',b"            if int(remaining) % 5 == 0 or remaining == 1:\n",b"            if int(remaining) % 3 == 0 or remaining == 1:\n"),
  # Owner (2026-11-29, iCloud Private Relay): the link the Open link button opens carries a proof only this app can make, SHA-256(password:pin), so the owner's sign-in server (patch_signin_server.py)
  # accepts the browser whatever its network address. The QR code keeps the plain address.
  ('clouddrive/common/ui/signin.py',b"        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n",
-  b"        import hashlib\n        self.pin_dialog.open_link = signin_server + '/signin/%s?k=%s' % (pin_info['pin'], hashlib.sha256((pin_info['password'] + ':' + pin_info['pin']).encode()).hexdigest())\n        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n"),
+  b"        import hashlib\n        self.pin_dialog.open_link = pin_info.get('url') or signin_server + '/signin/%s?k=%s' % (pin_info['pin'], hashlib.sha256((pin_info['password'] + ':' + pin_info['pin']).encode()).hexdigest())\n        if pin_info.get('url'):\n            self.TIMEOUT = pin_info.get('expires_in') or 300\n        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n"),
+ # Owner (2026-11-30, no-server sign-in): with a Google client in this build (google_direct.py) the phone talks to Google itself: no /ip check, no network registration, the QR code and the
+ # Open link button carry Google's address (which returns to a one-time page on this phone), and the pin/pick-up/refresh calls of the sign-in server are not made for tokens this phone got itself.
+ ('clouddrive/common/ui/signin.py',b"        self.ip_before_pin = Request(signin_server + '/ip', None).request()\n",
+  b"        from clouddrive.common.remote import google_direct as _gd\n        self.ip_before_pin = '' if _gd.enabled() else Request(signin_server + '/ip', None).request()\n"),
+ ('clouddrive/common/ui/signin.py',b"                                                  signin_server + '/signin/%s' % pin_info['pin'],\n",
+  b"                                                  pin_info.get('url') or signin_server + '/signin/%s' % pin_info['pin'],\n"),
+ ('clouddrive/common/remote/signin.py',b"    def create_pin(self, provider_name, request_params=None):\n",
+  b"    def create_pin(self, provider_name, request_params=None):\n        from clouddrive.common.remote import google_direct as _gd\n        if _gd.enabled():\n            return _gd.create_pin(provider_name)\n"),
+ ('clouddrive/common/remote/signin.py',b"    def register_networks(self, pin_info):\n",
+  b"    def register_networks(self, pin_info):\n        if pin_info.get('url'):\n            return ['this phone']\n"),
+ ('clouddrive/common/remote/signin.py',b"    def fetch_tokens_info(self, pin_info, request_params=None):\n",
+  b"    def fetch_tokens_info(self, pin_info, request_params=None):\n        if pin_info.get('url'):\n            from clouddrive.common.remote import google_direct as _gd\n            return _gd.fetch(pin_info)\n"),
+ ('clouddrive/common/remote/signin.py',b"    def refresh_tokens(self, provider_name, refresh_token, request_params=None):\n",
+  b"    def refresh_tokens(self, provider_name, refresh_token, request_params=None):\n        from clouddrive.common.remote import google_direct as _gd\n        if _gd.owns(refresh_token):\n            return _gd.refresh(refresh_token)\n"),
  ('clouddrive/common/ui/signin.py',b"            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))",b"            self.pin_dialog.setProperty('KodiIOS.expires', 'Expires in %d:%02d' % divmod(int(remaining), 60))\n            self.pin_dialog.setProperty('KodiIOS.secs', str(int(remaining)))\n            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))"),
  ('clouddrive/common/remote/request.py',b'import urllib\n',b'import urllib\n'+TLS),
  # The sign-in screen first calls /ip with no headers, so Python sent its default "Python-urllib" user agent,
@@ -188,6 +202,19 @@ DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.reques
  # 'player' (subtitles for that source) start only when the add-on's setting ios_extra_services is true.
  ('clouddrive/common/service/utils.py',b"        if type(services) != list:\n            services = [services]\n",DRIVE_SERVICE_FILTER),
  ('addon.xml',b'<import addon="script.module.pyqrcode"/>',b'<import addon="script.module.pyqrcode"/>\n\t\t<import addon="script.module.certifi"/>')]
+
+def add_drive_direct(addonroot,client_id='',client_secret=''):
+ """Puts google_direct.py (the phone's own Google sign-in) into the Drive add-on's common module, and with a client the owner made (Google Cloud, a desktop-app client) the
+ google_direct.json it reads. Without a client the module stays and the sign-in server path is untouched (config() finds nothing). Returns the receipt lines (never the secret)."""
+ folder=addonroot/DRIVE_COMMON/'clouddrive/common/remote'
+ if not folder.is_dir():return []
+ source=(ROOT/'migration/bundled-bootstrap/resources/lib/google_direct.py').read_bytes();receipt=[]
+ target=folder/'google_direct.py';assert not target.exists(),'Unexpected google_direct.py in the Drive add-on';target.write_bytes(source)
+ receipt.append({'path':'addons/'+DRIVE_COMMON+'clouddrive/common/remote/google_direct.py','after_sha256':digest(source)})
+ if client_id and client_secret:
+  config=json.dumps({'client_id':client_id,'client_secret':client_secret}).encode();(folder/'google_direct.json').write_bytes(config)
+  receipt.append({'path':'addons/'+DRIVE_COMMON+'clouddrive/common/remote/google_direct.json','note':'client id and secret present (value not recorded)'})
+ return receipt
 
 def patch_drive(addonroot):
  files={}
@@ -434,6 +461,12 @@ def _kodi_cloud(url):
     return elementum_cloud.route(url)
 
 """
+# Owner log f5a1b4a0 / 08ac8a87 (2026-11-30): the engine could not open its port at three launches in a row ("listen tcp :65220: bind: address already in use") while a connect to
+# 127.0.0.1:65220 was refused, so nothing was listening: iOS hands 49152-65535 to outgoing connections, 65220 and 65221 are in that range, and an outgoing socket of the phone held the
+# port. The engine's two ports move below that range (the app's own code reads elementum_engine.PORT; bootstrap.elementum_ports moves a phone that already saved the old ones).
+ELEMENTUM_PATCHES += [
+ ('resources/settings.xml',b'<setting id="local_port" label="30409" type="number" default="65221" />',b'<setting id="local_port" label="30409" type="number" default="18221" />'),
+ ('resources/settings.xml',b'<setting id="remote_port" label="30410" type="number" default="65220" />',b'<setting id="remote_port" label="30410" type="number" default="18220" />')]
 ELEMENTUM_PATCHES += [
  ('resources/site-packages/elementum/navigation.py',b'def _json(url):\n',ELEMENTUM_CLOUD+b'def _json(url):\n    if _kodi_cloud(url):return None\n    _kodi_engine()\n'),
  ('resources/site-packages/elementum/navigation.py',b'        if response.code == 300:\n',b'        if location and _kodi_cloud(location):return None\n        if response.code == 300:\n')]
@@ -756,7 +789,21 @@ def allow_local_network(app):
  info['UIBackgroundModes']=modes
  path.write_bytes(plistlib.dumps(info,fmt=plistlib.FMT_BINARY))
 
-def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None):
+def install_fonts(fonts,base):
+ """The numbered subtitle fonts (scripts/fetch_subtitle_fonts.py) into special://xbmc/media/Fonts, where Kodi lists them under Settings > Player > Subtitles > Font; their licences
+ next to them in media/Fonts-licenses. Returns the file names installed ([] when no fonts were given)."""
+ if not fonts:return []
+ fonts=Path(fonts);names=[]
+ target=base/'media'/'Fonts';target.mkdir(parents=True,exist_ok=True)
+ for path in sorted((fonts/'Fonts').glob('*.ttf')):
+  assert not (target/path.name).exists(),'Unexpected font collision: '+path.name
+  shutil.copyfile(path,target/path.name);names.append(path.name)
+ notices=base/'media'/'Fonts-licenses';notices.mkdir(parents=True,exist_ok=True)
+ for path in sorted((fonts/'licenses').glob('*.txt')):shutil.copyfile(path,notices/path.name)
+ assert len(names)==5,'Expected the five subtitle fonts, got '+str(names)
+ return names
+
+def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
  target=work/'Kodi.app';shutil.copytree(app,target,symlinks=True)
@@ -770,8 +817,10 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
   assert not dest.exists(),'Unexpected bundled addon collision: '+name
   dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
  pruned=prune_unused_addons(addonroot,system)
+ subtitle_fonts=install_fonts(fonts,base)
  navigation_files=_nav.patch_skin(addonroot/'skin.arctic.fuse.3') if (addonroot/'skin.arctic.fuse.3').is_dir() else []
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
+ drive_files+=add_drive_direct(addonroot,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
  drive_files+=patch_trakt(addonroot)
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
@@ -811,7 +860,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  for id in order+[BOOT]:
   assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT else {'optional':'true'}).text=id
  ET.indent(root);tree.write(system,encoding='utf-8',xml_declaration=True)
- return target,{'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
+ return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
 
 # Owner crash report (build 142, cpu_resource_fatal): iOS killed Kodi for CPU use, and part of it was Python compiling
 # source (builtin_compile / Py_CompileStringObject under import). The app bundle is read-only, so Python can never save
@@ -838,8 +887,8 @@ def precompile(app):
  assert after-before>sources//2,'Too few modules precompiled (%d of %d)'%(after-before,sources)
  return {'tag':PYC_TAG,'added':after-before,'sources':sources}
 
-def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None):
- staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers)
+def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
+ staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts)
  details['bytecode']=precompile(staged)
  # The shared native packer emits a diagnostic-only intermediate label; publish only the final verified customized report.
  with contextlib.redirect_stdout(io.StringIO()):report=unsigned(staged,output,deb)
@@ -879,4 +928,4 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
  (output/'ipa-report.json').write_text(json.dumps(report,indent=2)+'\n')
  print(json.dumps({k:v for k,v in report.items() if k not in {'native_inventory','bootstrap'}}))
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers)
+ p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');p.add_argument('--fonts',type=Path,help='the numbered subtitle fonts from fetch_subtitle_fonts.py');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers,a.fonts)

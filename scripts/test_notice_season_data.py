@@ -82,7 +82,7 @@ class Notices(unittest.TestCase):
         item = {'timeline': [{'at': 1000, 'kind': 'retry', 'text': 'Tries again in 5 min'}]}
         self.assertEqual(notice_help.explain(item)['timeline'][0]['kind'], 'retry')
         records = [{'time': n, 'text': 'Step %d' % n, 'level': 'info'} for n in range(1000, 1005)]
-        self.assertEqual([s['at'] for s in notice_help.detail_model({}, records)['timeline']], [1000, 1003, 1004])
+        self.assertEqual(notice_help.detail_model({}, records)['timeline'], [])   # raw log lines are not steps (owner, 2026-11-29); they stay in Technical details
 
 
 class Quality(unittest.TestCase):
