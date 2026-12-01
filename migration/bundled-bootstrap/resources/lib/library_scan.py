@@ -44,10 +44,11 @@ def what_it_is(item):
  if drivelibrary.is_video(item.get('name','')):return 'video' if int(item.get('size') or 0)>0 else 'video no size'
  return 'other '+ext
 
-def remote_files(drive,keep_going=lambda:True,report=None):
+def remote_files(drive,keep_going=lambda:True,report=None,folder_report=None):
  """Exhaustively index app-created Kodi Downloads movies and episodes; do not assume one release-folder shape.
  report(summary), when given, is told what the walk found per section ("Movies" / "TV Shows"): how many top folders matched the name, how many folders were walked and how many
- videos were found (owner, build 877: Library status showed the movies but no TV and the log could not say whether the TV Shows folder was found at all)."""
+ videos were found. Optional folder_report receives a bounded, fresh parent-list comparison only when TV has no roots.
+ The original report was added because (owner, build 877: Library status showed the movies but no TV and the log could not say whether the TV Shows folder was found at all)."""
  out=[];seen=set();stack=[];found={}
  for section in ('Movies','TV Shows'):
   if not keep_going():raise driveupload.Stop()
@@ -65,6 +66,11 @@ def remote_files(drive,keep_going=lambda:True,report=None):
    elif drivelibrary.is_video(item.get('name','')) and int(item.get('size') or 0)>0:out.append(dict(item,folderName=name,folderId=folder));found[section]['videos']+=1
  if report:
   try:report(found)
+  except Exception:pass
+ if folder_report and not found['TV Shows']['roots']:
+  import drive_folder_probe
+  probe=drive_folder_probe.inspect(drive,keep_going)
+  try:folder_report(probe)
   except Exception:pass
  return out
 

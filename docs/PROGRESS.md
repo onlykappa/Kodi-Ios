@@ -1274,3 +1274,14 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+
+## 2026-12-01 — Missing-TV fresh parent-list diagnostic (ISSUE-572)
+
+Build 883 still finds no TV root after the owner's rename/restart. The scanner's
+folder lookup already makes fresh GETs; it does not use Drive.folder's upload cache.
+Added an opt-in, missing-TV-only parent listing probe with fixed name-free count
+categories, explicit incomplete/error states and bounded sampling. Actual background
+scan logging is covered by a regression test. No file operations, discovery behavior
+change or permission diagnosis; no UI changes. Phone result pending an authorized
+build. No IPA publication, release or merge.

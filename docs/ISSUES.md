@@ -7599,3 +7599,33 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - The new `library scan:` line said: `Movies: 1 top folder found, 8 walked, 16 videos; TV Shows: 1 top folder found, 3 walked, 0 videos`. So the "Kodi Downloads / TV Shows" folder IS found and has two show folders, but no video file is seen in them. The queue snapshot said 140 episode copies "done", 94 episode copies failed (66 "Not the quality you picked", 22 "Cancelled", the rest AllDebrid errors) and 3 movies failed.
 - Owner: the movies are all from the older sign-in and show, so a "the new sign-in only sees files the app made" explanation (drive.file, `docs/DRIVE-WITHOUT-SERVER.md`) does not fit by itself. The scan treats Movies and TV Shows by the same code, so the difference is in what is in those folders or how episodes got there (an episode is staged in `.Preparation` and then moved into its show folder with a `PATCH`, the one call that returned HTTP 403 for a Naruto episode).
 - Added (this change): the `library scan:` line now ends with `(items ...)`: what each section holds by kind and file type, never names (`folder`, `video`, `video no size`, `shortcut`, `google doc`, `other .nfo`), and the `Drive downloads account:` line ends with `sign-in: direct | older | unknown` (`google_direct.sign_in_kind`, no token is logged). Together they say whether the TV show folders are empty, hold only non-video or size-less entries, or hold nothing the signed-in account can see.
+
+
+## ISSUE-572: Build 883 finds no TV root after renaming; fresh folder visibility is unknown (2026-12-01)
+
+- Seen: the owner verified episodes in Drive, renamed the differently capitalized TV
+  folder and restarted Kodi. The 07:56:37 scan still found 17 movie videos and zero TV
+  roots. Earlier scans found one TV root and only two folder entries, no episodes.
+  An earlier TV rehome PATCH returned 403 without a Google reason.
+- Cause: not proven. The service's find_folders performs fresh name/parent API GETs,
+  independently of the uploader's cached folder IDs. Existing logs do not compare
+  that lookup with all visible entries under the accessible Kodi Downloads parents.
+  Case, whitespace, different parents, account/grant visibility and changes between
+  sequential requests remain hypotheses; do not declare a permissions or cache fix.
+- Diagnostic: when a TV root lookup is empty, a separate read-only probe freshly
+  resolves the parent and lists visible entries, logging fixed count categories for
+  exact/case/spacing TV names, non-folder TV candidates, Movies, preparation, other
+  folders and duplicate roots. At most three roots/three child-list pages are sampled
+  with an inter-request time budget; limits/errors are explicitly incomplete. An
+  in-flight request retains the existing transport timeout/retry policy. No names,
+  IDs, page tokens, raw responses or account details are logged. No folder creation,
+  renaming, deletion, cache clearing, scope change or automatic alternative selection.
+- Tests: test_drive_folder_probe covers fresh re-query on the same Drive object,
+  no uploader-cache access, matching categories, pagination/limits, redaction, HTTP/
+  malformed/exception handling, cancellation and opt-in missing-TV-only scan wiring.
+  test_prepare_downloads exercises the actual background log callback. Registered
+  in import-review.yml; related regression checks recorded in the PR.
+- Phone acceptance remains pending a separately authorized build: look for
+  `Kodi iOS library folder probe:` after the existing missing-TV scan. Zero visible
+  candidates do not distinguish inaccessible folders from folders elsewhere. No
+  request to rename the library again is justified by the current evidence.
