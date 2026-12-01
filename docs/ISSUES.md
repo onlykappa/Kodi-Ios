@@ -7599,3 +7599,21 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - The new `library scan:` line said: `Movies: 1 top folder found, 8 walked, 16 videos; TV Shows: 1 top folder found, 3 walked, 0 videos`. So the "Kodi Downloads / TV Shows" folder IS found and has two show folders, but no video file is seen in them. The queue snapshot said 140 episode copies "done", 94 episode copies failed (66 "Not the quality you picked", 22 "Cancelled", the rest AllDebrid errors) and 3 movies failed.
 - Owner: the movies are all from the older sign-in and show, so a "the new sign-in only sees files the app made" explanation (drive.file, `docs/DRIVE-WITHOUT-SERVER.md`) does not fit by itself. The scan treats Movies and TV Shows by the same code, so the difference is in what is in those folders or how episodes got there (an episode is staged in `.Preparation` and then moved into its show folder with a `PATCH`, the one call that returned HTTP 403 for a Naruto episode).
 - Added (this change): the `library scan:` line now ends with `(items ...)`: what each section holds by kind and file type, never names (`folder`, `video`, `video no size`, `shortcut`, `google doc`, `other .nfo`), and the `Drive downloads account:` line ends with `sign-in: direct | older | unknown` (`google_direct.sign_in_kind`, no token is logged). Together they say whether the TV show folders are empty, hold only non-video or size-less entries, or hold nothing the signed-in account can see.
+
+
+## ISSUE-574: AllDebrid extras needed verified API and bounded recovery (2026-12-01)
+
+- PR #62 proposed an undocumented instant-cache endpoint and general streaming quality
+  choices. Current public docs do not list that cache API; streams are conditional
+  on supported video links. Uncached must not be treated as dead. Plan corrected.
+- Existing failed fetching jobs had no magnet-restart path. Added one verified,
+  persist-before-POST restart per associated account/ID/hash in the actual fetch
+  poller. Keep old unverified jobs on their existing path and reset stall timers.
+  Shared episodes, concurrent enqueue and ambiguous replies cannot reset the budget.
+- Added bounded cached supported-domain checks on the integrated worker's unlock
+  path; unknown metadata fails open to normal unlock, without poisoning source health.
+- During regression, a source-string service-wiring assertion failed because the
+  new validate_hosts argument changed the call text. Updated that expectation;
+  real queue restart integration tests ensure the new path is actually exercised.
+- Deletion is deferred because association is not exclusive ownership. See
+  ALLDEBRID-EXTRAS.md for scope, evidence and remaining live/phone acceptance.

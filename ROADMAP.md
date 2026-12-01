@@ -1,5 +1,7 @@
 # Kodi-iOS master roadmap
 
+AllDebrid extras (2026-12-01): verified one-shot failed-magnet recovery and cached supported-host checks implemented on feature/alldebrid-recovery-hosts; review and live/phone acceptance pending. See docs/ALLDEBRID-EXTRAS.md. PR #62 plan corrected; remote deletion, assumed instant-cache API and streaming quality picker deferred with explicit reasons. No IPA, release or merge.
+
 Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-077 and ISSUE-569. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
 
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.
