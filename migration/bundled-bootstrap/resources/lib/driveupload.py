@@ -1,7 +1,7 @@
 """Uploads the Elementum videos the owner chose to keep (Documents/Kodi Downloads/Movies and TV Shows) to Google
 Drive › Kodi Downloads › Movies / TV Shows, resuming interrupted uploads, then removes the phone copy once Drive
-reports the same size and checksum. Uses the Google Drive add-on's sign-in, which needs the drive.file permission (the sign-in
-server deployed by .github/workflows/signin-server.yml); drive.file only reaches files this app created."""
+reports the same size and checksum. Uses the Google Drive add-on's sign-in, which needs the drive.file permission from
+direct Google consent; drive.file only reaches files this app created."""
 import contextlib,fcntl,hashlib,json,os,re,threading,time,urllib.error,urllib.parse,urllib.request
 import copy_errors
 API='https://www.googleapis.com/drive/v3/files'
@@ -663,22 +663,22 @@ def sender(context,timeout=STALL,log=lambda message:None,native=None):
  return upload_pace.paced(send)   # bursts and rests, so the router's queue stays empty (upload_pace.py)
 
 class SignedOut(copy_errors.PermanentCopyError):
- """Google no longer accepts the saved Drive sign-in (the sign-in server's refresh answered 400/401: invalid_grant,
+ """Google no longer accepts the saved Drive sign-in (the Google token endpoint's refresh answered 400/401: invalid_grant,
  e.g. a refresh token of an OAuth app in Testing status, which Google ends after 7 days). Only signing in again helps."""
 class RefreshBusy(copy_errors.RetryableCopyError):
- """The sign-in server could not refresh right now (429, 5xx): wait before asking again."""
+ """The Google token endpoint could not refresh right now (429, 5xx): wait before asking again."""
 REFUSED={}          # refresh token -> when Google refused it: not sent again until the account has a new one
 HOLD={'until':0.0}  # no refresh before this time (after a 429 / 5xx)
 HOLD_S=120
 TOKEN_LOCK=threading.RLock()
 def refresh_error(status):
  """The error for a refresh that did not answer 200 (owner, build 192: a refused sign-in was asked again every 5 s
- by two threads until the sign-in server answered 429)."""
+ by two threads until the Google token endpoint answered 429)."""
  if status in (400,401):return SignedOut('Google no longer accepts the saved Drive sign-in. Sign in to Google Drive again (Settings › Accounts).')
  return RefreshBusy('Drive sign-in refresh: HTTP %s, trying again in a few minutes'%status)
 
 def token_source(accounts,save_account,refresh,now=time.time):
- """Access token from the Google Drive add-on's first signed-in account, refreshed through the sign-in server.
+ """Access token from the Google Drive add-on's first signed-in account, refreshed through the Google token endpoint.
  A refused refresh token is never sent again (signing in again saves a new one); after a busy answer every thread
  waits HOLD_S before the next refresh."""
  def token(force=False):
@@ -693,7 +693,7 @@ def token_source(accounts,save_account,refresh,now=time.time):
   if rejected or now()>tokens.get('date',0)+tokens.get('expires_in',0)-600:
    old=tokens.get('refresh_token','')
    if old in REFUSED:raise refresh_error(400)
-   if now()<HOLD['until']:raise RefreshBusy('Drive sign-in refresh: waiting %d s after the sign-in server was busy'%(HOLD['until']-now()))
+   if now()<HOLD['until']:raise RefreshBusy('Drive sign-in refresh: waiting %d s after the Google token endpoint was busy'%(HOLD['until']-now()))
    try:fresh=refresh(old)
    except SignedOut:REFUSED[old]=now();raise
    except RefreshBusy:HOLD['until']=now()+HOLD_S;raise

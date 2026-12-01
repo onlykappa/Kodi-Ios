@@ -1,25 +1,29 @@
-# Approved Drive OAuth design — P3-003
+# Google Drive OAuth and account lifecycle
 
-Status: design complete; live authorization, deployment and refresh testing NOT performed. Architecture approved by owner: direct Kodi add-on with maintainer-operated relay. Source/flow evidence is pinned in `migration/google-drive/source-lock.json` and summarized in `docs/google-drive.md`. A new Drive grant is needed when configuring this previously absent integration; existing other add-on accounts stay in the private migration bundle.
+The only authentication path is direct Google OAuth with PKCE and a one-time
+`127.0.0.1` callback. See [direct sign-in](DRIVE-WITHOUT-SERVER.md) for build setup,
+flow and limitations. Public authorization/token endpoints and the `drive.file`
+scope are recorded in `migration/google-drive/source-lock.json`.
 
-## Trust and scope
+Google consent and token exchange occur with Google itself. The application never
+collects a Google password. Desktop OAuth configuration is supplied at build time;
+no credentials, account databases or tokens belong in Git or review artifacts.
+Private writable Kodi account storage is not a claim of OS-keychain protection.
 
-Use only the current HTTPS sign-in endpoint `https://drive.signinserver.com` and the provider's Google consent pages. Verify requested consent remains `https://www.googleapis.com/auth/drive.readonly`. This is a restricted scope permitting reads/downloads across the account, not merely a UI-selected media folder. `drive.file` is narrower but does not automatically grant access to an existing 5 TB library. UI folder restrictions do not narrow the OAuth token's authority. Stop if unexpected write scopes, endpoints or permissions appear; seek owner review rather than expanding access silently. See [Google scope definitions](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+Only refresh tokens fingerprinted in `google-direct.json` can be refreshed. Other
+saved grants require sign-in again through Settings > Accounts; no grant revocation
+or media deletion is performed. Refused grants (400/401) use the existing signed-out
+state; busy responses (429/5xx) use the existing bounded retry/hold policy. A known
+still-valid cached access token may remain usable until refresh.
 
-The maintainer's relay handles the authorization-code exchange and receives refresh-token requests. The upstream design uses PKCE, short codes and a random pickup secret; it reports transient in-memory token retention for up to three minutes and no token logging/database. This is a source/documentation claim, not an audit of the deployed public service. Upstream also describes aggregate usage/version/country metrics; do not promise zero metadata collection. Media requests go to Drive through Kodi's local download path, not through the sign-in relay. The owner has explicitly accepted this relay trust boundary; a different/self-hosted relay needs another decision.
+Retain original private backups before account migration. Removing a local account
+must not silently revoke other devices' access or delete Drive content. Do not copy
+account data between users. Reauthentication's narrower app-file scope may change
+which previously existing files are visible.
 
-Sign-in pairing uses network/IP checks. A Safari/Kodi network change, VPN or iCloud privacy relay may prevent pairing; keep the context consistent and diagnose without posting login codes, QR images or tokens. No Google password is collected by this project or committed to Git.
-
-## Private state and lifecycle
-
-The add-on uses private writable Kodi addon_data/account storage (the common code uses an accounts database); do not claim OS-keychain or encrypted-at-rest protection. Exact target container and permissions must be verified in Phase 4. Keep account databases, refresh/access tokens, exported private STRM links and debug logs outside Git, IPA resources and the public configuration. Raw screenshots containing codes/accounts/media stay private. Keep a private recovery copy before account migration and retain source/target add-on schema/version information. Do not bulk-copy another account or introduce hardcoded user/account identifiers.
-
-On expiry, the upstream client requests refreshed access through the relay. Test a successful refresh, provider rejection and relay/network failure without exposing responses. Distinguish transient failures from `invalid_grant`/revoked access; use bounded recovery rather than endless repeated login prompts. The pinned OAuth wrapper retains its request retry budget for 503 but stops this call on other HTTP errors such as 429; it does not promise automatic Retry-After scheduling for every quota case. Wait/back off deliberately before retrying rate-limit failures; do not retry indefinitely. For other transient errors, respect the actual client retry budget and request new consent only if required. [Google's OAuth lifecycle](https://developers.google.com/identity/protocols/oauth2) documents expiry/revocation and seven-day refresh-token expiry for many external apps in Testing status. Repeated login needs may therefore reflect OAuth project configuration rather than a lost Kodi profile.
-
-Account removal may optionally revoke provider access. Upstream 1.6.8/common 1.5.10+ warns this can sign out other Kodi devices using the grant. Require deliberate owner choice before revocation; do not treat revocation as a routine refresh fix. Keep the original private backup and do not revoke existing other integrations.
-
-## Validation and readiness gates
-
-Validate endpoint/scope/version pins statically, test mocked sign-in cancellation and failed grants, storage safety, redaction and explicit revocation behavior. The original local preflight passed those mocks but failed eight streaming tests because local sockets were denied. Approved CI now passed all 42 tests at the same source pin; the old failure remains recorded. Additional pinned-source tests confirm expired-token refresh, fresh-token reuse, failed-refresh state retention, bounded 503 retry budget, 429 stop behavior and mocked library-indexed resume. No personal grant or real video is needed for those host tests.
-
-After host integration checks pass, validate actual Google consent, refresh/revocation recovery, account isolation, video startup, repeated range seeking, subtitles, resume and background/foreground behavior on the real iPhone during Phase 4. Use synthetic/publicly licensed test media privately; do not upload or modify the owner's media to make a test pass.
+Host tests and the fake-Google pinned-source harness cannot prove actual Google
+consent, iPhone loopback reachability/background behavior, storage permissions or
+playback. Validate those on the owner's phone after a separately authorized build.
+Consult [Google OAuth](https://developers.google.com/identity/protocols/oauth2) and
+[Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+for consent publishing, testing status, token expiry and access rules.

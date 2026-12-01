@@ -68,9 +68,11 @@ class BundleTests(unittest.TestCase):
   base=self.root/'addons'/DRIVE_COMMON
   for name,before,_ in DRIVE_PATCHES:
    path=base/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes((path.read_bytes() if path.exists() else b'x\n')+before)
-  receipt=patch_drive(self.root/'addons');self.assertEqual(len(receipt),len({n for n,_,_ in DRIVE_PATCHES}))
+  from unittest.mock import patch
+  with patch('drive_direct_patch.replacements',return_value=[]):receipt=patch_drive(self.root/'addons')
+  self.assertEqual(len(receipt),len({n for n,_,_ in DRIVE_PATCHES}))
   for name,_,after in DRIVE_PATCHES:self.assertIn(after,(base/name).read_bytes())
-  with self.assertRaises(AssertionError):patch_drive(self.root/'addons')
+  with patch('drive_direct_patch.replacements',return_value=[]),self.assertRaises(AssertionError):patch_drive(self.root/'addons')
  def test_the_phones_own_google_sign_in_is_added_with_a_client_only_when_one_is_given(self):
   folder=self.root/'addons'/DRIVE_COMMON/'clouddrive/common/remote';folder.mkdir(parents=True)
   receipt=add_drive_direct(self.root/'addons')

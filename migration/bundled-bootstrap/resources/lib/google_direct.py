@@ -1,18 +1,8 @@
-"""Google Drive sign-in straight from the phone, with no sign-in server (owner, 2026-11-30: "build the no-server drive sign in").
+"""Direct Google OAuth: PKCE, a one-time loopback page and Google token refresh.
 
-The Drive add-on's own sign-in asks a server (a Cloudflare worker) to trade the code Google sends back for tokens, because that server holds the
-Google client secret. Here the phone does it itself, the way Google's "desktop app" clients are meant to work:
-
-1. create_pin(): a PKCE pair and a one-time state, a tiny web server on 127.0.0.1 (this phone only), and Google's consent address that sends the
-   browser back to it. The address goes to the sign-in page, whose Open link button opens it in Safari.
-2. Safari signs in at Google and is sent to http://127.0.0.1:<port>/?code=...; this server answers with a small page saying to go back to Kodi.
-3. fetch(): the add-on's page asks every few seconds; once the code arrived it is traded at Google's token address with the PKCE verifier.
-4. refresh(): later access tokens come from Google the same way, with the refresh token.
-
-The client id and secret come from google_direct.json, written into the add-on at build time from the owner's own settings (an installed-app
-client's secret is not confidential by Google's rules, but it is not committed to Git). With no file the add-on's own server path is untouched.
-The file also lives next to the add-on's copy of this module: build_customized_ipa.py copies this file into clouddrive/common/remote/, so it only
-imports the standard library (Kodi's modules lazily, for the log and for the profile folder).
+Build credentials are read from google_direct.json; token ownership fingerprints
+are stored privately in google-direct.json. No credentials are committed to Git.
+This module is also copied into clouddrive/common/remote at build time.
 """
 import base64
 import hashlib
@@ -29,12 +19,8 @@ import urllib.request
 
 AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
 TOKEN = 'https://oauth2.googleapis.com/token'
-# One path for every new sign-in (owner, 2026-11-30: "share it without any of my stuff used and no cap", "there is only one path"): only the files the app creates itself in the
-# person's own Drive (drive.file, a non-sensitive scope: no restricted-scope review, no 100-user cap). Sign-ins made earlier (the owner's, through the server) are not touched.
 SCOPE = 'https://www.googleapis.com/auth/drive.file'
 LIFETIME = 300          # seconds a sign-in may take at Google (the page's timer is set to this)
-FAILED_AFTER = 100      # an attempt that ran this long without the code arriving counts as one that did not work
-FALLBACK_FOR = 1200     # then the next sign-ins use the add-on's own server for this long
 CONFIG_NAME = 'google_direct.json'
 STATE_NAME = 'google-direct.json'
 
@@ -66,6 +52,10 @@ def log(message):
         xbmc.log('Kodi iOS Google sign-in: ' + message, xbmc.LOGINFO)
     except Exception:
         pass
+
+
+class ConfigError(RuntimeError):
+    """A build without the direct OAuth client cannot sign in."""
 
 
 # ---- settings ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -119,18 +109,8 @@ def fingerprint(refresh_token):
 
 
 def owns(refresh_token, path=None):
-    """True for a refresh token this phone got from Google itself (it only works with this client; the server's tokens only with the server's)."""
+    """True for a refresh token issued through this direct client on this phone."""
     return fingerprint(refresh_token) in (load_state(path).get('tokens') or [])
-
-
-def enabled(cfg=None, now=time.time, path=None):
-    """True when this build has a client and the last attempt did not fail (then the add-on's own server is used for FALLBACK_FOR seconds)."""
-    if (cfg or config()) is None:
-        return False
-    state = load_state(path)
-    began, finished = float(state.get('began') or 0), float(state.get('finished') or 0)
-    failed = began and finished < began and now() - began > FAILED_AFTER
-    return not (failed and now() - began < FALLBACK_FOR)
 
 
 # ---- the flow ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -185,7 +165,7 @@ def create_pin(provider_name='googledrive', cfg=None, now=time.time, path=None):
     """The add-on's pin_info for this sign-in: {'pin', 'password', 'url' (Google's page), 'expires_in'}, Starts the one-time web server on this phone."""
     cfg = cfg or config()
     if cfg is None:
-        raise RuntimeError('No Google client in this build')
+        raise ConfigError('Google Drive sign-in is not configured in this build.')
     verifier, challenge = pkce()
     session = {'verifier': verifier, 'state': b64url(secrets.token_bytes(18)), 'code': '', 'error': '', 'began': now()}
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), _handler(session))
@@ -198,9 +178,6 @@ def create_pin(provider_name='googledrive', cfg=None, now=time.time, path=None):
         for old in [k for k, v in SESSIONS.items() if now() - v['began'] > LIFETIME]:
             _close(old)
         SESSIONS[pin] = session
-    state = load_state(path)
-    state['began'] = now()
-    save_state(state, path)
     try:
         import xbmcgui
         mark(xbmcgui.Window(10000), now)
@@ -264,7 +241,6 @@ def fetch(pin_info, cfg=None, post=None, now=time.time, path=None):
         raise RuntimeError('Google did not give the sign-in tokens (HTTP %s %s)' % (status, str(answer.get('error') or '')[:40]))
     state = load_state(path)
     state['tokens'] = ([fingerprint(answer['refresh_token'])] + [t for t in state.get('tokens') or [] if t != fingerprint(answer['refresh_token'])])[:8]
-    state['finished'] = now()
     save_state(state, path)
     try:
         import xbmcgui
@@ -276,10 +252,31 @@ def fetch(pin_info, cfg=None, post=None, now=time.time, path=None):
             'token_type': answer.get('token_type') or 'Bearer', 'scope': answer.get('scope') or ''}
 
 
-def refresh(refresh_token, cfg=None, post=None):
-    """A new access token from Google. Raises urllib.error.HTTPError(code) for a refused (400/401) or busy answer, as the sign-in server's did."""
+def signin_status(status, refresh_token):
+    """Keep the existing account-specific signed-out marker; never store a token."""
+    try:
+        import xbmcgui
+        home = xbmcgui.Window(10000)
+        if status == 200:
+            home.clearProperty('KodiIOS.DriveSignedOut')
+        elif status in (400, 401):
+            mark = hashlib.sha1(str(refresh_token or '').encode('utf-8')).hexdigest()[:12] if refresh_token else '1'
+            home.setProperty('KodiIOS.DriveSignedOut', mark)
+    except ImportError:
+        pass
+
+
+def refresh(refresh_token, cfg=None, post=None, path=None):
+    """Refresh only a locally owned token; reject unknown grants before any request."""
+    if not owns(refresh_token, path):
+        signin_status(401, refresh_token)
+        raise urllib.error.HTTPError(TOKEN, 401, 'Sign in to Google Drive again', {}, None)
     cfg = cfg or config()
+    if cfg is None:
+        signin_status(401, refresh_token)
+        raise urllib.error.HTTPError(TOKEN, 401, 'Sign in to Google Drive again', {}, None)
     status, answer = (post or _post)(TOKEN, {'grant_type': 'refresh_token', 'refresh_token': refresh_token, 'client_id': cfg[0], 'client_secret': cfg[1]})
+    signin_status(status, refresh_token)
     if status != 200 or not answer.get('access_token'):
         raise urllib.error.HTTPError(TOKEN, status, str(answer.get('error') or 'refresh failed')[:60], {}, None)
     return {'access_token': answer['access_token'], 'expires_in': int(answer.get('expires_in') or 3600)}

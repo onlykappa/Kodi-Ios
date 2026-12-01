@@ -1,5 +1,7 @@
 # Kodi-iOS master roadmap
 
+Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-075 and ISSUE-568. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
+
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.
 
 AirPlay TV handoff step1 complete (2026-11-20): [native reproduction](docs/AIRPLAY-TV-HANDOFF-REPRO.md) passes19 observation checks and rejects current behavior in exactly four desired-contract assertions. Step2 (source, 2026-11-20): the master handler now prepares the receiver's converted init and resume window through the converted plan's grid instead of segment0, and the contract is a normal passing gate; native run result pending (see docs/AIRPLAY-TV-HANDOFF-REPRO.md). Native host evidence does not prove receiver playback. No new IPA/merge is authorized by the step1 request.

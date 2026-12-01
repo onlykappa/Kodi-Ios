@@ -968,11 +968,11 @@ Next: retain one draft PR, get complete startup evidence through visible posters
 
 The owner explicitly requested merging PR #7 into main without making an IPA, then opening one new draft PR for bugs handled one at a time. PR #7 is merged at `4a78efdeecbc6f9c47018682fbb60ff1829a8a95` (merge message contains `[skip ci]`). The existing build-141 was built from PR #7 head `c0d2746d76ff362bd18a9d1de30784ee375afa85` and includes KodiAirPlay r11. This supersedes the older unmerged/build-124/127 status below.
 
-Build 142 (PR 8, commit b0d154f): unsigned IPA `Kodi-iOS-Customized-Touch-r10.ipa`, https://github.com/onlykappa/Kodi-Ios/releases/tag/build-142. Includes Drive-only downloads, strict torrent filter, Choose source/player fix, splash removal with native tab bar (r22 + KodiGlassBar r5), AirPlay r12 and the owner's Drive sign-in worker. Device test PENDING owner evidence.
+Build 142 (PR 8, commit b0d154f): unsigned IPA `Kodi-iOS-Customized-Touch-r10.ipa`, https://github.com/onlykappa/Kodi-Ios/releases/tag/build-142. Includes Drive-only downloads, strict torrent filter, Choose source/player fix, splash removal with native tab bar (r22 + KodiGlassBar r5), AirPlay r12 and the then-current Drive authentication integration. Device test PENDING owner evidence.
 
 Native pins (PR 8, 2026-11-05): Kodi executable r22 (native tab bar owner), KodiGlassBar r5 and KodiAirPlay r12 are published and pinned; each sha256 was checked against the downloaded release. The Kodi release call returned HTTP 403 three times although the token had contents: write, so publishing now runs as a separate short job after the macOS build. None of the three is device-verified yet.
 
-Drive sign-in (repo review fix 1, PR 8): the app now uses the owner's own sign-in worker `https://kodi-signin.ballaking1738.workers.dev` instead of the public relay `drive.signinserver.com`. Existing installs whose setting is blank or the public relay are switched at service start (`signin_server.migrate`). If the current Drive sign-in came from the public relay, signing in to Drive again may be needed. Not yet device-verified.
+Drive authentication now uses direct Google PKCE only; saved grants without direct-client ownership must sign in again. See docs/DRIVE-WITHOUT-SERVER.md.
 
 Follow-up branch: `fix/build-141-followup`, targeting main in a new draft PR. See [bug-fix handoff and log observations](BUGFIXES.md). A private owner log covers only 5.795 seconds of startup: four explicit warning entries, no error/fatal entries, no playback/AirPlay activity. The initial handoff below predates the warning/startup work described above; continue diagnosing and verifying in that same PR. No new IPA or follow-up merge until requested; use `[skip ci]` while the no-build instruction applies. Raw logs and private state stay outside GitHub. Host checks do not establish device success.
 
@@ -1239,3 +1239,28 @@ Build 622 flicks and captions (ISSUE-424/425, branch claude/library-playback-fix
 - 2026-11-27 (same branch, PR #58): add-on Search now follows the native search field like Settings search (`addon_search.py`, `resources/lib/addon_search.py`, `test_addon_search.py`): a Search field on the add-ons pages, Kodi's own Search row hidden, no Kodi keyboard when the native field exists. Rig evidence uses a stand-in that types into the same Window(Home) properties; the real native field and keyboard need the phone.
 - 2026-11-27 (same branch, PR #58): mockups for the rest of installing, awaiting owner approval before any code: `docs/design/addon-install-mockups.html` (pick a zip file, confirm, unknown sources, install progress, Downloading list, done, failed, The Crew's own window). Mockup evidence only. The iPhone Files picker (native, untestable on Linux) is part of frame 1 and would arrive marked untested.
 - 2026-11-28 (same branch, PR #58, no IPA yet): install pages built from the approved board (ISSUE-505): the blank "OK" sheet fixed (Kodi's dependency prompt can be confirmed), install progress on the add-on page, zip route (`addon_zip.py`, `zip_install.py`, our own front-page buttons), The Crew's version window (`crew_notice.py`), and the iPhone Files picker in `build-glassbar.sh` r7, which is untested ObjC. Rig-rendered where possible; Kodi's real install box and the picker are not verified.
+
+
+## 2026-12-01 — Direct Google authentication cleanup
+
+Repository-only removal of the retired authentication deployment, helper, patcher,
+settings and tests. PKCE/loopback consent, app-file scope, owned-token refresh, the
+existing sign-in screen and its bounded wake marker remain. Packaged third-party
+auth files and obsolete endpoint configuration are replaced/removed with exact
+pinned-file hash guards; unexpected upstream content fails the build. Unknown grants
+set the existing account-specific sign-in-again state without a network request.
+DEC-075 and ISSUE-568 record the decision and Library marker repair.
+
+Validation: all 298 distinct registered workflow commands pass after two retests;
+six duplicate entries also pass. Portrait took 369.25 seconds. The matrix DNS fixture
+needs .invalid in NO_PROXY for this host's HTTP proxy; tripwire unchanged. Setup
+source assertions now read the moved direct-only build helper. Project/UI checks,
+Drive config/research checks and real-pinned-source fake-Google flow pass. Existing
+LFS archives were hydrated and isolated Python 3.11.18 installed for bytecode tests;
+no dependency, archive or image changes. Details: reports/direct-google-validation.json.
+
+Remaining gate: the literal requested broad grep matches one pre-existing preserved
+Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
+Archive unchanged per provider scope; owner clarification requested before opening
+the PR. No real Google or iPhone validation, IPA publication, release, merge,
+infrastructure, secret or variable changes.

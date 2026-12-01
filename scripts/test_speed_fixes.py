@@ -48,7 +48,7 @@ class StartupImports(unittest.TestCase):
  def test_heavy_modules_are_not_imported_at_module_level(self):
   eager={a.name for n in self.tree().body if isinstance(n,ast.Import) for a in n.names}
   eager|={n.module for n in self.tree().body if isinstance(n,ast.ImportFrom)}
-  for name in ('portrait','driveupload','activity','signin_server','umbrella_ready','background','calibration'):self.assertNotIn(name,eager)
+  for name in ('portrait','driveupload','activity','umbrella_ready','background','calibration'):self.assertNotIn(name,eager)
  def test_late_module_imports_on_first_attribute_only(self):
   cls=[n for n in self.tree().body if isinstance(n,ast.ClassDef) and n.name=='_Late'][0]
   space={};exec(compile(ast.Module([cls],[]),'service.py','exec'),space)
@@ -56,7 +56,7 @@ class StartupImports(unittest.TestCase):
   self.assertEqual(late.dumps([1]),'[1]');self.assertIsNotNone(late._module)
  def test_service_names_still_bound(self):
   src=SERVICE_PY.read_text()
-  for name in ('signin_server','background','calibration','driveupload','portrait','umbrella_ready'):self.assertIn(name+'.',src)
+  for name in ('background','calibration','driveupload','portrait','umbrella_ready'):self.assertIn(name+'.',src)
   self.assertIn("[_Late(n) for n in",src)
 
 import threading,time,re

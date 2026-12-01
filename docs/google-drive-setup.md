@@ -29,7 +29,7 @@ This reads the source profile only to compare sensitive values; it writes no sou
 1. Validate/sign/install the trusted ARM64 foundation using the owner's sideloader. Launch a clean target once; discover its actual writable Kodi profile and save a private clean recovery copy. Never guess the iOS app-container path or overwrite the Steam Deck profile.
 2. Acquire and verify Kodi Python 3, dateutil and pyqrcode for the target. The candidate dependency plan is not a downloaded installation; confirm manifest versions and iOS behavior. Stop and record a blocker if dependencies are unavailable. Install common first, then Google Drive, verifying the above versions/hashes. If enabling ZIP installation is required, use it only for these reviewed packages and restore the previous setting afterward.
 3. Import the reviewed sanitized configuration using the separate profile-import procedure after skins/helpers are installed. The new home submenu entry opens `plugin://plugin.googledrive/` without account or folder identifiers. Preserve an Estuary/settings recovery route if Arctic Fuse controls fail.
-4. Confirm `sign-in-server=https://drive.signinserver.com`, subtitles and resume prompts enabled, directory listing disabled, and folder cleanup disabled. Do not copy legacy Heroku configuration. No automatic media export, deletion or Google login is configured.
+4. Confirm subtitles and resume prompts are enabled, directory listing disabled, and folder cleanup disabled. Authentication uses only the built-in Desktop Google client and direct PKCE flow; see [direct sign-in](DRIVE-WITHOUT-SERVER.md). No automatic media export, deletion or Google login is configured.
 5. Add the owner's account privately through the add-on's current pairing/Google consent flow. Keep Safari and Kodi on a consistent network/IP context. Verify the consent is **Drive read-only**, which grants account-wide reads/downloads; a media-folder UI filter does not narrow OAuth authority. Stop for unexpected permissions/endpoints. Never paste passwords, pickup codes, QR captures, account/folder IDs or tokens into GitHub.
 6. Browse existing personal videos without uploading media. For library widgets and durable library-indexed resume, investigate the add-on's optional **private** STRM/library export on the target. Review destinations before enabling it; keep cleanup disabled and all personal STRM paths outside the repository and IPA. Raw unindexed browsing resume across restarts is not verified. Do not represent a plain Drive shortcut as already populated Fuse library widgets.
 7. Execute the device matrix below and record actual build/device/results before claiming compatibility. Keep any raw account/media captures private; publish only reviewed/redacted evidence.
@@ -40,11 +40,11 @@ Accounts live in the add-on's private writable profile/account database. This is
 
 | Failure | Diagnosis and bounded recovery |
 | --- | --- |
-| Legacy sign-in URL | Confirm pinned versions and current HTTPS relay. Upstream announces retirement of the old Heroku endpoint on October 30, 2026. Do not send new grants there. |
-| Pairing timeout/403 | Confirm Safari/Kodi network/IP consistency, including VPN/privacy relay effects; generate a fresh short-lived pairing request. Upstream describes a three-minute transient pickup window; this is not an audit of deployed retention. Do not publish pairing details. |
-| Expired access token | Allow normal refresh through the approved relay. Host tests cover successful refresh and persistence; confirm actual target behavior privately. |
+| Sign-in configuration missing | Supply the Desktop Google client at build time; the app shows one configuration message and stops. |
+| Consent timeout | Confirm Safari can reach the one-time loopback page while Kodi stays awake; restart consent. Keep codes and tokens private. |
+| Expired access token | Refresh directly with Google for a locally owned grant; an unknown grant asks for sign-in again. |
 | `invalid_grant`, revoked token or repeated consent | Preserve a private recovery copy, diagnose provider/OAuth-project state, then request new consent if required. Testing-status OAuth apps may have short-lived refresh grants. Do not repeatedly erase account databases or revoke other devices. |
-| Offline/network/relay outage | Keep saved account state, restore connectivity and retry a bounded operation. Source mocks verify failed refresh does not destroy saved state. No guarantee of public relay uptime. |
+| Offline/network outage | Keep saved account state and retry a bounded operation when connectivity returns. |
 | HTTP 503 | The pinned OAuth wrapper retains its bounded request retry budget. Capture redacted failure if exhausted; do not add an endless loop. |
 | HTTP 429 or quota/download 403 | The current OAuth wrapper stops its call on 429; it does not universally schedule Retry-After. Wait/back off and inspect actual quota/download availability; do not assume 5 TB storage grants unlimited bandwidth, enable billing, or create public shares to bypass limits. |
 | Playback/subtitle/resume failure | Capture redacted Kodi/build/version and case details privately, compare a known supported test clip, and log the issue. Library-indexed resume and arbitrary browsed-video resume must be distinguished. Do not edit the original media to make tests pass. |
@@ -62,7 +62,7 @@ Use owner-approved existing clips or privately staged licensed/synthetic fixture
 | Range seeking and restart | Startup latency, forward/backward and near-end seeks, full/open-ended ranges where observable, interrupted connection recovery. Host tests do not establish device codec/network performance. |
 | Subtitles | Adjacent supported subtitle selection, sync and on/off behavior on actual playback. |
 | Resume | Indexed library prompt, beginning/cancel choices, app exit/restart persistence; separately test unindexed browsing and record unsupported behavior. |
-| Authentication recovery | Normal expiry/refresh, offline relay/network recovery and deliberate failed grant using safe fixtures. Any live grant revocation requires separate owner choice. |
+| Authentication recovery | Normal expiry/refresh, offline/network recovery and deliberate failed grant using safe fixtures. Any live grant revocation requires separate owner choice. |
 | iOS lifecycle | Background/foreground, screen lock, process eviction/relaunch, local-service availability and safe failure handling. |
 | Fuse presentation | Every affected menu/widget/settings/playback view and side-by-side source comparison under the Phase 4 visual plan; owner screenshot review before release. |
 

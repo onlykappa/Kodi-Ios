@@ -7554,3 +7554,23 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Fix (not built): the engine's ports move to 18220 and 18221 (Elementum's own `remote_port`/`local_port` settings): the build patches their defaults in `resources/settings.xml`, `bootstrap.elementum_ports` moves a phone that saved the old ones (a port the owner chose stays), and every app module reads `elementum_engine.PORT`. Tests: `test_elementum_engine` (ports below 49152, the move, and a scan that fails if any app module still names 65220), `test_customized_ipa` (six patched files).
 - Known gap: the native AirPlay converter skips its stalled-source check for URLs containing ":65220/" (kr_source.c); an Elementum stream cast directly now gets that check. Casting goes through Drive copies, so this is rare; it needs a framework rebuild to change.
 - Not verified on the phone. If the engine still cannot start after this, the 862 message tells the owner to close Kodi and reopen it, and the log's first lines of `elementum.log` show the new port in the panic.
+
+
+## ISSUE-568: Library refresh did not expose the account's sign-in-again state (2026-12-01)
+
+- Seen: while removing retired authentication, inspection found that service.refresh
+  marks KodiIOS.DriveSignedOut on refusal but drivelibrary.client's refresh raised a
+  typed failure without setting that Home property. The existing playback note could
+  therefore omit the actionable Google Drive sign-in-again explanation.
+- Cause: Library and background refresh duplicated authentication logic with different
+  refusal handling. Unknown old grants could also be sent through the retired route.
+- Fix: both callers reject an unowned refresh token before network access, set the
+  account-specific marker on 400/401, retain typed SignedOut/RefreshBusy failures and
+  clear the marker after success. Direct refresh itself also checks ownership so the
+  packaged add-on cannot submit unknown tokens. Preserve safe HTTPError imports from
+  ISSUE-562; no function-local dotted urllib import is introduced.
+- Test: test_drive_direct_only exercises both actual refresh functions, verifies no
+  network/Google call for an unknown grant, checks the existing drive_note wording,
+  success clearing and transient failure behavior. Pinned source replacements and
+  missing-client messaging are tested; full required workflow validation recorded
+  with the PR. No owner-phone verification.

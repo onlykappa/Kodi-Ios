@@ -197,7 +197,7 @@ KodiAirPlay r33 (source 53c7968, CI run 42410566627, published by airplay-ios ru
 
 ## Next build (193, source implementation complete; not built)
 (owner, build-192 log: "Google Drive upload paused · Drive sign-in refresh: HTTP 429")
-- The sign-in server's refresh answered 400 from Kodi's start (Google refused the saved sign-in: re-sign-in needed;
+- The saved Drive grant was refused with HTTP 400 from Kodi's start (Google refused the saved sign-in: re-sign-in needed;
   likely the OAuth app is in Testing, whose refresh tokens Google ends after 7 days). Two threads then asked again
   every 5-10 s until the server answered 429. Now: driveupload.SignedOut (400/401) is never retried with the same
   refresh token (signing in again saves a new one); RefreshBusy (429/5xx) holds every refresh 120 s; the message is

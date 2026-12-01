@@ -223,7 +223,7 @@ class DriveSignIn(unittest.TestCase):
                 self.seen.append(address.decode()); return 1
         lib = Lib(); native_open.use(lib)
         try:
-            self.assertTrue(native_open.open_url('https://kodi-signin.example.workers.dev/signin/12717F')); self.assertEqual(lib.seen, ['https://kodi-signin.example.workers.dev/signin/12717F'])
+            self.assertTrue(native_open.open_url('https://example.com/authorize')); self.assertEqual(lib.seen, ['https://example.com/authorize'])
             for bad in ('', 'javascript:alert(1)', 'file:///etc/passwd', 'https://a b', 'plugin://x'):
                 self.assertFalse(native_open.open_url(bad), bad)
         finally:
