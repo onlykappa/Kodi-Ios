@@ -33,6 +33,17 @@ class Rules(unittest.TestCase):
     def test_a_tv_that_waits_without_moving_is_started_again_once_the_stall_is_long_enough(self):
         self.assertEqual(self.run_for(r.STALL - 5, sample(1101.4)), [])
         self.assertEqual(self.run_for(10, sample(1101.4)), ['restart']); self.assertEqual(self.actions, [1101.4])   # from where the TV was
+    def test_a_cast_that_is_still_making_segments_is_given_longer_before_a_restart(self):
+        made = ['AirPlay: copy: video segment 3 in 8691 ms, source I/O 0 ms, result 0']
+        for _ in range(int((r.STALL + 20) / 5)):   # segments keep arriving every 5 s while the TV is still
+            self.guard.made(made); self.run_for(5, sample(8.3))
+        self.assertEqual(self.actions, [])
+        self.assertEqual(self.run_for(20, sample(8.3)), ['restart'])   # nothing made any more: restarted after all
+    def test_failed_or_other_lines_do_not_count_as_making_progress(self):
+        self.guard.made(['audio: copy segment=5 read_ms=25542 scan_ms=25542 packets=90 result=-5', 'copy: video segment 1 in 25445 ms, source I/O 12354 ms, result -5'])
+        self.assertFalse(self.guard.producing())
+        self.guard.made(['audio: copy segment=2 read_ms=10123 packets=581 result=0'])
+        self.assertTrue(self.guard.producing())
     def test_a_second_stall_after_the_restart_tells_the_person_once_and_never_loops(self):
         self.run_for(r.STALL + 5, sample(1101.4)); self.assertEqual(len(self.actions), 1)
         self.assertEqual(self.run_for(r.GRACE + 10, sample(1101.4, generation=2)), ['tell'])

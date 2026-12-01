@@ -91,6 +91,7 @@ def message_properties(items,filter_key,now=None,posters=None):
   props.update({'msg.%d.fix'%n:'Fix' if fixable else 'Review' if i and i.get('action')==IMPORT_REPORT and 'need a look' in str(i.get('text') or '') else ''})
   props.update({'msg.%d.title'%n:help_['title'] if i else '','msg.%d.text'%n:(help_['line'] or i.get('text','')) if i else '','msg.%d.ago'%n:notices.ago(i['time'],now) if i else '',
                 'msg.%d.icon'%n:glyph,'msg.%d.tint'%n:('2E'+tint[2:]) if tint else '','msg.%d.glyph'%n:('FF'+tint[2:]) if tint else '',
+                'msg.%d.tone'%n:{'0A84FF':'blue','30D158':'green','FF453A':'red','FF9F0A':'orange','8E8E93':'grey','FFD60A':'yellow','BF5AF2':'purple'}.get(tint[2:] if tint else '',''),
                 'msg.%d.pos'%n:pos,'msg.%d.unread'%n:'true' if i and not i.get('was_read') else '',
                 'msg.%d.poster'%n:(posters(notice_help.poster_name(i)) or '') if (i and posters and notice_help.poster_name(i)) else ''})
   # C1: the row's height parts (title lines, text lines), the folded-repeat chip and the Today / Earlier headings.
@@ -133,7 +134,7 @@ def short(text):
 def sheet_drop(props):
  """How far the sheet comes down so it is as tall as its parts (N2), in notice_page.DROP_STEP steps: the head (taller with a poster), the banner, what happened, the list,
  the timeline and the fixes with Technical details. A page longer than the sheet gets '0' and scrolls."""
- content=270+(notice_page.POSTER_EXTRA if props.get('poster') else 0)+(notice_page.BANNER_H if props.get('banner.title') else 0)+380
+ content=270+(notice_page.POSTER_EXTRA if props.get('poster') else 0)+(notice_page.BANNER_H if props.get('banner.title') else 0)+(380 if not props.get('compact') else 230)
  content+=(86+notice_page.LIST_H*sum(1 for n in range(4) if props.get('list.%d.title'%n))) if props.get('list.title') else 0
  content+=230 if props.get('tl.1.text') else 0
  rows=sum(1 for k in ('fix0','fix1','fix2') if props.get(k+'.label'))+(1 if props.get('tech.available') else 0)
@@ -159,8 +160,9 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
   step=help_['timeline'][n-1] if n<=len(help_['timeline']) else {}
   props.update({'tl.%d.time'%n:str(step.get('time') or ''),'tl.%d.text'%n:str(step.get('text') or ''),
                 'tl.%d.tint'%n:tone.get(step.get('colour_kind'),'FF8E8E93') if step else ''})
- props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] else '',
-              tint=('FF30D158' if help_['good'] else 'FFFF9F0A' if help_['warn'] else tint))
+ props.update(title=help_['title'],happened=help_['happened'],safe=help_['safe'],good='true' if help_['good'] and not help_.get('generic') else '',
+              tint=('FF30D158' if help_['good'] and not help_.get('generic') else 'FFFF9F0A' if help_['warn'] else tint),
+              compact='' if (help_['safe'] or len(str(help_['happened']))>110) else 'true')
  name=notice_help.poster_name(item)
  props['poster']=(posters(name) or '') if (posters and name) else ''
  # Mockups C to I: a banner for the state (waiting / needs you / done), and a short list (what is waiting, what is new, what to try).
@@ -180,15 +182,15 @@ def detail_properties(item,records,now=None,profile=None,posters=None,waiting=No
                 'list.%d.poster'%n:(posters(notice_help.poster_name({'kind':'problem','text':t+': '})) or '') if (t and posters and listing and listing[0].startswith('WAITING')) else ''})
  rows=[n for n in range(4) if props.get('list.%d.title'%n)]
  for n in range(4):props['list.%d.pos'%n]='' if n not in rows else 'only' if len(rows)==1 else 'first' if n==rows[0] else 'last' if n==rows[-1] else 'mid'
- if help_['good']:props['icon']='circle-check.png'
+ if help_['good'] and not help_.get('generic'):props['icon']='circle-check.png'
  for n in range(3):
   label,sub,action=help_['fixes'][n] if n<len(help_['fixes']) else ('','','')
   props.update({'fix%d.label'%n:label,'fix%d.action'%n:action})
   props['fix%d.sub'%n]=sub
- props['tech.available']='' if help_['good'] and not records else 'true'
+ props['tech.available']='' if help_['good'] and not help_.get('generic') and not records else 'true'
  # N2 board: the fixes and Technical details are one grouped list; each row's place gives its rounded ends.
  props.update({'tech.label':'Technical details' if props['tech.available'] else '',
-               'tech.sub':'What the app logged, Share Log' if props['tech.available'] else ''})
+               'tech.sub':'What the app logged \u00b7 Share log' if props['tech.available'] else ''})
  props['drop']=sheet_drop(props)
  shown=[k for k in ('fix0','fix1','fix2','tech') if props.get(k+'.label')]
  for k in ('fix0','fix1','fix2','tech'):

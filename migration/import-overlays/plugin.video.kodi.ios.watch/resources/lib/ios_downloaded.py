@@ -16,7 +16,13 @@ def has_title(name,title):
  name=re.sub(r'\[[^\]]*\]','',str(name))
  got=[w for w in words(os.path.splitext(name)[0] if name.lower().endswith(VIDEO) else name) if w not in ARTICLES]
  want=[w for w in words(title) if w not in ARTICLES]
- if not want or got[:len(want)]!=want:return False
+ if not want:return False
+ if got[:len(want)]!=want:
+  # Release names misspell titles ("Naruto Shippuuden" for TMDb's "Naruto Shippuden"): a long title still matches when it is the same word for word after repeated letters are
+  # collapsed (owner log e0dd119a: Continue Watching found no copy of Naruto Shippuden). Short titles stay exact, so "Fall" never matches "Fal".
+  if len(''.join(want))<8:return False
+  squash=lambda word:re.sub(r'(.)\1+',r'\1',word)
+  if [squash(w) for w in got[:len(want)]]!=[squash(w) for w in want]:return False
  if len(got)==len(want):return True
  return bool(re.fullmatch(r'(?:19\d{2}|20\d{2}|\d{3,4}p|[1248]k|s\d{1,2}(?:e\d{1,3})?|\d{1,2}x\d{1,3}|season|complete|bluray|blu|web|webrip|hdtv|dvd|dvdrip|remux|hevc|x26[45]|h26[45]|extended|unrated|remastered|proper|repack)',got[len(want)]))
 

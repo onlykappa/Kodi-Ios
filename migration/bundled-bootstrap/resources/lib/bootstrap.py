@@ -121,6 +121,15 @@ def elementum_defaults(downloads,get_setting,set_setting):
  if current and not current.endswith('/Documents/Elementum Downloads'):return None
  Path(downloads).mkdir(parents=True,exist_ok=True);set_setting('download_path',str(downloads).rstrip('/')+'/');return str(downloads)
 
+def elementum_ports(get_setting,set_setting):
+ """The engine's HTTP port 65220 and its JSON-RPC port 65221 lie in the range iOS gives to outgoing connections, and an outgoing socket held 65220 at three launches in a row
+ (ISSUE-567). A phone that saved Elementum's old defaults gets the new ones; a port the owner chose themselves stays. Returns the settings changed."""
+ import elementum_engine
+ changed=[]
+ for key,old,new in (('remote_port',str(elementum_engine.OLD_PORT),str(elementum_engine.PORT)),('local_port',str(elementum_engine.OLD_PORT+1),str(elementum_engine.PORT+1))):
+  if str(get_setting(key)).strip() in ('',old):set_setting(key,new);changed.append(key)
+ return changed
+
 DEAD_PROVIDERS=('use_1337x','use_bt4g')
 def burst_providers(marker,get_setting,set_setting):
  """Roadmap B.10: in all ten owner searches (logs to build 232) 1337x and BT4G returned 0 results (their sites block

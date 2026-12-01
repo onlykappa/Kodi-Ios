@@ -68,7 +68,9 @@ def properties(spec):
     props = {'art': spec.get('art') or '', 'badge': spec.get('badge') or '', 'art_title': spec.get('art_title') or '',
              'heading': spec.get('heading') or '', 'sub': spec.get('sub') or '', 'link': spec.get('link') or '',
              'foot': spec.get('foot') or '', 'rows': str(len(rows)), 'button': spec.get('button') or 'Cancel',
-             'switches': 'true' if any(r.get('switch') is not None for r in rows) else ''}
+             'switches': 'true' if any(r.get('switch') is not None for r in rows) else '',
+             # a plain choice list (settings pickers, owner 2026-11-29): a blue checkmark on the current row, no arrows, no Cancel (tap outside or Back closes it)
+             'checks': 'true' if spec.get('check') else ''}
     for n in range(1, MAX_ROWS + 1):
         row = rows[n - 1] if n <= len(rows) else {}
         cover = row.get('cover')
@@ -80,6 +82,7 @@ def properties(spec):
                       'row.%d.switch' % n: '' if row.get('switch') is None else ('on' if row.get('switch') else 'off'),
                       # a read-only row (the sign-in code): no chevron, and a tap does nothing
                       'row.%d.inert' % n: 'true' if row.get('inert') else '',
+                      'row.%d.check' % n: 'true' if row.get('current') else '',
                       # the coverage bar in tenths (0-10); '' hides it
                       'row.%d.cover' % n: '' if cover is None else str(max(0, min(10, int(round(float(cover) / 10.0)))))})
     return props
@@ -232,7 +235,8 @@ def window(p):
         on, off = is_(k + 'switch', 'on'), is_(k + 'switch', 'off')
         tw, th, kd = 112, 56, 46
         x, y = W - 48 - tw, (h - th) // 2
-        chevron = '<control type="group"><visible>!%s + !%s + String.IsEmpty(Window().Property(%sinert))</visible>%s</control>' % (on, off, k, p.icon(W - 72, (h - 34) // 2, 34, 'chevron-right.png', p.GREY))
+        chevron = ('<control type="group"><visible>!%s + !%s + String.IsEmpty(Window().Property(%sinert)) + String.IsEmpty(Window().Property(checks))</visible>%s</control>' % (on, off, k, p.icon(W - 72, (h - 34) // 2, 34, 'chevron-right.png', p.GREY)) +
+                   '<control type="group"><visible>!String.IsEmpty(Window().Property(%scheck))</visible>%s</control>' % (k, p.icon(W - 48 - 52, (h - 52) // 2, 52, 'check.png', p.ACCENT)))
         track = lambda cond, color: p.image(x, y, tw, th, p.MEDIA + 'pill_56.png', color, '<visible>%s</visible>' % cond, border=28)
         knob = lambda cond, kx: p.image(kx, y + (th - kd) // 2, kd, kd, p.MEDIA + 'avatar_s.png', p.WHITE, '<visible>%s</visible>' % cond)
         return chevron + track(on, p.GREEN) + track(off, 'FF39393D') + knob(on, x + tw - 5 - kd) + knob(off, x + 5)
@@ -250,11 +254,17 @@ def window(p):
 
         def text(x, visible, narrow=False):
             w = text_w - (x - 48) - (SWITCH_ROOM if narrow else 0)
-            title = ('<control type="grouplist"><left>%d</left><top>28</top><width>%d</width><height>64</height><orientation>horizontal</orientation>'
-                     '<itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>' % (x, w) +
-                     '<control type="label"><width max="%d">auto</width><height>64</height><font>p_h3</font><textcolor>%s</textcolor>'
-                     '<aligny>center</aligny><label>%s</label><scroll>false</scroll></control>' % (w - 140, p.WHITE, P(k + 'label')) +
-                     tag_button(n) + '</control>')
+
+            def title_at(top):
+                return ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>64</height><orientation>horizontal</orientation>'
+                        '<itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>' % (x, top, w) +
+                        '<control type="label"><width max="%d">auto</width><height>64</height><font>p_h3</font><textcolor>%s</textcolor>'
+                        '<aligny>center</aligny><label>%s</label><scroll>false</scroll></control>' % (w - 140, p.WHITE, P(k + 'label')) +
+                        tag_button(n) + '</control>')
+            # a row with no second line (a plain choice) has its title in the middle of the row, not at the top
+            title = ('<control type="group"><visible>%s</visible>%s</control><control type="group"><visible>!%s + !%s</visible>%s</control>'
+                     % (has(k + 'detail'), title_at(28), has(k + 'detail'), has(k + 'cover'), title_at((ROW_H - 64) // 2)) +
+                     '<control type="group"><visible>!%s + %s</visible>%s</control>' % (has(k + 'detail'), has(k + 'cover'), title_at(28)))
             detail = p.label(x, 96, w, 50, P(k + 'detail'), 'p_foot', p.GREY, 'left', '<scroll>false</scroll>')
             bar = ''
             bar_w = w - 20
@@ -321,14 +331,15 @@ def window(p):
     sheet_h = p.HEIGHT - bottom - cancel_h - 22
     stack = ('<control type="grouplist" id="9800"><left>%d</left><top>0</top><width>%d</width><height>%d</height>'
              '<orientation>vertical</orientation><align>right</align><itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>'
-             % (SIDE, W, sheet_h) +
+             '<animation effect="slide" start="0,0" end="0,%d" time="0" condition="!String.IsEmpty(Window().Property(checks))">Conditional</animation>'
+             % (SIDE, W, sheet_h, cancel_h + 22 - 20) +
              cap('cap_top.png') + top_pad + art + heading + sub + ''.join(row(n) for n in range(1, MAX_ROWS + 1)) +
              link + foot + cap('cap_bottom.png') + '</control>')
     cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
               '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor>'
               '<align>center</align><aligny>center</aligny>'
               '<texturefocus border="64" colordiffuse="%s">%spill_128.png</texturefocus>'
-              '<texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus><onup>%d</onup></control>'
+              '<texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus><onup>%d</onup><visible>String.IsEmpty(Window().Property(checks))</visible></control>'
               % (CANCEL, SIDE, p.HEIGHT - bottom - cancel_h, W, cancel_h, P('button'), p.WHITE, p.WHITE, card, p.MEDIA, card, p.MEDIA, ROW0))
     body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
             '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus>'

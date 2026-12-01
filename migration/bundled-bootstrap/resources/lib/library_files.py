@@ -215,7 +215,7 @@ def storage(show_rows_, movie_rows_, upscale_state=None, quota=None):
     movies = sum(r['size'] for r in movie_rows_)
     out = {'shows': shows, 'movies': movies, 'ai': ai, 'total': shows + movies + ai}
     if quota:
-        out.update(used=int(quota.get('usage') or 0), limit=int(quota.get('limit') or 0))
+        out.update(used=int(quota.get('usage') or 0), limit=int(quota.get('limit') or 0), name=str(quota.get('name') or ''))
     return out
 
 

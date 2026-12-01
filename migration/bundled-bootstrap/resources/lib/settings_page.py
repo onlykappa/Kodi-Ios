@@ -74,7 +74,7 @@ ROOT=[
   R(9117,'AI Upscale','RunScript(service.kodi.ios.bootstrap,upscale_settings)','wand-magic-sparkles.png',PURPLE,
     '$INFO[Window(Home).Property(KodiIOS.UpscaleSummary)]')],
  # What the profile button's More menu held (round 5: the gear in the header opens Settings instead).
- [R(9171,'Google Drive','ActivateWindow(Videos,plugin://plugin.googledrive/,return)','cloud.png',BLUE),
+ [R(9171,'Google Drive','RunScript(service.kodi.ios.bootstrap,drive_accounts_page)','cloud.png',BLUE),
   R(9172,'Favourites','RunScript(service.kodi.ios.bootstrap,favourites_manager)','star.png',ORANGE),
   # Settings > Notifications (owner, 2026-11-29: "I'm not seeing a notifications tab"): asks iOS for permission if needed and sends a test notification; the value is what iOS answered.
   R(9175,'Notifications','RunScript(service.kodi.ios.bootstrap,notify_test)','bell.png',RED,'$INFO[Window(Home).Property(KodiIOS.NotifyStatus)]'),
@@ -559,11 +559,12 @@ def accounts_page(p):
 
 # --- Section page: a section's categories as rows (owner-approved mockup docs/design/settings-pages-mockups.html, board 1) ---
 SECTION_ROWS=9
+SECTION_ROW=200
 def section_page(p):
  """portrait/IOSSection.xml for section_page.py: Interface, Player, Media, Services, System, PVR and Games open to their
  categories as rows (tile, name, what is set now) instead of Kodi's chip row. Properties title, subtitle, foot and
  for each row n: sec.n.name / .sub / .icon / .tint; button 9600+n opens category n (9001 closes)."""
- w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;h=ROW2;tile=100
+ w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;h=SECTION_ROW;tile=112   # bigger rows like iOS Settings (owner, 2026-11-30)
  order=[(9600+n,'') for n in range(1,SECTION_ROWS+1)]
  moves=nav(order)
  def row(n,y,first):
@@ -573,8 +574,8 @@ def section_page(p):
        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'
        %(9600+n,w,h,highlight(p,w,h),nav_xml(p,moves[9600+n])))
   if not first:xml+=p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP)
-  xml+=(p.surface(PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),28)+p.icon(PAD+15,(h-70)//2,70,icon_path(p,q('icon')),p.WHITE)+
-        p.label(x,22,w-x-90,64,q('name'),'p_body')+p.label(x,86,w-x-90,56,q('sub'),'p_foot',p.GREY)+
+  xml+=(p.surface(PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),30)+p.icon(PAD+19,(h-74)//2,74,icon_path(p,q('icon')),p.WHITE)+
+        p.label(x,28,w-x-90,70,q('name'),'p_row')+p.label(x,104,w-x-90,60,q('sub'),'p_row_sub',p.GREY)+
         p.icon(w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
   return xml
  body=''.join(row(n,0,n==1) for n in range(1,SECTION_ROWS+1))
@@ -603,21 +604,29 @@ def skin_list_page(p):
  L=lambda k:'$INFO[ListItem.Property(%s)]'%k
  kind=lambda k:'String.IsEqual(ListItem.Property(kind),%s)'%k
  def layout(focused):
-  bg=(p.image(0,0,w,ROW,M+'white.png','1AFFFFFF','<visible>%s</visible>'%'!%s'%kind('title')) if focused else '')
-  return (p.image(0,0,w,ROW,M+'white.png',p.SURFACE,'<visible>!%s</visible>'%kind('title'))+bg+
-          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s</visible>'%kind('title'))+
+  pos=lambda k:'String.IsEqual(ListItem.Property(pos),%s)'%k
+  def shapes(color):
+   # a row of a rounded group (the pos property: only | first | mid | last, as on the Settings category pages); a page that sets no pos keeps the flat slab
+   row='!%s'%kind('title')
+   out=p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + String.IsEmpty(ListItem.Property(pos))</visible>'%row)
+   for name,texture in (('only','row_only.png'),('first','row_first.png'),('last','row_last.png')):
+    out+=p.image(0,0,w,ROW,M+texture,color,'<visible>%s + %s</visible>'%(row,pos(name)),border=43)
+   return out+p.image(0,0,w,ROW,M+'white.png',color,'<visible>%s + %s</visible>'%(row,pos('mid')))
+  bg=shapes('1AFFFFFF') if focused else ''
+  return (shapes(p.SURFACE)+bg+
+          p.image(PAD,ROW-2,w-PAD,2,M+'white.png',p.SEP,'<visible>!%s + !%s + !%s</visible>'%(kind('title'),pos('last'),pos('only')))+
           # group title: small grey words sitting on the page, as the Settings pages have
           p.label(PAD,0,w-2*PAD,ROW,L('label'),'p_h3',p.GREY,'left','<aligny>bottom</aligny><scroll>false</scroll><visible>%s + String.IsEmpty(ListItem.Property(note))</visible>'%kind('title'))+
           # Settings › AI Upscale: a grey note under a group (wrapped), and a grey second line under a row; a row with no
           # value on the right gets the width a value would take (rig: "Upscale new downl..." was cut).
           p.textbox(PAD,14,w-2*PAD,ROW-14,L('label'),'p_cap',p.GREY).replace('<control type="textbox">','<control type="textbox"><visible>!String.IsEmpty(ListItem.Property(note))</visible>',1)+
-          p.label(PAD,0,w-2*PAD-420,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-420,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2+4,w-2*PAD-420,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_body',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-400,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-400,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2+4,w-2*PAD-400,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + !String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,0,w-2*PAD-200,ROW,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
+          p.label(PAD,ROW//2-54,w-2*PAD-200,56,L('label'),'p_foot',p.WHITE,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
           p.label(PAD,ROW//2+4,w-2*PAD-200,48,L('sub'),'p_cap',p.GREY,'left','<scroll>false</scroll><visible>!%s + !String.IsEmpty(ListItem.Property(sub)) + String.IsEmpty(ListItem.Property(value))</visible>'%kind('title'))+
-          p.label(w-PAD-400,0,330,ROW,L('value'),'p_body',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
+          p.label(w-PAD-400,0,360,ROW,L('value'),'p_foot',p.GREY,'right','<scroll>false</scroll><visible>%s</visible>'%kind('button'))+
           p.icon(w-PAD-34,(ROW-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%kind('button'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_on.png',p.WHITE,'<visible>%s + !String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch'))+
           p.image(w-PAD-130,(ROW-58)//2,130,58,M+'toggle_off.png',p.WHITE,'<visible>%s + String.IsEmpty(ListItem.Property(on))</visible>'%kind('switch')))
@@ -927,6 +936,84 @@ def favourites_page(p):
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9001</defaultcontrol>'
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
 
+# --- Google Drive accounts (owner-approved docs/design/drive-accounts-mockups.html, 2026-11-30) ---------------------------------------------
+DRIVE_SLOTS=6      # accounts shown on the list (the Drive add-on keeps a handful)
+DRIVE_ROW=170
+def drive_accounts_page(p):
+ """portrait/IOSDriveAccounts.xml for drive_accounts_page.py: the signed-in Google accounts (an initial, the name, a line under it), Add an account, and
+ under them, with two or more accounts, Save downloads to. Properties: acct.N.name / .sub / .initial / .tint (N 1-6), rows (accounts + 1), multi,
+ dl.value. Buttons: 9611-9616 an account, 9620 Add an account, 9630 Save downloads to, 9001 back. Each row draws its own piece of the rounded group
+ (first / middle / last / only), so the card is exactly as tall as the rows shown."""
+ w=p.WIDTH-2*p.SIDE;h=DRIVE_ROW;P=lambda k:'$INFO[Window().Property(%s)]'%k;M=p.MEDIA
+ multi='!String.IsEmpty(Window().Property(multi))'
+ av=130;x=p.SIDE+PAD+av+38
+ def shape(kind,cond):
+  tex={'first':'row_first.png','last':'row_last.png','only':'row_only.png'}.get(kind)
+  if tex:return p.image(p.SIDE,0,w,h,M+tex,p.SURFACE,'<visible>%s</visible>'%cond if cond else '',border=43)
+  return p.image(p.SIDE,0,w,h,M+'white.png',p.SURFACE,'<visible>%s</visible>'%cond if cond else '')
+ def button(rid):
+  return ('<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>'
+          %(rid,p.SIDE,w,h,highlight(p,w,h)))
+ def account(n):
+  q=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
+  xml=('<control type="group"><visible>!String.IsEmpty(Window().Property(acct.%d.name))</visible><width>%d</width><height>%d</height>'%(n,p.WIDTH,h)+
+       shape('first' if n==1 else 'mid',''))
+  if n>1:xml+=p.image(x,0,p.SIDE+w-x,2,M+'white.png',p.SEP)
+  return (xml+button(9610+n)+p.surface(p.SIDE+PAD,(h-av)//2,av,av,'avatar_s.png',q('tint'))+p.label(p.SIDE+PAD,(h-av)//2,av,av,q('initial'),'p_h3',p.WHITE,'center')+
+          p.label(x,22,p.SIDE+w-x-110,64,q('name'),'p_body')+p.label(x,92,p.SIDE+w-x-110,56,q('sub'),'p_foot',p.GREY,'left')+
+          p.icon(p.SIDE+w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+ only='String.IsEqual(Window().Property(rows),1)'
+ add=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+shape('only',only)+shape('last','!%s'%only)+
+      p.image(x,0,p.SIDE+w-x,2,M+'white.png',p.SEP,'<visible>!%s</visible>'%only)+button(9620)+
+      p.surface(p.SIDE+PAD,(h-av)//2,av,av,'avatar_s.png','FF3A3A3C')+p.icon(p.SIDE+PAD+(av-56)//2,(h-56)//2,56,'plus.png',p.ACCENT)+
+      p.label(x,0,p.SIDE+w-x-60,h,'Add an account','p_body',p.ACCENT)+'</control>')
+ dl=('<control type="group"><visible>%s</visible><width>%d</width><height>%d</height>'%(multi,p.WIDTH,h)+shape('only','')+button(9630)+
+     p.label(p.SIDE+PAD,22,w-2*PAD-80,64,'Save downloads to','p_body')+p.label(p.SIDE+PAD,92,w-2*PAD-80,56,P('dl.value'),'p_foot',p.GREY,'left')+
+     p.icon(p.SIDE+w-PAD-34,(h-34)//2,34,'chevron-right.png',p.GREY)+'</control>')
+ gated=lambda inner,height:'<control type="group"><visible>%s</visible><width>%d</width><height>%d</height>%s</control>'%(multi,p.WIDTH,height,inner)
+ body=(section(p,'Accounts')+''.join(account(n) for n in range(1,DRIVE_SLOTS+1))+add+spacer(GAP-30)+
+       gated(section(p,'Downloads'),80)+dl+
+       gated(footer(p,"New downloads upload to this account's Drive, and the Library shows its files.",130),130)+spacer(160))
+ lst=('<control type="grouplist" id="9300"><left>0</left><top>200</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+      '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>')%(p.WIDTH,body)
+ page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[('Google Drive','')])+'</controls>'
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9611</defaultcontrol>'
+         '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
+
+def drive_account_page(p):
+ """portrait/IOSDriveAccount.xml: one account. Properties: name, initial, tint, multi (two or more accounts), here (this is the downloads account), other (who
+ gets the downloads otherwise). Buttons: 9611 Use for new downloads, 9612 My Drive, 9613 Search, 9002 the ... button, 9001 back."""
+ w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;a=220;ax=(p.WIDTH-a)//2;ay=40
+ multi='!String.IsEmpty(Window().Property(multi))';here='!String.IsEmpty(Window().Property(here))'
+ head=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,ay+a+250)+
+       p.surface(ax,ay,a,a,'avatar.png',P('tint'))+p.label(ax,ay,a,a,P('initial'),'p_large',p.WHITE,'center')+
+       p.label(p.SIDE,ay+a+30,w,100,P('name'),'p_title',p.WHITE,'center')+p.label(p.SIDE,ay+a+130,w,60,'Google Drive','p_sub',p.GREY,'center')+'</control>')
+ def row(rid,y,first,body,extra=''):
+  return ('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(rid,y,w,ROW2,highlight(p,w,ROW2),extra)+
+          ('' if first else p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP))+body)
+ tile=100
+ def nav_row(rid,y,first,glyph,tint,text):
+  return row(rid,y,first,p.surface(PAD,y+(ROW2-tile)//2,tile,tile,'tile100.png',tint,28)+p.icon(PAD+15,y+(ROW2-70)//2,70,p.ICONS+glyph,p.WHITE)+
+             p.label(PAD+tile+38,y,w-PAD-tile-38-100,ROW2,text,'p_body')+p.icon(w-PAD-34,y+(ROW2-34)//2,34,'chevron-right.png',p.DIM))
+ use=(row(9611,0,True,
+          '<control type="group"><visible>![%s]</visible>'%here+p.label(PAD,26,w-2*PAD-60,64,'Use for new downloads','p_body',p.ACCENT)+
+          p.label(PAD,92,w-2*PAD-60,56,'Downloads now go to $INFO[Window().Property(other)]','p_foot',p.GREY,'left')+'</control>'+
+          '<control type="group"><visible>%s</visible>'%here+p.label(PAD,26,w-2*PAD-160,64,'Downloads go here','p_body')+
+          p.label(PAD,92,w-2*PAD-160,56,'New downloads upload to this account','p_foot',p.GREY,'left')+p.icon(w-PAD-50,(ROW2-50)//2,50,'check.png',GREEN)+'</control>'))
+ browse=nav_row(9612,0,True,'folder.png',BLUE,'My Drive')+nav_row(9613,ROW2,False,'magnifying-glass.png','FF636366','Search')
+ def card_of(inner,h):
+  return ('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)+
+          '<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,inner))
+ body=(head+'<control type="group"><visible>%s</visible><width>%d</width><height>80</height>%s</control>'%(multi,p.WIDTH,section(p,'Downloads'))+
+       '<control type="group"><visible>%s</visible><width>%d</width><height>%d</height>%s</control>'%(multi,p.WIDTH,ROW2,card_of(use,ROW2))+
+       spacer(GAP-30,multi)+section(p,'Browse')+card_of(browse,2*ROW2)+footer(p,'Exports and Remove account are under the ··· button.',110)+spacer(160))
+ lst=('<control type="grouplist" id="9300"><left>0</left><top>170</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+      '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>')%(p.WIDTH,body)
+ more=p.circle_button(9002,p.WIDTH-p.SIDE-108,36,108,'ellipsis.png','SetFocus(9002)')
+ page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[])+more+'</controls>'
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9612</defaultcontrol>'
+         '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
+
 def how_steps_page(p):
  """portrait/IOSHowSteps.xml for how_it_works_page.py (Settings > How it works, boards K2-K4, DEC-071): a large title, a lead line,
  optionally the With Umbrella / Without switch (buttons 9020, 9021), then up to five numbered steps in one card. Window
@@ -935,10 +1022,11 @@ def how_steps_page(p):
  _sp=_u.spec_from_file_location('notifications_skin',_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'notifications_skin.py'))
  ns=_u.module_from_spec(_sp);_sp.loader.exec_module(ns)
  w=p.WIDTH-2*p.SIDE;STEP=250;P=lambda k:'$INFO[Window().Property(%s)]'%k;x=PAD+100
+ # The step number is wrapped in [B]: a label of only a digit is read by Kodi as a string id (rig: 1 showed "P...").
  def step(n):
   return ('<control type="group"><visible>!String.IsEmpty(Window().Property(step.%d.title))</visible><width>%d</width><height>%d</height>'%(n,w,STEP)+
    (p.image(x,0,w-x,2,p.MEDIA+'white.png',p.SEP) if n>1 else '')+
-   p.image(PAD,32,64,64,p.MEDIA+'avatar_s.png','FF0A84FF')+p.label(PAD,32,64,64,str(n),'p_foot_b',p.WHITE,'center')+
+   p.image(PAD,32,64,64,p.MEDIA+'avatar_s.png','FF0A84FF')+p.label(PAD,32,64,64,'[B]%d[/B]'%n,'p_foot_b',p.WHITE,'center')+
    p.label(x,24,w-x-PAD,64,P('step.%d.title'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
    p.label(x,88,w-x-PAD,150,P('step.%d.text'%n),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
  n_max=how_rows.MAX_STEPS
@@ -963,6 +1051,8 @@ def files(p,read):
  """{relative path: bytes} for the portrait folder and its textures."""
  out={p.FOLDER+'/Settings.xml':settings_window(p,read('Settings.xml')).encode(),
       p.FOLDER+'/IOSAccounts.xml':accounts_page(p).encode(),
+      p.FOLDER+'/IOSDriveAccounts.xml':drive_accounts_page(p).encode(),
+      p.FOLDER+'/IOSDriveAccount.xml':drive_account_page(p).encode(),
       p.FOLDER+'/IOSSection.xml':section_page(p).encode(),
       p.FOLDER+'/IOSSkinList.xml':skin_list_page(p).encode(),
       p.FOLDER+'/IOSProfiles.xml':profiles_page(p).encode(),

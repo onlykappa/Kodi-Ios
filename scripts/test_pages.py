@@ -322,4 +322,14 @@ class OpeningStages(unittest.TestCase):
   service=(BOOT/'service.py').read_text()
   self.assertIn("'linked':lambda:window.getProperty('KodiIOS.UmbrellaRenewal')",service)
 
+
+class JetBoxes(unittest.TestCase):
+    def test_the_progress_box_of_the_loops_jetextractors_is_never_drawn(self):
+        import portrait
+        xml = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()
+        self.assertIn("!String.StartsWith(Control.GetLabel(1),JetExtractor)", xml)
+        self.assertEqual(xml.count("quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)'"), 1)
+        self.assertIn("'<visible>%s</visible>'%quiet", xml)   # the dim behind the box and the card both carry it
+
+
 if __name__=='__main__':unittest.main()

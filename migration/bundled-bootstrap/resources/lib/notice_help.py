@@ -248,7 +248,7 @@ def explain(item):
         problem = item.get('kind') == 'problem'
         out = {'title': _tidy_title(item.get('title')), 'line': _plain(item.get('text')) if item.get('text') else '',
                'happened': _plain(item.get('text')) if problem else str(item.get('text') or ''),
-               'good': not problem, 'fixes': [('Share the log', 'Send it to whoever helps you with the app', 'share_log')] if problem else []}
+               'good': not problem, 'generic': True, 'fixes': [('Share the log', 'Send it to whoever helps you with the app', 'share_log')] if problem else []}
     out.setdefault('safe', '')
     out.setdefault('good', False)
     out.setdefault('warn', False)
@@ -316,5 +316,5 @@ def detail_model(item, records=(), profile=None):
     if profile is not None and not item.get('timeline'):
         item['timeline'] = notice_models.steps_for(profile, item)
     out = explain(item)
-    out['timeline'] = notice_models.timeline(item, records)
+    out['timeline'] = notice_models.timeline(item)   # only real events; raw log lines stay in Technical details (owner, 2026-11-29: cut off and unrelated)
     return out

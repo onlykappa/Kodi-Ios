@@ -252,6 +252,11 @@ static void test_file(const char *url, const fixture *fx, const char *work) {
     const char *pl = master.body ? master.body : "";
     CHECK(!strncmp(pl, "#EXTM3U\n#EXT-X-VERSION:7\n", 25), "%s master header", fx->file);
     CHECK(strstr(pl, fx->video) != NULL, "%s: video codec %s in\n%s", fx->file, fx->video, pl);
+    {   /* r77: the declared peak is at least four times the average (or the 8 Mbps floor), and the average is declared too */
+        const char *pb = strstr(pl, "#EXT-X-STREAM-INF:BANDWIDTH="), *pa = strstr(pl, "AVERAGE-BANDWIDTH=");
+        long bwv = pb ? atol(pb + 28) : 0, avgv = pa ? atol(pa + 18) : 0;
+        CHECK(bwv >= 8000000 && avgv > 0 && bwv >= (long)(avgv * KR_PEAK_FACTOR) - 1, "%s: BANDWIDTH %ld is >= %.1f x AVERAGE-BANDWIDTH %ld in\n%s", fx->file, bwv, KR_PEAK_FACTOR, avgv, pl);
+    }
     CHECK(strstr(pl, fx->audio_tokens) != NULL, "%s: audio tokens %s in\n%s", fx->file, fx->audio_tokens, pl);
     CHECK(count(pl, "TYPE=AUDIO") == fx->audio_tracks, "%s: %d audio renditions", fx->file, fx->audio_tracks);
     CHECK(count(pl, "DEFAULT=YES") == (fx->audio_tracks ? 1 : 0), "%s: one default audio", fx->file);

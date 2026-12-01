@@ -499,6 +499,23 @@ when Drive returns an ETag. A completed-but-unacknowledged upload is recovered b
    offset=next_offset;stream.seek(offset);progress(offset,size)
  raise RuntimeError('Drive did not confirm the prepared upload')
 
+def current_owner():
+ try:
+  import drive_target
+  return drive_target.saved()
+ except Exception:return ''
+
+def mine(job):
+ """A record of the downloads account now chosen. Another account's records are left as they are (owner, 2026-11-30: switching accounts and back made all 120 videos "working": the other account's scan had dropped them).
+ A record carries the account whose scan listed it; an untagged (older) one belongs to the account that held the downloads before the choice first moved (drive_target.legacy), and to everyone while that is not known."""
+ try:
+  import drive_target
+  tag=str(job.get('who') or '');now=current_owner()
+  if tag:return tag==now
+  old=drive_target.legacy()
+  return not old or old==now
+ except Exception:return True
+
 REQUESTS='preparation-requests.json'
 MOVES=('up','down')
 def request(profile,action,item_id):
@@ -550,6 +567,10 @@ def apply_to(state,requests,now):
  jobs={job['source']['id']:job for job in (state.get('jobs') or {}).values()}
  for request in requests:
   job=jobs.get(str(request.get('id')));action=request.get('action')
+  if action=='account_changed':
+   # Another Google account now holds the downloads (drive_target.switch): the videos listed so far belong to the old one. The list is emptied here and the next scan lists the new account.
+   state['library']=dict(items=[],checked=0);state['last_scan']=0
+   continue
   if not job:continue
   if action=='next':job['priority']=now
   # Owner (build 178): "start conversion now ... will override any current conversions": first in line, and
@@ -599,6 +620,10 @@ WATCH_NEXT=[lambda name:False]   # set by the service (watch_next.cached)
 def watch_next(job):
  try:return bool(WATCH_NEXT[0]((job.get('source') or {}).get('name','')))
  except Exception:return False
+HEAVY=6*1024**3   # a file this big (a 4K film) is made after the others, so the ready count moves (owner, 2026-11-30)
+def heavy(job):
+ try:return int((job.get('source') or {}).get('size') or 0)>=HEAVY
+ except (TypeError,ValueError):return False
 def order_key(slot,job):
  """The order videos are prepared in: the owner's choices first (Start now, Prepare next, ▲ ▼), then videos that
  only need repacking before ones that need re-encoding (owner, build 181: "quick movies first", so one AV1 film
@@ -608,7 +633,7 @@ def order_key(slot,job):
  checked_only=bool((job.get('cloud_output') or {}).get('0'))
  # F4 (PR #24): after the owner's own choices, what they will watch next (the started episode and the next ones in
  # Continue Watching, watch_next.py) goes before everything else.
- return (-job.get('priority',0),0 if watch_next(job) else 1,1 if job.get('repack') else 0,0 if checked_only else 1,1 if slow(job) else 0,
+ return (-job.get('priority',0),0 if watch_next(job) else 1,1 if heavy(job) else 0,1 if job.get('repack') else 0,0 if checked_only else 1,1 if slow(job) else 0,
          line_key((job.get('source') or {}).get('name','')),slot)
 
 def queue_order(state,now=None):
@@ -947,6 +972,12 @@ class Queue:
    # inspection waits for them (ISSUE-230) and nothing at all was listed, so the page sat on "Checking…". The Drive listing
    # (new, removed and changed videos) runs at once; the inspection keeps its request and runs when the queue is idle.
    inspection=False;self.inspection_pending=True
+  try:
+   import caption_repair
+   with self.lock:
+    freed=caption_repair.release(self.state)
+   if freed:self.log('preparation: %d videos no longer wait to be made again for their subtitle cues (a subtitle is downloaded when one starts)'%freed);self.commit()
+  except Exception:pass
   status={'title':'Movies and shows','stage':'Checking downloaded videos','progress':0,'queued':0,'running':True,'updated':self.clock()}
   converting=running_id(self.state) if beside else ''
   with self.lock:self.state['checking' if beside else 'current']=status
@@ -970,7 +1001,7 @@ class Queue:
     continue
    if self.runtime and not beside:self.runtime.phase('Checking video %d of %d'%(number+1,len(found)),True)
    status.update(stage='Checking video %d of %d'%(number+1,len(found)),progress=100*(number+1)/max(1,len(found)),updated=self.clock())
-   if number%10==9 or number+1==len(found):self.commit()   # ISSUE-208: the state file every ten videos, not every one
+   if number%3==2 or number+1==len(found):self.commit()   # ISSUE-208: not every video; ISSUE-561: every third, so Library status counts up smoothly instead of in tens
    slot=key(item);seen.add(slot)
    recovering=[old for old,job in self.state['jobs'].items() if job['source']['id']==item['id'] and job.get('status')=='committing']
    if recovering:
@@ -1043,8 +1074,13 @@ class Queue:
      self.state['jobs'][slot]={'source':item,'status':'waiting','attempts':0,'retry_after':0}
   # A source modified/replaced by another client no longer owns its old work/session.
   with self.lock:
+   who=current_owner()
+   if who:
+    for slot in seen:   # records are tagged with the account whose scan listed them
+     job=self.state['jobs'].get(slot)
+     if job is not None and not job.get('who'):job['who']=who
    for slot,job in list(self.state['jobs'].items()):
-    if slot not in seen and job.get('status')!='committing' and job['source'].get('id')!=converting:
+    if slot not in seen and mine(job) and job.get('status')!='committing' and job['source'].get('id')!=converting:
      self.stage_cleanup(job);self.state['jobs'].pop(slot,None);self.state['sessions'].pop(slot,None)
      shutil.rmtree(self.work/slot,ignore_errors=True)
    self.state['library']=dict(counts,checked=self.clock(),items=entries)

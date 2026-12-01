@@ -14,16 +14,30 @@ import drivelibrary
 from pathlib import Path
 
 MAX=50
-ENGINE='http://127.0.0.1:65220'
+import elementum_engine
+ENGINE='http://127.0.0.1:%d'%elementum_engine.PORT
 KINDS=('download','drive','problem','update','info','general')
 FILTERS={'all':KINDS,'general':('general','info','update'),'downloads':('download','drive'),'problems':('problem',)}
 
 def store(profile):return Path(profile)/'addon_data/service.kodi.ios.bootstrap/notices.json'
 
+def installed_build():
+ """This IPA's build number (build.json next to the add-on), 0 when it has none (a desktop rig, a test)."""
+ try:return int(json.loads((Path(__file__).resolve().parents[2]/'build.json').read_text(encoding='utf-8')).get('build') or 0)
+ except (OSError,ValueError,TypeError,IndexError):return 0
+
+def stale_update(item,installed=None):
+ """An "Update available: build N" notice for a build that is installed already (owner, 2026-11-29: it stayed after installing 840)."""
+ if item.get('kind')!='update':return False
+ import re
+ m=re.search(r'(?i)build\s*(\d+)',str(item.get('title') or ''))
+ have=installed_build() if installed is None else installed
+ return bool(m and have and int(m.group(1))<=have)
+
 def load(profile):
  try:items=json.loads(store(profile).read_text(encoding='utf-8'))
  except (OSError,ValueError):return []
- return [i for i in items if isinstance(i,dict) and i.get('title') and not routine(i)] if isinstance(items,list) else []
+ return [i for i in items if isinstance(i,dict) and i.get('title') and not routine(i) and not stale_update(i)] if isinstance(items,list) else []
 
 # ISSUE-289 (owner, build 442: "hide these notifications permanently; the only time it should appear is if it doesn't
 # start or there is an error with Trakt/Elementum, because it's a given they start every time"): the start-up successes

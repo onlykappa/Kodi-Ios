@@ -6,7 +6,7 @@ Google Drive keeps its sign-ins in its own account store (clouddrive.common), so
 Sign-ins never leave the phone: this only reads whether they exist.
 """
 
-DRIVE='ActivateWindow(Videos,plugin://plugin.googledrive/,return)'
+DRIVE='RunScript(service.kodi.ios.bootstrap,drive_accounts_page)'   # the app's own account list (docs/design/drive-accounts-mockups.html)
 SECTIONS=('Streaming & Sources','Cloud & Tracking')
 
 # logins: (label, user-name setting, token setting); either may be '' when the add-on has no such setting.
@@ -14,23 +14,23 @@ SERVICES=[
  {'key':'elementum','name':'Elementum','addon':'plugin.video.elementum','section':0,'icon':'magnet.png','tint':'FF1F6FEB',
   'logins':[('Trakt','trakt_username','trakt_token')],'none':'Trakt not linked',
   'sign_in':'RunPlugin(plugin://plugin.video.elementum/tracker/authorize?tracker=trakt)',
-  'manage':'Addon.OpenSettings(plugin.video.elementum)'},
+  'manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.elementum)'},
  {'key':'umbrella','name':'Umbrella','addon':'plugin.video.umbrella','section':0,'icon':'umbrella.png','tint':'FF7D3CFF',
   'logins':[('Trakt','trakt.user.name','trakt.user.token'),('AllDebrid','alldebridusername','alldebridtoken'),
             ('Real-Debrid','realdebridusername','realdebridtoken'),('Premiumize','premiumizeusername','premiumizetoken'),
             ('TorBox','','torboxtoken')],
-  'sign_in':'Addon.OpenSettings(plugin.video.umbrella)','manage':'Addon.OpenSettings(plugin.video.umbrella)'},
+  'sign_in':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)'},
  {'key':'alldebrid','name':'AllDebrid','addon':'service.kodi.ios.bootstrap','section':0,'icon':'cloud-arrow-down.png','tint':'FFE8A317',
   'own':'alldebrid','sign_in':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)','manage':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,manage)'},
  {'key':'drive','name':'Google Drive','addon':'plugin.googledrive','section':1,'icon':'cloud.png','tint':'FF1A9E5C',
   'drive':True,'sign_in':DRIVE,'manage':DRIVE},
  {'key':'trakt','name':'Trakt','addon':'script.trakt','section':1,'icon':'circle-check.png','tint':'FFED1C24',
   'logins':[('Trakt','user','authorization')],
-  'sign_in':'RunScript(script.trakt,action=auth_info)','manage':'Addon.OpenSettings(script.trakt)'},
+  'sign_in':'RunScript(script.trakt,action=auth_info)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,script.trakt)'},
  {'key':'tmdb','name':'TMDb Helper','addon':'plugin.video.themoviedb.helper','section':1,'icon':'film.png','tint':'FF01B4E4',
   'logins':[('Trakt','','trakt_token')],'prefix':'Home rows · ',
   'sign_in':'RunScript(plugin.video.themoviedb.helper,authenticate_trakt)',
-  'manage':'Addon.OpenSettings(plugin.video.themoviedb.helper)'},
+  'manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.themoviedb.helper)'},
 ]
 # Extra rows under the services (ids 9611...).
 LINKS=[('Profiles & Login Screen','user.png','FF0A84FF','RunScript(service.kodi.ios.bootstrap,profiles_page)')]
@@ -48,7 +48,7 @@ def refused(mark,drive_accounts):
  if mark=='1':return bool(drive_accounts)
  return any(token_mark(((a.get('access_tokens') or {}).get('refresh_token'))) == mark for a in drive_accounts)
 
-def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed_out=False):
+def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed_out=False,own_refused=False):
  """{'signed','text','button','action'} for one service. get_setting(id) reads the add-on's setting ('' if unset);
  drive_accounts: Google Drive's saved accounts (dicts with a 'name')."""
  prefix=service.get('prefix','')
@@ -56,6 +56,8 @@ def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed
   return {'signed':False,'text':'Not installed','button':'Install','action':'InstallAddon(%s)'%service['addon']}
  if service.get('own'):   # the app's own sign-in (debrid_token): not an add-on setting
   signed=bool(own and own(service['own']))
+  if signed and own_refused:   # AllDebrid refused the saved key (blocked network, bad key): signed in on paper only, like Drive when Google refuses (ISSUE-531)
+   return {'signed':False,'attention':True,'text':'Sign in required','button':'','action':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
   if signed:return {'signed':True,'text':'Signed in','button':'','action':service['manage']}
   return {'signed':False,'text':'Not signed in','button':'Sign In','action':service['sign_in']}
  if service.get('drive'):

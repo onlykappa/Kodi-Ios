@@ -1,4 +1,4 @@
-"""Settings > How it works (DEC-071, boards K1-K4): the words fit, the pages are routable and the clicks do what the mockups say."""
+"""Settings > How it works (DEC-076, boards K1-K4): the words fit, the pages are routable and the clicks do what the mockups say."""
 import importlib.util
 import sys
 import types

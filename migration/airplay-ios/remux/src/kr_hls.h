@@ -18,6 +18,9 @@ const char *kr_language(const char *iso639);
 // video_codec is the variant's video CODECS value (kr_hls_video_codec).
 // compat (r7): the video variant is the converted picture (kr_video): CODECS avc1.640028 (High 4.0; 64002A above
 // 30 fps), RESOLUTION capped at 1920x1080, VIDEO-RANGE=SDR, BANDWIDTH from the encoder's bit rate.
+// r77: the declared BANDWIDTH is this many times the file's average rate (segments of a VBR movie peak at 3-4x).
+#define KR_PEAK_FACTOR 4.0
+
 char *kr_hls_master(gm_stream *s, const char *base, int compat);
 // r8: the same with the video variant's media playlist at base/<video_dir>/index.m3u8 ("video", or "cvideo" for the
 // converted picture served to one receiver while the others get the copy).

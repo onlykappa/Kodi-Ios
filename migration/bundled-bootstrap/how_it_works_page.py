@@ -1,4 +1,4 @@
-"""Settings > How it works (DEC-071, boards K1-K4): a page of rows (portrait/IOSSection.xml, the Settings category page), and for
+"""Settings > How it works (DEC-076, boards K1-K4): a page of rows (portrait/IOSSection.xml, the Settings category page), and for
 each row a page of numbered steps (portrait/IOSHowSteps.xml). Watching has a With Umbrella / Without switch.
 RunScript(service.kodi.ios.bootstrap,how_it_works_page[,<page key>]). The words are in resources/lib/how_it_works_rows.py."""
 import os

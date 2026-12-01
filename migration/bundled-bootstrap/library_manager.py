@@ -7,6 +7,7 @@ fill() is pure so host tests can check every property the page reads.
 import json
 import os
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,9 +80,75 @@ def model(profile):
         movie_rows = library_index.movie_rows(index, watched)
         for row in movie_rows:
             row['art'] = poster('movie', {'title': row['title'], 'year': row.get('year')})
-    return {'shows': show_rows, 'movies': movie_rows, 'storage': lf.storage(show_rows, movie_rows, ups), 'index': index,
+    return {'shows': show_rows, 'movies': movie_rows, 'storage': lf.storage(show_rows, movie_rows, ups, _room(state_dir)), 'index': index,
             'episodes': episodes, 'prep': prep, 'debrid': debrid, 'upscale': ups, 'fanart': fanart, 'watched': watched,
-            'driveid': tv_drive or movie_drive, 'tmdb': tmdb}
+            'driveid': tv_drive or movie_drive, 'tmdb': tmdb, 'syncing': syncing(state_dir, (index or {}).get('checked'))}
+
+
+def _room(state_dir):
+    """The saved storage figures of the downloads account (drive_storage.py), or None."""
+    try:
+        import drive_storage
+        held = drive_storage.held(state_dir)
+        return held or None
+    except Exception:
+        return None
+
+
+def _size(n):
+    """lf.size_text, dropping a needless ".0" and counting in TB from 1024 GB (a 5 TB account read "5120 GB")."""
+    if int(n or 0) >= 1024 ** 4:
+        return ('%.1f' % (n / 1024 ** 4)).rstrip('0').rstrip('.') + ' TB'
+    return (lf.size_text(n) or '').replace('.0 ', ' ')
+
+
+SYNC_MARK = 'drive-syncing.json'
+SYNC_MAX = 120
+
+
+def mark_syncing(state_dir, now=None):
+    """drive_target.rescan: the account just changed; the pages wait (a loader) until the new account's scan has finished."""
+    try:
+        with open(os.path.join(state_dir, SYNC_MARK), 'w', encoding='utf-8') as handle:
+            json.dump({'time': time.time() if now is None else now}, handle)
+    except OSError:
+        pass
+
+
+def syncing(state_dir, checked, now=None):
+    """True while the account was changed less than SYNC_MAX seconds ago and the scan has not finished since (checked: when the last scan ended)."""
+    now = time.time() if now is None else now
+    try:
+        with open(os.path.join(state_dir, SYNC_MARK), encoding='utf-8') as handle:
+            began = float((json.load(handle) or {}).get('time') or 0)
+    except (OSError, ValueError, TypeError):
+        return False
+    if now - began > SYNC_MAX or float(checked or 0) >= began:
+        try:
+            os.remove(os.path.join(state_dir, SYNC_MARK))
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def room_props(store):
+    """The storage card's properties when Google gave the account's storage: title, legend, free line, the two bars. Without it only the keys below are blanked."""
+    import drive_storage
+    out = {'store.quota': '', 'store.low': '', 'store.free': 'Space left is not available right now.', 'store.pct2': 0}
+    limit, used = int(store.get('limit') or 0), int(store.get('used') or 0)
+    if limit <= 0:
+        return out
+    ours = int(store['total'])
+    other = max(0, used - ours)
+    free = max(0, limit - used)
+    name = str(store.get('name') or '')
+    out.update({'store.quota': '1', 'store.low': '1' if free < drive_storage.LOW else '',
+                'store.line': '%s of %s' % (_size(ours) or '0 MB', _size(limit)),
+                'store.legend': 'Kodi %s · Other files %s' % (_size(ours) or '0 MB', _size(other) or '0 MB'),
+                'store.free': '%s free%s' % (_size(free) or '0 MB', ' · ' + name if name and not free < drive_storage.LOW else ' · switch account in Settings' if free < drive_storage.LOW else ''),
+                'store.pct': max(1, int(100 * ours / limit)) if ours else 0, 'store.pct2': min(100, max(int(100 * used / limit), 1 if ours else 0))})
+    return out
 
 
 def fill(data, tab='tv', sort='recent', search='', slots=30, view='list'):
@@ -89,12 +156,17 @@ def fill(data, tab='tv', sort='recent', search='', slots=30, view='list'):
     props = {'tab': tab, 'title': 'TV Shows' if tab == 'tv' else 'Movies', 'search': search, 'view': view,
              'sort.label': dict(SORTS)[sort]}
     store = data['storage']
-    props['store.line'] = '%s on Google Drive' % (lf.size_text(store['total']) or '0 MB')
-    legend = ['Shows %s' % (lf.size_text(store['shows']) or '0 MB'), 'Movies %s' % (lf.size_text(store['movies']) or '0 MB')]
-    if store['ai']:
-        legend.append('AI copies %s' % lf.size_text(store['ai']))
-    props['store.legend'] = ' · '.join(legend)
-    props['store.pct'] = int(100 * store['shows'] / store['total']) if store['total'] else 0
+    ours = store['total']
+    props.update(room_props(store))
+    if 'limit' in store and store['limit'] > 0:   # "185 MB of 15 GB" (docs/design/drive-storage-mockups.html, approved)
+        pass
+    else:
+        props['store.line'] = '%s on Google Drive' % (lf.size_text(ours) or '0 MB')
+        legend = ['Shows %s' % (lf.size_text(store['shows']) or '0 MB'), 'Movies %s' % (lf.size_text(store['movies']) or '0 MB')]
+        if store['ai']:
+            legend.append('AI copies %s' % lf.size_text(store['ai']))
+        props['store.legend'] = ' · '.join(legend)
+        props['store.pct'] = int(100 * store['shows'] / store['total']) if store['total'] else 0
     if tab == 'tv':
         rows = lf.sort_shows(lf.search(data['shows'], search), sort)
     else:
@@ -373,6 +445,27 @@ def run():
                 xbmc.log('Kodi iOS library files: could not read saved state (%s)' % type(error).__name__, xbmc.LOGWARNING)
                 self.data = {'shows': [], 'movies': [], 'storage': lf.storage([], [])}
             self.draw()
+            if self.data.get('syncing'):   # the account just changed: the white loader stays until the new account's list is in (not "0 episodes" for a minute)
+                xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+                threading.Thread(target=self.wait_for_sync, daemon=True).start()
+
+        def wait_for_sync(self):
+            end = time.time() + SYNC_MAX
+            try:
+                while time.time() < end and not xbmc.Monitor().abortRequested():
+                    xbmc.sleep(1500)
+                    try:
+                        self.data = model(profile)
+                    except Exception:
+                        break
+                    if not self.data.get('syncing'):
+                        break
+            finally:
+                xbmc.executebuiltin('Dialog.Close(busydialognocancel)')
+                try:
+                    self.draw()
+                except Exception:
+                    pass
 
         def draw(self):
             props, self.rows = fill(self.data, self.tab, self.sort, self.search, page.SLOTS, self.view)
@@ -380,6 +473,8 @@ def run():
                 self.setProperty(key, str(value))
             try:
                 self.getControl(page.STORE_BAR).setPercent(float(props['store.pct']))
+                self.getControl(page.STORE_OURS).setPercent(float(props['store.pct']))
+                self.getControl(page.STORE_USED).setPercent(float(props['store.pct2']))
             except Exception:
                 pass
 
@@ -507,7 +602,8 @@ def run():
             import library_index
             n = library_index.remove(profile, [r['key'] for r in rows])
         except Exception as error:
-            xbmc.log('Kodi iOS remove: %s: %s' % (type(error).__name__, str(error)[:160]), xbmc.LOGWARNING)
+            import diagnostics
+            xbmc.log('Kodi iOS remove: %s: %s' % (type(error).__name__, diagnostics.error_text(error)[:160]), xbmc.LOGWARNING)
             n = 0
         xbmcgui.Dialog().notification('Remove from Library', 'Removed' if n else 'Already gone', xbmcgui.NOTIFICATION_INFO, 2500)
         return n

@@ -18,6 +18,7 @@ POOLS = (('down', 9310, 6, 231), ('next', 9400, 40, 126), ('kept', 9450, 15, 126
 SEGMENTS = 9811        # summary bar: ready, working, up next, kept (widths set by the script)
 DOWN_BARS = 9330       # the AllDebrid copy bars, one per 'down' row
 WORK_BAR = 9350        # the 'Working on now' bar (running card, then the still card), DEC-036
+CHECK_BAR = 9380   # the live check card's bar
 LANE, LANE_BARS, LANES = 9360, 9370, 2   # DEC-044 board D: one row per extra preparation lane (F2), under the card
 BAR_X, BAR_W, BAR_Y, BAR_H, BAR_GAP = 38, 896, 118, 21, 8     # inside the summary card (units)
 LIST_TOP = 362
@@ -94,6 +95,18 @@ def _needs(p, u):
     b += u.paragraph(p, S + 167, 99, w - 205, 164, P('need.text'))
     b += p.pill_button(NEED, S + 38, 296, w - 76, 124, P('need.button'), [('', 'noop')], 'primary', extra=u.NOS)
     return u.group(p, 451 + u.GAP, b, u.has('need.title'))
+
+
+def _check(p, u):
+    """The live check card (approved mockup docs/design/library-status-live-mockups.html): 'Checking your library', n of N, a bar, the video being read and the time left;
+    or, while it waits for Wi-Fi, one orange line. Hidden when no check runs."""
+    S, w, P = p.SIDE, p.WIDTH - 2 * p.SIDE, u.P
+    b = u.card(p, S, 0, w, 178) + u.text(p, S + 38, 24, w - 400, 54, P('check.title'), 'p_h3') + u.text(p, S + w - 338, 27, 300, 51, P('check.count'), 'p_sub', p.GREY, 'right')
+    b += u.id_bar(p, CHECK_BAR, S + 38, 98, w - 76, 12, u.BLUE, texture='pill16.png', border=6)
+    b += '<control type="group"><visible>%s</visible>%s</control>' % (u.neg(u.has('check.wait')), u.text(p, S + 38, 122, w - 76 - 270, 43, P('check.line'), 'p_foot', p.GREY))
+    b += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('check.wait'), u.text(p, S + 38, 122, w - 76 - 270, 43, P('check.wait'), 'p_foot', 'FFFF9F0A'))
+    b += u.text(p, S + w - 308, 122, 270, 43, P('check.left'), 'p_foot', p.GREY, 'right')
+    return u.group(p, 178 + u.GAP, b, u.has('check.title'))
 
 
 def _summary(p, u):
@@ -191,11 +204,12 @@ def _pool(p, u, key, base, slots, h):
         b = u.row_back(p, k, w, h) + u.tap(p, base + n, S, 0, w, h)
         fade = '<animation effect="fade" start="100" end="45" time="0" condition="%s">Conditional</animation>' % u.has(k + 'off')
         if key == 'next':
-            # DEC-051: a slim row like WORKING NOW's (numbered circle, title, one line).
-            b += p.image(S + 32, 22, 81, 81, M + 'avatar_s.png', '2E0A84FF')
-            b += u.text(p, S + 32, 22, 81, 81, P(k + 'number'), 'p_foot_b', p.ACCENT, 'center')
-            b += u.text(p, S + 150, 18, w - 182, 46, P(k + 'title'), 'p_foot_b')
-            b += u.text(p, S + 150, 64, w - 182, 40, P(k + 'sub'), 'p_cap', p.GREY)
+            # The approved mockup (docs/design/library-status-upnext-mockups.html): the show's or film's own poster, its title and one line, "Next" or its place at the right.
+            b += p.image(S + 32, 21, 56, 84, M + 'white.png', u.SURF2, diffuse=M + 'poster21.png')
+            b += p.image(S + 32, 21, 56, 84, P(k + 'poster'), p.WHITE, '', '>scale', M + 'poster21.png', background=True)
+            b += u.text(p, S + 114, 18, w - 114 - 170, 46, P(k + 'title'), 'p_foot_b')
+            b += u.text(p, S + 114, 64, w - 114 - 170, 40, P(k + 'sub'), 'p_cap', p.GREY)
+            b += u.text(p, S + w - 170, 0, 132, h, P(k + 'number'), 'p_cap', p.GREY, 'right')
         elif key == 'kept':
             b += u.text(p, S + 38, 18, w - 76, 46, P(k + 'title'), 'p_foot_b')
             b += u.text(p, S + 38, 64, w - 76, 40, P(k + 'sub'), 'p_cap', p.GREY)
@@ -226,7 +240,7 @@ def page(p):
                       u.group(p, u.GAP, '', u.has('%s.0.title' % key)))
     listing = ('<control type="grouplist" id="9300"><top>%d</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
                '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>' % (LIST_TOP, W) +
-               _needs(p, u) + _summary(p, u) + _running(p, u) + pools['next'] + pools['kept'] +
+               _needs(p, u) + _check(p, u) + _summary(p, u) + _running(p, u) + pools['next'] + pools['kept'] +
                u.group(p, 150, u.text(p, S, 30, w, 60, P('empty'), 'p_foot', p.GREY), u.has('empty')) +
                u.group(p, 200, '') + '</control>')
     body = p.backdrop() + p.nav_button(BACK, S, 36, 'chevron-left.png', [('String.IsEqual(Window().Property(filter),all)', 'Close')])

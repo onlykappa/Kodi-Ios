@@ -1,25 +1,19 @@
 # How Kodi iOS works
 
-A plain-language tour of what the app does and where each piece goes. The diagrams below draw themselves on GitHub; the same
-pictures are in [docs/images](images/) for places that do not draw them. Everything here comes from the project's own docs and
+A plain-language tour of what the app does and where each piece goes. The diagrams below draw themselves on GitHub. Everything here comes from the project's own docs and
 code (links at the end of each section). Where something is not confirmed on the owner's phone, it says so.
 
-> **In the app:** Settings, How it works shows the same steps in words (DEC-071; host-tested only, not yet seen on the phone).
+> **In the app:** Settings, How it works shows the same steps in words (DEC-076; host-tested only, not yet seen on the phone).
 >
 > **Evidence:** diagrams are drawn from the documentation and source. They are not recordings of the app. Phone results need
 > the owner's iPhone; see each section's note.
 
 ## The screens
 
-Approved mockups (evidence class: mockup, rendered from `docs/design/`, not recordings of the app): how to watch, picking a quality,
-the download queue, the activity sheet, Library status, a movie being prepared, the finished movie with Play on TV, the bell, and
-the Favourites import. All are in [docs/images](images/) as `mock-*.png`.
-
-| | | | |
-|---|---|---|---|
-| ![](images/mock-how-to-watch.png) | ![](images/mock-pick-quality.png) | ![](images/mock-season-qualities.png) | ![](images/mock-queue.png) |
-| ![](images/mock-activity-sheet.png) | ![](images/mock-library-status.png) | ![](images/mock-movie-detail.png) | ![](images/mock-ready-play-on-tv.png) |
-| ![](images/mock-bell-off.png) | ![](images/mock-bell-sheet.png) | ![](images/mock-import-report.png) | ![](images/mock-favourites-grid.png) |
+The approved mockups for each part (evidence class: mockup, not recordings of the app) are in
+[docs/design/how-it-works-mockups.html](design/how-it-works-mockups.html) and the other pages in [docs/design](design/): how to
+watch, picking a quality, the download queue, Library status, a movie being prepared, the bell and the Favourites import. Open the
+HTML files in a browser to see them. (Rendered pictures of them are not in the repository yet.)
 
 ## 1. Watching something
 

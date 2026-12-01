@@ -78,7 +78,7 @@ def sheet(p):
                 '<control type="group"><visible>%s</visible>%s%s</control>' % (u.neg(has(k + 'poster')),
                     p.textbox(S + 30, 16, w - 60, 54, P(k + 'title'), 'p_body', p.WHITE), p.label(S + 30, 76, w - 60, 40, P(k + 'sub'), 'p_foot', p.GREY, 'left', '<scroll>false</scroll>')) +
                 '</control>')
-    card = ('<control type="group"><height>380</height><visible>%s</visible>' % plain +
+    card = ('<control type="group"><height>380</height><visible>%s + %s</visible>' % (plain, u.neg(has('compact'))) +
             p.image(S, 0, w, 360, M + 'round.png', p.SURFACE2, border=32) +
             '<control type="group"><left>%d</left>' % S +
             '<control type="group"><visible>%s</visible>%s</control>' % (u.neg(has('good')), p.label(30, 22, w - 60, 46, 'WHAT HAPPENED', 'p_foot_b', p.GREY)) +
@@ -86,6 +86,10 @@ def sheet(p):
             '<control type="group"><visible>%s</visible>%s%s</control>' % (
                 has('safe'), u.glyph(p, 30, 284, 40, 'circle-check.png', p.GREEN), p.label(84, 270, w - 114, 80, P('safe'), 'p_foot', p.WHITE, 'left', wrap)) +
             '</control></control>')
+    small = ('<control type="group"><height>230</height><visible>%s + %s</visible>' % (plain, has('compact')) +
+            p.image(S, 0, w, 210, M + 'round.png', p.SURFACE2, border=32) +
+            '<control type="group"><left>%d</left>' % S + p.label(30, 22, w - 60, 46, 'WHAT HAPPENED', 'p_foot_b', p.GREY) +
+            p.label(30, 74, w - 60, 120, P('happened'), 'p_pill_s', p.WHITE, 'left', wrap + '<aligny>top</aligny>') + '</control></control>')
     steps = ''
     for n in range(1, 4):
         k = 'tl.%d.' % n
@@ -110,7 +114,7 @@ def sheet(p):
                     p.icon(S + w - 70, 55, 40, 'chevron-right.png', p.GREY) + '</control>')
     spacer = '<control type="group"><height>%d</height><visible>%s</visible></control>' % (POSTER_EXTRA, poster)   # a poster is taller than the tile
     stack = ('<control type="grouplist"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-             '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>') % (top + 270, W, height - 270, spacer + banner + card + lst + timeline + actions)
+             '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>') % (top + 270, W, height - 270, spacer + banner + card + small + lst + timeline + actions)
     # Technical details: the facts as a table, the kodi.log lines, Share Log.
     facts = '<control type="group"><top>%d</top><visible>%s</visible>' % (top + 270, tech)
     facts += u.link(p, TECH + 100, S - 10, -10, 420, 118, '‹ What happened', align='left')

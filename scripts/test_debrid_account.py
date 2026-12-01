@@ -30,6 +30,12 @@ class Codes(unittest.TestCase):
         'MAGNET_INVALID_ID':c.EXPIRED,'MAGNET_INVALID_URI':c.UNSUPPORTED,'MAGNET_CANT_BOOTSTRAP':c.EMPTY}
   for code,o in want.items():self.assertEqual(da.outcome_for(ad.Problem('m',code)),o,code)
   self.assertEqual(da.outcome_for(ad.Problem('m','NEW_UNKNOWN_CODE')),c.UNSUPPORTED);self.assertEqual(da.outcome_for(ad.Problem('m')),c.UNSUPPORTED)
+ def test_the_key_check_asks_the_versioned_user_call(self):
+  seen=[]
+  def req(method,url,data,headers):
+   seen.append(url);return json.dumps({'status':'success','data':{'user':{}}}).encode()
+  self.assertTrue(da.verify('KEY',sh.Health('',lambda:1000.0),request=req))
+  self.assertIn('/v4/user?',seen[0])
  def test_busy_kinds_and_other_errors(self):
   b=ad.Busy('x');self.assertEqual(da.outcome_for(b),c.OFFLINE);b.kind='timeout';self.assertEqual(da.outcome_for(b),c.TIMEOUT);b.kind='refused';self.assertEqual(da.outcome_for(b),c.REFUSED)
   self.assertEqual(da.outcome_for(TimeoutError()),c.TIMEOUT);self.assertEqual(da.outcome_for(f:=KeyError('x')),c.UNSUPPORTED)

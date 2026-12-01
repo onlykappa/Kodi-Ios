@@ -679,7 +679,7 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
         int reader_reused=S.agm!=NULL;
         gm_stream *g = audio_demuxer();
         log_line("audio: copy stream=%d segment=%d reader_open_ms=%.0f independent=%d",idx,seg,now_ms()-began,g!=NULL);
-        kr_source *source=g?S.asrc:S.src;double io=kr_source_io_ms(source),read=now_ms();
+        kr_source *source=g?S.asrc:S.src;double io=kr_source_io_ms(source),wait=kr_source_wait_ms(source),read=now_ms();
         if (g) {
             gm_stream_adopt_plan(g,rend_plan(rend));
 #ifdef KR_REMUX_TEST
@@ -687,8 +687,8 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
 #endif
             r=gm_stream_track_unit(g,idx,seg,out,&split,err,errlen);
             double seek_ms=0,scan_ms=0;long packets=0;gm_stream_last_timings(g,&seek_ms,&scan_ms,&packets);
-            log_line("audio: copy segment=%d read_ms=%.0f seek_ms=%.0f scan_ms=%.0f source_io_ms=%.0f packets=%ld result=%d",seg,
-                     now_ms()-read,seek_ms,scan_ms,kr_source_io_ms(source)-io,packets,r);
+            log_line("audio: copy segment=%d read_ms=%.0f seek_ms=%.0f scan_ms=%.0f source_io_ms=%.0f shared_wait_ms=%.0f packets=%ld result=%d",seg,
+                     now_ms()-read,seek_ms,scan_ms,kr_source_io_ms(source)-io,kr_source_wait_ms(source)-wait,packets,r);
             if(r<0 || now_ms()-read>1000)log_line("audio: window segment=%d request=%u generation=%u reader_reused=%d %s",seg,diagnostic_request,atomic_load(&S.ticket),reader_reused,gm_stream_last_window(g));
 #ifdef KR_REMUX_TEST
             if(atomic_exchange(&test_empty_audio,0) && reader_reused && r==0) {   // fault injection: the empty answer the phone log showed

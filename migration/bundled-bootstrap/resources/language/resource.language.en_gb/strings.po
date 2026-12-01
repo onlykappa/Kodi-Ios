@@ -95,3 +95,7 @@ msgstr ""
 msgctxt "#32033"
 msgid "Send a test notification"
 msgstr ""
+
+msgctxt "#32034"
+msgid "Check game sources in the background"
+msgstr ""

@@ -84,15 +84,19 @@ class Alongside(unittest.TestCase):
         self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1', 'c2', 'l1'])   # Crew's first, then The Loop's, no duplicate
         self.assertFalse(h.game_search_failed(token))
 
-    def test_the_search_ends_only_when_both_have_answered(self):
+    def test_the_search_ends_with_crews_and_the_loops_sources_join_later(self):
         gate = []
         def slow(g):
             time.sleep(0.4); gate.append(1); return [{'id': 'l1'}]
         h = self.hybrid(lambda g, fresh=False: [{'id': 'c1'}], slow)
         token = h.request_game(GAME['id'])
         time.sleep(0.15)
-        self.assertTrue(h.searching_game(GAME['id'], token)); self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1'])   # Crew's are already there
-        self.wait(h, token); self.assertEqual(gate, [1])
+        self.assertFalse(h.searching_game(GAME['id'], token)); self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1'])   # not held for the Loop's slow providers (owner, build 846: "stuck on Checking")
+        deadline = time.time() + 3
+        while gate != [1] and time.time() < deadline:
+            time.sleep(0.02)
+        time.sleep(0.1)
+        self.assertEqual(sorted(x['id'] for x in h.found[GAME['id']]), ['c1', 'l1'])
 
     def test_a_failing_loop_never_hides_crew_and_a_failing_crew_never_hides_the_loop(self):
         def boom(*a, **k):
@@ -119,7 +123,7 @@ class Alongside(unittest.TestCase):
 
     def test_the_real_provider_passes_the_loop_unless_switched_off(self):
         text = (ROOT / 'migration/bundled-bootstrap/resources/lib/sports_provider.py').read_text()
-        self.assertIn("HybridProvider(espn, crew_sources, extra_sources=more)", text); self.assertIn("KODI_IOS_SPORTS_LOOP", text)
+        self.assertIn("hybrid.extra_sources = lambda game: loop_sources(game", text); self.assertIn("KODI_IOS_SPORTS_LOOP", text)
 
     def test_without_the_loop_installed_nothing_is_asked(self):
         import sports_jet

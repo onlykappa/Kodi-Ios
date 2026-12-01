@@ -32,11 +32,12 @@ def kodi_entries(xml_text,localize):
   if not window:continue
   for category in section.findall('category'):
    where=settings_find.crumb(text(section),text(category))
-   action='ActivateWindow(%s,%s)'%(window,category.get('id'))
-   out.append((text(category),text(section),action))
+   # Our own page for the category (settings_category.py), never Kodi's own window with its pills (owner, 2026-11-30); a setting's result opens the page on that row.
+   action=lambda setting='',section_id=section.get('id'),category_id=category.get('id'):'RunScript(service.kodi.ios.bootstrap,settings_category,%s,%s%s)'%(section_id,category_id,','+setting if setting else '')
+   out.append((text(category),text(section),action()))
    for setting in category.iter('setting'):
     level=setting.findtext('level')
     if level and level.strip().isdigit() and int(level)>=HIDDEN_LEVEL:continue
     label=text(setting)
-    if label:out.append((label,where,action))
+    if label:out.append((label,where,action(setting.get('id') or '')))
  return out

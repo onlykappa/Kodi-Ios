@@ -187,7 +187,9 @@ def choose_player(player):
   xbmc.log('Kodi iOS watch: next episode with %s%s'%(saved.get('player') or 'a choice',' at '+version['quality'] if saved and version.get('quality') else ''),xbmc.LOGINFO)
  selected=next((n for n,(_,action,item) in enumerate(rows) if action=='play' and saved.get('player')==kind_of(item)),None)
  if resume and selected is None and saved.get('player'):
-  xbmcgui.Dialog().ok('Continue Watching','The previous player or completed copy is unavailable. Use Choose source to change it. No new download was started.')
+  season,episode=getattr(player,'season','') or '',getattr(player,'episode','') or ''
+  what='S%s E%s'%(season,episode) if season and episode else 'This video'
+  xbmcgui.Dialog().ok('Continue Watching','%s is not downloaded, and the player you used before is not available. Choose source lets you pick a version. Nothing was downloaded.'%what)
   return None
  if selected is None:
   items=[]

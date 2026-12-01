@@ -51,6 +51,8 @@ class HybridProvider:
         self.found = {}      # game id -> sources Crew gave for it
         self.searches = {}   # token -> {'game', 'state': 'searching' | 'done' | 'error'}
         self.asked_extra = set()   # game ids The Loop was already asked for (once per game until Kodi restarts)
+        self.extra_progress = {}   # game id -> (providers done, providers asked) of The Loop's search
+        self.crew_done = set()     # game ids whose Crew search has finished
 
     # -- games and leagues: ESPN only
     def refresh(self, block=False):
@@ -121,6 +123,23 @@ class HybridProvider:
             self._adopt()
             return [dict(g, sources=list(self.found.get(g['id'], []))) for g in games if g]
 
+    def report(self, game_id, done, total):
+        """The Loop's search says how many of its providers it has finished (sports_provider.loop_sources)."""
+        with self.lock:
+            self.extra_progress[game_id] = (done, total)
+
+    def search_progress(self, game_id):
+        """(done, total) of the search for one game's sources: Crew counts as one, each Loop provider as one. None when there is nothing to say."""
+        with self.lock:
+            done_extra, total_extra = self.extra_progress.get(game_id, (0, 0))
+            crew = 1 if game_id in self.crew_done else 0
+            asked = game_id in self.asked_extra and bool(self.extra_sources)
+        total = 1 + (total_extra if asked else 0)
+        done = crew + (done_extra if asked else 0)
+        if total <= 1 and crew:
+            return None
+        return (min(done, total), total)
+
     # -- sources: Crew, asked for one game at a time
     def request_game(self, game_id, fresh=False):
         game = self.espn.game(game_id)
@@ -130,6 +149,8 @@ class HybridProvider:
         with self.lock:
             self._adopt()
             known = bool(self.found.get(game_id))
+            if known:
+                self.crew_done.add(game_id)
             self.searches[token] = {'game': game_id, 'state': 'done' if known else 'searching'}   # sources already found for it: nothing to look for
         if known:   # Crew's sources are already there (the service's prefetch found them): The Loop's still join them, once per game
             if self.extra_sources:
@@ -155,7 +176,7 @@ class HybridProvider:
         with self.lock:
             self.asked_extra.add(game_id)
 
-        outcome = {'left': 1 + (1 if self.extra_sources else 0), 'ok': False}
+        outcome = {'left': 1, 'ok': False}   # the search is over when Crew's is; The Loop's slower providers add their sources later (owner, build 846: "stuck on Checking")
 
         parts = {'crew': [], 'extra': []}
 
@@ -188,7 +209,10 @@ class HybridProvider:
                 ok = True
             except Exception as error:   # Crew not open, a scan that never answered: the page says so (only when nothing else found any)
                 log('sources for %s (%s): %s' % (game_id, label, type(error).__name__))
-            finish(ok)
+            if label == 'crew':
+                with self.lock:
+                    self.crew_done.add(game_id)
+                finish(ok)
 
         def crew():
             return self.crew_sources(game, fresh=True) if fresh else self.crew_sources(game)

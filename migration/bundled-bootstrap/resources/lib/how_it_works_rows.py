@@ -1,4 +1,4 @@
-"""Settings > How it works (DEC-071, mockup boards K1-K4 in docs/design/how-it-works-mockups.html).
+"""Settings > How it works (DEC-076, mockup boards K1-K4 in docs/design/how-it-works-mockups.html).
 
 Plain words for what each part of the app does. Pure data and window properties; how_it_works_page.py shows them. The wording
 follows docs/HOW-IT-WORKS.md and must stay true to the code: when behaviour changes, change the words here in the same commit.

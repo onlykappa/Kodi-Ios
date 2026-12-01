@@ -12,6 +12,10 @@ import re
 
 FIXED_FROM = 72
 REASON = 'caption_lengths'
+# Owner, 2026-11-30: "we literally download subtitles anyway, and if it's offline it should be downloaded and saved": a copy whose embedded cues have no length is no longer
+# made again (hours of reading and uploading whole 4K files, each old copy waiting 30 days in Drive's bin); auto_subtitles.py downloads a subtitle when such a video starts.
+# Set True to bring the re-make back.
+REMAKE = False
 
 
 def revision(build_json=None):
@@ -29,6 +33,8 @@ def revision(build_json=None):
 def due(url, key, tried, installed=None, probe=None):
     """True when the prepared copy at `url` has zero-length subtitle cues, the converter can fix that, and this copy has not been tried at this revision.
     `tried` is the library's {key: revision} record (changed here when a repack is asked for)."""
+    if not REMAKE:
+        return False
     installed = revision() if installed is None else installed
     if installed < FIXED_FROM or int(tried.get(key) or 0) >= installed:
         return False
@@ -49,6 +55,24 @@ def carry(prior, probe):
     """ISSUE-486 (owner log 0d8c75c0: Iron Man showed "preparing", 18 s later was "kept unchanged", no notice, never made again):
     due() answers True once per copy (it records the try), so the second look, when the video is opened to be made, found
     nothing to do and dropped the repack the first look had asked for. A repack the caption check asked for stays asked."""
-    if (prior or {}).get('layout_reason') == REASON and prior.get('fast_open') is False and probe.get('fast_open') is not False:
+    if REMAKE and (prior or {}).get('layout_reason') == REASON and prior.get('fast_open') is False and probe.get('fast_open') is not False:
         probe.update(fast_open=False, layout_reason=REASON)
     return probe
+
+
+def release(state):
+    """Videos already asked to be made again only for their caption cues (an earlier build's check) go back to done. Only waiting, paused or failed ones that are not being made
+    or kept are touched. Returns how many were released."""
+    if REMAKE:
+        return 0
+    n = 0
+    for job in ((state or {}).get('jobs') or {}).values():
+        probe = job.get('probe') or {}
+        if probe.get('layout_reason') != REASON or job.get('status') in ('done', 'superseded', 'committing') or job.get('promoted') or job.get('kept'):
+            continue
+        probe.update(fast_open=True, layout_reason='')
+        job.update(status='done', attempts=0, retry_after=0)
+        for name in ('repack', 'stream_only', 'error', 'blocked'):
+            job.pop(name, None)
+        n += 1
+    return n

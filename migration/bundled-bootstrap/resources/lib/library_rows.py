@@ -149,7 +149,7 @@ def pools(items):
     for key, rows in out.items():
         for n, item in enumerate(rows):
             item['props']['pos'] = 'only' if len(rows) == 1 else 'first' if n == 0 else 'last' if n == len(rows) - 1 else 'mid'
-            item['props']['number'] = str(n + 1) if key == 'next' else ''
+            item['props']['number'] = ('Next' if n == 0 else str(n + 1)) if key == 'next' else ''   # the mockup: the first says Next, the rest are numbered
             if key == 'ready':
                 item['label2'] = ready_quality(item.get('row') or {})
             elif item.get('label2'):
@@ -209,12 +209,14 @@ def page_properties(view, checking=False, index=None):
         view = dict(view, ready=c['ready'], total=c['total'], pct=round(100 * c['ready'] / max(1, c['total'])))
     total = sum(counts.values())
     eta = sum(float(r.get('eta_s') or 0) for group in rows.values() for r in group)
-    props = {'sub': 'Kodi Downloads on Google Drive · '+('checking now…' if checking else view['checked']),
+    props = {'sub': 'Kodi Downloads on Google Drive · '+(('waiting for videos to finish…' if checking == 'waiting' else 'checking now…') if checking else view['checked']),
              'headline': '%d of %d ready'%(view['ready'],view['total']) if view['total'] else 'Not checked yet',
              'ring': ring_name(view['pct']), 'pct': str(view['pct']), 'legend': ''}
     import work_state
     remaining=work_state.remaining_text(view.get('model')) if 'model' in view else ('about '+minutes_text(eta) if eta else '')
     props['remaining']=remaining+' to go' if remaining else ''
+    if index is not None and c['problems']:   # 80 + 27 is not 120 when 13 need the owner: the headline's right-hand note says so (owner, 2026-11-30)
+        props['remaining']='%d need you'%c['problems']
     cumulative=0
     for key,n in counts.items():
         cumulative+=n

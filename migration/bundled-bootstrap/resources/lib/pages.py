@@ -117,7 +117,10 @@ def confirm_dialog(p,original):
        '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'
        # The stacked layout is 236 units taller: the group is lifted by half of that so the card stays centred.
        '<animation effect="slide" end="0,-%d" time="0" condition="%s">Conditional</animation>')%(rh,three)
- card=('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'%(x,y,w,h_three)+anim+
+ # The Loop's JetExtractors raise a "Fetching feeds..." progress box for each provider it asks (this same window). It is never drawn: the box and the dim behind it show only when the heading
+ # does not start with JetExtractor (owner, 2026-11-30: "completely disable that page from showing but have it work in the background"); the service also closes it (jet_dialog_hider).
+ quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)'
+ card=('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'%(x,y,w,h_three)+'<visible>%s</visible>'%quiet+anim+
   p.image(0,0,w,h_two,M+'alert.png',p.WHITE,'<visible>!%s</visible>'%three,border=40)+
   p.image(0,0,w,h_three,M+'alert.png',p.WHITE,'<visible>%s</visible>'%three,border=40)+
   '<control type="label" id="1"><left>50</left><top>52</top><width>%d</width><height>64</height><font>p_h3</font><textcolor>%s</textcolor>'
@@ -135,7 +138,7 @@ def confirm_dialog(p,original):
   ghost(9102,w//2,top,w//2,only10,'<onclick>SendClick(10)</onclick>')+
   ghost(9103,w//2,top+2*rh,w//2,three,'<onclick>SendClick(10)</onclick>')+
   '</control>')
- dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000')
+ dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000','<visible>%s</visible>'%quiet)
  # Kodi hides 11 in progress dialogs; this 1x1 button takes the first focus and hands it to Yes/OK, else Cancel
  # (focus stayed nowhere before, so a remote could not cancel).
  relay=('<control type="button" id="9101"><left>0</left><top>0</top><width>1</width><height>1</height><texturefocus /><texturenofocus />'

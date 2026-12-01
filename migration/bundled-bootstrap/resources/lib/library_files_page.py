@@ -7,8 +7,11 @@ fills it from library_files.py. Kodi skin XML, portrait units (2.687 per pt); ex
 WINDOW = 'IOSLibraryFiles.xml'
 BACK, TAB_SHOWS, TAB_MOVIES, SEARCH, SORT, VIEW = 9001, 9101, 9102, 9103, 9104, 9105
 STORE_BAR = 9120
+STORE_USED = 9122   # the grey bar: everything used in the account (docs/design/drive-storage-mockups.html)
+STORE_OURS = 9123   # the blue bar over it: what Kodi put there
 STORE = 9121           # L8: the storage card opens Free Up Space (board F)
 ROW, SLOTS, ROW_H = 9200, 30, 236
+STORE_H = 282   # the card: line, bar, legend, free-space line
 LIST = 9300
 CHIP_COLORS = (('green', 'FF30D158'), ('orange', 'FFFF9F0A'), ('blue', 'FF0A84FF'), ('red', 'FFFF453A'), ('purple', 'FFBF5AF2'))
 CHIPS = 3
@@ -121,10 +124,14 @@ def page(p):
               _tab(p, u, TAB_MOVIES, w // 2 + 6, w // 2 - 12, 'Movies', 'movie'))
     body += '<control type="group"><left>%d</left><top>%d</top>%s</control>' % (S, 300, switch)
     # The storage card: the line, one bar (library of quota, or shows/movies/AI split by the script), the legend.
-    store = (u.card(p, S, 0, w, 236) + u.tap(p, STORE, S, 0, w, 236) + u.text(p, S + 38, 34, w - 76, 56, P('store.line'), 'p_body') +
+    store = (u.card(p, S, 0, w, STORE_H) + u.tap(p, STORE, S, 0, w, STORE_H) + u.text(p, S + 38, 34, w - 76, 56, P('store.line'), 'p_body') +
              u.glyph(p, S + w - 70, 40, 36, 'chevron-right.png', p.DIM) +
-             u.id_bar(p, STORE_BAR, S + 38, 112, w - 76, 21, u.BLUE, texture='pill21.png', border=10) +
-             u.text(p, S + 38, 158, w - 76, 46, P('store.legend'), 'p_foot', p.GREY))
+             u.group(p, 21, u.id_bar(p, STORE_BAR, S + 38, 112, w - 76, 21, u.BLUE, texture='pill21.png', border=10), u.neg(u.has('store.quota'))) +
+             u.group(p, 21, u.id_bar(p, STORE_USED, S + 38, 112, w - 76, 21, 'FF8E8E93', texture='pill21.png', border=10) +
+                     u.id_bar(p, STORE_OURS, S + 38, 112, w - 76, 21, u.BLUE, track='01000000', texture='pill21.png', border=10), u.has('store.quota')) +
+             u.text(p, S + 38, 158, w - 76, 46, P('store.legend'), 'p_foot', p.GREY) +
+             u.group(p, 46, u.text(p, S + 38, 204, w - 76, 46, P('store.free'), 'p_foot', p.GREY), u.neg(u.has('store.low'))) +
+             u.group(p, 46, u.text(p, S + 38, 204, w - 76, 46, P('store.free'), 'p_foot', 'FFFF9F0A'), u.has('store.low')))
     # Search (a tap opens the keyboard) and sort (Recent / Name / Size).
     search = (u.card(p, S, 0, w - 330, 118, u.SURF2) + u.glyph(p, S + 40, 41, 36, 'magnifying-glass.png', p.GREY) +
               u.group(p, 118, u.text(p, S + 100, 0, w - 460, 118, P('search'), 'p_sub'), u.has('search')) +
@@ -134,7 +141,7 @@ def page(p):
               p.image(S + w - 40, 41, 36, 36, p.ICONS + 'chevron-down.png', p.ACCENT))   # the font has no \u25be
     listing = ('<control type="grouplist" id="%d"><top>%d</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
                '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>' % (LIST, 450, W) +
-               u.group(p, 236 + 38, store, u.has('store.line')) + u.group(p, 118 + 38, search) +
+               u.group(p, STORE_H + 38, store, u.has('store.line')) + u.group(p, 118 + 38, search) +
                _rows(p, u) + _grid(p, u) +
                u.group(p, 160, u.text(p, S, 30, w, 100, P('empty'), 'p_foot', p.GREY), u.has('empty')) +
                u.group(p, 260, '') + '</control>')
