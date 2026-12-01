@@ -60,6 +60,26 @@ class Visibility(unittest.TestCase):
             self.assertNotIn(secret, blob)
         self.assertTrue(all(method == 'GET' for method, _ in drive.calls))
 
+    def test_movie_and_tv_candidates_correlate_selected_ids_without_leaking_them(self):
+        a = dict(folder('Movies'), id='private-movie-id')
+        b = dict(folder('Tv shows'), id='private-old-tv-id')
+        c = dict(folder('TV Shows'), id='private-new-tv-id')
+        result = probe.inspect(Drive([{'files': [a,b,c,folder(' movies ')]}]),
+                               selected={'Movies': [a['id']], 'TV Shows': [c['id']]})
+        self.assertEqual(result['movies_case_and_spacing'], 1)
+        self.assertEqual([x['selected'] for x in result['candidates']], [True,False,True,False])
+        self.assertEqual(result['candidates'][0]['ref'], probe.reference(a['id']))
+        self.assertEqual(result['candidates'][1]['match'], 'case_only')
+        blob=json.dumps(result)
+        for secret in ('private-', 'Tv shows', 'TV Shows', ' movies '):
+            self.assertNotIn(secret, blob)
+        self.assertNotEqual(probe.reference(a['id']), probe.reference(b['id']))
+
+    def test_candidate_output_is_bounded(self):
+        result=probe.inspect(Drive([{'files': [dict(folder('TV Shows'),id=str(i)) for i in range(40)]}]))
+        self.assertEqual(len(result['candidates']),24)
+        self.assertEqual(result['candidate_overflow'],16)
+
     def test_absent_tv_candidate_is_not_reported_as_a_permission_diagnosis(self):
         result = probe.inspect(Drive([{'files': [folder('Movies')]}]))
         self.assertEqual(result['tv_exact'] + result['tv_case_only'], 0)
@@ -129,11 +149,24 @@ class Visibility(unittest.TestCase):
 
 
 class ScanWiring(unittest.TestCase):
-    def test_only_missing_tv_and_explicit_callback_runs_the_probe(self):
-        for roots, callback, expected in [([[], []], None, 0), ([[], ['tv']], lambda _: None, 0), ([[], []], lambda _: None, 1)]:
+    def test_explicit_callback_runs_even_with_a_healthy_tv_root(self):
+        for roots, callback, expected in [([[], []], None, 0), ([[], ['tv']], lambda _: None, 1), ([[], []], lambda _: None, 1)]:
             with patch.object(drivelibrary, 'find_folders', side_effect=roots), patch.object(drivelibrary, 'children', return_value=[]), patch.object(probe, 'inspect', return_value={'status': 'ok'}) as checked:
                 self.assertEqual(library_scan.remote_files(object(), folder_report=callback), [])
                 self.assertEqual(checked.call_count, expected)
+
+    def test_scan_reports_selected_root_and_empty_folder_without_raw_ids(self):
+        reports=[]
+        with patch.object(drivelibrary,'find_folders',side_effect=[['secret-movie'],['secret-tv']]), \
+             patch.object(drivelibrary,'children',return_value=[]), \
+             patch.object(probe,'inspect',return_value={'status':'ok'}) as checked:
+            library_scan.remote_files(object(),folder_report=reports.append)
+        self.assertEqual(checked.call_args.kwargs['selected'],
+                         {'Movies':['secret-movie'],'TV Shows':['secret-tv']})
+        tv=reports[0]['sections']['TV Shows']
+        self.assertEqual(tv['empty_folders'],1)
+        self.assertEqual(tv['root_refs'],[probe.reference('secret-tv')])
+        self.assertNotIn('secret-',json.dumps(reports))
 
     def test_callback_failure_does_not_discard_discovered_movies(self):
         movie = {'id': 'private-video-id', 'name': 'Example.mkv', 'size': '10'}

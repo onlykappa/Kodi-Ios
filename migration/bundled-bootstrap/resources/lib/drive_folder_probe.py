@@ -1,9 +1,12 @@
-"""Read-only, name/ID-free comparison for a missing TV section.
+"""Read-only, name/ID-free comparison of selected movie and TV sections.
 
 Use fresh Drive queries, never the uploader's folder-ID cache. Counts describe
 only entries visible to this grant; zero results do not prove a folder is absent.
 """
 import json
+import hashlib
+import hmac
+import os
 import time
 import urllib.parse
 
@@ -13,6 +16,12 @@ import driveupload
 MAX_ROOTS = 3
 MAX_PAGES = 3
 BUDGET = 10
+_SALT = os.urandom(32)
+
+
+def reference(ident):
+    """Process-local correlation only: never expose reusable Drive IDs or plain hashes."""
+    return hmac.new(_SALT, str(ident).encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def _match(name, expected):
@@ -28,7 +37,7 @@ def _match(name, expected):
     return None
 
 
-def inspect(drive, keep_going=lambda: True, clock=time.monotonic):
+def inspect(drive, keep_going=lambda: True, clock=time.monotonic, selected=None):
     """At most three parent-list pages, plus fresh top-folder lookup; no file writes.
 
     Budget is checked between calls; an in-flight call retains the Drive transport's
@@ -37,7 +46,10 @@ def inspect(drive, keep_going=lambda: True, clock=time.monotonic):
     result = {'status': 'ok', 'complete': True, 'roots': 0, 'sampled_roots': 0,
               'pages': 0, 'folders': 0, 'tv_exact': 0, 'tv_case_only': 0,
               'tv_spacing_only': 0, 'tv_case_and_spacing': 0,
-              'tv_nonfolder': 0, 'movies_exact': 0, 'preparation': 0, 'other_folders': 0}
+              'tv_nonfolder': 0, 'movies_exact': 0, 'preparation': 0, 'other_folders': 0,
+              'movies_case_only': 0, 'movies_spacing_only': 0, 'movies_case_and_spacing': 0,
+              'movies_nonfolder': 0, 'candidates': [], 'candidate_overflow': 0,
+              'lookup': 'fresh_exact_name_and_parent', 'visibility': 'current_grant_only'}
     began = clock()
 
     def check():
@@ -60,7 +72,7 @@ def inspect(drive, keep_going=lambda: True, clock=time.monotonic):
                     result.update(status='limited', complete=False)
                     return result
                 query = {'q': "'%s' in parents and trashed=false" % drivelibrary._escape(root),
-                         'fields': 'nextPageToken,files(name,mimeType)', 'pageSize': '1000', 'spaces': 'drive'}
+                         'fields': 'nextPageToken,files(id,name,mimeType)', 'pageSize': '1000', 'spaces': 'drive'}
                 if token:
                     query['pageToken'] = token
                 status, _, body = drive.call('GET', drivelibrary.API + '?' + urllib.parse.urlencode(query))
@@ -76,15 +88,30 @@ def inspect(drive, keep_going=lambda: True, clock=time.monotonic):
                 for item in data.get('files', []):
                     name = str(item.get('name') or '')
                     match = _match(name, 'TV Shows')
+                    movie_match = _match(name, 'Movies')
                     if item.get('mimeType') != drivelibrary.FOLDER:
                         if match:
                             result['tv_nonfolder'] += 1
+                        if movie_match:
+                            result['movies_nonfolder'] += 1
                         continue
                     result['folders'] += 1
+                    if match or movie_match:
+                        if len(result['candidates']) < 24:
+                            ident = item.get('id')
+                            section = 'TV Shows' if match else 'Movies'
+                            result['candidates'].append({
+                                'section': 'tv' if match else 'movies',
+                                'match': match or movie_match, 'parent_ref': reference(root),
+                                'ref': reference(ident) if ident else None,
+                                'selected': bool(ident and ident in (selected or {}).get(section, []))
+                                            if selected is not None else None})
+                        else:
+                            result['candidate_overflow'] += 1
                     if match:
                         result['tv_' + match] += 1
-                    elif name == 'Movies':
-                        result['movies_exact'] += 1
+                    elif movie_match:
+                        result['movies_' + movie_match] += 1
                     elif name == '.Preparation':
                         result['preparation'] += 1
                     else:

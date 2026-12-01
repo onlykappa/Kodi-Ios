@@ -7629,3 +7629,17 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
   `Kodi iOS library folder probe:` after the existing missing-TV scan. Zero visible
   candidates do not distinguish inaccessible folders from folders elsewhere. No
   request to rename the library again is justified by the current evidence.
+
+
+### ISSUE-572 follow-up — Existing exact TV root hid useful diagnostic evidence
+
+Build 885 and the owner's move confirmed 105 TV videos become discoverable in the
+newer folder. The missing-root-only probe would not run with an empty/new exact root,
+so it could not compare that root with a visible older naming variant. Expanded the
+explicit scan callback to always inspect bounded parent listings for both sections,
+record selected opaque root references and empty/revisited folder counts, and log
+file-ID reconciliation and final metadata/readiness counts. No discovery or file
+operations change. Source trace and evidence limits: docs/DRIVE-FOLDER-DIAGNOSTICS.md.
+Regression tests cover healthy roots, selection correlation, redaction, candidate
+caps and actual queue log records. Earlier source assertions failed as expected when
+the trigger expanded; updated expectation passes. New phone acceptance remains pending.
