@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,skin_dependencies,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,skin_dependencies,audit_skin_archive,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -49,6 +49,19 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
+ def test_final_archive_checks_new_skin_id_and_transitive_dependencies(self):
+  import io
+  skin='Kodi.ios.Reimagined';base='Payload/Kodi.app/AppData/AppHome'
+  def archive(optional=False,include=True,version='1.0'):
+   buffer=io.BytesIO()
+   with zipfile.ZipFile(buffer,'w') as z:
+    z.writestr(base+'/system/addon-manifest.xml','<addons><addon>%s</addon><addon%s>script.example</addon></addons>'%(skin,' optional="true"' if optional else ''))
+    z.writestr(base+'/addons/'+skin+'/addon.xml','<addon id="%s" version="1"><requires><import addon="script.example" version="1.0"/></requires></addon>'%skin)
+    if include:z.writestr(base+'/addons/script.example/addon.xml','<addon id="script.example" version="%s"/>'%version)
+   buffer.seek(0);return zipfile.ZipFile(buffer)
+  with archive() as z:self.assertEqual(audit_skin_archive(z,base,skin),[skin,'script.example'])
+  for opts in ({'optional':True},{'include':False},{'version':'0.9'}):
+   with archive(**opts) as z,self.assertRaises(ValueError):audit_skin_archive(z,base,skin)
  def test_skin_closure_checks_transitive_dependencies_and_versions(self):
   with tempfile.TemporaryDirectory() as t:
    root=Path(t)

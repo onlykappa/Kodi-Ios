@@ -811,6 +811,30 @@ def skin_dependencies(addonroot,skin_id):
  visit(skin_id)
  return sorted(done)
 
+def audit_skin_archive(archive,base,skin_id):
+ """Verify the complete required graph against the final IPA, not just staging."""
+ from import_runtime.safe_import import version
+ manifest=ET.fromstring(archive.read(base+'/system/addon-manifest.xml'))
+ entries={}
+ for node in manifest.findall('addon'):entries.setdefault(node.text,[]).append(node)
+ seen=set();active=set()
+ def visit(id,minimum=None):
+  if not id or '/' in id or '\\' in id or '..' in id:raise ValueError('Invalid dependency ID')
+  nodes=entries.get(id,[])
+  if len(nodes)!=1 or nodes[0].get('optional')=='true':raise ValueError('Skin dependency not required in final IPA: '+id)
+  try:xml=ET.fromstring(archive.read(base+'/addons/'+id+'/addon.xml'))
+  except KeyError as error:raise ValueError('Skin dependency missing from final IPA: '+id) from error
+  if xml.get('id')!=id:raise ValueError('Skin dependency identity mismatch in final IPA: '+id)
+  if minimum and version(xml.get('version','0'))<version(minimum):raise ValueError('Skin dependency too old in final IPA: '+id)
+  if id in active:raise ValueError('Skin dependency cycle: '+id)
+  if id in seen:return
+  active.add(id)
+  for dep in xml.findall('requires/import'):
+   if dep.get('optional')!='true':visit(dep.get('addon'),dep.get('version'))
+  active.remove(id);seen.add(id)
+ visit(skin_id)
+ return sorted(seen)
+
 def set_skin_default(system,skin_id):
  """Patch both Kodi's general setting and its overriding iOS definition."""
  receipt=[]
@@ -937,6 +961,8 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
   for id in details['skin_required']:
    nodes=[node for node in manifest_xml.findall('addon') if node.text==id]
    assert len(nodes)==1 and nodes[0].get('optional')!='true','Required skin dependency not registered: '+id
+  if details['skin_required']:
+   assert audit_skin_archive(z,base,'skin.arctic.fuse.3')==details['skin_required'],'Final IPA skin dependency closure differs from staging'
   names=set(z.namelist())
   if details.get('provider_fallback'):
    fallback=details['provider_fallback']
