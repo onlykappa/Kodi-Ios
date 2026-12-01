@@ -36,34 +36,43 @@ def port_busy(log_text):
 
 def ensure(want,wait,is_running=running,attempts=45,failed=lambda:False):
  """True once the engine answers. want() asks the Elementum service to start it (idempotent); wait() sleeps ~1 s and
- returns True to give up. An engine already running costs one local request. failed(): the engine is known to have died at its start (port_busy):
- stop waiting at once instead of for 45 s (owner log f5a1b4a0, 2026-11-30: a download waited, then said "Primary source engine unavailable")."""
+ returns True to give up. An engine already running costs one local request. failed(): the engine is known to have died at THIS start (port_busy): stop waiting at once
+ instead of for 45 s. It is asked only after want(): before it, the engine's log is the one a launch ago and says nothing about this session (owner, build 863: "not working even
+ after a restart"; the old panic in that file made the Download page refuse to even try)."""
  if is_running():return True
- if failed():return False
  want()
  for _ in range(attempts):
   if is_running():return True
   if failed() or wait():return False
  return False
 
+DIED=[False]   # the last ensure_here ended because the engine died at its start (download.py says what to do then)
+
 def log_path():
  import xbmcvfs
  return xbmcvfs.translatePath('special://profile/addon_data/plugin.video.elementum/elementum.log')
 
-def died_at_start(path=None):
- """The engine's last start ended in a busy port (its log, truncated at every start, ends with the panic)."""
+def died_at_start(path=None,newer_than=0):
+ """The engine's last start ended in a busy port (its log, truncated at every start, ends with the panic) and that log was written after newer_than (a log left by an earlier launch does not count)."""
+ import os
  try:
-  with open(path or log_path(),'rb') as handle:
+  target=path or log_path()
+  if newer_than and os.path.getmtime(target)<newer_than-1:return False
+  with open(target,'rb') as handle:
    handle.seek(0,2);size=handle.tell();handle.seek(max(0,size-60000))
    return port_busy(handle.read().decode('utf-8','replace'))
  except Exception:return False
 
 def ensure_here(attempts=45,cancel=None):
  """ensure() for code running inside Kodi: the property goes on the Home window, waiting follows Kodi's abort."""
- import xbmc,xbmcgui
+ import time,xbmc,xbmcgui
  monitor=xbmc.Monitor()
+ began=time.time();DIED[0]=False
  def wait():
   for _ in range(10):
    if (cancel and cancel()) or monitor.waitForAbort(.1):return True
   return False
- return ensure(lambda:xbmcgui.Window(10000).setProperty(WANTED,'1'),wait,attempts=attempts,failed=died_at_start)
+ def dead():
+  if died_at_start(newer_than=began):DIED[0]=True
+  return DIED[0]
+ return ensure(lambda:xbmcgui.Window(10000).setProperty(WANTED,'1'),wait,attempts=attempts,failed=dead)
