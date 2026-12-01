@@ -782,6 +782,46 @@ def brand_skin(skin):
  root.set('name','Kodi iOS Reimagined')
  tree.write(path,encoding='utf-8',xml_declaration=True)
 
+def brand_portrait_skin(skin,portrait):
+ """Record the final descriptor hash for the IPA's source-to-output audit."""
+ descriptor=Path(skin)/'addon.xml';before=digest(descriptor.read_bytes())
+ brand_skin(skin)
+ path='addons/skin.arctic.fuse.3/addon.xml'
+ entry=next((e for e in portrait['changed'] if e['path']==path),None)
+ if entry:entry['after_sha256']=digest(descriptor.read_bytes())
+ else:portrait['changed'].append({'path':path,'before_sha256':before,'after_sha256':digest(descriptor.read_bytes())})
+
+def skin_dependencies(addonroot,skin_id):
+ """Resolve required imports from files that will actually ship in the app."""
+ from import_runtime.safe_import import version
+ done=set();active=set()
+ def visit(id,minimum=None):
+  if not id or '/' in id or '\\' in id or '..' in id:raise ValueError('Invalid dependency ID')
+  descriptor=Path(addonroot)/id/'addon.xml'
+  if not descriptor.is_file():raise ValueError('Missing skin dependency: '+id)
+  xml=ET.parse(descriptor).getroot()
+  if xml.get('id')!=id:raise ValueError('Dependency identity mismatch: '+id)
+  if minimum and version(xml.get('version','0'))<version(minimum):raise ValueError('Dependency version too old: '+id)
+  if id in active:raise ValueError('Skin dependency cycle: '+id)
+  if id in done:return
+  active.add(id)
+  for dep in xml.findall('requires/import'):
+   if dep.get('optional')!='true':visit(dep.get('addon'),dep.get('version'))
+  active.remove(id);done.add(id)
+ visit(skin_id)
+ return sorted(done)
+
+def set_skin_default(system,skin_id):
+ """Patch both Kodi's general setting and its overriding iOS definition."""
+ receipt=[]
+ for name in ('settings.xml','darwin_ios.xml'):
+  path=Path(system)/'settings'/name;tree=ET.parse(path)
+  matches=tree.findall('.//setting[@id="lookandfeel.skin"]/default')
+  if len(matches)!=1 or matches[0].text!='skin.estuary':raise ValueError('Unexpected Kodi skin default: '+str(path))
+  matches[0].text=skin_id;tree.write(path,encoding='utf-8',xml_declaration=True)
+  receipt.append({'path':'settings/'+name,'sha256':digest(path.read_bytes())})
+ return receipt
+
 def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
@@ -820,7 +860,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
   dest=seed/relative;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data);entries.append({'path':relative,'sha256':digest(data)})
  # r11 portrait: skin folder (rows from the seeded widget lists), Info.plist, optional rotation-aware executable.
  portrait=ios_portrait.apply(target,addonroot/'skin.arctic.fuse.3',seed,portrait_inputs) if (addonroot/'skin.arctic.fuse.3').is_dir() else None
- if portrait:brand_skin(addonroot/'skin.arctic.fuse.3')
+ if portrait:brand_portrait_skin(addonroot/'skin.arctic.fuse.3',portrait)
  keymap=seed/'keymaps/zz-kodi-ios-navigation.xml';keymap.parent.mkdir(parents=True,exist_ok=True);keymap.write_bytes(_nav.TOUCH.encode()+b'\n');entries.append({'path':'keymaps/zz-kodi-ios-navigation.xml','sha256':digest(keymap.read_bytes())})
  # Topological dependency order, excluding native/core providers already in the foundation.
  requires={}
@@ -837,10 +877,14 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  mutable=[{'id':id,'version':ET.parse(addonroot/id/'addon.xml').getroot().get('version'),'tree_sha256':tree_digest(addonroot/id)} for id in order if id.startswith('skin.')]
  (seed/'seed-manifest.json').write_text(json.dumps({'version':'3-touch-r10','files':entries,'addons':order,'mutable_skins':mutable,'navigation_revision':_nav.REVISION},indent=2)+'\n')
  tree=ET.parse(system);root=tree.getroot();existing={a.text for a in root.findall('addon')}
+ skin_required=set(skin_dependencies(addonroot,'skin.arctic.fuse.3')) if portrait else set()
+ defaults=set_skin_default(system.parent,'skin.arctic.fuse.3') if portrait else []
+ for node in root.findall('addon'):
+  if node.text in skin_required:node.attrib.pop('optional',None)
  for id in order+[BOOT]:
-  assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT else {'optional':'true'}).text=id
+  assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT or id in skin_required else {'optional':'true'}).text=id
  ET.indent(root);tree.write(system,encoding='utf-8',xml_declaration=True)
- return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
+ return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'skin_required':sorted(skin_required),'skin_defaults':defaults,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
 
 # Owner crash report (build 142, cpu_resource_fatal): iOS killed Kodi for CPU use, and part of it was Python compiling
 # source (builtin_compile / Py_CompileStringObject under import). The app bundle is read-only, so Python can never save
@@ -888,6 +932,11 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
    assert digest(z.read(base+'/'+name))==expected_hash,'Bundled addon bytes changed unexpectedly'
   for e in details['seed_files']:assert digest(z.read(base+'/addons/'+BOOT+'/seed/'+e['path']))==e['sha256']
   assert digest(z.read(base+'/system/advancedsettings.xml'))==details['splash']['sha256'],'Splash setting missing from IPA'
+  for item in details['skin_defaults']:assert digest(z.read(base+'/system/'+item['path']))==item['sha256'],'Skin default missing from IPA'
+  manifest_xml=ET.fromstring(z.read(base+'/system/addon-manifest.xml'))
+  for id in details['skin_required']:
+   nodes=[node for node in manifest_xml.findall('addon') if node.text==id]
+   assert len(nodes)==1 and nodes[0].get('optional')!='true','Required skin dependency not registered: '+id
   names=set(z.namelist())
   if details.get('provider_fallback'):
    fallback=details['provider_fallback']

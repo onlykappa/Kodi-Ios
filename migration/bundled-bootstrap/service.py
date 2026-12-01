@@ -260,6 +260,16 @@ def run():
    for expected in paths:
     actual=Path(xbmcvfs.translatePath(xbmcaddon.Addon(expected.name).getAddonInfo('path'))).resolve()
     if actual!=expected.resolve():raise RuntimeError('Kodi did not select the writable skin copy')
+   # A fresh start may already be displaying the packaged default skin. The rescan registers
+   # its writable copy but does not change the active skin object until Kodi reloads it.
+   if xbmc.getSkinDir()==FUSE:
+    expected=next((p.resolve() for p in paths if p.name==FUSE),None)
+    if expected and Path(xbmcvfs.translatePath('special://skin/')).resolve()!=expected:
+     invoke('ReloadSkin()')
+     for _ in range(40):
+      if Path(xbmcvfs.translatePath('special://skin/')).resolve()==expected:break
+      if monitor.waitForAbort(0.25):raise RuntimeError('Startup interrupted during skin reload')
+     else:raise RuntimeError('Writable skin did not load after rescan')
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
   stage('navigation');navigation=upgrade(home,profile)

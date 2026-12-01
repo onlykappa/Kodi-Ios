@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import add_drive_direct,brand_skin,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,skin_dependencies,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -49,6 +49,41 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
+ def test_skin_closure_checks_transitive_dependencies_and_versions(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t)
+   def addon(id,requires=''):
+    p=root/id;p.mkdir(exist_ok=True);(p/'addon.xml').write_text('<addon id="%s" version="1.0"><requires>%s</requires></addon>'%(id,requires))
+   addon('skin.fixture','<import addon="script.one" version="1.0"/><import addon="missing.optional" optional="true"/>')
+   addon('script.one','<import addon="script.two"/>');addon('script.two')
+   self.assertEqual(skin_dependencies(root,'skin.fixture'),['script.one','script.two','skin.fixture'])
+   (root/'script.two/addon.xml').unlink()
+   with self.assertRaisesRegex(ValueError,'Missing skin dependency'):skin_dependencies(root,'skin.fixture')
+   addon('script.two');addon('script.one','<import addon="script.two" version="2.0"/>')
+   with self.assertRaisesRegex(ValueError,'too old'):skin_dependencies(root,'skin.fixture')
+ def test_both_native_skin_defaults_are_patched_and_unexpected_input_rejected(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t)/'settings';root.mkdir()
+   xml='<settings><setting id="lookandfeel.skin"><default>skin.estuary</default></setting></settings>'
+   for name in ('settings.xml','darwin_ios.xml'):(root/name).write_text(xml)
+   receipt=set_skin_default(root.parent,'skin.arctic.fuse.3')
+   self.assertEqual(len(receipt),2)
+   for name in ('settings.xml','darwin_ios.xml'):self.assertEqual(ET.parse(root/name).findtext('.//default'),'skin.arctic.fuse.3')
+   with self.assertRaises(ValueError):set_skin_default(root.parent,'skin.arctic.fuse.3')
+ def test_brand_updates_portrait_audit_without_losing_original_hash(self):
+  import hashlib
+  with tempfile.TemporaryDirectory() as t:
+   skin=Path(t);descriptor=skin/'addon.xml'
+   descriptor.write_text('<addon id="skin.arctic.fuse.3" name="Arctic Fuse"/>')
+   old=hashlib.sha256(descriptor.read_bytes()).hexdigest()
+   receipt={'changed':[{'path':'addons/skin.arctic.fuse.3/addon.xml','before_sha256':'original','after_sha256':old}]}
+   brand_portrait_skin(skin,receipt)
+   self.assertEqual(receipt['changed'][0]['before_sha256'],'original')
+   self.assertEqual(receipt['changed'][0]['after_sha256'],hashlib.sha256(descriptor.read_bytes()).hexdigest())
+   receipt={'changed':[]};old=hashlib.sha256(descriptor.read_bytes()).hexdigest()
+   brand_portrait_skin(skin,receipt)
+   self.assertEqual(receipt['changed'][0]['before_sha256'],old)
+   self.assertEqual(receipt['changed'][0]['after_sha256'],hashlib.sha256(descriptor.read_bytes()).hexdigest())
  def test_brand_preserves_identity_and_attribution(self):
   with tempfile.TemporaryDirectory() as t:
    skin=Path(t);descriptor=skin/'addon.xml'

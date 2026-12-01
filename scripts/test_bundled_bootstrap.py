@@ -36,6 +36,10 @@ class BootstrapTests(unittest.TestCase):
   m.initialize(self.seed,self.profile,self.api);self.assertIn(b'synthetic private state',p.read_bytes());m.restore(self.profile,self.api);self.assertEqual(p.read_bytes(),old);self.assertEqual(self.values['locale.language'],'original');self.assertFalse(self.values['input.enablemouse'])
  def test_never_overwrites_live_core_settings_file(self):
   p=self.profile/'guisettings.xml';p.write_bytes(b'live core settings');m.initialize(self.seed,self.profile,self.api);self.assertEqual(p.read_bytes(),b'live core settings');self.assertEqual(self.values['lookandfeel.skin'],'skin.arctic.fuse.3')
+ def test_native_default_does_not_request_a_skin_change(self):
+  self.values['lookandfeel.skin']='skin.arctic.fuse.3'
+  self.assertEqual(m.initialize(self.seed,self.profile,self.api),'COMPLETE')
+  self.assertFalse(any(method=='Settings.SetSettingValue' and params.get('setting')=='lookandfeel.skin' for method,params in self.calls))
  def test_api_failure_is_not_marked_complete(self):
   def fail(method,params):return {'error':{}} if method=='Settings.SetSettingValue' else self.api(method,params)
   with self.assertRaises(RuntimeError):m.initialize(self.seed,self.profile,fail)

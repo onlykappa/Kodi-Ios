@@ -365,7 +365,10 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if 'error' in current:raise RuntimeError('Unknown GUI setting: '+key)
    old=current['result']['value'];journal['gui'][key]=old;save();raw=setting.text or '';value=(raw.lower()=='true') if isinstance(old,bool) else int(raw) if isinstance(old,int) else raw
    if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:raise RuntimeError('GUI preference failed: '+key)
-  if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
+  selected=api('Settings.GetSettingValue',{'setting':'lookandfeel.skin'})
+  if 'error' in selected:raise RuntimeError('Cannot read selected skin')
+  if selected['result']['value']!='skin.arctic.fuse.3':
+   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
   if verify_skin is not None and not verify_skin():raise RuntimeError('Fuse did not load or its confirmation was declined')
   status.write_text(json.dumps({'status':'COMPLETE','seed':manifest['version'],'phone_verified':False}))
   return 'COMPLETE'
