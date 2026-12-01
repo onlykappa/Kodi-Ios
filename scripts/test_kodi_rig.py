@@ -5,6 +5,8 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
+from types import SimpleNamespace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +35,44 @@ class Rig(unittest.TestCase):
         self.assertEqual(self.rig.RIG, Path(self.tmp.name))
         self.assertFalse(str(self.rig.SHOTS).startswith(str(ROOT)))
 
+    def test_local_ipa_must_contain_product_skin_and_is_extracted(self):
+        ipa = Path(self.tmp.name) / 'candidate.ipa'
+        base = 'Payload/Kodi.app/AppData/AppHome/addons/'
+        with zipfile.ZipFile(ipa, 'w') as z:
+            z.writestr(base + 'skin.arctic.fuse.3/addon.xml', '<addon/>')
+        with self.assertRaisesRegex(ValueError, 'current Kodi iOS Reimagined skin'):
+            self.rig.fetch_addons('unused', ipa)
+        with zipfile.ZipFile(ipa, 'w') as z:
+            z.writestr(base + 'Kodi.ios.Reimagined/addon.xml', '<addon id="Kodi.ios.Reimagined"/>')
+            z.writestr(base + 'script.fixture/addon.xml', '<addon id="script.fixture"/>')
+            z.writestr(base + 'service.kodi.ios.bootstrap/seed/addon_data/test/settings.xml', '<settings/>')
+        self.rig.fetch_addons('unused', ipa)
+        self.assertTrue((self.rig.FUSE / 'addon.xml').is_file())
+        self.assertTrue((self.rig.ADDONS / 'script.fixture/addon.xml').is_file())
+        self.assertTrue((self.rig.RIG / 'packaged-seed/addon_data/test/settings.xml').is_file())
+        with zipfile.ZipFile(ipa, 'a') as z:
+            z.writestr(base + '../escape', 'bad')
+        with self.assertRaisesRegex(ValueError, 'Unsafe path'):
+            self.rig.fetch_addons('unused', ipa)
+
+    def test_portrait_profile_uses_product_skin_and_current_seed(self):
+        portrait = load('portrait_rig')
+        portrait.module = lambda name: SimpleNamespace(update_nodes=lambda profile: None, patch_skin=lambda skin: None) if name == 'navigation' else SimpleNamespace(build=lambda skin, profile: None)
+        root = Path(self.tmp.name); addons = root / 'input-addons'; addons.mkdir()
+        skin = root / 'input-skin'; skin.mkdir()
+        (skin / 'addon.xml').write_text('<addon id="Kodi.ios.Reimagined"/>')
+        home = root / 'home'; portrait.prepare(addons, skin, home)
+        profile = home / '.kodi/userdata'
+        self.assertIn('Kodi.ios.Reimagined', (profile / 'guisettings.xml').read_text())
+        self.assertTrue((profile / 'addon_data/Kodi.ios.Reimagined/settings.xml').is_file())
+        self.assertTrue((profile / 'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined').is_dir())
+
+    def test_generate_command_dispatches(self):
+        from unittest.mock import patch
+        with patch.object(self.rig, 'generate') as generate, patch.object(sys, 'argv', ['kodi_rig.py', 'generate']):
+            self.rig.main()
+        generate.assert_called_once()
+
     def test_every_board_has_a_recipe(self):
         self.assertEqual(sorted(self.rig.BOARDS), list(range(1, 10)))
         for name, page, click in self.rig.BOARDS.values():
@@ -50,8 +90,9 @@ class Rig(unittest.TestCase):
         dest = Path(self.tmp.name) / 'boot'
         self.rig.bootstrap_copy(dest)
         self.assertNotIn('xbmc.service', (dest / 'addon.xml').read_text())
-        self.assertIn("'rig_builtin','transfers','recover')", (dest / 'default.py').read_text())
+        self.assertIn("'rig_builtin','rig_generate','transfers','recover')", (dest / 'default.py').read_text())
         self.assertIn(str(self.rig.BUILTINS), (dest / 'rig_builtin.py').read_text())
+        self.assertIn('from startup import generate', (dest / 'rig_generate.py').read_text())
         self.assertFalse(list(dest.rglob('__pycache__')))
 
     def test_side_by_side_is_labelled(self):

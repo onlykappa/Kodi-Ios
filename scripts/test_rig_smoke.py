@@ -51,7 +51,8 @@ class Checks(unittest.TestCase):
             elif 'script' in check:
                 helper = (ROOT / 'scripts' / check['script'][0])
                 self.assertTrue(helper.exists(), check['name'])
-                self.assertIn(check['expect'].replace('rig smoke: sheet watch opened', 'rig smoke: sheet %s opened' % check['script'][1]).split(': ', 1)[0] + ': sheet', helper.read_text())
+                kind = {'rig_smoke_sheet.py':'sheet', 'rig_smoke_deck.py':'deck', 'rig_smoke_alert.py':'alert'}[check['script'][0]]
+                self.assertIn('rig smoke: '+kind, helper.read_text())
             else:
                 self.assertTrue(check['builtin'].startswith('ActivateWindow('), check['name'])
 
@@ -68,8 +69,8 @@ class Checks(unittest.TestCase):
         for name in ('watch', 'resume', 'quality'):
             self.assertIn("'%s': {" % name, helper)
         sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
-        import choice_sheet
-        namespace = {}
+        import choice_sheet, anticipated
+        namespace = {'anticipated': anticipated}
         source = helper[helper.index('SPECS = {'):helper.index("name = sys.argv")]
         exec(source, namespace)
         for name, spec in namespace['SPECS'].items():

@@ -11,9 +11,21 @@ native tab bar, scaling on the phone or real AirPlay. Device checks stay with th
 ## Set up (once per machine, about 15–20 minutes)
 
 ```
-python3 -B scripts/kodi_rig.py setup            # about 45-60 min; --release build-NNN must be a release that still exists (default build-275)
+python3 -B scripts/kodi_rig.py setup --ipa /absolute/path/to/current.ipa  # about 45–60 minutes
 python3 -B scripts/kodi_rig.py start
+python3 -B scripts/kodi_rig.py generate    # run and verify the app's skin-variable generation
 ```
+
+For current branch work, use `python3 -B scripts/kodi_rig.py setup --ipa /absolute/path/to/current.ipa`.
+The IPA must contain `Kodi.ios.Reimagined`; older releases with only `skin.arctic.fuse.3` are rejected rather than
+silently testing the wrong skin. A local unsigned IPA used for rig inputs is not evidence that it is suitable for a phone.
+The rig seeds the current product skin ID and profile files, but turns the bootstrap service off and enables add-ons
+through JSON-RPC on the first run. It therefore tests rendering and navigation, not native default selection, first-launch
+onboarding, early bootstrap failures, or a genuine fresh-install startup. Those still need separate startup tests.
+The `generate` command runs the app's own verified view and shortcut generation in the desktop skin and reloads it;
+it does not run the full iOS bootstrap service.
+When the IPA contains a bootstrap seed, the rig uses that packaged seed for the skin's settings and menus; it falls back
+to this checkout's migration seed only for older fixtures without one.
 
 `setup` does, in `KODI_RIG_HOME` (default `~/.cache/kodi-rig`, never the repository):
 

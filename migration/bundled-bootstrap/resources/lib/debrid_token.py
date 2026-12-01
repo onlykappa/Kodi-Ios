@@ -25,7 +25,10 @@ def _path(profile=None):
 
 def _umbrella():
     try:
-        import xbmcaddon
+        import xbmc, xbmcaddon
+        # Kodi logs an error while constructing a missing add-on even when the exception is caught.
+        if not xbmc.getCondVisibility('System.HasAddon(%s)' % UMBRELLA):
+            return ''
         return (xbmcaddon.Addon(UMBRELLA).getSetting(SETTING) or '').strip()
     except Exception:
         return ''
