@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,skin_dependencies,audit_skin_archive,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,rekey_skin,require_native_skin_support,skin_dependencies,audit_skin_archive,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -49,6 +49,24 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
+ def test_rekey_changes_identity_and_references_but_keeps_credit_and_assets(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t);skin=root/'skin.arctic.fuse.3';skin.mkdir()
+   (skin/'addon.xml').write_text('<addon id="skin.arctic.fuse.3" name="Fuse" provider-name="Author"><extension><license>GPL</license></extension></addon>')
+   (skin/'Home.xml').write_text('<content>skin.arctic.fuse.3</content>')
+   (skin/'image.png').write_bytes(b'\x00skin.arctic.fuse.3\xff')
+   result=rekey_skin(root);xml=ET.parse(result/'addon.xml').getroot()
+   self.assertEqual((result.name,xml.get('id'),xml.get('provider-name'),xml.findtext('extension/license')),('Kodi.ios.Reimagined','Kodi.ios.Reimagined','Author','GPL'))
+   self.assertIn('Kodi.ios.Reimagined',(result/'Home.xml').read_text())
+   self.assertEqual((result/'image.png').read_bytes(),b'\x00skin.arctic.fuse.3\xff')
+ def test_old_native_executable_is_rejected_for_new_id(self):
+  import plistlib
+  with tempfile.TemporaryDirectory() as t:
+   app=Path(t);(app/'Info.plist').write_bytes(plistlib.dumps({'CFBundleExecutable':'Kodi'}))
+   (app/'Kodi').write_bytes(b'skin.arctic.fuse.3')
+   with self.assertRaisesRegex(ValueError,'validated native candidate required'):require_native_skin_support(app)
+   (app/'Kodi').write_bytes(b'Kodi.ios.Reimagined')
+   require_native_skin_support(app)
  def test_final_archive_checks_new_skin_id_and_transitive_dependencies(self):
   import io
   skin='Kodi.ios.Reimagined';base='Payload/Kodi.app/AppData/AppHome'
@@ -86,7 +104,7 @@ class BundleTests(unittest.TestCase):
  def test_brand_updates_portrait_audit_without_losing_original_hash(self):
   import hashlib
   with tempfile.TemporaryDirectory() as t:
-   skin=Path(t);descriptor=skin/'addon.xml'
+   skin=Path(t)/'skin.arctic.fuse.3';skin.mkdir();descriptor=skin/'addon.xml'
    descriptor.write_text('<addon id="skin.arctic.fuse.3" name="Arctic Fuse"/>')
    old=hashlib.sha256(descriptor.read_bytes()).hexdigest()
    receipt={'changed':[{'path':'addons/skin.arctic.fuse.3/addon.xml','before_sha256':'original','after_sha256':old}]}

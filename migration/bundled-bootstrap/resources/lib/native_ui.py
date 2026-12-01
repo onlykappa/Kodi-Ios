@@ -13,7 +13,7 @@ def fast(polls):
 def poll_wait(polls,playing):
  return SLOW if playing or not fast(polls) else FAST
 
-def run(xbmc,xbmcvfs,monitor,fuse='skin.arctic.fuse.3'):
+def run(xbmc,xbmcvfs,monitor,fuse='Kodi.ios.Reimagined'):
  started=time.monotonic();close=None;find_close=None;native=False
  xbmc.log('Kodi iOS startup: native UI worker entered',xbmc.LOGINFO)
  try:

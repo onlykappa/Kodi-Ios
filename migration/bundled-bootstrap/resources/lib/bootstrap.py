@@ -2,7 +2,7 @@
 import hashlib,json,os,re,shutil,xml.etree.ElementTree as ET
 from pathlib import Path,PurePosixPath
 ID='service.kodi.ios.bootstrap'
-FUSE_ID='skin.arctic.fuse.3'
+FUSE_ID='Kodi.ios.Reimagined'
 FUSE_NAME='Kodi iOS Reimagined'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def checked_name(name):
@@ -46,7 +46,7 @@ def stage_skins(seed,home,descriptors,refresh):
  import uuid
  for item in descriptors:
   id=item['id']
-  if not id.startswith('skin.') or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
+  if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
   source=seed.parent.parent/id
   if tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
  for item in descriptors:
@@ -337,6 +337,12 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
  manifest=json.loads((seed/'seed-manifest.json').read_text());state=profile/'addon_data'/ID;status=state/'status.json'
  if status.exists():
   previous=json.loads(status.read_text())
+  if previous['status']=='COMPLETE':
+   # A completed legacy profile still needs the new writable product skin. Do not
+   # replay its profile seed or touch its account and library configuration.
+   product=[item for item in manifest.get('mutable_skins',[]) if item['id']==FUSE_ID]
+   if product:stage_skins(seed,Path(home) if home is not None else profile.parent,product,refresh)
+   return 'COMPLETE'
   if previous['status']=='FAILED; RECOVERED TO ESTUARY' and previous.get('seed')!=manifest['version']:
    import uuid
    # Retain old journals/backups/failure evidence before a revised, explicitly approved setup retry.
@@ -373,7 +379,9 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if name.startswith('addon_data/') and name.endswith('/settings.xml') and dest.exists():
     old=ET.fromstring(dest.read_bytes());incoming=ET.fromstring(data);mapping={e.get('id'):e for e in old.findall('setting')}
     for entry in incoming.findall('setting'):
-     if entry.get('id') in mapping:old.remove(mapping[entry.get('id')])
+     if entry.get('id') in mapping:
+      if name=='addon_data/'+FUSE_ID+'/settings.xml':continue
+      old.remove(mapping[entry.get('id')])
      old.append(entry)
     data=ET.tostring(old,encoding='utf-8')
    dest.parent.mkdir(parents=True,exist_ok=True);temp=dest.with_name(dest.name+'.ios-seed-tmp');temp.write_bytes(data);os.replace(temp,dest)
@@ -394,8 +402,8 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:raise RuntimeError('GUI preference failed: '+key)
   selected=api('Settings.GetSettingValue',{'setting':'lookandfeel.skin'})
   if 'error' in selected:raise RuntimeError('Cannot read selected skin')
-  if selected['result']['value']!='skin.arctic.fuse.3':
-   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
+  if selected['result']['value']!='Kodi.ios.Reimagined':
+   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'Kodi.ios.Reimagined'}).get('result') is not True:raise RuntimeError('Skin activation failed')
   if verify_skin is not None and not verify_skin():raise RuntimeError('Fuse did not load or its confirmation was declined')
   status.write_text(json.dumps({'status':'COMPLETE','seed':manifest['version'],'phone_verified':False}))
   return 'COMPLETE'

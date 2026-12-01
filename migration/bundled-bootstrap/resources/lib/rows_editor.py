@@ -1,7 +1,7 @@
 """The rows on Home, Movies and TV (Settings › Customisation › Tabs & Rows, round-4 mockups 02-07).
 
 The rows are Skin Variables' widget lists, the same files Fuse's widget editor (Custom_1116) wrote and portrait.py
-reads: addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-<list>.json, a JSON list of
+reads: addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined/skinvariables-shortcut-<list>.json, a JSON list of
 {label, path, icon, target, widget_style}. Every other key a row has is kept as it is. A row that is off keeps its
 place with "disabled": "true" (portrait.usable skips it). The first change to a list keeps a copy of it, which
 "Restore Default Rows" puts back. Pure logic: no Kodi modules.
@@ -9,7 +9,7 @@ place with "disabled": "true" (portrait.usable skips it). The first change to a 
 import hashlib,json,os
 from pathlib import Path
 
-NODES='addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-%s.json'
+NODES='addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined/skinvariables-shortcut-%s.json'
 DEFAULTS='addon_data/service.kodi.ios.bootstrap/rows-default/%s.json'
 # Tabs & Rows: the tab bar's pages that have rows. Library and Search are fixed pages.
 TABS=(('home','Home','homewidgets'),('movies','Movies','1102widgets'),('tv','TV Shows','1101widgets'))

@@ -272,6 +272,8 @@ def run():
      else:raise RuntimeError('Writable skin did not load after rescan')
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
+  import skin_identity
+  skin_identity.copy_preferences(profile)
   # Completed installations bypass initialization, so update their writable descriptor independently.
   try:
    if brand_writable_skin(home):invoke('UpdateLocalAddons')
@@ -358,7 +360,10 @@ def run():
    # One repair per revision on old COMPLETE profiles; preserve owner preferences.
    ready=profile/'addon_data/service.kodi.ios.bootstrap/startup-ready.json'
    previous=json.loads(ready.read_text()) if ready.exists() else {}
-   if previous.get('revision')!=REVISION or navigation.get('changed_files'):prepare_generated(sync=False)
+   identity_ready=profile/'addon_data/service.kodi.ios.bootstrap/reimagined-skin-ready'
+   if previous.get('revision')!=REVISION or navigation.get('changed_files') or not identity_ready.exists():
+    prepare_generated(sync=False)
+    identity_ready.parent.mkdir(parents=True,exist_ok=True);identity_ready.write_text('1\n')
   if generated:
    ready=profile/'addon_data/service.kodi.ios.bootstrap/startup-ready.json'
    ready.parent.mkdir(parents=True,exist_ok=True);ready.write_text(json.dumps({'revision':REVISION,'host_contract_only':True,'device_verified':False})+'\n')

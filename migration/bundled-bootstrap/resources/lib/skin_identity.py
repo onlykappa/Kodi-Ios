@@ -58,4 +58,17 @@ def copy_preferences(profile):
      pass
    finally:
     os.unlink(temp)
+ # Skin Variables also stores view-type choices in one file outside its nodes tree.
+ source=profile/'addon_data/script.skinvariables'/(LEGACY_ID+'-viewtypes.json')
+ dest=source.with_name(SKIN_ID+'-viewtypes.json')
+ if any(p.is_symlink() for p in (source,dest,*source.parents)):
+  raise ValueError('Symlink in skin view preferences')
+ if source.is_file() and not dest.exists():
+  fd,temp=tempfile.mkstemp(prefix='.skin-migrate-',dir=dest.parent)
+  try:
+   with os.fdopen(fd,'wb') as out,source.open('rb') as inp:
+    shutil.copyfileobj(inp,out);out.flush();os.fsync(out.fileno())
+   try:os.link(temp,dest);copied.append(str(dest.relative_to(profile)))
+   except FileExistsError:pass
+  finally:os.unlink(temp)
  return copied

@@ -288,7 +288,7 @@ class SkinTests(unittest.TestCase):
   self.assertIn('String.StartsWith(Skin.String(HomeSwitcher.1102.Spotlight.Path),plugin://plugin.video.themoviedb.helper/)',hero[1].get('condition'))
  def test_service_lists_every_hub_home_first(self):
   with tempfile.TemporaryDirectory() as tmp:
-   nodes=Path(tmp)/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3';nodes.mkdir(parents=True)
+   nodes=Path(tmp)/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined';nodes.mkdir(parents=True)
    for name,path in (('homewidgets',TRENDING),('1102widgets',POPULAR),('1101widgets','videodb://tvshows/')):
     (nodes/('skinvariables-shortcut-%s.json'%name)).write_text(json.dumps([{'label':'x','path':path},{'label':'In Progress','path':TRENDING+'&inprogress'}]))
    spots,rows=portrait.cache_lists(tmp,lambda s:'spot-'+s)

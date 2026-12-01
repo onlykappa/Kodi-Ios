@@ -2,7 +2,7 @@
 import json,traceback,xml.etree.ElementTree as ET
 from pathlib import Path
 LOCK='KodiIOS.Activating'
-FUSE='skin.arctic.fuse.3'
+FUSE='Kodi.ios.Reimagined'
 
 def generate(skin,current_skin,invoke,wait,skinuser='',stage=lambda value:None,timeout=45):
  skin=Path(skin)

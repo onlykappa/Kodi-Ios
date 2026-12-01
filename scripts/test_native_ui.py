@@ -16,7 +16,7 @@ class Kodi:
  LOGINFO=1;LOGWARNING=2
  def __init__(self,portrait=True):self.logs=[];self.commands=[];self.portrait=portrait
  def log(self,s,level):self.logs.append(s)
- def getSkinDir(self):return 'skin.arctic.fuse.3'
+ def getSkinDir(self):return 'Kodi.ios.Reimagined'
  def getInfoLabel(self,key):return str(2000 if key.endswith('Height') and self.portrait else 1000)
  def getCondVisibility(self,key):return key.startswith('Window.IsActive(home)')
  def executebuiltin(self,command):self.commands.append(command)

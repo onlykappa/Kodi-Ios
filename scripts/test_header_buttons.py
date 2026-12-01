@@ -16,7 +16,7 @@ TRENDING='plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=
 POPULAR='plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=tv'
 
 def nodes(tmp):
- n=Path(tmp)/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3';n.mkdir(parents=True)
+ n=Path(tmp)/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined';n.mkdir(parents=True)
  for name,paths in (('homewidgets',[TRENDING,'videodb://movies/titles/',POPULAR]),('1102widgets',[POPULAR]),('1101widgets',['videodb://tvshows/'])):
   (n/('skinvariables-shortcut-%s.json'%name)).write_text(json.dumps([{'label':'x%d'%i,'path':p} for i,p in enumerate(paths)]))
 

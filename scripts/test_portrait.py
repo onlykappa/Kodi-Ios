@@ -6,7 +6,7 @@ portrait=importlib.util.module_from_spec(spec);spec.loader.exec_module(portrait)
 sys.path.insert(0,str(ROOT/'scripts'))
 import ios_portrait
 
-ADDON='''<addon id="skin.arctic.fuse.3" version="3.4.8"><extension point="xbmc.gui.skin">
+ADDON='''<addon id="Kodi.ios.Reimagined" version="3.4.8"><extension point="xbmc.gui.skin">
         <res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" />
 </extension></addon>'''
 FONT='<fonts><fontset id="Default"><include>Font_Default</include></fontset></fonts>'
@@ -18,11 +18,11 @@ SETTINGS='<window><controls><control type="list" id="3" /><control type="image" 
 class PortraitTests(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();base=Path(self.tmp.name)
-  self.skin=base/'skin.arctic.fuse.3';(self.skin/'1080i').mkdir(parents=True)
+  self.skin=base/'Kodi.ios.Reimagined';(self.skin/'1080i').mkdir(parents=True)
   (self.skin/'addon.xml').write_text(ADDON)
   for name,data in {'Font.xml':FONT,'Home.xml':HOME,'Custom_1101_Hub.xml':HUB,'DialogNumeric.xml':DIALOG,'Settings.xml':SETTINGS,'SkinSettings.xml':SETTINGS,'Includes.xml':'<includes />'}.items():
    (self.skin/'1080i'/name).write_text(data)
-  self.profile=base/'profile';nodes=self.profile/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3'
+  self.profile=base/'profile';nodes=self.profile/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined'
   nodes.mkdir(parents=True)
   (nodes/'skinvariables-shortcut-homewidgets.json').write_text(json.dumps([
    {'label':'Popular','path':'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie','target':'videos'},
@@ -114,7 +114,7 @@ class PortraitTests(unittest.TestCase):
   self.assertTrue((ROOT/'migration/bundled-bootstrap/resources/fonts/OFL-BarlowCondensed.md').is_file())   # its licence travels with it
  def test_refresh_is_idempotent_and_follows_widget_changes(self):
   self.assertEqual(portrait.refresh(self.skin,self.profile),[])
-  nodes=self.profile/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-homewidgets.json'
+  nodes=self.profile/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined/skinvariables-shortcut-homewidgets.json'
   nodes.write_text(json.dumps([{'label':'New row','path':'plugin://x/?a=1','target':'videos'}]))
   self.assertEqual(portrait.refresh(self.skin,self.profile),['portrait/Home.xml','portrait/Includes.xml','1080i/Includes_Portrait.xml'])
  def test_old_writable_copy_gets_the_portrait_layout(self):
@@ -127,7 +127,7 @@ class PortraitTests(unittest.TestCase):
   # Build 88: navigation framed the new video controls, the portrait refresh rewrote them, and each start
   # reloaded the skin four times. Navigation then portrait, as the bootstrap runs them, must settle at once.
   nav=importlib.util.spec_from_file_location('nav2',ROOT/'migration/bundled-bootstrap/resources/lib/navigation.py');n=importlib.util.module_from_spec(nav);nav.loader.exec_module(n)
-  skin=Path(self.tmp.name)/'fresh'/'skin.arctic.fuse.3';(skin/'1080i').mkdir(parents=True);(skin/'addon.xml').write_text(ADDON)
+  skin=Path(self.tmp.name)/'fresh'/'Kodi.ios.Reimagined';(skin/'1080i').mkdir(parents=True);(skin/'addon.xml').write_text(ADDON)
   plain='<?xml version="1.0" encoding="UTF-8"?>\n<window>\n<controls>\n<control type="label" id="1"><label>x</label></control>\n</controls>\n</window>\n'
   for name in ('Home.xml','VideoOSD.xml','DialogSeekBar.xml','Settings.xml','Includes.xml','Font.xml'):
    (skin/'1080i'/name).write_text(FONT if name=='Font.xml' else '<includes />' if name=='Includes.xml' else plain)
@@ -169,7 +169,7 @@ class PortraitTests(unittest.TestCase):
         '<control type="group"><include content="OSD_Progress_Details_Extended"><param name="align">bottom</param></include>'
         '<control type="grouplist"><left>40</left><bottom>40</bottom><control type="label"><left>40</left><label>$INFO[VideoPlayer.Title]</label></control></control></control>'
         '</controls></window>\n')
-  skin=Path(self.tmp.name)/'video'/'skin.arctic.fuse.3';(skin/'1080i').mkdir(parents=True);(skin/'addon.xml').write_text(ADDON)
+  skin=Path(self.tmp.name)/'video'/'Kodi.ios.Reimagined';(skin/'1080i').mkdir(parents=True);(skin/'addon.xml').write_text(ADDON)
   for name,data in {'Font.xml':FONT,'Includes.xml':'<includes />','Home.xml':'<window><controls /></window>','VideoOSD.xml':'<window><controls /></window>'}.items():(skin/'1080i'/name).write_text(data)
   for name in portrait.player_osd.INSET:(skin/'1080i'/name).write_text(fuse)
   nav=importlib.util.spec_from_file_location('nav3',ROOT/'migration/bundled-bootstrap/resources/lib/navigation.py');n=importlib.util.module_from_spec(nav);nav.loader.exec_module(n)
@@ -403,7 +403,7 @@ class WatchTests(unittest.TestCase):
    nxt=next(seq,None)
    if nxt is None:return True
    sizes['wh']=nxt;return False
-  portrait.watch(info,calls.append,wait,lambda:'skin.arctic.fuse.3',tick=lambda:ticks.append(1))
+  portrait.watch(info,calls.append,wait,lambda:'Kodi.ios.Reimagined',tick=lambda:ticks.append(1))
   self.assertEqual(calls,[]);self.assertEqual(len(ticks),9)
  def test_playback_windows_have_no_portrait_copy(self):
   with tempfile.TemporaryDirectory() as tmp:

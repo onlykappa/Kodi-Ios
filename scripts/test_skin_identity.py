@@ -15,13 +15,19 @@ class SkinIdentityTests(unittest.TestCase):
   self.assertIn('g_SkinInfo->ID() == "'+m.LEGACY_ID+'"',base)
   self.assertIn('g_SkinInfo->ID() == "'+m.LEGACY_ID+'"',transition)
   self.assertIn('g_SkinInfo->ID() == "'+m.SKIN_ID+'"',transition)
+  self.assertIn('const std::string iosSkin = "'+m.SKIN_ID+'"',transition)
+  self.assertIn('SETTING_LOOKANDFEEL_SKINTHEME, theme',transition)
+  self.assertIn('SETTING_LOOKANDFEEL_SKINCOLORS, colors',transition)
+  self.assertIn('SETTING_LOOKANDFEEL_FONT, font',transition)
  def test_copy_preserves_originals_and_newer_preferences_and_can_resume(self):
   with tempfile.TemporaryDirectory() as t:
    profile=Path(t);old=profile/'addon_data'/m.LEGACY_ID;old.mkdir(parents=True)
    (old/'settings.xml').write_text('old preferences')
    nodes=profile/'addon_data/script.skinvariables/nodes'/m.LEGACY_ID;nodes.mkdir(parents=True)
    (nodes/'menu.json').write_text('old menu')
-   self.assertEqual(len(m.copy_preferences(profile)),2)
+   view=profile/'addon_data/script.skinvariables'/(m.LEGACY_ID+'-viewtypes.json');view.write_text('old views')
+   self.assertEqual(len(m.copy_preferences(profile)),3)
+   self.assertEqual(view.with_name(m.SKIN_ID+'-viewtypes.json').read_text(),'old views')
    new=profile/'addon_data'/m.SKIN_ID
    self.assertEqual((new/'settings.xml').read_text(),'old preferences')
    (new/'settings.xml').write_text('new preferences')
