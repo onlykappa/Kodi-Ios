@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import add_drive_direct,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,brand_skin,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -49,6 +49,16 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
+ def test_brand_preserves_identity_and_attribution(self):
+  with tempfile.TemporaryDirectory() as t:
+   skin=Path(t);descriptor=skin/'addon.xml'
+   descriptor.write_text('<addon id="skin.arctic.fuse.3" name="Arctic Fuse" version="3.4.8" provider-name="Author"><extension point="xbmc.addon.metadata"><license>GPL-2.0</license><description>Credits</description></extension></addon>')
+   brand_skin(skin);root=ET.parse(descriptor).getroot()
+   self.assertEqual((root.get('id'),root.get('name'),root.get('version'),root.get('provider-name')),('skin.arctic.fuse.3','Kodi iOS Reimagined','3.4.8','Author'))
+   self.assertEqual(root.findtext('./extension/license'),'GPL-2.0');self.assertEqual(root.findtext('./extension/description'),'Credits')
+   descriptor.write_text('<addon id="skin.other" name="Other"/>')
+   with self.assertRaises(ValueError):brand_skin(skin)
+   self.assertEqual(ET.parse(descriptor).getroot().get('name'),'Other')
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.app=self.root/'original/Kodi.app';base=self.app/'AppData/AppHome';(base/'system').mkdir(parents=True);(base/'addons').mkdir();(base/'system/addon-manifest.xml').write_text('<addons><addon>xbmc.python</addon></addons>');self.bundle=self.root/'bundle.zip';self.sha=make_bundle(self.bundle)
  def tearDown(self):self.tmp.cleanup()

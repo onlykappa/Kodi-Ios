@@ -773,6 +773,15 @@ def install_fonts(fonts,base):
  assert len(names)==5,'Expected the five subtitle fonts, got '+str(names)
  return names
 
+def brand_skin(skin):
+ """Change only the public name; retain Fuse's ID, metadata and attribution."""
+ path=Path(skin)/'addon.xml'
+ tree=ET.parse(path);root=tree.getroot()
+ if root.tag!='addon' or root.get('id')!='skin.arctic.fuse.3':
+  raise ValueError('Unexpected skin descriptor')
+ root.set('name','Kodi iOS Reimagined')
+ tree.write(path,encoding='utf-8',xml_declaration=True)
+
 def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
@@ -811,6 +820,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
   dest=seed/relative;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data);entries.append({'path':relative,'sha256':digest(data)})
  # r11 portrait: skin folder (rows from the seeded widget lists), Info.plist, optional rotation-aware executable.
  portrait=ios_portrait.apply(target,addonroot/'skin.arctic.fuse.3',seed,portrait_inputs) if (addonroot/'skin.arctic.fuse.3').is_dir() else None
+ if portrait:brand_skin(addonroot/'skin.arctic.fuse.3')
  keymap=seed/'keymaps/zz-kodi-ios-navigation.xml';keymap.parent.mkdir(parents=True,exist_ok=True);keymap.write_bytes(_nav.TOUCH.encode()+b'\n');entries.append({'path':'keymaps/zz-kodi-ios-navigation.xml','sha256':digest(keymap.read_bytes())})
  # Topological dependency order, excluding native/core providers already in the foundation.
  requires={}
