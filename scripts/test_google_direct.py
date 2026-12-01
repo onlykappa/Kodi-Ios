@@ -1,4 +1,4 @@
-"""Google Drive sign-in straight from the phone (google_direct.py): PKCE, the one-time page on 127.0.0.1, the trade for tokens, refresh, ownership of tokens and the fall back to the add-on's server. No Google, no Kodi."""
+"""Google Drive sign-in straight from the phone (google_direct.py): PKCE, the one-time page on 127.0.0.1, the trade for tokens, refresh, ownership of tokens and direct-only failure handling. No Google, no Kodi."""
 import hashlib
 import json
 import sys
@@ -85,32 +85,28 @@ class Flow(unittest.TestCase):
 
     def test_refresh_asks_google_and_a_refusal_carries_its_http_code(self):
         sent = []
-        out = gd.refresh('R', CFG, post=lambda u, f: sent.append(f) or (200, {'access_token': 'N', 'expires_in': 3000}))
+        gd.save_state({'tokens': [gd.fingerprint('R')]}, self.state)
+        out = gd.refresh('R', CFG, path=self.state, post=lambda u, f: sent.append(f) or (200, {'access_token': 'N', 'expires_in': 3000}))
         self.assertEqual(out, {'access_token': 'N', 'expires_in': 3000}); self.assertEqual(sent[0]['grant_type'], 'refresh_token'); self.assertEqual(sent[0]['refresh_token'], 'R')
         for code in (400, 401, 503):
-            with self.assertRaises(urllib.error.HTTPError) as c: gd.refresh('R', CFG, post=lambda u, f, code=code: (code, {'error': 'x'}))
+            with self.assertRaises(urllib.error.HTTPError) as c: gd.refresh('R', CFG, path=self.state, post=lambda u, f, code=code: (code, {'error': 'x'}))
             self.assertEqual(c.exception.code, code)
 
-    def test_an_attempt_that_never_got_its_answer_sends_the_next_sign_ins_to_the_servers_path_for_a_while(self):
-        self.assertTrue(gd.enabled(CFG, self.clock, self.state))
-        self.start(); self.clock.t += 60
-        self.assertTrue(gd.enabled(CFG, self.clock, self.state))        # still within the first minutes: "Get a new code" stays direct
-        self.clock.t += gd.FAILED_AFTER
-        self.assertFalse(gd.enabled(CFG, self.clock, self.state))       # long enough without an answer: use the server
-        self.clock.t += gd.FALLBACK_FOR
-        self.assertTrue(gd.enabled(CFG, self.clock, self.state))        # and direct again later
-    def test_a_finished_sign_in_clears_the_fallback(self):
-        info = self.start(); self.visit(info, state=gd.SESSIONS[info['pin']]['state'], code='c')
-        self.clock.t += 5; gd.fetch(info, CFG, post=lambda u, f: (200, {'access_token': 'A', 'refresh_token': 'R'}), now=self.clock, path=self.state)
-        self.clock.t += gd.FAILED_AFTER + 50
-        self.assertTrue(gd.enabled(CFG, self.clock, self.state))
+    def test_failed_attempt_state_does_not_change_the_next_direct_sign_in(self):
+        gd.save_state({'began': 1, 'finished': 0}, self.state)
+        self.clock.t += 200
+        self.assertTrue(self.start()['url'].startswith(gd.AUTH + '?'))
 
-    def test_no_client_in_the_build_means_the_servers_path(self):
+    def test_no_client_in_the_build_has_one_clear_configuration_error(self):
         with tempfile.TemporaryDirectory() as t:
             self.assertIsNone(gd.config(str(Path(t) / 'none.json')))
             p = Path(t) / 'c.json'; p.write_text(json.dumps({'client_id': 'a', 'client_secret': ''})); self.assertIsNone(gd.config(str(p)))
             p.write_text(json.dumps({'client_id': 'a', 'client_secret': 'b'})); self.assertEqual(gd.config(str(p)), ('a', 'b'))
-        self.assertFalse(gd.enabled(None, self.clock, self.state)) if gd.config() is None else None
+        from unittest.mock import patch
+        with patch.object(gd, 'config', return_value=None), patch.object(gd, '_post') as post:
+            with self.assertRaisesRegex(gd.ConfigError, '^Google Drive sign-in is not configured in this build[.]$'):
+                gd.create_pin(path=self.state)
+            post.assert_not_called()
 
 
 if __name__ == '__main__':

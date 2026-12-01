@@ -64,7 +64,7 @@
     },
     {
       "location": "addon_data/plugin.googledrive/settings.xml",
-      "reason": "Approved direct Drive relay and safe subtitles/resume preferences; account state absent; optional directory listing disabled"
+      "reason": "Direct Google authentication and safe subtitles/resume preferences; account state absent; optional directory listing disabled"
     }
   ],
   "menu_mapping": [

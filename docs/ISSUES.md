@@ -7560,3 +7560,23 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Cause: ISSUE-565's check (builds 862/863) asked "did the last start die?" before this session had started the engine, and believed a log from a previous launch.
 - Fix (not built): the failure is asked about only after the engine has been asked to start, and only counts when the log was written after that request (`died_at_start(newer_than=...)`); `elementum_engine.DIED` carries the answer to the Download page. Tests: a dead log from an hour before does not count; the engine is asked to start before a dead log is believed.
 - Not yet known: whether the engine starts on the new ports on the phone (18220/18221); this is the first launch that could show it.
+
+
+## ISSUE-569: Library refresh did not expose the account's sign-in-again state (2026-12-01)
+
+- Seen: while removing retired authentication, inspection found that service.refresh
+  marks KodiIOS.DriveSignedOut on refusal but drivelibrary.client's refresh raised a
+  typed failure without setting that Home property. The existing playback note could
+  therefore omit the actionable Google Drive sign-in-again explanation.
+- Cause: Library and background refresh duplicated authentication logic with different
+  refusal handling. Unknown old grants could also be sent through the retired route.
+- Fix: both callers reject an unowned refresh token before network access, set the
+  account-specific marker on 400/401, retain typed SignedOut/RefreshBusy failures and
+  clear the marker after success. Direct refresh itself also checks ownership so the
+  packaged add-on cannot submit unknown tokens. Preserve safe HTTPError imports from
+  ISSUE-562; no function-local dotted urllib import is introduced.
+- Test: test_drive_direct_only exercises both actual refresh functions, verifies no
+  network/Google call for an unknown grant, checks the existing drive_note wording,
+  success clearing and transient failure behavior. Pinned source replacements and
+  missing-client messaging are tested; full required workflow validation recorded
+  with the PR. No owner-phone verification.

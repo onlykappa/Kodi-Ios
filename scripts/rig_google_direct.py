@@ -80,7 +80,7 @@ srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),Google);threading.Thread(tar
 BASE='http://127.0.0.1:%d'%srv.server_address[1]
 from clouddrive.common.remote import google_direct as gd
 gd.AUTH=BASE+'/auth';gd.TOKEN=BASE+'/token';gd.state_path=lambda:WORK+'/google-direct.json'
-print('config:',gd.config(),'enabled:',gd.enabled())
+print('direct client configured:', gd.config() is not None)
 # ---- the add-on's own sign-in
 from clouddrive.common.ui.signin import AccountSignin
 from clouddrive.common.remote.signin import Signin

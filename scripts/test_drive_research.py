@@ -19,7 +19,7 @@ class ResearchPolicyTests(unittest.TestCase):
   self.research['implementation_complete']=False
   with self.assertRaises(AssertionError):self.run_check()
  def test_scope_expansion(self):
-  self.lock['relay']['scope']='https://www.googleapis.com/auth/drive'
+  self.lock['oauth']['scope']='https://www.googleapis.com/auth/drive'
   with self.assertRaises(AssertionError):self.run_check()
  def test_ci_revision_mismatch(self):
   self.ci['source_commit']='a'*40

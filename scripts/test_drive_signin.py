@@ -1,5 +1,5 @@
 """Owner (build 192): "Google Drive upload paused · Drive sign-in refresh: HTTP 429", details full of raw JSON.
-The log: the sign-in server's refresh answered 400 from Kodi's start (Google refused the saved sign-in), and two
+The log: the Google token endpoint's refresh answered 400 from Kodi's start (Google refused the saved sign-in), and two
 threads asked again every 5-10 s until the server answered 429. Now a refused sign-in is never asked again until
 the owner signs in (a new refresh token), a busy answer holds every refresh for HOLD_S, the message says to sign in
 again, and diagnostic lines read as sentences."""

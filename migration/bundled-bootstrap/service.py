@@ -32,7 +32,7 @@ class _Late:
   if self._module is None:
    import importlib;self._module=importlib.import_module(self._name)
   return getattr(self._module,attribute)
-signin_server,background,calibration,driveupload,portrait,umbrella_ready=[_Late(n) for n in ('signin_server','background','calibration','driveupload','portrait','umbrella_ready')]
+background,calibration,driveupload,portrait,umbrella_ready=[_Late(n) for n in ('background','calibration','driveupload','portrait','umbrella_ready')]
 _IMPORT_SECONDS=time.monotonic()-_IMPORT_STARTED
 
 def run():
@@ -803,7 +803,6 @@ def drive_uploads(monitor,home,profile):
    except Exception:return ssl.create_default_context()
  import remote_media
  drive_addon=xbmcaddon.Addon('plugin.googledrive')
- if signin_server.migrate(drive_addon):xbmc.log('Kodi iOS Drive: sign-in server set to the owner worker',xbmc.LOGINFO)
  accounts=AccountManager(xbmcvfs.translatePath(drive_addon.getAddonInfo('profile')))
  import drive_target;accounts.get_accounts=drive_target.ordered(accounts.get_accounts)   # the downloads account first: uploads, copies, the library and the proxy all take "the first account"
  native=None;native_reader=None;native_copier=None
@@ -831,25 +830,22 @@ def drive_uploads(monitor,home,profile):
                    monitor.waitForAbort),kwargs={'log':lambda text:xbmc.log(text,xbmc.LOGINFO)},daemon=True).start()
  send=driveupload.sender(tls_context(),log=lambda message:xbmc.log(message,xbmc.LOGINFO),native=native)
  def refresh(refresh_token):
-  try:   # a sign-in this phone made with Google itself (google_direct.py, no server): Google refreshes it
+  from urllib.error import HTTPError as direct_error
+  try:
    from clouddrive.common.remote import google_direct as direct_signin
-   direct=direct_signin.owns(refresh_token)
-  except ImportError:direct=False
-  if direct:
-   from urllib.error import HTTPError as direct_error   # never `import urllib.error` here: that makes `urllib` a local name of this whole function, and the server branch below then failed with UnboundLocalError (ISSUE-562)
-   try:status,answer=200,json.dumps(direct_signin.refresh(refresh_token))
-   except direct_error as error:status,answer=error.code,json.dumps({'error':str(error.reason or '')})
-  else:
-   server=signin_server.server(drive_addon.getSetting('sign-in-server'))
-   body=urllib.parse.urlencode({'provider':'googledrive','refresh_token':refresh_token}).encode()
-   status,_,answer=send('POST',server+'/refresh',body,{'Content-Type':'application/x-www-form-urlencoded'})
+   if not direct_signin.owns(refresh_token):
+    status,answer=401,'{}'
+   else:
+    try:status,answer=200,json.dumps(direct_signin.refresh(refresh_token))
+    except direct_error as error:status,answer=error.code,'{}'
+  except ImportError:status,answer=401,'{}'
   home_window=xbmcgui.Window(10000)
   if status==200:home_window.clearProperty('KodiIOS.DriveSignedOut')
   elif status in (400,401):home_window.setProperty('KodiIOS.DriveSignedOut',__import__('accounts').token_mark(refresh_token))   # `accounts` here is Drive's account store: the app's own accounts module by name   # a failed open says why (ios_watch_dialog.drive_note); signing in again saves a new token and the next refresh clears it
   if status!=200:
    try:code=str((json.loads(answer) or {}).get('error') or '')[:60]
    except Exception:code=''
-   xbmc.log('Kodi iOS Drive: sign-in refresh answered HTTP %s%s'%(status,' (%s)'%code if code else ''),xbmc.LOGINFO)   # the server's error code only (e.g. invalid_grant), so a log says why Google refused
+   xbmc.log('Kodi iOS Drive: sign-in refresh answered HTTP %s%s'%(status,' (%s)'%code if code else ''),xbmc.LOGINFO)   # HTTP status only; never tokens or provider response text
    raise driveupload.refresh_error(status)
   return json.loads(answer)
  drive=driveupload.Drive(driveupload.token_source(accounts.get_accounts,accounts.save_account,refresh),send)

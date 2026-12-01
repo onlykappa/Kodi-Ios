@@ -1,15 +1,8 @@
 {
   "schema_version": 1,
-  "selected_architecture": "direct-addon-maintainer-oauth-relay",
+  "selected_architecture": "direct-google-pkce",
   "owner_approved": true,
   "checked_date": "2026-10-29",
-  "relay": {
-    "repository": "cguZZman/signin-server",
-    "commit": "5923ee409dec93f7c749ccb91b7a2fe5a22519b3",
-    "endpoint": "https://kodi-signin.ballaking1738.workers.dev",
-    "scope": "https://www.googleapis.com/auth/drive.readonly",
-    "runtime_verified": false
-  },
   "repositories": [
     {
       "repository": "cguZZman/plugin.googledrive",
@@ -611,5 +604,12 @@
         }
       ]
     }
-  ]
+  ],
+  "oauth": {
+    "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+    "token_endpoint": "https://oauth2.googleapis.com/token",
+    "scope": "https://www.googleapis.com/auth/drive.file",
+    "redirect": "loopback-127.0.0.1",
+    "runtime_verified": false
+  }
 }

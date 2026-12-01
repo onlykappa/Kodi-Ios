@@ -15,7 +15,7 @@ AAA game, not a buggy prototype." The owner then approved nine mockups ("Awesome
   the `kodi-ios-ui` skill.
 
 ## Already on PR #16 (done, tested, not built)
-- Drive sign-in: a refused refresh token (sign-in server 400/401) is never retried until the owner signs in again;
+- Drive sign-in: a refused refresh token (Google token endpoint 400/401) is never retried until the owner signs in again;
   a 429/5xx holds every refresh 120 s; one "Sign in to Google Drive again" notice (`driveupload.SignedOut`,
   `RefreshBusy`, `refresh_error`; `scripts/test_drive_signin.py`). Notice details render diagnostic JSON as sentences.
 - AllDebrid replies that are not its JSON are retried and described (`alldebrid.Busy`; `test_alldebrid_busy.py`).
@@ -30,7 +30,7 @@ again (`kodi.log`, 12:57:32 to 13:13:36, build 192). Decode the `Kodi iOS diagno
 snapshots carry the queue states.
 
 Facts already known:
-- From 12:57:45 until the owner re-signed in at about 13:09, the sign-in server refused the Drive refresh (400).
+- From 12:57:45 until the owner re-signed in at about 13:09, the Google token endpoint refused the Drive refresh (400).
   Then 429 came from our own retries every 5-10 s (fixed above). All Drive work was blocked, yet the pages kept
   showing old states.
 - Inception (AV1 4K HDR, re-encode, 1.5-1.8x real time) started at 13:09:56. Lanterns S1E1 (a re-pack,

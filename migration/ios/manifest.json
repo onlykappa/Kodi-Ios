@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "adaptations.json",
-      "sha256": "2509684935d3797ceba9b4414345c0baee3f10a5baafca968f63760020a1cfbb"
+      "sha256": "9a407f852951f79c2893800354f6de8d3973af9d70d057b7e3fddebc4729e1ab"
     },
     {
       "path": "addon-plan.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "userdata/addon_data/plugin.googledrive/settings.xml",
-      "sha256": "16ae72f3e73c4387b5d6009b5075573af6294c1f8accaf2d64486492ff0f1845"
+      "sha256": "a54dee3b5a74c9a1ca14ff851dc78c9ad06c53781409c6532516830028db774b"
     },
     {
       "path": "userdata/addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-1101widgets.json",

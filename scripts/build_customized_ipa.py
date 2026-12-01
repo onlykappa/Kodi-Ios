@@ -13,8 +13,7 @@ _navspec=importlib.util.spec_from_file_location('ipa_navigation',Path(__file__).
 _nav=importlib.util.module_from_spec(_navspec);_navspec.loader.exec_module(_nav)
 ROOT=Path(__file__).resolve().parents[1]
 BOOT='service.kodi.ios.bootstrap'
-# Drive sign-in on the phone: upstream urlopen has no timeout (stuck on "Connecting with server"), and the TLS
-# handshake to the sign-in server fails with "[SSL] unknown error" on the device even with certifi's CA bundle
+# Drive requests need bounded timeouts and the existing iOS TLS compatibility path
 # (TMDb Helper's requests work). Requests now step through certifi, TLS 1.2 only, then Kodi's own curl stack,
 # keeping the first that works; the iPhone menu's network diagnostics records which one that is.
 TLS=b'''
@@ -71,7 +70,7 @@ class _KodiResponse(object):
 
 def _kodi_open(req):
     # Kodi's curl handles TLS itself. Copy to a temp file: xbmcvfs.File.readBytes() returns nothing when a
-    # response has no Content-Length (the sign-in server and GitHub's API send such responses).
+    # response has no Content-Length (for example, GitHub API responses).
     import base64
     import os
     import urllib.parse
@@ -153,7 +152,7 @@ DRIVE_SERVICE_FILTER = b"""        if type(services) != list:
 
 DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.request.urlopen(req)\n',b'response = _open_url(req)\n'),
  # Owner (2026-11-29): the sign-in dialog shows a QR code and a code, but a phone cannot scan its own screen. An "Open link" button (1004, next to Cancel) opens the page the QR code points to, which
- # already carries the code (.../signin/<code>), in Safari (open_url.py, framework r9). Coming back to Kodi resumes the wait for the sign-in.
+ # carries the Google consent address, in Safari (open_url.py, framework r9). Coming back to Kodi resumes the wait for sign-in.
  ('clouddrive/common/ui/dialog.py',b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)",
   b"    def onClick(self, control_id):\n        if control_id == self._cancel_btn_control:\n            self.canceled = True\n            self.close()\n        elif control_id == 1004:\n            import xbmc\n            self.setProperty('KodiIOS.opened', 'true')\n            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,open_url,url=%s)' % (getattr(self, 'open_link', None) or self.qr_code))\n        elif control_id == 1005:\n            self.canceled = True\n            self.close()\n        elif control_id == 1006:\n            import xbmc\n            self.canceled = True\n            self.close()\n            xbmc.executebuiltin('AlarmClock(drivesignin,RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video),00:02,silent)')\n    \n    def onAction(self, action):\n        if action.getId() == xbmcgui.ACTION_PREVIOUS_MENU or action.getId() == xbmcgui.ACTION_NAV_BACK:\n            self.canceled = True\n        super(QRDialogProgress, self).onAction(action)"),
  ('resources/skins/default/1080i/pin-dialog.xml',b"        <!-- Cancel button -->\n",
@@ -163,37 +162,7 @@ DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.reques
  ('clouddrive/common/ui/dialog.py',b'        return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)',
   b'        try:\n            import xbmcaddon\n            return QRDialogProgress("IOSSignInDrive.xml", xbmcaddon.Addon("service.kodi.ios.bootstrap").getAddonInfo("path"), "Default", "1080i", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)\n        except Exception:\n            return QRDialogProgress("pin-dialog.xml", KodiUtils.get_common_addon_path(), "default", heading=heading, qr_code=qr_code, line1=line1, line2=line2, line3=line3)'),
  ('clouddrive/common/ui/dialog.py',b'        self.getControl(self._heading_control).setLabel(self.heading)\n',b"        self.getControl(self._heading_control).setLabel(self.heading)\n        if self.qr_code.startswith('https://accounts.google.com/'):\n            self.setProperty('KodiIOS.direct', 'true')\n            self.setProperty('KodiIOS.code', 'G o o g l e')\n        else:\n            self.setProperty('KodiIOS.code', ' '.join(self.qr_code.rsplit('/', 1)[-1]))\n"),
- # The wait for the sign-in looks every 3 s instead of every 5 (the person is back from Safari and waiting), so the page closes sooner.
- ('clouddrive/common/ui/signin.py',b"            if int(remaining) % 5 == 0 or remaining == 1:\n",b"            if int(remaining) % 3 == 0 or remaining == 1:\n"),
- # Owner (2026-11-29, iCloud Private Relay): the link the Open link button opens carries a proof only this app can make, SHA-256(password:pin), so the owner's sign-in server (patch_signin_server.py)
- # accepts the browser whatever its network address. The QR code keeps the plain address.
- ('clouddrive/common/ui/signin.py',b"        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n",
-  b"        import hashlib\n        self.pin_dialog.open_link = pin_info.get('url') or signin_server + '/signin/%s?k=%s' % (pin_info['pin'], hashlib.sha256((pin_info['password'] + ':' + pin_info['pin']).encode()).hexdigest())\n        if pin_info.get('url'):\n            self.TIMEOUT = pin_info.get('expires_in') or 300\n        self.pin_dialog.show()\n        max_waiting_time = time.time() + self.TIMEOUT\n"),
- # Owner (2026-11-30, no-server sign-in): with a Google client in this build (google_direct.py) the phone talks to Google itself: no /ip check, no network registration, the QR code and the
- # Open link button carry Google's address (which returns to a one-time page on this phone), and the pin/pick-up/refresh calls of the sign-in server are not made for tokens this phone got itself.
- ('clouddrive/common/ui/signin.py',b"        self.ip_before_pin = Request(signin_server + '/ip', None).request()\n",
-  b"        from clouddrive.common.remote import google_direct as _gd\n        self.ip_before_pin = '' if _gd.enabled() else Request(signin_server + '/ip', None).request()\n"),
- ('clouddrive/common/ui/signin.py',b"                                                  signin_server + '/signin/%s' % pin_info['pin'],\n",
-  b"                                                  pin_info.get('url') or signin_server + '/signin/%s' % pin_info['pin'],\n"),
- ('clouddrive/common/remote/signin.py',b"    def create_pin(self, provider_name, request_params=None):\n",
-  b"    def create_pin(self, provider_name, request_params=None):\n        from clouddrive.common.remote import google_direct as _gd\n        if _gd.enabled():\n            return _gd.create_pin(provider_name)\n"),
- ('clouddrive/common/remote/signin.py',b"    def register_networks(self, pin_info):\n",
-  b"    def register_networks(self, pin_info):\n        if pin_info.get('url'):\n            return ['this phone']\n"),
- ('clouddrive/common/remote/signin.py',b"    def fetch_tokens_info(self, pin_info, request_params=None):\n",
-  b"    def fetch_tokens_info(self, pin_info, request_params=None):\n        if pin_info.get('url'):\n            from clouddrive.common.remote import google_direct as _gd\n            return _gd.fetch(pin_info)\n"),
- ('clouddrive/common/remote/signin.py',b"    def refresh_tokens(self, provider_name, refresh_token, request_params=None):\n",
-  b"    def refresh_tokens(self, provider_name, refresh_token, request_params=None):\n        from clouddrive.common.remote import google_direct as _gd\n        if _gd.owns(refresh_token):\n            return _gd.refresh(refresh_token)\n"),
- ('clouddrive/common/ui/signin.py',b"            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))",b"            self.pin_dialog.setProperty('KodiIOS.expires', 'Expires in %d:%02d' % divmod(int(remaining), 60))\n            self.pin_dialog.setProperty('KodiIOS.secs', str(int(remaining)))\n            self.pin_dialog.update(percent, line3='[CR]'+self._text(32011) % str(int(remaining))"),
  ('clouddrive/common/remote/request.py',b'import urllib\n',b'import urllib\n'+TLS),
- # The sign-in screen first calls /ip with no headers, so Python sent its default "Python-urllib" user agent,
- # which Cloudflare answers with error 1010 on a *.workers.dev sign-in server. Give every request a user agent.
- ('clouddrive/common/remote/request.py',b'        if not self.headers:\n            self.headers = {}\n',b'        if not self.headers:\n            self.headers = {}\n        if not any(name.lower() == \'user-agent\' for name in self.headers):\n            self.headers[\'User-Agent\'] = \'Kodi clouddrive.common\'\n'),
- ('clouddrive/common/remote/signin.py',b'from clouddrive.common.remote.request import Request\n',b'from clouddrive.common.remote.request import Request, tls_context\n'),
- ('clouddrive/common/remote/signin.py',b'self.sock = self._context.wrap_socket(',b'self.sock = tls_context().wrap_socket('),
- # A self-hosted sign-in server on a free *.workers.dev address can't turn off Cloudflare's Browser Integrity Check,
- # which answers error 1010 to the add-on's non-browser user agent (and to the /ip probe, which sent none).
- ('clouddrive/common/remote/signin.py',b"        return '%s/%s clouddrive.common/%s Kodi/%s Python/%s' % (",b"        return 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) %s/%s clouddrive.common/%s Kodi/%s Python/%s' % ("),
- ('clouddrive/common/remote/signin.py',b"status, ip = self._request_over(family, '/ip')",b"status, ip = self._request_over(family, '/ip', self._headers())"),
  ('clouddrive/common/service/upstream.py',b'import urllib.parse\n',b'import urllib.parse\n\nfrom clouddrive.common.remote.request import tls_context\n'),
  ('clouddrive/common/service/upstream.py',b'self._context = ssl.create_default_context()',b'self._context = tls_context()'),
  ('clouddrive/common/ui/addon.py',b"    def _search(self, driveid, item_driveid=None, item_id=None):\n        self.get_provider().configure(self._account_manager, driveid)\n        query = self._dialog.input(",SEARCH),
@@ -205,7 +174,7 @@ DRIVE_PATCHES=[('clouddrive/common/remote/request.py',b'response = urllib.reques
 
 def add_drive_direct(addonroot,client_id='',client_secret=''):
  """Puts google_direct.py (the phone's own Google sign-in) into the Drive add-on's common module, and with a client the owner made (Google Cloud, a desktop-app client) the
- google_direct.json it reads. Without a client the module stays and the sign-in server path is untouched (config() finds nothing). Returns the receipt lines (never the secret)."""
+ google_direct.json it reads. Without a client, sign-in reports that this build is not configured. Returns receipt lines (never the secret)."""
  folder=addonroot/DRIVE_COMMON/'clouddrive/common/remote'
  if not folder.is_dir():return []
  source=(ROOT/'migration/bundled-bootstrap/resources/lib/google_direct.py').read_bytes();receipt=[]
@@ -217,12 +186,13 @@ def add_drive_direct(addonroot,client_id='',client_secret=''):
  return receipt
 
 def patch_drive(addonroot):
+ from drive_direct_patch import replacements
  files={}
- for name,old,new in DRIVE_PATCHES:
+ for name,old,new in DRIVE_PATCHES + replacements(addonroot/DRIVE_COMMON):
   path=addonroot/DRIVE_COMMON/name;files.setdefault(name,(path,path.read_bytes()))[1]
   data=path.read_bytes();assert data.count(old)==1,'Unexpected Drive source: '+name
   path.write_bytes(data.replace(old,new))
- return [{'path':'addons/'+DRIVE_COMMON+name,'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
+ return [{'path':'addons/'+os.path.normpath(DRIVE_COMMON+name),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
 
 def patch_trakt(addonroot):
  """Trakt's sign-in dialog as the app's page (trakt_patch.py): script.trakt is inside the app here (read-only on the phone: the run-time check logged PermissionError, build 829), so the one line is changed while building."""

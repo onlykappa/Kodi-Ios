@@ -210,6 +210,8 @@ class SignInPages(unittest.TestCase):
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()
+        self.assertIn('from drive_direct_patch import replacements', text)
+        text += (ROOT / 'scripts/drive_direct_patch.py').read_text()
         for needle in ('control_id == 1006', "KodiIOS.secs", 'int(remaining) % 3 == 0', "self.setProperty('KodiIOS.opened', 'true')", 'AlarmClock(drivesignin', 'IOSSignInDrive.xml', "KodiIOS.code", "KodiIOS.expires", 'except Exception:\\n            return QRDialogProgress("pin-dialog.xml"'):
             self.assertIn(needle, text)
 

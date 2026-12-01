@@ -79,8 +79,8 @@ class Classification(unittest.TestCase):
         RefreshBusy = type('RefreshBusy', (RuntimeError,), {})
         self.assertFalse(ce.is_terminal(SignedOut('Please sign in again')))   # ISSUE-298: waits for the owner
         self.assertTrue(ce.needs_owner(SignedOut('Please sign in again')))
-        self.assertFalse(ce.is_terminal(RefreshBusy('Waiting for sign-in server')))
-        self.assertTrue(ce.is_retryable(RefreshBusy('Waiting for sign-in server')))
+        self.assertFalse(ce.is_terminal(RefreshBusy('Waiting for Google token endpoint')))
+        self.assertTrue(ce.is_retryable(RefreshBusy('Waiting for Google token endpoint')))
 
     def test_http_body_is_not_copied_into_the_problem(self):
         error = ce.http_error('Drive upload', 403, {'error': {'message': 'private://SECRET', 'errors': [{'reason': 'forbidden'}]}})

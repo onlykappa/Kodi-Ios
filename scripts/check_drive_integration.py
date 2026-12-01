@@ -17,12 +17,12 @@ def check(root=ROOT):
  config=root/'migration/ios/userdata/addon_data/plugin.googledrive'
  assert {p.name for p in config.iterdir()}=={'settings.xml'},'Unexpected private account-state file'
  settings={x.get('id'):x.text for x in ET.parse(config/'settings.xml').getroot().findall('setting')}
- expected={'sign-in-server':'https://kodi-signin.ballaking1738.workers.dev','set_subtitle':'true','ask_resume':'true','allow_directory_listing':'false','clean_folder':'false'}
+ expected={'set_subtitle':'true','ask_resume':'true','allow_directory_listing':'false','clean_folder':'false'}
  assert settings==expected,'Unexpected endpoint, private setting, or unsafe preference'
  menu=json.loads((root/'migration/ios/userdata/addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-homesubmenu.json').read_text())
  entries=[x for x in menu if x.get('label')=='Google Drive']
  assert len(entries)==1 and entries[0]['path']=='plugin://plugin.googledrive/','Personalized or duplicate Drive route'
  result=check_ios(root)
- return {'passed':True,'credential_free_profile':True,'approved_relay':settings['sign-in-server'],'private_account_state_included':False,'subtitles_enabled':True,'resume_prompt_enabled':True,'directory_listing_enabled':False,'export_folder_cleanup_enabled':False,'dependency_candidates':result['dependency_candidates'],'ios_runtime_verified':False}
+ return {'passed':True,'credential_free_profile':True,'authentication':'direct-google-pkce','private_account_state_included':False,'subtitles_enabled':True,'resume_prompt_enabled':True,'directory_listing_enabled':False,'export_folder_cleanup_enabled':False,'dependency_candidates':result['dependency_candidates'],'ios_runtime_verified':False}
 if __name__=='__main__':
  result=check();(ROOT/'reports/drive-integration-validation.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result))

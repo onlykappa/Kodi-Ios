@@ -52,7 +52,7 @@ class Needs(unittest.TestCase):
 
 class Refresh(unittest.TestCase):
     def test_the_service_refresh_never_makes_urllib_a_local_name(self):
-        """ISSUE-562: `import urllib.error` inside refresh() made `urllib` local, so the server branch's urllib.parse raised UnboundLocalError."""
+        """ISSUE-562: `import urllib.error` inside refresh() made `urllib` local, so a refresh branch raised UnboundLocalError."""
         import ast
         tree = ast.parse((BOOT / 'service.py').read_text())
         for fn in ast.walk(tree):

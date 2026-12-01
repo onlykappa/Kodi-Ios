@@ -13,8 +13,8 @@ class IntegrationTests(unittest.TestCase):
   if found is None:found=ET.SubElement(tree.getroot(),'setting',id=key)
   found.text=value;tree.write(self.settings,encoding='unicode')
  def test_current_integration(self):self.assertTrue(check(self.root)['passed'])
- def test_unapproved_relay(self):
-  self.change('sign-in-server','https://unapproved.example')
+ def test_unknown_auth_setting_rejected(self):
+  self.change('auth_endpoint','https://unapproved.example')
   with self.assertRaises(AssertionError):check(self.root)
  def test_account_state_rejected(self):
   self.change('access_token','fixture')

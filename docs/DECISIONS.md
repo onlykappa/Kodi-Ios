@@ -683,3 +683,25 @@ Umbrella / Without switch that flips the numbered steps), K4 (Downloading: five 
 wording follows docs/HOW-IT-WORKS.md and must stay true to the code. Sports stays "Coming later" until it exists. No IPA, release
 or merge; device behaviour is pending the owner's phone.
 
+
+
+## DEC-077: Direct Google authentication only; remove the sign-in worker (2026-12-01)
+
+Owner requests repository-only removal of the Cloudflare sign-in worker and every
+server fallback so the repository can move without that infrastructure. Delete the
+deployment workflow, patcher, helper, settings and their tests; retain the direct
+Google PKCE/one-time 127.0.0.1 page, drive.file scope, build-supplied Desktop client,
+token exchange and owned-token refresh. Missing build configuration gives one short
+message, never an alternate authentication route. The bounded wake marker remains
+solely to keep the local callback reachable while Safari is open.
+
+A saved account whose refresh token has no fingerprint in google-direct.json cannot
+refresh: mark the existing account-specific signed-out state and ask for sign-in
+again through Settings > Accounts. Do not send it to a server, revoke it or delete
+media. Its cached access token may work until refresh; the new app-file grant can
+have narrower visibility. Old ISSUES/DECISIONS entries and historical build reports
+remain historical evidence, not current architecture. Public DNS-over-HTTPS, speed
+probe and provider references to Cloudflare remain unrelated and unchanged.
+
+Repository change only: no Cloudflare resource, secret or variable was changed. No
+merge, IPA or release authorized. Host tests do not prove real Google/iPhone behavior.
