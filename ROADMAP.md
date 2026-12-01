@@ -620,15 +620,47 @@ Source step 3 Go graph audit: 179 module versions downloaded into scratch, with 
 
 Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapter passed after adding the missing locked soupsieve dependency. Crew's service opened a local proxy but logged an unresolved buffer-write exception. This mixed-source rig does not prove complete clean lock-only staging, live playback, offline runtime or phone behavior (ISSUE-407).
 
-## AllDebrid extras — 2026-11-29 (planned, not started)
+## AllDebrid extras — reviewed 2026-12-01
 
-Owner, 2026-11-29: asked what else AllDebrid offers beyond what the app already uses (magnet upload, status, files, link unlock: `alldebrid.py`), and asked for these four to be put on the roadmap. They wait until the current bug list (builds 841 and later) is tested and good. Endpoint names below are from memory of AllDebrid's public API and **must be checked against docs.alldebrid.com before coding**; nothing here is built or verified.
+Owner authorized the first implementation after review of https://docs.alldebrid.com/
+and our direct AllDebrid client. This extends the integrated app worker; it does not
+require installing another add-on. Implementation is on feature/alldebrid-recovery-hosts;
+this PR remains the plan. No merge, release or IPA authorized.
 
-1. **Instant cache check (first):** ask AllDebrid which magnet hashes are already cached, in one batch, before uploading. Sources would show "ready now" and dead ones would be skipped; today the app only learns a title is not cached after uploading it. Touches source ranking, so it needs its own tests and an owner phone check.
-2. **Streaming qualities:** for an unlocked link, AllDebrid may offer other stream qualities. Could help a weak connection or a file the phone cannot play. Check what it offers and whether Kodi plays it before deciding.
-3. **Delete and restart magnets:** clear failed or stuck magnets from the account, and restart a stuck one. Keeps the account tidy; must never delete anything the owner added by hand.
-4. **Hosts list:** which file hosts AllDebrid supports, so unsupported links are skipped early.
+1. **Verified failed-magnet recovery — first implementation:** use documented
+   `/v4.1/magnet/status` and POST `/v4/magnet/restart`. Only newly recorded jobs with
+   a matching credential fingerprint, magnet ID and info-hash qualify; verify the
+   live status is failed. Persist one attempt per account/ID/hash before POST, shared
+   across episode jobs and process restarts. A timeout never causes blind repeated
+   restarts. Older/unverified jobs retain the ordinary retry path. A retry cannot
+   create seeds or guarantee recovery; processing/ready magnets are not restarted.
+2. **Supported-host checking — first implementation:** `/v4/hosts/domains` lists
+   hosts, streaming sites and redirectors. Cache public metadata, test domain
+   boundaries and reject unlisted file-host links before unlocking. On metadata
+   failure or malformed data, let normal unlock decide. Internal AllDebrid magnet
+   links bypass this check. Initial scope is the integrated download worker's unlock
+   path, not a new filter over all Umbrella source results. Host support says nothing
+   about torrent cache availability, quality, seeds or account quota.
+3. **Streaming qualities — experiment pending:** `/v4/link/unlock` may return streams
+   for some supported video links; `/v4/link/streaming` resolves a selected stream.
+   This does not promise transcoding/alternate qualities for arbitrary torrent files.
+   Validate a controlled eligible video link, metadata and Kodi playback before
+   designing a quality picker; preserve the original when no alternatives exist.
+4. **Instant cache checking — revise, not implement an assumed endpoint:** the current
+   documentation does not list `/magnet/instant`. Existing magnet upload already
+   returns `ready`. An uncached source is not necessarily dead; do not skip it or
+   advertise a batch cache check without a supported verified API.
+5. **Remote cleanup — deferred:** a magnet returned by upload may already be in the
+   account, and multiple episode jobs can share it. Association is not exclusive
+   ownership. Do not automatically delete magnets, history or manually added work.
+   `/v4/magnet/delete` exists, but a reliable ownership/lifecycle design is required
+   before adding deletion. Local queue clearing is not remote account cleanup.
 
-Out of scope for now: `.torrent` file upload (the app sends magnet hashes only; most sources give magnets), saved links, history, link info and redirector.
+Acceptance: controlled API contract and real queue tests, account/hash mismatch,
+legacy records, ambiguous POST, durable/shared attempt budget, stale fetch timer,
+metadata failure/cache expiry/domain boundaries and existing download/Drive regressions.
+Actual AllDebrid/account and phone acceptance remain separate and pending. Key, account
+fingerprints and private work records never belong in Git or diagnostic logs.
 
-Rules for this work: the key and account details stay out of Git and logs; the key check already uses `/v4/user` (ISSUE record to follow with the build that fixed the bare `/user` false alarm).
+Out of scope: .torrent upload, saved links, history, redirector expansion, source ranking
+changes and general-purpose server-side transcoding. No new endpoint is assumed.
