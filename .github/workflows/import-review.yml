@@ -364,6 +364,7 @@ jobs:
           python3 -B scripts/test_sports_source_rows.py
           python3 -B scripts/test_sports_source_check.py
           python3 -B scripts/test_favourites_flow.py
+          python3 -B scripts/test_how_it_works.py
           python3 -B scripts/test_season_sources.py
           python3 -B scripts/test_airplay_diagnostics.py
           python3 -B scripts/test_drive_read_stats.py

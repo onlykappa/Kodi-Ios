@@ -665,3 +665,21 @@ The owner requested investigation and repair of Crew's missing segment proxy usi
 - Its pictures are the owner-approved HTML mockups rendered to PNG (docs/images/: home, customisation, library, sports, notifications, settings; the first-run checklist and the Google Drive and AllDebrid sign-in pages, added 2026-11-30). They are mockups, not device or rig screenshots, and show no real artwork. The README says so under the table.
 - `scripts/check_project.py` still refuses every other image: only those exact paths are allowed (`README_IMAGES`). Rig screenshots still never go into Git.
 - Open for the owner: the Sports picture shows real team names and crests, and two pictures use real movie titles without artwork; swap for made-up names if preferred.
+
+## DEC-075 — Documentation images allowed in docs/images/ (2026-11-30)
+
+Owner: "i change the rules! i want images to be uploaded". Images (.png, .jpg, .jpeg, .webp, at most 1.5 MB each) are now allowed
+in docs/images/ only, so the README and docs can show what the app does: rendered diagrams and mock screens. Unchanged: no film
+artwork, posters, logos, Apple fonts or Apple marks; mock screens use placeholder colour; screenshots from the owner's phone,
+accounts, Drive IDs or logs stay out of Git unless the owner supplies one on purpose; video, audio and every other binary type
+remain forbidden. Each image is labelled by evidence class (mockup, desktop rig or device) in the page that uses it.
+scripts/check_project.py enforces the folder, the suffixes and the size.
+
+## DEC-076 — Settings > How it works page approved (2026-11-30)
+
+Owner, on docs/design/how-it-works-mockups.html: "i approve k1-4". Approved scope: boards K1 (the page: Watching, Downloading,
+Preparing, Watching on a TV, New episodes, Favourites, and Sports greyed "Coming later"), K2 and K3 (Watching, with a With
+Umbrella / Without switch that flips the numbered steps), K4 (Downloading: five numbered steps). Text and code-drawn icons only;
+wording follows docs/HOW-IT-WORKS.md and must stay true to the code. Sports stays "Coming later" until it exists. No IPA, release
+or merge; device behaviour is pending the owner's phone.
+
