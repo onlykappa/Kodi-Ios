@@ -7599,3 +7599,24 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - The new `library scan:` line said: `Movies: 1 top folder found, 8 walked, 16 videos; TV Shows: 1 top folder found, 3 walked, 0 videos`. So the "Kodi Downloads / TV Shows" folder IS found and has two show folders, but no video file is seen in them. The queue snapshot said 140 episode copies "done", 94 episode copies failed (66 "Not the quality you picked", 22 "Cancelled", the rest AllDebrid errors) and 3 movies failed.
 - Owner: the movies are all from the older sign-in and show, so a "the new sign-in only sees files the app made" explanation (drive.file, `docs/DRIVE-WITHOUT-SERVER.md`) does not fit by itself. The scan treats Movies and TV Shows by the same code, so the difference is in what is in those folders or how episodes got there (an episode is staged in `.Preparation` and then moved into its show folder with a `PATCH`, the one call that returned HTTP 403 for a Naruto episode).
 - Added (this change): the `library scan:` line now ends with `(items ...)`: what each section holds by kind and file type, never names (`folder`, `video`, `video no size`, `shortcut`, `google doc`, `other .nfo`), and the `Drive downloads account:` line ends with `sign-in: direct | older | unknown` (`google_direct.sign_in_kind`, no token is logged). Together they say whether the TV show folders are empty, hold only non-video or size-less entries, or hold nothing the signed-in account can see.
+
+
+## ISSUE-573: Library status lists an extra preparation worker twice (2026-12-01)
+
+- Device evidence: owner screenshot shows one Working in the summary but two identical
+  52% preparation rows. Supplied build-885 log at 11:18:39 reports 121 of 122 ready,
+  one converting; 11:18:37 self-check reports zero duplicate files. The log does not
+  serialize the rendered slots, so it alone cannot prove their identities.
+- Reproduced cause: work_state.job(model, 'conv') returns the first conv OR repack,
+  including an extra lane when the main worker is idle. library_status.refresh put
+  that job in work. and independently put every lane into lane.N., displaying the
+  same worker twice and counting two visible rows. This does not start a second job.
+- Fix: partition the model into the main preparation worker (no lane) and extra
+  workers (lane present) once, before properties and interaction state are filled.
+  Preserve worker identities, including numeric lane zero; never deduplicate titles.
+  Layout, queue execution, Drive files and download admission are unchanged.
+- Regression: test_slim_status reproduces the old selector's lane-only behavior and
+  asserts one populated slot/heading after the partition, plus same-title distinct
+  main/extra jobs, multiple lanes, numeric zero and empty state. Existing status,
+  page and model suites pass. New phone/desktop visual validation remains pending;
+  the desktop rig is not installed in this workspace. No IPA or merge.

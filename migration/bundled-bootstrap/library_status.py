@@ -62,6 +62,18 @@ def with_eta(job,now=None):
   job=dict(job,eta_s=(100-pct)*(now-first[0])/(pct-first[1]))
  return job
 
+def preparation_slots(model):
+ """Keep the main preparation worker separate from its extra lanes.
+ work_state.job('conv') may return an extra lane when the main worker is idle.
+ Selecting that lane twice duplicates the row, graph and working-row count.
+ Never collapse jobs by display title: different files may share one title.
+ """
+ jobs=(model or {}).get('jobs') or []
+ main=next((j for j in jobs if j.get('kind') in ('conv','repack') and j.get('lane') is None),{})
+ lanes=[j for j in jobs if j.get('lane') is not None][:library_page.LANES]
+ return main,lanes
+
+
 def slim_slots(conv,lanes,downs,jobs):
  """[(prefix, job)] for the WORKING NOW rows (library_page.RUN_SLOTS): the conversion, the extra lanes, and each copy
  row matched to its model job by title (for its speed and time left); {} where a slot is empty."""
@@ -305,10 +317,9 @@ def run(args=()):
     self.setProperty('queue.label','Edit order' if model.get('next') else 'View queue')
     for k in ('title','text','button'):self.setProperty('need.'+k,(model.get('needs') or [{}])[0].get(k,''))
     import work_state
-    conv=work_state.job(model,'conv') or {}
+    conv,lanes=preparation_slots(model)
     for k in ('title','line','step','state'):self.setProperty('work.'+k,str(conv.get(k,'')))
     # DEC-044 board D: the extra preparation lanes (F2), each its own row; the card's eyebrow counts them all.
-    lanes=[j for j in model.get('jobs') or [] if j.get('lane')][:library_page.LANES]
     self.lanes=lanes
     self.setProperty('work.eyebrow','WORKING ON NOW · %d'%(1+len(lanes)) if lanes else 'WORKING ON NOW')
     for n in range(library_page.LANES):
