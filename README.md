@@ -11,7 +11,7 @@ A customized Kodi 21.3 for iPhone with its own portrait skin, a native tab bar, 
 ![Platform](https://img.shields.io/badge/platform-iPhone_(iOS)-111827)
 ![IPA](https://img.shields.io/badge/IPA-unsigned,_sideload-6b7280)
 
-[**Download**](https://github.com/onlykappa/Kodi-Ios/releases) · [Install](#install) · [Features](#features) · [Status](#status) · [For contributors](#for-contributors) · [History](docs/PROJECT-HISTORY.md)
+[**Download**](https://github.com/onlykappa/Kodi-Ios/releases) · [Install](#install) · [Features](#features) · [How it works](docs/HOW-IT-WORKS.md) · [Status](#status) · [For contributors](#for-contributors) · [History](docs/PROJECT-HISTORY.md)
 
 </div>
 

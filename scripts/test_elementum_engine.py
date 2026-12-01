@@ -18,11 +18,12 @@ class Engine(unittest.TestCase):
         self.assertFalse(ee.port_busy('INFO main Starting HTTP server at :65220'))
         self.assertFalse(ee.port_busy('Panic: listen tcp :9999: bind: address already in use PanicWithCode'))
 
-    def test_ensure_gives_up_at_once_when_the_engine_died_at_its_start(self):
-        waits = []
-        got = ee.ensure(lambda: None, lambda: waits.append(1) or False, is_running=lambda: False, attempts=45, failed=lambda: True)
+    def test_ensure_asks_the_engine_to_start_before_it_believes_a_dead_log(self):
+        """Build 863 (owner): the log of an earlier launch said the port was busy, and the Download page refused to try at all."""
+        order = []
+        got = ee.ensure(lambda: order.append('want'), lambda: False, is_running=lambda: False, attempts=45, failed=lambda: order.append('failed') or True)
         self.assertFalse(got)
-        self.assertEqual(waits, [])
+        self.assertEqual(order, ['want', 'failed'])      # started first, then gave up at once, without waiting 45 s
 
     def test_ensure_still_waits_for_a_slow_engine(self):
         calls = []
@@ -38,6 +39,16 @@ class Engine(unittest.TestCase):
             path.write_text('all well\n')
             self.assertFalse(ee.died_at_start(str(path)))
         self.assertFalse(ee.died_at_start('/no/such/elementum.log'))
+
+    def test_a_log_left_by_an_earlier_launch_does_not_count(self):
+        import os, time
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'elementum.log'
+            path.write_text(PANIC)
+            old = time.time() - 3600
+            os.utime(path, (old, old))
+            self.assertFalse(ee.died_at_start(str(path), newer_than=time.time()))      # written an hour before this start
+            self.assertTrue(ee.died_at_start(str(path), newer_than=old))               # written by this start
 
 
 class Ports(unittest.TestCase):

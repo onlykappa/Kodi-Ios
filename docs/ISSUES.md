@@ -7555,8 +7555,14 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Known gap: the native AirPlay converter skips its stalled-source check for URLs containing ":65220/" (kr_source.c); an Elementum stream cast directly now gets that check. Casting goes through Drive copies, so this is rare; it needs a framework rebuild to change.
 - Not verified on the phone. If the engine still cannot start after this, the 862 message tells the owner to close Kodi and reopen it, and the log's first lines of `elementum.log` show the new port in the panic.
 
+## ISSUE-568: Build 863 log 882499ed: "The download engine could not start because its network port is busy" after a restart; the engine had not even been asked to start (owner, 2026-11-30)
+- Seen: this launch's Elementum service only said `engine waits until it is needed` (16:30:27); no start, no panic. The Download page still refused, because `elementum_engine.died_at_start()` read `elementum.log`, which the engine truncates only when it starts, so it still held the busy-port panic of an earlier launch (build 861, port 65220).
+- Cause: ISSUE-565's check (builds 862/863) asked "did the last start die?" before this session had started the engine, and believed a log from a previous launch.
+- Fix (not built): the failure is asked about only after the engine has been asked to start, and only counts when the log was written after that request (`died_at_start(newer_than=...)`); `elementum_engine.DIED` carries the answer to the Download page. Tests: a dead log from an hour before does not count; the engine is asked to start before a dead log is believed.
+- Not yet known: whether the engine starts on the new ports on the phone (18220/18221); this is the first launch that could show it.
 
-## ISSUE-568: Library refresh did not expose the account's sign-in-again state (2026-12-01)
+
+## ISSUE-569: Library refresh did not expose the account's sign-in-again state (2026-12-01)
 
 - Seen: while removing retired authentication, inspection found that service.refresh
   marks KodiIOS.DriveSignedOut on refusal but drivelibrary.client's refresh raised a
