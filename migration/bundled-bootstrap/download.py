@@ -67,7 +67,7 @@ def run():
   except (OSError,RuntimeError,TimeoutError):started=False
   finally:waiting(False)
   engine_missing=not started
-  if engine_missing and elementum_engine.died_at_start():
+  if engine_missing and elementum_engine.DIED[0]:
    dialog.ok('Download','The download engine could not start because its network port is busy. Close Kodi completely and open it again, then try the download again.')
    return
  wait=lambda:xbmc.Monitor().waitForAbort(1)
