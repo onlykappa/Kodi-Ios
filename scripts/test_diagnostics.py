@@ -59,6 +59,15 @@ class Diagnostics(unittest.TestCase):
   redacted=diag.redact(diag.redact(text))
   item=json.loads(redacted.split('Kodi iOS diagnostic ',1)[1])
   self.assertEqual(item['build'],'167');self.assertEqual(len(item['details']),1900);self.assertNotIn('SECRET',redacted)
+ def test_snapshot_says_which_kinds_failed_and_why_without_names_or_ids(self):
+  folder=self.profile/'addon_data/service.kodi.ios.bootstrap'
+  jobs=[{'status':'failed','kind':'episode','error':'HTTPError: HTTP 403 for abcdef0123456789abcdef'},{'status':'failed','kind':'episode','error':'HTTPError: HTTP 403 for 0123456789abcdef'},
+        {'status':'failed','kind':'movie','error':'Cancelled'},{'status':'done','kind':'movie'}]
+  (folder/debrid_drive.FILE).write_text(json.dumps({'jobs':jobs}))
+  result=diag.snapshot(self.profile,clock=lambda:100)['debrid']
+  self.assertEqual(result['by_kind'],{'episode/failed':2,'movie/failed':1,'movie/done':1})
+  self.assertEqual(result['failed_why'],{'HTTPError: HTTP # for #':2,'Cancelled':1})
+  self.assertNotIn('abcdef0123456789',json.dumps(result))
  def test_snapshot_reports_queue_stage_and_byte_progress_without_raw_jobs(self):
   folder=self.profile/'addon_data/service.kodi.ios.bootstrap'
   (folder/debrid_drive.FILE).write_text(json.dumps({'jobs':[{'status':'uploading','source_url':'SECRET','hash':'SECRET'}],'current':{'stage':'Upload','sent':1024,'total':4096,'source_url':'SECRET'}}))
