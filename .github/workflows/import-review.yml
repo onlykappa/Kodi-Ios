@@ -197,6 +197,7 @@ jobs:
           python3 -B scripts/test_sports_sources_prefetch.py
           python3 -B scripts/test_loop_quiet.py
           python3 -B scripts/test_subtitle_fonts.py
+          python3 -B scripts/test_no_shadowed_imports.py
           python3 -B scripts/test_google_direct.py
           python3 -B scripts/test_drive_direct_only.py
           python3 -B scripts/test_drive_target.py
