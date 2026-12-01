@@ -113,6 +113,15 @@ def owns(refresh_token, path=None):
     return fingerprint(refresh_token) in (load_state(path).get('tokens') or [])
 
 
+def sign_in_kind(account, path=None):
+    """'direct' for a sign-in made through this direct client (it can only see the files and folders Kodi created, drive.file), 'older' for any other saved sign-in (the ones made through the
+    retired sign-in server, which had read access to the whole Drive), 'unknown' when the account holds no refresh token. Never returns or logs the token."""
+    refresh = ((account or {}).get('access_tokens') or {}).get('refresh_token') if isinstance(account, dict) else None
+    if not refresh:
+        return 'unknown'
+    return 'direct' if owns(refresh, path) else 'older'
+
+
 # ---- the flow ---------------------------------------------------------------------------------------------------------------------------------------------
 
 def b64url(raw):
