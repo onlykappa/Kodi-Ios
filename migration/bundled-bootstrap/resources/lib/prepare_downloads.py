@@ -982,7 +982,7 @@ class Queue:
   converting=running_id(self.state) if beside else ''
   with self.lock:self.state['checking' if beside else 'current']=status
   self.commit()
-  listed_all=library_scan.remote_files(self.drive,keep_going)
+  listed_all=library_scan.remote_files(self.drive,keep_going,report=lambda found:self.log('library scan: '+'; '.join('%s: %d top folder%s found, %d walked, %d videos'%(name,v['roots'],'' if v['roots']==1 else 's',v['folders'],v['videos']) for name,v in found.items())))
   found=self.unique(listed_all);seen=set();counts={'videos':len(found),'ready':0,'unreadable':0};entries=[]
   # ISSUE-208 (owner: "the refresh in the library status is super slow"): each video's details were one Drive request
   # after another (hundreds of round trips); they are asked eight at a time, in the listing's order.

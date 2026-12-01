@@ -101,6 +101,12 @@ def _read(path):
   return value if isinstance(value,dict) else {}
  except (OSError,ValueError):return {}
 
+def _why(error):
+ """A failed job's reason as a short, comparable class: its error type and the first words, digits and long ids dropped (no names, no ids)."""
+ import re
+ text=re.sub(r'[0-9a-fA-F]{8,}|\d+','#',str(error or 'no reason recorded'))
+ return text[:70]
+
 def snapshot(profile,clock=time.time):
  """Allowlisted queue summary: no source IDs, URL/session fields, filenames or tokens."""
  folder=Path(profile)/'addon_data/service.kodi.ios.bootstrap';result={}
@@ -112,6 +118,10 @@ def snapshot(profile,clock=time.time):
   item={'statuses':dict(collections.Counter(str(j.get('status','unknown')) for j in jobs if isinstance(j,dict))),
         'jobs':len(jobs),'cleanup_pending':len(state.get('staging_cleanup') or []),
         'resumable_sessions':len(state.get('sessions') or {}),'verified_files':len(state.get('verified') or {})}
+  kinds=collections.Counter('%s/%s'%(str(j.get('kind') or '?'),str(j.get('status','unknown'))) for j in jobs if isinstance(j,dict))
+  if any(k for k in kinds if k.endswith('/failed')):   # owner, build 877: 97 of 251 copies failed and the log did not say why or which kind
+   item['by_kind']=dict(kinds)
+   item['failed_why']=dict(collections.Counter(_why(j.get('error')) for j in jobs if isinstance(j,dict) and j.get('status')=='failed').most_common(8))
   current=state.get('current') or {}
   if isinstance(current,dict):
    item['current']={key:current[key] for key in ('stage','progress','indeterminate','queued','running','done','sent','total','speed','bytes','size') if key in current}
