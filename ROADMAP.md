@@ -621,3 +621,48 @@ Step 3 rights review has an archive-by-archive inventory and a staged Segno BSD 
 Source step 3 Go graph audit: 179 module versions downloaded into scratch, with 62 selected in readonly ios/arm64 package resolution; selected napping declares GPL v3. Sources and licenses still require review and durable preservation; see ISSUE-405. The cloudscraper MIT notice is now staged, with vendored differences still under review.
 
 Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapter passed after adding the missing locked soupsieve dependency. Crew's service opened a local proxy but logged an unresolved buffer-write exception. This mixed-source rig does not prove complete clean lock-only staging, live playback, offline runtime or phone behavior (ISSUE-407).
+
+## AllDebrid extras — reviewed 2026-12-01
+
+Owner authorized the first implementation after review of https://docs.alldebrid.com/
+and our direct AllDebrid client. This extends the integrated app worker; it does not
+require installing another add-on. Implementation is on feature/alldebrid-recovery-hosts;
+this PR remains the plan. No merge, release or IPA authorized.
+
+1. **Verified failed-magnet recovery — first implementation:** use documented
+   `/v4.1/magnet/status` and POST `/v4/magnet/restart`. Only newly recorded jobs with
+   a matching credential fingerprint, magnet ID and info-hash qualify; verify the
+   live status is failed. Persist one attempt per account/ID/hash before POST, shared
+   across episode jobs and process restarts. A timeout never causes blind repeated
+   restarts. Older/unverified jobs retain the ordinary retry path. A retry cannot
+   create seeds or guarantee recovery; processing/ready magnets are not restarted.
+2. **Supported-host checking — first implementation:** `/v4/hosts/domains` lists
+   hosts, streaming sites and redirectors. Cache public metadata, test domain
+   boundaries and reject unlisted file-host links before unlocking. On metadata
+   failure or malformed data, let normal unlock decide. Internal AllDebrid magnet
+   links bypass this check. Initial scope is the integrated download worker's unlock
+   path, not a new filter over all Umbrella source results. Host support says nothing
+   about torrent cache availability, quality, seeds or account quota.
+3. **Streaming qualities — experiment pending:** `/v4/link/unlock` may return streams
+   for some supported video links; `/v4/link/streaming` resolves a selected stream.
+   This does not promise transcoding/alternate qualities for arbitrary torrent files.
+   Validate a controlled eligible video link, metadata and Kodi playback before
+   designing a quality picker; preserve the original when no alternatives exist.
+4. **Instant cache checking — revise, not implement an assumed endpoint:** the current
+   documentation does not list `/magnet/instant`. Existing magnet upload already
+   returns `ready`. An uncached source is not necessarily dead; do not skip it or
+   advertise a batch cache check without a supported verified API.
+5. **Remote cleanup — deferred:** a magnet returned by upload may already be in the
+   account, and multiple episode jobs can share it. Association is not exclusive
+   ownership. Do not automatically delete magnets, history or manually added work.
+   `/v4/magnet/delete` exists, but a reliable ownership/lifecycle design is required
+   before adding deletion. Local queue clearing is not remote account cleanup.
+
+Acceptance: controlled API contract and real queue tests, account/hash mismatch,
+legacy records, ambiguous POST, durable/shared attempt budget, stale fetch timer,
+metadata failure/cache expiry/domain boundaries and existing download/Drive regressions.
+Actual AllDebrid/account and phone acceptance remain separate and pending. Key, account
+fingerprints and private work records never belong in Git or diagnostic logs.
+
+Out of scope: .torrent upload, saved links, history, redirector expansion, source ranking
+changes and general-purpose server-side transcoding. No new endpoint is assumed.
