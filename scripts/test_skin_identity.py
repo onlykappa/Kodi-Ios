@@ -1,0 +1,34 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('skin_identity', ROOT/'migration/bundled-bootstrap/resources/lib/skin_identity.py')
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+
+
+class SkinIdentityTests(unittest.TestCase):
+ def test_copy_preserves_originals_and_newer_preferences_and_can_resume(self):
+  with tempfile.TemporaryDirectory() as t:
+   profile=Path(t);old=profile/'addon_data'/m.LEGACY_ID;old.mkdir(parents=True)
+   (old/'settings.xml').write_text('old preferences')
+   nodes=profile/'addon_data/script.skinvariables/nodes'/m.LEGACY_ID;nodes.mkdir(parents=True)
+   (nodes/'menu.json').write_text('old menu')
+   self.assertEqual(len(m.copy_preferences(profile)),2)
+   new=profile/'addon_data'/m.SKIN_ID
+   self.assertEqual((new/'settings.xml').read_text(),'old preferences')
+   (new/'settings.xml').write_text('new preferences')
+   (old/'another.xml').write_text('additional preference')
+   self.assertEqual(len(m.copy_preferences(profile)),1)
+   self.assertEqual((new/'settings.xml').read_text(),'new preferences')
+   self.assertEqual((old/'settings.xml').read_text(),'old preferences')
+ def test_refuses_symlinks(self):
+  with tempfile.TemporaryDirectory() as t:
+   profile=Path(t);old=profile/'addon_data'/m.LEGACY_ID;old.mkdir(parents=True)
+   (old/'settings.xml').symlink_to(profile/'external')
+   with self.assertRaises(ValueError):m.copy_preferences(profile)
+ def test_absent_profile_is_noop(self):
+  with tempfile.TemporaryDirectory() as t:self.assertEqual(m.copy_preferences(Path(t)),[])
+
+if __name__=='__main__':unittest.main()
