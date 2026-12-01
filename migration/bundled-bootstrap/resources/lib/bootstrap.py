@@ -2,6 +2,8 @@
 import hashlib,json,os,re,shutil,xml.etree.ElementTree as ET
 from pathlib import Path,PurePosixPath
 ID='service.kodi.ios.bootstrap'
+FUSE_ID='skin.arctic.fuse.3'
+FUSE_NAME='Kodi iOS Reimagined'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def checked_name(name):
  p=PurePosixPath(name)
@@ -14,6 +16,31 @@ def tree_digest(root):
   if path.is_symlink():raise ValueError('Skin source symlink refused')
   if path.is_file():parts.append(path.relative_to(root).as_posix()+' '+sha(path.read_bytes()))
  return sha(('\n'.join(parts)).encode())
+
+def brand_writable_skin(home):
+ """Update only the name in the writable Fuse descriptor, including on completed profiles."""
+ import uuid
+ home=Path(home);skin=home/'addons'/FUSE_ID;path=skin/'addon.xml'
+ if not skin.exists():return False
+ if skin.is_symlink() or path.is_symlink() or (home/'addons').is_symlink():raise ValueError('Writable skin symlink refused')
+ data=path.read_bytes();root=ET.fromstring(data)
+ if root.tag!='addon' or root.get('id')!=FUSE_ID:raise ValueError('Unexpected writable skin descriptor')
+ if root.get('name')==FUSE_NAME:return False
+ # Change only the attribute's value: preserve comments, credits, version and formatting.
+ opening=re.search(br'<addon\s[^>]*>',data)
+ if not opening:raise ValueError('Writable skin opening tag missing')
+ match=re.search(br'''\sname\s*=\s*(["'])(.*?)\1''',opening.group(),re.DOTALL)
+ if not match:raise ValueError('Writable skin name missing')
+ start=opening.start()+match.start(2);end=opening.start()+match.end(2)
+ updated=data[:start]+FUSE_NAME.encode('utf-8')+data[end:]
+ verified=ET.fromstring(updated)
+ if verified.get('id')!=FUSE_ID or verified.get('name')!=FUSE_NAME:raise ValueError('Writable skin branding failed')
+ temp=path.with_name('.ios-brand-'+uuid.uuid4().hex)
+ try:
+  temp.write_bytes(updated);os.chmod(temp,path.stat().st_mode & 0o777);os.replace(temp,path)
+ finally:
+  if temp.exists():temp.unlink()
+ return True
 
 def stage_skins(seed,home,descriptors,refresh):
  import uuid

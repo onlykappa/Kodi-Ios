@@ -11,6 +11,24 @@ class BootstrapTests(unittest.TestCase):
    p=self.seed/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(body);entries.append({'path':name,'sha256':hashlib.sha256(body).hexdigest()})
   (self.seed/'seed-manifest.json').write_text(json.dumps({'version':'1','files':entries,'addons':['dep','skin']}))
  def tearDown(self):self.temp.cleanup()
+ def test_existing_skin_name_changes_without_touching_credits_or_generated_files(self):
+  home=self.base/'phone';skin=home/'addons'/m.FUSE_ID;skin.mkdir(parents=True)
+  descriptor=skin/'addon.xml';original=b'''<?xml version="1.0"?><addon id="skin.arctic.fuse.3" provider-name="Original author" name='Arctic Fuse' version="3.4.8"><!-- keep credit --><extension><license>GPL</license></extension></addon>'''
+  descriptor.write_bytes(original);generated=skin/'generated.xml';generated.write_text('owner generated content')
+  self.assertTrue(m.brand_writable_skin(home))
+  self.assertEqual(descriptor.read_bytes(),original.replace(b"name='Arctic Fuse'",b"name='Kodi iOS Reimagined'"))
+  self.assertEqual(generated.read_text(),'owner generated content')
+  self.assertFalse(m.brand_writable_skin(home))
+ def test_skin_name_update_rejects_unrelated_or_symlinked_descriptor(self):
+  home=self.base/'phone';skin=home/'addons'/m.FUSE_ID;skin.mkdir(parents=True)
+  descriptor=skin/'addon.xml';descriptor.write_text('<addon id="skin.other" name="Other"/>')
+  with self.assertRaises(ValueError):m.brand_writable_skin(home)
+  self.assertIn('skin.other',descriptor.read_text());descriptor.unlink()
+  target=self.base/'external.xml';target.write_text('<addon id="skin.arctic.fuse.3" name="Original"/>');descriptor.symlink_to(target)
+  with self.assertRaises(ValueError):m.brand_writable_skin(home)
+  self.assertIn('Original',target.read_text())
+ def test_absent_writable_skin_needs_no_update(self):
+  self.assertFalse(m.brand_writable_skin(self.base/'fresh'))
  def api(self,method,params):
   self.calls.append((method,params))
   if method=='Addons.GetAddonDetails':return {'result':{'addon':{'enabled':False,'version':'1'}}}
