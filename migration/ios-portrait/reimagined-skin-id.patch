@@ -1,0 +1,12 @@
+diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
+--- a/xbmc/application/Application.cpp
++++ b/xbmc/application/Application.cpp
+@@ -325,5 +325,7 @@
+-  const bool fuse = g_SkinInfo && g_SkinInfo->ID() == "skin.arctic.fuse.3";
++  const bool fuse = g_SkinInfo &&
++                    (g_SkinInfo->ID() == "skin.arctic.fuse.3" ||
++                     g_SkinInfo->ID() == "Kodi.ios.Reimagined");
+   const bool portrait = fuse && gfx.GetHeight() > gfx.GetWidth();
+   int page = -1;
+   if (portrait && !info.EvaluateBool("System.HasActiveModalDialog", context))
+   {

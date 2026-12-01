@@ -6,6 +6,7 @@ on:
       - '.github/workflows/kodi-ios-portrait.yml'
       - 'migration/ios-portrait/build-kodi-ios.sh'
       - 'migration/ios-portrait/kodi-21.3-portrait.patch'
+      - 'migration/ios-portrait/reimagined-skin-id.patch'
       - 'migration/ios-portrait/source-lock.json'
       - 'scripts/test_seek_release.py'
   # Since the merge to main (DEC-024) builds run on pushes to main; pull requests still build too.
@@ -56,6 +57,9 @@ jobs:
           tag="$(python3 -c "import json;d=json.load(open('migration/ios-portrait/source-lock.json'));print(d.get('build_tag') or d['executable_release']['tag'])")"
           locked="$(python3 -c "import json;print(json.load(open('migration/ios-portrait/source-lock.json')).get('patch_sha256',''))")"
           actual="$(sha256sum migration/ios-portrait/kodi-21.3-portrait.patch | cut -d' ' -f1)"
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ "$EVENT" != "workflow_dispatch" ] && [ "$locked" = "$actual" ] && gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
             echo "$tag is published from this patch; nothing to build"; echo "build=false" >> "$GITHUB_OUTPUT"
           else
@@ -105,7 +109,7 @@ jobs:
   # with "Re-run failed jobs" in seconds instead of rebuilding Kodi on macOS.
   publish:
     needs: executable
-    if: ${{ !cancelled() && (needs.executable.result == 'success' || inputs.from_run != '') }}
+    if: ${{ github.event_name != 'pull_request' && !cancelled() && (needs.executable.result == 'success' || inputs.from_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

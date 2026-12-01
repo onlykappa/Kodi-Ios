@@ -9,6 +9,12 @@ m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 
 
 class SkinIdentityTests(unittest.TestCase):
+ def test_native_transition_patch_keeps_old_and_new_ids(self):
+  base=(ROOT/'migration/ios-portrait/kodi-21.3-portrait.patch').read_text()
+  transition=(ROOT/'migration/ios-portrait/reimagined-skin-id.patch').read_text()
+  self.assertIn('g_SkinInfo->ID() == "'+m.LEGACY_ID+'"',base)
+  self.assertIn('g_SkinInfo->ID() == "'+m.LEGACY_ID+'"',transition)
+  self.assertIn('g_SkinInfo->ID() == "'+m.SKIN_ID+'"',transition)
  def test_copy_preserves_originals_and_newer_preferences_and_can_resume(self):
   with tempfile.TemporaryDirectory() as t:
    profile=Path(t);old=profile/'addon_data'/m.LEGACY_ID;old.mkdir(parents=True)

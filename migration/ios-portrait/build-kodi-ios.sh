@@ -16,6 +16,9 @@ test "$(git -C "$SRC" rev-parse HEAD)" = "$COMMIT" || { echo "Kodi tag $TAG move
 git -C "$SRC" checkout --quiet -- xbmc tools/depends
 git -C "$SRC" apply --check "$HERE/kodi-21.3-portrait.patch"
 git -C "$SRC" apply "$HERE/kodi-21.3-portrait.patch"
+# The existing r36 executable remains pinned until this candidate is built and checked.
+git -C "$SRC" apply --check "$HERE/reimagined-skin-id.patch"
+git -C "$SRC" apply "$HERE/reimagined-skin-id.patch"
 python3 -B "$HERE/../../scripts/test_seek_release.py" --source-tree "$SRC"
 JOBS=$(getconf _NPROCESSORS_ONLN)
 cd "$SRC/tools/depends"
@@ -50,5 +53,6 @@ otool -L "$OUT/Kodi" > "$OUT/Kodi.dylibs.txt"
 lipo -info "$OUT/Kodi"
 ( cd "$OUT" && shasum -a 256 Kodi > Kodi.sha256 )
 shasum -a 256 "$HERE/kodi-21.3-portrait.patch" | cut -d' ' -f1 > "$OUT/patch.sha256"
+shasum -a 256 "$HERE/reimagined-skin-id.patch" | cut -d' ' -f1 > "$OUT/skin-id-patch.sha256"
 echo "$COMMIT" > "$OUT/kodi-commit.txt"
 cat "$OUT/Kodi.sha256"
