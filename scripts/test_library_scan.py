@@ -132,12 +132,20 @@ class ScanTests(unittest.TestCase):
   seen=[]
   with patch.object(drive_lib,'find_folders',side_effect=[['movies'],['tv']]),patch.object(drive_lib,'children',side_effect=lambda drive,folder:folders[folder]):
    scan.remote_files(self.drive,report=seen.append)
-  self.assertEqual(seen,[{'Movies':{'roots':1,'folders':1,'videos':1},'TV Shows':{'roots':1,'folders':2,'videos':1}}])
+  self.assertEqual(seen,[{'Movies':{'roots':1,'folders':1,'videos':1,'items':{'video':1}},'TV Shows':{'roots':1,'folders':2,'videos':1,'items':{'folder':1,'video':1,'other .txt':1}}}])
+ def test_entries_are_labelled_without_their_names(self):
+  F=drive_lib.FOLDER
+  self.assertEqual(scan.what_it_is({'name':'x','mimeType':F}),'folder')
+  self.assertEqual(scan.what_it_is({'name':'Secret.Show.S01E01.mkv','size':'5'}),'video')
+  self.assertEqual(scan.what_it_is({'name':'Secret.Show.S01E01.mkv'}),'video no size')
+  self.assertEqual(scan.what_it_is({'name':'Secret.mkv','mimeType':'application/vnd.google-apps.shortcut'}),'shortcut')
+  self.assertEqual(scan.what_it_is({'name':'notes.NFO','size':'1'}),'other .nfo')
+  self.assertNotIn('Secret',scan.what_it_is({'name':'Secret.Show.S01E01.mkv'}))
  def test_a_missing_tv_folder_is_reported_as_zero_top_folders(self):
   seen=[]
   with patch.object(drive_lib,'find_folders',side_effect=[['movies'],[]]),patch.object(drive_lib,'children',side_effect=lambda drive,folder:[{'id':'m','name':'Heat.1995.mkv','size':'100'}]):
    scan.remote_files(self.drive,report=seen.append)
-  self.assertEqual(seen[0]['TV Shows'],{'roots':0,'folders':0,'videos':0})
+  self.assertEqual(seen[0]['TV Shows'],{'roots':0,'folders':0,'videos':0,'items':{}})
  def test_index_includes_all_duplicate_drive_folder_branches(self):
   folders={'movies-a':[{'id':'film-a','name':'Film.A.mkv','size':'100'}],
            'movies-b':[{'id':'film-b','name':'Film.B.mkv','size':'200'}],

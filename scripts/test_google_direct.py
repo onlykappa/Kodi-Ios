@@ -43,6 +43,14 @@ class Flow(unittest.TestCase):
         self.assertEqual(q['code_challenge'][0], gd.b64url(hashlib.sha256(verifier.encode()).digest())); self.assertGreaterEqual(len(verifier), 43)
         self.assertNotIn(CFG[1], info['url'])   # the secret never goes to the browser
 
+    def test_an_account_says_whether_it_is_a_direct_sign_in_or_an_older_one_without_naming_its_token(self):
+        gd.save_state({'tokens': [gd.fingerprint('REF-NEW')]}, self.state)
+        self.assertEqual(gd.sign_in_kind({'access_tokens': {'refresh_token': 'REF-NEW'}}, self.state), 'direct')
+        self.assertEqual(gd.sign_in_kind({'access_tokens': {'refresh_token': 'REF-OLD'}}, self.state), 'older')
+        self.assertEqual(gd.sign_in_kind({'access_tokens': {}}, self.state), 'unknown')
+        self.assertEqual(gd.sign_in_kind(None, self.state), 'unknown')
+        self.assertNotIn('REF', gd.sign_in_kind({'access_tokens': {'refresh_token': 'REF-OLD'}}, self.state))
+
     def test_every_sign_in_asks_only_for_the_apps_own_files_and_there_is_no_choice(self):
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.start()['url']).query)
         self.assertEqual(q['scope'][0].split(), ['https://www.googleapis.com/auth/drive.file'])   # never the whole Drive

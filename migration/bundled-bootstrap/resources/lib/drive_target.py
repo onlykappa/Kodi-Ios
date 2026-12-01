@@ -82,7 +82,12 @@ def tell(found, first, log=None):
         if log is None:
             import xbmc
             log = lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO)
-        log('Drive downloads account: %s in the list (%s), %s saved' % (where, mark[1], 'choice' if saved(path_for_tell[0]) == first else 'no choice, the first'))
+        try:
+            import google_direct
+            kind = google_direct.sign_in_kind(found.get(first))
+        except Exception:
+            kind = 'unknown'
+        log('Drive downloads account: %s in the list (%s), %s saved; sign-in: %s' % (where, mark[1], 'choice' if saved(path_for_tell[0]) == first else 'no choice, the first', kind))
     except Exception:
         pass
 

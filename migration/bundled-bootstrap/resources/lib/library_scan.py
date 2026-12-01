@@ -34,6 +34,16 @@ def discover(roots,excluded=(),now=time.time,settle=120,keep_going=lambda:True):
     if stat.S_ISREG(info.st_mode) and info.st_size>0 and now()-info.st_mtime>=settle:found.add(path)
  return sorted(found)
 
+def what_it_is(item):
+ """A Drive entry as a short, name-free label for the log: folder, shortcut, a video (with 'no size' when Drive gives none), or the file type of anything else."""
+ mime=str(item.get('mimeType') or '')
+ if mime==drivelibrary.FOLDER:return 'folder'
+ if mime.endswith('shortcut'):return 'shortcut'
+ if mime.startswith('application/vnd.google-apps'):return 'google doc'
+ ext=os.path.splitext(str(item.get('name') or ''))[1].lower()[:6] or 'no extension'
+ if drivelibrary.is_video(item.get('name','')):return 'video' if int(item.get('size') or 0)>0 else 'video no size'
+ return 'other '+ext
+
 def remote_files(drive,keep_going=lambda:True,report=None):
  """Exhaustively index app-created Kodi Downloads movies and episodes; do not assume one release-folder shape.
  report(summary), when given, is told what the walk found per section ("Movies" / "TV Shows"): how many top folders matched the name, how many folders were walked and how many
@@ -42,7 +52,7 @@ def remote_files(drive,keep_going=lambda:True,report=None):
  for section in ('Movies','TV Shows'):
   if not keep_going():raise driveupload.Stop()
   roots=drivelibrary.find_folders(drive,[drivelibrary.TOP,section],strict=True)
-  found[section]={'roots':len(roots),'folders':0,'videos':0}
+  found[section]={'roots':len(roots),'folders':0,'videos':0,'items':{}}
   stack.extend((folder,section,section) for folder in roots)
  while stack:
   if not keep_going():raise driveupload.Stop()
@@ -50,6 +60,7 @@ def remote_files(drive,keep_going=lambda:True,report=None):
   if folder in seen:continue
   seen.add(folder);found[section]['folders']+=1
   for item in drivelibrary.children(drive,folder):
+   label=what_it_is(item);found[section]['items'][label]=found[section]['items'].get(label,0)+1
    if item.get('mimeType')==drivelibrary.FOLDER:stack.append((item['id'],item.get('name',''),section))
    elif drivelibrary.is_video(item.get('name','')) and int(item.get('size') or 0)>0:out.append(dict(item,folderName=name,folderId=folder));found[section]['videos']+=1
  if report:
