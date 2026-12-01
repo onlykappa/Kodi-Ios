@@ -54,7 +54,7 @@ def value_text(setting):
             return str(option.get('label') or '')
     if kind in ('addon', 'string') and isinstance(value, str):
         text = PLAIN.get(value, value)
-        looks_like_id = ' ' not in text and '.' in text and text == text.lower()   # skin.arctic.fuse.3, resource.language.en_gb
+        looks_like_id = ' ' not in text and '.' in text and (text == text.lower() or text == 'Kodi.ios.Reimagined')
         return text if text and len(text) <= 28 and '/' not in text and not looks_like_id and text.lower() not in ('on', 'off', 'none') else ''
     return ''
 
