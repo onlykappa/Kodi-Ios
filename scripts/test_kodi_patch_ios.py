@@ -74,6 +74,19 @@ class KodiPatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize("c = '/sdk/clang'\n")
 
+    def test_site_file_cannot_restore_c23_after_configuration(self):
+        import subprocess
+        from fix_meson_compiler import configure_source
+        marker = 'platform_cxxflags="${platform_cxxflags} -std=c++17"'
+        program = configure_source(marker)
+        program = ('CC="/sdk/clang -std=gnu23"; CPP="/sdk/clang -std=gnu23 -E"; '
+                   'platform_cflags="-O3"; platform_cxxflags="";\n' + program +
+                   '\n' + 'printf "%s\\n" "$CC" "$CPP" "$platform_cflags" "$platform_cxxflags"')
+        values = subprocess.check_output(['sh', '-c', program], text=True).splitlines()
+        self.assertEqual(values, ['/sdk/clang', '/sdk/clang -E', '-O3 -std=gnu17', ' -std=c++17'])
+        with self.assertRaises(ValueError):
+            configure_source('changed upstream compiler setup')
+
     def test_build_script_rebuilds_a_cached_ffmpeg_once(self):
         script = (Path(__file__).resolve().parents[1] / 'migration/ios-portrait/build-kodi-ios.sh').read_text()
         self.assertIn('.ffmpeg-mkv-skip-', script)

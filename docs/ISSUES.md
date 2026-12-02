@@ -7693,3 +7693,19 @@ commands to gnu17, preserving C++17 and other flags. Eight host patch checks
 pass. Preserve dependency config.log files in failure artifacts as well. This
 is compiler-probe evidence, not an iPhone/native build success; new CI pending.
 Import review46797099984 passed.
+
+Run46803251060 exposed the incomplete scope of the prior C17 correction:
+Makefile/Meson used C17, but target/share/config.site reset CC to C23. Downloaded
+the full diagnostic artifact via the GitHub connector after direct blob access
+failed; GMP config.log confirms the same too-many-arguments error under C23.
+Normalize CC/CPP and platform_cflags in the pinned configure.ac before autoconf
+renders any site/Makefile/CMake/Meson outputs. Exact source anchor validation
+rejects upstream drift. A shell regression executes that setup and verifies pure
+compiler names, C17 flags and preserved C++17. Nine host patch checks pass.
+The native script now loads the actual generated CONFIG_SITE and compiles a
+legacy declaration probe before building dependencies, catching this failure
+without a forty-minute wait. A one-time marker invalidates pre-fix completed
+caches. Local full GMP configure passed its compiler checks but could not finish
+because m4 was missing; further container provisioning hit the workspace disk
+limit. Removed the additional temporary image; no full configure/native success
+is claimed. Native retry and final IPA audit remain outstanding.

@@ -5,6 +5,21 @@ import shlex
 import sys
 
 
+def configure_source(source):
+    """Set the dialect before autoconf renders *all* compiler consumers."""
+    anchor = 'platform_cxxflags="${platform_cxxflags} -std=c++17"'
+    if source.count(anchor) != 1:
+        raise ValueError('Pinned depends compiler setup changed')
+    addition = r'''
+# Kodi iOS: old dependency probes require pre-C23 function declarations.
+# Keep flags out of executable names used by Meson and CMake.
+CC=$(printf '%s\n' "$CC" | sed 's/ -std=gnu23//g')
+CPP=$(printf '%s\n' "$CPP" | sed 's/ -std=gnu23//g')
+platform_cflags="${platform_cflags} -std=gnu17"
+'''
+    return source.replace(anchor, anchor + addition)
+
+
 def pin_c_standard(source):
     # Autoconf now opts legacy depends into C23. GMP 6.2.1's compiler probe
     # depends on pre-C23 empty-parameter-list semantics. Retain C17.
@@ -35,4 +50,7 @@ if __name__ == '__main__':
     for name in sys.argv[1:]:
         path = Path(name)
         source = path.read_text()
+        if path.name == 'configure.ac':
+            path.write_text(configure_source(source))
+            continue
         path.write_text(pin_c_standard(source) if path.name == 'Makefile.include' else normalize(source))

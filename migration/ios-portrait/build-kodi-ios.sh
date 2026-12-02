@@ -47,6 +47,13 @@ if [ -f "$DEPS/.depends-built" ] && ! ls "$DEPS"/.ffmpeg-mkv-skip-* >/dev/null 2
   rm -rf "$SRC"/tools/depends/target/ffmpeg/.build-* "$SRC"/tools/depends/target/ffmpeg/.installed-*
   find "$SRC/tools/depends/target/ffmpeg" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
 fi
+# Set compiler/dialect once at the source of Makefile, site, CMake and Meson
+# generation; changing Makefile.include alone is overwritten by CONFIG_SITE.
+python3 -B "$HERE/../../scripts/fix_meson_compiler.py" "$SRC/tools/depends/configure.ac"
+C17_MARK="$DEPS/.depends-c17-site-v1"
+if [ -f "$DEPS/.depends-built" ] && [ ! -f "$C17_MARK" ]; then
+  rm -f "$DEPS/.depends-built"
+fi
 [ -f "$DEPS/.depends-built" ] || ./bootstrap
 [ -f "$DEPS/.depends-built" ] || ./configure --host=aarch64-apple-darwin --with-platform=ios --disable-debug --prefix="$DEPS" > "$WORK/configure.log" 2>&1 || { tail -50 "$WORK/configure.log"; exit 1; }
 # Keep legacy dependencies on C17, and give Meson a compiler command array.
@@ -56,6 +63,14 @@ for cross_file in "$DEPS"/*/share/cross-file.meson; do
   [ ! -f "$cross_file" ] || python3 -B "$HERE/../../scripts/fix_meson_compiler.py" "$cross_file"
 done
 if [ ! -f "$DEPS/.depends-built" ]; then
+  # Exercise CONFIG_SITE before the expensive build: it used to restore C23
+  # after Makefile.include was corrected. No target execution/signing needed.
+  printf 'void g(){}\nint main(void){g(1);return 0;}\n' > "$WORK/legacy-c-probe.c"
+  (
+    set +u # autoconf site scripts expect unset environment variables
+    . "$SRC/tools/depends/target/config.site"
+    $CC $CFLAGS -c "$WORK/legacy-c-probe.c" -o "$WORK/legacy-c-probe.o"
+  )
   if ! make -j"$JOBS" > "$WORK/depends.log" 2>&1; then
     # Parallel output interleaves; rerun the failing part on one job so the real error is last.
     grep -n "\*\*\* \[\|error:\|Error [0-9]" "$WORK/depends.log" | grep -v "/Help/" | head -40
@@ -74,6 +89,7 @@ PYDIAG
   fi
   touch "$DEPS/.depends-built"
   touch "$FF_MARK"
+  touch "$C17_MARK"
 fi
 make -C "$SRC/tools/depends/target/cmakebuildsys" BUILD_DIR="$BUILD" > "$WORK/cmake.log" 2>&1 || { tail -80 "$WORK/cmake.log"; exit 1; }
 cd "$BUILD"
