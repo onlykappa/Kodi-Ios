@@ -37,6 +37,12 @@ claim repaired live Sports playback without a device test.
 
 ## Immediate next step
 
+Owner requested the replacement run after this handoff. ACTIVE candidate925:
+https://github.com/onlykappa/Kodi-Ios/actions/runs/46965533957
+Source:1410762fedf0758e7c8d31f17b2095f57657601e. Started successfully; CI and IPA
+audit are pending. Check this run before triggering another. The922 instructions
+below are historical; adapt the local audit helper to925/source1410762f.
+
 Candidate922, source177078e6:
 https://github.com/onlykappa/Kodi-Ios/actions/runs/46961794620
 
