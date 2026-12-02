@@ -56,6 +56,30 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ home=Path(xbmcvfs.translatePath('special://home/')).resolve()
+ # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
+ try:
+  path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
+  lib=airplay.cached_load(path)
+  if lib is not None and hasattr(lib,'kodi_background_keep'):
+   kept=str(updates.updates_folder(home).with_name('Kodi Downloads'))
+   def why():
+    # AirPlay playback has its own lifetime, even when background downloads are switched off.
+    if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
+    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
+     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
+    except ValueError:pass
+    if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
+    if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
+    # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
+    # so Kodi stays awake while AirPlay plays, even with nothing else to do.
+    uploading=xbmcaddon.Addon().getSettingBool('drive_upload') and xbmc.getCondVisibility('System.HasAddon(plugin.googledrive)')
+    import prepare_downloads,preparation_runtime,debrid_drive
+    if debrid_drive.active(profile):return 'AllDebrid download or Drive transfer'
+    preparing=xbmcaddon.Addon().getSettingBool('prepare_downloads') and (preparation_runtime.active() or preparation_runtime.pending(prepare_downloads.load(profile)))
+    return ('video preparation' if preparing else background.reason(notices.downloads(),notices.uploads(profile),uploading and background.videos_waiting(kept)))
+   threading.Thread(target=background.watch,args=(lib.kodi_background_keep,why,monitor.waitForAbort,lambda m:xbmc.log(m,xbmc.LOGINFO)),kwargs={"status":getattr(lib,"kodi_background_state",lambda:0),"notify":lambda title,text:notices.note("info",title,text)},daemon=True).start()
+ except Exception as error:xbmc.log('Kodi iOS background transfers unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # Present the approved first-run page before the expensive mutable-skin copy
  # and generator. Never reload its skin underneath a person signing in.
  import onboarding_state
@@ -757,29 +781,6 @@ def run():
   if xbmcaddon.Addon().getSettingBool('drive_upload') or xbmcaddon.Addon().getSettingBool('prepare_downloads'):
    threading.Thread(target=keep_copying,args=(monitor,home,profile),daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS Drive upload unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
- # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
- try:
-  path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
-  lib=airplay.cached_load(path)
-  if lib is not None and hasattr(lib,'kodi_background_keep'):
-   kept=str(updates.updates_folder(home).with_name('Kodi Downloads'))
-   def why():
-    # AirPlay playback has its own lifetime, even when background downloads are switched off.
-    if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
-    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
-     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
-    except ValueError:pass
-    if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
-    if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
-    # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
-    # so Kodi stays awake while AirPlay plays, even with nothing else to do.
-    uploading=xbmcaddon.Addon().getSettingBool('drive_upload') and xbmc.getCondVisibility('System.HasAddon(plugin.googledrive)')
-    import prepare_downloads,preparation_runtime,debrid_drive
-    if debrid_drive.active(profile):return 'AllDebrid download or Drive transfer'
-    preparing=xbmcaddon.Addon().getSettingBool('prepare_downloads') and (preparation_runtime.active() or preparation_runtime.pending(prepare_downloads.load(profile)))
-    return ('video preparation' if preparing else background.reason(notices.downloads(),notices.uploads(profile),uploading and background.videos_waiting(kept)))
-   threading.Thread(target=background.watch,args=(lib.kodi_background_keep,why,monitor.waitForAbort,lambda m:xbmc.log(m,xbmc.LOGINFO)),kwargs={"status":getattr(lib,"kodi_background_state",lambda:0),"notify":lambda title,text:notices.note("info",title,text)},daemon=True).start()
- except Exception as error:xbmc.log('Kodi iOS background transfers unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # r6: the AirPlay stream's requests, CODECS and Apple's player events into kodi.log (owner build-133: sound only).
  try:
   path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))

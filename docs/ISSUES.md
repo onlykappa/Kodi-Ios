@@ -7805,3 +7805,12 @@ the closure and restarting, the real checklist rendered with all four rows and
 Allow inset. Rig is Debian Kodi21.2, synthetic signed-out state, bootstrap disabled;
 not proof of automatic iOS presentation or authenticated flows. Complete final
 suite/IPA and device results are recorded in REIMAGINED-STARTUP-PROGRESS.md.
+
+Pre-publication review found an ordering risk: showing the modal before starting
+the existing background keeper could suspend Google's local Safari callback.
+Cancelled candidate918 before publication. Move that one existing keeper before
+the checklist (do not create a second owner); the synthetic launch-prefix test now
+asserts that a fresh Google sign-in marker actually requests native keep-awake
+before the welcome opens. Background recovery8, performance13 and service-scoping1
+pass. No native lifetime/API changes. The first wake fixture used a future stamp
+by a few microseconds; use a fixed recent stamp, as the real sign-in writes.

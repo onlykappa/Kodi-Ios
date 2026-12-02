@@ -26,19 +26,31 @@ class Receipts(unittest.TestCase):
         # before the first provider worker. No auth or network is involved.
         run.body = run.body[:next(i for i, n in enumerate(run.body) if isinstance(n, ast.FunctionDef) and n.name == 'sports_data_loop')]
         with tempfile.TemporaryDirectory() as folder:
-            gui = types.SimpleNamespace(Window=lambda _:object())
+            mark = str(time.time() - 1)
+            gui = types.SimpleNamespace(Window=lambda _:types.SimpleNamespace(getProperty=lambda _:mark))
             xbmc = types.SimpleNamespace(LOGINFO=1, LOGWARNING=2, log=lambda *a:None,
                 getCondVisibility=lambda _:True, getSkinDir=lambda:'skin.arctic.fuse.3', getInfoLabel=lambda _: 'fixture',
                 Monitor=lambda:types.SimpleNamespace(waitForAbort=lambda _:False))
             vfs = types.SimpleNamespace(translatePath=lambda _:folder)
             diagnostics = types.SimpleNamespace(configure=lambda *a:None, event=lambda *a, **k:None)
+            keeps, reasons = [], []
+            lib = types.SimpleNamespace(kodi_background_keep=keeps.append)
+            def watch(keep, why, wait, log, **kwargs):
+                reason = why();reasons.append(reason);keep(int(bool(reason)))
+            def thread(target, args=(), kwargs=None, **options):
+                return types.SimpleNamespace(start=lambda:target(*args, **(kwargs or {})))
             ns = dict(__file__=str(source), Path=Path, time=time, os=__import__('os'), sys=sys,
-                      _TLS_ROOTS='', _IMPORT_SECONDS=0, _PARTS=[], diagnostics=diagnostics, FUSE='skin.arctic.fuse.3')
+                      _TLS_ROOTS='', _IMPORT_SECONDS=0, _PARTS=[], diagnostics=diagnostics, FUSE='skin.arctic.fuse.3',
+                      airplay=types.SimpleNamespace(library_path=lambda _:None, cached_load=lambda _:lib, playback_active=lambda *a:False),
+                      updates=types.SimpleNamespace(updates_folder=lambda _:Path(folder)/'Updates'),
+                      threading=types.SimpleNamespace(Thread=thread), background=types.SimpleNamespace(watch=watch))
             with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcvfs':vfs, 'xbmcaddon':types.SimpleNamespace(),
                                          'subtitle_fonts':types.SimpleNamespace(run=lambda *a:None)}), patch.object(onboarding, 'run') as shown:
                 exec(compile(ast.fix_missing_locations(ast.Module(body=[run], type_ignores=[])), str(source), 'exec'), ns)
                 ns['run']()
                 self.assertEqual(shown.call_count, 1)
+                self.assertEqual(reasons, ['Google sign-in'])
+                self.assertEqual(keeps, [1])  # the Safari callback can stay awake before initialization
                 status = Path(folder, 'addon_data/service.kodi.ios.bootstrap/status.json')
                 status.write_text(json.dumps({'status':'COMPLETE'}))
                 state.record(status.parent, 'deferred')

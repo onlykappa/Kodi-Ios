@@ -180,3 +180,14 @@ Bootstrap service is disabled in this rig; the automatic fresh-launch prefix is
 exercised with a synthetic Kodi SDK, not claimed as iPhone proof. Owner's912 log
 confirms installation and direct skin startup; no fresh device test of these new
 repairs or real Sports playback is claimed.
+
+Pre-publication follow-up: candidate918/workflow46959516481 was cancelled before
+publishing. Code review found that the existing background keeper must start
+before the welcome, so Google's local Safari callback stays reachable while that
+modal pauses initialization. Moved the existing owner earlier, without a duplicate
+keeper. Launch-prefix fixture now verifies the native keep request for a recent
+Google sign-in marker. Background recovery8, performance13, scoping1 and onboarding6
+pass. The initial full portrait run finished53/56 on the earlier loaded module;
+all three failures were the documented new-window ownership/idempotence defect.
+The two focused startup/idempotence retests pass after the marker/exclusion fix;
+final CI runs the complete current suite.
