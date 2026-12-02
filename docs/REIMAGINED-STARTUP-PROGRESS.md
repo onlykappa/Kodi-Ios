@@ -100,3 +100,10 @@ ISSUE-579 for the actual-file ldid reproduction (exit1 before removal, exit0 aft
 Packer now removes only that known build object and rejects other unsupported
 native types.53 runtime images remain. This requires IPA repackaging, not native
 compilation. Owner installation success and startup/playback tests remain pending.
+
+Replacement-build dispatch: the build-ipa label was present on signing-fix514f8df6,
+but no corresponding check suite or Actions run appeared. Explicit manual dispatch
+is being used instead. Add an optional without_umbrella boolean to the manual
+workflow so that route retains the candidate's disabled-Umbrella marker, and add
+unsigned-packer source/tests to the workflow path filters. No replacement IPA is
+claimed published until the actual run and asset are verified.
