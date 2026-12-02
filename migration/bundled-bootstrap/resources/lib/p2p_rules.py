@@ -56,7 +56,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         if show:
             show(status_text(0, wait), 0)
         try:
-            result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=None, force=force, cancel=cancel, wait=wait,
+            result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
                                           tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / wait)))) if show else None)
             asked = True
         except source_contract.Outcome as outcome:

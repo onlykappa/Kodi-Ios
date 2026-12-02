@@ -69,6 +69,7 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
  profile=dict((auto or {}).get('profile') or {})
  purpose=(auto or {}).get('purpose') or ('stream' if mode=='stream' else 'download')
  request=pf.request_from_expected(exp,purpose,profile)
+ if mode=='stream':request['integrated_stream']=True
  home=deck._home()
  generation=_attempt(home,auto)
  def cancel():

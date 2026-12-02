@@ -120,7 +120,7 @@ def choose_player(player):
  # Any TMDb Helper player for Umbrella is offered once the add-on is installed, as on the Deck.
  umbrella=next((p for p in candidates if 'umbrella' in str(p.file).lower()),None)
  if umbrella and installed('plugin.video.umbrella'):rows.append(('Stream','play',umbrella))
- else:rows.append(('Stream — coming soon','umbrella',None))
+ else:rows.append(('Stream','integrated',None))
  # Google Drive is not offered here: Elementum plays Drive-backed sources itself.
  for p in candidates:
   if p.is_local and p.kodi_file and xbmcvfs.exists(p.kodi_file):rows.append(('Local library file','play',p))
@@ -208,6 +208,16 @@ def choose_player(player):
  log('offered %s; picked %s'%([label for label,_,_ in rows],selected))
  if selected<0 or selected>=len(rows):log('nothing picked (the menu closed without a row)');return None
  _,action,item=rows[selected]
+ if action=='integrated':
+  import base64,json
+  tv=getattr(player,'tmdb_type','')=='tv'
+  payload={'kind':'episode' if tv else 'movie','tmdb':str(getattr(player,'tmdb_id','') or ''),
+           'title':str((info.get('tvshowtitle') if tv else info.get('title')) or ''),
+           'year':info.get('year'),'season':getattr(player,'season',None),'episode':getattr(player,'episode',None)}
+  encoded=base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
+  share_details(player)
+  xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,source_watch,%s)'%encoded)
+  return None
  if lookup_failed and kind_of(item)=='elementum':
   xbmcgui.Dialog().ok('Check downloaded copy','Completed downloads could not be checked. Try again before starting another download.')
   return None

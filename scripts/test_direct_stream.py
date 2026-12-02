@@ -100,7 +100,7 @@ class Route(unittest.TestCase):
   url='plugin://plugin.video.elementum/play?uri='+urllib.parse.quote('magnet:?xt=urn:btih:'+HASH,safe='')
   with patch.dict(sys.modules,mods),patch('debrid_token.has',return_value=False):
    ds.grant(home,HASH);self.assertFalse(cloud.route(url),'approved: Elementum plays it itself')
-   self.assertEqual(home.p,{});self.assertTrue(cloud.route(url),'second time: back to the debrid route (which refuses without a key)')
+   self.assertEqual(home.p,{});self.assertFalse(cloud.route(url,gated=True),'second time requires the interactive direct-download gate again when signed out')
    ds.grant(home,'b'*40);self.assertTrue(cloud.route(url),'a grant for another torrent changes nothing')
 
 class Hook(unittest.TestCase):

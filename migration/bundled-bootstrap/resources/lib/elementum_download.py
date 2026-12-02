@@ -102,7 +102,7 @@ def follow(url,opener=None,hops=6,timeout=600,route=None,engine=None,cancel=None
  if route is None:
   if opener is None:
    import elementum_cloud
-   route=elementum_cloud.route
+   route=lambda url:elementum_cloud.route(url,gated=True)
   else:route=lambda url:False
  interruptible=cancel is not None and opener is None
  if engine is None and opener is None:
