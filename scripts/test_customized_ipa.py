@@ -283,6 +283,7 @@ class BytecodeTests(unittest.TestCase):
    info=b.precompile(app)
    self.assertEqual((info['tag'],info['added'],info['sources']),('cpython-311',4,5))
    self.assertEqual(info['optimize'],1)
+   for required in b.standard_library_caches():self.assertTrue((app/required).is_file(),required)
    pyc=std/'__pycache__/os.cpython-311.opt-1.pyc';data=pyc.read_bytes()
    # PEP 552 flags: bit 0 hash-based, bit 1 check source. 0b01 = never compared with the source.
    self.assertEqual(int.from_bytes(data[4:8],'little'),0b01)

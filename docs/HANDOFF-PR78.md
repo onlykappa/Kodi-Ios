@@ -37,27 +37,33 @@ claim repaired live Sports playback without a device test.
 
 ## Immediate next step
 
-Final testing candidate922, source177078e6:
+Candidate922, source177078e6:
 https://github.com/onlykappa/Kodi-Ios/actions/runs/46961794620
 
-At handoff the full “Test staged import and navigation safety” CI step passed;
-“Build and validate full customized unsigned ARM64 IPA” is running. Earlier918
-and920 were cancelled before publication to include the background-order/cache
-fixes. Do not send those as the final candidate.
+The full “Test staged import and navigation safety” CI step PASSED. Packaging then
+FAILED at build_customized_ipa.py’s final archive assertion: it still expected
+os.cpython-311.pyc after compilation was changed to opt-1. No922 IPA was published.
+Corrected that guard to use a shared optimization-aware cache tag and added a
+regression that the final required paths exist in the actual precompiler output.
+All22 packaging tests pass after the final correction; project checks pass.
+Earlier918/920 were cancelled before publication. Do not recommend any of these.
 
-Wait for candidate922 to finish. Expected release tag: `build-922`. Download and
-audit the actual published IPA before recommending it. In this environment,
-`/tmp/finish-reimagined-922.py` is already polling CI and will download/audit on
-success; its output is `/tmp/reimagined-build922-final-audit.log`.
-The audit helper is `/tmp/audit-reimagined-922.py`; expected result:
-`/tmp/kodi-build-922/verification.json`. Inspect its result rather than assuming it
-finished. It verifies ZIP integrity, metadata/source, welcome/defaults/order,
-optimized caches, all53 runtime images, unchanged unsigned native main SHA256
-11dd7bb52b5216a786e675a98efc0740e24fe4d9f9d4b14e95486163bbcf5164,
-absence of python.o, and host recursive ldid signing. Not an iPhone bypass test.
+NEXT: trigger a new testing IPA from the latest branch after checking the final
+correction’s commit/tests:
+`gh workflow run import-review.yml --ref chatgpt/reimagined-first-launch -f without_umbrella=true`
+Then wait for success, download and audit the actual published IPA. Do not merge.
+
+Local helpers `/tmp/finish-reimagined-922.py` and `/tmp/audit-reimagined-922.py` refer
+to the FAILED922 run. The watcher exited2; it did not download an IPA. Update run
+ID, build number, expected source commit and artifact folder before reusing them.
+`/tmp/reimagined-build922-final-audit.log` records the failed CI conclusion.
+The audit checks ZIP integrity, metadata/source, welcome/defaults/order, optimized
+caches, all53 runtime images, absence of python.o, unchanged unsigned native main
+SHA25611dd7bb52b5216a786e675a98efc0740e24fe4d9f9d4b14e95486163bbcf5164,
+and host recursive ldid signing. Not an iPhone bypass test.
 
 GitHub CLI status can lag. The GitHub connector’s workflow-jobs tool gave fresh
-step results. If the helper/session was lost, resume the same audit manually.
+step results. Use the helpers only after updating their failed-run references.
 After success, update REIMAGINED-STARTUP-PROGRESS.md with actual build hash/results
 and share the verified testing IPA. A fresh test profile/install is required to
 check automatic welcome; upgrading an already COMPLETE profile intentionally does

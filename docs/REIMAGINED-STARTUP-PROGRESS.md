@@ -199,3 +199,9 @@ used even when synthetic source would raise. Candidate920/workflow46960176319 wa
 cancelled before publication to include this fix. Packaging22 passes. Phone timing
 improvement is unmeasured; repeated widget/auth work and iPhone7 hardware remain
 separate factors. Only one final replacement IPA is intended for the owner.
+
+Handoff update: workflow46961794620 (build922) passed the full CI regression step.
+Packaging failed at the final stale plain-cache filename assertion, not at the
+precompiler or unit suite. No922 IPA was published. Updated that audit to use the
+shared optimization-aware cache tag and added an actual-output regression. See
+HANDOFF-PR78.md for continuation; a replacement IPA still needs building/auditing.

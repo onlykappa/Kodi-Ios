@@ -958,6 +958,12 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
 # files, which Python uses without comparing them with the source (the bundle never changes after signing).
 PYC_TAG='cpython-311'
 PYC_OPTIMIZE=1  # Kodi iOS starts CPython with PYTHONOPTIMIZE=1 (owner build912 log).
+PYC_CACHE_TAG='%s.opt-%d'%(PYC_TAG,PYC_OPTIMIZE)
+
+def standard_library_caches():
+ """The final IPA must contain caches in the same mode the precompiler writes."""
+ return tuple('Frameworks/lib/python3.11/'+name%PYC_CACHE_TAG for name in
+              ('__pycache__/os.%s.pyc','json/__pycache__/decoder.%s.pyc'))
 def python311():
  exe=os.environ.get('KODI_IOS_PYTHON311') or shutil.which('python3.11')
  assert exe,'Python 3.11 is required to precompile the bundle (set KODI_IOS_PYTHON311)'
@@ -967,7 +973,7 @@ def python311():
 def precompile(app):
  app=Path(app);roots=sorted(str(p) for p in list(app.glob('Frameworks/lib/python3.11'))+list(app.rglob('AppHome/addons')) if p.is_dir())
  assert len(roots)==2,'Expected the Python standard library and AppHome/addons, got %r'%roots
- cache_suffix='*.%s.opt-%d.pyc'%(PYC_TAG,PYC_OPTIMIZE)
+ cache_suffix='*.%s.pyc'%PYC_CACHE_TAG
  before=sum(1 for _ in app.rglob(cache_suffix))
  # Files that are not Python 3 (old test data, Python 2 back-ports) fail to compile and stay source-only.
  subprocess.run([python311(),'-I','-m','compileall','-q','-j','0','-o',str(PYC_OPTIMIZE),'--invalidation-mode','unchecked-hash',
@@ -1019,8 +1025,9 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
     assert digest(z.read(base+'/addons/'+BOOT+'/'+entry['path']))==entry['sha256'],'Fallback public metadata missing from IPA'
    for entry in fallback['providers']:
     assert base+'/addons/'+BOOT+'/'+entry['path']+'/meta.json' in names,'Fallback scraper package missing from IPA'
-  for module in ('Payload/Kodi.app/Frameworks/lib/python3.11/__pycache__/os.%s.pyc','Payload/Kodi.app/Frameworks/lib/python3.11/json/__pycache__/decoder.%s.pyc'):
-   assert module%PYC_TAG in names,'Precompiled standard library missing from IPA: '+module%PYC_TAG
+  for module in standard_library_caches():
+   expected='Payload/Kodi.app/'+module
+   assert expected in names,'Precompiled standard library missing from IPA: '+expected
   if details['elementum']:
    assert digest(z.read('Payload/Kodi.app/Frameworks/elementum.framework/elementum'))==details['elementum']['framework_sha256'],'Engine framework missing from IPA'
    for e in details['elementum']['patches']:assert digest(z.read(base+'/'+e['path']))==e['after_sha256']

@@ -7832,3 +7832,9 @@ phone startup improvement. Keep the owner’s native r36 binary unchanged.
 Candidate920 was cancelled before publication to include this confirmed packaging
 fix. Final tests, replacement IPA and device timing remain tracked in the progress
 report. No account, library or peer/network behavior changes.
+
+Build922's full CI regression step passed, but the final IPA audit still expected
+the old plain os/json cache filenames and rejected the newly optimized archive.
+No922 IPA was published. Correct that missed audit to use a shared optimization-
+aware cache tag; the packaging regression now checks that its final required paths
+exist in real precompiler output. Replacement packaging/audit remains necessary.
