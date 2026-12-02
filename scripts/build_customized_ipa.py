@@ -223,7 +223,11 @@ def patch_trakt(addonroot):
  path=folder/trakt_patch.RELATIVE;before=path.read_bytes()
  result=trakt_patch.apply(str(folder))
  assert result in ('patched','already'),'Unexpected Trakt source: '+result
- return [{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
+ entries=[{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
+ dispatch=folder/'resources/lib/service.py';before=dispatch.read_bytes()
+ dispatch.write_bytes(trakt_patch.patch_dispatch(before))
+ entries.append({'path':'addons/script.trakt/resources/lib/service.py','before_sha256':digest(before),'after_sha256':digest(dispatch.read_bytes())})
+ return entries
 
 # Roadmap 1E.2: Kodi's build ships ~200 add-ons; Kodi scans every addon.xml at launch and each binary add-on carries its own
 # dylib (about 230 MB unpacked of 850 MB). This app plays video: it never uses PVR clients, music-tracker audio decoders,
@@ -854,13 +858,22 @@ def audit_skin_archive(archive,base,skin_id):
  return sorted(seen)
 
 def set_skin_default(system,skin_id):
- """Patch both Kodi's general setting and its overriding iOS definition."""
+ """Fresh-profile defaults: product skin and notify about add-on updates before services start.
+ Saved profile settings take precedence. The update choice matches phone_housekeeping,
+ which previously ran too late to stop replacements during first-run setup.
+ """
  receipt=[]
  for name in ('settings.xml','darwin_ios.xml'):
   path=Path(system)/'settings'/name;tree=ET.parse(path)
   matches=tree.findall('.//setting[@id="lookandfeel.skin"]/default')
   if len(matches)!=1 or matches[0].text!='skin.estuary':raise ValueError('Unexpected Kodi skin default: '+str(path))
-  matches[0].text=skin_id;tree.write(path,encoding='utf-8',xml_declaration=True)
+  matches[0].text=skin_id
+  updates=tree.findall('.//setting[@id="general.addonupdates"]/default')
+  if name=='settings.xml' and (len(updates)!=1 or updates[0].text!='0'):raise ValueError('Unexpected Kodi add-on update default')
+  for update in updates:
+   if update.text!='0':raise ValueError('Unexpected Kodi platform add-on update default')
+   update.text='1'  # notify; manual installation remains available
+  tree.write(path,encoding='utf-8',xml_declaration=True)
   receipt.append({'path':'settings/'+name,'sha256':digest(path.read_bytes())})
  return receipt
 

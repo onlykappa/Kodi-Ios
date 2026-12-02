@@ -95,11 +95,13 @@ class BundleTests(unittest.TestCase):
  def test_both_native_skin_defaults_are_patched_and_unexpected_input_rejected(self):
   with tempfile.TemporaryDirectory() as t:
    root=Path(t)/'settings';root.mkdir()
-   xml='<settings><setting id="lookandfeel.skin"><default>skin.estuary</default></setting></settings>'
-   for name in ('settings.xml','darwin_ios.xml'):(root/name).write_text(xml)
+   xml='<settings><setting id="lookandfeel.skin"><default>skin.estuary</default></setting>{}</settings>'
+   for name in ('settings.xml','darwin_ios.xml'):
+    (root/name).write_text(xml.format('<setting id="general.addonupdates"><default>0</default></setting>' if name=='settings.xml' else ''))
    receipt=set_skin_default(root.parent,'skin.arctic.fuse.3')
    self.assertEqual(len(receipt),2)
    for name in ('settings.xml','darwin_ios.xml'):self.assertEqual(ET.parse(root/name).findtext('.//default'),'skin.arctic.fuse.3')
+   self.assertEqual(ET.parse(root/'settings.xml').findtext('.//setting[@id="general.addonupdates"]/default'),'1')
    with self.assertRaises(ValueError):set_skin_default(root.parent,'skin.arctic.fuse.3')
  def test_brand_updates_portrait_audit_without_losing_original_hash(self):
   import hashlib

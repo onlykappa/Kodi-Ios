@@ -7767,3 +7767,41 @@ classification retains53 runtime images and omits exactly that one object.
 The unsigned-packer suite is now registered in the import-review workflow.
 No Kodi engine rebuild, account reset or runtime add-on removal. Repacked IPA
 and owner TrollStore retest remain pending.
+
+## ISSUE-580: Fresh first launch misses the approved checklist; Sports cannot create workers (2026-12-02)
+
+Evidence: owner identifies configured build885 on iPhone16 as working. Actual
+885/912 archives contain identical bootstrap Sports Python and native executable;
+these are different profile/device conditions, not evidence of a packaged Sports
+code regression. Owner's fresh build912 iPhone7 log confirms direct custom-skin
+startup and TrollStore installation, but about133s initialization, repeated skin
+reloads, premature repository updates replacing patched Drive modules, unsolicited
+Trakt auth, and RuntimeError("can't start new thread") in game refresh/search.
+A Crew route is eventually found. The supplied segment does not include the later
+failed stream-open trace, so its cause and live playback remain unverified.
+
+Fix: implement explicitly reconfirmed checklist (DEC-078) before mutable skin setup,
+with an inset Allow column and a bottom-anchored footer. Persist presentation/skip
+separately from setup/account state; completed upgrades do not replay onboarding.
+Trakt's pinned constructor prompts only on explicit auth; its dispatcher preserves
+the checklist underneath. Package Kodi's existing intended notify-about-updates
+choice as the fresh default (rather than waiting until housekeeping); saved
+preferences win. Install patched add-on rules before heavyweight imports and
+coalesce notification bursts in one existing watchdog instead of a Timer per event.
+Protect the patched Trakt and TMDb Helper copies too.
+
+Sports starts the primary Crew search before optional sources. Worker refusal
+ends the primary search as a retryable error, preserves any cached sources, and
+cannot leave refresh/detail/map/check flags stuck. Optional crest/details work
+cannot abort game onInit; failed player handoff releases its tap guard. Provider
+routing and source play payloads remain those compared with885.
+
+Initial regressions: navigation framed the new 1080i checklist, breaking page and
+portrait idempotence checks. Mark the owned window and exclude it from the portrait
+input fingerprint, like other app-owned fallback windows. An initial focused test
+command used the wrong unittest class name; rerun with PortraitTests. Desktop rig
+initially fell back to Estuary while dependencies were disabled; after enabling
+the closure and restarting, the real checklist rendered with all four rows and
+Allow inset. Rig is Debian Kodi21.2, synthetic signed-out state, bootstrap disabled;
+not proof of automatic iOS presentation or authenticated flows. Complete final
+suite/IPA and device results are recorded in REIMAGINED-STARTUP-PROGRESS.md.

@@ -1292,3 +1292,21 @@ Native cache reset fixed; ARM runner unavailability required documented Intel
 runner. Run 46775066853 is building; existing native pin remains unchanged pending
 artifact verification. Broad host results and active gates are in
 REIMAGINED-STARTUP-PROGRESS.md. No main merge.
+
+## 2026-12-02 — Owner reconfirms first-run checklist; fresh-profile and Sports repairs
+
+PR #78 now includes the explicitly reconfirmed existing checklist, with Allow
+inset and footer anchored for short/tall portrait canvases (DEC-078, ISSUE-580).
+Fresh launch presents it before mutating/generating the skin. Saved receipts and
+completed-upgrade detection prevent repeat prompts; existing account flows and
+Settings/Home reminders remain. Optional Trakt no longer prompts automatically.
+Fresh packaged update policy now matches the intended later housekeeping policy;
+early per-add-on protection and a coalesced watchdog replace notification Timers.
+Sports workers prioritize Crew and recover from thread-start refusal without
+stuck refresh flags or losing cached sources. No internal ID or native pin change.
+
+Actual build885 comparison and owner build912 log remain the evidence baseline.
+Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
+host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
+Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
+need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.

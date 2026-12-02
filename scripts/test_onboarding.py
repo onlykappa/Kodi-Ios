@@ -1,0 +1,118 @@
+"""Fresh/upgrade launch receipts and the approved checklist's real account actions."""
+import json
+import ast
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT/'migration/bundled-bootstrap'), str(ROOT/'migration/bundled-bootstrap/resources/lib')]
+import onboarding
+import onboarding_state as state
+import onboarding_page as page
+
+
+class Receipts(unittest.TestCase):
+    def test_service_presents_fresh_welcome_before_starting_background_setup(self):
+        source = ROOT/'migration/bundled-bootstrap/service.py'
+        run = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+        # Execute the real launch prefix against a small Kodi SDK fixture, stopping
+        # before the first provider worker. No auth or network is involved.
+        run.body = run.body[:next(i for i, n in enumerate(run.body) if isinstance(n, ast.FunctionDef) and n.name == 'sports_data_loop')]
+        with tempfile.TemporaryDirectory() as folder:
+            gui = types.SimpleNamespace(Window=lambda _:object())
+            xbmc = types.SimpleNamespace(LOGINFO=1, LOGWARNING=2, log=lambda *a:None,
+                getCondVisibility=lambda _:True, getSkinDir=lambda:'skin.arctic.fuse.3', getInfoLabel=lambda _: 'fixture',
+                Monitor=lambda:types.SimpleNamespace(waitForAbort=lambda _:False))
+            vfs = types.SimpleNamespace(translatePath=lambda _:folder)
+            diagnostics = types.SimpleNamespace(configure=lambda *a:None, event=lambda *a, **k:None)
+            ns = dict(__file__=str(source), Path=Path, time=time, os=__import__('os'), sys=sys,
+                      _TLS_ROOTS='', _IMPORT_SECONDS=0, _PARTS=[], diagnostics=diagnostics, FUSE='skin.arctic.fuse.3')
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcvfs':vfs, 'xbmcaddon':types.SimpleNamespace(),
+                                         'subtitle_fonts':types.SimpleNamespace(run=lambda *a:None)}), patch.object(onboarding, 'run') as shown:
+                exec(compile(ast.fix_missing_locations(ast.Module(body=[run], type_ignores=[])), str(source), 'exec'), ns)
+                ns['run']()
+                self.assertEqual(shown.call_count, 1)
+                status = Path(folder, 'addon_data/service.kodi.ios.bootstrap/status.json')
+                status.write_text(json.dumps({'status':'COMPLETE'}))
+                state.record(status.parent, 'deferred')
+                ns['run']()
+                self.assertEqual(shown.call_count, 1)
+
+    def test_fresh_launch_is_pending_even_after_initialization_finishes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertTrue(state.pending(folder))
+            Path(folder, 'status.json').write_text(json.dumps({'status':'COMPLETE'}))
+            self.assertTrue(state.pending(folder))
+            state.record(folder, 'shown')
+            self.assertFalse(state.pending(folder))
+            state.record(folder, 'deferred')
+            self.assertFalse(state.pending(folder))
+
+    def test_existing_build_885_profile_is_not_onboarded_again(self):
+        with tempfile.TemporaryDirectory() as folder:
+            token = Path(folder, 'account-fixture');token.write_text('keep this synthetic account')
+            Path(folder, 'status.json').write_text(json.dumps({'status':'COMPLETE'}))
+            self.assertFalse(state.pending(folder))
+            self.assertFalse(Path(folder, state.NAME).exists())
+            self.assertEqual(token.read_text(), 'keep this synthetic account')
+
+
+class Screen(unittest.TestCase):
+    def test_xml_keeps_allow_inside_card_and_separate_from_text(self):
+        import portrait
+        tree = ET.fromstring(page.page(portrait))
+        allow = next(c for c in tree.iter('control') if c.findtext('label') == 'Allow ›')
+        title = next(c for c in tree.iter('control') if c.findtext('label') == '[B]Notifications[/B]')
+        self.assertLessEqual(int(allow.findtext('left')) + int(allow.findtext('width')), portrait.WIDTH - portrait.SIDE - 30)
+        self.assertLess(int(title.findtext('left')) + int(title.findtext('width')), int(allow.findtext('left')))
+        for ident in (9100, 9101, 9102, 9103, 9200, 9201):
+            self.assertIsNotNone(tree.find(".//control[@id='%d']" % ident))
+        footer = next(c for c in tree.iter('control') if c.find('bottom') is not None)
+        for height in (1920, 2090):
+            top = height - int(footer.findtext('bottom')) - int(footer.findtext('height'))
+            self.assertGreater(top, 1500)  # clear of the Notifications card
+            self.assertLess(top + 150 + 124, height)
+
+    def test_drive_and_alldebrid_rows_use_their_own_existing_flows(self):
+        self.assertIn('plugin.googledrive', onboarding.action_for(page.KEYS[0]))
+        self.assertIn('debrid_signin_page', onboarding.action_for(page.KEYS[1]))
+        self.assertIn('script.trakt', onboarding.action_for(page.KEYS[2]))
+
+    def test_actions_and_skip_work_without_a_refresh_thread(self):
+        import setup_state, tool_windows, native_notify
+        calls = []
+        class Window:
+            def __init__(self):self.props = {};self.closed = False
+            def getProperty(self, key):return self.props.get(key, '')
+            def setProperty(self, key, value):self.props[key] = value
+            def clearProperty(self, key):self.props.pop(key, None)
+            def close(self):self.closed = True
+        home = Window()
+        with tempfile.TemporaryDirectory() as folder:
+            def show(cls, xml):
+                w = cls();w.onInit()
+                self.assertEqual(w.props['primary'], 'Start with Google Drive')
+                for ident in (9200, 9101, 9102, 9103):w.onClick(ident)
+                w.onClick(9201)
+                self.assertTrue(w.closed);self.assertTrue(w.stop.is_set())
+            xbmc = types.SimpleNamespace(executebuiltin=calls.append, log=lambda *a:None, LOGWARNING=2)
+            gui = types.SimpleNamespace(WindowXMLDialog=Window, Window=lambda _:home)
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcaddon':types.SimpleNamespace(),
+                                         'xbmcvfs':types.SimpleNamespace(translatePath=lambda _:folder)}), \
+                 patch.object(setup_state, 'gather', return_value={}), patch.object(tool_windows, 'show', show), \
+                 patch.object(native_notify, 'ask', side_effect=lambda:calls.append('permission')), \
+                 patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+                onboarding.run()
+            self.assertIn('plugin.googledrive', calls[0]);self.assertIn('debrid_signin_page', calls[1])
+            self.assertIn('script.trakt', calls[2]);self.assertEqual(calls[3], 'permission')
+            self.assertFalse(state.pending(folder));self.assertFalse(home.getProperty('KodiIOS.OnboardingOpen'))
+
+
+if __name__ == '__main__':unittest.main()

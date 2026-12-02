@@ -12,6 +12,11 @@ _EARLY_UI_STARTED=False
 if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
  import xbmc,xbmcvfs
  if xbmc.getCondVisibility('System.Platform.IOS'):
+  # Fresh profiles already have Addons33.db here. Protect the patched copies before
+  # the generator imports/copies take time and the repository updater can replace them.
+  import pinned_addons
+  pinned_addons.block_updates(pinned_addons.addons_database(xbmcvfs.translatePath('special://database/')),
+                             log=lambda text:xbmc.log(text,xbmc.LOGINFO))
   import native_ui
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
@@ -51,6 +56,18 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ # Present the approved first-run page before the expensive mutable-skin copy
+ # and generator. Never reload its skin underneath a person signing in.
+ import onboarding_state
+ welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
+ if '--recover' not in sys.argv and onboarding_state.pending(welcome_folder):
+  for _ in range(120):
+   if xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)'):
+    import onboarding
+    try:onboarding.run()
+    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
+    break
+   if monitor.waitForAbort(0.25):return
  # ESPN's games, scores and times are fetched here and kept on the phone, so every Sports page opens on a current answer without asking ESPN itself
  # (owner, build 619: "it should always know what is live and upcoming ... load instantly ... never need to refresh"). Faster while Sports is in use.
  def sports_data_loop():
@@ -725,12 +742,15 @@ def run():
                               'plugin.video.elementum':'Elementum','script.elementum.burst':'Burst'}.get(a,a) for a,_,_ in moved))
   except Exception as error:diagnostics.log_exception(xbmc,'pinned_addons',error)
  put_back()
+ import pinned_addons
+ pinned_requests=pinned_addons.RefreshRequests()
  class AddonWatch(xbmc.Monitor):
   def onNotification(self,sender,method,data):
-   if str(method).startswith('Addon.'):threading.Timer(5,put_back).start()
+   if str(method).startswith('Addon.'):pinned_requests.request()
  addon_watch=AddonWatch()   # kept referenced for the life of the service
  def pinned_loop():
-  while not monitor.waitForAbort(300):put_back()
+  while not monitor.waitForAbort(1):
+   if pinned_requests.due():put_back()
  threading.Thread(target=pinned_loop,daemon=True).start()
  # Kept Elementum videos go to Google Drive in the background, never during playback.
  try:

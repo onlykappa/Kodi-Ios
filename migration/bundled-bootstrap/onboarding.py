@@ -1,0 +1,77 @@
+"""First-launch checklist. Sign-in stays owned by each existing account flow."""
+import os
+import sys
+import threading
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'resources', 'lib'))
+
+
+def action_for(key):
+    import setup_items
+    return next(item[-1] for item in setup_items.ITEMS if item[0] == key)
+
+
+def run():
+    import xbmc, xbmcgui, xbmcaddon, xbmcvfs
+    import onboarding_state as state
+    import onboarding_page as page
+    import setup_state, tool_windows, page_wait
+    folder = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+    home = xbmcgui.Window(10000)
+    if home.getProperty('KodiIOS.OnboardingOpen'):return
+    if 'auto' in sys.argv and not state.pending(folder):return
+    home.setProperty('KodiIOS.OnboardingOpen', 'true')
+
+    class Page(xbmcgui.WindowXMLDialog):
+        def onInit(self):
+            self.stop = threading.Event()
+            self.states = {}
+            self.refresh()
+            state.record(folder, 'shown')
+            try:threading.Thread(target=self.watch, daemon=True).start()
+            except RuntimeError:xbmc.log('Kodi iOS welcome: refresh worker unavailable', xbmc.LOGWARNING)
+
+        def refresh(self):
+            if self.stop.is_set():return
+            self.states = setup_state.gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs,
+                lambda:setup_state.drive_accounts(xbmcaddon, xbmcvfs), setup_state.own_signed)
+            if self.stop.is_set():return
+            for n, key in enumerate(page.KEYS):
+                self.setProperty('done.%d' % n, 'true' if self.states.get(key) == 'done' else '')
+            self.next_key = next((key for key in page.KEYS if self.states.get(key) != 'done'), None)
+            name = {'drive':'Google Drive', 'alldebrid':'AllDebrid', 'trakt':'Trakt', 'notify':'Notifications'}
+            self.setProperty('primary', 'Start with Google Drive' if self.next_key == 'drive' else
+                             'Continue with ' + name[self.next_key] if self.next_key else 'Start watching')
+
+        def watch(self):
+            monitor = xbmc.Monitor()
+            while not page_wait.idle(self.stop, monitor, 2):
+                try:self.refresh()
+                except Exception as error:xbmc.log('Kodi iOS welcome: %s' % type(error).__name__, xbmc.LOGWARNING)
+
+        def finish(self):
+            state.record(folder, 'complete' if self.next_key is None else 'deferred')
+            self.stop.set()
+            self.close()
+
+        def onAction(self, action):
+            if action.getId() in tool_windows.BACK:self.finish()
+
+        def onClick(self, ident):
+            if ident == 9201:self.finish();return
+            key = self.next_key if ident == 9200 else page.KEYS[ident - 9100] if 9100 <= ident < 9104 else None
+            if key is None:
+                if ident == 9200:self.finish()
+                return
+            if self.states.get(key) == 'done':return
+            if key == 'notify':
+                import native_notify
+                native_notify.ask()  # explanatory row precedes the real system permission prompt
+            else:
+                xbmc.executebuiltin(action_for(key))
+
+    try:tool_windows.show(Page, page.WINDOW)
+    finally:home.clearProperty('KodiIOS.OnboardingOpen')
+
+
+if __name__ == '__main__':run()

@@ -147,3 +147,36 @@ about17s after process start; a separate automatic welcome flow is not demonstra
 Investigate initialization ordering, early update protection, account-dependent row
 requests and worker lifetime/bounds, while retaining885 as the known working code
 comparison. These observations are not yet fixes or a new approved UI design.
+
+## Reconfirmed approved checklist and fresh-profile repairs
+
+Owner explicitly approved the existing screenshot/board1 on2026-12-02, including
+an Allow-fit adjustment (DEC-078). It is now implemented using existing portrait
+helpers, not a new design. The service presents it before starting mutable-skin
+setup; a separate receipt records shown/skip, and already COMPLETE upgrades bypass
+it. The action column is inset and separate from text; footer bottom anchoring
+keeps Skip visible on iPhone7's1920-unit canvas too. Existing account actions are
+resolved by key rather than positional Settings-card order.
+
+Additional confirmed-path fixes: fresh Kodi default is notify-about-add-on-updates
+from process start; early patched-copy rules; one coalescing watchdog rather than
+one Timer per notification; optional Trakt auth only when explicitly requested;
+Crew search starts before optional providers, with thread-refusal cleanup on the
+game page/search/handoff. No native rebuild, skin-ID rename, Loop auto-install,
+account reset or new source resolver. These do not yet prove the reported later
+stream-open failure is repaired.
+
+Host checks so far: onboarding6, pinned5, hybrid19, game38, setup29, IPA22,
+bootstrap23, startup9, sign-in17, pages36, settings24, nativeUI7, performance13 and
+service-scoping1 pass. Real pinned packaged Trakt files patch and parse successfully.
+Project and UI guidance pass. Initial pages/portrait idempotence failures came from
+the new fallback window being treated as an input by navigation/generation; added
+the existing app-owned marker/exclusion and pages36 now pass. Full portrait retest
+and automated candidate build are pending below.
+
+Desktop Kodi21.2 fixture render: approved checklist visible with all labels fitting;
+Allow is inset at the trailing edge, no overlap. Private render kept outside Git.
+Bootstrap service is disabled in this rig; the automatic fresh-launch prefix is
+exercised with a synthetic Kodi SDK, not claimed as iPhone proof. Owner's912 log
+confirms installation and direct skin startup; no fresh device test of these new
+repairs or real Sports playback is claimed.

@@ -76,6 +76,34 @@ class Lists(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
+    def test_optional_worker_failure_keeps_primary_search_and_sources(self):
+        source = {'id':'crew-one', 'addon':'The Crew', 'play':'{}'}
+        p = provider(lambda game:[source])
+        p.extra_sources = lambda game:[]
+        gid = p.upcoming_games()[0]['id']
+        original = threading.Thread.start
+        calls = []
+        def start(worker):
+            calls.append(worker)
+            if len(calls) == 2:raise RuntimeError("can't start new thread")
+            return original(worker)
+        with patch.object(threading.Thread, 'start', start):token = p.request_game(gid)
+        self.assertTrue(wait_until(lambda:not p.searching_game(gid, token)))
+        self.assertFalse(p.game_search_failed(token))
+        self.assertEqual(p.game(gid)['sources'], [source])
+        self.assertNotIn(gid, p.asked_extra)
+
+    def test_primary_worker_failure_ends_search_and_allows_retry(self):
+        p = provider(lambda game:[])
+        gid = p.upcoming_games()[0]['id']
+        with patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+            token = p.request_game(gid)
+        self.assertTrue(p.game_search_failed(token))
+        self.assertFalse(p.searching_game(gid, token))
+        retry = p.request_game(gid)
+        self.assertTrue(wait_until(lambda:not p.searching_game(gid, retry)))
+        self.assertFalse(p.game_search_failed(retry))
+
     def test_a_search_finds_sources_for_that_game(self):
         source = {'addon': 'The Loop', 'quality': '1080p', 'language': 'English', 'play': '{}'}
         p = provider(lambda game: [source])

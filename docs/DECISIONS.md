@@ -705,3 +705,23 @@ probe and provider references to Cloudflare remain unrelated and unchanged.
 
 Repository change only: no Cloudflare resource, secret or variable was changed. No
 merge, IPA or release authorized. Host tests do not prove real Google/iPhone behavior.
+
+## DEC-078: Approved first-launch checklist (owner, 2026-12-02)
+
+Owner explicitly reconfirmed board 1 of docs/design/first-run-setup-mockups.html
+with the supplied picture: "beautiful! this is the page", asking that Allow fit.
+This supersedes the earlier removal of the additional checklist from PR #78's
+scope. Use that existing design and the existing Google Drive, AllDebrid and Trakt
+sign-in flows; notifications ask through the existing native permission API only
+after tapping Allow. Reuse portrait/status_ui typography, cards, icons and buttons.
+Give the trailing action its own inset column; bottom-anchor the footer for both
+1080x1920 and 1080x2090 canvases. No internal skin-ID/native-engine change.
+
+Show it once before mutable skin initialization on a new profile. A separate
+welcome.json receipt preserves shown/skip choices; a previously COMPLETE profile
+without that receipt is an upgrade and bypasses it. Existing Settings/Home setup
+reminders remain the way to finish later. Optional Trakt authentication waits for
+an explicit tap; its own credentials and OAuth client remain independent.
+
+Desktop Kodi rendering and synthetic host checks are not iPhone first-launch or
+live authentication evidence. Owner device retest remains required.
