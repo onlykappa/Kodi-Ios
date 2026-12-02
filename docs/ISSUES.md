@@ -7741,3 +7741,29 @@ Fresh/default-profile startup and upgrades already using Fuse retain the known I
 An explicitly saved Estuary override is a separate upgrade case; packaged defaults
 alone are not evidence that such a profile switches before its first interface.
 No actual iPhone verification is claimed.
+
+## ISSUE-579: TrollStore recursive signing stops on a bundled Python object (2026-12-02)
+
+Owner iPhone7/iOS15.4/TrollStore2.0.15 log: main executable signs and receives
+the CoreTrust bypass, but recursive ldid returns1 (Unsupported Mach-O type) and
+the bypass later fails on inputstream.ffmpegdirect. The IPA contains54 Mach-O
+images:53 runtime images and one MH_OBJECT development file,
+Frameworks/lib/python3.11/config-3.11-darwin/python.o. The upstream ldid guard
+rejects MH_OBJECT; TrollStore2.0.15 calls recursive signing without checking its
+return before trying the bypass on each image. This can leave a library unsigned.
+
+Reproduction: compiled public opa334/ldid tag v2.1.5-procursus7-new at
+aaf8f23d7975ecdb8e77e3a8f22253e0a2352cef for the Linux host using existing
+libcrypto/libplist. Extracted build908's actual native images and bundle plists
+(no accounts/media) into a private fixture. Recursive ldid -S exits1 with exactly
+Unsupported Mach-O type; removing only python.o then yields exit0. Not an iPhone
+CoreTrust-bypass execution and not proof of final sideloader acceptance.
+
+Fix: omit that exact known MH_OBJECT build artifact during unsigned packaging;
+retain every runtime image. Unexpected types/changed type at that path fail
+loudly. Record omitted build artifacts and native filetypes in the build report.
+Ten unsigned-packer tests and22 customized-IPA tests pass; actual archive
+classification retains53 runtime images and omits exactly that one object.
+The unsigned-packer suite is now registered in the import-review workflow.
+No Kodi engine rebuild, account reset or runtime add-on removal. Repacked IPA
+and owner TrollStore retest remain pending.

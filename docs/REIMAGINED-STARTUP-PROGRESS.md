@@ -91,3 +91,12 @@ PR78 remains open and unmerged. Owner testing is required for startup, existing
 saved skin overrides, signed-in/signed-out playback, downloads and cancellation.
 Removed the build-ipa label after publication to prevent documentation updates
 from publishing another candidate. without-umbrella remains as test provenance.
+
+## Build908 owner install failure — signing repair
+
+TrollStore2.0.15 on iPhone7/iOS15.4 rejected a bundled Python MH_OBJECT file during
+recursive signing, leaving the following library without a usable bypass. See
+ISSUE-579 for the actual-file ldid reproduction (exit1 before removal, exit0 after).
+Packer now removes only that known build object and rejects other unsupported
+native types.53 runtime images remain. This requires IPA repackaging, not native
+compilation. Owner installation success and startup/playback tests remain pending.

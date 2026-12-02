@@ -434,6 +434,7 @@ jobs:
           python3 -B scripts/test_genre_photos.py
           python3 -B scripts/test_search_categories.py
           python3 -B scripts/test_performance_budget.py
+          python3 -B scripts/test_unsigned_ipa.py
           python3 -B scripts/test_customized_ipa.py
           python3 -B scripts/test_import_builder.py
           python3 -B scripts/test_import_profile.py
