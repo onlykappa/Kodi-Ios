@@ -13,9 +13,10 @@ def configure_source(source):
     addition = r'''
 # Kodi iOS: old dependency probes require pre-C23 function declarations.
 # Keep flags out of executable names used by Meson and CMake.
-CC=$(printf '%s\n' "$CC" | sed 's/ -std=gnu23//g')
+CC="$(printf '%s\n' "$CC" | sed 's/ -std=gnu23//g') -std=gnu17"
 CPP=$(printf '%s\n' "$CPP" | sed 's/ -std=gnu23//g')
-platform_cflags="${platform_cflags} -std=gnu17"
+# C-only flags must stay out of platform_cflags: CONFIG_SITE also uses it
+# for CPPFLAGS, which are passed to C++ preprocessing.
 '''
     return source.replace(anchor, anchor + addition)
 

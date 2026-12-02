@@ -7709,3 +7709,17 @@ caches. Local full GMP configure passed its compiler checks but could not finish
 because m4 was missing; further container provisioning hit the workspace disk
 limit. Removed the additional temporary image; no full configure/native success
 is claimed. Native retry and final IPA audit remain outstanding.
+
+Run46896462486 passed the corrected C/GMP compiler probe, then exposed a
+regression in that fix: platform_cflags also populates CONFIG_SITE CPPFLAGS,
+which C++ preprocessing consumes. Putting -std=gnu17 there breaks C++ checks;
+GMP eventually reports fallback /lib/cpp failing. Move the C dialect argument
+into CC only, keep CPP and C++ flags separate, and retain Meson's command-array
+normalization. Native preflight now checks both C compilation and C++
+preprocessing through the generated site settings before dependency compilation.
+Twelve focused checks pass in an isolated tool environment, including real C/C++
+compilation, CMake toolchain builds and Meson/Ninja builds. No project dependency
+was added. The last successful r36 run137929972232 reused the ARM64 dependency
+cache; current Intel runs were clean builds. The diagnostics upload in this run
+also hit GitHub artifact-service timeouts; decoded job logs remain available via
+the connector. Replacement native build/IPA and phone validation are pending.

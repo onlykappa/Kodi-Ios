@@ -83,9 +83,57 @@ class KodiPatch(unittest.TestCase):
                    'platform_cflags="-O3"; platform_cxxflags="";\n' + program +
                    '\n' + 'printf "%s\\n" "$CC" "$CPP" "$platform_cflags" "$platform_cxxflags"')
         values = subprocess.check_output(['sh', '-c', program], text=True).splitlines()
-        self.assertEqual(values, ['/sdk/clang', '/sdk/clang -E', '-O3 -std=gnu17', ' -std=c++17'])
+        self.assertEqual(values, ['/sdk/clang -std=gnu17', '/sdk/clang -E', '-O3', ' -std=c++17'])
         with self.assertRaises(ValueError):
             configure_source('changed upstream compiler setup')
+
+    def test_configured_c_and_cpp_both_compile(self):
+        import subprocess, tempfile, shutil
+        from fix_meson_compiler import configure_source
+        if not shutil.which('cc') or not shutil.which('c++'):
+            self.skipTest('C and C++ host compilers required')
+        marker = 'platform_cxxflags="${platform_cxxflags} -std=c++17"'
+        setup = configure_source(marker)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'probe.c').write_text('void g(){}\nint main(void){g(1);return 0;}\n')
+            (root/'probe.cpp').write_text('#include <cstddef>\nint main(){return 0;}\n')
+            program = ('CC="cc -std=gnu23"; CPP="cc -std=gnu23 -E"; CXX="c++"; '
+                       'platform_cflags="-O2"; platform_cxxflags="";\n' + setup + '\n' +
+                       'CFLAGS="$platform_cflags"; CPPFLAGS="$platform_cflags"; '
+                       'CXXFLAGS="$platform_cxxflags";\n'
+                       '$CC $CFLAGS -c probe.c -o probe.o && '
+                       '$CXX $CXXFLAGS $CPPFLAGS -E probe.cpp -o probe.ii')
+            subprocess.run(['sh','-ec',program], cwd=root, check=True, capture_output=True)
+
+    def test_cmake_accepts_c_only_compiler_argument(self):
+        import subprocess, tempfile, shutil
+        if not shutil.which('cmake'):
+            self.skipTest('CMake required')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'probe.c').write_text('void g(){}\nint main(void){g(1);return 0;}\n')
+            (root/'probe.cpp').write_text('#include <cstddef>\nint main(){return 0;}\n')
+            (root/'toolchain.cmake').write_text('set(CMAKE_C_COMPILER cc -std=gnu17)\nset(CMAKE_CXX_COMPILER c++)\n')
+            (root/'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\nproject(Probe C CXX)\nadd_executable(cprobe probe.c)\nadd_executable(cppprobe probe.cpp)\n')
+            for args in (['cmake','-S',folder,'-B',folder+'/build','-DCMAKE_TOOLCHAIN_FILE='+folder+'/toolchain.cmake'],
+                         ['cmake','--build',folder+'/build']):
+                subprocess.run(args, check=True, capture_output=True)
+
+    def test_meson_builds_both_languages_with_compiler_array(self):
+        import subprocess, tempfile, shutil
+        from fix_meson_compiler import normalize
+        if not shutil.which('meson') or not shutil.which('ninja'):
+            self.skipTest('Meson and Ninja required')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'probe.c').write_text('void g(){}\nint main(void){g(1);return 0;}\n')
+            (root/'probe.cpp').write_text('#include <cstddef>\nint main(){return 0;}\n')
+            (root/'native.ini').write_text(normalize("[binaries]\nc = 'cc -std=gnu17'\ncpp = 'c++'\n"))
+            (root/'meson.build').write_text("project('probe', 'c', 'cpp')\nexecutable('cprobe', 'probe.c')\nexecutable('cppprobe', 'probe.cpp')\n")
+            for args in (['meson','setup',folder+'/build',folder,'--native-file',folder+'/native.ini'],
+                         ['meson','compile','-C',folder+'/build']):
+                subprocess.run(args, check=True, capture_output=True)
 
     def test_build_script_rebuilds_a_cached_ffmpeg_once(self):
         script = (Path(__file__).resolve().parents[1] / 'migration/ios-portrait/build-kodi-ios.sh').read_text()

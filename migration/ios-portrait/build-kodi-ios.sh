@@ -70,6 +70,8 @@ if [ ! -f "$DEPS/.depends-built" ]; then
     set +u # autoconf site scripts expect unset environment variables
     . "$SRC/tools/depends/target/config.site"
     $CC $CFLAGS -c "$WORK/legacy-c-probe.c" -o "$WORK/legacy-c-probe.o"
+    printf '#include <cstddef>\nint main(){return 0;}\n' > "$WORK/legacy-cxx-probe.cpp"
+    $CXX $CXXFLAGS $CPPFLAGS -E "$WORK/legacy-cxx-probe.cpp" -o "$WORK/legacy-cxx-probe.ii"
   )
   if ! make -j"$JOBS" > "$WORK/depends.log" 2>&1; then
     # Parallel output interleaves; rerun the failing part on one job so the real error is last.
