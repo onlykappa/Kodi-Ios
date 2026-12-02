@@ -191,3 +191,11 @@ pass. The initial full portrait run finished53/56 on the earlier loaded module;
 all three failures were the documented new-window ownership/idempotence defect.
 The two focused startup/idempotence retests pass after the marker/exclusion fix;
 final CI runs the complete current suite.
+
+Further packaging evidence (ISSUE-581): build912 runs with PYTHONOPTIMIZE=1 but
+ships5093 plain cpython-311.pyc caches and no opt-1 files. Compileall now explicitly
+writes optimization1 caches; an isolated CPython3.11 -O -B import proves they are
+used even when synthetic source would raise. Candidate920/workflow46960176319 was
+cancelled before publication to include this fix. Packaging22 passes. Phone timing
+improvement is unmeasured; repeated widget/auth work and iPhone7 hardware remain
+separate factors. Only one final replacement IPA is intended for the owner.

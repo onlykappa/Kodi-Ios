@@ -7814,3 +7814,21 @@ asserts that a fresh Google sign-in marker actually requests native keep-awake
 before the welcome opens. Background recovery8, performance13 and service-scoping1
 pass. No native lifetime/API changes. The first wake fixture used a future stamp
 by a few microseconds; use a fixed recent stamp, as the real sign-in writes.
+
+## ISSUE-581: Packaged Python cache misses the iPhone's optimization mode (2026-12-02)
+
+Owner build912 log sets PYTHONOPTIMIZE=1. Actual downloaded IPA contains5093 plain
+cpython-311.pyc files and no opt-1 caches. The precompiler omitted compileall -o1;
+CPython selects a different cache filename in optimized mode, so those cached
+modules cannot avoid source recompilation on the read-only app bundle.
+
+Fix: explicitly compile optimization1 unchecked-hash caches and count that suffix
+in the packaging receipt. Preserve the Python3.11 requirement, source filenames and
+all runtime modules. Regression test imports with isolated CPython3.11 -O -B after
+replacing synthetic source with a deliberate exception: it must load the packaged
+cache and return the original fixture value. This proves cache use, not a measured
+phone startup improvement. Keep the owner’s native r36 binary unchanged.
+
+Candidate920 was cancelled before publication to include this confirmed packaging
+fix. Final tests, replacement IPA and device timing remain tracked in the progress
+report. No account, library or peer/network behavior changes.

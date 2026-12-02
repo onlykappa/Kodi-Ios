@@ -282,10 +282,20 @@ class BytecodeTests(unittest.TestCase):
    (add/'py2.py').write_text('print "python 2"\n')
    info=b.precompile(app)
    self.assertEqual((info['tag'],info['added'],info['sources']),('cpython-311',4,5))
-   pyc=std/'__pycache__/os.cpython-311.pyc';data=pyc.read_bytes()
+   self.assertEqual(info['optimize'],1)
+   pyc=std/'__pycache__/os.cpython-311.opt-1.pyc';data=pyc.read_bytes()
    # PEP 552 flags: bit 0 hash-based, bit 1 check source. 0b01 = never compared with the source.
    self.assertEqual(int.from_bytes(data[4:8],'little'),0b01)
-   self.assertFalse((add/'__pycache__/py2.cpython-311.pyc').exists())
+   self.assertFalse((add/'__pycache__/py2.cpython-311.opt-1.pyc').exists())
+   # Prove the phone's optimization mode reads the packaged unchecked cache. If it
+   # instead recompiles the changed source, this subprocess raises. -B forbids a
+   # writable-profile cache from accidentally making the fixture pass.
+   source=add/'default.py';source.write_text('raise RuntimeError("cache was ignored")\n')
+   import subprocess
+   code='import importlib.util; s=importlib.util.spec_from_file_location("fixture",%r); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.VALUE)'%str(source)
+   loaded=subprocess.run([b.python311(),'-I','-O','-B','-c',code],capture_output=True,text=True)
+   self.assertEqual(loaded.returncode,0,loaded.stderr)
+   self.assertEqual(loaded.stdout.strip(),'default.py')
    if sys.implementation.cache_tag=='cpython-311':
     self.assertEqual(marshal.loads(data[16:]).co_filename,'Kodi.app/Frameworks/lib/python3.11/os.py')
  def test_build_requires_python311(self):

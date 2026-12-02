@@ -957,6 +957,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
 # again. They are now compiled here by the same Python version (3.11, cache tag cpython-311), as unchecked-hash .pyc
 # files, which Python uses without comparing them with the source (the bundle never changes after signing).
 PYC_TAG='cpython-311'
+PYC_OPTIMIZE=1  # Kodi iOS starts CPython with PYTHONOPTIMIZE=1 (owner build912 log).
 def python311():
  exe=os.environ.get('KODI_IOS_PYTHON311') or shutil.which('python3.11')
  assert exe,'Python 3.11 is required to precompile the bundle (set KODI_IOS_PYTHON311)'
@@ -966,14 +967,15 @@ def python311():
 def precompile(app):
  app=Path(app);roots=sorted(str(p) for p in list(app.glob('Frameworks/lib/python3.11'))+list(app.rglob('AppHome/addons')) if p.is_dir())
  assert len(roots)==2,'Expected the Python standard library and AppHome/addons, got %r'%roots
- before=sum(1 for _ in app.rglob('*.%s.pyc'%PYC_TAG))
+ cache_suffix='*.%s.opt-%d.pyc'%(PYC_TAG,PYC_OPTIMIZE)
+ before=sum(1 for _ in app.rglob(cache_suffix))
  # Files that are not Python 3 (old test data, Python 2 back-ports) fail to compile and stay source-only.
- subprocess.run([python311(),'-I','-m','compileall','-q','-j','0','--invalidation-mode','unchecked-hash',
+ subprocess.run([python311(),'-I','-m','compileall','-q','-j','0','-o',str(PYC_OPTIMIZE),'--invalidation-mode','unchecked-hash',
                  '-s',str(app),'-p','Kodi.app']+roots,check=False,stdout=subprocess.DEVNULL)
- after=sum(1 for _ in app.rglob('*.%s.pyc'%PYC_TAG))
+ after=sum(1 for _ in app.rglob(cache_suffix))
  sources=sum(1 for root in roots for _ in Path(root).rglob('*.py'))
  assert after-before>sources//2,'Too few modules precompiled (%d of %d)'%(after-before,sources)
- return {'tag':PYC_TAG,'added':after-before,'sources':sources}
+ return {'tag':PYC_TAG,'optimize':PYC_OPTIMIZE,'added':after-before,'sources':sources}
 
 def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None,without_umbrella=False):
  staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts,without_umbrella)
