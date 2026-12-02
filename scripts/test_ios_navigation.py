@@ -7,7 +7,7 @@ class NavigationTests(unittest.TestCase):
  def test_warm_upgrade_skips_parsing_and_rechecks_modified_or_new_inputs(self):
   from unittest.mock import patch
   with tempfile.TemporaryDirectory() as t:
-   base=Path(t);skin=base/'addons/Kodi.ios.Reimagined';(skin/'1080i').mkdir(parents=True)
+   base=Path(t);skin=base/'addons/skin.arctic.fuse.3';(skin/'1080i').mkdir(parents=True)
    home=skin/'1080i/Home.xml';home.write_bytes(HOME);profile=base/'userdata'
    nav.upgrade(base,profile)
    with patch.object(nav,'patch_skin',side_effect=AssertionError('warm startup reparsed every window')):
@@ -24,7 +24,7 @@ class NavigationTests(unittest.TestCase):
     nav.upgrade(base,profile);self.assertEqual(scan.call_count,1)
  def test_warm_upgrade_does_not_bypass_symlink_protection(self):
   with tempfile.TemporaryDirectory() as t:
-   base=Path(t);skin=base/'addons/Kodi.ios.Reimagined/1080i';skin.mkdir(parents=True)
+   base=Path(t);skin=base/'addons/skin.arctic.fuse.3/1080i';skin.mkdir(parents=True)
    (skin/'Home.xml').write_bytes(HOME);profile=base/'userdata';nav.upgrade(base,profile)
    target=base/'private.xml';target.write_text('<includes/>');(skin/'external.xml').symlink_to(target)
    with self.assertRaises(ValueError):nav.upgrade(base,profile)
@@ -114,7 +114,7 @@ class NavigationTests(unittest.TestCase):
   self.assertEqual([x.get('condition') for x in ET.fromstring(once)],['!System.Platform.IOS','[![$PARAM[x]]] + !System.Platform.IOS'])
  def test_gear_menu_gets_drive_and_recovery_and_widgets_put_phone_rows_first(self):
   with tempfile.TemporaryDirectory() as t:
-   p=Path(t);nodes=p/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined';nodes.mkdir(parents=True)
+   p=Path(t);nodes=p/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3';nodes.mkdir(parents=True)
    (nodes/'skinvariables-shortcut-powermenu.json').write_text(json.dumps([{'label':'$LOCALIZE[1036]','path':'ActivateWindow(1160)'},{'label':'$LOCALIZE[13009]','path':'ActivateWindow(Settings)'}]))
    (nodes/'skinvariables-shortcut-homewidgets.json').write_text(json.dumps([{'label':'In Progress','path':'special://profile/playlists/video/x.xsp'},{'label':'Trakt','path':'plugin://plugin.video.themoviedb.helper/?info=trakt_becauseyouwatched'},{'label':'Popular','path':'plugin://plugin.video.themoviedb.helper/?info=discover'},{'label':'Local','path':'videodb://movies/titles/'}]))
    self.assertEqual(len(nav.update_nodes(p)),2);self.assertEqual(nav.update_nodes(p),[])
@@ -136,7 +136,7 @@ class NavigationTests(unittest.TestCase):
    with self.assertRaises(ValueError):nav.patch_window(b'<window><controls><control id="'+id.encode()+b'" type="button"/></controls></window>','Home.xml')
  def test_upgrade_applies_to_already_completed_profile_and_preserves_backup(self):
   with tempfile.TemporaryDirectory() as t:
-   base=Path(t);skin=base/'addons/Kodi.ios.Reimagined/1080i';skin.mkdir(parents=True);(skin/'Home.xml').write_bytes(HOME)
+   base=Path(t);skin=base/'addons/skin.arctic.fuse.3/1080i';skin.mkdir(parents=True);(skin/'Home.xml').write_bytes(HOME)
    p=base/'userdata';state=p/'addon_data/service.kodi.ios.bootstrap';state.mkdir(parents=True);(state/'status.json').write_text('{"status":"COMPLETE"}')
    first=nav.upgrade(base,p);self.assertEqual(first['changed_files'],1);self.assertEqual(json.loads((state/'status.json').read_text())['status'],'COMPLETE');self.assertEqual((state/'navigation-backup'/nav.REVISION/'Home.xml').read_bytes(),HOME)
    second=nav.upgrade(base,p);self.assertEqual(second['changed_files'],0);self.assertFalse(second['keymap_changed']);self.assertEqual((state/'navigation-backup'/nav.REVISION/'Home.xml').read_bytes(),HOME)
@@ -149,7 +149,7 @@ class NavigationTests(unittest.TestCase):
    self.assertEqual((p/'Home.xml').read_bytes(),b'<window>broken')
  def test_live_skin_false_and_string_return_values_are_verified_by_readback(self):
   with tempfile.TemporaryDirectory() as t:
-   p=Path(t)/'addon_data/Kodi.ios.Reimagined/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="flag" type="bool">false</setting><setting id="label" type="string">a,b (test)</setting></settings>')
+   p=Path(t)/'addon_data/skin.arctic.fuse.3/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="flag" type="bool">false</setting><setting id="label" type="string">a,b (test)</setting></settings>')
    values={};calls=[]
    def api(method,params):
     if method.endswith('SetSkinSettingValue'):values[params['setting']]=params['value'];return {'result':params['value']}
@@ -157,11 +157,11 @@ class NavigationTests(unittest.TestCase):
    self.assertEqual(nav.sync_skin_preferences(Path(t),api,calls.append),2);self.assertFalse(values['flag']);self.assertEqual(values['label'],'a,b (test)');self.assertEqual(calls[-1],'Skin.SetBool(homeswitcher.disablefirstwidgetfocus,true)')
  def test_live_skin_readback_failure_is_not_ignored(self):
   with tempfile.TemporaryDirectory() as t:
-   p=Path(t)/'addon_data/Kodi.ios.Reimagined/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="flag" type="bool">true</setting></settings>')
+   p=Path(t)/'addon_data/skin.arctic.fuse.3/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="flag" type="bool">true</setting></settings>')
    with self.assertRaises(RuntimeError):nav.sync_skin_preferences(Path(t),lambda method,params:{'result':{'value':False}},lambda command:None)
  def test_new_skin_settings_use_builtin_and_dynamic_readback_not_stale_json_index(self):
   with tempfile.TemporaryDirectory() as t:
-   p=Path(t)/'addon_data/Kodi.ios.Reimagined/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="label" type="string">a,b (test)</setting><setting id="flag" type="bool">false</setting></settings>')
+   p=Path(t)/'addon_data/skin.arctic.fuse.3/settings.xml';p.parent.mkdir(parents=True);p.write_text('<settings><setting id="label" type="string">a,b (test)</setting><setting id="flag" type="bool">false</setting></settings>')
    values={'label':'a,b (test)','flag':False,'script-skinviewtypes-hash':'','Shortcuts.RebuildDateTime':nav.REVISION};commands=[]
    result=nav.sync_skin_preferences(Path(t),lambda *a:{'error':{}},commands.append,lambda id,is_bool:values[id])
    self.assertEqual(result,2);self.assertIn('Skin.SetString("label","a,b (test)")',commands);self.assertIn('Skin.SetBool("flag",false)',commands);self.assertIn('Skin.Reset("script-skinviewtypes-hash")',commands)

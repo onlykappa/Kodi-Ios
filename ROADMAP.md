@@ -1,6 +1,6 @@
 # Kodi-iOS master roadmap
 
-Reimagined testing candidate (2026-12-02, PR #78): direct product-skin startup/native build and Umbrella-independent source routing in progress. Owner explicitly dropped the new checklist; retain existing approved sign-in pages and setup reminders. One testing IPA authorized; no main merge. See docs/REIMAGINED-STARTUP-PROGRESS.md and ISSUE-575/576.
+Reimagined testing candidate (2026-12-02, PR #78): owner deferred the internal skin-ID rename; reuse the supported Fuse ID and pinned r36 executable, keep packaged defaults/dependencies and Umbrella-independent source routing. Native recompilation is no longer a candidate requirement. Owner explicitly dropped the new checklist; retain existing approved sign-in pages and setup reminders. One testing IPA authorized; no main merge. See docs/REIMAGINED-STARTUP-PROGRESS.md and ISSUE-575/576.
 
 Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-077 and ISSUE-569. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
 

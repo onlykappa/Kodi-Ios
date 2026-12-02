@@ -49,27 +49,27 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
- def test_rekey_changes_identity_and_references_but_keeps_credit_and_assets(self):
+ def test_skin_keeps_existing_identity_references_credit_and_assets(self):
   with tempfile.TemporaryDirectory() as t:
    root=Path(t);skin=root/'skin.arctic.fuse.3';skin.mkdir()
    (skin/'addon.xml').write_text('<addon id="skin.arctic.fuse.3" name="Fuse" provider-name="Author"><extension><license>GPL</license></extension></addon>')
    (skin/'Home.xml').write_text('<content>skin.arctic.fuse.3</content>')
    (skin/'image.png').write_bytes(b'\x00skin.arctic.fuse.3\xff')
    result=rekey_skin(root);xml=ET.parse(result/'addon.xml').getroot()
-   self.assertEqual((result.name,xml.get('id'),xml.get('provider-name'),xml.findtext('extension/license')),('Kodi.ios.Reimagined','Kodi.ios.Reimagined','Author','GPL'))
-   self.assertIn('Kodi.ios.Reimagined',(result/'Home.xml').read_text())
+   self.assertEqual((result.name,xml.get('id'),xml.get('provider-name'),xml.findtext('extension/license')),('skin.arctic.fuse.3','skin.arctic.fuse.3','Author','GPL'))
+   self.assertIn('skin.arctic.fuse.3',(result/'Home.xml').read_text())
    self.assertEqual((result/'image.png').read_bytes(),b'\x00skin.arctic.fuse.3\xff')
- def test_old_native_executable_is_rejected_for_new_id(self):
+ def test_existing_native_executable_supports_retained_id(self):
   import plistlib
   with tempfile.TemporaryDirectory() as t:
    app=Path(t);(app/'Info.plist').write_bytes(plistlib.dumps({'CFBundleExecutable':'Kodi'}))
+   (app/'Kodi').write_bytes(b'unsupported executable')
+   with self.assertRaisesRegex(ValueError,'supported internal skin ID'):require_native_skin_support(app)
    (app/'Kodi').write_bytes(b'skin.arctic.fuse.3')
-   with self.assertRaisesRegex(ValueError,'validated native candidate required'):require_native_skin_support(app)
-   (app/'Kodi').write_bytes(b'Kodi.ios.Reimagined')
    require_native_skin_support(app)
  def test_final_archive_checks_new_skin_id_and_transitive_dependencies(self):
   import io
-  skin='Kodi.ios.Reimagined';base='Payload/Kodi.app/AppData/AppHome'
+  skin='skin.arctic.fuse.3';base='Payload/Kodi.app/AppData/AppHome'
   def archive(optional=False,include=True,version='1.0'):
    buffer=io.BytesIO()
    with zipfile.ZipFile(buffer,'w') as z:
@@ -77,7 +77,7 @@ class BundleTests(unittest.TestCase):
     z.writestr(base+'/addons/'+skin+'/addon.xml','<addon id="%s" version="1"><requires><import addon="script.example" version="1.0"/></requires></addon>'%skin)
     if include:z.writestr(base+'/addons/script.example/addon.xml','<addon id="script.example" version="%s"/>'%version)
    buffer.seek(0);return zipfile.ZipFile(buffer)
-  with archive() as z:self.assertEqual(audit_skin_archive(z,base,skin),[skin,'script.example'])
+  with archive() as z:self.assertEqual(audit_skin_archive(z,base,skin),sorted([skin,'script.example']))
   for opts in ({'optional':True},{'include':False},{'version':'0.9'}):
    with archive(**opts) as z,self.assertRaises(ValueError):audit_skin_archive(z,base,skin)
  def test_skin_closure_checks_transitive_dependencies_and_versions(self):

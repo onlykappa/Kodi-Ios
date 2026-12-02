@@ -14,28 +14,23 @@ _nav=importlib.util.module_from_spec(_navspec);_navspec.loader.exec_module(_nav)
 ROOT=Path(__file__).resolve().parents[1]
 BOOT='service.kodi.ios.bootstrap'
 OLD_SKIN='skin.arctic.fuse.3'
-PRODUCT_SKIN='Kodi.ios.Reimagined'
+PRODUCT_SKIN='skin.arctic.fuse.3'
 
 def rekey_skin(addonroot):
- """Give the staged upstream skin its product ID, preserving binary assets and credits."""
- root=Path(addonroot);source=root/OLD_SKIN;target=root/PRODUCT_SKIN
- if not source.is_dir() or target.exists():raise ValueError('Unexpected source or destination skin')
- xml=ET.parse(source/'addon.xml').getroot()
- if xml.get('id')!=OLD_SKIN:raise ValueError('Unexpected upstream skin identity')
- source.rename(target)
- for path in sorted(target.rglob('*')):
-  if path.is_symlink():raise ValueError('Skin symlink refused')
-  if path.is_file() and path.suffix.lower() in {'.xml','.xmltemplate','.json','.py','.txt','.po'}:
-   before=path.read_bytes();after=before.replace(OLD_SKIN.encode(),PRODUCT_SKIN.encode())
-   if after!=before:path.write_bytes(after)
- if ET.parse(target/'addon.xml').getroot().get('id')!=PRODUCT_SKIN:raise ValueError('Skin ID conversion failed')
- return target
+ """Retain the ID supported by the pinned executable; branding is separate."""
+ source=Path(addonroot)/OLD_SKIN
+ if not source.is_dir():raise ValueError('Missing packaged skin')
+ if ET.parse(source/'addon.xml').getroot().get('id')!=OLD_SKIN:
+  raise ValueError('Unexpected upstream skin identity')
+ if any(path.is_symlink() for path in source.rglob('*')):
+  raise ValueError('Skin symlink refused')
+ return source
 
 def require_native_skin_support(app):
- """Fail closed until the executable that knows the product ID is independently pinned."""
+ """Check that the pinned executable recognizes the retained internal skin ID."""
  app=Path(app);name=plistlib.loads((app/'Info.plist').read_bytes())['CFBundleExecutable']
  if PRODUCT_SKIN.encode() not in (app/name).read_bytes():
-  raise ValueError('iOS executable does not support Kodi.ios.Reimagined; validated native candidate required')
+  raise ValueError('iOS executable lacks the supported internal skin ID')
 # Drive requests need bounded timeouts and the existing iOS TLS compatibility path
 # (TMDb Helper's requests work). Requests now step through certifi, TLS 1.2 only, then Kodi's own curl stack,
 # keeping the first that works; the iPhone menu's network diagnostics records which one that is.

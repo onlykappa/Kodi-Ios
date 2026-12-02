@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[1]
 LIB=ROOT/'migration/bundled-bootstrap/resources/lib'
 def module(name):
  spec=importlib.util.spec_from_file_location('rig_'+name,LIB/(name+'.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-FUSE='Kodi.ios.Reimagined'
+FUSE='skin.arctic.fuse.3'
 LEGACY_FUSE='skin.arctic.fuse.3'
 TMDB_POPULAR={'home':'plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie',
  '1101':'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&sort_by=popularity.desc',

@@ -252,7 +252,7 @@ def upgrade_inputs(skin,keymap):
  return h.hexdigest()
 
 def upgrade(home,profile):
- home=Path(home);profile=Path(profile);skin=home/'addons/Kodi.ios.Reimagined'
+ home=Path(home);profile=Path(profile);skin=home/'addons/skin.arctic.fuse.3'
  if not skin.is_dir():return {'revision':REVISION,'status':'WAITING FOR WRITABLE SKIN','changed_files':0}
  if skin.is_symlink() or any(p.is_symlink() for p in [home,profile,*skin.parents]):raise ValueError('Navigation upgrade symlink refused')
  state=profile/'addon_data/service.kodi.ios.bootstrap';backup=state/'navigation-backup'/REVISION
@@ -280,7 +280,7 @@ def upgrade(home,profile):
 
 def update_nodes(profile):
  """Phone menu contents: Drive and recovery in the gear menu, and widgets that can load on a phone first."""
- profile=Path(profile);nodes=profile/'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined'
+ profile=Path(profile);nodes=profile/'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3'
  backup=profile/'addon_data/service.kodi.ios.bootstrap/navigation-backup'/REVISION/'nodes';changed=[]
  def edit(name,change):
   path=nodes/name
@@ -325,7 +325,7 @@ def phone_defaults(read_skin,builtin):
 
 def sync_skin_preferences(seed,api,builtin,read_skin=None):
  """Synchronize loaded state; verify values rather than the setter's assigned-value result."""
- path=Path(seed)/'addon_data/Kodi.ios.Reimagined/settings.xml'
+ path=Path(seed)/'addon_data/skin.arctic.fuse.3/settings.xml'
  if not path.exists():return 0
  def set_value(id,value):
   response=api('Settings.SetSkinSettingValue',{'setting':id,'value':value})

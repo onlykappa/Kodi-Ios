@@ -68,8 +68,8 @@ FUSE_BUSY=('<window><zorder>1000</zorder><controls><include content="Furniture_B
 class Pages(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory();skin=Path(cls.tmp.name)/'Kodi.ios.Reimagined';(skin/'1080i').mkdir(parents=True)
-  (skin/'addon.xml').write_text('<addon id="Kodi.ios.Reimagined"><extension point="xbmc.gui.skin"><res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" /></extension></addon>')
+  cls.tmp=tempfile.TemporaryDirectory();skin=Path(cls.tmp.name)/'skin.arctic.fuse.3';(skin/'1080i').mkdir(parents=True)
+  (skin/'addon.xml').write_text('<addon id="skin.arctic.fuse.3"><extension point="xbmc.gui.skin"><res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" /></extension></addon>')
   plain='<window><controls><control type="label" id="1"><label>x</label></control></controls></window>'
   for name in ('Font.xml','Includes.xml','DialogConfirm.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',
                'DialogTextViewer.xml','DialogSettings.xml','Home.xml','VideoOSD.xml','DialogSeekBar.xml','Settings.xml'):

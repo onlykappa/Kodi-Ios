@@ -2,7 +2,7 @@
 import hashlib,json,os,re,shutil,xml.etree.ElementTree as ET
 from pathlib import Path,PurePosixPath
 ID='service.kodi.ios.bootstrap'
-FUSE_ID='Kodi.ios.Reimagined'
+FUSE_ID='skin.arctic.fuse.3'
 FUSE_NAME='Kodi iOS Reimagined'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def checked_name(name):
@@ -414,8 +414,8 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:raise RuntimeError('GUI preference failed: '+key)
   selected=api('Settings.GetSettingValue',{'setting':'lookandfeel.skin'})
   if 'error' in selected:raise RuntimeError('Cannot read selected skin')
-  if selected['result']['value']!='Kodi.ios.Reimagined':
-   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'Kodi.ios.Reimagined'}).get('result') is not True:raise RuntimeError('Skin activation failed')
+  if selected['result']['value']!='skin.arctic.fuse.3':
+   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
   if verify_skin is not None and not verify_skin():raise RuntimeError('Fuse did not load or its confirmation was declined')
   status.write_text(json.dumps({'status':'COMPLETE','seed':manifest['version'],'phone_verified':False}))
   return 'COMPLETE'

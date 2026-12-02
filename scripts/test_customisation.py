@@ -18,8 +18,8 @@ FUSE={'Indicator.DisableWatched':True,'Indicator.DisableLibrary':True,'Indicator
 class Pages(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory();skin=Path(cls.tmp.name)/'Kodi.ios.Reimagined';(skin/'1080i').mkdir(parents=True)
-  (skin/'addon.xml').write_text('<addon id="Kodi.ios.Reimagined"><extension point="xbmc.gui.skin"><res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" /></extension></addon>')
+  cls.tmp=tempfile.TemporaryDirectory();skin=Path(cls.tmp.name)/'skin.arctic.fuse.3';(skin/'1080i').mkdir(parents=True)
+  (skin/'addon.xml').write_text('<addon id="skin.arctic.fuse.3"><extension point="xbmc.gui.skin"><res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" /></extension></addon>')
   for name,data in {'Font.xml':'<fonts><fontset id="Default" /></fonts>','Includes.xml':'<includes />',
                     'Settings.xml':'<window id="10004"><controls /></window>',
                     'SettingsCategory.xml':'<window><controls /></window>','DialogAddonSettings.xml':'<window><controls /></window>'}.items():(skin/'1080i'/name).write_text(data)
@@ -229,7 +229,7 @@ class RowsScript(unittest.TestCase):
   # Build 204 (owner: "ensure its quick"): after a row change only the hub files are rebuilt; they must be exactly what
   # the full refresh makes, or Home would differ from the next start's.
   import os
-  skin=os.environ.get('KODI_RIG_SKIN','/root/.cache/kodi-rig-test/home/.kodi/addons/Kodi.ios.Reimagined')
+  skin=os.environ.get('KODI_RIG_SKIN','/root/.cache/kodi-rig-test/home/.kodi/addons/skin.arctic.fuse.3')
   if not os.path.isdir(skin):self.skipTest('no Fuse copy (desktop Kodi rig) on this machine')
   self.script.re_.save(self.p,'homewidgets',[{'label':'Trending Movies','path':self.script.re_.TMDB%('trending_week','movie')}])
   full=portrait.portrait_files(skin,self.p);rows=portrait.row_files(skin,self.p)

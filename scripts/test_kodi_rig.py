@@ -39,11 +39,11 @@ class Rig(unittest.TestCase):
         ipa = Path(self.tmp.name) / 'candidate.ipa'
         base = 'Payload/Kodi.app/AppData/AppHome/addons/'
         with zipfile.ZipFile(ipa, 'w') as z:
-            z.writestr(base + 'skin.arctic.fuse.3/addon.xml', '<addon/>')
+            z.writestr(base + 'skin.fixture/addon.xml', '<addon/>')
         with self.assertRaisesRegex(ValueError, 'current Kodi iOS Reimagined skin'):
             self.rig.fetch_addons('unused', ipa)
         with zipfile.ZipFile(ipa, 'w') as z:
-            z.writestr(base + 'Kodi.ios.Reimagined/addon.xml', '<addon id="Kodi.ios.Reimagined"/>')
+            z.writestr(base + 'skin.arctic.fuse.3/addon.xml', '<addon id="skin.arctic.fuse.3"/>')
             z.writestr(base + 'script.fixture/addon.xml', '<addon id="script.fixture"/>')
             z.writestr(base + 'service.kodi.ios.bootstrap/seed/addon_data/test/settings.xml', '<settings/>')
         self.rig.fetch_addons('unused', ipa)
@@ -60,12 +60,12 @@ class Rig(unittest.TestCase):
         portrait.module = lambda name: SimpleNamespace(update_nodes=lambda profile: None, patch_skin=lambda skin: None) if name == 'navigation' else SimpleNamespace(build=lambda skin, profile: None)
         root = Path(self.tmp.name); addons = root / 'input-addons'; addons.mkdir()
         skin = root / 'input-skin'; skin.mkdir()
-        (skin / 'addon.xml').write_text('<addon id="Kodi.ios.Reimagined"/>')
+        (skin / 'addon.xml').write_text('<addon id="skin.arctic.fuse.3"/>')
         home = root / 'home'; portrait.prepare(addons, skin, home)
         profile = home / '.kodi/userdata'
-        self.assertIn('Kodi.ios.Reimagined', (profile / 'guisettings.xml').read_text())
-        self.assertTrue((profile / 'addon_data/Kodi.ios.Reimagined/settings.xml').is_file())
-        self.assertTrue((profile / 'addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined').is_dir())
+        self.assertIn('skin.arctic.fuse.3', (profile / 'guisettings.xml').read_text())
+        self.assertTrue((profile / 'addon_data/skin.arctic.fuse.3/settings.xml').is_file())
+        self.assertTrue((profile / 'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3').is_dir())
 
     def test_generate_command_dispatches(self):
         from unittest.mock import patch

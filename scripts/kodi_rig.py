@@ -46,7 +46,7 @@ BUILTINS = RIG / 'builtins.txt'
 DISPLAY, RPC = ':5', 'http://127.0.0.1:8089/jsonrpc'
 # 603x1167: the iPhone 16 Pro portrait safe area at 1.5x; 1311x603 renders the landscape (1080i) windows over video.
 SIZE = os.environ.get('KODI_RIG_SIZE', '603x1167')
-BOOT_ID, FUSE_ID = 'service.kodi.ios.bootstrap', 'Kodi.ios.Reimagined'
+BOOT_ID, FUSE_ID = 'service.kodi.ios.bootstrap', 'skin.arctic.fuse.3'
 REPO_URL = 'https://github.com/onlykappa/Kodi-Ios'
 KODI_TAG = '21.3-Omega'
 
@@ -209,7 +209,7 @@ def fetch_addons(tag, local_ipa=None):
 
 def setup(args):
     if not args.ipa and not args.release:
-        raise SystemExit('Provide --ipa /path/to/current.ipa or --release with a release containing Kodi.ios.Reimagined')
+        raise SystemExit('Provide --ipa /path/to/current.ipa or --release with a release containing skin.arctic.fuse.3')
     RIG.mkdir(parents=True, exist_ok=True)
     if not args.skip_packages:
         install_packages()

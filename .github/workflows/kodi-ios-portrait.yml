@@ -6,10 +6,8 @@ on:
       - '.github/workflows/kodi-ios-portrait.yml'
       - 'migration/ios-portrait/build-kodi-ios.sh'
       - 'migration/ios-portrait/kodi-21.3-portrait.patch'
-      - 'migration/ios-portrait/reimagined-skin-id.patch'
       - 'migration/ios-portrait/source-lock.json'
       - 'scripts/test_seek_release.py'
-      - 'scripts/fix_meson_compiler.py'
   # Since the merge to main (DEC-024) builds run on pushes to main; pull requests still build too.
   push:
     branches: [main]
@@ -17,10 +15,8 @@ on:
       - '.github/workflows/kodi-ios-portrait.yml'
       - 'migration/ios-portrait/build-kodi-ios.sh'
       - 'migration/ios-portrait/kodi-21.3-portrait.patch'
-      - 'migration/ios-portrait/reimagined-skin-id.patch'
       - 'migration/ios-portrait/source-lock.json'
       - 'scripts/test_seek_release.py'
-      - 'scripts/fix_meson_compiler.py'
   workflow_dispatch:
     inputs:
       from_run:
@@ -60,9 +56,7 @@ jobs:
           tag="$(python3 -c "import json;d=json.load(open('migration/ios-portrait/source-lock.json'));print(d.get('build_tag') or d['executable_release']['tag'])")"
           locked="$(python3 -c "import json;print(json.load(open('migration/ios-portrait/source-lock.json')).get('patch_sha256',''))")"
           actual="$(sha256sum migration/ios-portrait/kodi-21.3-portrait.patch | cut -d' ' -f1)"
-          skin_locked="$(python3 -c "import json;print(json.load(open('migration/ios-portrait/source-lock.json')).get('skin_id_patch_sha256',''))")"
-          skin_actual="$(sha256sum migration/ios-portrait/reimagined-skin-id.patch | cut -d' ' -f1)"
-          if [ "$EVENT" != "workflow_dispatch" ] && [ "$locked" = "$actual" ] && [ "$skin_locked" = "$skin_actual" ] && gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+          if [ "$EVENT" != "workflow_dispatch" ] && [ "$locked" = "$actual" ] && gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
             echo "$tag is published from this patch; nothing to build"; echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -70,7 +64,7 @@ jobs:
   executable:
     needs: check
     if: needs.check.outputs.build == 'true'
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -88,17 +82,6 @@ jobs:
       - name: Build patched Kodi executable for iPhoneOS
         id: build
         run: bash migration/ios-portrait/build-kodi-ios.sh "$RUNNER_TEMP/kodi-ios" "$RUNNER_TEMP/kodi-ios-out"
-      - name: Preserve native build diagnostics
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: kodi-ios-native-build-diagnostics
-          path: |
-            ${{ runner.temp }}/kodi-ios/*.log
-            ${{ runner.temp }}/kodi-ios/xbmc/tools/depends/**/meson-logs/meson-log.txt
-            ${{ runner.temp }}/kodi-ios/xbmc/tools/depends/**/config.log
-          retention-days: 7
-          if-no-files-found: warn
       - name: Check whether depends finished
         id: built
         if: always()
@@ -122,7 +105,7 @@ jobs:
   # with "Re-run failed jobs" in seconds instead of rebuilding Kodi on macOS.
   publish:
     needs: executable
-    if: ${{ github.event_name != 'pull_request' && !cancelled() && (needs.executable.result == 'success' || inputs.from_run != '') }}
+    if: ${{ !cancelled() && (needs.executable.result == 'success' || inputs.from_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

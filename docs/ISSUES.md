@@ -7723,3 +7723,21 @@ was added. The last successful r36 run137929972232 reused the ARM64 dependency
 cache; current Intel runs were clean builds. The diagnostics upload in this run
 also hit GitHub artifact-service timeouts; decoded job logs remain available via
 the connector. Replacement native build/IPA and phone validation are pending.
+
+## ISSUE-578: Testing IPA unnecessarily depended on a renamed internal skin ID (2026-12-02)
+
+Owner deferred the internal-ID change. Retain skin.arctic.fuse.3, the independently
+pinned r36 executable and its existing native portrait handling. Keep the displayed
+Kodi iOS Reimagined name, required dependency closure, packaged default settings,
+startup recovery and independent source routes. Remove the unused identity-copy
+migration and candidate native patch/compiler-workflow changes. No new native build
+is needed for this candidate; IPA repackaging and archive verification still are.
+Focused packaging/bootstrap and applicable UI/rig regressions pass; the rig's
+negative fixture was updated to use an actually absent skin ID. Extra unregistered
+settings_sections/header_buttons checks have one/four failures respectively, also
+reproduced unchanged on main e79e69e in a separate clean worktree; do not alter
+unrelated UI behavior to satisfy them. Full portrait run and IPA inspection pending.
+Fresh/default-profile startup and upgrades already using Fuse retain the known ID.
+An explicitly saved Estuary override is a separate upgrade case; packaged defaults
+alone are not evidence that such a profile switches before its first interface.
+No actual iPhone verification is claimed.

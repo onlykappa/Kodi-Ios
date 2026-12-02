@@ -272,8 +272,6 @@ def run():
      else:raise RuntimeError('Writable skin did not load after rescan')
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
-  import skin_identity
-  skin_identity.copy_preferences(profile)
   # Completed installations bypass initialization, so update their writable descriptor independently.
   try:
    if brand_writable_skin(home):invoke('UpdateLocalAddons')

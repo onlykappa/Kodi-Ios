@@ -13,7 +13,7 @@ class BootstrapTests(unittest.TestCase):
  def tearDown(self):self.temp.cleanup()
  def test_existing_skin_name_changes_without_touching_credits_or_generated_files(self):
   home=self.base/'phone';skin=home/'addons'/m.FUSE_ID;skin.mkdir(parents=True)
-  descriptor=skin/'addon.xml';original=b'''<?xml version="1.0"?><addon id="Kodi.ios.Reimagined" provider-name="Original author" name='Arctic Fuse' version="3.4.8"><!-- keep credit --><extension><license>GPL</license></extension></addon>'''
+  descriptor=skin/'addon.xml';original=b'''<?xml version="1.0"?><addon id="skin.arctic.fuse.3" provider-name="Original author" name='Arctic Fuse' version="3.4.8"><!-- keep credit --><extension><license>GPL</license></extension></addon>'''
   descriptor.write_bytes(original);generated=skin/'generated.xml';generated.write_text('owner generated content')
   self.assertTrue(m.brand_writable_skin(home))
   self.assertEqual(descriptor.read_bytes(),original.replace(b"name='Arctic Fuse'",b"name='Kodi iOS Reimagined'"))
@@ -24,7 +24,7 @@ class BootstrapTests(unittest.TestCase):
   descriptor=skin/'addon.xml';descriptor.write_text('<addon id="skin.other" name="Other"/>')
   with self.assertRaises(ValueError):m.brand_writable_skin(home)
   self.assertIn('skin.other',descriptor.read_text());descriptor.unlink()
-  target=self.base/'external.xml';target.write_text('<addon id="Kodi.ios.Reimagined" name="Original"/>');descriptor.symlink_to(target)
+  target=self.base/'external.xml';target.write_text('<addon id="skin.arctic.fuse.3" name="Original"/>');descriptor.symlink_to(target)
   with self.assertRaises(ValueError):m.brand_writable_skin(home)
   self.assertIn('Original',target.read_text())
  def test_absent_writable_skin_needs_no_update(self):
@@ -53,9 +53,9 @@ class BootstrapTests(unittest.TestCase):
   p=self.profile/'addon_data/skin/settings.xml';p.parent.mkdir(parents=True);old=b'<settings><setting id="private.account">synthetic private state</setting></settings>';p.write_bytes(old)
   m.initialize(self.seed,self.profile,self.api);self.assertIn(b'synthetic private state',p.read_bytes());m.restore(self.profile,self.api);self.assertEqual(p.read_bytes(),old);self.assertEqual(self.values['locale.language'],'original');self.assertFalse(self.values['input.enablemouse'])
  def test_never_overwrites_live_core_settings_file(self):
-  p=self.profile/'guisettings.xml';p.write_bytes(b'live core settings');m.initialize(self.seed,self.profile,self.api);self.assertEqual(p.read_bytes(),b'live core settings');self.assertEqual(self.values['lookandfeel.skin'],'Kodi.ios.Reimagined')
+  p=self.profile/'guisettings.xml';p.write_bytes(b'live core settings');m.initialize(self.seed,self.profile,self.api);self.assertEqual(p.read_bytes(),b'live core settings');self.assertEqual(self.values['lookandfeel.skin'],'skin.arctic.fuse.3')
  def test_native_default_does_not_request_a_skin_change(self):
-  self.values['lookandfeel.skin']='Kodi.ios.Reimagined'
+  self.values['lookandfeel.skin']='skin.arctic.fuse.3'
   self.assertEqual(m.initialize(self.seed,self.profile,self.api),'COMPLETE')
   self.assertFalse(any(method=='Settings.SetSettingValue' and params.get('setting')=='lookandfeel.skin' for method,params in self.calls))
  def test_migrated_skin_preferences_are_not_overwritten_by_defaults(self):
@@ -75,7 +75,7 @@ class BootstrapTests(unittest.TestCase):
   with self.assertRaises(ValueError):m.initialize(self.seed,self.profile,self.api)
  def test_skin_rejection_does_not_leave_false_complete_marker(self):
   with self.assertRaises(RuntimeError):m.initialize(self.seed,self.profile,self.api,verify_skin=lambda:False)
-  s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE');self.assertEqual(self.values['lookandfeel.skin'],'Kodi.ios.Reimagined')
+  s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE');self.assertEqual(self.values['lookandfeel.skin'],'skin.arctic.fuse.3')
  def mutable_fixture(self):
   import shutil
   addonroot=self.base/'bundled/addons';seed=addonroot/m.ID/'seed';shutil.copytree(self.seed,seed)
@@ -108,7 +108,7 @@ class BootstrapTests(unittest.TestCase):
   seed,skin=self.mutable_fixture()
   def fail(paths):raise RuntimeError('Kodi path mismatch')
   with self.assertRaises(RuntimeError):m.initialize(seed,self.profile,self.api,home=self.base/'phone',refresh=fail)
-  self.assertNotEqual(self.values['lookandfeel.skin'],'Kodi.ios.Reimagined');s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE')
+  self.assertNotEqual(self.values['lookandfeel.skin'],'skin.arctic.fuse.3');s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE')
  def test_ios_hidden_mouse_setting_does_not_abort_setup(self):
   def ios_api(method,params):
    if method=='Settings.GetSettingValue' and params['setting']=='input.enablemouse':return {'error':{'code':-32602}}

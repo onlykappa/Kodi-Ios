@@ -129,9 +129,9 @@ class PagesXml(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        skin = Path(cls.tmp.name) / 'Kodi.ios.Reimagined'
+        skin = Path(cls.tmp.name) / 'skin.arctic.fuse.3'
         (skin / '1080i').mkdir(parents=True)
-        (skin / 'addon.xml').write_text('<addon id="Kodi.ios.Reimagined"><extension point="xbmc.gui.skin">'
+        (skin / 'addon.xml').write_text('<addon id="skin.arctic.fuse.3"><extension point="xbmc.gui.skin">'
                                         '<res aspect="16:9" default="true" folder="1080i" width="1920" height="1080" /></extension></addon>')
         for name, data in {'Font.xml': '<fonts><fontset id="Default" /></fonts>', 'Includes.xml': '<includes />',
                            'Settings.xml': '<window id="10004"><onload>RunScript(script.skinvariables)</onload><controls /></window>',

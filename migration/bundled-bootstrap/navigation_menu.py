@@ -66,7 +66,7 @@ def run():
  report={'revision':REVISION,'skin':xbmc.getSkinDir(),'first_run_flag':xbmc.getCondVisibility('Skin.HasSetting(Home.FirstRun)'),'dependencies':{},'generated_includes':{},'phone_touch_verified':False}
  for id in ['script.skinvariables','script.module.jurialmunkey','plugin.video.themoviedb.helper','plugin.googledrive']:
   report['dependencies'][id]=bool(xbmc.getCondVisibility('System.AddonIsEnabled('+id+')'))
- skin=Path(xbmcvfs.translatePath(xbmcaddon.Addon('Kodi.ios.Reimagined').getAddonInfo('path')))
+ skin=Path(xbmcvfs.translatePath(xbmcaddon.Addon('skin.arctic.fuse.3').getAddonInfo('path')))
  for name in ['script-skinviewtypes-includes.xml','script-skinvariables-generator-includes-.xml']:
   p=skin/'1080i'/name;report['generated_includes'][name]={'exists':p.is_file(),'bytes':p.stat().st_size if p.is_file() else None}
   if p.is_file() and name=='script-skinviewtypes-includes.xml':report['generated_includes'][name]['rebuild_trigger_still_present']='Exp_ViewTypes_RebuildPending' in p.read_text(errors='replace')

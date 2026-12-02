@@ -96,7 +96,7 @@ FOLDER='portrait'
 WIDTH,HEIGHT=1080,2090
 RES=[('1080:2090',WIDTH,HEIGHT),('9:16',WIDTH,1920)]
 MARKER='Kodi-iOS portrait '+REVISION
-NODES='addon_data/script.skinvariables/nodes/Kodi.ios.Reimagined/skinvariables-shortcut-{}.json'
+NODES='addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-{}.json'
 ICONS='special://skin/extras/icons/'
 MEDIA='special://skin/extras/portrait/'
 DRIVE='ActivateWindow(Videos,plugin://plugin.googledrive/,return)'
@@ -2080,7 +2080,7 @@ def is_portrait(info):
  try:return int(info('System.ScreenHeight'))>int(info('System.ScreenWidth'))
  except ValueError:return None
 
-def watch(info,invoke,wait,current_skin,fuse='Kodi.ios.Reimagined',interval=0.5,settle=2,tick=None,busy=None):
+def watch(info,invoke,wait,current_skin,fuse='skin.arctic.fuse.3',interval=0.5,settle=2,tick=None,busy=None):
  """Run the per-session ticks. Turning the phone no longer reloads the skin (that rebuilt Home and every row at
  each video start and stop): playback windows only exist in 1080i, menus are portrait, and Kodi r8 reloads a
  dialog opened in the other orientation from the matching folder."""
@@ -2351,7 +2351,7 @@ def tune_cache(xbmc,profile):
  marker.parent.mkdir(parents=True,exist_ok=True);marker.write_text(json.dumps(CACHE)+'\n')
  return True
 
-def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='Kodi.ios.Reimagined',ready=None,native_ui_started=False):
+def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',ready=None,native_ui_started=False):
  """Started by the bootstrap service as soon as it starts. The tab bar, Continue Watching and the focused-item details
  start at once; the portrait refresh runs in its own thread once `ready` is set (after setup, which can rewrite Fuse's
  landscape files the portrait folder is made from). Build-132 started all of it only after setup and the refresh:

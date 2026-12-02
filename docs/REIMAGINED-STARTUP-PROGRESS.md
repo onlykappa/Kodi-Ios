@@ -56,3 +56,20 @@ fixture enable/selection and disabled service do not prove native first launch.
 
 Next: finish the native compilation, inspect its actual artifact and the final IPA, then publish only the authorized testing candidate. There is no outstanding checklist design question. No physical
 iPhone, iOS 15, signing-method or live-account success has been established.
+
+## Superseding candidate scope — retain supported internal ID
+
+Owner explicitly deferred the internal ID rename. The testing candidate now keeps
+skin.arctic.fuse.3 and the existing r36 executable. Kodi iOS Reimagined remains the
+public skin name. Native candidate patch/build-workflow/compiler changes and the
+unused identity migration are removed from this PR. Required packaged dependencies,
+both platform default-setting definitions, safe recovery, approved sign-in sheets
+and Umbrella-independent streaming/download paths remain. No additional native
+compilation is required: package an IPA with the independently pinned executable.
+
+Project/UI guidance checks pass. Packaging22, bootstrap23 and focused registered
+navigation/native UI/page/sign-in/watch checks pass. Rig8 passes after correcting
+its missing-skin fixture. Additional unregistered settings/header suites reproduce
+the same failures on clean main; no unrelated behavior changed. Portrait and final
+actual archive checks remain pending. Explicit saved Estuary overrides still need
+separate upgrade/device validation; do not claim defaults override those values.
