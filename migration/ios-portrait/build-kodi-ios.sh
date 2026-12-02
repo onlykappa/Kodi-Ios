@@ -49,8 +49,9 @@ if [ -f "$DEPS/.depends-built" ] && ! ls "$DEPS"/.ffmpeg-mkv-skip-* >/dev/null 2
 fi
 [ -f "$DEPS/.depends-built" ] || ./bootstrap
 [ -f "$DEPS/.depends-built" ] || ./configure --host=aarch64-apple-darwin --with-platform=ios --disable-debug --prefix="$DEPS" > "$WORK/configure.log" 2>&1 || { tail -50 "$WORK/configure.log"; exit 1; }
-# Autoconf may add -std=gnu23 to CC; Meson needs a command array,
-# not one executable filename containing a space.
+# Keep legacy dependencies on C17, and give Meson a compiler command array.
+# C23 breaks GMP 6.2.1 compiler probes even when warnings are relaxed.
+python3 -B "$HERE/../../scripts/fix_meson_compiler.py" "$SRC/tools/depends/Makefile.include"
 for cross_file in "$DEPS"/*/share/cross-file.meson; do
   [ ! -f "$cross_file" ] || python3 -B "$HERE/../../scripts/fix_meson_compiler.py" "$cross_file"
 done

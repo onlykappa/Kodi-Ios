@@ -65,9 +65,11 @@ class KodiPatch(unittest.TestCase):
         self.assertIn('Pinned OpenSSL workaround changed', script)
 
     def test_meson_compiler_command_preserves_arguments(self):
-        from fix_meson_compiler import normalize
+        from fix_meson_compiler import normalize, pin_c_standard
+        self.assertEqual(pin_c_standard("CC=clang -std=gnu23\nCXX=clang++ -std=c++17\n"),
+                         "CC=clang -std=gnu17\nCXX=clang++ -std=c++17\n")
         result = normalize("c = '/sdk/clang -std=gnu23'\ncpp = '/sdk/clang++'\n")
-        self.assertIn("c = ['/sdk/clang', '-std=gnu23']", result)
+        self.assertIn("c = ['/sdk/clang', '-std=gnu17']", result)
         self.assertEqual(normalize(result), result)
         with self.assertRaises(ValueError):
             normalize("c = '/sdk/clang'\n")

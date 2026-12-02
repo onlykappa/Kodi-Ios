@@ -7682,3 +7682,14 @@ argument arrays, preserving flags and already-array commands. Missing/invalid
 compiler entries fail loudly. Eight native patch host tests pass, including
 argument preservation, idempotence and changed-format rejection. Native retry
 and IPA verification remain pending. OpenSSL passed in this run.
+
+Run46797099990 passed dav1d setup after command-array normalization, then failed
+GMP6.2.1's long-long reliability compiler probe. Autoconf selected -std=gnu23;
+the probe defines g() with an empty parameter list and calls it with arguments,
+which is invalid under C23. Extracted the exact pinned configure probe and
+compiled it in the isolated Linux toolchain: clang19 C23 exits1 (too many
+arguments); C17 exits0. Normalize the generated depends Makefile and Meson
+commands to gnu17, preserving C++17 and other flags. Eight host patch checks
+pass. Preserve dependency config.log files in failure artifacts as well. This
+is compiler-probe evidence, not an iPhone/native build success; new CI pending.
+Import review46797099984 passed.

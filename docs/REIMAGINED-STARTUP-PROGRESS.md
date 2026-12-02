@@ -31,7 +31,7 @@ No secrets, downloaded media or private logs are added to Git.
 The cached source reset omitted files created by a prior patch. Targeted cleanup
 fixes that without deleting depends outputs. The first retry could not acquire an
 ARM macOS runner and ran no native steps (GitHub capacity annotations). The documented
-macos-15-intel runner is now compiling the candidate in run 46775066853. No candidate
+macos-15-intel runner progressed to dependency compilation. Subsequent failures and fixes: embedded OpenSSL implicit int (explicit type fix), then Meson quoting compiler arguments as a filename (command-array normalization). Run 46797099990 is compiling the corrected candidate; ISSUE-577 records the evidence. No candidate
 has yet been pinned or published; the existing r36 pin remains intact.
 
 ## Scope correction — no new checklist
@@ -50,11 +50,9 @@ between clients. Initialization recovery remains separate from account setup.
 A broad host pass ran 300 registered no-argument suites (portrait separately), with
 295 initially passing. Five failures: service import scoping, a direct-stream route
 expectation, proxy-sensitive .invalid DNS fixture, generated-page navigation ownership,
-and a source-string performance assertion. Relevant fixes/retests are in progress;
-never describe that initial run as fully passing. Full portrait validation is running.
+and a source-string performance assertion. All five failures were corrected or removed with the discarded checklist and focused retests pass; the initial broad run itself remains 295/300. Final no-checklist portrait validation passed all 56 tests. CI import review 46791271309 passed, followed by native-only compiler normalization and its eight passing host checks.
 Desktop Kodi 21.2 in an isolated container loaded the renamed skin, but its manual
 fixture enable/selection and disabled service do not prove native first launch.
 
-Next: identify/reuse Claude's page, finish tests/rig checks, inspect the actual native
-artifact and final IPA, then publish only the authorized testing candidate. No physical
+Next: finish the native compilation, inspect its actual artifact and the final IPA, then publish only the authorized testing candidate. There is no outstanding checklist design question. No physical
 iPhone, iOS 15, signing-method or live-account success has been established.

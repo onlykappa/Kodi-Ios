@@ -9,6 +9,7 @@ on:
       - 'migration/ios-portrait/reimagined-skin-id.patch'
       - 'migration/ios-portrait/source-lock.json'
       - 'scripts/test_seek_release.py'
+      - 'scripts/fix_meson_compiler.py'
   # Since the merge to main (DEC-024) builds run on pushes to main; pull requests still build too.
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - 'migration/ios-portrait/reimagined-skin-id.patch'
       - 'migration/ios-portrait/source-lock.json'
       - 'scripts/test_seek_release.py'
+      - 'scripts/fix_meson_compiler.py'
   workflow_dispatch:
     inputs:
       from_run:
@@ -94,6 +96,7 @@ jobs:
           path: |
             ${{ runner.temp }}/kodi-ios/*.log
             ${{ runner.temp }}/kodi-ios/xbmc/tools/depends/**/meson-logs/meson-log.txt
+            ${{ runner.temp }}/kodi-ios/xbmc/tools/depends/**/config.log
           retention-days: 7
           if-no-files-found: warn
       - name: Check whether depends finished
