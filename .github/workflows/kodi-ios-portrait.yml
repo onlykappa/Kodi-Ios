@@ -68,7 +68,7 @@ jobs:
   executable:
     needs: check
     if: needs.check.outputs.build == 'true'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

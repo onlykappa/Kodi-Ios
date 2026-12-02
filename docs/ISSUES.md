@@ -7611,3 +7611,16 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - Host regression `test_rig_smoke.py` had two existing stale assumptions: it treated every helper as a sheet and omitted the `anticipated` namespace for the bell fixture. Corrected those checks; all 13 tests pass on retest. In an isolated Kodi 21.2 desktop container, Kodi registered the new skin, rendered Home, and verified view and shortcut generation; this is not the project’s Kodi 21.3 rig or an iPhone test.
 - The desktop smoke run exposed repeated Kodi `Unknown addon id 'plugin.video.umbrella'` errors from AllDebrid token polling when Umbrella was absent. Added an installed-add-on check before constructing the Kodi add-on; the app's own saved token fallback is unchanged. `test_debrid_token.py` (9), `test_debrid_account.py` (17), setup/sign-in tests, and focused smoke checks passed after a clean restart.
 - The unmodified offline Kodi 21.2 run also produced repeated `argument "buffer" for "write"` errors from The Crew's separate background service, causing two of three initial page smoke checks to fail. After stopping that service for isolation, Notifications, Accounts and Settings search passed 3/3; this isolated run does not validate The Crew, its startup or iPhone behavior.
+
+
+## ISSUE-575: Reimagined native build cache and hosted runner availability (2026-12-01)
+
+Build 46760638111 failed before compilation: git checkout restored tracked Kodi
+files but left two files created by the prior portrait patch. Targeted git clean
+now removes only IOSScrub.h and the MKV attachment patch before reapplying the pinned
+patches; depends outputs remain cached. Retest 46772477025 ran no native steps:
+GitHub annotations said a hosted runner was not acquired after multiple attempts
+and macOS ARM capacity was constrained. Use the documented macos-15-intel label
+instead; cache keys already include runner architecture. No paid large runner is
+selected. Native compile/artifact validation remains pending; neither source checks
+nor a desktop Kodi render prove iPhone startup.
