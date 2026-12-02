@@ -64,6 +64,14 @@ class KodiPatch(unittest.TestCase):
         self.assertIn('if source.count(old) != 1:', script)
         self.assertIn('Pinned OpenSSL workaround changed', script)
 
+    def test_meson_compiler_command_preserves_arguments(self):
+        from fix_meson_compiler import normalize
+        result = normalize("c = '/sdk/clang -std=gnu23'\ncpp = '/sdk/clang++'\n")
+        self.assertIn("c = ['/sdk/clang', '-std=gnu23']", result)
+        self.assertEqual(normalize(result), result)
+        with self.assertRaises(ValueError):
+            normalize("c = '/sdk/clang'\n")
+
     def test_build_script_rebuilds_a_cached_ffmpeg_once(self):
         script = (Path(__file__).resolve().parents[1] / 'migration/ios-portrait/build-kodi-ios.sh').read_text()
         self.assertIn('.ffmpeg-mkv-skip-', script)

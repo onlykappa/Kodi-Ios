@@ -7674,3 +7674,11 @@ before serial retry; do not infer a codec fix from the secondary missing-file
 message. Import review46783781240 also caught the setup-items fixture's old
 two-page expectation; include the TMDb-owned Trakt sheet. Focused setup-items
 and seven native patch host checks pass; replacement CI remains pending.
+
+Run46791271316 retained the actual dav1d failure: autoconf embeds -std=gnu23
+in CC and writes it as one quoted executable in the Meson cross-file. Meson
+cannot execute that filename. Normalize generated C/C++ compiler commands into
+argument arrays, preserving flags and already-array commands. Missing/invalid
+compiler entries fail loudly. Eight native patch host tests pass, including
+argument preservation, idempotence and changed-format rejection. Native retry
+and IPA verification remain pending. OpenSSL passed in this run.
