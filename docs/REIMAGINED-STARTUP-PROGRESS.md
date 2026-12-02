@@ -123,3 +123,25 @@ owner's iPhone7/iOS15.4 test. No main merge or native recompilation occurred.
 A separate local targeted repack was prepared while CI ran; direct GitHub asset
 upload failed authentication. Build912 is the successful automated publication
 and the candidate to distribute. Removed build-ipa after successful publication.
+
+## Working baseline found — build885 on owner's iPhone16
+
+Owner identifies build885 on iPhone16 as the working installation. Verified public
+release build-885 (commit977975ee29b864b8ddbf8b6aa1f2d04b13e1c09b) and the retained
+actual IPA SHA256:c75c0447fa2751daeaeb878d949ad587c54969ebb9c7fa43e0bc67a0e6d85996.
+Compared actual885 and912 archives: the Kodi executable is byte-for-byte identical
+(unsigned SHA256:11dd7bb52b5216a786e675a98efc0740e24fe4d9f9d4b14e95486163bbcf5164).
+All packaged bootstrap Sports Python files are unchanged. Both include The Crew
+and repository.loop; neither includes plugin.video.the-loop or Umbrella itself.
+The iPhone16's writable profile/add-ons and completed setup are separate from the
+IPA and have not been inspected. Do not infer a Sports code regression or complete
+Loop installation from the working phone alone.
+
+Owner's912 iPhone7 log confirms a fresh profile, direct Fuse startup, about133s
+bootstrap, repeated skin reloads, repository updates temporarily shadowing patched
+Drive modules before protection runs, missing Loop dependencies, and actual thread
+creation failure when opening a game. The first Trakt sign-in screen does appear
+about17s after process start; a separate automatic welcome flow is not demonstrated.
+Investigate initialization ordering, early update protection, account-dependent row
+requests and worker lifetime/bounds, while retaining885 as the known working code
+comparison. These observations are not yet fixes or a new approved UI design.
