@@ -127,8 +127,10 @@ and the candidate to distribute. Removed build-ipa after successful publication.
 ## Working baseline found — build885 on owner's iPhone16
 
 Owner identifies build885 on iPhone16 as the working installation. Verified public
-release build-885 (commit977975ee29b864b8ddbf8b6aa1f2d04b13e1c09b) and the retained
-actual IPA SHA256:c75c0447fa2751daeaeb878d949ad587c54969ebb9c7fa43e0bc67a0e6d85996.
+release build-885 and the retained actual IPA. The release annotation names
+977975ee29b864b8ddbf8b6aa1f2d04b13e1c09b, while the packaged build.json identifies
+d7b73949120f6e38f32799698335cc23797669db, source_ref diagnose-drive-tv-folders,
+workflow46687147626. Use packaged metadata for runtime provenance. IPA SHA256:c75c0447fa2751daeaeb878d949ad587c54969ebb9c7fa43e0bc67a0e6d85996.
 Compared actual885 and912 archives: the Kodi executable is byte-for-byte identical
 (unsigned SHA256:11dd7bb52b5216a786e675a98efc0740e24fe4d9f9d4b14e95486163bbcf5164).
 All packaged bootstrap Sports Python files are unchanged. Both include The Crew
