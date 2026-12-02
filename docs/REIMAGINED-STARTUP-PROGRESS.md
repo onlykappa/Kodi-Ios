@@ -73,3 +73,21 @@ its missing-skin fixture. Additional unregistered settings/header suites reprodu
 the same failures on clean main; no unrelated behavior changed. Portrait and final
 actual archive checks remain pending. Explicit saved Estuary overrides still need
 separate upgrade/device validation; do not claim defaults override those values.
+
+## Testing IPA build908 — published and archive-verified
+
+Owner-approved run46920483455 passed on8506a5622bfb2efb0ddb5020379990edcfcd556b.
+Release: https://github.com/onlykappa/Kodi-Ios/releases/tag/build-908
+IPA SHA256: 4e4a1e1f1f2fbed215a0fe48f5b58a1d81c50d3f2411a4950e88ec186f803a40.
+Downloaded the actual IPA and checked ZIP integrity, the supported original skin
+ID/display name, both packaged defaults, all25 mandatory dependency entries,
+current integrated source/TMDb modules, direct-Google configuration presence
+(values never recorded), test-only disabled-Umbrella marker and absence of the
+extra checklist. Compared the packaged binary byte-for-byte to the hash-pinned
+r36 executable after the packer's signature removal; no new native build used.
+The final retained-ID portrait run passed56 tests. Static native minimum OS is11;
+this does not establish iOS15 or installation-method/runtime compatibility.
+PR78 remains open and unmerged. Owner testing is required for startup, existing
+saved skin overrides, signed-in/signed-out playback, downloads and cancellation.
+Removed the build-ipa label after publication to prevent documentation updates
+from publishing another candidate. without-umbrella remains as test provenance.
