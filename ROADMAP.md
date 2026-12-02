@@ -1,5 +1,7 @@
 # Kodi-iOS master roadmap
 
+Reimagined testing candidate (2026-12-02, PR #78): direct product-skin startup/native build and Umbrella-independent source routing in progress. Owner explicitly dropped the new checklist; retain existing approved sign-in pages and setup reminders. One testing IPA authorized; no main merge. See docs/REIMAGINED-STARTUP-PROGRESS.md and ISSUE-575/576.
+
 Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-077 and ISSUE-569. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
 
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.

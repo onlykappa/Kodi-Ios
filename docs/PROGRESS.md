@@ -1274,3 +1274,21 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+
+## 2026-12-02 — Reimagined startup and Umbrella independence, PR #78
+
+Owner authorized one testing IPA, then narrowed scope: no new checklist. Removed
+that uncommitted UI/controller/state and its wiring; keep Claude's existing sign-in
+pages, setup card and reminders. Existing watch-choice/source picker now route
+without Umbrella to AllDebrid or confirmed P2P. Manual direct downloads reach
+Elementum; quiet/automatic work does not. Recovery preserves the current skin and
+archives only setup journals/backups, not account/queue data. Added independent
+TMDb Helper Trakt presentation using the existing sheet design and pinned-source
+guards. Actual desktop Kodi 21.2 fixture renders verify the chooser (simulated
+Elementum availability, absent Umbrella, synthetic signed-out state) and TMDb sheet
+(synthetic code, no OAuth account call). Not native/iPhone or live-peer evidence.
+Native cache reset fixed; ARM runner unavailability required documented Intel
+runner. Run 46775066853 is building; existing native pin remains unchanged pending
+artifact verification. Broad host results and active gates are in
+REIMAGINED-STARTUP-PROGRESS.md. No main merge.

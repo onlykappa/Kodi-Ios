@@ -22,6 +22,20 @@ git -C "$SRC" apply "$HERE/kodi-21.3-portrait.patch"
 # The existing r36 executable remains pinned until this candidate is built and checked.
 git -C "$SRC" apply --check "$HERE/reimagined-skin-id.patch"
 git -C "$SRC" apply "$HERE/reimagined-skin-id.patch"
+# Kodi's embedded OpenSSL workaround strips sig_atomic_t, leaving implicit int.
+# C23 rejects that declaration even with -Wno-error=implicit-int. Preserve the
+# workaround's int type explicitly rather than changing the compiler dialect.
+python3 -B - "$SRC/tools/depends/target/openssl/Makefile" <<'PYOPENSSL'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+source = path.read_text()
+old = 's|static volatile sig_atomic_t intr_signal;|static volatile intr_signal;|'
+new = 's|static volatile sig_atomic_t intr_signal;|static volatile int intr_signal;|'
+if source.count(old) != 1:
+    raise SystemExit("Pinned OpenSSL workaround changed; review before building")
+path.write_text(source.replace(old, new))
+PYOPENSSL
 python3 -B "$HERE/../../scripts/test_seek_release.py" --source-tree "$SRC"
 JOBS=$(getconf _NPROCESSORS_ONLN)
 cd "$SRC/tools/depends"

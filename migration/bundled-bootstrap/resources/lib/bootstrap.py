@@ -67,7 +67,7 @@ def stage_skins(seed,home,descriptors,refresh):
   if refresh is None:raise ValueError('Kodi rescan callback required for writable skins')
   refresh([home/'addons'/item['id'] for item in descriptors])
 
-def restore(profile,api):
+def restore(profile,api,preserve_skin=False):
  state=profile/'addon_data'/ID;record=json.loads((state/'journal.json').read_text())
  for item in reversed(record['files']):
   dest=profile/checked_name(item['path'])
@@ -81,7 +81,7 @@ def restore(profile,api):
   if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:errors.append(key)
  for item in reversed(record.get('enabled',[])):
   if api('Addons.SetAddonEnabled',{'addonid':item,'enabled':False}).get('result')!='OK':errors.append(item)
- if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.estuary'}).get('result') is not True:errors.append('skin.estuary')
+ if not preserve_skin and api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.estuary'}).get('result') is not True:errors.append('skin.estuary')
  if errors:
   (state/'status.json').write_text(json.dumps({'status':'RECOVERY INCOMPLETE','failed_api_requests':errors,'phone_verified':False}));raise RuntimeError('Recovery API requests failed')
  (state/'status.json').write_text(json.dumps({'status':'RESTORED','phone_verified':False}))
@@ -331,6 +331,16 @@ def ensure_enabled(seed,profile,api):
   record=json.loads(journal.read_text());record['enabled']=record.get('enabled',[])+[a for a in enabled if a not in record.get('enabled',[])];journal.write_text(json.dumps(record,indent=2))
  return enabled
 
+def retry_initialization(profile,api):
+ import uuid
+ state=Path(profile)/'addon_data'/ID
+ if (state/'journal.json').exists():restore(Path(profile),api,preserve_skin=True)
+ archive=state.with_name(ID+'.history-'+uuid.uuid4().hex);archive.mkdir()
+ for name in ('status.json','journal.json','backup'):
+  if (state/name).exists():os.replace(state/name,archive/name)
+ return archive
+
+
 def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refresh=None):
  seed=Path(seed);profile=Path(profile)
  if '/.var/app/tv.kodi.Kodi' in str(profile.resolve()) or profile.is_symlink():raise ValueError('Original Deck/symlink refused')
@@ -346,7 +356,9 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
   if previous['status']=='FAILED; RECOVERED TO ESTUARY' and previous.get('seed')!=manifest['version']:
    import uuid
    # Retain old journals/backups/failure evidence before a revised, explicitly approved setup retry.
-   os.replace(state,state.with_name(ID+'.history-'+uuid.uuid4().hex))
+   archive=state.with_name(ID+'.history-'+uuid.uuid4().hex);archive.mkdir()
+   for name in ('status.json','journal.json','backup'):
+    if (state/name).exists():os.replace(state/name,archive/name)
   else:return previous['status']
  # Validate every input and all API availability before the first profile write.
  bodies={}
@@ -408,4 +420,4 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
   status.write_text(json.dumps({'status':'COMPLETE','seed':manifest['version'],'phone_verified':False}))
   return 'COMPLETE'
  except BaseException:
-  restore(profile,api);status.write_text(json.dumps({'status':'FAILED; RECOVERED TO ESTUARY','seed':manifest['version'],'phone_verified':False}));raise
+  restore(profile,api,preserve_skin=True);status.write_text(json.dumps({'status':'FAILED; RECOVERED TO ESTUARY','seed':manifest['version'],'phone_verified':False}));raise

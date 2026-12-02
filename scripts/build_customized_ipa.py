@@ -869,7 +869,7 @@ def set_skin_default(system,skin_id):
   receipt.append({'path':'settings/'+name,'sha256':digest(path.read_bytes())})
  return receipt
 
-def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
+def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None,without_umbrella=False):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
  target=work/'Kodi.app';shutil.copytree(app,target,symlinks=True)
@@ -889,8 +889,14 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
  drive_files+=add_drive_direct(addonroot,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
  drive_files+=patch_trakt(addonroot)
+ from tmdb_signin_patch import REL as auth_rel,patch as auth_patch
+ tmdb_auth=addonroot/'plugin.video.themoviedb.helper'/auth_rel
+ if tmdb_auth.exists():
+  before=tmdb_auth.read_bytes();tmdb_auth.write_bytes(auth_patch(before))
+  drive_files.append({'path':'addons/plugin.video.themoviedb.helper/'+auth_rel,'before_sha256':digest(before),'after_sha256':digest(tmdb_auth.read_bytes())})
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
+ if without_umbrella:(bootstrap/'testing-without-umbrella.json').write_text('{"disabled":true}\n')
  import fetch_crew_remote;fetch_crew_remote.stage(bootstrap)   # Crew's four remote modules, pinned: the fallback copy for a phone that cannot download them (step 25)  # the Deck page (add_deck_picker) may already be in it
  profile_addons=add_profile_addons(elementum,bootstrap) if elementum else []
  fallback=provider_addons.install(providers,addonroot,bootstrap) if providers else None
@@ -961,8 +967,8 @@ def precompile(app):
  assert after-before>sources//2,'Too few modules precompiled (%d of %d)'%(after-before,sources)
  return {'tag':PYC_TAG,'added':after-before,'sources':sources}
 
-def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
- staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts)
+def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None,without_umbrella=False):
+ staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts,without_umbrella)
  if details['skin_required']:require_native_skin_support(staged)
  details['bytecode']=precompile(staged)
  # The shared native packer emits a diagnostic-only intermediate label; publish only the final verified customized report.
@@ -1012,4 +1018,4 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
  (output/'ipa-report.json').write_text(json.dumps(report,indent=2)+'\n')
  print(json.dumps({k:v for k,v in report.items() if k not in {'native_inventory','bootstrap'}}))
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');p.add_argument('--fonts',type=Path,help='the numbered subtitle fonts from fetch_subtitle_fonts.py');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers,a.fonts)
+ p=argparse.ArgumentParser();p.add_argument('--app',type=Path,required=True);p.add_argument('--bundle',type=Path,required=True);p.add_argument('--expected-sha256',required=True);p.add_argument('--deb',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--elementum',type=Path,help='inputs from fetch_elementum_inputs.py');p.add_argument('--portrait-inputs',type=Path,help='from ios_portrait.py --fetch');p.add_argument('--providers',type=Path,help='verified fallback inputs from provider_addons.py');p.add_argument('--fonts',type=Path,help='the numbered subtitle fonts from fetch_subtitle_fonts.py');p.add_argument('--without-umbrella',action='store_true');a=p.parse_args();build(a.app,a.bundle,a.expected_sha256,a.deb,a.output,a.work,a.elementum if a.elementum and (a.elementum/'framework.zip').is_file() else None,a.portrait_inputs,a.providers,a.fonts,a.without_umbrella)

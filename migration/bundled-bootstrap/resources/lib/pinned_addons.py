@@ -15,7 +15,7 @@ import re
 import shutil
 import time
 
-PATCHED = ('plugin.googledrive', 'script.module.clouddrive.common', 'plugin.video.elementum', 'script.elementum.burst')
+PATCHED = ('Kodi.ios.Reimagined','plugin.googledrive', 'script.module.clouddrive.common', 'plugin.video.elementum', 'script.elementum.burst')
 NO_AUTO_UPDATE = 1   # Kodi's AddonUpdateRule::USER_DISABLED_AUTO_UPDATE
 
 

@@ -34,13 +34,16 @@ ARM macOS runner and ran no native steps (GitHub capacity annotations). The docu
 macos-15-intel runner is now compiling the candidate in run 46775066853. No candidate
 has yet been pinned or published; the existing r36 pin remains intact.
 
-## Launch page correction
+## Scope correction — no new checklist
 
-Do not treat the replacement checklist developed during this session as the approved
-implementation. It is uncommitted and must not be packaged. Claude's existing sign-in
-sheets/setup card have been found; the owner is being asked for the branch/PR/file of
-his coded launch page. Existing persistent-state/recovery work is separate and remains
-under validation. No launch-page redesign is approved by the latest clarification.
+Owner clarified on 2026-12-02: no checklist page is needed. The replacement checklist,
+controller and new onboarding-state module were removed before commit/publication;
+its auto-open and reminder changes were removed as well. Keep Claude's existing
+service sign-in pages, Settings setup card and Home reminders. Focus the testing IPA
+on opening directly into Reimagined and using sources with Umbrella disabled.
+TMDb Helper's separate Trakt code flow now reuses the branded sign-in-sheet design;
+its own polling and credential ownership remain unchanged. No tokens are copied
+between clients. Initialization recovery remains separate from account setup.
 
 ## Validation checkpoint
 

@@ -7624,3 +7624,44 @@ and macOS ARM capacity was constrained. Use the documented macos-15-intel label
 instead; cache keys already include runner architecture. No paid large runner is
 selected. Native compile/artifact validation remains pending; neither source checks
 nor a desktop Kodi render prove iPhone startup.
+
+
+## ISSUE-576: Existing source picker was unreachable or stopped before direct torrents (2026-12-02)
+
+- Stream required enabled Umbrella and its player entry; otherwise it displayed a
+  coming-soon row despite existing independent search/P2P components. The integrated
+  entry now reuses the same picker and approved watch-choice sheet without Umbrella.
+- Stream resolution rejected magnets before the existing direct-stream dispatcher.
+  Only the explicit integrated route may resolve via the existing AllDebrid client
+  or reach the gated P2P dispatcher. Service health now reaches its eligibility test.
+- Signed-out download interception consumed the request as a sign-in error. Manual
+  requests now reach the existing torrent gate; quiet/automatic jobs remain consumed.
+  The backup dispatch also needed to forward a non-consumed download to follow(),
+  not simply return False. Same-URI redirects reuse one confirmation; changed URIs
+  ask again. Declines and ambiguous failures cannot silently advance to another source.
+- Regression tests exercise missing Umbrella, account modes, explicit stream opt-in,
+  cancellation, manual/background download handoff and redirect confirmation scope.
+  Existing season test fixtures now explicitly model installed Umbrella when their
+  synthetic token lives there; the prior installed-add-on guard exposed that mismatch.
+- Initial validation exposed service import scoping and generated-page ownership
+  issues during discarded checklist work, plus a brittle performance source assertion.
+  Those changes were corrected or removed with the owner's no-checklist clarification.
+  A host matrix DNS fixture needed both no_proxy/NO_PROXY exclusions for .invalid;
+  production code and the network tripwire were not weakened.
+- TMDb Helper uses separate Trakt credentials. Its pinned progress-dialog factory
+  now reuses the existing branded Trakt sheet with Open link and correct-client retry;
+  OAuth polling/token ownership stay upstream. A missing-window desktop cache issue
+  was fixed by using the existing tool_windows constructor/retry path. Unknown
+  authenticator source hashes fail packaging. No new checklist is shipped.
+- Native/IPA validation and real iPhone acceptance remain separate gates. See
+  REIMAGINED-STARTUP-PROGRESS.md; no physical success is implied by host/rig results.
+
+## ISSUE-577: Native candidate fails in embedded OpenSSL under C23 (2026-12-02)
+
+Run 46775066853 failed before producing an executable. Kodi's pinned OpenSSL
+Makefile deliberately replaces sig_atomic_t with an implicit int declaration;
+current clang in C23 mode rejects that declaration even with the existing warning
+relaxation. The build now changes that replacement to explicit int, preserving the
+upstream workaround's intended type. Exact source-shape validation fails loudly
+if upstream changes. Shell syntax and seven native patch host tests pass; the
+replacement native build and actual IPA/device validation remain pending.

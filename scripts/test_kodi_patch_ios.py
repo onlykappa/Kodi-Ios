@@ -58,6 +58,12 @@ class KodiPatch(unittest.TestCase):
         self.assertIn('par->width == 0 || par->height == 0', s)
         self.assertIn('use_mfra_for', s)   # the earlier hunk of the same file is intact
 
+    def test_embedded_openssl_workaround_has_explicit_int(self):
+        script = (Path(__file__).resolve().parents[1] / 'migration/ios-portrait/build-kodi-ios.sh').read_text()
+        self.assertIn('static volatile int intr_signal;', script)
+        self.assertIn('if source.count(old) != 1:', script)
+        self.assertIn('Pinned OpenSSL workaround changed', script)
+
     def test_build_script_rebuilds_a_cached_ffmpeg_once(self):
         script = (Path(__file__).resolve().parents[1] / 'migration/ios-portrait/build-kodi-ios.sh').read_text()
         self.assertIn('.ffmpeg-mkv-skip-', script)

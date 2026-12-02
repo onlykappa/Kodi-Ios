@@ -86,4 +86,27 @@ class Wording(unittest.TestCase):
   with self.assertRaises(c.Outcome):pb.start_resolved(('k',),lambda:__import__('fresh_resolve').Resolved('http://127.0.0.1:1/x',{},0),wait=3,tick=ticks.append)
   self.assertGreaterEqual(len(ticks),8);self.assertEqual(ticks,sorted(ticks));self.assertEqual(p2p.status_text(ticks[0],90).split(' · ')[0],'Waiting for peers')
 
+class TMDbSignIn(unittest.TestCase):
+ def test_branded_sheet_keeps_tmdb_credential_owner(self):
+  import sys
+  sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+  import tmdb_signin_patch as patcher,hashlib,ast
+  from unittest.mock import patch
+  source=('class TraktAuthenticator:\n    def auth_dialog(self):\n'+patcher.OLD+'\n    def ask_to_login(self):\n'+
+          '        # We only ask once per instance to avoid spamming user with login prompts\n        return self.login()\n'+
+          '    def poller(self):\n        return self.trakt_api.get_authorisation_token(self.device_code)\n').encode()
+  with patch.object(patcher,'SHA',hashlib.sha256(source).hexdigest()):result=patcher.patch(source)
+  ast.parse(result)
+  self.assertIn(b'tmdb_signin.progress(self.user_code,self.expires_in)',result)
+  self.assertIn(b'self.trakt_api.get_authorisation_token(self.device_code)',result)
+  self.assertNotIn(b'DialogProgress()',result)
+  with self.assertRaises(ValueError):patcher.patch(b'upstream changed')
+ def test_tmdb_sheet_does_not_restart_the_trakt_addon(self):
+  import signin_dialogs,portrait
+  files=signin_dialogs.files(portrait)
+  xml=files['portrait/IOSSignInTMDb.xml'].decode()
+  self.assertIn('TMDb Helper',xml)
+  self.assertIn('RunScript(plugin.video.themoviedb.helper,authenticate_trakt)',xml)
+  self.assertNotIn('RunScript(script.trakt',xml)
+
 if __name__=='__main__':unittest.main()

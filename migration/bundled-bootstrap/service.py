@@ -283,10 +283,30 @@ def run():
   # Load the guarded XML before a legacy completed profile runs its helpers again.
   if navigation.get('changed_files') and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
   stage('initialize')
-  result=initialize(root/'seed',profile,api,verify_skin=verify_skin,home=home,refresh=refresh)
+  while not monitor.abortRequested():
+   try:
+    result=initialize(root/'seed',profile,api,verify_skin=verify_skin,home=home,refresh=refresh)
+    if result!='COMPLETE':raise RuntimeError('Initialization needs recovery')
+    break
+   except Exception as error:
+    import choice_sheet
+    from bootstrap import retry_initialization
+    diagnostics.log_exception(xbmc,'startup',error,stage=state['stage'])
+    answer=choice_sheet.choose({'heading':'Kodi iOS Reimagined','sub':'Setup could not finish. Your accounts and library are kept.',
+     'rows':[{'label':'Retry setup','detail':'Try initialization again'},{'label':'Export diagnostic log','detail':'Save a redacted report'}],'button':'Close'})
+    if answer==1:
+     invoke('RunScript(service.kodi.ios.bootstrap,export_logs)')
+     continue
+    if answer!=0:raise
+    retry_initialization(profile,api)
+
   keys['changed']|=bool(upgrade(home,profile).get('keymap_changed'))
   stage('enable_addons')
   for addon in ensure_enabled(root/'seed',profile,api):xbmc.log('Kodi iOS setup enabled bundled add-on '+addon,xbmc.LOGINFO)
+  if (root/'testing-without-umbrella.json').exists() and xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.umbrella)'):
+   if api('Addons.SetAddonEnabled',{'addonid':'plugin.video.umbrella','enabled':False}).get('result')!='OK':
+    raise RuntimeError('Could not disable Umbrella for independence testing')
+   xbmc.log('Kodi iOS testing: Umbrella disabled; integrated sources enabled',xbmc.LOGINFO)
   # e.g. Umbrella, once installed, appears in "How would you like to watch?" through its TMDb Helper player.
   for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS setup added TMDb Helper player '+name,xbmc.LOGINFO)
   # CocoScrapers goes into the writable add-ons folder, where Umbrella looks for its scraper module.
@@ -373,7 +393,7 @@ def run():
   receipt=failure(error,state['stage']);dest=profile/'addon_data/service.kodi.ios.bootstrap/startup-error.json'
   dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(json.dumps(receipt,indent=2)+'\n')
   xbmc.log('Kodi iOS setup failed: '+json.dumps(receipt),xbmc.LOGERROR)
-  xbmcgui.Dialog().ok('Kodi setup needs review','Automatic setup failed at '+state['stage']+'. Settings and Recovery remain available. Report startup-error.json; do not share credentials.')
+  xbmcgui.Dialog().ok('Kodi iOS Reimagined','Automatic setup failed at '+state['stage']+'. Settings and Recovery remain available. Report startup-error.json; do not share credentials.')
  finally:
   window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')

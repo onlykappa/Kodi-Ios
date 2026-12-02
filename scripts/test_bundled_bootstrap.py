@@ -75,7 +75,7 @@ class BootstrapTests(unittest.TestCase):
   with self.assertRaises(ValueError):m.initialize(self.seed,self.profile,self.api)
  def test_skin_rejection_does_not_leave_false_complete_marker(self):
   with self.assertRaises(RuntimeError):m.initialize(self.seed,self.profile,self.api,verify_skin=lambda:False)
-  s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE');self.assertEqual(self.values['lookandfeel.skin'],'skin.estuary')
+  s=json.loads((self.profile/'addon_data'/m.ID/'status.json').read_text());self.assertNotEqual(s['status'],'COMPLETE');self.assertEqual(self.values['lookandfeel.skin'],'Kodi.ios.Reimagined')
  def mutable_fixture(self):
   import shutil
   addonroot=self.base/'bundled/addons';seed=addonroot/m.ID/'seed';shutil.copytree(self.seed,seed)
@@ -118,6 +118,17 @@ class BootstrapTests(unittest.TestCase):
   state=self.profile/'addon_data'/m.ID;state.mkdir(parents=True);(state/'status.json').write_text('{"status":"FAILED; RECOVERED TO ESTUARY"}')
   manifest=json.loads((self.seed/'seed-manifest.json').read_text());manifest['version']='2-touch-r1';(self.seed/'seed-manifest.json').write_text(json.dumps(manifest))
   self.assertEqual(m.initialize(self.seed,self.profile,self.api),'COMPLETE');self.assertTrue(list(state.parent.glob(m.ID+'.history-*')))
+ def test_explicit_retry_archives_only_setup_records_and_preserves_app_data(self):
+  state=self.profile/'addon_data'/m.ID;state.mkdir(parents=True,exist_ok=True)
+  (state/'status.json').write_text('{"status":"FAILED; RECOVERED TO ESTUARY"}')
+  (state/'alldebrid.token').write_text('synthetic-not-a-real-key')
+  (state/'debrid-drive.json').write_text('{"jobs":[]}')
+  archive=m.retry_initialization(self.profile,self.api)
+  self.assertTrue((archive/'status.json').exists())
+  self.assertEqual((state/'alldebrid.token').read_text(),'synthetic-not-a-real-key')
+  self.assertEqual((state/'debrid-drive.json').read_text(),'{"jobs":[]}')
+  self.assertFalse((state/'status.json').exists())
+
 class BurstProviders(unittest.TestCase):
  def test_dead_providers_off_once_and_a_later_choice_stays(self):
   settings={'use_1337x':'true','use_bt4g':'true','use_knaben':'true','use_torrentio':'true'}

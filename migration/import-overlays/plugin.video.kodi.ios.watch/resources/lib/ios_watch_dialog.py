@@ -1,7 +1,7 @@
 """Deck-style "How would you like to watch?" chooser inside TMDb Helper's movie/episode resolver; no autoplay."""
 # Owner (build 224): "Download or Stream" in place of the add-on names. The second line says what each one does.
 ICON_DIR='special://skin/extras/icons/'
-ROW_TILE={'elementum':('FF1F6FEB','cloud-arrow-down.png'),'umbrella':('FF7D3CFF','circle-play.png')}
+ROW_TILE={'integrated':('FF7D3CFF','circle-play.png'),'elementum':('FF1F6FEB','cloud-arrow-down.png'),'umbrella':('FF7D3CFF','circle-play.png')}
 ROW_DETAIL={'play':{False:''},'elementum':{True:'Not available on this iPhone yet'},'umbrella':{True:'Coming soon'}}
 NOT_READY={'elementum':('Elementum not available','Elementum is not installed or is switched off in this build. Check Add-ons > Video add-ons > Elementum.'),
            'umbrella':('Umbrella not available yet','Umbrella has not been ported to this iPhone build yet. It will appear here once it is.')}
@@ -262,6 +262,14 @@ def sheet_choice(rows,kind_of,art,info,name):
   kind=kind_of(item) if item is not None else action
   tile=ROW_TILE.get(kind)
   detail=ROW_DETAIL.get(action,{}).get(item is None,'') or SHEET_DETAIL.get(kind,'')
+  if kind in ('integrated','elementum'):
+   try:
+    import debrid_token
+    signed=debrid_token.has()
+    if kind=='integrated':detail='Plays now from your AllDebrid account' if signed else 'Streams from peers · asks before connecting'
+    elif not signed:detail='Downloads to this iPhone'
+   except ImportError:
+    if kind=='integrated':detail='Choose a source to stream'
   if detail and ' \u2014 ' in label:label=label.split(' \u2014 ')[0]   # the line under it says why
   spec['rows'].append({'label':label,'detail':detail,'tint':tile[0] if tile else '','glyph':ICON_DIR+tile[1] if tile else ''})
  if not spec['art']:spec['heading']=name
