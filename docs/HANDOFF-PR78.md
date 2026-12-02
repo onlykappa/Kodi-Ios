@@ -5,6 +5,21 @@
 - Runtime source commit: `177078e66b047e70a190aa773d688ebb3fa50034`.
 - Do not merge main. Keep internal `skin.arctic.fuse.3` and native pin r36. Public skin name: Kodi iOS Reimagined.
 
+## Verified replacement available
+
+Build925 passed the complete workflow and was published:
+https://github.com/onlykappa/Kodi-Ios/releases/tag/build-925
+Direct IPA:
+https://github.com/onlykappa/Kodi-Ios/releases/download/build-925/Kodi-iOS-Customized-Touch-r10.ipa
+
+Actual download audited: SHA256 e1c0ca0f707789d0014b449caa448ca6fb237197c204ff798acd4c720c52dbe1,
+source1410762f; ZIP integrity, welcome/defaults/order and5096 optimization1 caches
+verified. All53 runtime images remain; python.o is absent; native main matches885
+and912. Host recursive ldid exits0 and all53 images then carry signatures. No
+actual iPhone install/authentication/playback result for925 yet. Testing marker
+keeps Umbrella disabled. No replacement build is needed merely to finish the old
+packaging work; the failed/pending instructions below are historical.
+
 ## Done
 
 Owner reconfirmed the existing first-run checklist screenshot, asking Allow to fit.

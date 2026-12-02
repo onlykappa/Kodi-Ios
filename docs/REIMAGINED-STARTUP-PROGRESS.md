@@ -205,3 +205,17 @@ Packaging failed at the final stale plain-cache filename assertion, not at the
 precompiler or unit suite. No922 IPA was published. Updated that audit to use the
 shared optimization-aware cache tag and added an actual-output regression. See
 HANDOFF-PR78.md for continuation; a replacement IPA still needs building/auditing.
+
+
+## Build925 — final replacement published and downloaded audit passed
+
+Workflow46965533957 passed on1410762fedf0758e7c8d31f17b2095f57657601e.
+https://github.com/onlykappa/Kodi-Ios/releases/tag/build-925
+Actual IPA SHA256:e1c0ca0f707789d0014b449caa448ca6fb237197c204ff798acd4c720c52dbe1.
+ZIP integrity, source identity, both skin defaults, notify-about-updates default,
+approved welcome/order,5096 opt-1 caches, absence of python.o and53 retained runtime
+images verified. Native main remains the compared885/912 unsigned r36 hash.
+Host recursive ldid exits0 and signs all53 images. Umbrella-disabled test marker
+is present. These are host/archive checks; actual iPhone startup, Google sign-in,
+performance and Sports playback still need owner evidence. Welcome is fresh-only;
+a COMPLETE upgrade does not replay it. No main merge or account/library reset.
