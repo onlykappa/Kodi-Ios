@@ -107,3 +107,19 @@ is being used instead. Add an optional without_umbrella boolean to the manual
 workflow so that route retains the candidate's disabled-Umbrella marker, and add
 unsigned-packer source/tests to the workflow path filters. No replacement IPA is
 claimed published until the actual run and asset are verified.
+
+## Signing-repaired build912 — published and verified
+
+Manual workflow46934918101 passed on4f740a83 and published build912:
+https://github.com/onlykappa/Kodi-Ios/releases/tag/build-912
+IPA SHA256:437055ca5eb977c86d7d3f6aa51baa94d28d385f46342fc012c01f36ca48be35.
+Downloaded the actual published IPA. ZIP integrity passes; python.o is absent;
+all53 runtime images remain,25 mandatory skin dependencies are registered, the
+existing r36 executable matches after unsigned packaging, and the test-only
+Umbrella-disabled marker remains. Extracted the actual native images and plists
+and ran public opa334/ldid recursively on the host: exit0; all53 images then have
+signature commands. Physical TrollStore/CoreTrust installation remains for the
+owner's iPhone7/iOS15.4 test. No main merge or native recompilation occurred.
+A separate local targeted repack was prepared while CI ran; direct GitHub asset
+upload failed authentication. Build912 is the successful automated publication
+and the candidate to distribute. Removed build-ipa after successful publication.
