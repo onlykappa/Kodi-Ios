@@ -206,7 +206,7 @@ class SignInPages(unittest.TestCase):
         self.assertEqual(sd.minutes(112), 'Expires in 1:52')
 
     def test_pages_are_written_with_the_portrait_files(self):
-        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml'})
+        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml', 'portrait/IOSSignInTMDb.xml'})
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()

@@ -53,6 +53,17 @@ if [ ! -f "$DEPS/.depends-built" ]; then
   if ! make -j"$JOBS" > "$WORK/depends.log" 2>&1; then
     # Parallel output interleaves; rerun the failing part on one job so the real error is last.
     grep -n "\*\*\* \[\|error:\|Error [0-9]" "$WORK/depends.log" | grep -v "/Help/" | head -40
+    # A failed Meson setup leaves a directory without build.ninja; retain its
+    # original diagnostics before the serial retry obscures the first failure.
+    find "$SRC/tools/depends" -path '*/meson-logs/meson-log.txt' -type f -exec tail -100 {} \;
+    python3 -B - "$WORK/depends.log" <<'PYDIAG'
+from pathlib import Path
+import sys
+lines = Path(sys.argv[1]).read_text(errors='replace').splitlines()
+for i, line in enumerate(lines):
+    if 'ERROR:' in line or 'error:' in line or 'Undefined symbols' in line:
+        print('\n'.join(lines[max(0, i-12):i+8]))
+PYDIAG
     make -j1 > "$WORK/depends-j1.log" 2>&1 || { grep -v "Installing: " "$WORK/depends-j1.log" | tail -150; exit 1; }
   fi
   touch "$DEPS/.depends-built"

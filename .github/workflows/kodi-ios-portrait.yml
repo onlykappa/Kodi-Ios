@@ -86,6 +86,16 @@ jobs:
       - name: Build patched Kodi executable for iPhoneOS
         id: build
         run: bash migration/ios-portrait/build-kodi-ios.sh "$RUNNER_TEMP/kodi-ios" "$RUNNER_TEMP/kodi-ios-out"
+      - name: Preserve native build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kodi-ios-native-build-diagnostics
+          path: |
+            ${{ runner.temp }}/kodi-ios/*.log
+            ${{ runner.temp }}/kodi-ios/xbmc/tools/depends/**/meson-logs/meson-log.txt
+          retention-days: 7
+          if-no-files-found: warn
       - name: Check whether depends finished
         id: built
         if: always()

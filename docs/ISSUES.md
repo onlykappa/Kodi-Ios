@@ -7665,3 +7665,12 @@ relaxation. The build now changes that replacement to explicit int, preserving t
 upstream workaround's intended type. Exact source-shape validation fails loudly
 if upstream changes. Shell syntax and seven native patch host tests pass; the
 replacement native build and actual IPA/device validation remain pending.
+
+Follow-up to ISSUE-577: run46783781202 passed the OpenSSL compilation and
+failed in dav1d setup; serial retry then reported missing build.ninja. The first
+configuration error was not retained in the abbreviated console output. Preserve
+full build and Meson logs as failure artifacts and print original error context
+before serial retry; do not infer a codec fix from the secondary missing-file
+message. Import review46783781240 also caught the setup-items fixture's old
+two-page expectation; include the TMDb-owned Trakt sheet. Focused setup-items
+and seven native patch host checks pass; replacement CI remains pending.
