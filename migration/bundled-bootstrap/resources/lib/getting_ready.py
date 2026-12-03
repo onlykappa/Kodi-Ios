@@ -126,17 +126,21 @@ def page(p):
              % (glow, glow, p.MEDIA, 'kodi_glow.png'))
     body += ('<control type="image"><centerleft>50%%</centerleft><centertop>40%%</centertop><width>%d</width><height>%d</height><texture>%s%s</texture></control>'
              % (k_w, k_h, p.MEDIA, TEXTURE))
-    body += '<control type="group"><bottom>250</bottom><width>%d</width><height>520</height>' % p.WIDTH
-    body += p.label(side, 0, width, 80, '[B]Getting Kodi ready[/B]', 'p_title', p.WHITE, 'center')
-    body += p.label(side, 90, width, 60, '$INFO[Window(Home).Property(%s)]' % LEAD, 'p_foot', p.GREY, 'center')
+    body += '<control type="group"><bottom>330</bottom><width>%d</width><height>340</height>' % p.WIDTH
+    body += p.label(side, 0, width, 100, 'Getting Kodi ready', 'p_title', p.WHITE, 'center')
+    body += p.label(side, 104, width, 60, '$INFO[Window(Home).Property(%s)]' % LEAD, 'p_sub', p.GREY, 'center')
     # The line: a faint track and 100 one-percent slices that show as the percentage passes them (a progress control reads only whole-number infolabels, not a window property).
-    body += p.image(side, 222, width, 8, p.MEDIA + 'white.png', '33FFFFFF')
+    body += p.image(side, 232, width, 8, p.MEDIA + 'white.png', '33FFFFFF')
     for i in range(100):
         x0, x1 = side + round(i * width / 100), side + round((i + 1) * width / 100)
-        body += p.image(x0, 222, x1 - x0 + 1, 8, p.MEDIA + 'white.png', BLUE, '<visible>Integer.IsGreater(Window(Home).Property(%s),%d)</visible>' % (PCT, i))
-    body += p.label(side, 250, width - 160, 56, '$INFO[Window(Home).Property(%s)]' % STATUS, 'p_cap', p.GREY)
-    body += p.label(side + width - 160, 250, 160, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_cap', p.GREY, 'right')
-    body += p.textbox(side, 360, width, 120, '[B]Stay in Kodi[/B] until this finishes. Leaving pauses it.', 'p_cap', p.GREY)
+        body += p.image(x0, 232, x1 - x0 + 1, 8, p.MEDIA + 'white.png', BLUE, '<visible>Integer.IsGreater(Window(Home).Property(%s),%d)</visible>' % (PCT, i))
+    body += p.label(side, 262, width - 200, 56, '$INFO[Window(Home).Property(%s)]' % STATUS, 'p_foot', p.GREY)
+    body += p.label(side + width - 200, 262, 200, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_foot', p.GREY, 'right')
+    body += '</control>'
+    # Bottom middle, centred, in the same two-weight style as the approved board.
+    body += '<control type="group"><bottom>96</bottom><width>%d</width><height>150</height>' % p.WIDTH
+    body += p.label(side, 0, width, 64, 'Stay in Kodi', 'p_foot_b', p.WHITE, 'center')
+    body += p.label(side, 64, width, 64, 'until this finishes. Leaving pauses it.', 'p_foot', p.GREY, 'center')
     body += '</control>'
     return ('<?xml version="1.0" encoding="UTF-8"?><!-- Kodi-iOS player controls: first-open Getting ready screen -->'
             '<window type="dialog"><defaultcontrol always="true">9300</defaultcontrol><controls>'
