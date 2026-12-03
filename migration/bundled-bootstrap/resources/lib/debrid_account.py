@@ -76,6 +76,7 @@ def verify(token, health, request=alldebrid.default_request):
         data = alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/v4/user')   # versioned like every other call: the bare /user path answers DISCONTINUED (build 841 log), which made a working key look refused
         verify.last = 'accepted'
         paid = premium_of(data)
+        verify.account = 'paid' if paid else 'not paid' if paid is False else 'not stated'
         if paid is not None and health is not None:
             entry = health.data.setdefault(SOURCE, {})
             if entry.get('premium') != paid or (paid and not entry.get('paid_once')):
@@ -109,6 +110,7 @@ def was_paid(data):
     return bool(((data or {}).get(SOURCE) or {}).get('paid_once'))
 
 
+verify.account = ''   # what the last verify() learned about the subscription, for the log: 'paid', 'not paid' or 'not stated' (the field was missing)
 verify.last = ''   # what the last verify() said, for the log
 
 

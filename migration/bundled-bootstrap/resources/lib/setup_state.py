@@ -120,7 +120,7 @@ def verify_alldebrid(request=None, log=None):
             return None
         answer = debrid_account.verify(token, debrid_account.shared_health(), **({'request': request} if request else {}))
         if log:
-            log('AllDebrid check: %s' % (debrid_account.verify.last or ('accepted' if answer else 'no answer')))
+            log('AllDebrid check: %s%s' % (debrid_account.verify.last or ('accepted' if answer else 'no answer'), (', subscription ' + debrid_account.verify.account) if answer and debrid_account.verify.account else ''))
         return answer
     except Exception as error:
         if log:

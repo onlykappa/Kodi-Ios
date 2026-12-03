@@ -30,13 +30,14 @@ class Subscription(unittest.TestCase):
   def req(paid):
    return lambda m,u,d,hd:json.dumps({'status':'success','data':{'user':{'isPremium':paid}}}).encode()
   self.assertTrue(da.verify('KEY',h,request=req(False)));self.assertTrue(da.unpaid(h.data));self.assertFalse(da.was_paid(h.data))
-  self.assertTrue(da.verify('KEY',h,request=req(True)));self.assertFalse(da.unpaid(h.data));self.assertTrue(da.was_paid(h.data))
+  self.assertEqual(da.verify.account,'not paid')
+  self.assertTrue(da.verify('KEY',h,request=req(True)));self.assertEqual(da.verify.account,'paid');self.assertFalse(da.unpaid(h.data));self.assertTrue(da.was_paid(h.data))
   self.assertTrue(da.verify('KEY',h,request=req(False)));self.assertTrue(da.unpaid(h.data));self.assertTrue(da.was_paid(h.data))   # a trial that ended
 
  def test_an_answer_without_the_field_assumes_nothing(self):
   h=sh.Health('',lambda:1000.0)
   self.assertIsNone(da.premium_of({'user':{}}));self.assertIsNone(da.premium_of(None))
-  da.verify('KEY',h,request=lambda m,u,d,hd:json.dumps({'status':'success','data':{'user':{}}}).encode());self.assertFalse(da.unpaid(h.data))
+  da.verify('KEY',h,request=lambda m,u,d,hd:json.dumps({'status':'success','data':{'user':{}}}).encode());self.assertFalse(da.unpaid(h.data));self.assertEqual(da.verify.account,'not stated')
 
  def test_must_be_premium_from_any_call_marks_the_account_unpaid(self):
   h=sh.Health('',lambda:1000.0);da.record(h,ad.Problem('m','MUST_BE_PREMIUM'));self.assertTrue(da.unpaid(h.data))
