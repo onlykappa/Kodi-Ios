@@ -56,6 +56,9 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
+ # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
+ window.setProperty(LOCK,'true')
  home=Path(xbmcvfs.translatePath('special://home/')).resolve()
  # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
  try:
@@ -80,18 +83,6 @@ def run():
     return ('video preparation' if preparing else background.reason(notices.downloads(),notices.uploads(profile),uploading and background.videos_waiting(kept)))
    threading.Thread(target=background.watch,args=(lib.kodi_background_keep,why,monitor.waitForAbort,lambda m:xbmc.log(m,xbmc.LOGINFO)),kwargs={"status":getattr(lib,"kodi_background_state",lambda:0),"notify":lambda title,text:notices.note("info",title,text)},daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS background transfers unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
- # Present the approved first-run page before the expensive mutable-skin copy
- # and generator. Never reload its skin underneath a person signing in.
- import onboarding_state
- welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
- if '--recover' not in sys.argv and onboarding_state.pending(welcome_folder):
-  for _ in range(120):
-   if xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)'):
-    import onboarding
-    try:onboarding.run()
-    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
-    break
-   if monitor.waitForAbort(0.25):return
  # ESPN's games, scores and times are fetched here and kept on the phone, so every Sports page opens on a current answer without asking ESPN itself
  # (owner, build 619: "it should always know what is live and upcoming ... load instantly ... never need to refresh"). Faster while Sports is in use.
  def sports_data_loop():
@@ -273,6 +264,21 @@ def run():
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
+ # The approved first-run page is shown before the expensive mutable-skin copy and generator (never reload its skin underneath a person signing in), but only here, after every independent
+ # loop above has started: build 925 showed it first, inside this thread, so on a fresh install nothing below it ever ran until the page was dismissed (no Sports loop, no Crew patch, no
+ # diagnostics, no TMDb Helper source routes: iPhone 7 log, 19 minutes with no start-up stage logged).
+ import onboarding_state
+ welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
+ if '--recover' not in sys.argv and onboarding_state.pending(welcome_folder):
+  xbmc.log('Kodi iOS startup: first-run page pending, waiting for Home before set-up',xbmc.LOGINFO)
+  for _ in range(120):
+   if xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)'):
+    import onboarding
+    try:onboarding.run()
+    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
+    break
+   if monitor.waitForAbort(0.25):return
+  xbmc.log('Kodi iOS startup: first-run page finished, continuing with set-up',xbmc.LOGINFO)
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
