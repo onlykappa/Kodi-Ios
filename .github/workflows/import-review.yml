@@ -11,6 +11,7 @@ on:
       - 'scripts/drive_direct_patch.py'
       - 'scripts/test_drive_direct_only.py'
       - 'scripts/test_google_direct.py'
+      - 'scripts/test_alldebrid_extras.py'
       - 'scripts/fetch_elementum_inputs.py'
       - 'scripts/provider_addons.py'
       - 'migration/provider-fallback/**'
@@ -62,6 +63,7 @@ on:
       - 'scripts/drive_direct_patch.py'
       - 'scripts/test_drive_direct_only.py'
       - 'scripts/test_google_direct.py'
+      - 'scripts/test_alldebrid_extras.py'
       - 'scripts/fetch_elementum_inputs.py'
       - 'scripts/provider_addons.py'
       - 'migration/provider-fallback/**'
@@ -403,6 +405,7 @@ jobs:
           python3 -B scripts/test_play_on_tv_network.py
           python3 -B scripts/test_prepare_downloads.py
           python3 -B scripts/test_debrid_drive.py
+          python3 -B scripts/test_alldebrid_extras.py
           python3 -B scripts/test_elementum_cloud.py
           python3 -B scripts/test_speed_fixes.py
           python3 -B scripts/test_drive_prepare.py

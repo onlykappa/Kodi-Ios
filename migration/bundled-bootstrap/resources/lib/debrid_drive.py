@@ -414,6 +414,8 @@ def save(profile, state, enqueue=False):
     with open(str(path)+'.lock','a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         current=load(profile)
+        attempts=list(dict.fromkeys((current.get('magnet_restart_attempts') or []) + (state.get('magnet_restart_attempts') or [])))
+        if attempts:state['magnet_restart_attempts']=attempts
         key=lambda j:(j['hash'],str(j.get('season','')),str(j.get('episode','')),j.get('added',0))
         # Jobs this process removed on purpose (a duplicate, an episode already on Drive) stay removed: the merge below
         # brings back only jobs another process queued (end-to-end check: removed jobs came back at every save).
@@ -1146,6 +1148,57 @@ def active(profile):
     return any(j['status'] not in ('done', 'failed') for j in load(profile).get('jobs', []))
 
 
+def start_magnet(api, job):
+    """Associate newly submitted records with this credential, privately on disk.
+    This is NOT exclusive ownership and never authorizes remote deletion.
+    """
+    ident,ready=api.add(job['hash'])
+    job['magnet']=ident
+    if getattr(api,'account_key',None):job['magnet_account']=api.account_key
+    return ready
+
+
+def claim_magnet_restart(profile, key):
+    """Atomically reserve a restart across interpreters, without overwriting jobs."""
+    path=location(profile)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with open(str(path)+'.lock','a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        current=load(profile)
+        attempts=current.setdefault('magnet_restart_attempts',[])
+        if key in attempts:return False
+        attempts.append(key)
+        tmp=path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(current,indent=1),encoding='utf-8')
+        os.replace(tmp,path)
+    return True
+
+
+def restart_failed_magnet(api, job, state, commit, clock, claim=lambda key:True):
+    """One attempt per magnet/account/hash, persisted before POST (ambiguous replies
+    never loop). Read back the association first. Older/foreign records are untouched.
+    """
+    account=getattr(api,'account_key',None)
+    if not account or job.get('magnet_account') != account or not job.get('magnet'):
+        return False
+    ident=str(job['magnet'])
+    attempts=state.setdefault('magnet_restart_attempts',[])
+    key=account+':'+ident+':'+str(job['hash']).lower()
+    if key in attempts:return False
+    info=api.magnet_info(ident)
+    if str(info.get('hash','')).lower()!=str(job['hash']).lower():return False
+    if str(info.get('id'))!=ident or int(info.get('statusCode') or 0)<alldebrid.FAILED:return False
+    if not claim(key):return False
+    attempts.append(key)
+    commit()
+    api.restart(ident)
+    now=clock()
+    job.update(status='fetching',fetched=0,restarted=now,fetch_moved=now,polled=now,tries=0,net_tries=0,retry_at=0)
+    for field in ('error','finished','stalled'):job.pop(field,None)
+    commit()
+    return True
+
+
 def companions(state, later, api, clock, log=lambda text: None):
     """Up to LANES-1 later jobs that hold one file each and can copy now (AllDebrid has them): their files are picked
     here. A job that AllDebrid still has to fetch, has several files, or waits for a retry is left for its own turn."""
@@ -1159,7 +1212,7 @@ def companions(state, later, api, clock, log=lambda text: None):
             continue
         try:
             if other['status'] == 'new':
-                other['magnet'], ready = api.add(other['hash'])
+                ready = start_magnet(api, other)
                 other['status'] = 'copying' if ready else 'fetching'
                 if not ready:
                     continue
@@ -1228,7 +1281,7 @@ FETCH_POLL = 15             # seconds between AllDebrid status checks of one tor
 FETCH_STALL = 30 * 60       # no progress for this long: nobody shares this version
 
 
-def poll_fetching(jobs, api, clock=time.time):
+def poll_fetching(jobs, api, clock=time.time, recover=lambda job:False):
     """ISSUE-277 (owner screenshot and log 27c3ca14, build 430): Rick and Morty S2 E7's version was not stored on AllDebrid;
     it sat at "fetching 0%" and, being first in line, held E8-E10 behind it with nothing in Download problems. Torrents
     AllDebrid fetches are now checked here, beside the line rather than at its head: a ready one copies, one AllDebrid gives
@@ -1255,6 +1308,7 @@ def poll_fetching(jobs, api, clock=time.time):
             job['fetch_moved'] = now
         job['fetched'] = fetched
         if code >= alldebrid.FAILED:
+            if recover(job):continue
             job.update(status='failed', error='AllDebrid could not fetch this torrent (%s).' % (words or code), finished=now)
             ended.append(job)
         elif code == alldebrid.READY:
@@ -1350,7 +1404,16 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
         if state.pop('current', None) is not None:
             save(profile, state)
         return None
-    polled, ended = poll_fetching(jobs, api, clock)
+    def recover_magnet(target):
+        try:
+            restarted=restart_failed_magnet(api,target,state,lambda:save(profile,state),clock,
+                                               claim=lambda key:claim_magnet_restart(profile,key))
+        except Exception as error:
+            log('AllDebrid recovery: attempt unavailable (%s)' % type(error).__name__)
+            return False
+        if restarted:log('AllDebrid recovery: verified failed magnet restarted once')
+        return restarted
+    polled, ended = poll_fetching(jobs, api, clock, recover=recover_magnet)
     for job_ in ended:
         log('%s: failed: %s' % (job_.get('title') or job_['name'], job_['error']))
         notify('problem', "Couldn't download to Google Drive", '%s: %s' % (episode_label(job_), job_['error']), job_)
@@ -1401,7 +1464,7 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
         if job['status'] == 'new':
             if job.get('direct_source'):
                 raise copy_errors.PermanentCopyError('The backup download has no verified source file. Choose this video again.')
-            job['magnet'], ready = api.add(job['hash'])
+            ready = start_magnet(api, job)
             job['status'] = 'copying' if ready else 'fetching'
             if not ready:
                 notify('download', 'AllDebrid is fetching it', episode_label(job), job)
