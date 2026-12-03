@@ -73,7 +73,7 @@ class Window(unittest.TestCase):
         self.files = g.files(types.SimpleNamespace(**vars(portrait)))
 
     def test_the_skin_gets_both_window_copies_and_the_texture(self):
-        self.assertEqual(set(self.files), {'portrait/IOSGettingReady.xml', '1080i/IOSGettingReady.xml', 'extras/portrait/kodi_k.png'})
+        self.assertEqual(set(self.files), {'portrait/IOSGettingReady.xml', '1080i/IOSGettingReady.xml', 'extras/portrait/kodi_k.png', 'extras/portrait/kodi_glow.png'})
         self.assertEqual(self.files['portrait/IOSGettingReady.xml'], self.files['1080i/IOSGettingReady.xml'])
 
     def test_the_window_is_valid_and_reads_the_three_properties(self):
@@ -83,7 +83,7 @@ class Window(unittest.TestCase):
             self.assertIn('Window(Home).Property(%s)' % key, xml_text)
         self.assertIn('Getting Kodi ready', xml_text)
         self.assertIn('Stay in Kodi', xml_text)
-        self.assertEqual(xml_text.count('type="progress"'), 1)          # one thin line, nothing else
+        self.assertEqual(xml_text.count('Integer.IsGreater'), 100)       # one thin line made of 100 slices, nothing else
         self.assertIn('kodi_k.png', xml_text)
 
     def test_portrait_build_registers_it_and_includes_it_in_the_generation_signature(self):
@@ -112,7 +112,7 @@ class ScreenHelper(unittest.TestCase):
         home = FakeHome()
         gui = types.SimpleNamespace(Window=lambda ident: home)
         xbmc = types.SimpleNamespace(Monitor=lambda: types.SimpleNamespace(waitForAbort=lambda t: True), getCondVisibility=lambda c: True)
-        return g.Screen(xbmc, gui, lambda name: opens.append(name) or types.SimpleNamespace(getId=lambda: 1, close=lambda: opens.append('closed')), lambda: True), home
+        return g.Screen(xbmc, gui, lambda name: opens.append(name) or types.SimpleNamespace(close=lambda: opens.append('closed')), lambda: True), home
 
     def test_start_sets_the_first_time_words_and_resume_says_where_it_left_off(self):
         screen, home = self.make([])
@@ -128,12 +128,28 @@ class ScreenHelper(unittest.TestCase):
         screen.start()
         screen.set_stage('initialize')
         self.assertEqual((home.props[g.PCT], home.props[g.STATUS]), ('12', 'Setting up add-ons'))
+        for _ in range(100):
+            screen._creep()
+        self.assertEqual(home.props[g.PCT], '41')   # creeps to just before the next stage (42) and no further
+        screen.set_stage('await_skin_confirmation')
+        self.assertEqual(home.props[g.PCT], '42')
         screen.set_stage('unknown')
-        self.assertEqual(home.props[g.PCT], '12')
+        self.assertEqual(home.props[g.PCT], '42')
         screen.window = types.SimpleNamespace(close=lambda: opens.append('closed'))
         screen.finish()
         self.assertEqual(home.props, {})
         self.assertIn('closed', opens)
+
+    def test_the_keeper_asks_for_the_window_by_name_and_does_not_reopen_while_it_shows(self):
+        opens, asked = [], []
+        home = FakeHome()
+        beats = iter([False, False, False, True])
+        xbmc = types.SimpleNamespace(Monitor=lambda: types.SimpleNamespace(waitForAbort=lambda t: next(beats)),
+                                     getCondVisibility=lambda c: asked.append(c) or True)
+        screen = g.Screen(xbmc, types.SimpleNamespace(Window=lambda i: home), lambda name: opens.append(name) or object(), lambda: True)
+        screen._keep()
+        self.assertEqual(opens, [g.WINDOW])                      # opened once, then seen as showing
+        self.assertTrue(all(c == 'Window.IsActive(%s)' % g.WINDOW for c in asked))
 
     def test_a_window_that_cannot_open_is_logged_not_raised(self):
         logs = []

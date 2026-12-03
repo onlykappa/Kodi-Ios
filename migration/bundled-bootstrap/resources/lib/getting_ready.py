@@ -88,7 +88,7 @@ def k_png(size=240, png=None):
     for s in SHAPES:
         xs, ys = [q[0] for q in s], [q[1] for q in s]
         shapes.append((_inset(s, CORNER), min(xs) - 3, max(xs) + 3, min(ys) - 3, max(ys) + 3))
-    top, bottom = (0x9A, 0xDC, 0xF7), (0x12, 0xB2, 0xE7)       # the light edge and the Kodi blue of the logo
+    top, bottom = (0x3C, 0xC6, 0xF1), (0x12, 0xB2, 0xE7)       # Kodi's blue, a little lighter at the top
 
     def pixel(px, py):
         x, y = (px + .5) / scale, (py + .5) / scale
@@ -105,22 +105,38 @@ def k_png(size=240, png=None):
 
 
 # --- the window -----------------------------------------------------------------------------------------------------
+def glow_png(png, size=160):
+    """The soft blue glow behind the K: a round fade from the centre, scaled up smoothly by Kodi."""
+    half = size / 2
+
+    def pixel(x, y):
+        d = math.hypot(x + .5 - half, y + .5 - half) / half
+        return (0x12, 0xB2, 0xE7, int(120 * max(0.0, 1 - d) ** 2.2))
+    return png(size, size, pixel)
+
+
 def page(p):
-    """portrait/IOSGettingReady.xml: black, the K, a title, one status line, one thin blue line."""
+    """portrait/IOSGettingReady.xml: black, the K on a soft glow, a title, one status line, one thin blue line. Positions are percentages / bottom-anchored so the 1920 and 2090 canvases both fit."""
     side, width = p.SIDE + 36, p.WIDTH - 2 * (p.SIDE + 36)
-    k_w = 340
+    k_w = 400
     k_h = round(k_w * BOX[1] / BOX[0])
+    glow = 1000
     body = p.backdrop()
-    body += p.image((p.WIDTH - k_w) // 2, 430, k_w, k_h, p.MEDIA + TEXTURE, p.WHITE)
-    body += '<control type="group"><bottom>270</bottom><width>%d</width><height>520</height>' % p.WIDTH
+    body += ('<control type="image"><centerleft>50%%</centerleft><centertop>40%%</centertop><width>%d</width><height>%d</height><texture>%s%s</texture></control>'
+             % (glow, glow, p.MEDIA, 'kodi_glow.png'))
+    body += ('<control type="image"><centerleft>50%%</centerleft><centertop>40%%</centertop><width>%d</width><height>%d</height><texture>%s%s</texture></control>'
+             % (k_w, k_h, p.MEDIA, TEXTURE))
+    body += '<control type="group"><bottom>250</bottom><width>%d</width><height>520</height>' % p.WIDTH
     body += p.label(side, 0, width, 80, '[B]Getting Kodi ready[/B]', 'p_title', p.WHITE, 'center')
-    body += p.textbox(side, 96, width, 120, '$INFO[Window(Home).Property(%s)]' % LEAD, 'p_body', p.GREY)
-    body += ('<control type="progress"><left>%d</left><top>250</top><width>%d</width><height>8</height><info>Window(Home).Property(%s)</info>'
-             '<texturebg border="4" colordiffuse="33FFFFFF">%spill_96.png</texturebg><midtexture border="4" colordiffuse="%s">%spill_96.png</midtexture>'
-             '<lefttexture /><righttexture /><overlaytexture /></control>') % (side, width, PCT, p.MEDIA, BLUE, p.MEDIA)
-    body += p.label(side, 280, width - 160, 56, '$INFO[Window(Home).Property(%s)]' % STATUS, 'p_foot', p.GREY)
-    body += p.label(side + width - 160, 280, 160, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_foot', p.GREY, 'right')
-    body += p.textbox(side, 380, width, 120, '[B]Stay in Kodi[/B] until this finishes. Leaving pauses it.', 'p_foot', p.GREY)
+    body += p.label(side, 90, width, 60, '$INFO[Window(Home).Property(%s)]' % LEAD, 'p_foot', p.GREY, 'center')
+    # The line: a faint track and 100 one-percent slices that show as the percentage passes them (a progress control reads only whole-number infolabels, not a window property).
+    body += p.image(side, 222, width, 8, p.MEDIA + 'white.png', '33FFFFFF')
+    for i in range(100):
+        x0, x1 = side + round(i * width / 100), side + round((i + 1) * width / 100)
+        body += p.image(x0, 222, x1 - x0 + 1, 8, p.MEDIA + 'white.png', BLUE, '<visible>Integer.IsGreater(Window(Home).Property(%s),%d)</visible>' % (PCT, i))
+    body += p.label(side, 250, width - 160, 56, '$INFO[Window(Home).Property(%s)]' % STATUS, 'p_cap', p.GREY)
+    body += p.label(side + width - 160, 250, 160, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_cap', p.GREY, 'right')
+    body += p.textbox(side, 360, width, 120, '[B]Stay in Kodi[/B] until this finishes. Leaving pauses it.', 'p_cap', p.GREY)
     body += '</control>'
     return ('<?xml version="1.0" encoding="UTF-8"?><!-- Kodi-iOS: first-open Getting ready screen -->'
             '<window type="dialog"><defaultcontrol always="true">9300</defaultcontrol><controls>'
@@ -132,6 +148,7 @@ def files(p):
     xml = page(p).encode()
     out = {folder + '/' + WINDOW: xml for folder in ('portrait', '1080i')}
     out['extras/portrait/' + TEXTURE] = k_png(240, p.png)
+    out['extras/portrait/kodi_glow.png'] = glow_png(p.png)
     return out
 
 
@@ -142,7 +159,8 @@ class Screen:
 
     def __init__(self, xbmc, xbmcgui, show_window, home_ready, log=lambda text: None):
         self.xbmc, self.show_window, self.home_ready, self.log = xbmc, show_window, home_ready, log
-        self.pct = 0
+        self.pct = 0          # where the last stage put it
+        self.shown = 0        # what the person sees: creeps forward between stages so the line never sits still
         self.stop = False
         self.window = None
         self.home = xbmcgui.Window(10000)
@@ -163,18 +181,31 @@ class Screen:
 
     def _keep(self):
         monitor = self.xbmc.Monitor()
+        tick = 0
         while not self.stop and not monitor.waitForAbort(0.5):
+            tick += 1
+            if tick % 3 == 0:
+                self._creep()
             try:
                 if not self.home_ready():
                     continue
-                if self.window is None or not self.xbmc.getCondVisibility('Window.IsActive(%d)' % self.window.getId()):
+                if self.window is None or not self.xbmc.getCondVisibility('Window.IsActive(%s)' % WINDOW):     # by file name: a window object has no id to ask (rig, 2026-12-03: asking it re-opened the screen every half second)
                     self._open()
             except Exception:
                 self.window = None
 
+    def _creep(self):
+        """One percent forward, never past the point just before the next stage's own figure (so a slow stage keeps moving and a fast one is never overtaken)."""
+        later = [v for v, _ in STAGES.values() if v > self.pct]
+        cap = (min(later) if later else 100) - 1
+        if self.shown < min(cap, 99):
+            self.shown += 1
+            self.home.setProperty(PCT, str(self.shown))
+
     def set_stage(self, stage):
         self.pct, status = progress(stage, self.pct)
-        self.home.setProperty(PCT, str(self.pct))
+        self.shown = max(self.shown, self.pct)
+        self.home.setProperty(PCT, str(self.shown))
         if status:
             self.home.setProperty(STATUS, status)
 
