@@ -11,16 +11,16 @@ body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;paddin
 h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
 .shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
 .cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
-.pf{width:300px;height:650px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
-.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:64px 15px 0}
-h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:8px 0 22px}
+.pf{width:300px;height:700px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:6px 0 16px}
 .card{background:var(--s1);border-radius:14px}
-.row{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:64px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
-.row .t{flex:1}.row .t b{display:block;font-size:15px;font-weight:700}.row .t span{display:block;color:var(--grey);font-size:12px;line-height:1.35;margin-top:2px}
-.row .t b em{font-style:normal;display:inline-block;margin-left:8px;vertical-align:2px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--grey);background:#2c2c2e;border-radius:6px;padding:2px 7px}
+.row{padding:10px 14px 11px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .h{display:flex;align-items:center;justify-content:space-between;min-height:26px}.row .h b{font-size:15px;font-weight:700}.row>span{display:block;color:var(--grey);font-size:12.5px;line-height:1.4;margin-top:3px}
+.row .h b em{font-style:normal;display:inline-block;margin-left:8px;vertical-align:2px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--grey);background:#2c2c2e;border-radius:6px;padding:2px 7px}
 .act{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}.ok{color:var(--green);font-size:18px;font-weight:800}
 .vpn{color:var(--grey);font-size:12.5px;line-height:1.4;margin:14px 4px 0}.vpn b{color:#fff}
-.foot{position:absolute;left:15px;right:15px;bottom:26px;text-align:center}
+.foot{position:absolute;left:15px;right:15px;bottom:20px;text-align:center}
 .pill{height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
 .skip{color:var(--grey);font-size:14px;margin-top:14px}
 </style></head><body>
@@ -28,23 +28,23 @@ h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-si
 <p>The page that opens right after Getting ready. One list, four rows, one big button. No tiles or groups: "Optional" is a small grey tag after the name, and the VPN advice is one line. Same four steps and the same sign-in sheet as today.</p></div>
 <div class="board"><div class="shots">
 <div class="slot"><div class="n">1</div><h2>The page</h2><div class="pf"><div class="ps">
-<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any and finish later.</p>
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any.</p>
 <div class="card">
-<div class="row"><div class="t"><b>Google Drive</b><span>Your library, synced</span></div><div class="act">Sign in ›</div></div>
-<div class="row"><div class="t"><b>AllDebrid<em>Optional</em></b><span>Faster, better streams</span></div><div class="act">Sign in ›</div></div>
-<div class="row"><div class="t"><b>Trakt<em>Optional</em></b><span>Syncs what you watch</span></div><div class="act">Sign in ›</div></div>
-<div class="row"><div class="t"><b>Notifications<em>Optional</em></b><span>Episode and sports alerts</span></div><div class="act">Allow ›</div></div>
+<div class="row"><div class="h"><b>Google Drive</b><div class="act">Sign in ›</div></div><span>Keeps your library and downloads in the cloud, so your phone stays free.</span></div>
+<div class="row"><div class="h"><b>AllDebrid<em>Optional</em></b><div class="act">Sign in ›</div></div><span>Finds fast, high-quality sources. Without it, shows stream by torrent.</span></div>
+<div class="row"><div class="h"><b>Trakt<em>Optional</em></b><div class="act">Sign in ›</div></div><span>Remembers what you have watched and suggests what to watch next.</span></div>
+<div class="row"><div class="h"><b>Notifications<em>Optional</em></b><div class="act">Allow ›</div></div><span>Tells you when a new episode drops or a game you follow starts.</span></div>
 </div>
 <p class="vpn"><b>No AllDebrid?</b> Use a VPN.</p>
 <div class="foot"><div class="pill">Start with Google Drive</div><div class="skip">Skip for now</div></div>
 </div></div><p class="cap">Everything is white or grey except the blue actions. Row titles are 17 pt, details 13 pt.</p></div>
 <div class="slot"><div class="n">2</div><h2>After Google Drive</h2><div class="pf"><div class="ps">
-<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any and finish later.</p>
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any.</p>
 <div class="card">
-<div class="row"><div class="t"><b>Google Drive</b><span>Your library, synced</span></div><div class="ok">✓</div></div>
-<div class="row"><div class="t"><b>AllDebrid<em>Optional</em></b><span>Faster, better streams</span></div><div class="act">Sign in ›</div></div>
-<div class="row"><div class="t"><b>Trakt<em>Optional</em></b><span>Syncs what you watch</span></div><div class="act">Sign in ›</div></div>
-<div class="row"><div class="t"><b>Notifications<em>Optional</em></b><span>Episode and sports alerts</span></div><div class="act">Allow ›</div></div>
+<div class="row"><div class="h"><b>Google Drive</b><div class="ok">✓</div></div><span>Keeps your library and downloads in the cloud, so your phone stays free.</span></div>
+<div class="row"><div class="h"><b>AllDebrid<em>Optional</em></b><div class="act">Sign in ›</div></div><span>Finds fast, high-quality sources. Without it, shows stream by torrent.</span></div>
+<div class="row"><div class="h"><b>Trakt<em>Optional</em></b><div class="act">Sign in ›</div></div><span>Remembers what you have watched and suggests what to watch next.</span></div>
+<div class="row"><div class="h"><b>Notifications<em>Optional</em></b><div class="act">Allow ›</div></div><span>Tells you when a new episode drops or a game you follow starts.</span></div>
 </div>
 <p class="vpn"><b>No AllDebrid?</b> Use a VPN.</p>
 <div class="foot"><div class="pill">Continue with AllDebrid</div><div class="skip">Skip for now</div></div>
