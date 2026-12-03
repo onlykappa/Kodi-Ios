@@ -269,19 +269,24 @@ def run():
   seen=window.getProperty('KodiIOS.SportsSeen')
   try:return time.time()-float(seen) if seen else None
   except ValueError:return None
+ def sports_focus():
+  try:return xbmc.getCondVisibility(startup_gate.FOCUS_CONDITION)
+  except Exception:return False
+ # Owner, 2026-12-03: "pause work when someone is pressing the sports page". The loops below wait through `calm`: while any Sports page is open their next step waits.
+ calm=startup_gate.Calm(monitor,sports_focus)
  def defer(delay,target):
   return startup_gate.after(monitor.waitForAbort,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),sports_age,delay,target)
  # Not for the gear menu's Recover (recover.py runs this with --recover next to the running service).
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
-  threading.Thread(target=defer(30,episode_watch_runtime.run),args=(monitor,profile,setup_done.is_set),daemon=True).start()
+  threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
-  threading.Thread(target=defer(60,onepace_show.run),args=(monitor,profile,setup_done.is_set,app_state.foreground,
+  threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,
                    lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
   import anticipated,source_match,xbmcgui
-  threading.Thread(target=defer(45,anticipated.bell_service),args=(monitor,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
+  threading.Thread(target=defer(45,anticipated.bell_service),args=(calm,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
@@ -564,7 +569,7 @@ def run():
   d=debrid_drive.load(profile)
   return transfer_history.activity(torrents,d.get('current'),prepare_downloads.load(profile).get('current'),d.get('lanes'))
  import transfer_history
- threading.Thread(target=defer(40,transfer_history.watch),args=(profile,transfer_rates,monitor.waitForAbort),daemon=True).start()
+ threading.Thread(target=defer(40,transfer_history.watch),args=(profile,transfer_rates,calm.waitForAbort),daemon=True).start()
  # Roadmap 1A.1: the app's own Drive streaming proxy (Library playback of Drive copies), started once Drive is signed in.
  def drive_proxy_loop():
   import drive_proxy,drivelibrary
@@ -844,7 +849,7 @@ def run():
  threading.Thread(target=source_guard.run,args=(window,notices.torrent_list,driveupload.remove_torrent,
   lambda title,text:notices.add(profile,'problem',title,text),monitor.waitForAbort),daemon=True).start()
  import library_watch
- threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,monitor,profile),daemon=True).start()
+ threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,profile),daemon=True).start()
  # Umbrella's getting-ready-to-play screen: its source text, split into the badges the portrait page shows.
  threading.Thread(target=umbrella_ready.watch,args=(lambda:xbmc.getCondVisibility('Window.IsVisible(%s)'%umbrella_ready.WINDOW),
   lambda:xbmc.getInfoLabel('Control.GetLabel(2001)'),window.setProperty,window.clearProperty,monitor.waitForAbort),
@@ -1065,7 +1070,7 @@ def drive_uploads(monitor,home,profile):
    # ISSUE-208: a Cancel or Cancel All wakes the copier within a second instead of after its wait (20-300 s).
    end=time.time()+seconds
    while time.time()<end:
-    if monitor.waitForAbort(min(1,max(0.1,end-time.time()))):return True
+    if calm.waitForAbort(min(1,max(0.1,end-time.time()))):return True
     try:
      if transfer_control.cancelled_copies(profile):return False
     except Exception:pass
@@ -1164,7 +1169,7 @@ def drive_uploads(monitor,home,profile):
  def library_lists():
   import drivelibrary
   state_dir=str(profile/'addon_data/service.kodi.ios.bootstrap')
-  while not monitor.waitForAbort(10):
+  while not calm.waitForAbort(10):
    try:
     if not accounts.get_accounts():continue
     done=drivelibrary.refresh_stale(state_dir)
@@ -1207,7 +1212,7 @@ def drive_uploads(monitor,home,profile):
                           'log':lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGWARNING),
                           'note':lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)},daemon=True).start()
  # Build 193: "idle" only means Kodi is not closing (build-192 log: one busy look made the queue wait 120 s).
- idle=lambda:not monitor.abortRequested()
+ idle=lambda:not monitor.abortRequested() and not sports_focus()   # a new preparation or scan does not start while a Sports page is open
  log=lambda message:xbmc.log('Kodi iOS '+diagnostics.redact(message),xbmc.LOGINFO)
  import library_scan,prepare_downloads,work_state
  preparation=None

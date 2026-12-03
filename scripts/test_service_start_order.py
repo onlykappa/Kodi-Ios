@@ -101,5 +101,14 @@ class Order(unittest.TestCase):
         for name in ('debrid_loop', 'library_lists', 'loop_install'):
             self.assertRegex(RUN, r'threading\.Thread\(target=defer\(\d+,%s\)' % name)
 
+    def test_running_loops_wait_while_a_sports_page_is_open(self):
+        # Owner, 2026-12-03: pause the app's own work while someone is on a Sports page.
+        self.assertIn('calm=startup_gate.Calm(monitor,sports_focus)', RUN)
+        for part in ('target=defer(30,episode_watch_runtime.run),args=(calm,', 'target=defer(60,onepace_show.run),args=(calm,', 'target=defer(45,anticipated.bell_service),args=(calm,',
+                     'target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,', 'args=(profile,transfer_rates,calm.waitForAbort)',
+                     'while not calm.waitForAbort(10):', 'idle=lambda:not monitor.abortRequested() and not sports_focus()'):
+            self.assertIn(part, RUN)
+
+
 if __name__ == '__main__':
     unittest.main()

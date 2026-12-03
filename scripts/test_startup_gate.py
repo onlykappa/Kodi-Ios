@@ -33,5 +33,47 @@ class Gate(unittest.TestCase):
         self.assertEqual(got, [((1, 2), {'x': 3})])
 
 
+class Calm(unittest.TestCase):
+    class Real:
+        def __init__(self, ending_at=None):
+            self.waits, self.ending_at = [], ending_at
+        def waitForAbort(self, t=0):
+            self.waits.append(t)
+            return self.ending_at is not None and len(self.waits) >= self.ending_at
+        def abortRequested(self):
+            return False
+
+    def test_a_wait_is_held_while_a_sports_page_is_open(self):
+        open_for = [3]
+        def focus():
+            open_for[0] -= 1
+            return open_for[0] >= 0
+        real = self.Real()
+        self.assertFalse(g.Calm(real, focus).waitForAbort(20))
+        self.assertEqual(real.waits, [20, 0.5, 0.5, 0.5])   # its own wait, then held until the page closed
+
+    def test_no_hold_when_no_sports_page_is_open(self):
+        real = self.Real()
+        self.assertFalse(g.Calm(real, lambda: False).waitForAbort(5))
+        self.assertEqual(real.waits, [5])
+
+    def test_the_hold_is_bounded_so_the_work_is_never_stopped_for_good(self):
+        real = self.Real()
+        g.Calm(real, lambda: True, limit=3, step=0.5).waitForAbort(1)
+        self.assertEqual(len(real.waits), 1 + 6)
+
+    def test_an_ending_app_wakes_a_held_wait_and_the_monitor_calls_pass_through(self):
+        real = self.Real(ending_at=3)
+        self.assertTrue(g.Calm(real, lambda: True).waitForAbort(1))
+        self.assertFalse(g.Calm(real, lambda: True).abortRequested())
+
+    def test_every_sports_window_is_named_in_the_condition(self):
+        import re
+        pages = sorted(re.findall(r"^WINDOW\w* *= *'(IOSSports\w*\.xml)'", ''.join(open(os.path.join(os.path.dirname(g.__file__), n), encoding='utf-8').read() for n in os.listdir(os.path.dirname(g.__file__)) if n.startswith('sports_') and n.endswith('_page.py')), re.M))
+        self.assertTrue(pages)
+        for page in pages:
+            self.assertIn(page, g.SPORTS_WINDOWS)
+
+
 if __name__ == '__main__':
     unittest.main()

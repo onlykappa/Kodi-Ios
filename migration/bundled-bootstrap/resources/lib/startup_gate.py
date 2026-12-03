@@ -32,3 +32,31 @@ def after(wait, ready, sports_age, delay, target, limit=LIMIT, step=1.0):
         if settled(wait, ready, sports_age, delay, limit, step):
             return target(*args, **kwargs)
     return run
+
+
+SPORTS_WINDOWS = ('IOSSports.xml', 'IOSSportsLive.xml', 'IOSSportsGame.xml', 'IOSSportsGameFacts.xml', 'IOSSportsLeagues.xml', 'IOSSportsEdit.xml',
+                  'IOSSportsOpening.xml', 'IOSSportsUpcoming.xml', 'IOSSportsUpcomingLong.xml', 'IOSSportsRemind.xml')
+FOCUS_CONDITION = ' | '.join('Window.IsActive(%s)' % name for name in SPORTS_WINDOWS)
+PAUSE_LIMIT = 300   # one wait is held for at most this long, so a long stay on a Sports page cannot stop the work for good
+
+
+class Calm:
+    """A stand-in for xbmc.Monitor for the app's own background loops: every wait they make is held while `focus()` is true (a Sports page is open: the search for
+    sources needs the phone's CPU, owner 2026-12-03, "pause work when someone is pressing the sports page"). Work already running is not interrupted; the next step
+    waits. Everything else is the real monitor's."""
+
+    def __init__(self, monitor, focus, limit=PAUSE_LIMIT, step=0.5):
+        self._monitor, self._focus, self._limit, self._step = monitor, focus, limit, step
+
+    def waitForAbort(self, timeout=0):
+        if self._monitor.waitForAbort(timeout):
+            return True
+        held = 0.0
+        while held < self._limit and self._focus():
+            if self._monitor.waitForAbort(self._step):
+                return True
+            held += self._step
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self._monitor, name)
