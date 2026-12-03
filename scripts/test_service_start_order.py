@@ -22,25 +22,39 @@ def at(text):
 
 
 class Order(unittest.TestCase):
-    def test_the_skin_lock_is_set_before_anything_starts_or_the_welcome_page_waits(self):
+    def test_the_skin_lock_is_set_before_anything_starts_or_first_open_is_decided(self):
         lock = at("window.setProperty(LOCK,'true')")
         self.assertLess(lock, at('threading.Thread(target=sports_data_loop'))
         self.assertLess(lock, at('onboarding_state.pending'))
 
-    def test_every_independent_loop_starts_before_the_welcome_page_can_block_set_up(self):
+    def test_every_independent_loop_starts_before_the_first_open_screen(self):
         wait = at('onboarding_state.pending')
         for loop in ('threading.Thread(target=sports_data_loop', 'threading.Thread(target=dns_override_loop', 'threading.Thread(target=continue_guard_loop',
                      'threading.Thread(target=diagnostics.watch', 'threading.Thread(target=vpn_look_loop', 'portrait_thread=threading.Thread(target=portrait.run_service'):
             self.assertLess(at(loop), wait, loop)
 
-    def test_the_welcome_page_still_comes_before_the_mutable_skin_set_up(self):
-        wait = at('onboarding_state.pending')
-        self.assertLess(wait, at('def prepare_generated'))
-        self.assertLess(wait, at('generate(skin,'))
-        self.assertLess(wait, at('result=initialize('))
+    def test_first_open_is_decided_and_recorded_before_set_up_runs(self):
+        first = at('onboarding_state.pending')
+        self.assertLess(first, at('def prepare_generated'))
+        self.assertLess(first, at('generate(skin,'))
+        self.assertLess(first, at('result=initialize('))
+        self.assertLess(at('ready_screen.start('), at('result=initialize('))
 
-    def test_the_lock_is_cleared_in_the_finally_that_ends_set_up(self):
-        self.assertRegex(RUN, r"finally:\s*\n\s*window\.clearProperty\(LOCK\)")
+    def test_the_checklist_page_comes_after_set_up_not_before(self):
+        # Build 925/933: the page before set-up held the whole service up and the owner saw Home for 5 s first. Now the Getting ready screen covers set-up and the page follows it.
+        self.assertGreater(at('first-run checklist page'), at("stage('complete')"))
+        self.assertGreater(at('import onboarding;onboarding.run()'), at('ready_screen.finish()'))
+        self.assertLess(at('ready_screen.finish()'), at('threading.Thread(target=welcome'))
+
+    def test_the_lock_is_cleared_when_set_up_ends_or_after_the_checklist_page(self):
+        self.assertRegex(RUN, r"if not welcome_next:window\.clearProperty\(LOCK\)")
+        self.assertRegex(RUN, r"finally:window\.clearProperty\(LOCK\)")   # the checklist page's own thread
+        self.assertIn("welcome_next=bool(first_open and state['stage']=='complete')", RUN)
+
+    def test_set_up_stages_feed_the_screen_and_a_failure_to_open_it_never_stops_set_up(self):
+        self.assertLess(at('ready_screen=None'), at('def stage('))
+        self.assertIn('if ready_screen:ready_screen.set_stage(value)', RUN)
+        self.assertIn("diagnostics.log_exception(xbmc,'getting_ready',error)", RUN)
 
     def test_the_source_routes_are_written_before_the_welcome_page_can_block(self):
         early = at('early TMDb Helper player')
@@ -51,9 +65,9 @@ class Order(unittest.TestCase):
         self.assertLess(at("result=='IN PROGRESS'"), at("choice_sheet.choose({'heading':'Kodi iOS Reimagined'"))
         self.assertIn('retry_initialization(profile,api);continue', RUN)
 
-    def test_the_wait_says_what_it_is_waiting_for(self):
-        self.assertIn('first-run page pending', RUN)
-        self.assertIn('first-run page finished', RUN)
+    def test_the_log_says_what_the_first_open_is_doing(self):
+        self.assertIn('first open, Getting ready screen', RUN)
+        self.assertIn('first-run checklist page', RUN)
 
 
 if __name__ == '__main__':

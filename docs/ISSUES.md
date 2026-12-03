@@ -7860,3 +7860,10 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - Fix: `service.py` retries an `IN PROGRESS` set-up once, silently (`retry_initialization`, the same restore the Retry button does), logging `the last set-up was interrupted; retrying it once`. `trakt_rows.py` now also hides `trakt_recommendations` rows until Trakt is signed in.
 - AllDebrid card reworded (owner, 2026-12-03): "Without it, shows stream by torrent. Use a VPN."
 - Not verified on a phone. Tests: `scripts/test_service_start_order.py`, `scripts/test_trakt_rows.py`.
+
+## ISSUE-586: First open felt unfinished: Home, then a page 5 s later, grey rows, no sign anything was happening (owner photos IMG_1020-1026, 2026-12-03)
+- Owner design (approved mockup `docs/design/getting-ready-mockups.html`): on the first open only, a "Getting Kodi ready" screen (Kodi's K, one thin blue line, a percentage and one status line) covers the one-time set-up, then the approved "Set up Kodi" checklist page opens straight away. Later launches show neither.
+- Change: `getting_ready.py` (window, the K drawn in code as `extras/portrait/kodi_k.png`, stage table, `Screen` helper); `portrait.py` registers it (and hashes it into the generation signature); `service.py` decides first open with `onboarding_state.pending` BEFORE set-up (it answers False once set-up finishes), starts the screen, feeds it from `stage()`, closes it after the final skin reload, then opens the checklist on its own thread with the skin lock held until it closes. An interrupted set-up reuses the screen with "Picking up where it left off." The window swallows back actions; a window that cannot open never stops set-up.
+- The packaged skin already carries every generated window (`ios_portrait.apply` runs `portrait.build` at IPA build time), so the screen can open before the writable skin exists.
+- Percentages are a guide taken from the build 933 log (set-up about 89 s), not a measurement.
+- Not verified on a phone or in the rig (the rig does not run the bootstrap service). Tests: `scripts/test_getting_ready.py`, `scripts/test_service_start_order.py`, `scripts/test_onboarding.py`.

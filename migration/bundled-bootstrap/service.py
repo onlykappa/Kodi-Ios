@@ -241,9 +241,12 @@ def run():
     window.setProperty('KodiIOS.VPNLook',found['state'])
    except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
  threading.Thread(target=vpn_look_loop,daemon=True).start()
+ ready_screen=None   # the first-open Getting ready screen, set below
+ def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
  def stage(value):
   state['stage']=value
   xbmc.log('Kodi iOS startup: %s +%.3fs'%(value,time.monotonic()-begun),xbmc.LOGINFO)
+  if ready_screen:ready_screen.set_stage(value)
  def api(method,params):return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
  def invoke(command):xbmc.executebuiltin(command,True)
  # r11: portrait rows follow the owner's widgets, Continue Watching follows playback, the glass tab bar. Started now:
@@ -264,27 +267,31 @@ def run():
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
- # The approved first-run page is shown before the expensive mutable-skin copy and generator (never reload its skin underneath a person signing in), but only here, after every independent
- # loop above has started: build 925 showed it first, inside this thread, so on a fresh install nothing below it ever ran until the page was dismissed (no Sports loop, no Crew patch, no
- # diagnostics, no TMDb Helper source routes: iPhone 7 log, 19 minutes with no start-up stage logged).
- # File-only steps that need no skin reload run before the page waits (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
+ # First open only: the approved "Getting Kodi ready" screen covers the one-time set-up (it shows progress; set-up below is unchanged), then the approved checklist page follows.
+ # Every independent loop above has started first: build 925 showed a page here, inside this thread, so on a fresh install nothing below it ever ran until it was dismissed.
+ # File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
  try:
   early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
   if profile.is_relative_to(early_home):install_payload(root,early_home)
  except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
- import onboarding_state
+ import onboarding_state,getting_ready
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
- if '--recover' not in sys.argv and onboarding_state.pending(welcome_folder):
-  xbmc.log('Kodi iOS startup: first-run page pending, waiting for Home before set-up',xbmc.LOGINFO)
-  for _ in range(120):
-   if xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)'):
-    import onboarding
-    try:onboarding.run()
-    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
-    break
-   if monitor.waitForAbort(0.25):return
-  xbmc.log('Kodi iOS startup: first-run page finished, continuing with set-up',xbmc.LOGINFO)
+ # Recorded as pending before set-up, because pending() answers False once set-up has finished.
+ first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
+ if first_open:
+  try:
+   try:resumed=json.loads((welcome_folder/'status.json').read_text()).get('status')=='IN PROGRESS'
+   except (ValueError,OSError):resumed=False
+   def open_ready(name):
+    import tool_windows
+    class Ready(xbmcgui.WindowXMLDialog):
+     def onAction(self,action):pass   # no back/close while set-up runs
+    window=tool_windows.build(Ready,name);window.show();return window
+   ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,home_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
+   ready_screen.start(resumed)
+   xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)
+  except Exception as error:ready_screen=None;diagnostics.log_exception(xbmc,'getting_ready',error)
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
@@ -450,11 +457,31 @@ def run():
   xbmc.log('Kodi iOS setup failed: '+json.dumps(receipt),xbmc.LOGERROR)
   xbmcgui.Dialog().ok('Kodi iOS Reimagined','Automatic setup failed at '+state['stage']+'. Settings and Recovery remain available. Report startup-error.json; do not share credentials.')
  finally:
-  window.clearProperty(LOCK)
+  # On a first open that finished, the lock stays until the approved checklist page below has been shown and closed (never reload the skin under a person signing in).
+  welcome_next=bool(first_open and state['stage']=='complete')
+  if not welcome_next:window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')
   else:xbmc.log('Kodi iOS startup: keymaps unchanged, not reloaded',xbmc.LOGINFO)
   # Exactly one reload after verified generation, never during Keep Skin confirmation.
   if generated and state['stage']=='complete' and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
+  # The Getting ready screen covers that reload too: it is closed once Home is showing again (or after 15 s), then the checklist page opens on its own thread.
+  if ready_screen:
+   for _ in range(60):
+    if home_ready() or monitor.waitForAbort(0.25):break
+   ready_screen.finish()
+  if welcome_next:
+   def welcome():
+    try:
+     for _ in range(120):
+      if home_ready():
+       if onboarding_state.pending(welcome_folder):
+        xbmc.log('Kodi iOS startup: first-run checklist page',xbmc.LOGINFO)
+        import onboarding;onboarding.run()
+       break
+      if monitor.waitForAbort(0.25):return
+    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
+    finally:window.clearProperty(LOCK)
+   threading.Thread(target=welcome,daemon=True).start()
   setup_done.set()
   # After any reload has settled: the one-time calibration reset, then a quiet check for a newer build. In the
   # background (performance pass): the tab bar, Continue Watching and the rest below used to wait for these ten
