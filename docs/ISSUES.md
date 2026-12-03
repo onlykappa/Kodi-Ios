@@ -7886,3 +7886,8 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - Fix: `service.py` starts Getting ready before the payload copy and opens it over any window (`screen_ready`); the Trakt rows are hidden before the skin is generated and `trakt_rows_loop` waits until the set-up page is closed (`LOCK`); a `loop_install` thread installs the Loop add-ons through `Addons.InstallAddon` after set-up closes (60 s later, so it never competes with the first open).
 - Not fixed yet: Sports saved-answer time (needs the first-open load to shrink), grey pages after the loader, first open still about 82 s (target 30 s), the Crew and crests log noise. Not verified on a phone.
 - Tests: `scripts/test_service_start_order.py`, `scripts/test_onboarding.py`, `scripts/test_setup_items.py`.
+
+## ISSUE-590: Add-on Updates page could not scroll, and Check Now was out of reach with many add-ons (owner, 2026-12-03)
+- Root cause: the list's group was 8 rows + 400 px tall (about 1,760 px), taller than the screen, so Kodi never scrolled it and the line and Check Now under the last row sat off-screen.
+- Fix (`settings_page.addon_updates_page`): the list is a fixed 1,340 px window that scrolls. Up to 6 rows keep the approved layout (line and Check Now follow the rows). With 7 or more rows the line and Check Now are pinned on a panel at the bottom and the list has a spacer so the last row scrolls clear of it. The card behind the rows is capped at the visible height.
+- Not seen in the desktop rig or on a phone. Tests: `scripts/test_search_updates.py` (AddonUpdatesPage passes; its 2 other failures are older ones on the base commit).
