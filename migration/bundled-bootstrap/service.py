@@ -457,6 +457,18 @@ def run():
     if xbmcaddon.Addon().getSettingBool('check_on_start'):updates.run(check_only=True)
    except Exception as error:xbmc.log('Kodi iOS update check skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   threading.Thread(target=later,daemon=True).start()
+ # Trakt rows ("Recommended ... For You") stay hidden until Trakt is signed in (trakt_rows); checked once set-up is over, then every 30 s.
+ def trakt_rows_loop():
+  import trakt_rows,setup_state
+  while not setup_done.is_set():
+   if monitor.waitForAbort(2):return
+  while not monitor.abortRequested():
+   try:
+    signed,present=setup_state.trakt_state(xbmc,xbmcaddon)
+    if trakt_rows.sync(profile,signed):portrait.refresh_rows(xbmc,invoke,xbmcvfs.translatePath('special://skin/'),profile)
+   except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows',error)
+   if monitor.waitForAbort(30):return
+ threading.Thread(target=trakt_rows_loop,daemon=True).start()
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video

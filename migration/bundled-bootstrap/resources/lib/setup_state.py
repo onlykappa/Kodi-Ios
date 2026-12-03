@@ -26,13 +26,8 @@ def snooze(text, key):
     return ','.join(sorted(snoozed(text) | {key}))
 
 
-def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
-    """{key: state} for setup_items.ITEMS. drive_accounts() and own_signed() are the same readers the Accounts page uses."""
-    home = xbmcgui.Window(10000)
-
-    def installed(addon):
-        return xbmc.getCondVisibility('System.HasAddon(%s)' % addon)
-
+def trakt_state(xbmc, xbmcaddon):
+    """(signed in to Trakt through any of Trakt, Elementum or TMDb Helper, one of those add-ons is installed). Local state only."""
     def reader(addon):
         try:
             a = xbmcaddon.Addon(addon)
@@ -45,19 +40,26 @@ def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
             except Exception:
                 return ''
         return get
+    by_key = {s['key']: s for s in accounts.SERVICES}
+    trakt = present = False
+    for key in ('trakt', 'elementum', 'tmdb'):
+        service = by_key[key]
+        if xbmc.getCondVisibility('System.HasAddon(%s)' % service['addon']):
+            present = True
+            if accounts.status(service, True, reader(service['addon']))['signed']:
+                trakt = True
+    return trakt, present
+
+
+def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
+    """{key: state} for setup_items.ITEMS. drive_accounts() and own_signed() are the same readers the Accounts page uses."""
+    home = xbmcgui.Window(10000)
+
     drive = 'none'
     accts = drive_accounts()
     if accts:
         drive = 'refused' if accounts.refused(home.getProperty('KodiIOS.DriveSignedOut'), accts) else 'signed'
-    by_key = {s['key']: s for s in accounts.SERVICES}
-    trakt = False
-    present = False
-    for key in ('trakt', 'elementum', 'tmdb'):
-        service = by_key[key]
-        if installed(service['addon']):
-            present = True
-            if accounts.status(service, True, reader(service['addon']))['signed']:
-                trakt = True
+    trakt, present = trakt_state(xbmc, xbmcaddon)
     import native_notify
     states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present,
                                      alldebrid_refused=bool(alldebrid_refused(xbmcvfs)))

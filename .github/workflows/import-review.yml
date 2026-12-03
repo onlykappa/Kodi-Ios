@@ -401,6 +401,7 @@ jobs:
           python3 -B scripts/test_addon_settings_catalog.py
           python3 -B scripts/test_notification_taps.py
           python3 -B scripts/test_service_start_order.py
+          python3 -B scripts/test_trakt_rows.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
           # Native receiver resume regression gate (also part of the full native run):
