@@ -637,6 +637,11 @@ def strip_fuse_onloads(original):
    node.set('condition','!String.IsEqual(Skin.String(%s),%s)'%(m.group(1),m.group(2)) if m.re.pattern.startswith('Skin\\.SetString') else '!Skin.HasSetting(%s)'%m.group(1))
  return ET.tostring(root,encoding='unicode')
 
+def bottom_anchored(inner):
+ return ('<control type="group"><left>0</left><bottom>0</bottom><width>%d</width><height>%d</height>%s</control>'%(WIDTH,HEIGHT,inner))
+# A sheet drawn with tops measured from HEIGHT (2090) is cut off where the canvas is shorter (home-button phones: 1920, owner photo 2026-12-03). Wrapped
+# in this group its bottom edge stays on the screen's bottom edge at either height.
+
 def backdrop():return image(0,0,WIDTH,HEIGHT,MEDIA+'white.png',BG)
 
 # --- hubs: hero, rows, tab bar --------------------------------------------------------------------------

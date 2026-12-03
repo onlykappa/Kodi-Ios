@@ -85,7 +85,7 @@ def window(p, spec):
             '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'
             '<animation effect="fade" start="100" end="0" time="140">WindowClose</animation>'
-            '<controls>%s</controls></window>\n') % (p.MARKER, spec['open'], body + sheet + kept)
+            '<controls>%s</controls></window>\n') % (p.MARKER, spec['open'], p.bottom_anchored(body + sheet + kept))
 
 
 def spaced(code):
