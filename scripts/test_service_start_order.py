@@ -42,6 +42,11 @@ class Order(unittest.TestCase):
     def test_the_lock_is_cleared_in_the_finally_that_ends_set_up(self):
         self.assertRegex(RUN, r"finally:\s*\n\s*window\.clearProperty\(LOCK\)")
 
+    def test_the_source_routes_are_written_before_the_welcome_page_can_block(self):
+        early = at('early TMDb Helper player')
+        self.assertLess(early, at('onboarding_state.pending('))
+        self.assertLess(at('install_players(root'), at('onboarding_state.pending('))
+
     def test_the_wait_says_what_it_is_waiting_for(self):
         self.assertIn('first-run page pending', RUN)
         self.assertIn('first-run page finished', RUN)

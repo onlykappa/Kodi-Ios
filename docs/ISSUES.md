@@ -7851,3 +7851,6 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - Owner: hide the two Trakt "Because you watched" rows on Home (Recommended Movies / Shows For You) until Trakt is signed in. Without Trakt TMDb Helper returns nothing for them.
 - Fix: `trakt_rows.py` hides those rows with the same `disabled` flag Tabs & Rows uses and marks them `auto_hidden`; a loop in `service.py` (after set-up, every 30 s) hides them while signed out and restores them after sign-in, then refreshes the hub files (`portrait.refresh_rows`). It never undoes a row the person turned off or turned on themselves. `setup_state.trakt_state` is the shared sign-in check (Trakt, Elementum or TMDb Helper).
 - Regression: `scripts/test_trakt_rows.py`. Not verified on a phone.
+
+## ISSUE-584: TMDb Helper source routes waited for the first-run page (owner asked to fix, 2026-12-03)
+- The Elementum/Umbrella player files and the scraper payload are only file copies, but ran after the first-run page. Now the same idempotent calls also run just before the page waits (`service.py`, log line `early TMDb Helper player`); the later set-up still runs them again. Limit: they write only for add-ons Kodi already knows at that moment, so a route for an add-on that set-up enables later still appears after the page. Not verified on a phone. Test: `scripts/test_service_start_order.py`.

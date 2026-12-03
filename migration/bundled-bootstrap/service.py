@@ -267,6 +267,12 @@ def run():
  # The approved first-run page is shown before the expensive mutable-skin copy and generator (never reload its skin underneath a person signing in), but only here, after every independent
  # loop above has started: build 925 showed it first, inside this thread, so on a fresh install nothing below it ever ran until the page was dismissed (no Sports loop, no Crew patch, no
  # diagnostics, no TMDb Helper source routes: iPhone 7 log, 19 minutes with no start-up stage logged).
+ # File-only steps that need no skin reload run before the page waits (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
+ try:
+  early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
+  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
+  if profile.is_relative_to(early_home):install_payload(root,early_home)
+ except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
  import onboarding_state
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
  if '--recover' not in sys.argv and onboarding_state.pending(welcome_folder):
