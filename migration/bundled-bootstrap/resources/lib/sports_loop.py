@@ -27,6 +27,8 @@ WALK = False  # superseded by on-demand native route catalog; retain helpers for
 REPO = 'repository.loop'
 INSTALLED = ('plugin.video.the-loop',)   # if this is in, Kodi fetched LoopTV/LoopGuide/JetExtractors as its declared dependencies too
 INSTALL_TRIES = 3
+INSTALL_WAIT = 150   # seconds one attempt may take (the repository answers, then the add-on and what it needs download)
+INSTALL_PAUSE = 25   # seconds between two attempts
 # Where the walk starts when the add-on's front page is not sports: The Crew's sports menu ("Bluehat", owner decision 2026-11-15:
 # The Crew and The Loop are the two main sports providers).
 START = {'plugin.video.thecrew': 'plugin://plugin.video.thecrew/?action=bluehat'}
@@ -119,23 +121,44 @@ def discover(rpc, clock=time.monotonic, now=time.time, progress=None, build='', 
     return result
 
 
-def ensure_installed(xbmc, log):
+def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=INSTALL_PAUSE):
     """Ask Kodi's own installer for The Loop from its real repository (never unzip files in place: that has no origin and The Loop
     refuses to run, ISSUE-357 follow-up). Installs once; the dependency graph (LoopTV, Loop Guide, JetExtractors) comes with it.
-    Silent: Addons.InstallAddon over JSON-RPC, not the InstallAddon() builtin (which can show a confirm box for an unresolved id)."""
+
+    Kodi 21.3 has no JSON-RPC install method (owner logs a29d000e and 983388ce: `Addons.InstallAddon` answered "Method not found." three times, so the Loop
+    was never installed on a fresh phone: ISSUE-595). The only installer is the InstallAddon() builtin. It asks "Install this add-on?" and then lists
+    what else will be installed; this function answers both, once each, the way a person would (Yes, then OK), and logs every step.
+    `sleep(seconds)` returns True when the app is ending (Monitor.waitForAbort)."""
+    sleep = sleep or (lambda seconds: time.sleep(seconds) or False)
+    has = lambda id: xbmc.getCondVisibility('System.HasAddon(%s)' % id)
     try:
-        if not xbmc.getCondVisibility('System.HasAddon(%s)' % REPO):
+        if not has(REPO):
             log('install: no %s bundled; nothing to ask Kodi for' % REPO)
             return False
-        if all(xbmc.getCondVisibility('System.HasAddon(%s)' % id) for id in INSTALLED):
+        if all(has(id) for id in INSTALLED):
             return True
-        for attempt in range(INSTALL_TRIES):
-            answer = json.loads(xbmc.executeJSONRPC(json.dumps(
-                {'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.InstallAddon', 'params': {'addonid': 'plugin.video.the-loop'}})))
-            if not answer.get('error') and all(xbmc.getCondVisibility('System.HasAddon(%s)' % id) for id in INSTALLED):
-                log('install: The Loop installed from %s (attempt %d)' % (REPO, attempt + 1))
-                return True
-            log('install: attempt %d did not finish (%s)' % (attempt + 1, answer.get('error') or 'not yet installed'))
+        for attempt in range(1, INSTALL_TRIES + 1):
+            answered = {'yes': 0, 'ok': 0}
+            xbmc.executebuiltin('InstallAddon(%s)' % INSTALLED[0], False)
+            log('install: attempt %d asked Kodi for %s' % (attempt, INSTALLED[0]))
+            waited = 0.0
+            while waited < wait_seconds:
+                if sleep(1.0):
+                    return False
+                waited += 1.0
+                if all(has(id) for id in INSTALLED):
+                    log('install: The Loop installed from %s (attempt %d, %d s; answered Yes %d, OK %d)' % (REPO, attempt, waited, answered['yes'], answered['ok']))
+                    return True
+                if answered['yes'] < 3 and xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
+                    xbmc.executebuiltin('SendClick(11)')   # Yes
+                    answered['yes'] += 1
+                elif answered['ok'] < 3 and xbmc.getCondVisibility('Window.IsActive(selectdialog)'):
+                    xbmc.executebuiltin('SendClick(5)')    # OK on "The following additional add-ons will be installed"
+                    answered['ok'] += 1
+            log('install: attempt %d did not finish in %d s (answered Yes %d, OK %d)' % (attempt, wait_seconds, answered['yes'], answered['ok']))
+            xbmc.executebuiltin('UpdateAddonRepos')   # the repositories may not have been read yet
+            if sleep(between):
+                return False
         return False
     except Exception as exc:
         log('install: skipped (%s)' % type(exc).__name__)

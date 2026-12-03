@@ -72,7 +72,8 @@ class Order(unittest.TestCase):
         loop = RUN[RUN.index('def trakt_rows_loop'):RUN.index('def loop_install')]
         self.assertIn('if window.getProperty(LOCK):', loop)        # build 971: the rows refresh reloaded the skin 2 s after the checklist opened and closed it
         install = RUN[RUN.index('def loop_install'):]
-        self.assertIn('window.getProperty(LOCK)', install[:400])
+        self.assertIn('threading.Thread(target=defer(45,loop_install)', install[:700])   # waits for set-up, the checklist (LOCK) and a quiet screen (startup_gate)
+        self.assertIn('lambda:setup_done.is_set() and not window.getProperty(LOCK)', RUN)
         self.assertIn('sports_loop.ensure_installed(', install)
         self.assertLess(at("trakt_rows.sync(profile,setup_state.trakt_state"), at('generate(skin,xbmc.getSkinDir'))
 
@@ -92,6 +93,13 @@ class Order(unittest.TestCase):
         self.assertIn("ready_screen=None;uncover()", RUN)   # nor does a screen that could not open
         self.assertIn("if not welcome_next:uncover()", RUN)
         self.assertIn("finally:uncover()", RUN)   # nor a checklist that ended
+
+    def test_background_jobs_start_through_the_quiet_gate(self):
+        # Owner, 2026-12-03 (logs b36e1e9e, 983388ce): a game opened at launch found sources 29-36 s later because everything started at once.
+        for name in ('episode_watch_runtime.run', 'onepace_show.run', 'anticipated.bell_service', 'library_watch.run', 'transfer_history.watch'):
+            self.assertIn('target=defer(', RUN[RUN.index(name) - 40:RUN.index(name)], name)
+        for name in ('debrid_loop', 'library_lists', 'loop_install'):
+            self.assertRegex(RUN, r'threading\.Thread\(target=defer\(\d+,%s\)' % name)
 
 if __name__ == '__main__':
     unittest.main()

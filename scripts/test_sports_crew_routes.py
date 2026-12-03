@@ -77,11 +77,11 @@ class Tests(unittest.TestCase):
   # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone and matched nothing
   clock={'now':0.0};calls=[]
   def read(route):
-   calls.append(route);clock['now']+=15.0
+   calls.append(route);clock['now']+=40.0
    return [entry('site','f%d'%len(calls))]
   with patch('time.monotonic',lambda:clock['now']):
    for _ in crew.CrewSource('NBA',ROOT+'league',[GAME],read).batches():pass
-  self.assertEqual(len(calls),3)   # 15, 30, 45 s: the third read passes the 40 s limit
+  self.assertEqual(len(calls),3)   # 40 s each: the third read (120 s) passes the 100 s empty limit
 
  def test_round_robin_refreshes_stale_provider_folders_after_another_league(self):
   from urllib.parse import parse_qs,urlsplit

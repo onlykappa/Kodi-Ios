@@ -262,17 +262,26 @@ def run():
  # the tab bar and the rest no longer wait for setup (build-132: ~4 s of setup, then the ~3 s refresh, before the tab
  # bar showed); only the portrait refresh waits for setup_done, set once setup and its reload are over.
  setup_done=threading.Event()
+ # Owner, 2026-12-03 (logs b36e1e9e, 983388ce): a game opened seconds after launch took 29-36 s to find sources because every background job started together.
+ # Those jobs start through defer(): after set-up, once the screen is quiet, and never while a Sports page was opened in the last 90 s (startup_gate.py).
+ import startup_gate
+ def sports_age():
+  seen=window.getProperty('KodiIOS.SportsSeen')
+  try:return time.time()-float(seen) if seen else None
+  except ValueError:return None
+ def defer(delay,target):
+  return startup_gate.after(monitor.waitForAbort,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),sports_age,delay,target)
  # Not for the gear menu's Recover (recover.py runs this with --recover next to the running service).
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
-  threading.Thread(target=episode_watch_runtime.run,args=(monitor,profile,setup_done.is_set),daemon=True).start()
+  threading.Thread(target=defer(30,episode_watch_runtime.run),args=(monitor,profile,setup_done.is_set),daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
-  threading.Thread(target=onepace_show.run,args=(monitor,profile,setup_done.is_set,app_state.foreground,
+  threading.Thread(target=defer(60,onepace_show.run),args=(monitor,profile,setup_done.is_set,app_state.foreground,
                    lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
   import anticipated,source_match,xbmcgui
-  threading.Thread(target=anticipated.bell_service,args=(monitor,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
+  threading.Thread(target=defer(45,anticipated.bell_service),args=(monitor,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
@@ -532,15 +541,12 @@ def run():
  # Ask Kodi's own installer once, quietly, a minute after set-up and the checklist are over.
  def loop_install():
   import sports_loop
-  while not setup_done.is_set() or window.getProperty(LOCK):
-   if monitor.waitForAbort(3):return
-  if monitor.waitForAbort(60):return
   try:
    xbmc.executebuiltin('UpdateAddonRepos')
    if monitor.waitForAbort(10):return
-   sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO))
+   sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO),monitor.waitForAbort)
   except Exception as error:diagnostics.log_exception(xbmc,'loop_install',error)
- threading.Thread(target=loop_install,daemon=True).start()
+ threading.Thread(target=defer(45,loop_install),daemon=True).start()
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video
@@ -558,7 +564,7 @@ def run():
   d=debrid_drive.load(profile)
   return transfer_history.activity(torrents,d.get('current'),prepare_downloads.load(profile).get('current'),d.get('lanes'))
  import transfer_history
- threading.Thread(target=transfer_history.watch,args=(profile,transfer_rates,monitor.waitForAbort),daemon=True).start()
+ threading.Thread(target=defer(40,transfer_history.watch),args=(profile,transfer_rates,monitor.waitForAbort),daemon=True).start()
  # Roadmap 1A.1: the app's own Drive streaming proxy (Library playback of Drive copies), started once Drive is signed in.
  def drive_proxy_loop():
   import drive_proxy,drivelibrary
@@ -838,7 +844,7 @@ def run():
  threading.Thread(target=source_guard.run,args=(window,notices.torrent_list,driveupload.remove_torrent,
   lambda title,text:notices.add(profile,'problem',title,text),monitor.waitForAbort),daemon=True).start()
  import library_watch
- threading.Thread(target=library_watch.run,args=(xbmc,xbmcaddon,xbmcvfs,monitor,profile),daemon=True).start()
+ threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,monitor,profile),daemon=True).start()
  # Umbrella's getting-ready-to-play screen: its source text, split into the badges the portrait page shows.
  threading.Thread(target=umbrella_ready.watch,args=(lambda:xbmc.getCondVisibility('Window.IsVisible(%s)'%umbrella_ready.WINDOW),
   lambda:xbmc.getInfoLabel('Control.GetLabel(2001)'),window.setProperty,window.clearProperty,monitor.waitForAbort),
@@ -1141,7 +1147,7 @@ def drive_uploads(monitor,home,profile):
     notices.add(profile,'problem',"Couldn't download to Google Drive",str(problem));delay=300
    except Exception as error:
     diagnostics.log_exception(xbmc,'alldebrid_to_drive',error);delay=60
- threading.Thread(target=debrid_loop,daemon=True).start()
+ threading.Thread(target=defer(30,debrid_loop),daemon=True).start()
  # Roadmap 1A.1 (ISSUE-167): measure how long Python threads wait for the interpreter, only while a copy runs.
  def interpreter_wait():
   import interpreter_probe,debrid_drive
@@ -1177,7 +1183,7 @@ def drive_uploads(monitor,home,profile):
     # ISSUE-276 (log 8d661d6e: this failed 207 times and every page kept old numbers in silence): the index says so.
     drive_health.update(ok=False,error="Can't reach Google Drive")
     diagnostics.log_exception(xbmc,'library_lists',error)
- threading.Thread(target=library_lists,daemon=True).start()
+ threading.Thread(target=defer(25,library_lists),daemon=True).start()
  # Owner (2026-11-25): tapping outside the Resume / Play from beginning menu took them out of the show. One line whenever the page's folder changes, with what was going on (page_watch.py).
  def page_watch_loop():
   import page_watch

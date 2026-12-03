@@ -10,8 +10,10 @@ NAME = 'TheCrewRoute'
 # Only sports menus, never movie/TV/replay/account routes during discovery.
 ACTIONS = {'nfl', 'nhl', 'nba', 'mlb', 'ncaa', 'ncaab', 'fifa', 'fullsites',
            'ufc', 'f1', 'pga'}   # Crew's own UFC, Formula 1 and PGA menus (3.2.2 has them): scanned for sources too (owner, 2026-11-20)
-WALK_LIMIT = 90   # seconds a Crew walk may run at most
-WALK_LIMIT_EMPTY = 40   # ...and when it has matched no game yet
+# Owner log 983388ce (iPhone 7, build 980): the leagues are walked in turn by one thread, so each league's clock covered all of them; a 40 s cap with nothing matched
+# ended every walk after 3-4 folders ("0 event-looking titles"), while earlier walks that found streams read 6-24 folders over 12-170 s (ISSUE-595).
+WALK_LIMIT = 150   # seconds a Crew walk may run at most
+WALK_LIMIT_EMPTY = 100   # ...and when it has matched no game yet
 MAX_FOLDERS = 24
 MAX_DEPTH = 3
 SCAN_BUSY = 'KodiIOS.SportsCrewListing'
@@ -521,11 +523,17 @@ class CrewSource:
             if route in visited or not valid_route(route):
                 continue
             visited.add(route)
+            read_began = time.monotonic()
             try:
                 if self.cache_state is not None and self.cache_state.get('owner') != self.route and depth:
                     entries, menu_path = read_fresh(menu_path)
                 else:
                     entries = self.read(route)
+                try:   # one line per folder, so the next log shows where the time goes (owner log 983388ce had only the totals)
+                    import sports_jet
+                    sports_jet.log('jet: %s: folder %d "%s" depth %d: %d entries in %.1fs' % (self.name, len(visited), str(menu_path[-1].get('label'))[:40], depth, len(entries), time.monotonic() - read_began))
+                except Exception:
+                    pass
                 if self.cache_state is not None:
                     self.cache_state['owner'] = self.route
             except Exception:
