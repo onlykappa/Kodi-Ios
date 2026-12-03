@@ -185,7 +185,7 @@ def check(source_userdata=None, git_history=False):
         if rel.parts[0] not in ALLOWED_TOP_LEVEL and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml'}:issue(p,'unexpected-top-level-file')
         if p.name!='.gitignore' and p.suffix.lower() not in ALLOWED_SUFFIXES and rel.as_posix() not in {'migration/elementum-ios/probe-build.sh','migration/elementum-ios/build-ios-engine.sh','migration/airplay-ios/build-airplay.sh'} and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml'}:issue(p,'unexpected-file-type')
         if p.suffix.lower() in FORBIDDEN_EXTENSIONS or '.private.' in p.name:issue(p,'private-or-runtime-file')
-        if p.stat().st_size>(1_200_000 if rel.as_posix()=='docs/ISSUES.md' else 1_000_000):issue(p,'oversized-file')   # the failure log passed 1 MB (never trimmed: ROADMAP rule)
+        if p.stat().st_size>(1_500_000 if rel.as_posix()=='docs/ISSUES.md' else 1_000_000):issue(p,'oversized-file')   # the failure log passed 1 MB (never trimmed: ROADMAP rule)
         try:s=p.read_text(encoding='utf-8')
         except UnicodeError:issue(p,'binary-file');continue
         decoded=s

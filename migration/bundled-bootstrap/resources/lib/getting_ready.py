@@ -115,8 +115,21 @@ def glow_png(png, size=160):
     return png(size, size, pixel)
 
 
-def page(p):
-    """portrait/IOSGettingReady.xml: black, the K on a soft glow, a title, one status line, one thin blue line. Positions are percentages / bottom-anchored so the 1920 and 2090 canvases both fit."""
+COVER = '!Skin.HasSetting(Portrait.FuseStartupDone) | Skin.HasSetting(Portrait.FirstCover)'
+COVER_SETTING = 'Portrait.FirstCover'
+
+
+def cover(p):
+    """The same screen drawn inside Startup.xml and Home.xml, on top of everything, from the first frame of a first launch (owner, 2026-12-03, build 971: "it was not the first screen seen
+    upon opening the app": Kodi showed Home for about 16 s before the service could open the dialog). Shown only while Portrait.FirstCover is set: Startup.xml sets it on a fresh install
+    (an install that already ran has Portrait.FuseStartupDone and never gets it) and the service clears it when set-up ends. Skin settings survive the skin reloads set-up makes."""
+    # The button takes every touch, so nothing under the cover can be tapped or swiped (build 971: the person could swipe around Home before the screen came).
+    return ('<control type="group"><visible>%s</visible><control type="button" id="9399"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>%s</control>'
+            % (COVER, p.WIDTH, p.HEIGHT, body(p, fallback=True)))
+
+
+def body(p, fallback=False):
+    """The Getting ready controls (also used by the cover). `fallback` shows the first status words before the service has set any."""
     side, width = p.SIDE + 36, p.WIDTH - 2 * (p.SIDE + 36)
     k_w = 400
     k_h = round(k_w * BOX[1] / BOX[0])
@@ -129,23 +142,34 @@ def page(p):
     body += '<control type="group"><bottom>330</bottom><width>%d</width><height>340</height>' % p.WIDTH
     body += p.label(side, 0, width, 100, 'Getting Kodi ready', 'p_title', p.WHITE, 'center')
     body += p.label(side, 104, width, 60, '$INFO[Window(Home).Property(%s)]' % LEAD, 'p_sub', p.GREY, 'center')
+    if fallback:
+        body += p.label(side, 104, width, 60, FIRST_LEAD, 'p_sub', p.GREY, 'center', '<visible>String.IsEmpty(Window(Home).Property(%s))</visible>' % LEAD)
     # The line: a faint track and 100 one-percent slices that show as the percentage passes them (a progress control reads only whole-number infolabels, not a window property).
     body += p.image(side, 232, width, 8, p.MEDIA + 'white.png', '33FFFFFF')
     for i in range(100):
         x0, x1 = side + round(i * width / 100), side + round((i + 1) * width / 100)
         body += p.image(x0, 232, x1 - x0 + 1, 8, p.MEDIA + 'white.png', BLUE, '<visible>Integer.IsGreater(Window(Home).Property(%s),%d)</visible>' % (PCT, i))
     body += p.label(side, 262, width - 200, 56, '$INFO[Window(Home).Property(%s)]' % STATUS, 'p_foot', p.GREY)
-    body += p.label(side + width - 200, 262, 200, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_foot', p.GREY, 'right')
+    if fallback:
+        body += p.label(side, 262, width - 200, 56, 'Preparing the app', 'p_foot', p.GREY, 'left', '<visible>String.IsEmpty(Window(Home).Property(%s))</visible>' % STATUS)
+    body += p.label(side + width - 200, 262, 200, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_foot', p.GREY, 'right', '<visible>!String.IsEmpty(Window(Home).Property(%s))</visible>' % PCT if fallback else '')
+    if fallback:
+        body += p.label(side + width - 200, 262, 200, 56, '0 %', 'p_foot', p.GREY, 'right', '<visible>String.IsEmpty(Window(Home).Property(%s))</visible>' % PCT)
     body += '</control>'
     # Bottom middle, centred, in the same two-weight style as the approved board.
     body += '<control type="group"><bottom>96</bottom><width>%d</width><height>150</height>' % p.WIDTH
     body += p.label(side, 0, width, 64, 'Stay in Kodi', 'p_foot_b', p.WHITE, 'center')
     body += p.label(side, 64, width, 64, 'until this finishes. Leaving pauses it.', 'p_foot', p.GREY, 'center')
     body += '</control>'
+    return body
+
+
+def page(p):
+    """portrait/IOSGettingReady.xml: black, the K on a soft glow, a title, one status line, one thin blue line. Positions are percentages / bottom-anchored so the 1920 and 2090 canvases both fit."""
     return ('<?xml version="1.0" encoding="UTF-8"?><!-- Kodi-iOS player controls: first-open Getting ready screen -->'
             '<window type="dialog"><defaultcontrol always="true">9300</defaultcontrol><controls>'
             '<control type="button" id="9300"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'
-            % (p.WIDTH, p.HEIGHT) + body + '</controls></window>')
+            % (p.WIDTH, p.HEIGHT) + body(p) + '</controls></window>')
 
 
 def files(p):

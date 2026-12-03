@@ -160,5 +160,31 @@ class ScreenHelper(unittest.TestCase):
         self.assertTrue(any('could not open' in line for line in logs))
 
 
+class FirstLaunchCover(unittest.TestCase):
+    """Owner, build 971: the Getting ready screen was not the first thing seen; Home showed for about 16 s."""
+
+    def setUp(self):
+        import portrait
+        self.p = portrait
+
+    def test_startup_sets_the_flag_on_a_fresh_install_only_and_draws_the_cover(self):
+        xml = self.p.startup_xml().decode()
+        self.assertIn('Skin.SetBool(Portrait.FirstCover)', xml)
+        self.assertLess(xml.index('Skin.SetBool(Portrait.FirstCover)'), xml.index('Skin.SetBool(Portrait.FuseStartupDone)'))   # the flag first, so the cover stays after Done is set
+        self.assertIn('!Skin.HasSetting(Portrait.FuseStartupDone) | Skin.HasSetting(Portrait.FirstCover)', xml)   # an install that already ran never shows it
+        self.assertIn('Getting Kodi ready', xml)
+        self.assertIn('ReplaceWindow(Home)', xml)   # the ordinary start is unchanged
+
+    def test_home_carries_the_cover_and_it_takes_every_touch(self):
+        cover = g.cover(self.p)
+        self.assertIn('id="9399"', cover)
+        self.assertIn('Preparing the app', cover)   # words before the service has set any
+        self.assertIn('This only happens the first time.', cover)
+
+    def test_the_dialog_is_unchanged(self):
+        self.assertIn('Getting Kodi ready', g.page(self.p))
+        self.assertNotIn('9399', g.page(self.p))
+
+
 if __name__ == '__main__':
     unittest.main()

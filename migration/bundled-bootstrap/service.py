@@ -242,6 +242,10 @@ def run():
    except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
  threading.Thread(target=vpn_look_loop,daemon=True).start()
  ready_screen=None   # the first-open Getting ready screen, set below
+ def uncover():
+  # Takes the first-launch cover (portrait.startup_xml / getting_ready.cover) off Startup and Home; Startup.xml sets the skin setting on a fresh install only.
+  try:xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+  except Exception:pass
  def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
  def screen_ready():
   """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
@@ -288,7 +292,8 @@ def run():
    ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,screen_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
    ready_screen.start(resumed)
    xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)
-  except Exception as error:ready_screen=None;diagnostics.log_exception(xbmc,'getting_ready',error)
+  except Exception as error:ready_screen=None;uncover();diagnostics.log_exception(xbmc,'getting_ready',error)
+ else:uncover()   # not a first open (a recovery, or set-up already done): never leave the cover up
  # After the Getting ready screen is up (CI run 971, iPhone 7: this copy took 9.5 s while the person could still swipe around). File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
  try:
   early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
@@ -478,6 +483,7 @@ def run():
    for _ in range(60):
     if home_ready() or monitor.waitForAbort(0.25):break
    ready_screen.finish()
+  if not welcome_next:uncover()
   if welcome_next:
    def welcome():
     try:
@@ -485,11 +491,12 @@ def run():
       if home_ready():
        if onboarding_state.pending(welcome_folder):
         xbmc.log('Kodi iOS startup: first-run checklist page',xbmc.LOGINFO)
+        threading.Timer(1.5,uncover).start()   # the checklist page has its own backdrop by then
         import onboarding;onboarding.run()
        break
       if monitor.waitForAbort(0.25):return
     except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
-    finally:window.clearProperty(LOCK)
+    finally:uncover();window.clearProperty(LOCK)
    threading.Thread(target=welcome,daemon=True).start()
   setup_done.set()
   # After any reload has settled: the one-time calibration reset, then a quiet check for a newer build. In the

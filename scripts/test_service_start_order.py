@@ -48,7 +48,7 @@ class Order(unittest.TestCase):
 
     def test_the_lock_is_cleared_when_set_up_ends_or_after_the_checklist_page(self):
         self.assertRegex(RUN, r"if not welcome_next:window\.clearProperty\(LOCK\)")
-        self.assertRegex(RUN, r"finally:window\.clearProperty\(LOCK\)")   # the checklist page's own thread
+        self.assertRegex(RUN, r"finally:uncover\(\);window\.clearProperty\(LOCK\)")   # the checklist page's own thread
         self.assertIn("welcome_next=bool(first_open and state['stage']=='complete')", RUN)
 
     def test_set_up_stages_feed_the_screen_and_a_failure_to_open_it_never_stops_set_up(self):
@@ -84,6 +84,14 @@ class Order(unittest.TestCase):
         self.assertIn('first open, Getting ready screen', RUN)
         self.assertIn('first-run checklist page', RUN)
 
+
+    def test_the_first_launch_cover_is_always_taken_off(self):
+        # owner build 971: Home showed for ~16 s before the Getting ready dialog; Startup.xml now draws the screen itself (getting_ready.cover) until the service clears Portrait.FirstCover
+        self.assertIn("Skin.Reset(Portrait.FirstCover)", RUN)
+        self.assertIn("else:uncover()", RUN)   # a start that is not a first open never leaves it up
+        self.assertIn("ready_screen=None;uncover()", RUN)   # nor does a screen that could not open
+        self.assertIn("if not welcome_next:uncover()", RUN)
+        self.assertIn("finally:uncover()", RUN)   # nor a checklist that ended
 
 if __name__ == '__main__':
     unittest.main()

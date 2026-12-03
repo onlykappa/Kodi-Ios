@@ -603,6 +603,11 @@ def header_width(tab=None):return WIDTH-2*SIDE-(3 if tab else 2)*(HDR+HDR_GAP)
 # in the desktop rig the window under Upcoming took 60 % of the drawing time).
 COVERED_CONDITION='![!String.IsEmpty(Window(Home).Property(KodiIOS.Covered)) + System.HasActiveModalDialog]'
 
+def _namespace():
+ # The module's names as an object, for getting_ready (the desktop rig loads this file under another name, so sys.modules[__name__] is not reliable).
+ import types
+ return types.SimpleNamespace(**globals())
+
 def covered(body):
  """A full window's controls inside one group that hides while an opaque page covers the window."""
  if not body.startswith('<controls>') or not body.endswith('</controls>'):return body
@@ -942,7 +947,8 @@ def hubs_window(original,hubs,variables=None):
  groups=''.join('<control type="group" id="%d"><visible>%s</visible>%s</control>'%(3900+HUB_OFFSET[tab],tab_visible(tab),hub_body(*args,variables=variables))
                 for tab,args in hubs)
  focus=''.join('<onload condition="%s">SetFocus(%d)</onload>'%(e(tab_visible(tab)),4000+HUB_OFFSET[tab]) for tab,_ in hubs if HUB_OFFSET[tab])
- return window(strip_fuse_onloads(original),covered('<controls>%s%s</controls>'%(backdrop(),groups)),'4000',focus)
+ import getting_ready
+ return window(strip_fuse_onloads(original),covered('<controls>%s%s%s</controls>'%(backdrop(),groups,getting_ready.cover(_namespace()))),'4000',focus)
 
 def forward_window(original,tab):
  """Movies/TV windows (opened by Fuse menus or older shortcuts) show that hub in Home instead."""
@@ -1912,7 +1918,7 @@ def portrait_files(skin,profile):
  # Fuse's startup splash ("Arctic Fuse - Reticulating Splines") showed over Home, shrunk into portrait, for up to a
  # minute at every start. The window stays (Fuse keeps its startup status in its properties) but never shows.
  files[FOLDER+'/Custom_1198_Dialog_Startup.xml']=SPLASH
- files[FOLDER+'/Startup.xml']=STARTUP
+ files[FOLDER+'/Startup.xml']=startup_xml()
  # Settings home, Customisation and Accounts in the iOS Settings style (settings_page.py).
  import types
  files.update(settings_page.files(types.SimpleNamespace(**globals()),read))
@@ -2010,8 +2016,13 @@ STARTUP=('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: straight to Home afte
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">SetProperty(ReloadDone,1,Home)</onload>'
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">ReplaceWindow(Home)</onload>'
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">RunScript(script.skinvariables,run_executebuiltin=special://skin/shortcuts/skinvariables-startup.json,use_rules=True,var_image_simplebackground=$VAR[Image_SimpleBackground])</onload>'
+ '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FirstCover)</onload>'   # first launch only: the Getting ready screen is the first thing drawn (getting_ready.cover)
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FuseStartupDone)</onload>'
  '<controls /></window>\n'%MARKER).encode()
+
+def startup_xml():
+ import getting_ready
+ return STARTUP.replace(b'<controls />',('<controls>%s</controls>'%getting_ready.cover(_namespace())).encode())
 
 def write(skin,files):
  changed=[]
