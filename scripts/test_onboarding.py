@@ -19,7 +19,7 @@ import onboarding_page as page
 
 
 class Receipts(unittest.TestCase):
-    def test_service_presents_fresh_welcome_before_starting_background_setup(self):
+    def test_service_keeps_the_phone_awake_for_sign_in_and_waits_to_show_the_welcome_page(self):
         source = ROOT/'migration/bundled-bootstrap/service.py'
         run = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'run')
         # Execute the real launch prefix against a small Kodi SDK fixture, stopping
@@ -27,7 +27,7 @@ class Receipts(unittest.TestCase):
         run.body = run.body[:next(i for i, n in enumerate(run.body) if isinstance(n, ast.FunctionDef) and n.name == 'sports_data_loop')]
         with tempfile.TemporaryDirectory() as folder:
             mark = str(time.time() - 1)
-            gui = types.SimpleNamespace(Window=lambda _:types.SimpleNamespace(getProperty=lambda _:mark))
+            gui = types.SimpleNamespace(Window=lambda _:types.SimpleNamespace(getProperty=lambda _:mark, setProperty=lambda *a:None))
             xbmc = types.SimpleNamespace(LOGINFO=1, LOGWARNING=2, log=lambda *a:None,
                 getCondVisibility=lambda _:True, getSkinDir=lambda:'skin.arctic.fuse.3', getInfoLabel=lambda _: 'fixture',
                 Monitor=lambda:types.SimpleNamespace(waitForAbort=lambda _:False))
@@ -40,7 +40,7 @@ class Receipts(unittest.TestCase):
             def thread(target, args=(), kwargs=None, **options):
                 return types.SimpleNamespace(start=lambda:target(*args, **(kwargs or {})))
             ns = dict(__file__=str(source), Path=Path, time=time, os=__import__('os'), sys=sys,
-                      _TLS_ROOTS='', _IMPORT_SECONDS=0, _PARTS=[], diagnostics=diagnostics, FUSE='skin.arctic.fuse.3',
+                      _TLS_ROOTS='', _IMPORT_SECONDS=0, _PARTS=[], diagnostics=diagnostics, FUSE='skin.arctic.fuse.3', LOCK='KodiIOS.Activating',
                       airplay=types.SimpleNamespace(library_path=lambda _:None, cached_load=lambda _:lib, playback_active=lambda *a:False),
                       updates=types.SimpleNamespace(updates_folder=lambda _:Path(folder)/'Updates'),
                       threading=types.SimpleNamespace(Thread=thread), background=types.SimpleNamespace(watch=watch))
@@ -48,14 +48,34 @@ class Receipts(unittest.TestCase):
                                          'subtitle_fonts':types.SimpleNamespace(run=lambda *a:None)}), patch.object(onboarding, 'run') as shown:
                 exec(compile(ast.fix_missing_locations(ast.Module(body=[run], type_ignores=[])), str(source), 'exec'), ns)
                 ns['run']()
-                self.assertEqual(shown.call_count, 1)
+                # The welcome page is no longer shown in this launch prefix: it waits until every independent loop has started (build 925, iPhone 7: showing it first stopped the whole service).
+                self.assertEqual(shown.call_count, 0)
                 self.assertEqual(reasons, ['Google sign-in'])
                 self.assertEqual(keeps, [1])  # the Safari callback can stay awake before initialization
+
+    def test_service_shows_the_fresh_welcome_page_once_just_before_the_skin_set_up(self):
+        source = ROOT/'migration/bundled-bootstrap/service.py'
+        run = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+        # the three statements that wait for Home and show the page (the log lines around them are part of the `if`)
+        wanted = [n for n in run.body if (isinstance(n, ast.Import) and n.names[0].name == 'onboarding_state')
+                  or (isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'welcome_folder')
+                  or (isinstance(n, ast.If) and 'onboarding_state.pending' in ast.unparse(n.test))]
+        self.assertEqual(len(wanted), 3)
+        fn = ast.FunctionDef(name='welcome', args=ast.arguments(posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]), body=wanted, decorator_list=[], returns=None, type_params=[])
+        with tempfile.TemporaryDirectory() as folder:
+            xbmc = types.SimpleNamespace(LOGINFO=1, log=lambda *a:None, getCondVisibility=lambda _:True, getSkinDir=lambda:'skin.arctic.fuse.3')
+            ns = dict(sys=sys, FUSE='skin.arctic.fuse.3', xbmc=xbmc, profile=Path(folder), diagnostics=types.SimpleNamespace(log_exception=lambda *a:None),
+                      monitor=types.SimpleNamespace(waitForAbort=lambda _:False))
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[fn], type_ignores=[])), str(source), 'exec'), ns)
+            with patch.object(onboarding, 'run') as shown:
+                ns['welcome']()
+                self.assertEqual(shown.call_count, 1)
                 status = Path(folder, 'addon_data/service.kodi.ios.bootstrap/status.json')
+                status.parent.mkdir(parents=True, exist_ok=True)
                 status.write_text(json.dumps({'status':'COMPLETE'}))
                 state.record(status.parent, 'deferred')
-                ns['run']()
-                self.assertEqual(shown.call_count, 1)
+                ns['welcome']()
+                self.assertEqual(shown.call_count, 1)   # not shown again once deferred
 
     def test_fresh_launch_is_pending_even_after_initialization_finishes(self):
         with tempfile.TemporaryDirectory() as folder:
