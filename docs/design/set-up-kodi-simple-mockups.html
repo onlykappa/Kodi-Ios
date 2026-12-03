@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Kodi, simple</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-03: rebuild the Set up Kodi page; the first redesign was too busy.
+Same tokens as the app: BG black, SURFACE 1C1C1E, GREY 60 %, blue 4FA8FF for text, green 30D158 for done, white primary pill. Text sizes follow the iOS styles at 0.75 px per pt (title 34 pt, row 17 pt, detail 13 pt). -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:650px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:64px 15px 0}
+h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:8px 0 22px}
+.card{background:var(--s1);border-radius:14px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:64px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .t{flex:1}.row .t b{display:block;font-size:15px;font-weight:700}.row .t span{display:block;color:var(--grey);font-size:12px;line-height:1.35;margin-top:2px}
+.act{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}.ok{color:var(--green);font-size:18px;font-weight:800}
+.vpn{color:var(--grey);font-size:12.5px;line-height:1.4;margin:14px 4px 0}.vpn b{color:#fff}
+.foot{position:absolute;left:15px;right:15px;bottom:26px;text-align:center}
+.pill{height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.skip{color:var(--grey);font-size:14px;margin-top:14px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Set up Kodi, simple</h1>
+<p>The page that opens right after Getting ready. One list, four rows, one big button. No tiles, tags or groups: "Optional" is plain text in the row, and the VPN advice is one line. Same four steps and the same sign-in sheet as today.</p></div>
+<div class="board"><div class="shots">
+<div class="slot"><div class="n">1</div><h2>The page</h2><div class="pf"><div class="ps">
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any and finish later.</p>
+<div class="card">
+<div class="row"><div class="t"><b>Google Drive</b><span>Your library and downloads</span></div><div class="act">Sign in ›</div></div>
+<div class="row"><div class="t"><b>AllDebrid</b><span>Optional · faster sources</span></div><div class="act">Sign in ›</div></div>
+<div class="row"><div class="t"><b>Trakt</b><span>Optional · watch history</span></div><div class="act">Sign in ›</div></div>
+<div class="row"><div class="t"><b>Notifications</b><span>Optional · episode alerts</span></div><div class="act">Allow ›</div></div>
+</div>
+<p class="vpn"><b>No AllDebrid?</b> Use a VPN.</p>
+<div class="foot"><div class="pill">Start with Google Drive</div><div class="skip">Skip for now</div></div>
+</div></div><p class="cap">Everything is white or grey except the blue actions. Row titles are 17 pt, details 13 pt.</p></div>
+<div class="slot"><div class="n">2</div><h2>After Google Drive</h2><div class="pf"><div class="ps">
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you use. Skip any and finish later.</p>
+<div class="card">
+<div class="row"><div class="t"><b>Google Drive</b><span>Your library and downloads</span></div><div class="ok">✓</div></div>
+<div class="row"><div class="t"><b>AllDebrid</b><span>Optional · faster sources</span></div><div class="act">Sign in ›</div></div>
+<div class="row"><div class="t"><b>Trakt</b><span>Optional · watch history</span></div><div class="act">Sign in ›</div></div>
+<div class="row"><div class="t"><b>Notifications</b><span>Optional · episode alerts</span></div><div class="act">Allow ›</div></div>
+</div>
+<p class="vpn"><b>No AllDebrid?</b> Use a VPN.</p>
+<div class="foot"><div class="pill">Continue with AllDebrid</div><div class="skip">Skip for now</div></div>
+</div></div><p class="cap">A green tick replaces Sign in. The button moves to the next step. At the last step it says <b>Start watching</b>.</p></div>
+</div></div></body></html>
