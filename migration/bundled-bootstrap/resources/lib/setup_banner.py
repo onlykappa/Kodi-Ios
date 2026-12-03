@@ -10,7 +10,7 @@ import os
 DAY = 24 * 3600
 FILE = 'setup-banner.json'
 WORDS = {   # key: (title when signed in before, title when never signed in, what will not work)
-    'alldebrid': ('AllDebrid needs you to sign in', 'Sign in to AllDebrid', 'Movies and shows will not stream until you do.'),
+    'alldebrid': ('AllDebrid needs you to sign in', 'Sign in to AllDebrid', 'Without it, shows stream by torrent. Use a VPN.'),
     'drive': ('Google Drive needs you to sign in', 'Sign in to Google Drive', 'Videos from Drive will not play until you do.'),
 }
 
