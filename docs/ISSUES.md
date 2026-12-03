@@ -7846,3 +7846,8 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - Fix: the lock is set first thing in `run()`; the first-run page wait moved to just before the skin set-up (after every independent loop has started) and logs `first-run page pending` / `first-run page finished`. The page still comes before the mutable-skin copy and generator, as approved. `scripts/test_service_start_order.py` pins the order (it fails on build 925's order); `scripts/test_onboarding.py` follows the new order.
 - Not changed, to decide: the set-up (including the TMDb Helper source route) still waits for the person to leave the first-run page, so a person who leaves the page open has no source route until they finish or skip it. Home still shows Trakt rows ("Because you watched") on a fresh install with no Trakt sign-in, and each fails.
 - Not verified on a phone: needs a build on the iPhone 7 (fresh install) and on the iPhone 16 over its existing install.
+
+## ISSUE-583: Trakt "Recommended ... For You" rows showed empty on a fresh install (owner decision, 2026-12-03)
+- Owner: hide the two Trakt "Because you watched" rows on Home (Recommended Movies / Shows For You) until Trakt is signed in. Without Trakt TMDb Helper returns nothing for them.
+- Fix: `trakt_rows.py` hides those rows with the same `disabled` flag Tabs & Rows uses and marks them `auto_hidden`; a loop in `service.py` (after set-up, every 30 s) hides them while signed out and restores them after sign-in, then refreshes the hub files (`portrait.refresh_rows`). It never undoes a row the person turned off or turned on themselves. `setup_state.trakt_state` is the shared sign-in check (Trakt, Elementum or TMDb Helper).
+- Regression: `scripts/test_trakt_rows.py`. Not verified on a phone.
