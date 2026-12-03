@@ -244,7 +244,9 @@ def run():
  ready_screen=None   # the first-open Getting ready screen, set below
  def uncover():
   # Takes the first-launch cover (portrait.startup_xml / getting_ready.cover) off Startup and Home; Startup.xml sets the skin setting on a fresh install only.
-  try:xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+  try:
+   xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+   xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)') if window.getProperty('Portrait.Tab')=='cover' else None   # the native tab bar was held back by this value (see getting_ready.COVER_TAB)
   except Exception:pass
  def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
  def screen_ready():
@@ -281,6 +283,7 @@ def run():
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
  first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
  if first_open:
+  if xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):xbmc.executebuiltin('SetProperty(Portrait.Tab,cover,home)')   # a relaunch mid set-up: the cover is still up, keep the native tab bar away
   try:
    try:resumed=json.loads((welcome_folder/'status.json').read_text()).get('status')=='IN PROGRESS'
    except (ValueError,OSError):resumed=False
@@ -711,6 +714,11 @@ def run():
    return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
   loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=loop_notice_loop,daemon=True).start()
+ # The Crew's own version window, which cannot be restyled in the read-only add-on, is closed the moment it opens (crew_notice.hide).
+ def crew_hide_loop():
+  import crew_notice
+  crew_notice.hide(lambda:xbmc.getCondVisibility('Window.IsActive(%s)'%crew_notice.WINDOW),lambda:xbmc.executebuiltin('Action(PreviousMenu)'),monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+ threading.Thread(target=crew_hide_loop,daemon=True).start()
  # The Crew's version window as a portrait sheet (owner-approved board, crew_notice.py): only the exact pinned files, checked every 20 s.
  def crew_notice_loop():
   import crew_notice

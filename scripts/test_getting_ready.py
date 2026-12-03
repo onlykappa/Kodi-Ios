@@ -3,6 +3,8 @@ import struct
 import sys
 import types
 import unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
 import xml.dom.minidom
 import zlib
 from pathlib import Path
@@ -180,6 +182,15 @@ class FirstLaunchCover(unittest.TestCase):
         self.assertIn('id="9399"', cover)
         self.assertIn('Preparing the app', cover)   # words before the service has set any
         self.assertIn('This only happens the first time.', cover)
+
+    def test_startup_holds_the_native_tab_bar_back_while_the_cover_is_up(self):
+        # owner build 980 photo: the glass tab bar drew over the cover; the Kodi patch shows it only for Portrait.Tab '', movies or tv
+        xml = self.p.startup_xml().decode()
+        self.assertIn('SetProperty(Portrait.Tab,cover,home)', xml)
+        self.assertEqual(g.COVER_TAB, 'cover')
+        run = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
+        self.assertIn("ClearProperty(Portrait.Tab,home)", run)
+        self.assertIn("SetProperty(Portrait.Tab,cover,home)", run)
 
     def test_the_dialog_is_unchanged(self):
         self.assertIn('Getting Kodi ready', g.page(self.p))

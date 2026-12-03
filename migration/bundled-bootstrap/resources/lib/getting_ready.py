@@ -117,6 +117,7 @@ def glow_png(png, size=160):
 
 COVER = '!Skin.HasSetting(Portrait.FuseStartupDone) | Skin.HasSetting(Portrait.FirstCover)'
 COVER_SETTING = 'Portrait.FirstCover'
+COVER_TAB = 'cover'   # Window(home) Portrait.Tab while the cover is up: the native tab bar shows only for '', movies or tv (the Kodi patch's kGlassBarPages), so it stays hidden over the cover
 
 
 def cover(p):

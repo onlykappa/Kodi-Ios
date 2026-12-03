@@ -2017,7 +2017,8 @@ STARTUP=('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: straight to Home afte
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">SetProperty(ReloadDone,1,Home)</onload>'
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">ReplaceWindow(Home)</onload>'
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">RunScript(script.skinvariables,run_executebuiltin=special://skin/shortcuts/skinvariables-startup.json,use_rules=True,var_image_simplebackground=$VAR[Image_SimpleBackground])</onload>'
- '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FirstCover)</onload>'   # first launch only: the Getting ready screen is the first thing drawn (getting_ready.cover)
+ '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FirstCover)</onload>'
+ '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">SetProperty(Portrait.Tab,cover,home)</onload>'   # holds the native tab bar back (it showed over the cover, owner build 980)   # first launch only: the Getting ready screen is the first thing drawn (getting_ready.cover)
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FuseStartupDone)</onload>'
  '<controls /></window>\n'%MARKER).encode()
 

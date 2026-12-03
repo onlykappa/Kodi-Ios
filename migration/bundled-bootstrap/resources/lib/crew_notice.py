@@ -129,7 +129,31 @@ def watch(addon_dir, wait, log, every=20):
             changed = hook(folder) if folder else []
             if changed:
                 log('crew: version window restyled (%s)' % ', '.join(changed))
+        except PermissionError:
+            # Owner log d2befd8d (build 980): the add-on lives in the read-only app bundle, so the sheet can never be written; say so once instead of every 20 s. The raw window is closed by hide().
+            log('crew: version window cannot be restyled (the add-on is read-only); it is closed when it opens')
+            return
         except Exception as error:
             log('crew: version window check failed (%s)' % type(error).__name__)
         if wait(every):
             return
+
+
+WINDOW = 'VersionAnnouncement.xml'
+
+
+def hide(visible, close, wait, log, every=0.2):
+    """Owner (2026-12-03, build 980 photo): The Crew's own "NEW VERSION" window opened on top of the Getting ready screen, squeezed into the phone, every launch (the restyled sheet cannot be
+    written: read-only add-on). It is closed as soon as it opens; The Crew treats that as dismissed. visible() asks Window.IsActive(VersionAnnouncement.xml), close() sends the back action."""
+    closed = 0
+    while not wait(every):
+        try:
+            if visible():
+                close()
+                closed += 1
+                if closed in (1, 10):
+                    log('crew: closed the raw version window (%d)' % closed)
+                if wait(0.5):
+                    return
+        except Exception:
+            pass

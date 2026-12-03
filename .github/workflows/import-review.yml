@@ -403,6 +403,8 @@ jobs:
           python3 -B scripts/test_service_start_order.py
           python3 -B scripts/test_trakt_rows.py
           python3 -B scripts/test_getting_ready.py
+          python3 -B scripts/test_torrent_card.py
+          python3 -B scripts/test_crew_notice_hide.py
           python3 -B scripts/test_quiet_rebuild.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
