@@ -736,4 +736,4 @@ AllDebrid (torrents work without it, with a P2P VPN) lose their REQUIRED status,
 AllDebrid without a subscription: after sign-in the app asks AllDebrid about the account (user.isPremium, a field the AllDebrid API v4 documents; if the answer
 lacks it nothing is assumed). A free or ended account gets the "Subscription needed" sheet (Open AllDebrid, Use a VPN instead, Not now), a "Subscribe ›" action on
 the row and Settings card, and, at the next app start, the Home banner. The upgrade link is https://alldebrid.com/offer/ (AllDebrid's own page; the app promises
-nothing about trials). Not verified on a phone; whether the torrent fallback takes over by itself after a subscription ends is still to be confirmed from a log.
+nothing about trials). Owner confirmed it works: signed out it asks to log in first, then shows the plans; signed in with a subscription it says so. Not verified on a phone; whether the torrent fallback takes over by itself after a subscription ends is still to be confirmed from a log.
