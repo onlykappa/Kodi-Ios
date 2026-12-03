@@ -316,6 +316,7 @@ def run():
      prepare_generated();return True
    return False
   def refresh(paths):
+   xbmc.log('Kodi iOS startup: writable skin copied and verified +%.3fs'%(time.monotonic()-begun),xbmc.LOGINFO);rescan_begun=time.monotonic()   # separates the copy from the rescan and reload that follow it
    invoke('UpdateLocalAddons')
    for expected in paths:
     actual=Path(xbmcvfs.translatePath(xbmcaddon.Addon(expected.name).getAddonInfo('path'))).resolve()
@@ -330,6 +331,7 @@ def run():
       if Path(xbmcvfs.translatePath('special://skin/')).resolve()==expected:break
       if monitor.waitForAbort(0.25):raise RuntimeError('Startup interrupted during skin reload')
      else:raise RuntimeError('Writable skin did not load after rescan')
+   xbmc.log('Kodi iOS startup: skin rescan and reload took %.3fs'%(time.monotonic()-rescan_begun),xbmc.LOGINFO)
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
   # Completed installations bypass initialization, so update their writable descriptor independently.

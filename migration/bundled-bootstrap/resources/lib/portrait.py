@@ -1880,6 +1880,13 @@ def portrait_files(skin,profile):
   try:data=shrink(raw,path.name)
   except ET.ParseError:continue
   if data:files[FOLDER+'/'+path.name]=data
+ # Fuse's own start-up rule rebuilds its Home rows with script.skinvariables in the FOREGROUND ("background=false"), which puts a "Skin Variables / Generating content... / Cancel" box over the
+ # screen at the first open and after every row edit (owner photo IMG_1023, 2026-12-03). The same rebuild runs identically with background=true, as a quiet progress indicator.
+ quiet=skin/'shortcuts/skinvariables-build-templates.json'
+ try:
+  text=quiet.read_text(encoding='utf-8');fixed=text.replace('background=false','background=true')
+  if fixed!=text:files['shortcuts/skinvariables-build-templates.json']=fixed.encode()
+ except OSError:pass
  read=lambda name:(source/name).read_text(encoding='utf-8') if (source/name).exists() else ''
  files[FOLDER+'/Font.xml']=fonts(read('Font.xml'),system_font(skin))
  files[FOLDER+'/MyVideoNav.xml']=with_variables(video_nav(read('MyVideoNav.xml'))).encode()
