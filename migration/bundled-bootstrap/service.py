@@ -243,6 +243,9 @@ def run():
  threading.Thread(target=vpn_look_loop,daemon=True).start()
  ready_screen=None   # the first-open Getting ready screen, set below
  def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
+ def screen_ready():
+  """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
+  return xbmc.getSkinDir()==FUSE and bool(xbmc.getInfoLabel('System.CurrentWindow')) and not xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)')
  def stage(value):
   state['stage']=value
   xbmc.log('Kodi iOS startup: %s +%.3fs'%(value,time.monotonic()-begun),xbmc.LOGINFO)
@@ -269,12 +272,6 @@ def run():
  if monitor.waitForAbort(2):return
  # First open only: the approved "Getting Kodi ready" screen covers the one-time set-up (it shows progress; set-up below is unchanged), then the approved checklist page follows.
  # Every independent loop above has started first: build 925 showed a page here, inside this thread, so on a fresh install nothing below it ever ran until it was dismissed.
- # File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
- try:
-  early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
-  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
-  if profile.is_relative_to(early_home):install_payload(root,early_home)
- except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
  import onboarding_state,getting_ready
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
@@ -288,10 +285,16 @@ def run():
     class Ready(xbmcgui.WindowXMLDialog):
      def onAction(self,action):pass   # no back/close while set-up runs
     shown=tool_windows.build(Ready,name);shown.show();return shown
-   ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,home_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
+   ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,screen_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
    ready_screen.start(resumed)
    xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)
   except Exception as error:ready_screen=None;diagnostics.log_exception(xbmc,'getting_ready',error)
+ # After the Getting ready screen is up (CI run 971, iPhone 7: this copy took 9.5 s while the person could still swipe around). File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
+ try:
+  early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
+  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
+  if profile.is_relative_to(early_home):install_payload(root,early_home)
+ except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
@@ -300,6 +303,10 @@ def run():
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
   if skin.name!=FUSE or not skin.is_relative_to(home):raise RuntimeError('Writable Fuse path not selected')
+  try:   # a phone with no Trakt sign-in gets Home without the Trakt rows from the start, not a second skin reload later (build 971: 401 errors and empty rows)
+   import trakt_rows,setup_state
+   trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
+  except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows_early',error)
   generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage)
   generated=True
  try:
@@ -503,11 +510,27 @@ def run():
    if monitor.waitForAbort(2):return
   while not monitor.abortRequested():
    try:
+    if window.getProperty(LOCK):   # build 971: this reloaded the skin 2 s after the first-run checklist opened and closed it; wait until set-up and the checklist are over
+     if monitor.waitForAbort(3):return
+     continue
     signed,present=setup_state.trakt_state(xbmc,xbmcaddon)
     if trakt_rows.sync(profile,signed):portrait.refresh_rows(xbmc,invoke,xbmcvfs.translatePath('special://skin/'),profile)
    except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows',error)
    if monitor.waitForAbort(30):return
  threading.Thread(target=trakt_rows_loop,daemon=True).start()
+ # The Loop's add-ons are not in the IPA (only repository.loop is); sports_loop.WALK is off, so nothing installed them on a fresh phone (build 971, iPhone 7: "Unknown addon id plugin.video.the-loop").
+ # Ask Kodi's own installer once, quietly, a minute after set-up and the checklist are over.
+ def loop_install():
+  import sports_loop
+  while not setup_done.is_set() or window.getProperty(LOCK):
+   if monitor.waitForAbort(3):return
+  if monitor.waitForAbort(60):return
+  try:
+   xbmc.executebuiltin('UpdateAddonRepos')
+   if monitor.waitForAbort(10):return
+   sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO))
+  except Exception as error:diagnostics.log_exception(xbmc,'loop_install',error)
+ threading.Thread(target=loop_install,daemon=True).start()
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video

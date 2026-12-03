@@ -58,8 +58,23 @@ class Order(unittest.TestCase):
 
     def test_the_source_routes_are_written_before_the_welcome_page_can_block(self):
         early = at('early TMDb Helper player')
-        self.assertLess(early, at('onboarding_state.pending('))
-        self.assertLess(at('install_players(root'), at('onboarding_state.pending('))
+        self.assertLess(early, at('first-run checklist page'))
+        self.assertLess(at('install_players(root'), at('first-run checklist page'))
+
+    def test_the_getting_ready_screen_starts_before_the_slow_file_copies_and_opens_over_any_window(self):
+        # Build 971 (iPhone 7): the screen started 9.5 s after the service because the add-on payload was copied first, and opened 14 s later still because
+        # someone who had opened Settings was not on Home. It now starts first and opens whenever a skin window is showing.
+        self.assertLess(at("ready_screen.start(resumed)"), at('install_players(root'))
+        self.assertIn('getting_ready.Screen(xbmc,xbmcgui,open_ready,screen_ready,', RUN)
+        self.assertIn("Window.IsActive(fullscreenvideo)", RUN)
+
+    def test_nothing_reloads_the_skin_or_installs_the_loop_while_the_checklist_is_open(self):
+        loop = RUN[RUN.index('def trakt_rows_loop'):RUN.index('def loop_install')]
+        self.assertIn('if window.getProperty(LOCK):', loop)        # build 971: the rows refresh reloaded the skin 2 s after the checklist opened and closed it
+        install = RUN[RUN.index('def loop_install'):]
+        self.assertIn('window.getProperty(LOCK)', install[:400])
+        self.assertIn('sports_loop.ensure_installed(', install)
+        self.assertLess(at("trakt_rows.sync(profile,setup_state.trakt_state"), at('generate(skin,xbmc.getSkinDir'))
 
     def test_an_interrupted_set_up_is_retried_once_without_a_dialog(self):
         self.assertLess(at("result=='IN PROGRESS'"), at("choice_sheet.choose({'heading':'Kodi iOS Reimagined'"))
