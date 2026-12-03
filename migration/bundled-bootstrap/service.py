@@ -287,7 +287,7 @@ def run():
     import tool_windows
     class Ready(xbmcgui.WindowXMLDialog):
      def onAction(self,action):pass   # no back/close while set-up runs
-    window=tool_windows.build(Ready,name);window.show();return window
+    shown=tool_windows.build(Ready,name);shown.show();return shown
    ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,home_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
    ready_screen.start(resumed)
    xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)

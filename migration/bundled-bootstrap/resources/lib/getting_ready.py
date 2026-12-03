@@ -138,7 +138,7 @@ def page(p):
     body += p.label(side + width - 160, 250, 160, 56, '$INFO[Window(Home).Property(%s)] %%' % PCT, 'p_cap', p.GREY, 'right')
     body += p.textbox(side, 360, width, 120, '[B]Stay in Kodi[/B] until this finishes. Leaving pauses it.', 'p_cap', p.GREY)
     body += '</control>'
-    return ('<?xml version="1.0" encoding="UTF-8"?><!-- Kodi-iOS: first-open Getting ready screen -->'
+    return ('<?xml version="1.0" encoding="UTF-8"?><!-- Kodi-iOS player controls: first-open Getting ready screen -->'
             '<window type="dialog"><defaultcontrol always="true">9300</defaultcontrol><controls>'
             '<control type="button" id="9300"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'
             % (p.WIDTH, p.HEIGHT) + body + '</controls></window>')

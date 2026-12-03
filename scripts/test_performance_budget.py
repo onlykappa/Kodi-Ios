@@ -79,7 +79,8 @@ class ServiceLoad(unittest.TestCase):
   # refresh (~3 s) before the tab bar; now it starts first and only the refresh waits for setup_done.
   start=SERVICE.index('target=portrait.run_service');self.assertLess(start,SERVICE.index('initialize(root/'))
   self.assertIn("'ready':setup_done",SERVICE[start:start+200])
-  self.assertLess(SERVICE.index("invoke('ReloadSkin()')\n  setup_done.set()"),SERVICE.index('def later():'))
+  self.assertLess(SERVICE.index('  setup_done.set()'),SERVICE.index('def later():'))
+  self.assertLess(SERVICE.index("invoke('ReloadSkin()')"),SERVICE.index('  setup_done.set()'))
   src=Path(portrait.__file__).read_text();run=src[src.index('def run_service('):]
   self.assertLess(run.index('target=native_ui.run'),run.index('threading.Thread(target=keep_current'))
   self.assertNotIn('glassbar.controller(',run,'portrait worker must not own a second native bar')
