@@ -47,6 +47,10 @@ class Order(unittest.TestCase):
         self.assertLess(early, at('onboarding_state.pending('))
         self.assertLess(at('install_players(root'), at('onboarding_state.pending('))
 
+    def test_an_interrupted_set_up_is_retried_once_without_a_dialog(self):
+        self.assertLess(at("result=='IN PROGRESS'"), at("choice_sheet.choose({'heading':'Kodi iOS Reimagined'"))
+        self.assertIn('retry_initialization(profile,api);continue', RUN)
+
     def test_the_wait_says_what_it_is_waiting_for(self):
         self.assertIn('first-run page pending', RUN)
         self.assertIn('first-run page finished', RUN)

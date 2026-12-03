@@ -334,6 +334,7 @@ def run():
   # Load the guarded XML before a legacy completed profile runs its helpers again.
   if navigation.get('changed_files') and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
   stage('initialize')
+  result=None;auto_retried=False
   while not monitor.abortRequested():
    try:
     result=initialize(root/'seed',profile,api,verify_skin=verify_skin,home=home,refresh=refresh)
@@ -343,6 +344,9 @@ def run():
     import choice_sheet
     from bootstrap import retry_initialization
     diagnostics.log_exception(xbmc,'startup',error,stage=state['stage'])
+    # A set-up the last launch only started (the app was closed or suspended part-way, e.g. while signing in in Safari) is put back and run again once, without asking (iPhone 7 fresh install, build 933).
+    if not auto_retried and result=='IN PROGRESS':
+     auto_retried=True;xbmc.log('Kodi iOS startup: the last set-up was interrupted; retrying it once',xbmc.LOGINFO);retry_initialization(profile,api);continue
     answer=choice_sheet.choose({'heading':'Kodi iOS Reimagined','sub':'Setup could not finish. Your accounts and library are kept.',
      'rows':[{'label':'Retry setup','detail':'Try initialization again'},{'label':'Export diagnostic log','detail':'Save a redacted report'}],'button':'Close'})
     if answer==1:
