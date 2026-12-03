@@ -10,6 +10,19 @@ VERSION = '3.9.0'
 RELATIVE = os.path.join('resources', 'lib', 'traktapi.py')
 OLD = '            "script-trakt-DeviceAuthDialog.xml",\n            __addon__.getAddonInfo("path"),\n'
 NEW = '            "IOSSignInTrakt.xml",   # Kodi iOS: the app-style sign-in page\n            xbmcaddon.Addon("service.kodi.ios.bootstrap").getAddonInfo("path"),\n'
+PROMPT = '            if last_reminder >= 0 and last_reminder < now - (24 * 60 * 60) or force:'
+OPTIONAL = '            if force:  # Kodi iOS: optional sign-in is opened from Setup or Accounts'
+DISPATCH = '                xbmc.executebuiltin("Dialog.Close(all, true)")'
+KEEP_WELCOME = ('                if not xbmcgui.Window(10000).getProperty("KodiIOS.OnboardingOpen"):\n'
+                + '    ' + DISPATCH)
+
+
+def patch_dispatch(data):
+    """Explicit Trakt sign-in opens over the checklist instead of dismissing it."""
+    text = data.decode('utf-8')
+    if KEEP_WELCOME in text:return data
+    if text.count(DISPATCH) != 1:raise ValueError('Trakt dispatch differs from the pinned file')
+    return text.replace(DISPATCH, KEEP_WELCOME).encode('utf-8')
 
 
 def _version(folder):
@@ -33,12 +46,14 @@ def apply(folder):
         text = open(path, encoding='utf-8').read()
     except OSError:
         return 'traktapi.py unreadable'
-    if NEW in text:
+    if NEW in text and OPTIONAL in text:
         return 'already'
-    if text.count(OLD) != 1:
+    if text.count(OLD) != 1 and NEW not in text:
         return 'traktapi.py differs from the pinned file'
+    if text.count(PROMPT) != 1 and OPTIONAL not in text:
+        return 'Trakt automatic prompt differs from the pinned file'
     with open(path, 'w', encoding='utf-8') as handle:
-        handle.write(text.replace(OLD, NEW))
+        handle.write(text.replace(OLD, NEW).replace(PROMPT, OPTIONAL))
     return 'patched'
 
 

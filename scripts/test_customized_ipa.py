@@ -1,7 +1,7 @@
 import json,tempfile,unittest,xml.etree.ElementTree as ET
 from pathlib import Path
 import zipfile
-from build_customized_ipa import add_drive_direct,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
+from build_customized_ipa import add_drive_direct,brand_skin,brand_portrait_skin,rekey_skin,require_native_skin_support,skin_dependencies,audit_skin_archive,set_skin_default,prune_unused_addons,prepare,patch_drive,DRIVE_PATCHES,DRIVE_COMMON,BOOT,ELEMENTUM,BURST,ELEMENTUM_PATCHES,ELEMENTUM_IOS,BURST_PATCHES
 from test_import_profile import make_bundle
 class EngineGuardTests(unittest.TestCase):
  """The patched Elementum start (ELEMENTUM_IOS) run with stand-ins for Kodi."""
@@ -49,6 +49,84 @@ class EngineGuardTests(unittest.TestCase):
    self.assertTrue(str(ns['ios_engine']()[1]).endswith('elementum'))
 
 class BundleTests(unittest.TestCase):
+ def test_skin_keeps_existing_identity_references_credit_and_assets(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t);skin=root/'skin.arctic.fuse.3';skin.mkdir()
+   (skin/'addon.xml').write_text('<addon id="skin.arctic.fuse.3" name="Fuse" provider-name="Author"><extension><license>GPL</license></extension></addon>')
+   (skin/'Home.xml').write_text('<content>skin.arctic.fuse.3</content>')
+   (skin/'image.png').write_bytes(b'\x00skin.arctic.fuse.3\xff')
+   result=rekey_skin(root);xml=ET.parse(result/'addon.xml').getroot()
+   self.assertEqual((result.name,xml.get('id'),xml.get('provider-name'),xml.findtext('extension/license')),('skin.arctic.fuse.3','skin.arctic.fuse.3','Author','GPL'))
+   self.assertIn('skin.arctic.fuse.3',(result/'Home.xml').read_text())
+   self.assertEqual((result/'image.png').read_bytes(),b'\x00skin.arctic.fuse.3\xff')
+ def test_existing_native_executable_supports_retained_id(self):
+  import plistlib
+  with tempfile.TemporaryDirectory() as t:
+   app=Path(t);(app/'Info.plist').write_bytes(plistlib.dumps({'CFBundleExecutable':'Kodi'}))
+   (app/'Kodi').write_bytes(b'unsupported executable')
+   with self.assertRaisesRegex(ValueError,'supported internal skin ID'):require_native_skin_support(app)
+   (app/'Kodi').write_bytes(b'skin.arctic.fuse.3')
+   require_native_skin_support(app)
+ def test_final_archive_checks_new_skin_id_and_transitive_dependencies(self):
+  import io
+  skin='skin.arctic.fuse.3';base='Payload/Kodi.app/AppData/AppHome'
+  def archive(optional=False,include=True,version='1.0'):
+   buffer=io.BytesIO()
+   with zipfile.ZipFile(buffer,'w') as z:
+    z.writestr(base+'/system/addon-manifest.xml','<addons><addon>%s</addon><addon%s>script.example</addon></addons>'%(skin,' optional="true"' if optional else ''))
+    z.writestr(base+'/addons/'+skin+'/addon.xml','<addon id="%s" version="1"><requires><import addon="script.example" version="1.0"/></requires></addon>'%skin)
+    if include:z.writestr(base+'/addons/script.example/addon.xml','<addon id="script.example" version="%s"/>'%version)
+   buffer.seek(0);return zipfile.ZipFile(buffer)
+  with archive() as z:self.assertEqual(audit_skin_archive(z,base,skin),sorted([skin,'script.example']))
+  for opts in ({'optional':True},{'include':False},{'version':'0.9'}):
+   with archive(**opts) as z,self.assertRaises(ValueError):audit_skin_archive(z,base,skin)
+ def test_skin_closure_checks_transitive_dependencies_and_versions(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t)
+   def addon(id,requires=''):
+    p=root/id;p.mkdir(exist_ok=True);(p/'addon.xml').write_text('<addon id="%s" version="1.0"><requires>%s</requires></addon>'%(id,requires))
+   addon('skin.fixture','<import addon="script.one" version="1.0"/><import addon="missing.optional" optional="true"/>')
+   addon('script.one','<import addon="script.two"/>');addon('script.two')
+   self.assertEqual(skin_dependencies(root,'skin.fixture'),['script.one','script.two','skin.fixture'])
+   (root/'script.two/addon.xml').unlink()
+   with self.assertRaisesRegex(ValueError,'Missing skin dependency'):skin_dependencies(root,'skin.fixture')
+   addon('script.two');addon('script.one','<import addon="script.two" version="2.0"/>')
+   with self.assertRaisesRegex(ValueError,'too old'):skin_dependencies(root,'skin.fixture')
+ def test_both_native_skin_defaults_are_patched_and_unexpected_input_rejected(self):
+  with tempfile.TemporaryDirectory() as t:
+   root=Path(t)/'settings';root.mkdir()
+   xml='<settings><setting id="lookandfeel.skin"><default>skin.estuary</default></setting>{}</settings>'
+   for name in ('settings.xml','darwin_ios.xml'):
+    (root/name).write_text(xml.format('<setting id="general.addonupdates"><default>0</default></setting>' if name=='settings.xml' else ''))
+   receipt=set_skin_default(root.parent,'skin.arctic.fuse.3')
+   self.assertEqual(len(receipt),2)
+   for name in ('settings.xml','darwin_ios.xml'):self.assertEqual(ET.parse(root/name).findtext('.//default'),'skin.arctic.fuse.3')
+   self.assertEqual(ET.parse(root/'settings.xml').findtext('.//setting[@id="general.addonupdates"]/default'),'1')
+   with self.assertRaises(ValueError):set_skin_default(root.parent,'skin.arctic.fuse.3')
+ def test_brand_updates_portrait_audit_without_losing_original_hash(self):
+  import hashlib
+  with tempfile.TemporaryDirectory() as t:
+   skin=Path(t)/'skin.arctic.fuse.3';skin.mkdir();descriptor=skin/'addon.xml'
+   descriptor.write_text('<addon id="skin.arctic.fuse.3" name="Arctic Fuse"/>')
+   old=hashlib.sha256(descriptor.read_bytes()).hexdigest()
+   receipt={'changed':[{'path':'addons/skin.arctic.fuse.3/addon.xml','before_sha256':'original','after_sha256':old}]}
+   brand_portrait_skin(skin,receipt)
+   self.assertEqual(receipt['changed'][0]['before_sha256'],'original')
+   self.assertEqual(receipt['changed'][0]['after_sha256'],hashlib.sha256(descriptor.read_bytes()).hexdigest())
+   receipt={'changed':[]};old=hashlib.sha256(descriptor.read_bytes()).hexdigest()
+   brand_portrait_skin(skin,receipt)
+   self.assertEqual(receipt['changed'][0]['before_sha256'],old)
+   self.assertEqual(receipt['changed'][0]['after_sha256'],hashlib.sha256(descriptor.read_bytes()).hexdigest())
+ def test_brand_preserves_identity_and_attribution(self):
+  with tempfile.TemporaryDirectory() as t:
+   skin=Path(t);descriptor=skin/'addon.xml'
+   descriptor.write_text('<addon id="skin.arctic.fuse.3" name="Arctic Fuse" version="3.4.8" provider-name="Author"><extension point="xbmc.addon.metadata"><license>GPL-2.0</license><description>Credits</description></extension></addon>')
+   brand_skin(skin);root=ET.parse(descriptor).getroot()
+   self.assertEqual((root.get('id'),root.get('name'),root.get('version'),root.get('provider-name')),('skin.arctic.fuse.3','Kodi iOS Reimagined','3.4.8','Author'))
+   self.assertEqual(root.findtext('./extension/license'),'GPL-2.0');self.assertEqual(root.findtext('./extension/description'),'Credits')
+   descriptor.write_text('<addon id="skin.other" name="Other"/>')
+   with self.assertRaises(ValueError):brand_skin(skin)
+   self.assertEqual(ET.parse(descriptor).getroot().get('name'),'Other')
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name);self.app=self.root/'original/Kodi.app';base=self.app/'AppData/AppHome';(base/'system').mkdir(parents=True);(base/'addons').mkdir();(base/'system/addon-manifest.xml').write_text('<addons><addon>xbmc.python</addon></addons>');self.bundle=self.root/'bundle.zip';self.sha=make_bundle(self.bundle)
  def tearDown(self):self.tmp.cleanup()
@@ -204,10 +282,21 @@ class BytecodeTests(unittest.TestCase):
    (add/'py2.py').write_text('print "python 2"\n')
    info=b.precompile(app)
    self.assertEqual((info['tag'],info['added'],info['sources']),('cpython-311',4,5))
-   pyc=std/'__pycache__/os.cpython-311.pyc';data=pyc.read_bytes()
+   self.assertEqual(info['optimize'],1)
+   for required in b.standard_library_caches():self.assertTrue((app/required).is_file(),required)
+   pyc=std/'__pycache__/os.cpython-311.opt-1.pyc';data=pyc.read_bytes()
    # PEP 552 flags: bit 0 hash-based, bit 1 check source. 0b01 = never compared with the source.
    self.assertEqual(int.from_bytes(data[4:8],'little'),0b01)
-   self.assertFalse((add/'__pycache__/py2.cpython-311.pyc').exists())
+   self.assertFalse((add/'__pycache__/py2.cpython-311.opt-1.pyc').exists())
+   # Prove the phone's optimization mode reads the packaged unchecked cache. If it
+   # instead recompiles the changed source, this subprocess raises. -B forbids a
+   # writable-profile cache from accidentally making the fixture pass.
+   source=add/'default.py';source.write_text('raise RuntimeError("cache was ignored")\n')
+   import subprocess
+   code='import importlib.util; s=importlib.util.spec_from_file_location("fixture",%r); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.VALUE)'%str(source)
+   loaded=subprocess.run([b.python311(),'-I','-O','-B','-c',code],capture_output=True,text=True)
+   self.assertEqual(loaded.returncode,0,loaded.stderr)
+   self.assertEqual(loaded.stdout.strip(),'default.py')
    if sys.implementation.cache_tag=='cpython-311':
     self.assertEqual(marshal.loads(data[16:]).co_filename,'Kodi.app/Frameworks/lib/python3.11/os.py')
  def test_build_requires_python311(self):

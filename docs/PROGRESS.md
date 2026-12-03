@@ -1274,3 +1274,39 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+
+## 2026-12-02 — Reimagined startup and Umbrella independence, PR #78
+
+Owner authorized one testing IPA, then narrowed scope: no new checklist. Removed
+that uncommitted UI/controller/state and its wiring; keep Claude's existing sign-in
+pages, setup card and reminders. Existing watch-choice/source picker now route
+without Umbrella to AllDebrid or confirmed P2P. Manual direct downloads reach
+Elementum; quiet/automatic work does not. Recovery preserves the current skin and
+archives only setup journals/backups, not account/queue data. Added independent
+TMDb Helper Trakt presentation using the existing sheet design and pinned-source
+guards. Actual desktop Kodi 21.2 fixture renders verify the chooser (simulated
+Elementum availability, absent Umbrella, synthetic signed-out state) and TMDb sheet
+(synthetic code, no OAuth account call). Not native/iPhone or live-peer evidence.
+Native cache reset fixed; ARM runner unavailability required documented Intel
+runner. Run 46775066853 is building; existing native pin remains unchanged pending
+artifact verification. Broad host results and active gates are in
+REIMAGINED-STARTUP-PROGRESS.md. No main merge.
+
+## 2026-12-02 — Owner reconfirms first-run checklist; fresh-profile and Sports repairs
+
+PR #78 now includes the explicitly reconfirmed existing checklist, with Allow
+inset and footer anchored for short/tall portrait canvases (DEC-078, ISSUE-580).
+Fresh launch presents it before mutating/generating the skin. Saved receipts and
+completed-upgrade detection prevent repeat prompts; existing account flows and
+Settings/Home reminders remain. Optional Trakt no longer prompts automatically.
+Fresh packaged update policy now matches the intended later housekeeping policy;
+early per-add-on protection and a coalesced watchdog replace notification Timers.
+Sports workers prioritize Crew and recover from thread-start refusal without
+stuck refresh flags or losing cached sources. No internal ID or native pin change.
+
+Actual build885 comparison and owner build912 log remain the evidence baseline.
+Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
+host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
+Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
+need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.

@@ -24,6 +24,17 @@ BACK_KEYS = (9,10,92,110)
 LIVE_EVERY = 5   # seconds between score refreshes while a game is live
 
 
+def start_worker(target, args=(), log=lambda text:None):
+    """Optional work must not abort the game page when iOS refuses another thread."""
+    try:
+        worker = threading.Thread(target=target, args=args, daemon=True)
+        worker.start()
+        return worker
+    except RuntimeError:
+        log('sports: worker unavailable (%s)' % getattr(target, '__name__', 'background'))
+        return None
+
+
 def _lines(text, width):
     # Count long words too: a name such as Mönchengladbach wraps inside its team column.
     words = ' '.join(word[n:n+width] for word in text.split() for n in range(0,len(word),width))
@@ -251,7 +262,7 @@ def run(game, provider=None, clock=time.time, search=False):
             self.check_snap = None
             self.checking = False
             self.load_checks()
-            threading.Thread(target=self.load_crests,daemon=True).start()
+            start_worker(self.load_crests, log=log)
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
             self.load_detail()
@@ -293,7 +304,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     if clock()-last>=(LIVE_EVERY if live else 30):
                         self.refresh(reload=False)
                         last=clock()
-            threading.Thread(target=tick,daemon=True).start()
+            start_worker(tick, log=log)
 
         def health(self):
             """What this phone has learned about each source (sports_stream_health's file), read again only when it changed: a source that was just played shows its record at once."""
@@ -383,8 +394,10 @@ def run(game, provider=None, clock=time.time, search=False):
                     if not self.stop.is_set():
                         try:self.draw()
                         except Exception:pass
-            self.check_thread = threading.Thread(target=work,daemon=True)
-            self.check_thread.start()
+            self.check_thread = start_worker(work, log=log)
+            if self.check_thread is None:
+                self.checking = False
+                if home.getProperty('KodiIOS.SourceChecking').startswith(game_id+'@'):home.clearProperty('KodiIOS.SourceChecking')
 
         def end_checks(self,wait=0):
             """Stop the checker (a tap on Play, or leaving the page); `wait` lets a test-play in progress finish stopping first."""
@@ -436,7 +449,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 best = str((self.sources[0] if self.sources else {}).get('play') or '')
                 if getattr(self, '_warmed', None) != best:
                     self._warmed = best
-                    threading.Thread(target=warm_best, args=(list(self.sources),), daemon=True).start()
+                    start_worker(warm_best, args=(list(self.sources),), log=log)
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
@@ -530,7 +543,7 @@ def run(game, provider=None, clock=time.time, search=False):
                         self.setProperty('map.count','%d cars' % len(cars))
                 except Exception as error:log('sports: map: %s' % type(error).__name__)
                 finally:self.map_busy = False
-            threading.Thread(target=work,daemon=True).start()
+            if start_worker(work, log=log) is None:self.map_busy = False
 
         def when_text(self,start):
             """'Fri, Nov 27 · 5:30 AM' in the phone's time for a session's start."""
@@ -586,7 +599,8 @@ def run(game, provider=None, clock=time.time, search=False):
                     with self.lock:
                         self.detail_busy = False
                         self.detail_at = clock()
-            threading.Thread(target=work,daemon=True).start()
+            if start_worker(work, log=log) is None:
+                with self.lock:self.detail_busy = False
 
         def load_crests(self):
             """The teams' real crests, downloaded once and kept on the phone; the page draws first (a ring with the code) and gains them a moment later."""
@@ -620,7 +634,13 @@ def run(game, provider=None, clock=time.time, search=False):
                         if not self.stop.is_set():self.draw(error=True)
                 finally:
                     with self.lock:self.fetching=False
-            threading.Thread(target=fetch,daemon=True).start()
+            try:
+                threading.Thread(target=fetch,daemon=True).start()
+            except RuntimeError:
+                log('sports: game refresh worker unavailable')
+                with self.lock:
+                    self.fetching=False
+                    if not self.stop.is_set():self.draw(error=True)
 
         def pick_quarter(self,ident,how):
             """A quarter pill (focus or click): the Play-By-Play shows that quarter."""
@@ -738,7 +758,10 @@ def run(game, provider=None, clock=time.time, search=False):
                         try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
                         except Exception:pass
                     finally:release()   # a second tap during the hand-off did nothing; later taps work again
-                threading.Thread(target=handoff,daemon=True).start()
+                if start_worker(handoff, log=log) is None:
+                    release()
+                    try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
+                    except Exception:pass
 
         def find_sources(self, fresh=False):
             self.checked = clock()

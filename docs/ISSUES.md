@@ -7599,3 +7599,250 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - The new `library scan:` line said: `Movies: 1 top folder found, 8 walked, 16 videos; TV Shows: 1 top folder found, 3 walked, 0 videos`. So the "Kodi Downloads / TV Shows" folder IS found and has two show folders, but no video file is seen in them. The queue snapshot said 140 episode copies "done", 94 episode copies failed (66 "Not the quality you picked", 22 "Cancelled", the rest AllDebrid errors) and 3 movies failed.
 - Owner: the movies are all from the older sign-in and show, so a "the new sign-in only sees files the app made" explanation (drive.file, `docs/DRIVE-WITHOUT-SERVER.md`) does not fit by itself. The scan treats Movies and TV Shows by the same code, so the difference is in what is in those folders or how episodes got there (an episode is staged in `.Preparation` and then moved into its show folder with a `PATCH`, the one call that returned HTTP 403 for a Naruto episode).
 - Added (this change): the `library scan:` line now ends with `(items ...)`: what each section holds by kind and file type, never names (`folder`, `video`, `video no size`, `shortcut`, `google doc`, `other .nfo`), and the `Drive downloads account:` line ends with `sign-in: direct | older | unknown` (`google_direct.sign_in_kind`, no token is logged). Together they say whether the TV show folders are empty, hold only non-video or size-less entries, or hold nothing the signed-in account can see.
+
+## ISSUE-77: Skin identity transition validation (2026-12-01)
+- The host run of `test_profiles_favourites.py` found a stale assertion expecting `favourites_page`; current Settings already routes to `favourites_manager`. Updated the assertion to match the existing working route; all 29 tests passed on retest.
+- `test_activity.py` cannot run on this branch because its imported `migration/bundled-bootstrap/resources/lib/activity.py` is absent in the existing checkout. No device or native executable result is implied by host tests.
+- Transition retains the existing pinned executable until the product-ID native candidate is built and independently checked. The IPA builder refuses the old executable when packaging the new skin ID.
+- `test_settings_sections.py` also contains a pre-existing assertion that every `section_rows.SECTIONS` entry has a Settings home route; it fails for the current `pvr` section on this checkout. The focused mixed-case product-ID summary test passes. The unrelated route is not changed by the identity transition.
+
+## ISSUE-77: Desktop rig product-skin update (2026-12-01)
+- The repository rig still selected `skin.arctic.fuse.3` and sourced an old release, so it could not test the new package accurately. It now uses `Kodi.ios.Reimagined`, accepts a current local IPA, rejects an old-only IPA, seeds the renamed profile paths, and can run the app's verified view and shortcut generation. Its service-disabled desktop setup is explicitly not evidence of native iOS first launch.
+- Host regression `test_rig_smoke.py` had two existing stale assumptions: it treated every helper as a sheet and omitted the `anticipated` namespace for the bell fixture. Corrected those checks; all 13 tests pass on retest. In an isolated Kodi 21.2 desktop container, Kodi registered the new skin, rendered Home, and verified view and shortcut generation; this is not the project’s Kodi 21.3 rig or an iPhone test.
+- The desktop smoke run exposed repeated Kodi `Unknown addon id 'plugin.video.umbrella'` errors from AllDebrid token polling when Umbrella was absent. Added an installed-add-on check before constructing the Kodi add-on; the app's own saved token fallback is unchanged. `test_debrid_token.py` (9), `test_debrid_account.py` (17), setup/sign-in tests, and focused smoke checks passed after a clean restart.
+- The unmodified offline Kodi 21.2 run also produced repeated `argument "buffer" for "write"` errors from The Crew's separate background service, causing two of three initial page smoke checks to fail. After stopping that service for isolation, Notifications, Accounts and Settings search passed 3/3; this isolated run does not validate The Crew, its startup or iPhone behavior.
+
+
+## ISSUE-575: Reimagined native build cache and hosted runner availability (2026-12-01)
+
+Build 46760638111 failed before compilation: git checkout restored tracked Kodi
+files but left two files created by the prior portrait patch. Targeted git clean
+now removes only IOSScrub.h and the MKV attachment patch before reapplying the pinned
+patches; depends outputs remain cached. Retest 46772477025 ran no native steps:
+GitHub annotations said a hosted runner was not acquired after multiple attempts
+and macOS ARM capacity was constrained. Use the documented macos-15-intel label
+instead; cache keys already include runner architecture. No paid large runner is
+selected. Native compile/artifact validation remains pending; neither source checks
+nor a desktop Kodi render prove iPhone startup.
+
+
+## ISSUE-576: Existing source picker was unreachable or stopped before direct torrents (2026-12-02)
+
+- Stream required enabled Umbrella and its player entry; otherwise it displayed a
+  coming-soon row despite existing independent search/P2P components. The integrated
+  entry now reuses the same picker and approved watch-choice sheet without Umbrella.
+- Stream resolution rejected magnets before the existing direct-stream dispatcher.
+  Only the explicit integrated route may resolve via the existing AllDebrid client
+  or reach the gated P2P dispatcher. Service health now reaches its eligibility test.
+- Signed-out download interception consumed the request as a sign-in error. Manual
+  requests now reach the existing torrent gate; quiet/automatic jobs remain consumed.
+  The backup dispatch also needed to forward a non-consumed download to follow(),
+  not simply return False. Same-URI redirects reuse one confirmation; changed URIs
+  ask again. Declines and ambiguous failures cannot silently advance to another source.
+- Regression tests exercise missing Umbrella, account modes, explicit stream opt-in,
+  cancellation, manual/background download handoff and redirect confirmation scope.
+  Existing season test fixtures now explicitly model installed Umbrella when their
+  synthetic token lives there; the prior installed-add-on guard exposed that mismatch.
+- Initial validation exposed service import scoping and generated-page ownership
+  issues during discarded checklist work, plus a brittle performance source assertion.
+  Those changes were corrected or removed with the owner's no-checklist clarification.
+  A host matrix DNS fixture needed both no_proxy/NO_PROXY exclusions for .invalid;
+  production code and the network tripwire were not weakened.
+- TMDb Helper uses separate Trakt credentials. Its pinned progress-dialog factory
+  now reuses the existing branded Trakt sheet with Open link and correct-client retry;
+  OAuth polling/token ownership stay upstream. A missing-window desktop cache issue
+  was fixed by using the existing tool_windows constructor/retry path. Unknown
+  authenticator source hashes fail packaging. No new checklist is shipped.
+- Native/IPA validation and real iPhone acceptance remain separate gates. See
+  REIMAGINED-STARTUP-PROGRESS.md; no physical success is implied by host/rig results.
+
+## ISSUE-577: Native candidate fails in embedded OpenSSL under C23 (2026-12-02)
+
+Run 46775066853 failed before producing an executable. Kodi's pinned OpenSSL
+Makefile deliberately replaces sig_atomic_t with an implicit int declaration;
+current clang in C23 mode rejects that declaration even with the existing warning
+relaxation. The build now changes that replacement to explicit int, preserving the
+upstream workaround's intended type. Exact source-shape validation fails loudly
+if upstream changes. Shell syntax and seven native patch host tests pass; the
+replacement native build and actual IPA/device validation remain pending.
+
+Follow-up to ISSUE-577: run46783781202 passed the OpenSSL compilation and
+failed in dav1d setup; serial retry then reported missing build.ninja. The first
+configuration error was not retained in the abbreviated console output. Preserve
+full build and Meson logs as failure artifacts and print original error context
+before serial retry; do not infer a codec fix from the secondary missing-file
+message. Import review46783781240 also caught the setup-items fixture's old
+two-page expectation; include the TMDb-owned Trakt sheet. Focused setup-items
+and seven native patch host checks pass; replacement CI remains pending.
+
+Run46791271316 retained the actual dav1d failure: autoconf embeds -std=gnu23
+in CC and writes it as one quoted executable in the Meson cross-file. Meson
+cannot execute that filename. Normalize generated C/C++ compiler commands into
+argument arrays, preserving flags and already-array commands. Missing/invalid
+compiler entries fail loudly. Eight native patch host tests pass, including
+argument preservation, idempotence and changed-format rejection. Native retry
+and IPA verification remain pending. OpenSSL passed in this run.
+
+Run46797099990 passed dav1d setup after command-array normalization, then failed
+GMP6.2.1's long-long reliability compiler probe. Autoconf selected -std=gnu23;
+the probe defines g() with an empty parameter list and calls it with arguments,
+which is invalid under C23. Extracted the exact pinned configure probe and
+compiled it in the isolated Linux toolchain: clang19 C23 exits1 (too many
+arguments); C17 exits0. Normalize the generated depends Makefile and Meson
+commands to gnu17, preserving C++17 and other flags. Eight host patch checks
+pass. Preserve dependency config.log files in failure artifacts as well. This
+is compiler-probe evidence, not an iPhone/native build success; new CI pending.
+Import review46797099984 passed.
+
+Run46803251060 exposed the incomplete scope of the prior C17 correction:
+Makefile/Meson used C17, but target/share/config.site reset CC to C23. Downloaded
+the full diagnostic artifact via the GitHub connector after direct blob access
+failed; GMP config.log confirms the same too-many-arguments error under C23.
+Normalize CC/CPP and platform_cflags in the pinned configure.ac before autoconf
+renders any site/Makefile/CMake/Meson outputs. Exact source anchor validation
+rejects upstream drift. A shell regression executes that setup and verifies pure
+compiler names, C17 flags and preserved C++17. Nine host patch checks pass.
+The native script now loads the actual generated CONFIG_SITE and compiles a
+legacy declaration probe before building dependencies, catching this failure
+without a forty-minute wait. A one-time marker invalidates pre-fix completed
+caches. Local full GMP configure passed its compiler checks but could not finish
+because m4 was missing; further container provisioning hit the workspace disk
+limit. Removed the additional temporary image; no full configure/native success
+is claimed. Native retry and final IPA audit remain outstanding.
+
+Run46896462486 passed the corrected C/GMP compiler probe, then exposed a
+regression in that fix: platform_cflags also populates CONFIG_SITE CPPFLAGS,
+which C++ preprocessing consumes. Putting -std=gnu17 there breaks C++ checks;
+GMP eventually reports fallback /lib/cpp failing. Move the C dialect argument
+into CC only, keep CPP and C++ flags separate, and retain Meson's command-array
+normalization. Native preflight now checks both C compilation and C++
+preprocessing through the generated site settings before dependency compilation.
+Twelve focused checks pass in an isolated tool environment, including real C/C++
+compilation, CMake toolchain builds and Meson/Ninja builds. No project dependency
+was added. The last successful r36 run137929972232 reused the ARM64 dependency
+cache; current Intel runs were clean builds. The diagnostics upload in this run
+also hit GitHub artifact-service timeouts; decoded job logs remain available via
+the connector. Replacement native build/IPA and phone validation are pending.
+
+## ISSUE-578: Testing IPA unnecessarily depended on a renamed internal skin ID (2026-12-02)
+
+Owner deferred the internal-ID change. Retain skin.arctic.fuse.3, the independently
+pinned r36 executable and its existing native portrait handling. Keep the displayed
+Kodi iOS Reimagined name, required dependency closure, packaged default settings,
+startup recovery and independent source routes. Remove the unused identity-copy
+migration and candidate native patch/compiler-workflow changes. No new native build
+is needed for this candidate; IPA repackaging and archive verification still are.
+Focused packaging/bootstrap and applicable UI/rig regressions pass; the rig's
+negative fixture was updated to use an actually absent skin ID. Extra unregistered
+settings_sections/header_buttons checks have one/four failures respectively, also
+reproduced unchanged on main e79e69e in a separate clean worktree; do not alter
+unrelated UI behavior to satisfy them. Full portrait run and IPA inspection pending.
+Fresh/default-profile startup and upgrades already using Fuse retain the known ID.
+An explicitly saved Estuary override is a separate upgrade case; packaged defaults
+alone are not evidence that such a profile switches before its first interface.
+No actual iPhone verification is claimed.
+
+## ISSUE-579: TrollStore recursive signing stops on a bundled Python object (2026-12-02)
+
+Owner iPhone7/iOS15.4/TrollStore2.0.15 log: main executable signs and receives
+the CoreTrust bypass, but recursive ldid returns1 (Unsupported Mach-O type) and
+the bypass later fails on inputstream.ffmpegdirect. The IPA contains54 Mach-O
+images:53 runtime images and one MH_OBJECT development file,
+Frameworks/lib/python3.11/config-3.11-darwin/python.o. The upstream ldid guard
+rejects MH_OBJECT; TrollStore2.0.15 calls recursive signing without checking its
+return before trying the bypass on each image. This can leave a library unsigned.
+
+Reproduction: compiled public opa334/ldid tag v2.1.5-procursus7-new at
+aaf8f23d7975ecdb8e77e3a8f22253e0a2352cef for the Linux host using existing
+libcrypto/libplist. Extracted build908's actual native images and bundle plists
+(no accounts/media) into a private fixture. Recursive ldid -S exits1 with exactly
+Unsupported Mach-O type; removing only python.o then yields exit0. Not an iPhone
+CoreTrust-bypass execution and not proof of final sideloader acceptance.
+
+Fix: omit that exact known MH_OBJECT build artifact during unsigned packaging;
+retain every runtime image. Unexpected types/changed type at that path fail
+loudly. Record omitted build artifacts and native filetypes in the build report.
+Ten unsigned-packer tests and22 customized-IPA tests pass; actual archive
+classification retains53 runtime images and omits exactly that one object.
+The unsigned-packer suite is now registered in the import-review workflow.
+No Kodi engine rebuild, account reset or runtime add-on removal. Repacked IPA
+and owner TrollStore retest remain pending.
+
+## ISSUE-580: Fresh first launch misses the approved checklist; Sports cannot create workers (2026-12-02)
+
+Evidence: owner identifies configured build885 on iPhone16 as working. Actual
+885/912 archives contain identical bootstrap Sports Python and native executable;
+these are different profile/device conditions, not evidence of a packaged Sports
+code regression. Owner's fresh build912 iPhone7 log confirms direct custom-skin
+startup and TrollStore installation, but about133s initialization, repeated skin
+reloads, premature repository updates replacing patched Drive modules, unsolicited
+Trakt auth, and RuntimeError("can't start new thread") in game refresh/search.
+A Crew route is eventually found. The supplied segment does not include the later
+failed stream-open trace, so its cause and live playback remain unverified.
+
+Fix: implement explicitly reconfirmed checklist (DEC-078) before mutable skin setup,
+with an inset Allow column and a bottom-anchored footer. Persist presentation/skip
+separately from setup/account state; completed upgrades do not replay onboarding.
+Trakt's pinned constructor prompts only on explicit auth; its dispatcher preserves
+the checklist underneath. Package Kodi's existing intended notify-about-updates
+choice as the fresh default (rather than waiting until housekeeping); saved
+preferences win. Install patched add-on rules before heavyweight imports and
+coalesce notification bursts in one existing watchdog instead of a Timer per event.
+Protect the patched Trakt and TMDb Helper copies too.
+
+Sports starts the primary Crew search before optional sources. Worker refusal
+ends the primary search as a retryable error, preserves any cached sources, and
+cannot leave refresh/detail/map/check flags stuck. Optional crest/details work
+cannot abort game onInit; failed player handoff releases its tap guard. Provider
+routing and source play payloads remain those compared with885.
+
+Initial regressions: navigation framed the new 1080i checklist, breaking page and
+portrait idempotence checks. Mark the owned window and exclude it from the portrait
+input fingerprint, like other app-owned fallback windows. An initial focused test
+command used the wrong unittest class name; rerun with PortraitTests. Desktop rig
+initially fell back to Estuary while dependencies were disabled; after enabling
+the closure and restarting, the real checklist rendered with all four rows and
+Allow inset. Rig is Debian Kodi21.2, synthetic signed-out state, bootstrap disabled;
+not proof of automatic iOS presentation or authenticated flows. Complete final
+suite/IPA and device results are recorded in REIMAGINED-STARTUP-PROGRESS.md.
+
+Pre-publication review found an ordering risk: showing the modal before starting
+the existing background keeper could suspend Google's local Safari callback.
+Cancelled candidate918 before publication. Move that one existing keeper before
+the checklist (do not create a second owner); the synthetic launch-prefix test now
+asserts that a fresh Google sign-in marker actually requests native keep-awake
+before the welcome opens. Background recovery8, performance13 and service-scoping1
+pass. No native lifetime/API changes. The first wake fixture used a future stamp
+by a few microseconds; use a fixed recent stamp, as the real sign-in writes.
+
+## ISSUE-581: Packaged Python cache misses the iPhone's optimization mode (2026-12-02)
+
+Owner build912 log sets PYTHONOPTIMIZE=1. Actual downloaded IPA contains5093 plain
+cpython-311.pyc files and no opt-1 caches. The precompiler omitted compileall -o1;
+CPython selects a different cache filename in optimized mode, so those cached
+modules cannot avoid source recompilation on the read-only app bundle.
+
+Fix: explicitly compile optimization1 unchecked-hash caches and count that suffix
+in the packaging receipt. Preserve the Python3.11 requirement, source filenames and
+all runtime modules. Regression test imports with isolated CPython3.11 -O -B after
+replacing synthetic source with a deliberate exception: it must load the packaged
+cache and return the original fixture value. This proves cache use, not a measured
+phone startup improvement. Keep the owner’s native r36 binary unchanged.
+
+Candidate920 was cancelled before publication to include this confirmed packaging
+fix. Final tests, replacement IPA and device timing remain tracked in the progress
+report. No account, library or peer/network behavior changes.
+
+Build922's full CI regression step passed, but the final IPA audit still expected
+the old plain os/json cache filenames and rejected the newly optimized archive.
+No922 IPA was published. Correct that missed audit to use a shared optimization-
+aware cache tag; the packaging regression now checks that its final required paths
+exist in real precompiler output. Replacement packaging/audit remains necessary.
+
+## ISSUE-582: Fresh iPhone 7 install, build 925: nothing worked until the first-run page was dismissed; the skin reloaded about once a second (owner logs kodi_2/kodi_3, 2026-12-02)
+- Owner (fresh install, no app data, iPhone 7 / iOS 15.4): Sports found no sources (it works on the iPhone 16 with build 885 and its saved profile), a searched show's download opened only TMDb Helper, and everything was slow and buggy. The same IPA works on the owner's existing install.
+- Evidence in the log (build 925, 19 minutes): `Unloaded skin` / `load skin from` 244 times (about once a second at the start), every load ending in `Skin has invalid include: skinvariables-homewidgets-standard-onunload`; no `Kodi iOS startup: <stage>` line at all, no runtime snapshot, no `Sports: background refresh` line and `Sports: a page waited 3.1 s for ESPN (no saved answer)`; 121 TMDb Helper `trakt_becauseyouwatched` list errors (each reload asked again).
+- Causes in `service.py` (PR #78): (1) the approved "Set up Kodi" page was shown with `doModal()` inside the service's own thread BEFORE the Sports data loop, the Crew / DNS patch, the diagnostics watcher, the vpn look, the portrait service and the whole set-up (`ensure_enabled`, `install_players` that gives TMDb Helper its Elementum source route, defaults), so on a fresh install none of them ran while the page was pending; (2) the lock `KodiIOS.Activating` that the patched Fuse Home honours was set only after that point, and Fuse's Home schedules `ReloadSkin()` on every load while `Home.FirstRun` is unset unless the lock is set, so a fresh install reloaded the skin in a loop, which also made the page unreliable and starved the phone.
+- Fix: the lock is set first thing in `run()`; the first-run page wait moved to just before the skin set-up (after every independent loop has started) and logs `first-run page pending` / `first-run page finished`. The page still comes before the mutable-skin copy and generator, as approved. `scripts/test_service_start_order.py` pins the order (it fails on build 925's order); `scripts/test_onboarding.py` follows the new order.
+- Not changed, to decide: the set-up (including the TMDb Helper source route) still waits for the person to leave the first-run page, so a person who leaves the page open has no source route until they finish or skip it. Home still shows Trakt rows ("Because you watched") on a fresh install with no Trakt sign-in, and each fails.
+- Not verified on a phone: needs a build on the iPhone 7 (fresh install) and on the iPhone 16 over its existing install.

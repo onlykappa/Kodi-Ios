@@ -6,8 +6,20 @@ from pathlib import Path
 from inspect_ios_foundation import macho
 ROOT=Path(__file__).resolve().parents[1]
 MACHO=b'\xcf\xfa\xed\xfe'
+BUILD_OBJECTS={'Frameworks/lib/python3.11/config-3.11-darwin/python.o'}
+RUNTIME_TYPES={2,6,7,8} # executable, dylib, dynamic linker, bundle (ldid-supported)
+
+def build_object(data,relative):
+ info=macho(data)
+ if relative in BUILD_OBJECTS:
+  assert info['filetype']==1,'Unexpected native type at known Python build-object path'
+  return True
+ assert info['filetype'] in RUNTIME_TYPES,'Unsupported runtime Mach-O type %s: %s'%(info['filetype'],relative)
+ return False
+
 def unsign(data):
- macho(data);out=bytearray(data);n,size=struct.unpack_from('<II',data,16);cursor=32;commands=[];removed=0
+ assert macho(data)['filetype'] in RUNTIME_TYPES,'Unsupported runtime Mach-O type'
+ out=bytearray(data);n,size=struct.unpack_from('<II',data,16);cursor=32;commands=[];removed=0
  for _ in range(n):
   cmd,length=struct.unpack_from('<II',data,cursor)
   if cmd==0x1d:
@@ -43,7 +55,7 @@ def build(app,output,deb):
  assert hashlib.sha256(deb.read_bytes()).hexdigest()==expected,'Foundation changed'
  output.mkdir(parents=True);stage=output/'stage';target=stage/'Payload/Kodi.app'
  shutil.copytree(app,target,symlinks=True)
- native=[];removed=[]
+ native=[];removed=[];build_objects=[]
  for p in sorted(target.rglob('*')):
   if p.is_symlink():
    assert p.resolve().is_relative_to(target.resolve()),'External symlink';continue
@@ -52,10 +64,13 @@ def build(app,output,deb):
    removed.append(str(p.relative_to(target)));p.unlink();continue
   with p.open('rb') as f:magic=f.read(4)
   if magic==MACHO:
-   old=p.read_bytes();new,count=unsign(old)
+   old=p.read_bytes();relative=p.relative_to(target).as_posix()
+   if build_object(old,relative):
+    build_objects.append(relative);p.unlink();continue
+   new,count=unsign(old)
    if count:p.write_bytes(new)
    info=macho(new);assert not info['encrypted']
-   native.append({'path':str(p.relative_to(target)),'signatures_removed':count,'sha256':hashlib.sha256(new).hexdigest(),'dylib_loads':info['dylib_loads'],'rpaths':info['rpaths']})
+   native.append({'path':str(p.relative_to(target)),'signatures_removed':count,'filetype':info['filetype'],'sha256':hashlib.sha256(new).hexdigest(),'dylib_loads':info['dylib_loads'],'rpaths':info['rpaths']})
   elif magic in (b'\xca\xfe\xba\xbe',b'\xbe\xba\xfe\xca',b'\xfe\xed\xfa\xce',b'\xfe\xed\xfa\xcf',b'\xce\xfa\xed\xfe'):
    raise AssertionError('Unsupported native format: '+str(p.relative_to(target)))
  assert native and any(x['path']=='Kodi' for x in native)
@@ -74,7 +89,7 @@ def build(app,output,deb):
  with zipfile.ZipFile(ipa) as z:
   assert z.read('Payload/Kodi.app/Info.plist')==(target/'Info.plist').read_bytes()
   for entry in native:assert not macho(z.read('Payload/Kodi.app/'+entry['path']))['code_signature_commands']
- report={'filename':ipa.name,'sha256':digest,'bytes':ipa.stat().st_size,'foundation_sha256':expected,'native_images':len(native),'signature_commands_removed':sum(x['signatures_removed'] for x in native),'native_inventory':native,'removed_profile_signature_files':removed,'unresolved_weak_loads':unresolved,'zip_integrity_passed':True,'all_inspected_native_images_arm64':True,'active_embedded_signatures':False,'signing_required':True,'configuration_bundled':False,'addons_added':False,'personal_data_added':False,'device_tested':False,'sideloader_acceptance_verified':False,'status':'UNSIGNED_DIAGNOSTIC_CANDIDATE_NOT_MIGRATION_COMPLETE','limitations':['No active LC_CODE_SIGNATURE; original signature regions zeroed without truncation; signer must rebuild signatures/LINKEDIT as needed','System dyld shared-cache availability and entitlement requirements unverified','No migrated skin/add-on/configuration included in this diagnostic foundation','Full migrated IPA remains blocked on source parity/dependencies and device testing']}
+ report={'filename':ipa.name,'sha256':digest,'bytes':ipa.stat().st_size,'foundation_sha256':expected,'native_images':len(native),'signature_commands_removed':sum(x['signatures_removed'] for x in native),'native_inventory':native,'removed_profile_signature_files':removed,'removed_build_artifacts':build_objects,'unresolved_weak_loads':unresolved,'zip_integrity_passed':True,'all_inspected_native_images_arm64':True,'active_embedded_signatures':False,'signing_required':True,'configuration_bundled':False,'addons_added':False,'personal_data_added':False,'device_tested':False,'sideloader_acceptance_verified':False,'status':'UNSIGNED_DIAGNOSTIC_CANDIDATE_NOT_MIGRATION_COMPLETE','limitations':['No active LC_CODE_SIGNATURE; original signature regions zeroed without truncation; signer must rebuild signatures/LINKEDIT as needed','System dyld shared-cache availability and entitlement requirements unverified','No migrated skin/add-on/configuration included in this diagnostic foundation','Full migrated IPA remains blocked on source parity/dependencies and device testing']}
  (output/'ipa-report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='native_inventory'}))
  shutil.rmtree(stage)
  return report

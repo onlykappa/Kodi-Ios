@@ -171,7 +171,11 @@ class HybridProvider:
                                 self._publish(game_id, self.found[game_id])
                         except Exception as error:
                             log('sources for %s (extra): %s' % (game_id, type(error).__name__))
-                    threading.Thread(target=more_only, daemon=True).start()
+                    try:
+                        threading.Thread(target=more_only, daemon=True).start()
+                    except RuntimeError:
+                        with self.lock:self.asked_extra.discard(game_id)
+                        log('sources for %s: extra worker unavailable; cached sources kept' % game_id)
             return token
         with self.lock:
             self.asked_extra.add(game_id)
@@ -217,10 +221,20 @@ class HybridProvider:
         def crew():
             return self.crew_sources(game, fresh=True) if fresh else self.crew_sources(game)
 
-        if self.extra_sources:
-            threading.Thread(target=one, args=(lambda: self.extra_sources(game), 'extra'), daemon=True).start()
         work = lambda: one(crew, 'crew')
-        threading.Thread(target=work, daemon=True).start()
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except RuntimeError:
+            finish(False)
+            with self.lock:self.asked_extra.discard(game_id)
+            log('sources for %s: Crew worker unavailable; search can be retried' % game_id)
+            return token
+        if self.extra_sources:
+            try:
+                threading.Thread(target=one, args=(lambda: self.extra_sources(game), 'extra'), daemon=True).start()
+            except RuntimeError:
+                with self.lock:self.asked_extra.discard(game_id)
+                log('sources for %s: extra worker unavailable; Crew search continues' % game_id)
         return token
 
     def searching_game(self, game_id, token):

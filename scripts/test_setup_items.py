@@ -206,7 +206,7 @@ class SignInPages(unittest.TestCase):
         self.assertEqual(sd.minutes(112), 'Expires in 1:52')
 
     def test_pages_are_written_with_the_portrait_files(self):
-        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml'})
+        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml', 'portrait/IOSSignInTMDb.xml'})
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()
@@ -224,9 +224,11 @@ class SignInPages(unittest.TestCase):
             folder = Path(root) / 'script.trakt'
             os.makedirs(folder / 'resources/lib')
             (folder / 'addon.xml').write_text('<addon id="script.trakt" version="3.9.0">')
-            (folder / 'resources/lib/traktapi.py').write_text(tp.OLD)
+            (folder / 'resources/lib/traktapi.py').write_text(tp.OLD + tp.PROMPT)
+            (folder / 'resources/lib/service.py').write_text(tp.DISPATCH)
             entries = build.patch_trakt(Path(root))
-            self.assertEqual(len(entries), 1)
+            self.assertEqual(len(entries), 2)
+            self.assertIn('KodiIOS.OnboardingOpen', (folder / 'resources/lib/service.py').read_text())
             self.assertIn('IOSSignInTrakt.xml', (folder / 'resources/lib/traktapi.py').read_text())
             self.assertEqual(build.patch_trakt(Path(root) / 'nothing'), [])
 
@@ -234,7 +236,7 @@ class SignInPages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, 'resources/lib'))
             open(os.path.join(folder, 'addon.xml'), 'w').write('<addon id="script.trakt" version="3.9.0">')
-            open(os.path.join(folder, 'resources/lib/traktapi.py'), 'w').write('x\n' + tp.OLD + 'y\n')
+            open(os.path.join(folder, 'resources/lib/traktapi.py'), 'w').write('x\n' + tp.OLD + tp.PROMPT + 'y\n')
             self.assertEqual(tp.apply(folder), 'patched')
             self.assertEqual(tp.apply(folder), 'already')
             self.assertIn('IOSSignInTrakt.xml', open(os.path.join(folder, 'resources/lib/traktapi.py')).read())

@@ -6,9 +6,10 @@ logic; it is not the iPhone (no touch, safe areas, SF font, native tab bar or Ai
 Everything it makes lives in KODI_RIG_HOME (default ~/.cache/kodi-rig), never in the repository: the Kodi source and
 build, the add-ons taken from a release IPA, the Kodi profile, screenshots and side-by-sides (they show film artwork).
 
-  kodi_rig.py setup [--release build-192]   install packages, build Kodi 21.3 (x11), fetch add-ons + Fuse from the IPA
+  kodi_rig.py setup --ipa PATH              install packages, build Kodi 21.3 (x11), take current add-ons from the IPA
   kodi_rig.py prepare                        fresh rig profile with this checkout's add-on and portrait folder
   kodi_rig.py start | stop | restart         Xvfb :5 at 603x1167 (the iPhone safe area at 1.5x) + Kodi, JSON-RPC :8089
+  kodi_rig.py generate                      run the app's skin-variable generation and verify its output
   kodi_rig.py sync                           copy this checkout's add-on into the running rig, regenerate the pages
   kodi_rig.py scenario NAME [--seconds N]    write a status scenario (kodi_rig_scenarios.SCENARIOS), N s in background
   kodi_rig.py open PAGE [ARGS...]            RunScript(service.kodi.ios.bootstrap,PAGE,ARGS): library_status,
@@ -30,7 +31,7 @@ import sys
 import time
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
@@ -167,13 +168,22 @@ def release_ipa(tag):
     return '%s/releases/download/%s/Kodi-iOS-Customized-Touch-r10.ipa' % (REPO_URL, tag)
 
 
-def fetch_addons(tag):
+def fetch_addons(tag, local_ipa=None):
     """Pure-Python add-ons and the patched Fuse skin from the release IPA (native libraries are left out; the rig's
     bootstrap add-on always comes from this checkout)."""
-    ipa = fetch(release_ipa(tag), RIG / 'ipa' / (tag + '.ipa'))
+    ipa = Path(local_ipa).resolve() if local_ipa else fetch(release_ipa(tag), RIG / 'ipa' / (tag + '.ipa'))
     root = 'Payload/Kodi.app/AppData/AppHome/addons/'
+    with zipfile.ZipFile(ipa) as z:
+        if root + FUSE_ID + '/addon.xml' not in z.namelist():
+            raise ValueError('IPA does not contain the current Kodi iOS Reimagined skin; pass a current IPA with --ipa')
+        for name in z.namelist():
+            if name.startswith(root):
+                rel=name[len(root):]
+                if '\\' in rel or '..' in PurePosixPath(rel).parts:
+                    raise ValueError('Unsafe path in IPA add-ons')
     shutil.rmtree(ADDONS, ignore_errors=True)
     shutil.rmtree(FUSE, ignore_errors=True)
+    shutil.rmtree(RIG / 'packaged-seed', ignore_errors=True)
     native = ('.dylib', '.so', '.framework/')
     with zipfile.ZipFile(ipa) as z:
         names = [n for n in z.namelist() if n.startswith(root)]
@@ -181,21 +191,30 @@ def fetch_addons(tag):
         for n in names:
             rel = n[len(root):]
             top = rel.split('/')[0]
-            if not rel or n.endswith('/') or top in skip or top == BOOT_ID:
+            if not rel or n.endswith('/'):
                 continue
-            dest = (FUSE / rel.split('/', 1)[1]) if top == FUSE_ID else ADDONS / rel
+            if top == BOOT_ID:
+                prefix = BOOT_ID + '/seed/'
+                if not rel.startswith(prefix): continue
+                dest = RIG / 'packaged-seed' / rel[len(prefix):]
+            elif top in skip:
+                continue
+            else:
+                dest = (FUSE / rel.split('/', 1)[1]) if top == FUSE_ID else ADDONS / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             with z.open(n) as src, open(dest, 'wb') as out:
                 shutil.copyfileobj(src, out)
-    print('add-ons from', tag, ':', len(list(ADDONS.iterdir())), 'plus', FUSE_ID)
+    print('add-ons from', str(ipa) if local_ipa else tag, ':', len(list(ADDONS.iterdir())), 'plus', FUSE_ID)
 
 
 def setup(args):
+    if not args.ipa and not args.release:
+        raise SystemExit('Provide --ipa /path/to/current.ipa or --release with a release containing skin.arctic.fuse.3')
     RIG.mkdir(parents=True, exist_ok=True)
     if not args.skip_packages:
         install_packages()
     build_kodi()
-    fetch_addons(args.release)
+    fetch_addons(args.release, args.ipa)
     prepare(None)
     print('rig ready in', RIG, '- next: kodi_rig.py start')
 
@@ -211,9 +230,20 @@ def bootstrap_copy(dest):
     (dest / 'addon.xml').write_text(xml.replace('<extension point="xbmc.service" library="service.py"/>', ''))
     (dest / 'rig_builtin.py').write_text('import xbmc\nfor line in open(%r).read().splitlines():\n'
                                          ' line.strip() and xbmc.executebuiltin(line.strip())\n' % str(BUILTINS))
+    (dest / 'rig_generate.py').write_text(
+        'import json,os,sys,xbmc,xbmcvfs\n'
+        'sys.path.insert(0,os.path.join(os.path.dirname(__file__),"resources","lib"))\n'
+        'from startup import generate\n'
+        'try:\n'
+        ' result=generate(xbmcvfs.translatePath("special://skin/"),xbmc.getSkinDir,'
+        'lambda command:xbmc.executebuiltin(command,True),xbmc.Monitor().waitForAbort,'
+        'xbmc.getInfoLabel("Skin.String(SkinVariables.SkinUser)"))\n'
+        'except Exception as error: result={"error":type(error).__name__+": "+str(error)}\n'
+        'path=%r\n'
+        'open(path+".tmp","w").write(json.dumps(result));os.replace(path+".tmp",path)\n' % str(RIG / 'generation.json'))
     default = (dest / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.bootstrap_copy'
-    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','transfers','recover')", 1))
+    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','transfers','recover')", 1))
 
 
 def portrait_rig():
@@ -229,7 +259,8 @@ def prepare(_args):
     bootstrap_copy(ADDONS / BOOT_ID)
     watch_copy(ADDONS / 'plugin.video.kodi.ios.watch')
     HOME.mkdir(parents=True, exist_ok=True)
-    portrait_rig().prepare(ADDONS, FUSE, HOME)
+    seed = RIG / 'packaged-seed'
+    portrait_rig().prepare(ADDONS, FUSE, HOME, seed=seed if seed.is_dir() else None)
     print('prepared', HOME)
 
 
@@ -263,7 +294,7 @@ def sync(_args):
     # checkout's plus its own entries, so pages added since setup open in the rig too.
     default = (BOOT / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.sync'
-    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','transfers','recover')", 1))
+    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','transfers','recover')", 1))
     spec = importlib.util.spec_from_file_location('portrait_sync', BOOT / 'resources/lib/portrait.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -283,6 +314,21 @@ def rpc(method, params=None):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(request, timeout=10) as r:
         return json.loads(r.read())
+
+def generate(_args):
+    """Use the same generated-include verification as the app, in the isolated rig."""
+    receipt = RIG / 'generation.json'
+    if receipt.exists(): receipt.unlink()
+    response = rpc('Addons.ExecuteAddon', {'addonid': BOOT_ID, 'params': ['rig_generate'], 'wait': False})
+    if 'error' in response: raise RuntimeError('Kodi rejected rig generation: ' + str(response['error']))
+    for _ in range(200):
+        if receipt.exists():
+            result = json.loads(receipt.read_text())
+            if 'error' in result: raise RuntimeError('Rig generation failed: ' + result['error'])
+            run_builtins('ReloadSkin()')
+            print('app skin generation verified:', json.dumps(result)); return
+        wait(0.5)
+    raise RuntimeError('Rig skin generation timed out; inspect Kodi log')
 
 
 def start(_args):
@@ -464,9 +510,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('setup')
-    s.add_argument('--release', default='build-275', help='release whose IPA supplies the add-ons and Fuse skin')
+    s.add_argument('--release', help='release whose IPA supplies the current product skin and add-ons')
+    s.add_argument('--ipa', type=Path, help='local current IPA supplying the exact packaged skin and add-ons')
     s.add_argument('--skip-packages', action='store_true')
-    for name in ('prepare', 'start', 'stop', 'restart', 'sync', 'mockups'):
+    for name in ('prepare', 'start', 'stop', 'restart', 'sync', 'mockups', 'generate'):
         sub.add_parser(name)
     s = sub.add_parser('scenario')
     s.add_argument('name')
@@ -486,7 +533,7 @@ def main():
     a = p.parse_args()
     if a.cmd == 'setup':
         setup(a)
-    elif a.cmd in ('prepare', 'start', 'stop', 'restart', 'sync', 'mockups'):
+    elif a.cmd in ('prepare', 'start', 'stop', 'restart', 'sync', 'mockups', 'generate'):
         globals()[a.cmd](a)
     elif a.cmd == 'scenario':
         print(json.dumps(scenario(a)))

@@ -1,5 +1,7 @@
 # Kodi-iOS master roadmap
 
+Reimagined testing candidate (2026-12-02, PR #78): owner deferred the internal skin-ID rename; reuse the supported Fuse ID and pinned r36 executable, keep packaged defaults/dependencies and Umbrella-independent source routing. Native recompilation is no longer a candidate requirement. Owner explicitly dropped the new checklist; retain existing approved sign-in pages and setup reminders. One testing IPA authorized; no main merge. See docs/REIMAGINED-STARTUP-PROGRESS.md and ISSUE-575/576.
+
 Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-077 and ISSUE-569. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
 
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.
@@ -621,3 +623,9 @@ Step 3 rights review has an archive-by-archive inventory and a staged Segno BSD 
 Source step 3 Go graph audit: 179 module versions downloaded into scratch, with 62 selected in readonly ios/arm64 package resolution; selected napping declares GPL v3. Sources and licenses still require review and durable preservation; see ISSUE-405. The cloudscraper MIT notice is now staged, with vendored differences still under review.
 
 Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapter passed after adding the missing locked soupsieve dependency. Crew's service opened a local proxy but logged an unresolved buffer-write exception. This mixed-source rig does not prove complete clean lock-only staging, live playback, offline runtime or phone behavior (ISSUE-407).
+
+- 2026-12-02, PR #78: owner reconfirmed the approved first-launch checklist and Allow
+  fit (DEC-078). Implemented fresh-only presentation before mutable skin setup,
+  early update protection/default and recoverable Sports worker refusal (ISSUE-580).
+  Desktop render/host checks documented; candidate CI and iPhone retest remain
+  tracked in docs/REIMAGINED-STARTUP-PROGRESS.md. Keep original skin ID/r36; no merge.

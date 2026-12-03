@@ -242,6 +242,17 @@ class Structure(unittest.TestCase):
 
 
 class Controller(unittest.TestCase):
+    def test_refused_workers_do_not_abort_page_or_leave_refresh_stuck(self):
+        provider = sm.Sample(now=NOW)
+        def scenario(w):
+            self.assertFalse(w.fetching)
+            self.assertFalse(w.detail_busy)
+            w.refresh()
+            self.assertFalse(w.fetching)
+            w.onClick(page.BACK)
+        with patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+            self.exercise(provider, scenario, search=True)
+
     def exercise(self,provider,scenario,play=None,search=False):
         seed=copy.deepcopy(sm.Sample(now=NOW).game('epl-1'))
         windows=[];writes_after_close=[]
