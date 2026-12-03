@@ -546,7 +546,7 @@ class QuietReload(unittest.TestCase):
  """Owner log 4dbe5fd7: the skin reload came while the person was on a Sports page."""
  def xbmc(self,states):
   class X:
-   logs=[]
+   logs=[];LOGINFO=1
    def getCondVisibility(self,c):return next(states)[c] if False else states.get(c,False)
    def log(self,*a):self.logs.append(a)
   return X()

@@ -948,7 +948,8 @@ def hubs_window(original,hubs,variables=None):
                 for tab,args in hubs)
  focus=''.join('<onload condition="%s">SetFocus(%d)</onload>'%(e(tab_visible(tab)),4000+HUB_OFFSET[tab]) for tab,_ in hubs if HUB_OFFSET[tab])
  import getting_ready
- return window(strip_fuse_onloads(original),covered('<controls>%s%s%s</controls>'%(backdrop(),groups,getting_ready.cover(_namespace()))),'4000',focus)
+ body=covered('<controls>%s%s</controls>'%(backdrop(),groups))
+ return window(strip_fuse_onloads(original),body[:-len('</controls>')]+getting_ready.cover(_namespace())+'</controls>','4000',focus)   # the first-launch cover sits outside the covered group, on top
 
 def forward_window(original,tab):
  """Movies/TV windows (opened by Fuse menus or older shortcuts) show that hub in Home instead."""
