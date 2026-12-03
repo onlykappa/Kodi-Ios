@@ -688,6 +688,14 @@ def run():
                                 lambda:xbmc.executebuiltin('Dialog.Close(progressdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
    jet_dialog_hider.watch(hider,monitor.waitForAbort)
  threading.Thread(target=jet_dialog_loop,daemon=True).start()
+ # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
+ def torrent_card_loop():
+   import time,torrent_card
+   home=xbmcgui.Window(10000)
+   watcher=torrent_card.Watcher(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
+                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   torrent_card.watch(watcher,monitor.waitForAbort)
+ threading.Thread(target=torrent_card_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice

@@ -10,6 +10,8 @@ NAME = 'TheCrewRoute'
 # Only sports menus, never movie/TV/replay/account routes during discovery.
 ACTIONS = {'nfl', 'nhl', 'nba', 'mlb', 'ncaa', 'ncaab', 'fifa', 'fullsites',
            'ufc', 'f1', 'pga'}   # Crew's own UFC, Formula 1 and PGA menus (3.2.2 has them): scanned for sources too (owner, 2026-11-20)
+WALK_LIMIT = 90   # seconds a Crew walk may run at most
+WALK_LIMIT_EMPTY = 40   # ...and when it has matched no game yet
 MAX_FOLDERS = 24
 MAX_DEPTH = 3
 SCAN_BUSY = 'KodiIOS.SportsCrewListing'
@@ -511,7 +513,10 @@ class CrewSource:
                 fresh_path.append({'address':address, 'label':step['label']})
                 entries = self.read(address)
             return entries, fresh_path
-        while pending and len(visited) < MAX_FOLDERS and not playback_requested() and (home is None or sports_crew_context.valid(home, self.session)):
+        def spent():   # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone with nothing found while Live Now was opening: stop early when nothing matched
+            took = time.monotonic() - began
+            return took > WALK_LIMIT or (not items and took > WALK_LIMIT_EMPTY)
+        while pending and len(visited) < MAX_FOLDERS and not spent() and not playback_requested() and (home is None or sports_crew_context.valid(home, self.session)):
             route, depth, parent_game, menu_path = pending.pop(0)
             if route in visited or not valid_route(route):
                 continue

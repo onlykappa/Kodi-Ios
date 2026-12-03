@@ -328,8 +328,9 @@ class JetBoxes(unittest.TestCase):
         import portrait
         xml = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()
         self.assertIn("!String.StartsWith(Control.GetLabel(1),JetExtractor)", xml)
-        self.assertEqual(xml.count("quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)'"), 1)
-        self.assertIn("'<visible>%s</visible>'%quiet", xml)   # the dim behind the box and the card both carry it
+        self.assertEqual(xml.count("quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)"), 1)   # (and, ISSUE-592, not while the torrent card is up)
+        self.assertIn("'<visible>%s</visible>'%quiet", xml)   # the card carries it
+        self.assertIn("'<visible>!String.StartsWith(Control.GetLabel(1),JetExtractor)</visible>'", xml)   # and the dim behind it, which the torrent card keeps
 
 
 if __name__=='__main__':unittest.main()

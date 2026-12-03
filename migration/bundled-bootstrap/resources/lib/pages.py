@@ -79,6 +79,33 @@ def pill_button(p,id,x,y,w,text,actions='',extra='',selected=''):
                              ''.join('<onclick>%s</onclick>'%p.e(a) for a in actions.split('\x00') if a),extra)
 
 # --- iOS alert: yes/no, OK, progress ---------------------------------------------------------------------
+def torrent_card(p,x,y):
+ """The app's card in place of Elementum's own buffering box (owner, 2026-12-03; docs/design/torrent-opening-mockups.html boards 1-3). torrent_card.py sets Window(home) IOSTorrent.*
+ from the box's text; this draws it in the Searching card's style: kicker, title, three lines (tick, ring or dash), the hint, a bar and Cancel (the box's own Cancel, button 10)."""
+ M=p.MEDIA;w=760;pad=44;inner=w-2*pad;top=170;lh=66;h=top+3*lh+62+11+30+124+40
+ P=lambda k:'$INFO[Window(home).Property(IOSTorrent.%s)]'%k
+ live='!String.IsEmpty(Window(home).Property(IOSTorrent.Active))'
+ rows=''
+ for n in range(1,4):
+  yy=top+(n-1)*lh;st=lambda v:'String.IsEqual(Window(home).Property(IOSTorrent.Line.%d.State),%s)'%(n,v)
+  rows+=('<control type="group"><visible>!String.IsEmpty(Window(home).Property(IOSTorrent.Line.%d.Text))</visible>'%n+
+   p.image(pad,yy+15,36,36,M+'dot.png','2E30D158','<visible>%s</visible>'%st('ok'))+p.icon(pad+7,yy+22,22,'check.png','FF30D158','<visible>%s</visible>'%st('ok'))+
+   p.image(pad,yy+15,36,36,M+'ring.png','FF0A84FF','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%st('wait'))+
+   p.image(pad,yy+15,36,36,M+'dot.png','1FEBEBF5','<visible>%s</visible>'%st('none'))+p.image(pad+11,yy+31,14,4,M+'white.png',p.GREY,'<visible>%s</visible>'%st('none'))+
+   p.label(pad+56,yy,inner-56-150,lh,P('Line.%d.Text'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(pad+inner-150,yy,150,lh,P('Line.%d.Count'%n),'p_foot',p.GREY,'right','<scroll>false</scroll>')+'</control>')
+ pct='Window(home).Property(IOSTorrent.Pct)'
+ bar=(p.image(pad,top+3*lh+62,inner,11,M+'dot.png','33FFFFFF',border=6)+
+  ''.join(p.image(pad,top+3*lh+62,max(11,inner*k//20),11,M+'dot.png','FF0A84FF','<visible>Integer.IsGreaterOrEqual(%s,%d)</visible>'%(pct,k*5),border=6) for k in range(1,21)))
+ cancel=('<control type="button" id="9104"><left>%d</left><top>%d</top><width>%d</width><height>124</height><font>p_btn</font><label>Cancel</label>'
+  '<textcolor>FFFF453A</textcolor><focusedcolor>FFFF453A</focusedcolor><align>center</align><aligny>center</aligny>'
+  '<texturefocus border="62" colordiffuse="FF5A5A5E">%spill_124.png</texturefocus><texturenofocus border="62" colordiffuse="FF3A3A3C">%spill_124.png</texturenofocus>'
+  '<onclick>SendClick(10)</onclick></control>')%(pad,top+3*lh+62+11+30,inner,M,M)
+ return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><visible>%s</visible>'%(x+(800-w)//2,y,w,h,live)+
+  p.image(0,0,w,h,M+'alert.png',p.WHITE,'',border=40)+
+  p.label(pad,36,inner,52,P('Kicker'),'p_foot',p.GREY,'center','<scroll>false</scroll>')+p.label(pad,92,inner,70,P('Title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+rows+
+  p.label(pad,top+2*lh+8,inner,100,P('Hint'),'p_foot',p.GREY,'center','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+bar+cancel+'</control>')
+
 def confirm_dialog(p,original):
  """portrait/DialogConfirm.xml (owner-approved board 03, docs/design/fuse-windows-mockups.html): a short bold title,
  one line of context and hairline-divided buttons. Kodi fills heading 1 and text 9 and shows buttons 10 (No/Cancel),
@@ -119,7 +146,7 @@ def confirm_dialog(p,original):
        '<animation effect="slide" end="0,-%d" time="0" condition="%s">Conditional</animation>')%(rh,three)
  # The Loop's JetExtractors raise a "Fetching feeds..." progress box for each provider it asks (this same window). It is never drawn: the box and the dim behind it show only when the heading
  # does not start with JetExtractor (owner, 2026-11-30: "completely disable that page from showing but have it work in the background"); the service also closes it (jet_dialog_hider).
- quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)'
+ quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor) + String.IsEmpty(Window(home).Property(IOSTorrent.Active))'   # Elementum's buffering box is the app's own card while torrent_card.py is up
  card=('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'%(x,y,w,h_three)+'<visible>%s</visible>'%quiet+anim+
   p.image(0,0,w,h_two,M+'alert.png',p.WHITE,'<visible>!%s</visible>'%three,border=40)+
   p.image(0,0,w,h_three,M+'alert.png',p.WHITE,'<visible>%s</visible>'%three,border=40)+
@@ -138,13 +165,13 @@ def confirm_dialog(p,original):
   ghost(9102,w//2,top,w//2,only10,'<onclick>SendClick(10)</onclick>')+
   ghost(9103,w//2,top+2*rh,w//2,three,'<onclick>SendClick(10)</onclick>')+
   '</control>')
- dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000','<visible>%s</visible>'%quiet)
+ dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000','<visible>!String.StartsWith(Control.GetLabel(1),JetExtractor)</visible>')
  # Kodi hides 11 in progress dialogs; this 1x1 button takes the first focus and hands it to Yes/OK, else Cancel
  # (focus stayed nowhere before, so a remote could not cancel).
  relay=('<control type="button" id="9101"><left>0</left><top>0</top><width>1</width><height>1</height><texturefocus /><texturenofocus />'
         '<onfocus condition="Control.IsVisible(11)">SetFocus(11)</onfocus><onfocus condition="!Control.IsVisible(11) + Control.IsVisible(10)">SetFocus(10)</onfocus>'
         '<onfocus condition="!Control.IsVisible(11) + !Control.IsVisible(10)">SetFocus(12)</onfocus></control>')
- return p.window(original,'<controls>'+dim+relay+card+'</controls>','9101')
+ return p.window(original,'<controls>'+dim+relay+card+torrent_card(p,x,y-100)+'</controls>','9101')
 
 def text_viewer(p,original):
  """portrait/DialogTextViewer.xml: heading 1, text 5 (changelogs, add-on descriptions, logs)."""

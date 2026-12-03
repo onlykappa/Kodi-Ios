@@ -2229,6 +2229,18 @@ LOADED_AT_START={'Font.xml','Includes.xml','Includes_Portrait.xml','Home.xml','S
                  'DialogVolumeBar.xml','DialogExtendedProgressBar.xml','DialogSeekBar.xml','Custom_1151_OSD_MusicInfoOverlay.xml',
                  'Custom_1152_OSD_VideoInfoOverlay.xml','Custom_1153_OSD_VideoInfoOverlayTop.xml','Custom_1192_SeasonalTheme.xml',
                  'Custom_1194_Debug_Grid.xml','Custom_1198_Dialog_Startup.xml','Custom_1199_Debug_Overlay.xml'}
+RELOAD_WAIT=600   # seconds a needed reload waits for the person to be on Home with nothing playing
+def quiet_before_reload(xbmc,wait,limit=RELOAD_WAIT,every=2):
+ """Owner log 4dbe5fd7 (build 971): the reload came 5 minutes in, as the set-up checklist closed, while the person was on a Sports page (a reload throws the open
+ page away and rebuilds Home). Wait for Home with no video, up to `limit` s (then reload anyway). wait(seconds) is Kodi's waitForAbort: True means the app is closing."""
+ waited=0
+ while waited<limit:
+  if xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('Player.HasMedia'):return True
+  if wait(every):return False
+  waited+=every
+ xbmc.log('Kodi iOS portrait: the skin reload waited %d s for Home and went ahead'%limit,xbmc.LOGINFO)
+ return True
+
 def needs_reload(changed,visible=lambda condition:False):
  """ReloadSkin (Home, its rows and the tab pages built again) only for a change Kodi already read: a file loaded with
  the skin, a texture, addon.xml, or the window on screen. A window not opened yet is read from the new file when it
@@ -2319,7 +2331,7 @@ def refresh_listing(skin,folder=None):
   xbmcvfs.listdir(os.path.join(str(skin),folder or FOLDER)+'/')
  except Exception:pass
 
-def refresh_skin(xbmc,invoke,skin,profile):
+def refresh_skin(xbmc,invoke,skin,profile,wait=None):
  """Bring the portrait folder up to date and reload the skin when a change needs it; returns the changed paths."""
  import time
  started=time.monotonic()
@@ -2350,7 +2362,9 @@ def refresh_skin(xbmc,invoke,skin,profile):
   xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Settings.SetSettingValue','params':{'setting':'filelists.showparentdiritems','value':False}}))
   marker.parent.mkdir(parents=True,exist_ok=True);marker.write_text(json.dumps({'revision':REVISION})+'\n')
  tune_cache(xbmc,profile)
- if reload and is_portrait(xbmc.getInfoLabel):invoke('ReloadSkin()')
+ if reload and is_portrait(xbmc.getInfoLabel):
+  if wait:quiet_before_reload(xbmc,wait)
+  invoke('ReloadSkin()')
  return changed
 
 # Build 206 (owner, build 205: seeking an Umbrella episode "nearly broke the app ... I need fluid seeking"): Kodi read
@@ -2384,7 +2398,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
   if skin.name!=fuse:
    xbmc.log('Kodi iOS portrait: the current skin is %s, not Arctic Fuse; layouts left alone'%skin,xbmc.LOGWARNING);return
-  try:refresh_skin(xbmc,invoke,skin,profile)
+  try:refresh_skin(xbmc,invoke,skin,profile,monitor.waitForAbort)
   except Exception as error:
    import traceback
    xbmc.log('Kodi iOS portrait refresh failed: %s\n%s'%(error,traceback.format_exc()),xbmc.LOGERROR)

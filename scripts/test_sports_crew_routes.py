@@ -73,6 +73,16 @@ class Tests(unittest.TestCase):
   next(batches)
   self.assertEqual(calls[-1],ROOT+'next')
 
+ def test_a_walk_with_nothing_found_stops_after_the_empty_limit(self):
+  # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone and matched nothing
+  clock={'now':0.0};calls=[]
+  def read(route):
+   calls.append(route);clock['now']+=15.0
+   return [entry('site','f%d'%len(calls))]
+  with patch('time.monotonic',lambda:clock['now']):
+   for _ in crew.CrewSource('NBA',ROOT+'league',[GAME],read).batches():pass
+  self.assertEqual(len(calls),3)   # 15, 30, 45 s: the third read passes the 40 s limit
+
  def test_round_robin_refreshes_stale_provider_folders_after_another_league(self):
   from urllib.parse import parse_qs,urlsplit
   serial={'generation':0,'active':None};calls=[]

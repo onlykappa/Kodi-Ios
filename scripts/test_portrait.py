@@ -542,4 +542,26 @@ class BufferingPill(unittest.TestCase):
    self.assertTrue(portrait.tune_cache(X(),d));self.assertFalse(portrait.tune_cache(X(),d))
   self.assertEqual(calls,[{'setting':'filecache.memorysize','value':96},{'setting':'filecache.readfactor','value':1000}])
 
+class QuietReload(unittest.TestCase):
+ """Owner log 4dbe5fd7: the skin reload came while the person was on a Sports page."""
+ def xbmc(self,states):
+  class X:
+   logs=[]
+   def getCondVisibility(self,c):return next(states)[c] if False else states.get(c,False)
+   def log(self,*a):self.logs.append(a)
+  return X()
+ def test_waits_until_home_with_nothing_playing(self):
+  states={'Window.IsActive(home)':False,'Player.HasMedia':False};waits=[]
+  def wait(seconds):
+   waits.append(seconds)
+   if len(waits)==3:states['Window.IsActive(home)']=True
+   return False
+  self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait));self.assertEqual(len(waits),3)
+ def test_a_playing_video_holds_it_and_the_limit_lets_it_go(self):
+  states={'Window.IsActive(home)':True,'Player.HasMedia':True};waits=[]
+  def wait(seconds):waits.append(seconds);return False
+  self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait,limit=10,every=2));self.assertEqual(len(waits),5)
+ def test_closing_the_app_cancels_it(self):
+  self.assertFalse(portrait.quiet_before_reload(self.xbmc({}),lambda seconds:True))
+
 if __name__=='__main__':unittest.main()
