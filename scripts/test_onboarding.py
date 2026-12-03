@@ -95,6 +95,42 @@ class Screen(unittest.TestCase):
             self.assertGreater(top, 1500)  # clear of the Notifications card
             self.assertLess(top + 150 + 124, height)
 
+    def test_page_follows_the_approved_simple_mockup(self):
+        # docs/design/set-up-kodi-simple-mockups.html (owner-approved 2026-12-03): no tags, no "skip any", one detail line per row, the P2P VPN note, Skip for now.
+        import portrait
+        text = page.page(portrait)
+        labels = [c.findtext('label') for c in ET.fromstring(text).iter('control')]
+        for want in ('Set up Kodi', 'Sign in to what you want.', 'Where all your media is stored.', 'Faster, higher-quality sources.', 'Personalizes your Home pages.',
+                     'For sports and episode releases.', '[B]No AllDebrid? Use a P2P VPN.[/B]', 'Skip for now', 'Subscribe ›'):
+            self.assertIn(want, labels)
+        for gone in ('OPTIONAL', 'Optional', 'Skip any', 'Four quick steps'):
+            self.assertNotIn(gone, text)
+
+    def test_a_signed_in_account_without_a_subscription_moves_the_button_on(self):
+        import setup_state, tool_windows
+        calls = []
+        class Window:
+            def __init__(self):self.props = {};self.closed = False
+            def getProperty(self, key):return self.props.get(key, '')
+            def setProperty(self, key, value):self.props[key] = value
+            def clearProperty(self, key):self.props.pop(key, None)
+            def close(self):self.closed = True
+        home = Window()
+        with tempfile.TemporaryDirectory() as folder:
+            def show(cls, xml):
+                w = cls();w.onInit()
+                self.assertEqual(w.props['sub.1'], 'true');self.assertEqual(w.props['done.0'], 'true')
+                self.assertEqual(w.props['primary'], 'Continue with Trakt')
+                w.onClick(9101);w.stop.set()
+            xbmc = types.SimpleNamespace(executebuiltin=calls.append, log=lambda *a:None, LOGWARNING=2)
+            gui = types.SimpleNamespace(WindowXMLDialog=Window, Window=lambda _:home)
+            states = {'drive': 'done', 'alldebrid': 'subscribe', 'trakt': 'todo', 'notify': 'todo'}
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcaddon':types.SimpleNamespace(), 'xbmcvfs':types.SimpleNamespace(translatePath=lambda _:folder)}), \
+                 patch.object(setup_state, 'gather', return_value=states), patch.object(tool_windows, 'show', show), \
+                 patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+                onboarding.run()
+        self.assertEqual(calls, ['RunScript(service.kodi.ios.bootstrap,debrid_signin_page,subscribe)'])
+
     def test_drive_and_alldebrid_rows_use_their_own_existing_flows(self):
         self.assertIn('plugin.googledrive', onboarding.action_for(page.KEYS[0]))
         self.assertIn('debrid_signin_page', onboarding.action_for(page.KEYS[1]))

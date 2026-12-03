@@ -17,6 +17,9 @@ WORDS = {   # key: (title when signed in before, title when never signed in, wha
 
 def pick(rows):
     """The banner for the card's rows (setup_items.Tracker rows), or None: yellow first, then red."""
+    for row in rows:      # the subscription ended: the banner the owner approved (set-up-kodi-subscription-mockups.html, screen 3)
+        if row['kind'] == 'yellow' and row['key'] == 'alldebrid' and row.get('tag') == 'SUBSCRIBE':
+            return {'key': row['key'], 'title': 'Your AllDebrid subscription ended', 'sub': 'Kodi is using torrents instead, so some streams may start slower.', 'action': row['action']}
     for kind in ('yellow', 'red'):
         for row in rows:
             if row['kind'] == kind and row['key'] in WORDS:

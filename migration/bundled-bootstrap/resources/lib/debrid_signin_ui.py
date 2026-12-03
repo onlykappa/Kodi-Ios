@@ -20,6 +20,8 @@ OUTCOME_TEXT = {
 
 
 PAGE = 'https://alldebrid.com/pin/'
+UPGRADE = 'https://alldebrid.com/offer/'   # AllDebrid's own subscription page; nothing about the trial is promised here
+NO_SUBSCRIPTION = 'no-subscription'
 
 
 def pin_spec(pin, url='', can_open=False):
@@ -31,14 +33,41 @@ def pin_spec(pin, url='', can_open=False):
     return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel'}
 
 
+def subscription_spec():
+    """Owner-approved (set-up-kodi-subscription-mockups.html, screen 1): signed in, but AllDebrid says the account has no active subscription."""
+    return {'heading': 'Subscription needed', 'sub': 'You\u2019re signed in to AllDebrid, but this account can\u2019t stream yet.',
+            'rows': [{'label': 'Open AllDebrid', 'detail': 'Opens its upgrade page in Safari. Kodi checks again when you come back.'},
+                     {'label': 'Use a VPN instead', 'detail': 'Kodi then finds torrent sources by itself.'}],
+            'button': 'Not now'}
+
+
+def subscription(choose, notify, open_link=None, recheck=None):
+    """The sheet for a signed-in account without a subscription. Returns 'signed-in' once AllDebrid says it is paid (checked when the person is back), else 'no-subscription'."""
+    opened = False
+    while True:
+        picked = choose(subscription_spec())
+        if opened and recheck is not None and recheck():
+            notify('info', 'AllDebrid is ready', 'Streams can use it now.')
+            return 'signed-in'
+        if picked == 0 and open_link is not None:
+            open_link(UPGRADE)
+            opened = True
+            continue
+        if picked == 1:
+            notify('info', 'Use a P2P VPN', 'Turn on a VPN that allows P2P. Kodi then finds torrent sources by itself.')
+        return NO_SUBSCRIPTION
+
+
 def signed_in_spec():
     return {'heading': 'AllDebrid', 'sub': 'Signed in on this phone',
             'rows': [{'label': 'Sign out', 'detail': 'Removes the key from this phone. If Umbrella has a key, that one is used.'}],
             'button': 'Done'}
 
 
-def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None, again=False):
+def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None, again=False, subscribe=False, recheck=None):
     """Sign in (or, when already signed in with `manage`, sign out). Returns 'signed-in', 'signed-out', 'canceled' or the outcome name of a failure."""
+    if subscribe:                                      # the Set up row's "Subscribe ›": the same sheet again
+        return subscription(choose, notify, open_link, recheck)
     if (debrid_token.own(profile) and not again) or manage:   # `again`: AllDebrid refused the saved key, so signing in again is the point (the setup card's yellow row)
         if choose(signed_in_spec()) == 0:
             debrid_account.sign_out(profile)
@@ -77,6 +106,8 @@ def run(choose, close, notify, request=alldebrid.default_request, manage=False, 
         break
     stop.set()
     worker.join(10)
+    if result.get('ok') and health is not None and debrid_account.unpaid(health.data):
+        return subscription(choose, notify, open_link, recheck)
     if result.get('ok'):
         notify('info', 'AllDebrid is signed in', 'Downloads and streams can use it now.')
         return 'signed-in'

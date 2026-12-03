@@ -11,7 +11,7 @@ class Clock:
 
 class Service:
  """Fake AllDebrid: pin/get then pin/check answers `activated` after N checks."""
- def __init__(s,activate_after=2,fail=None,expires=600):s.checks=0;s.n=activate_after;s.fail=fail;s.expires=expires;s.calls=[]
+ def __init__(s,activate_after=2,fail=None,expires=600,premium=True):s.premium=premium;s.checks=0;s.n=activate_after;s.fail=fail;s.expires=expires;s.calls=[]
  def __call__(s,method,url,data,headers):
   s.calls.append((method,url.split('?')[0],data))
   if s.fail:
@@ -21,7 +21,26 @@ class Service:
   if '/pin/check' in url:
    s.checks+=1;ok=s.checks>=s.n
    return json.dumps({'status':'success','data':{'activated':ok,'expires_in':100,'apikey':'SECRETKEY' if ok else None}}).encode()
+  if '/v4/user' in url:return json.dumps({'status':'success','data':{'user':{'isPremium':s.premium}}}).encode()
   raise AssertionError(url)
+
+class Subscription(unittest.TestCase):
+ def test_a_free_account_is_remembered_as_unpaid_and_a_paid_one_as_paid(self):
+  h=sh.Health('',lambda:1000.0)
+  def req(paid):
+   return lambda m,u,d,hd:json.dumps({'status':'success','data':{'user':{'isPremium':paid}}}).encode()
+  self.assertTrue(da.verify('KEY',h,request=req(False)));self.assertTrue(da.unpaid(h.data));self.assertFalse(da.was_paid(h.data))
+  self.assertTrue(da.verify('KEY',h,request=req(True)));self.assertFalse(da.unpaid(h.data));self.assertTrue(da.was_paid(h.data))
+  self.assertTrue(da.verify('KEY',h,request=req(False)));self.assertTrue(da.unpaid(h.data));self.assertTrue(da.was_paid(h.data))   # a trial that ended
+
+ def test_an_answer_without_the_field_assumes_nothing(self):
+  h=sh.Health('',lambda:1000.0)
+  self.assertIsNone(da.premium_of({'user':{}}));self.assertIsNone(da.premium_of(None))
+  da.verify('KEY',h,request=lambda m,u,d,hd:json.dumps({'status':'success','data':{'user':{}}}).encode());self.assertFalse(da.unpaid(h.data))
+
+ def test_must_be_premium_from_any_call_marks_the_account_unpaid(self):
+  h=sh.Health('',lambda:1000.0);da.record(h,ad.Problem('m','MUST_BE_PREMIUM'));self.assertTrue(da.unpaid(h.data))
+
 
 class Codes(unittest.TestCase):
  def test_every_documented_class_maps_to_a_known_outcome(self):
@@ -75,7 +94,7 @@ class SignIn(unittest.TestCase):
  def go(self,svc,**k):return da.sign_in(lambda pin,url:self.shown.append((pin,url)),svc,sleep=self.clk.sleep,clock=self.clk,profile=self.dir.name,**k)
  def test_pin_flow_stores_the_key_owner_only_and_it_outranks_umbrella(self):
   svc=Service(2);self.assertTrue(self.go(svc));self.assertEqual(self.shown,[('ABCD','https://alldebrid.com/pin/?pin=ABCD')])
-  self.assertEqual([c[1].rsplit('/',1)[-1] for c in svc.calls],['get','check','check']);self.assertEqual(svc.calls[1][2]['pin'],'ABCD')
+  self.assertEqual([c[1].rsplit('/',1)[-1] for c in svc.calls],['get','check','check','user']);self.assertEqual(svc.calls[1][2]['pin'],'ABCD')   # the last call asks whether the account is paid
   self.assertEqual(dt.get(self.dir.name,lambda:'OLD-UMBRELLA-KEY'),'SECRETKEY');self.assertTrue(dt.own(self.dir.name))
   self.assertEqual(oct(os.stat(Path(self.dir.name)/dt.NAME).st_mode&0o777),'0o600')
  def test_sign_out_returns_to_umbrellas_key_or_nothing(self):

@@ -104,16 +104,16 @@ Full steps, checksums and recovery: [docs/customized-ipa.md](docs/customized-ipa
 
 ## First things to do
 
-After the app opens, a short **Set up Kodi** checklist walks you through these. Skip any and finish later from Home.
+After the app opens, a short **Set up Kodi** checklist lets you sign in to what you want. Everything on it is optional, and anything you skip can be finished later from Home.
 
 | Service | You need | Why |
 | --- | --- | --- |
-| **1 · Google Drive** (required) | A Google account | Keeps your library and downloads |
-| **2 · AllDebrid** (required) | An AllDebrid account | Finds the sources to play |
-| **3 · Trakt** (optional) | A Trakt account | Watch history and recommendations |
-| **4 · Notifications** (optional) | Allow them when iOS asks | Episode and game alerts |
+| **1 · Google Drive** | A Google account | Where all your media is stored. Without it, downloads stay in the phone's Files |
+| **2 · AllDebrid** | An AllDebrid account with a subscription | Faster, higher-quality sources. Without it, Kodi finds torrent sources by itself (use a P2P VPN) |
+| **3 · Trakt** | A Trakt account | Personalizes your Home pages |
+| **4 · Notifications** | Allow them when iOS asks | For sports and episode releases |
 
-Each sign-in uses the same page: a **code**, an **Open link** button that opens the service in Safari, and **Remind me later**. Enter the code there, come back to Kodi, and the step gets a green tick. Anything you skip comes back as a **Finish setting up** card on Home until it is done.
+Each sign-in uses the same page: a **code** and an **Open link** button that opens the service in Safari. Enter the code there, come back to Kodi, and the step gets a green tick. Anything you skip comes back as a **Finish setting up** card on Home until it is done.
 
 <table>
 <tr>

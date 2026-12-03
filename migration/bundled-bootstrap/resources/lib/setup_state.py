@@ -5,7 +5,7 @@ import setup_items
 
 SAMPLE = 'KodiIOS.SetupSample'
 SNOOZED = 'KodiIOS.SetupSnoozed'      # keys the person chose "Remind me later" for; a window property, so it lasts until the app is closed
-VALID = (setup_items.TODO, setup_items.DONE, setup_items.ATTENTION, setup_items.UNKNOWN)
+VALID = (setup_items.TODO, setup_items.DONE, setup_items.ATTENTION, setup_items.SUBSCRIBE, setup_items.UNKNOWN)
 
 
 def sample_states(text):
@@ -62,9 +62,36 @@ def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
     trakt, present = trakt_state(xbmc, xbmcaddon)
     import native_notify
     states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present,
-                                     alldebrid_refused=bool(alldebrid_refused(xbmcvfs)))
+                                     alldebrid_refused=bool(alldebrid_refused(xbmcvfs)), alldebrid_unpaid=alldebrid_unpaid(xbmcvfs))
     states.update(sample_states(home.getProperty(SAMPLE)))
     return states
+
+
+def alldebrid_was_paid(xbmcvfs):
+    try:
+        import json
+        import os
+        import debrid_account
+        import source_health
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+        with open(path, encoding='utf-8') as handle:
+            return debrid_account.was_paid(json.load(handle))
+    except Exception:
+        return False
+
+
+def alldebrid_unpaid(xbmcvfs):
+    """True when AllDebrid said the signed-in account has no active subscription (the shared source-health file)."""
+    try:
+        import json
+        import os
+        import debrid_account
+        import source_health
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+        with open(path, encoding='utf-8') as handle:
+            return debrid_account.unpaid(json.load(handle))
+    except Exception:
+        return False
 
 
 def alldebrid_refused(xbmcvfs):
@@ -145,9 +172,12 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
                 import time as _time
                 profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
                 if _time.time() >= setup_banner.hidden_until(profile):
-                    rows = [{'key': props['KodiIOS.Setup.%d.key' % n], 'kind': props['KodiIOS.Setup.%d.kind' % n], 'action': props['KodiIOS.Setup.%d.action' % n]}
+                    rows = [{'key': props['KodiIOS.Setup.%d.key' % n], 'kind': props['KodiIOS.Setup.%d.kind' % n], 'action': props['KodiIOS.Setup.%d.action' % n], 'tag': props['KodiIOS.Setup.%d.tag' % n]}
                             for n in range(1, setup_items.MAX_ROWS + 1) if props.get('KodiIOS.Setup.%d.kind' % n)]
-                    props.update(setup_banner.properties(setup_banner.pick(rows)))
+                    chosen = setup_banner.pick(rows)
+                    if chosen and chosen['key'] == 'alldebrid' and chosen['title'].startswith('Your AllDebrid') and not alldebrid_was_paid(xbmcvfs):
+                        chosen.update(title='AllDebrid needs a subscription', sub='Without one, Kodi uses torrents. Use a VPN.')   # a free account, not an ended trial
+                    props.update(setup_banner.properties(chosen))
             for key, value in props.items():
                 if shown.get(key) != value:
                     home.setProperty(key, value)

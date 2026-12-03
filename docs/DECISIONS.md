@@ -725,3 +725,15 @@ an explicit tap; its own credentials and OAuth client remain independent.
 
 Desktop Kodi rendering and synthetic host checks are not iPhone first-launch or
 live authentication evidence. Owner device retest remains required.
+
+## DEC-079: Set up Kodi page, sign-in sheets and AllDebrid subscription states (owner, 2026-12-03)
+
+Owner approved docs/design/set-up-kodi-simple-mockups.html, set-up-kodi-sign-in-mockups.html and set-up-kodi-subscription-mockups.html. This replaces the
+board-1 layout of DEC-078 (same flow, same sign-in actions). Everything on the page is optional: Google Drive (downloads go to the phone's Files without it) and
+AllDebrid (torrents work without it, with a P2P VPN) lose their REQUIRED status, in the page, the Settings card and the README. No tags; the subtitle is
+"Sign in to what you want."; one short detail line per row; a two-line no-AllDebrid note; a white button and "Skip for now".
+
+AllDebrid without a subscription: after sign-in the app asks AllDebrid about the account (user.isPremium, a field the AllDebrid API v4 documents; if the answer
+lacks it nothing is assumed). A free or ended account gets the "Subscription needed" sheet (Open AllDebrid, Use a VPN instead, Not now), a "Subscribe ›" action on
+the row and Settings card, and, at the next app start, the Home banner. The upgrade link is https://alldebrid.com/offer/ (AllDebrid's own page; the app promises
+nothing about trials). Not verified on a phone; whether the torrent fallback takes over by itself after a subscription ends is still to be confirmed from a log.
