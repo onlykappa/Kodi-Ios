@@ -39,7 +39,9 @@ def run(xbmc,xbmcvfs,monitor,fuse='skin.arctic.fuse.3'):
   ticks=[];polls=[]
   if not native:
    bar,poll,close=glassbar.controller(lib,xbmc.getCondVisibility,portrait,xbmc.executebuiltin,
-                                   [ios_tabs.tab_actions(t[0]) for t in ios_tabs.TABS],on_show=shown)
+                                   ios_tabs.tab_actions,on_show=shown,tabs=lambda:ios_tabs.shown(
+                                    xbmc.getCondVisibility('Skin.HasSetting(%s)'%ios_tabs.HAS_LIVE),
+                                    {k for k in ios_tabs.SWITCHABLE if xbmc.getCondVisibility('Skin.HasSetting(%s%s)'%(ios_tabs.OFF,k))}))
    # Before search/GUI imports, feed add-on lookup, setup, portrait generation or the first polling wait.
    bar()
    ticks=[bar];polls=[poll]

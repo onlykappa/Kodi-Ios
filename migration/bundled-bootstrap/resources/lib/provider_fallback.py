@@ -281,9 +281,9 @@ def resolve(candidate, request, cancel=None, transport=None, timeout=RESOLVE_SEC
         # This app intercepts Elementum play routes as downloads. Never turn Stream into an implicit download.
         if not request.get('integrated_stream'):
             raise ValueError('Streaming requires a resolved media link')
-        import debrid_token,debrid_account
+        import debrid_token,debrid_pick
         token=debrid_token.get()
-        if token and not debrid_account.is_unavailable():
+        if debrid_pick.usable(alldebrid_token=token):      # AllDebrid or TorBox signed in and not unavailable
             import integrated_stream
             result=integrated_stream.resolve(candidate,request,token,cancel=cancel or (lambda:False),
                                              timeout=max(.1,deadline-clock()))

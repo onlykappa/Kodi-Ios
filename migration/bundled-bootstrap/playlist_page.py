@@ -31,40 +31,54 @@ def run(argv=()):
             live_tv.remove(profile, pl['url'])
             xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
         return
-    # One sheet with the three fields and an Add action (mockup board 4): a field row opens the iPhone keyboard and shows what was typed.
+    # One sheet (mockup board 4): three fields, "Add playlist" checks the link first, then saves.
+    import playlist_sheet
     fields = {'name': 'My IPTV', 'url': '', 'guide': ''}
-    error = ''
-    while True:
-        shown = lambda v: (v if len(v) < 34 else v[:31] + '…') if v else 'Not set'
-        spec = {'heading': 'Add a playlist', 'sub': error or 'Paste the link to an M3U playlist.',
-                'rows': [{'label': 'Name', 'detail': shown(fields['name'])},
-                         {'label': 'Playlist link', 'detail': shown(fields['url'])},
-                         {'label': 'Guide link (optional)', 'detail': shown(fields['guide'])},
-                         {'label': 'Add playlist', 'detail': 'Checks the link first.'}]}
-        choice = choice_sheet.choose(spec, xbmcgui=xbmcgui, xbmc=xbmc, path=here)
-        if choice < 0:
-            return
-        if choice == 0:
-            fields['name'] = dialog.input('Name', defaultt=fields['name']) or fields['name']
-        elif choice in (1, 2):
-            key = 'url' if choice == 1 else 'guide'
-            fields[key] = dialog.input('Playlist link (https://…)' if choice == 1 else 'Guide link (optional)', defaultt=fields[key], type=xbmcgui.INPUT_ALPHANUM)
-        else:
-            if not fields['url']:
-                error = 'Add the playlist link first.'
-                continue
-            dialog.notification('Live', 'Checking the link…', xbmcgui.NOTIFICATION_INFO, 2500, False)
-            ok, *info = live_tv.check(fields['url'])
-            if not ok:
-                error = info[0]
-                continue
-            ok, info = live_tv.add(profile, fields['name'], fields['url'], fields['guide'])
-            if ok:
-                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
-                dialog.notification('Live', '{} added · {:,} channels'.format(fields['name'], info[0]), xbmcgui.NOTIFICATION_INFO, 4000, False)
-                return
-            error = str(info)
+    saved = {}
+    HINTS = ('', 'https://example.com/list.m3u', 'Paste the XMLTV link.')
+    FOOT = 'Paste the links your provider gave you. They stay on this phone. Kodi checks the playlist before saving it.'
 
+    class Sheet(xbmcgui.WindowXMLDialog):
+        def show(self, error=''):
+            for n, key in enumerate(('name', 'url', 'guide'), 1):
+                self.setProperty('f%d' % n, fields[key])
+                self.setProperty('ph%d' % n, HINTS[n - 1] or 'My IPTV')
+            self.setProperty('foot', FOOT)
+            self.setProperty('err', error)
+            self.setProperty('addlabel', 'Add playlist')
+
+        def onInit(self):
+            self.show()
+
+        def onClick(self, control):
+            if control in playlist_sheet.FIELDS:
+                n = control - playlist_sheet.FIELDS[0]
+                key = ('name', 'url', 'guide')[n]
+                fields[key] = dialog.input(('Name', 'Playlist link (https://…)', 'Guide link (optional)')[n], defaultt=fields[key],
+                                           type=xbmcgui.INPUT_ALPHANUM if n else xbmcgui.INPUT_ALPHANUM).strip() or fields[key]
+                self.show()
+            elif control == playlist_sheet.ADD:
+                if not fields['url']:
+                    self.show('Add the playlist link first.')
+                    return
+                self.setProperty('addlabel', 'Checking the link…')
+                ok, *info = live_tv.check(fields['url'])
+                if not ok:
+                    self.show('%s' % info[0])
+                    return
+                ok, info = live_tv.add(profile, fields['name'], fields['url'], fields['guide'])
+                if not ok:
+                    self.show(str(info))
+                    return
+                saved['channels'] = info[0]
+                self.close()
+
+    sheet = Sheet(playlist_sheet.WINDOW, here, 'Default', '1080i')
+    sheet.doModal()
+    del sheet
+    if saved:
+        xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
+        dialog.notification('Live', '{} added · {:,} channels'.format(fields['name'], saved['channels']), xbmcgui.NOTIFICATION_INFO, 4000, False)
 
 if __name__ == '__main__':
     run(sys.argv[1:])

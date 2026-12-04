@@ -209,7 +209,7 @@ class OpenLink(unittest.TestCase):
    if n==-1:done.wait(5)
    return n
   with tempfile.TemporaryDirectory() as t:
-   ui.run(choose,lambda:done.set(),lambda *a:None,Service(enter_after=2),profile=t,health=sh.Health('',lambda:1000.0),sleep=lambda d:None,open_link=opened.append)
+   ui.run(choose,lambda:done.set(),lambda *a:None,Service(enter_after=12),profile=t,health=sh.Health('',lambda:1000.0),sleep=lambda d:__import__('time').sleep(0.02),open_link=opened.append)   # the worker waits between polls, so the tap lands while it is alive (was a race)
   self.assertEqual(opened,['https://torbox.app/oauth/device?app=Kodi+iOS&code=482913'])
 
 class Choose(unittest.TestCase):

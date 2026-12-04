@@ -20,7 +20,7 @@
   },
   "verified_run": 45219972535,
   "source_commit": "a523c17e57fa0b07c02ca1a97a8d12532a955a37",
-  "patch_sha256": "0a3ac81e51f539591d4a7592ade7da0ae742f7d19be903e6fa87953c2d99ec3e",
+  "patch_sha256": "d806dab441fc4a50557a9ed99e2b64ed143cd71ebaad08bd826efae15733b0d6",
   "build_note_r33": "r33 (owner approved the build 2026-11-15): ISSUE-316, a group list skips children more than a screen away from the visible part, so long pages scroll like the hubs. executable_release stays r32 until r33 is built and checked.",
   "build_note_r34": "r34 (owner approved the build 2026-11-21): ISSUE-411, a black cover over the whole window while the phone turns into or out of a video, removed once Kodi has drawn the new size (at most 0.6 s after the turn ends: owner wants Home within 1 s of leaving a video). executable_release stays r33 until r34 is built and checked.",
   "build_note_r35": "r35 (built and pinned): ISSUE-424, a flick on a Python dialog page (Sports, Favourites) never glided because the window under the modal dialog overwrote the dialog's inertia answer to Kodi's gesture-notify message (CGUIWindow::OnMessage, GUI_MSG_GESTURE_NOTIFY). An accepted answer now stays.",

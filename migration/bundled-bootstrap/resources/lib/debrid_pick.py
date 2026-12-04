@@ -40,21 +40,22 @@ def _safe(fn, default=''):
         return default
 
 
-def services(profile=None, alldebrid_token=None, torbox_key=None):
+def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True):
     """The signed-in services in order. Tokens are looked up here (never stored); the two keyword arguments let a caller that already holds
-    a key (provider_fallback passes the AllDebrid one) or a test supply it."""
+    a key (provider_fallback passes the AllDebrid one) or a test supply it. keys=False only asks "is a key saved" (has()), for the callers that never
+    build a client; the services it returns must not be made."""
     import alldebrid
     import debrid_account
     import debrid_token
     found = []
-    key = alldebrid_token if alldebrid_token is not None else _safe(lambda: debrid_token.get(profile))
+    key = alldebrid_token if alldebrid_token is not None else (_safe(lambda: debrid_token.get(profile)) if keys else ('-' if _safe(lambda: debrid_token.has(profile), False) else ''))
     if key:
         found.append(Service('debrid', 'AllDebrid', lambda: alldebrid.AllDebrid(key, observe=debrid_account.observer()),
                              (alldebrid.Problem, alldebrid.Busy), debrid_account.outcome_for, debrid_account.is_unavailable, debrid_account.unavailable))
     import torbox
     import torbox_account
     import torbox_token
-    tkey = torbox_key if torbox_key is not None else _safe(lambda: torbox_token.get(profile))
+    tkey = torbox_key if torbox_key is not None else (_safe(lambda: torbox_token.get(profile)) if keys else ('-' if _safe(lambda: torbox_token.has(profile), False) else ''))
     if tkey:
         found.append(Service('torbox', 'TorBox', lambda: TorBoxApi(torbox.TorBox(tkey, observe=torbox_account.observer())),
                              (torbox.Problem, torbox.Busy), torbox_account.outcome_for, torbox_account.is_unavailable, torbox_account.unavailable))
@@ -67,7 +68,7 @@ def ordered(pool):
 
 
 def signed_in(profile=None):
-    return bool(services(profile))
+    return bool(services(profile, keys=False))
 
 
 SHARED = object()
@@ -77,7 +78,7 @@ def usable(profile=None, alldebrid_token=None, health=SHARED):
     """True when at least one signed-in service is not unavailable: streaming through a debrid service is worth trying. `health` is a
     source-health store the caller holds (None: no news, nothing is unavailable); by default the app's shared one."""
     return any(not _safe((lambda s=s: s.down()) if health is SHARED else (lambda s=s: s.unavailable(health)), False)
-               for s in services(profile, alldebrid_token))
+               for s in services(profile, alldebrid_token, keys=False))
 
 
 def attempt(pool, work, log=lambda text: None):

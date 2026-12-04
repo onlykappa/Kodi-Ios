@@ -1126,7 +1126,7 @@ def drive_uploads(monitor,home,profile):
      notices.note('info','Uploads running again','AirPlay is over, so downloads and uploads to Google Drive continue.')
    except Exception as error:xbmc.log('Kodi iOS transfers: AirPlay pause check failed: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
    try:
-    import debrid_token;token=debrid_token.get()
+    import debrid_pick;token=debrid_pick.signed_in()   # AllDebrid or TorBox signed in (the name `token` stays; it is only a yes/no here)
    except Exception:token=''
    # A version played from the source page keeps downloading onto the phone after playback (Elementum's keep
    # downloading): once nothing plays, AllDebrid takes it to Drive and Elementum drops it (owner, build 160).
@@ -1184,7 +1184,7 @@ def drive_uploads(monitor,home,profile):
      return debrid_ready.copy(q,profile,with_link,name,size,parent,going,progress,key,
                               log=lambda text:xbmc.log('Kodi iOS AllDebrid: '+diagnostics.redact(text),xbmc.LOGINFO),hold=slowdown.holding,
                               quality=quality)
-    delay=debrid_drive.step(profile,alldebrid.AllDebrid(token,observe=debrid_account.observer()),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
+    delay=debrid_drive.step(profile,debrid_pick.drive_api(profile,lambda text:xbmc.log('Kodi iOS debrid: '+text,xbmc.LOGWARNING)),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
                             keep_going=lambda:not monitor.abortRequested() and not transfer_control.paused(profile,'up') and not wifi_only_hold() and not slow_cell_hold(),on_done=done,
                             cancelled=lambda:transfer_control.cancelled_copies(profile),
                             forget=lambda h:transfer_control.clear_cancelled(profile,h),

@@ -1228,6 +1228,11 @@ FETCH_POLL = 15             # seconds between AllDebrid status checks of one tor
 FETCH_STALL = 30 * 60       # no progress for this long: nobody shares this version
 
 
+def service_of(job):
+    """Which debrid service holds this job's torrent: debrid_pick tags TorBox's ids 'tb:'; AllDebrid's (and every id saved before TorBox) are bare."""
+    return 'TorBox' if str(job.get('magnet') or '').startswith('tb:') else 'AllDebrid'
+
+
 def poll_fetching(jobs, api, clock=time.time):
     """ISSUE-277 (owner screenshot and log 27c3ca14, build 430): Rick and Morty S2 E7's version was not stored on AllDebrid;
     it sat at "fetching 0%" and, being first in line, held E8-E10 behind it with nothing in Download problems. Torrents
@@ -1255,7 +1260,7 @@ def poll_fetching(jobs, api, clock=time.time):
             job['fetch_moved'] = now
         job['fetched'] = fetched
         if code >= alldebrid.FAILED:
-            job.update(status='failed', error='AllDebrid could not fetch this torrent (%s).' % (words or code), finished=now)
+            job.update(status='failed', error='%s could not fetch this torrent (%s).' % (service_of(job), words or code), finished=now)
             ended.append(job)
         elif code == alldebrid.READY:
             job['status'] = 'copying'
@@ -1363,7 +1368,7 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
         if not waiting:
             return 1
         first = in_line(waiting)[0]
-        state['current'] = {'name': first.get('title') or first['name'], 'folder': 'AllDebrid', 'sent': first.get('fetched', 0),
+        state['current'] = {'name': first.get('title') or first['name'], 'folder': service_of(first), 'sent': first.get('fetched', 0),
                             'total': 100, 'stage': 'fetching'}
         save(profile, state)
         return FETCH_POLL
@@ -1404,17 +1409,17 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
             job['magnet'], ready = api.add(job['hash'])
             job['status'] = 'copying' if ready else 'fetching'
             if not ready:
-                notify('download', 'AllDebrid is fetching it', episode_label(job), job)
+                notify('download', '%s is fetching it' % service_of(job), episode_label(job), job)
             commit()
             return 1
         if job['status'] == 'fetching':
             code, fraction, words = api.status(job['magnet'])
             job['fetched'] = round(fraction * 100)
             if code >= alldebrid.FAILED:
-                raise alldebrid.Problem('AllDebrid could not fetch this torrent (%s).' % (words or code))
+                raise alldebrid.Problem('%s could not fetch this torrent (%s).' % (service_of(job), words or code))
             if code == alldebrid.READY:
                 job['status'] = 'copying'
-            state['current'] = {'name': title, 'folder': 'AllDebrid', 'sent': job['fetched'], 'total': 100, 'stage': 'fetching'}
+            state['current'] = {'name': title, 'folder': service_of(job), 'sent': job['fetched'], 'total': 100, 'stage': 'fetching'}
             commit()
             return 1 if code == alldebrid.READY else 15
         if job['status'] == 'copying':

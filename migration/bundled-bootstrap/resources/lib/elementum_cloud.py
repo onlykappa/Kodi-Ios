@@ -116,8 +116,8 @@ def route(url,quiet=False,request_id=None,gated=False):
         try:granted = xbmcgui.Window(10000)
         except Exception:granted = None
         if direct_stream.consume(granted, choice['hash']):return False   # the person approved streaming this one torrent from peers (step 18): Elementum plays it itself
-        import debrid_token
-        if not debrid_token.has():
+        import debrid_pick
+        if not debrid_pick.signed_in():
             # An interactive request continues through follow() and its torrent gate.
             # Quiet automatic jobs must never start a swarm or prompt over another page.
             if quiet or request_id:return True

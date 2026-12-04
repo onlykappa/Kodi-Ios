@@ -14,7 +14,8 @@ def tab_actions(key):
           ('!Window.IsActive(home)','ReplaceWindow(Home)'),('','SetFocus(%d)'%(4000+HUB_OFFSET[key]))]
  if key=='live':return [('','RunScript(service.kodi.ios.bootstrap,live)')]
  return [('','ReplaceWindow(%s)'%{'library':1103,'search':1105}[key])]
-# The native glass bar (KodiGlassBar r9) holds five tabs: TABS stays those five until the framework is rebuilt for six (see DEC-082). The skin's own bar
+# The native glass bar: KodiGlassBar r9 and older hold exactly these five (TABS); r10+ takes a tab list from kodi_glassbar_set_tabs (glassbar.set_tabs, and the
+# Kodi executable's own copy of `shown`) so it can show ALL minus Live-without-a-playlist and switched-off tabs (DEC-082). The skin's own bar
 # (a phone without the native bar, and the desktop rig) uses ALL: Live sits between Movies and TV (owner, 2026-12-04) and shows only when a playlist exists.
 TABS=[('home','Home','house.png'),('movies','Movies','film.png'),('tv','TV','tv.png'),('library','Library','layer-group.png'),
       ('search','Search','magnifying-glass.png')]

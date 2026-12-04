@@ -119,9 +119,8 @@ def direct_wanted():
  """A torrent Stream may go to peers (behind the torrent prompt) when there is no debrid key at all, or once debrid has been failing (three
  service-level failures in a row, still cooling down). A working debrid or an unknown state keeps the old refusal."""
  try:
-  import debrid_account,debrid_token
-  if not debrid_token.has():return True
-  return debrid_account.is_unavailable()
+  import debrid_pick
+  return not debrid_pick.usable()      # no service signed in, or every signed-in one is unavailable
  except Exception:return False
 
 
