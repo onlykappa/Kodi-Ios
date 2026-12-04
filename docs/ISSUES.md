@@ -8029,3 +8029,27 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix:** `torbox.default_request` sends `User-Agent: KodiIOS/1.0` and `Accept: application/json`.
 - **Retest:** live `device/start` returns a code and page, a poll before the code is entered returns "not yet", a made-up key returns BAD_TOKEN (typed); rig sheet showed the real code; Cancel ended with `canceled`.
 - **Regression protection:** `test_torbox.py::test_the_real_request_names_the_app_because_cloudflare_refuses_pythons_default`. A fake service cannot catch this: re-run a live start when the client changes.
+
+## ISSUE-608 (2026-12-04): the six-tab skin bar repeated control ids and broke five Sports suites
+
+- **Symptom:** after the skin bar drew one capsule per tab count, `test_sports_game`, `test_sports_game_info`, `test_sports_leagues`, `test_sports_upcoming` and `test_portrait` failed on "control ids are unique" (the count variants all used ids 9201-9206).
+- **Root cause:** the variants shared ids, and the hub shifter (`portrait.shift`) only moved ids 9200-9209, so the Movies and TV hubs repeated them too.
+- **Fix:** ids are now `9400 + count*10 + position` (9410-9465) and `shift` moves 9410-9469. Tests that named 9201/19202 now name 9450/19451.
+- **Retest:** the five suites and `test_portrait` pass; desktop rig shows five and six tabs, Live opens, a switched-off Movies closes the bar up. Not seen on an iPhone.
+- **Regression protection:** the unique-id assertions in those suites.
+
+## ISSUE-609 (2026-12-04): work lost between helpers sharing one checkout (a `git stash`)
+
+- **Symptom:** after two helpers worked in the same worktree, `glassbar.py` and `test_glassbar.py` were back at their old versions, `test_native_ui` failed ("native UI unavailable: TypeError") and the Add a playlist change had been committed without its runner.
+- **Root cause:** one helper ran `git stash` while another was editing; the pop did not restore the other's files, and a commit made in between recorded a mixed state.
+- **Fix:** the two files were restored from the stash, one stale `argtypes` line moved into `glassbar.load`, the stash dropped, and everything re-run and re-committed.
+- **Retest:** `test_glassbar`, `test_native_ui`, `test_native_notify`, `test_kodi_patch_ios`, `test_debrid_backup`, `test_torbox`, `test_settings_page` pass.
+- **Regression protection:** none in code. Helpers working in parallel must not stash or commit; the parent commits.
+
+## ISSUE-610 (2026-12-04): a TorBox sign-in test passed only when a thread was slow
+
+- **Symptom:** `test_tapping_it_opens_the_page_with_the_code_and_the_sheet_stays` failed about one run in three.
+- **Root cause:** the test's fake sleep returned at once, so the sign-in worker could finish before the tap, and Open link is offered only while it runs.
+- **Fix:** the worker now waits 20 ms between polls and needs 12 polls.
+- **Retest:** five runs in a row pass.
+- **Regression protection:** the test itself.

@@ -27,7 +27,7 @@ ON_TABS='String.IsEqual(%s,tabs)'%PAGE
 ON_INFO='String.IsEqual(%s,info)'%PAGE
 ON_VIEWS='String.IsEqual(%s,views)'%PAGE
 # Customisation's own pages: (page, condition, first row, the Customisation row it came from, title).
-SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs & Rows'),
+SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs'),
           ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'))
 ON_SUBPAGE=' | '.join('[%s]'%c for _,c,_,_,_ in SUBPAGES)
 COUNTS='RunScript(service.kodi.ios.bootstrap,customise_counts)'
@@ -103,8 +103,8 @@ def subpage(name):
 BADGES_PAGE,OSD_PAGE,TABS_PAGE,INFO_PAGE,VIEWS_PAGE=(subpage(n) for n in ('badges','osd','tabs','info','views'))
 COUNT=lambda key:'$INFO[Window(%s).Property(custom.%s)]'%(WINDOW,key)
 CUSTOM=[
- ('Home Screen',[R(9401,'Tabs & Rows',TABS_PAGE,'table-cells-large.png',BLUE,COUNT('rows'))],
-  'Choose which tabs show, their order and the rows on each.'),
+ ('Home Screen',[R(9401,'Tabs',TABS_PAGE,'table-cells-large.png',BLUE,COUNT('rows'))],
+  'Switch Movies, Live and TV on or off, and choose the rows on each tab.'),
  ('Pages',[R(9411,'Video Controls',OSD_PAGE,'circle-play.png',GREEN,COUNT('osd')),
   R(9412,'Info Page',INFO_PAGE,'circle-info.png',SILVER,COUNT('info')),
   R(9413,'View Types',VIEWS_PAGE,'grip.png',PURPLE,COUNT('views')),

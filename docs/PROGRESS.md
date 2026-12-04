@@ -1,5 +1,15 @@
 # Persistent progress
 
+## Live, Accounts, tabs, TorBox backup — 2026-12-04 (branch claude/torbox-debrid, nothing on a phone yet)
+
+Built and rig-checked on the desktop Kodi rig (not on an iPhone): Accounts (Streaming, Your sources, Storage & History), the Live page (rows, chips, See all, channel
+sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details on cards and the sheet, the Add a playlist bottom sheet, Settings >
+Customisation > Tabs (Movies, Live and TV switch on and off; Home, Library and Search are fixed; Live only with a playlist), a six-tab skin bar, Library > Live, the
+debrid backup retry (AllDebrid then TorBox) and TorBox downloads to Drive (host tests only). Written but uncompiled: the native glass bar for six tabs (framework r10 source,
+Kodi patch, glassbar.py): it needs the macOS CI build, then a new framework tag and sha256 in `migration/glassbar-ios/source-lock.json`, then the phones.
+Not built: Real-Debrid (owner skipped it), tab reordering (not needed), the Loop/Crew source port (see docs/SPORTS-SOURCE-EVIDENCE.md). Test to run on the phones: add the
+iptv-org noram link and play a channel; sign in to TorBox and play a title; Settings > Tabs; the Accounts page on the iPhone 7. No IPA, release or merge.
+
 ## Settings > How it works, rebased onto main — 2026-11-30
 
 PR #29 merged to main without this page (it was pushed afterwards), so it was carried onto a fresh branch from main (renumbered DEC-075 images and DEC-076 K1-K4; the Settings row id is 9176 because main uses 9175 for Notifications). Sports exists on main now, so its row opens real steps with an honest "live playback still being tested" line instead of "Coming later". test_profiles_favourites has one failure that also fails on plain main (Favourites manager route). Owner approved boards K1-K4 (DEC-071). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens

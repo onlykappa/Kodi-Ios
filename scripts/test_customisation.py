@@ -44,7 +44,7 @@ class Pages(unittest.TestCase):
   self.assertEqual([o.text for o in self.control(9414).findall('onclick')],['SetProperty(Settings.Page,badges,10004)','SetFocus(9501)'])
   self.assertEqual([o.text for o in self.control(9411).findall('onclick')],['SetProperty(Settings.Page,osd,10004)','SetFocus(9531)'])
   labels=[l.text for l in self.root.iter('label')]
-  for text in ('Poster Badges','Video Controls','Tabs & Rows','$INFO[Window(10004).Property(custom.badges)]','$INFO[Window(10004).Property(custom.osd)]'):
+  for text in ('Poster Badges','Video Controls','Tabs','$INFO[Window(10004).Property(custom.badges)]','$INFO[Window(10004).Property(custom.osd)]'):
    self.assertIn(text,labels)
   self.assertNotIn('Indicators',labels)
  def test_back_changes_the_page_before_moving_focus(self):
@@ -68,7 +68,7 @@ class Pages(unittest.TestCase):
   self.assertEqual(counts.rules(),rules)
   self.assertIn('customise_counts',load('dispatch_c',BOOT/'default.py').PAGES)
  def test_settings_search_finds_the_new_names(self):
-  rows=[r[1] for _,rows,_ in sp.CUSTOM for r in rows];self.assertIn('Poster Badges',rows);self.assertIn('Tabs & Rows',rows)
+  rows=[r[1] for _,rows,_ in sp.CUSTOM for r in rows];self.assertIn('Poster Badges',rows);self.assertIn('Tabs',rows)
 
 class MorePages(Pages):
  def test_tabs_page_opens_each_tabs_rows(self):

@@ -797,3 +797,10 @@ a playlist), and a six-tab skin bar (Live between Movies and TV; it closes up ar
 holds five tabs (its framework and the Kodi patch must be rebuilt on macOS CI and tried on the phones), so on a phone with the native bar Live is reached from
 Library > Live; drag-to-reorder tabs; the add-playlist sheet with three fields (it asks name, link and guide one after another with the iPhone keyboard);
 Real-Debrid; the single sources module (Loop/Crew inventory). Rig checks never prove iPhone behaviour.
+
+DEC-082 update (2026-12-04, later): the tab rules are Home first, Library then Search last (always on), and only Movies, Live and TV switch on and off (owner). Tab
+reordering is not built: a static skin cannot reorder at runtime. The settings page is titled "Tabs". The Add a playlist sheet is the approved board 4 (a dedicated window,
+playlist_sheet.py). Debrid backup (debrid_pick.py): signed-in services are tried AllDebrid first, then TorBox; a service that is offline, timed out, refused or that rejects the
+account hands new streams and new downloads to the other, a "no" about the item does not; TorBox also feeds the Drive download queue (`tb:` ids). The native glass bar takes a
+tab layout (framework r10 source, `kodi_glassbar_set_tabs`, Kodi patch table) and keeps five tabs with an older framework or executable; none of it is compiled or tried.
+Sports source evidence is recorded in docs/SPORTS-SOURCE-EVIDENCE.md.
