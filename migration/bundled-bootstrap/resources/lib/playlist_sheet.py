@@ -9,7 +9,7 @@ DIM, CANCEL, ADD = 9099, 9311, 9310
 FIELDS = (9301, 9302, 9303)
 CAPTIONS = ('NAME', 'PLAYLIST LINK (M3U)', 'GUIDE LINK (OPTIONAL)')
 SIDE = 32
-CARD_H = 1290
+CARD_H = 1180
 
 
 def page(p):
@@ -25,16 +25,21 @@ def page(p):
     inner += p.label(SIDE + 48, top + 56, W - 96, 80, '[B]Add a playlist[/B]', 'p_h3', p.WHITE, 'center', '<scroll>false</scroll>')
     inner += p.label(SIDE + 56, top + 140, W - 112, 60, 'Live TV or channels from your own provider.', 'p_foot', p.GREY, 'center', '<scroll>false</scroll>')
     y = top + 236
+    FH = 156                                   # one field of the grouped card (sheet v2: one card with hairlines, not three loose boxes)
+    inner += p.image(SIDE + 48, y, W - 96, 3 * FH, p.MEDIA + 'tile100.png', box, '', border=40)
     for n, (cid, caption) in enumerate(zip(FIELDS, CAPTIONS), 1):
         up = FIELDS[n - 2] if n > 1 else CANCEL
         down = FIELDS[n] if n < 3 else ADD
-        inner += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>170</height><label></label>'
-                  '<texturefocus border="28" colordiffuse="FF3A3A3C">%stile100.png</texturefocus><texturenofocus border="28" colordiffuse="%s">%stile100.png</texturenofocus>'
-                  '<onup>%d</onup><ondown>%d</ondown></control>' % (cid, SIDE + 48, y, W - 96, p.MEDIA, box, p.MEDIA, up, down))
-        inner += p.label(SIDE + 48 + 36, y + 22, W - 168, 44, caption, 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')
-        inner += p.label(SIDE + 48 + 36, y + 70, W - 168, 80, P('f%d' % n), 'p_body', p.WHITE, 'left', '<visible>%s</visible><scroll>false</scroll>' % has('f%d' % n))
-        inner += p.label(SIDE + 48 + 36, y + 70, W - 168, 80, P('ph%d' % n), 'p_body', 'FF636366', 'left', '<visible>%s</visible><scroll>false</scroll>' % no('f%d' % n))
-        y += 194
+        fy = y + (n - 1) * FH
+        if n > 1:
+            inner += p.image(SIDE + 48 + 36, fy, W - 96 - 36, 2, p.MEDIA + 'white.png', 'FF3F3F42')
+        inner += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
+                  '<texturefocus border="40" colordiffuse="33FFFFFF">%stile100.png</texturefocus><texturenofocus />'
+                  '<onup>%d</onup><ondown>%d</ondown></control>' % (cid, SIDE + 48, fy, W - 96, FH, p.MEDIA, up, down))
+        inner += p.label(SIDE + 48 + 36, fy + 20, W - 168, 44, caption, 'p_cap', p.GREY, 'left', '<scroll>false</scroll>')
+        inner += p.label(SIDE + 48 + 36, fy + 66, W - 168, 76, P('f%d' % n), 'p_body', p.WHITE, 'left', '<visible>%s</visible><scroll>false</scroll>' % has('f%d' % n))
+        inner += p.label(SIDE + 48 + 36, fy + 66, W - 168, 76, P('ph%d' % n), 'p_body', 'FF636366', 'left', '<visible>%s</visible><scroll>false</scroll>' % no('f%d' % n))
+    y += 3 * FH + 24
     inner += p.label(SIDE + 56, y + 4, W - 112, 130, P('foot'), 'p_cap', p.GREY, 'center',
                      '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>%s</visible>' % no('err'))
     inner += p.label(SIDE + 56, y + 4, W - 112, 130, P('err'), 'p_cap', 'FFFF453A', 'center',

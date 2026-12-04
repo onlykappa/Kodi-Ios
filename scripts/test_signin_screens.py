@@ -28,7 +28,7 @@ class Sheets(unittest.TestCase):
  def test_wording_is_plain_and_fits_the_sheet(self):
   spec=ui.pin_spec('ABCD');self.assertEqual(spec['rows'][0]['label'],'A B C D')
   for s in (spec,ui.signed_in_spec()):
-   props=cs.properties(s);texts=[s['heading'],s['sub']]+[r['label'] for r in s['rows']]+[r['detail'] for r in s['rows']]
+   props=cs.properties(s);texts=[s['heading'],s.get('sub') or s.get('chip','')]+[r['label'] for r in s['rows']]+[r['detail'] for r in s['rows']]
    for t in texts:self.assertNotIn('…',t);self.assertNotIn('...',t)
    for r in s['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
  def test_failure_texts_name_one_recovery_step_and_never_a_code_or_link(self):

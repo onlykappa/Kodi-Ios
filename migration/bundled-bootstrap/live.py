@@ -175,8 +175,10 @@ def run(args):
             import choice_sheet
             fav = bool(card['fav'])
             spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card['times']) if x) or 'Live',
-                    'rows': [{'label': 'Watch live', 'detail': ''}, {'label': 'Remove from favourites' if fav else 'Add to favourites', 'detail': ''},
-                             {'label': 'Hide this channel', 'detail': ''}]}
+                    'chip': 'LIVE', 'chip_kind': 'live', 'tile_art': card.get('logo') or '',
+                    'rows': [{'label': 'Watch live', 'primary': True},
+                             {'label': 'Remove from favourites' if fav else 'Add to favourites', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
+                             {'label': 'Hide this channel', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'eye-slash.png'}]}
             if card.get('plot'):
                 spec['foot'] = card['plot'] + '\nDetails from TMDb'
             choice = choice_sheet.choose(spec)

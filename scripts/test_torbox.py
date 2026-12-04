@@ -131,7 +131,7 @@ class Sheet(unittest.TestCase):
  def test_wording_is_plain_and_fits(self):
   import choice_sheet as cs
   for spec in (ui.pin_spec('482913','tor.box/link',True),ui.signed_in_spec(),ui.subscription_spec()):
-   for text in [spec['heading'],spec['sub']]+[r['label']+r['detail'] for r in spec['rows']]:self.assertNotIn('...',text);self.assertNotIn('…',text)
+   for text in [spec['heading'],spec.get('sub') or spec.get('chip','')]+[r['label']+r['detail'] for r in spec['rows']]:self.assertNotIn('...',text);self.assertNotIn('…',text)
    for r in spec['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
   self.assertEqual(ui.pin_spec('482913')['rows'][0]['label'],'4 8 2 9 1 3');self.assertTrue(ui.pin_spec('1')['rows'][0]['inert'])
  def test_whole_sign_in_through_the_sheet(self):

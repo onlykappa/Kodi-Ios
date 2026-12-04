@@ -10,6 +10,14 @@ Kodi patch, glassbar.py): it needs the macOS CI build, then a new framework tag 
 Not built: Real-Debrid (owner skipped it), tab reordering (not needed), the Loop/Crew source port (see docs/SPORTS-SOURCE-EVIDENCE.md). Test to run on the phones: add the
 iptv-org noram link and play a channel; sign in to TorBox and play a title; Settings > Tabs; the Accounts page on the iPhone 7. No IPA, release or merge.
 
+## Sheets v2 — 2026-12-04 (branch claude/torbox-debrid, rig only)
+
+Owner: the manage-service, channel, Add a playlist and Add a service boxes were "bad and ugly". New look from the approved mockup `docs/design/sheets-v2-mockups.html`:
+the choice sheet (`choice_sheet.py`, so every picker too) is a floating 1C1C1E sheet with a grab bar, an optional header tile (`tile_tint`/`tile_glyph`/`tile_art`) and status chip
+(`chip`, kind good/live), the rows in one rounded 2C2C2E grouped card (row `pos` first/mid/last/only), one white main capsule (`primary`), red rows (`danger`), no chevron on
+actions that open no page (`plain`), a green tick or white "Add" pill (`status` ok/add) and Cancel/Done as blue text inside the sheet. Add a playlist: the three fields are one card with hairlines.
+Used by: TorBox and AllDebrid manage sheets, the Live channel sheet, Add a service. Rendered on the desktop Kodi rig (watch, quality, sort pickers too); host tests pass. Not on a phone.
+
 ## Settings > How it works, rebased onto main — 2026-11-30
 
 PR #29 merged to main without this page (it was pushed afterwards), so it was carried onto a fresh branch from main (renumbered DEC-075 images and DEC-076 K1-K4; the Settings row id is 9176 because main uses 9175 for Notifications). Sports exists on main now, so its row opens real steps with an honest "live playback still being tested" line instead of "Coming later". test_profiles_favourites has one failure that also fails on plain main (Favourites manager route). Owner approved boards K1-K4 (DEC-071). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens

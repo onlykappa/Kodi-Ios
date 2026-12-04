@@ -59,8 +59,8 @@ def subscription(choose, notify, open_link=None, recheck=None):
 
 
 def signed_in_spec():
-    return {'heading': 'AllDebrid', 'sub': 'Signed in on this phone',
-            'rows': [{'label': 'Sign out', 'detail': 'Removes the key from this phone. If Umbrella has a key, that one is used.'}],
+    return {'heading': 'AllDebrid', 'chip': 'Signed in on this phone', 'chip_kind': 'good', 'tile_tint': 'FFE8A317', 'tile_glyph': 'cloud-arrow-down.png',
+            'rows': [{'label': 'Sign out', 'detail': 'Removes the key from this phone. If Umbrella has a key, that one is used.', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'xmark.png'}],
             'button': 'Done'}
 
 

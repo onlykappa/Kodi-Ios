@@ -8,6 +8,7 @@ SERVICES = (
     ('alldebrid', 'AllDebrid', 'Premium streaming experience.', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
     ('torbox', 'TorBox', 'Streaming, and a backup.', 'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)'),
 )
+LOOK = {'alldebrid': ('FFE8A317', 'cloud-arrow-down.png'), 'torbox': ('FF3FB950', 'box.png')}   # the tile each service wears (same as the Accounts page)
 
 
 def spec(signed, advice=None):
@@ -15,7 +16,8 @@ def spec(signed, advice=None):
     rows = []
     for key, name, line, _ in SERVICES:
         detail = 'Signed in. Tap to manage it.' if signed.get(key) else line
-        rows.append({'label': name, 'detail': detail})
+        tint, glyph = LOOK[key]
+        rows.append({'label': name, 'detail': detail, 'tint': tint, 'glyph': glyph, 'status': 'ok' if signed.get(key) else 'add'})
     sub = advice['title'] + '. ' + advice['sub'] if advice else 'Pick another one. Kodi uses the others if one is down.'
     return {'heading': 'Add a service', 'sub': sub, 'rows': rows, 'button': 'Not now'}
 
