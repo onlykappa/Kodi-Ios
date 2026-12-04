@@ -29,6 +29,23 @@ class Hide(unittest.TestCase):
         bad = hider.Hider(lambda: 1 / 0, lambda: '', lambda: None)
         self.assertFalse(bad.tick())
 
+class OriginBox(unittest.TestCase):
+    def make(self, visible, heading, text):
+        closed = []
+        return hider.OriginBoxHider(lambda: visible, lambda: heading, lambda: text, lambda: closed.append(1)), closed
+
+    def test_the_unofficial_repository_box_is_closed(self):
+        h, closed = self.make(True, 'The Loop', 'This addon was installed by an unofficial repository. Repo Used: b6a50484')
+        self.assertTrue(h.tick())
+        self.assertEqual(len(closed), 1)
+
+    def test_other_ok_boxes_are_left_alone(self):
+        for heading, text in (('The Loop', 'Something else'), ('Download not available', 'unofficial repository'), ('', '')):
+            h, closed = self.make(True, heading, text)
+            self.assertFalse(h.tick())
+            self.assertEqual(closed, [])
+        h, closed = self.make(False, 'The Loop', 'unofficial repository')
+        self.assertFalse(h.tick())
 
 if __name__ == '__main__':
     unittest.main()

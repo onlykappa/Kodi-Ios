@@ -734,6 +734,13 @@ def run():
                                 lambda:xbmc.executebuiltin('Dialog.Close(progressdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
    jet_dialog_hider.watch(hider,monitor.waitForAbort)
  threading.Thread(target=jet_dialog_loop,daemon=True).start()
+ def origin_box_loop():   # The Loop's "installed by an unofficial repository" OK box (IMG_1067): closed if it ever shows
+   import jet_dialog_hider
+   body=lambda:' '.join(xbmc.getInfoLabel('Control.GetLabel(%d)'%i) for i in (9,10,11))
+   hider=jet_dialog_hider.OriginBoxHider(lambda:xbmc.getCondVisibility('Window.IsVisible(okdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),body,
+                                         lambda:xbmc.executebuiltin('Dialog.Close(okdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   jet_dialog_hider.watch(hider,monitor.waitForAbort)
+ threading.Thread(target=origin_box_loop,daemon=True).start()
  # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
  def torrent_card_loop():
    import time,torrent_card
