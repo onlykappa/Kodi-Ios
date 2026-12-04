@@ -768,3 +768,18 @@ other service; downloads to Drive through TorBox. Not verified with a real TorBo
 DEC-081 addendum (2026-12-04): the app's own AllDebrid sign-in is now also handed to Umbrella (`alldebridtoken`, `alldebrid.enable`), closing the gap ISSUE-488 left; a phone signed in before this gets its key synced once. A streaming-service choice sheet (`debrid_choose_page`) lets people pick AllDebrid or TorBox. The first-run checklist (one "Streaming service" row), the Settings card and the banner words are drawn in docs/design/streaming-service-mockups.html and wait for the owner's approval; they are not built.
 
 DEC-081 addendum 2 (owner review of the mockup, 2026-12-04): sheets fit their content (no empty grey); the choice sheet and Accounts use tile icons from the app's own icon set (cloud-arrow-down for AllDebrid, box for TorBox; real brand logos are not used: they are trademarks and the repository refuses image files, so owner-supplied logos would need a DECISIONS entry and a check_project allowance); the TorBox code is one line; the "suggested" tag is gone and the app says plainly "AllDebrid is down right now" / "AllDebrid needs you to sign in again" / "AllDebrid has no active subscription" with "Sign in to TorBox to keep streaming." (and the same the other way round).
+
+## DEC-082: Live TV from the owner's own playlist, drawn by the app, not by Kodi's PVR (owner direction 2026-12-04; design only, nothing built)
+
+- **Owner direction:** a person adds a playlist (Accounts › Your sources). Sports channels in it go to a Live TV row under Library › Sports, and that row is
+  hidden when the playlist has none. Everything else live gets a Live tab (label "Live") that is switched on in a new Settings › Tabs page and sits between
+  Movies and TV; six tabs. Movies and episodes on a channel get their details from TMDb through TMDb Helper. Mockups: docs/design/live-tv-mockups.html.
+- **Rig test (desktop Kodi rig, 2026-12-04, iptv-org noram.m3u, a public playlist of free channels):** the playlist has 2,882 channels in 12+ groups (111 Sports,
+  173 News, 136 Movies, 150 Series), 88 % https. Kodi's own player opened and played HLS streams from it (720p and 1080p CMAF, video clock advancing). A dead
+  channel (refused connection) opened nothing and Kodi showed no message, so the app must say "this channel is not working" itself; about 4 in 10 sampled
+  channels were dead. Its XMLTV guide is 4.7 MB (38 MB unpacked), covers about 400 of the playlist's channels, and parses in 0.6 s on a desktop: on a phone it
+  must be read as a stream and only now and next kept.
+- **Kodi's IPTV Simple Client (`pvr.iptvsimple`) is not in the IPA** (the add-ons in build-275 include no PVR client), and the earlier idea of using it is
+  dropped. The app reads the M3U and the guide itself (Python, in the bootstrap add-on) and plays a channel with the normal player, which the test above shows works.
+- **Not proven:** the same playback on the iPhone (rig is desktop; no audio sink in the sandbox), the six-tab native bar (the KodiGlassBar framework is prebuilt
+  for five pages and needs a new build), and TMDb matches on real guide titles.
