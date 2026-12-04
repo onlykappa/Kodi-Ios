@@ -6,18 +6,17 @@ the page opener are injected, so every rule is tested without Kodi.
 """
 SERVICES = (
     ('alldebrid', 'AllDebrid', 'Premium streaming experience.', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
-    ('torbox', 'TorBox', 'Streaming, and a backup for AllDebrid.', 'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)'),
+    ('torbox', 'TorBox', 'Streaming, and a backup.', 'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)'),
 )
 
 
 def spec(signed, advice=None):
-    """The sheet. `signed` is {'alldebrid': bool, 'torbox': bool}; `advice` is debrid_advice.advise's answer (the service to suggest and why), or None."""
+    """The sheet. `signed` is {'alldebrid': bool, 'torbox': bool}; `advice` is debrid_advice.advise's answer, or None: the sheet then says plainly what is wrong ("AllDebrid is down right now. Sign in to TorBox to keep streaming.")."""
     rows = []
     for key, name, line, _ in SERVICES:
         detail = 'Signed in. Tap to manage it.' if signed.get(key) else line
-        label = name + (' (suggested)' if advice and advice.get('key') == key and not signed.get(key) else '')
-        rows.append({'label': label, 'detail': detail})
-    sub = advice['title'] + '.' if advice else 'Pick one. You can add the other later.'
+        rows.append({'label': name, 'detail': detail})
+    sub = advice['title'] + '. ' + advice['sub'] if advice else 'Pick one. You can add the other later.'
     return {'heading': 'Streaming service', 'sub': sub, 'rows': rows, 'button': 'Not now'}
 
 

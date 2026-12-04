@@ -26,7 +26,7 @@ def trouble(data, key):
     return ''
 
 
-REASON = {'refused': 'did not accept your sign-in', 'unpaid': 'has no active subscription', 'down': 'is not answering'}
+REASON = {'refused': 'needs you to sign in again', 'unpaid': 'has no active subscription', 'down': 'is down right now'}
 
 
 def advise(data, signed):
@@ -38,6 +38,6 @@ def advise(data, signed):
         why = trouble(data, key)
         if why and not signed.get(other):
             name, backup = SERVICES[key]['name'], SERVICES[other]['name']
-            return {'key': other, 'title': '%s %s' % (name, REASON[why]), 'sub': 'Sign in to %s as a backup so streams keep working.' % backup,
+            return {'key': other, 'title': '%s %s' % (name, REASON[why]), 'sub': 'Sign in to %s to keep streaming.' % backup,
                     'action': SERVICES[other]['action']}
     return None

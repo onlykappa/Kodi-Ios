@@ -22,7 +22,7 @@ SERVICES=[
   'sign_in':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)'},
  {'key':'alldebrid','name':'AllDebrid','addon':'service.kodi.ios.bootstrap','section':0,'icon':'cloud-arrow-down.png','tint':'FFE8A317',
   'own':'alldebrid','sign_in':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)','manage':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,manage)'},
- {'key':'torbox','name':'TorBox','addon':'service.kodi.ios.bootstrap','section':0,'icon':'cloud-arrow-down.png','tint':'FF3FB950',
+ {'key':'torbox','name':'TorBox','addon':'service.kodi.ios.bootstrap','section':0,'icon':'box.png','tint':'FF3FB950',
   'own':'torbox','again':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page,again)','sign_in':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)','manage':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page,manage)'},
  {'key':'drive','name':'Google Drive','addon':'plugin.googledrive','section':1,'icon':'cloud.png','tint':'FF1A9E5C',
   'drive':True,'sign_in':DRIVE,'manage':DRIVE},

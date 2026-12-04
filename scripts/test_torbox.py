@@ -218,11 +218,10 @@ class Choose(unittest.TestCase):
   spec=ch.spec({'alldebrid':False,'torbox':True});self.assertEqual([r['label'] for r in spec['rows']],['AllDebrid','TorBox']);self.assertEqual(spec['rows'][1]['detail'],'Signed in. Tap to manage it.');self.assertEqual(spec['button'],'Not now')
   for r in spec['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
   for text in [spec['heading'],spec['sub']]+[r['label']+r['detail'] for r in spec['rows']]:self.assertNotIn('...',text);self.assertNotIn('\u2026',text)
- def test_the_advice_marks_the_suggested_service(self):
+ def test_the_advice_is_said_plainly_in_the_sheet(self):
   import debrid_choose_ui as ch
   a=adv.advise({'debrid':{'auth':'x'}},{'alldebrid':True,'torbox':False});spec=ch.spec({'alldebrid':True,'torbox':False},a)
-  self.assertEqual(spec['rows'][1]['label'],'TorBox (suggested)');self.assertIn('AllDebrid did not accept your sign-in',spec['sub'])
-  self.assertEqual(ch.spec({'alldebrid':True,'torbox':True},a)['rows'][1]['label'],'TorBox')
+  self.assertEqual(spec['rows'][1]['label'],'TorBox');self.assertEqual(spec['sub'],'AllDebrid needs you to sign in again. Sign in to TorBox to keep streaming.')
  def test_a_tap_opens_that_services_page_and_manage_when_signed_in(self):
   import debrid_choose_ui as ch
   went=[];self.assertEqual(ch.run(lambda s:1,went.append,{'alldebrid':False,'torbox':False}),'torbox');self.assertTrue(went[-1].endswith('torbox_signin_page)'))
@@ -245,9 +244,9 @@ class AccountsRow(unittest.TestCase):
 
 class Advice(unittest.TestCase):
  def test_alldebrid_trouble_suggests_torbox_and_the_reverse(self):
-  a=adv.advise({'debrid':{'auth':'AUTH_BAD_APIKEY'}},{'alldebrid':True,'torbox':False});self.assertEqual(a['key'],'torbox');self.assertIn('torbox_signin_page',a['action']);self.assertIn('AllDebrid',a['title'])
-  b=adv.advise({'torbox':{'premium':False}},{'alldebrid':False,'torbox':True});self.assertEqual(b['key'],'alldebrid');self.assertIn('debrid_signin_page',b['action']);self.assertIn('TorBox',b['title'])
-  d=adv.advise({'debrid':{'fails':3,'kind':'offline'}},{'alldebrid':True,'torbox':False});self.assertIn('not answering',d['title'])
+  a=adv.advise({'debrid':{'auth':'AUTH_BAD_APIKEY'}},{'alldebrid':True,'torbox':False});self.assertEqual(a['key'],'torbox');self.assertIn('torbox_signin_page',a['action']);self.assertEqual(a['title'],'AllDebrid needs you to sign in again');self.assertEqual(a['sub'],'Sign in to TorBox to keep streaming.')
+  b=adv.advise({'torbox':{'premium':False}},{'alldebrid':False,'torbox':True});self.assertEqual(b['key'],'alldebrid');self.assertIn('debrid_signin_page',b['action']);self.assertEqual(b['title'],'TorBox has no active subscription')
+  d=adv.advise({'debrid':{'fails':3,'kind':'offline'}},{'alldebrid':True,'torbox':False});self.assertEqual(d['title'],'AllDebrid is down right now')
  def test_no_advice_when_both_are_signed_in_nothing_is_wrong_or_nothing_is_known(self):
   self.assertIsNone(adv.advise({'debrid':{'auth':'x'}},{'alldebrid':True,'torbox':True}));self.assertIsNone(adv.advise({'debrid':{'fails':1,'kind':'offline'}},{'alldebrid':True,'torbox':False}))
   self.assertIsNone(adv.advise({},{'alldebrid':True,'torbox':False}));self.assertIsNone(adv.advise({'debrid':{'auth':'x'}},{'alldebrid':False,'torbox':False}))
