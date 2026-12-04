@@ -1080,7 +1080,7 @@ def play_one(play_value, logger=log):
         sports_native_routes.prepare_proxy([route])
         if value['e'] == 'TheCrewRoute':
             import sports_crew_routes
-            if getattr(_play_session,'opening',None):_play_session.opening.stage('Getting the source ready')
+            if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
             import time as _time
             _began = _time.monotonic()
             try:
@@ -1091,7 +1091,7 @@ def play_one(play_value, logger=log):
         logger('sports: opening via %s' % ('The Crew' if value['e'] == 'TheCrewRoute' else 'The Loop'))
         if value['e'] == 'TheCrewRoute':
             logger('sports: Crew link ready after %.2fs' % _ready)
-        if getattr(_play_session,'opening',None):_play_session.opening.stage('Connecting to the source')
+        if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
         xbmc.Player().play(route)
         if value['e'] == 'TheCrewRoute':
             _route = route

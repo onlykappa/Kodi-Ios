@@ -7959,3 +7959,8 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix:** `gate_window=xbmcgui.Window(10000)` in `drive_uploads`; Loop sources group by route (`route` added to the records); a tap on an add-on runs `InstallAddon(id)` and watches for the install, and opens Kodi's list only if nothing starts (not phone-verified: whether Kodi's InstallAddon updates an installed add-on is unknown).
 - **Not done:** global auto-update was rejected, it would also update the add-ons the app keeps patched (`PINNED`).
 - **Retest / protection:** `test_service_start_order.py` (gate_window), `test_sports_merge.py` (same route once). Device retest needed.
+
+## ISSUE-600: Sports opening card rebuilt as an opening-only loader (owner approved the mockup, 2026-12-04)
+
+- **Change:** `sports_opening_page.py`: one turning ring (`ring.png`, as the Searching card), one line "Opening your game", "Source 2 of 4" only once a source failed, "Can take a moment" after 20 s, Cancel; a red "!" in the ring's place when every source failed. The sliding bar, the clock, "Connecting to the source" and "Taking longer than usual" are gone (`sports_opening.py`, `sports_jet.py`). Mockup: `docs/design/sports-opening-loader-mockups.html`.
+- **Evidence:** host tests only (`test_sports_opening_card.py`, `test_sports_opening.py`: text fits, XML parses). Not looked at in the desktop rig (the rig opened its first-run screen instead of the card) and not on a phone. Device check needed on the iPhone 16: the ring turns, the card shows crests, closes when the video plays.
