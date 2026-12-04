@@ -26,7 +26,7 @@ def items(cards, xbmcgui):
     for c in cards:
         item = xbmcgui.ListItem(c['label'], c['show'])
         item.setArt({'thumb': c['logo'], 'icon': c['logo']})
-        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key'):
+        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta'):
             item.setProperty(key, c.get(key, ''))
         out.append(item)
     return out
@@ -83,7 +83,8 @@ def run(args):
                     if mode == 'sports':
                         data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset())
                     else:
-                        data = lt.page(profile, now=time.time(), tz_offset=tz_offset())
+                        data = lt.page(profile, now=time.time(), tz_offset=tz_offset(), details=lt.tmdb_details(profile))
+                        self.ask_tmdb(data.get('hints', []))
                 except Exception as error:
                     xbmc.log('Kodi iOS live: could not load (%s)' % type(error).__name__, xbmc.LOGWARNING)
                     data = {'state': 'error', 'rows': [], 'chips': [], 'name': 'your playlist'}
@@ -116,6 +117,30 @@ def run(args):
                 self.show(props)
             threading.Thread(target=work, daemon=True).start()
 
+        def ask_tmdb(self, hints):
+            """Details for the films and episodes now on: asked from a thread (TMDb Helper), kept, and the page redrawn once when there is something new."""
+            if not hints or getattr(self, 'asking', False):
+                return
+            self.asking = True
+
+            def work():
+                import json
+                import live_tmdb
+
+                def rpc(directory):
+                    reply = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': directory, 'media': 'video',
+                                      'properties': ['title', 'year', 'rating', 'plot', 'art', 'runtime', 'genre', 'premiered'], 'limits': {'start': 0, 'end': 5}}})))
+                    return (reply.get('result') or {}).get('files') or []
+                try:
+                    asked = live_tmdb.fill(profile, hints, rpc)
+                except Exception as error:
+                    xbmc.log('Kodi iOS live: TMDb details (%s)' % type(error).__name__, xbmc.LOGWARNING)
+                    asked = 0
+                self.asking = False
+                if asked and not self.stop.is_set():
+                    self.load()
+            threading.Thread(target=work, daemon=True).start()
+
         def fill(self, control_id, cards):
             ctl = self.getControl(control_id)
             ctl.reset()
@@ -129,14 +154,16 @@ def run(args):
             if item is None:
                 return None
             return {'label': item.getLabel(), 'show': item.getLabel2(), 'logo': item.getArt('thumb'), 'url': item.getProperty('url'), 'key': item.getProperty('key'),
-                    'fav': item.getProperty('fav'), 'times': item.getProperty('times')}
+                    'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta')}
 
         def sheet(self, card):
             import choice_sheet
             fav = bool(card['fav'])
-            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['show'], card['times']) if x) or 'Live',
+            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card['times']) if x) or 'Live',
                     'rows': [{'label': 'Watch live', 'detail': ''}, {'label': 'Remove from favourites' if fav else 'Add to favourites', 'detail': ''},
                              {'label': 'Hide this channel', 'detail': ''}]}
+            if card.get('plot'):
+                spec['foot'] = card['plot'] + '\nDetails from TMDb'
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
             if choice == 0:

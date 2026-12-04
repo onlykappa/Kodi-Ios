@@ -3,7 +3,7 @@ import gzip,sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib'))
 sys.dont_write_bytecode=True
-import live_playlist as lp
+import live_playlist as lp,live_tmdb as tm
 
 M3U='''#EXTM3U x-tvg-url="https://example.test/guide.xml.gz"
 #EXTINF:-1 tvg-id="a.us@SD" tvg-logo="https://x/a.png" group-title="Sports",Match Day (1080p)
@@ -58,5 +58,27 @@ class Hints(unittest.TestCase):
  def test_movie_category_or_year_in_title(self):
   self.assertEqual(lp.match_hint(self.show(title='The Long Road (2019)',category=['Movie'])),('movie','The Long Road','2019',None,None));self.assertEqual(lp.match_hint(self.show(title='Old Film',date='1954',category=['Film']))[2],'1954')
  def test_news_and_sports_get_no_hint(self):self.assertIsNone(lp.match_hint(self.show(title='Evening Bulletin',category=['News'])));self.assertIsNone(lp.match_hint(None))
+
+class Tmdb(unittest.TestCase):
+ FILM=[{'title':'The Long Road','year':2019,'rating':7.24,'plot':'A courier.','art':{'poster':'p.jpg'},'genre':['Drama'],'runtime':6720}]
+ def test_a_film_matches_on_title_and_year(self):
+  r=tm.lookup(('movie','The Long Road','2019',None,None),lambda d:self.FILM)
+  self.assertEqual((r['kind'],r['rating'],r['poster']),('movie',7.2,'p.jpg'));self.assertEqual(tm.line(r,None),'2019 · ★ 7.2');self.assertEqual(tm.meta(r,None),'2019 · ★ 7.2 · 1 h 52 min · Drama')
+ def test_a_wrong_year_or_title_is_no_match(self):
+  self.assertIsNone(tm.lookup(('movie','The Long Road','1999',None,None),lambda d:self.FILM));self.assertIsNone(tm.lookup(('movie','Long Road 2','2019',None,None),lambda d:self.FILM))
+ def test_either_tries_film_then_series(self):
+  asked=[];ser=[{'title':'Flatmates','year':2015,'rating':7.6}]
+  def rpc(d):asked.append('movie' if 'tmdb_type=movie' in d else 'tv');return [] if 'tmdb_type=movie' in d else ser
+  r=tm.lookup(('either','Flatmates','2015',1,1),rpc);self.assertEqual((asked,r['kind']),(['movie','tv'],'tv'));self.assertEqual(tm.line(r,('either','Flatmates','2015',1,1)),'S1 E1 · ★ 7.6')
+ def test_episode_line_uses_season_and_episode(self):
+  r={'kind':'tv','rating':8.1,'year':'2020'};self.assertEqual(tm.line(r,('tv','X','',2,5)),'S2 E5 · ★ 8.1')
+ def test_answers_are_cached_so_a_title_is_asked_once(self):
+  import tempfile;d=tempfile.mkdtemp();calls=[]
+  def rpc(u):calls.append(u);return self.FILM
+  h=('movie','The Long Road','2019',None,None);self.assertEqual(tm.fill(d,[h,h],rpc),1);self.assertEqual(tm.fill(d,[h],rpc),0);self.assertEqual(len(calls),1)
+  self.assertTrue(tm.cached(tm.load(d),h)[0])
+ def test_a_failing_service_gives_no_details_not_an_error(self):
+  def boom(u):raise OSError('x')
+  self.assertIsNone(tm.lookup(('movie','X','2019',None,None),boom))
 
 if __name__=='__main__':unittest.main()

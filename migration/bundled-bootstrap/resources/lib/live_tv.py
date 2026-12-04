@@ -222,18 +222,19 @@ def progress(show, now):
     return max(0, min(9, int(10 * (now - show['start']) / float(show['stop'] - show['start']))))
 
 
-def card(channel, show, now, tz_offset=0, fav=False, detail=''):
+def card(channel, show, now, tz_offset=0, fav=False, detail='', info=None):
     """One card's/row's fields. `detail` is the TMDb line ("2019 · ★ 7.2") when there is one, else the guide's title; no guide gives the quality."""
     title = (show or {}).get('title') or ''
     line = detail or title or channel.get('quality') or ''
     return {'label': channel['name'], 'show': line, 'logo': channel.get('logo', ''), 'initials': initials(channel['name']), 'tint': tint(channel['name']),
             'url': channel['url'], 'key': key_of(channel), 'bar': str(progress(show, now)) if show else '', 'fav': 'true' if fav else '',
-            'times': ('%s – %s' % (clock((show or {})['start'], tz_offset), clock(show['stop'], tz_offset))) if show else ''}
+            'times': ('%s – %s' % (clock((show or {})['start'], tz_offset), clock(show['stop'], tz_offset))) if show else '',
+            'plot': (info or {}).get('plot', ''), 'poster': (info or {}).get('poster', ''), 'meta': (info or {}).get('meta', ''), 'title': title}
 
 
 def page(profile, request=default_request, now=None, tz_offset=0, details=None):
     """What the Live tab shows: {'state': 'ok'|'none'|'error', 'title': playlist name, 'count': n, 'rows': [(title, [card...])], 'chips': [...]}.
-    Favourites first, then one row per group (sports left out), the biggest first. `details(show) -> '2019 · ★ 7.2' | ''` is the TMDb line."""
+    Favourites first, then one row per group (sports left out), the biggest first. `details(show) -> {'line': '2019 · ★ 7.2', 'meta', 'plot', 'poster'} | None` is what TMDb said about the show (live_tmdb)."""
     now = time.time() if now is None else now
     lists = playlists(profile)
     if not lists:
@@ -255,18 +256,40 @@ def page(profile, request=default_request, now=None, tz_offset=0, details=None):
 
     def make(c):
         show = (guide.get(c.get('id')) or {}).get('now')
-        extra = details(show) if details and show else ''
-        return card(c, show, now, tz_offset, key_of(c) in fav, extra)
+        info = details(show) if details and show else None
+        return card(c, show, now, tz_offset, key_of(c) in fav, (info or {}).get('line', ''), info)
     rows = []
+    hints = []
     favs = [make(c) for c in live if key_of(c) in fav]
     if favs:
         rows.append(('Favourites', favs[:PER_ROW], len(favs), favs[:FULL]))
     for group, members in lp.groups(live):
         # channels with a guide entry first: they show what is on now
         members = sorted(members, key=lambda c: 0 if (guide.get(c.get('id')) or {}).get('now') else 1)
+        for c in members[:PER_ROW]:
+            hints.append(lp.match_hint((guide.get(c.get('id')) or {}).get('now')))
         full = [make(c) for c in members[:FULL]]
         rows.append((group, full[:PER_ROW], len(members), full))
-    return {'state': 'ok', 'name': name, 'count': len(live), 'rows': rows[:ROWS], 'chips': ['For you'] + [r[0] for r in rows[:ROWS]][:4]}
+    return {'state': 'ok', 'name': name, 'count': len(live), 'rows': rows[:ROWS], 'hints': [h for h in hints if h], 'chips': ['For you'] + [r[0] for r in rows[:ROWS]][:4]}
+
+
+def tmdb_details(profile):
+    """details(show) for page(): reads only the cache (fast); live_tmdb.fill puts answers there from a thread."""
+    import live_tmdb
+    cache = live_tmdb.load(profile)
+
+    def details(show):
+        hint = lp.match_hint(show)
+        known, result = live_tmdb.cached(cache, hint) if hint else (False, None)
+        if not result:
+            return None
+        return {'line': live_tmdb.line(result, hint), 'meta': live_tmdb.meta(result, hint), 'plot': result.get('plot', ''), 'poster': result.get('poster', '')}
+    return details
+
+
+def hints_of(page_data):
+    """The guide hints of the cards a page shows, for live_tmdb.fill (cards carry the show's title; the hint needs the guide entry, so page() keeps it)."""
+    return page_data.get('hints', [])
 
 
 def sports_page(profile, request=default_request, now=None, tz_offset=0):
