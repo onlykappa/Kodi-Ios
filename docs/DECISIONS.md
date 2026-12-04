@@ -783,3 +783,9 @@ DEC-081 addendum 2 (owner review of the mockup, 2026-12-04): sheets fit their co
   dropped. The app reads the M3U and the guide itself (Python, in the bootstrap add-on) and plays a channel with the normal player, which the test above shows works.
 - **Not proven:** the same playback on the iPhone (rig is desktop; no audio sink in the sandbox), the six-tab native bar (the KodiGlassBar framework is prebuilt
   for five pages and needs a new build), and TMDb matches on real guide titles.
+
+DEC-080 / DEC-082 addendum (owner, 2026-12-04): **Loop and Umbrella are included in the IPA** (the rights question in DEC-080 is answered yes). The app uses
+Umbrella only as the dependency that resolves streams, so the Umbrella-only Real-Debrid/Premiumize sign-in page goes (the app's own sign-in pages replace it).
+**Real-Debrid is the third debrid service** (design drawn, not built). The Live tab and its page are named "Live", not "Live TV"; sports channels stay out of the
+Live tab because Library > Sports has them (its row is called "Live channels" in the mockup so it is not confused with Live Now). The owner asked for the IPTV
+client in the IPA; the app instead reads the playlist itself (rig-proven), and the client stays out unless the owner asks for it again with the signing risk in view.
