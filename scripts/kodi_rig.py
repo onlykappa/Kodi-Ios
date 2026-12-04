@@ -258,10 +258,27 @@ def prepare(_args):
         raise SystemExit('no add-ons yet: run kodi_rig.py setup first')
     bootstrap_copy(ADDONS / BOOT_ID)
     watch_copy(ADDONS / 'plugin.video.kodi.ios.watch')
+    trakt_patch_copy(ADDONS / 'script.trakt')
     HOME.mkdir(parents=True, exist_ok=True)
     seed = RIG / 'packaged-seed'
     portrait_rig().prepare(ADDONS, FUSE, HOME, seed=seed if seed.is_dir() else None)
+    trakt_patch_copy(HOME / '.kodi/addons/script.trakt')   # the profile's copy, if the rig already made it
     print('prepared', HOME)
+
+
+def trakt_patch_copy(folder):
+    """The IPA build patches script.trakt (build_customized_ipa.patch_trakt): no sign-in window of its own at start-up, and the app's sign-in page when asked.
+    A rig with Trakt unpatched shows Trakt's stock red "Account Authorization" window over Home at the first start (owner photo IMG_1069, 2026-12-04), which the phone never does."""
+    if not (folder / 'addon.xml').is_file():
+        return None
+    sys.path.insert(0, str(BOOT / 'resources/lib'))
+    import trakt_patch
+    result = trakt_patch.apply(str(folder))
+    service = folder / 'resources/lib/service.py'
+    if service.is_file():
+        service.write_bytes(trakt_patch.patch_dispatch(service.read_bytes()))
+    print('trakt patch:', result)
+    return result
 
 
 def watch_copy(dest):

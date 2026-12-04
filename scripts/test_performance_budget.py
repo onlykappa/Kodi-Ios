@@ -30,7 +30,9 @@ class StartupLoad(unittest.TestCase):
   self.assertEqual(len(variables),3*(len(WIDGETS)+1))
   for name,xml in variables.items():
    values=ET.fromstring(xml).findall('value')
-   self.assertEqual(len(values),3,name);self.assertIsNone(values[2].get('condition'))
+   # The first-run cover rule (empty while Portrait.FirstCover is set, ISSUE-603) comes first; the three rules follow.
+   self.assertEqual(len(values),4,name);self.assertEqual(values[0].get('condition'),'Skin.HasSetting(Portrait.FirstCover)');self.assertEqual(values[0].text or '','')
+   values=values[1:];self.assertIsNone(values[2].get('condition'))
    self.assertTrue(values[0].text.startswith(portrait.CACHE_ROUTE));self.assertIn(portrait.CACHE_FLAG,values[0].get('condition'))
    self.assertIn('Skin.String(Portrait.Page.',values[1].get('condition'))
    for v in values[:2]:self.assertNotIn('Window(',v.get('condition'));self.assertNotIn('Alarm',v.get('condition'))

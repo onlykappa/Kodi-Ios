@@ -236,7 +236,7 @@ class SportsLock(unittest.TestCase):
         # set-up only enables it and writes its repository origin (sports_loop.ensure_bundled; desktop rig: The Loop refuses to run with an empty origin).
         lock = json.loads(providers.LOCK.read_text())
         specs = {s['id']: s for s in lock['packages']}
-        self.assertEqual(lock['sports_roots'], ['repository.loop', 'plugin.video.the-loop'])
+        self.assertEqual(lock['sports_roots'], ['repository.loop', 'plugin.video.the-loop', 'plugin.video.umbrella'])   # Umbrella too (owner, 2026-12-04: packed in the app)
         for id in ('plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'script.module.jetextractors', 'plugin.video.jetproxy'):
             self.assertEqual(specs[id]['install'], 'app')
             self.assertRegex(specs[id]['sha256'], r'^[0-9a-f]{64}$')

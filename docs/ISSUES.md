@@ -8013,3 +8013,11 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Rig, Loop removed from the app (the fallback path):** The Loop installed from `repository.loop`: once on attempt 1 in 6 s; in an earlier run attempt 1 got "Yes" and then Kodi did nothing for the whole 75 s (it was reading the repositories; no progress card ever showed), attempt 2 installed in 3 s. The early-end rule only knew the card-closed case, and the Yes/No and OK prompts were counted as cards.
 - **Fix:** `NO_CARD_AFTER = 25`: if no progress card has shown 25 s after Yes, the attempt is asked again; `BUSY_CARDS` no longer lists the prompts the loop answers itself. Test: `test_sports_loop.py` (no card at all). The stalled case did not recur in the rerun, so it is unit-tested, not rig-reproduced a second time.
 - **Scope:** only a build without the Loop packed in uses this path (ISSUE-602).
+
+## ISSUE-606 (2026-12-04): Umbrella packed in the app showed its "External Providers" window on first start
+
+- **Symptom (desktop rig):** with Umbrella enabled from the system manifest, its own service opened a text window ("External Providers") at first start; log also had `Unknown addon id 'repository.umbrella'`.
+- **Root cause:** `umbrella.externalWarning` defaults to false and Umbrella's first sync shows the help once. The app's setup code runs after Umbrella's service starts, so writing the setting there loses the race. The `repository.umbrella` line is Umbrella's version-report lookup of its own repository add-on, caught by Umbrella; harmless noise.
+- **Fix:** `hook_umbrella` sets the default of `umbrella.externalWarning` to true in the packed copy (build fails if the setting is not found); `bootstrap.umbrella_notices_seen` marks it seen on phones where Umbrella was already installed.
+- **Retest (rig):** profile removed, restart: 0 text windows, Umbrella enabled 6.8.02, plugin root lists its menus. Tests: `test_umbrella_bundled.py`, `test_updates_calibration.py`.
+- **Regression protection:** the tests above; the build stops if a different Umbrella has no such setting.

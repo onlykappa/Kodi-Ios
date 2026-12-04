@@ -1,5 +1,5 @@
 """Bundle the validated configuration in an isolated official app; no native patching."""
-import argparse,contextlib,hashlib,io,json,os,plistlib,shutil,subprocess,xml.etree.ElementTree as ET,zipfile
+import argparse,contextlib,hashlib,io,json,os,plistlib,shutil,subprocess,sys,xml.etree.ElementTree as ET,zipfile
 from pathlib import Path
 from build_unsigned_ipa import build as unsigned,validate_staging
 import ios_portrait
@@ -211,6 +211,32 @@ def patch_drive(addonroot):
   data=path.read_bytes();assert data.count(old)==1,'Unexpected Drive source: '+name
   path.write_bytes(data.replace(old,new))
  return [{'path':'addons/'+os.path.normpath(DRIVE_COMMON+name),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
+
+def hook_umbrella(addonroot):
+ """Umbrella is packed inside the app (owner, 2026-12-04), read-only on the phone like script.trakt, so the app's hooks into it are applied while building: the Deck's
+ "Choose a version" page, the backup providers, the selected-stream link recovery and the unlock cache. The same hooks run again on the phone after an Umbrella update
+ (service.py) and find nothing to do here. Returns patch entries; any hook that does not apply to this Umbrella version stops the build."""
+ folder=Path(addonroot)/'plugin.video.umbrella'
+ if not (folder/'addon.xml').is_file():return []
+ lib=str(ROOT/'migration/bundled-bootstrap/resources/lib')
+ if lib not in sys.path:sys.path.insert(0,lib)
+ import umbrella_picker,umbrella_recovery,provider_fallback_hooks
+ jobs=[('resources/lib/windows/source_results.py',umbrella_picker.umbrella_hook),('resources/lib/modules/sources.py',provider_fallback_hooks.install),
+       ('resources/lib/debrid/alldebrid.py',umbrella_recovery.hook),('resources/lib/debrid/alldebrid.py',umbrella_recovery.cache_hook)]
+ before={};entries=[]
+ for relative,hook in jobs:
+  path=folder/relative;before.setdefault(relative,path.read_bytes() if path.is_file() else b'')
+  if not hook(str(path)):raise ValueError('Umbrella hook did not apply (a different Umbrella version?): '+relative+' '+hook.__name__)
+ # Umbrella's "External Providers" help window opens once, on its first start, unless umbrella.externalWarning is already true. Its own service starts before the
+ # app's setup code can write that setting, so the packed copy ships it as already seen (the phone is set to CocoScrapers anyway).
+ relative='resources/settings.xml';path=folder/relative;before[relative]=path.read_bytes();text=before[relative].decode('utf-8')
+ anchor='<setting id="umbrella.externalWarning" type="boolean" label="ew" help="">'
+ start=text.find(anchor);fixed=text.find('<default>false</default>',start) if start>=0 else -1
+ if fixed<0 or fixed-start>300:raise ValueError('Umbrella settings.xml has no umbrella.externalWarning default to set (a different Umbrella version?)')
+ path.write_text(text[:fixed]+'<default>true</default>'+text[fixed+len('<default>false</default>'):],encoding='utf-8')
+ for relative,old in before.items():
+  new=(folder/relative).read_bytes();entries.append({'id':'plugin.video.umbrella','path':relative,'before_sha256':digest(old),'after_sha256':digest(new),'changes':['Kodi iOS hooks' if relative!='resources/settings.xml' else 'External Providers notice marked as seen']})
+ return entries
 
 def patch_trakt(addonroot):
  """Trakt's sign-in dialog as the app's page (trakt_patch.py): script.trakt is inside the app here (read-only on the phone: the run-time check logged PermissionError, build 829), so the one line is changed while building."""
@@ -909,6 +935,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  profile_addons=add_profile_addons(elementum,bootstrap) if elementum else []
  fallback=provider_addons.install(providers,addonroot,bootstrap) if providers else None
  if fallback:profile_addons+=fallback['profile_copies']
+ if fallback:fallback['patches']+=hook_umbrella(addonroot)
  # The in-app updater compares this with the build-N release tags.
  (bootstrap/'build.json').write_text(json.dumps(build_identity(),sort_keys=True)+'\n')
  seed=bootstrap/'seed';seed.mkdir();entries=[]

@@ -737,3 +737,14 @@ AllDebrid without a subscription: after sign-in the app asks AllDebrid about the
 lacks it nothing is assumed). A free or ended account gets the "Subscription needed" sheet (Open AllDebrid, Use a VPN instead, Not now), a "Subscribe ›" action on
 the row and Settings card, and, at the next app start, the Home banner. The upgrade link is https://alldebrid.com/offer/ (AllDebrid's own page; the app promises
 nothing about trials). Owner confirmed it works: signed out it asks to log in first, then shows the plans; signed in with a subscription it says so. Not verified on a phone; whether the torrent fallback takes over by itself after a subscription ends is still to be confirmed from a log.
+
+## DEC-080: The Loop family and Umbrella are packed in the app (owner, 2026-12-04)
+
+Owner: "we need umbrella to be installed upon install"; all add-ons packed in the IPA, the first open only enables, configures and builds caches. The 14 The Loop
+add-ons (`source-lock.json` of provider-fallback, `install: app`, `sports_roots`) and Umbrella 6.8.02 ride inside the app and are listed in the system add-on
+manifest as optional, so Kodi enables them at discovery with no "Disabled add-ons" prompt. The app's hooks into Umbrella (Deck source page, backup providers, link
+recovery, unlock cache) are applied while building (`hook_umbrella`), because the app folder is read-only on the phone; its "External Providers" notice is shipped as
+already seen. The Loop's database origin is stamped before it is enabled. The fallback install from `repository.loop` stays for builds without it (ISSUE-601).
+
+**Open, owner's call before any IPA ships them:** the locks mark the rights to redistribute The Loop and Umbrella as not reviewed. Packing them puts their code in the
+IPA itself (Umbrella carries GPL-3.0 text; The Loop states none in the lock). Nothing is built or released until the owner approves. Not verified on a phone.
