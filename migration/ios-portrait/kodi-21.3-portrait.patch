@@ -140,7 +140,7 @@ index 84f28b0..4504250 100644
 diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 --- a/xbmc/application/Application.cpp
 +++ b/xbmc/application/Application.cpp
-@@ -209,6 +209,203 @@
+@@ -209,6 +209,202 @@
 
  #define MAX_FFWD_SPEED 5
 
@@ -286,9 +286,8 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +    {
 +      const std::string id = kGlassBarTabs[i].id;
 +      const bool on = id == "library" ||
-+                      (id == "live" ? info.EvaluateBool("Skin.HasSetting(Portrait.HasLive)", context)
-+                                    : true) &&
-+                          !info.EvaluateBool("Skin.HasSetting(Portrait.TabOff." + id + ")", context);
++                      ((id != "live" || info.EvaluateBool("Skin.HasSetting(Portrait.HasLive)", context)) &&
++                       !info.EvaluateBool("Skin.HasSetting(Portrait.TabOff." + id + ")", context));
 +      if (on)
 +      {
 +        layout.push_back(i);
@@ -344,7 +343,7 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
  CApplication::CApplication(void)
    :
  #ifdef HAS_OPTICAL_DRIVE
-@@ -3231,6 +3428,11 @@
+@@ -3231,6 +3427,11 @@
    CServiceBroker::GetAppMessenger()->ProcessMessages();
    if (m_bStop) return; //we're done, everything has been unloaded
 

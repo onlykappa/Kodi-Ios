@@ -227,7 +227,7 @@ class NativeOwnerTests(unittest.TestCase):
   for key,_,_ in tabs.TABS:
    for condition,action in tabs.tab_actions(key):
     if action.startswith('SetProperty('):self.assertIn('std::string("SetProperty(Portrait.Tab,") +',block);self.assertIn('"%s"'%action.split(',')[1],block)
-    elif action.startswith('SetFocus('):self.assertIn('"SetFocus(" + std::to_string(4000 + 10000 * tapped) + ")"',block);self.assertIn(action,['SetFocus(%d)'%(4000+10000*i) for i in range(3)])
+    elif action.startswith('SetFocus('):self.assertIn('"SetFocus(" + std::to_string(4000 + 10000 * hub) + ")"',block);self.assertIn(action,['SetFocus(%d)'%(4000+10000*i) for i in range(3)])
     else:self.assertIn('"%s"'%action,block)
     if condition:self.assertIn('info.EvaluateBool("%s", context)'%condition,block)
  def test_locks_pin_r9_and_verified_r28(self):

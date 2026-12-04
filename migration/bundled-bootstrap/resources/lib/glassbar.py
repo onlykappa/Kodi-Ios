@@ -23,6 +23,7 @@ def load(path):
  lib.kodi_glassbar_select.argtypes=[ctypes.c_int];lib.kodi_glassbar_select.restype=None
  lib.kodi_glassbar_take_tap.argtypes=[];lib.kodi_glassbar_take_tap.restype=ctypes.c_int
  if hasattr(lib,'kodi_glassbar_native_owner'):lib.kodi_glassbar_native_owner.argtypes=[];lib.kodi_glassbar_native_owner.restype=ctypes.c_int
+ if hasattr(lib,'kodi_glassbar_set_tabs'):lib.kodi_glassbar_set_tabs.argtypes=[ctypes.c_char_p];lib.kodi_glassbar_set_tabs.restype=ctypes.c_int
  return lib
 
 def native_owner(lib):
