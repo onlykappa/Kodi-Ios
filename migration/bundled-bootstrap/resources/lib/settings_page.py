@@ -524,11 +524,60 @@ def account_row(p,n,y,first,moves,w):
 
 def icon_path(p,prop):return p.ICONS+prop
 
+ADD_SERVICE_ID,ADD_PLAYLIST_ID,PLAYLIST_BASE=9620,9630,9630      # Add a service, Add a playlist, playlist n is button 9630+n (1-3)
+POS_TEXTURES=(('only','row_only.png'),('first','row_first.png'),('mid','white.png'),('last','row_last.png'))
+
+def pos_back(p,w,key):
+ """A row's background in a group whose visible rows change: rounded ends only for the first and last visible row (property pos.<key>), a hairline above the others."""
+ S,M=p.SIDE,p.MEDIA;cond=lambda v:'String.IsEqual(Window().Property(pos.%s),%s)'%(key,v)
+ out=''.join(p.image(S,0,w,ROW2,M+tex,p.SURFACE,'<visible>%s</visible>'%cond(v),border=43 if v!='mid' else '') for v,tex in POS_TEXTURES)
+ return out+p.image(S+PAD+TILE+38,0,w-PAD-TILE-38,2,M+'white.png',p.SEP,'<visible>%s | %s</visible>'%(cond('mid'),cond('last')))
+
+def action_row(p,button,w,key,title,moves,cond,tint='FF2C2C2E'):
+ """"Add a service" / "Add a playlist": a grey tile with a plus, a blue title and a chevron (mockup boards 1-2)."""
+ x=PAD+TILE+38;tile=100
+ inner=(pos_back(p,w,key)+'<control type="group"><left>%d</left>'%p.SIDE+
+        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(button,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+        p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',tint,28)+p.icon(PAD+15,(ROW2-70)//2,70,'plus.png',p.ACCENT)+
+        p.label(x,0,w-x-90,ROW2,title,'p_body',p.ACCENT)+p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,cond,inner)
+
+def playlist_row(p,n,w,moves):
+ x=PAD+TILE+38;tile=100;P=lambda k:'$INFO[Window().Property(src.%d.%s)]'%(n,k)
+ key='src.%d'%n
+ inner=(pos_back(p,w,key)+'<control type="group"><left>%d</left>'%p.SIDE+
+        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(PLAYLIST_BASE+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+        p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png','FF8E5BE8',28)+p.icon(PAD+15,(ROW2-70)//2,70,'tower-broadcast.png',p.WHITE)+
+        p.label(x,24,w-x-300,64,P('name'),'p_body')+p.label(x,88,w-x-300,56,P('sub'),'p_foot',p.GREY)+
+        p.label(w-PAD-330,0,260,ROW2,'Ready','p_foot',GREEN,'right')+p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,'!String.IsEmpty(Window().Property(src.%d.name))'%n,inner)
+
+def stream_row(p,n,w,moves):
+ """One signed-in streaming service (AllDebrid, TorBox) as the mockup draws it: tile, name, "Signed in" (green) or "Sign in required" (yellow) on the right, chevron.
+ Its background follows the group (pos.acct.N)."""
+ P=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
+ sg='!String.IsEmpty(Window().Property(acct.%d.signed))'%n;at='!String.IsEmpty(Window().Property(acct.%d.attention))'%n
+ shown='[%s | %s]'%(sg,at);tile=100;x=PAD+tile+38
+ content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+          p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',P('tint'),28)+p.icon(PAD+15,(ROW2-70)//2,70,icon_path(p,P('icon')),p.WHITE)+
+          p.label(x,0,w-x-380,ROW2,P('name'),'p_body')+
+          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s</visible>'%sg)+
+          p.label(w-PAD-70-360,0,360,ROW2,'Sign in required','p_foot',YELLOW,'right','<visible>%s</visible>'%at)+
+          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM))
+ inner=pos_back(p,w,'acct.%d'%n)+'<control type="group"><left>%d</left>%s</control>'%(p.SIDE,content)
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,shown,inner)
+
 def accounts_page(p):
- """portrait/IOSAccounts.xml (Apple Account style): avatar, name and summary, then the services by section."""
+ """portrait/IOSAccounts.xml (owner-approved mockup docs/design/live-tv-mockups.html, boards 1-2): the profile card, then Streaming (only the services signed in, Add a service,
+ and the backup line), Your sources (playlists, Add a playlist) and Storage & History (Google Drive, Trakt)."""
  w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k
  services=accounts.SERVICES;links=accounts.LINKS
- order=[(9600+n,'') for n in range(1,len(services)+1)]+[(9611+i,'') for i in range(len(links))]
+ stream=[n for n,svc in enumerate(services,1) if svc['section']==accounts.STREAM]
+ storage=[n for n,svc in enumerate(services,1) if svc['section']==accounts.STORAGE]
+ order=[(9600+n,'[!String.IsEmpty(Window().Property(acct.%d.signed)) | !String.IsEmpty(Window().Property(acct.%d.attention))]'%(n,n)) for n in stream]
+ order+=[(ADD_SERVICE_ID,'!String.IsEmpty(Window().Property(stream.add))')]
+ order+=[(PLAYLIST_BASE+i,'!String.IsEmpty(Window().Property(src.%d.name))'%i) for i in range(1,accounts.PLAYLISTS+1)]+[(ADD_PLAYLIST_ID,'')]
+ order+=[(9600+n,'') for n in storage]+[(9611+i,'') for i in range(len(links))]
  moves=nav(order)
  thumb='!String.IsEmpty(Window().Property(thumb))';a=300;ax=(p.WIDTH-a)//2
  ay=70   # clear of the header's fade
@@ -537,16 +586,20 @@ def accounts_page(p):
   p.image(ax,ay,a,a,P('thumb'),p.WHITE,'<visible>%s</visible>'%thumb,'',p.MEDIA+'avatar.png')+
   p.label(p.SIDE,ay+330,w,100,P('name'),'p_title',p.WHITE,'center')+
   p.label(p.SIDE,ay+430,w,60,P('summary'),'p_sub',p.GREY,'center')+'</control>')
- body=head
- notes=('Tap a service to manage it or sign out. Debrid and scraper logins are inside each add-on.',
-        'Signing in to Trakt in TMDb Helper fills "Because You Watched" and the recommendation rows on Home.')
- for s,title in enumerate(accounts.SECTIONS):
-  rows=[n for n,svc in enumerate(services,1) if svc['section']==s]
-  h=ROW2*len(rows)
-  inner=''.join(account_row(p,n,i*ROW2,i==0,moves[9600+n],w) for i,n in enumerate(rows))
-  body+=(section(p,title)+'<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+
-         p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)+'<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,inner)+
-         footer(p,notes[s])+spacer(GAP-30))
+ body=head+section(p,accounts.SECTIONS[0])
+ body+=''.join(stream_row(p,n,w,moves[9600+n]) for n in stream)
+ body+=action_row(p,ADD_SERVICE_ID,w,'add','Add a service',moves[ADD_SERVICE_ID],'!String.IsEmpty(Window().Property(stream.add))')
+ note=lambda prop,color:('<control type="group"><width>%d</width><height>110</height><visible>!String.IsEmpty(Window().Property(%s))</visible>'%(p.WIDTH,prop)+
+   p.label(p.SIDE+PAD,0,w-2*PAD,110,P(prop),'p_foot',color,'left','<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')+'</control>')
+ body+=note('stream.note.ok',GREEN)+note('stream.note',p.GREY)+spacer(GAP-30)
+ body+=section(p,accounts.SECTIONS[1])
+ body+=''.join(playlist_row(p,i,w,moves[PLAYLIST_BASE+i]) for i in range(1,accounts.PLAYLISTS+1))
+ body+=action_row(p,ADD_PLAYLIST_ID,w,'srcadd','Add a playlist',moves[ADD_PLAYLIST_ID],'true')+spacer(GAP)
+ body+=section(p,accounts.SECTIONS[2])
+ h=ROW2*len(storage)
+ inner=''.join(account_row(p,n,i*ROW2,i==0,moves[9600+n],w) for i,n in enumerate(storage))
+ body+=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)+
+        '<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,inner)+spacer(GAP-30))
  link_rows=[R(9611+i,t,a_,g,c) for i,(t,g,c,a_) in enumerate(links)]
  # Link rows are handled by accounts_page.py (onClick), so they carry no onclick of their own.
  link_rows=[(r[0],r[1],'',r[3],r[4],'','') for r in link_rows]

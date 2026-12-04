@@ -7,6 +7,7 @@ import accounts,page_wait
 
 BACK=(9,10,92,110)   # parent dir, previous menu, nav back, back
 ROW_BASE=9600        # service n is button 9600+n
+ADD_SERVICE,PLAYLIST_BASE=9620,9630   # Add a service; Add a playlist is 9630, playlist n is 9630+n
 LINK_BASE=9610       # accounts.LINKS[i] is button 9611+i
 
 def run():
@@ -29,6 +30,10 @@ def run():
    return list((store.get_accounts() or {}).values())
   except Exception as error:
    xbmc.log('Kodi iOS accounts: Google Drive accounts unreadable: '+type(error).__name__,xbmc.LOGWARNING);return []
+ def playlists():
+  try:
+   import live_tv;return live_tv.playlists(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'))
+  except Exception:return []
  def own_signed(key):
   try:
    if key=='torbox':
@@ -60,7 +65,7 @@ def run():
    threading.Thread(target=self.loop,daemon=True).start()
   def refresh(self):
    self.states=states()
-   props=accounts.properties(self.states,xbmc.getInfoLabel('System.ProfileName'),xbmc.getInfoLabel('System.ProfileThumb'))
+   props=accounts.properties(self.states,xbmc.getInfoLabel('System.ProfileName'),xbmc.getInfoLabel('System.ProfileThumb'),playlists())
    for key,value in props.items():self.setProperty(key,value)
   def loop(self):
    # Sign-ins finish in other windows (the add-on's settings, a code on trakt.tv); pick them up when they do.
@@ -78,6 +83,11 @@ def run():
    elif ROW_BASE<control<=ROW_BASE+len(accounts.SERVICES):
     n=control-ROW_BASE
     if n<=len(self.states):xbmc.executebuiltin(self.states[n-1]['action'])
+   elif control==ADD_SERVICE:xbmc.executebuiltin(accounts.ADD_SERVICE)
+   elif control==PLAYLIST_BASE:xbmc.executebuiltin(accounts.ADD_PLAYLIST)
+   elif PLAYLIST_BASE<control<=PLAYLIST_BASE+accounts.PLAYLISTS:
+    lists=playlists();n=control-PLAYLIST_BASE
+    if n<=len(lists):xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,playlist_page,manage,%d)'%(n-1))
    elif LINK_BASE<control<=LINK_BASE+len(accounts.LINKS):
     xbmc.executebuiltin(accounts.LINKS[control-LINK_BASE-1][3])
 

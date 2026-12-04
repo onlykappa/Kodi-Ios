@@ -15,28 +15,35 @@ class AccountStatus(unittest.TestCase):
   self.assertEqual((s['signed'],s['button'],s['action']),(False,'Install','InstallAddon(script.trakt)'))
  def test_single_login_shows_user(self):
   s=accounts.status(SVC['trakt'],True,reader({'user':'kappa','authorization':'{"token":1}'}))
-  self.assertTrue(s['signed']);self.assertEqual(s['text'],'Signed in as kappa');self.assertEqual(s['action'],'RunScript(service.kodi.ios.bootstrap,addon_settings,script.trakt)')
+  self.assertTrue(s['signed']);self.assertEqual(s['text'],'kappa');self.assertEqual(s['action'],'RunScript(service.kodi.ios.bootstrap,addon_settings,script.trakt)')   # just who is signed in (owner, 2026-12-04)
  def test_signed_out_starts_the_addon_sign_in(self):
   s=accounts.status(SVC['trakt'],True,reader({}))
   self.assertEqual((s['signed'],s['button'],s['action']),(False,'Sign In','RunScript(script.trakt,action=auth_info)'))
-  e=accounts.status(SVC['elementum'],True,reader({}))
-  self.assertEqual(e['text'],'Trakt not linked');self.assertIn('tracker/authorize?tracker=trakt',e['action'])
- def test_umbrella_lists_each_linked_service(self):
-  s=accounts.status(SVC['umbrella'],True,reader({'alldebridtoken':'t','trakt.user.token':'t','trakt.user.name':'k'}))
-  self.assertEqual(s['text'],'Signed in · Trakt, AllDebrid')
- def test_tmdb_token_only_and_prefix(self):
-  self.assertEqual(accounts.status(SVC['tmdb'],True,reader({'trakt_token':'x'}))['text'],'Home rows · Signed in')
-  self.assertEqual(accounts.status(SVC['tmdb'],True,reader({}))['text'],'Home rows · Not signed in')
+ def test_elementum_umbrella_and_tmdb_have_no_row_any_more(self):
+  for gone in ('elementum','umbrella','tmdb'):self.assertNotIn(gone,SVC)
+  self.assertEqual([x['key'] for x in accounts.SERVICES],['alldebrid','torbox','drive','trakt'])
+ def test_only_signed_in_streaming_services_are_listed(self):
+  def lay(*signed):
+   states=[{'signed':k in signed,'text':'','button':'' if k in signed else 'Sign In','action':''} for k in ('alldebrid','torbox','drive','trakt')];return accounts.layout(states,[])
+  none,one,two=lay(),lay('alldebrid'),lay('alldebrid','torbox')
+  self.assertEqual((none['stream.add'],none['pos.add']),('true','only'));self.assertEqual(none['stream.note'],'Add a service to start streaming.')
+  self.assertEqual((one['pos.acct.1'],one['pos.add']),('first','last'));self.assertIn('second service',one['stream.note']);self.assertEqual(one['stream.note.ok'],'')
+  self.assertEqual((two['pos.acct.1'],two['pos.acct.2']),('first','last'));self.assertEqual(two['stream.add'],'');self.assertEqual(two['stream.note.ok'],'Backup ready. If one is down, Kodi uses the other.')
+ def test_playlists_are_listed_under_your_sources_with_add_a_playlist_last(self):
+  states=[{'signed':False,'text':'','button':'','action':''}]*4
+  one=accounts.layout(states,[{'name':'My IPTV','channels':1204}])
+  self.assertEqual((one['src.1.name'],one['src.1.sub'],one['pos.src.1'],one['pos.srcadd']),('My IPTV','1,204 channels','first','last'))
+  self.assertEqual(accounts.layout(states,[])['pos.srcadd'],'only');self.assertNotIn('src.4.name',accounts.layout(states,[{'name':'x'}]*5))
  def test_drive_uses_saved_accounts(self):
   self.assertEqual(accounts.status(SVC['drive'],True,reader({}),[{'name':'me@gmail.com'}])['text'],'me@gmail.com')
   out=accounts.status(SVC['drive'],True,reader({}),[])
   self.assertEqual((out['signed'],out['action']),(False,accounts.DRIVE))
  def test_summary_initials_and_properties(self):
-  states=[accounts.status(s,s['key']!='tmdb',reader({'user':'k'})) for s in accounts.SERVICES]
-  self.assertEqual(accounts.summary(states),'1 of 5 services signed in')
+  states=[accounts.status(s,s['key']!='trakt' or True,reader({'user':'k','authorization':'t'}),own=lambda k:False) for s in accounts.SERVICES]
+  self.assertEqual(accounts.summary(states),'1 of 4 services signed in')
   self.assertEqual(accounts.initials('Master user'),'MU');self.assertEqual(accounts.initials(''),'?')
   props=accounts.properties(states,'Kodi')
-  self.assertEqual(props['acct.5.signed'],'true');self.assertEqual(props['acct.6.button'],'Install');self.assertEqual(props['initials'],'K')
+  self.assertEqual(props['acct.4.signed'],'true');self.assertEqual(props['acct.1.button'],'Sign In');self.assertEqual(props['initials'],'K')
  def test_every_service_has_an_icon_tint_and_actions(self):
   for s in accounts.SERVICES:
    self.assertTrue(s['icon'].endswith('.png') and len(s['tint'])==8 and s['sign_in'] and s['manage'],s['key'])
@@ -146,7 +153,7 @@ class SettingsPages(unittest.TestCase):
   rows={str(page.ROW_BASE+n) for n in range(1,len(accounts.SERVICES)+1)}|{str(page.LINK_BASE+1+i) for i in range(len(accounts.LINKS))}
   self.assertTrue(rows|{'9001','9300'}<=ids)
   xml=(self.skin/'portrait/IOSAccounts.xml').read_text()
-  for key in ('acct.1.name','acct.5.text','acct.3.signed','summary','initials'):self.assertIn(key,xml)
+  for key in ('acct.1.name','acct.4.text','acct.3.signed','summary','initials'):self.assertIn(key,xml)
  def test_textures_are_written(self):
   for name in ('group.png','tile84.png','tile100.png','avatar.png','avatar_s.png'):
    self.assertTrue((self.skin/'extras/portrait'/name).read_bytes().startswith(b'\x89PNG'))
