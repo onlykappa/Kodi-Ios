@@ -75,6 +75,13 @@ def details(source,crests=None):
         props[side+'.name']=team_name(team) if team else ''
         props[side+'.code']=str(team.get('code') or team.get('name') or '')[:4].upper() if team else ''
         props[side+'.logo']=crests.get(crest_url(team),'') if team else ''
+    try:   # each crest sits on its team's colour (the same picks as the game page), as in the approved mockup
+        import sports_colors
+        colours=sports_colors.pick_colors(game.get('away') or {},game.get('home') or {})
+        for side,colour in zip(('away','home'),colours):
+            props[side+'.tint']='FF'+sports_colors.glow(colour)[2:] if colour else sports_colors.NEUTRAL   # the team's colour at full strength: the glow texture itself fades
+    except Exception:
+        props['away.tint']=props['home.tint']='445F6B7A'
     return props
 
 
