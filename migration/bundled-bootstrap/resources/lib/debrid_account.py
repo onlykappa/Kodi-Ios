@@ -167,7 +167,7 @@ def pin_check(started, request=alldebrid.default_request):
     return str(data.get('apikey') or '') if data.get('activated') else ''
 
 
-def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sleep, clock=time.monotonic, profile=None, health=None):
+def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sleep, clock=time.monotonic, profile=None, health=None, share=None):
     """Whole flow. `show(pin, url)` displays the code. Returns True once the key is stored; raises source_contract.Outcome (canceled, expired, ...)."""
     try:
         started = pin_start(request)
@@ -183,6 +183,8 @@ def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sle
                 if not debrid_token.save_own(key, profile):
                     raise source_contract.Outcome(source_contract.OFFLINE)
                 record(health)
+                if share is not None:
+                    share(key)                  # Umbrella's source list asks AllDebrid with the same key
                 verify(key, health, request)      # is the account paid? (the sign-in sheet says so when it is not)
                 return True
             sleep(POLL_EVERY)
@@ -192,8 +194,12 @@ def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sle
 
 
 def sign_out(profile=None):
-    """Forget the app's own key (Umbrella's setting is untouched; if it still holds one, that one is used again)."""
-    return debrid_token.clear(profile)
+    """Forget the app's own key and take it out of Umbrella when this app put it there; a key the owner typed into Umbrella stays and is used again."""
+    key = debrid_token.get(profile, umbrella=lambda: '') if debrid_token.own(profile) else ''
+    cleared = debrid_token.clear(profile)
+    if key:
+        debrid_token.unshare_from_umbrella(key)
+    return cleared
 
 
 _shared = []

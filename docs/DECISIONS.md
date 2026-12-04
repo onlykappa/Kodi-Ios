@@ -764,3 +764,5 @@ other service when one is refused, unpaid or not answering and the other is not 
 Not yet built (each needs the owner): the prettier sign-in sheet and the TorBox row on the Set up page (mockup first); automatic retry of a failed stream on the
 other service; downloads to Drive through TorBox. Not verified with a real TorBox account or on a phone: sign-in start and polling were run against the real API
 (no account), everything after the code is entered runs only against a fake.
+
+DEC-081 addendum (2026-12-04): the app's own AllDebrid sign-in is now also handed to Umbrella (`alldebridtoken`, `alldebrid.enable`), closing the gap ISSUE-488 left; a phone signed in before this gets its key synced once. A streaming-service choice sheet (`debrid_choose_page`) lets people pick AllDebrid or TorBox. The first-run checklist (one "Streaming service" row), the Settings card and the banner words are drawn in docs/design/streaming-service-mockups.html and wait for the owner's approval; they are not built.

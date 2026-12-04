@@ -145,3 +145,20 @@ def unshare_from_umbrella(token, addon=None):
     except Exception:
         pass
     return False
+
+
+def sync_umbrella(profile=None, addon=None):
+    """Give Umbrella the app's own key once when Umbrella holds none (same as debrid_token.sync_umbrella). True when it wrote."""
+    try:
+        if not own(profile):
+            return False
+        if addon is None:
+            import xbmc, xbmcaddon
+            if not xbmc.getCondVisibility('System.HasAddon(%s)' % UMBRELLA):
+                return False
+            addon = xbmcaddon.Addon(UMBRELLA)
+        if (addon.getSetting(SETTING) or '').strip():
+            return False
+        return share_with_umbrella(_read(_path(profile)), addon)
+    except Exception:
+        return False

@@ -64,7 +64,7 @@ def signed_in_spec():
             'button': 'Done'}
 
 
-def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None, again=False, subscribe=False, recheck=None):
+def run(choose, close, notify, request=alldebrid.default_request, manage=False, profile=None, health=None, sleep=None, clock=None, open_link=None, again=False, subscribe=False, recheck=None, share=None):
     """Sign in (or, when already signed in with `manage`, sign out). Returns 'signed-in', 'signed-out', 'canceled' or the outcome name of a failure."""
     if subscribe:                                      # the Set up row's "Subscribe ›": the same sheet again
         return subscription(choose, notify, open_link, recheck)
@@ -89,7 +89,7 @@ def run(choose, close, notify, request=alldebrid.default_request, manage=False, 
         if clock:
             kwargs['clock'] = clock
         try:
-            result['ok'] = debrid_account.sign_in(show, request, cancel=stop.is_set, profile=profile, health=health, **kwargs)
+            result['ok'] = debrid_account.sign_in(show, request, cancel=stop.is_set, profile=profile, health=health, share=share, **kwargs)
         except source_contract.Outcome as outcome:
             result['kind'] = outcome.kind
         finally:

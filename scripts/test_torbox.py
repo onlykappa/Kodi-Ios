@@ -160,6 +160,77 @@ class Sheet(unittest.TestCase):
   r=ui.subscription(lambda spec:next(picks),lambda *a:notes.append(a),opened.append,lambda:True)
   self.assertEqual((r,opened),('signed-in',[ui.UPGRADE]))
 
+class AllDebridSharing(unittest.TestCase):
+ """ISSUE-488 left the app's own AllDebrid key out of Umbrella; the app's sign-in now gives it to Umbrella like TorBox's."""
+ class Addon:
+  def __init__(s,**v):s.v=dict(v)
+  def getSetting(s,k):return s.v.get(k,'')
+  def setSetting(s,k,x):s.v[k]=x
+ def test_share_and_unshare_keep_a_key_the_owner_typed(self):
+  import debrid_token as dt
+  a=self.Addon();self.assertTrue(dt.share_with_umbrella('K',a));self.assertEqual((a.v['alldebridtoken'],a.v['alldebrid.enable']),('K','true'))
+  self.assertTrue(dt.unshare_from_umbrella('K',a));self.assertEqual((a.v['alldebridtoken'],a.v['alldebrid.enable']),('','false'))
+  typed=self.Addon(alldebridtoken='OWNERS');self.assertFalse(dt.unshare_from_umbrella('K',typed));self.assertEqual(typed.v['alldebridtoken'],'OWNERS')
+  self.assertFalse(dt.share_with_umbrella('',self.Addon()))
+ def test_sign_in_shares_and_sign_out_unshares(self):
+  import debrid_account as da,debrid_token as dt
+  from test_debrid_account import Service as AD
+  a=self.Addon();clock=Clock()
+  with tempfile.TemporaryDirectory() as t:
+   self.assertTrue(da.sign_in(lambda *x:None,AD(activate_after=1),profile=t,sleep=clock.sleep,clock=clock,share=lambda k:dt.share_with_umbrella(k,a)))
+   self.assertEqual(a.v['alldebridtoken'],'SECRETKEY')
+   from unittest import mock
+   with mock.patch.object(dt,'_umbrella_addon',lambda addon=None:a):
+    da.sign_out(t)
+   self.assertEqual(a.v['alldebridtoken'],'');self.assertFalse(dt.own(t))
+ def test_an_earlier_sign_in_is_synced_once_and_never_over_an_umbrella_key(self):
+  import debrid_token as dt
+  with tempfile.TemporaryDirectory() as t:
+   dt.save_own('MINE',t);a=self.Addon();self.assertTrue(dt.sync_umbrella(t,a));self.assertEqual(a.v['alldebridtoken'],'MINE');self.assertFalse(dt.sync_umbrella(t,a))
+   b=self.Addon(alldebridtoken='THEIRS');self.assertFalse(dt.sync_umbrella(t,b));self.assertEqual(b.v['alldebridtoken'],'THEIRS')
+  with tempfile.TemporaryDirectory() as t:
+   tt.save_own('TB',t);a=self.Addon();self.assertTrue(tt.sync_umbrella(t,a));self.assertEqual((a.v['torboxtoken'],a.v['torbox.enable']),('TB','true'))
+   self.assertFalse(dt.sync_umbrella(t,self.Addon()),'no AllDebrid key of its own: nothing to give')
+ def test_the_sign_in_page_hands_each_key_to_umbrella(self):
+  root=Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap'
+  self.assertIn('share=debrid_token.share_with_umbrella',(root/'debrid_signin_page.py').read_text());self.assertIn('share=torbox_token.share_with_umbrella',(root/'torbox_signin_page.py').read_text())
+
+class OpenLink(unittest.TestCase):
+ """Open link is on TorBox's sheet exactly when it is on AllDebrid's (the phone's native opener exists), and opens TorBox's own page with the code filled in."""
+ def test_the_row_is_there_with_an_opener_and_absent_without(self):
+  import debrid_signin_ui as ad
+  self.assertEqual([r['label'] for r in ui.pin_spec('1',can_open=True)['rows']][1:],['Open link']);self.assertEqual(len(ui.pin_spec('1')['rows']),1)
+  self.assertEqual([r['label'] for r in ad.pin_spec('ABCD',can_open=True)['rows']][1:],['Open link'])
+ def test_tapping_it_opens_the_page_with_the_code_and_the_sheet_stays(self):
+  import threading
+  opened=[];taps=iter([1,-1]);done=threading.Event()
+  def choose(spec):
+   n=next(taps)
+   if n==-1:done.wait(5)
+   return n
+  with tempfile.TemporaryDirectory() as t:
+   ui.run(choose,lambda:done.set(),lambda *a:None,Service(enter_after=2),profile=t,health=sh.Health('',lambda:1000.0),sleep=lambda d:None,open_link=opened.append)
+  self.assertEqual(opened,['https://torbox.app/oauth/device?app=Kodi+iOS&code=482913'])
+
+class Choose(unittest.TestCase):
+ def test_two_rows_name_both_services_and_say_when_signed_in(self):
+  import debrid_choose_ui as ch,choice_sheet as cs
+  spec=ch.spec({'alldebrid':False,'torbox':True});self.assertEqual([r['label'] for r in spec['rows']],['AllDebrid','TorBox']);self.assertEqual(spec['rows'][1]['detail'],'Signed in. Tap to manage it.');self.assertEqual(spec['button'],'Not now')
+  for r in spec['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
+  for text in [spec['heading'],spec['sub']]+[r['label']+r['detail'] for r in spec['rows']]:self.assertNotIn('...',text);self.assertNotIn('\u2026',text)
+ def test_the_advice_marks_the_suggested_service(self):
+  import debrid_choose_ui as ch
+  a=adv.advise({'debrid':{'auth':'x'}},{'alldebrid':True,'torbox':False});spec=ch.spec({'alldebrid':True,'torbox':False},a)
+  self.assertEqual(spec['rows'][1]['label'],'TorBox (suggested)');self.assertIn('AllDebrid did not accept your sign-in',spec['sub'])
+  self.assertEqual(ch.spec({'alldebrid':True,'torbox':True},a)['rows'][1]['label'],'TorBox')
+ def test_a_tap_opens_that_services_page_and_manage_when_signed_in(self):
+  import debrid_choose_ui as ch
+  went=[];self.assertEqual(ch.run(lambda s:1,went.append,{'alldebrid':False,'torbox':False}),'torbox');self.assertTrue(went[-1].endswith('torbox_signin_page)'))
+  self.assertEqual(ch.run(lambda s:0,went.append,{'alldebrid':True,'torbox':False}),'alldebrid');self.assertTrue(went[-1].endswith('debrid_signin_page,manage)'))
+  self.assertEqual(ch.run(lambda s:-1,went.append,{}),'');self.assertEqual(len(went),2)
+ def test_the_page_is_routed(self):
+  root=Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap';self.assertIn("'debrid_choose_page'",(root/'default.py').read_text());self.assertTrue((root/'debrid_choose_page.py').is_file())
+
 class AccountsRow(unittest.TestCase):
  def test_torbox_row_follows_its_own_sign_in_and_has_its_own_pages(self):
   s=[x for x in accounts.SERVICES if x['key']=='torbox'][0]
