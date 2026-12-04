@@ -86,7 +86,7 @@ class SettingsPages(unittest.TestCase):
   self.assertTrue((BOOT/'accounts_page.py').is_file())
  def test_customisation_page_uses_fuse_actions(self):
   root=self.read('Settings.xml')
-  self.assertEqual(self.clicks(root,9113),['SetProperty(Settings.Page,custom,10004)','SetFocus(9401)','RunScript(service.kodi.ios.bootstrap,customise_counts)'])
+  self.assertEqual(self.clicks(root,9113),['SetProperty(Settings.Page,custom,10004)','SetFocus(9401)','RunScript(service.kodi.ios.bootstrap,customise_counts)','RunScript(service.kodi.ios.bootstrap,tabs_sync)'])
   self.assertEqual(self.clicks(root,9401),['SetProperty(Settings.Page,tabs,10004)','SetFocus(9551)','SetFocus(9591)'])   # 9591: the first switch of the variant without Live
   self.assertEqual(self.clicks(root,9412),['SetProperty(Settings.Page,info,10004)','SetFocus(9561)'])
   self.assertEqual(self.clicks(root,9421),['RunScript(service.kodi.ios.bootstrap,skin_settings_page)'])

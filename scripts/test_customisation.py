@@ -77,9 +77,9 @@ class MorePages(Pages):
   self.assertIn('$INFO[Window(10004).Property(custom.rows.movies)]',[l.text for l in self.root.iter('label')])
   rows=load('rows_c',LIB/'rows_editor.py');self.assertEqual([l for _,_,l in rows.TABS],[portrait.HUBS[f][1][0] for f in ('Home.xml','Custom_1102_Hub.xml','Custom_1101_Hub.xml')])
  def test_tab_switches_toggle_the_skin_setting_then_sync_the_bar(self):
-  for id,key in ((9551,'home'),(9552,'movies'),(9553,'live'),(9554,'tv'),(9556,'search')):
+  for id,key in ((9552,'movies'),(9553,'live'),(9554,'tv')):
    self.assertEqual([o.text for o in self.control(id).findall('onclick')],['Skin.ToggleSetting(Portrait.TabOff.%s)'%key,'RunScript(service.kodi.ios.bootstrap,tabs_sync)'])
-  self.assertIsNone(self.control(9555).find('onclick'))   # Library is always on
+  [self.assertIsNone(self.control(i).find('onclick')) for i in (9551,9555,9556)]   # Home, Library and Search are always on
   self.assertIn('Always on',[l.text for l in self.root.iter('label')])
   self.assertEqual({sw['id'] for sw in sp.switches(sp.TABS_PAGE_NO_LIVE)}&{9553},set())   # no Live switch without a playlist
  def test_info_page_switches_match_the_rows_on_our_info_page(self):

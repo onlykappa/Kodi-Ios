@@ -59,7 +59,7 @@ def textures(p):
 
 # Rows: (id, label, actions joined by \x00, glyph, tint, value, badge condition)
 def R(id,text,actions,glyph='',tint=SILVER,value='',badge=''):return (id,text,actions,glyph,tint,value,badge)
-CUSTOM_PAGE='SetProperty(Settings.Page,custom,%s)\x00SetFocus(9401)\x00RunScript(service.kodi.ios.bootstrap,customise_counts)'%WINDOW
+CUSTOM_PAGE='SetProperty(Settings.Page,custom,%s)\x00SetFocus(9401)\x00RunScript(service.kodi.ios.bootstrap,customise_counts)\x00RunScript(service.kodi.ios.bootstrap,tabs_sync)'%WINDOW   # tabs_sync: the Live row's playlist name and the bar's tab count
 LIBRARY_PAGE='SetProperty(Settings.Page,library,%s)\x00SetFocus(9453)'%WINDOW
 LIBRARY_SCAN='RunScript(service.kodi.ios.bootstrap,library_scan)'
 LIBRARY_STATUS='RunScript(service.kodi.ios.bootstrap,library_status)'
@@ -158,10 +158,10 @@ def tab_page(live):
  """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live only with a playlist. Two variants swap on the
  playlist flag; the one without Live has its own ids (40 and 6 higher) so every id on the page stays unique."""
  a=0 if live else 40;b=0 if live else 6
- rows=[tab_switch(9551+a,'Home','home'),tab_switch(9552+a,'Movies','movies')]
+ rows=[('value',R(9551+a,'Home','','','','Always on')),tab_switch(9552+a,'Movies','movies')]
  if live:rows.append(tab_switch(9553,'Live','live',sub='$INFO[Window(Home).Property(KodiIOS.LiveName)]'))
- rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),tab_switch(9556+a,'Search','search')]
- return [('Tab Bar',rows,'Switch a tab off to hide it from the bar. Live appears here once a playlist is added in Accounts.'),
+ rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),('value',R(9556+a,'Search','','','','Always on'))]
+ return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live appears once a playlist is added in Accounts.'),
   ('Rows',[('value',R(9571+b,'Home Rows',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
    ('value',R(9572+b,'Movies Rows',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
    ('value',R(9573+b,'TV Shows Rows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
