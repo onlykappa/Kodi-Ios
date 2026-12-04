@@ -79,43 +79,58 @@ def run(args):
 
         def load(self):
             def work():
-                try:
-                    if mode == 'sports':
-                        data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset())
-                    else:
-                        data = lt.page(profile, now=time.time(), tz_offset=tz_offset(), details=lt.tmdb_details(profile))
-                        self.ask_tmdb(data.get('hints', []))
-                except Exception as error:
-                    xbmc.log('Kodi iOS live: could not load (%s)' % type(error).__name__, xbmc.LOGWARNING)
-                    data = {'state': 'error', 'rows': [], 'chips': [], 'name': 'your playlist'}
-                if self.stop.is_set():
-                    return
-                self.data = data
-                state = data['state']
-                if state == 'error':
-                    props = dict(ERROR)
-                    props['err.title'] = 'Can’t load %s' % data.get('name', 'your playlist')
-                    return self.show(props)
-                if state == 'none' and mode != 'sports':
-                    return self.show(NONE)
-                if mode == 'sports':
-                    self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'solo': 'true', 'all.title': 'Sports channels',
-                               'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
-                    self.fill_all(data['cards'])
-                    return
-                props = {'state': 'ok', 'sub': '%s · {:,} channels'.format(data['count']) % data['name'], 'chip': '', 'all': ''}
-                for n in range(5):
-                    props['chip.%d' % n] = data['chips'][n] if n < len(data['chips']) else ''
-                    props['chip.%d.on' % n] = 'true' if n == 0 else ''
-                for r in range(1, lp.ROWS + 1):
-                    if r <= len(data['rows']):
-                        title, cards, total, _full = data['rows'][r - 1]
-                        props['row.%d.title' % r] = title
-                        self.fill(lp.LIST0 + r, cards)
-                    else:
-                        props['row.%d.title' % r] = ''
-                self.show(props)
+                # Two passes: the channels draw at once with whatever guide is already saved, then the guide is fetched (it can be 4-5 MB) and the page is drawn again if it
+                # changed. A slow guide never keeps the page on "Loading".
+                guided = any(pl.get('guide') for pl in lt.playlists(profile))
+                before = None
+                for network in ((False, True) if guided else (True,)):
+                    try:
+                        if mode == 'sports':
+                            data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset(), network=network)
+                        else:
+                            data = lt.page(profile, now=time.time(), tz_offset=tz_offset(), details=lt.tmdb_details(profile), network=network)
+                            self.ask_tmdb(data.get('hints', []))
+                    except Exception as error:
+                        xbmc.log('Kodi iOS live: could not load (%s)' % type(error).__name__, xbmc.LOGWARNING)
+                        data = {'state': 'error', 'rows': [], 'chips': [], 'name': 'your playlist'}
+                    if self.stop.is_set():
+                        return
+                    if network and before is not None and data == before:
+                        return               # the guide changed nothing: the page is already right
+                    before = data
+                    self.draw(data)
+                    if data.get('state') == 'error':
+                        return
             threading.Thread(target=work, daemon=True).start()
+
+        def draw(self, data):
+            if self.stop.is_set():
+                return
+            self.data = data
+            state = data['state']
+            if state == 'error':
+                props = dict(ERROR)
+                props['err.title'] = 'Can’t load %s' % data.get('name', 'your playlist')
+                return self.show(props)
+            if state == 'none' and mode != 'sports':
+                return self.show(NONE)
+            if mode == 'sports':
+                self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'solo': 'true', 'all.title': 'Sports channels',
+                           'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
+                self.fill_all(data['cards'])
+                return
+            props = {'state': 'ok', 'sub': '%s · {:,} channels'.format(data['count']) % data['name'], 'chip': '', 'all': ''}
+            for n in range(5):
+                props['chip.%d' % n] = data['chips'][n] if n < len(data['chips']) else ''
+                props['chip.%d.on' % n] = 'true' if n == 0 else ''
+            for r in range(1, lp.ROWS + 1):
+                if r <= len(data['rows']):
+                    title, cards, total, _full = data['rows'][r - 1]
+                    props['row.%d.title' % r] = title
+                    self.fill(lp.LIST0 + r, cards)
+                else:
+                    props['row.%d.title' % r] = ''
+            self.show(props)
 
         def ask_tmdb(self, hints):
             """Details for the films and episodes now on: asked from a thread (TMDb Helper), kept, and the page redrawn once when there is something new."""

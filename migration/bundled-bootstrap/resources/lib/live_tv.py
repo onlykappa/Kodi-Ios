@@ -151,7 +151,7 @@ def fetch(profile, playlist, request=default_request, now=None):
     return lp.parse_m3u(raw.decode('utf-8', 'replace'))
 
 
-def guide_for(profile, playlist, channels, request=default_request, now=None):
+def guide_for(profile, playlist, channels, request=default_request, now=None, network=True):
     """{guide id: {'now', 'next'}} for the channels that have a guide id. {} when there is no guide link or it cannot be read."""
     now = time.time() if now is None else now
     url = playlist.get('guide') or ''
@@ -159,6 +159,10 @@ def guide_for(profile, playlist, channels, request=default_request, now=None):
         return {}
     name = hashlib.sha1(url.encode()).hexdigest()[:16] + '.xml'
     raw = _cached(profile, name, GUIDE_FRESH, now)
+    if raw is None and not network:      # the first draw never waits for the guide: what is saved (even stale) or nothing
+        raw = _stale(profile, name)
+        if raw is None:
+            return {}
     if raw is None:
         try:
             raw = request(url, 60) if request is default_request else request(url)
@@ -227,12 +231,12 @@ def card(channel, show, now, tz_offset=0, fav=False, detail='', info=None):
     title = (show or {}).get('title') or ''
     line = detail or title or channel.get('quality') or ''
     return {'label': channel['name'], 'show': line, 'logo': channel.get('logo', ''), 'initials': initials(channel['name']), 'tint': tint(channel['name']),
-            'url': channel['url'], 'key': key_of(channel), 'bar': str(progress(show, now)) if show else '', 'fav': 'true' if fav else '',
-            'times': ('%s – %s' % (clock((show or {})['start'], tz_offset), clock(show['stop'], tz_offset))) if show else '',
+            'url': channel['url'], 'key': key_of(channel), 'bar': str(progress(show, now)) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '', 'fav': 'true' if fav else '',
+            'times': ('%s – %s' % (clock(show['start'], tz_offset), clock(show['stop'], tz_offset))) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '',   # an all-day loop (12:00 – 12:00) says nothing
             'plot': (info or {}).get('plot', ''), 'poster': (info or {}).get('poster', ''), 'meta': (info or {}).get('meta', ''), 'title': title}
 
 
-def page(profile, request=default_request, now=None, tz_offset=0, details=None):
+def page(profile, request=default_request, now=None, tz_offset=0, details=None, network=True):
     """What the Live tab shows: {'state': 'ok'|'none'|'error', 'title': playlist name, 'count': n, 'rows': [(title, [card...])], 'chips': [...]}.
     Favourites first, then one row per group (sports left out), the biggest first. `details(show) -> {'line': '2019 · ★ 7.2', 'meta', 'plot', 'poster'} | None` is what TMDb said about the show (live_tmdb)."""
     now = time.time() if now is None else now
@@ -249,7 +253,7 @@ def page(profile, request=default_request, now=None, tz_offset=0, details=None):
             errors += 1
             continue
         channels += got
-        guide.update(guide_for(profile, pl, got, request, now))
+        guide.update(guide_for(profile, pl, got, request, now, network))
     if not channels:
         return {'state': 'error', 'title': name, 'rows': [], 'chips': [], 'name': name}
     live = [c for c in channels if key_of(c) not in hidden and int(fails.get(key_of(c), 0)) < DEAD_AFTER]
@@ -292,7 +296,7 @@ def hints_of(page_data):
     return page_data.get('hints', [])
 
 
-def sports_page(profile, request=default_request, now=None, tz_offset=0):
+def sports_page(profile, request=default_request, now=None, tz_offset=0, network=True):
     """Library > Sports > Live channels: the sports channels of every playlist as one list."""
     now = time.time() if now is None else now
     out, guide, name = [], {}, 'My IPTV'
@@ -306,7 +310,7 @@ def sports_page(profile, request=default_request, now=None, tz_offset=0):
             got = fetch(profile, pl, request, now)
         except OSError:
             continue
-        guide.update(guide_for(profile, pl, got, request, now))
+        guide.update(guide_for(profile, pl, got, request, now, network))
         out += lp.sports(got)
     out = [c for c in out if key_of(c) not in hidden and int(fails.get(key_of(c), 0)) < DEAD_AFTER]
     cards = [card(c, (guide.get(c.get('id')) or {}).get('now'), now, tz_offset, key_of(c) in fav) for c in out]

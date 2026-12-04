@@ -708,7 +708,7 @@ def backdrop():return image(0,0,WIDTH,HEIGHT,MEDIA+'white.png',BG)
 NATIVE_TAB_BAR='Portrait.NativeTabBar'
 def tabbar(active):
  """One floating frosted capsule, centred: Home, Movies, Live, TV, Library, Search. The current tab sits in a darker inner capsule with a blue icon and label
- (iOS 26 tab bar). Settings > Tabs switches tabs off and Live shows only with a playlist (ios_tabs.sync writes Portrait.TabCount): one capsule per count (control ids 9410-9465, one range per count so ids stay unique),
+ (iOS 26 tab bar). Settings > Tabs switches tabs off and Live shows only with a playlist (ios_tabs.sync writes Portrait.TabCount): one capsule per count (control ids 9430-9465, one range per count so ids stay unique),
  each a centred horizontal list of the tabs that are on, so the bar always closes up around them."""
  pad=12;h=150;groups=''
  def tab(n,i,key,text,glyph,w):
@@ -720,7 +720,7 @@ def tabbar(active):
    '<texturefocus border="63" colordiffuse="%s">%spill_126.png</texturefocus><texturenofocus border="63" colordiffuse="%s">%spill_126.png</texturenofocus>'
    '<label></label>%s<onup>5000</onup></control>'%(9400+n*10+i,w,h-2*pad,'26FFFFFF' if not on else 'CC000000',MEDIA,'B3000000' if on else '01000000',MEDIA,clicks)
    +icon((w-58)//2,12,58,glyph,color)+label(0,72,w,40,text,'p_tab',color,'center')+'</control>')
- for n in range(1,len(ios_tabs.ALL)+1):
+ for n in range(3,len(ios_tabs.ALL)+1):   # Home, Library and Search are always there: 3 to 6 tabs, four capsules (the skin file stays small for the iPhone 7)
   tab_w=min(188,(WIDTH-2*pad-60)//n);bar_w=pad*2+tab_w*n;left=(WIDTH-bar_w)//2
   show=('String.IsEqual(Skin.String(%s),%d)'%(ios_tabs.COUNT,n))+(' | String.IsEmpty(Skin.String(%s))'%ios_tabs.COUNT if n==5 else '')
   groups+=('<control type="group"><visible>%s</visible><left>%d</left><bottom>0</bottom><width>%d</width><height>%d</height>'%(show,left,bar_w,h)+

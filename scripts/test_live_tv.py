@@ -25,6 +25,26 @@ rtmp://s.test/x
 def xml(*programmes):return ('<tv><channel id="a.us@SD"/>'+''.join(programmes)+'</tv>').encode()
 def prog(ch,start,stop,title,extra=''):return '<programme start="%s" stop="%s" channel="%s"><title>%s</title>%s</programme>'%(start,stop,ch,title,extra)
 
+class FirstDraw(unittest.TestCase):
+ """The Live page draws before the guide arrives: with network=False the guide is never fetched (a 5 MB download must not keep the page on "Loading")."""
+ def test_no_network_means_no_guide_request_and_the_saved_one_is_used(self):
+  import tempfile,live_tv
+  asked=[]
+  def request(url,*a):asked.append(url);return gzip.compress(xml(prog('a.us@SD','20261204190000 +0000','20261205000000 +0000','Big Game')))
+  pl={'url':'https://p.test/l.m3u','guide':'https://g.test/g.xml.gz'};ch=[{'id':'a.us@SD'}];now=1796414400.0
+  with tempfile.TemporaryDirectory() as d:
+   self.assertEqual(live_tv.guide_for(d,pl,ch,request,now,network=False),{});self.assertEqual(asked,[])
+   got=live_tv.guide_for(d,pl,ch,request,now,network=True);self.assertEqual(len(asked),1)
+   self.assertEqual(live_tv.guide_for(d,pl,ch,request,now+7200,network=False).keys(),got.keys())   # stale but saved: shown at once
+
+class AllDayLoop(unittest.TestCase):
+ def test_a_show_that_runs_all_day_has_no_times_and_no_bar(self):
+  import live_tv
+  c={'name':'Loop TV','url':'https://x/a.m3u8'}
+  day={'title':'Loop','start':1000.0,'stop':1000.0+24*3600};one={'title':'News','start':1000.0,'stop':1000.0+3600}
+  self.assertEqual((live_tv.card(c,day,2000.0)['times'],live_tv.card(c,day,2000.0)['bar']),('',''))
+  self.assertNotEqual(live_tv.card(c,one,2000.0)['times'],'')
+
 class Playlist(unittest.TestCase):
  def setUp(self):self.ch=lp.parse_m3u(M3U)
  def test_parse_keeps_http_channels_and_cleans_names(self):

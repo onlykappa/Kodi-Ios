@@ -16,8 +16,8 @@ def spec(signed, advice=None):
     for key, name, line, _ in SERVICES:
         detail = 'Signed in. Tap to manage it.' if signed.get(key) else line
         rows.append({'label': name, 'detail': detail})
-    sub = advice['title'] + '. ' + advice['sub'] if advice else 'Pick one. You can add the other later.'
-    return {'heading': 'Streaming service', 'sub': sub, 'rows': rows, 'button': 'Not now'}
+    sub = advice['title'] + '. ' + advice['sub'] if advice else 'Pick another one. Kodi uses the others if one is down.'
+    return {'heading': 'Add a service', 'sub': sub, 'rows': rows, 'button': 'Not now'}
 
 
 def run(choose, go, signed, advice=None):
