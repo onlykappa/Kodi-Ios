@@ -103,7 +103,7 @@ def layout(states,playlists):
  props['stream.note']='';props['stream.note.ok']=''
  if signed>=2:props['stream.note.ok']='Backup ready. If one is down, Kodi uses the other.'
  elif signed==1:props['stream.note']='Sign in to a second service and Kodi switches to it when the first is down.'
- else:props['stream.note']='Add a service to start streaming.'
+ else:props['stream.note']='Add a service to start streaming without VPN.'
  shown=list(playlists)[:PLAYLISTS]
  keys=['src.%d'%i for i in range(1,len(shown)+1)]+['srcadd']
  props.update({'pos.'+k:v for k,v in _positions(keys).items()})
