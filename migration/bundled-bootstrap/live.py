@@ -1,0 +1,206 @@
+"""RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved mockup boards 5, 7, 9 and 10; DEC-082).
+`live` is the whole Live tab (sports channels left out); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
+The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide."""
+import os
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
+import live_page as lp  # noqa: E402
+import live_tv as lt  # noqa: E402
+
+BACK_KEYS = (9, 10, 92, 110)
+ERROR = {'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
+NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
+WAIT_PLAY = 15   # seconds a channel gets to start before the app says it is not working
+
+
+def tz_offset():
+    return -time.timezone if not time.localtime().tm_isdst else -time.altzone
+
+
+def items(cards, xbmcgui):
+    out = []
+    for c in cards:
+        item = xbmcgui.ListItem(c['label'], c['show'])
+        item.setArt({'thumb': c['logo'], 'icon': c['logo']})
+        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key'):
+            item.setProperty(key, c.get(key, ''))
+        out.append(item)
+    return out
+
+
+def play(card, profile, xbmc, xbmcgui, notify, note):
+    """Start a channel. When it has not started after WAIT_PLAY seconds it counts as failed (a few failures hide it) and the person is told."""
+    item = xbmcgui.ListItem(card['label'], path=card['url'])
+    item.setArt({'thumb': card['logo']})
+    item.setInfo('video', {'title': card['label']})
+    xbmc.Player().play(card['url'], item)
+
+    def watch():
+        monitor = xbmc.Monitor()
+        start = time.time()
+        while time.time() - start < WAIT_PLAY:
+            if monitor.waitForAbort(1):
+                return
+            if xbmc.Player().isPlayingVideo():
+                lt.mark_played(profile, {'id': card['key'], 'url': card['url']})
+                return
+        xbmc.Player().stop()
+        lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
+        notify('This channel isn’t working right now.')
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def run(args):
+    import xbmc
+    import xbmcgui
+    import xbmcvfs
+    profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+    mode = args[0] if args else ''
+
+    def notify(text):
+        xbmcgui.Dialog().notification('Live', text, xbmcgui.NOTIFICATION_INFO, 4000, False)
+
+    class Page(xbmcgui.WindowXMLDialog):
+        def onInit(self):
+            self.data = {}
+            self.stop = threading.Event()
+            self.setProperty('title', 'Live channels' if mode == 'sports' else 'Live')
+            self.setProperty('sub', 'Loading')
+            self.load()
+
+        def show(self, props):
+            for key, value in props.items():
+                if self.getProperty(key) != value:
+                    self.setProperty(key, value)
+
+        def load(self):
+            def work():
+                try:
+                    if mode == 'sports':
+                        data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset())
+                    else:
+                        data = lt.page(profile, now=time.time(), tz_offset=tz_offset())
+                except Exception as error:
+                    xbmc.log('Kodi iOS live: could not load (%s)' % type(error).__name__, xbmc.LOGWARNING)
+                    data = {'state': 'error', 'rows': [], 'chips': [], 'name': 'your playlist'}
+                if self.stop.is_set():
+                    return
+                self.data = data
+                state = data['state']
+                if state == 'error':
+                    props = dict(ERROR)
+                    props['err.title'] = 'Can’t load %s' % data.get('name', 'your playlist')
+                    return self.show(props)
+                if state == 'none' and mode != 'sports':
+                    return self.show(NONE)
+                if mode == 'sports':
+                    self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'all.title': 'Sports channels',
+                               'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
+                    self.fill_all(data['cards'])
+                    return
+                props = {'state': 'ok', 'sub': '%s · {:,} channels'.format(data['count']) % data['name'], 'chip': '', 'all': ''}
+                for n in range(5):
+                    props['chip.%d' % n] = data['chips'][n] if n < len(data['chips']) else ''
+                    props['chip.%d.on' % n] = 'true' if n == 0 else ''
+                for r in range(1, lp.ROWS + 1):
+                    if r <= len(data['rows']):
+                        title, cards, total, _full = data['rows'][r - 1]
+                        props['row.%d.title' % r] = title
+                        self.fill(lp.LIST0 + r, cards)
+                    else:
+                        props['row.%d.title' % r] = ''
+                self.show(props)
+            threading.Thread(target=work, daemon=True).start()
+
+        def fill(self, control_id, cards):
+            ctl = self.getControl(control_id)
+            ctl.reset()
+            ctl.addItems(items(cards, xbmcgui))
+
+        def fill_all(self, cards):
+            self.fill(lp.ALL, cards)
+
+        def card_at(self, control_id):
+            item = self.getControl(control_id).getSelectedItem()
+            if item is None:
+                return None
+            return {'label': item.getLabel(), 'show': item.getLabel2(), 'logo': item.getArt('thumb'), 'url': item.getProperty('url'), 'key': item.getProperty('key'),
+                    'fav': item.getProperty('fav'), 'times': item.getProperty('times')}
+
+        def sheet(self, card):
+            import choice_sheet
+            fav = bool(card['fav'])
+            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['show'], card['times']) if x) or 'Live',
+                    'rows': [{'label': 'Watch live', 'detail': ''}, {'label': 'Remove from favourites' if fav else 'Add to favourites', 'detail': ''},
+                             {'label': 'Hide this channel', 'detail': ''}]}
+            choice = choice_sheet.choose(spec)
+            channel = {'id': card['key'], 'url': card['url']}
+            if choice == 0:
+                play(card, profile, xbmc, xbmcgui, notify, None)
+            elif choice == 1:
+                lt.toggle(profile, 'fav', channel)
+                self.load()
+            elif choice == 2:
+                lt.toggle(profile, 'hidden', channel)
+                self.load()
+
+        def onAction(self, action):
+            if action.getId() in BACK_KEYS:
+                if self.getProperty('all') and mode != 'sports':
+                    self.setProperty('all', '')
+                else:
+                    self.finish()
+
+        def onClick(self, control):
+            if control == lp.BACK:
+                if self.getProperty('all') and mode != 'sports':
+                    self.setProperty('all', '')
+                else:
+                    self.finish()
+            elif control == lp.RETRY:
+                self.setProperty('sub', 'Loading')
+                self.load()
+            elif control == lp.CHECK:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
+            elif control == lp.ADD:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
+            elif control == lp.MORE0:
+                self.setProperty('all', '')
+            elif lp.MORE0 < control <= lp.MORE0 + lp.ROWS:
+                r = control - lp.MORE0
+                if r <= len(self.data.get('rows', [])):
+                    title, _cards, _total, full = self.data['rows'][r - 1]
+                    self.setProperty('all.title', title)
+                    self.fill_all(full)
+                    self.setProperty('all', str(r))
+            elif 9200 <= control < 9205:
+                n = control - 9200
+                for k in range(5):
+                    self.setProperty('chip.%d.on' % k, 'true' if k == n else '')
+                self.setProperty('chip', '' if n == 0 else str(n))
+            elif lp.LIST0 < control <= lp.LIST0 + lp.ROWS or control == lp.ALL:
+                card = self.card_at(control)
+                if card:
+                    self.sheet(card)
+
+        def finish(self):
+            self.stop.set()
+            self.close()
+
+    try:
+        page = Page(lp.WINDOW, HERE, 'Default', '1080i')
+    except RuntimeError:
+        xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'), 'portrait') + '/')
+        page = Page(lp.WINDOW, HERE, 'Default', '1080i')
+    page.doModal()
+    if hasattr(page, 'stop'):
+        page.stop.set()
+    del page
+
+
+if __name__ == '__main__':
+    run(sys.argv[1:])

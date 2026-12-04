@@ -13,6 +13,7 @@ from calendar import timegm
 
 SPORTS = 'Sports'
 OTHER = 'Other'
+PREFERRED = ('News', 'Movies', 'Series', 'Kids', 'Entertainment', 'Music')   # the groups a person looks for first lead the Live tab
 MIN_GROUP = 3                        # a group with fewer channels than this is folded into Other
 _ATTR = re.compile(r'([\w-]+)="([^"]*)"')
 _QUALITY = re.compile(r'\s*[\(\[]\s*(\d{3,4}p|Not 24/7|Geo-blocked)\s*[\)\]]', re.I)
@@ -58,7 +59,7 @@ def groups(channels):
     small = [g for g, v in by.items() if len(v) < MIN_GROUP and g != OTHER]
     for g in small:
         by.setdefault(OTHER, []).extend(by.pop(g))
-    ordered = sorted((g for g in by if g != OTHER), key=lambda g: -len(by[g]))
+    ordered = sorted((g for g in by if g != OTHER), key=lambda g: (PREFERRED.index(g) if g in PREFERRED else len(PREFERRED), -len(by[g])))
     return [(g, by[g]) for g in ordered + ([OTHER] if OTHER in by else [])]
 
 
