@@ -789,3 +789,11 @@ Umbrella only as the dependency that resolves streams, so the Umbrella-only Real
 **Real-Debrid is the third debrid service** (design drawn, not built). The Live tab and its page are named "Live", not "Live TV"; sports channels stay out of the
 Live tab because Library > Sports has them (its row is called "Live channels" in the mockup so it is not confused with Live Now). The owner asked for the IPTV
 client in the IPA; the app instead reads the playlist itself (rig-proven), and the client stays out unless the owner asks for it again with the signing risk in view.
+
+DEC-082 build status (2026-12-04, desktop Kodi rig only, nothing on an iPhone): **built and rig-checked** - Accounts (Streaming, Your sources, Storage & History), the
+Live page (rows, chips, See all, channel sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details (year, rating,
+plot, via TMDb Helper) on cards and the channel sheet, the Settings tab switches (Settings > Customisation > Tabs & Rows, Library always on, Live listed only with
+a playlist), and a six-tab skin bar (Live between Movies and TV; it closes up around switched-off tabs). **Not built / not proven:** the *native* glass bar still
+holds five tabs (its framework and the Kodi patch must be rebuilt on macOS CI and tried on the phones), so on a phone with the native bar Live is reached from
+Library > Live; drag-to-reorder tabs; the add-playlist sheet with three fields (it asks name, link and guide one after another with the iPhone keyboard);
+Real-Debrid; the single sources module (Loop/Crew inventory). Rig checks never prove iPhone behaviour.

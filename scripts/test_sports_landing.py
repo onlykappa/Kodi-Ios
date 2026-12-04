@@ -172,7 +172,7 @@ class Skin(unittest.TestCase):
 class Routes(unittest.TestCase):
     def test_library_has_the_sports_row_between_tv_shows_and_favourites(self):
         names = [n for n, _, _ in portrait.LIBRARY]
-        self.assertEqual(names[names.index('TV Shows') + 1:names.index('Favourites')], ['Sports'])
+        self.assertEqual(names[names.index('TV Shows') + 1:names.index('Favourites')], ['Sports', 'Live'])   # Live: DEC-082, shown only with a playlist
         self.assertIn('RunScript(service.kodi.ios.bootstrap,sports)', dict((n, a) for n, _, a in portrait.LIBRARY)['Sports'])
 
     def test_only_pages_that_exist_are_started(self):

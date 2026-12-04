@@ -140,6 +140,7 @@ LIBRARY_PAGE='plugin://plugin.video.kodi.ios.watch/?action=library&type='
 # Owner (build 319): the Home Library tab keeps the poster grid; the file manager (DEC-043) opens from Settings › Library.
 LIBRARY=[('Movies','film.png',titled_page('Movies',LIBRARY_PAGE+'movie')),('TV Shows','tv.png',titled_page('TV Shows',LIBRARY_PAGE+'tv')),
          ('Sports','trophy.png','RunScript(service.kodi.ios.bootstrap,sports)'),   # DEC-054: between TV Shows and Favourites
+         ('Live','tower-broadcast.png','RunScript(service.kodi.ios.bootstrap,live)'),   # only with a playlist (Portrait.HasLive): the way in on a phone whose native bar has five tabs
          ('Favourites','star.png','RunScript(service.kodi.ios.bootstrap,favourites_page)')]
 TMDB='plugin://plugin.video.themoviedb.helper/'
 SEARCH_ACTION='ActivateWindow(Videos,%s?info=search&tmdb_type=multi,return)'%TMDB
@@ -922,7 +923,7 @@ def row(index,widget,last,tab='home',variables=None):
    '%s%s<scrolltime tween="cubic" easing="out">320</scrolltime><preloaditems>2</preloaditems><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
    '<content target="%s">%s</content></control>'
-   )%(id,WIDTH,h,'<ondown>9201</ondown>' if last else '',play_now(id) if style=='continue' else '',visible,w+GAP,h,item(False),w+GAP,h,item(True),
+   )%(id,WIDTH,h,'<ondown>9200</ondown>' if last else '',play_now(id) if style=='continue' else '',visible,w+GAP,h,item(False),w+GAP,h,item(True),
       e(widget.get('target') or 'videos'),cached_content('Portrait_Cache_Row_%s_%d'%(tab,index),widget['path'],variables,tab=tab)))
 
 def hero(spotlight,title,tab='home',variables=None):
@@ -1022,11 +1023,11 @@ def clicks(actions):return ''.join('<onclick>%s</onclick>'%e(a) for a in actions
 def library_window(original):
  """Library: Movies and TV Shows (downloaded media in Kodi's library), then a poster grid."""
  row_h=150
- items=''.join('<item><label>%s</label><icon>%s</icon>%s</item>'%(e(t),ICONS+i,clicks(a)) for t,i,a in LIBRARY)
+ items=''.join('<item><label>%s</label><icon>%s</icon>%s%s</item>'%(e(t),ICONS+i,clicks(a),'<visible>Skin.HasSetting(%s)</visible>'%ios_tabs.HAS_LIVE if t=='Live' else '') for t,i,a in LIBRARY)
  item=lambda focused:((image(0,0,WIDTH,row_h,MEDIA+'white.png','14FFFFFF') if focused else '')+
   icon(SIDE-14,(row_h-112)//2,112,'$INFO[ListItem.Icon]',ACCENT)+label(SIDE+120,0,WIDTH-2*SIDE-200,row_h,'$INFO[ListItem.Label]','p_h3','FFFFFFFF','left','<font>p_body</font>')+
   label(WIDTH-SIDE-60,0,50,row_h,'›','p_h2',DIM,'right')+image(SIDE+120,row_h-2,WIDTH-SIDE-120,2,MEDIA+'white.png',SEP))
- lst=('<control type="list" id="5000"><left>0</left><top>200</top><width>%d</width><height>%d</height><ondown>9204</ondown>'
+ lst=('<control type="list" id="5000"><left>0</left><top>200</top><width>%d</width><height>%d</height><ondown>9200</ondown>'
       '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout><content>%s</content></control>'
       )%(WIDTH,row_h*len(LIBRARY),row_h,item(False),row_h,item(True),items)
  body='<controls>%s%s%s%s</controls>'%(backdrop(),page_header('Library'),lst,tabbar('library'))
