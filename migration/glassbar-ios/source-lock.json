@@ -1,4 +1,5 @@
 {
+  "build_tag": "kodi-glassbar-r10",
   "framework_release": {
     "tag": "kodi-glassbar-r9",
     "asset": "KodiGlassBar.framework.zip",
