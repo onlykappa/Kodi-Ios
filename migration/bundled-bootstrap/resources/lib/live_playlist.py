@@ -1,0 +1,133 @@
+"""Live TV, part 1: read the owner's own M3U playlist and its XMLTV guide (owner, 2026-12-04; DEC-082). Plain Python, no Kodi imports.
+
+The app draws the Live pages itself and plays a channel with Kodi's normal player (the rig test in DEC-082 showed HLS streams play); Kodi's PVR client is not used.
+`parse_m3u` -> channels, `sports`/`groups` split them (Sports goes under Library > Sports, everything else to the Live tab), `now_next` reads the guide as a
+stream and keeps only what is on now and next for the channels asked about (the guide can be 40 MB unpacked), `match_hint` says what to look up on TMDb.
+"""
+import gzip
+import io
+import re
+import time
+import xml.etree.ElementTree as ET
+from calendar import timegm
+
+SPORTS = 'Sports'
+OTHER = 'Other'
+MIN_GROUP = 3                        # a group with fewer channels than this is folded into Other
+_ATTR = re.compile(r'([\w-]+)="([^"]*)"')
+_QUALITY = re.compile(r'\s*[\(\[]\s*(\d{3,4}p|Not 24/7|Geo-blocked)\s*[\)\]]', re.I)
+
+
+def parse_m3u(text):
+    """[{'name','group','id','logo','url','quality'}] for each channel with an http(s) address, in playlist order. Lines it cannot use are skipped."""
+    out, cur = [], None
+    for line in (text or '').splitlines():
+        line = line.strip()
+        if line.startswith('#EXTINF'):
+            head, _, name = line.partition(',')
+            attrs = dict(_ATTR.findall(head))
+            raw = name.strip()
+            quality = ' '.join(q for q in _QUALITY.findall(raw))
+            clean = _QUALITY.sub('', raw).strip() or raw
+            cur = {'name': clean, 'group': (attrs.get('group-title') or '').strip(), 'id': attrs.get('tvg-id', ''), 'logo': attrs.get('tvg-logo', ''), 'quality': quality}
+        elif line and not line.startswith('#') and cur is not None:
+            if line.lower().startswith(('http://', 'https://')):
+                cur['url'] = line
+                out.append(cur)
+            cur = None
+    return out
+
+
+def category(channel):
+    group = (channel.get('group') or '').split(';')[0].strip()
+    return SPORTS if group.lower() == 'sports' else (OTHER if group.lower() in ('', 'undefined') else group)
+
+
+def sports(channels):
+    """The channels the playlist files under Sports. Empty when there are none: the Live row under Library > Sports is then not shown."""
+    return [c for c in channels if category(c) == SPORTS]
+
+
+def groups(channels):
+    """[(group, [channels])] for the Live tab, sports left out, biggest group first, small groups folded into Other (kept last)."""
+    by = {}
+    for c in channels:
+        g = category(c)
+        if g != SPORTS:
+            by.setdefault(g, []).append(c)
+    small = [g for g, v in by.items() if len(v) < MIN_GROUP and g != OTHER]
+    for g in small:
+        by.setdefault(OTHER, []).extend(by.pop(g))
+    ordered = sorted((g for g in by if g != OTHER), key=lambda g: -len(by[g]))
+    return [(g, by[g]) for g in ordered + ([OTHER] if OTHER in by else [])]
+
+
+def _stamp(value):
+    """XMLTV time '20261204190000 +0100' -> epoch seconds (UTC); None when unreadable."""
+    m = re.match(r'(\d{14})\s*([+-]\d{4})?', value or '')
+    if not m:
+        return None
+    t = time.strptime(m.group(1), '%Y%m%d%H%M%S')
+    offset = m.group(2)
+    shift = 0
+    if offset:
+        shift = (int(offset[1:3]) * 3600 + int(offset[3:5]) * 60) * (1 if offset[0] == '+' else -1)
+    return timegm(t) - shift
+
+
+def _show(el, start, stop):
+    def text(tag):
+        e = el.find(tag)
+        return (e.text or '').strip() if e is not None else ''
+    return {'title': text('title'), 'sub': text('sub-title'), 'desc': text('desc'), 'start': start, 'stop': stop, 'date': text('date')[:4],
+            'category': [(c.text or '').strip() for c in el.findall('category')], 'episode': text('episode-num')}
+
+
+def now_next(source, wanted, now=None):
+    """{guide channel id: {'now': show|None, 'next': show|None}} for the ids in `wanted`. `source` is bytes of the guide (gzip or plain XML) or a file object.
+    Reads one programme at a time and drops it again, so a 40 MB guide never sits in memory."""
+    now = time.time() if now is None else now
+    wanted = set(wanted)
+    if isinstance(source, (bytes, bytearray)):
+        source = io.BytesIO(source)
+    head = source.read(2)
+    source.seek(0)
+    stream = gzip.GzipFile(fileobj=source) if head == b'\x1f\x8b' else source
+    found = {}
+    for _, el in ET.iterparse(stream, events=('end',)):
+        if el.tag != 'programme':
+            continue                  # a programme's title and the rest are read when the programme ends; the programme is cleared then
+        cid = el.get('channel')
+        if cid in wanted:
+            start, stop = _stamp(el.get('start')), _stamp(el.get('stop'))
+            if start is not None and stop is not None and stop > now:
+                slot = found.setdefault(cid, {'now': None, 'next': None})
+                if start <= now:
+                    slot['now'] = _show(el, start, stop)
+                elif slot['next'] is None or start < slot['next']['start']:
+                    slot['next'] = _show(el, start, stop)
+        el.clear()
+    return found
+
+
+def match_hint(show):
+    """What to ask TMDb about a guide entry: ('tv', title, year, season, episode) or ('movie', title, year, None, None), else None (news, sports, shows with no
+    sign of being a film or an episode). A guess is only worth showing when TMDb agrees on title and year (the caller checks)."""
+    if not show or not show.get('title'):
+        return None
+    title = re.sub(r'\s*\((\d{4})\)\s*$', '', show['title']).strip()
+    year = show.get('date') or (re.search(r'\((\d{4})\)\s*$', show['title']) or [None, ''])[1]
+    ep = show.get('episode') or ''
+    m = re.match(r'\s*(\d+)\s*\.\s*(\d+)', ep)               # xmltv_ns "season.episode." counts from zero
+    if m:
+        season, episode = int(m.group(1)) + 1, int(m.group(2)) + 1
+        if (season, episode) == (1, 1) and year:             # real guides number a film "0.0." too: ask TMDb for a film first, then a series
+            return ('either', title, year, season, episode)
+        return ('tv', title, year, season, episode)
+    m = re.search(r'S(\d+)\s*E(\d+)', ep, re.I)
+    if m:
+        return ('tv', title, year, int(m.group(1)), int(m.group(2)))
+    kinds = ' '.join(show.get('category') or []).lower()
+    if 'movie' in kinds or 'film' in kinds:
+        return ('movie', title, year, None, None)
+    return None

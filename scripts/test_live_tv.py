@@ -1,0 +1,62 @@
+"""Live TV part 1 (owner, 2026-12-04, DEC-082): the playlist and guide readers, on small fixtures (no network)."""
+import gzip,sys,unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib'))
+sys.dont_write_bytecode=True
+import live_playlist as lp
+
+M3U='''#EXTM3U x-tvg-url="https://example.test/guide.xml.gz"
+#EXTINF:-1 tvg-id="a.us@SD" tvg-logo="https://x/a.png" group-title="Sports",Match Day (1080p)
+https://s.test/a.m3u8
+#EXTINF:-1 tvg-id="b.us@SD" group-title="News",News One (720p) [Not 24/7]
+http://s.test/b.m3u8
+#EXTINF:-1 group-title="News",News Two
+https://s.test/c.m3u8
+#EXTINF:-1 group-title="News",News Three
+https://s.test/d.m3u8
+#EXTINF:-1 group-title="Undefined",Mystery
+https://s.test/e.m3u8
+#EXTINF:-1 group-title="Opera",Opera One
+https://s.test/f.m3u8
+#EXTINF:-1 group-title="News",Bad Scheme
+rtmp://s.test/x
+#EXTINF:-1 group-title="News",No address
+'''
+def xml(*programmes):return ('<tv><channel id="a.us@SD"/>'+''.join(programmes)+'</tv>').encode()
+def prog(ch,start,stop,title,extra=''):return '<programme start="%s" stop="%s" channel="%s"><title>%s</title>%s</programme>'%(start,stop,ch,title,extra)
+
+class Playlist(unittest.TestCase):
+ def setUp(self):self.ch=lp.parse_m3u(M3U)
+ def test_parse_keeps_http_channels_and_cleans_names(self):
+  self.assertEqual([c['name'] for c in self.ch],['Match Day','News One','News Two','News Three','Mystery','Opera One'])
+  self.assertEqual(self.ch[0]['quality'],'1080p');self.assertEqual(self.ch[0]['logo'],'https://x/a.png');self.assertEqual(self.ch[1]['quality'],'720p Not 24/7')
+ def test_sports_only_from_the_sports_group(self):self.assertEqual([c['name'] for c in lp.sports(self.ch)],['Match Day'])
+ def test_no_sports_gives_an_empty_list_so_the_row_is_hidden(self):self.assertEqual(lp.sports([c for c in self.ch if c['group']!='Sports']),[])
+ def test_groups_leave_sports_out_fold_small_ones_and_keep_other_last(self):
+  g=lp.groups(self.ch);self.assertEqual([n for n,_ in g],['News','Other']);self.assertEqual(len(g[1][1]),2)
+ def test_empty_or_garbage_playlist(self):self.assertEqual(lp.parse_m3u(''),[]);self.assertEqual(lp.parse_m3u('hello\nworld'),[]);self.assertEqual(lp.groups([]),[])
+
+class Guide(unittest.TestCase):
+ NOW=lp._stamp('20261204200000 +0000')
+ def test_now_and_next_only_for_wanted_channels(self):
+  data=xml(prog('a.us@SD','20261204190000 +0000','20261204210000 +0000','Premier Night'),prog('a.us@SD','20261204210000 +0000','20261204230000 +0000','Late Show'),
+           prog('a.us@SD','20261204230000 +0000','20261205010000 +0000','Later'),prog('z','20261204190000 +0000','20261204210000 +0000','Other channel'),prog('a.us@SD','20261204170000 +0000','20261204190000 +0000','Over'))
+  got=lp.now_next(data,['a.us@SD'],self.NOW)
+  self.assertEqual(list(got),['a.us@SD']);self.assertEqual(got['a.us@SD']['now']['title'],'Premier Night');self.assertEqual(got['a.us@SD']['next']['title'],'Late Show')
+ def test_gzip_and_time_zones(self):
+  data=gzip.compress(xml(prog('a.us@SD','20261204210000 +0100','20261204230000 +0100','Local')))
+  self.assertEqual(lp.now_next(data,['a.us@SD'],self.NOW)['a.us@SD']['now']['title'],'Local')
+ def test_nothing_on_now_still_gives_next(self):
+  got=lp.now_next(xml(prog('a.us@SD','20261204210000 +0000','20261204220000 +0000','Soon')),['a.us@SD'],self.NOW)['a.us@SD'];self.assertIsNone(got['now']);self.assertEqual(got['next']['title'],'Soon')
+ def test_unreadable_times_are_skipped(self):self.assertEqual(lp.now_next(xml(prog('a.us@SD','soon','later','X')),['a.us@SD'],self.NOW),{})
+
+class Hints(unittest.TestCase):
+ def show(self,**k):return dict({'title':'X','date':'','category':[],'episode':''},**k)
+ def test_episode_numbers_make_a_series_hint(self):
+  self.assertEqual(lp.match_hint(self.show(title='Harbor Lights',episode='1.4.')),('tv','Harbor Lights','',2,5));self.assertEqual(lp.match_hint(self.show(title='Flatmates',episode='S4E11'))[3:],(4,11))
+ def test_first_episode_with_a_year_is_tried_as_a_film_first(self):self.assertEqual(lp.match_hint(self.show(title='Murder on the Orient Express',date='1974',episode='0.0.'))[0],'either');self.assertEqual(lp.match_hint(self.show(title='Pilot Show',episode='0.0.'))[0],'tv')
+ def test_movie_category_or_year_in_title(self):
+  self.assertEqual(lp.match_hint(self.show(title='The Long Road (2019)',category=['Movie'])),('movie','The Long Road','2019',None,None));self.assertEqual(lp.match_hint(self.show(title='Old Film',date='1954',category=['Film']))[2],'1954')
+ def test_news_and_sports_get_no_hint(self):self.assertIsNone(lp.match_hint(self.show(title='Evening Bulletin',category=['News'])));self.assertIsNone(lp.match_hint(None))
+
+if __name__=='__main__':unittest.main()
