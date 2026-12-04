@@ -185,7 +185,7 @@ POSTER=(300,450);CARD=(640,360);GAP=26;RADIUS=26
 HERO=1420
 # Pages scroll above the floating tab bar, so the row in focus is never hidden under it.
 PAGE_H=HEIGHT
-CAPSULES=(56,72,96,108,112,124,126,128,150,170,246)
+CAPSULES=(56,72,96,108,112,118,124,126,128,150,170,246)   # 118: the 44 pt hit area (the Sports opening card's buttons drew as bare text without it)
 
 # --- tiny PNG writer (no PIL on the build host) -------------------------------------------------------
 def types_ns():
