@@ -748,3 +748,19 @@ already seen. The Loop's database origin is stamped before it is enabled. The fa
 
 **Open, owner's call before any IPA ships them:** the locks mark the rights to redistribute The Loop and Umbrella as not reviewed. Packing them puts their code in the
 IPA itself (Umbrella carries GPL-3.0 text; The Loop states none in the lock). Nothing is built or released until the owner approves. Not verified on a phone.
+
+## DEC-081: TorBox is the second debrid service, signed in like AllDebrid (owner, 2026-12-04)
+
+Owner: "add torbox as the second debrid ... coded just like alldebrid, so people have a choice to sign up with torbox for streaming or alldebrid for a premium
+streaming experience"; if one does not work the app recommends the other. Debrid services are the only live dependencies besides direct links; Elementum is not a
+substitute (it needs live peers, downloads before it plays, uses the phone's storage and shows the phone's IP).
+
+Built: `torbox.py` (client over TorBox's documented API), `torbox_token.py` (key store, the app's own sign-in outranks Umbrella's `torboxtoken`),
+`torbox_account.py` (device-code sign-in, typed errors, health under `torbox`), `torbox_signin_ui.py` + `torbox_signin_page.py` (the app's choice sheet, same
+steps as AllDebrid: code, Open link, Cancel; "Subscription needed" for the free plan), a TorBox row in Accounts, `debrid_advice.py` (Home banner suggesting the
+other service when one is refused, unpaid or not answering and the other is not signed in). A key signed in through the app is also given to Umbrella
+(`torboxtoken`, `torbox.enable`), so its source list asks TorBox; signing out removes it only if it is the key the app put there.
+
+Not yet built (each needs the owner): the prettier sign-in sheet and the TorBox row on the Set up page (mockup first); automatic retry of a failed stream on the
+other service; downloads to Drive through TorBox. Not verified with a real TorBox account or on a phone: sign-in start and polling were run against the real API
+(no account), everything after the code is entered runs only against a fake.

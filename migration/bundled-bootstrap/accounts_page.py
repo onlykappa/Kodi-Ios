@@ -31,14 +31,17 @@ def run():
    xbmc.log('Kodi iOS accounts: Google Drive accounts unreadable: '+type(error).__name__,xbmc.LOGWARNING);return []
  def own_signed(key):
   try:
+   if key=='torbox':
+    import torbox_token;return torbox_token.has()
    import debrid_token;return debrid_token.has()
   except Exception:return False
  def signed_out():
   mark=xbmcgui.Window(10000).getProperty('KodiIOS.DriveSignedOut')
   return bool(mark) and accounts.refused(mark,drive_accounts())
- def refused():
+ def refused(key='alldebrid'):
   try:
-   import setup_state;return setup_state.alldebrid_refused(xbmcvfs)
+   import setup_state
+   return setup_state.torbox_refused(xbmcvfs) if key=='torbox' else setup_state.alldebrid_refused(xbmcvfs)
   except Exception:return ''
  def states():
   out=[]
@@ -48,7 +51,7 @@ def run():
    if sample == 'attention' and s.get('drive'):
     out.append(accounts.status(s,True,lambda key:'',[{'name':'Kannon Bryan'}],drive_signed_out=True));continue
    out.append(accounts.status(s,ok,reader(s['addon']) if ok else (lambda key:''),drive_accounts() if ok and s.get('drive') else (),own=own_signed,
-                              drive_signed_out=signed_out(),own_refused=bool(s.get('own')) and bool(refused())))
+                              drive_signed_out=signed_out(),own_refused=bool(s.get('own')) and bool(refused(s['key']))))
   return out
 
  class Page(xbmcgui.WindowXMLDialog):

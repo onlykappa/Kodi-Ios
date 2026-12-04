@@ -8021,3 +8021,11 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix:** `hook_umbrella` sets the default of `umbrella.externalWarning` to true in the packed copy (build fails if the setting is not found); `bootstrap.umbrella_notices_seen` marks it seen on phones where Umbrella was already installed.
 - **Retest (rig):** profile removed, restart: 0 text windows, Umbrella enabled 6.8.02, plugin root lists its menus. Tests: `test_umbrella_bundled.py`, `test_updates_calibration.py`.
 - **Regression protection:** the tests above; the build stops if a different Umbrella has no such setting.
+
+## ISSUE-607 (2026-12-04): TorBox refused the app's first live call (Cloudflare error 1010)
+
+- **Symptom:** the first real `device/start` call answered HTTP 403 `error code: 1010`; every test against the fake service passed.
+- **Root cause:** TorBox is behind Cloudflare, which blocks Python's default `Python-urllib` User-Agent. AllDebrid does not.
+- **Fix:** `torbox.default_request` sends `User-Agent: KodiIOS/1.0` and `Accept: application/json`.
+- **Retest:** live `device/start` returns a code and page, a poll before the code is entered returns "not yet", a made-up key returns BAD_TOKEN (typed); rig sheet showed the real code; Cancel ended with `canceled`.
+- **Regression protection:** `test_torbox.py::test_the_real_request_names_the_app_because_cloudflare_refuses_pythons_default`. A fake service cannot catch this: re-run a live start when the client changes.

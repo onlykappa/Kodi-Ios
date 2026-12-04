@@ -22,6 +22,8 @@ SERVICES=[
   'sign_in':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.umbrella)'},
  {'key':'alldebrid','name':'AllDebrid','addon':'service.kodi.ios.bootstrap','section':0,'icon':'cloud-arrow-down.png','tint':'FFE8A317',
   'own':'alldebrid','sign_in':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)','manage':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,manage)'},
+ {'key':'torbox','name':'TorBox','addon':'service.kodi.ios.bootstrap','section':0,'icon':'cloud-arrow-down.png','tint':'FF3FB950',
+  'own':'torbox','again':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page,again)','sign_in':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)','manage':'RunScript(service.kodi.ios.bootstrap,torbox_signin_page,manage)'},
  {'key':'drive','name':'Google Drive','addon':'plugin.googledrive','section':1,'icon':'cloud.png','tint':'FF1A9E5C',
   'drive':True,'sign_in':DRIVE,'manage':DRIVE},
  {'key':'trakt','name':'Trakt','addon':'script.trakt','section':1,'icon':'circle-check.png','tint':'FFED1C24',
@@ -57,7 +59,7 @@ def status(service,installed,get_setting,drive_accounts=(),own=None,drive_signed
  if service.get('own'):   # the app's own sign-in (debrid_token): not an add-on setting
   signed=bool(own and own(service['own']))
   if signed and own_refused:   # AllDebrid refused the saved key (blocked network, bad key): signed in on paper only, like Drive when Google refuses (ISSUE-531)
-   return {'signed':False,'attention':True,'text':'Sign in required','button':'','action':'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
+   return {'signed':False,'attention':True,'text':'Sign in required','button':'','action':service.get('again','RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)')}
   if signed:return {'signed':True,'text':'Signed in','button':'','action':service['manage']}
   return {'signed':False,'text':'Not signed in','button':'Sign In','action':service['sign_in']}
  if service.get('drive'):
