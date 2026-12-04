@@ -106,7 +106,7 @@ class Order(unittest.TestCase):
     def test_running_loops_wait_while_a_sports_page_is_open(self):
         # Owner, 2026-12-03: pause the app's own work while someone is on a Sports page.
         self.assertIn('sports_focus,calm,defer=startup_gate.build(xbmc,monitor,window,', SERVICE)   # the main service
-        self.assertIn('sports_focus,calm,defer=startup_gate.build(xbmc,monitor,home,', SERVICE)   # drive_uploads builds its own: its names are not the service's (build 986 CI)
+        self.assertIn('sports_focus,calm,defer=startup_gate.build(xbmc,monitor,gate_window,', SERVICE)   # drive_uploads builds its own: its names are not the service's (build 986 CI)
         for part in ('target=defer(30,episode_watch_runtime.run),args=(calm,', 'target=defer(60,onepace_show.run),args=(calm,', 'target=defer(45,anticipated.bell_service),args=(calm,',
                      'target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,', 'args=(profile,transfer_rates,calm.waitForAbort)',
                      'while not calm.waitForAbort(10):', 'idle=lambda:not monitor.abortRequested() and not sports_focus()'):

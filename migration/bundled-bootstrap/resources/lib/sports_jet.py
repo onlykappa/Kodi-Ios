@@ -232,7 +232,7 @@ def records(item, extractor, now):
                     'away': {'code': code_of(away), 'name': away, 'score': None},
                     'home': {'code': code_of(home), 'name': home, 'score': None},
                     'joiner': joiner, 'clock': '', 'left': None, 'quality': quality_of(label), 'language': language_of(label),
-                    'play': descriptor(extractor, link), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
+                    'play': descriptor(extractor, link), 'route': str(address), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
     return out
 
 

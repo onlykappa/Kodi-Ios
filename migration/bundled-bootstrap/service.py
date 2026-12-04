@@ -982,7 +982,8 @@ def drive_uploads(monitor,home,profile):
  """Download → upload → one-file preparation (build 193: slower, never stopped, while a video or AirPlay plays). Startup scan and new uploads share one queue/lock."""
  import urllib.parse,urllib.request,xbmc,xbmcaddon,xbmcgui,xbmcvfs
  import startup_gate   # the copier, the Drive lists and the preparation queue start late and wait while a Sports page is open (ISSUE-595)
- sports_focus,calm,defer=startup_gate.build(xbmc,monitor,home,lambda:not home.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
+ gate_window=xbmcgui.Window(10000)   # `home` here is the Kodi home folder (a Path), not the window: build 987 passed it and every deferred job died on `.getProperty`
+ sports_focus,calm,defer=startup_gate.build(xbmc,monitor,gate_window,lambda:not gate_window.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
  # (slowdown.configure is also called in run(); this keeps the same rule here.)
  # Build 186 held the AllDebrid copies, the uploads and the conversion while AirPlay played. Build 193 (owner: "stuff
  # should ALWAYS be moving even if an AirPlay movie is playing, just slower"): nothing waits for playback any more; every
