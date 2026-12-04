@@ -388,5 +388,66 @@ class LoopListings(unittest.TestCase):
         gate.set()
 
 
+class Bundled(unittest.TestCase):
+    """The Loop family ships in the app: set-up enables it and writes the origin Kodi's installer would have given it (no download)."""
+
+    def database(self, rows):
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), 'Addons33.db')
+        with sqlite3.connect(path) as db:
+            db.execute('CREATE TABLE installed (id INTEGER PRIMARY KEY, addonID TEXT UNIQUE, enabled BOOLEAN, origin TEXT)')
+            db.executemany('INSERT INTO installed (addonID, enabled, origin) VALUES (?,1,?)', rows)
+        return path
+
+    def origins(self, path):
+        import sqlite3
+        with sqlite3.connect(path) as db:
+            return dict(db.execute('SELECT addonID, origin FROM installed'))
+
+    def test_origin_is_written_for_the_loop_family_only(self):
+        path = self.database([('plugin.video.the-loop', ''), ('script.module.jetextractors', ''), ('plugin.video.thecrew', ''),
+                              ('plugin.video.looptv', sl.REPO)])
+        self.assertEqual(sl.stamp_origin(path), 2)
+        got = self.origins(path)
+        self.assertEqual(got['plugin.video.the-loop'], sl.REPO)
+        self.assertEqual(got['script.module.jetextractors'], sl.REPO)
+        self.assertEqual(got['plugin.video.thecrew'], '')   # nobody else's row is touched
+        self.assertEqual(sl.stamp_origin(path), 0)   # already right: nothing written again
+
+    def test_missing_database_is_not_an_error(self):
+        self.assertEqual(sl.stamp_origin(os.path.join(tempfile.mkdtemp(), 'none', 'Addons33.db')), 0)
+
+    def kodi(self, enabled, present=True):
+        calls = []
+
+        def rpc(text):
+            request = json.loads(text)
+            id = request['params']['addonid']
+            if request['method'] == 'Addons.GetAddonDetails':
+                if not present:
+                    return json.dumps({'error': {'code': -32602}})
+                return json.dumps({'result': {'addon': {'enabled': enabled.get(id, True)}}})
+            calls.append(id)
+            enabled[id] = True
+            return json.dumps({'result': 'OK'})
+        return types.SimpleNamespace(executeJSONRPC=rpc), calls
+
+    def test_off_add_ons_are_switched_on_and_origin_written(self):
+        path = self.database([('plugin.video.the-loop', '')])
+        enabled = {'plugin.video.the-loop': False, 'script.module.pytz': False}
+        xbmc, calls = self.kodi(enabled)
+        xbmcvfs = types.SimpleNamespace(translatePath=lambda p: path)
+        lines = []
+        self.assertTrue(sl.ensure_bundled(xbmc, xbmcvfs, lines.append))
+        self.assertEqual(sorted(calls), ['plugin.video.the-loop', 'script.module.pytz'])
+        self.assertLess(calls.index('script.module.pytz'), calls.index('plugin.video.the-loop'))   # modules before the plugin
+        self.assertEqual(self.origins(path)['plugin.video.the-loop'], sl.REPO)
+
+    def test_not_in_this_app_falls_back_to_the_repository_route(self):
+        xbmc, calls = self.kodi({}, present=False)
+        self.assertFalse(sl.ensure_bundled(xbmc, types.SimpleNamespace(translatePath=lambda p: p), lambda text: None))
+        self.assertEqual(calls, [])
+
+
 if __name__ == '__main__':
     unittest.main()

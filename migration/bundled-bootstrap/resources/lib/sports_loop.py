@@ -10,6 +10,7 @@ An adapter turns an add-on's items into the records sports_merge.merge() combine
 """
 import json
 import os
+import sqlite3
 import threading
 import time
 
@@ -121,6 +122,47 @@ def discover(rpc, clock=time.monotonic, now=time.time, progress=None, build='', 
             except Exception:
                 pass
     return result
+
+
+FAMILY = ('script.module.pytz', 'script.module.tzdata', 'script.module.backports.zoneinfo', 'script.module.tzlocal', 'script.module.defusedxml',
+          'script.module.pyamf', 'script.module.go', 'script.module.pyjsparser', 'script.module.jetextractors', 'plugin.video.jetproxy',
+          'plugin.video.dailymotion_com', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.the-loop')
+ORIGIN_OF = ('plugin.video.the-loop', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.jetproxy', 'script.module.jetextractors')
+
+
+def stamp_origin(database, ids=ORIGIN_OF, origin=REPO):
+    """Owner decision 2026-12-04: The Loop family ships inside the app. Desktop rig: dropped in and enabled, The Loop still refuses to run
+    ("script aborted", directory "Invalid params") until its row in Kodi's Addons33.db names a repository as its origin (empty origin = refused);
+    with origin repository.loop it lists its menu at once, also while Kodi is running. Updates existing rows only; returns how many changed."""
+    try:
+        with sqlite3.connect(database, timeout=20) as db:
+            marks = ','.join('?' * len(ids))
+            return db.execute("UPDATE installed SET origin=? WHERE addonID IN (%s) AND origin<>?" % marks, (origin,) + tuple(ids) + (origin,)).rowcount
+    except sqlite3.Error:
+        return 0
+
+
+def ensure_bundled(xbmc, xbmcvfs, log):
+    """The bundled Loop family: switch on what is still off (add-ons found in the app are disabled until asked), then stamp the origin.
+    Nothing is downloaded and no box is shown. True when The Loop is in the app and was left enabled."""
+    def rpc(method, params):
+        return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
+    try:
+        if rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error'):
+            return False   # not in this app: the repository route (ensure_installed) is the only one left
+        for id in FAMILY:   # dependencies first: a plugin enabled before its modules would be refused
+            found = rpc('Addons.GetAddonDetails', {'addonid': id, 'properties': ['enabled']})
+            if found.get('error') or found['result']['addon']['enabled']:
+                continue
+            answer = rpc('Addons.SetAddonEnabled', {'addonid': id, 'enabled': True})
+            log('bundled: %s %s' % (id, answer.get('result') or answer.get('error')))
+        changed = stamp_origin(xbmcvfs.translatePath('special://database/Addons33.db'))
+        if changed:
+            log('bundled: origin %s written for %d add-ons' % (REPO, changed))
+        return not rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error')
+    except Exception as exc:
+        log('bundled: skipped (%s)' % type(exc).__name__)
+        return False
 
 
 def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=INSTALL_PAUSE, tries=INSTALL_TRIES):

@@ -43,7 +43,11 @@
       "url": "https://raw.githubusercontent.com/kodifitzwell/repo/2c8390c6e65213853a862a00044597946b946132/plugin.video.pov/plugin.video.pov-6.11.03.zip",
       "sha256": "2ec94ad0a1d4b735285d8b79e9dfbba33e11cbd1f817e07f58d1c6f630a7f71d",
       "upstream_sha256": "9ac93ad045910774503cbfeeb45b63bbd9b23837c9e76749885076c9b11edfba",
-      "from_ipa": {"url": "https://github.com/onlykappa/Kodi-Ios/releases/download/build-679/Kodi-iOS-Customized-Touch-r10.ipa", "sha256": "8f612c0b9e96ff351285d7f1936f65d62724e9d5e46da01132199dd81eac1fe0", "prefix": "Payload/Kodi.app/AppData/AppHome/addons"},
+      "from_ipa": {
+        "url": "https://github.com/onlykappa/Kodi-Ios/releases/download/build-679/Kodi-iOS-Customized-Touch-r10.ipa",
+        "sha256": "8f612c0b9e96ff351285d7f1936f65d62724e9d5e46da01132199dd81eac1fe0",
+        "prefix": "Payload/Kodi.app/AppData/AppHome/addons"
+      },
       "vendored_note": "Upstream (kodifitzwell/repo) answered 404 on 2026-11-24. This archive is rebuilt from the reviewed tree that shipped in build 679 (the IPA kept as a release asset, pinned by from_ipa.sha256): bytecode left out, services already disabled as remove_services does, entries in sorted order with fixed dates and no compression. upstream_sha256 is the original archive.",
       "version": "6.11.03",
       "license": "GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007",
@@ -65,7 +69,11 @@
       "url": "https://raw.githubusercontent.com/kodifitzwell/repo/2c8390c6e65213853a862a00044597946b946132/script.module.magneto/script.module.magneto-6.11.01.zip",
       "sha256": "815e862ed661cc0350dfccadf1b9a7a0120805f878004398fe0e3e20557958a9",
       "upstream_sha256": "c2dabb04a1ab8eda8307f12333f747bede00e481ba7cb9ef4905d2d59ac9e418",
-      "from_ipa": {"url": "https://github.com/onlykappa/Kodi-Ios/releases/download/build-679/Kodi-iOS-Customized-Touch-r10.ipa", "sha256": "8f612c0b9e96ff351285d7f1936f65d62724e9d5e46da01132199dd81eac1fe0", "prefix": "Payload/Kodi.app/AppData/AppHome/addons"},
+      "from_ipa": {
+        "url": "https://github.com/onlykappa/Kodi-Ios/releases/download/build-679/Kodi-iOS-Customized-Touch-r10.ipa",
+        "sha256": "8f612c0b9e96ff351285d7f1936f65d62724e9d5e46da01132199dd81eac1fe0",
+        "prefix": "Payload/Kodi.app/AppData/AppHome/addons"
+      },
       "vendored_note": "Upstream (kodifitzwell/repo) answered 404 on 2026-11-24. This archive is rebuilt from the reviewed tree that shipped in build 679 (the IPA kept as a release asset, pinned by from_ipa.sha256): bytecode left out, services already disabled as remove_services does, entries in sorted order with fixed dates and no compression. upstream_sha256 is the original archive.",
       "version": "6.11.01",
       "license": "GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007",
@@ -344,6 +352,146 @@
       "license": "see package",
       "install": "app",
       "remove_services": false
+    },
+    {
+      "id": "plugin.video.dailymotion_com",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/plugin.video.dailymotion_com/plugin.video.dailymotion_com-2.4.5.zip",
+      "sha256": "952085f320df8f7d2b1f31af52b1ce73197cf62bc01a9c150ea178906b21ad79",
+      "version": "2.4.5",
+      "license": "GPL-2.0-or-later",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "plugin.video.jetproxy",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/plugin.video.jetproxy/plugin.video.jetproxy-1.1.0.zip",
+      "sha256": "e4a0c7d4512bd826df91b8cfd8d3bd85f65e1969b644e017226a2d395fe31d31",
+      "version": "1.1.0",
+      "license": "see package",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "plugin.video.loopguide",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/plugin.video.loopguide/plugin.video.loopguide-3.8.4.zip",
+      "sha256": "626d5936cc9e6a21c79867d44a1b9d681d96fafa358cf5f22a3250627229ba12",
+      "version": "3.8.4",
+      "license": "GPL-3.0",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "plugin.video.looptv",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/plugin.video.looptv/plugin.video.looptv-26+matrix.2.zip",
+      "sha256": "d7a00cd9c16d36595ec69887146c1ce33eba3f814da57339d2d1167ea67b1fee",
+      "version": "26+matrix.2",
+      "license": "GPL-3.0",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "plugin.video.the-loop",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/plugin.video.the-loop/plugin.video.the-loop-8.5.zip",
+      "sha256": "f8b865b8d99b33cc2c5411a6ea5084927c9c61297465a6c447d0638c1150fef2",
+      "version": "8.5",
+      "license": "GPL-2.0-or-later",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.backports.zoneinfo",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.backports.zoneinfo/script.module.backports.zoneinfo-0.2.1.zip",
+      "sha256": "e9f2a4ad3fb491c9165025b24cf36d0722044686e37ea3521e316eb13d77f8b9",
+      "version": "0.2.1",
+      "license": "Apache-2.0",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.defusedxml",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.defusedxml/script.module.defusedxml-0.6.0+matrix.1.zip",
+      "sha256": "11ca2fcf2791d5192ee7e529e3015952c12b5527637c0501da8f4ad63de522cc",
+      "version": "0.6.0+matrix.1",
+      "license": "PSF",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.go",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/script.module.go/script.module.go-1.0.5.1.zip",
+      "sha256": "4046137c06337628d85be53e1a59381ef85b9a6370fecc760a5d139e345ebd34",
+      "version": "1.0.5.1",
+      "license": "See upstream github.com/bogdanfinn/tls-client and its dependencies",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.jetextractors",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/script.module.jetextractors/script.module.jetextractors-3.3.35.zip",
+      "sha256": "47796073d460ced9966113e9fac8b835ab181b7e610070e0c30e116946583802",
+      "version": "3.3.35",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.pyamf",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.pyamf/script.module.pyamf-0.8.10+matrix.4.zip",
+      "sha256": "1eb3a6d50d0c7e2a81432c304d9e105343a66e13aaca5bacadd7b9b7e41a3b94",
+      "version": "0.8.10+matrix.4",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.pyjsparser",
+      "repo": "loopaddon.uk",
+      "url": "https://loopaddon.uk/zips19/script.module.pyjsparser/script.module.pyjsparser-3.0.0.zip",
+      "sha256": "3d1643e63938a90527f6addf0f465914fbcc711d7dddaccffc10cf9c9efe7989",
+      "version": "3.0.0",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.pytz",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.pytz/script.module.pytz-2023.3.0+matrix.1.zip",
+      "sha256": "ac770594355682d2b9c7c9d5a9ad468e14f7fd08ba05ea6ecfaea5333495babe",
+      "version": "2023.3.0+matrix.1",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.tzdata",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.tzdata/script.module.tzdata-2023.3.0+matrix.1.zip",
+      "sha256": "d7e744b11598a1403768debafbfcfc4ad6248f9027573517a42fd810f19ecd13",
+      "version": "2023.3.0+matrix.1",
+      "license": "Apache-2.0",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.tzlocal",
+      "repo": "mirrors.kodi.tv",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.tzlocal/script.module.tzlocal-5.0.1.zip",
+      "sha256": "8e1e660ba10b629bff21cb125ede8deb2b604442e67741d37f3a6f306a49a668",
+      "version": "5.0.1",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
     }
   ],
   "provider_packages": [
@@ -408,6 +556,7 @@
     }
   ],
   "sports_roots": [
-    "repository.loop"
+    "repository.loop",
+    "plugin.video.the-loop"
   ]
 }

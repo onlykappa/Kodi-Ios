@@ -319,6 +319,7 @@ def run():
  def install_loop(tries,wait_seconds):
   """Ask Kodi to install The Loop (sports_loop.ensure_installed) with its boxes drawn invisible (Window(home) KodiIOS.QuietBox: DialogConfirm fades to nothing, still answerable)."""
   import sports_loop
+  if sports_loop.ensure_bundled(xbmc,xbmcvfs,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO)):return True   # shipped in the app: enable and stamp, no download
   if xbmc.getCondVisibility('System.HasAddon(plugin.video.the-loop)'):return True
   window.setProperty('KodiIOS.QuietBox','1')
   try:
@@ -644,6 +645,7 @@ def run():
  # Sports discovery (DEC-058): the walk of the Loop add-ons' and The Crew's menus lives here, not on the Sports page's own script (ISSUE-356).
  def sports_discovery_loop():
   import sports_loop, sports_loop_routes
+  sports_loop.ensure_bundled(xbmc,xbmcvfs,lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))   # every start: the family stays on and keeps its origin
   sports_loop_routes.warmup_proxy(monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS Sports: '+text,xbmc.LOGINFO))
   sports_loop.serve(xbmc,xbmcvfs,xbmcgui,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_discovery_loop,daemon=True).start()
