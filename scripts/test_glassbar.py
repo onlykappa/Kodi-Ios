@@ -261,11 +261,11 @@ class NativeOwnerTests(unittest.TestCase):
     elif action.startswith('RunScript('):self.assertIn(action,block)
     else:self.assertIn('"%s"'%action,block)
     if condition:self.assertIn('info.EvaluateBool("%s", context)'%condition,block)
- def test_locks_pin_r9_and_verified_r28(self):
+ def test_locks_pin_r10_and_verified_r28(self):
   bar=json.loads((ROOT/'migration/glassbar-ios/source-lock.json').read_text())
-  self.assertEqual(bar['framework_release']['tag'],'kodi-glassbar-r9')   # r9: open a link in Safari (kodi_open_url); r8 real iPhone notifications (kodi_notify_*); r7 the Files picker
+  self.assertEqual(bar['framework_release']['tag'],'kodi-glassbar-r10')   # r9: open a link in Safari (kodi_open_url); r8 real iPhone notifications (kodi_notify_*); r7 the Files picker
   self.assertRegex(bar['framework_release']['sha256'],r'^[0-9a-f]{64}$')
-  self.assertEqual(bar['previous']['tag'],'kodi-glassbar-r8')
+  self.assertEqual(bar['previous']['tag'],'kodi-glassbar-r9')
   self.assertNotIn('build_status',bar)
   exe=json.loads((ROOT/'migration/ios-portrait/source-lock.json').read_text())
   self.assertEqual(exe['executable_release']['tag'],'kodi-ios-portrait-r36')   # r36: the seek slider drives the player labels, the buffer bar eases (ISSUE-462/464); r35 flick inertia on dialog pages

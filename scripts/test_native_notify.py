@@ -247,7 +247,7 @@ class Framework(unittest.TestCase):
             self.assertIn('visibility("default"))) ' , text); self.assertRegex(text, r'__attribute__\(\(visibility\("default"\)\)\) \w+ %s\(' % name)
         self.assertIn('-framework UserNotifications', text); self.assertIn('#import <UserNotifications/UserNotifications.h>', text)
         lock = json.loads((ROOT / 'migration/glassbar-ios/source-lock.json').read_text())
-        self.assertEqual(lock['framework_release']['tag'], 'kodi-glassbar-r9')   # r9 (built on macOS 2026-11-29, kodi_notify_* and kodi_open_url exported)   # built on macOS 2026-11-29 (the four kodi_notify_* functions are exported); pinned with its sha256
+        self.assertEqual(lock['framework_release']['tag'], 'kodi-glassbar-r10')   # r9 (built on macOS 2026-11-29, kodi_notify_* and kodi_open_url exported)   # built on macOS 2026-11-29 (the four kodi_notify_* functions are exported); pinned with its sha256
 
 
 if __name__ == '__main__':
