@@ -72,6 +72,47 @@ def glow(color):
     return TINT + ''.join('%02X' % c for c in mixed)
 
 
+HERO_KEYS = tuple(side + '.' + k for side in ('away', 'home') for k in ('tint', 'crest', 'name', 'code', 'record')) + ('hero.lines', 'league')
+
+
+def keep_hero(props, kept):
+    """The hero (team colours, crests, names) never goes back to blank or to the neutral grey once it has shown: a refresh that returns the game without them
+    (or a moment with no game) used to redraw the glow grey and switch the hero's line-count group, which showed as a flash. Edits `props` in place; `kept` is the
+    page's own memory of the last good values."""
+    for key in HERO_KEYS:
+        value = props.get(key, '')
+        if value and value != NEUTRAL:
+            kept[key] = value
+        elif kept.get(key):
+            props[key] = kept[key]
+    return props
+
+
+def _hex(value):
+    value = str(value or '').strip().lstrip('#')
+    return value if len(value) == 6 and all(c in '0123456789abcdefABCDEF' for c in value) else ''
+
+
+def _far(a, b, gap=110):
+    """True when two hex colours are different enough to tell apart on the hero (sum of channel differences)."""
+    return sum(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) for i in (0, 2, 4)) >= gap
+
+
+def pick_colors(away, home):
+    """The colour behind each crest: the team's own ESPN colour, but when the two teams' colours are alike (Wizards red e31837 against Heat 98002e) the team whose
+    crest is not that colour uses its second colour (Wizards navy 002b5c), so each glow matches its crest and the two sides read apart. A second colour that is
+    near black or near white is never used. Owner, 2026-12-04: "the colors need to glow the team colors"."""
+    ca, cb = _hex(away.get('color')), _hex(home.get('color'))
+    aa, ab = _hex(away.get('alt')), _hex(home.get('alt'))
+    usable = lambda c: bool(c) and .08 < _luminance([int(c[i:i + 2], 16) for i in (0, 2, 4)]) < .8
+    if ca and cb and not _far(ca, cb):
+        if usable(aa) and _far(aa, cb):
+            ca = aa
+        elif usable(ab) and _far(ab, ca):
+            cb = ab
+    return ca, cb
+
+
 def checked_text(checked, now):
     """'Checked just now' / 'Checked 2 minutes ago' / 'Checked 1 hour ago' for the Sources card."""
     if checked is None:return ''
@@ -102,6 +143,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     if sources and progress and progress[0] < progress[1] and not said:   # Crew and The Loop's providers are still being asked: say how far it is
         props['sources.head'] = 'Searched %d of %d' % progress
         props['sources.bar'], props['sources.bar.done'] = str(max(0, min(10, int(round(10.0 * progress[0] / progress[1]))))), ''
+    picked = dict(zip(('away', 'home'), pick_colors(game['away'], game['home']))) if game else {}
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -110,7 +152,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         if game:   # the short name on the hero ("Colts"), the record under it, the team's colour behind it
             props[side+'.name'] = game[side].get('short') or game[side].get('name','')
             props[side+'.record'] = game[side].get('record','')
-            color = str(game[side].get('color') or '')
+            color = picked.get(side) or str(game[side].get('color') or '')
             if len(color) == 6 and all(c in '0123456789abcdefABCDEF' for c in color):props[side+'.tint'] = glow(color)
         else:props[side+'.name'] = ''
     if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
@@ -437,6 +479,7 @@ def run(game, provider=None, clock=time.time, search=False):
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
                                        sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
                                        getattr(provider,'search_progress',lambda *args:None)(game_id))
+            keep_hero(props, self.__dict__.setdefault('_hero', {}))
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():

@@ -7944,3 +7944,10 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix (host-tested, not phone-verified):** `sports_opening.py` also closes when the player reports a steady video (8 ticks of 0.2 s, new file, not caching); `sports_crew_routes.py` ends the walk after 6 folders with no new stream (`QUIET_FOLDERS`) and waits up to 4 s while a Sports page was just opened (`page_first`).
 - **Retest / protection:** `test_sports_opening.py` (static fallback test), `test_sports_crew_routes.py` (quiet-folders, page_first). Device retest: owner's iPhone 16.
 - **Design:** `docs/design/sports-opening-loader-mockups.html` (mockup only, awaiting owner approval before any XML change).
+
+## ISSUE-598: game page hero flashes white; glow is not the team's colour (owner photo IMG_1057, 2026-12-04)
+
+- **Symptom:** on a live game page (Wizards at Heat) the colours sometimes flash white; the Wizards' glow was red, not navy like their crest.
+- **Root cause (from code, not phone-verified):** (1) every 1 s draw rebuilt the hero properties; a refresh that returned the game without a colour, crest or name (or no game for a moment) set the glow to the neutral grey and switched the `hero.lines` group, which shows as a flash. (2) ESPN's primary colour for the Wizards is e31837 (red) and for the Heat 98002e (maroon): both glows read as one red wash. Their second colours are navy 002b5c and black.
+- **Fix:** `sports_game.keep_hero` holds the last good colours, crests, names, records and line count; `sports_game.pick_colors` uses a team's second colour when the two primaries are alike (never near black or white); `sports_espn` carries `alt`.
+- **Retest / protection:** `test_sports_game.py` (HeroKeepTests, PickColorsTests). Device retest: owner's iPhone 16.
