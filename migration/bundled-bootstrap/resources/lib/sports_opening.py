@@ -94,6 +94,9 @@ def sub_text(elapsed,choice='',slow=False):
     return ' · '.join(parts)
 
 
+STEADY_TICKS = 8   # 8 x 0.2 s of steady playback
+
+
 class Opening:
     def __init__(self,source,home):
         self.source,self.home=source,home
@@ -138,10 +141,25 @@ class Opening:
             xbmc.sleep(50)
         if not self.ready.is_set():
             self.close();raise RuntimeError('Sports opening surface did not initialize')
+        before = [xbmc.getInfoLabel('Player.Filenameandpath')]   # what was playing when this card opened: it is not the game
+        steady = [0]
+        def playing_now():
+            # Owner log 7481976b (iPhone 16, build 987): a Loop stream played for 8 s behind this card and Kodi never called onAVStarted ("OutputPicture - timeout waiting
+            # for buffer"), so the card stayed over the video until Cancel was tapped. A different file playing video, not buffering, for 1.5 s in a row closes it too.
+            try:
+                ok = xbmc.getCondVisibility('Player.HasVideo + Player.Playing + !Player.Caching') and xbmc.getInfoLabel('Player.Filenameandpath') != before[0]
+            except Exception:
+                ok = False
+            steady[0] = steady[0] + 1 if ok else 0
+            return steady[0] >= STEADY_TICKS
         def tick():
             while not self.closed.wait(.2):
                 if self.owner and self.home.getProperty(OWNER)!=self.owner:
                     self.close();return
+                if not self.started.is_set() and playing_now():
+                    import sports_jet
+                    sports_jet.log('sports: opening surface closed by the player state %.3fs after dispatch (no AV start was reported)'%(time.monotonic()-self.began))
+                    self.started.set()
                 if self.started.is_set():self.close();return
                 try:   # this card is the loader: Crew's own busy circle drew over its text (owner, build 618)
                     for name in ('busydialognocancel','busydialog'):

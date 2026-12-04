@@ -74,7 +74,9 @@ class Order(unittest.TestCase):
         install = RUN[RUN.index('def loop_install'):]
         self.assertIn('threading.Thread(target=defer(45,loop_install)', install[:700])   # waits for set-up, the checklist (LOCK) and a quiet screen (startup_gate)
         self.assertIn('lambda:setup_done.is_set() and not window.getProperty(LOCK)', RUN)
-        self.assertIn('sports_loop.ensure_installed(', install)
+        self.assertIn('install_loop(INSTALL_TRIES_LATE,150)', install)
+        self.assertIn('System.IdleTime(20)', install)   # the late fallback waits for a still screen: Kodi's box holds touches
+        self.assertIn('sports_loop.ensure_installed(', RUN[RUN.index('def install_loop'):])
         self.assertLess(at("trakt_rows.sync(profile,setup_state.trakt_state"), at('generate(skin,xbmc.getSkinDir'))
 
     def test_an_interrupted_set_up_is_retried_once_without_a_dialog(self):
@@ -109,6 +111,22 @@ class Order(unittest.TestCase):
                      'target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,', 'args=(profile,transfer_rates,calm.waitForAbort)',
                      'while not calm.waitForAbort(10):', 'idle=lambda:not monitor.abortRequested() and not sports_focus()'):
             self.assertIn(part, RUN)
+
+
+    def test_a_fresh_phone_gets_the_loop_before_the_cover_lifts_with_its_boxes_invisible(self):
+        install = RUN[RUN.index('def install_loop'):RUN.index('def prepare_generated')]
+        self.assertIn("window.setProperty('KodiIOS.QuietBox','1')", install)
+        self.assertIn("finally:window.clearProperty('KodiIOS.QuietBox')", install)
+        self.assertLess(at("stage('sources')"), at("stage('complete')"))
+        self.assertIn("if first_open and xbmc.getSkinDir()==FUSE:", RUN)
+        self.assertIn('install_loop(2,75)', RUN)
+
+    def test_set_up_builds_the_portrait_files_itself_and_mutes_the_crews_start_up_windows(self):
+        self.assertLess(at("stage('portrait_files');portrait.refresh_if_needed(skin,profile)"), at("stage('enable_addons')"))   # build 987: a 66 s rebuild and a second reload while the checklist was open
+        self.assertIn("setSetting('builders.suppress_startup_ui','true')", SERVICE)
+        self.assertLess(SERVICE.index("builders.suppress_startup_ui"), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
+        self.assertIn("Window.IsActive(notify.xml)", RUN)
+        self.assertIn("SendClick(302)", RUN)   # the Loop's own welcome window is answered with its OK
 
 
 if __name__ == '__main__':

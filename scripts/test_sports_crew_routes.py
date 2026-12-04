@@ -584,4 +584,29 @@ class Tests(unittest.TestCase):
   self.assertEqual(record['addon'],'Crew CS')
   self.assertEqual(json.loads(record['play'])['e'],crew.NAME)
   self.assertEqual(json.loads(record['play'])['l']['menu_path'][-1]['label'],'NHL LIVE (CS)')
+ def test_the_walk_ends_after_enough_folders_without_a_new_stream(self):
+  # owner log 7481976b: 5 streams in folders 2-6, then 18 folders and 53 s with none
+  calls=[]
+  def read(route):
+   calls.append(route)
+   n=len(calls)
+   if n==1:return [entry('f%d'%i,'f%d'%i) for i in range(1,20)]
+   if n==2:return [entry('Alpha vs Beta','?action=play&url=a',False)]
+   return []
+  list(crew.CrewSource('NBA',ROOT+'league',[GAME],read).batches())
+  self.assertEqual(len(calls),2+crew.QUIET_FOLDERS)   # the root, the folder with the stream, then six that added nothing
+
+ def test_a_page_opened_a_moment_ago_draws_before_the_next_folder_is_read(self):
+  slept=[];now={'t':100.0}
+  class Home:
+   def getProperty(self,key):return '99.0'
+  def sleep(ms):slept.append(ms);now['t']+=ms/1000
+  crew.page_first(Home(),clock=lambda:now['t'],sleep=sleep)
+  self.assertEqual(len(slept),12)   # 1 s old: waits until it is 4 s old, in quarter seconds
+  slept.clear();now['t']=200.0
+  crew.page_first(Home(),clock=lambda:now['t'],sleep=sleep)
+  self.assertEqual(slept,[])        # an old one never waits
+  crew.page_first(None)             # no window (outside Kodi): nothing to wait for
+
+
 if __name__=='__main__':unittest.main()

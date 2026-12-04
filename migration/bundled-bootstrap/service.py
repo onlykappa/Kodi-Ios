@@ -56,6 +56,13 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ # Owner, 2026-12-03 (build 987 photo): The Crew's "NEW VERSION" window still showed over the Getting ready screen. The Crew has a switch for its start-up windows
+ # (builders.suppress_startup_ui, for Kodi builds); set it before the Crew's own service reads its settings, a few seconds after launch. crew_hide_loop stays as the safety net.
+ try:
+  if xbmc.getCondVisibility('System.HasAddon(plugin.video.thecrew)'):
+   crew_settings=xbmcaddon.Addon('plugin.video.thecrew')
+   if crew_settings.getSetting('builders.suppress_startup_ui')!='true':crew_settings.setSetting('builders.suppress_startup_ui','true')
+ except Exception as error:xbmc.log('Kodi iOS crew: start-up windows not muted (%s)'%type(error).__name__,xbmc.LOGINFO)
  # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
  # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
  window.setProperty(LOCK,'true')
@@ -265,6 +272,7 @@ def run():
  # Owner, 2026-12-03 (logs b36e1e9e, 983388ce): a game opened seconds after launch took 29-36 s to find sources because every background job started together.
  # Those jobs start through defer(): after set-up, once the screen is quiet, and never while a Sports page was opened in the last 90 s (startup_gate.py).
  import startup_gate
+ INSTALL_TRIES_LATE=3
  sports_focus,calm,defer=startup_gate.build(xbmc,monitor,window,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
  # Owner, 2026-12-03: "pause work when someone is pressing the sports page". The loops below wait through `calm`: while any Sports page is open their next step waits.
  # Not for the gear menu's Recover (recover.py runs this with --recover next to the running service).
@@ -308,6 +316,16 @@ def run():
   for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
   if profile.is_relative_to(early_home):install_payload(root,early_home)
  except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
+ def install_loop(tries,wait_seconds):
+  """Ask Kodi to install The Loop (sports_loop.ensure_installed) with its boxes drawn invisible (Window(home) KodiIOS.QuietBox: DialogConfirm fades to nothing, still answerable)."""
+  import sports_loop
+  if xbmc.getCondVisibility('System.HasAddon(plugin.video.the-loop)'):return True
+  window.setProperty('KodiIOS.QuietBox','1')
+  try:
+   xbmc.executebuiltin('UpdateAddonRepos')
+   if monitor.waitForAbort(8):return False
+   return sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO),monitor.waitForAbort,wait_seconds=wait_seconds,between=5,tries=tries)
+  finally:window.clearProperty('KodiIOS.QuietBox')
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
@@ -322,6 +340,12 @@ def run():
   except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows_early',error)
   generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage)
   generated=True
+  # Build 987 log 9022b4bf (iPhone 7, fresh install): the portrait service rebuilt about 300 pages 66 s later (5 files differed: Home, Font, Includes ...) and reloaded the skin while the
+  # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so
+  # the service finds nothing to do.
+  try:
+   stage('portrait_files');portrait.refresh_if_needed(skin,profile)
+  except Exception as error:diagnostics.log_exception(xbmc,'portrait_files',error)
  try:
   if len(sys.argv)>1 and sys.argv[1]=='--recover':
    if xbmcgui.Dialog().yesno('Recover Kodi setup','Restore pre-setup files and return to Estuary?'):restore(profile,api)
@@ -471,6 +495,12 @@ def run():
   if generated:
    ready=profile/'addon_data/service.kodi.ios.bootstrap/startup-ready.json'
    ready.parent.mkdir(parents=True,exist_ok=True);ready.write_text(json.dumps({'revision':REVISION,'host_contract_only':True,'device_verified':False})+'\n')
+  if first_open and xbmc.getSkinDir()==FUSE:
+   # The Loop is Sports' second source and is not in the IPA (only its repository is): installed here, behind the Getting ready screen with Kodi's install boxes invisible,
+   # so a fresh phone has it from the first Sports tap (owner, 2026-12-03: "it needs to work out the box"; build 987 showed the progress box and the Loop's welcome window midway).
+   stage('sources')
+   try:install_loop(2,75)
+   except Exception as error:diagnostics.log_exception(xbmc,'loop_first_run',error)
   stage('complete')
  except Exception as error:
   diagnostics.log_exception(xbmc,'startup',error,stage=state['stage'])
@@ -536,11 +566,13 @@ def run():
  # The Loop's add-ons are not in the IPA (only repository.loop is); sports_loop.WALK is off, so nothing installed them on a fresh phone (build 971, iPhone 7: "Unknown addon id plugin.video.the-loop").
  # Ask Kodi's own installer once, quietly, a minute after set-up and the checklist are over.
  def loop_install():
-  import sports_loop
+  # Fallback for a phone whose first-run install did not finish (offline then): quietly, and only while nobody is touching the screen, since Kodi's box holds touches while it is up.
   try:
-   xbmc.executebuiltin('UpdateAddonRepos')
-   if monitor.waitForAbort(10):return
-   sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO),monitor.waitForAbort)
+   waited=0
+   while not xbmc.getCondVisibility('System.IdleTime(20)') and waited<900:
+    if monitor.waitForAbort(5):return
+    waited+=5
+   install_loop(INSTALL_TRIES_LATE,150)
   except Exception as error:diagnostics.log_exception(xbmc,'loop_install',error)
  threading.Thread(target=defer(45,loop_install),daemon=True).start()
  import slowdown
@@ -716,6 +748,12 @@ def run():
    return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
   loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=loop_notice_loop,daemon=True).start()
+ # The Loop's own notice window ("Welcome to The Loop. UPDATE 8.5", notify.xml) opened over a Sports page the first time the add-on ran (owner photo, build 987). Its version is newer than the
+ # pinned restyle (loop_notice, 8.4), so it was the raw 1280 x 720 layout. Its OK (control 302) is pressed the moment it opens: the add-on marks the notice read and closes it.
+ def loop_window_loop():
+  import crew_notice
+  crew_notice.hide(lambda:xbmc.getCondVisibility('Window.IsActive(notify.xml)'),lambda:xbmc.executebuiltin('SendClick(302)'),monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text.replace('crew:','loop:'),xbmc.LOGINFO))
+ threading.Thread(target=loop_window_loop,daemon=True).start()
  # The Crew's own version window, which cannot be restyled in the read-only add-on, is closed the moment it opens (crew_notice.hide).
  def crew_hide_loop():
   import crew_notice

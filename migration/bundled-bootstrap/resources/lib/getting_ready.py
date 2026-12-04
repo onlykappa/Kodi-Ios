@@ -17,8 +17,8 @@ RESUME_LEAD = 'Picking up where it left off.'
 STAGES = {
     'prepare': (2, 'Preparing the app'), 'navigation': (6, 'Preparing the app'), 'initialize': (12, 'Setting up add-ons'),
     'await_skin_confirmation': (42, 'Setting up add-ons'), 'skin_preferences': (52, 'Building Home'), 'phone_menus': (64, 'Building Home'),
-    'build_views': (74, 'Building Home'), 'build_shortcuts': (82, 'Building Home'), 'generation_verified': (90, 'Loading your first rows'),
-    'enable_addons': (95, 'Loading your first rows'), 'complete': (100, 'Loading your first rows'),
+    'build_views': (74, 'Building Home'), 'build_shortcuts': (82, 'Building Home'), 'generation_verified': (90, 'Loading your first rows'), 'portrait_files': (91, 'Building Home'),
+    'enable_addons': (93, 'Loading your first rows'), 'sources': (96, 'Adding Sports sources'), 'complete': (100, 'Loading your first rows'),
 }
 
 

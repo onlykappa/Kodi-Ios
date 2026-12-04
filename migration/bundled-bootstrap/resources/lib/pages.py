@@ -143,7 +143,10 @@ def confirm_dialog(p,original):
  anim=('<animation effect="zoom" start="94" end="100" center="auto" time="220" tween="back" easing="out">WindowOpen</animation>'
        '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'
        # The stacked layout is 236 units taller: the group is lifted by half of that so the card stays centred.
-       '<animation effect="slide" end="0,-%d" time="0" condition="%s">Conditional</animation>')%(rh,three)
+       '<animation effect="slide" end="0,-%d" time="0" condition="%s">Conditional</animation>'
+       # Kodi's own install boxes ("Install this add-on?", "Installing The Loop...") while the service installs it for the person (service.install_loop): faded to nothing, still answerable
+       # (a control that is not visible takes no click; one that is transparent does). Owner, 2026-12-03: "we cant have the loop install midway thru and have this popup show".
+       '<animation effect="fade" start="100" end="0" time="0" condition="!String.IsEmpty(Window(home).Property(KodiIOS.QuietBox))">Conditional</animation>')%(rh,three)
  # The Loop's JetExtractors raise a "Fetching feeds..." progress box for each provider it asks (this same window). It is never drawn: the box and the dim behind it show only when the heading
  # does not start with JetExtractor (owner, 2026-11-30: "completely disable that page from showing but have it work in the background"); the service also closes it (jet_dialog_hider).
  quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor) + String.IsEmpty(Window(home).Property(IOSTorrent.Active))'   # Elementum's buffering box is the app's own card while torrent_card.py is up
@@ -165,7 +168,7 @@ def confirm_dialog(p,original):
   ghost(9102,w//2,top,w//2,only10,'<onclick>SendClick(10)</onclick>')+
   ghost(9103,w//2,top+2*rh,w//2,three,'<onclick>SendClick(10)</onclick>')+
   '</control>')
- dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000','<visible>!String.StartsWith(Control.GetLabel(1),JetExtractor)</visible>')
+ dim=p.image(0,0,p.WIDTH,p.HEIGHT,M+'white.png','8C000000','<visible>!String.StartsWith(Control.GetLabel(1),JetExtractor) + String.IsEmpty(Window(home).Property(KodiIOS.QuietBox))</visible>')
  # Kodi hides 11 in progress dialogs; this 1x1 button takes the first focus and hands it to Yes/OK, else Cancel
  # (focus stayed nowhere before, so a remote could not cancel).
  relay=('<control type="button" id="9101"><left>0</left><top>0</top><width>1</width><height>1</height><texturefocus /><texturenofocus />'

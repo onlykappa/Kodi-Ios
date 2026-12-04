@@ -15,6 +15,8 @@ ACTIONS = {'nfl', 'nhl', 'nba', 'mlb', 'ncaa', 'ncaab', 'fifa', 'fullsites',
 WALK_LIMIT = 150   # seconds a Crew walk may run at most
 WALK_LIMIT_EMPTY = 100   # ...and when it has matched no game yet
 MAX_FOLDERS = 24
+QUIET_FOLDERS = 6   # folders in a row that add no stream once one is found: the walk is over
+PAGE_FIRST = 4   # seconds after a Sports page is opened during which the walk reads no new folder: the page draws first
 MAX_DEPTH = 3
 SCAN_BUSY = 'KodiIOS.SportsCrewListing'
 OWNER = 'KodiIOS.SportsNativeOwner'
@@ -52,6 +54,26 @@ def wait_for_listing(timeout=10):
             raise RuntimeError('Crew catalog is still finishing a request')
         xbmc.sleep(100)
 
+
+
+def page_first(home, clock=None, sleep=None):
+    """Owner log 7481976b: the Sports hub took 7 s and 16 s to its first frame while the walk read folders (their Python shares the interpreter lock with the page's). A page opened
+    in the last PAGE_FIRST seconds draws before the next folder is read."""
+    import time
+    clock = clock or time.time
+    if home is None:
+        return
+    for _ in range(PAGE_FIRST * 4):
+        try:
+            seen = float(home.getProperty('KodiIOS.SportsSeen') or 0)
+        except (ValueError, TypeError, AttributeError):
+            return
+        if not seen or clock() - seen >= PAGE_FIRST:
+            return
+        if sleep is None:
+            import xbmc
+            sleep = xbmc.sleep
+        sleep(250)
 
 
 def valid_route(value):
@@ -515,14 +537,21 @@ class CrewSource:
                 fresh_path.append({'address':address, 'label':step['label']})
                 entries = self.read(address)
             return entries, fresh_path
+        last_new = [0, 0]   # [folders read when the last stream was found, streams then]
         def spent():   # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone with nothing found while Live Now was opening: stop early when nothing matched
             took = time.monotonic() - began
-            return took > WALK_LIMIT or (not items and took > WALK_LIMIT_EMPTY)
+            if len(items) != last_new[1]:
+                last_new[0], last_new[1] = len(visited), len(items)
+            # Owner log 7481976b (iPhone 16): all 5 streams of the game were in folders 2-6; folders 7-24 found none in the next 53 s, while the Sports pages opened 7-16 s late
+            # (the add-ons' Python shares one interpreter lock). Enough folders without a new stream ends the walk.
+            quiet_folders = items and len(visited) - last_new[0] >= QUIET_FOLDERS
+            return took > WALK_LIMIT or (not items and took > WALK_LIMIT_EMPTY) or bool(quiet_folders)
         while pending and len(visited) < MAX_FOLDERS and not spent() and not playback_requested() and (home is None or sports_crew_context.valid(home, self.session)):
             route, depth, parent_game, menu_path = pending.pop(0)
             if route in visited or not valid_route(route):
                 continue
             visited.add(route)
+            page_first(home)
             read_began = time.monotonic()
             try:
                 if self.cache_state is not None and self.cache_state.get('owner') != self.route and depth:

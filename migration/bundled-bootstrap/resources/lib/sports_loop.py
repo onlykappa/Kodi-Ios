@@ -121,7 +121,7 @@ def discover(rpc, clock=time.monotonic, now=time.time, progress=None, build='', 
     return result
 
 
-def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=INSTALL_PAUSE):
+def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=INSTALL_PAUSE, tries=INSTALL_TRIES):
     """Ask Kodi's own installer for The Loop from its real repository (never unzip files in place: that has no origin and The Loop
     refuses to run, ISSUE-357 follow-up). Installs once; the dependency graph (LoopTV, Loop Guide, JetExtractors) comes with it.
 
@@ -137,7 +137,7 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
             return False
         if all(has(id) for id in INSTALLED):
             return True
-        for attempt in range(1, INSTALL_TRIES + 1):
+        for attempt in range(1, tries + 1):
             answered = {'yes': 0, 'ok': 0}
             xbmc.executebuiltin('InstallAddon(%s)' % INSTALLED[0], False)
             log('install: attempt %d asked Kodi for %s' % (attempt, INSTALLED[0]))

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sports opening loader</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-04 (iPhone 16 photo): the "Connecting to the source 0:06" card
+stayed over the playing video and "looks cheap". This keeps the approved card (crests, short names, LIVE line, Cancel) and replaces the sliding bar and one grey line with
+three real steps (tick / ring / dash, as the Searching card), a spinner that is honest (no fake percentage), and a final "Starting" step that hands over to the video. Same tokens as the app. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#0a84ff;--s1:#1c1c1e;--s2:#2c2c2e;--green:#30d158;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1180px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:30px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:6px}.intro b{color:#fff}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:620px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+.bg{position:absolute;inset:0;background:linear-gradient(#10243f,#0a1424 45%,#000)}.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.hd{position:relative;font-size:24px;font-weight:800;margin-bottom:14px}.t{position:relative;height:70px;border-radius:14px;background:rgba(255,255,255,.08);margin-bottom:10px}
+.al{position:absolute;left:14px;right:14px;top:118px;background:var(--s1);border-radius:22px;overflow:hidden;padding:0 16px 14px}
+.glow{margin:0 -16px;padding:14px 16px 12px;background:linear-gradient(100deg,rgba(20,120,60,.45),rgba(0,0,0,0) 45%,rgba(200,40,40,.4));text-align:center}
+.live{color:var(--red);font-size:11.5px;font-weight:800;letter-spacing:.06em}.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:6px}
+.tag{color:var(--grey);font-size:10.5px;font-weight:600;letter-spacing:.05em;margin-top:2px}
+.teams{display:flex;align-items:flex-start;margin-top:10px}.tm{flex:1;text-align:center;font-size:13.5px;font-weight:700;white-space:nowrap}.cr{width:56px;height:56px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:800;font-size:14px;background:#0d6b3a}.cr.b{background:#a31f27}
+.at{color:var(--grey);font-size:12px;padding-top:20px;width:30px;text-align:center}
+.steps{margin-top:10px}.ln{white-space:nowrap;display:flex;align-items:center;gap:10px;height:30px;font-size:14px}.ln .c{margin-left:auto;color:var(--grey);font-size:12px}.ln.dn{color:var(--grey)}
+.d{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:800}
+.ok{background:rgba(48,209,88,.18);color:var(--green)}.rg{border:2.5px solid rgba(10,132,255,.25);border-top-color:var(--blue);animation:sp 1s linear infinite}.no{background:rgba(235,235,245,.12);color:var(--grey)}.er{background:rgba(255,69,58,.18);color:var(--red)}
+@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.rg{animation:none}}
+.hint{color:var(--grey);font-size:11.5px;line-height:1.4;text-align:center;margin:8px 2px 0}
+.bt{display:flex;gap:8px;margin-top:12px}.bt div{white-space:nowrap;flex:1;height:44px;border-radius:22px;background:var(--s2);display:grid;place-items:center;font-size:14px;font-weight:700}.bt .p{background:#fff;color:#000}
+.vid{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#2c6b3a,#0c2412 70%)}.pill{position:absolute;left:50%;top:60px;transform:translateX(-50%);background:rgba(28,28,30,.85);border-radius:16px;padding:6px 14px;font-size:12px;white-space:nowrap}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Opening a game, a better loader</h1>
+<p>The approved card (crests, short names, LIVE line, Cancel) stays. What changes: the grey sliding bar and the one grey line become <b>three real steps</b> (Finding a source, Connecting, Starting the video), the same tick / ring / dash used on the Searching card. There is <b>no fake percentage</b>: the ring means "working", the right-hand number is real (<b>Source 2 of 4</b>).</p>
+<p>The card <b>hands over to the video by itself</b>: once the picture is playing it ticks the last step and closes (a short fade), so it can never stay over a game. Cancel stays on the card the whole time; after about 20 s with no picture it tells the person in plain words that a slow start is normal and keeps trying.</p></div>
+<div class="board"><div class="shots">
+
+<div class="slot"><div class="n">1 · FINDING</div><h2>Looking for a source</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Sports</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="glow"><div class="live">LIVE</div><div class="tag">NCAAB</div><div class="teams"><div class="tm"><div class="cr">MSU</div>Spartans</div><div class="at">at</div><div class="tm"><div class="cr b">UH</div>Cougars</div></div></div>
+<div class="steps"><div class="ln"><span class="d rg"></span>Finding a source</div><div class="ln" style="color:var(--grey)"><span class="d no">–</span>Connecting</div><div class="ln" style="color:var(--grey)"><span class="d no">–</span>Starting the video</div></div>
+<div class="bt"><div>Cancel</div></div></div></div></div>
+<p class="cap">First 2 to 6 s. No counter yet because nothing has been found; nothing is invented.</p></div>
+
+<div class="slot"><div class="n">2 · CONNECTING</div><h2>Trying a source</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Sports</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="glow"><div class="live">LIVE</div><div class="tag">NCAAB</div><div class="teams"><div class="tm"><div class="cr">MSU</div>Spartans</div><div class="at">at</div><div class="tm"><div class="cr b">UH</div>Cougars</div></div></div>
+<div class="steps"><div class="ln dn"><span class="d ok">✓</span>Found 4 sources</div><div class="ln"><span class="d rg"></span>Connecting<span class="c">Source 2 of 4</span></div><div class="ln" style="color:var(--grey)"><span class="d no">–</span>Starting the video</div></div>
+<div class="bt"><div>Cancel</div></div></div></div></div>
+<p class="cap">The count moves when a source fails and the next is tried, so a slow start is visibly progress.</p></div>
+
+<div class="slot"><div class="n">3 · SLOW START</div><h2>20 s with no picture</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Sports</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="glow"><div class="live">LIVE</div><div class="tag">NCAAB</div><div class="teams"><div class="tm"><div class="cr">MSU</div>Spartans</div><div class="at">at</div><div class="tm"><div class="cr b">UH</div>Cougars</div></div></div>
+<div class="steps"><div class="ln dn"><span class="d ok">✓</span>Found 4 sources</div><div class="ln"><span class="d rg"></span>Connecting<span class="c">Source 3 of 4</span></div><div class="ln" style="color:var(--grey)"><span class="d no">–</span>Starting the video</div></div>
+<div class="hint">Taking longer than usual. Live games can need a few tries. You can cancel any time.</div>
+<div class="bt"><div>Cancel</div></div></div></div></div>
+<p class="cap">Plain words, no error code, Cancel still one tap.</p></div>
+
+<div class="slot"><div class="n">4 · HAND OVER</div><h2>Picture is playing</h2><div class="pf"><div class="ps"><div class="vid"></div>
+<div class="pill"><span style="color:var(--green)">✓</span> Starting the video · closing</div></div></div>
+<p class="cap">The moment the player reports a steady picture the card fades out (about 0.3 s). <b>This is the fix for the card that stayed over the game.</b></p></div>
+
+<div class="slot"><div class="n">5 · FAILED</div><h2>Nothing opened</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Sports</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="glow"><div class="live">LIVE</div><div class="tag">NCAAB</div><div class="teams"><div class="tm"><div class="cr">MSU</div>Spartans</div><div class="at">at</div><div class="tm"><div class="cr b">UH</div>Cougars</div></div></div>
+<div class="steps"><div class="ln dn"><span class="d ok">✓</span>Found 4 sources</div><div class="ln"><span class="d er">!</span>None of them opened</div></div>
+<div class="hint">The game may not have started its stream yet. Try again in a minute.</div>
+<div class="bt"><div class="p">Back to Sports</div></div></div></div></div>
+<p class="cap">Same Back to Sports button as today.</p></div>
+
+</div></div></body></html>
