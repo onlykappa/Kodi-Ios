@@ -7988,3 +7988,15 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix:** `portrait.png` looks each texture up in `extras/portrait/texture-cache.json` (285 KB), written by the build next to the skin's textures. A call is identified by its size, 89 sampled pixels and its turn among identical ones. The cache is trusted only when its hash of the bootstrap's own `.py` files equals the phone's (the build copies that folder unchanged), otherwise or on any miss the texture is drawn as before.
 - **Rig test (Kodi's own Python):** uncached 8.3 s, cached 0.4 s, output byte-identical, 128 hits, 0 new. Unit tests: `test_portrait.py` (TextureCache, build ships the cache).
 - **Not done / open:** the phone still builds the hub pages from its own widget lists (about 0.3 s on the host); `generate()` (script.skinvariables) and the 16 s `phone_menus` wait are option 3. Phone timing is a host-scaled estimate (about 26 s to about 1-2 s); the iPhone 7 retest decides.
+
+## ISSUE-604: Option 3 — Home's TMDb Helper and Trakt rows stay unloaded while the first-run cover is up
+
+- **Cause (log 14f930eb):** behind the first-run cover Home was already loading its hero and rows from TMDb Helper / Trakt (401 errors, a busy Kodi main thread); set-up steps that need the main thread (`phone_menus`, 16 s) waited for it.
+- **Fix:** every cacheable row and hero content variable (`portrait.cached_content`) now starts with a rule `Skin.HasSetting(Portrait.FirstCover)` → empty, so no address is asked for while the cover is up. `uncover()` (`Skin.Reset(Portrait.FirstCover)`, after set-up) makes the variables resolve to the real addresses and the rows load. A non-first start never has the setting, so nothing changes there.
+- **Rig test (Kodi 21.3, desktop rig):** Home before: hero 9 items, rows 21/19/21/21/21/21. With `Portrait.FirstCover` set and the skin reloaded: 0 for all, for 38 s. After `Skin.Reset`: all back within 8 s. Unit tests: `test_listing_cache.py` (cover rule first in rows and hero).
+- **Not shown by the rig:** the iPhone 7 time saved (needs the phone); Fuse's own landscape widgets are not shown in portrait and are untouched.
+
+## ISSUE-602 (addendum, rig, 2026-12-04): origin must be written before The Loop runs
+
+- With the IPA's layout (add-ons listed in the system manifest) Kodi gives the Loop family its built-in "system" origin, not an empty one. The Loop shows an "installed by an unofficial repository" box (and refuses to run) for anything but a repository id. At start nothing shows; the box appears when a Loop plugin first runs. `ensure_bundled` therefore writes the origin FIRST (`stamp_origin` creates a missing row switched off, corrects an existing one), then switches the family on. Rig: system origin → stamped → The Loop lists its menu, no box.
+- The "Disabled add-ons — enable this add-on?" box seen in the rig only appears for add-ons missing from the system manifest; the IPA lists the Loop family there (`optional`), like every other bundled add-on, and the phone logs show no such box.

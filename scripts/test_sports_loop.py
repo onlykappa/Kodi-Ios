@@ -395,7 +395,7 @@ class Bundled(unittest.TestCase):
         import sqlite3
         path = os.path.join(tempfile.mkdtemp(), 'Addons33.db')
         with sqlite3.connect(path) as db:
-            db.execute('CREATE TABLE installed (id INTEGER PRIMARY KEY, addonID TEXT UNIQUE, enabled BOOLEAN, origin TEXT)')
+            db.execute('CREATE TABLE installed (id INTEGER PRIMARY KEY, addonID TEXT UNIQUE, enabled BOOLEAN, installDate TEXT, lastUpdated TEXT, lastUsed TEXT, origin TEXT NOT NULL DEFAULT \'\', disabledReason INTEGER NOT NULL DEFAULT 0)')
             db.executemany('INSERT INTO installed (addonID, enabled, origin) VALUES (?,1,?)', rows)
         return path
 
@@ -407,8 +407,9 @@ class Bundled(unittest.TestCase):
     def test_origin_is_written_for_the_loop_family_only(self):
         path = self.database([('plugin.video.the-loop', ''), ('script.module.jetextractors', ''), ('plugin.video.thecrew', ''),
                               ('plugin.video.looptv', sl.REPO)])
-        self.assertEqual(sl.stamp_origin(path), 2)
+        self.assertEqual(sl.stamp_origin(path), 4)   # two corrected, loopguide and jetproxy had no row yet and get one (off) so the origin is there before they are switched on
         got = self.origins(path)
+        self.assertEqual((got['plugin.video.loopguide'], got['plugin.video.jetproxy']), (sl.REPO, sl.REPO))
         self.assertEqual(got['plugin.video.the-loop'], sl.REPO)
         self.assertEqual(got['script.module.jetextractors'], sl.REPO)
         self.assertEqual(got['plugin.video.thecrew'], '')   # nobody else's row is touched

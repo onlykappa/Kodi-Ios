@@ -866,8 +866,10 @@ def cached_content(name,path,variables,spotlight=None,tab=None):
  if tab:
   # Another page while its copy is being made: the live list at that page.
   page='<value condition="%s">%s</value>'%(e('!String.IsEmpty(%s)%s'%(page_of(tab),tmdb)),e('%s&page=$INFO[%s]'%(path,page_of(tab))))
- variables[name]='<variable name="%s"><value condition="%s + %s">%s</value>%s<value>%s</value></variable>'%(
-  name,e(on),WATCH_ON,e(CACHE_ROUTE+key),page,e(path))
+ # Option 3 (iPhone 7 log 14f930eb: Home's TMDb Helper and Trakt rows loaded behind the first-run cover and kept Kodi's main thread busy, so one set-up step waited 16 s):
+ # nothing is asked for while the cover is up; the rows load when set-up takes it off (Skin.Reset(Portrait.FirstCover)).
+ variables[name]='<variable name="%s"><value condition="%s"></value><value condition="%s + %s">%s</value>%s<value>%s</value></variable>'%(
+  name,e('Skin.HasSetting(Portrait.FirstCover)'),e(on),WATCH_ON,e(CACHE_ROUTE+key),page,e(path))
  return '$VAR[%s]'%name
 
 def title_tap(id,title,path,visible):

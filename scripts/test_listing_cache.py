@@ -251,10 +251,12 @@ class SkinTests(unittest.TestCase):
  def test_rows_choose_cached_or_live_from_saved_flags(self):
   root,variables=self.hubs();key=cache.row_key(TRENDING)
   row=ET.fromstring(variables['Portrait_Cache_Row_home_2']).findall('value')
-  self.assertEqual(row[0].get('condition'),'Skin.HasSetting(PortraitCache.%s) + System.AddonIsEnabled(plugin.video.kodi.ios.watch)'%key)
-  self.assertEqual((row[0].text,row[2].text,row[2].get('condition')),(cache.ROUTE+key,TRENDING,None))
+  # Option 3: nothing is loaded while the first-run cover is up.
+  self.assertEqual((row[0].get('condition'),row[0].text),('Skin.HasSetting(Portrait.FirstCover)',None))
+  self.assertEqual(row[1].get('condition'),'Skin.HasSetting(PortraitCache.%s) + System.AddonIsEnabled(plugin.video.kodi.ios.watch)'%key)
+  self.assertEqual((row[1].text,row[3].text,row[3].get('condition')),(cache.ROUTE+key,TRENDING,None))
   # Refresh (round 5): another page of the list while its copy is being made.
-  self.assertEqual((row[1].get('condition'),row[1].text),('!String.IsEmpty(Skin.String(Portrait.Page.home))',TRENDING+'&page=$INFO[Skin.String(Portrait.Page.home)]'))
+  self.assertEqual((row[2].get('condition'),row[2].text),('!String.IsEmpty(Skin.String(Portrait.Page.home))',TRENDING+'&page=$INFO[Skin.String(Portrait.Page.home)]'))
   contents=[c.findtext('content') for c in root.iter('control') if c.get('type')=='list' and c.findtext('content')]
   self.assertIn(portrait.CONTINUE+'all',contents);self.assertIn('videodb://movies/titles/',contents)  # not TMDb Helper: as before
   self.assertIn('$VAR[Portrait_Cache_Row_tv_2]',contents)
@@ -281,6 +283,7 @@ class SkinTests(unittest.TestCase):
  def test_hero_compares_its_flag_with_the_current_spotlight(self):
   _,variables=self.hubs()
   hero=ET.fromstring(variables['Portrait_Cache_Hero_movies']).findall('value')
+  self.assertEqual(hero[0].get('condition'),'Skin.HasSetting(Portrait.FirstCover)');hero=hero[1:]   # option 3: nothing loads under the first-run cover
   self.assertIn('String.IsEqual(Skin.String(PortraitCache.hero.1102),Skin.String(HomeSwitcher.1102.Spotlight.Path))',hero[0].get('condition'))
   self.assertIn('!String.IsEmpty(Skin.String(PortraitCache.hero.1102))',hero[0].get('condition'))
   self.assertEqual((hero[0].text,hero[2].text),(cache.ROUTE+'hero.1102','$INFO[Skin.String(HomeSwitcher.1102.Spotlight.Path)]'))

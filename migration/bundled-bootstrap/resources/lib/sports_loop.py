@@ -133,32 +133,39 @@ ORIGIN_OF = ('plugin.video.the-loop', 'plugin.video.looptv', 'plugin.video.loopg
 def stamp_origin(database, ids=ORIGIN_OF, origin=REPO):
     """Owner decision 2026-12-04: The Loop family ships inside the app. Desktop rig: dropped in and enabled, The Loop still refuses to run
     ("script aborted", directory "Invalid params") until its row in Kodi's Addons33.db names a repository as its origin (empty origin = refused);
-    with origin repository.loop it lists its menu at once, also while Kodi is running. Updates existing rows only; returns how many changed."""
+    with origin repository.loop it lists its menu at once, also while Kodi is running. Rig, second finding: The Loop's own service shows an
+    "installed by an unofficial repository" box when it starts with an empty origin, so the origin goes in BEFORE the add-ons are switched on:
+    a missing row is created (switched off), an existing one is corrected. Returns how many rows were written."""
     try:
         with sqlite3.connect(database, timeout=20) as db:
+            made = 0
+            for id in ids:
+                made += db.execute("INSERT OR IGNORE INTO installed (addonID, enabled, installDate, origin) VALUES (?, 0, datetime('now'), ?)",
+                                   (id, origin)).rowcount
             marks = ','.join('?' * len(ids))
-            return db.execute("UPDATE installed SET origin=? WHERE addonID IN (%s) AND origin<>?" % marks, (origin,) + tuple(ids) + (origin,)).rowcount
+            return made + db.execute("UPDATE installed SET origin=? WHERE addonID IN (%s) AND origin<>?" % marks, (origin,) + tuple(ids) + (origin,)).rowcount
     except sqlite3.Error:
         return 0
 
 
 def ensure_bundled(xbmc, xbmcvfs, log):
-    """The bundled Loop family: switch on what is still off (add-ons found in the app are disabled until asked), then stamp the origin.
-    Nothing is downloaded and no box is shown. True when The Loop is in the app and was left enabled."""
+    """The bundled Loop family: write the origin first (Kodi gives an app add-on its built-in "system" origin, and The Loop shows an "unofficial
+    repository" box and refuses to run with anything but a repository's), then switch on what is still off (add-ons found in the app are
+    disabled until asked). Nothing is downloaded and no box is shown. True when The Loop is in the app and was left enabled."""
     def rpc(method, params):
         return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
     try:
         if rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error'):
             return False   # not in this app: the repository route (ensure_installed) is the only one left
+        changed = stamp_origin(xbmcvfs.translatePath('special://database/Addons33.db'))   # before switching anything on (see stamp_origin)
+        if changed:
+            log('bundled: origin %s written for %d add-ons' % (REPO, changed))
         for id in FAMILY:   # dependencies first: a plugin enabled before its modules would be refused
             found = rpc('Addons.GetAddonDetails', {'addonid': id, 'properties': ['enabled']})
             if found.get('error') or found['result']['addon']['enabled']:
                 continue
             answer = rpc('Addons.SetAddonEnabled', {'addonid': id, 'enabled': True})
             log('bundled: %s %s' % (id, answer.get('result') or answer.get('error')))
-        changed = stamp_origin(xbmcvfs.translatePath('special://database/Addons33.db'))
-        if changed:
-            log('bundled: origin %s written for %d add-ons' % (REPO, changed))
         return not rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error')
     except Exception as exc:
         log('bundled: skipped (%s)' % type(exc).__name__)
