@@ -191,7 +191,53 @@ CAPSULES=(56,72,96,108,112,118,124,126,128,150,170,246)   # 118: the 44 pt hit a
 def types_ns():
  import types;return types.SimpleNamespace(png=png,coverage=coverage)
 
+# Every texture is drawn in pure Python (128 calls, about 24 s of the 26 s the first start spent on portrait files, iPhone 7 log 14f930eb). They depend on this code
+# only, so the build ships them: TEXTURE_CACHE maps each call (its size and sampled pixels, plus its turn among identical ones) to the finished PNG, and is trusted
+# only when the hash of this folder's own .py files equals the one it was made with. Anything else (a changed file, a missing entry) draws as before.
+TEXTURE_CACHE='extras/portrait/texture-cache.json'
+_TEX={'items':{},'new':{},'turn':{}}
+
+def texture_rev():
+ h=hashlib.sha256(REVISION.encode())
+ for path in sorted(Path(__file__).resolve().parent.glob('*.py')):h.update(path.name.encode());h.update(path.read_bytes())
+ return h.hexdigest()
+
+def texture_cache_start(skin):
+ """Begin a run: load the shipped cache when it was made by exactly this code. Returns how many pictures it holds."""
+ _TEX['items']={};_TEX['new']={};_TEX['turn']={}
+ try:
+  data=json.loads((Path(skin)/TEXTURE_CACHE).read_text(encoding='utf-8'))
+  if data.get('rev')==texture_rev():_TEX['items']=data['items']
+ except (OSError,ValueError,KeyError,TypeError,AttributeError):pass
+ return len(_TEX['items'])
+
+def texture_cache_save(skin):
+ """Build host: write every picture this run drew (and any it took from the cache) next to the skin's own textures."""
+ items={**_TEX['items'],**_TEX['new']};target=Path(skin)/TEXTURE_CACHE;target.parent.mkdir(parents=True,exist_ok=True)
+ target.write_text(json.dumps({'rev':texture_rev(),'items':items},separators=(',',':'))+'\n',encoding='utf-8')
+ return len(items)
+
+def _texture_key(width,height,pixel):
+ h=hashlib.sha1(('%dx%d'%(width,height)).encode())
+ for i in range(9):
+  for j in range(9):
+   h.update(struct.pack('4B',*pixel(min(width-1,i*width//8),min(height-1,j*height//8))))
+ for x,y in ((1,1),(2,2),(width-2,1),(1,height-2),(width//2,height//3)):h.update(struct.pack('4B',*pixel(max(0,min(width-1,x)),max(0,min(height-1,y)))))
+ base=h.hexdigest();_TEX['turn'][base]=turn=_TEX['turn'].get(base,0)+1
+ return '%s.%d'%(base,turn)
+
 def png(width,height,pixel):
+ key=_texture_key(width,height,pixel)
+ held=_TEX['items'].get(key)
+ if held:
+  import base64
+  return base64.b64decode(held)
+ data=_draw_png(width,height,pixel)
+ import base64
+ _TEX['new'][key]=base64.b64encode(data).decode()
+ return data
+
+def _draw_png(width,height,pixel):
  rows=b''.join(b'\0'+b''.join(struct.pack('4B',*pixel(x,y)) for x in range(width)) for y in range(height))
  chunk=lambda tag,data:struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(rows,9))+chunk(b'IEND',b'')
@@ -1884,6 +1930,7 @@ def phone_files(files):
 def portrait_files(skin,profile):
  """Every file of the portrait folder, derived from the current 1080i folder and widget lists."""
  skin=Path(skin);source=skin/'1080i';files={}
+ texture_cache_start(skin)
  for path in sorted(source.glob('*.xml')):
   if path.name in HANDMADE or path.name in SKIP_WRAP or path.name in VIDEO_ONLY:continue
   raw=path.read_bytes()
@@ -2046,6 +2093,7 @@ def write(skin,files):
 def build(skin,profile):
  """Write the portrait folder into a Fuse copy (IPA build). Returns {relative path: bytes}."""
  files=portrait_files(skin,profile);write(skin,files);add_resolutions(Path(skin)/'addon.xml')
+ texture_cache_save(skin)
  return files
 
 def add_resolutions(addon):
