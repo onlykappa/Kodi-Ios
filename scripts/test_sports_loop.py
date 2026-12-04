@@ -231,6 +231,31 @@ class Discover(unittest.TestCase):
         self.assertFalse(any('did not finish in 75 s' in line for line in lines[:1]))
         self.assertLess(clock['t'], 60)
 
+    def test_an_attempt_with_no_card_at_all_is_asked_again_after_a_while(self):
+        # Rig, 2026-12-04: Kodi answered Yes and then did nothing for the whole 75 s while it read the repositories; no progress card ever showed.
+        has = {sl.REPO: True, 'plugin.video.the-loop': False}
+        clock = {'t': 0}
+        sent = []
+
+        def builtin(command, wait=True):
+            sent.append(command)
+
+        def visible(cond):
+            if cond.startswith('System.HasAddon'):
+                return has[cond.split('(')[1][:-1]]
+            return cond == 'Window.IsActive(yesnodialog)' and clock['t'] == 1
+
+        def sleep(seconds):
+            clock['t'] += 1
+            if sent.count('InstallAddon(plugin.video.the-loop)') >= 2 and clock['t'] > 40:
+                has['plugin.video.the-loop'] = True
+            return False
+        xbmc = types.SimpleNamespace(getCondVisibility=visible, executebuiltin=builtin)
+        lines = []
+        self.assertTrue(sl.ensure_installed(xbmc, lines.append, sleep, wait_seconds=75, between=1, tries=2))
+        self.assertTrue(any('showed no progress card' in line for line in lines))
+        self.assertLess(clock['t'], 60)
+
     def test_ensure_installed_does_nothing_without_the_repository_bundled(self):
         xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: False, executebuiltin=lambda *a: (_ for _ in ()).throw(AssertionError('should not ask')))
         self.assertFalse(sl.ensure_installed(xbmc, lambda text: None))

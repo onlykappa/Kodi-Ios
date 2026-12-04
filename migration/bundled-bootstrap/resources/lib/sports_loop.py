@@ -27,7 +27,8 @@ HELD_BACK = ('plugin.video.thecrew',)
 WALK = False  # superseded by on-demand native route catalog; retain helpers for explicit diagnostics
 REPO = 'repository.loop'
 INSTALLED = ('plugin.video.the-loop',)   # if this is in, Kodi fetched LoopTV/LoopGuide/JetExtractors as its declared dependencies too
-BUSY_CARDS = ('progressdialog', 'extendedprogressdialog', 'busydialognocancel', 'busydialog', 'yesnodialog', 'selectdialog')
+BUSY_CARDS = ('progressdialog', 'extendedprogressdialog', 'busydialognocancel', 'busydialog')   # not the Yes/No and OK prompts: those are answered here and say nothing about a download
+NO_CARD_AFTER = 25   # seconds after Yes with no card at all (Kodi ignores the request while it reads the repositories: rig, 2026-12-04) before asking again
 QUIET_AFTER = 4   # seconds with none of Kodi's cards showing, after one was, before an attempt counts as over
 INSTALL_TRIES = 3
 INSTALL_WAIT = 150   # seconds one attempt may take (the repository answers, then the add-on and what it needs download)
@@ -193,7 +194,7 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
             xbmc.executebuiltin('InstallAddon(%s)' % INSTALLED[0], False)
             log('install: attempt %d asked Kodi for %s' % (attempt, INSTALLED[0]))
             waited = 0.0
-            busy_seen, quiet = False, 0
+            busy_seen, quiet, yes_at = False, 0, None
             while waited < wait_seconds:
                 if sleep(1.0):
                     return False
@@ -204,6 +205,7 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
                 if answered['yes'] < 3 and xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
                     xbmc.executebuiltin('SendClick(11)')   # Yes
                     answered['yes'] += 1
+                    yes_at = yes_at if yes_at is not None else waited
                 elif answered['ok'] < 3 and xbmc.getCondVisibility('Window.IsActive(selectdialog)'):
                     xbmc.executebuiltin('SendClick(5)')    # OK on "The following additional add-ons will be installed"
                     answered['ok'] += 1
@@ -216,6 +218,9 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
                     if quiet >= QUIET_AFTER:
                         log('install: attempt %d ended without the add-on after %d s (answered Yes %d, OK %d)' % (attempt, waited, answered['yes'], answered['ok']))
                         break
+                elif not busy_seen and yes_at is not None and waited - yes_at >= NO_CARD_AFTER:
+                    log('install: attempt %d showed no progress card %d s after Yes (answered Yes %d, OK %d); asking again' % (attempt, waited - yes_at, answered['yes'], answered['ok']))
+                    break
             if waited >= wait_seconds:
                 log('install: attempt %d did not finish in %d s (answered Yes %d, OK %d)' % (attempt, wait_seconds, answered['yes'], answered['ok']))
             xbmc.executebuiltin('UpdateAddonRepos')   # the repositories may not have been read yet
