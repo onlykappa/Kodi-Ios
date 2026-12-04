@@ -265,17 +265,8 @@ def run():
  # Owner, 2026-12-03 (logs b36e1e9e, 983388ce): a game opened seconds after launch took 29-36 s to find sources because every background job started together.
  # Those jobs start through defer(): after set-up, once the screen is quiet, and never while a Sports page was opened in the last 90 s (startup_gate.py).
  import startup_gate
- def sports_age():
-  seen=window.getProperty('KodiIOS.SportsSeen')
-  try:return time.time()-float(seen) if seen else None
-  except ValueError:return None
- def sports_focus():
-  try:return xbmc.getCondVisibility(startup_gate.FOCUS_CONDITION)
-  except Exception:return False
+ sports_focus,calm,defer=startup_gate.build(xbmc,monitor,window,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
  # Owner, 2026-12-03: "pause work when someone is pressing the sports page". The loops below wait through `calm`: while any Sports page is open their next step waits.
- calm=startup_gate.Calm(monitor,sports_focus)
- def defer(delay,target):
-  return startup_gate.after(monitor.waitForAbort,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),sports_age,delay,target)
  # Not for the gear menu's Recover (recover.py runs this with --recover next to the running service).
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
@@ -952,6 +943,8 @@ def keep_copying(monitor,home,profile,run=None,wait=None):
 def drive_uploads(monitor,home,profile):
  """Download → upload → one-file preparation (build 193: slower, never stopped, while a video or AirPlay plays). Startup scan and new uploads share one queue/lock."""
  import urllib.parse,urllib.request,xbmc,xbmcaddon,xbmcgui,xbmcvfs
+ import startup_gate   # the copier, the Drive lists and the preparation queue start late and wait while a Sports page is open (ISSUE-595)
+ sports_focus,calm,defer=startup_gate.build(xbmc,monitor,home,lambda:not home.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
  # (slowdown.configure is also called in run(); this keeps the same rule here.)
  # Build 186 held the AllDebrid copies, the uploads and the conversion while AirPlay played. Build 193 (owner: "stuff
  # should ALWAYS be moving even if an AirPlay movie is playing, just slower"): nothing waits for playback any more; every

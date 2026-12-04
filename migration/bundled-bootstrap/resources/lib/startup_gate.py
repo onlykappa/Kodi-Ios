@@ -60,3 +60,21 @@ class Calm:
 
     def __getattr__(self, name):
         return getattr(self._monitor, name)
+
+
+def build(xbmc, monitor, window, ready, now):
+    """(sports_focus, calm, defer) for one thread owner: `ready()` is what must be true before deferred work starts; `now()` is the clock the Sports page's
+    open time (Window(home) property KodiIOS.SportsSeen, set by default.py) is read against."""
+    def focus():
+        try:
+            return bool(xbmc.getCondVisibility(FOCUS_CONDITION))
+        except Exception:
+            return False
+
+    def age():
+        seen = window.getProperty('KodiIOS.SportsSeen')
+        try:
+            return now() - float(seen) if seen else None
+        except ValueError:
+            return None
+    return focus, Calm(monitor, focus), lambda delay, target: after(monitor.waitForAbort, ready, age, delay, target)
