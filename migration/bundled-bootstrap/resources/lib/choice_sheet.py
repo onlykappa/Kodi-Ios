@@ -328,22 +328,22 @@ def window(p):
     top_pad = block(20, '', '!' + has('art'))
     bottom = 60
     cancel_h = 128
-    sheet_h = p.HEIGHT - bottom - cancel_h - 22
-    stack = ('<control type="grouplist" id="9800"><left>%d</left><top>0</top><width>%d</width><height>%d</height>'
+    sheet_bottom = bottom + cancel_h + 22   # anchored to the real bottom edge: a home-button phone's canvas is 1920 tall, not 2090, and absolute tops cut the sheet off there
+    stack = ('<control type="grouplist" id="9800"><left>%d</left><top>0</top><width>%d</width><bottom>%d</bottom>'
              '<orientation>vertical</orientation><align>right</align><itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>'
              '<animation effect="slide" start="0,0" end="0,%d" time="0" condition="!String.IsEmpty(Window().Property(checks))">Conditional</animation>'
-             % (SIDE, W, sheet_h, cancel_h + 22 - 20) +
+             % (SIDE, W, sheet_bottom, cancel_h + 22 - 20) +
              cap('cap_top.png') + top_pad + art + heading + sub + ''.join(row(n) for n in range(1, MAX_ROWS + 1)) +
              link + foot + cap('cap_bottom.png') + '</control>')
-    cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+    cancel = ('<control type="button" id="%d"><left>%d</left><bottom>%d</bottom><width>%d</width><height>%d</height>'
               '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor>'
               '<align>center</align><aligny>center</aligny>'
               '<texturefocus border="64" colordiffuse="%s">%spill_128.png</texturefocus>'
               '<texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus><onup>%d</onup><visible>String.IsEmpty(Window().Property(checks))</visible></control>'
-              % (CANCEL, SIDE, p.HEIGHT - bottom - cancel_h, W, cancel_h, P('button'), p.WHITE, p.WHITE, card, p.MEDIA, card, p.MEDIA, ROW0))
-    body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
+              % (CANCEL, SIDE, bottom, W, cancel_h, P('button'), p.WHITE, p.WHITE, card, p.MEDIA, card, p.MEDIA, ROW0))
+    body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><bottom>0</bottom>'
             '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus>'
-            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.HEIGHT, p.MEDIA, p.MEDIA) + stack + cancel + '</controls>')
+            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.MEDIA, p.MEDIA) + stack + cancel + '</controls>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'

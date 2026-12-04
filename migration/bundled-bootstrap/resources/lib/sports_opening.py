@@ -75,6 +75,13 @@ def details(source,crests=None):
         props[side+'.name']=team_name(team) if team else ''
         props[side+'.code']=str(team.get('code') or team.get('name') or '')[:4].upper() if team else ''
         props[side+'.logo']=crests.get(crest_url(team),'') if team else ''
+    try:   # each crest sits on its team's colour (the same picks as the game page), as in the approved mockup
+        import sports_colors
+        colours=sports_colors.pick_colors(game.get('away') or {},game.get('home') or {})
+        for side,colour in zip(('away','home'),colours):
+            props[side+'.tint']='FF'+sports_colors.glow(colour)[2:] if colour else sports_colors.NEUTRAL   # the team's colour at full strength: the glow texture itself fades
+    except Exception:
+        props['away.tint']=props['home.tint']='445F6B7A'
     return props
 
 
@@ -83,15 +90,19 @@ def clock_text(seconds):
 
 
 SLOW=20   # owner, build 812: "Taking longer than usual" only after 20 s (it said so at 10 s although the stream was on its way)
+OPENING_STAGE='Opening your game'
 FAILED_STAGE,FAILED_SUB='This game didn’t open','None of its sources worked.'
 
 
 def sub_text(elapsed,choice='',slow=False):
-    """'Source 1 of 2 · 0:03' (the source part only when the queue has more than one); '... · You can cancel' once the wait is long."""
-    parts=['Source %s of %s'%tuple(choice.split('/'))] if choice and not choice.startswith('1/') else []   # said only once the first one did not work (owner: "checking sources 1 of 7" when it was just opening)
-    parts.append(clock_text(elapsed))
-    if slow:parts.append('You can cancel')
+    """'Source 2 of 4' (only once the first source did not work, owner: "checking sources 1 of 7" when it was just opening), then 'Can take a moment'
+    once the wait is long. No clock: nothing counts up on the card any more (owner, 2026-12-04)."""
+    parts=['Source %s of %s'%tuple(choice.split('/'))] if choice and not choice.startswith('1/') else []
+    if slow:parts.append('Can take a moment')
     return ' · '.join(parts)
+
+
+STEADY_TICKS = 8   # 8 x 0.2 s of steady playback
 
 
 class Opening:
@@ -101,7 +112,7 @@ class Opening:
         self.ready=threading.Event();self.closed=threading.Event()
         self.started=threading.Event();self.cancelled=False;self.dismissed=threading.Event();self.failed=False
         self.began=time.monotonic()
-        self.stage_text='Connecting to the source'
+        self.stage_text=OPENING_STAGE
         self.total=len(source.get('native_queue') or [])
 
     def open(self):
@@ -138,10 +149,25 @@ class Opening:
             xbmc.sleep(50)
         if not self.ready.is_set():
             self.close();raise RuntimeError('Sports opening surface did not initialize')
+        before = [xbmc.getInfoLabel('Player.Filenameandpath')]   # what was playing when this card opened: it is not the game
+        steady = [0]
+        def playing_now():
+            # Owner log 7481976b (iPhone 16, build 987): a Loop stream played for 8 s behind this card and Kodi never called onAVStarted ("OutputPicture - timeout waiting
+            # for buffer"), so the card stayed over the video until Cancel was tapped. A different file playing video, not buffering, for 1.5 s in a row closes it too.
+            try:
+                ok = xbmc.getCondVisibility('Player.HasVideo + Player.Playing + !Player.Caching') and xbmc.getInfoLabel('Player.Filenameandpath') != before[0]
+            except Exception:
+                ok = False
+            steady[0] = steady[0] + 1 if ok else 0
+            return steady[0] >= STEADY_TICKS
         def tick():
             while not self.closed.wait(.2):
                 if self.owner and self.home.getProperty(OWNER)!=self.owner:
                     self.close();return
+                if not self.started.is_set() and playing_now():
+                    import sports_jet
+                    sports_jet.log('sports: opening surface closed by the player state %.3fs after dispatch (no AV start was reported)'%(time.monotonic()-self.began))
+                    self.started.set()
                 if self.started.is_set():self.close();return
                 try:   # this card is the loader: Crew's own busy circle drew over its text (owner, build 618)
                     for name in ('busydialognocancel','busydialog'):
@@ -149,7 +175,7 @@ class Opening:
                 except Exception:pass
                 if self.failed:continue
                 elapsed=time.monotonic()-self.began;slow=elapsed>=SLOW
-                self.window.setProperty('stage','Taking longer than usual' if slow else self.stage_text)
+                self.window.setProperty('stage','Trying another source' if self.choice() and not self.choice().startswith('1/') else self.stage_text)
                 self.window.setProperty('sub',sub_text(elapsed,self.choice(),slow))
         threading.Thread(target=tick,daemon=True).start()
         threading.Thread(target=self.crests,daemon=True).start()

@@ -70,7 +70,7 @@ def game_id(record):
 def source_id(record):
     key = '%s|%s|%s' % (record.get('addon'), record.get('quality') or '', record.get('language') or '')
     if record.get('separate_source'):
-        key += '|' + hashlib.sha1(str(record.get('play') or '').encode()).hexdigest()[:12]
+        key += '|' + hashlib.sha1(str(record.get('route') or record.get('play') or '').encode()).hexdigest()[:12]
     return key
 
 
@@ -84,7 +84,7 @@ def _sources(records, addon_order, language):
     for r in records:
         # Native plugin routes resolve asynchronously: keep distinct choices visible
         # so a failed provider cannot hide every alternative behind one card.
-        choice = r.get('play') if r.get('separate_source') else ''
+        choice = (r.get('route') or r.get('play')) if r.get('separate_source') else ''   # the same route listed twice (its play value differs in a name or a header) is one source
         groups.setdefault(((r.get('quality') or '').lower(), (r.get('language') or '').lower(), choice), []).append(r)
     out = []
     for (quality, lang, choice), members in groups.items():

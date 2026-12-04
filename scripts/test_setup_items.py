@@ -27,11 +27,19 @@ def fresh():
 
 
 class Card(unittest.TestCase):
-    def test_fresh_phone_lists_four_with_red_for_required(self):
+    def test_fresh_phone_lists_four_and_everything_is_optional(self):
+        # Owner, 2026-12-03: Google Drive and AllDebrid are optional too (downloads go to the phone's Files without Drive; torrents work without AllDebrid).
         props = si.Tracker().update(fresh(), 0)
-        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.SetupHead'], props['KodiIOS.SetupLeft'], props['KodiIOS.SetupDot']), ('4', 'Finish setting up', '4 left', 'true'))
-        self.assertEqual([props['KodiIOS.Setup.%d.kind' % n] for n in (1, 2, 3, 4)], ['red', 'red', 'grey', 'grey'])
-        self.assertEqual([props['KodiIOS.Setup.%d.tag' % n] for n in (1, 2)], ['REQUIRED', 'REQUIRED'])
+        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.SetupHead'], props['KodiIOS.SetupLeft'], props['KodiIOS.SetupDot']), ('4', 'Finish setting up', '4 left', ''))
+        self.assertEqual([props['KodiIOS.Setup.%d.kind' % n] for n in (1, 2, 3, 4)], ['grey'] * 4)
+        self.assertEqual([props['KodiIOS.Setup.%d.tag' % n] for n in (1, 2)], ['OPTIONAL', 'OPTIONAL'])
+
+    def test_a_signed_in_account_without_a_subscription_is_a_subscribe_row(self):
+        props = si.Tracker().update({'alldebrid': si.SUBSCRIBE, 'drive': si.DONE, 'trakt': si.DONE, 'notify': si.DONE}, 0)
+        self.assertEqual((props['KodiIOS.Setup.1.tag'], props['KodiIOS.Setup.1.kind'], props['KodiIOS.Setup.1.sub'], props['KodiIOS.SetupDot']), ('SUBSCRIBE', 'yellow', si.SUBSCRIBE_SUB, 'true'))
+        self.assertIn('debrid_signin_page,subscribe', props['KodiIOS.Setup.1.action'])
+        self.assertEqual(si.states_from(True, 'signed', True, None, alldebrid_unpaid=True)['alldebrid'], si.SUBSCRIBE)
+        self.assertEqual(si.states_from(False, 'signed', True, None, alldebrid_unpaid=True)['alldebrid'], si.TODO)
 
     def test_nothing_to_do_is_no_card_and_no_dot(self):
         done = {k: si.DONE for k in fresh()}
@@ -66,10 +74,10 @@ class Card(unittest.TestCase):
         props = si.Tracker().update({'alldebrid': si.DONE, 'drive': si.DONE, 'trakt': si.TODO, 'notify': si.TODO}, 0)
         self.assertEqual((props['KodiIOS.SetupDot'], props['KodiIOS.SetupKind']), ('', 'grey'))
 
-    def test_snoozed_optional_items_are_hidden_but_required_ones_stay(self):
+    def test_snoozed_items_are_hidden(self):
         props = si.Tracker().update(fresh(), 0, snoozed={'trakt', 'alldebrid'})
-        self.assertEqual(props['KodiIOS.SetupV'], '3')
-        self.assertEqual([props['KodiIOS.Setup.%d.name' % n] for n in (1, 2, 3)], ['AllDebrid', 'Google Drive', 'Notifications'])
+        self.assertEqual(props['KodiIOS.SetupV'], '2')
+        self.assertEqual([props['KodiIOS.Setup.%d.name' % n] for n in (1, 2)], ['Google Drive', 'Notifications'])
 
     def test_unknown_state_is_not_shown(self):
         props = si.Tracker().update(dict(fresh(), notify=si.UNKNOWN), 0)

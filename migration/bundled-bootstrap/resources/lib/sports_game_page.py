@@ -9,7 +9,6 @@ SEARCH_RETRY = 9004
 AUTO = 9005
 REMIND, REMIND_ON = 9006, 9008      # Remind me / Reminder on (two buttons, one visible at a time) (board C of docs/design/sports-game-mockups.html)
 INFO_OPEN = 9011                    # the "Game info" card (opens the game's Info / Standings page)
-OTHER = 9012                        # "Other sources (3)" under the best-source line: jumps to the list
 SHEET_DIM, SHEET_PLAY, SHEET_AGAIN, SHEET_CLOSE = 9070, 9071, 9072, 9073   # the tap-a-source sheet (docs/design/source-check-mockups.html board 4)
 SOURCE, SLOTS = 50000, 24
 # A source row (owner mockup, 2026-11-29): the name (1-2 lines), a row of chips when the picture is known (0/1), the track-record line (1-2 lines).
@@ -110,7 +109,6 @@ def page(p):
     content += u.group(p, 182, auto, u.has('sources.count'))
     # "Best source: The Loop · 1080p · English", under Play (owner: "providing you with best source").
     content += u.group(p, 70, u.text(p, p.SIDE, 0, 972, 60, u.P('play.best'), 'p_sub', p.GREY, 'center'), u.has('play.best'))
-    content += u.group(p, 130, u.link(p, OTHER, p.SIDE, 6, 972, 118, '', 'center', 'p_body').replace('<label></label>', '<label>%s</label>' % u.P('other.text')), u.has('other.text'))
     # No source yet and the game has not started: Remind me (white) or Reminder on (frosted); the line under says what happens next.
     no_source = 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))'
     remind = p.pill_button(REMIND, PILL_X, 27, PILL_W, 128, 'Remind me', [('', 'noop')], 'primary', 'bell.png', inline=True)

@@ -232,6 +232,7 @@ jobs:
           python3 -B scripts/test_sports_live.py
           python3 -B scripts/test_sports_merge.py
           python3 -B scripts/test_sports_loop.py
+          python3 -B scripts/test_startup_gate.py
           python3 -B scripts/test_workflow_limits.py
           python3 -B scripts/test_sports_upcoming.py
           python3 -B scripts/test_sports_upcoming_states.py
@@ -402,6 +403,10 @@ jobs:
           python3 -B scripts/test_notification_taps.py
           python3 -B scripts/test_service_start_order.py
           python3 -B scripts/test_trakt_rows.py
+          python3 -B scripts/test_getting_ready.py
+          python3 -B scripts/test_torrent_card.py
+          python3 -B scripts/test_crew_notice_hide.py
+          python3 -B scripts/test_quiet_rebuild.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
           # Native receiver resume regression gate (also part of the full native run):

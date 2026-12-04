@@ -17,6 +17,18 @@ def tree_digest(root):
   if path.is_file():parts.append(path.relative_to(root).as_posix()+' '+sha(path.read_bytes()))
  return sha(('\n'.join(parts)).encode())
 
+def copy_verified(source,destination):
+  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file)."""
+  source=Path(source);destination=Path(destination);parts=[]
+  destination.mkdir(parents=True)
+  for path in sorted(source.rglob('*')):
+   if path.is_symlink():raise ValueError('Skin source symlink refused')
+   target=destination/path.relative_to(source)
+   if path.is_dir():target.mkdir(parents=True,exist_ok=True)
+   elif path.is_file():
+    data=path.read_bytes();parts.append(path.relative_to(source).as_posix()+' '+sha(data));target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);shutil.copystat(path,target)
+  return sha(('\n'.join(parts)).encode())
+
 def brand_writable_skin(home):
  """Update only the name in the writable Fuse descriptor, including on completed profiles."""
  import uuid
@@ -48,7 +60,7 @@ def stage_skins(seed,home,descriptors,refresh):
   id=item['id']
   if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
   source=seed.parent.parent/id
-  if tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
+  if (home/'addons'/id).exists() and tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
  for item in descriptors:
   id=item['id'];source=seed.parent.parent/id;destination=home/'addons'/id
   if destination.is_symlink() or any(x.is_symlink() for x in destination.parents):raise ValueError('Writable skin symlink refused')
@@ -58,8 +70,9 @@ def stage_skins(seed,home,descriptors,refresh):
    continue # Preserve owner edits/generated files; no overwrite of an existing skin.
   destination.parent.mkdir(parents=True,exist_ok=True);temporary=destination.parent/('.ios-skin-'+uuid.uuid4().hex)
   try:
-   shutil.copytree(source,temporary)
-   if tree_digest(temporary)!=item['tree_sha256']:raise ValueError('Writable skin copy mismatch')
+   # One pass: each source file is read once, hashed and written from the same bytes, so the copy is exactly what was verified (the old way read the whole skin three times:
+   # hash the source, copy it, hash the copy; about 92 MB in 3,600 files, a large part of the 28 s first-open "initialize" step on the iPhone 7, build 933).
+   if copy_verified(source,temporary)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
    os.replace(temporary,destination)
   finally:
    if temporary.exists():shutil.rmtree(temporary)
@@ -114,6 +127,12 @@ def umbrella_defaults(get_setting,set_setting):
  if get_setting('external_provider.module'):return False
  set_setting('provider.external.enabled','true');set_setting('external_provider.name','cocoscrapers');set_setting('external_provider.module','script.module.cocoscrapers')
  return True
+
+def umbrella_notices_seen(get_setting,set_setting):
+ """Umbrella shows its "External Providers" help text once, on its first sync (`umbrella.externalWarning`). The phone
+ already points it at CocoScrapers, so mark that notice as seen and nothing pops up. True when this changed it."""
+ if get_setting('umbrella.externalWarning')=='true':return False
+ set_setting('umbrella.externalWarning','true');return True
 
 def media_folders(root):
  """Documents/Kodi Downloads/{Movies,TV Shows}, visible in the Files app; created on first use."""

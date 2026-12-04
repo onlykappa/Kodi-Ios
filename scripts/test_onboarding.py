@@ -53,29 +53,12 @@ class Receipts(unittest.TestCase):
                 self.assertEqual(reasons, ['Google sign-in'])
                 self.assertEqual(keeps, [1])  # the Safari callback can stay awake before initialization
 
-    def test_service_shows_the_fresh_welcome_page_once_just_before_the_skin_set_up(self):
-        source = ROOT/'migration/bundled-bootstrap/service.py'
-        run = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'run')
-        # the three statements that wait for Home and show the page (the log lines around them are part of the `if`)
-        wanted = [n for n in run.body if (isinstance(n, ast.Import) and n.names[0].name == 'onboarding_state')
-                  or (isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'welcome_folder')
-                  or (isinstance(n, ast.If) and 'onboarding_state.pending' in ast.unparse(n.test))]
-        self.assertEqual(len(wanted), 3)
-        fn = ast.FunctionDef(name='welcome', args=ast.arguments(posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]), body=wanted, decorator_list=[], returns=None, type_params=[])
-        with tempfile.TemporaryDirectory() as folder:
-            xbmc = types.SimpleNamespace(LOGINFO=1, log=lambda *a:None, getCondVisibility=lambda _:True, getSkinDir=lambda:'skin.arctic.fuse.3')
-            ns = dict(sys=sys, FUSE='skin.arctic.fuse.3', xbmc=xbmc, profile=Path(folder), diagnostics=types.SimpleNamespace(log_exception=lambda *a:None),
-                      monitor=types.SimpleNamespace(waitForAbort=lambda _:False))
-            exec(compile(ast.fix_missing_locations(ast.Module(body=[fn], type_ignores=[])), str(source), 'exec'), ns)
-            with patch.object(onboarding, 'run') as shown:
-                ns['welcome']()
-                self.assertEqual(shown.call_count, 1)
-                status = Path(folder, 'addon_data/service.kodi.ios.bootstrap/status.json')
-                status.parent.mkdir(parents=True, exist_ok=True)
-                status.write_text(json.dumps({'status':'COMPLETE'}))
-                state.record(status.parent, 'deferred')
-                ns['welcome']()
-                self.assertEqual(shown.call_count, 1)   # not shown again once deferred
+    def test_service_shows_the_checklist_page_once_after_the_first_open_set_up(self):
+        # The page now follows the "Getting Kodi ready" screen (test_getting_ready.py, test_service_start_order.py); it is shown only while welcome.json is still pending.
+        text = (ROOT/'migration/bundled-bootstrap/service.py').read_text()
+        self.assertIn("first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)", text)
+        self.assertIn('if onboarding_state.pending(welcome_folder):', text)
+        self.assertLess(text.index("stage('complete')"), text.index('import onboarding;onboarding.run()'))
 
     def test_fresh_launch_is_pending_even_after_initialization_finishes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -111,6 +94,42 @@ class Screen(unittest.TestCase):
             top = height - int(footer.findtext('bottom')) - int(footer.findtext('height'))
             self.assertGreater(top, 1500)  # clear of the Notifications card
             self.assertLess(top + 150 + 124, height)
+
+    def test_page_follows_the_approved_simple_mockup(self):
+        # docs/design/set-up-kodi-simple-mockups.html (owner-approved 2026-12-03): no tags, no "skip any", one detail line per row, the P2P VPN note, Skip for now.
+        import portrait
+        text = page.page(portrait)
+        labels = [c.findtext('label') for c in ET.fromstring(text).iter('control')]
+        for want in ('Set up Kodi', 'Sign in to what you want.', 'Where all your media is stored.', 'Faster, higher-quality sources.', 'Personalizes your Home pages.',
+                     'For sports and episode releases.', '[B]No AllDebrid? Use a P2P VPN.[/B]', 'Skip for now', 'Subscribe ›'):
+            self.assertIn(want, labels)
+        for gone in ('OPTIONAL', 'Optional', 'Skip any', 'Four quick steps'):
+            self.assertNotIn(gone, text)
+
+    def test_a_signed_in_account_without_a_subscription_moves_the_button_on(self):
+        import setup_state, tool_windows
+        calls = []
+        class Window:
+            def __init__(self):self.props = {};self.closed = False
+            def getProperty(self, key):return self.props.get(key, '')
+            def setProperty(self, key, value):self.props[key] = value
+            def clearProperty(self, key):self.props.pop(key, None)
+            def close(self):self.closed = True
+        home = Window()
+        with tempfile.TemporaryDirectory() as folder:
+            def show(cls, xml):
+                w = cls();w.onInit()
+                self.assertEqual(w.props['sub.1'], 'true');self.assertEqual(w.props['done.0'], 'true')
+                self.assertEqual(w.props['primary'], 'Continue with Trakt')
+                w.onClick(9101);w.stop.set()
+            xbmc = types.SimpleNamespace(executebuiltin=calls.append, log=lambda *a:None, LOGWARNING=2)
+            gui = types.SimpleNamespace(WindowXMLDialog=Window, Window=lambda _:home)
+            states = {'drive': 'done', 'alldebrid': 'subscribe', 'trakt': 'todo', 'notify': 'todo'}
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcaddon':types.SimpleNamespace(), 'xbmcvfs':types.SimpleNamespace(translatePath=lambda _:folder)}), \
+                 patch.object(setup_state, 'gather', return_value=states), patch.object(tool_windows, 'show', show), \
+                 patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+                onboarding.run()
+        self.assertEqual(calls, ['RunScript(service.kodi.ios.bootstrap,debrid_signin_page,subscribe)'])
 
     def test_drive_and_alldebrid_rows_use_their_own_existing_flows(self):
         self.assertIn('plugin.googledrive', onboarding.action_for(page.KEYS[0]))

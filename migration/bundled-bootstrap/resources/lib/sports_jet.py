@@ -232,7 +232,7 @@ def records(item, extractor, now):
                     'away': {'code': code_of(away), 'name': away, 'score': None},
                     'home': {'code': code_of(home), 'name': home, 'score': None},
                     'joiner': joiner, 'clock': '', 'left': None, 'quality': quality_of(label), 'language': language_of(label),
-                    'play': descriptor(extractor, link), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
+                    'play': descriptor(extractor, link), 'route': str(address), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
     return out
 
 
@@ -1080,7 +1080,7 @@ def play_one(play_value, logger=log):
         sports_native_routes.prepare_proxy([route])
         if value['e'] == 'TheCrewRoute':
             import sports_crew_routes
-            if getattr(_play_session,'opening',None):_play_session.opening.stage('Getting the source ready')
+            if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
             import time as _time
             _began = _time.monotonic()
             try:
@@ -1091,7 +1091,7 @@ def play_one(play_value, logger=log):
         logger('sports: opening via %s' % ('The Crew' if value['e'] == 'TheCrewRoute' else 'The Loop'))
         if value['e'] == 'TheCrewRoute':
             logger('sports: Crew link ready after %.2fs' % _ready)
-        if getattr(_play_session,'opening',None):_play_session.opening.stage('Connecting to the source')
+        if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
         xbmc.Player().play(route)
         if value['e'] == 'TheCrewRoute':
             _route = route

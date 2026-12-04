@@ -22,6 +22,12 @@ class Rows(unittest.TestCase):
         self.assertTrue(rows_editor.is_on(rows[0]))
         self.assertFalse(rows_editor.is_on(rows[1]))
 
+    def test_the_recommendations_row_is_hidden_too(self):
+        path = 'plugin://plugin.video.themoviedb.helper?info=trakt_recommendations&type=tv'
+        rows, changed = trakt_rows.apply([{'label': 'R', 'path': path}], False)
+        self.assertTrue(changed)
+        self.assertFalse(rows_editor.is_on(rows[0]))
+
     def test_signing_in_brings_back_a_row_this_module_hid(self):
         hidden, _ = trakt_rows.apply([{'label': 'B', 'path': TRAKT}], False)
         shown, changed = trakt_rows.apply(hidden, True)

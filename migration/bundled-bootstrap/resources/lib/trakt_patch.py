@@ -1,7 +1,7 @@
 """Trakt's sign-in dialog drawn as the app's sign-in page (owner-approved mockup, 2026-11-29; signin_dialogs.py draws it).
 
-script.trakt is downloaded after install, so it cannot be changed at build time. One line of its traktapi.py names the window it opens; this points it at
-the app's IOSSignInTrakt.xml (a skin file, written with the other portrait pages) in the bootstrap add-on's folder. Only the exact pinned version and the
+script.trakt is packed inside the app and changed while the IPA is built (build_customized_ipa.patch_trakt: the add-on folder is read-only on the phone). One line of its
+traktapi.py names the window it opens; this points it at the app's IOSSignInTrakt.xml (a skin file, written with the other portrait pages) in the bootstrap add-on's folder. Only the exact pinned version and the
 exact lines are changed; any other version is left alone.
 """
 import os

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Kodi, subscription states</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-03: AllDebrid without an active subscription.
+Same tokens as the app: BG black, SURFACE 1C1C1E, GREY 60 %, blue 4FA8FF for text, green 30D158 for done, white primary pill. Text sizes follow the iOS styles at 0.75 px per pt (title 34 pt, row 17 pt, detail 13 pt). -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:700px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:6px 0 16px}
+.card{background:var(--s1);border-radius:14px}
+.row{padding:10px 14px 11px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .h{display:flex;align-items:center;justify-content:space-between;min-height:26px}.row .h b{font-size:15px;font-weight:700}.row>span{display:block;color:var(--grey);font-size:12.5px;line-height:1.4;margin-top:3px}
+.row .h b em{font-style:normal;display:inline-block;margin-left:8px;vertical-align:2px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--grey);background:#2c2c2e;border-radius:6px;padding:2px 7px}
+.act{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}.ok{color:var(--green);font-size:18px;font-weight:800}
+.vpn{color:var(--grey);font-size:12.5px;line-height:1.4;margin:14px 4px 0}.vpn b{color:#fff}
+.foot{position:absolute;left:15px;right:15px;bottom:20px;text-align:center}
+.pill{height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.skip{color:var(--grey);font-size:14px;margin-top:14px}
+
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.sh{position:absolute;left:0;right:0;bottom:0;top:300px;background:var(--s1);border-radius:26px 26px 0 0;padding:10px 18px 24px;text-align:center}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 18px}
+.sh h5{font-size:20px;font-weight:800}.sh .s{color:var(--grey);font-size:13px;line-height:1.4;margin:6px 4px 16px}
+.code{background:#2c2c2e;border-radius:16px;padding:14px 12px}.code small{display:block;color:var(--grey);font-size:10.5px;font-weight:700;letter-spacing:.07em}
+.code b{display:block;font-size:34px;letter-spacing:.14em;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}.code span{color:var(--grey);font-size:12px}
+.big{margin-top:14px;height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.can{color:var(--grey);font-size:14px;margin-top:14px}.wait{color:var(--grey);font-size:12px;margin-top:16px}.wait i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--blue);margin-right:7px}
+.note{color:var(--grey);font-size:11.5px;line-height:1.4;margin-top:14px}
+.al{position:absolute;left:34px;right:34px;top:250px;background:#2c2c2e;border-radius:16px;text-align:center;overflow:hidden}
+.al .t{padding:18px 16px 16px}.al b{display:block;font-size:15px;line-height:1.3}.al span{display:block;color:var(--grey);font-size:12.5px;line-height:1.35;margin-top:6px}
+.al .bt{display:flex;border-top:1px solid var(--sep)}.al .bt div{flex:1;padding:13px 0;font-size:15px;color:var(--blue)}.al .bt div+div{border-left:1px solid var(--sep);font-weight:700}
+.dimrows{opacity:.5}
+
+.sh .rs{margin-top:10px;height:46px;border-radius:23px;background:#2c2c2e;font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center}
+.ic{width:46px;height:46px;border-radius:13px;background:rgba(255,214,10,.16);color:#ffd60a;display:grid;place-items:center;font-size:22px;font-weight:800;margin:0 auto 12px}
+.warn{color:#ffd60a;font-size:14px;font-weight:600;white-space:nowrap}.wl{color:#ffd60a!important}
+.ban{position:absolute;left:10px;right:10px;top:40px;background:#2c2c2e;border-radius:20px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.ban .r{display:flex;gap:10px;align-items:flex-start}.ban .ic2{width:34px;height:34px;border-radius:9px;background:#3a3a3c;color:#fff;display:grid;place-items:center;font-size:16px;font-weight:800;flex:none}
+.ban b{font-size:13.5px;display:block}.ban span{color:var(--grey);font-size:12px;line-height:1.35;display:block;margin-top:2px}
+.ban .b{display:flex;gap:8px;margin-top:11px}.ban .b i{flex:1;height:36px;border-radius:18px;font-style:normal;font-weight:700;font-size:13px;display:grid;place-items:center;background:#3a3a3c}.ban .b i.y{background:#fff;color:#000}
+.home{padding-top:6px}.home h3{margin-bottom:14px}.tile{height:110px;border-radius:14px;background:#1d1d1f;margin-bottom:10px}
+.row{padding:15px 14px 16px}.row .h{min-height:28px}.row>span{margin-top:6px;line-height:1.35}
+</style></head><body><div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>AllDebrid without a subscription</h1><p>What the person sees when AllDebrid is signed in but not paid: a free account right after sign-in, or a 7-day trial that ran out later. Nothing is promised about the trial itself: that is AllDebrid’s offer, so the sheet only links to its page.</p></div><div class="board"><div class="shots"><div class="slot"><div class="n">1</div><h2>Signed in, no subscription</h2><div class="pf"><div class="ps"><div style="opacity:.5"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="ok">✓</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span class="">Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div></div><div class="dim"></div><div class="sh"><div class="grab"></div><h5>Subscription needed</h5><p class="s">You’re signed in to AllDebrid, but this account can’t stream yet.</p>
+<div class="big">Open AllDebrid</div><div class="rs">Use a VPN instead</div><div class="can">Not now</div><p class="note">Open AllDebrid goes to its upgrade page in Safari. Kodi checks again when you come back.</p></div></div></div><p class="cap">Replaces the green tick. Right after the code lands, Kodi asks AllDebrid about the account. A free account or a finished trial gets this sheet instead of “all set”.</p></div><div class="slot"><div class="n">2</div><h2>The page afterwards</h2><div class="pf"><div class="ps"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="ok">✓</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Subscribe ›</div></div><span>Signed in, but needs a subscription.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div><p class="vpn"><b>No AllDebrid? Use a P2P VPN.</b><br>Kodi then finds torrent sources by itself. They start a little slower, and the VPN keeps them private.</p><div class="foot"><div class="pill">Continue with Trakt</div><div class="skip">Skip for now</div></div></div></div><p class="cap">The AllDebrid row gets <b>Subscribe ›</b> and says why, in the same blue and grey as every other row. Tapping it reopens the sheet. Nothing else on the page changes.</p></div><div class="slot"><div class="n">3</div><h2>Later: the trial ends</h2><div class="pf"><div class="ps"><div class="home"><h3>Home</h3><div class="tile"></div><div class="tile"></div><div class="tile"></div></div><div class="ban"><div class="r"><div class="ic2">!</div><div><b>Your AllDebrid subscription ended</b><span>Kodi is using torrents instead, so some streams may start slower.</span></div></div><div class="b"><i class="y">Renew</i><i>OK</i></div></div></div></div><p class="cap">One banner the next time Kodi finds out. <b>Renew</b> opens AllDebrid. <b>OK</b> hides it. Kodi falls back to torrents by itself, and the Set up row keeps <b>Subscribe ›</b> until it is renewed.</p></div></div></div></body></html>

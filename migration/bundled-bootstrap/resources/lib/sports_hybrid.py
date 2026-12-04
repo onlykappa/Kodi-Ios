@@ -195,6 +195,9 @@ class HybridProvider:
                         have.append(x)
                 if have:
                     self.found[game_id] = have
+                    search = self.searches.get(token)
+                    if search and search['state'] == 'error':     # Crew gave up first but The Loop found sources: the page must not say the search failed
+                        search['state'] = 'done'
             if sources:
                 self._publish(game_id, have)
 

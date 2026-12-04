@@ -38,7 +38,8 @@ def run():
             if self.stop.is_set():return
             for n, key in enumerate(page.KEYS):
                 self.setProperty('done.%d' % n, 'true' if self.states.get(key) == 'done' else '')
-            self.next_key = next((key for key in page.KEYS if self.states.get(key) != 'done'), None)
+                self.setProperty('sub.%d' % n, 'true' if self.states.get(key) == 'subscribe' else '')   # signed in but AllDebrid has no subscription: the row says so and the button moves on
+            self.next_key = next((key for key in page.KEYS if self.states.get(key) not in ('done', 'subscribe')), None)
             name = {'drive':'Google Drive', 'alldebrid':'AllDebrid', 'trakt':'Trakt', 'notify':'Notifications'}
             self.setProperty('primary', 'Start with Google Drive' if self.next_key == 'drive' else
                              'Continue with ' + name[self.next_key] if self.next_key else 'Start watching')
@@ -64,6 +65,9 @@ def run():
                 if ident == 9200:self.finish()
                 return
             if self.states.get(key) == 'done':return
+            if self.states.get(key) == 'subscribe':
+                import setup_items
+                xbmc.executebuiltin(setup_items.SUBSCRIBE_ACTION);return
             if key == 'notify':
                 import native_notify
                 native_notify.ask()  # explanatory row precedes the real system permission prompt

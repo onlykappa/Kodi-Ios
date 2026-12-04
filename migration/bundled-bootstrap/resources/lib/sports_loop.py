@@ -10,6 +10,7 @@ An adapter turns an add-on's items into the records sports_merge.merge() combine
 """
 import json
 import os
+import sqlite3
 import threading
 import time
 
@@ -26,7 +27,12 @@ HELD_BACK = ('plugin.video.thecrew',)
 WALK = False  # superseded by on-demand native route catalog; retain helpers for explicit diagnostics
 REPO = 'repository.loop'
 INSTALLED = ('plugin.video.the-loop',)   # if this is in, Kodi fetched LoopTV/LoopGuide/JetExtractors as its declared dependencies too
+BUSY_CARDS = ('progressdialog', 'extendedprogressdialog', 'busydialognocancel', 'busydialog')   # not the Yes/No and OK prompts: those are answered here and say nothing about a download
+NO_CARD_AFTER = 25   # seconds after Yes with no card at all (Kodi ignores the request while it reads the repositories: rig, 2026-12-04) before asking again
+QUIET_AFTER = 4   # seconds with none of Kodi's cards showing, after one was, before an attempt counts as over
 INSTALL_TRIES = 3
+INSTALL_WAIT = 150   # seconds one attempt may take (the repository answers, then the add-on and what it needs download)
+INSTALL_PAUSE = 25   # seconds between two attempts
 # Where the walk starts when the add-on's front page is not sports: The Crew's sports menu ("Bluehat", owner decision 2026-11-15:
 # The Crew and The Loop are the two main sports providers).
 START = {'plugin.video.thecrew': 'plugin://plugin.video.thecrew/?action=bluehat'}
@@ -119,23 +125,107 @@ def discover(rpc, clock=time.monotonic, now=time.time, progress=None, build='', 
     return result
 
 
-def ensure_installed(xbmc, log):
+FAMILY = ('script.module.pytz', 'script.module.tzdata', 'script.module.backports.zoneinfo', 'script.module.tzlocal', 'script.module.defusedxml',
+          'script.module.pyamf', 'script.module.go', 'script.module.pyjsparser', 'script.module.jetextractors', 'plugin.video.jetproxy',
+          'plugin.video.dailymotion_com', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.the-loop')
+ORIGIN_OF = ('plugin.video.the-loop', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.jetproxy', 'script.module.jetextractors')
+
+
+def stamp_origin(database, ids=ORIGIN_OF, origin=REPO):
+    """Owner decision 2026-12-04: The Loop family ships inside the app. Desktop rig: dropped in and enabled, The Loop still refuses to run
+    ("script aborted", directory "Invalid params") until its row in Kodi's Addons33.db names a repository as its origin (empty origin = refused);
+    with origin repository.loop it lists its menu at once, also while Kodi is running. Rig, second finding: The Loop's own service shows an
+    "installed by an unofficial repository" box when it starts with an empty origin, so the origin goes in BEFORE the add-ons are switched on:
+    a missing row is created (switched off), an existing one is corrected. Returns how many rows were written."""
+    try:
+        with sqlite3.connect(database, timeout=20) as db:
+            made = 0
+            for id in ids:
+                made += db.execute("INSERT OR IGNORE INTO installed (addonID, enabled, installDate, origin) VALUES (?, 0, datetime('now'), ?)",
+                                   (id, origin)).rowcount
+            marks = ','.join('?' * len(ids))
+            return made + db.execute("UPDATE installed SET origin=? WHERE addonID IN (%s) AND origin<>?" % marks, (origin,) + tuple(ids) + (origin,)).rowcount
+    except sqlite3.Error:
+        return 0
+
+
+def ensure_bundled(xbmc, xbmcvfs, log):
+    """The bundled Loop family: write the origin first (Kodi gives an app add-on its built-in "system" origin, and The Loop shows an "unofficial
+    repository" box and refuses to run with anything but a repository's), then switch on what is still off (add-ons found in the app are
+    disabled until asked). Nothing is downloaded and no box is shown. True when The Loop is in the app and was left enabled."""
+    def rpc(method, params):
+        return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
+    try:
+        if rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error'):
+            return False   # not in this app: the repository route (ensure_installed) is the only one left
+        changed = stamp_origin(xbmcvfs.translatePath('special://database/Addons33.db'))   # before switching anything on (see stamp_origin)
+        if changed:
+            log('bundled: origin %s written for %d add-ons' % (REPO, changed))
+        for id in FAMILY:   # dependencies first: a plugin enabled before its modules would be refused
+            found = rpc('Addons.GetAddonDetails', {'addonid': id, 'properties': ['enabled']})
+            if found.get('error') or found['result']['addon']['enabled']:
+                continue
+            answer = rpc('Addons.SetAddonEnabled', {'addonid': id, 'enabled': True})
+            log('bundled: %s %s' % (id, answer.get('result') or answer.get('error')))
+        return not rpc('Addons.GetAddonDetails', {'addonid': INSTALLED[0], 'properties': ['enabled']}).get('error')
+    except Exception as exc:
+        log('bundled: skipped (%s)' % type(exc).__name__)
+        return False
+
+
+def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=INSTALL_PAUSE, tries=INSTALL_TRIES):
     """Ask Kodi's own installer for The Loop from its real repository (never unzip files in place: that has no origin and The Loop
     refuses to run, ISSUE-357 follow-up). Installs once; the dependency graph (LoopTV, Loop Guide, JetExtractors) comes with it.
-    Silent: Addons.InstallAddon over JSON-RPC, not the InstallAddon() builtin (which can show a confirm box for an unresolved id)."""
+
+    Kodi 21.3 has no JSON-RPC install method (owner logs a29d000e and 983388ce: `Addons.InstallAddon` answered "Method not found." three times, so the Loop
+    was never installed on a fresh phone: ISSUE-595). The only installer is the InstallAddon() builtin. It asks "Install this add-on?" and then lists
+    what else will be installed; this function answers both, once each, the way a person would (Yes, then OK), and logs every step.
+    `sleep(seconds)` returns True when the app is ending (Monitor.waitForAbort)."""
+    sleep = sleep or (lambda seconds: time.sleep(seconds) or False)
+    has = lambda id: xbmc.getCondVisibility('System.HasAddon(%s)' % id)
     try:
-        if not xbmc.getCondVisibility('System.HasAddon(%s)' % REPO):
+        if not has(REPO):
             log('install: no %s bundled; nothing to ask Kodi for' % REPO)
             return False
-        if all(xbmc.getCondVisibility('System.HasAddon(%s)' % id) for id in INSTALLED):
+        if all(has(id) for id in INSTALLED):
             return True
-        for attempt in range(INSTALL_TRIES):
-            answer = json.loads(xbmc.executeJSONRPC(json.dumps(
-                {'jsonrpc': '2.0', 'id': 1, 'method': 'Addons.InstallAddon', 'params': {'addonid': 'plugin.video.the-loop'}})))
-            if not answer.get('error') and all(xbmc.getCondVisibility('System.HasAddon(%s)' % id) for id in INSTALLED):
-                log('install: The Loop installed from %s (attempt %d)' % (REPO, attempt + 1))
-                return True
-            log('install: attempt %d did not finish (%s)' % (attempt + 1, answer.get('error') or 'not yet installed'))
+        for attempt in range(1, tries + 1):
+            answered = {'yes': 0, 'ok': 0}
+            xbmc.executebuiltin('InstallAddon(%s)' % INSTALLED[0], False)
+            log('install: attempt %d asked Kodi for %s' % (attempt, INSTALLED[0]))
+            waited = 0.0
+            busy_seen, quiet, yes_at = False, 0, None
+            while waited < wait_seconds:
+                if sleep(1.0):
+                    return False
+                waited += 1.0
+                if all(has(id) for id in INSTALLED):
+                    log('install: The Loop installed from %s (attempt %d, %d s; answered Yes %d, OK %d)' % (REPO, attempt, waited, answered['yes'], answered['ok']))
+                    return True
+                if answered['yes'] < 3 and xbmc.getCondVisibility('Window.IsActive(yesnodialog)'):
+                    xbmc.executebuiltin('SendClick(11)')   # Yes
+                    answered['yes'] += 1
+                    yes_at = yes_at if yes_at is not None else waited
+                elif answered['ok'] < 3 and xbmc.getCondVisibility('Window.IsActive(selectdialog)'):
+                    xbmc.executebuiltin('SendClick(5)')    # OK on "The following additional add-ons will be installed"
+                    answered['ok'] += 1
+                # Kodi shows its progress card while it downloads; when the card has gone and the add-on is still not there the attempt has ended (owner log 14f930eb: a
+                # dependency download timed out and Kodi gave up after 61 s, but this loop waited the whole 75 s before asking again).
+                if any(xbmc.getCondVisibility('Window.IsActive(%s)' % w) for w in BUSY_CARDS):
+                    busy_seen, quiet = True, 0
+                elif busy_seen and answered['yes']:
+                    quiet += 1
+                    if quiet >= QUIET_AFTER:
+                        log('install: attempt %d ended without the add-on after %d s (answered Yes %d, OK %d)' % (attempt, waited, answered['yes'], answered['ok']))
+                        break
+                elif not busy_seen and yes_at is not None and waited - yes_at >= NO_CARD_AFTER:
+                    log('install: attempt %d showed no progress card %d s after Yes (answered Yes %d, OK %d); asking again' % (attempt, waited - yes_at, answered['yes'], answered['ok']))
+                    break
+            if waited >= wait_seconds:
+                log('install: attempt %d did not finish in %d s (answered Yes %d, OK %d)' % (attempt, wait_seconds, answered['yes'], answered['ok']))
+            xbmc.executebuiltin('UpdateAddonRepos')   # the repositories may not have been read yet
+            if sleep(between):
+                return False
         return False
     except Exception as exc:
         log('install: skipped (%s)' % type(exc).__name__)

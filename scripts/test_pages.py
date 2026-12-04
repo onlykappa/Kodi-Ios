@@ -324,12 +324,18 @@ class OpeningStages(unittest.TestCase):
 
 
 class JetBoxes(unittest.TestCase):
+    def test_kodis_install_boxes_fade_to_nothing_while_the_service_installs_for_the_person(self):
+        # Owner, 2026-12-03 (build 987 photo "Installing The Loop..."): invisible but answerable, so a transparent control, not visible=false.
+        xml = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()
+        self.assertIn('condition="!String.IsEmpty(Window(home).Property(KodiIOS.QuietBox))">Conditional</animation>', xml)
+
     def test_the_progress_box_of_the_loops_jetextractors_is_never_drawn(self):
         import portrait
         xml = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()
         self.assertIn("!String.StartsWith(Control.GetLabel(1),JetExtractor)", xml)
-        self.assertEqual(xml.count("quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)'"), 1)
-        self.assertIn("'<visible>%s</visible>'%quiet", xml)   # the dim behind the box and the card both carry it
+        self.assertEqual(xml.count("quiet='!String.StartsWith(Control.GetLabel(1),JetExtractor)"), 1)   # (and, ISSUE-592, not while the torrent card is up)
+        self.assertIn("'<visible>%s</visible>'%quiet", xml)   # the card carries it
+        self.assertIn("'<visible>!String.StartsWith(Control.GetLabel(1),JetExtractor) + String.IsEmpty(Window(home).Property(KodiIOS.QuietBox))</visible>'", xml)   # and the dim behind it, which the torrent card keeps
 
 
 if __name__=='__main__':unittest.main()

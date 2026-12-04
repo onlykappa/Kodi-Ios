@@ -641,7 +641,8 @@ def skin_list_page(p):
 
 # --- Add-on Updates (owner-approved mockup, docs/design/settings-pages-mockups.html, board 12) ---
 UPDATE_ROWS=8;UPDATE_ROW=9600          # row n is button 9600+n: it opens Kodi's add-on list
-UPDATE_CHECK=(9650,9651)               # Check Now: in the empty state, and under the list
+UPDATE_CHECK=(9650,9651,9652)          # Check Now: in the empty state, under a short list, and pinned under a long one
+UPDATE_VIEW=1340;UPDATE_PIN=1550       # the list's window (below the title) and where the pinned Check Now panel starts
 def addon_updates_page(p):
  """portrait/IOSAddonUpdates.xml for addon_updates.py. Properties: rows (0 shows the empty state; otherwise the rows to
  show, 8 meaning eight or more), upd.n.name and upd.n.icon for row n, checked (the line under the title) and button
@@ -674,17 +675,23 @@ def addon_updates_page(p):
         p.label(p.SIDE+PAD,930,w-2*PAD,200,P('checked'),'p_sub',p.GREY,'center','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+
         button(UPDATE_CHECK[0],(p.WIDTH-420)//2,1190,420)+'</control>')
  # The list: a card that fits the rows (property rows), then the line under it and Check Now, in one grouplist so they follow the rows.
+ fit=(UPDATE_PIN-top)//h   # rows that fit above the pinned panel (7); more rows scroll
  card=''.join('<control type="group"><visible>String.IsEqual(Window().Property(rows),%d)</visible>%s</control>'
-              %(k,p.surface(p.SIDE,0,w,k*h,'group.png',p.SURFACE,RADIUS)) for k in range(1,UPDATE_ROWS+1))
- foot=('<control type="group"><visible>%s</visible><width>%d</width><height>150</height>'%(has_rows,w)+
+              %(k,p.surface(p.SIDE,0,w,min(k*h,UPDATE_PIN-top),'group.png',p.SURFACE,RADIUS)) for k in range(1,UPDATE_ROWS+1))
+ cond=lambda ks:' | '.join('String.IsEqual(Window().Property(rows),%d)'%k for k in ks)
+ short=cond(range(1,fit));long_=cond(range(fit,UPDATE_ROWS+1))   # up to 6 rows the line and Check Now follow the rows; 7 or more pin them
+ foot=('<control type="group"><visible>%s</visible><width>%d</width><height>150</height>'%(short,w)+
        p.label(PAD,14,w-2*PAD,130,P('checked'),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
- check=('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>'%(has_rows,w)+button(UPDATE_CHECK[1],(w-420)//2,26,420)+'</control>')
+ check=('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>'%(short,w)+button(UPDATE_CHECK[1],(w-420)//2,26,420)+'</control>')
+ spacer='<control type="group"><visible>%s</visible><width>%d</width><height>%d</height></control>'%(long_,w,h)   # room to scroll the last row clear of the pinned panel
+ pinned=('<control type="group"><visible>%s</visible>'%long_+p.image(0,UPDATE_PIN,p.WIDTH,p.HEIGHT-UPDATE_PIN,p.MEDIA+'white.png',p.BG)+
+         p.label(p.SIDE+PAD,UPDATE_PIN+10,w-2*PAD,56,P('checked'),'p_foot',p.GREY,'center')+button(UPDATE_CHECK[2],(p.WIDTH-420)//2,UPDATE_PIN+80,420)+'</control>')
  lst=('<control type="grouplist" id="9310"><left>%d</left><top>0</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-      '<itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>%s%s%s</control>')%(p.SIDE,w,UPDATE_ROWS*h+400,
-      ''.join(row(n) for n in range(1,UPDATE_ROWS+1)),foot,check)
+      '<itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>%s%s%s%s</control>')%(p.SIDE,w,UPDATE_VIEW,
+      ''.join(row(n) for n in range(1,UPDATE_ROWS+1)),foot,check,spacer)
  rows_block=('<control type="group"><visible>%s</visible><left>0</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'
-             %(has_rows,top,p.WIDTH,UPDATE_ROWS*h+400,card,lst))
- body=('<controls>'+p.backdrop()+empty+rows_block+
+             %(has_rows,top,p.WIDTH,UPDATE_VIEW,card,lst))
+ body=('<controls>'+p.backdrop()+empty+rows_block+pinned+
        header(p,[('','Close')],[('Add-on Updates','')],36,
               '<ondown condition="%s">%d</ondown><ondown>%d</ondown>'%(is_empty,UPDATE_CHECK[0],UPDATE_ROW+1))+'</controls>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'

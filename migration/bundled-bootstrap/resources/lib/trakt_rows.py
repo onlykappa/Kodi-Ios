@@ -6,12 +6,13 @@ turned off stays off, and a row they turn back on while signed out stays on. Pur
 import rows_editor
 
 LISTS = tuple(lst for _, _, lst in rows_editor.TABS)
-NEEDS = 'info=trakt_becauseyouwatched'
+NEEDS = ('info=trakt_becauseyouwatched', 'info=trakt_recommendations')     # both return nothing (and log an error) until Trakt is signed in
 MARK = 'auto_hidden'
 
 
 def needs_trakt(row):
-    return NEEDS in str(row.get('path') or '')
+    path = str(row.get('path') or '')
+    return any(n in path for n in NEEDS)
 
 
 def apply(rows, signed):

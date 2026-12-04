@@ -33,6 +33,13 @@ class PortraitTests(unittest.TestCase):
  def tearDown(self):self.tmp.cleanup()
  def read(self,rel):return ET.parse(self.skin/rel).getroot()
 
+ def test_the_build_ships_the_texture_cache_for_this_code(self):
+  # Option 4: the phone looks textures up instead of drawing them (iPhone 7, 24 s). The cache is made by the same code that ships.
+  data=json.loads((self.skin/portrait.TEXTURE_CACHE).read_text());self.assertEqual(data['rev'],portrait.texture_rev())
+  self.assertGreaterEqual(len(data['items']),100)
+  self.assertEqual(portrait.texture_cache_start(self.skin),len(data['items']))
+  again=portrait.portrait_files(self.skin,self.profile);self.assertEqual(portrait._TEX['new'],{})
+  self.assertEqual({k:v for k,v in again.items() if k.startswith('extras/portrait/') and k.endswith('.png')},{k:v for k,v in self.files.items() if k.startswith('extras/portrait/') and k.endswith('.png')})
  def test_card_without_art_shows_its_title(self):
   for progress in (False,True):
    card=ET.fromstring(portrait.card_item(False,progress))
@@ -364,6 +371,33 @@ class PortraitTests(unittest.TestCase):
   self.assertEqual(portrait.refresh(self.skin,self.profile),[])
 
 
+class TextureCache(unittest.TestCase):
+ """The 128 textures are drawn in pure Python (24 s of the iPhone 7's first start); the build ships them and the phone only looks them up."""
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory();self.skin=Path(self.tmp.name)
+  portrait.texture_cache_start(self.skin)
+ def tearDown(self):
+  portrait.texture_cache_start(self.skin);self.tmp.cleanup()
+ def test_a_cached_picture_is_the_picture_that_was_drawn(self):
+  pixel=lambda x,y:(x*7%256,y*5%256,9,255)
+  drawn=portrait.png(20,12,pixel);portrait.texture_cache_save(self.skin)
+  self.assertEqual(portrait.texture_cache_start(self.skin),1)
+  self.assertEqual(portrait.png(20,12,pixel),drawn);self.assertEqual(portrait._TEX['new'],{})
+ def test_the_same_look_twice_in_one_run_keeps_its_turn(self):
+  flat=lambda x,y:(1,2,3,255)
+  one=portrait.png(4,4,flat);two=portrait.png(4,4,flat);portrait.texture_cache_save(self.skin)
+  portrait.texture_cache_start(self.skin);self.assertEqual((portrait.png(4,4,flat),portrait.png(4,4,flat)),(one,two));self.assertEqual(len(portrait._TEX['items']),2)
+ def test_a_changed_picture_is_drawn_not_taken_from_the_cache(self):
+  portrait.png(8,8,lambda x,y:(255,0,0,255));portrait.texture_cache_save(self.skin);portrait.texture_cache_start(self.skin)
+  blue=portrait.png(8,8,lambda x,y:(0,0,255,255));self.assertEqual(blue,portrait._draw_png(8,8,lambda x,y:(0,0,255,255)))
+ def test_a_cache_made_by_other_code_is_ignored(self):
+  portrait.png(8,8,lambda x,y:(255,0,0,255));portrait.texture_cache_save(self.skin)
+  path=self.skin/portrait.TEXTURE_CACHE;data=json.loads(path.read_text());data['rev']='another build';path.write_text(json.dumps(data))
+  self.assertEqual(portrait.texture_cache_start(self.skin),0)
+ def test_a_damaged_cache_is_ignored(self):
+  (self.skin/portrait.TEXTURE_CACHE).parent.mkdir(parents=True,exist_ok=True);(self.skin/portrait.TEXTURE_CACHE).write_text('{not json')
+  self.assertEqual(portrait.texture_cache_start(self.skin),0)
+
 class ServiceTests(unittest.TestCase):
  def test_focused_item_published_only_on_home_and_hubs(self):
   labels={'Container.ListItem.Label':'Show','Container.ListItem.Art(landscape)':'art.jpg','Container.ListItem.Property(subtitle)':'S1, E2'}
@@ -541,5 +575,27 @@ class BufferingPill(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    self.assertTrue(portrait.tune_cache(X(),d));self.assertFalse(portrait.tune_cache(X(),d))
   self.assertEqual(calls,[{'setting':'filecache.memorysize','value':96},{'setting':'filecache.readfactor','value':1000}])
+
+class QuietReload(unittest.TestCase):
+ """Owner log 4dbe5fd7: the skin reload came while the person was on a Sports page."""
+ def xbmc(self,states):
+  class X:
+   logs=[];LOGINFO=1
+   def getCondVisibility(self,c):return next(states)[c] if False else states.get(c,False)
+   def log(self,*a):self.logs.append(a)
+  return X()
+ def test_waits_until_home_with_nothing_playing(self):
+  states={'Window.IsActive(home)':False,'Player.HasMedia':False};waits=[]
+  def wait(seconds):
+   waits.append(seconds)
+   if len(waits)==3:states['Window.IsActive(home)']=True
+   return False
+  self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait));self.assertEqual(len(waits),3)
+ def test_a_playing_video_holds_it_and_the_limit_lets_it_go(self):
+  states={'Window.IsActive(home)':True,'Player.HasMedia':True};waits=[]
+  def wait(seconds):waits.append(seconds);return False
+  self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait,limit=10,every=2));self.assertEqual(len(waits),5)
+ def test_closing_the_app_cancels_it(self):
+  self.assertFalse(portrait.quiet_before_reload(self.xbmc({}),lambda seconds:True))
 
 if __name__=='__main__':unittest.main()

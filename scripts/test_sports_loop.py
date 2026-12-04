@@ -168,34 +168,114 @@ class Discover(unittest.TestCase):
         self.assertFalse(sl.WALK)
         sl.serve(None,None,None,lambda seconds: self.fail('disabled walker waited'),lambda message:None)
 
-    def test_ensure_installed_asks_kodi_for_the_real_thing_not_a_bare_unzip(self):
-        # ISSUE-357 follow-up: unzipping The Loop's files gave it no repository origin and it failed ("Invalid params").
-        # Installed through Kodi's own installer, pointed at its real repository, it works (desktop rig, 2026-11-16).
+    def test_ensure_installed_uses_the_builtin_and_answers_its_two_dialogs(self):
+        # Owner logs a29d000e/983388ce: Kodi 21.3 has no Addons.InstallAddon ("Method not found."), so nothing was ever installed (ISSUE-595).
         has = {sl.REPO: True, 'plugin.video.the-loop': False}
-        calls = []
+        dialogs = ['yesnodialog', 'selectdialog']
+        sent = []
 
-        def rpc(text):
-            calls.append(json.loads(text))
-            has['plugin.video.the-loop'] = True   # Kodi's installer also pulls in LoopTV, Loop Guide, JetExtractors
-            return '{}'
-        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: has[cond.split('(')[1][:-1]], executeJSONRPC=rpc)
-        self.assertTrue(sl.ensure_installed(xbmc, lambda text: None))
-        self.assertEqual(calls[0]['method'], 'Addons.InstallAddon')
-        self.assertEqual(calls[0]['params']['addonid'], 'plugin.video.the-loop')
-        # already installed: asks nothing again
-        calls.clear()
-        self.assertTrue(sl.ensure_installed(xbmc, lambda text: None))
-        self.assertEqual(calls, [])
+        def builtin(command, wait=True):
+            sent.append(command)
+            if command == 'SendClick(5)':
+                has['plugin.video.the-loop'] = True   # Kodi's installer also pulls in LoopTV, Loop Guide, JetExtractors
+
+        def visible(cond):
+            if cond.startswith('System.HasAddon'):
+                return has[cond.split('(')[1][:-1]]
+            return bool(dialogs) and cond == 'Window.IsActive(%s)' % dialogs[0]
+
+        def sleep(seconds):
+            if dialogs and sent and sent[-1] in ('SendClick(11)',):
+                dialogs.pop(0)
+            elif dialogs and len(sent) >= 1 and sent[-1] == 'InstallAddon(plugin.video.the-loop)':
+                pass
+            return False
+        xbmc = types.SimpleNamespace(getCondVisibility=visible, executeBuiltin=builtin, executebuiltin=builtin)
+        lines = []
+        self.assertTrue(sl.ensure_installed(xbmc, lines.append, sleep, wait_seconds=10, between=1))
+        self.assertEqual(sent[0], 'InstallAddon(plugin.video.the-loop)')
+        self.assertIn('SendClick(11)', sent)
+        self.assertEqual(sent[-1], 'SendClick(5)')
+        self.assertTrue(any('installed from' in line for line in lines))
+        sent.clear()   # already installed: asks nothing again
+        self.assertTrue(sl.ensure_installed(xbmc, lambda text: None, sleep))
+        self.assertEqual(sent, [])
+
+    def test_an_attempt_whose_progress_card_closed_without_the_add_on_is_retried_at_once(self):
+        # Owner log 14f930eb (iPhone 7): a dependency download timed out, Kodi gave up after 61 s; the 75 s wait then ran on for 54 s more.
+        has = {sl.REPO: True, 'plugin.video.the-loop': False}
+        clock = {'t': 0}
+        sent = []
+
+        def builtin(command, wait=True):
+            sent.append(command)
+
+        def visible(cond):
+            if cond.startswith('System.HasAddon'):
+                return has[cond.split('(')[1][:-1]]
+            if cond == 'Window.IsActive(yesnodialog)':
+                return clock['t'] == 1
+            if cond == 'Window.IsActive(progressdialog)':
+                return 2 <= clock['t'] <= 6
+            return False
+
+        def sleep(seconds):
+            clock['t'] += 1
+            if len(sent) and sent.count('InstallAddon(plugin.video.the-loop)') >= 2 and clock['t'] > 20:
+                has['plugin.video.the-loop'] = True
+            return False
+        xbmc = types.SimpleNamespace(getCondVisibility=visible, executeBuiltin=builtin, executebuiltin=builtin)
+        lines = []
+        sl.ensure_installed(xbmc, lines.append, sleep, wait_seconds=75, between=1, tries=2)
+        self.assertTrue(any('ended without the add-on' in line for line in lines))
+        self.assertFalse(any('did not finish in 75 s' in line for line in lines[:1]))
+        self.assertLess(clock['t'], 60)
+
+    def test_an_attempt_with_no_card_at_all_is_asked_again_after_a_while(self):
+        # Rig, 2026-12-04: Kodi answered Yes and then did nothing for the whole 75 s while it read the repositories; no progress card ever showed.
+        has = {sl.REPO: True, 'plugin.video.the-loop': False}
+        clock = {'t': 0}
+        sent = []
+
+        def builtin(command, wait=True):
+            sent.append(command)
+
+        def visible(cond):
+            if cond.startswith('System.HasAddon'):
+                return has[cond.split('(')[1][:-1]]
+            return cond == 'Window.IsActive(yesnodialog)' and clock['t'] == 1
+
+        def sleep(seconds):
+            clock['t'] += 1
+            if sent.count('InstallAddon(plugin.video.the-loop)') >= 2 and clock['t'] > 40:
+                has['plugin.video.the-loop'] = True
+            return False
+        xbmc = types.SimpleNamespace(getCondVisibility=visible, executebuiltin=builtin)
+        lines = []
+        self.assertTrue(sl.ensure_installed(xbmc, lines.append, sleep, wait_seconds=75, between=1, tries=2))
+        self.assertTrue(any('showed no progress card' in line for line in lines))
+        self.assertLess(clock['t'], 60)
 
     def test_ensure_installed_does_nothing_without_the_repository_bundled(self):
-        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: False, executeJSONRPC=lambda text: (_ for _ in ()).throw(AssertionError('should not ask')))
+        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: False, executebuiltin=lambda *a: (_ for _ in ()).throw(AssertionError('should not ask')))
         self.assertFalse(sl.ensure_installed(xbmc, lambda text: None))
 
     def test_a_failed_install_is_tried_a_bounded_number_of_times_and_never_raises(self):
         has = {sl.REPO: True, 'plugin.video.the-loop': False}
-        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: has[cond.split('(')[1][:-1]],
-                                     executeJSONRPC=lambda text: json.dumps({'error': {'message': 'offline'}}))
-        self.assertFalse(sl.ensure_installed(xbmc, lambda text: None))
+        sent = []
+        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: has.get(cond.split('(')[1][:-1], False) if cond.startswith('System.HasAddon') else False,
+                                     executebuiltin=lambda command, wait=True: sent.append(command))
+        lines = []
+        self.assertFalse(sl.ensure_installed(xbmc, lines.append, lambda seconds: False, wait_seconds=3, between=1))
+        self.assertEqual(sent.count('InstallAddon(plugin.video.the-loop)'), sl.INSTALL_TRIES)
+        self.assertEqual(sent.count('UpdateAddonRepos'), sl.INSTALL_TRIES)   # the repositories are read again between attempts
+        self.assertEqual(sum('did not finish' in line for line in lines), sl.INSTALL_TRIES)
+
+    def test_an_ending_app_stops_the_install_at_once(self):
+        has = {sl.REPO: True, 'plugin.video.the-loop': False}
+        xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: has.get(cond.split('(')[1][:-1], False) if cond.startswith('System.HasAddon') else False,
+                                     executebuiltin=lambda *a: None)
+        self.assertFalse(sl.ensure_installed(xbmc, lambda text: None, lambda seconds: True))
 
     def test_the_crew_is_held_back_until_its_crash_is_understood(self):
         asked = []
@@ -331,6 +411,68 @@ class LoopListings(unittest.TestCase):
         self.assertEqual(sports_provider.loop_sources({'id': 'g'}, discover=slow, budget=0.4), [])
         self.assertLess(time.monotonic() - began, 2)
         gate.set()
+
+
+class Bundled(unittest.TestCase):
+    """The Loop family ships in the app: set-up enables it and writes the origin Kodi's installer would have given it (no download)."""
+
+    def database(self, rows):
+        import sqlite3
+        path = os.path.join(tempfile.mkdtemp(), 'Addons33.db')
+        with sqlite3.connect(path) as db:
+            db.execute('CREATE TABLE installed (id INTEGER PRIMARY KEY, addonID TEXT UNIQUE, enabled BOOLEAN, installDate TEXT, lastUpdated TEXT, lastUsed TEXT, origin TEXT NOT NULL DEFAULT \'\', disabledReason INTEGER NOT NULL DEFAULT 0)')
+            db.executemany('INSERT INTO installed (addonID, enabled, origin) VALUES (?,1,?)', rows)
+        return path
+
+    def origins(self, path):
+        import sqlite3
+        with sqlite3.connect(path) as db:
+            return dict(db.execute('SELECT addonID, origin FROM installed'))
+
+    def test_origin_is_written_for_the_loop_family_only(self):
+        path = self.database([('plugin.video.the-loop', ''), ('script.module.jetextractors', ''), ('plugin.video.thecrew', ''),
+                              ('plugin.video.looptv', sl.REPO)])
+        self.assertEqual(sl.stamp_origin(path), 4)   # two corrected, loopguide and jetproxy had no row yet and get one (off) so the origin is there before they are switched on
+        got = self.origins(path)
+        self.assertEqual((got['plugin.video.loopguide'], got['plugin.video.jetproxy']), (sl.REPO, sl.REPO))
+        self.assertEqual(got['plugin.video.the-loop'], sl.REPO)
+        self.assertEqual(got['script.module.jetextractors'], sl.REPO)
+        self.assertEqual(got['plugin.video.thecrew'], '')   # nobody else's row is touched
+        self.assertEqual(sl.stamp_origin(path), 0)   # already right: nothing written again
+
+    def test_missing_database_is_not_an_error(self):
+        self.assertEqual(sl.stamp_origin(os.path.join(tempfile.mkdtemp(), 'none', 'Addons33.db')), 0)
+
+    def kodi(self, enabled, present=True):
+        calls = []
+
+        def rpc(text):
+            request = json.loads(text)
+            id = request['params']['addonid']
+            if request['method'] == 'Addons.GetAddonDetails':
+                if not present:
+                    return json.dumps({'error': {'code': -32602}})
+                return json.dumps({'result': {'addon': {'enabled': enabled.get(id, True)}}})
+            calls.append(id)
+            enabled[id] = True
+            return json.dumps({'result': 'OK'})
+        return types.SimpleNamespace(executeJSONRPC=rpc), calls
+
+    def test_off_add_ons_are_switched_on_and_origin_written(self):
+        path = self.database([('plugin.video.the-loop', '')])
+        enabled = {'plugin.video.the-loop': False, 'script.module.pytz': False}
+        xbmc, calls = self.kodi(enabled)
+        xbmcvfs = types.SimpleNamespace(translatePath=lambda p: path)
+        lines = []
+        self.assertTrue(sl.ensure_bundled(xbmc, xbmcvfs, lines.append))
+        self.assertEqual(sorted(calls), ['plugin.video.the-loop', 'script.module.pytz'])
+        self.assertLess(calls.index('script.module.pytz'), calls.index('plugin.video.the-loop'))   # modules before the plugin
+        self.assertEqual(self.origins(path)['plugin.video.the-loop'], sl.REPO)
+
+    def test_not_in_this_app_falls_back_to_the_repository_route(self):
+        xbmc, calls = self.kodi({}, present=False)
+        self.assertFalse(sl.ensure_bundled(xbmc, types.SimpleNamespace(translatePath=lambda p: p), lambda text: None))
+        self.assertEqual(calls, [])
 
 
 if __name__ == '__main__':

@@ -40,7 +40,7 @@ class Page(unittest.TestCase):
         self.assertTrue(any('Back to Sports' in ET.tostring(g,encoding='unicode') for g in groups.values()))
     def test_the_text_lines_fit_their_boxes(self):
         # every state's words, at the card's sizes, measured with the project's conservative Inter widths: one line, never cut (DEC-050)
-        for text,size,bold in (('Connecting to the source',40,True),('Getting the source ready',40,True),('Trying the next source',40,True),('Taking longer than usual',40,True),(op.FAILED_STAGE,40,True)):
+        for text,size,bold in ((op.OPENING_STAGE,40,True),('Trying another source',40,True),(op.FAILED_STAGE,40,True)):
             self.assertLessEqual(ns.text_width(text,size,bold),pg.INNER,text)
         for text in (op.sub_text(3,'2/3'),op.sub_text(14.2,'2/3',True),op.sub_text(125,'10/10',True),op.FAILED_SUB):
             self.assertLessEqual(ns.text_width(text,35),pg.INNER,text)
@@ -91,7 +91,7 @@ class Card(unittest.TestCase):
     def test_the_source_count_only_when_there_is_more_than_one(self):
         o,props=self.make({'KodiIOS.SportsOpeningChoice':'2/3'});self.assertEqual(o.choice(),'2/3')
         props['KodiIOS.SportsOpeningChoice']='1/1';self.assertEqual(o.choice(),'');props['KodiIOS.SportsOpeningChoice']='junk';self.assertEqual(o.choice(),'')
-        self.assertEqual(op.sub_text(3.4,'2/3'),'Source 2 of 3 · 0:03');self.assertEqual(op.sub_text(3.4,'1/7'),'0:03');self.assertEqual(op.sub_text(14,'',True),'0:14 · You can cancel')
+        self.assertEqual(op.sub_text(3.4,'2/3'),'Source 2 of 3');self.assertEqual(op.sub_text(3.4,'1/7'),'');self.assertEqual(op.sub_text(14,'',True),'Can take a moment');self.assertEqual(op.sub_text(14,'2/3',True),'Source 2 of 3 · Can take a moment')   # no clock, no bar (owner, 2026-12-04)
     def test_fail_shows_the_failed_card_and_waits_for_back(self):
         o,_=self.make();shown={}
         o.window=NS(setProperty=lambda k,v:shown.__setitem__(k,v),setFocusId=lambda i:shown.__setitem__('focus',i),close=lambda:None)
@@ -107,6 +107,6 @@ class Card(unittest.TestCase):
     def test_the_pieces_are_connected(self):
         lib=ROOT/'migration/bundled-bootstrap/resources/lib'
         self.assertIn("home.setProperty('KodiIOS.SportsOpeningChoice'",(lib/'sports_loop_router.py').read_text())
-        jet=(lib/'sports_jet.py').read_text();self.assertIn('shown = bool(opening and opening.fail())',jet);self.assertIn("stage('Connecting to the source')",jet)
+        jet=(lib/'sports_jet.py').read_text();self.assertIn('shown = bool(opening and opening.fail())',jet);self.assertIn("stage('Opening your game')",jet)
         self.assertIn("elif control==page.BACK:parent.dismissed.set()",(lib/'sports_opening.py').read_text())
 if __name__=='__main__':unittest.main()

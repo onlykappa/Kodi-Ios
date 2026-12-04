@@ -458,7 +458,7 @@ class RemindThenPlay(unittest.TestCase):
     def test_a_source_names_the_best_one_under_play(self):
         props,found=game_page.model(self.game(True),NOW,0)
         self.assertTrue(props['play.best'].startswith('[COLOR FFFFFFFF][B]Best source:[/B][/COLOR] '))   # the label is bold white, the rest grey
-        self.assertEqual(props['other.text'],'Other sources (%d)' % (len(found)-1))
+        self.assertNotIn('other.text',props)   # owner 2026-12-04: no "Other sources" link, every source is in the list below
         self.assertIn('1080p',props['play.best'])
 
     def test_the_page_has_both_buttons_and_the_script_runs_the_sheet(self):
@@ -469,6 +469,39 @@ class RemindThenPlay(unittest.TestCase):
         self.assertIn('Window().Property(remind.note)',xml);self.assertIn('Window().Property(play.best)',xml)
         src=(BOOT/'sports_game.py').read_text()
         self.assertIn('ident in (page.REMIND,page.REMIND_ON)',src);self.assertIn('sports_remind.ask(',src)
+
+
+class HeroKeepTests(unittest.TestCase):
+    def test_a_refresh_without_colours_or_crests_keeps_the_last_good_hero(self):
+        kept={}
+        good={'away.tint':'B8112233','home.tint':'B8445566','away.crest':'/c/a.png','home.crest':'/c/h.png','away.name':'Wizards','home.name':'Heat','hero.lines':'1'}
+        game_page.keep_hero(good,kept)
+        blank={'away.tint':game_page.NEUTRAL,'home.tint':game_page.NEUTRAL,'away.crest':'','home.crest':'','away.name':'','home.name':'','hero.lines':''}
+        game_page.keep_hero(blank,kept)
+        self.assertEqual(blank,{**good})
+
+    def test_a_team_that_never_had_a_colour_stays_neutral(self):
+        props={'away.tint':game_page.NEUTRAL};game_page.keep_hero(props,{})
+        self.assertEqual(props['away.tint'],game_page.NEUTRAL)
+
+    def test_a_new_good_value_replaces_the_kept_one(self):
+        kept={};game_page.keep_hero({'away.crest':'/c/a.png'},kept)
+        props={'away.crest':'/c/b.png'};game_page.keep_hero(props,kept)
+        self.assertEqual(props['away.crest'],'/c/b.png')
+
+
+class PickColorsTests(unittest.TestCase):
+    def test_two_alike_colours_give_the_first_team_its_second_colour(self):
+        self.assertEqual(game_page.pick_colors({'color':'e31837','alt':'002b5c'},{'color':'98002e','alt':'000000'}),('002b5c','98002e'))
+
+    def test_different_colours_stay_as_they_are(self):
+        self.assertEqual(game_page.pick_colors({'color':'0a4ea0','alt':'ffffff'},{'color':'d4001a','alt':'000000'}),('0a4ea0','d4001a'))
+
+    def test_black_or_white_second_colours_are_never_used(self):
+        self.assertEqual(game_page.pick_colors({'color':'98002e','alt':'ffffff'},{'color':'98002e','alt':'000000'}),('98002e','98002e'))
+
+    def test_missing_colours_do_not_break(self):
+        self.assertEqual(game_page.pick_colors({},{'color':'zzz'}),('',''))
 
 
 if __name__=='__main__':unittest.main()

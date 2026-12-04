@@ -42,34 +42,23 @@ def _lines(text, width):
 
 
 WHITE_B = '[COLOR FFFFFFFF][B]%s[/B][/COLOR]'   # "Best source:" is bold white inside its grey line (the owner's live mockup)
-NEUTRAL,TINT = '445F6B7A','B8'   # a team without a colour gets a soft grey glow; ESPN's colours are 6 hex digits
+from sports_colors import NEUTRAL,TINT,lighten,MAX_GLOW,glow,pick_colors,_hex,_far,_luminance   # noqa: F401  (the page and its tests use these names)
 
 
-def lighten(color, amount=.3):
-    """ESPN's team colours are often very dark (navy, maroon): mix them toward white so the glow behind the crest is a colour, not black."""
-    return ''.join('%02X' % round(int(color[i:i+2],16)+(255-int(color[i:i+2],16))*amount) for i in (0,2,4))
+HERO_KEYS = tuple(side + '.' + k for side in ('away', 'home') for k in ('tint', 'crest', 'name', 'code', 'record')) + ('hero.lines', 'league')
 
 
-MAX_GLOW = .62   # the brightest a glow may be (relative luminance): above it the hero washes out to white
-
-
-def _luminance(rgb):
-    return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
-
-
-def glow(color):
-    """The tint of a team's glow behind its crest: its colour, lightened a little, but never bright. Owner, 2026-11-20: "the colors seem to flash white
-    ... then goes to all white": a team whose ESPN colour is white or very light (Cologne's is ffffff) lit the hero up white at 72 % opacity, and two
-    light teams washed the whole hero out. A light colour is pulled down to MAX_GLOW and a colour that is nearly white gets the soft grey of a team with
-    no colour at all."""
-    rgb = [int(color[i:i + 2], 16) for i in (0, 2, 4)]
-    if _luminance(rgb) > .85:
-        return NEUTRAL
-    mixed = [round(c + (255 - c) * .3) for c in rgb]
-    light = _luminance(mixed)
-    if light > MAX_GLOW:
-        mixed = [round(c * MAX_GLOW / light) for c in mixed]
-    return TINT + ''.join('%02X' % c for c in mixed)
+def keep_hero(props, kept):
+    """The hero (team colours, crests, names) never goes back to blank or to the neutral grey once it has shown: a refresh that returns the game without them
+    (or a moment with no game) used to redraw the glow grey and switch the hero's line-count group, which showed as a flash. Edits `props` in place; `kept` is the
+    page's own memory of the last good values."""
+    for key in HERO_KEYS:
+        value = props.get(key, '')
+        if value and value != NEUTRAL:
+            kept[key] = value
+        elif kept.get(key):
+            props[key] = kept[key]
+    return props
 
 
 def checked_text(checked, now):
@@ -87,7 +76,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
              'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
-             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
+             'when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
     infos = {}
     if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
@@ -102,6 +91,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     if sources and progress and progress[0] < progress[1] and not said:   # Crew and The Loop's providers are still being asked: say how far it is
         props['sources.head'] = 'Searched %d of %d' % progress
         props['sources.bar'], props['sources.bar.done'] = str(max(0, min(10, int(round(10.0 * progress[0] / progress[1]))))), ''
+    picked = dict(zip(('away', 'home'), pick_colors(game['away'], game['home']))) if game else {}
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -110,7 +100,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         if game:   # the short name on the hero ("Colts"), the record under it, the team's colour behind it
             props[side+'.name'] = game[side].get('short') or game[side].get('name','')
             props[side+'.record'] = game[side].get('record','')
-            color = str(game[side].get('color') or '')
+            color = picked.get(side) or str(game[side].get('color') or '')
             if len(color) == 6 and all(c in '0123456789abcdefABCDEF' for c in color):props[side+'.tint'] = glow(color)
         else:props[side+'.name'] = ''
     if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
@@ -150,7 +140,6 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             props['play.best'] = (WHITE_B % 'Best source:') + ' ' + ' · '.join(v for v in (best.get('addon'),best.get('quality'),best.get('language')) if v)
         except Exception:
             props['play.best'] = ''
-        props['other.text'] = 'Other sources (%d)' % (len(sources)-1) if len(sources)>1 else ''
     for n in range(page.SLOTS):
         values = {}
         if n < len(sources):
@@ -437,6 +426,7 @@ def run(game, provider=None, clock=time.time, search=False):
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
                                        sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
                                        getattr(provider,'search_progress',lambda *args:None)(game_id))
+            keep_hero(props, self.__dict__.setdefault('_hero', {}))
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
@@ -680,9 +670,6 @@ def run(game, provider=None, clock=time.time, search=False):
                 if current is not None:
                     sports_remind.ask(current,xbmcvfs.translatePath('special://profile/'))
                     with self.lock: self.draw()
-            elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
-                try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
-                except Exception:pass
             elif ident in feed_page.QTR_IDS.values():
                 self.pick_quarter(ident,'click')
             elif ident in feed_page.TAB_IDS.values():

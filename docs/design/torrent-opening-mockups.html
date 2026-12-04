@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening a torrent stream</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-03 (iPhone 7 photo): with no AllDebrid, Elementum drew its own
+"Elementum / Buffering (0.00%) | (0 B / 42 MB) - 256 MB / D:0kB/s U:0kB/s S:0/6 P:8/10 / file name" box over Home. This replaces it with the app's existing Searching card (IOSSearching.xml:
+kicker, title, up to five lines with tick / ring / dash, a bar, Close and Cancel), and sends the speeds and file name to Library status. Same tokens as the app. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#0a84ff;--s1:#1c1c1e;--green:#30d158;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1180px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:6px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:620px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+.bg{position:absolute;inset:0;background:linear-gradient(#3b2a14,#1b1209 45%,#000)}.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.hd{position:relative;font-size:24px;font-weight:800;margin-bottom:14px}.t{position:relative;height:96px;border-radius:14px;background:rgba(255,255,255,.08);margin-bottom:10px}
+.al{position:absolute;left:14px;right:14px;top:150px;background:#2c2c2e;border-radius:20px;padding:16px 16px 14px}
+.k{text-align:center;color:var(--grey);font-size:11.5px}.ti{text-align:center;font-size:16px;font-weight:700;margin:3px 0 12px}
+.ln{white-space:nowrap;display:flex;align-items:center;gap:9px;height:26px;font-size:13px}.ln .c{margin-left:auto;color:var(--grey);font-size:11.5px}
+.d{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10px;font-weight:800}
+.ok{background:rgba(48,209,88,.18);color:var(--green)}.rg{border:2px solid rgba(10,132,255,.25);border-top-color:var(--blue)}.no{background:rgba(235,235,245,.12);color:var(--grey)}.er{background:rgba(255,69,58,.18);color:var(--red)}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:12px 0 14px}.bar i{display:block;height:100%;border-radius:3px;background:var(--blue)}
+.bt{display:flex;gap:8px}.bt div{white-space:nowrap;flex:1;height:44px;border-radius:22px;background:#3a3a3c;display:grid;place-items:center;font-size:14px;font-weight:700}.bt .r{color:var(--red)}.bt .w{background:#fff;color:#000}
+.hint{color:var(--grey);font-size:11.5px;line-height:1.4;text-align:center;margin:6px 2px 12px}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:var(--s1);border-radius:26px 26px 0 0;padding:10px 16px}.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 14px}
+.sheet h4{font-size:19px;font-weight:800}.card{background:#2c2c2e;border-radius:14px;margin-top:12px}.row{padding:11px 14px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row span{color:var(--grey);font-size:12px;line-height:1.35;display:block;margin-top:3px}.row .b2{height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:8px}.row .b2 i{display:block;height:100%;border-radius:3px;background:var(--blue)}
+.ban{position:absolute;left:10px;right:10px;top:40px;background:#2c2c2e;border-radius:20px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-size:12px}.ban b{font-size:13.5px;display:block}.ban span{color:var(--grey);display:block;margin-top:2px;line-height:1.35}
+.old{border:1px dashed #666;border-radius:12px;padding:12px;color:#b4b4ba;font-size:12px;line-height:1.5;margin-top:8px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Opening a torrent stream</h1>
+<p>What the person sees when AllDebrid is not available and Kodi streams a torrent through Elementum. It reuses the app's existing <b>Searching card</b> (same card, lines, bar and Close / Cancel as "Looking for sources"), so a torrent start looks like every other wait in the app.</p>
+<p>The file name, speeds and peer counts leave the screen: they go to <b>Library status</b> (board 4). A failure goes to <b>Notifications</b> (board 5) in plain words. The same card is used whenever Elementum would otherwise draw its own box.</p></div>
+<div class="board"><div class="shots">
+
+<div class="slot"><div class="n">1 · CONNECTING</div><h2>Starting</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Home</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="k">Looney Tunes Cartoons · S1 E2</div><div class="ti">Starting your stream</div>
+<div class="ln"><span class="d ok">✓</span>Found a version<span class="c">1080p</span></div>
+<div class="ln"><span class="d rg"></span>Connecting to peers<span class="c">8 of 10</span></div>
+<div class="ln"><span class="d no">–</span>Filling the buffer</div>
+<div class="bar"><i style="width:8%"></i></div><div class="bt"><div>Close</div><div class="r">Cancel</div></div></div></div></div>
+<p class="cap">Replaces Elementum's box. Close hides the card and the work carries on (as on the Searching card); <b>Cancel</b> stops it.</p></div>
+
+<div class="slot"><div class="n">2 · BUFFERING</div><h2>Almost there</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Home</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="k">Looney Tunes Cartoons · S1 E2</div><div class="ti">Starting your stream</div>
+<div class="ln"><span class="d ok">✓</span>Found a version<span class="c">1080p</span></div>
+<div class="ln"><span class="d ok">✓</span>Connected to peers<span class="c">8 of 10</span></div>
+<div class="ln"><span class="d rg"></span>Filling the buffer<span class="c">45%</span></div>
+<div class="bar"><i style="width:45%"></i></div><div class="bt"><div>Close</div><div class="r">Cancel</div></div></div></div></div>
+<p class="cap">The percentage is Elementum's, shown once. Playback starts by itself when it reaches the end.</p></div>
+
+<div class="slot"><div class="n">3 · SLOW START</div><h2>No peers after a minute</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Home</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="k">Looney Tunes Cartoons · S1 E2</div><div class="ti">Taking longer than usual</div>
+<div class="ln"><span class="d ok">✓</span>Found a version<span class="c">1080p</span></div>
+<div class="ln"><span class="d rg"></span>Looking for peers<span class="c">0 of 6</span></div>
+<div class="hint">Torrents start slower than AllDebrid. A P2P VPN helps, or pick another version.</div>
+<div class="bt"><div>Close</div><div class="r">Cancel</div></div></div></div></div>
+<p class="cap">Appears after about 60 s with nothing downloaded. Plain words; the hint is the same P2P VPN line as on Set up Kodi.</p></div>
+
+<div class="slot"><div class="n">4 · LIBRARY STATUS</div><h2>After Close</h2><div class="pf"><div class="ps"><div class="hd">Library status</div>
+<div class="card"><div class="row"><b>Looney Tunes Cartoons S1 E2</b><span>Buffering 45% · 8 peers · 1.2 MB/s</span><div class="b2"><i style="width:45%"></i></div></div>
+<div class="row"><b>Looney.Tunes.Cartoons.S01E02.1080p.x265-ZMNT.mkv</b><span>Torrent · 42 MB of 256 MB</span></div></div>
+<p class="hint" style="text-align:left;margin-top:12px">File name, speeds and peers live here, not over the page.</p></div></div>
+<p class="cap">Where the raw details go. The row disappears when playback starts.</p></div>
+
+<div class="slot"><div class="n">5 · COULD NOT START</div><h2>Failure</h2><div class="pf"><div class="ps"><div class="bg"></div><div class="hd">Home</div><div class="t"></div><div class="t"></div><div class="dim"></div>
+<div class="al"><div class="k">Looney Tunes Cartoons · S1 E2</div><div class="ti">Couldn't start this version</div>
+<div class="ln"><span class="d ok">✓</span>Found a version<span class="c">1080p</span></div>
+<div class="ln"><span class="d er">!</span>No one is sharing it now</div>
+<div class="hint">Nothing was downloaded. Try another version, or use a P2P VPN.</div>
+<div class="bt"><div>Close</div><div class="w">Other versions</div></div></div></div></div>
+<p class="cap">One recovery action: <b>Other versions</b> reopens the quality list. The same line is saved to Notifications › Problems.</p></div>
+
+<div class="slot"><div class="n">NOW</div><h2>Today (photo)</h2><div class="old">Elementum<br>Buffering (0.00%) | (0 B / 42 MB) - 256 MB<br>D:0kB/s U:0kB/s S:0/6 P:8/10<br>Looney.Tunes.Cartoons.S01E02.1080p.x265-ZMNT.mkv<br>[Cancel]</div>
+<p class="cap">Elementum's own text, drawn with the app's alert style. Covers Home, with raw numbers and a file name.</p></div>
+
+</div></div></body></html>
