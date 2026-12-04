@@ -128,7 +128,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
              'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
-             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
+             'when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
     infos = {}
     if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
@@ -192,7 +192,6 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
             props['play.best'] = (WHITE_B % 'Best source:') + ' ' + ' · '.join(v for v in (best.get('addon'),best.get('quality'),best.get('language')) if v)
         except Exception:
             props['play.best'] = ''
-        props['other.text'] = 'Other sources (%d)' % (len(sources)-1) if len(sources)>1 else ''
     for n in range(page.SLOTS):
         values = {}
         if n < len(sources):
@@ -723,9 +722,6 @@ def run(game, provider=None, clock=time.time, search=False):
                 if current is not None:
                     sports_remind.ask(current,xbmcvfs.translatePath('special://profile/'))
                     with self.lock: self.draw()
-            elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
-                try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
-                except Exception:pass
             elif ident in feed_page.QTR_IDS.values():
                 self.pick_quarter(ident,'click')
             elif ident in feed_page.TAB_IDS.values():

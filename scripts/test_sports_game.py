@@ -458,7 +458,7 @@ class RemindThenPlay(unittest.TestCase):
     def test_a_source_names_the_best_one_under_play(self):
         props,found=game_page.model(self.game(True),NOW,0)
         self.assertTrue(props['play.best'].startswith('[COLOR FFFFFFFF][B]Best source:[/B][/COLOR] '))   # the label is bold white, the rest grey
-        self.assertEqual(props['other.text'],'Other sources (%d)' % (len(found)-1))
+        self.assertNotIn('other.text',props)   # owner 2026-12-04: no "Other sources" link, every source is in the list below
         self.assertIn('1080p',props['play.best'])
 
     def test_the_page_has_both_buttons_and_the_script_runs_the_sheet(self):
