@@ -31,25 +31,39 @@ def run(argv=()):
             live_tv.remove(profile, pl['url'])
             xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
         return
-    name = dialog.input('Name', defaultt='My IPTV')
-    if not name:
-        return
-    url = ''
+    # One sheet with the three fields and an Add action (mockup board 4): a field row opens the iPhone keyboard and shows what was typed.
+    fields = {'name': 'My IPTV', 'url': '', 'guide': ''}
+    error = ''
     while True:
-        url = dialog.input('Playlist link (https://…)', defaultt=url, type=xbmcgui.INPUT_ALPHANUM)
-        if not url:
+        shown = lambda v: (v if len(v) < 34 else v[:31] + '…') if v else 'Not set'
+        spec = {'heading': 'Add a playlist', 'sub': error or 'Paste the link to an M3U playlist.',
+                'rows': [{'label': 'Name', 'detail': shown(fields['name'])},
+                         {'label': 'Playlist link', 'detail': shown(fields['url'])},
+                         {'label': 'Guide link (optional)', 'detail': shown(fields['guide'])},
+                         {'label': 'Add playlist', 'detail': 'Checks the link first.'}]}
+        choice = choice_sheet.choose(spec, xbmcgui=xbmcgui, xbmc=xbmc, path=here)
+        if choice < 0:
             return
-        dialog.notification('Live', 'Checking the link…', xbmcgui.NOTIFICATION_INFO, 2500, False)
-        ok, *info = live_tv.check(url)
-        if ok:
-            break
-        if not dialog.yesno('Can’t add this playlist', info[0], nolabel='Cancel', yeslabel='Try again'):
-            return
-    guide = dialog.input('Guide link (optional)', type=xbmcgui.INPUT_ALPHANUM)
-    ok, info = live_tv.add(profile, name, url, guide)
-    if ok:
-        xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
-        dialog.notification('Live', '%s added · {:,} channels'.format(info[0]) % name, xbmcgui.NOTIFICATION_INFO, 4000, False)
+        if choice == 0:
+            fields['name'] = dialog.input('Name', defaultt=fields['name']) or fields['name']
+        elif choice in (1, 2):
+            key = 'url' if choice == 1 else 'guide'
+            fields[key] = dialog.input('Playlist link (https://…)' if choice == 1 else 'Guide link (optional)', defaultt=fields[key], type=xbmcgui.INPUT_ALPHANUM)
+        else:
+            if not fields['url']:
+                error = 'Add the playlist link first.'
+                continue
+            dialog.notification('Live', 'Checking the link…', xbmcgui.NOTIFICATION_INFO, 2500, False)
+            ok, *info = live_tv.check(fields['url'])
+            if not ok:
+                error = info[0]
+                continue
+            ok, info = live_tv.add(profile, fields['name'], fields['url'], fields['guide'])
+            if ok:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
+                dialog.notification('Live', '{} added · {:,} channels'.format(fields['name'], info[0]), xbmcgui.NOTIFICATION_INFO, 4000, False)
+                return
+            error = str(info)
 
 
 if __name__ == '__main__':
