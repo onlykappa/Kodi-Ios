@@ -26,6 +26,8 @@ HELD_BACK = ('plugin.video.thecrew',)
 WALK = False  # superseded by on-demand native route catalog; retain helpers for explicit diagnostics
 REPO = 'repository.loop'
 INSTALLED = ('plugin.video.the-loop',)   # if this is in, Kodi fetched LoopTV/LoopGuide/JetExtractors as its declared dependencies too
+BUSY_CARDS = ('progressdialog', 'extendedprogressdialog', 'busydialognocancel', 'busydialog', 'yesnodialog', 'selectdialog')
+QUIET_AFTER = 4   # seconds with none of Kodi's cards showing, after one was, before an attempt counts as over
 INSTALL_TRIES = 3
 INSTALL_WAIT = 150   # seconds one attempt may take (the repository answers, then the add-on and what it needs download)
 INSTALL_PAUSE = 25   # seconds between two attempts
@@ -142,6 +144,7 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
             xbmc.executebuiltin('InstallAddon(%s)' % INSTALLED[0], False)
             log('install: attempt %d asked Kodi for %s' % (attempt, INSTALLED[0]))
             waited = 0.0
+            busy_seen, quiet = False, 0
             while waited < wait_seconds:
                 if sleep(1.0):
                     return False
@@ -155,7 +158,17 @@ def ensure_installed(xbmc, log, sleep=None, wait_seconds=INSTALL_WAIT, between=I
                 elif answered['ok'] < 3 and xbmc.getCondVisibility('Window.IsActive(selectdialog)'):
                     xbmc.executebuiltin('SendClick(5)')    # OK on "The following additional add-ons will be installed"
                     answered['ok'] += 1
-            log('install: attempt %d did not finish in %d s (answered Yes %d, OK %d)' % (attempt, wait_seconds, answered['yes'], answered['ok']))
+                # Kodi shows its progress card while it downloads; when the card has gone and the add-on is still not there the attempt has ended (owner log 14f930eb: a
+                # dependency download timed out and Kodi gave up after 61 s, but this loop waited the whole 75 s before asking again).
+                if any(xbmc.getCondVisibility('Window.IsActive(%s)' % w) for w in BUSY_CARDS):
+                    busy_seen, quiet = True, 0
+                elif busy_seen and answered['yes']:
+                    quiet += 1
+                    if quiet >= QUIET_AFTER:
+                        log('install: attempt %d ended without the add-on after %d s (answered Yes %d, OK %d)' % (attempt, waited, answered['yes'], answered['ok']))
+                        break
+            if waited >= wait_seconds:
+                log('install: attempt %d did not finish in %d s (answered Yes %d, OK %d)' % (attempt, wait_seconds, answered['yes'], answered['ok']))
             xbmc.executebuiltin('UpdateAddonRepos')   # the repositories may not have been read yet
             if sleep(between):
                 return False

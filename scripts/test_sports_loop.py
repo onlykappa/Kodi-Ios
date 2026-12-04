@@ -201,6 +201,36 @@ class Discover(unittest.TestCase):
         self.assertTrue(sl.ensure_installed(xbmc, lambda text: None, sleep))
         self.assertEqual(sent, [])
 
+    def test_an_attempt_whose_progress_card_closed_without_the_add_on_is_retried_at_once(self):
+        # Owner log 14f930eb (iPhone 7): a dependency download timed out, Kodi gave up after 61 s; the 75 s wait then ran on for 54 s more.
+        has = {sl.REPO: True, 'plugin.video.the-loop': False}
+        clock = {'t': 0}
+        sent = []
+
+        def builtin(command, wait=True):
+            sent.append(command)
+
+        def visible(cond):
+            if cond.startswith('System.HasAddon'):
+                return has[cond.split('(')[1][:-1]]
+            if cond == 'Window.IsActive(yesnodialog)':
+                return clock['t'] == 1
+            if cond == 'Window.IsActive(progressdialog)':
+                return 2 <= clock['t'] <= 6
+            return False
+
+        def sleep(seconds):
+            clock['t'] += 1
+            if len(sent) and sent.count('InstallAddon(plugin.video.the-loop)') >= 2 and clock['t'] > 20:
+                has['plugin.video.the-loop'] = True
+            return False
+        xbmc = types.SimpleNamespace(getCondVisibility=visible, executeBuiltin=builtin, executebuiltin=builtin)
+        lines = []
+        sl.ensure_installed(xbmc, lines.append, sleep, wait_seconds=75, between=1, tries=2)
+        self.assertTrue(any('ended without the add-on' in line for line in lines))
+        self.assertFalse(any('did not finish in 75 s' in line for line in lines[:1]))
+        self.assertLess(clock['t'], 60)
+
     def test_ensure_installed_does_nothing_without_the_repository_bundled(self):
         xbmc = types.SimpleNamespace(getCondVisibility=lambda cond: False, executebuiltin=lambda *a: (_ for _ in ()).throw(AssertionError('should not ask')))
         self.assertFalse(sl.ensure_installed(xbmc, lambda text: None))
