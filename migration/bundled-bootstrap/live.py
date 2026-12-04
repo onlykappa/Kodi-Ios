@@ -98,7 +98,7 @@ def run(args):
                 if state == 'none' and mode != 'sports':
                     return self.show(NONE)
                 if mode == 'sports':
-                    self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'all.title': 'Sports channels',
+                    self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'solo': 'true', 'all.title': 'Sports channels',
                                'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
                     self.fill_all(data['cards'])
                     return

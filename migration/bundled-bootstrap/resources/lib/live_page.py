@@ -56,9 +56,9 @@ def card_layout(p):
 def row_layout(p, w):
     h = LIST_ROW
     body = (_logo(p, 0, 22, 170, 170) +
-            p.label(200, 28, w - 200 - 220, 56, '$INFO[ListItem.Label]', 'p_body', p.WHITE, 'left', '<scroll>false</scroll>') +
-            p.label(200, 88, w - 200 - 220, 46, '$INFO[ListItem.Label2]', 'p_cap', p.GREY, 'left', '<scroll>false</scroll>') +
-            p.label(w - 220, 28, 200, 46, '$INFO[ListItem.Property(times)]', 'p_cap', p.GREY, 'right', '<scroll>false</scroll>') +
+            p.label(200, 28, w - 200 - 300, 56, '$INFO[ListItem.Label]', 'p_body', p.WHITE, 'left', '<scroll>false</scroll>') +
+            p.label(200, 88, w - 200 - 300, 46, '$INFO[ListItem.Label2]', 'p_cap', p.GREY, 'left', '<scroll>false</scroll>') +
+            p.label(w - 300, 28, 280, 46, '$INFO[ListItem.Property(times)]', 'p_cap', p.GREY, 'right', '<scroll>false</scroll>') +
             '<control type="group"><left>200</left><top>150</top><width>%d</width><height>10</height>%s</control>' % (w - 220, _bar(p, w - 220, 0, '', 'row')) +
             p.surface(200, h - 2, w - 200, 2, 'white.png', '24EBEBF5'))
     return body
@@ -112,7 +112,7 @@ def page(p):
     listing = ('<control type="grouplist" id="9300"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
                '<usecontrolcoords>true</usecontrolcoords><visible>%s + %s</visible>%s%s</control>') % (TOP, W, state('ok'), notall, rows(p), u.group(p, 360, '', 'true'))
     group = ('<control type="group"><top>350</top><visible>%s + !%s</visible>%s%s</control>' % (
-        state('ok'), notall, u.text(p, S, 0, w, 80, P('all.title'), 'p_h3', p.WHITE) + u.link(p, MORE0, W - S - 300, 0, 300, 80, 'Back', 'right', 'p_sub', 'FF4FA8FF'),
+        state('ok'), notall, u.text(p, S, 0, w, 80, P('all.title'), 'p_h3', p.WHITE) + u.link(p, MORE0, W - S - 300, 0, 300, 80, 'Back', 'right', 'p_sub', 'FF4FA8FF').replace('<control type="button"', '<control type="button"', 1).replace('</control>', '<visible>String.IsEmpty(Window().Property(solo))</visible></control>', 1),
         _list(p, ALL, S, 100, w, 1700, row_layout(p, w), w, LIST_ROW, False)))
 
     def message(cond, key, glyph, tint, bg, button_id, button, link=0):

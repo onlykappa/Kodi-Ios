@@ -192,6 +192,13 @@ def run(args=()):
             if hasattr(self, 'stop') and not self.stop.is_set():
                 return
             self.guard = live_window.Guard(self)   # controls only while this page is open
+            try:   # DEC-082: the Live channels row shows only when a playlist has sports channels
+                import live_tv
+                prof = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+                n = sum(int(p.get('sports') or 0) for p in live_tv.playlists(prof))
+                self.setProperty('live.channels', '{:,} channels'.format(n) if n else '')
+            except Exception as error:
+                log('live channels row (%s)' % type(error).__name__)
             self.stop = threading.Event()
             if not getattr(self, 'last', None):
                 self.last = {}
@@ -279,6 +286,8 @@ def run(args=()):
                 import sports_edit
                 if sports_edit.run():
                     self.fetch(False)
+            elif control == sp.LIVE_CHANNELS:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,live,sports)')
             elif control in ROUTES:
                 route = ROUTES[control]
                 if available(route):
