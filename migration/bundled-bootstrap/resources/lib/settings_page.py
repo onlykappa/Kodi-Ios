@@ -32,6 +32,7 @@ SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411
 ON_SUBPAGE=' | '.join('[%s]'%c for _,c,_,_,_ in SUBPAGES)
 COUNTS='RunScript(service.kodi.ios.bootstrap,customise_counts)'
 UPDATES='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
+import xml.etree.ElementTree as ET
 FUSE='skin.arctic.fuse.3'
 
 # iOS metrics at 2.687 units/pt: 52pt rows, 26pt group corners, 31pt icon tiles, 34pt between groups.
@@ -98,7 +99,7 @@ def fuse_dialog(items,title):
  return 'SetProperty(CustomDialogSettingsItems,%s,Home)\x00SetProperty(CustomDialogSettingsTitle,%s,Home)\x00ActivateWindow(1118)'%(items,title)
 def subpage(name):
  first=[f for n,_,f,_,_ in SUBPAGES if n==name][0]
- return 'SetProperty(Settings.Page,%s,%s)\x00SetFocus(%d)'%(name,WINDOW,first)
+ return 'SetProperty(Settings.Page,%s,%s)\x00SetFocus(%d)'%(name,WINDOW,first)+('\x00SetFocus(%d)'%(first+40) if name=='tabs' else '')   # the Tabs page has a variant without Live, whose ids sit 40 higher
 BADGES_PAGE,OSD_PAGE,TABS_PAGE,INFO_PAGE,VIEWS_PAGE=(subpage(n) for n in ('badges','osd','tabs','info','views'))
 COUNT=lambda key:'$INFO[Window(%s).Property(custom.%s)]'%(WINDOW,key)
 CUSTOM=[
@@ -128,7 +129,7 @@ LIBRARY=[
 
 # Native switch pages (round-4 mockups 08 and 10). Each switch writes the same skin setting as Fuse's box did:
 # S(id, label, setting, on when the setting is absent, needs this condition to be changeable).
-def S(id,text,setting,inverted=False,enable=''):return {'id':id,'text':text,'setting':setting,'inverted':inverted,'enable':enable}
+def S(id,text,setting,inverted=False,enable='',then='',sub=''):return {'id':id,'text':text,'setting':setting,'inverted':inverted,'enable':enable,'then':then,'sub':sub}
 def on_condition(sw):return ('!' if sw['inverted'] else '')+'Skin.HasSetting(%s)'%sw['setting']
 BADGES=[
  ('On Posters',[S(9501,'Watched','Indicator.DisableWatched',True),S(9502,'In Your Library','Indicator.DisableLibrary',True),
@@ -149,12 +150,30 @@ OSD=[
   S(9542,'Plot & Ratings','OSD.InfoOverlay.DisablePlotRatingsOnInfo',True)],'Shown when a video starts and when you pause it.'),
 ]
 ROWS_SCRIPT='RunScript(service.kodi.ios.bootstrap,customise_rows,tab=%s)'
-TABS_PAGE_ROWS=[
- ('Tab Bar',[('value',R(9551,'Home',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
-  ('value',R(9552,'Movies',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
-  ('value',R(9553,'TV Shows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
-  'Tap a tab to choose its rows. Library and Search are fixed pages.'),
-]
+ROWS_SCRIPT='RunScript(service.kodi.ios.bootstrap,customise_rows,tab=%s)'
+TABS_SYNC='RunScript(service.kodi.ios.bootstrap,tabs_sync)'
+HAS_LIVE='Skin.HasSetting(Portrait.HasLive)'
+def tab_switch(id,text,key,**more):return S(id,text,'Portrait.TabOff.'+key,True,then=TABS_SYNC,**more)
+def tab_page(live):
+ """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live only with a playlist. Two variants swap on the
+ playlist flag; the one without Live has its own ids (40 and 6 higher) so every id on the page stays unique."""
+ a=0 if live else 40;b=0 if live else 6
+ rows=[tab_switch(9551+a,'Home','home'),tab_switch(9552+a,'Movies','movies')]
+ if live:rows.append(tab_switch(9553,'Live','live',sub='$INFO[Window(Home).Property(KodiIOS.LiveName)]'))
+ rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),tab_switch(9556+a,'Search','search')]
+ return [('Tab Bar',rows,'Switch a tab off to hide it from the bar. Live appears here once a playlist is added in Accounts.'),
+  ('Rows',[('value',R(9571+b,'Home Rows',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
+   ('value',R(9572+b,'Movies Rows',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
+   ('value',R(9573+b,'TV Shows Rows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
+   'Tap one to choose its rows. Library and Search are fixed pages.')]
+TABS_PAGE_ROWS=tab_page(True)
+TABS_PAGE_NO_LIVE=tab_page(False)
+def when(body,condition):
+ """`body` (a list's controls) shown only while `condition` holds: every top-level control gets the same <visible>."""
+ root=ET.fromstring('<r>%s</r>'%body)
+ for child in root:
+  v=ET.Element('visible');v.text=condition;child.insert(0,v)
+ return ''.join(ET.tostring(c,encoding='unicode') for c in root)
 # Our info page (portrait.video_info) draws these rows under the plot, from TMDb Helper.
 INFO=[
  ('Sections',[S(9561,'Starring','VideoInfo.Widgets.DisableStarring',True),S(9562,'Crew','VideoInfo.Widgets.DisableCrew',True),
@@ -176,7 +195,7 @@ def count_rules():
  return {'badges':[on_condition(sw) for sw in switches(BADGES)],'osd':[on_condition(sw) for sw in switches(OSD)],
          'info':[on_condition(sw) for sw in switches(INFO)]}
 
-def clicks(p,actions):return ''.join('<onclick>%s</onclick>'%p.e(a) for a in actions.split('\x00'))
+def clicks(p,actions):return ''.join('<onclick>%s</onclick>'%p.e(a) for a in actions.split('\x00') if a)
 
 def nav(ids):
  """onup/ondown between consecutive focusable rows. ids: [(id, visible condition or '')] in screen order; a row with
@@ -213,12 +232,12 @@ def row_xml(p,r,y,first,moves,w,height=ROW,check=''):
   xml+=p.surface(PAD,y+(height-TILE)//2,TILE,TILE,'tile84.png',TILE_BG,24)+p.icon(PAD+(TILE-GLYPH)//2,y+(height-GLYPH)//2,GLYPH,glyph,tint)
  xml+=p.label(x,y,w-x-300,height,text,'p_body')
  right=w-PAD-34
- if value:xml+=p.label(right-420,y,400,height,value,'p_body',p.GREY,'right')
+ if value:xml+=p.label(right-420+(0 if actions else 34),y,400,height,value,'p_body',p.GREY,'right')
  if badge:
   xml+=('<control type="group"><left>%d</left><top>%d</top><visible>%s</visible>'%(right-100,y+(height-60)//2,badge)+
         p.surface(0,0,80,60,'pill_56.png',RED,28)+p.label(0,0,80,60,'$INFO[System.AddonUpdateCount]','p_foot_b',p.WHITE,'center')+'</control>')
  if check:xml+=p.icon(right-10,y+(height-50)//2,50,'check.png',BLUE,'<visible>%s</visible>'%check)
- else:xml+=p.icon(right,y+(height-34)//2,34,'chevron-right.png',p.GREY)
+ elif actions:xml+=p.icon(right,y+(height-34)//2,34,'chevron-right.png',p.GREY)   # a row with no action (Library: Always on) has no chevron
  return xml
 
 def card(p,rows,moves,visible='',height=ROW):
@@ -273,10 +292,10 @@ def switch_row(p,sw,y,first,moves,w):
  on=on_condition(sw);tx,ty=w-PAD-130,y+(ROW-58)//2
  xml=('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s%s%s</control>'
       %(sw['id'],y,w,ROW,highlight(p,w,ROW),'<enable>%s</enable>'%sw['enable'] if sw['enable'] else '',
-        '<onclick>Skin.ToggleSetting(%s)</onclick>'%sw['setting'],nav_xml(p,moves)))
+        '<onclick>Skin.ToggleSetting(%s)</onclick>%s'%(sw['setting'],'<onclick>%s</onclick>'%p.e(sw['then']) if sw.get('then') else ''),nav_xml(p,moves)))
  if not first:xml+=p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP)
  dim='<animation effect="fade" start="100" end="40" time="0" condition="![%s]">Conditional</animation>'%sw['enable'] if sw['enable'] else ''
- return xml+('<control type="group">%s'%dim+p.label(PAD,y,w-PAD-200,ROW,sw['text'],'p_body')+
+ return xml+('<control type="group">%s'%dim+(p.label(PAD,y+12,w-PAD-200,70,sw['text'],'p_body')+p.label(PAD,y+78,w-PAD-200,44,sw['sub'],'p_foot',p.GREY,'left') if sw.get('sub') else p.label(PAD,y,w-PAD-200,ROW,sw['text'],'p_body'))+
   p.image(tx,ty,130,58,p.MEDIA+'toggle_on.png',p.WHITE,'<visible>%s</visible>'%on)+
   p.image(tx,ty,130,58,p.MEDIA+'toggle_off.png',p.WHITE,'<visible>![%s]</visible>'%on)+'</control>')
 
@@ -441,7 +460,7 @@ def settings_window(p,original):
  body=('<controls>'+p.backdrop()+lst(9300,ON_ROOT,root_list(p),SETTINGS_TOP)+lst(9310,ON_CUSTOM,custom_list(p),SETTINGS_TOP)+
        lst(9320,ON_LIBRARY,library_list(p),SETTINGS_TOP)+
        lst(9330,ON_BADGES,switch_list(p,BADGES,top=badges_preview(p)),SETTINGS_TOP)+lst(9340,ON_OSD,switch_list(p,OSD),SETTINGS_TOP)+
-       lst(9350,ON_TABS,switch_list(p,TABS_PAGE_ROWS),SETTINGS_TOP)+lst(9360,ON_INFO,switch_list(p,INFO),SETTINGS_TOP)+
+       lst(9350,ON_TABS,when(switch_list(p,TABS_PAGE_ROWS),HAS_LIVE)+when(switch_list(p,TABS_PAGE_NO_LIVE),'!'+HAS_LIVE),SETTINGS_TOP)+lst(9360,ON_INFO,switch_list(p,INFO),SETTINGS_TOP)+
        lst(9370,ON_VIEWS,switch_list(p,VIEWS),SETTINGS_TOP)+
        header(p,back,[('Settings',ON_ROOT),('Customisation',ON_CUSTOM),('Library',ON_LIBRARY)]+[(t,c) for _,c,_,_,t in SUBPAGES],SETTINGS_Y,
               '<ondown condition="%s">9300</ondown><ondown condition="%s">9401</ondown><ondown condition="%s">9453</ondown>'%(ON_ROOT,ON_CUSTOM,ON_LIBRARY)+

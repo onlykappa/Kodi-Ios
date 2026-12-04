@@ -29,6 +29,7 @@ def run(argv=()):
             xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,live)')
         elif choice == 1:
             live_tv.remove(profile, pl['url'])
+            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
         return
     name = dialog.input('Name', defaultt='My IPTV')
     if not name:
@@ -47,6 +48,7 @@ def run(argv=()):
     guide = dialog.input('Guide link (optional)', type=xbmcgui.INPUT_ALPHANUM)
     ok, info = live_tv.add(profile, name, url, guide)
     if ok:
+        xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
         dialog.notification('Live', '%s added · {:,} channels'.format(info[0]) % name, xbmcgui.NOTIFICATION_INFO, 4000, False)
 
 

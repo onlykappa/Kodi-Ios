@@ -133,7 +133,7 @@ class Page(unittest.TestCase):
 
     def test_every_property_the_page_reads_is_set_by_the_controller(self):
         read = set(re.findall(r'Window\(\)\.Property\(([\w.]+)\)', self.xml))
-        given = set(ctl.props_for(overview(), NOW, 0)) | set(ctl.props_for(overview(live=0), NOW, 0)) | set(ctl.ERROR) | set(ctl.props_updating()) | set(ctl.next_props([], NOW, 0))
+        given = set(ctl.props_for(overview(), NOW, 0)) | set(ctl.props_for(overview(live=0), NOW, 0)) | set(ctl.ERROR) | set(ctl.props_updating()) | set(ctl.next_props([], NOW, 0)) | {'live.channels'}   # live.channels: set by sports.py from the Live playlist, not the overview
         self.assertEqual(sorted(read - given), [])
 
     def test_kodi_condition_rules(self):

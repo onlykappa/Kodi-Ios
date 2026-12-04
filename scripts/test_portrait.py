@@ -70,7 +70,7 @@ class PortraitTests(unittest.TestCase):
   ids=[c.get('id') for c in home.iter('control') if c.get('id')]
   self.assertEqual(len(ids),len(set(ids)),'control ids repeat across hubs')
   for offset in (0,10000,20000):
-   self.assertTrue({str(n+offset) for n in (4000,4001,4002,5000,9200,9201,9206,9207)}<=set(ids))
+   self.assertTrue({str(n+offset) for n in (4000,4001,4002,5000,9200,9450,9206,9207)}<=set(ids))
  def test_hub_groups_switch_by_tab_property(self):
   home=self.read('portrait/Home.xml')
   for gid,tab in (('3900',''),('13900','movies'),('23900','tv')):
@@ -78,7 +78,7 @@ class PortraitTests(unittest.TestCase):
    self.assertIn('Portrait.Tab',cond);self.assertTrue(cond.endswith(tab+')') if tab else cond.startswith('String.IsEmpty'))
    # each hub's rows and tab bar live inside its own group
    self.assertIsNotNone(group.find(".//control[@id='%d']"%(int(gid)+1101)))
-  movies_tab=home.find(".//control[@id='19202']")
+  movies_tab=home.find(".//control[@id='19451']")
   # Movies is already loaded (the preloader): its tab only shows it.
   self.assertEqual([o.text for o in movies_tab.findall('onclick')],['SetProperty(Portrait.Tab,movies,home)','ReplaceWindow(Home)','SetFocus(14000)'])
  def test_last_row_clears_the_tab_bar(self):

@@ -704,23 +704,29 @@ def backdrop():return image(0,0,WIDTH,HEIGHT,MEDIA+'white.png',BG)
 # (a saved skin setting, set or reset at each start from the framework's presence).
 NATIVE_TAB_BAR='Portrait.NativeTabBar'
 def tabbar(active):
- """One floating frosted capsule, centred: Home, Movies, TV, Library, Search. The current tab sits in a
- darker inner capsule with a blue icon and label (iOS 26 tab bar)."""
- tab_w=188;pad=12;h=150;bar_w=pad*2+tab_w*len(TABS);left=(WIDTH-bar_w)//2;items=[]
- for i,(key,text,glyph) in enumerate(TABS):
-  on=key==active;color=ACCENT if on else WHITE;x=pad+i*tab_w
+ """One floating frosted capsule, centred: Home, Movies, Live, TV, Library, Search. The current tab sits in a darker inner capsule with a blue icon and label
+ (iOS 26 tab bar). Settings > Tabs switches tabs off and Live shows only with a playlist (ios_tabs.sync writes Portrait.TabCount): one capsule per count (control ids 9410-9465, one range per count so ids stay unique),
+ each a centred horizontal list of the tabs that are on, so the bar always closes up around them."""
+ pad=12;h=150;groups=''
+ def tab(n,i,key,text,glyph,w):
+  on=key==active;color=ACCENT if on else WHITE
   clicks=''.join('<onclick%s>%s</onclick>'%(' condition="%s"'%e(c) if c else '',e(a)) for c,a in tab_actions(key))
-  items.append(('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+  cond='' if key=='library' else ('Skin.HasSetting(%s)'%ios_tabs.HAS_LIVE if key=='live' else '!Skin.HasSetting(%s%s)'%(ios_tabs.OFF,key))
+  return ('<control type="group">%s<width>%d</width><height>%d</height>'%('<visible>%s</visible>'%cond if cond else '',w,h-2*pad)+
+   '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
    '<texturefocus border="63" colordiffuse="%s">%spill_126.png</texturefocus><texturenofocus border="63" colordiffuse="%s">%spill_126.png</texturenofocus>'
-   '<label></label>%s<onup>5000</onup><onleft>%d</onleft><onright>%d</onright></control>'
-   )%(9201+i,x,pad,tab_w,h-2*pad,'26FFFFFF' if not on else 'CC000000',MEDIA,'B3000000' if on else '01000000',MEDIA,clicks,
-      9201+(i-1)%len(TABS),9201+(i+1)%len(TABS))
-   +icon(x+(tab_w-58)//2,24,58,glyph,color)+label(x,84,tab_w,40,text,'p_tab',color,'center'))
+   '<label></label>%s<onup>5000</onup></control>'%(9400+n*10+i,w,h-2*pad,'26FFFFFF' if not on else 'CC000000',MEDIA,'B3000000' if on else '01000000',MEDIA,clicks)
+   +icon((w-58)//2,12,58,glyph,color)+label(0,72,w,40,text,'p_tab',color,'center')+'</control>')
+ for n in range(1,len(ios_tabs.ALL)+1):
+  tab_w=min(188,(WIDTH-2*pad-60)//n);bar_w=pad*2+tab_w*n;left=(WIDTH-bar_w)//2
+  show=('String.IsEqual(Skin.String(%s),%d)'%(ios_tabs.COUNT,n))+(' | String.IsEmpty(Skin.String(%s))'%ios_tabs.COUNT if n==5 else '')
+  groups+=('<control type="group"><visible>%s</visible><left>%d</left><bottom>0</bottom><width>%d</width><height>%d</height>'%(show,left,bar_w,h)+
+   '<control type="image"><width>%d</width><height>%d</height><texture border="75">%sglass_150.png</texture></control>'%(bar_w,h,MEDIA)+
+   '<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>horizontal</orientation><align>center</align>'
+   '<itemgap>0</itemgap>%s</control></control>'%(pad,pad,tab_w*n,h-2*pad,''.join(tab(n,i,k,t,g,tab_w) for i,(k,t,g) in enumerate(ios_tabs.ALL))))
  return ('<control type="image"><left>0</left><bottom>0</bottom><width>%d</width><height>330</height><texture>%sfade_up.png</texture></control>'
-  '<control type="group" id="9200"><description>%s tab bar</description><left>%d</left><bottom>24</bottom><width>%d</width><height>%d</height>'
-  '<visible>!Skin.HasSetting(%s)</visible>'
-  '<control type="image"><width>%d</width><height>%d</height><texture border="75">%sglass_150.png</texture></control>%s</control>'
-  )%(WIDTH,MEDIA,MARKER,left,bar_w,h,NATIVE_TAB_BAR,bar_w,h,MEDIA,''.join(items))
+  '<control type="group" id="9200"><description>%s tab bar</description><left>0</left><bottom>24</bottom><width>%d</width><height>%d</height>'
+  '<visible>!Skin.HasSetting(%s)</visible>%s</control>'%(WIDTH,MEDIA,MARKER,WIDTH,h,NATIVE_TAB_BAR,groups))
 
 def usable(widget):
  path=str(widget.get('path') or '')
@@ -974,7 +980,7 @@ def shift(xml,offset):
  """Move one hub's control ids (4000s hero, 5000s rows, 9200s tab bar, 9206-9208 header) out of the others' way."""
  def move(m):
   n=int(m.group(0))
-  return str(n+offset) if offset and (4000<=n<4200 or 5000<=n<6000 or 9200<=n<9210) else m.group(0)
+  return str(n+offset) if offset and (4000<=n<4200 or 5000<=n<6000 or 9200<=n<9210 or 9410<=n<9470) else m.group(0)
  return SHIFTED.sub(move,xml)
 
 def hub_body(title,widgets,tab,spotlight,resume='all',variables=None):
