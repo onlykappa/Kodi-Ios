@@ -411,3 +411,14 @@ reedstreams.link, ntvx.link, strmfree.link, foxlink.buzz (Foxje mirrors), taplin
 - Evidence: the sites list golf and F1 now (OnDemand, Kingdome, StreamEastCool, StreamsEast, FawaNews). With a live-shaped copy of the Abu Dhabi Grand Prix, the real pipeline matched
   an F1 event on several sites and returned one source in 3 s (the race is not on, so most had no stream). ESPN's live golf (Hero World Challenge) is listed by no site we ask.
 - Unproven: any golf or F1 stream playing, on the rig during a session or on the phone.
+
+## CdnLive and CrackStreams (2026-12-05, owner's link list; desktop sandbox network)
+- **CdnLive** (`cdnlivetv.tv`, key m): its documented free-plan API lists events with channels and UTC starts (golf, motorsport, UFC, football, NFL, basketball). A channel's player page spells the playlist
+  address as base64 pieces joined by its own script. Resolved live: 3 playlists for the Abu Dhabi Grand Prix, real MPEG-TS bytes from a segment. Nothing was on air to judge quality.
+- **CrackStreams** (`crackstreams.st`, the methstreams/foxtrend family, key n): sport page -> event page -> feed page -> relay page -> the taifood issuer's player. `own_taifood.py` asks the issuer
+  for a fresh playlist (protobuf + shifted ASCII + ChaCha20-Poly1305, pure Python, RFC 8439 test vector passes). Source = `taifood:<ref>`, so `own_proxy` mints again on every refresh.
+- **Live run, real ESPN game** (EPL Coventry City at Manchester United, 33' on ESPN's own clock): `find()` returned 2 sources from this site (1080p and 540p), the local proxy served the
+  playlist, 3 segments of about 4 MB each were valid MPEG-TS (sync bytes at 0, 188 and 376), 11.9 MB in 1.4 s. The segments arrive wrapped as WebP; `own_segment._strip_png` removes it.
+- Matching: a game the site lists as live is matched by its two teams alone (the site's start time was 95 minutes off ESPN's); listings that are not live need start time and league as before.
+- Unproven: playing it in Kodi (rig or phone), how long a minted address lives, and whether the issuer's request key rotates (it is in `own_taifood.INDIANS_KEY`).
+- Family not yet ported (same issuer or the same page layout): methstreams.gdn / ftrend.st / foxje.st pages directly, rockylive.st, embedsports/sportsframe.me, reedstreams.pk.

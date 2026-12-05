@@ -86,10 +86,23 @@ def is_playlist(text):
     return str(text or '').lstrip().startswith('#EXTM3U')
 
 
+TAIFOOD = 'taifood:'    # an embed address that names an issuer reference (own_taifood), not a page
+
+
 def walk(fetch, url, referer, hops=5):
     """Follow an embed page chain (iframe after iframe) to a playlist that really answered as one. -> (hls address, referer it needs, the playlist body) or None.
     The body is the answer that proved it: a verified source carries it, so nothing refetches it (an edge grant answers only its first 1-3 requests).
     Written from reading the embed chain of the StreamsCenter and Streamed scrapers; only plain pages, no helper that decodes anything."""
+    if str(url).startswith(TAIFOOD):          # an issuer reference: a fresh address is minted on every walk (they are short-lived), then fetched like any playlist
+        import own_taifood
+        address = own_taifood.mint(str(url)[len(TAIFOOD):])
+        if not address:
+            return None
+        try:
+            playlist_url, playlist = fetch(address, {'Referer': own_taifood.HOST + '/'})
+        except Exception:
+            return None
+        return (playlist_url, own_taifood.HOST + '/', playlist) if is_playlist(playlist) else None
     for _ in range(hops):
         try:
             final, body = fetch(url, {'Referer': referer})
@@ -676,7 +689,86 @@ class CdnLive:
         return out
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class CrackStreams:
+    """crackstreams.st (the methstreams / foxtrend family): a sport page lists events as `<a class="ev ... is-live" href="/event/..." title=".." data-start="epoch">`; an event
+    page names up to a few feeds (`.../event/<slug>/main/N`); a feed page embeds a relay page which embeds the issuer's player (taifood-blog.asia/embed-noads/<ref>). The issuer
+    (own_taifood) hands out a short-lived 1080p playlist for <ref>, so the source is `taifood:<ref>`: own_proxy asks for a fresh address on every refresh. Events carry a start
+    time and both teams, so they are matched by those alone (`any_league`)."""
+    key = 'n'
+    BASE = 'https://crackstreams.st'
+    PAGES = {'NBA': 'NBA', 'NFL': 'NFL', 'MLB': 'MLB', 'NHL': 'NHL', 'F1': 'F1', 'UFC': 'MMA-Boxing', 'PGA': 'Golf', 'LPGA': 'Golf'}
+    MAX_FEEDS = 3
+    _EVENT = re.compile(r'<a\b[^>]*href="(/event/[^"#?]+)"[^>]*>', re.S)
+
+    def page_of(self, game):
+        if game.get('league') in self.PAGES:
+            return self.PAGES[game['league']]
+        sport = str(game.get('sport') or '').lower()
+        return 'Soccer' if sport.startswith(('soccer', 'football')) else ('Golf' if sport == 'golf' else ('F1' if sport == 'motorsport' else ''))
+
+    def events_for(self, game, fetch):
+        page = self.page_of(game)
+        return self.events(fetch, ['home'] + ([page] if page else []))
+
+    def events(self, fetch, pages=None):
+        out, seen = [], set()
+        for page in (['home'] + list(dict.fromkeys(self.PAGES.values())) + ['Soccer'] if pages is None else pages):
+            final, text = fetch('%s/%s' % (self.BASE, page), {'Referer': self.BASE + '/'})
+            for tag in re.findall(r'<a\b[^>]*href="/event/[^"#?]+"[^>]*>', text, re.S):
+                href = re.search(r'href="([^"]+)"', tag).group(1)
+                title = re.search(r'title="([^"]+)"', tag)
+                start = re.search(r'data-start="(\d{9,11})"', tag)
+                if href in seen or not title or not start:
+                    continue
+                seen.add(href)
+                live = 'is-live' in tag      # the site's own start time can be an hour or two off ESPN's: a game on now is matched by its two teams alone
+                out.append({'title': html_lib.unescape(title.group(1)).strip(), 'league': page if page != 'home' else '', 'start': None if live else int(start.group(1)),
+                            'live_only': live, 'any_league': True, 'live': live, 'ref': self.BASE + href})
+        return out
+
+    def streams(self, event, fetch):
+        if not event.get('live'):
+            return []
+        final, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        feeds = list(dict.fromkeys(f for f in re.findall(r'href="(https://[^"]+/event/[^"]+/main/\d+)"', page) if si.public_url(f)))[:self.MAX_FEEDS]
+        out = []
+        for feed in feeds:
+            try:
+                ref = self.issuer_ref(feed, final, fetch)
+                if not ref:
+                    continue
+                import own_taifood
+                address = own_taifood.mint(ref)
+                if not address:
+                    continue
+                playlist_url, playlist = fetch(address, {'Referer': own_taifood.HOST + '/'})
+            except Exception:
+                continue
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': own_taifood.HOST + '/', 'body': playlist, 'embed': TAIFOOD + ref, 'embed_referer': own_taifood.HOST + '/',
+                            'viewers': 0, 'quality': sports_jet.quality_of(playlist), 'language': ''})
+        return out
+
+    @staticmethod
+    def issuer_ref(url, referer, fetch, hops=4):
+        """Follow a feed page's frames until one is the issuer's player; its reference is the path after /embed/ or /embed-noads/. '' when the chain ends elsewhere."""
+        import own_taifood
+        for _ in range(hops):
+            final, body = fetch(url, {'Referer': referer})
+            for frame in _IFRAME.findall(body or '') + re.findall(r"""\.src\s*=\s*["'](https://[^"']+)["']""", body or ''):
+                frame = urljoin(final, frame.replace('&amp;', '&'))
+                if host_of(frame) == host_of(own_taifood.HOST):
+                    match = re.search(r'/embed(?:-noads)?/(.+?)/?$', urlsplit(frame).path)
+                    return match.group(1) if match else ''
+            frames = [urljoin(final, f.replace('&amp;', '&')) for f in _IFRAME.findall(body or '') if si.public_url(urljoin(final, f))]
+            frames += [f for f in re.findall(r"""\.src\s*=\s*["'](https://[^"']+)["']""", body or '') if si.public_url(f)]
+            if not frames:
+                return ''
+            url, referer = frames[0], final
+        return ''
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
@@ -756,7 +848,7 @@ def pick(game, events, now=None):
         timeless = bool(event.get('live_only')) and not start and game.get('state') == 'live'
         if not pair or not (start or timeless):
             continue
-        if not timeless and sports_jet.league_of(event.get('league'), event.get('title'))[0] != game.get('league'):
+        if not timeless and not event.get('any_league') and sports_jet.league_of(event.get('league'), event.get('title'))[0] != game.get('league'):
             continue
         away, home = {'name': pair[0]}, {'name': pair[1]}
         for a, h in ((away, home), (home, away)):
