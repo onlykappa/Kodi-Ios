@@ -45,6 +45,9 @@ def _snapshot_path():
         return None
 
 
+CREW_AND_LOOP = False   # TEST: Crew and the Loop are not asked for a game's sources (code stays until the test is judged, then it is removed)
+
+
 def real():
     """The phone's provider (owner, 2026-11-20): ESPN for every game, league, time and score; Crew only for the sources of the game whose page is
     open (sports_hybrid.py). KODI_IOS_SPORTS=espn is the same provider without Crew at all."""
@@ -57,7 +60,8 @@ def real():
             import sports_hybrid
             espn.ttl = sports_hybrid.TTL
             hybrid = sports_hybrid.HybridProvider(espn, crew_sources)
-            if os.environ.get('KODI_IOS_SPORTS_LOOP', '') != 'off':   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
+            hybrid.use_crew = CREW_AND_LOOP   # test build (owner, 2026-12-05): only our own scrapers feed Sports; if it holds, Crew and Loop are deleted
+            if CREW_AND_LOOP and os.environ.get('KODI_IOS_SPORTS_LOOP', '') != 'off':   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
                 hybrid.extra_sources = lambda game: loop_sources(game, report=lambda done, total: hybrid.report(game.get('id'), done, total))
             import own_sources
             if own_sources.enabled():       # off unless KODIIOS_OWN_SOURCES=1 (docs/SCRAPERS.md): our own scrapers, asked with Crew's and the Loop's

@@ -45,6 +45,7 @@ class HybridProvider:
     def __init__(self, espn, crew_sources, clock=time.time, store=None, extra_sources=None, own_sources=None):
         self.espn, self.crew_sources, self.clock = espn, crew_sources, clock
         self.extra_sources = extra_sources   # more sources for the same game (The Loop's), asked at the same time as Crew's and added as they arrive
+        self.use_crew = True                 # False: Crew is not asked at all and the search is over when our own scrapers are (test build, owner 2026-12-05)
         self.own_sources = own_sources       # our own scrapers (own_sources.py, off unless KODIIOS_OWN_SOURCES): asked at the same time as the others, their sources join as they arrive
         self.asked_own = set()
         self.read, self.write = store if store is not None else window_store()
@@ -219,7 +220,7 @@ class HybridProvider:
                 ok = True
             except Exception as error:   # Crew not open, a scan that never answered: the page says so (only when nothing else found any)
                 log('sources for %s (%s): %s' % (game_id, label, type(error).__name__))
-            if label == 'crew':
+            if label == ('crew' if self.use_crew else 'own'):
                 with self.lock:
                     self.crew_done.add(game_id)
                 finish(ok)
@@ -228,12 +229,16 @@ class HybridProvider:
             return self.crew_sources(game, fresh=True) if fresh else self.crew_sources(game)
 
         work = lambda: one(crew, 'crew')
-        try:
-            threading.Thread(target=work, daemon=True).start()
-        except RuntimeError:
+        if self.use_crew:
+            try:
+                threading.Thread(target=work, daemon=True).start()
+            except RuntimeError:
+                finish(False)
+                with self.lock:self.asked_extra.discard(game_id)
+                log('sources for %s: Crew worker unavailable; search can be retried' % game_id)
+                return token
+        elif not self.own_sources:
             finish(False)
-            with self.lock:self.asked_extra.discard(game_id)
-            log('sources for %s: Crew worker unavailable; search can be retried' % game_id)
             return token
         if self.extra_sources:
             try:
@@ -251,6 +256,8 @@ class HybridProvider:
                 except RuntimeError:
                     with self.lock:self.asked_own.discard(game_id)
                     log('sources for %s: own worker unavailable' % game_id)
+                    if not self.use_crew:finish(False)
+            elif not self.use_crew:finish(True)   # already asked for this game: nothing more to wait for
         return token
 
     def _ask_own(self, game_id, game):

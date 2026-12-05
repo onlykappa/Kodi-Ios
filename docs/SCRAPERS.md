@@ -456,3 +456,7 @@ Not a same-run side by side: ours was measured on the sandbox network against th
 | Earlier log (2cffb5ce) | | | 0 of 6 providers found |
 
 Playing: in the desktop rig 6 of the first 14 sites played in Kodi on the first pass and 4 more resolved but did not start (direct HTTPS opens failing in the rig, being investigated); see the rig sections above. Counts say how many, not how good: a source that is found but does not play counts as one.
+
+## Open failures re-checked (2026-12-05, desktop rig, sandbox network)
+
+The earlier "Kodi's own request fails" for TopSurge was a harness fault, not a site fault: the sampler polled a player id that was not the video player, so a stream that was playing read as "0 playing". The Kodi log for the TopSurge run shows ffmpeg opening the signed playlist and reading segments for about 45 s. The playlist answers repeatedly (6 of 6 repeat fetches 200) once the pipe headers (User-Agent, Referer, Origin) are sent; a request without them gets 403, which is what the first hand-made test saw. StreamEastCool played again. Still not resolved: OnDemand (segment 403 on the host check), CdnLive, StreamsEast and StreamEastGa (no stream found for the live games tried), RockyLive and SportsBite (not ported). Phone behaviour of all of these is unproven.

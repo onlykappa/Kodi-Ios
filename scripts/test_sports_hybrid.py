@@ -93,6 +93,33 @@ class Sources(unittest.TestCase):
         self.assertEqual(p.game(gid)['sources'], [source])
         self.assertNotIn(gid, p.asked_extra)
 
+    def test_without_crew_only_our_scrapers_answer_and_the_search_ends_with_them(self):
+        asked = []
+        p = provider(lambda game: asked.append('crew') or [{'id': 'crew-one', 'addon': 'The Crew', 'play': '{}'}])
+        p.use_crew = False
+        own = {'id': 'own-one', 'addon': 'own', 'play': '{}'}
+        release = threading.Event()
+        def ours(game, emit=None):
+            release.wait(2)
+            emit([own])
+            return [own]
+        p.own_sources = ours
+        gid = p.upcoming_games()[0]['id']
+        token = p.request_game(gid)
+        self.assertTrue(p.searching_game(gid, token))      # still searching while our scrapers work; not "done" because Crew was skipped
+        release.set()
+        self.assertTrue(wait_until(lambda: not p.searching_game(gid, token)))
+        self.assertFalse(p.game_search_failed(token))
+        self.assertEqual(p.game(gid)['sources'], [own])
+        self.assertEqual(asked, [])
+
+    def test_without_crew_and_no_own_scrapers_the_search_ends_empty(self):
+        p = provider(lambda game: self.fail('Crew was asked'))
+        p.use_crew = False
+        gid = p.upcoming_games()[0]['id']
+        token = p.request_game(gid)
+        self.assertFalse(p.searching_game(gid, token))
+
     def test_primary_worker_failure_ends_search_and_allows_retry(self):
         p = provider(lambda game:[])
         gid = p.upcoming_games()[0]['id']
