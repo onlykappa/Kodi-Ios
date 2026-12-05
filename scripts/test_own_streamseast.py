@@ -100,9 +100,9 @@ class StreamsEast(unittest.TestCase):
         o.StreamsEast().events_for(dict(GAME, league='XYZ', sport='Tennis'), fetch)
         self.assertEqual(asked, [])
 
-    def test_is_in_the_default_set_and_off_by_default(self):
+    def test_is_in_the_default_set_and_on_by_default(self):
         self.assertIn(o.StreamsEast, o.EXTRACTORS)
-        self.assertFalse(o.enabled({}))
+        self.assertTrue(o.enabled({}))
 
 
 class MoreSites(unittest.TestCase):

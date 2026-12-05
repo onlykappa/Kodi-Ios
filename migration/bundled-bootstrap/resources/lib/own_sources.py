@@ -47,12 +47,14 @@ _BAD_IFRAME = ('getbanner', 'ad.html', 'doubleclick', 'googlesyndication')
 
 
 def enabled(env=None, setting=None):
-    """False unless the env switch KODIIOS_OWN_SOURCES or the setting `own_sources` (a callable returning its text) says 1/true/on/yes."""
+    """On unless the env switch KODIIOS_OWN_SOURCES or the setting `own_sources` (a callable returning its text) says 0/false/off/no.
+    Owner, 2026-12-05: our scrapers are to replace The Crew and The Loop, so they are asked with them on the phone (an env variable cannot be set there).
+    Every source is asked in its own thread and a failure is a log line, so being on cannot break a page."""
     env = os.environ if env is None else env
     for value in (env.get(ENV), setting(SETTING) if callable(setting) else None):
-        if str(value or '').strip().lower() in ('1', 'true', 'on', 'yes'):
-            return True
-    return False
+        if str(value or '').strip().lower() in ('0', 'false', 'off', 'no'):
+            return False
+    return True
 
 
 def host_of(url):

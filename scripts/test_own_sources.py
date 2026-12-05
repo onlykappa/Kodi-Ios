@@ -44,10 +44,10 @@ def both(a,b):
 
 class Own(unittest.TestCase):
  def setUp(self): o.BREAKER.state.clear()
- def test_off_by_default_and_switch(self):
-  self.assertFalse(o.enabled({}));self.assertTrue(o.enabled({o.ENV:'1'}));self.assertTrue(o.enabled({},lambda k:'true'));self.assertFalse(o.enabled({o.ENV:'0'},lambda k:''))
+ def test_on_by_default_and_switch_off(self):
+  self.assertTrue(o.enabled({}));self.assertTrue(o.enabled({o.ENV:'1'}));self.assertTrue(o.enabled({},lambda k:'true'));self.assertFalse(o.enabled({o.ENV:'0'},lambda k:''));self.assertFalse(o.enabled({},lambda k:'off'))
   calls=[]
-  self.assertEqual(o.sources_for(game(),lambda *a:calls.append(a),env={}),[]);self.assertEqual(calls,[])
+  self.assertEqual(o.sources_for(game(),lambda *a:calls.append(a),env={o.ENV:'0'}),[]);self.assertEqual(calls,[])   # switched off: nothing is fetched
  def test_streamscenter_matches_swapped_order_and_resolves(self):
   out=o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW)
   self.assertEqual(len(out),1);s=out[0];self.assertTrue(probe.checkable(s))

@@ -65,8 +65,9 @@ class Wiring(unittest.TestCase):
 
     def test_switch_off_means_no_own_provider(self):
         p = th.provider(lambda game: [src('crew1', 'The Crew')])
-        self.assertIsNone(p.own_sources)
-        self.assertFalse(o.enabled({}))
+        self.assertIsNone(p.own_sources)        # the test provider never wires it
+        self.assertFalse(o.enabled({o.ENV: 'off'}))
+        self.assertTrue(o.enabled({}))           # on the phone it is on unless switched off
 
     def test_first_extractor_streams_in_before_the_slow_one(self):
         seen, first_at, t0 = [], [], time.time()
