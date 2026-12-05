@@ -11,6 +11,6 @@
   },
   "source_commit": "6a8ed30ddc6b39f7b6ec2d8c6c6813da7b4f3121",
   "verified_run": 47471379251,
-  "verified_host_run": 46351544741,
-  "pin_note": "r79 built and published by AirPlay button for iPhoneOS run 47471379251 from 6a8ed30d; host tests in AirPlay MKV remuxer run 47471379205 passed. Adds relay-free subtitle give-up, external SRT/VTT subtitle rendition."
+  "verified_host_run": 47471379205,
+  "pin_note": "r79 built and published by AirPlay button for iPhoneOS run 47471379251 from 6a8ed30d; host tests in AirPlay MKV remuxer run 47471379205 passed. Adds the subtitle give-up and the external SRT/VTT subtitle rendition."
 }
