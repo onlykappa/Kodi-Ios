@@ -1393,3 +1393,7 @@ Evidence: `test_sports_source_view.py` rewritten (13 tests), `test_sports_game.p
 ## 2026-12-05: Test build with only our scrapers (Sports)
 
 `sports_provider.CREW_AND_LOOP = False`: Sports no longer asks the Crew or the Loop for a game's sources; `HybridProvider.use_crew = False` ends the search when our scrapers do. Crew/Loop code is kept for now (DEC-090). Tests: `test_sports_hybrid.py` (2 new), sports tests pass on the host. Rig re-check of the "open failures" found a harness fault (SCRAPERS.md).
+
+## 2026-12-05: GolyGoals feed scraper (StreamEast)
+
+`own_strm.py` (feed decoder, pure Python AES-GCM) and extractor `GolyGoals` in `own_sources.py`; see SCRAPERS.md. Host tests pass (`test_own_strm.py` 7, sports and own tests). Sandbox network only; rig playback and the phone are not done.

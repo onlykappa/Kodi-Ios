@@ -916,7 +916,62 @@ class ReedStreams:
         return out
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive, SportsBite, ReedStreams)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class GolyGoals:
+    """The game feed behind gostreameast.one and golygoals.com (own_strm: cdn.strm-api.org, decoded by us). One request lists every game with its embeds (StreamEast's and
+    StreamCenter's own embed pages), flagged live or not and timed in epoch milliseconds, so games are matched by teams and time like the other listings. Each embed is
+    walked to a playlist; the StreamEast ones hand it over as a plain base64 string to window.atob(...)."""
+    key = 'h'
+
+    def events(self, fetch):
+        import own_strm
+        _, text = fetch('%s?t=%s' % (own_strm.FEED, time.strftime('%Y%m%d%H%M', time.gmtime())), {'Referer': own_strm.SITE})
+        out = []
+        for m in own_strm.decode(text).get('matches') or []:
+            streams = [x for x in (m.get('streams') or []) if isinstance(x, dict)]
+            if not m.get('live') or m.get('finished') or not streams:
+                continue
+            stamp = m.get('timestamp')
+            start = stamp / 1000.0 if isinstance(stamp, (int, float)) and stamp > 10 ** 11 else sports_jet.epoch_of(m.get('starts_at') or '')
+            out.append({'title': str(m.get('title') or ''), 'league': str(m.get('sport_name') or ''), 'start': start, 'ref': str(m.get('id')), 'streams': streams})
+        return out
+
+    @staticmethod
+    def _address(stream):
+        for key in ('real_url', 'embed_url'):
+            url = str(stream.get(key) or '')
+            if url.startswith('https://') and host_of(url) not in ('golygoals.com', 'www.golygoals.com') and si.public_url(url):
+                return url
+        return ''
+
+    def streams(self, event, fetch):
+        import own_strm
+        out = []
+        for stream in event.get('streams') or []:
+            if stream.get('web_url') is None and stream.get('origin') == 'generated' and any(self._address(s) == self._address(stream) for s in out):
+                continue
+            embed = self._address(stream)
+            if not embed or any(x['embed'] == embed for x in out):
+                continue
+            found = walk(fetch, embed, own_strm.SITE)
+            if not found:
+                try:
+                    final, text = fetch(embed, {'Referer': own_strm.SITE})
+                    coded = re.search(r"atob\(\s*['\"]([A-Za-z0-9+/=]{16,400})['\"]\s*\)", text)
+                    address = base64.b64decode(coded.group(1)).decode('ascii') if coded else ''
+                    if address.startswith('https://') and si.public_url(address):
+                        playlist_url, playlist = fetch(address, {'Referer': final})
+                        found = (playlist_url, final, playlist) if is_playlist(playlist) else None
+                except Exception:
+                    found = None
+            if found:
+                out.append({'address': found[0], 'referer': found[1], 'body': found[2], 'embed': embed, 'embed_referer': own_strm.SITE, 'viewers': 0, 'quality': '',
+                            'language': str(stream.get('language') or '')})
+            if len(out) >= PER_EXTRACTOR:
+                break
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive, SportsBite, ReedStreams, GolyGoals)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
