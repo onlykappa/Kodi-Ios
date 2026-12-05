@@ -121,5 +121,39 @@ class Crack(unittest.TestCase):
         self.assertIsNone(o.walk(fetch, o.TAIFOOD + 'unknown', ''))
 
 
+API = {'events': [
+    {'id': 33191, 'title': 'Manchester United vs. Coventry City', 'league': 'Premier League', 'league_slug': 'premier-league', 'always_live': False, 'start_timestamp': 1796488200},
+    {'id': 18172, 'title': 'NFL Network', 'league': 'NFL Channels', 'league_slug': 'american-football', 'always_live': True, 'start_timestamp': None},
+    {'id': 5, 'title': 'No Time FC vs Nobody', 'league': 'X', 'league_slug': 'x', 'always_live': False, 'start_timestamp': None}]}
+
+
+class Rocky(unittest.TestCase):
+    def setUp(self):
+        self.real = t.mint
+        t.mint = lambda ref, **k: 'https://x.indianservers.st/secure/q/index.m3u8' if ref == '33191' else ''
+
+    def tearDown(self):
+        t.mint = self.real
+
+    def fetch(self, url, headers=None, timeout=None):
+        import json
+        if url.endswith('/api/events.php?limit=1000'):
+            return url, json.dumps(API)
+        if url == 'https://x.indianservers.st/secure/q/index.m3u8':
+            return url, MASTER
+        raise OSError(url)
+
+    def test_only_timed_games_are_listed(self):
+        self.assertEqual([e['ref'] for e in o.RockyLive().events(self.fetch)], ['33191'])
+
+    def test_a_live_game_gets_a_minted_source_the_proxy_can_re_mint(self):
+        game = {'id': 'espn:EPL:1', 'league': 'EPL', 'sport': 'Soccer', 'state': 'live', 'away': {'name': 'Coventry City'}, 'home': {'name': 'Manchester United'}, 'start': 1796488500}
+        out = o.find(game, self.fetch, extractors=[o.RockyLive], now=1796489000)
+        self.assertEqual(len(out), 1)
+
+    def test_a_refusal_from_the_issuer_means_no_source(self):
+        self.assertEqual(o.RockyLive().streams({'ref': '5'}, self.fetch), [])
+
+
 if __name__ == '__main__':
     unittest.main()

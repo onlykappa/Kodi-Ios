@@ -768,7 +768,47 @@ class CrackStreams:
         return ''
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class RockyLive:
+    """rockylive.st: a JSON list of events (`/api/events.php?limit=1000`: id, title, league, start_timestamp in epoch seconds, `always_live` for 24/7 channels). The event id is the
+    reference the taifood issuer (own_taifood) mints a fresh 1080p playlist for, so the source is `taifood:<id>` and own_proxy mints again on every refresh. 24/7 channels are not
+    games and are skipped."""
+    key = 'o'
+    BASE = 'https://rockylive.st'
+
+    def events(self, fetch):
+        self.BASE = base_of('rockylive', RockyLive.BASE)
+        _, body = fetch(self.BASE + '/api/events.php?limit=1000', {'Referer': self.BASE + '/'})
+        try:
+            listed = json.loads(body).get('events') or []
+        except (ValueError, AttributeError):
+            return []
+        out = []
+        for item in listed:
+            if not isinstance(item, dict) or item.get('always_live') or not item.get('id') or not item.get('title'):
+                continue
+            start = item.get('start_timestamp')
+            if not isinstance(start, int):
+                continue
+            out.append({'title': html_lib.unescape(str(item['title'])).strip(), 'league': ('%s %s' % (item.get('league') or '', item.get('league_slug') or '')).strip(),
+                        'start': start, 'ref': str(item['id'])})
+        return out
+
+    def streams(self, event, fetch):
+        import own_taifood
+        address = own_taifood.mint(event['ref'])
+        if not address:
+            return []
+        try:
+            playlist_url, playlist = fetch(address, {'Referer': own_taifood.HOST + '/'})
+        except Exception:
+            return []
+        if not is_playlist(playlist):
+            return []
+        return [{'address': playlist_url, 'referer': own_taifood.HOST + '/', 'body': playlist, 'embed': TAIFOOD + event['ref'], 'embed_referer': own_taifood.HOST + '/',
+                 'viewers': 0, 'quality': sports_jet.quality_of(playlist), 'language': ''}]
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
