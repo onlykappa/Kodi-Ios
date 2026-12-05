@@ -5,7 +5,7 @@
 Built and rig-checked on the desktop Kodi rig (not on an iPhone): Accounts (Streaming, Your sources, Storage & History), the Live page (rows, chips, See all, channel
 sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details on cards and the sheet, the Add a playlist bottom sheet, Settings >
 Customisation > Tabs (Movies, Live and TV switch on and off; Home, Library and Search are fixed; Live only with a playlist), a six-tab skin bar, Library > Live, the
-debrid backup retry (AllDebrid then TorBox) and TorBox downloads to Drive (host tests only). Written but uncompiled: the native glass bar for six tabs (framework r10 source,
+debrid backup retry (AllDebrid then TorBox) and TorBox downloads to Drive (host tests only). Built on macOS CI (2026-12-05: kodi-glassbar-r10, kodi-ios-portrait-r37, pinned; IPA build 1009 from 9151041d) but not yet tried on a phone: the native glass bar for six tabs (framework r10 source,
 Kodi patch, glassbar.py): it needs the macOS CI build, then a new framework tag and sha256 in `migration/glassbar-ios/source-lock.json`, then the phones.
 Not built: Real-Debrid (owner skipped it), tab reordering (not needed), the Loop/Crew source port (see docs/SPORTS-SOURCE-EVIDENCE.md). Test to run on the phones: add the
 iptv-org noram link and play a channel; sign in to TorBox and play a title; Settings > Tabs; the Accounts page on the iPhone 7. No IPA, release or merge.
