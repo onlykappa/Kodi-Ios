@@ -401,6 +401,12 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
  # Converting reads the video on the phone itself, so it uses the link Kodi plays (Drive's and Elementum's helpers
  # answer on 127.0.0.1 only: owner build-132 log, "Connection refused" on the Wi-Fi address).
  source=source_override or cast.airplay_source(playing,url,converting)
+ # A live HLS stream on the phone's own loopback (the Loop add-on's proxy) is unreachable for the TV: give it a Wi-Fi relay.
+ try:
+  import lan_relay
+  relayed=lan_relay.start(source,cast.phone_address())
+  if relayed:xbmc.log('Kodi iOS Play on TV: the stream answers on this phone only; the TV gets a Wi-Fi relay',xbmc.LOGINFO);source=relayed
+ except Exception as error:diagnostics.log_exception(xbmc,'airplay_relay',error)
  import urllib.parse
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','start',format=cast.format_name(playing,url),converts=converting,loopback=urllib.parse.urlsplit(source.split('|',1)[0]).hostname in ('127.0.0.1','localhost','::1'))
  # r10: the subtitle Kodi shows goes to the TV burned into the converted picture (TVs' AirPlay ignores WebVTT).

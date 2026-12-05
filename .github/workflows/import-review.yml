@@ -419,6 +419,7 @@ jobs:
           bash -n migration/airplay-ios/remux/tests/run_host_tests.sh
           python3 -B scripts/test_airplay_long_fragments.py
           python3 -B scripts/test_airplay_source_stall.py
+          python3 -B scripts/test_lan_relay.py
           python3 -B scripts/test_umbrella_early_exit.py
           python3 -B scripts/test_airplay_flow.py
           python3 -B scripts/test_airplay_room.py
