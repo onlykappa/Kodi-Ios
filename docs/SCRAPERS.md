@@ -403,3 +403,11 @@ reedstreams.link, ntvx.link, strmfree.link, foxlink.buzz (Foxje mirrors), taplin
 
 - `real_fetch` now percent-encodes non-ASCII letters in a path (a listing named a game "Monchengladbach" with an umlaut; the request failed with an ASCII codec error before it was sent).
 - The checker no longer stops the whole table on a read timeout (it records the site as not served) and allows 12 MB segments (StreamFree's are 5-7 MB).
+
+## Golf and F1 (2026-12-05, host tests plus a read-only run on the sandbox network)
+- Before: `own_sources.pick` needed two teams ("A vs B") in a site's title, so a golf tournament or a race weekend (ESPN lists them as one name) never matched any site.
+- Now: `event_matches` matches a one-name event by sport, a distinctive word of the name (a venue or tournament), start within 3 days (or on now for a live game), and the session
+  (practice, qualifying, sprint, race) when both name one. A live tournament counts as live for up to 6 days (ESPN's 8 hour limit is for team games). Tests: `scripts/test_own_events.py`.
+- Evidence: the sites list golf and F1 now (OnDemand, Kingdome, StreamEastCool, StreamsEast, FawaNews). With a live-shaped copy of the Abu Dhabi Grand Prix, the real pipeline matched
+  an F1 event on several sites and returned one source in 3 s (the race is not on, so most had no stream). ESPN's live golf (Hero World Challenge) is listed by no site we ask.
+- Unproven: any golf or F1 stream playing, on the rig during a session or on the phone.

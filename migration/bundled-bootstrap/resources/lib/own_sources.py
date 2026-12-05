@@ -610,11 +610,70 @@ class LiveTV:
 EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
+EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
+_FILLER = {'the', 'of', 'at', 'in', 'de', 'and', 'live', 'stream', 'streams', 'watch', 'online', 'free', 'hd', 'vs', 'v', 'round', 'rd', 'day',
+           'formula', '1', 'f1', 'grand', 'prix', 'gp', 'championship', 'tour', 'golf', 'pga', 'lpga', 'tournament', 'race', 'qualifying', 'quali',
+           'practice', 'sprint', 'fp1', 'fp2', 'fp3', 'session', 'free', 'final', 'finals'}
+_SESSION_WORDS = (('practice', 'practice'), ('fp1', 'practice'), ('fp2', 'practice'), ('fp3', 'practice'), ('qualifying', 'qualifying'), ('quali', 'qualifying'),
+                  ('sprint', 'sprint'), ('race', 'race'))
+_SPORT_CUES = {'Golf': ('golf', 'pga', 'lpga', 'masters', 'open', 'tour'), 'Motorsport': ('f1', 'formula', 'grand prix', ' gp', 'motogp', 'nascar', 'indycar')}
+
+
+def _event_words(text):
+    return {w for w in sports_merge.tokens(text) if w not in _FILLER and not (w.isdigit() and len(w) == 4)}
+
+
+def _sessions(text):
+    low = ' %s ' % re.sub(r'[^a-z0-9 ]+', ' ', str(text or '').lower())
+    return {kind for word, kind in _SESSION_WORDS if ' %s ' % word in low}
+
+
+def event_game(game):
+    """True for a game ESPN lists as one event (a golf tournament, a race weekend): its title is a single name, with no second team."""
+    return not str((game.get('home') or {}).get('name') or '').strip()
+
+
+def _event_in_time(game, now=None):
+    """A live tournament or race weekend may be days old; an upcoming one is looked for only inside sports_match.EARLY, like any game."""
+    now = time.time() if now is None else now
+    start = game.get('start') or 0
+    if game.get('state') == 'live':
+        return bool(start) and 0 <= now - start <= 6 * 86400
+    return sports_match.status(game, now) == 'upcoming'
+
+
+def event_matches(game, event, now=None):
+    """Owner, 2026-12-05: golf and F1 must be included. A site's event is this tournament or race weekend when it is the same sport, shares a distinctive word of the
+    name (a venue or a tournament: 'vegas', 'sentry'), starts within EVENT_DAYS (or is listed as on now while ESPN says the game is live), and, when both name a
+    session (practice, qualifying, sprint, race), names the same one."""
+    title = str(event.get('title') or '')
+    low = ' %s ' % title.lower()
+    cues = _SPORT_CUES.get(game.get('sport'), ())
+    league_text = ' %s %s ' % (str(event.get('league') or '').lower(), low)
+    if sports_jet.league_of(event.get('league'), title)[0] != game.get('league') and not any(c in league_text for c in cues):
+        return False
+    start = event.get('start')
+    if start:
+        if abs(start - (game.get('start') or 0)) > EVENT_DAYS:
+            return False
+    elif not (event.get('live_only') and game.get('state') == 'live'):
+        return False
+    if not (_event_words(game.get('title') or (game.get('away') or {}).get('name')) & _event_words(title)):
+        return False
+    wanted, named = _sessions(game.get('clock')), _sessions(title)
+    return not (wanted and named and not (wanted & named))
+
+
 def pick(game, events, now=None):
     """The events that are this game. Same league, same two teams (either order: sites differ on who is listed first), start within
     sports_merge.SAME_GAME_WITHIN; an event with no start is never matched, except a `live_only` listing (a site that lists what is on now, with no time and no
     reliable league), which matches only a game ESPN says is live, by its two teams. Several different matches (a doubleheader, a lookalike) -> none, never
     closest-wins; one match listed twice (starts under TWIN apart, or two timeless listings) -> all of them, their streams joined."""
+    if event_game(game):      # golf, F1: no two teams to compare, the event's own name decides; a tournament runs for days, so ESPN's 8 hour live limit does not apply
+        if not _event_in_time(game, now):
+            return []
+        espn = str(game.get('id') or '').rsplit(':', 1)[-1]
+        return [e for e in events if (e.get('espn') and e['espn'] == espn) or event_matches(game, e, now)]
     if sports_match.status(game, now) == 'stale':
         return []
     found = []
