@@ -441,3 +441,18 @@ Evidence class: desktop Kodi rig. Not a phone result. The source was resolved by
 - The screenshot (kept out of Git) showed a real picture, a broadcaster promo clip on the feed at that moment, not the match itself, so this proves the pipeline plays video through Kodi, not that the match picture was right.
 - At the end of a run the proxy logs a harmless `ConnectionResetError` because Kodi closes the connection when playback is stopped.
 - Not covered: a side-by-side run against the Crew or the Loop, other sites, golf or F1, and anything on the phone.
+
+## Number comparison: our scrapers, The Crew, The Loop (2026-12-05)
+
+Not a same-run side by side: ours was measured on the sandbox network against the ESPN live list at the time; The Crew and The Loop numbers come from the owner's phone logs (build 1037, iPhone 16, logs 00858c55 and dad8d2b8, and 2cffb5ce). Different games, times and networks, so read it as scale, not a score. A same-run comparison needs the test build on the phone.
+
+| | Ours (15 scrapers) | The Crew | The Loop |
+|---|---|---|---|
+| Live games with at least one source | 9 of 10 (NCAAF, NCAAB, NHL, UFC; golf Hero World 1 stream; Toledo v Buffalo none) | 3 NCAAB games, 5 streams (one league's folders) | 1 game searched: 3 streams matched |
+| Sources per game | 4 to 8 (NHL and UFC 8, NCAAB 4, NCAAF 8) | about 1 to 2 per game | 3 for the one game |
+| Time | 2 to 12 s per game, all 15 sites in parallel | 21.6 s for one league (20 s of folder reading) | about 3 minutes (11:03:05 to 11:06:08), whole app frozen |
+| Checked without playing | yes (direct addresses) | no, opens in Kodi's player | no |
+| Held the app up | no (own threads, failures are log lines) | folder walk kept the interpreter busy 20 s | yes, froze all Python for 2 min 20 s |
+| Earlier log (2cffb5ce) | | | 0 of 6 providers found |
+
+Playing: in the desktop rig 6 of the first 14 sites played in Kodi on the first pass and 4 more resolved but did not start (direct HTTPS opens failing in the rig, being investigated); see the rig sections above. Counts say how many, not how good: a source that is found but does not play counts as one.

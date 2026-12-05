@@ -812,3 +812,10 @@ Sports source evidence is recorded in docs/SPORTS-SOURCE-EVIDENCE.md.
 - **Replaced, not copied:** the upstream remote configuration, caller whitelist/ban check, version gate, endpoints and scraper updater are encrypted, layered exec blobs that fetch their rules from a third-party service. They are not decoded, copied or run. `extractor.get_extractors()` is our own (local `domains.json` overrides, local `own_config.json`); nothing is fetched or executed from a remote service. The 11 scrapers and 3 helpers that are also encrypted are listed in `NOT-IMPORTED.md`; we write those ourselves where wanted.
 - **Not authorized:** no IPA, merge or release. Not wired into Sports or any page yet. Live-site behaviour and rig testing come next; offline checks (`scripts/test_own_extractors.py`) prove only that the code loads and registers.
 - **Still open:** Loop-check option A/B, the Sports page mockup approval, which scrapers to keep.
+
+## DEC-089: Only our own scrapers feed Sports; The Crew and The Loop are to be removed (owner, 2026-12-05)
+
+- **Owner:** "i want it to be only our scrapers" (after seeing three sources of streams in one list), earlier: "once rig testing and live games work in your rig we will remove the crew and the loop for good (first a test with it just disabled then we can go for full removal), but we first need it to be working".
+- **Decision:** the target is our scrapers alone. Order: (1) a test with The Crew and The Loop switched off (a switch, not a deletion), (2) full removal after that test works. The game page is redesigned for one source of streams (mockup `docs/design/sports-game-streams-mockups.html`, awaiting approval): picture-size badges, automatic checking of every stream, no Crew/Loop wording.
+- **Evidence behind it:** `docs/SCRAPERS.md`, "Number comparison". Our scrapers found sources for 9 of 10 live games (53 sources, 2-12 s per game); the owner's phone logs show The Crew's walk taking 20 s for 5 streams and The Loop taking about 3 minutes, freezing the app (ISSUE-622).
+- **Not authorized:** no IPA, merge, release or removal yet. The comparison is not a same-run side by side.
