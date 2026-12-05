@@ -1274,3 +1274,7 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+## 2026-12-05: Sports streams page mockups (for approval)
+
+`docs/design/sports-streams-mockups.html` (mockup, browser rendering, not Kodi): redesign of the Sports game page streams list with Mb/s, watching count, per-source loading status, quality chip and Play. Based on the owner's screenshot; the page itself was not found in the repo. No code yet; waiting for owner approval.
