@@ -239,7 +239,7 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
 
     def work(worker):
         with gate:
-            if stop.is_set():
+            if stop.is_set() or not _page_open():
                 return
             try:
                 items = worker.get_items() or []
@@ -264,7 +264,7 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
     threads = [threading.Thread(target=work, args=(w,), daemon=True) for w in workers]
     for t in threads:
         t.start()
-    while any(t.is_alive() for t in threads) and clock() - began < budget:
+    while any(t.is_alive() for t in threads) and clock() - began < budget and _page_open():
         time.sleep(0.2)
     stop.set()
     say(len(workers), len(workers))   # the budget is spent: nothing is left to wait for
@@ -273,6 +273,16 @@ def loop_sources(game, discover=None, clock=time.monotonic, budget=LOOP_SECONDS,
     matched = _match(game, sports_merge.merge(every, ()))
     _log('loop: %d provider(s) asked, %d stream(s) found, %d matched this game' % (len(workers), len(every), len(matched or [])))
     return matched
+
+
+def _page_open():
+    """True while a Sports page is open (sports_presence); always True where there is no Kodi (the host tests)."""
+    try:
+        import xbmcgui
+        import sports_presence
+        return sports_presence.is_open(xbmcgui.Window(10000))
+    except Exception:
+        return True
 
 
 def sm_unavailable():

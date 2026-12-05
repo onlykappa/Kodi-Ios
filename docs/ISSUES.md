@@ -8230,3 +8230,20 @@ the trigger expanded; updated expectation passes. New phone acceptance remains p
   now tried again with 10 s (SCHEDULE_TIMEOUT 4, SCHEDULE_RETRY_TIMEOUT 10); an answer that arrived is not asked for twice.
 - Device status: unproven until the owner taps through Sports on the phone. Still open from the same log: the Loop found 0 of 6 providers, and with The Crew installed
   the independent and own scrapers are skipped (Crew routes only).
+
+## ISSUE-622: Sports page would not open again after a game, and a Loop search froze the app for minutes (owner, 2026-12-05, iPhone 16, build 1037, logs 00858c55 and dad8d2b8)
+- Symptom: source 1 played; after leaving it, taps on Sports did nothing, an old "Opening your game" card (Louisville at Michigan) showed over the Library page, and
+  everything else still worked.
+- Log evidence: the Sports page script opened at 11:02:50 and never logged its first frame; 17 more taps were ignored as "already opening" or started pages that also
+  never closed. From 11:03:48 to 11:06:08 (2 min 20 s) the whole log has no line at all, not even the Drive and library loops that print every minute. The Sports hub
+  then opened in 247 ms at 11:06:17, nine seconds after "loop: 6 provider(s) asked, 3 stream(s) found" was logged (the Loop's search, started right after the game).
+- Cause (probable, not reproduced): the Loop's provider scrapers (JetExtractors) hold the interpreter for minutes, and nothing stopped a search once the Sports page
+  was left. The search was allowed to run for three hours after Sports was last seen. Taps queue behind it. The stale card: an opening card from the earlier game
+  was not closed when the page closed; why it stayed is not proven.
+- Fix: `sports_presence` (Home properties) counts open Sports pages (`default.py`). The service does not search while none is open (`service.py` busy), the prefetch
+  stops a running search when the last page closes and asks that game again on the next open (`sports_sources_prefetch`), and the Loop's workers do not start and the
+  wait ends once no page is open (`sports_provider._page_open`). Crew's walk already stopped on its own ticket. The opening card records its window id; the next Sports
+  page closes a card left over. `default.py` now logs "Sports page(s) open" counts, so the next log shows whether a page hung. Host tests:
+  `scripts/test_sports_presence.py`.
+- Limits: a Loop worker already running cannot be killed (Python has no way to stop a thread); the pause stops the next ones. First-visit sources are now searched
+  after entering Sports, not before (owner's request). Device status: unproven until the owner tests on the phone.

@@ -674,6 +674,8 @@ def run():
    # Not while a video plays or a game page searches, and not until the owner has opened Sports this session (build 616: the search began 30 s after
    # launch, on the Home screen, and Crew's busy dialog covered it). Then for 3 hours.
    if xbmc.Player().isPlayingVideo() or home.getProperty('KodiIOS.SportsCrewOnlyLeague'):return True
+   import sports_presence
+   if not sports_presence.is_open(home):return True   # owner, build 1037 log dad8d2b8: searching goes on only while a Sports page is open, and starts again when one opens
    # Before Sports has been opened: from 30 s after launch, on Wi-Fi, so the first game's sources are ready when the owner gets there (sports_sources_prefetch.idle_for_search).
    try:
     import cache_tune
@@ -691,7 +693,7 @@ def run():
     if opened<3:return False   # a Sports page is opening: it draws first (build 634 log: the hub's first frame took 1.6-1.9 s while the source search started with it)
     home.clearProperty('KodiIOS.SportsPoke');return True
    return False
-  sports_sources_prefetch.watch(sports_provider.get,busy,monitor.waitForAbort,log=lambda text:xbmc.log('Kodi iOS Sports: '+text,xbmc.LOGINFO),poke=poke,first=sports_sources_prefetch.WARM_AFTER)
+  sports_sources_prefetch.watch(sports_provider.get,busy,monitor.waitForAbort,log=lambda text:xbmc.log('Kodi iOS Sports: '+text,xbmc.LOGINFO),poke=poke,paused=lambda:not __import__('sports_presence').is_open(home),first=sports_sources_prefetch.WARM_AFTER)
  threading.Thread(target=sports_prefetch_loop,daemon=True).start()
  # Safety net: a modal busy dialog nobody lowers is closed after 4 s unless a video is opening or playing (busy_watchdog.py).
  def busy_watchdog_loop():

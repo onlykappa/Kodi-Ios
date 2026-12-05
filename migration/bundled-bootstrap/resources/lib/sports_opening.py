@@ -124,6 +124,8 @@ class Opening:
                 for key,value in details(parent.source).items():self.setProperty(key,value)
                 self.setProperty('at','at')
                 self.setProperty('stage',parent.stage_text);self.setProperty('sub',sub_text(0,parent.choice()))
+                try:parent.home.setProperty('KodiIOS.SportsOpeningWindow',str(xbmcgui.getCurrentWindowDialogId()))   # sports_presence.close_stale_card
+                except Exception:pass
                 parent.ready.set()
             def onClick(self,control):
                 if control==page.CANCEL:parent.cancel()
@@ -235,5 +237,7 @@ class Opening:
     def close(self):
         if self.closed.is_set():return
         self.closed.set()
+        try:self.home.clearProperty('KodiIOS.SportsOpeningWindow')
+        except Exception:pass
         if hasattr(self,'window'):self.window.close()
         self.observer=None

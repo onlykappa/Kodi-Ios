@@ -40,11 +40,21 @@ if __name__=='__main__':
   except Exception:pass
  if twice:write('Kodi iOS page: %s is already opening, extra tap ignored'%page)
  else:
+  counted=page.startswith('sports') and page not in ('sports_jet_run','sports_remind')   # a Sports page: source searching runs only while one is open (sports_presence)
+  if counted:
+   try:
+    import sports_presence,xbmcgui;home=xbmcgui.Window(10000)
+    if sports_presence.close_stale_card(xbmc,home):write('Kodi iOS page: closed an old Opening your game card')
+    sports_presence.enter(home);write('Kodi iOS page: %s started (%d Sports page(s) open)'%(page,sports_presence.count(home)))
+   except Exception:counted=False
   try:runpy.run_path(path,run_name='__main__')
   except Exception as error:
    diagnostics.log_exception(xbmc,'ui',error,page=page);raise
   finally:
    diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+   if counted:
+    try:import sports_presence,xbmcgui;sports_presence.leave(xbmcgui.Window(10000),time.time())
+    except Exception:pass
    if page.startswith('sports'):
     try:import xbmcgui;xbmcgui.Window(10000).clearProperty('KodiIOS.Opening.'+page)
     except Exception:pass
