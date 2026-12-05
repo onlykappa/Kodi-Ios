@@ -235,7 +235,7 @@ def subtitle_from_zip(blob, season=None, episode=None, loose=False):
             names = matching
     if not names:
         ZIP_NAMES[:] = [n.rsplit('/', 1)[-1][:70] for n in every[:6]]
-    names.sort(key=lambda n: (not n.lower().endswith('.srt'), len(n)))
+    names.sort(key=lambda n: (['.srt', '.vtt', '.ass', '.ssa', '.sub'].index(n.lower()[n.rfind('.'):]), len(n)))   # SubRip first, then WebVTT, then the ones converted
     return (names[0].rsplit('/', 1)[-1], z.read(names[0])) if names else None
 
 
