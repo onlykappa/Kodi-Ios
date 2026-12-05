@@ -608,5 +608,44 @@ class Tests(unittest.TestCase):
   self.assertEqual(slept,[])        # an old one never waits
   crew.page_first(None)             # no window (outside Kodi): nothing to wait for
 
+ def test_no_folder_is_read_while_the_person_is_touching_the_screen(self):
+  # owner log 2cffb5ce: the hub's taps did nothing while the walk kept the interpreter busy after the game page was left
+  class Home:
+   def getProperty(self,key):return ''
+  slept=[];state={'idle':0.0}
+  def sleep(ms):slept.append(ms);state['idle']+=ms/1000
+  crew.page_first(Home(),sleep=sleep,idle=lambda:state['idle'])
+  self.assertEqual(len(slept),int(crew.INPUT_QUIET*4))   # waits in quarter seconds until two quiet seconds
+  slept.clear()
+  crew.page_first(Home(),sleep=sleep,idle=lambda:60.0)
+  self.assertEqual(slept,[])                              # an idle phone is never delayed
+  crew.page_first(Home(),sleep=sleep,idle=lambda:0.0)      # a person who never stops touching: bounded
+  self.assertEqual(len(slept),crew.INPUT_WAIT*4)
+
+
+class ScheduleRetry(unittest.TestCase):
+ def test_a_slow_first_answer_is_asked_for_again_with_more_time(self):
+  import sports_espn
+  seen=[];real=sports_espn.fetch_json
+  def fake(url,timeout=3):
+   seen.append(timeout)
+   if timeout<crew.SCHEDULE_RETRY_TIMEOUT:raise TimeoutError('slow')
+   return {'events':[]}
+  sports_espn.fetch_json=fake
+  try:crew.schedule('PGA')
+  finally:sports_espn.fetch_json=real
+  self.assertIn(crew.SCHEDULE_TIMEOUT,seen)
+  self.assertIn(crew.SCHEDULE_RETRY_TIMEOUT,seen)
+
+ def test_an_answer_that_arrived_is_not_asked_for_twice(self):
+  import sports_espn
+  seen=[];real=sports_espn.fetch_json
+  def fake(url,timeout=3):
+   seen.append(timeout);return {'events':[]}
+  sports_espn.fetch_json=fake
+  try:crew.schedule('PGA')
+  finally:sports_espn.fetch_json=real
+  self.assertEqual(set(seen),{crew.SCHEDULE_TIMEOUT})
+
 
 if __name__=='__main__':unittest.main()

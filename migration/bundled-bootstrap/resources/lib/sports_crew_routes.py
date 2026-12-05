@@ -16,6 +16,10 @@ WALK_LIMIT = 150   # seconds a Crew walk may run at most
 WALK_LIMIT_EMPTY = 100   # ...and when it has matched no game yet
 MAX_FOLDERS = 24
 QUIET_FOLDERS = 6   # folders in a row that add no stream once one is found: the walk is over
+SCHEDULE_TIMEOUT = 4   # seconds ESPN gets to answer the first time
+SCHEDULE_RETRY_TIMEOUT = 10   # ...and when that failed, the second time
+INPUT_QUIET = 2   # seconds without a touch before the walk reads another folder
+INPUT_WAIT = 6   # ...and the most it waits for that, per folder
 PAGE_FIRST = 4   # seconds after a Sports page is opened during which the walk reads no new folder: the page draws first
 MAX_DEPTH = 3
 SCAN_BUSY = 'KodiIOS.SportsCrewListing'
@@ -56,9 +60,11 @@ def wait_for_listing(timeout=10):
 
 
 
-def page_first(home, clock=None, sleep=None):
+def page_first(home, clock=None, sleep=None, idle=None):
     """Owner log 7481976b: the Sports hub took 7 s and 16 s to its first frame while the walk read folders (their Python shares the interpreter lock with the page's). A page opened
-    in the last PAGE_FIRST seconds draws before the next folder is read."""
+    in the last PAGE_FIRST seconds draws before the next folder is read.
+    Owner log 2cffb5ce: after leaving a game the walk kept reading folders and the hub's taps (Live now, Leagues, Upcoming, Back) did nothing for 20 s: a tap reaches the page's
+    Python only when it gets the interpreter lock. So no new folder is read while the person is touching the screen (the last INPUT_QUIET seconds), for INPUT_WAIT seconds at most."""
     import time
     clock = clock or time.time
     if home is None:
@@ -69,10 +75,24 @@ def page_first(home, clock=None, sleep=None):
         except (ValueError, TypeError, AttributeError):
             return
         if not seen or clock() - seen >= PAGE_FIRST:
-            return
+            break
         if sleep is None:
             import xbmc
             sleep = xbmc.sleep
+        sleep(250)
+    if idle is None or sleep is None:
+        try:
+            import xbmc
+            idle = idle or xbmc.getGlobalIdleTime
+            sleep = sleep or xbmc.sleep
+        except (ImportError, AttributeError):
+            return
+    for _ in range(INPUT_WAIT * 4):
+        try:
+            if float(idle()) >= INPUT_QUIET:
+                return
+        except (ValueError, TypeError):
+            return
         sleep(250)
 
 
@@ -658,6 +678,22 @@ def schedule(only=None):
     """ESPN's games for Crew's search: every league (or just the one game's league, which is faster). It was American leagues only, so a live soccer
     match, UFC fight or race was never "live" here and its sources were never looked for."""
     import sports_espn
-    provider = sports_espn.EspnProvider(fetch=lambda url: sports_espn.fetch_json(url, timeout=3), leagues={only} if only else None)
-    snapshot = provider._load()
+    # Owner log 2cffb5ce: a 3 s limit on a slow first launch gave "0 live, 1 upcoming", so no game was searched for. A fetch that fails or times out is
+    # tried once more with a longer limit; an answer that arrived is never asked for twice.
+    def load(timeout):
+        failed = []
+        def fetch(url):
+            try:
+                return sports_espn.fetch_json(url, timeout=timeout)
+            except Exception:
+                failed.append(url)
+                raise
+        provider = sports_espn.EspnProvider(fetch=fetch, leagues={only} if only else None)
+        return provider._load(), failed
+    try:
+        snapshot, failed = load(SCHEDULE_TIMEOUT)
+    except Exception:   # nothing answered at all (sports_model.SportsUnavailable)
+        snapshot, failed = None, True
+    if failed:
+        snapshot, failed = load(SCHEDULE_RETRY_TIMEOUT)
     return snapshot['live'] + snapshot['upcoming']

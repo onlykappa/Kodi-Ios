@@ -2065,10 +2065,7 @@ def refresh_rows(xbmc,invoke,skin,profile):
   marker=Path(profile)/INPUTS;marker.parent.mkdir(parents=True,exist_ok=True)
   marker.write_text(json.dumps({'inputs':fingerprint(skin,profile)})+'\n')
  except OSError:pass
- # ISSUE-612 (owner, build 1009): after an update the first pages showed the OLD layout (Accounts, Tabs & Rows) because the files were rewritten after
- # Kodi had read them and nothing reloaded the skin. The first launch of an update reloads once (waiting for Home with nothing playing); other starts keep
- # the narrower rule.
- reload=bool(changed) and (update_launch or needs_reload(changed,xbmc.getCondVisibility))
+ reload=bool(changed) and needs_reload(changed,xbmc.getCondVisibility)
  if reload and is_portrait(xbmc.getInfoLabel):invoke('ReloadSkin()')
  xbmc.log('Kodi iOS rows: %d hub files updated%s (%.3fs)'%(len(changed),'; skin reloaded' if reload else '',time.monotonic()-started),xbmc.LOGINFO)
  return changed

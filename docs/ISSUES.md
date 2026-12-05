@@ -8067,6 +8067,7 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 
 - **Symptom 1:** the log repeats `Kodi iOS setup card: KeyError` every 3 s and `trakt_rows` fails with `KeyError: 'elementum'` (setup_state.py:46). **Root cause:** the Accounts catalog lost its Elementum and TMDb Helper rows (owner, 2026-12-04) but `setup_state.trakt_state` still looked them up. **Fix:** `accounts.TRAKT_HELPERS` keeps those two for the Trakt check only, and `trakt_state` skips an unknown key. **Retest:** new test `test_trakt_state_survives_the_removed_account_rows`; setup, settings, torbox, onboarding suites pass. Needs a new IPA.
 - **Symptom 2:** the owner's first screenshots after installing showed the OLD Accounts page ("Streaming & Sources", "Cloud & Tracking") and the old "Tabs & Rows" page, although the new data (AllDebrid, TorBox, Drive, Trakt) was there. **Cause (from the log):** the portrait files were rewritten 10 s after launch ("20 updated", 18:02:08) but there is no second "Loading skin includes" line after it, so the skin was not reloaded; pages opened before the rewrite stay as they were until Kodi restarts. **Workaround:** quit the app fully and open it again. **Fix (2026-12-05):** `portrait.refresh_skin` reloads the skin once on the first launch of an update (a start that rewrites files over an earlier inputs marker), waiting for Home with nothing playing (`quiet_before_reload`); other starts keep the narrower rule (`needs_reload`). **Retest:** `test_the_first_launch_of_an_update_reloads_the_skin_once` (66 portrait tests pass). Rig and device confirmation pending: the cause was read from the log, not reproduced.
+- **Regression caught by CI before any build shipped (2026-12-05):** the first fix put the reload rule `update_launch` into `refresh_rows` as well as `refresh_skin`, but only `refresh_skin` defines it, so changing Tabs & Rows would have raised a NameError. `test_undefined_names` caught it; `refresh_rows` is back on the narrower rule. Retest: `test_undefined_names`, `test_portrait` (66 tests).
 
 ## ISSUE-613: a Loop game's stream died when Kodi ran the plugin a second time; white blobs on the opening loader (2026-12-05, iPhone 16 sports log, build 1009)
 
@@ -8133,3 +8134,99 @@ Built (2026-12-05, owner approved round four and asked for the rebuild; evidence
 - **Fix:** before the TV is asked, `cast_preflight.check` reads the first 3 MB of the link (at most 4 s) and compares the speed with the film's own need (file size over running time). Only films needing 1 MB/s or more are measured. Clearly too slow (under 0.6 of the need, or a stalled read), the card says "This version is too slow to cast" with the numbers, "Cast anyway" and "Keep watching here". The measure is logged (`link check x MB/s, the film needs y MB/s`).
 - **Not fixed:** the debrid speed and the Wi-Fi drop themselves; a Wi-Fi drop mid-cast is still the "AirPlay needs Wi-Fi" card. **Retest:** `test_cast_preflight.py` (host); not proven on the phone. The card is a plain problem view on the existing choice sheet; it needs a rig look in the next UI pass.
 
+
+## ISSUE-573: Library status lists an extra preparation worker twice (2026-12-01)
+
+- Device evidence: owner screenshot shows one Working in the summary but two identical
+  52% preparation rows. Supplied build-885 log at 11:18:39 reports 121 of 122 ready,
+  one converting; 11:18:37 self-check reports zero duplicate files. The log does not
+  serialize the rendered slots, so it alone cannot prove their identities.
+- Reproduced cause: work_state.job(model, 'conv') returns the first conv OR repack,
+  including an extra lane when the main worker is idle. library_status.refresh put
+  that job in work. and independently put every lane into lane.N., displaying the
+  same worker twice and counting two visible rows. This does not start a second job.
+- Fix: partition the model into the main preparation worker (no lane) and extra
+  workers (lane present) once, before properties and interaction state are filled.
+  Preserve worker identities, including numeric lane zero; never deduplicate titles.
+  Layout, queue execution, Drive files and download admission are unchanged.
+- Regression: test_slim_status reproduces the old selector's lane-only behavior and
+  asserts one populated slot/heading after the partition, plus same-title distinct
+  main/extra jobs, multiple lanes, numeric zero and empty state. Existing status,
+  page and model suites pass. New phone/desktop visual validation remains pending;
+  the desktop rig is not installed in this workspace. No IPA or merge.
+
+
+## ISSUE-572: Build 883 finds no TV root after renaming; fresh folder visibility is unknown (2026-12-01)
+
+- Seen: the owner verified episodes in Drive, renamed the differently capitalized TV
+  folder and restarted Kodi. The 07:56:37 scan still found 17 movie videos and zero TV
+  roots. Earlier scans found one TV root and only two folder entries, no episodes.
+  An earlier TV rehome PATCH returned 403 without a Google reason.
+- Cause: not proven. The service's find_folders performs fresh name/parent API GETs,
+  independently of the uploader's cached folder IDs. Existing logs do not compare
+  that lookup with all visible entries under the accessible Kodi Downloads parents.
+  Case, whitespace, different parents, account/grant visibility and changes between
+  sequential requests remain hypotheses; do not declare a permissions or cache fix.
+- Diagnostic: when a TV root lookup is empty, a separate read-only probe freshly
+  resolves the parent and lists visible entries, logging fixed count categories for
+  exact/case/spacing TV names, non-folder TV candidates, Movies, preparation, other
+  folders and duplicate roots. At most three roots/three child-list pages are sampled
+  with an inter-request time budget; limits/errors are explicitly incomplete. An
+  in-flight request retains the existing transport timeout/retry policy. No names,
+  IDs, page tokens, raw responses or account details are logged. No folder creation,
+  renaming, deletion, cache clearing, scope change or automatic alternative selection.
+- Tests: test_drive_folder_probe covers fresh re-query on the same Drive object,
+  no uploader-cache access, matching categories, pagination/limits, redaction, HTTP/
+  malformed/exception handling, cancellation and opt-in missing-TV-only scan wiring.
+  test_prepare_downloads exercises the actual background log callback. Registered
+  in import-review.yml; related regression checks recorded in the PR.
+- Phone acceptance remains pending a separately authorized build: look for
+  `Kodi iOS library folder probe:` after the existing missing-TV scan. Zero visible
+  candidates do not distinguish inaccessible folders from folders elsewhere. No
+  request to rename the library again is justified by the current evidence.
+
+
+### ISSUE-572 follow-up — Existing exact TV root hid useful diagnostic evidence
+
+Build 885 and the owner's move confirmed 105 TV videos become discoverable in the
+newer folder. The missing-root-only probe would not run with an empty/new exact root,
+so it could not compare that root with a visible older naming variant. Expanded the
+explicit scan callback to always inspect bounded parent listings for both sections,
+record selected opaque root references and empty/revisited folder counts, and log
+file-ID reconciliation and final metadata/readiness counts. No discovery or file
+operations change. Source trace and evidence limits: docs/DRIVE-FOLDER-DIAGNOSTICS.md.
+Regression tests cover healthy roots, selection correlation, redaction, candidate
+caps and actual queue log records. Earlier source assertions failed as expected when
+the trigger expanded; updated expectation passes. New phone acceptance remains pending.
+
+
+## ISSUE-574: AllDebrid extras needed verified API and bounded recovery (2026-12-01)
+
+- PR #62 proposed an undocumented instant-cache endpoint and general streaming quality
+  choices. Current public docs do not list that cache API; streams are conditional
+  on supported video links. Uncached must not be treated as dead. Plan corrected.
+- Existing failed fetching jobs had no magnet-restart path. Added one verified,
+  persist-before-POST restart per associated account/ID/hash in the actual fetch
+  poller. Keep old unverified jobs on their existing path and reset stall timers.
+  Shared episodes, concurrent enqueue and ambiguous replies cannot reset the budget.
+- Added bounded cached supported-domain checks on the integrated worker's unlock
+  path; unknown metadata fails open to normal unlock, without poisoning source health.
+- During regression, a source-string service-wiring assertion failed because the
+  new validate_hosts argument changed the call text. Updated that expectation;
+  real queue restart integration tests ensure the new path is actually exercised.
+- Deletion is deferred because association is not exclusive ownership. See
+  ALLDEBRID-EXTRAS.md for scope, evidence and remaining live/phone acceptance.
+
+## ISSUE-621: taps in Sports (Live now, Leagues, Upcoming, Back) did nothing after a game was opened (owner, 2026-12-05, iPhone 16 log 2cffb5ce)
+- Symptom: after opening a game and going Back, the hub's taps were logged as handled by Kodi but no page opened and Back did not close the hub.
+- Log evidence: the Crew source walk kept reading folders for 20 s after the game page was left (08:00:24 to 08:00:46, one folder every 1-6 s), while the hub's taps
+  arrived at 08:00:26 to 08:00:42. A tap reaches the page's Python only when it gets the interpreter lock the walk's add-on code shares (the same cause as ISSUE
+  7481976b, which only covered the first 4 s after a page opened).
+- Cause (probable, not reproduced): the desktop rig with the sample provider opened every page on every tap, and a lingering script thread does not block a re-run, so
+  the rig cannot show it. The log shows the walk running and the taps dead at the same time; nothing else in the log explains it.
+- Fix: `sports_crew_routes.page_first` also waits while the person is touching the screen (`xbmc.getGlobalIdleTime()` under INPUT_QUIET = 2 s), at most INPUT_WAIT = 6 s per
+  folder, so no folder is read under a tap. Host tests: `scripts/test_sports_crew_routes.py`.
+- Same log, empty sources: the first search got "ESPN schedule ready in 2.84s (0 live, 1 upcoming)" because the schedule was fetched with a 3 s limit. A failed fetch is
+  now tried again with 10 s (SCHEDULE_TIMEOUT 4, SCHEDULE_RETRY_TIMEOUT 10); an answer that arrived is not asked for twice.
+- Device status: unproven until the owner taps through Sports on the phone. Still open from the same log: the Loop found 0 of 6 providers, and with The Crew installed
+  the independent and own scrapers are skipped (Crew routes only).

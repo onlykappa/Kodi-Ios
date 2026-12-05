@@ -96,4 +96,11 @@ workflows do not have.
 - Kodi quirks the rig found (ISSUE-119): a progress control bound to a window property stays empty (set bars from the
   script); a number-only label is read as a string id (`$NUMBER[n]`); `!!X` reads as `!X` (`status_ui.neg`);
   icon PNGs draw their shape in half the canvas (`status_ui.glyph`).
+- Video playback in the rig needs an audio clock. The container has no sound card, so Kodi cannot play a stream that
+  has audio ("no sink was returned", black screen). Install `pulseaudio`, run
+  `pulseaudio --system --daemonize --disallow-exit -n -L "module-null-sink sink_name=rig" -L "module-native-protocol-unix auth-anonymous=1 socket=/var/run/pulse/native"`
+  and put `pcm.!default { type pulse server "unix:/var/run/pulse/native" }` (and the same for `ctl`) in the rig
+  HOME's `.asoundrc`. A null ALSA device is not enough: it does not pace audio.
+- Kodi 21.3's Python 3.13 can segfault when TMDb Helper's threads fill the home widgets. For a video test disable it
+  first: `Addons.SetAddonEnabled plugin.video.themoviedb.helper false`.
 - The rig never replaces the owner's iPhone check.

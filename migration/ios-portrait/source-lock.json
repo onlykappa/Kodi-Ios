@@ -6,25 +6,25 @@
   "build_tag": "kodi-ios-portrait-r38",
   "note": "Only the main executable is taken from this build; every other file comes from the hash-pinned official 21.3 package.",
   "executable_release": {
+    "tag": "kodi-ios-portrait-r38",
+    "asset": "Kodi-portrait-executable.zip",
+    "sha256": "56e781d0950a0df52062202a83a39aac780535d732eb9cd72be5e710b2eb4700",
+    "archive_sha256": "fc9a68409d631922eff43f67602a42361620a2f2866b7b42eb43dbe26a7ed3bf"
+  },
+  "build_note": "r36 built and published by the dispatched run 45219972535 (attempt 3, macos-15, 43 minutes) of a523c17: ISSUE-462 (the seek slider's dragged position drives the player labels and the progress fill; the controls' close timer is renewed under the finger; a seek to where the progress already is lands after 0.6 s) and ISSUE-464 (the buffer bar eases up to the cache level). Release zip digest from the release asset; executable digest from the release body. r35 kept as previous; device acceptance pending.",
+  "previous_executable_release": {
     "tag": "kodi-ios-portrait-r37",
     "asset": "Kodi-portrait-executable.zip",
     "sha256": "6de3c61fc6f0ed178095b5a289768a5afd074f48f9ab1e726b9787426d8819d7",
     "archive_sha256": "bc4576077f0f80829fb98dc942400b459a76a4669f4ba1989c128b59fba27c0d"
   },
-  "build_note": "r36 built and published by the dispatched run 45219972535 (attempt 3, macos-15, 43 minutes) of a523c17: ISSUE-462 (the seek slider's dragged position drives the player labels and the progress fill; the controls' close timer is renewed under the finger; a seek to where the progress already is lands after 0.6 s) and ISSUE-464 (the buffer bar eases up to the cache level). Release zip digest from the release asset; executable digest from the release body. r35 kept as previous; device acceptance pending.",
-  "previous_executable_release": {
-    "tag": "kodi-ios-portrait-r36",
-    "asset": "Kodi-portrait-executable.zip",
-    "sha256": "6b4abd88dae6e00754b5c2826a0201bd5f8a8f52e62d87d9ef5a004ba7a13601",
-    "archive_sha256": "a556c774de895216ad55a7b7dfe2f8396a84a538ea6dcec4c20055372c350507"
-  },
-  "verified_run": 47449782330,
-  "source_commit": "07aad8e01f364ae909f5dc969e86690259ba668c",
+  "verified_run": 47482549522,
+  "source_commit": "92ea1179bfcb114fb983b289abc9bdfe370968d3",
   "patch_sha256": "9490fd2fd02e89e44b8da9bddef2f6890d0ca09401ddbd2442ef774b6514f319",
   "build_note_r33": "r33 (owner approved the build 2026-11-15): ISSUE-316, a group list skips children more than a screen away from the visible part, so long pages scroll like the hubs. executable_release stays r32 until r33 is built and checked.",
   "build_note_r34": "r34 (owner approved the build 2026-11-21): ISSUE-411, a black cover over the whole window while the phone turns into or out of a video, removed once Kodi has drawn the new size (at most 0.6 s after the turn ends: owner wants Home within 1 s of leaving a video). executable_release stays r33 until r34 is built and checked.",
   "build_note_r35": "r35 (built and pinned): ISSUE-424, a flick on a Python dialog page (Sports, Favourites) never glided because the window under the modal dialog overwrote the dialog's inertia answer to Kodi's gesture-notify message (CGUIWindow::OnMessage, GUI_MSG_GESTURE_NOTIFY). An accepted answer now stays.",
   "build_note_r36": "r36 (built and pinned): ISSUE-462, the seek slider's dragged position drives Player.Progress, SeekTime, SeekOffset, TimeRemaining and Seeking and the progress fill to the pixel (IOSScrub.h), the controls' close timer is renewed under the finger, and a seek to where the progress already is lands after 0.6 s; ISSUE-464, the buffer bar eases up to the cache level. Tested in the desktop rig and by test_seek_release (48 scenarios). ",
   "build_note_r37": "r37 (owner approved the build 2026-12-04, dispatched run 47449782330 of 07aad8e, macos-15): the native tab bar takes three to six tabs from a tab-id layout (kodi_glassbar_set_tabs, DEC-082) so Live sits between Movies and TV; with an older framework it keeps five tabs. Built together with kodi-glassbar-r10.",
-  "build_note_r38": "r38 (staged; owner asked for the fix 2026-12-05): ISSUE-618, the phone turned landscape for about a second when a show was started because OnPlay and OnResume rotated for a resolver's placeholder item; only OnAVStart (video really decoding) rotates now, OnStop returns to portrait. executable_release stays r37 until r38 is built, checked and pinned."
+  "build_note_r38": "r38 (built and pinned; owner asked for the fix 2026-12-05, run 47482549522 of 92ea1179, macos-15): ISSUE-618, the phone turned landscape for about a second when a show was started because OnPlay and OnResume rotated for a resolver's placeholder item; only OnAVStart (video really decoding) rotates now, OnStop returns to portrait. r37 kept as previous; device acceptance pending."
 }

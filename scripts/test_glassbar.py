@@ -268,11 +268,11 @@ class NativeOwnerTests(unittest.TestCase):
   self.assertEqual(bar['previous']['tag'],'kodi-glassbar-r9')
   self.assertNotIn('build_status',bar)
   exe=json.loads((ROOT/'migration/ios-portrait/source-lock.json').read_text())
-  self.assertEqual(exe['executable_release']['tag'],'kodi-ios-portrait-r37')   # r36: the seek slider drives the player labels, the buffer bar eases (ISSUE-462/464); r35 flick inertia on dialog pages
-  self.assertEqual(exe['executable_release']['sha256'],'6de3c61fc6f0ed178095b5a289768a5afd074f48f9ab1e726b9787426d8819d7')
-  self.assertEqual(exe['previous_executable_release']['tag'],'kodi-ios-portrait-r36')
+  self.assertEqual(exe['executable_release']['tag'],'kodi-ios-portrait-r38')   # r38 (landscape only when video decodes, ISSUE-618); r36: the seek slider drives the player labels, the buffer bar eases (ISSUE-462/464); r35 flick inertia on dialog pages
+  self.assertEqual(exe['executable_release']['sha256'],'56e781d0950a0df52062202a83a39aac780535d732eb9cd72be5e710b2eb4700')
+  self.assertEqual(exe['previous_executable_release']['tag'],'kodi-ios-portrait-r37')
   self.assertNotIn('build_status',exe)
-  self.assertEqual(exe['previous_executable_release']['sha256'],'6b4abd88dae6e00754b5c2826a0201bd5f8a8f52e62d87d9ef5a004ba7a13601')
+  self.assertEqual(exe['previous_executable_release']['sha256'],'6de3c61fc6f0ed178095b5a289768a5afd074f48f9ab1e726b9787426d8819d7')
   workflow=(ROOT/'.github/workflows/glassbar-ios.yml').read_text()
   self.assertIn("d.get('build_tag') or d['framework_release']['tag']",workflow)
 

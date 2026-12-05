@@ -1328,3 +1328,56 @@ Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
 host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
 Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
 need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.
+
+## 2026-12-01 — Duplicate Library status preparation row (ISSUE-573)
+
+Owner build-885 screenshot/log: summary one conversion, page two identical rows.
+Reproduced the page selecting an extra lane as both main and lane row. Partition
+worker roles once; preserve same-title distinct jobs and numeric lane zero. Six
+slim-status, 59 library-status, 42 work-state and 17 library-page tests pass (124
+checks); project and UI-guidance checks pass. No layout changes; desktop rig absent,
+new phone verification pending. No IPA, release or merge. Next: review PR and, if
+separately authorized, test an IPA with only an extra preparation worker active.
+
+## 2026-12-01 — Missing-TV fresh parent-list diagnostic (ISSUE-572)
+
+Build 883 still finds no TV root after the owner's rename/restart. The scanner's
+folder lookup already makes fresh GETs; it does not use Drive.folder's upload cache.
+Added an opt-in, missing-TV-only parent listing probe with fixed name-free count
+categories, explicit incomplete/error states and bounded sampling. Actual background
+scan logging is covered by a regression test. No file operations, discovery behavior
+change or permission diagnosis; no UI changes. Phone result pending an authorized
+build. No IPA publication, release or merge.
+
+
+## 2026-12-01 — Expanded movie/TV folder and scan diagnostics
+
+Owner confirmed 105 episodes after moving files into the newer folder. Both sections
+use fresh exact-name/parent lookup, not cached upload IDs. Expanded PR #74 diagnostic
+callback to healthy scans, anonymous selected/candidate root correlation, movie naming
+variants, empty/revisited folders, scan duration, file-ID deltas/media selection and
+metadata/readiness counts. Details and uncertainty in DRIVE-FOLDER-DIAGNOSTICS.md.
+No discovery behavior, scopes, files, UI or queue execution changes. New diagnostic
+phone validation pending; no further IPA, release or merge authorized. Removed the
+previous build-ipa label before pushing to prevent an unintended second publication.
+Validation: 208 tests pass across drive_folder_probe (16), library_scan (36),
+prepare_downloads (62), library_refresh (17), log_hygiene (8), diagnostics (16),
+drive_library (23) and listing_cache (30). Project/UI-guidance and diff checks pass.
+Full CI suite not rerun locally; no live Google calls or new phone validation.
+
+## 2026-12-01 — AllDebrid verified recovery and supported-host checking
+
+Owner authorized work following PR #62 review. Implemented bounded failed-magnet
+restart in the fetch poller with account/hash/ID/status checks, durable shared attempt
+markers, concurrent enqueue preservation and reset stall timers. Integrated worker
+checks cached public host/stream/redirector domains at unlock, with metadata-failure
+fallback and unchanged source health. No remote deletion: exclusive ownership not
+established. Corrected PR #62 roadmap; cache batch API and streaming picker remain
+unverified/deferred. See ALLDEBRID-EXTRAS.md and ISSUE-574. No IPA, release or merge.
+Validation: 208 tests pass: alldebrid_extras 18, debrid_drive 72, alldebrid_busy 5,
+terminal_copy_errors 27, debrid_account 17, umbrella_recovery 23, download_e2e 8,
+source_health 19, debrid_ready 11, debrid_token 8. Project/UI-guidance/diff checks pass.
+Recovery reservation is atomic under the queue file lock; a second stale worker is
+covered. Existing fixture ResourceWarnings remain. Full CI suite not run locally;
+no live AllDebrid account or iPhone validation. Next: review implementation PR and
+owner-approved live failure/hoster testing; no IPA publication requested.

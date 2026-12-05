@@ -10,10 +10,13 @@ on:
       - 'scripts/build_customized_ipa.py'
       - 'scripts/build_unsigned_ipa.py'
       - 'scripts/test_unsigned_ipa.py'
+
+      - 'scripts/test_drive_folder_probe.py'
       - 'scripts/drive_direct_patch.py'
       - 'scripts/tmdb_signin_patch.py'
       - 'scripts/test_drive_direct_only.py'
       - 'scripts/test_google_direct.py'
+      - 'scripts/test_alldebrid_extras.py'
       - 'scripts/fetch_elementum_inputs.py'
       - 'scripts/provider_addons.py'
       - 'migration/provider-fallback/**'
@@ -64,10 +67,13 @@ on:
       - 'scripts/build_customized_ipa.py'
       - 'scripts/build_unsigned_ipa.py'
       - 'scripts/test_unsigned_ipa.py'
+
+      - 'scripts/test_drive_folder_probe.py'
       - 'scripts/drive_direct_patch.py'
       - 'scripts/tmdb_signin_patch.py'
       - 'scripts/test_drive_direct_only.py'
       - 'scripts/test_google_direct.py'
+      - 'scripts/test_alldebrid_extras.py'
       - 'scripts/fetch_elementum_inputs.py'
       - 'scripts/provider_addons.py'
       - 'migration/provider-fallback/**'
@@ -435,6 +441,7 @@ jobs:
           python3 -B scripts/test_play_on_tv_network.py
           python3 -B scripts/test_prepare_downloads.py
           python3 -B scripts/test_debrid_drive.py
+          python3 -B scripts/test_alldebrid_extras.py
           python3 -B scripts/test_elementum_cloud.py
           python3 -B scripts/test_speed_fixes.py
           python3 -B scripts/test_drive_prepare.py
@@ -453,6 +460,7 @@ jobs:
           python3 -B scripts/test_resume_now.py
           python3 -B scripts/test_slow_copy.py
           python3 -B scripts/test_library_scan.py
+          python3 -B scripts/test_drive_folder_probe.py
           python3 -B scripts/test_library_refresh.py
           python3 -B scripts/test_library_artwork.py
           python3 -B scripts/test_library_pages.py

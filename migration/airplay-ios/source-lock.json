@@ -2,15 +2,15 @@
   "framework_release": {
     "tag": "kodi-airplay-r81",
     "asset": "KodiAirPlay.framework.zip",
-    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    "sha256": "885e532b20d46d1244c86f2a31363b5d26f97c23b09534ea6976175c05035daf"
   },
   "previous": {
     "tag": "kodi-airplay-r80",
     "asset": "KodiAirPlay.framework.zip",
     "sha256": "7a154d360af53928ba8394377ca74221da0d2de2f08faed7c1f3931b8c1bbbf4"
   },
-  "source_commit": "8546426bfc8c118f6910ed4544248d909d99425d",
-  "verified_run": 47477265375,
-  "verified_host_run": 47477265431,
-  "staged_note": "r81 staged (owner request 2026-12-05, ISSUE-619): the converter server logs, after every answer, the connection number, how many connections were open, the speed the TV took the bytes at and, on iOS, the TCP round trip, resent bytes and congestion window. Logging only; no behaviour change."
+  "source_commit": "c3b6efb01bae5fed4151471293f99863fdc9b7b6",
+  "verified_run": 47483155853,
+  "verified_host_run": 47483155851,
+  "pin_note": "r81 built and pinned (owner request 2026-12-05, ISSUE-619): the converter server logs, after every answer, the connection number, how many connections were open, and the speed the TV took the bytes at (TCP_CONNECTION_INFO rtt, retransmits and window on Apple). Release asset digest from the release; runs 47483155853 (framework) and 47483155851 (host) green on c3b6efb0. r80 kept as previous; device acceptance pending."
 }

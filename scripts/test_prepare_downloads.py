@@ -138,6 +138,23 @@ class QueueTests(unittest.TestCase):
   with patch.object(prep.shutil,'disk_usage',return_value=type('Disk',(),{'free':prep.KEEP_FREE+512*1024*1024})()):
    self.assertTrue(self.queue.process_one())
   self.assertTrue(prep.ready(self.drive.meta()))
+ def test_missing_tv_probe_is_wired_to_the_background_scan_log(self):
+  logs=[];self.queue.log=logs.append
+  summary={'status':'ok','complete':True,'tv_exact':0,'tv_case_only':1}
+  def listed(*args,**kwargs):
+   kwargs['folder_report'](summary)
+   return []
+  with patch.object(prep.library_scan,'remote_files',side_effect=listed):self.queue.scan(force=True)
+  lines=[line for line in logs if line.startswith('library folder probe: ')]
+  self.assertEqual(len(lines),1)
+  self.assertEqual(json.loads(lines[0].split(': ',1)[1]),summary)
+  reconciliation=json.loads(next(x for x in logs if x.startswith('library reconciliation: ')).split(': ',1)[1])
+  self.assertEqual(reconciliation['listed'],0)
+  self.assertEqual(reconciliation['distinct_ids'],0)
+  self.assertEqual(reconciliation['repeated_ids'],0)
+  result=json.loads(next(x for x in logs if x.startswith('library scan result: ')).split(': ',1)[1])
+  self.assertEqual(result['videos'],0)
+  self.assertEqual(result['unreadable_metadata'],0)
  def test_manual_upload_invalidation_requests_a_scan(self):
   self.queue.state['last_scan']=self.clock();self.queue.commit()
   driveupload.invalidate_library(str(prep.location(self.profile).parent))
