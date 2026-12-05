@@ -211,92 +211,52 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
 .qr i.o{background:#fff}
 .note-s{color:var(--grey);font-size:13px;line-height:1.4;padding:8px 36px 0}
 
-.gnav{position:sticky;top:0;z-index:20;height:52px;background:#000;display:flex;align-items:center}
-.gnav .back{width:56px;height:52px;display:grid;place-items:center}
-.gnav .back svg{width:14px;height:24px}
-.ghero{display:flex;align-items:center;justify-content:space-between;padding:2px 28px 6px;position:relative}
-.ghero .tm{display:flex;flex-direction:column;align-items:center;gap:6px;width:80px}
-.ghero .ring{width:48px;height:48px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:17px}
-.ghero .tm b{font-size:15px}.ghero .tm small{display:none}
-.ghero .mid{text-align:center}.ghero .mid .lg{color:var(--grey);font-size:13px;font-weight:700}
-.ghero .mid .live{color:var(--red);font-size:13px;font-weight:800;letter-spacing:.04em}
-.ghero .mid .sc{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
-.sech{display:flex;align-items:baseline;justify-content:space-between;padding:14px 22px 6px}
-.sech h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
-.sech .ct{color:var(--grey);font-size:14px;font-weight:600}
-.sech .ct b{color:#fff}
-.sbar{height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden;margin:0 22px 12px}
-.sbar i{display:block;height:100%;background:var(--blue);border-radius:2px}
-.sbar.ind i{width:38%;animation:slide 1.4s ease-in-out infinite alternate}
-@keyframes slide{from{margin-left:0}to{margin-left:62%}}
-.prov{margin:0 20px;background:var(--surface);border-radius:var(--radius);padding:4px 0}
-.prow{display:flex;align-items:center;gap:12px;padding:10px 14px;position:relative}
-.prow + .prow::before{content:"";position:absolute;left:54px;right:0;top:0;height:.5px;background:var(--sep)}
-.prow .pt{width:30px;height:30px;border-radius:8px;background:var(--tile);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
-.prow .pn{flex:1;font-size:16px;font-weight:600;line-height:1.2}
-.prow .pn small{display:block;color:var(--grey);font-size:12.5px;font-weight:400;margin-top:1px}
-.prow .ps{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;white-space:nowrap}
-.prow .ps svg{width:16px;height:16px;flex:none}
-.ps.done{color:var(--green)}.ps.now{color:var(--blue-text)}.ps.wait{color:var(--grey)}.ps.none{color:var(--grey)}
-.ps.now svg{animation:rot 1s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-.lbl{color:var(--grey);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:16px 26px 8px}
-/* best card */
-.best{margin:0 20px;background:var(--surface);border-radius:var(--radius);padding:16px;position:relative;box-shadow:inset 0 0 0 1.5px rgba(48,209,88,.45)}
-.best .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.05em;color:var(--green);text-transform:uppercase;margin-bottom:10px}
-.best .tag svg{width:14px;height:14px}
-.best .top{display:flex;gap:14px;align-items:center}
-.q{min-width:48px;height:24px;border-radius:7px;background:var(--surface2);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none;padding:0 7px;color:#d8d8dc}
-.q small{font-size:11px;font-weight:700;margin-left:0}
-.q.hd{background:rgba(48,209,88,.16);color:var(--green)}
-.best h3{font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
-.best .src{color:var(--grey);font-size:14px;margin-top:2px}
-.facts{display:flex;align-items:center;gap:16px;margin-top:10px;font-size:14px;font-weight:600}
-.facts .f{display:flex;align-items:center;gap:7px}
-.facts svg{width:17px;height:17px;color:var(--grey)}
-.meter{display:inline-flex;align-items:flex-end;gap:2px;height:16px}
-.meter i{width:4px;border-radius:1px;background:rgba(255,255,255,.22);display:block}
-.meter i:nth-child(1){height:5px}.meter i:nth-child(2){height:8px}.meter i:nth-child(3){height:12px}.meter i:nth-child(4){height:16px}
-.meter.g i.on{background:var(--green)}.meter.o i.on{background:var(--orange)}.meter.r i.on{background:var(--red)}
-.pill{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:25px;font-size:17px;font-weight:700;margin-top:16px;background:#fff;color:#000}
-.pill svg{width:18px;height:18px}
-/* rows */
-.list{margin:0 20px;background:var(--surface);border-radius:var(--radius);overflow:hidden}
-.st{display:flex;align-items:center;gap:12px;padding:11px 14px;position:relative}
-.st + .st::before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:var(--sep)}
-.st .q{margin-top:2px}
-.st .mid{flex:1;min-width:0}
-.st .l1{font-size:16.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
-.st .l1 span{color:var(--grey);font-weight:500;font-size:14px}
-.st .l1 span.q{color:#d8d8dc;font-weight:700;font-size:13px}
-.st .l1 span.q.hd{color:var(--green)}
-.st .meter{display:none}
-.st .l2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;color:var(--grey);font-size:13.5px;font-weight:500}
-.st .l2 .f{display:flex;align-items:center;gap:5px;white-space:nowrap}
-.st .l2 svg{width:14px;height:14px}
-.st .stat{font-weight:700}
-.stat.ok{color:var(--green)}.stat.chk{color:var(--blue-text)}.stat.slow{color:var(--orange)}.stat.off{color:var(--red)}.stat.wt{color:var(--grey)}
-.go{width:40px;height:40px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;flex:none}
-.go svg{width:18px;height:18px;margin-left:2px}
-.go.off{background:rgba(255,255,255,.09);color:rgba(255,255,255,.35)}
-.skel .q,.skel .ln{background:linear-gradient(90deg,#2a2a2d,#343437,#2a2a2d);background-size:200% 100%;animation:sh 1.3s linear infinite}
-.skel .ln{height:12px;border-radius:6px;display:block}
-@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
-.chips{display:flex;gap:8px;padding:4px 20px 10px;overflow:hidden}
-.chip{height:34px;padding:0 14px;border-radius:17px;background:var(--surface);display:flex;align-items:center;font-size:14px;font-weight:600;white-space:nowrap;color:var(--grey)}
-.chip.on{background:#fff;color:#000}
-.sort{display:flex;align-items:center;justify-content:space-between;padding:0 26px 8px;color:var(--grey);font-size:13px}
-.sort b{color:var(--blue-text);font-weight:600}
-.cmp .st{padding:9px 14px}
-.cmp .st + .st::before{left:14px}
-
-.cmp .l1{font-size:15.5px}
-.cmp .go{width:38px;height:38px}
-.none{margin:0 20px;background:var(--surface);border-radius:var(--radius);padding:22px 20px;text-align:center}
-.none h3{font-size:20px;font-weight:700}.none p{color:var(--grey);font-size:15px;line-height:1.4;margin-top:6px}
-.metric{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-size:16px;position:relative}
-.metric + .metric::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--sep)}
-.metric span{color:var(--grey)}.metric b{font-weight:600;display:flex;align-items:center;gap:8px}
+.t2{padding:62px 24px 4px}
+.t2 .m{color:var(--grey);font-size:14px;font-weight:500}
+.t2 h1{font-size:32px;font-weight:800;letter-spacing:-.025em;margin-top:2px}
+.t2 .s{color:var(--grey);font-size:15px;margin-top:4px;display:flex;align-items:center;gap:8px}
+.t2 .s b{color:#fff;font-weight:600}
+.bar2{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin:16px 24px 6px;overflow:hidden}
+.bar2 i{display:block;height:100%;background:var(--blue);border-radius:2px}
+.cap2{color:var(--grey);font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:22px 24px 4px}
+.r2{display:flex;align-items:center;gap:16px;padding:18px 24px;position:relative}
+.r2 + .r2::before{content:"";position:absolute;left:24px;right:0;top:0;height:.5px;background:var(--sep)}
+.r2 .tx{flex:1;min-width:0}
+.r2 .a{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.r2 .a em{font-style:normal;color:var(--green);font-size:13px;font-weight:700;margin-left:8px;letter-spacing:.04em;vertical-align:3px}
+.r2 .b{color:var(--grey);font-size:15px;margin-top:3px}
+.r2 .b b{color:#e6e6ea;font-weight:600}
+.r2.wait .a{color:rgba(255,255,255,.5)}
+.btn2{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32);color:#fff}
+.btn2 svg{width:18px;height:18px;margin-left:2px}
+.btn2.fill{background:#fff;color:#000;box-shadow:none}
+.btn2.spin{box-shadow:none;color:var(--blue-text)}
+.btn2.spin svg{width:24px;height:24px;margin:0;animation:rot2 1s linear infinite}
+.btn2.off{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.12);color:rgba(255,255,255,.25)}
+@keyframes rot2{to{transform:rotate(360deg)}}
+.sk{height:12px;border-radius:6px;background:rgba(255,255,255,.08);display:block}
+.hero2{margin:14px 20px 0;border-radius:22px;padding:22px 22px 20px;background:linear-gradient(160deg,#1c2a3f 0%,#15151a 70%)}
+.hero2 .hk{color:var(--blue-text);font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.hero2 .hb{font-size:56px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:8px}
+.hero2 .hb small{font-size:24px;font-weight:700;color:var(--grey);margin-left:2px}
+.hero2 .hl{color:#c9c9d0;font-size:16px;margin-top:4px}
+.hero2 .hts{display:flex;gap:0;margin-top:20px}
+.hero2 .hts div{flex:1}
+.hero2 .hts b{font-size:24px;font-weight:700;letter-spacing:-.02em;display:block}
+.hero2 .hts span{color:var(--grey);font-size:13px}
+.play2{height:52px;border-radius:26px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:700;margin-top:20px}
+.play2 svg{width:18px;height:18px}
+.hero2.load{background:#151518;text-align:center;padding:34px 22px}
+.hero2.load .hb{font-size:22px;letter-spacing:-.02em;margin-top:12px}
+.hero2.load .hl{margin-top:6px}
+.hero2.load svg{display:block;margin:0 auto;width:34px;height:34px;color:var(--blue-text);animation:rot2 1s linear infinite}
+.emp{text-align:center;padding:70px 34px 0}
+.emp h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.emp p{color:var(--grey);font-size:16px;line-height:1.45;margin-top:8px}
+.emp .play2{margin:26px 20px 0}
+.sheet-row{display:flex;justify-content:space-between;padding:15px 0;font-size:17px;position:relative}
+.sheet-row + .sheet-row::before{content:"";position:absolute;left:0;right:0;top:0;height:.5px;background:var(--sep)}
+.sheet-row span{color:var(--grey)}.sheet-row b{font-weight:600}
 </style>
 </head>
 <body>
@@ -332,169 +292,12 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
     <symbol id="xcircle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="files" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></symbol>
   
-    <symbol id="eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
-    <symbol id="play2" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 8 5.2z"/></symbol>
-    <symbol id="info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></g></symbol>
-    <symbol id="spin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="3"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
-    <symbol id="tick" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
-  </defs>
+<symbol id="p2" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.7l-11-6.8A1 1 0 0 0 8 5.2z"/></symbol>
+<symbol id="sp2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+</defs>
 </svg>
 
-<header class="intro">
-  <div class="eyebrow">MOCKUP · browser rendering, not Kodi · for approval</div>
-  <h1>Sports: the streams section of the game page</h1>
-  <p>A redesign of the streams list on the Sports game page, based on your screenshot ("Streams, 6 found, Ready / Checking / Waiting, 4.2 Mb/s, 31 watching"). It adds what you asked for: <b>speed (Mb/s)</b>, <b>watching count</b>, <b>which sources are loading</b>, and a clear <b>quality and Play button</b> on every stream.</p>
-  <p>Frames 1 to 5 are the main design (searching, best stream first, filters and problems, details, nothing found). Frame 6 is an alternative compact list. Teams, numbers and source names are sample text. I could not find the page in your screenshot in the repository's code, so these are drawn from the screenshot and the existing game page rather than from its source.</p>
-</header>
-<main class="grid">
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct"><b>2</b> found · looking in 3 places</div></div>
-  <div class="sbar"><i style="width:44%"></i></div>
-  <div class="prov">
-    <div class="prow"><div class="pt">L</div><div class="pn">The Loop<small>3 streams</small></div><div class="ps done"><svg><use href="#tick"/></svg>Done</div></div>
-    <div class="prow"><div class="pt">C</div><div class="pn">The Crew<small>2 streams so far</small></div><div class="ps now"><svg><use href="#spin"/></svg>Checking</div></div>
-    <div class="prow"><div class="pt">B</div><div class="pn">Backup sites<small>Starts when the others finish</small></div><div class="ps wait">Waiting</div></div>
-  </div>
-  <div class="lbl">Found so far</div>
-  <div class="list">
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st skel"><div class="mid"><span class="ln" style="width:55%"></span><span class="ln" style="width:35%;margin-top:9px;height:10px"></span></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
-  </div>
-</div>
-    
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">1 · MOCKUP</div><h2>While it looks</h2><p>Replaces the plain "Searching for sources" card. A thin bar shows how far the search is, a count says how many streams exist so far, and a small list says <b>which source is being looked at</b>: done, checking or waiting. Streams appear in the list as they are found, so you can already press Play on a ready one while others are still loading.</p></figcaption>
-</figure>
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
-  <div class="best">
-    <div class="tag"><svg><use href="#bolt"/></svg>Best stream</div>
-    <div class="top"><div><h3><span class="q hd" style="vertical-align:3px">1080<small>p</small></span> &nbsp;English</h3><div class="src">The Loop · Ready</div></div></div>
-    <div class="facts"><span class="f"><b>6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b>214</b> watching</span></div>
-    <div class="pill"><svg><use href="#play2"/></svg>Play</div>
-  </div>
-  <div class="lbl">Other streams</div>
-  <div class="list">
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-  </div>
-</div>
-    
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">2 · MOCKUP</div><h2>Ready: the best one first</h2><p>One big card for the best stream (fastest, most watched, best quality), with a full-width white <b>Play</b> capsule. Under it, the other streams as rows. Each row shows quality, language, where it comes from, its speed in <b>Mb/s</b>, and how many people are <b>watching</b>. Round play button on the right.</p></figcaption>
-</figure>
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
-  <div class="chips"><div class="chip on">All</div><div class="chip">English</div><div class="chip">HD</div><div class="chip">Fast</div></div>
-  <div class="list">
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><b style="color:#fff">0.9</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat off">Not working</span></div></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
-  </div>
-</div>
-    
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">3 · MOCKUP</div><h2>Filter, sort and problem states</h2><p>Chips narrow the list. Quality is a small chip; a ready stream shows only its speed and watchers, and only a problem gets a coloured word (Checking, Slow, Not working). Anything that does not work sinks to the bottom and cannot be played.</p></figcaption>
-</figure>
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
-  <div class="list">
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-  </div></div><div class="dim"></div>
-    <div class="sheet2"><div class="grab"></div>
-  <div><h3><span class="q hd" style="vertical-align:3px">720<small>p</small></span> &nbsp;English</h3><div class="sub" style="margin-top:2px">The Crew</div></div>
-  <div class="meta">
-    <div class="metric"><span>Status</span><b class="stat ok" style="color:var(--green)">Ready</b></div>
-    <div class="metric"><span>Speed</span><b>4.2 Mb/s</b></div>
-    <div class="metric"><span>Watching now</span><b><svg style="width:16px;height:16px;color:var(--grey)"><use href="#eye"/></svg>31</b></div>
-    <div class="metric"><span>Checked</span><b>20 seconds ago</b></div>
-  </div>
-  <div class="btns"><div class="btn">Check again</div><div class="btn primary"><svg><use href="#play2"/></svg>Play</div></div></div>
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">4 · MOCKUP</div><h2>Tap a row for the details</h2><p>Tapping the left of a row (or pressing and holding) opens the facts in a sheet: status, speed, how many are watching and when it was last checked, with Check again and Play. Tapping the round button plays straight away.</p></figcaption>
-</figure>
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct">None found</div></div>
-  <div class="prov">
-    <div class="prow"><div class="pt">L</div><div class="pn">The Loop<small>Nothing for this game yet</small></div><div class="ps none">None found</div></div>
-    <div class="prow"><div class="pt">C</div><div class="pn">The Crew<small>Nothing for this game yet</small></div><div class="ps none">None found</div></div>
-    <div class="prow"><div class="pt">B</div><div class="pn">Backup sites<small>Nothing for this game yet</small></div><div class="ps none">None found</div></div>
-  </div>
-  <div class="none"><h3>No streams yet</h3><p>Checked 20 seconds ago. Streams usually appear close to kick-off.</p>
-    <div class="pill" style="margin-top:16px"><svg><use href="#spin"/></svg>Check again</div></div>
-</div>
-    
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">5 · MOCKUP</div><h2>Nothing found yet</h2><p>When every source answered and none has a stream, the page says so in plain words, shows what each source said, and offers one white capsule to look again. No blank card, no guessing.</p></figcaption>
-</figure>
-
-<figure>
-  <div class="phone"><div class="screen">
-    <div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
-    <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
-  <div class="sech"><h2>Streams</h2><div class="ct"><b>9</b> found</div></div>
-  <div class="sbar"><i style="width:100%"></i></div>
-  <div class="list cmp">
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><b style="color:#fff">0.9</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">2.4</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">8</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;French <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-  </div>
-</div>
-    
-    <div class="home-ind"></div>
-  </div></div>
-  <figcaption><div class="n">6 · MOCKUP</div><h2>Option B: compact rows for long lists</h2><p>The same information with tighter rows, for games with nine or more streams. Everything stays readable (no text under 13 pt) and every play button keeps its 44 pt touch area. This option has no Best card: the first row is the best.</p></figcaption>
-</figure>
-</main>
-<section class="legend">
-  <h2>What is new compared with your screenshot</h2>
-  <table>
-    <tr><th>Idea</th><th>Where</th></tr>
-    <tr><td>Which source is loading</td><td>Frame 1: Done / Checking / Waiting per source, with a count and a thin progress bar</td></tr>
-    <tr><td>Speed in Mb/s</td><td>Every ready row, (frames 2, 3, 4, 6)</td></tr>
-    <tr><td>How many are watching</td><td>Every ready row with an eye icon and the count</td></tr>
-    <tr><td>Quality and Play</td><td>A small quality chip before the language (green for HD) and a round play button on the right; the best stream gets a full-width Play capsule (frame 2)</td></tr>
-    <tr><td>Problems</td><td>Slow and not working are labelled in words with colour, and cannot be played when red (frame 3)</td></tr>
-    <tr><td>Nothing yet</td><td>What each source said and one Check again button (frame 5)</td></tr>
-  </table>
-  <h2>Questions for you</h2>
-  <p style="color:#c8c8ce;font-size:14px;line-height:1.5;max-width:900px">Main design (frames 1 to 5) or the compact list (frame 6)? Should the Best card always show, or only when there are four or more streams? Is "Backup sites" the right name for the third source? Whether the app can really measure Mb/s and the watch count for every source is something I would check against the code before building; if a source cannot give one of them, that row would simply leave it out.</p>
-  <h2>Reused from the project</h2>
-  <p style="color:#c8c8ce;font-size:14px;line-height:1.5;max-width:900px">Colour tokens (BG, SURFACE, SURFACE2, GREY, SEP, green, orange, red, blue fill and 4FA8FF text), Inter, the white capsule primary, the thin blue progress bar, the dark sheet with a grabber, the 10 pt card radius. No new colour, font size or button variant.</p>
-</section>
-</body>
-</html>
+<header class="intro"><div class="eyebrow">MOCKUP · browser rendering, not Kodi · for approval</div>
+<h1>Sports streams: two new directions</h1>
+<p>Both start from scratch. No source names, no badges, no boxes around things. Every stream shows the same facts: quality, language, speed in Mb/s and how many are watching, with one play button.</p>
+<p><b>A (frames A1 to A3):</b> one clean list. <b>B (frames B1 to B3):</b> the best stream as one big card with the rest as a quiet list. Sample text only.</p></header><main class="grid"><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s"><b>2</b> ready · 4 still checking</div></div><div class="bar2"><i style="width:34%"></i></div><div class="r2"><div class="tx"><div class="a">1080p<em>HD</em></div><div class="b">English · <b>6.1 Mb/s</b> · <b>214</b> watching</div></div><div class="btn2 fill"><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p<em>HD</em></div><div class="b">English · <b>4.2 Mb/s</b> · <b>31</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2 wait"><div class="tx"><div class="a">720p</div><div class="b">Spanish · Checking…</div></div><div class="btn2 spin"><svg><use href="#sp2"/></svg></div></div><div class="r2 wait"><div class="tx"><span class="sk" style="width:34%;height:16px"></span><span class="sk" style="width:62%;margin-top:10px"></span></div><div class="btn2 off"><svg><use href="#p2"/></svg></div></div><div class="r2 wait"><div class="tx"><span class="sk" style="width:34%;height:16px"></span><span class="sk" style="width:62%;margin-top:10px"></span></div><div class="btn2 off"><svg><use href="#p2"/></svg></div></div></div><div class="home-ind"></div></div></div><figcaption><div class="n">A1 · MOCKUP</div><h2>Finding streams</h2><p>Streams appear one by one. Ones that are ready can be played right away. Ones still loading show a spinner and the word Checking, and ones not reached yet show a soft placeholder. A thin bar and one line say how far along it is.</p></figcaption></figure><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s"><b>6</b> streams · best first</div></div><div class="r2"><div class="tx"><div class="a">1080p<em>HD</em></div><div class="b">English · <b>6.1 Mb/s</b> · <b>214</b> watching</div></div><div class="btn2 fill"><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p<em>HD</em></div><div class="b">English · <b>4.2 Mb/s</b> · <b>31</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p</div><div class="b">Spanish · <b>3.8 Mb/s</b> · <b>12</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">480p</div><div class="b">English · <b>2.4 Mb/s</b> · <b>8</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">480p</div><div class="b">French · <b style="color:var(--orange)">0.9 Mb/s, slow</b> · <b>4</b> watching</div></div><div class="btn2"><svg><use href="#p2"/></svg></div></div><div class="r2 wait"><div class="tx"><div class="a">360p</div><div class="b">English · <span style="color:var(--red)">Not working</span></div></div><div class="btn2 off"><svg><use href="#p2"/></svg></div></div></div><div class="home-ind"></div></div></div><figcaption><div class="n">A2 · MOCKUP</div><h2>Ready</h2><p>Every row says the same three things in the same place: the quality, then language, speed (Mb/s) and how many are watching. One filled white play button marks the best one. Nothing else.</p></figcaption></figure><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s"><b>6</b> streams · best first</div></div><div class="r2"><div class="tx"><div class="a">1080p<em>HD</em></div><div class="b">English · <b>6.1 Mb/s</b> · <b>214</b> watching</div></div><div class="btn2 fill"><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p<em>HD</em></div><div class="b">English · <b>4.2 Mb/s</b> · <b>31</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div></div><div class="dim"></div><div class="sheet2"><div class="grab"></div><h3 style="font-size:26px">720p <span style="color:var(--green);font-size:14px;letter-spacing:.05em">HD</span></h3><div style="margin-top:10px"><div class="sheet-row"><span>Language</span><b>English</b></div><div class="sheet-row"><span>Speed</span><b>4.2 Mb/s</b></div><div class="sheet-row"><span>Watching now</span><b>31</b></div><div class="sheet-row"><span>Checked</span><b>20 seconds ago</b></div></div><div class="play2" style="margin-top:14px"><svg><use href="#p2"/></svg>Play</div></div><div class="home-ind"></div></div></div><figcaption><div class="n">A3 · MOCKUP</div><h2>Tap and hold for details</h2><p>A press-and-hold on a row opens its facts. The page itself stays free of detail.</p></figcaption></figure><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s"><b>2</b> ready · 4 still checking</div></div><div class="hero2 load"><svg><use href="#sp2"/></svg><div class="hb">Finding the best stream</div><div class="hl">You can pick one below as soon as it is ready</div></div><div class="cap2">Streams</div><div class="r2"><div class="tx"><div class="a">1080p<em>HD</em></div><div class="b">English · <b>6.1 Mb/s</b> · <b>214</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p<em>HD</em></div><div class="b">English · <b>4.2 Mb/s</b> · <b>31</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2 wait"><div class="tx"><div class="a">720p</div><div class="b">Spanish · Checking…</div></div><div class="btn2 spin"><svg><use href="#sp2"/></svg></div></div><div class="r2 wait"><div class="tx"><span class="sk" style="width:34%;height:16px"></span><span class="sk" style="width:62%;margin-top:10px"></span></div><div class="btn2 off"><svg><use href="#p2"/></svg></div></div></div><div class="home-ind"></div></div></div><figcaption><div class="n">B1 · MOCKUP</div><h2>Finding the best stream</h2><p>While loading, a calm card at the top says what is happening. Streams fill in below it.</p></figcaption></figure><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s"><b>6</b> streams</div></div><div class="hero2"><div class="hk">Best stream</div><div class="hb">1080<small>p</small></div><div class="hl">English · HD</div><div class="hts"><div><b>6.1</b><span>Mb/s</span></div><div><b>214</b><span>watching</span></div></div><div class="play2"><svg><use href="#p2"/></svg>Play</div></div><div class="cap2">More streams</div><div class="r2"><div class="tx"><div class="a">720p<em>HD</em></div><div class="b">English · <b>4.2 Mb/s</b> · <b>31</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">720p</div><div class="b">Spanish · <b>3.8 Mb/s</b> · <b>12</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div><div class="r2"><div class="tx"><div class="a">480p</div><div class="b">English · <b>2.4 Mb/s</b> · <b>8</b> watching</div></div><div class="btn2 "><svg><use href="#p2"/></svg></div></div></div><div class="home-ind"></div></div></div><figcaption><div class="n">B2 · MOCKUP</div><h2>Best stream as a big card</h2><p>The best stream gets the whole top of the page: big quality, big numbers and one Play button. The rest are quiet rows underneath.</p></figcaption></figure><figure><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scroll"><div class="t2"><div class="m">Eagles at Cowboys · Live</div><h1>Streams</h1><div class="s">None yet</div></div><div class="emp"><h2>No streams yet</h2><p>They usually appear close to the start of the game. Checked 20 seconds ago.</p><div class="play2"><svg><use href="#sp2"/></svg>Check again</div></div></div><div class="home-ind"></div></div></div><figcaption><div class="n">B3 · MOCKUP</div><h2>Nothing found yet</h2><p>One short message and one button. No empty boxes.</p></figcaption></figure></main></body></html>
