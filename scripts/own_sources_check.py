@@ -29,33 +29,57 @@ import sports_source_probe as probe  # noqa: E402
 BEGIN, END = '<!-- own-sources-check:begin -->', '<!-- own-sources-check:end -->'
 SPACING = 0.5          # seconds between two requests of this tool (2 a second at most)
 SEGMENTS = 2
-CANDIDATES = [         # not ported: a listing probe only (name, listing url)
+CANDIDATES = [         # sites that are not (or not only) a ported extractor: one listing request each (name, url)
     ('streameast.ga', 'https://streameast.ga/'),
     ('v2.streameast.ga', 'https://v2.streameast.ga/'),
+    ('stream-east.org', 'https://stream-east.org/'),
     ('streameast.vg', 'https://streameast.vg/'),
-    ('foxiy.st', 'https://foxiy.st/'),
     ('streameast.cool', 'https://streameast.cool/'),
-    ('total-sportek.st', 'https://total-sportek.st/'),
+    ('gooz.aapmains.net', 'https://gooz.aapmains.net/'),
+    ('reedstreams.pk', 'https://reedstreams.pk/'),
+    ('reedstreams.to', 'https://reedstreams.to/'),
+    ('rockylive.st', 'https://rockylive.st/'),
+    ('onhockey.tv', 'https://onhockey.tv/'),
+    ('cdnsport.ru', 'https://cdnsport.ru/'),
+    ('streamsports99.su', 'https://streamsports99.su/'),
+    ('streamcenter.st', 'https://streamcenter.st/'),
+    ('streamscenter.st', 'https://streamscenter.st/'),
+    ('totalsportekl.is', 'https://totalsportekl.is/'),
+    ('totalsporteke.st', 'https://totalsporteke.st/'),
     ('isportsurge.ws', 'https://isportsurge.ws/'),
+    ('methstreams.gs', 'https://methstreams.gs/'),
+    ('embedsports.top', 'https://embedsports.top/'),
+    ('embedsport.live', 'https://embedsport.live/'),
     ('ihdstreams.top', 'https://ihdstreams.top/'),
     ('mut.st', 'https://mut.st/'),
-    ('reedstreams.to', 'https://reedstreams.to/'),
     ('topembed.pw', 'https://topembed.pw/'),
     ('cdnlivetv.tv', 'https://cdnlivetv.tv/'),
     ('kingdome.li', 'https://kingdome.li/'),
-    ('onhockey.tv', 'https://onhockey.tv/'),
-    ('ondemand.st', 'https://ondemand.st/'),
     ('damitv.st', 'https://damitv.st/'),
-    ('cdnsport.ru', 'https://cdnsport.ru/'),
     ('720pstream.cx', 'https://720pstream.cx/'),
     ('givemenbastreams.com', 'https://givemenbastreams.com/'),
+    ('givemenflstreams.com', 'https://givemenflstreams.com/'),
     ('flyembed.cfd', 'https://flyembed.cfd/'),
     ('tim-streams.com', 'https://tim-streams.com/'),
     ('volokit2.fun', 'https://volokit2.fun/'),
     ('nbawebcast.app', 'https://nbawebcast.app/'),
-    ('embedsports.me', 'https://embedsports.me/'),
     ('playoffsstream.com', 'https://playoffsstream.com/'),
     ('blogs.st', 'https://blogs.st/'),
+    ('soccerbox.st', 'https://soccerbox.st/'),
+    ('mybuffstreams.plus/home7 (Buffstreams)', 'https://mybuffstreams.plus/home7'),
+    ('livetv.sx/enx/', 'https://livetv.sx/enx/'),
+    ('sportsbite.org', 'https://sportsbite.org/'),
+    ('thedaddy.li', 'https://thedaddy.li/'),
+    ('ntv.cx/matches/raptor', 'https://ntv.cx/matches/raptor'),
+    ('www.fctv33go.quest', 'https://www.fctv33go.quest/'),
+    ('strmcrnr.st', 'https://strmcrnr.st/'),
+    ('streamfree.top', 'https://streamfree.top/'),
+    ('roxiestreams.cc (status page)', 'https://roxiestreams.cc/'),
+    ('roxiestreams.info', 'https://roxiestreams.info/'),
+    ('roxiestreams.su', 'https://roxiestreams.su/'),
+    ('crackstreams.io/index-v73', 'https://crackstreams.io/index-v73'),
+    ('www.fawanews.sc', 'https://www.fawanews.sc/'),
+    ('soccer100.st', 'https://soccer100.st/'),
 ]
 
 
@@ -204,12 +228,24 @@ def probe_candidate(name, url):
     return row
 
 
+def domain_rows():
+    """What own_domains finds for every site it knows, with at most MAX_TRY contacts each (the owner's address first)."""
+    import own_domains
+    polite = Polite()
+    resolver = own_domains.Domains(polite)
+    rows = []
+    for name, spec in own_domains.SITES.items():
+        found = resolver.resolve(name)
+        rows.append({'site': name, 'known': spec['known'][0], 'found': found or '-', 'tried': len(resolver.tried.get(name, ())), 'changed': bool(found) and found != spec['known'][0]})
+    return rows, resolver.state['changes']
+
+
 def median(values):
     values = [v for v in values if v]
     return int(statistics.median(values)) if values else 0
 
 
-def table(sites, candidates, label, when):
+def table(sites, candidates, label, when, domains=None, changes=None):
     lines = ['%s' % BEGIN, '', '### Source checker run (`scripts/own_sources_check.py`), %s, %s' % (when, label), '',
              'Each site\'s own listing, not ESPN matches. "Live-looking" = listed as on now (or starting within 15 min). "Playable" = playlist verified and at least one segment fetched.', '',
              '| Site | Listed | Live-looking | Resolved | Playable | Median kbps | Median time to first segment (s) | Needed proxy | Note |', '|---|---|---|---|---|---|---|---|---|']
@@ -228,6 +264,11 @@ def table(sites, candidates, label, when):
     if candidates:
         lines += ['', '| Candidate (not ported) | Listing probe |', '|---|---|']
         lines += ['| %s | %s |' % (c['name'], c['result']) for c in candidates]
+    if domains:
+        lines += ['', '| Site (own_domains) | First known address | Serving now | Candidates contacted | Moved |', '|---|---|---|---|---|']
+        lines += ['| %s | %s | %s | %d | %s |' % (r['site'], r['known'], r['found'], r['tried'], 'yes' if r['changed'] else 'no') for r in domains]
+    if changes:
+        lines += ['', 'Address changes seen (old -> new, date): ' + '; '.join('%s: %s -> %s, %s' % tuple(c) for c in changes)]
     lines += ['', END]
     return '\n'.join(lines)
 
@@ -238,6 +279,7 @@ def main():
     ap.add_argument('--examine', type=int, default=10, help='listed channels looked at per site at most')
     ap.add_argument('--site', default='', help='only the extractor whose class name contains this (case-insensitive)')
     ap.add_argument('--no-candidates', action='store_true')
+    ap.add_argument('--no-domains', action='store_true')
     ap.add_argument('--write-docs', action='store_true', help='replace the marked block in docs/SCRAPERS.md')
     ap.add_argument('--label', default='sandbox network', help='where this ran (sandbox network, desktop rig, phone)')
     args = ap.parse_args()
@@ -255,7 +297,8 @@ def main():
         own_proxy.stop_shared()
     except Exception:
         pass
-    text = table(sites, candidates, args.label, when)
+    domains, changes = ([], []) if args.no_domains or args.site else domain_rows()
+    text = table(sites, candidates, args.label, when, domains, changes)
     print(text)
     if args.write_docs:
         path = ROOT / 'docs/SCRAPERS.md'

@@ -190,6 +190,7 @@ class FawaNews:
     BASE = 'http://www.fawanews.sc/'
 
     def events(self, fetch):
+        self.BASE = base_of('fawanews', FawaNews.BASE.rstrip('/')).rstrip('/') + '/'
         _, page = fetch(self.BASE, {'Referer': self.BASE})
         out = []
         for block in re.split(r'<div class="user-item\b', page)[1:]:
@@ -288,6 +289,16 @@ class TopSurge:
 
 
 
+_DOMAINS = [None]      # own_domains.Domains of this Kodi session (set by sources_for_game); None in tests: the address written in the extractor is used
+
+
+def base_of(site, default):
+    """https://<current address of the site> (own_domains), or `default` when no resolver is set or none of its candidates serves the site."""
+    resolver = _DOMAINS[0]
+    host = resolver.resolve(site) if resolver is not None else ''
+    return ('https://' + host) if host else default
+
+
 def unpack(html):
     """The player pages of streamseast hide their script in an eval(function(h,u,n,t,e,r){...}("<cipher>",_,"<alphabet>",offset,base,_)) packer: the cipher is groups of
     alphabet letters, split by the alphabet letter at index `base`, each group a number in base `base` whose value minus `offset` is one character. Pure arithmetic,
@@ -330,6 +341,7 @@ class StreamsEast:
 
     def events(self, fetch, pages=None):
         out = []
+        self.BASE = base_of('streamseast', StreamsEast.BASE)
         for page in (list(self.PAGES.values()) + ['soccer'] if pages is None else pages):
             final, text = fetch('%s/%s' % (self.BASE, page), {'Referer': self.BASE + '/'})
             root = '%s://%s' % tuple(urlsplit(final)[:2])
@@ -364,6 +376,7 @@ class StreamEastCool:
     BASE = 'https://streameast.cool'
 
     def events(self, fetch):
+        self.BASE = base_of('streameast_cool', StreamEastCool.BASE)
         _, page = fetch(self.BASE + '/', {'Referer': self.BASE + '/'})
         out = []
         for block in re.findall(r'<li[^>]*f1-podium--item.*?</li>', page, re.S):
@@ -398,7 +411,41 @@ class StreamEastCool:
         return out
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class OnDemand:
+    """ondemand.st: a JSON API lists every event (`/papi/api/streams`: categories of streams with id, name, league, home/away team names, starts_at epoch seconds, status,
+    viewers); `/papi/extract-url/<id>` answers with a signed HLS playlist address (`hlsUrl`, a short token in its query). Plain JSON, no helper, no decoding."""
+    key = 'h'
+    BASE = 'https://ondemand.st'
+
+    def events(self, fetch):
+        self.BASE = base_of('ondemand', OnDemand.BASE)
+        _, body = fetch(self.BASE + '/papi/api/streams', {'Referer': self.BASE + '/'})
+        data = json.loads(body)
+        out = []
+        for category in data.get('streams') or []:
+            for item in category.get('streams') or []:
+                teams = item.get('teams') or {}
+                home, away = (teams.get('home') or {}).get('name') or '', (teams.get('away') or {}).get('name') or ''
+                title = '%s vs %s' % (home, away) if home and away else str(item.get('name') or '')
+                if not item.get('id') or not title or item.get('always_live'):
+                    continue
+                out.append({'title': title, 'league': str(item.get('league') or category.get('category') or ''), 'start': item.get('starts_at') or None,
+                            'live': item.get('status') == 'live', 'viewers': int(item.get('viewers') or 0), 'ref': str(item['id'])})
+        return out
+
+    def streams(self, event, fetch):
+        _, body = fetch('%s/papi/extract-url/%s' % (self.BASE, quote(event['ref'], safe='')), {'Referer': self.BASE + '/'})
+        data = json.loads(body)
+        address = data.get('hlsUrl') if data.get('success') else ''
+        if not address or not si.public_url(address):
+            return []
+        playlist_url, playlist = fetch(address, {'Referer': self.BASE + '/'})
+        if not is_playlist(playlist):
+            return []
+        return [{'address': playlist_url, 'referer': self.BASE + '/', 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': event.get('viewers') or 0, 'quality': '', 'language': ''}]
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 def pick(game, events, now=None):
@@ -579,6 +626,9 @@ def sources_for_game(game, emit=None):
     import own_proxy
     if not enabled():
         return []
+    if _DOMAINS[0] is None:
+        import own_domains
+        _DOMAINS[0] = own_domains.Domains(real_fetch)
     return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log)
 
 

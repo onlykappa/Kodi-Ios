@@ -105,6 +105,79 @@ class StreamsEast(unittest.TestCase):
         self.assertFalse(o.enabled({}))
 
 
+class MoreSites(unittest.TestCase):
+    def setUp(self):
+        o.BREAKER.state.clear()
+        o._DOMAINS[0] = None
+
+    def test_streameast_cool_live_pill_embed_and_base64_playlist(self):
+        import base64
+        playlist = base64.b64encode(b'https://cdn.example/p/index.m3u8').decode()
+        home = ('<li class="f1-podium--item match-card"><a href="https://streameast.cool/nba/a-b/1" class="f1-podium--link"><span class="f1-podium--rank">NBA </span>'
+                '<span class="f1-podium--driver f1--xs"><span>Boston Celtics vs Miami Heat</span></span><span class="card-live-pill">LIVE</span></a></li>'
+                '<li class="f1-podium--item"><a href="https://streameast.cool/nba/c-d/2"><span class="f1-podium--driver"><span>C vs D</span></span><span>4 hours from now</span></a></li>')
+
+        def fetch(url, headers=None, timeout=None):
+            if url == 'https://streameast.cool/':
+                return url, home
+            if url.endswith('/nba/a-b/1'):
+                return url, '<iframe src="https://gooz.example/embed/9"></iframe>'
+            if 'gooz.example' in url:
+                return url, "var player = new Clappr.Player({ source: window.atob('%s') })" % playlist
+            if url.endswith('index.m3u8'):
+                return url, PL
+            raise OSError(url)
+        events = o.StreamEastCool().events(fetch)
+        self.assertEqual([e['title'] for e in events], ['Boston Celtics vs Miami Heat'])      # only the one with the LIVE pill
+        game = {'id': 'espn:NBA:1', 'league': 'NBA', 'state': 'live', 'start': NOW - 600, 'away': {'name': 'Miami Heat'}, 'home': {'name': 'Boston Celtics'}}
+        found = o.find(game, fetch, [o.StreamEastCool], now=NOW)
+        self.assertEqual(len(found), 1)
+        self.assertIn('cdn.example', found[0]['play'])
+
+    def test_ondemand_json_listing_signed_playlist_and_viewers(self):
+        import json
+        api = {'success': True, 'streams': [{'category': 'football', 'streams': [
+            {'id': 'tsdb-1', 'name': 'x', 'league': 'EPL', 'starts_at': NOW - 600, 'status': 'live', 'viewers': 345,
+             'teams': {'home': {'name': 'Chelsea'}, 'away': {'name': 'Liverpool'}}},
+            {'id': 'ch-24', 'name': 'A 24/7 channel', 'always_live': 1, 'starts_at': 0, 'teams': {}}]}]}
+
+        def fetch(url, headers=None, timeout=None):
+            if url.endswith('/papi/api/streams'):
+                return url, json.dumps(api)
+            if url.endswith('/papi/extract-url/tsdb-1'):
+                return url, json.dumps({'success': True, 'hlsUrl': 'https://cdn.example/live/playlist.m3u8?tk=abc&e=1'})
+            if 'playlist.m3u8' in url:
+                return url, PL
+            raise OSError(url)
+        events = o.OnDemand().events(fetch)
+        self.assertEqual([e['ref'] for e in events], ['tsdb-1'])                 # the 24/7 channel is not an event
+        found = o.find(GAME, fetch, [o.OnDemand], now=NOW)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]['viewers'], 345)
+        self.assertIn('tk%3Dabc', found[0]['play'].replace('=', '%3D') if 'tk=abc' in found[0]['play'] else found[0]['play'])
+
+    def test_extractors_follow_the_resolved_address(self):
+        import own_domains
+        pages = {'streamseast.dad': ('streamseast.dad', '<a href="/soccer/1/a-vs-b" aria-label="A vs B - L">x</a>' + 'x' * 2500)}
+
+        def fetch(url, headers=None, timeout=None):
+            host = own_domains.host_of(url)
+            if host in pages:
+                return 'https://%s/' % host, pages[host][1]
+            raise OSError('down')
+        o._DOMAINS[0] = own_domains.Domains(fetch)
+        try:
+            ext = o.StreamsEast()
+            ext.events(fetch, ['soccer'])
+            self.assertEqual(ext.BASE, 'https://streamseast.dad')                  # .ws is gone; the resolver found the new ending
+        finally:
+            o._DOMAINS[0] = None
+
+    def test_all_ported_sites_are_in_the_default_set(self):
+        for cls in (o.StreamsCenter, o.FawaNews, o.TopSurge, o.StreamsEast, o.StreamEastCool, o.OnDemand):
+            self.assertIn(cls, o.EXTRACTORS)
+
+
 class Checker(unittest.TestCase):
     def test_table_and_live_window(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -134,29 +134,34 @@ One stream asks its site at most about 2 requests a second (`own_proxy.Gate`). A
 
 <!-- own-sources-check:begin -->
 
-### Source checker run (`scripts/own_sources_check.py`), 2026-12-05 14:27 UTC, sandbox network
+### Source checker run (`scripts/own_sources_check.py`), 2026-12-05 14:43 UTC, sandbox network
 
 Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or starting within 15 min). "Playable" = playlist verified and at least one segment fetched.
 
 | Site | Listed | Live-looking | Resolved | Playable | Median kbps | Median time to first segment (s) | Needed proxy | Note |
 |---|---|---|---|---|---|---|---|---|
-| StreamsCenter | 40 | 4 | 0 | 0 | - | - | no | blocked: HTTP 403, left alone |
-| FawaNews | 149 | 149 | 3 | 3 | 2256 | 1.7 | no | - |
-| TopSurge | 198 | 15 | 3 | 3 | 1337 | 2.2 | no | - |
-| StreamsEast | 166 | 166 | 0 | 0 | - | - | no | - |
+| StreamsCenter | 40 | 4 | 1 | 1 | 3774 | 6.6 | yes | blocked: HTTP 403, left alone |
+| FawaNews | 150 | 150 | 3 | 3 | 492 | 1.7 | no | - |
+| TopSurge | 183 | 15 | 3 | 3 | 1391 | 2.0 | no | - |
+| StreamsEast | 166 | 60 | 0 | 0 | - | - | no | - |
+| StreamEastCool | 7 | 7 | 3 | 3 | 5094 | 1.8 | no | - |
+| OnDemand | 432 | 40 | 2 | 0 | - | - | no | - |
 
 | Channel | Site | Resolved | Playlist ok | Segment bytes | kbps | Picture | First segment (s) | Proxy | Host | If not |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | StreamsCenter | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | StreamsCenter | yes | yes | 3802300 | 3774 | - | 6.61 | yes | edgestream3.pro | - |
+| 2 | StreamsCenter | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 1 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 2 | FawaNews | yes | yes | 3046916 | 2256 | - | 1.79 | no | rrty-sound.hunbiad.cn | - |
-| 3 | FawaNews | yes | yes | 8086444 | 5390 | - | 1.66 | no | live01-cn-ali.kdptepw.cn | - |
+| 2 | FawaNews | no | no | 0 | - | - | - | no | - | HTTP 404 |
+| 3 | FawaNews | no | no | 0 | - | - | - | no | - | HTTP 404 |
 | 4 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 5 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 6 | FawaNews | yes | yes | 961808 | 977 | - | 1.33 | no | 193.47.62.41 | - |
-| 1 | TopSurge | yes | yes | 668904 | 1337 | - | 2.44 | no | hls.lshls.st | - |
-| 2 | TopSurge | yes | yes | 675860 | 1351 | - | 2.16 | no | hls.lshls.st | - |
-| 3 | TopSurge | yes | yes | 721732 | 1336 | - | 2.1 | no | hls.lshls.st | - |
+| 6 | FawaNews | yes | yes | 401756 | 401 | - | 2.66 | no | 193.47.62.41 | - |
+| 7 | FawaNews | yes | yes | 481656 | 547 | - | 1.41 | no | 193.47.62.41 | - |
+| 8 | FawaNews | yes | yes | 443492 | 492 | - | 1.69 | no | 193.47.62.41 | - |
+| 1 | TopSurge | yes | yes | 695600 | 1391 | - | 1.99 | no | hls.lshls.st | - |
+| 2 | TopSurge | yes | yes | 906724 | 1813 | - | 2.0 | no | hls.lshls.st | - |
+| 3 | TopSurge | yes | yes | 666084 | 1332 | - | 2.01 | no | hls.lshls.st | - |
 | 1 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 2 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 3 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
@@ -167,34 +172,128 @@ Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or
 | 8 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 9 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 10 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 11 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 12 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | StreamEastCool | yes | yes | 7178780 | 4785 | 720p | 1.59 | no | chatgpt.hereisman.net | - |
+| 2 | StreamEastCool | yes | yes | 8253012 | 6602 | 720p | 1.82 | no | chatgpt.hereisman.net | - |
+| 3 | StreamEastCool | yes | yes | 7641636 | 5094 | 720p | 1.92 | no | chatgpt.hereisman.net | - |
+| 1 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
+| 2 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
+| 3 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 4 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 5 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 6 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 7 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 8 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 9 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 10 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 11 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 12 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 
 | Candidate (not ported) | Listing probe |
 |---|---|
 | streameast.ga | HTTP 302 |
 | v2.streameast.ga | HTTP 302 |
-| streameast.vg | answers (102449 bytes) at streameast.vg, 159 listed events |
-| foxiy.st | answers (14102 bytes) at methstreams.gdn |
-| streameast.cool | answers (132116 bytes) at streameast.cool |
-| total-sportek.st | answers (227575 bytes) at totalsportekl.is |
-| isportsurge.ws | answers (120007 bytes) at isportsurge.ws, feed hosts: isportsurge.ws |
+| stream-east.org | answers (268774 bytes) at stream-east.org |
+| streameast.vg | answers (102399 bytes) at streameast.vg, 159 listed events |
+| streameast.cool | answers (129663 bytes) at streameast.cool |
+| gooz.aapmains.net | HTTP 404 |
+| reedstreams.pk | answers (179907 bytes) at reedstreams.pk |
+| reedstreams.to | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| rockylive.st | answers (106929 bytes) at rockylive.st |
+| onhockey.tv | answers (16521 bytes) at onhockey.tv |
+| cdnsport.ru | answers (44362 bytes) at cdnsport.ru |
+| streamsports99.su | answers (6990 bytes) at streamsports99.su |
+| streamcenter.st | answers (177344 bytes) at streamcenter.st |
+| streamscenter.st | answers (122 bytes) at streamscenter.st |
+| totalsportekl.is | answers (227817 bytes) at totalsportekl.is |
+| totalsporteke.st | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| isportsurge.ws | answers (120005 bytes) at isportsurge.ws, feed hosts: isportsurge.ws |
+| methstreams.gs | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| embedsports.top | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| embedsport.live | URLError: <urlopen error [Errno 104] Connection reset by peer> |
 | ihdstreams.top | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | mut.st | HTTP 403 (blocked) |
-| reedstreams.to | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | topembed.pw | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | cdnlivetv.tv | answers (166745 bytes) at cdnlivetv.tv, embed hosts: cdnlivetv.tv |
 | kingdome.li | answers (7230 bytes) at kingdome.li |
-| onhockey.tv | answers (16521 bytes) at onhockey.tv |
-| ondemand.st | answers (853060 bytes) at ondemand.st |
-| damitv.st | answers (853036 bytes) at ondemand.st |
-| cdnsport.ru | answers (44362 bytes) at cdnsport.ru |
+| damitv.st | answers (852942 bytes) at ondemand.st |
 | 720pstream.cx | answers (723002 bytes) at 720pstream.cx |
 | givemenbastreams.com | answers (122 bytes) at ww17.givemenbastreams.com |
+| givemenflstreams.com | answers (122 bytes) at ww17.givemenflstreams.com |
 | flyembed.cfd | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | tim-streams.com | answers (1475 bytes) at tim-streams.com |
 | volokit2.fun | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | nbawebcast.app | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
-| embedsports.me | answers (23 bytes) at sportsframe.me |
 | playoffsstream.com | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
 | blogs.st | answers (0 bytes) at blogs.st |
+| soccerbox.st | answers (38906 bytes) at soccerbox.st |
+| livetv.sx/enx/ | answers (240548 bytes) at livetv.sx |
+| sportsbite.org | answers (191976 bytes) at sportsbite.org |
+| thedaddy.li | answers (1124644 bytes) at thedaddy.li |
+| ntv.cx/matches/raptor | answers (10387 bytes) at ntv.cx |
+| www.fctv33go.quest | answers (68543 bytes) at www.fctv33go.quest |
+| strmcrnr.st | answers (2776 bytes) at strmcrnr.st |
+| streamfree.top | answers (84843 bytes) at streamfree.top |
+| roxiestreams.cc (status page) | answers (3340 bytes) at roxiestreams.cc |
+| roxiestreams.info | answers (12434 bytes) at roxiestreams.info |
+| roxiestreams.su | answers (12034 bytes) at roxiestreams.su |
+| crackstreams.io/index-v73 | answers (29030 bytes) at crackstreams.io |
+| www.fawanews.sc | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| soccer100.st | answers (102349 bytes) at soccer100.st |
+
+| Site (own_domains) | First known address | Serving now | Candidates contacted | Moved |
+|---|---|---|---|---|
+| streamseast | streamseast.ws | streamseast.dad | 8 | yes |
+| streameast_org | stream-east.org | stream-east.org | 8 | no |
+| streameast_cool | streameast.cool | streameast.cool | 8 | no |
+| streameast_vg | streameast.vg | streameast.vg | 8 | no |
+| reedstreams | reedstreams.pk | reedstreams.pk | 8 | no |
+| ondemand | ondemand.st | ondemand.st | 8 | no |
+| onhockey | onhockey.tv | onhockey.tv | 8 | no |
+| rockylive | rockylive.st | rockylive.st | 8 | no |
+| cdnsport | cdnsport.ru | cdnsport.ru | 8 | no |
+| topsurge | topsurge.st | topsurge.st | 8 | no |
+| fawanews | fawanews.sc | - | 8 | no |
+| totalsportek | totalsportekl.is | totalsportekl.is | 8 | no |
+| roxiestreams | roxiestreams.info | roxiestreams.info | 8 | no |
+| livetv | livetv.sx | livetv.sx | 8 | no |
+| sportsbite | sportsbite.org | sportsbite.org | 8 | no |
+| daddylive | thedaddy.li | thedaddy.li | 8 | no |
+| ntvstream | ntv.cx | ntv.cx | 8 | no |
+| fctv | www.fctv33go.quest | - | 8 | no |
+| streamfree | streamfree.top | streamfree.top | 8 | no |
+| crackstreams | crackstreams.io | crackstreams.st | 8 | yes |
+| streameast_ga | v2.streameast.ga | - | 8 | no |
+| streamcenter | streamcenter.st | streamcenter.st | 8 | no |
+
+Address changes seen (old -> new, date): streamseast: streamseast.ws -> streamseast.dad, 2026-12-05; crackstreams: crackstreams.io -> crackstreams.st, 2026-12-05
 
 <!-- own-sources-check:end -->
+
+## Sites added after the first round (2026-12-05, sandbox network, live window: Saturday football and F1)
+
+Evidence labels: **sandbox** = this tool run from the build sandbox; **owner** = the owner says it plays on the phone; nothing here is proven on the phone by us.
+
+| Site | Status | What the checker/probing showed | Why not (if not ported) |
+|---|---|---|---|
+| StreamsEast (streamseast.ws -> .dad) | ported (key e) | Listing has start times and the ESPN event id (exact match). End to end with a live Premier League game: match page `isLive = "in"` -> embed -> packed player script (plain arithmetic, `own_sources.unpack`) -> direct HLS, 4 rungs up to 1080p, advancing live playlist. At the time of the full table no match was flagged `in` (games had just kicked off, page still `pre`), so the table shows 0 playable. One caveat: the stream behind the "liverpool" slot was named `hull` in its file name; the picture could not be checked, so it is **not shown that it is that game's feed**. | |
+| StreamEastCool (streameast.cool) | ported (key g) | Sandbox: 3 of 3 resolved channels playable, about 5 Mbps, 720p, first segment about 1.8 s, direct, no proxy. Chain: front page `LIVE` pill -> event page -> embed -> `window.atob('<base64 playlist address>')` -> multi-quality HLS. | |
+| OnDemand (ondemand.st) | ported (key h) | JSON API with start times, teams, league, status and viewers; `extract-url/<id>` gives a signed playlist; sandbox: playlist verified, **segments answered 403** from `messi.damitv.st` (0 playable here). Recorded, not worked around; the owner says OnDemand works on the phone, so the phone may be accepted where this sandbox is not. | |
+| LiveFeeds / TopSurge (topsurge.st, cdnsport.ru) | TopSurge ported earlier and now verified: 3 of 3 playable (about 1.35 Mbps, first segment 2.0 s). cdnsport.ru lists clean JSON (`/data.json`, 202 matches, 17 live) but every link is `nizar.nexa.st/ch.php?id=N` (the nexa player, JavaScript/Cloudflare), not statically resolvable. | | nexa links |
+| stream-east.org | **not ported** | Listing is clean (`a.event-card.live-card`, ISO times, 113 events). The event page hands the player to `soccerbox.st/<league>/<slug>-stream`, whose player is `sts.ninguno.cc/.../embedv4.min.js` with an opaque `data-play` token: a JavaScript player. | JS player with token |
+| streameast.vg (and soccer100.st, soccerbox.st, foxiy.st/foxje.st/ftrend.st feeds) | **not ported** | Listing is a readable JSON array (159 events, 9 flagged LIVE). Feeds go `trendy48.site/tai/...` -> `taifood-blog.asia/embed-noads/...`, where the player bundle mints the playlist with a protobuf POST that needs a network API key and a ChaCha20-Poly1305 answer. The vendored decoder hard-codes that key; copying it is excluded by the rules, so this is **not resolved statically**. | token + encrypted answer |
+| RockyLive (rockylive.st) | **not ported** | Event pages embed `rockylive.st/embed/waiting.php?id=<event id>`; the vendored `embedhd_api` resolves it through the same taifood mint. | same token + encryption |
+| ReedStreams (reedstreams.pk; api.reedstreams.link) | **not ported** | JSON API is readable (`/api/matches/all`, `/match/<id>` with sources). Sources are: `alpha.reedstreams.pk` (a DASH player with Clear Key kid/key pairs in the page, not HLS), taifood (token, as above) and `watchthematch.online/embed/<base64>` wrapping `click.blossomz.store:8443/play/<n>`, which reset the connection from the sandbox. reedstreams.to is unreachable from the sandbox (proxy 502). | DASH+key, token, host unreachable |
+| OnHockey (onhockey.tv) | **not ported** | A 16 KB legacy page whose schedule is a script-filled div; hockey only. | JavaScript listing |
+| streameast.ga / v2.streameast.ga | **not usable** | Redirect loop (302 to itself) from the sandbox; the vendored extractor targets it. | redirect loop |
+| 720pStream, cdnlivetv.tv, kingdome.li, totalsportekl.is, isportsurge.ws, streamcenter.st, streamsports99.su, tim-streams.com, soccerbox/soccer100 | answer (listing probe in the table) | Not ported this round: no per-site chain was traced; those with a JSON API (cdnlivetv.tv, kingdome.li) are the next candidates. | not examined |
+| livetv.sx, sportsbite.org, thedaddy.li, ntv.cx, www.fctv33go.quest, strmcrnr.st, streamfree.top, roxiestreams.cc/.info/.su, crackstreams | answer (200, real page) | Owner-reported addresses, probed only. roxiestreams.py, fctv.py and streameastV2.py are in migration/own-extractors/NOT-IMPORTED.md (encrypted) so they stay out; the other sites were not traced. | not examined |
+| mybuffstreams.plus/home7 (Buffstreams) | answers (126 KB real page, 91 links, league pages such as /nflstreams2, /soccer-live-streams) | **not ported**: the event page was not traced (the first matching link was the home page itself) and the vendored buffstreams.py is in NOT-IMPORTED.md (encrypted), so there is no readable chain to follow; owner-reported as opening. Next step: trace one event page for iframe/player. | not examined |
+| mut.st, ihdstreams.top, reedstreams.to, topembed.pw, flyembed.cfd, volokit2.fun | unreachable from the sandbox (403 or proxy 502) | Cause unknown (could be the sandbox proxy); not counted as dead. | |
+| totalsporteke.st, methstreams.gs, embedsports.top, nbawebcast.app, playoffsstream.com, www.fawanews.sc | TLS verification fails through the sandbox proxy | Not counted as dead (FawaNews is verified live through the address its extractor uses). | |
+| givemenbastreams.com, givemenflstreams.com, streamscenter.st, embedsports.me, gooz.aapmains.net | dead or parked | 122-byte `ww17.*` parked pages, `sportsframe.me/404`, 404. | parked |
+
+## Domain resolver (`own_domains.py`)
+
+The original add-on pushed current addresses into `domains.json` with an encrypted updater that is not imported. `own_domains.Domains` does it ourselves, Kodi-free with an injected fetch: owner's address, code address, the address a redirect gave, a status page for a brand that publishes one (roxiestreams.cc), an injected `discover(brand)` hook (a web search; the app has no search engine, so a person or agent run adds found addresses to `SITES[..]['known']` after checking the page), then the same brand on other endings (21 TLDs). At most 8 candidates per site per run, 4 at a time, 5 s each, a parked page (tiny body, `ww17.*` host, for-sale wording) never counts, the page content must show the site's markers, a success is cached for a day, a failure for six hours, and each move is logged (old, new, date). `export_domains_json()` gives the `{ExtractorClass: [domains]}` map `ownextractors/extractor.py` reads. `own_sources` uses it for StreamsEast, StreamEastCool, OnDemand and FawaNews (`base_of`). Address changes seen so far: streamseast.ws -> streamseast.dad (2026-12-05); totalsporteks.st -> totalsportekl.is (reported by the coordinator); crackstreams.io -> crackstreams.st was found by the resolver but its content check is weak (matches the word "crack"), so treat it as **unverified**. fctv33go.quest and v2.streameast.ga fail their content checks today, which is a marker problem or a real failure, not established.
