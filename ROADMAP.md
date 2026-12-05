@@ -6,6 +6,8 @@ Reimagined testing candidate (2026-12-02, PR #78): owner deferred the internal s
 
 Library duplicate-row repair (2026-12-01): ISSUE-573 reproduces an extra preparation worker selected twice by Library status. Worker partition fixed and 124 focused checks pass; PR review and device acceptance pending. No IPA, release or merge.
 
+Drive folder diagnostics (2026-12-01): PR #74 expanded to movie/TV selected-root correlation and scan reconciliation after owner confirmed 105 episodes. See docs/DRIVE-FOLDER-DIAGNOSTICS.md. New logger phone acceptance pending; no new IPA or merge.
+
 Direct Google authentication cleanup (2026-12-01): code and host checks complete; see reports/direct-google-validation.json, DEC-077 and ISSUE-569. PR gate pending clarification of an unrelated preserved binary provider match in the requested broad grep. No build, release or merge.
 
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.

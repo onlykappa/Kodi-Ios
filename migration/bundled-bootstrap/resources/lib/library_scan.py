@@ -44,27 +44,41 @@ def what_it_is(item):
  if drivelibrary.is_video(item.get('name','')):return 'video' if int(item.get('size') or 0)>0 else 'video no size'
  return 'other '+ext
 
-def remote_files(drive,keep_going=lambda:True,report=None):
+def remote_files(drive,keep_going=lambda:True,report=None,folder_report=None):
  """Exhaustively index app-created Kodi Downloads movies and episodes; do not assume one release-folder shape.
  report(summary), when given, is told what the walk found per section ("Movies" / "TV Shows"): how many top folders matched the name, how many folders were walked and how many
- videos were found (owner, build 877: Library status showed the movies but no TV and the log could not say whether the TV Shows folder was found at all)."""
- out=[];seen=set();stack=[];found={}
+ videos were found. Optional folder_report receives a bounded fresh parent-list comparison on every explicit scan, including selected opaque folder references.
+ The original report was added because (owner, build 877: Library status showed the movies but no TV and the log could not say whether the TV Shows folder was found at all)."""
+ out=[];seen=set();stack=[];found={};selected={};walk={};began=time.monotonic()
+ import drive_folder_probe
  for section in ('Movies','TV Shows'):
   if not keep_going():raise driveupload.Stop()
   roots=drivelibrary.find_folders(drive,[drivelibrary.TOP,section],strict=True)
+  selected[section]=roots
   found[section]={'roots':len(roots),'folders':0,'videos':0,'items':{}}
+  walk[section]={'root_refs':[drive_folder_probe.reference(r) for r in roots[:24]],
+                  'root_refs_omitted':max(0,len(roots)-24),'empty_folders':0,'revisited_folders':0}
   stack.extend((folder,section,section) for folder in roots)
  while stack:
   if not keep_going():raise driveupload.Stop()
   folder,name,section=stack.pop()
-  if folder in seen:continue
+  if folder in seen:
+   walk[section]['revisited_folders']+=1;continue
   seen.add(folder);found[section]['folders']+=1
-  for item in drivelibrary.children(drive,folder):
+  children=drivelibrary.children(drive,folder)
+  if not children:walk[section]['empty_folders']+=1
+  for item in children:
    label=what_it_is(item);found[section]['items'][label]=found[section]['items'].get(label,0)+1
    if item.get('mimeType')==drivelibrary.FOLDER:stack.append((item['id'],item.get('name',''),section))
    elif drivelibrary.is_video(item.get('name','')) and int(item.get('size') or 0)>0:out.append(dict(item,folderName=name,folderId=folder));found[section]['videos']+=1
  if report:
   try:report(found)
+  except Exception:pass
+ if folder_report:
+  probe=drive_folder_probe.inspect(drive,keep_going,selected=selected)
+  probe['scan_ms']=int((time.monotonic()-began)*1000)
+  probe['sections']={name:dict(found[name],**walk[name]) for name in found}
+  try:folder_report(probe)
   except Exception:pass
  return out
 

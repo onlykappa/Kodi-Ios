@@ -1338,3 +1338,29 @@ slim-status, 59 library-status, 42 work-state and 17 library-page tests pass (12
 checks); project and UI-guidance checks pass. No layout changes; desktop rig absent,
 new phone verification pending. No IPA, release or merge. Next: review PR and, if
 separately authorized, test an IPA with only an extra preparation worker active.
+
+## 2026-12-01 — Missing-TV fresh parent-list diagnostic (ISSUE-572)
+
+Build 883 still finds no TV root after the owner's rename/restart. The scanner's
+folder lookup already makes fresh GETs; it does not use Drive.folder's upload cache.
+Added an opt-in, missing-TV-only parent listing probe with fixed name-free count
+categories, explicit incomplete/error states and bounded sampling. Actual background
+scan logging is covered by a regression test. No file operations, discovery behavior
+change or permission diagnosis; no UI changes. Phone result pending an authorized
+build. No IPA publication, release or merge.
+
+
+## 2026-12-01 — Expanded movie/TV folder and scan diagnostics
+
+Owner confirmed 105 episodes after moving files into the newer folder. Both sections
+use fresh exact-name/parent lookup, not cached upload IDs. Expanded PR #74 diagnostic
+callback to healthy scans, anonymous selected/candidate root correlation, movie naming
+variants, empty/revisited folders, scan duration, file-ID deltas/media selection and
+metadata/readiness counts. Details and uncertainty in DRIVE-FOLDER-DIAGNOSTICS.md.
+No discovery behavior, scopes, files, UI or queue execution changes. New diagnostic
+phone validation pending; no further IPA, release or merge authorized. Removed the
+previous build-ipa label before pushing to prevent an unintended second publication.
+Validation: 208 tests pass across drive_folder_probe (16), library_scan (36),
+prepare_downloads (62), library_refresh (17), log_hygiene (8), diagnostics (16),
+drive_library (23) and listing_cache (30). Project/UI-guidance and diff checks pass.
+Full CI suite not rerun locally; no live Google calls or new phone validation.

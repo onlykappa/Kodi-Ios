@@ -8154,3 +8154,47 @@ Built (2026-12-05, owner approved round four and asked for the rebuild; evidence
   main/extra jobs, multiple lanes, numeric zero and empty state. Existing status,
   page and model suites pass. New phone/desktop visual validation remains pending;
   the desktop rig is not installed in this workspace. No IPA or merge.
+
+
+## ISSUE-572: Build 883 finds no TV root after renaming; fresh folder visibility is unknown (2026-12-01)
+
+- Seen: the owner verified episodes in Drive, renamed the differently capitalized TV
+  folder and restarted Kodi. The 07:56:37 scan still found 17 movie videos and zero TV
+  roots. Earlier scans found one TV root and only two folder entries, no episodes.
+  An earlier TV rehome PATCH returned 403 without a Google reason.
+- Cause: not proven. The service's find_folders performs fresh name/parent API GETs,
+  independently of the uploader's cached folder IDs. Existing logs do not compare
+  that lookup with all visible entries under the accessible Kodi Downloads parents.
+  Case, whitespace, different parents, account/grant visibility and changes between
+  sequential requests remain hypotheses; do not declare a permissions or cache fix.
+- Diagnostic: when a TV root lookup is empty, a separate read-only probe freshly
+  resolves the parent and lists visible entries, logging fixed count categories for
+  exact/case/spacing TV names, non-folder TV candidates, Movies, preparation, other
+  folders and duplicate roots. At most three roots/three child-list pages are sampled
+  with an inter-request time budget; limits/errors are explicitly incomplete. An
+  in-flight request retains the existing transport timeout/retry policy. No names,
+  IDs, page tokens, raw responses or account details are logged. No folder creation,
+  renaming, deletion, cache clearing, scope change or automatic alternative selection.
+- Tests: test_drive_folder_probe covers fresh re-query on the same Drive object,
+  no uploader-cache access, matching categories, pagination/limits, redaction, HTTP/
+  malformed/exception handling, cancellation and opt-in missing-TV-only scan wiring.
+  test_prepare_downloads exercises the actual background log callback. Registered
+  in import-review.yml; related regression checks recorded in the PR.
+- Phone acceptance remains pending a separately authorized build: look for
+  `Kodi iOS library folder probe:` after the existing missing-TV scan. Zero visible
+  candidates do not distinguish inaccessible folders from folders elsewhere. No
+  request to rename the library again is justified by the current evidence.
+
+
+### ISSUE-572 follow-up — Existing exact TV root hid useful diagnostic evidence
+
+Build 885 and the owner's move confirmed 105 TV videos become discoverable in the
+newer folder. The missing-root-only probe would not run with an empty/new exact root,
+so it could not compare that root with a visible older naming variant. Expanded the
+explicit scan callback to always inspect bounded parent listings for both sections,
+record selected opaque root references and empty/revisited folder counts, and log
+file-ID reconciliation and final metadata/readiness counts. No discovery or file
+operations change. Source trace and evidence limits: docs/DRIVE-FOLDER-DIAGNOSTICS.md.
+Regression tests cover healthy roots, selection correlation, redaction, candidate
+caps and actual queue log records. Earlier source assertions failed as expected when
+the trigger expanded; updated expectation passes. New phone acceptance remains pending.
