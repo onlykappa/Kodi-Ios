@@ -1397,3 +1397,7 @@ Evidence: `test_sports_source_view.py` rewritten (13 tests), `test_sports_game.p
 ## 2026-12-05: GolyGoals feed scraper (StreamEast)
 
 `own_strm.py` (feed decoder, pure Python AES-GCM) and extractor `GolyGoals` in `own_sources.py`; see SCRAPERS.md. Host tests pass (`test_own_strm.py` 7, sports and own tests). Sandbox network only; rig playback and the phone are not done.
+
+## 2026-12-05: Own sources can be played (ISSUE-625)
+
+Build 1041's log showed our scrapers finding streams but every tap failing: `sports_jet.play_one` had no branch for our own sources and fell through to the refused JetExtractors. Added it (direct, or through `own_proxy`, held while it plays) with `test_sports_own_play.py`. Host tests only; the layout complaint (blank gap, unchecked rows showing little) is not fixed or explained yet. No PR or merge.

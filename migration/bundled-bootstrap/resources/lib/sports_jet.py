@@ -1108,6 +1108,21 @@ def play_one(play_value, logger=log):
         _play_session.proxy_url = address
         logger('sports: playing FawaNews via local proxy')
         return True
+    import own_sources
+    if value.get('e') == own_sources.NAME:   # our own scrapers (own_sources.py). They were found and checked but never played here: a tap fell through to JetExtractors, which has no scraper by this name and was refused (build 1041 log 062ab662, "jet: play failed (PermissionError)").
+        link = value['l']
+        if link.get('embed'):   # an edge grant that is good once and wrapped segments: through our own local proxy, which stays up while this script holds it (hold_local_proxy)
+            import own_proxy
+            address = own_proxy.shared().open(link['embed'], link.get('embed_referer') or '')
+            _play_session.proxy_url = address
+            logger('sports: playing our own source via the local proxy')
+        else:
+            address = link['address']   # a plain playlist address with its headers after a pipe
+            logger('sports: playing our own source directly')
+        if getattr(_play_session, 'opening', None):
+            _play_session.opening.stage('Opening your game')
+        xbmc.Player().play(address)
+        return True
     if value.get('e') == sports_independent.NAME:
         address, headers = sports_independent.resolve(value['l']['address'], note=logger)
         logger('sports: playing independent source via JetProxy')
