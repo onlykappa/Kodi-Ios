@@ -94,6 +94,16 @@ class Own(unittest.TestCase):
    def __init__(s,*a):pass
   class G:Window=W
   src=o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW)[0]
-  address,headers=probe.Resolver(None,G)(src)
-  self.assertEqual(address,'https://cdn.invalid/live.m3u8?t=1');self.assertIn('Referer',headers)
+  l=json.loads(src['play'])['l'];self.assertEqual((l['embed'],l['embed_referer']),('https://streamcenter.st/api/stream-link/one/m1/'+UID,'https://streamcenter.st/watch/m1'))
+  import own_proxy
+  try:
+   address,headers=probe.Resolver(None,G)(src)
+   self.assertRegex(address,r'^http://127\.0\.0\.1:\d+/live/[0-9a-f]{12}\.m3u8$');self.assertEqual(headers,{})
+  finally: own_proxy.stop_shared()
+ def test_find_seeds_the_proxy_with_the_first_body(self):
+  class P:
+   seeded=[]
+   def seed(self,*a):self.seeded.append(a)
+  p=P();o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW,proxy=p)
+  self.assertEqual(len(p.seeded),1);self.assertEqual(p.seeded[0][3],PL);self.assertNotIn('body',json.loads(o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW)[0]['play']))
 if __name__=='__main__':unittest.main()

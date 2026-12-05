@@ -78,7 +78,8 @@ def is_playlist(text):
 
 
 def walk(fetch, url, referer, hops=5):
-    """Follow an embed page chain (iframe after iframe) to a playlist that really answered as one. -> (hls address, referer it needs) or None.
+    """Follow an embed page chain (iframe after iframe) to a playlist that really answered as one. -> (hls address, referer it needs, the playlist body) or None.
+    The body is the answer that proved it: a verified source carries it, so nothing refetches it (an edge grant answers only its first 1-3 requests).
     Written from reading the embed chain of the StreamsCenter and Streamed scrapers; only plain pages, no helper that decodes anything."""
     for _ in range(hops):
         try:
@@ -86,7 +87,7 @@ def walk(fetch, url, referer, hops=5):
         except Exception:
             return None
         if is_playlist(body):
-            return final, referer
+            return final, referer, body
         grant = re.search(r'https?://[^\s"\']+?/sh/access/[^\s"\']+?\.json', body or '')       # an edge grant: the same path ending .m3u8 is the playlist
         address = (grant.group(0).rsplit('.', 1)[0] + '.m3u8') if grant else hls_in(body, final)
         if address:
@@ -94,7 +95,7 @@ def walk(fetch, url, referer, hops=5):
                 playlist_url, playlist = fetch(address, {'Referer': final})
             except Exception:
                 return None
-            return (playlist_url, final) if is_playlist(playlist) else None
+            return (playlist_url, final, playlist) if is_playlist(playlist) else None
         frames = [urljoin(final, f.replace('&amp;', '&')) for f in _IFRAME.findall(body or '') if not any(b in f.lower() for b in _BAD_IFRAME)]
         if not frames:
             return None
@@ -121,7 +122,7 @@ class StreamsCenter:
             api = si.BASE + '/api/stream-link/%s/%s/%s' % (quote(provider, safe=''), quote(game_id, safe=''), quote(source_id, safe=''))
             found = walk(fetch, api, address)
             if found:
-                out.append({'address': found[0], 'referer': found[1], 'viewers': 0, 'quality': '', 'language': ''})
+                out.append({'address': found[0], 'referer': found[1], 'body': found[2], 'embed': api, 'embed_referer': address, 'viewers': 0, 'quality': '', 'language': ''})
             if len(out) >= PER_EXTRACTOR:
                 break
         return out
@@ -168,7 +169,7 @@ class Streamed:
                 continue
             found = walk(fetch, embed, self.BASE + '/')
             if found:
-                out.append({'address': found[0], 'referer': found[1], 'viewers': int(entry.get('viewers') or 0), 'quality': '720p' if entry.get('hd') else '',
+                out.append({'address': found[0], 'referer': found[1], 'body': found[2], 'embed': embed, 'embed_referer': self.BASE + '/', 'viewers': int(entry.get('viewers') or 0), 'quality': '720p' if entry.get('hd') else '',
                             'language': sports_jet.language_of(entry.get('language') or '')})
             if len(out) >= PER_EXTRACTOR:
                 break
@@ -221,13 +222,14 @@ def one_extractor(extractor, game, fetch, now, note):
 
 
 def source_of(game, stream, key, n):
-    play = {'e': NAME, 'l': {'address': with_headers(stream['address'], stream.get('referer'))}}
+    # `embed` + `embed_referer` are what own_proxy re-walks for a fresh grant on every playlist refresh; `address` is only the address this walk found (its grant is single-use).
+    play = {'e': NAME, 'l': {'address': with_headers(stream['address'], stream.get('referer')), 'embed': stream.get('embed') or '', 'embed_referer': stream.get('embed_referer') or ''}}
     ident = 'own-' + hashlib.sha1(('%s|%s|%s' % (game.get('id'), key, stream['address'].split('?')[0])).encode()).hexdigest()[:10]
     return {'id': ident, 'addon': ADDON, 'quality': stream.get('quality') or '', 'language': stream.get('language') or '', 'tag': '', 'also': [], 'alts': [],
             'viewers': int(stream.get('viewers') or 0), 'play': json.dumps(play, separators=(',', ':'))}
 
 
-def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP):
+def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None):
     """Source dicts for one ESPN game, most promising first. Never raises; [] when nothing matched. `fetch(url, headers=None, timeout=None)` is injected.
     Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed."""
     now = time.time() if now is None else now
@@ -246,7 +248,10 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         for e in extractors:
             f = next(f for f, x in futures.items() if x is e)
             if f in done:
-                sources.extend(source_of(game, s, e.key, len(sources)) for s in f.result())
+                for s in f.result():
+                    if proxy is not None and s.get('body') and s.get('embed'):     # the first playlist body is handed on, not fetched again
+                        proxy.seed(s['embed'], s['embed_referer'], s['address'], s['body'])
+                    sources.append(source_of(game, s, e.key, len(sources)))
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
@@ -256,6 +261,8 @@ def sources_for(game, fetch=None, env=None, setting=None, **kw):
     """The switch in front of find(): [] (and no request at all) unless enabled()."""
     if not enabled(env, setting):
         return []
+    import own_proxy
+    kw.setdefault('proxy', own_proxy.shared())
     return find(game, fetch or real_fetch, **kw)
 
 

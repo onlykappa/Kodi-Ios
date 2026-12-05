@@ -74,8 +74,11 @@ class Resolver:
         if kind == sports_fawa.NAME:
             return sports_fawa.resolve(value['l']['address']), {}
         if kind == 'OwnSources':   # own_sources.py (off by default): a plain playlist address with its headers after a pipe
-            address, headers = split_address(value['l']['address'])
-            return address, headers
+            link = value['l']
+            if link.get('embed'):      # the edge grant behind it is single-use and its segments are wrapped: through our own local proxy (own_proxy.py), started on first use
+                import own_proxy
+                return own_proxy.shared().open(link['embed'], link.get('embed_referer') or ''), {}
+            return split_address(link['address'])
         if kind == sports_independent.NAME:
             return sports_independent.resolve(value['l']['address'], note=self.log)
         return self.scraper(value)
