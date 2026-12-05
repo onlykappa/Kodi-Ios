@@ -39,4 +39,23 @@ class Trace(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'sources.py';shutil.copy(src,p);self.assertTrue(t.install(str(p)));ast.parse(p.read_text())
 
+import umbrella_recovery as ur
+
+class NameTheLink(unittest.TestCase):
+    def test_a_link_without_a_video_ending_gets_the_files_ending(self):
+        r={'link':'https://q3r4s5.debrid.it/dl?file=5gxcqgt8f0412407b80e4d9','filename':'[Doomdos] - Black Clover - S02E09 [1080p IQ WEB-DL].mkv'}
+        ur.name_the_link(r);self.assertTrue(r['link'].lower().count('.mkv')>=1)
+        self.assertEqual(r['link'].partition('|')[0],'https://q3r4s5.debrid.it/dl?file=5gxcqgt8f0412407b80e4d9')   # the address Kodi asks for is unchanged
+        self.assertNotIn(' ',r['link'])
+    def test_other_links_are_left_alone(self):
+        for r in ({'link':'https://x.example/dl/abc/Show.S01E01.mkv','filename':'Show.S01E01.mkv'},{'link':'https://x.example/dl?file=1','filename':'readme.txt'},{'link':'https://x.example/dl?file=1'},{'link':''},None,'text'):
+            before=dict(r) if isinstance(r,dict) else r;ur.name_the_link(r);self.assertEqual(r,before)
+    def test_remember_names_the_link_even_when_it_returns_early(self):
+        r={'link':'notaweb','filename':'A.S01E01.mp4'};ur.remember('l',r);self.assertEqual(r['link'],'notaweb')   # not a web link: untouched
+        r={'link':'https://h.example/dl?f=1','filename':'A.S01E01.mp4','filesize':1};
+        class H:
+            def getProperty(self,k):return ''
+            def setProperty(self,k,v):pass
+        ur.remember('l',r,home=H(),route=lambda a,b:a);self.assertIn('.mp4',r['link'])
+
 if __name__=='__main__':unittest.main()
