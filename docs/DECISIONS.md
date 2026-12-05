@@ -804,3 +804,11 @@ playlist_sheet.py). Debrid backup (debrid_pick.py): signed-in services are tried
 account hands new streams and new downloads to the other, a "no" about the item does not; TorBox also feeds the Drive download queue (`tb:` ids). The native glass bar takes a
 tab layout (framework r10 source, `kodi_glassbar_set_tabs`, Kodi patch table) and keeps five tabs with an older framework or executable; none of it is compiled or tried.
 Sports source evidence is recorded in docs/SPORTS-SOURCE-EVIDENCE.md.
+
+## DEC-088: Own our scrapers: vendor the MIT-licensed JetExtractors code (owner, 2026-12-05)
+
+- **Owner:** "Literally take everything from the jetextractors so we can upgrade it ourselves … I don't want to depend on someone else for anything other than a debrid service and the physical source itself … ensure rig testing is done so eventually we can remove the jet extractors add-on."
+- **Decision:** the readable, MIT-licensed JetExtractors v3.3.35 code (licence kept in `migration/own-extractors/LICENSE.md`) is imported into `migration/own-extractors/ownextractors/` and maintained by us. This reverses the DEC-062 line "do not import protected JetExtractors" for that code only.
+- **Replaced, not copied:** the upstream remote configuration, caller whitelist/ban check, version gate, endpoints and scraper updater are encrypted, layered exec blobs that fetch their rules from a third-party service. They are not decoded, copied or run. `extractor.get_extractors()` is our own (local `domains.json` overrides, local `own_config.json`); nothing is fetched or executed from a remote service. The 11 scrapers and 3 helpers that are also encrypted are listed in `NOT-IMPORTED.md`; we write those ourselves where wanted.
+- **Not authorized:** no IPA, merge or release. Not wired into Sports or any page yet. Live-site behaviour and rig testing come next; offline checks (`scripts/test_own_extractors.py`) prove only that the code loads and registers.
+- **Still open:** Loop-check option A/B, the Sports page mockup approval, which scrapers to keep.
