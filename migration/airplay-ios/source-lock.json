@@ -1,16 +1,16 @@
 {
   "framework_release": {
+    "tag": "kodi-airplay-r81",
+    "asset": "KodiAirPlay.framework.zip",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "previous": {
     "tag": "kodi-airplay-r80",
     "asset": "KodiAirPlay.framework.zip",
     "sha256": "7a154d360af53928ba8394377ca74221da0d2de2f08faed7c1f3931b8c1bbbf4"
   },
-  "previous": {
-    "tag": "kodi-airplay-r79",
-    "asset": "KodiAirPlay.framework.zip",
-    "sha256": "1adc91c4261762f989e33d46d606fd45c4ab8265c3f6758ac346ab9714a69469"
-  },
   "source_commit": "8546426bfc8c118f6910ed4544248d909d99425d",
   "verified_run": 47477265375,
   "verified_host_run": 47477265431,
-  "pin_note": "r80 built and published by AirPlay button for iPhoneOS run 47477265375 from 8546426b; host tests in AirPlay MKV remuxer run 47477265431 passed. The keyframe scan of a prepared movie survives unread fragment headers (three tries, 20 s budget, start-time stand-ins) and logs why it fails."
+  "staged_note": "r81 staged (owner request 2026-12-05, ISSUE-619): the converter server logs, after every answer, the connection number, how many connections were open, the speed the TV took the bytes at and, on iOS, the TCP round trip, resent bytes and congestion window. Logging only; no behaviour change."
 }
