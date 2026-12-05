@@ -8,10 +8,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
 import sports_source_rank as r  # noqa: E402
 
-MASTER = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4500000,AVERAGE-BANDWIDTH=4000000,RESOLUTION=1920x1080\nb.m3u8\n'
-MEDIA = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n'
-
-
 def s(i, name='Stream'):
     return {'id': i, 'name': name}
 
@@ -41,42 +37,24 @@ class Guess(unittest.TestCase):
         self.assertEqual([x['id'] for x in r.order_for_check([s(1), s(2), s(3)])], [1, 2, 3])
 
 
-class Peek(unittest.TestCase):
-    def test_master_gives_best_variant(self):
-        p = r.peek(MASTER)
-        self.assertEqual((p['height'], p['bandwidth'], p['live']), (1080, 4500000, True))
-
-    def test_media_playlist_counts_segments(self):
-        p = r.peek(MEDIA)
-        self.assertEqual((p['segments'], p['live']), (2, True))
-        self.assertFalse(r.peek(MEDIA + '#EXT-X-ENDLIST\n')['live'])
-
-    def test_not_a_playlist(self):
-        self.assertIsNone(r.peek('<html>blocked</html>'))
-        self.assertEqual(r.judge(None, 1)[0], r.FAILED)
-
-    def test_judge(self):
-        self.assertEqual(r.judge(r.peek(MASTER), 1.0), (r.READY, 1080))
-        self.assertEqual(r.judge(r.peek(MASTER), 9.0)[0], r.SLOW)
-        self.assertEqual(r.judge({'segments': 0, 'height': 0}, 1.0)[0], r.SLOW)
+W, SL, D, U = 'working', 'slow', 'dead', 'untested'
 
 
 class Rank(unittest.TestCase):
     def test_measured_result_beats_the_guess(self):
         src = [s(1), s(2), s(3)]
-        res = {1: {'state': r.READY, 'height': 720, 'seconds': 1}, 2: {'state': r.SLOW, 'height': 1080, 'seconds': 6},
-               3: {'state': r.READY, 'height': 1080, 'seconds': 2}}
+        res = {'1': {'state': W, 'height': 720}, '2': {'state': SL, 'height': 1080}, '3': {'state': W, 'height': 1080}}
         ordered, moved = r.rank(src, res)
         self.assertEqual([x['id'] for x in ordered], [3, 1, 2])
-        self.assertEqual(moved, {3})   # 1 slid down, only 3 moved up
+        self.assertEqual(moved, {'3'})   # 1 slid down, only 3 moved up
 
-    def test_unchecked_before_failed_and_ready_first(self):
-        src = [s(1), s(2), s(3)]
-        res = {1: {'state': r.FAILED}, 3: {'state': r.READY, 'height': 480, 'seconds': 1}}
-        self.assertEqual([x['id'] for x in r.rank(src, res)[0]], [3, 2, 1])
+    def test_unchecked_before_failed_and_working_first(self):
+        res = {'1': {'state': D}, '3': {'state': W, 'height': 480}}
+        self.assertEqual([x['id'] for x in r.rank([s(1), s(2), s(3)], res)[0]], [3, 2, 1])
+        self.assertEqual(r.rank([s(1), s(2)], {'1': {'state': U}})[0][0]['id'], 1)
 
-    def test_faster_start_breaks_a_picture_tie(self):
-        res = {1: {'state': r.READY, 'height': 720, 'seconds': 3}, 2: {'state': r.READY, 'height': 720, 'seconds': 1}}
+    def test_bitrate_then_speed_break_a_picture_tie(self):
+        res = {'1': {'state': W, 'height': 720, 'kbps': 2000}, '2': {'state': W, 'height': 720, 'kbps': 4000}}
         self.assertEqual([x['id'] for x in r.rank([s(1), s(2)], res)[0]], [2, 1])
 
 

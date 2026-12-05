@@ -3,15 +3,17 @@
 Two steps, free of Kodi so they are tested here:
   1. guess(): a cheap score from what the scraper already knows without opening the stream: how many people are watching it right
      now, whether it says HD, the language, and this phone's own record (sports_stream_health). It only sets the order of checking.
-  2. peek(): the first bytes of a stream's playlist say the picture size and bitrate for free, so most sources are judged by one small
-     request. Then rank(): measured result first (Ready > Slow > Not checked > Failed); inside Ready the picture, then how fast it
-     started, then the guess.
+  2. sports_source_check (already there) reads each playlist's picture size and bitrate and times the first seconds. Then rank(): measured
+     result first (Ready > Slow > Not checked > Failed); inside a state the picture, then bitrate, then speed, then the guess.
 """
 import math
 import re
 
+import sports_source_check as check
+
 READY, SLOW, UNCHECKED, FAILED = 'ready', 'slow', 'unchecked', 'failed'
 STATE_ORDER = {READY: 0, SLOW: 1, UNCHECKED: 2, FAILED: 3}
+STATE_OF = {check.WORKING: READY, check.SLOW: SLOW, check.UNTESTED: UNCHECKED, check.DEAD: FAILED}
 LANGS_PREFERRED = ('english', 'en')
 _VIEWERS = re.compile(r'(\d[\d,\.]*)\s*(k?)\s*viewers?', re.I)
 _HEIGHT = re.compile(r'(\d{3,4})\s*p\b', re.I)
@@ -61,44 +63,19 @@ def order_for_check(sources, records=None):
     return [s for _, s in ranked]
 
 
-def peek(playlist_text):
-    """What a playlist's first bytes say, no video fetched: {'height','bandwidth','live','segments'} or None when it is not a playlist.
-    A master playlist gives the best variant's size and bitrate; a media playlist says whether it is live and how many segments wait."""
-    text = playlist_text or ''
-    if not text.lstrip().startswith('#EXTM3U'):
-        return None
-    best_h = best_bw = 0
-    for line in text.splitlines():
-        if line.startswith('#EXT-X-STREAM-INF'):
-            bw = re.search(r'(?<![A-Z-])BANDWIDTH=(\d+)', line)
-            res = re.search(r'RESOLUTION=\d+x(\d+)', line)
-            best_bw = max(best_bw, int(bw.group(1)) if bw else 0)
-            best_h = max(best_h, int(res.group(1)) if res else 0)
-    segments = sum(1 for line in text.splitlines() if line.startswith('#EXTINF'))
-    return {'height': best_h, 'bandwidth': best_bw, 'live': '#EXT-X-ENDLIST' not in text, 'segments': segments}
-
-
-def judge(peeked, seconds, slow_after=4.0):
-    """(state, height) from one peek and how long it took. Nothing playable is Failed; a live list with no segments yet, or an answer slower than slow_after seconds, is Slow."""
-    if not peeked:
-        return FAILED, 0
-    if peeked['segments'] == 0 and not peeked['height']:
-        return SLOW, 0
-    return (SLOW if seconds > slow_after else READY), peeked['height']
-
-
 def rank(sources, results, records=None):
-    """Final order. results: {source id: {'state','height','seconds'}}; a source with no result is Not checked. Ready > Slow > Not checked > Failed;
-    inside Ready: taller picture, faster start, then the guess. Returns (ordered sources, set of ids that moved up from where they were)."""
+    """Final order from what sports_source_check measured. results: {source key: {'state': working|slow|dead|untested, 'height', 'kbps', 'ratio'}}; a source
+    with no result is Not checked. Working > Slow > Not checked > Failed; inside a state: taller picture, then bitrate, then faster, then the guess.
+    Returns (ordered sources, keys that moved up from where they were)."""
     records = records or {}
 
     def key(pair):
         i, s = pair
-        r = results.get(s.get('id')) or {}
-        state = r.get('state') or UNCHECKED
-        return (STATE_ORDER[state], -int(r.get('height') or 0), float(r.get('seconds') or 0), -guess(s, records.get(s.get('id'))), i)
+        r = results.get(check.source_key(s)) or {}
+        state = STATE_OF.get(r.get('state'), UNCHECKED)
+        return (STATE_ORDER[state], -int(r.get('height') or 0), -int(r.get('kbps') or 0), -float(r.get('ratio') or 0), -guess(s, records.get(s.get('id'))), i)
 
     ordered = [s for _, s in sorted(enumerate(sources), key=key)]
-    before = {s.get('id'): i for i, s in enumerate(sources)}
-    moved = {s.get('id') for i, s in enumerate(ordered) if before[s.get('id')] > i}
+    before = {check.source_key(s): i for i, s in enumerate(sources)}
+    moved = {check.source_key(s) for i, s in enumerate(ordered) if before[check.source_key(s)] > i}
     return ordered, moved
