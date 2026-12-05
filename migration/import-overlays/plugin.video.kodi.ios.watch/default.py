@@ -26,6 +26,11 @@ def run(argv):
   return
  import xbmc,xbmcaddon,xbmcgui,xbmcplugin
  handle=int(argv[1]);params={k:v[0] for k,v in parse_qs(argv[2].lstrip('?')).items()}
+ if params.get('action')=='own_play':   # our own movie pipeline (bootstrap resources/lib/own_play.py); not a pluginsource of the bootstrap add-on, which would take over RunScript(service.kodi.ios.bootstrap,...)
+  import xbmcvfs
+  boot=xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path'))+'/resources/lib'
+  if boot not in sys.path:sys.path.append(boot)
+  import own_play;own_play.main(argv);return
  if params.get('action')=='library_refresh':
   from ios_library import refresh_current,current_params,BOOT,STATE
   if params.get('all')=='1':

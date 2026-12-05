@@ -117,7 +117,7 @@ def main(argv, deps=None):
                 xbmcplugin.setResolvedUrl(handle, True, play_item(url, values, offset))
             else:
                 xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
-    request = own_pipeline.request_from_params(values) if values.get('action') == 'play' else None
+    request = own_pipeline.request_from_params(values) if values.get('action') in ('own_play', 'play') else None
     if request is None:
         own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
         tell('This title cannot be played this way yet')

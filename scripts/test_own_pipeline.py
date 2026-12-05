@@ -178,14 +178,15 @@ class Entry(unittest.TestCase):
         self.assertIsNone(p.request_from_params({'type': 'episode', 'title': 'Show', 'tmdb': '1', 'season': '1', 'episode': '2'}))
         self.assertIsNone(p.request_from_params({'type': 'movie', 'title': ''}))
 
-    def test_the_player_file_and_the_plugin_entry_are_declared(self):
+    def test_the_player_file_points_at_the_watch_plugin_and_the_bootstrap_manifest_is_unchanged(self):
         base = ROOT / 'migration/bundled-bootstrap'
         player = json.loads((base / 'resources/players/ios.own.json').read_text())
-        self.assertEqual(player['plugin'], 'service.kodi.ios.bootstrap')
-        self.assertIn('plugin://service.kodi.ios.bootstrap/?action=play&type=movie', player['play_movie'])
+        self.assertEqual(player['plugin'], 'plugin.video.kodi.ios.watch')
+        self.assertIn('plugin://plugin.video.kodi.ios.watch/?action=own_play&type=movie', player['play_movie'])
         self.assertNotIn('play_episode', player)
-        self.assertIn('xbmc.python.pluginsource" library="own_play_entry.py"', (base / 'addon.xml').read_text())
-        self.assertTrue((base / 'own_play_entry.py').is_file())
+        # A pluginsource here would take over RunScript(service.kodi.ios.bootstrap, ...) and Addons.ExecuteAddon (seen on the rig): never add one.
+        self.assertNotIn('pluginsource', (base / 'addon.xml').read_text())
+        self.assertIn("action')=='own_play'", (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/default.py').read_text())
 
 
 if __name__ == '__main__':

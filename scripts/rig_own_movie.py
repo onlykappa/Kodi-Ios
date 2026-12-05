@@ -5,7 +5,7 @@ Run after `kodi_rig.py start`. The host makes a 2 minute clip with ffmpeg and se
 repository's own own_play.main with the search rows, the debrid services and the resolver replaced by fixtures (nothing here reaches a site or an account).
 Cases: cached (cached row plays first, playback time advances), preparing (an uncached row: the real progress box opens, then plays; screenshot), failure
 (every row fails: nothing keeps playing and the person is told), no_service (VPN notice, then the peer stream is offered), resume (the saved position is the
-start offset), plugin_url (the real plugin:// URL reaches own_play_entry.py from the synced add-on; no network here, so it must end in a clean "none").
+start offset), plugin_url (the real plugin:// URL reaches the watch plugin's own_play route; no network here, so it must end in a clean "none").
 Evidence class: desktop Kodi rig. It is not the iPhone, not a live site, not a debrid account. Reports and screenshots stay in KODI_RIG_HOME, never in Git.
 """
 import http.server,json,os,socketserver,subprocess,sys,tempfile,threading,time
@@ -37,10 +37,8 @@ def host():
     which=[c for c in sys.argv[1:] if c in CASES] or list(CASES)
     work=Path(tempfile.mkdtemp(prefix='rig-own-'));clip=make_clip(work/'media');server=serve(clip.parent);port=server.server_address[1]
     rig.sync(None)
-    boot=rig.HOME/'.kodi/addons/service.kodi.ios.bootstrap';manifest=boot/'addon.xml'      # sync leaves the rig's own manifest alone (its service is off): add only the plugin entry
-    text=manifest.read_text()
-    if 'own_play_entry.py' not in text:
-        manifest.write_text(text.replace('</addon>',' <extension point="xbmc.python.pluginsource" library="own_play_entry.py"><provides>video</provides></extension>\n</addon>',1))
+    import shutil;watch=rig.HOME/'.kodi/addons/plugin.video.kodi.ios.watch'      # the rig's copy of the watch plugin takes this checkout's default.py (the routing)
+    shutil.copy2(ROOT/'migration/import-overlays/plugin.video.kodi.ios.watch/default.py',watch/'default.py')
     rig.run_builtins('UpdateLocalAddons');time.sleep(3)
     try:rig.rpc('Addons.SetAddonEnabled',{'addonid':'service.kodi.ios.bootstrap','enabled':True})
     except Exception:pass
@@ -116,7 +114,7 @@ def inside(case,output,port):
             _,read,write=own_play._continue()
             data=ic.load(read);data['items']['movie:603::']={'kind':'movie','tmdb_id':'603','title':'Rig Movie','year':'2020','position':70,'total':110,'played':time.time()};ic.save(data,write)
         if case=='plugin_url':
-            xbmc.executebuiltin('RunPlugin(plugin://service.kodi.ios.bootstrap/?action=play&type=movie&tmdb=603&imdb=tt0133093&title=Rig%20Movie&year=2020)')
+            xbmc.executebuiltin('RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=own_play&type=movie&tmdb=603&imdb=tt0133093&title=Rig%20Movie&year=2020)')
             result.update(status='triggered');Path(output).write_text(json.dumps(result));return
         argv=['own_play','-1','?'+__import__('urllib.parse',fromlist=['x']).urlencode(values)]
         r=own_play.main(argv,deps)
