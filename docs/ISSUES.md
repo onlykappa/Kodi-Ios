@@ -8134,3 +8134,23 @@ Built (2026-12-05, owner approved round four and asked for the rebuild; evidence
 - **Fix:** before the TV is asked, `cast_preflight.check` reads the first 3 MB of the link (at most 4 s) and compares the speed with the film's own need (file size over running time). Only films needing 1 MB/s or more are measured. Clearly too slow (under 0.6 of the need, or a stalled read), the card says "This version is too slow to cast" with the numbers, "Cast anyway" and "Keep watching here". The measure is logged (`link check x MB/s, the film needs y MB/s`).
 - **Not fixed:** the debrid speed and the Wi-Fi drop themselves; a Wi-Fi drop mid-cast is still the "AirPlay needs Wi-Fi" card. **Retest:** `test_cast_preflight.py` (host); not proven on the phone. The card is a plain problem view on the existing choice sheet; it needs a rig look in the next UI pass.
 
+
+## ISSUE-573: Library status lists an extra preparation worker twice (2026-12-01)
+
+- Device evidence: owner screenshot shows one Working in the summary but two identical
+  52% preparation rows. Supplied build-885 log at 11:18:39 reports 121 of 122 ready,
+  one converting; 11:18:37 self-check reports zero duplicate files. The log does not
+  serialize the rendered slots, so it alone cannot prove their identities.
+- Reproduced cause: work_state.job(model, 'conv') returns the first conv OR repack,
+  including an extra lane when the main worker is idle. library_status.refresh put
+  that job in work. and independently put every lane into lane.N., displaying the
+  same worker twice and counting two visible rows. This does not start a second job.
+- Fix: partition the model into the main preparation worker (no lane) and extra
+  workers (lane present) once, before properties and interaction state are filled.
+  Preserve worker identities, including numeric lane zero; never deduplicate titles.
+  Layout, queue execution, Drive files and download admission are unchanged.
+- Regression: test_slim_status reproduces the old selector's lane-only behavior and
+  asserts one populated slot/heading after the partition, plus same-title distinct
+  main/extra jobs, multiple lanes, numeric zero and empty state. Existing status,
+  page and model suites pass. New phone/desktop visual validation remains pending;
+  the desktop rig is not installed in this workspace. No IPA or merge.

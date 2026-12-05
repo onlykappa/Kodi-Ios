@@ -1328,3 +1328,13 @@ Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
 host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
 Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
 need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.
+
+## 2026-12-01 — Duplicate Library status preparation row (ISSUE-573)
+
+Owner build-885 screenshot/log: summary one conversion, page two identical rows.
+Reproduced the page selecting an extra lane as both main and lane row. Partition
+worker roles once; preserve same-title distinct jobs and numeric lane zero. Six
+slim-status, 59 library-status, 42 work-state and 17 library-page tests pass (124
+checks); project and UI-guidance checks pass. No layout changes; desktop rig absent,
+new phone verification pending. No IPA, release or merge. Next: review PR and, if
+separately authorized, test an IPA with only an extra preparation worker active.
