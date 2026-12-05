@@ -40,9 +40,9 @@ def _safe(fn, default=''):
         return default
 
 
-def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True):
+def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True, validate_hosts=False):
     """The signed-in services in order. Tokens are looked up here (never stored); the two keyword arguments let a caller that already holds
-    a key (provider_fallback passes the AllDebrid one) or a test supply it. keys=False only asks "is a key saved" (has()), for the callers that never
+    a key (provider_fallback passes the AllDebrid one) or a test supply it. validate_hosts=True (the download service only) makes AllDebrid refuse a file host it does not list before an unlock is spent. keys=False only asks "is a key saved" (has()), for the callers that never
     build a client; the services it returns must not be made."""
     import alldebrid
     import debrid_account
@@ -50,7 +50,7 @@ def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True):
     found = []
     key = alldebrid_token if alldebrid_token is not None else (_safe(lambda: debrid_token.get(profile)) if keys else ('-' if _safe(lambda: debrid_token.has(profile), False) else ''))
     if key:
-        found.append(Service('debrid', 'AllDebrid', lambda: alldebrid.AllDebrid(key, observe=debrid_account.observer()),
+        found.append(Service('debrid', 'AllDebrid', lambda: alldebrid.AllDebrid(key, observe=debrid_account.observer(), validate_hosts=validate_hosts),
                              (alldebrid.Problem, alldebrid.Busy), debrid_account.outcome_for, debrid_account.is_unavailable, debrid_account.unavailable))
     import torbox
     import torbox_account
@@ -192,7 +192,26 @@ class Pooled(object):
         service = self._by_tag(link)
         return self._wrapped(service, lambda api: api.unlock(link))
 
+    @property
+    def account_key(self):
+        """The AllDebrid account's private key (a hash of the token), or None. debrid_drive records it on a job only when AllDebrid's own (untagged) id was used."""
+        for service in self.pool:
+            if service.name == 'debrid':
+                return getattr(self._api(service), 'account_key', None)
+        return None
+
+    def magnet_info(self, ident):
+        """AllDebrid's record of one magnet; TorBox ids have none ({} means: no recovery)."""
+        if str(ident).startswith(TORBOX_PREFIX):
+            return {}
+        return self._wrapped(self._by_tag(ident), lambda api: api.magnet_info(ident))
+
+    def restart(self, ident):
+        if str(ident).startswith(TORBOX_PREFIX):
+            raise ValueError('only an AllDebrid magnet can be restarted')
+        return self._wrapped(self._by_tag(ident), lambda api: api.restart(ident))
+
 
 def drive_api(profile=None, log=lambda text: None):
     """For debrid_drive.step: the signed-in services as one api."""
-    return Pooled(services(profile), log)
+    return Pooled(services(profile, validate_hosts=True), log)

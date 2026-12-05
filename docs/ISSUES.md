@@ -8198,3 +8198,21 @@ operations change. Source trace and evidence limits: docs/DRIVE-FOLDER-DIAGNOSTI
 Regression tests cover healthy roots, selection correlation, redaction, candidate
 caps and actual queue log records. Earlier source assertions failed as expected when
 the trigger expanded; updated expectation passes. New phone acceptance remains pending.
+
+
+## ISSUE-574: AllDebrid extras needed verified API and bounded recovery (2026-12-01)
+
+- PR #62 proposed an undocumented instant-cache endpoint and general streaming quality
+  choices. Current public docs do not list that cache API; streams are conditional
+  on supported video links. Uncached must not be treated as dead. Plan corrected.
+- Existing failed fetching jobs had no magnet-restart path. Added one verified,
+  persist-before-POST restart per associated account/ID/hash in the actual fetch
+  poller. Keep old unverified jobs on their existing path and reset stall timers.
+  Shared episodes, concurrent enqueue and ambiguous replies cannot reset the budget.
+- Added bounded cached supported-domain checks on the integrated worker's unlock
+  path; unknown metadata fails open to normal unlock, without poisoning source health.
+- During regression, a source-string service-wiring assertion failed because the
+  new validate_hosts argument changed the call text. Updated that expectation;
+  real queue restart integration tests ensure the new path is actually exercised.
+- Deletion is deferred because association is not exclusive ownership. See
+  ALLDEBRID-EXTRAS.md for scope, evidence and remaining live/phone acceptance.

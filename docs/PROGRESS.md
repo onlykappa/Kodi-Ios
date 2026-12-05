@@ -1364,3 +1364,20 @@ Validation: 208 tests pass across drive_folder_probe (16), library_scan (36),
 prepare_downloads (62), library_refresh (17), log_hygiene (8), diagnostics (16),
 drive_library (23) and listing_cache (30). Project/UI-guidance and diff checks pass.
 Full CI suite not rerun locally; no live Google calls or new phone validation.
+
+## 2026-12-01 — AllDebrid verified recovery and supported-host checking
+
+Owner authorized work following PR #62 review. Implemented bounded failed-magnet
+restart in the fetch poller with account/hash/ID/status checks, durable shared attempt
+markers, concurrent enqueue preservation and reset stall timers. Integrated worker
+checks cached public host/stream/redirector domains at unlock, with metadata-failure
+fallback and unchanged source health. No remote deletion: exclusive ownership not
+established. Corrected PR #62 roadmap; cache batch API and streaming picker remain
+unverified/deferred. See ALLDEBRID-EXTRAS.md and ISSUE-574. No IPA, release or merge.
+Validation: 208 tests pass: alldebrid_extras 18, debrid_drive 72, alldebrid_busy 5,
+terminal_copy_errors 27, debrid_account 17, umbrella_recovery 23, download_e2e 8,
+source_health 19, debrid_ready 11, debrid_token 8. Project/UI-guidance/diff checks pass.
+Recovery reservation is atomic under the queue file lock; a second stale worker is
+covered. Existing fixture ResourceWarnings remain. Full CI suite not run locally;
+no live AllDebrid account or iPhone validation. Next: review implementation PR and
+owner-approved live failure/hoster testing; no IPA publication requested.
