@@ -806,10 +806,15 @@ def run_script(args, window=None):
                 native = bool(source.get('native_queue')) or json.loads(source.get('play') or '{}').get('e') in ('TheCrewRoute', 'TheLoopRoute')
             except (ValueError, TypeError):
                 native = False
+            try:
+                import own_sources
+                card = native or json.loads(source.get('play') or '{}').get('e') == own_sources.NAME     # our own sources get the same opening card (ISSUE-628: a tap showed nothing until the picture)
+            except (ValueError, TypeError):
+                card = native
             # Native Loop owns its plugin interpreter and identity. Only direct
             # Jet imports need the bootstrap's bare-Addon context.
             with (contextlib.nullcontext() if native else named_addon()):
-                if native:
+                if card:
                     import sports_opening
                     opening = sports_opening.Opening(source, home)
                     opening.open()

@@ -18,7 +18,7 @@ SCROLL_AFTER, SCROLL_ROWS = 4, 4    # more rows than this, shown all: the list s
 ROW_H = 140
 MORE = 9012                         # "Show more sources" / "Show fewer" under the top three
 # A stream row (approved streams mockup, docs/design/sports-streams-mockups.html, 2026-12-05): no grey boxes, hairlines between rows, the picture as the title (a small green HD
-# from 720p), "6.1 Mb/s · 214 watching" under it with speed bars before the number, a slim round play button on the right. The filled one is the stream the big Play uses.
+# from 720p), "214 watching" under it with speed bars before it (no Mb/s: sports_source_view), a slim round play button on the right. The filled one is the stream the big Play uses.
 # Rows being checked are dim with a small spinner; rows not reached yet are soft placeholders. A value that is not known is not drawn.
 BAR_W, BAR_GAP, BAR_HEIGHTS = 12, 6, (16, 26, 36)
 BAR_TONES = {3: 'FF30D158', 2: 'FFFFD60A', 1: 'FFFF453A'}

@@ -475,6 +475,10 @@ def run(game, provider=None, clock=time.time, search=False):
                     except Exception:pass
                 values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
             self._fed = values
+            try:   # ISSUE-628: the owner saw a long black area under three stream rows; what the page draws under the sources is logged once per change, so the next log shows its height
+                heights = [feed_page.HEIGHTS.get(r.get('form'),0) for r in rows[:feed_page.SLOTS]]
+                log('sports: game page: feed tab=%s rows=%d height=%d quarters=%d' % (self.tab,len(heights),sum(heights),len(quarters)))
+            except Exception:pass
 
         def update_map(self):
             """The live map of the cars (F1 only, while a session is on): every 3 s a new picture; with no session on the card is gone."""

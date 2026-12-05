@@ -8289,3 +8289,16 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 **Found while reading the code for the Providers page.** `OnDemand` and `GolyGoals` (added 2026-12-05) both had `key = 'h'`. `find()` stores each scraper's streams in `finished[key]`, the circuit breaker rests by key, and the log and source ids use it, so whichever finished second replaced the other's streams. The phone logs show two `h:` lines per search ("no match" and "1 streams"), which is consistent with this. It is not proven that a stream was lost on the phone.
 
 **Fix.** `GolyGoals` is now `r`. `test_own_strm.py` asserts every extractor key is unique, so a new scraper cannot repeat one. Retest: `test_own_strm.py` passes. Not proven on the phone.
+
+## ISSUE-628: the game page showed a bitrate as if it were speed; no loader after a tap; a long black area (owner, build 1042, log aa8f376c)
+
+**What the owner saw.** Playing worked (the log has `playing our own source via the local proxy` twice). (1) A black area under three stream rows that scrolls. (2) "720p · 1.4 Mb/s", "Slow · may buffer" and one red speed bar for a stream that played smooth. (3) Pressing a row's play button showed nothing until the picture.
+
+**(2) Root cause, proven from the code.** `sports_source_check.probe` sets `kbps` from the master playlist's declared BANDWIDTH, or from segment bytes per second of video. That is how heavily the video is encoded, not how fast it arrives. `sports_source_view` used it as "speed": the Mb/s text, the bars (red under 2 Mb/s), "good" (needs 2 Mb/s) and "Slow · may buffer". A 720p stream at 1.4 Mb/s is normal and plays perfectly. The result of a played or watched stream carries the player's bitrate with a fixed `ratio` of 1.0.
+**Fix.** The view no longer shows or uses a Mb/s figure. Bars and "good" come from the measured load ratio (seconds of video that arrived per second spent downloading: 4x or more 3 bars, 2x 2 bars, under 2x 1 bar; good is 2x or more), or full bars for a stream that was played and kept real time (`played: True` on those results). "Slow · may buffer" appears only when the check itself rated the stream slow. Rows show the picture, the bars and the watchers. Detail sheet unchanged (it labels the figure "Bitrate seen"). Tests: `test_sports_source_view.py` (17), including the 1.4 Mb/s stream that loads fast being good.
+
+**(3) Root cause.** Only Crew and Loop sources opened the Opening card (`sports_jet.run_script` built it when `native`). Our own sources are not native, so a tap closed the page and showed nothing until the player started. **Fix:** our own sources now get the same card (`card = native or e == OwnSources`), with the stage line "Opening your game". Test: `test_sports_own_play.py` (4).
+
+**(1) Cause: NOT known.** Not reproduced in the desktop rig (the page does not scroll there with three rows). The page's controls below the rows are the tabs (130), the feed rows and an inert 220 end stop, which cannot add up to a screen of black by themselves. Added logging: `sports: game page: feed tab=… rows=… height=…` on every feed redraw. Needs the next phone log and, if possible, a screenshot scrolled to the end.
+
+**Not proven on the phone** for any of the three. Rig render (not the phone): bars now follow the load ratio and no Mb/s shows.

@@ -1,11 +1,12 @@
 """What a game page shows for its streams (approved mockup docs/design/sports-streams-mockups.html, 5 frames, 2026-12-05). Free of Kodi, so it is tested here.
 
-Rows lead with what matters, not a number: the picture (1080p, a small HD for 720p and up), then "6.1 Mb/s · 214 watching". A value that is not known is left out of the row,
-never made up: the speed exists only for a stream that was measured (sports_source_check), the watchers only where the source says so (sports_source_rank.viewers), the picture
-only from the measurement or the source's own claim. No source names, no language. Every stream is ranked together by what is best (sports_source_rank.rank), whichever
+Rows lead with what matters: the picture (1080p, a small HD for 720p and up), speed bars, then "214 watching". A value that is not known is left out of the row,
+never made up. The bars are how fast the stream really loaded when it was measured (sports_source_check: seconds of video that arrived per second spent downloading), or full when the
+stream was played and kept real time; they are never the stream's bitrate. A Mb/s figure is not shown at all: it is how heavily the video is encoded, not how fast it arrives,
+and a 720p stream at 1.4 Mb/s plays perfectly (ISSUE-628). The watchers only where the source says so (sports_source_rank.viewers), the picture only from the measurement or the source's own claim. No source names, no language. Every stream is ranked together by what is best (sports_source_rank.rank), whichever
 scraper or add-on it came from.
 
-The big button: "Finding a good stream" (not pressable) until a stream measured at GOOD_KBPS or more is ready, then Play with that stream's line under it, switching to a better one
+The big button: "Finding a good stream" (not pressable) until a stream that loaded at GOOD_RATIO times real time or more (or that was played and kept real time) is ready, then Play with that stream's line under it, switching to a better one
 if one turns up before it is pressed. SLOW_AFTER seconds with nothing that fast: "Play anyway" and an orange note. Streams that can only be judged by playing them (The Crew, The
 Loop) cannot be measured: they are listed with what is known and play after the measurable ones are done.
 """
@@ -14,8 +15,8 @@ import re
 import sports_source_check as check
 import sports_source_rank as rank_mod
 
-GOOD_KBPS = 2000                              # a stream measured at 2 Mb/s or more is "good": Play turns white for it
-SPEED_BARS = ((4000, 3), (2000, 2), (1, 1))   # (kbps at or above, bars lit): green 3 (4 Mb/s and up), yellow 2 (2 to under 4), red 1 (under 2). One place for the thresholds.
+GOOD_RATIO = 2.0                              # a stream that loaded at twice real time or more is "good": Play turns white for it
+SPEED_BARS = ((4.0, 3), (2.0, 2), (0.01, 1))  # (load ratio at or above, bars lit): green 3 (4x real time and up), yellow 2 (2x to under 4x), red 1 (under 2x). One place for the thresholds.
 SLOW_AFTER = 20                               # seconds after the first stream was found before "Play anyway"
 SETTLE = SLOW_AFTER                           # (kept for sports_game's found_at note)
 TOP = 3                                       # rows shown before "Show N more"
@@ -23,13 +24,28 @@ HD_FROM = 720                                 # the small HD mark from this pict
 _HEIGHT = re.compile(r'^(\d{3,4})p$')
 
 
-def bars_for(kbps):
-    """0 to 3 lit bars for a measured speed; 0 when there is no measurement."""
-    kbps = int(kbps or 0)
+def played(result):
+    """True for a stream that was played and kept real time (a check that opened it like a Play tap, or watched it through the local proxy)."""
+    return bool((result or {}).get('played'))
+
+
+def bars_for(result):
+    """0 to 3 lit bars: full for a stream that was played and kept up, else from how fast it really loaded; 0 when it was not measured."""
+    result = result or {}
+    if result.get('state') not in (check.WORKING, check.SLOW):
+        return 0
+    if played(result):
+        return 3
+    ratio = float(result.get('ratio') or 0)
     for floor, bars in SPEED_BARS:
-        if kbps >= floor:
+        if ratio >= floor:
             return bars
     return 0
+
+
+def is_good(result):
+    result = result or {}
+    return result.get('state') == check.WORKING and (played(result) or float(result.get('ratio') or 0) >= GOOD_RATIO)
 
 
 def _height(source, result):
@@ -40,20 +56,8 @@ def _height(source, result):
     return int(m.group(1)) if m else rank_mod.claimed_height(source)
 
 
-def _speed(result):
-    """Measured kbps, or 0 when this stream was not measured (a dead or unmeasured one has no speed to show)."""
-    if (result or {}).get('state') in (check.WORKING, check.SLOW):
-        return int(result.get('kbps') or 0)
-    return 0
-
-
-def _meta(kbps, people):
-    parts = []
-    if kbps:
-        parts.append('%.1f Mb/s' % (kbps / 1000.0))
-    if people:
-        parts.append('{:,} watching'.format(people))
-    return ' · '.join(parts)
+def _meta(people):
+    return '{:,} watching'.format(people) if people else ''
 
 
 def _line(row):
@@ -84,7 +88,6 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         if state == check.DEAD:
             continue                                   # a stream that did not answer is not listed: nothing useful to show for it
         measurable = bool(wanted) and probe_mod.checkable(s)
-        kbps = _speed(result)
         if state in (check.WORKING, check.SLOW) or not measurable:
             pill = 'ready'                             # measured, or one that can only be judged by playing it: listed with what is known
         elif current is None and checking:
@@ -92,8 +95,8 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         else:
             pill = 'waiting'
         height = _height(s, result)
-        rows.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'kbps': kbps, 'bars': bars_for(kbps),
-                     'meta': _meta(kbps, rank_mod.viewers(s)), 'pill': pill, 'measured': bool(kbps)})
+        rows.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': bars_for(result),
+                     'meta': _meta(rank_mod.viewers(s)), 'pill': pill, 'measured': bool(bars_for(result)), 'good': is_good(result), 'slow': state == check.SLOW})
     out['rows'], out['order'] = rows, [r['source'] for r in rows]
     if not rows:
         return out
@@ -106,7 +109,7 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
     waited = (now - found_at) if found_at is not None else 0
     measured = [r for r in rows if r['measured']]
     unmeasured = [r for r in rows if r['pill'] == 'ready' and not r['measured']]
-    good = next((r for r in rows if r['kbps'] >= GOOD_KBPS), None)   # the best-ranked stream that was measured fast enough: Play uses it, the filled button marks it
+    good = next((r for r in rows if r['good']), None)   # the best-ranked stream that was measured fast enough: Play uses it, the filled button marks it
     if good is not None:
         best = good
         out.update(action='play', action_text='Play', note=_line(best))
@@ -115,7 +118,10 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         out.update(action='finding', action_text='Finding a good stream', note=note)
     elif measured:
         best = measured[0]
-        out.update(action='slow', action_text='Play anyway', note='Slow · %s, may buffer' % _line(best), note_tone='slow')
+        if best['slow']:
+            out.update(action='slow', action_text='Play anyway', note='Slow · %s, may buffer' % _line(best), note_tone='slow')
+        else:     # loaded, but not by a wide margin: no claim that it will buffer
+            out.update(action='slow', action_text='Play anyway', note=_line(best))
     elif unmeasured:
         best = unmeasured[0]
         out.update(action='play', action_text='Play', note=_line(best))

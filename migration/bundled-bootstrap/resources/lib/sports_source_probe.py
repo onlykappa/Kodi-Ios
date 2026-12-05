@@ -135,7 +135,7 @@ class Resolver:
             except Exception:
                 return {'state': sc.DEAD, 'why': 'would not play', 'tries': 1}
             stats = sh.read_stats(self.xbmc.getInfoLabel)
-            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1, 'played': True}
         finally:
             try:   # only stop what a check started: a person's own Play tap must not be cut off
                 if not replaced:
@@ -158,5 +158,5 @@ class Resolver:
             self.sleep(.5)
         stats = watch.stats or {}
         if verdict == 'good':
-            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1, 'played': True}
         return {'state': sc.DEAD, 'why': watch.reason or 'no picture', 'tries': 1}

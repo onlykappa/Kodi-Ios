@@ -19,8 +19,13 @@ def src(i, quality='', viewers=0, route=''):
     return s
 
 
-def ok(s, kbps, height=1080, state=None):
-    return {'state': state or check.WORKING, 'height': height, 'kbps': kbps, 'ratio': 1.0, 'at': NOW}
+def ok(s, ratio, height=1080, state=None, kbps=1400, played=False):
+    """A check result. ratio = seconds of video that arrived per second spent downloading; kbps (the stream's bitrate) is deliberately the same low value in
+    most tests: how heavily a stream is encoded says nothing about how fast it arrives (ISSUE-628)."""
+    out = {'state': state or check.WORKING, 'height': height, 'kbps': kbps, 'ratio': ratio, 'at': NOW}
+    if played:
+        out['played'] = True
+    return out
 
 
 def results(*pairs):
@@ -37,35 +42,62 @@ class View(unittest.TestCase):
         self.assertEqual(v.build([], {}, NOW, None, False, True)['action'], '')
 
     def test_bar_thresholds(self):
-        self.assertEqual([v.bars_for(k) for k in (0, 500, 1999, 2000, 3999, 4000, 9000)], [0, 1, 1, 2, 2, 3, 3])
+        bars = lambda ratio, **kw: v.bars_for(ok(None, ratio, **kw))
+        self.assertEqual([bars(r) for r in (0.5, 1.9, 2.0, 3.9, 4.0, 9.0)], [1, 1, 2, 2, 3, 3])
+        self.assertEqual(v.bars_for({'state': check.DEAD, 'ratio': 9}), 0)
+        self.assertEqual(v.bars_for(None), 0)
+        self.assertEqual(bars(1.0, played=True), 3, 'a stream that was played and kept real time shows full bars')
+
+    def test_a_low_bitrate_stream_that_loads_fast_is_good(self):
+        a = src(1, '720p')
+        out = v.build([a], results((a, ok(a, 6.0, 720, kbps=1400))), NOW, NOW, False, True)       # the owner's 1.4 Mb/s stream that played smooth
+        self.assertEqual(out['action'], 'play')
+        self.assertNotIn('Mb/s', out['note'])
+        self.assertNotIn('buffer', out['note'])
+        self.assertEqual(out['rows'][0]['bars'], 3)
+
+    def test_no_mb_per_second_is_shown_anywhere(self):
+        a = src(1, '1080p', viewers=5)
+        out = v.build([a], results((a, ok(a, 5.0, kbps=9000))), NOW, NOW, False, True)
+        self.assertNotIn('Mb', out['rows'][0]['meta'] + out['note'])
+
+    def test_a_played_stream_is_good(self):
+        a = src(1, '720p')
+        out = v.build([a], results((a, ok(a, 1.0, 720, played=True))), NOW, NOW, False, True)
+        self.assertEqual((out['action'], out['rows'][0]['bars']), ('play', 3))
+
+    def test_working_but_under_twice_real_time_is_not_called_slow(self):
+        a = src(1, '720p')
+        out = v.build([a], results((a, ok(a, 1.3, 720))), NOW, NOW - v.SLOW_AFTER - 1, False, True)
+        self.assertEqual((out['action'], out['note_tone']), ('slow', ''))
+        self.assertNotIn('Slow', out['note'])
 
     def test_fast_stream_turns_play_on_and_is_best(self):
         a, b = src(1, '720p'), src(2, '1080p')
-        out = v.build([a, b], results((a, ok(a, 2500, 720)), (b, ok(b, 6100, 1080))), NOW, NOW, False, True)
+        out = v.build([a, b], results((a, ok(a, 2.5, 720)), (b, ok(b, 6.1, 1080))), NOW, NOW, False, True)
         self.assertEqual(out['action'], 'play')
         self.assertIn('1080p', out['note'])
-        self.assertIn('6.1 Mb/s', out['note'])
         self.assertEqual(out['rows'][out['best']]['title'], '1080p')
 
     def test_viewers_rank_streams_of_the_same_speed(self):
         a, b = src(1, '1080p', viewers=10), src(2, '1080p', viewers=900)
-        out = v.build([a, b], results((a, ok(a, 6000)), (b, ok(b, 6000))), NOW, NOW, False, True)
-        self.assertEqual(out['rows'][0]['meta'], '6.0 Mb/s · 900 watching')
+        out = v.build([a, b], results((a, ok(a, 6.0)), (b, ok(b, 6.0))), NOW, NOW, False, True)
+        self.assertEqual(out['rows'][0]['meta'], '900 watching')
 
     def test_only_slow_streams_after_the_wait_offer_play_anyway(self):
         a = src(1, '480p')
-        out = v.build([a], results((a, ok(a, 600, 480, check.SLOW))), NOW, NOW - v.SLOW_AFTER - 1, False, True)
+        out = v.build([a], results((a, ok(a, 0.7, 480, check.SLOW))), NOW, NOW - v.SLOW_AFTER - 1, False, True)
         self.assertEqual((out['action'], out['action_text'], out['note_tone']), ('slow', 'Play anyway', 'slow'))
         self.assertEqual(out['rows'][0]['bars'], 1)
 
     def test_slow_stream_before_the_wait_keeps_looking(self):
         a, b = src(1, '480p'), src(2, '720p')
-        out = v.build([a, b], results((a, ok(a, 600, 480, check.SLOW))), NOW, NOW - 3, True, True)
+        out = v.build([a, b], results((a, ok(a, 0.7, 480, check.SLOW))), NOW, NOW - 3, True, True)
         self.assertEqual(out['action'], 'finding')
 
     def test_dead_streams_are_not_listed(self):
         a, b = src(1, '720p'), src(2, '720p')
-        out = v.build([a, b], results((a, {'state': check.DEAD}), (b, ok(b, 3000, 720))), NOW, NOW, False, True)
+        out = v.build([a, b], results((a, {'state': check.DEAD}), (b, ok(b, 3.0, 720))), NOW, NOW, False, True)
         self.assertEqual(len(out['rows']), 1)
 
     def test_unmeasured_streams_show_claims_only_and_no_bars(self):
@@ -78,7 +110,7 @@ class View(unittest.TestCase):
     def test_unknown_values_are_left_out_not_made_up(self):
         a = src(1, '', route='TheLoopRoute')
         row = v.build([a], {}, NOW, NOW, False, True)['rows'][0]
-        self.assertEqual((row['meta'], row['kbps']), ('', 0))
+        self.assertEqual((row['meta'], row['bars']), ('', 0))
 
     def test_no_source_names_in_rows(self):
         a = src(1, '1080p', route='TheCrewRoute')
@@ -89,7 +121,7 @@ class View(unittest.TestCase):
 
     def test_long_list_shows_three_then_more_then_all(self):
         s = [src(i, '720p') for i in range(8)]
-        r = results(*[(x, ok(x, 3000 - i, 720)) for i, x in enumerate(s)])
+        r = results(*[(x, ok(x, 3.0 - i / 10.0, 720)) for i, x in enumerate(s)])
         collapsed = v.build(s, r, NOW, NOW, False, True)
         self.assertEqual((len(collapsed['shown']), collapsed['more']), (3, 'Show 5 more'))
         full = v.build(s, r, NOW, NOW, False, True, expanded=True)
