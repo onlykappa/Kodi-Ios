@@ -43,7 +43,7 @@ class SmoothPages(unittest.TestCase):
 
     def test_the_lock_names_the_new_build_and_this_patch(self):
         lock = json.loads(LOCK.read_text())
-        self.assertEqual(lock['build_tag'], 'kodi-ios-portrait-r37')   # r37's patch (six native tabs) is ready; executable_release is r37 (built)
+        self.assertEqual(lock['build_tag'], 'kodi-ios-portrait-r38')   # r38's patch (landscape only when video decodes, ISSUE-618); executable_release is r38 (built)
         self.assertEqual(lock['patch_sha256'], hashlib.sha256(PATCH.read_bytes()).hexdigest())
 
 
