@@ -122,7 +122,7 @@ def props_updating(last=None):
     return props
 
 
-def load(provider, now=None, offset=None, refresh=False):
+def load(provider, now=None, offset=None, refresh=False, lap=None):
     """The properties for the page: refresh first when asked; no answer at all gives the can't-load state."""
     now = int(time.time()) if now is None else now
     offset = sm.device_offset(now) if offset is None else offset
@@ -130,13 +130,17 @@ def load(provider, now=None, offset=None, refresh=False):
         if refresh:
             provider.refresh()
         overview = provider.overview()
+        if lap:lap('load: overview')   # ISSUE-626: "load" was 18.4 s on the owner's first tap (build 1041); which of these three steps it is was not logged
         try:
             games = provider.upcoming_games()
+            if lap:lap('load: upcoming')
             overview['upcoming'] = len([g for g in games if g['start'] >= now - KICKOFF_GRACE])   # the tile says "59 games"
             overview['starting'] = len([g for g in games if now - KICKOFF_GRACE <= g['start'] < now])
         except Exception:
             pass
-        return props_for(overview, now, offset)
+        found = props_for(overview, now, offset)
+        if lap:lap('load: props')
+        return found
     except sm.SportsUnavailable:
         return dict(ERROR)
 
@@ -157,7 +161,7 @@ def draw_first(page, provider_module, laps=None):
             return False
         lap('saved answer')
         now = time.time()
-        props = load(provider, now=now)
+        props = load(provider, now=now, lap=lap)
         lap('load')
         if props.get('state') != 'ok':
             return False

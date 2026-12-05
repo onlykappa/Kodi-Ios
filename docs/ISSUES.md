@@ -8273,3 +8273,13 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 **Instrumentation added (no behaviour change).** `pick_trace.py` writes one line per pick and per backup attempt: route, provider, quality, size in GB, debrid service, cached/unchecked/uncached/unknown, seconds and the outcome (resolved, timeout, error:<ExceptionType>, no_link, canceled, fallback_started with seconds since the pick and why). Never a link, token, hash, Drive id or release name. Wired in `umbrella_picker.run` (the pick), `provider_fallback_hooks._resolved` (fallback start and each backup attempt).
 
 **Retest.** Host tests: `test_pick_trace.py` (11, new), `test_deck_picker.py`, `test_independent_search.py`, `test_provider_fallback.py`, `test_independent_sites.py` pass. The backup sheet was not rendered in the desktop rig. Nothing is proven on the iPhone. The owner's next run (debug logging on, Black Clover S02E09, pick the top version, wait for the resolving screen to close, upload kodi.log) will say why from the new "Kodi iOS pick:" lines. If they show unchecked rows timing out, preferring cached rows for BEST MATCH, or "may take a while to prepare", is a proposal that needs the owner's approval.
+
+## ISSUE-626: first tap on Sports took 19.5 s on the phone (build 1041), cause not pinned
+
+**Evidence (log 062ab662).** First Sports tap after launch: "hub: first frame from the saved answer (19552 ms: window 0, provider 1112, saved answer 9, load 18416, edit state 3, upcoming 10, next game 2, properties 0)". The next taps took 3.9 s and 2.6 s. Kodi had launched about 19 s earlier, and the Loop add-on's own startup service (JetExtractors, with a timeout logged) plus TMDb Helper, Elementum and a library refresh were running at the same time.
+
+**Cause: NOT known.** 18.4 s sits inside `sports.load()`, which does `provider.overview()`, `provider.upcoming_games()` and `props_for`. Which of the three was slow, or whether they were waiting on the busy startup, was not logged. No behaviour change shipped.
+
+**Instrumentation added.** `sports.load()` now lays three more laps in the hub timing line: `load: overview`, `load: upcoming`, `load: props`. The next log after a first tap right after launch will say which step it is.
+
+**Retest.** Host tests `test_sports_fresh`, `test_sports_instant`, `test_sports_landing` pass. Nothing is proven on the iPhone.
