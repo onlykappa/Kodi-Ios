@@ -1381,3 +1381,6 @@ Recovery reservation is atomic under the queue file lock; a second stale worker 
 covered. Existing fixture ResourceWarnings remain. Full CI suite not run locally;
 no live AllDebrid account or iPhone validation. Next: review implementation PR and
 owner-approved live failure/hoster testing; no IPA publication requested.
+## 2026-12-05: Sports streams page mockups (for approval)
+
+`docs/design/sports-streams-mockups.html` (mockup, browser rendering, not Kodi): redesign of the Sports game page streams list with Mb/s, watching count, per-source loading status, quality chip and Play. Based on the owner's screenshot; the page itself was not found in the repo. No code yet; waiting for owner approval.
