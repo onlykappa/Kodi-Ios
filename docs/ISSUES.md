@@ -8283,3 +8283,9 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 **Instrumentation added.** `sports.load()` now lays three more laps in the hub timing line: `load: overview`, `load: upcoming`, `load: props`. The next log after a first tap right after launch will say which step it is.
 
 **Retest.** Host tests `test_sports_fresh`, `test_sports_instant`, `test_sports_landing` pass. Nothing is proven on the iPhone.
+
+## ISSUE-627: two scrapers shared the key `h`
+
+**Found while reading the code for the Providers page.** `OnDemand` and `GolyGoals` (added 2026-12-05) both had `key = 'h'`. `find()` stores each scraper's streams in `finished[key]`, the circuit breaker rests by key, and the log and source ids use it, so whichever finished second replaced the other's streams. The phone logs show two `h:` lines per search ("no match" and "1 streams"), which is consistent with this. It is not proven that a stream was lost on the phone.
+
+**Fix.** `GolyGoals` is now `r`. `test_own_strm.py` asserts every extractor key is unique, so a new scraper cannot repeat one. Retest: `test_own_strm.py` passes. Not proven on the phone.

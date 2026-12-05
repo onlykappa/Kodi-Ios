@@ -920,7 +920,7 @@ class GolyGoals:
     """The game feed behind gostreameast.one and golygoals.com (own_strm: cdn.strm-api.org, decoded by us). One request lists every game with its embeds (StreamEast's and
     StreamCenter's own embed pages), flagged live or not and timed in epoch milliseconds, so games are matched by teams and time like the other listings. Each embed is
     walked to a playlist; the StreamEast ones hand it over as a plain base64 string to window.atob(...)."""
-    key = 'h'
+    key = 'r'      # was 'h', the same as OnDemand: their results, rest timers and source ids shared one slot (ISSUE-627)
 
     def events(self, fetch):
         import own_strm
@@ -1158,7 +1158,13 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
     Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed. `emit(sources)`, when given, is called with
     everything found so far each time one extractor finishes, so a page can show the first results at once and let the rest stream in."""
     now = time.time() if now is None else now
-    extractors = [e() if isinstance(e, type) else e for e in (EXTRACTORS if extractors is None else extractors)]
+    if extractors is None:         # the owner's switches on Settings > Providers: a scraper turned off is not asked (and not counted as failed)
+        import own_providers
+        off = own_providers.off_keys()
+        extractors = [e for e in EXTRACTORS if e.key not in off]
+        if off:
+            note('off: %s' % ','.join(sorted(off)))
+    extractors = [e() if isinstance(e, type) else e for e in extractors]
 
     def bound(url, headers=None, _fetch=fetch):
         return _fetch(url, headers, step)
