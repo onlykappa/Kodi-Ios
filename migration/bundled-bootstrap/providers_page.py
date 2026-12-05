@@ -1,5 +1,5 @@
-"""RunScript(service.kodi.ios.bootstrap,providers_page[,<scraper key>]): Settings > Providers. With no key: our own scrapers as rows (name, what the last check
-found, status), a Check all button and the totals; with a key: that scraper (on/off, check it, the numbers of its last check). Every number comes from
+"""RunScript(service.kodi.ios.bootstrap,providers_page[,<scraper key>]): Settings > Providers (IOSProviders.xml, IOSProvider.xml in settings_page.py). With no key: our own scrapers as rows (tile, name,
+what they covered or found, status), the totals and Check all; with a key: that scraper (on/off, check it, the numbers of its last check). Every number comes from
 own_providers: the scraper list is own_sources.EXTRACTORS, the results are the stored results of checks the owner started, and the switch is the one the Sports
 search reads. A check runs only when asked. Built on IOSSkinList.xml (title / switch / button rows), the same page Skin Settings uses.
 Mockup: docs/design/providers-mockups.html (the page here is the plain list version of it: no capsules yet, see docs/PROGRESS.md)."""
@@ -53,17 +53,85 @@ def summary(listed, now):
     return '%d provider%s: %s. %s Checks run only when you tap Check.' % (t['all'], '' if t['all'] == 1 else 's', ', '.join(parts), last)
 
 
-def item(xbmcgui, kind, label='', sub='', value='', note='', on=False, pos=''):
-    entry = xbmcgui.ListItem(label or note)
-    label = label or note       # a note is drawn from the label property (IOSSkinList.xml)
-    for key, text in (('kind', kind), ('label', label), ('sub', sub), ('value', value), ('note', note), ('pos', pos)):
-        entry.setProperty(key, text)
-    entry.setProperty('on', 'true' if on else '')
-    return entry
+TINTS = ('FF2F6FDE', 'FF8E55E0', 'FFC73B3B', 'FF1F8F5A', 'FFC27A1C', 'FF2A93A8', 'FF6E6E73', 'FFB0486B')
+TONE = {'working': 'ok', 'listing': 'dim', 'broken': 'warn', 'blocked': 'warn', 'failed': 'warn', 'unchecked': 'dim', 'off': 'dim'}
+SLOTS = 20
+FACTS = 5
+
+
+def initials(name):
+    """Two letters for the tile: the capitals of the name (StreamsCenter -> SC), else its first two letters."""
+    caps = ''.join(c for c in name if c.isupper())
+    return (caps[:2] if len(caps) >= 2 else name[:2]).upper()
+
+
+def tint_of(key):
+    return TINTS[sum(ord(c) for c in key) % len(TINTS)]
+
+
+def covers_of(record):
+    """What the site was seen to list at the last check (the leagues its games named); '' before any check."""
+    out = ''
+    for league in record.get('leagues') or []:      # short names first come, as many as fit one line (a long one would be cut off)
+        if len(league) <= 12 and not any(c.isdigit() or c == ':' for c in league) and len(out) + len(league) + 2 <= 24:
+            out += (', ' if out else '') + league
+    return out
 
 
 def positions(count):
     return ['only'] if count == 1 else ['first'] + ['mid'] * (count - 2) + ['last']
+
+
+def list_properties(rows, now, state):
+    """Window properties for IOSProviders.xml: only what is known."""
+    t = op.totals(rows)
+    stamps = [r['record'].get('at') for r in rows if r['record'].get('at')]
+    foot = ('Last full check: %s. ' % ago(max(stamps), now).lower() if stamps else 'Nothing has been checked yet. ') + 'Providers are checked only when you tap Check. Nothing runs on its own.'
+    if t['off']:
+        foot = '%d turned off. ' % t['off'] + foot
+    props = {'lead': 'Where Kodi looks for streams.', 'n.total': str(t['all']), 'n.working': str(t['working']), 'n.attention': str(t['attention']),
+             'n.unchecked': str(t['unchecked'] + t['listing']), 'foot': foot, 'count': str(len(rows)),
+             'running': '1' if state['running'] else '', 'run.title': '', 'run.note': '', 'run.bar': ''}
+    doing = state['doing']
+    if state['running']:
+        props['run.title'] = 'Checking %d of %d' % (doing.get('n', 1), doing.get('of', 1)) if doing else 'Checking'
+        props['run.note'] = 'One at a time, with a short pause between sites, so none of them is hammered. You can leave this page; the check carries on.'
+        props['run.bar'] = str(max(1, min(10, int(round(10.0 * doing.get('n', 1) / max(1, doing.get('of', 1)))))))
+    shape = positions(len(rows)) if rows else []
+    for n in range(1, SLOTS + 1):
+        r = rows[n - 1] if n <= len(rows) else None
+        k = 'prov.%d.' % n
+        if r is None:
+            for name in ('name', 'sub', 'initial', 'tint', 'status', 'tone', 'pos'):
+                props[k + name] = ''
+            continue
+        checking = doing.get('key') == r['key']
+        covers = covers_of(r['record']) if r['state'] in ('working', 'listing') else ''
+        props.update({k + 'name': r['name'], k + 'initial': initials(r['name']), k + 'tint': tint_of(r['key']), k + 'pos': shape[n - 1],
+                      k + 'sub': 'Kodi does not ask it' if r['state'] == 'off' else (covers or line_of(r, now)),
+                      k + 'status': 'Checking' if checking else LABELS.get(r['state'], 'Needs a look'), k + 'tone': 'dim' if checking else TONE.get(r['state'], 'warn')})
+    return props
+
+
+def detail_properties(row, now, state, key):
+    rec = row['record']
+    props = {'name': row['name'], 'initial': initials(row['name']), 'tint': tint_of(row['key']), 'head.status': LABELS.get(row['state'], 'Needs a look'),
+             'head.tone': TONE.get(row['state'], 'warn'), 'covers': covers_of(rec), 'on': '' if row['off'] else '1', 'busy': '1' if state['running'] in (key, 'all') else '',
+             'when': ago(rec['at'], now).upper() if rec.get('at') else '', 'note': rec.get('reason', '') if row['state'] != 'working' else ''}
+    facts = []
+    if rec.get('at'):
+        facts.append(('Games', '%d listed%s' % (rec.get('listed', 0), ', %d on now' % rec.get('on', 0) if rec.get('dated', True) else '')))
+        if rec.get('tried'):
+            facts.append(('Playable', '%d of %d tried' % (rec.get('playable', 0), rec['tried'])))
+        if rec.get('first'):
+            facts.append(('First stream in', '%.1f s' % rec['first']))
+    props['facts'] = str(len(facts)) if facts else ''
+    for n in range(1, FACTS + 1):
+        label, value = facts[n - 1] if n <= len(facts) else ('', '')
+        props['fact.%d.label' % n], props['fact.%d.value' % n] = label, value
+    if not rec.get('at'):
+        props['note'] = 'Not checked yet. A check opens the site a few times, like a browser would, and stops. It never runs by itself.'
+    return props
 
 
 def make_fetch():
@@ -96,7 +164,7 @@ def run(key=''):
 
     def start(keys):
         """Check these scrapers one at a time in a background thread; the page refreshes as each finishes."""
-        if state['running']:
+        if state['running'] or not keys:
             return
         state['running'], state['stop'] = 'all' if len(keys) > 1 else keys[0], False
 
@@ -116,91 +184,46 @@ def run(key=''):
 
         threading.Thread(target=work, daemon=True).start()
 
+    window = 'IOSProvider.xml' if key else 'IOSProviders.xml'
+
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
-            self.entries = []
             self.stopped = False
+            self.shown = {}
+            self.rows = []
             self.fill()
             threading.Thread(target=self.watch, daemon=True).start()
 
         def watch(self):
-            """Redraw while a check is running and once more when it ends, so the rows show results as they arrive."""
+            """Redraw while a check runs and once more when it ends, so rows show results as they arrive."""
             seen = None
             while not self.stopped:
-                snapshot = (state['running'], tuple(sorted(state['doing'].items())), os.path.getmtime(op.path(profile)) if os.path.exists(op.path(profile)) else 0)
+                stamp = os.path.getmtime(op.path(profile)) if os.path.exists(op.path(profile)) else 0
+                snapshot = (state['running'], tuple(sorted(state['doing'].items())), stamp)
                 if snapshot != seen:
                     seen = snapshot
                     try:
-                        self.fill(keep=True)
+                        self.fill()
                     except Exception:
                         pass
                 xbmc.sleep(500)
 
-        def fill(self, keep=False):
+        def fill(self):
             now = time.time()
             rows = listed()
-            doing = state['doing']
-            self.setProperty('title', 'Providers' if not key else next((r['name'] for r in rows if r['key'] == key), 'Provider'))
-            items, entries = [], []
-            if not key:
-                items.append(item(xbmcgui, 'title', 'Streaming'))
-                entries.append(('title', ''))
-                if state['running']:
-                    items.append(item(xbmcgui, 'button', 'Checking %d of %d' % (doing.get('n', 1), doing.get('of', 1)) if doing else 'Checking',
-                                      'One site at a time', 'Stop', pos='only'))
-                    entries.append(('stop', ''))
-                else:
-                    items.append(item(xbmcgui, 'button', 'Check all', 'One site at a time', '', pos='only'))
-                    entries.append(('all', ''))
-                items.append(item(xbmcgui, 'title', note=summary(rows, now)))
-                entries.append(('title', ''))
-                shape = positions(len(rows))
-                for r, pos in zip(rows, shape):
-                    status = 'Checking' if doing.get('key') == r['key'] else LABELS.get(r['state'], 'Needs a look')
-                    items.append(item(xbmcgui, 'button', r['name'], line_of(r, now) if r['state'] != 'off' else 'Kodi does not ask it', status, pos=pos))
-                    entries.append(('open', r['key']))
-            else:
-                r = next((x for x in rows if x['key'] == key), None)
-                if r is None:
+            if key:
+                row = next((r for r in rows if r['key'] == key), None)
+                if row is None:
                     self.close()
                     return
-                rec = r['record']
-                items.append(item(xbmcgui, 'title', LABELS.get(r['state'], 'Needs a look')))
-                entries.append(('title', ''))
-                items.append(item(xbmcgui, 'switch', 'Use this provider', on=not r['off'], pos='first'))
-                entries.append(('toggle', ''))
-                busy = state['running'] in (key, 'all')
-                items.append(item(xbmcgui, 'button', 'Checking…' if busy else ('Check again' if rec.get('at') else 'Check this provider'),
-                                  'Opens the site a few times and stops', pos='last'))
-                entries.append(('check', ''))
-                items.append(item(xbmcgui, 'title', 'Last check'))
-                entries.append(('title', ''))
-                facts = []
-                if rec.get('at'):
-                    facts.append(('When', ago(rec['at'], now)))
-                    facts.append(('Games listed', str(rec.get('listed', 0))))
-                    facts.append(('On now', str(rec.get('on', 0)) if rec.get('dated', True) else 'Not listed by the site'))
-                    if rec.get('tried'):
-                        facts.append(('Gave a stream', '%d of %d tried' % (rec.get('playable', 0), rec['tried'])))
-                    if rec.get('first'):
-                        facts.append(('First stream in', '%.1f s' % rec['first']))
-                else:
-                    facts.append(('Never checked', 'Tap Check this provider'))
-                for (name, value), pos in zip(facts, positions(len(facts))):
-                    items.append(item(xbmcgui, 'button', name, '', value, pos=pos))
-                    entries.append(('fact', ''))
-                if rec.get('reason'):
-                    items.append(item(xbmcgui, 'title', note=rec['reason']))
-                    entries.append(('title', ''))
-            self.entries = entries
-            lst = self.getControl(LIST)
-            at = lst.getSelectedPosition() if keep else -1
-            lst.reset()
-            lst.addItems(items)
-            if 0 <= at < len(items):
-                lst.selectItem(at)
+                props = detail_properties(row, now, state, key)
             else:
-                lst.selectItem(next((i for i, e in enumerate(entries) if e[0] not in ('title', 'fact')), 0))
+                props = list_properties(rows, now, state)
+            for name, value in props.items():
+                if self.shown.get(name) != value:         # a property is written only when it changed (each write takes Kodi's graphics lock)
+                    self.setProperty(name, value)
+            self.shown = props
+            self.rows = rows
 
         def onAction(self, action):
             if action.getId() in BACK:
@@ -211,27 +234,20 @@ def run(key=''):
             if control == 9001:
                 self.stopped = True
                 self.close()
-                return
-            if control != LIST:
-                return
-            n = self.getControl(LIST).getSelectedPosition()
-            if not 0 <= n < len(self.entries):
-                return
-            kind, which = self.entries[n]
-            if kind == 'all':
+            elif not key and control == 9620:
                 start([e.key for e in extractors if e.key not in op.off_keys(profile)])
-            elif kind == 'stop':
+            elif not key and control == 9621:
                 state['stop'] = True
-            elif kind == 'open':
-                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,providers_page,%s)' % which)
-            elif kind == 'toggle':
+            elif not key and 9611 <= control <= 9610 + len(self.rows):
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,providers_page,%s)' % self.rows[control - 9611]['key'])
+            elif key and control == 9611:
                 row = next(x for x in listed() if x['key'] == key)
                 op.set_off(profile, key, not row['off'])
-                self.fill(keep=True)
-            elif kind == 'check':
+                self.fill()
+            elif key and control == 9612:
                 start([key])
 
-    page = Page('IOSSkinList.xml', HERE, 'Default', '1080i')
+    page = Page(window, HERE, 'Default', '1080i')
     page.doModal()
     del page
 

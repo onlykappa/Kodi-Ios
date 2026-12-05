@@ -1094,6 +1094,95 @@ def drive_account_page(p):
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9612</defaultcontrol>'
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
 
+
+# --- Settings > Providers (mockup docs/design/providers-mockups.html boards 2-8, owner-approved 2026-12-05) ---------------------------------------------------------
+PROV_SLOTS=20;PROV_ROW=170
+TONES=(('ok','FF30D158'),('warn','FFFF9F0A'),('dim','FF8E8E93'))
+def status_mark(p,x,y,w,key,align='right'):
+ """A coloured dot and the status word, in the tone the property <key>.tone names (ok green, warn orange, dim grey)."""
+ out=''
+ for tone,color in TONES:
+  cond='<visible>String.IsEqual(Window().Property(%s.tone),%s)</visible>'%(key,tone)
+  out+=p.label(x,y,w,60,'$INFO[Window().Property(%s.status)]'%key,'p_foot_b',color,align,cond+'<scroll>false</scroll>')
+ return out
+
+def providers_page(p):
+ """portrait/IOSProviders.xml for providers_page.py. Properties: lead, n.total / n.working / n.attention / n.unchecked, foot, running, run.title / run.note / run.bar (0-10),
+ count, and for each row N (1-%d) prov.N.name / .sub / .initial / .tint / .status / .tone / .pos (only|first|mid|last). Buttons: 9611+ a provider, 9620 Check all,
+ 9621 Stop checking, 9001 back. Nothing is drawn for a value that is not set."""%PROV_SLOTS
+ w=p.WIDTH-2*p.SIDE;h=PROV_ROW;P=lambda k:'$INFO[Window().Property(%s)]'%k;M=p.MEDIA;tile=100;x=p.SIDE+PAD+tile+34
+ running='!String.IsEmpty(Window().Property(running))';idle='String.IsEmpty(Window().Property(running))'
+ def shape(cond_pos):
+  out=''
+  for pos,tex in (('only','row_only.png'),('first','row_first.png'),('last','row_last.png')):
+   out+=p.image(p.SIDE,0,w,h,M+tex,p.SURFACE,'<visible>String.IsEqual(Window().Property(%s),%s)</visible>'%(cond_pos,pos),border=43)
+  return out+p.image(p.SIDE,0,w,h,M+'white.png',p.SURFACE,'<visible>String.IsEqual(Window().Property(%s),mid)</visible>'%cond_pos)
+ def row(n):
+  q=lambda k:'$INFO[Window().Property(prov.%d.%s)]'%(n,k);key='prov.%d'%n
+  xml=('<control type="group"><visible>!String.IsEmpty(Window().Property(prov.%d.name))</visible><width>%d</width><height>%d</height>'%(n,p.WIDTH,h)+shape(key+'.pos')+
+       p.image(x,0,p.SIDE+w-x,2,M+'white.png',p.SEP,'<visible>String.IsEqual(Window().Property(%s.pos),mid) | String.IsEqual(Window().Property(%s.pos),last)</visible>'%(key,key))+
+       '<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>'%(9610+n,p.SIDE,w,h,highlight(p,w,h)))
+  xml+=(p.surface(p.SIDE+PAD,(h-tile)//2,tile,tile,'tile100.png',q('tint'),28)+p.label(p.SIDE+PAD,(h-tile)//2,tile,tile,q('initial'),'p_foot_b',p.WHITE,'center')+
+        p.label(x,26,p.SIDE+w-x-330,64,q('name'),'p_body')+p.label(x,92,p.SIDE+w-x-330,56,q('sub'),'p_foot',p.GREY,'left','<scroll>false</scroll>')+
+        status_mark(p,p.SIDE+w-PAD-34-300,(h-60)//2,290,key)+p.icon(p.SIDE+w-PAD-34,(h-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+  return xml
+ def num(i,key,color,caption):
+  cw=w//4;cx=p.SIDE+PAD+(i*(w-2*PAD))//4
+  return (p.label(cx,22,cw,90,P(key),'p_title',color,'left')+p.label(cx,112,cw,50,caption,'p_cap',p.GREY,'left','<scroll>false</scroll>'))
+ totals=('<control type="group"><width>%d</width><height>340</height>'%p.WIDTH+p.surface(p.SIDE,0,w,320,'group.png',p.SURFACE,RADIUS)+
+         num(0,'n.total',p.WHITE,'providers')+num(1,'n.working','FF30D158','working')+num(2,'n.attention','FFFF9F0A','need a look')+num(3,'n.unchecked',p.GREY,'not checked')+
+         p.image(p.SIDE+PAD,176,w-2*PAD,2,M+'white.png',p.SEP)+p.textbox(p.SIDE+PAD,196,w-2*PAD,110,P('foot'),'p_cap',p.GREY)+'</control>')
+ progress=('<control type="group"><visible>%s</visible><width>%d</width><height>300</height>'%(running,p.WIDTH)+p.surface(p.SIDE,0,w,280,'group.png',p.SURFACE,RADIUS)+
+           p.label(p.SIDE+PAD,24,w-2*PAD,64,P('run.title'),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
+           p.image(p.SIDE+PAD,104,w-2*PAD,8,M+'white.png','FF3A3A3C')+''.join(
+            p.image(p.SIDE+PAD,104,max(16,(w-2*PAD)*k//10),8,M+'white.png',p.ACCENT,'<visible>String.IsEqual(Window().Property(run.bar),%d)</visible>'%k) for k in range(1,11))+
+           p.textbox(p.SIDE+PAD,134,w-2*PAD,130,P('run.note'),'p_cap',p.GREY)+'</control>')
+ go=('<control type="group"><width>%d</width><height>180</height>'%p.WIDTH+
+     p.pill_button(9620,p.SIDE,16,w,128,'Check all',[('','noop')],'primary',extra='<visible>%s</visible>'%idle)+
+     p.pill_button(9621,p.SIDE,16,w,128,'Stop checking',[('','noop')],'glass',extra='<visible>%s</visible>'%running)+'</control>')
+ head=('<control type="group"><width>%d</width><height>230</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,p.WIDTH-2*(p.SIDE+PAD),130,'Providers','p_large',p.WHITE,'left','<scroll>false</scroll>')+
+       p.label(p.SIDE+PAD,120,p.WIDTH-2*(p.SIDE+PAD),70,P('lead'),'p_sub',p.GREY,'left','<scroll>false</scroll>')+'</control>')
+ built=('<control type="group"><width>%d</width><height>80</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,w,70,'BUILT IN','p_cap',p.GREY,'left')+
+        p.label(p.SIDE+PAD,0,w-2*PAD,70,P('count'),'p_cap',p.GREY,'right')+'</control>')
+ body=head+'<control type="group"><visible>%s</visible><width>%d</width><height>340</height>%s</control>'%(idle,p.WIDTH,totals)+progress+go+built+''.join(row(n) for n in range(1,PROV_SLOTS+1))+footer(p,'Tap a provider to see what it does, turn it off or check it.',110)+spacer(200)
+ lst=('<control type="grouplist" id="9300"><left>0</left><top>190</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+      '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>')%(p.WIDTH,body)
+ page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[])+'</controls>'
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9611</defaultcontrol>'
+         '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
+
+def provider_page(p):
+ """portrait/IOSProvider.xml: one provider. Properties: name, initial, tint, head.status, head.tone, covers, when, facts (how many fact rows, 0-5), fact.N.label / fact.N.value (1-5), on (the switch), busy, note. Buttons: 9611 the switch, 9612 Check this provider, 9001 back."""
+ w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;M=p.MEDIA;a=200;ax=(p.WIDTH-a)//2;ay=30;R=ROW
+ head=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,ay+a+220)+p.surface(ax,ay,a,a,'avatar.png',P('tint'))+p.label(ax,ay,a,a,P('initial'),'p_title',p.WHITE,'center')+
+       p.label(p.SIDE,ay+a+20,w,100,P('name'),'p_title',p.WHITE,'center','<scroll>false</scroll>')+status_mark(p,p.SIDE,ay+a+120,w,'head','center')+'</control>')
+ def card(inner,height,cond=''):
+  return ('<control type="group">%s<width>%d</width><height>%d</height>'%('<visible>%s</visible>'%cond if cond else '',p.WIDTH,height)+p.surface(p.SIDE,0,w,height,'group.png',p.SURFACE,RADIUS)+inner+'</control>')
+ covers=card(p.label(p.SIDE+PAD,0,260,150,'Covers','p_foot',p.GREY,'left')+p.textbox(p.SIDE+PAD+300,26,w-2*PAD-300,110,P('covers'),'p_foot',p.WHITE).replace('<autoscroll>','<align>right</align><autoscroll>'),170,'!String.IsEmpty(Window().Property(covers))')
+ def fact(n,y):
+  k='fact.%d.'%n
+  return ('<control type="group"><visible>!String.IsEmpty(Window().Property(%slabel))</visible><top>%d</top><width>%d</width><height>%d</height>'%(k,y,p.WIDTH,R)+
+          (p.image(p.SIDE+PAD,0,w-PAD,2,M+'white.png',p.SEP) if n>1 else '')+p.label(p.SIDE+PAD,0,340,R,P(k+'label'),'p_foot',p.GREY,'left','<scroll>false</scroll>')+
+          p.label(p.SIDE+PAD+340,0,w-2*PAD-340,R,P(k+'value'),'p_foot',p.WHITE,'right','<scroll>false</scroll>')+'</control>')
+ last=''.join(('<control type="group"><visible>String.IsEqual(Window().Property(facts),%d)</visible><width>%d</width><height>%d</height>'%(k,p.WIDTH,k*R+20)+
+               p.surface(p.SIDE,0,w,k*R,'group.png',p.SURFACE,RADIUS)+''.join(fact(n,(n-1)*R) for n in range(1,k+1))+'</control>') for k in range(1,6))
+ sec=('<control type="group"><visible>!String.IsEmpty(Window().Property(facts))</visible><width>%d</width><height>80</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,w,70,'LAST CHECK','p_cap',p.GREY,'left')+
+      p.label(p.SIDE+PAD,0,w-2*PAD,70,P('when'),'p_cap',p.GREY,'right')+'</control>')
+ sw=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,R)+p.surface(p.SIDE,0,w,R,'group.png',p.SURFACE,RADIUS)+
+     '<control type="button" id="9611"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>'%(p.SIDE,w,R,highlight(p,w,R))+
+     p.label(p.SIDE+PAD,0,w-2*PAD-200,R,'Use this provider','p_body')+
+     p.image(p.SIDE+w-PAD-130,(R-58)//2,130,58,M+'toggle_on.png',p.WHITE,'<visible>!String.IsEmpty(Window().Property(on))</visible>')+
+     p.image(p.SIDE+w-PAD-130,(R-58)//2,130,58,M+'toggle_off.png',p.WHITE,'<visible>String.IsEmpty(Window().Property(on))</visible>')+'</control>')
+ btn=('<control type="group"><width>%d</width><height>170</height>'%p.WIDTH+p.pill_button(9612,p.SIDE,20,w,128,'Check this provider',[('','noop')],'primary',extra='<visible>String.IsEmpty(Window().Property(busy))</visible>')+
+      p.pill_button(9613,p.SIDE,20,w,128,'Checking',[('','noop')],'glass',extra='<visible>!String.IsEmpty(Window().Property(busy))</visible>')+'</control>')
+ note=('<control type="group"><visible>!String.IsEmpty(Window().Property(note))</visible><width>%d</width><height>170</height>'%p.WIDTH+p.textbox(p.SIDE+PAD,0,w-2*PAD,160,P('note'),'p_cap',p.GREY)+'</control>')
+ body=(head+covers+spacer(30)+sec+last+spacer(30)+sw+spacer(30)+btn+note+spacer(200))
+ lst=('<control type="grouplist" id="9300"><left>0</left><top>190</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+      '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>')%(p.WIDTH,body)
+ page='<controls>'+p.backdrop()+lst+header(p,[('','Providers')],[])+'</controls>'
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window><defaultcontrol always="true">9612</defaultcontrol>'
+         '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
+
 def how_steps_page(p):
  """portrait/IOSHowSteps.xml for how_it_works_page.py (Settings > How it works, boards K2-K4, DEC-071): a large title, a lead line,
  optionally the With Umbrella / Without switch (buttons 9020, 9021), then up to five numbered steps in one card. Window
@@ -1138,6 +1227,8 @@ def files(p,read):
       p.FOLDER+'/IOSProfiles.xml':profiles_page(p).encode(),
       p.FOLDER+'/IOSFavourites.xml':favourites_page(p).encode(),
       p.FOLDER+'/IOSHowSteps.xml':how_steps_page(p).encode(),
+      p.FOLDER+'/IOSProviders.xml':providers_page(p).encode(),
+      p.FOLDER+'/IOSProvider.xml':provider_page(p).encode(),
       p.FOLDER+'/IOSSettingsSearch.xml':search_window(p).encode(),
       p.FOLDER+'/IOSAddonUpdates.xml':addon_updates_page(p).encode(),
       p.FOLDER+'/'+choice_sheet.WINDOW:choice_sheet.window(p).encode(),
