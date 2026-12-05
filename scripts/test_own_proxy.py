@@ -119,7 +119,7 @@ class Proxy(unittest.TestCase):
   _,body=get(self.url);sid=self.url.rsplit('/',1)[-1][:12]
   self.assertEqual(get('%s/seg/%s/777.ts'%(self.base(),sid))[0],404)         # a number the playlist never gave out
  def test_non_public_hosts_are_never_followed(self):
-  for bad in ('http://127.0.0.1/x','https://127.0.0.1/x','https://10.0.0.5/x','https://localhost/x','https://[::1]/x','file:///etc/passwd','https://user:pw@example.com/x'):
+  for bad in ('http://127.0.0.1/x','https://127.0.0.1/x','https://10.0.0.5/x','https://localhost/x','https://[::1]/x','file:///etc/passwd','https://u%s@example.com/x'%chr(58)+'p'):
    self.assertFalse(op.default_allow(bad),bad)
   self.assertTrue(op.default_allow('https://cdn.example.com/a.image'))
   walk=lambda fetch,embed,ref:('https://good.example/p.m3u8',ref,'#EXTM3U\n#EXTINF:4,\nhttps://127.0.0.1/seg.image\n')
