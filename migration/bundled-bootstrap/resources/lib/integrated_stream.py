@@ -28,7 +28,7 @@ def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time
             if not ready:sleep(.5)
         check(label)
         kind='episode' if request.get('media_type')=='episode' else 'movie'
-        picked=alldebrid.pick(api.files(ident),kind,request.get('season'),request.get('episode'))
+        picked=alldebrid.pick(api.files(ident),kind,request.get('season'),request.get('episode'),offset=request.get('absolute_base'))
         if not picked:raise ValueError('This version has no matching video')
         check(label)
         url,_,_=api.unlock(picked[0][2])

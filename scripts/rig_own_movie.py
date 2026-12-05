@@ -5,7 +5,7 @@ Run after `kodi_rig.py start`. The host makes a 2 minute clip with ffmpeg and se
 repository's own own_play.main with the search rows, the debrid services and the resolver replaced by fixtures (nothing here reaches a site or an account).
 Cases: cached (cached row plays first, playback time advances), preparing (an uncached row: the real progress box opens, then plays; screenshot), failure
 (every row fails: nothing keeps playing and the person is told), no_service (VPN notice, then the peer stream is offered), resume (the saved position is the
-start offset), plugin_url (the real plugin:// URL reaches the watch plugin's own_play route; no network here, so it must end in a clean "none").
+start offset), episode_pack (anime S02E03 in a pack numbered straight through: the real file picker takes file 015, plays, and Continue Watching saves the title with player `own`), plugin_url (the real plugin:// URL reaches the watch plugin's own_play route; no network here, so it must end in a clean "none").
 Evidence class: desktop Kodi rig. It is not the iPhone, not a live site, not a debrid account. Reports and screenshots stay in KODI_RIG_HOME, never in Git.
 """
 import http.server,json,os,socketserver,subprocess,sys,tempfile,threading,time
@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 LIB=ROOT/'migration/bundled-bootstrap/resources/lib'
 RIG=Path(os.environ.get('KODI_RIG_HOME',Path.home()/'.cache/kodi-rig'))
 GB=1<<30
-CASES=('cached','preparing','failure','no_service','resume','plugin_url')
+CASES=('cached','preparing','failure','no_service','resume','episode_pack','plugin_url')
 
 
 def make_clip(folder):
@@ -77,6 +77,16 @@ def rows():
     return [row('a','4k',30,90),row('b','1080p',2,20),row('c','720p',1,5)]
 
 
+class PackApi(object):
+    """A debrid service holding one pack whose 24 files are numbered straight through; unlock() records which file was asked for."""
+    asked=[]
+    def __init__(self,url):self.url=url
+    def add(self,digest):return 'id',True
+    def status(self,ident):return 4,1,''
+    def files(self,ident):return [('Some Anime/Some Anime - %03d [1080p].mkv'%n,500+n,'link%d'%n) for n in range(1,25)]
+    def unlock(self,link):PackApi.asked.append(link);return self.url,link,1
+
+
 def inside(case,output,port):
     import xbmc,xbmcgui
     sys.path.insert(0,str(LIB))
@@ -87,7 +97,8 @@ def inside(case,output,port):
     deps={'log':log.append,'search':lambda request,cancel=None,timeout=0:('ok',rows(),{'fixture':'ok'}),'token':'t','cancel':lambda:False,
           'pool':[Service('torbox',{'b'*40})],'resolve':lambda item,request,token,cancel=None,timeout=0:url,
           'preparing':own_play.Preparing()}
-    values={'action':'play','type':'movie','title':'Rig Movie','year':'2020','tmdb':'603','imdb':'tt0133093'}
+    values={'action':'own_play','type':'movie','title':'Rig Movie','year':'2020','tmdb':'603','imdb':'tt0133093'}
+    sheet=[];deps['fallback']=sheet.append
     result={'case':case,'status':'fail'}
     try:
         if case=='preparing':
@@ -102,6 +113,14 @@ def inside(case,output,port):
             def slow(item,request,token,cancel=None,timeout=0):
                 seen.append(timeout);time.sleep(4);return url
             deps['resolve']=slow
+        if case=='episode_pack':
+            import integrated_stream
+            values={'action':'own_play','type':'episode','title':'Some Anime','year':'2018','tmdb':'7','season':'2','episode':'3'}
+            pack={'provider':'local','site':'fixture','torrent_hash':'d'*40,'quality':'1080p','size':20*GB,'seeders':30,'name':'Some Anime S01-S02 [1080p]','_id':'p'*24,'magnet':'magnet:?xt=urn:btih:'+'d'*40}
+            deps['search']=lambda request,cancel=None,timeout=0:('ok',[pack],{'fixture':'ok'})
+            deps['pool']=[Service('torbox',{'d'*40})]
+            deps['enrich']=lambda exp:dict(exp,countries=['JP'],absolute=15);deps['offset']=lambda exp:12
+            deps['resolve']=lambda item,request,token,cancel=None,timeout=0:integrated_stream.resolve(item,request,token,cancel=cancel,timeout=timeout,api=PackApi(url))
         if case=='failure':
             def boom(item,request,token,cancel=None,timeout=0):raise TimeoutError('fixture')
             deps['resolve']=boom
@@ -120,7 +139,7 @@ def inside(case,output,port):
         r=own_play.main(argv,deps)
         result['kind']=r.kind if r else None
         player=xbmc.Player()
-        if case in ('cached','preparing','resume'):
+        if case in ('cached','preparing','resume','episode_pack'):
             t0=time.time()
             while time.time()-t0<25:
                 if player.isPlayingVideo() and player.getTime()>.5:break
@@ -133,9 +152,13 @@ def inside(case,output,port):
             if case=='cached':ok=ok and any('cached' in l and 'resolved' in l for l in log)
             if case=='preparing':ok=ok and any('state=preparing' in l for l in log) and seen==[own_pipeline.PREPARE_SECONDS]
             if case=='resume':ok=ok and first>=65
+            if case=='episode_pack':
+                _,read,_w=own_play._continue();saved=json.loads(read(__import__('importlib').import_module('importlib.util') and own_play._continue()[0].STORE) or '{}')['items'].get('episode:7:2:3',{})
+                result.update(asked=PackApi.asked[-1:],player=saved.get('player'),kind_used=r.item and r.item.get('quality'))
+                ok=ok and PackApi.asked[-1:]==['link15'] and saved.get('player')=='own'
             result['status']='pass' if ok else 'fail'
         elif case=='failure':
-            time.sleep(1);result.update(playing=player.isPlaying(),told=told);result['status']='pass' if r.kind==own_pipeline.FAILED and not player.isPlaying() and told else 'fail'
+            time.sleep(1);result.update(playing=player.isPlaying(),told=told,sheet=len(sheet));result['status']='pass' if r.kind==own_pipeline.FAILED and not player.isPlaying() and told and len(sheet)==1 else 'fail'
         elif case=='no_service':
             result.update(told=told,peers=peers);result['status']='pass' if r.kind==own_pipeline.NO_SERVICE and peers==['4k'] and any('VPN' in t for t in told) else 'fail'
         result['lines']=log[-14:]

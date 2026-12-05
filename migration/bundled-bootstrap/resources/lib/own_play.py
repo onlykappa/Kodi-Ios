@@ -8,6 +8,14 @@ def params(argv):
     return {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
 
 
+def fallback(values):
+    import xbmc
+    if not values.get('tmdb'):
+        return
+    kind = 'tv&season=%s&episode=%s' % (values.get('season') or '', values.get('episode') or '') if values.get('type') == 'episode' else 'movie'
+    xbmc.executebuiltin('PlayMedia(plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=%s&tmdb_id=%s&ios_choose=1)' % (kind, values['tmdb']))
+
+
 def tell(text):
     try:
         import xbmcgui
@@ -43,14 +51,18 @@ def _continue():
 
 
 def remember(values, log=None):
-    """Continue Watching entry for this title (so Kodi iOS progress lands on the right title). -> saved resume seconds. Best effort: a failure is one log line."""
+    """Continue Watching entry for this title, with `own` as its player (so Continue and Next Episode come back here). -> saved resume seconds. Best effort: a failure is one log line."""
     import own_pipeline
     from types import SimpleNamespace
     try:
         module, read, write = _continue()
-        player = SimpleNamespace(tmdb_type='movie', tmdb_id=values.get('tmdb') or '', season='', episode='',
-                                 details=SimpleNamespace(infolabels={'title': values.get('title') or '', 'year': values.get('year') or ''}, art={}))
-        entry_key = module.record(player, read, write, preserve_player=True)
+        episode = values.get('type') == 'episode'
+        info = {'title': values.get('title') or '', 'year': values.get('year') or ''}
+        if episode:
+            info['tvshowtitle'] = values.get('title') or ''
+        player = SimpleNamespace(tmdb_type='tv' if episode else 'movie', tmdb_id=values.get('tmdb') or '', season=values.get('season') or '',
+                                 episode=values.get('episode') or '', details=SimpleNamespace(infolabels=info, art={}))
+        entry_key = module.record(player, read, write, choice='own')
         if not entry_key:
             own_pipeline.line(log, 'continue: skipped:no_tmdb_id')
             return 0
@@ -62,18 +74,46 @@ def remember(values, log=None):
         return 0
 
 
+def tv_details(exp):
+    """TMDb's titles, country and absolute number for the episode (source_match.enrich); never raises."""
+    import source_match
+    return source_match.enrich(exp)
+
+
+def season_offset(exp):
+    """How many episodes come before this season (None when unknown): for packs that number episodes straight through."""
+    import json
+    import urllib.request
+    import drivelibrary
+    import source_match
+    key = source_match.tmdb_key()
+    if not key or not exp.get('tmdb'):
+        return None
+    counts = drivelibrary.season_counts(str(exp['tmdb']), key, {}, lambda url: urllib.request.urlopen(url, timeout=8).read())
+    return drivelibrary.absolute_offset(counts, exp.get('season'))
+
+
 def play_item(url, values, offset=0):
     import xbmcgui
     item = xbmcgui.ListItem(path=url)
     tag = item.getVideoInfoTag()
-    tag.setMediaType('movie')
-    tag.setTitle(values.get('title') or '')
+    episode = values.get('type') == 'episode'
+    tag.setMediaType('episode' if episode else 'movie')
+    if episode:
+        tag.setTvShowTitle(values.get('title') or '')
+        for setter, field in ((tag.setSeason, 'season'), (tag.setEpisode, 'episode')):
+            try:
+                setter(int(values.get(field) or 0))
+            except (TypeError, ValueError):
+                pass
+    else:
+        tag.setTitle(values.get('title') or '')
     try:
         tag.setYear(int(values.get('year') or 0))
     except (TypeError, ValueError):
         pass
     if values.get('tmdb'):
-        tag.setUniqueIDs({'tmdb': str(values['tmdb'])}, 'tmdb')
+        tag.setUniqueIDs({('tvshow.tmdb' if episode else 'tmdb'): str(values['tmdb'])}, 'tvshow.tmdb' if episode else 'tmdb')
     if values.get('imdb'):
         tag.setIMDBNumber(values['imdb'])
     if offset:
@@ -117,7 +157,9 @@ def main(argv, deps=None):
                 xbmcplugin.setResolvedUrl(handle, True, play_item(url, values, offset))
             else:
                 xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
-    request = own_pipeline.request_from_params(values) if values.get('action') in ('own_play', 'play') else None
+    request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
+                                                offset=deps.get('offset', season_offset))
+               if values.get('action') in ('own_play', 'play') else None)
     if request is None:
         own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
         tell('This title cannot be played this way yet')
@@ -151,6 +193,10 @@ def main(argv, deps=None):
         done()
         return result
     tell({own_pipeline.NONE: 'No source found for this title',
-          own_pipeline.FAILED: 'None of the sources would start. Try again later.'}.get(result.kind, ''))
+          own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
     done()
+    if result.kind in (own_pipeline.NONE, own_pipeline.FAILED):
+        # Never a dead end: the usual "choose how to watch" sheet opens for this title (the same link Choose source uses).
+        (deps.get('fallback') or fallback)(values)
+        own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet opened')
     return result

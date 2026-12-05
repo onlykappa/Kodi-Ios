@@ -134,6 +134,13 @@ def watched_set(data):
 # sys.argv and plays the player and version picked last time instead of asking.
 CONTINUE_FLAG='ios_continue=1'
 
+def own_url(entry,season=None,episode=None):
+ """Our own pipeline's link for a title (the watch plugin's own_play route; bootstrap resources/lib/own_play.py)."""
+ from urllib.parse import urlencode
+ query={'action':'own_play','type':'movie' if entry['kind']=='movie' else 'episode','tmdb':entry['tmdb_id'],'title':entry.get('tvshowtitle') or entry.get('title') or '','year':entry.get('year') or ''}
+ if entry['kind']!='movie':query.update(season=season if season is not None else entry['season'],episode=episode if episode is not None else entry['episode'])
+ return 'plugin://plugin.video.kodi.ios.watch/?'+urlencode(query)
+
 def play_url(entry):
  if entry.get('download_key') and entry.get('download_path'):
   from ios_library import play_route
@@ -142,6 +149,7 @@ def play_url(entry):
                    {'mediatype':entry['kind'],'year':entry.get('year',''),'resume':{'position':entry.get('position',0),'total':entry.get('total',0)}},False))
   parts=urlsplit(route);query=dict(parse_qsl(parts.query));query['ask']='0'
   return urlunsplit(parts._replace(query=urlencode(query)))
+ if entry.get('player')=='own':return own_url(entry)
  if entry['kind']=='movie':return HELPER+'?info=play&tmdb_type=movie&tmdb_id='+entry['tmdb_id']+'&'+CONTINUE_FLAG
  return HELPER+'?info=play&tmdb_type=tv&tmdb_id=%s&season=%s&episode=%s&%s'%(entry['tmdb_id'],entry['season'],entry['episode'],CONTINUE_FLAG)
 

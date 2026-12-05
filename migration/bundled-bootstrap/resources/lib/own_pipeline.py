@@ -1,4 +1,4 @@
-"""Our own movie pipeline (Phase 1 of docs/TV-MOVIES-PIPELINE.md): find -> check -> rank -> resolve.
+"""Our own movie and TV pipeline (Phases 1-3 of docs/TV-MOVIES-PIPELINE.md): find -> check -> rank -> resolve.
 
 Kodi-free: every outside piece (search, debrid services, resolver, clock, log) is injected, so host tests run on saved fixtures and never touch a site.
 The pieces it reuses are the ones the backup path already uses: `independent_sites.search_all` (the parallel, budgeted search), `debrid_pick.services`
@@ -23,6 +23,7 @@ SEARCH_SECONDS = 25                # total search budget (the per-site timeouts 
 RESOLUTION = {'4k': 4, '1440p': 3, '1080p': 2, '720p': 1, '480p': 0, 'sd': 0}
 SIZE_CAP_GB = 40.0                 # past this a file is a remux the phone struggles with (deck_picker.HEAVY_GB): bigger stops counting as better
 AUDIO = re.compile(r'(?i)atmos|truehd|dts[-. ]?(hd|x)|ddp|dd\+|eac3|e-ac-3|ac3|dd5')
+SINGLE = re.compile(r'(?i)\bS\d{1,2}[ ._-]?E\d{1,3}\b|\b\d{1,2}x\d{2,3}\b')
 HDR = re.compile(r'(?i)\bhdr10\+?\b|\bhdr\b|\bdv\b|dolby[ .-]?vision')
 
 PLAY, NO_SERVICE, NONE, FAILED, CANCELED = 'play', 'no_service', 'none', 'failed', 'canceled'
@@ -45,16 +46,44 @@ def line(log, text):
         pass
 
 
-def request_from_params(params):
-    """The request for one movie from the plugin URL's values (title, year, tmdb, imdb). None when it cannot be identified."""
+def anime_kind(exp):
+    """A show made in Japan is searched as `anime`: release names may carry only the absolute number ("Show - 054") as well as SxxEyy, and the anime identity
+    accepts both. Anything else stays `episode`."""
+    if exp.get('kind') == 'episode' and 'JP' in (exp.get('countries') or []):
+        return dict(exp, kind='anime')
+    return exp
+
+
+def request_from_params(params, enrich=None, offset=None):
+    """The request for one movie or episode from the plugin URL's values (title [the show's title for an episode], year, tmdb, imdb, tvdb, season, episode, anime).
+    `enrich(exp)` adds TMDb's titles, country and absolute number (source_match.enrich on the phone); `offset(exp)` is how many episodes come before the season
+    (drivelibrary.absolute_offset), kept for packs that number episodes straight through. None when the title cannot be identified."""
     import provider_fallback
     import source_match
     kind = params.get('type') or 'movie'
-    if kind != 'movie':
+    if kind == 'movie':
+        exp = source_match.expected('movie', [params.get('title') or ''], year=params.get('year'), imdb=params.get('imdb'), tmdb=params.get('tmdb'))
+    elif kind == 'episode':
+        exp = source_match.expected('anime' if params.get('anime') == '1' else 'episode', [params.get('title') or ''], imdb=params.get('imdb'), tmdb=params.get('tmdb'),
+                                    season=params.get('season'), episode=params.get('episode'), show_year=params.get('year'), absolute=params.get('absolute'))
+    else:
         return None
-    exp = source_match.expected('movie', [params.get('title') or ''], year=params.get('year'), imdb=params.get('imdb'), tmdb=params.get('tmdb'))
+    if enrich is not None:
+        try:
+            exp = enrich(exp) or exp
+        except Exception:
+            pass
+    if kind == 'episode':
+        exp = anime_kind(exp)
     request = provider_fallback.request_from_expected(exp, 'stream')
     request['integrated_stream'] = True
+    if kind == 'episode' and offset is not None:
+        try:
+            base = offset(exp)
+        except Exception:
+            base = None
+        if base is not None:
+            request['absolute_base'] = base
     return request if provider_fallback.eligible(request) else None
 
 
@@ -119,16 +148,18 @@ def check(items, pool, log=None):
     return items
 
 
-def rank_key(item):
+def rank_key(item, episode=False):
     """Smaller sorts first: cached, then resolution, then size (a bitrate proxy, capped), then audio and HDR, then seeders."""
     name = str(item.get('name') or '')
     order = {CACHED: 0, UNCHECKED: 1, UNKNOWN: 2, UNCACHED: 3}
-    return (order.get(item.get('cache'), 2), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+    # An episode that the service has to fetch first is quicker as its own torrent than as a whole season pack; a cached pack is instant either way.
+    pack = 0 if item.get('cache') == CACHED or not episode else (0 if SINGLE.search(name) else 1)
+    return (order.get(item.get('cache'), 2), pack, -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), -(item.get('seeders') or 0))
 
 
-def rank(items):
-    return sorted(items, key=rank_key)
+def rank(items, episode=False):
+    return sorted(items, key=lambda item: rank_key(item, episode))
 
 
 def describe(item):
@@ -189,7 +220,7 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     if not found:
         line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
         return Result(NONE, why='no_sources')
-    ranked = rank(check(found, pool, log=log))
+    ranked = rank(check(found, pool, log=log), episode=request.get('media_type') == 'episode')
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
     if not pool:
         line(log, 'play result=no_service rows=%d took=%.1fs' % (len(ranked), clock() - started))

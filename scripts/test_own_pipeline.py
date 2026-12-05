@@ -160,6 +160,88 @@ class Run(unittest.TestCase):
                          ['Kodi iOS own: find site=x found=1', 'Kodi iOS own: find site=y outcome=empty', 'Kodi iOS own: find site=z outcome=timeout'])
 
 
+class Episodes(unittest.TestCase):
+    def test_an_episode_request_carries_the_show_season_and_episode(self):
+        r = p.request_from_params({'type': 'episode', 'title': 'Some Show', 'year': '2018', 'tmdb': '7', 'season': '2', 'episode': '9'})
+        self.assertEqual((r['media_type'], r['show_title'], r['season'], r['episode'], r['integrated_stream']), ('episode', 'Some Show', 2, 9, True))
+
+    def test_a_show_made_in_japan_is_searched_as_anime_and_keeps_the_offset(self):
+        def enrich(exp):
+            return dict(exp, countries=['JP'], absolute=60)
+        r = p.request_from_params({'type': 'episode', 'title': 'Some Anime', 'tmdb': '7', 'season': '2', 'episode': '9'}, enrich=enrich, offset=lambda exp: 51)
+        self.assertEqual((r['expected']['kind'], r['expected']['absolute'], r['absolute_base']), ('anime', 60, 51))
+
+    def test_a_failing_enrich_or_offset_does_not_stop_the_request(self):
+        def boom(exp):
+            raise OSError('tmdb down')
+        r = p.request_from_params({'type': 'episode', 'title': 'Some Show', 'tmdb': '7', 'season': '2', 'episode': '9'}, enrich=boom, offset=boom)
+        self.assertEqual((r['expected']['kind'], 'absolute_base' in r), ('episode', False))
+
+    def test_an_uncached_single_episode_ranks_before_an_uncached_pack_but_a_cached_pack_is_fine(self):
+        pack = row('a', '1080p', 30, 99, name='Some.Show.S02.COMPLETE.%s')
+        single = row('b', '1080p', 1, 5, name='Some.Show.S02E09.%s')
+        for item in (pack, single):
+            item['cache'] = p.UNCHECKED
+        self.assertEqual(p.rank([pack, single], episode=True)[0]['torrent_hash'][0], 'b')
+        pack['cache'] = p.CACHED
+        self.assertEqual(p.rank([pack, single], episode=True)[0]['torrent_hash'][0], 'a')
+
+    def test_the_right_file_in_an_absolute_numbered_pack(self):
+        # TMDb numbers the show S02E03 but the pack numbers straight through: season 1 has 12 episodes, so this is file 015 (Black Clover S02E09 is this kind of case).
+        import integrated_stream
+        files = [('Some Anime/Some Anime - %03d [1080p].mkv' % n, 500 + n, 'link%d' % n) for n in range(1, 25)]
+
+        class Api(object):
+            def add(self, digest):
+                return 'id', True
+
+            def status(self, ident):
+                return 4, 1, ''
+
+            def files(self, ident):
+                return files
+
+            def unlock(self, link):
+                return 'https://host.example/' + link, link, 1
+        candidate = {'provider': 'local', 'name': 'Some Anime S01-S02 [1080p]', 'torrent_hash': 'c' * 40, 'magnet': 'magnet:?xt=urn:btih:' + 'c' * 40,
+                     'quality': '1080p', 'size': 1.0, 'seeders': 5, '_id': 'x'}
+        req = p.request_from_params({'type': 'episode', 'title': 'Some Anime', 'tmdb': '7', 'season': '2', 'episode': '3', 'anime': '1'},
+                                    enrich=lambda e: dict(e, countries=['JP'], absolute=15), offset=lambda e: 12)
+        self.assertEqual(integrated_stream.resolve(candidate, req, 't', api=Api()), 'https://host.example/link15')
+
+
+class ContinueAndNext(unittest.TestCase):
+    def continue_module(self):
+        import importlib.util
+        path = ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib'
+        sys.path.insert(0, str(path))
+        spec = importlib.util.spec_from_file_location('ios_continue_own', path / 'ios_continue.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_continue_replays_an_own_play_through_the_own_route(self):
+        ic = self.continue_module()
+        movie = {'kind': 'movie', 'tmdb_id': '603', 'title': 'The Matrix', 'year': '1999', 'player': 'own'}
+        episode = {'kind': 'episode', 'tmdb_id': '7', 'tvshowtitle': 'Some Show', 'title': 'Pilot', 'year': '2018', 'season': '2', 'episode': '9', 'player': 'own'}
+        self.assertEqual(ic.play_url(movie), 'plugin://plugin.video.kodi.ios.watch/?action=own_play&type=movie&tmdb=603&title=The+Matrix&year=1999')
+        self.assertEqual(ic.play_url(episode), 'plugin://plugin.video.kodi.ios.watch/?action=own_play&type=episode&tmdb=7&title=Some+Show&year=2018&season=2&episode=9')
+        self.assertIn('info=play', ic.play_url(dict(movie, player='umbrella')))      # every other player is untouched
+
+    def test_next_episode_stays_on_the_own_pipeline_and_crosses_to_the_next_season(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('next_episode_own', ROOT / 'migration/bundled-bootstrap/next_episode.py')
+        ne = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ne)
+        item = {'type': 'episode', 'showtitle': 'Some Show', 'season': 2, 'episode': 12, 'uniqueid': {}}
+        current = {'tmdb_id': '7', 'tvshowtitle': 'Some Show', 'year': '2018', 'player': 'own', 'key': 'k'}
+        kind, url = ne.plan(item, 0, 0, current=current, seasons={1: 12, 2: 12, 3: 10})
+        self.assertEqual(kind, 'play')
+        self.assertIn('action=own_play&type=episode&tmdb=7&title=Some+Show&year=2018&season=3&episode=1', url)
+        kind, url = ne.plan(item, 0, 0, current=dict(current, player='umbrella'), seasons={1: 12, 2: 12, 3: 10})
+        self.assertIn('themoviedb.helper', url)
+
+
 class Resume(unittest.TestCase):
     def test_resume_offset_ignores_the_start_and_the_end(self):
         self.assertEqual(p.resume_offset({'position': 1500, 'total': 6000}), 1500)
@@ -174,16 +256,17 @@ class Entry(unittest.TestCase):
         r = p.request_from_params({'type': 'movie', 'title': 'Inception', 'year': '2010', 'tmdb': '27205', 'imdb': 'tt1375666'})
         self.assertEqual((r['media_type'], r['title'], r['year'], r['purpose'], r['integrated_stream']), ('movie', 'Inception', 2010, 'stream', True))
 
-    def test_tv_and_unidentified_titles_are_not_taken_yet(self):
-        self.assertIsNone(p.request_from_params({'type': 'episode', 'title': 'Show', 'tmdb': '1', 'season': '1', 'episode': '2'}))
+    def test_unidentified_titles_and_other_types_are_not_taken(self):
         self.assertIsNone(p.request_from_params({'type': 'movie', 'title': ''}))
+        self.assertIsNone(p.request_from_params({'type': 'episode', 'title': 'Show', 'tmdb': '1', 'season': '1'}))
+        self.assertIsNone(p.request_from_params({'type': 'season', 'title': 'Show'}))
 
     def test_the_player_file_points_at_the_watch_plugin_and_the_bootstrap_manifest_is_unchanged(self):
         base = ROOT / 'migration/bundled-bootstrap'
         player = json.loads((base / 'resources/players/ios.own.json').read_text())
         self.assertEqual(player['plugin'], 'plugin.video.kodi.ios.watch')
         self.assertIn('plugin://plugin.video.kodi.ios.watch/?action=own_play&type=movie', player['play_movie'])
-        self.assertNotIn('play_episode', player)
+        self.assertIn('action=own_play&type=episode', player['play_episode'])
         # A pluginsource here would take over RunScript(service.kodi.ios.bootstrap, ...) and Addons.ExecuteAddon (seen on the rig): never add one.
         self.assertNotIn('pluginsource', (base / 'addon.xml').read_text())
         self.assertIn("action')=='own_play'", (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/default.py').read_text())

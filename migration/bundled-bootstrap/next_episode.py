@@ -153,6 +153,11 @@ def plan(item, position, size, current=None, seasons=None):
     following = next_of(season, episode, seasons)
     if following is None:
         return None, 'That was the last episode out so far.'
+    if current and current.get('player') == 'own':
+        # Played by our own pipeline: the next episode goes there too, with the same show title and year Continue Watching saved.
+        return 'play', 'plugin://plugin.video.kodi.ios.watch/?' + urllib.parse.urlencode({
+            'action': 'own_play', 'type': 'episode', 'tmdb': current['tmdb_id'], 'title': current.get('tvshowtitle') or show, 'year': current.get('year') or '',
+            'season': following[0], 'episode': following[1]})
     query = {'info': 'play', 'tmdb_type': 'tv', 'season': following[0], 'episode': following[1]}
     ids = item.get('uniqueid') or {}
     # Umbrella and TMDb Helper tag an episode with its show's TMDb id under 'tvshow.tmdb'; a bare 'tmdb' may be the
