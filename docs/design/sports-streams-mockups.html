@@ -215,9 +215,9 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
 .gnav .back{width:56px;height:52px;display:grid;place-items:center}
 .gnav .back svg{width:14px;height:24px}
 .ghero{display:flex;align-items:center;justify-content:space-between;padding:2px 28px 6px;position:relative}
-.ghero .tm{display:flex;flex-direction:column;align-items:center;gap:6px;width:92px}
-.ghero .ring{width:64px;height:64px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:17px}
-.ghero .tm b{font-size:15px}.ghero .tm small{color:var(--grey);font-size:12.5px}
+.ghero .tm{display:flex;flex-direction:column;align-items:center;gap:6px;width:80px}
+.ghero .ring{width:48px;height:48px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:800;font-size:17px}
+.ghero .tm b{font-size:15px}.ghero .tm small{display:none}
 .ghero .mid{text-align:center}.ghero .mid .lg{color:var(--grey);font-size:13px;font-weight:700}
 .ghero .mid .live{color:var(--red);font-size:13px;font-weight:800;letter-spacing:.04em}
 .ghero .mid .sc{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
@@ -246,34 +246,37 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
 .best .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.05em;color:var(--green);text-transform:uppercase;margin-bottom:10px}
 .best .tag svg{width:14px;height:14px}
 .best .top{display:flex;gap:14px;align-items:center}
-.q{min-width:78px;height:50px;border-radius:12px;background:var(--surface2);display:flex;align-items:baseline;justify-content:center;padding-top:10px;box-sizing:border-box;font-weight:800;font-size:22px;letter-spacing:-.02em;flex:none;padding:0 8px}
-.q small{font-size:13px;font-weight:700;color:var(--grey);margin-left:1px}
-.q.hd{background:#16311f;box-shadow:inset 0 0 0 1.5px rgba(48,209,88,.7)}
-.best h3{font-size:20px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
+.q{min-width:48px;height:24px;border-radius:7px;background:var(--surface2);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none;padding:0 7px;color:#d8d8dc}
+.q small{font-size:11px;font-weight:700;margin-left:0}
+.q.hd{background:rgba(48,209,88,.16);color:var(--green)}
+.best h3{font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
 .best .src{color:var(--grey);font-size:14px;margin-top:2px}
-.facts{display:flex;align-items:center;gap:16px;margin-top:14px;font-size:15px;font-weight:600}
+.facts{display:flex;align-items:center;gap:16px;margin-top:10px;font-size:14px;font-weight:600}
 .facts .f{display:flex;align-items:center;gap:7px}
 .facts svg{width:17px;height:17px;color:var(--grey)}
 .meter{display:inline-flex;align-items:flex-end;gap:2px;height:16px}
 .meter i{width:4px;border-radius:1px;background:rgba(255,255,255,.22);display:block}
 .meter i:nth-child(1){height:5px}.meter i:nth-child(2){height:8px}.meter i:nth-child(3){height:12px}.meter i:nth-child(4){height:16px}
 .meter.g i.on{background:var(--green)}.meter.o i.on{background:var(--orange)}.meter.r i.on{background:var(--red)}
-.pill{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:25px;font-size:17px;font-weight:700;margin-top:16px;background:#fff;color:#000}
+.pill{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:25px;font-size:17px;font-weight:700;margin-top:16px;background:#fff;color:#000}
 .pill svg{width:18px;height:18px}
 /* rows */
 .list{margin:0 20px;background:var(--surface);border-radius:var(--radius);overflow:hidden}
-.st{display:flex;align-items:center;gap:12px;padding:12px 14px;position:relative}
-.st + .st::before{content:"";position:absolute;left:104px;right:0;top:0;height:.5px;background:var(--sep)}
-.st .q{min-width:68px;height:44px;font-size:19px}
+.st{display:flex;align-items:center;gap:12px;padding:11px 14px;position:relative}
+.st + .st::before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:var(--sep)}
+.st .q{margin-top:2px}
 .st .mid{flex:1;min-width:0}
 .st .l1{font-size:16.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
 .st .l1 span{color:var(--grey);font-weight:500;font-size:14px}
+.st .l1 span.q{color:#d8d8dc;font-weight:700;font-size:13px}
+.st .l1 span.q.hd{color:var(--green)}
+.st .meter{display:none}
 .st .l2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px;color:var(--grey);font-size:13.5px;font-weight:500}
 .st .l2 .f{display:flex;align-items:center;gap:5px;white-space:nowrap}
 .st .l2 svg{width:14px;height:14px}
 .st .stat{font-weight:700}
 .stat.ok{color:var(--green)}.stat.chk{color:var(--blue-text)}.stat.slow{color:var(--orange)}.stat.off{color:var(--red)}.stat.wt{color:var(--grey)}
-.go{width:44px;height:44px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;flex:none}
+.go{width:40px;height:40px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;flex:none}
 .go svg{width:18px;height:18px;margin-left:2px}
 .go.off{background:rgba(255,255,255,.09);color:rgba(255,255,255,.35)}
 .skel .q,.skel .ln{background:linear-gradient(90deg,#2a2a2d,#343437,#2a2a2d);background-size:200% 100%;animation:sh 1.3s linear infinite}
@@ -286,7 +289,7 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
 .sort b{color:var(--blue-text);font-weight:600}
 .cmp .st{padding:9px 14px}
 .cmp .st + .st::before{left:14px}
-.cmp .q{min-width:58px;height:34px;font-size:16px;border-radius:9px}
+
 .cmp .l1{font-size:15.5px}
 .cmp .go{width:38px;height:38px}
 .none{margin:0 20px;background:var(--surface);border-radius:var(--radius);padding:22px 20px;text-align:center}
@@ -359,9 +362,9 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
   </div>
   <div class="lbl">Found so far</div>
   <div class="list">
-    <div class="st"><div class="q hd">1080<small>p</small></div><div class="mid"><div class="l1">English <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="color:#fff">6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">English <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st skel"><div class="q">&nbsp;</div><div class="mid"><span class="ln" style="width:46%"></span><span class="ln" style="width:70%;margin-top:9px;height:10px"></span></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st skel"><div class="mid"><span class="ln" style="width:55%"></span><span class="ln" style="width:35%;margin-top:9px;height:10px"></span></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
   </div>
 </div>
     
@@ -377,21 +380,21 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
   <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
   <div class="best">
     <div class="tag"><svg><use href="#bolt"/></svg>Best stream</div>
-    <div class="top"><div class="q hd">1080<small>p</small></div><div><h3>English</h3><div class="src">The Loop · Ready</div></div></div>
-    <div class="facts"><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b>6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b>214</b> watching</span></div>
+    <div class="top"><div><h3><span class="q hd" style="vertical-align:3px">1080<small>p</small></span> &nbsp;English</h3><div class="src">The Loop · Ready</div></div></div>
+    <div class="facts"><span class="f"><b>6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b>214</b> watching</span></div>
     <div class="pill"><svg><use href="#play2"/></svg>Play</div>
   </div>
   <div class="lbl">Other streams</div>
   <div class="list">
-    <div class="st"><div class="q hd">720<small>p</small></div><div class="mid"><div class="l1">English <span>· The Crew</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">4.2 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">3.8 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">480<small>p</small></div><div class="mid"><div class="l1">English <span>· Backup site</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
   </div>
 </div>
     
     <div class="home-ind"></div>
   </div></div>
-  <figcaption><div class="n">2 · MOCKUP</div><h2>Ready: the best one first</h2><p>One big card for the best stream (fastest, most watched, best quality), with a full-width white <b>Play</b> capsule. Under it, the other streams as rows. Each row shows quality, language, where it comes from, its speed in <b>Mb/s</b> with a four-bar meter, and how many people are <b>watching</b>. Round play button on the right.</p></figcaption>
+  <figcaption><div class="n">2 · MOCKUP</div><h2>Ready: the best one first</h2><p>One big card for the best stream (fastest, most watched, best quality), with a full-width white <b>Play</b> capsule. Under it, the other streams as rows. Each row shows quality, language, where it comes from, its speed in <b>Mb/s</b>, and how many people are <b>watching</b>. Round play button on the right.</p></figcaption>
 </figure>
 
 <figure>
@@ -400,19 +403,17 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
     <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
   <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
   <div class="chips"><div class="chip on">All</div><div class="chip">English</div><div class="chip">HD</div><div class="chip">Fast</div></div>
-  <div class="sort"><span>Sorted by best first</span><b>Change</b></div>
   <div class="list">
-    <div class="st"><div class="q hd">1080<small>p</small></div><div class="mid"><div class="l1">English <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="color:#fff">6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q hd">720<small>p</small></div><div class="mid"><div class="l1">English <span>· The Crew</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">4.2 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><span class="meter o"><i class="on"></i><i></i><i></i><i></i></span><b style="color:#fff">0.9 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">480<small>p</small></div><div class="mid"><div class="l1">Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat off">Not working</span></div></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><b style="color:#fff">0.9</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat off">Not working</span></div></div><div class="go off"><svg><use href="#play2"/></svg></div></div>
   </div>
-  <div class="note-s">Orange means the stream works but is slow. Red means it did not open when checked; it stays at the bottom and the play button is greyed.</div>
 </div>
     
     <div class="home-ind"></div>
   </div></div>
-  <figcaption><div class="n">3 · MOCKUP</div><h2>Filter, sort and problem states</h2><p>Chips narrow the list (All, English, HD, Fast). Colour only ever means status: green ready, blue checking, orange slow, red not working. The speed meter and the Mb/s number are always together, so colour is never the only clue. Anything that does not work sinks to the bottom and cannot be played.</p></figcaption>
+  <figcaption><div class="n">3 · MOCKUP</div><h2>Filter, sort and problem states</h2><p>Chips narrow the list. Quality is a small chip; a ready stream shows only its speed and watchers, and only a problem gets a coloured word (Checking, Slow, Not working). Anything that does not work sinks to the bottom and cannot be played.</p></figcaption>
 </figure>
 
 <figure>
@@ -421,15 +422,15 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
     <div class="scroll" style="padding-top:56px"><div class="gnav"><div class="back"><svg><use href="#back"/></svg></div></div><div class="ghero"><div class="tm"><div class="ring">PHI</div><b>Eagles</b><small>8-2</small></div><div class="mid"><div class="lg">NFL</div><div class="live">● LIVE</div><div class="sc">14 – 10</div></div><div class="tm"><div class="ring">DAL</div><b>Cowboys</b><small>6-4</small></div></div>
   <div class="sech"><h2>Streams</h2><div class="ct"><b>6</b> found</div></div>
   <div class="list">
-    <div class="st"><div class="q hd">1080<small>p</small></div><div class="mid"><div class="l1">English <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="color:#fff">6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q hd">720<small>p</small></div><div class="mid"><div class="l1">English <span>· The Crew</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">4.2 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">3.8 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
   </div></div><div class="dim"></div>
     <div class="sheet2"><div class="grab"></div>
-  <div style="display:flex;gap:14px;align-items:center"><div class="q hd">720<small>p</small></div><div><h3>English</h3><div class="sub" style="margin-top:2px">The Crew</div></div></div>
+  <div><h3><span class="q hd" style="vertical-align:3px">720<small>p</small></span> &nbsp;English</h3><div class="sub" style="margin-top:2px">The Crew</div></div>
   <div class="meta">
     <div class="metric"><span>Status</span><b class="stat ok" style="color:var(--green)">Ready</b></div>
-    <div class="metric"><span>Speed</span><b><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>4.2 Mb/s</b></div>
+    <div class="metric"><span>Speed</span><b>4.2 Mb/s</b></div>
     <div class="metric"><span>Watching now</span><b><svg style="width:16px;height:16px;color:var(--grey)"><use href="#eye"/></svg>31</b></div>
     <div class="metric"><span>Checked</span><b>20 seconds ago</b></div>
   </div>
@@ -465,12 +466,12 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
   <div class="sech"><h2>Streams</h2><div class="ct"><b>9</b> found</div></div>
   <div class="sbar"><i style="width:100%"></i></div>
   <div class="list cmp">
-    <div class="st"><div class="q hd">1080<small>p</small></div><div class="mid"><div class="l1">English <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="color:#fff">6.1 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q hd">720<small>p</small></div><div class="mid"><div class="l1">English <span>· The Crew</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">4.2 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">Spanish <span>· The Loop</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b style="color:#fff">3.8 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">720<small>p</small></div><div class="mid"><div class="l1">English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><span class="meter o"><i class="on"></i><i></i><i></i><i></i></span><b style="color:#fff">0.9 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">480<small>p</small></div><div class="mid"><div class="l1">English <span>· The Crew</span></div><div class="l2"><span class="f stat ok">Ready</span><span class="f"><span class="meter g"><i class="on"></i><i class="on"></i><i></i><i></i></span><b style="color:#fff">2.4 Mb/s</b></span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">8</b> watching</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
-    <div class="st"><div class="q">480<small>p</small></div><div class="mid"><div class="l1">French <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">1080<small>p</small></span> &nbsp;English <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">6.1</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">214</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q hd">720<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">4.2</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">31</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;Spanish <span>· The Loop</span></div><div class="l2"><span class="f"><b style="color:#fff">3.8</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">12</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">720<small>p</small></span> &nbsp;English <span>· Backup site</span></div><div class="l2"><span class="f stat slow">Slow</span><span class="f"><b style="color:#fff">0.9</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">4</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;English <span>· The Crew</span></div><div class="l2"><span class="f"><b style="color:#fff">2.4</b> Mb/s</span><span class="f"><svg><use href="#eye"/></svg><b style="color:#fff">8</b></span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
+    <div class="st"><div class="mid"><div class="l1"><span class="q">480<small>p</small></span> &nbsp;French <span>· The Loop</span></div><div class="l2"><span class="f stat chk">Checking</span></div></div><div class="go"><svg><use href="#play2"/></svg></div></div>
   </div>
 </div>
     
@@ -484,10 +485,10 @@ figcaption p{color:var(--grey);font-size:14px;line-height:1.45}
   <table>
     <tr><th>Idea</th><th>Where</th></tr>
     <tr><td>Which source is loading</td><td>Frame 1: Done / Checking / Waiting per source, with a count and a thin progress bar</td></tr>
-    <tr><td>Speed in Mb/s</td><td>Every ready row, as a number and a four-bar meter (frames 2, 3, 4, 6)</td></tr>
+    <tr><td>Speed in Mb/s</td><td>Every ready row, (frames 2, 3, 4, 6)</td></tr>
     <tr><td>How many are watching</td><td>Every ready row with an eye icon and the count</td></tr>
-    <tr><td>Quality and Play</td><td>A big quality chip on the left (green outline for HD) and a round play button on the right; the best stream gets a full-width Play capsule (frame 2)</td></tr>
-    <tr><td>Problems</td><td>Slow (orange) and not working (red) are labelled in words as well as colour, and cannot be played when red (frame 3)</td></tr>
+    <tr><td>Quality and Play</td><td>A small quality chip before the language (green for HD) and a round play button on the right; the best stream gets a full-width Play capsule (frame 2)</td></tr>
+    <tr><td>Problems</td><td>Slow and not working are labelled in words with colour, and cannot be played when red (frame 3)</td></tr>
     <tr><td>Nothing yet</td><td>What each source said and one Check again button (frame 5)</td></tr>
   </table>
   <h2>Questions for you</h2>
