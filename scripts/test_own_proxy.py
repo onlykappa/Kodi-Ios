@@ -69,7 +69,7 @@ class Clock:
 class Proxy(unittest.TestCase):
  def setUp(self):
   self.fake=Fake();self.clock=Clock();f=self.fake
-  self.proxy=op.Proxy(o.walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('http://127.0.0.1:%d/'%f.port),clock=self.clock,workers=False,parallel=1)
+  self.proxy=op.Proxy(o.walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('http://127.0.0.1:%d/'%f.port),clock=self.clock,workers=False,parallel=1,rate=1000)
   self.url=self.proxy.open('http://127.0.0.1:%d/embed/ch'%f.port,'http://127.0.0.1:%d/'%f.port)
  def tearDown(self):self.proxy.stop();self.fake.stop()
  def segs(self,body):return [l for l in body.decode().splitlines() if l.startswith('/seg/')]
@@ -123,17 +123,17 @@ class Proxy(unittest.TestCase):
    self.assertFalse(op.default_allow(bad),bad)
   self.assertTrue(op.default_allow('https://cdn.example.com/a.image'))
   walk=lambda fetch,embed,ref:('https://good.example/p.m3u8',ref,'#EXTM3U\n#EXTINF:4,\nhttps://127.0.0.1/seg.image\n')
-  p=op.Proxy(walk,raw_fetch,raw_bytes,workers=False,parallel=1);sid=p.open_stream('https://e.example/x','https://e.example/').sid
+  p=op.Proxy(walk,raw_fetch,raw_bytes,workers=False,parallel=1,rate=1000);sid=p.open_stream('https://e.example/x','https://e.example/').sid
   try:self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],502)                  # one private address refuses the whole playlist
   finally:p.stop()
  def test_encrypted_or_init_playlists_are_not_served(self):
   walk=lambda fetch,embed,ref:('https://good.example/p.m3u8',ref,'#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:4,\nhttps://good.example/a.image\n')
-  p=op.Proxy(walk,raw_fetch,raw_bytes,clock=self.clock,workers=False,parallel=1);sid=p.open_stream('https://e.example/x','https://e.example/').sid
+  p=op.Proxy(walk,raw_fetch,raw_bytes,clock=self.clock,workers=False,parallel=1,rate=1000);sid=p.open_stream('https://e.example/x','https://e.example/').sid
   self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],502)
  def test_master_playlist_picks_the_best_variant(self):
   def fetch(url,headers=None,timeout=5):return url,'#EXTM3U\n#EXTINF:4,\nseg1.image\n'
   walk=lambda f,e,r:('https://good.example/m.m3u8',r,'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4000\nhigh.m3u8\n')
-  seen=[];p=op.Proxy(walk,lambda u,h=None:(seen.append(u),fetch(u))[1],raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock,workers=False,parallel=1)
+  seen=[];p=op.Proxy(walk,lambda u,h=None:(seen.append(u),fetch(u))[1],raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock,workers=False,parallel=1,rate=1000)
   sid=p.open_stream('https://e.example/x','https://e.example/').sid;self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(seen,['https://good.example/high.m3u8'])
  def test_shortcut_page_then_full_chain_fallback(self):
   calls=[]
@@ -141,7 +141,7 @@ class Proxy(unittest.TestCase):
    calls.append(embed)
    if embed=='https://page.example/hls' and len(calls)>3: return None
    return ('https://good.example/p.m3u8','https://page.example/hls','#EXTM3U\n#EXTINF:4,\nhttps://good.example/a%d.image\n'%len(calls))
-  p=op.Proxy(walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock,workers=False,parallel=1)
+  p=op.Proxy(walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock,workers=False,parallel=1,rate=1000)
   sid=p.open_stream('https://e.example/x','https://e.example/').sid
   self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.clock.t+=3
   self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.clock.t+=3
@@ -149,7 +149,7 @@ class Proxy(unittest.TestCase):
   self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(calls[2:],['https://page.example/hls'])
   self.clock.t+=3;self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(calls[3:],['https://page.example/hls','https://e.example/x'])   # page failed: the full chain
  def test_threads_are_bounded(self):
-  p=op.Proxy(o.walk,raw_fetch,raw_bytes,workers=False,parallel=1)
+  p=op.Proxy(o.walk,raw_fetch,raw_bytes,workers=False,parallel=1,rate=1000)
   for _ in range(op.MAX_THREADS):self.assertTrue(p.slots.acquire(blocking=False))
   p.start()
   try:self.assertEqual(get('http://127.0.0.1:%d/anything'%p.port)[0],503)
@@ -158,7 +158,7 @@ class Proxy(unittest.TestCase):
 class Workers(unittest.TestCase):
  def setUp(self):
   self.fake=Fake();f=self.fake;self.saved=(op.REFRESH,op.IDLE);op.REFRESH=.3
-  self.proxy=op.Proxy(o.walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('http://127.0.0.1:%d/'%f.port))
+  self.proxy=op.Proxy(o.walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('http://127.0.0.1:%d/'%f.port),rate=1000)
   self.url=self.proxy.open('http://127.0.0.1:%d/embed/ch'%f.port,'http://127.0.0.1:%d/'%f.port)
  def tearDown(self):op.REFRESH,op.IDLE=self.saved;self.proxy.stop();self.fake.stop()
  def until(self,check,limit=8):
@@ -197,6 +197,27 @@ class Workers(unittest.TestCase):
   p=op.Proxy(walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('https://good.example/'),workers=False,parallel=3)
   sid=p.open_stream('https://e.example/x','https://e.example/').sid
   self.assertTrue(p.tick(p.streams[sid]));self.assertEqual(p.hits['refresh_ok'],1)
-  p1=op.Proxy(lambda f,e,r:None,raw_fetch,raw_bytes,workers=False,parallel=1);s1=p1.open_stream('https://e.example/y','https://e.example/')
+  p1=op.Proxy(lambda f,e,r:None,raw_fetch,raw_bytes,workers=False,parallel=1,rate=1000);s1=p1.open_stream('https://e.example/y','https://e.example/')
   self.assertFalse(p1.tick(s1));self.assertEqual(p1.hits['walk'],op.ROUNDS)
+
+class Politeness(unittest.TestCase):
+ def test_gate_caps_requests_per_second_across_threads(self):
+  t=[0.0];slept=[]
+  g=op.Gate(2.0,clock=lambda:t[0],sleep=lambda d:slept.append(d))
+  for _ in range(5):g.wait()
+  self.assertAlmostEqual(sum(slept),0.5+1.0+1.5+2.0);self.assertEqual(len(slept),4)       # a request every 0.5 s, the first at once
+ def test_429_pauses_the_stream_and_failures_back_off(self):
+  class E(Exception):code=429
+  calls=[]
+  def walk(fetch,embed,ref):
+   calls.append(1)
+   try:fetch('https://e.example/x',None)
+   except E:return None
+  def fetch(url,headers=None):raise E()
+  clock=type('C',(),{'t':1000.0,'__call__':lambda s:s.t})()
+  p=op.Proxy(walk,fetch,raw_bytes,clock=clock,workers=False,parallel=1,rate=1000);s=p.open_stream('https://e.example/x','https://e.example/')
+  self.assertFalse(p.tick(s));n=len(calls);self.assertGreater(s.pause_until,clock.t)
+  self.assertFalse(p.tick(s));self.assertEqual(len(calls),n)                      # paused: nothing asked
+  clock.t+=op.RATE_REST+1;self.assertFalse(p.tick(s));self.assertGreater(len(calls),n)
+  self.assertEqual(s.fails,2)
 if __name__=='__main__':unittest.main()

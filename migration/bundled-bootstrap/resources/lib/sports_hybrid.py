@@ -42,9 +42,11 @@ def log(text):
 class HybridProvider:
     """The contract the pages use (sports_model.py), backed by ESPN for the games and by `crew_sources(game)` for sources."""
 
-    def __init__(self, espn, crew_sources, clock=time.time, store=None, extra_sources=None):
+    def __init__(self, espn, crew_sources, clock=time.time, store=None, extra_sources=None, own_sources=None):
         self.espn, self.crew_sources, self.clock = espn, crew_sources, clock
         self.extra_sources = extra_sources   # more sources for the same game (The Loop's), asked at the same time as Crew's and added as they arrive
+        self.own_sources = own_sources       # our own scrapers (own_sources.py, off unless KODIIOS_OWN_SOURCES): asked at the same time as the others, their sources join as they arrive
+        self.asked_own = set()
         self.read, self.write = store if store is not None else window_store()
         self.shared_at = {}   # game id -> when the shared list that gave its sources was published
         self.lock = threading.Lock()
@@ -176,20 +178,21 @@ class HybridProvider:
                     except RuntimeError:
                         with self.lock:self.asked_extra.discard(game_id)
                         log('sources for %s: extra worker unavailable; cached sources kept' % game_id)
+            self._ask_own(game_id, game)
             return token
         with self.lock:
             self.asked_extra.add(game_id)
 
         outcome = {'left': 1, 'ok': False}   # the search is over when Crew's is; The Loop's slower providers add their sources later (owner, build 846: "stuck on Checking")
 
-        parts = {'crew': [], 'extra': []}
+        parts = {'crew': [], 'extra': [], 'own': []}
 
         def add(kind, sources):
             """Join these sources to the game's: Crew's first, then The Loop's whenever they arrive; left for every script."""
             with self.lock:
                 parts[kind] = list(sources)
                 have, seen = [], set()
-                for x in parts['crew'] + parts['extra']:
+                for x in parts['crew'] + parts['extra'] + parts['own']:
                     if x.get('id') not in seen:
                         seen.add(x.get('id'))
                         have.append(x)
@@ -238,7 +241,43 @@ class HybridProvider:
             except RuntimeError:
                 with self.lock:self.asked_extra.discard(game_id)
                 log('sources for %s: extra worker unavailable; Crew search continues' % game_id)
+        if self.own_sources:
+            with self.lock:
+                first = game_id not in self.asked_own
+                self.asked_own.add(game_id)
+            if first:
+                try:
+                    threading.Thread(target=one, args=(lambda: self.own_sources(game, emit=lambda found: add('own', found)), 'own'), daemon=True).start()
+                except RuntimeError:
+                    with self.lock:self.asked_own.discard(game_id)
+                    log('sources for %s: own worker unavailable' % game_id)
         return token
+
+    def _ask_own(self, game_id, game):
+        """Our own scrapers' sources join a game whose Crew sources were already found (once per game until Kodi restarts). Never raises; a failure is a log line."""
+        if not self.own_sources:
+            return
+        with self.lock:
+            if game_id in self.asked_own:
+                return
+            self.asked_own.add(game_id)
+
+        def merge(own):
+            with self.lock:
+                seen = {x.get('id') for x in self.found.get(game_id, [])}
+                self.found[game_id] = list(self.found.get(game_id, [])) + [x for x in own if x.get('id') not in seen]
+                joined = self.found[game_id]
+            self._publish(game_id, joined)
+
+        def late():
+            try:
+                merge(list(self.own_sources(game, emit=merge) or []))
+            except Exception as error:
+                log('sources for %s (own): %s' % (game_id, type(error).__name__))
+        try:
+            threading.Thread(target=late, daemon=True).start()
+        except RuntimeError:
+            with self.lock:self.asked_own.discard(game_id)
 
     def searching_game(self, game_id, token):
         with self.lock:

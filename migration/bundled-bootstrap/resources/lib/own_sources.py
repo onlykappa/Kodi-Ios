@@ -12,11 +12,13 @@ answered with a playlist, and they come back as source dicts of the shape the ga
 the page may look at it before Play. LIVE BEHAVIOUR IS UNPROVEN: see docs/SCRAPERS.md.
 """
 import hashlib
+import html as html_lib
 import json
 import os
 import re
+import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from urllib.parse import urlencode, urljoin, urlsplit, quote
 
 import sports_independent as si
@@ -35,7 +37,7 @@ MAX_SOURCES = 8
 PER_EXTRACTOR = 5     # streams resolved per extractor
 TWIN = 120            # two listings of one game whose starts differ by less than this are one listing seen twice
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1'
-_M3U8 = re.compile(r'''https?:(?:\\?/){2}[^\s"'<>]+?\.m3u8(?:\?[^\s"'<>\\]*)?''', re.I)
+_M3U8 = re.compile(r'''https?:(?:\\?/){2}[^\s"'<>]+?\.m3u8(?:[?&][^\s"'<>\\]*)?''', re.I)
 _IFRAME = re.compile(r'<iframe\b[^>]*\bsrc\s*=\s*["\']([^"\']+)', re.I)
 _BAD_IFRAME = ('getbanner', 'ad.html', 'doubleclick', 'googlesyndication')
 
@@ -67,10 +69,11 @@ def with_headers(address, referer):
 
 def hls_in(text, base):
     """First .m3u8 address written in a page (also JSON-escaped), made absolute; '' when none."""
-    found = _M3U8.search(text or '')
+    text = (text or '').replace('\\u0026', '&').replace('\\/', '/')
+    found = _M3U8.search(text)
     if not found:
         return ''
-    return urljoin(base, found.group(0).replace('\\/', '/').replace('\\u0026', '&'))
+    return urljoin(base, found.group(0))
 
 
 def is_playlist(text):
@@ -176,35 +179,184 @@ class Streamed:
         return out
 
 
-EXTRACTORS = (StreamsCenter, Streamed)
+class FawaNews:
+    """fawanews.sc (owner reports it plays on the phone): the front page lists what is on now ("Team A vs Team B --- CH 1"), with no start time and no reliable league,
+    so a listing matches only a game ESPN says is live, by its two teams. An event page writes its stream in three pieces (var d1 + d2 + d3): a plain HLS playlist on a
+    host of its own, no grant, no wrapper: a direct address."""
+    key = 'c'
+    BASE = 'http://www.fawanews.sc/'
+
+    def events(self, fetch):
+        _, page = fetch(self.BASE, {'Referer': self.BASE})
+        out = []
+        for block in re.split(r'<div class="user-item\b', page)[1:]:
+            href = re.search(r'href="([^"#?]+\.html)"', block)
+            name = re.search(r'user-item__name">([^<]+)<', block)
+            if not href or not name or href.group(1).startswith(('http:', 'https:', '//')):
+                continue
+            title = re.split(r'\s+-{2,}', html_lib.unescape(name.group(1)).strip())[0].strip()
+            playing = re.search(r'user-item__playing">([^<]*)<', block)
+            out.append({'title': title, 'league': (html_lib.unescape(playing.group(1)).strip() if playing else ''), 'start': None, 'live_only': True,
+                        'ref': urljoin(self.BASE, quote(href.group(1)))})
+        return out
+
+    def streams(self, event, fetch):
+        _, page = fetch(event['ref'], {'Referer': self.BASE})
+        values = dict(re.findall(r'var\s+d([123])\s*=\s*["\']([^"\']*)["\']', page))
+        if set(values) != {'1', '2', '3'}:
+            return []
+        address = urljoin(self.BASE, ''.join(values[k] for k in ('1', '2', '3')))
+        if not si.public_url(address):
+            return []
+        final, body = fetch(address, {'Referer': self.BASE})
+        if not is_playlist(body):
+            return []
+        return [{'address': final, 'referer': self.BASE, 'body': body, 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''}]
+
+
+class TopSurge:
+    """cdnsport.ru lists the matches (start time in UTC, status); topsurge.st lists their channels. A channel is a page on a stream host whose `api/player.php?id=N` answers
+    {"url": <player page>}; that page writes a signed playlist address (srcBase). Only the channels of the vertex host are followed: the other host (nexa) sits behind
+    a bot challenge. The signed playlist is a direct address (it was not on air at the time of writing, so its playback is unproven)."""
+    key = 'd'
+    FEED = 'https://cdnsport.ru/data.json'
+    CHANNELS = 'https://topsurge.st/api_proxy.php'
+    HOSTS = ('s3.vertex.st',)
+
+    def events(self, fetch):
+        _, text = fetch(self.FEED, {'Referer': 'https://cdnsport.ru/'})
+        out = []
+        for m in json.loads(text).get('matches') or []:
+            try:
+                start = int(m['timestamp']) // 1000
+                title = '%s vs %s' % (m['team1'].strip(), m['team2'].strip()) if m.get('team2') else ''
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+            if title and str(m.get('status')).lower() in ('live', 'scheduled', 'upcoming'):
+                out.append({'title': title, 'league': m.get('league') or '', 'start': start, 'ref': (m['team1'], m['team2'])})
+        return out
+
+    def streams(self, event, fetch):
+        _, text = fetch(self.CHANNELS, {'Referer': 'https://topsurge.st/'})
+        want = {self._norm(event['ref'][0]) + ' vs ' + self._norm(event['ref'][1]), self._norm(event['ref'][1]) + ' vs ' + self._norm(event['ref'][0])}
+        out = []
+        for match in json.loads(text).get('matches') or []:
+            if self._norm(match.get('matchstr')) not in want:
+                continue
+            for channel in match.get('channels') or []:
+                for link in channel.get('links') or []:
+                    parts = urlsplit(str(link))
+                    if parts.scheme != 'https' or parts.hostname not in self.HOSTS:
+                        continue
+                    found = self._resolve(link, fetch)
+                    if found:
+                        language = 'English' if str(channel.get('language') or '').upper() in ('GB', 'US', 'EN', 'UK', 'IE', 'AU', 'CA') else ''
+                        out.append({'address': found[0], 'referer': found[1], 'body': found[2], 'embed': '', 'embed_referer': '', 'viewers': 0,
+                                    'quality': sports_jet.quality_of(channel.get('name') or ''), 'language': language})
+                    if len(out) >= PER_EXTRACTOR:
+                        return out
+        return out
+
+    @staticmethod
+    def _norm(text):
+        return ' '.join(str(text or '').lower().split())
+
+    def _resolve(self, link, fetch):
+        parts = urlsplit(link)
+        base = '%s://%s/' % (parts.scheme, parts.netloc)
+        channel = re.search(r'(?:^|&)id=(\d{1,6})\b', parts.query)
+        if not channel:
+            return None
+        try:
+            _, api = fetch(base + 'api/player.php?id=' + channel.group(1), {'Referer': link})
+            player = json.loads(api).get('url')
+            if not player or urlsplit(player).scheme != 'https':
+                return None
+            final, page = fetch(player, {'Referer': base})
+            playlist = hls_in(page, final)
+            if not playlist:
+                return None
+            referer = '%s://%s/' % tuple(urlsplit(final)[:2])
+            final_playlist, body = fetch(playlist, {'Referer': referer})
+        except Exception:
+            return None
+        return (final_playlist, referer, body) if is_playlist(body) else None
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 def pick(game, events, now=None):
-    """The ONE event that is this game, or None. Same league, same two teams (either order: sites differ on who is listed first), start within
-    sports_merge.SAME_GAME_WITHIN; an event with no start is never matched. Several different matches (a doubleheader, a lookalike) -> None, never closest-wins;
-    one match listed twice (starts under TWIN apart) -> the first. Returns the matching events."""
+    """The events that are this game. Same league, same two teams (either order: sites differ on who is listed first), start within
+    sports_merge.SAME_GAME_WITHIN; an event with no start is never matched, except a `live_only` listing (a site that lists what is on now, with no time and no
+    reliable league), which matches only a game ESPN says is live, by its two teams. Several different matches (a doubleheader, a lookalike) -> none, never
+    closest-wins; one match listed twice (starts under TWIN apart, or two timeless listings) -> all of them, their streams joined."""
     if sports_match.status(game, now) == 'stale':
         return []
     found = []
     for event in events:
         pair = sports_jet.teams(event.get('title'))
         start = event.get('start')
-        if not pair or not start or sports_jet.league_of(event.get('league'), event.get('title'))[0] != game.get('league'):
+        timeless = bool(event.get('live_only')) and not start and game.get('state') == 'live'
+        if not pair or not (start or timeless):
+            continue
+        if not timeless and sports_jet.league_of(event.get('league'), event.get('title'))[0] != game.get('league'):
             continue
         away, home = {'name': pair[0]}, {'name': pair[1]}
         for a, h in ((away, home), (home, away)):
-            if sports_merge.same_game(game, {'league': game.get('league'), 'start': start, 'away': a, 'home': h}):
+            if sports_merge.same_game(game, {'league': game.get('league'), 'start': start or game.get('start'), 'away': a, 'home': h}):
                 found.append(event)
                 break
-    if len(found) > 1 and any(abs(e['start'] - found[0]['start']) >= TWIN for e in found[1:]):
+    if len(found) > 1 and any(abs((e.get('start') or 0) - (found[0].get('start') or 0)) >= TWIN for e in found[1:]):
         return []
     return found
 
 
-def one_extractor(extractor, game, fetch, now, note):
+class Breaker:
+    """Per-site circuit breaker: after FAILS failures in a row (a listing that errors, times out, or answers 403/429/5xx) the site is left alone for REST seconds, doubling
+    up to REST_MAX, so a blocked or dead site is never hammered. A listing that answered (even with no match) closes it."""
+    FAILS, REST, REST_MAX = 3, 60.0, 900.0
+
+    def __init__(self, clock=time.time):
+        self.clock, self.lock, self.state = clock, threading.Lock(), {}
+
+    def allow(self, key):
+        with self.lock:
+            return self.clock() >= self.state.get(key, (0, 0.0, 0.0))[1]
+
+    def ok(self, key):
+        with self.lock:
+            self.state.pop(key, None)
+
+    def fail(self, key, error=None):
+        with self.lock:
+            count, _, rest = self.state.get(key, (0, 0.0, self.REST / 2))
+            count += 1
+            rate = getattr(error, 'code', None) in (403, 429)        # an answer that says no: rest at once
+            if count >= self.FAILS or rate:
+                rest = min(self.REST_MAX, rest * 2)
+                self.state[key] = (count, self.clock() + rest, rest)
+            else:
+                self.state[key] = (count, 0.0, rest)
+
+
+BREAKER = Breaker()
+LIVE_SOON = 15 * 60        # a game is walked only when live or starting within this many seconds: a channel that is not on air is not asked for
+
+
+def one_extractor(extractor, game, fetch, now, note, breaker=None):
     """Sources of one extractor for the game: [] on no match, ambiguity or any failure (a failure is a note, never an exception)."""
+    breaker = BREAKER if breaker is None else breaker
+    if game.get('state') != 'live' and (game.get('start') or 0) - now > LIVE_SOON:
+        note('%s: not live yet' % extractor.key)
+        return []
+    if not breaker.allow(extractor.key):
+        note('%s: resting' % extractor.key)
+        return []
     try:
-        events = pick(game, extractor.events(fetch), now)
+        listed = extractor.events(fetch)
+        breaker.ok(extractor.key)
+        events = pick(game, listed, now)
         if not events:
             note('%s: no match' % extractor.key)
             return []
@@ -217,6 +369,7 @@ def one_extractor(extractor, game, fetch, now, note):
         note('%s: %d streams' % (extractor.key, len(out)))
         return out
     except Exception as error:
+        breaker.fail(extractor.key, error)
         note('%s: failed (%s)' % (extractor.key, type(error).__name__))
         return []
 
@@ -229,32 +382,46 @@ def source_of(game, stream, key, n):
             'viewers': int(stream.get('viewers') or 0), 'play': json.dumps(play, separators=(',', ':'))}
 
 
-def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None):
+def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None):
     """Source dicts for one ESPN game, most promising first. Never raises; [] when nothing matched. `fetch(url, headers=None, timeout=None)` is injected.
-    Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed."""
+    Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed. `emit(sources)`, when given, is called with
+    everything found so far each time one extractor finishes, so a page can show the first results at once and let the rest stream in."""
     now = time.time() if now is None else now
     extractors = [e() if isinstance(e, type) else e for e in (EXTRACTORS if extractors is None else extractors)]
 
     def bound(url, headers=None, _fetch=fetch):
         return _fetch(url, headers, step)
 
-    pool = ThreadPoolExecutor(max_workers=max(1, len(extractors)))
-    try:
-        futures = {pool.submit(one_extractor, e, game, bound, now, note): e for e in extractors}
-        done, late = wait(futures, timeout=timeout)
-        for f in late:
-            note('%s: timed out' % futures[f].key)
+    def build(finished):
         sources = []
         for e in extractors:
-            f = next(f for f, x in futures.items() if x is e)
-            if f in done:
-                for s in f.result():
-                    if proxy is not None and s.get('body') and s.get('embed'):     # the first playlist body is handed on, not fetched again
-                        proxy.seed(s['embed'], s['embed_referer'], s['address'], s['body'])
-                    sources.append(source_of(game, s, e.key, len(sources)))
+            for s in finished.get(e.key, []):
+                if proxy is not None and s.get('body') and s.get('embed'):     # the first playlist body is handed on, not fetched again
+                    proxy.seed(s['embed'], s['embed_referer'], s['address'], s['body'])
+                sources.append(source_of(game, s, e.key, len(sources)))
+        return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
+
+    pool = ThreadPoolExecutor(max_workers=max(1, len(extractors)))
+    finished, ranked = {}, []
+    try:
+        futures = {pool.submit(one_extractor, e, game, bound, now, note, breaker): e for e in extractors}
+        pending, end = set(futures), time.time() + timeout
+        while pending and time.time() < end:
+            done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
+            for f in done:
+                finished[futures[f].key] = f.result()
+            if done:
+                ranked = build(finished)
+                if emit is not None and ranked:
+                    try:
+                        emit(ranked)
+                    except Exception:
+                        pass
+        for f in pending:
+            note('%s: timed out' % futures[f].key)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
+    return ranked
 
 
 def sources_for(game, fetch=None, env=None, setting=None, **kw):
@@ -269,3 +436,20 @@ def sources_for(game, fetch=None, env=None, setting=None, **kw):
 def real_fetch(url, headers=None, timeout=STEP):
     """The phone's fetch: public addresses only, redirects checked, 1 MB cap (sports_independent.fetch)."""
     return si.fetch(url, (headers or {}).get('Referer') or si.BASE + '/', timeout)
+
+
+def sources_for_game(game, emit=None):
+    """What the Sports provider calls (sports_provider.real, only when enabled()): the shared proxy for sources that need it, the phone's fetch, a log line per site
+    (counts only, never an address)."""
+    import own_proxy
+    if not enabled():
+        return []
+    return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log)
+
+
+def _log(text):
+    try:
+        import xbmc
+        xbmc.log('Kodi iOS Sports own: ' + text, xbmc.LOGINFO)
+    except ImportError:
+        pass

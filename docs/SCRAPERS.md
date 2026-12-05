@@ -105,3 +105,29 @@ Read honestly: the picture played and the clock kept up in all three (about 3 s 
 
 - The shipped `Info.plist` (rig IPA `build-275.ipa`, and `build_customized_ipa.allow_local_network`, which adds only `NSLocalNetworkUsageDescription`, `NSSpeechRecognitionUsageDescription` and an `audio` background mode) has **no `NSAppTransportSecurity` key at all**: no `NSAllowsArbitraryLoads`, no `NSAllowsLocalNetworking`. Nothing in the repository sets one.
 - App Transport Security applies to URLSession/NSURLConnection. Kodi's HTTP goes through libcurl (`CCurlFile`) and FFmpeg's own sockets, which ATS does not govern, so the missing key is not by itself a block. The repository already relies on 127.0.0.1 HTTP in the same app: `drive_stream.DriveStream` (a 127.0.0.1 server Kodi's player and the AirPlay converter read, ISSUE entries around lines 859 and 875) and `sports_hls_proxy`. I did not re-check the phone logs that show those working, and none of this was tested for the own proxy on a phone: **unproven**.
+
+## Per-site status (2026-12-05, sandbox network, no game live during the session)
+
+| Site | Ported | Evidence | Needs |
+|---|---|---|---|
+| StreamsCenter | yes (key a) | Chain verified live; edge refuses about 6 in 10 grants at random; segments are PNG-wrapped, so served through `own_proxy`. Rig runs above. | Live game on the rig, then the phone. |
+| FawaNews | yes (key c) | Chain verified live: direct HLS, playlist verified, 633 kbps; plain direct play, no proxy. **Owner reports it played on the phone** (owner-reported, not measured by us; `docs/SPORTS-SOURCE-EVIDENCE.md` still says unproven and predates this report). | Live match test (team pairing) and a 120 s stall count. |
+| TopSurge (s3.vertex.st) | yes (key d) | Chain implemented from a live-observed structure (`api/player.php` JSON, embed page, signed playlist). The sample channel was off air (404), so it never produced a verified playlist here. **Unproven.** | A live window. |
+| Streamed | not enabled | Closed (helper hosts and dead embeds); kept in code, not in the default tuple. | Nothing. |
+| 720pStream | dropped | Owner reports it played on the phone, but the page needs JavaScript (anti-embed) to produce the stream; no static resolution is readable. Not ported. | A readable resolver. |
+| LiveFeeds (nexa) | dropped | Behind Cloudflare in the sandbox; not statically resolvable. | None. |
+| Others on the candidate list (streameast, streamseast.ws, total-sportek, isportsurge, onhockey, kingdome, cdnlivetv, rockylive, dlhd, ondemand, embedsportstop decoder) | not ported this round | Not probed or ported: no game was live, so a source could not be judged by playlist and segment timing, and I did not port code I could not verify. | A live window for each. |
+
+## Politeness design
+
+One stream asks its site at most about 2 requests a second (`own_proxy.Gate`). A 429 pauses that stream 30 s; repeated failed refreshes slow the refresh interval (3 s up to 15 s). Listings walk only channels that are really live (`live_only`, plus a 15 min `LIVE_SOON` gate for timed ones). A per-site circuit breaker stops asking a site that keeps failing. A 403 is recorded and not worked around. Parallel walks for StreamsCenter are a measured trade (about 1.3 walks a second per stream); lower `PARALLEL` to reduce load.
+
+## Wiring on the Sports page
+
+`sports_provider` sets `hybrid.own_sources = own_sources.sources_for_game` only when `KODIIOS_OWN_SOURCES=1` (or the `own_sources` setting) is on; the default is off. `HybridProvider` asks it in the same step as Crew and the Loop, in its own thread, so a slow or failing site never hides Crew's sources. `find` runs the extractors in parallel with a per-extractor timeout and calls `emit` after each one finishes, so the first source shows at once and the rest join. Ranking is the existing `sports_source_rank` (viewers, claimed height, language, measured results) and the page shows only "Source N"; no provider name leaves the code. Own sources are not forced above Crew or the Loop; they rank where measurement puts them. Host tests: `scripts/test_own_wiring.py`.
+
+## What still needs a live window or the phone
+
+- A live ESPN game on the desktop rig with `KODIIOS_OWN_SOURCES=1` for a 120 s run per working site with stall counts (not done: nothing was live).
+- Live team-pair matching for FawaNews and TopSurge.
+- Everything on the phone: playback, proxy memory and CPU, local HTTP. Host tests and the rig prove none of it.

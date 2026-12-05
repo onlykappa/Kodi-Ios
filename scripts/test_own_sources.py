@@ -43,6 +43,7 @@ def both(a,b):
  return f
 
 class Own(unittest.TestCase):
+ def setUp(self): o.BREAKER.state.clear()
  def test_off_by_default_and_switch(self):
   self.assertFalse(o.enabled({}));self.assertTrue(o.enabled({o.ENV:'1'}));self.assertTrue(o.enabled({},lambda k:'true'));self.assertFalse(o.enabled({o.ENV:'0'},lambda k:''))
   calls=[]
@@ -64,7 +65,7 @@ class Own(unittest.TestCase):
   self.assertEqual(len(out),1);s=out[0];self.assertEqual((s['viewers'],s['quality'],s['language']),(1200,'720p','English'))
   self.assertEqual(rank.viewers(s),1200)
  def test_parallel_merge_ordered_by_viewers_and_no_provider_names(self):
-  out=o.find(game(),both(streamed_fetch(),sc_fetch()),now=NOW)
+  out=o.find(game(),both(streamed_fetch(),sc_fetch()),[o.Streamed,o.StreamsCenter],now=NOW)
   self.assertEqual(len(out),2);self.assertEqual(out[0]['viewers'],1200)
   self.assertEqual(len({s['id'] for s in out}),2)
   for s in out:
@@ -72,7 +73,7 @@ class Own(unittest.TestCase):
     for bad in ('streamed','streamcenter','streamscenter'):self.assertNotIn(bad,str(s[k]).lower())
  def test_never_guesses(self):
   for g in (game(away='Boston Celtics Women'),game(league='NHL'),game(start=NOW-600+3*3600,state='upcoming'),game(state='final')):
-   self.assertEqual(o.find(g,both(streamed_fetch(),sc_fetch()),now=NOW),[],g)
+   self.assertEqual(o.find(g,both(streamed_fetch(),sc_fetch()),[o.Streamed,o.StreamsCenter],now=NOW),[],g)
   self.assertEqual(o.find(game(),streamed_fetch(match_date=0),[o.Streamed],now=NOW),[])      # no start time: never matched
   ev=[{'title':'Boston Celtics vs Miami Heat','league':'NBA','start':NOW-600},{'title':'Miami Heat vs Boston Celtics','league':'NBA','start':NOW-600+1800}]
   self.assertEqual(o.pick(game(),ev,NOW),[])          # two different matches
@@ -106,4 +107,48 @@ class Own(unittest.TestCase):
    def seed(self,*a):self.seeded.append(a)
   p=P();o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW,proxy=p)
   self.assertEqual(len(p.seeded),1);self.assertEqual(p.seeded[0][3],PL);self.assertNotIn('body',json.loads(o.find(game(),sc_fetch(),[o.StreamsCenter],now=NOW)[0]['play']))
+
+FAWA_HOME='<div class="user-item --active"><a href="Boston Celtics vs Miami Heat.html"><div class="user-item__name">Miami Heat vs Boston Celtics --- CH 1</div><div class="user-item__playing">NBA Basketball 03:30</b></div></div><div class="user-item"><a href="Boston Celtics vs Miami Heat 2.html"><div class="user-item__name">Miami Heat vs Boston Celtics --- CH 2</div></div><div class="user-item"><a href="http://evil.invalid/x.html"><div class="user-item__name">Miami Heat vs Boston Celtics</div></div>'
+def fawa_fetch(playlist=PL,pages=None):
+ def f(url,headers=None,timeout=None):
+  if url=='http://www.fawanews.sc/':return url,FAWA_HOME
+  if url.endswith('.html'):return url,'<script>var d1 = "http://93.184.216.34/hls/"; var d2 = "%s"; var d3 = ".m3u8";</script>'%('F1' if '%202' not in url else 'F2')
+  if url.startswith('http://93.184.216.34/hls/F'):return url,playlist
+  raise OSError('no '+url)
+ return f
+TOP_FEED=json.dumps({'matches':[{'timestamp':(NOW-600)*1000,'team1':'Boston Celtics','team2':'Miami Heat','status':'live','league':'NBA'},{'timestamp':0,'team1':'A','team2':'B','status':'live'}]})
+TOP_CH=json.dumps({'matches':[{'matchstr':'Miami Heat vs Boston Celtics','channels':[{'name':'Sky HD','language':'GB','links':['https://s3.vertex.st/ch?id=7','https://nizar.nexa.st/ch.php?id=9','http://s3.vertex.st/ch?id=8']}]}]})
+def top_fetch(signed=True):
+ def f(url,headers=None,timeout=None):
+  if url=='https://cdnsport.ru/data.json':return url,TOP_FEED
+  if url=='https://topsurge.st/api_proxy.php':return url,TOP_CH
+  if url=='https://s3.vertex.st/api/player.php?id=7':return url,'{"url":"https:\\/\\/play.invalid\\/embed.php?code=ab"}'
+  if url=='https://play.invalid/embed.php?code=ab':return url,'x{"srcBase":"https:\\/\\/hls.invalid\\/secure.php?path=a%2Findex.m3u8\\u0026e=9\\u0026sig=z"}'
+  if url.startswith('https://hls.invalid/secure.php?path=a%2Findex.m3u8&e=9&sig=z'):return url,PL if signed else '<html>no</html>'
+  raise OSError('no '+url)
+ return f
+class MoreSites(unittest.TestCase):
+ def setUp(self):o.BREAKER.state.clear()
+ def test_fawanews_live_only_direct_address_and_both_channels(self):
+  out=o.find(game(),fawa_fetch(),[o.FawaNews],now=NOW)
+  self.assertEqual(len(out),2);l=json.loads(out[0]['play'])['l'];self.assertEqual(l['embed'],'');self.assertTrue(l['address'].startswith('http://93.184.216.34/hls/F'));self.assertIn('Referer=',l['address'])
+  self.assertTrue(probe.checkable(out[0]))
+  self.assertEqual(o.find(game(state='upcoming',start=NOW+600),fawa_fetch(),[o.FawaNews],now=NOW),[])        # a timeless listing never matches a game that is not live
+  self.assertEqual(o.find(game(away='Boston Celtics Women'),fawa_fetch(),[o.FawaNews],now=NOW),[])
+  self.assertEqual(o.find(game(),fawa_fetch('<html>blocked</html>'),[o.FawaNews],now=NOW),[])
+ def test_topsurge_chain_signed_playlist_and_only_the_trusted_host(self):
+  out=o.find(game(),top_fetch(),[o.TopSurge],now=NOW);self.assertEqual(len(out),1)
+  self.assertEqual((out[0]['language'],out[0]['quality']),('English','720p'))
+  address=json.loads(out[0]['play'])['l']['address'].split('|')[0];self.assertEqual(address,'https://hls.invalid/secure.php?path=a%2Findex.m3u8&e=9&sig=z')
+  self.assertEqual(o.find(game(),top_fetch(signed=False),[o.TopSurge],now=NOW),[])
+ def test_live_only_walks_and_breaker(self):
+  notes=[];self.assertEqual(o.find(game(state='upcoming',start=NOW+3*3600),sc_fetch(),[o.StreamsCenter],now=NOW,note=notes.append),[]);self.assertIn('a: not live yet',notes)
+  b=o.Breaker(clock=lambda:100.0)
+  def boom(url,headers=None,timeout=None):raise OSError('down')
+  for _ in range(3):o.find(game(),boom,[o.StreamsCenter],now=NOW,breaker=b)
+  notes=[];o.find(game(),boom,[o.StreamsCenter],now=NOW,breaker=b,note=notes.append);self.assertIn('a: resting',notes)
+  b.clock=lambda:100.0+o.Breaker.REST*4;self.assertTrue(b.allow('a'))
+  class E(Exception):code=429
+  b2=o.Breaker(clock=lambda:0.0);b2.fail('x',E());self.assertFalse(b2.allow('x'))      # a 429 rests at once
+  b2.ok('x');self.assertTrue(b2.allow('x'))
 if __name__=='__main__':unittest.main()

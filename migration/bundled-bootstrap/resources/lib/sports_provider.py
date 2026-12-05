@@ -59,6 +59,9 @@ def real():
             hybrid = sports_hybrid.HybridProvider(espn, crew_sources)
             if os.environ.get('KODI_IOS_SPORTS_LOOP', '') != 'off':   # The Loop's sources are asked for with Crew's (owner, 2026-11-29: more sources the better)
                 hybrid.extra_sources = lambda game: loop_sources(game, report=lambda done, total: hybrid.report(game.get('id'), done, total))
+            import own_sources
+            if own_sources.enabled():       # off unless KODIIOS_OWN_SOURCES=1 (docs/SCRAPERS.md): our own scrapers, asked with Crew's and the Loop's
+                hybrid.own_sources = own_sources.sources_for_game
             _real[0] = hybrid
     return _real[0]
 
