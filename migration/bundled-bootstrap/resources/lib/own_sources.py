@@ -19,6 +19,7 @@ import json
 import os
 import re
 import threading
+import http.cookiejar
 import urllib.request
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -445,7 +446,68 @@ class OnDemand:
         return [{'address': playlist_url, 'referer': self.BASE + '/', 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': event.get('viewers') or 0, 'quality': '', 'language': ''}]
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class StreamEastGa:
+    """v2.streameast.ga: the address forwards through a single-sign-on handoff (auth.streamea.st sets a cookie, then sends you back), which loops forever without cookies:
+    that is all the "redirect loop" was, so `real_fetch` keeps an in-memory cookie jar like any browser. The front page lists events as `a.m-card`, those on air with a
+    LIVE pill and a start epoch in `data-time`; an event page names an embed (wikisport.info/strm/N.php), which names a player page whose script holds a plain
+    `const streamUrls=[...m3u8?st=..&e=..]` list: signed HLS addresses, no decoding."""
+    key = 'i'
+    BASE = 'https://v2.streameast.ga'
+
+    def events(self, fetch):
+        self.BASE = base_of('streameast_ga', StreamEastGa.BASE)
+        _, page = fetch(self.BASE + '/', {'Referer': self.BASE + '/'})
+        out = []
+        for href, when, title in re.findall(r'<a class="m-card[^"]*m-card--live[^"]*" href="(/[^"]+)"[^>]*?data-time="(\d+)".*?m-card__title">([^<]*)', page, re.S):
+            out.append({'title': html_lib.unescape(title).strip(), 'league': href.strip('/').split('/')[0], 'start': int(when), 'ref': self.BASE + href})
+        return out
+
+    def streams(self, event, fetch):
+        final, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        out = []
+        for frame in dict.fromkeys(f for f in _IFRAME.findall(page) if f.startswith('https://') and 'sso-frame' not in f and host_of(f) != host_of(self.BASE)):
+            found = walk(fetch, frame.replace('&amp;', '&'), final)
+            if found:
+                out.append({'address': found[0], 'referer': found[1], 'body': found[2], 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''})
+        return out
+
+
+class Kingdome:
+    """kingdome.li: `/api/matches` is plain JSON (categories of matches with `kick` ISO time, `match` title and the embed page `url`). The embed page's script builds the
+    playlist as `https://<media host>/<channel>?x=.m3u8` (the channel is the last part of the embed path) and answers it without any header or cookie. Its segments are
+    PNG images (stego-wrapped MPEG-TS; own_segment._strip_png recovers it, checked: 100 % sync bytes) so the stream goes through own_proxy: `embed` is the playlist address
+    itself, which own_proxy.walk accepts when it answers as a playlist."""
+    key = 'j'
+    BASE = 'https://kingdome.li'
+
+    def events(self, fetch):
+        self.BASE = base_of('kingdome', Kingdome.BASE)
+        _, body = fetch(self.BASE + '/api/matches', {'Referer': self.BASE + '/'})
+        out = []
+        for category in json.loads(body):
+            for m in category.get('matches') or []:
+                try:
+                    start = calendar.timegm(time.strptime(m['kick'], '%Y-%m-%dT%H:%M:%SZ'))
+                except (KeyError, ValueError):
+                    continue
+                if str(m.get('url') or '').startswith('https://') and m.get('match'):
+                    out.append({'title': str(m['match']), 'league': str(category.get('category') or '').replace('-', ' '), 'start': start, 'ref': m['url']})
+        return out
+
+    def streams(self, event, fetch):
+        embed, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        host = re.search(r"src\s*=\s*['\"](https://[^'\"/]+/)['\"]\s*\+\s*ch\s*\+\s*['\"]\?x=\.m3u8", page)
+        channel = re.sub(r'[^A-Za-z0-9_-]', '', urlsplit(event['ref']).path.rsplit('/', 1)[-1])
+        if not host or not channel or not si.public_url(host.group(1)):
+            return []
+        address = '%s%s?x=.m3u8' % (host.group(1), channel)
+        playlist_url, playlist = fetch(address, {'Referer': embed})
+        if not is_playlist(playlist):
+            return []
+        return [{'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': address, 'embed_referer': embed, 'viewers': 0, 'quality': '', 'language': ''}]
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 def pick(game, events, now=None):
@@ -599,6 +661,8 @@ def sources_for(game, fetch=None, env=None, setting=None, **kw):
     return find(game, fetch or real_fetch, **kw)
 
 
+_JAR = http.cookiejar.CookieJar()          # in memory only, for this Kodi session: some sites bounce through a cookie handoff and loop without one
+_OPENER = urllib.request.build_opener(si.PublicRedirect(), urllib.request.HTTPCookieProcessor(_JAR))
 PAGE_MAX = 2 * 1024 * 1024    # a few sites' pages are 1.4 MB (streamseast); still capped
 
 
@@ -610,7 +674,7 @@ def real_fetch(url, headers=None, timeout=STEP):
     ref = urlsplit(referer)
     origin = ref.scheme + '://' + ref.netloc if ref.scheme in ('http', 'https') and ref.netloc else si.BASE
     request = urllib.request.Request(url, headers={'User-Agent': UA, 'Referer': referer, 'Origin': origin})
-    with urllib.request.build_opener(si.PublicRedirect()).open(request, timeout=timeout) as response:
+    with _OPENER.open(request, timeout=timeout) as response:
         final = response.geturl()
         if not si.public_url(final):
             raise ValueError('invalid redirect')

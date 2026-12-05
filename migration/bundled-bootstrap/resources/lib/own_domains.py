@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 DAY = 24 * 3600
 FAIL_TTL = 6 * 3600
 MAX_TRY = 8            # candidates contacted per site per run, the known ones first
-TIMEOUT = 5            # seconds a candidate may take
+TIMEOUT = 8            # seconds a candidate may take (a few sites need 5 s or more)
 TLDS = ('st', 'ws', 'to', 'tv', 'net', 'com', 'su', 'li', 'me', 'pk', 'vg', 'gs', 'top', 'live', 'is', 'cc', 'io', 'app', 'sc', 'org', 'xyz')
 PARKED = re.compile(r'^(?:ww\d+|www\d*)\.[^.]+\.[^.]+$|\bparked\b|domain (?:is )?for sale|sedoparking|hugedomains', re.I)
 
@@ -43,6 +43,7 @@ SITES = {
     'totalsportek': {'known': ['totalsportekl.is', 'totalsporteks.st', 'total-sportek.st', 'totalsporteke.st'], 'brands': ['totalsportek'], 'check': has('sportek'), 'classes': ['TotalSportek']},
     'roxiestreams': {'known': ['roxiestreams.info', 'roxiestreams.su', 'roxiestreams.cc'], 'brands': ['roxiestreams'], 'check': has('roxie'), 'classes': [], 'status_page': 'https://roxiestreams.cc/'},
     'buffstreams': {'known': ['mybuffstreams.plus'], 'brands': ['mybuffstreams', 'buffstreams'], 'check': has('buffstreams'), 'classes': []},
+    'kingdome': {'known': ['kingdome.li', 'www.kingdome.li'], 'brands': ['kingdome'], 'check': lambda t: t.lstrip().startswith('[') and '"matches"' in t or ('kingdome' in t.lower() and len(t) > 3000), 'classes': ['Kingdome']},
     'livetv': {'known': ['livetv.sx'], 'brands': ['livetv'], 'check': has('livetv'), 'classes': []},
     'sportsbite': {'known': ['sportsbite.org'], 'brands': ['sportsbite'], 'check': has('sportsbite'), 'classes': []},
     'daddylive': {'known': ['thedaddy.li'], 'brands': ['thedaddy'], 'check': has('daddy'), 'classes': []},

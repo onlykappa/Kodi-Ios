@@ -173,8 +173,69 @@ class MoreSites(unittest.TestCase):
         finally:
             o._DOMAINS[0] = None
 
+    def test_streameast_ga_live_card_embed_chain_and_signed_list(self):
+        home = ('<a class="m-card m-card--live m-card--hot" href="/nba/a-b/" data-mac-id="1" data-time="%d"><span class="m-card__title">Boston Celtics vs Miami Heat</span></a>'
+                '<a class="m-card" href="/nba/c-d/" data-time="5"><span class="m-card__title">C vs D</span></a>') % (NOW - 600)
+
+        def fetch(url, headers=None, timeout=None):
+            if url == 'https://v2.streameast.ga/':
+                return url, home
+            if url.endswith('/nba/a-b/'):
+                return url, '<iframe src="https://auth.example/sso-frame.php?x=1"></iframe><iframe src="https://wiki.example/strm/13.php"></iframe>'
+            if url.endswith('/strm/13.php'):
+                return url, '<iframe src="https://x.example/live.php?stream=F1"></iframe>'
+            if 'live.php' in url:
+                return url, 'const streamUrls=["https://edge.example/live3/F1/index.m3u8?st=abc\\u0026e=9"];'
+            if 'index.m3u8' in url:
+                return url, PL
+            raise OSError(url)
+        events = o.StreamEastGa().events(fetch)
+        self.assertEqual([e['title'] for e in events], ['Boston Celtics vs Miami Heat'])      # only the card with the LIVE modifier
+        game = {'id': 'espn:NBA:1', 'league': 'NBA', 'state': 'live', 'start': NOW - 600, 'away': {'name': 'Miami Heat'}, 'home': {'name': 'Boston Celtics'}}
+        found = o.find(game, fetch, [o.StreamEastGa], now=NOW)
+        self.assertEqual(len(found), 1)
+        self.assertIn('st%3Dabc' if 'st%3Dabc' in found[0]['play'] else 'st=abc', found[0]['play'])
+
+    def test_fetch_keeps_cookies_in_memory(self):
+        self.assertTrue(any(h.__class__.__name__ == 'HTTPCookieProcessor' for h in o._OPENER.handlers))
+
+    def test_kingdome_api_embed_script_playlist_goes_through_the_proxy(self):
+        import json
+        kick = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(NOW - 600))
+        api = [{'category': 'NBA', 'matches': [{'kick': kick, 'match': 'Boston Celtics vs Miami Heat', 'url': 'https://kingdome.li/new-stream-embed/web200'}]},
+               {'category': 'F1', 'matches': [{'kick': 'not a time', 'match': 'x', 'url': 'https://kingdome.li/new-stream-embed/web1'}]}]
+
+        def fetch(url, headers=None, timeout=None):
+            if url.endswith('/api/matches'):
+                return url, json.dumps(api)
+            if url.endswith('/new-stream-embed/web200'):
+                return url, "var src=q.get('src'); if(!src){var ch=(q.get('ch')||'web200');src='https://media.example/'+ch+'?x=.m3u8';live=true}"
+            if url == 'https://media.example/web200?x=.m3u8':
+                return url, PL
+            raise OSError(url)
+        events = o.Kingdome().events(fetch)
+        self.assertEqual([e['title'] for e in events], ['Boston Celtics vs Miami Heat'])
+        game = {'id': 'espn:NBA:1', 'league': 'NBA', 'state': 'live', 'start': NOW - 600, 'away': {'name': 'Miami Heat'}, 'home': {'name': 'Boston Celtics'}}
+        stream = o.Kingdome().streams(events[0], fetch)[0]
+        self.assertEqual(stream['embed'], 'https://media.example/web200?x=.m3u8')    # the proxy re-reads this address
+        self.assertTrue(o.walk(fetch, stream['embed'], stream['embed_referer'])[2].startswith('#EXTM3U'))   # and own_proxy's walk accepts a playlist address as it is
+        found = o.find(game, fetch, [o.Kingdome], now=NOW)
+        self.assertIn('"embed":"https://media.example/web200?x=.m3u8"', found[0]['play'])
+
+    def test_png_wrapped_segment_is_recovered_by_the_existing_strip(self):
+        import struct
+        import zlib
+        import own_segment
+        ts = (b'\x47' + bytes(187)) * 20
+
+        def chunk(kind, data):
+            return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
+        png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b'\x00\x00')) + chunk(b'IEND', b'') + ts
+        out = own_segment._strip_png(png)
+        self.assertTrue(out.endswith(ts) and out[0] == 0x47)
+
     def test_all_ported_sites_are_in_the_default_set(self):
-        for cls in (o.StreamsCenter, o.FawaNews, o.TopSurge, o.StreamsEast, o.StreamEastCool, o.OnDemand):
+        for cls in (o.StreamsCenter, o.FawaNews, o.TopSurge, o.StreamsEast, o.StreamEastCool, o.OnDemand, o.StreamEastGa, o.Kingdome):
             self.assertIn(cls, o.EXTRACTORS)
 
 
