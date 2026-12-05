@@ -64,5 +64,14 @@ class KodiPatch(unittest.TestCase):
         self.assertIn('rm -f "$DEPS/.depends-built"', script)
 
 
+    def test_only_an_open_video_turns_the_phone_landscape(self):
+        # ISSUE-618 (r38): OnPlay / OnResume come first for a resolver's placeholder item and turned the phone for a second.
+        s = self.section('xbmc/platform/darwin/ios-common/AnnounceReceiver.mm')
+        self.assertIn('+  if (msg == "OnAVStart")', s)
+        self.assertNotIn('msg == "OnPlay" || msg == "OnResume")\n+  {', s)
+        self.assertNotIn('OnAVStart" || msg == "OnPlay"', s)
+        self.assertIn('else if (msg == "OnStop")', s)
+
+
 if __name__ == '__main__':
     unittest.main()

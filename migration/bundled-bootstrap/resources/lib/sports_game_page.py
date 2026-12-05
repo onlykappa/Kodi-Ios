@@ -19,6 +19,7 @@ TITLE_LINE, DETAIL_LINE = 66, 51
 PILLS = (('ready', 'Ready', 'GREEN', '3330D158'), ('slow', 'Slow', 'FFFF9F0A', '33FF9F0A'), ('failed', 'Failed', 'FFFF453A', '33FF453A'),
          ('checking', 'Checking', 'ACCENT', '330A84FF'), ('waiting', 'Waiting', 'GREY', '24EBEBF5'), ('notchecked', 'Not checked', 'GREY', '24EBEBF5'))
 PILL_ROW_W = 230
+PILL_ROW_X = 626
 
 PILL_W = 640                    # the action capsule is centred and narrower than the cards (mockup page 6)
 PILL_X = (1080 - PILL_W) // 2
@@ -54,17 +55,21 @@ def _sources(p):
             top = (h - TITLE_LINE - (DETAIL_LINE if line else 0)) // 2
             b = u.row_back(p, key, 972, h)
             b += u.tap(p, SOURCE + n * len(FORMS) + form, p.SIDE, 0, 972, h)
-            b += u.text(p, 92, top, 330, TITLE_LINE, u.P(key + 'name'), 'p_h3')
-            b += u.text(p, 400, top, 190, TITLE_LINE, u.P(key + 'quality'), 'p_sub', p.GREY, 'left')
+            b += ('<control type="grouplist"><left>92</left><top>%d</top><width>520</width><height>%d</height><orientation>horizontal</orientation><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'
+                  '<control type="label"><width max="300">auto</width><height>%d</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
+                  '<control type="label"><width max="180">auto</width><height>%d</height><font>p_foot_b</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control></control>') % (
+                      top, TITLE_LINE, TITLE_LINE, p.WHITE, u.P(key + 'name'), TITLE_LINE, p.GREY, u.P(key + 'quality'))
             if line:
                 b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREY).replace('</control>', '<visible>!String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
                 b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREEN).replace('</control>', '<visible>String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
             for name, label, color, fill in PILLS:
                 tint = {'GREEN': p.GREEN, 'ACCENT': p.ACCENT, 'GREY': p.GREY}.get(color, color)
                 vis = '<visible>String.IsEqual(Window().Property(%spill),%s)</visible>' % (key, name)
-                b += p.image(560, (h - 64) // 2, PILL_ROW_W, 64, p.MEDIA + 'pill_56.png', fill, vis, border=28)
-                b += u.text(p, 560, (h - 64) // 2, PILL_ROW_W, 64, label, 'p_cap', tint, 'center').replace('</control>', vis + '</control>')
-            for tone, fill, glyph, names in (('on', p.WHITE, 'FF000000', ('ready', 'slow', 'notchecked')), ('off', '66EBEBF5', 'FF2C2C2E', ('waiting', 'checking', 'failed'))):
+                b += p.image(PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, p.MEDIA + 'pill_56.png', fill, vis, border=28)
+                b += u.text(p, PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, label, 'p_foot_b', tint, 'center').replace('</control>', vis + '</control>')
+            spin = '<visible>String.IsEqual(Window().Property(%spill),checking)</visible>' % key
+            b += p.image(898 + 24, (h - 44) // 2, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, spin + '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>')
+            for tone, fill, glyph, names in (('on', p.WHITE, 'FF000000', ('ready', 'slow', 'notchecked')), ('off', '66EBEBF5', 'FF2C2C2E', ('waiting', 'failed'))):
                 vis = '<visible>%s</visible>' % ' | '.join('String.IsEqual(Window().Property(%spill),%s)' % (key, name) for name in names)
                 b += p.image(898, (h - 92) // 2, 92, 92, p.MEDIA + 'pill_96.png', fill, vis, border=46)
                 b += p.image(924, (h - 43) // 2, 43, 43, p.MEDIA + 'play.png', glyph, vis, aspect='>keep')
@@ -77,9 +82,10 @@ def page(p):
     # No refresh button: ESPN's answer is kept fresh by the service (sports_data loop), so nothing needs refreshing by hand (owner, build 619)
     content = u.group(p, 134, header) + hero.hero(p)
     # The action under the teams (round-four mockup): a loading capsule while sources are found and checked one after another, and Play only once they are sorted.
-    auto = p.pill_button(AUTO, PILL_X, 27, PILL_W, 128, 'Play', [('', 'noop')], 'primary', 'play.png', inline=True)
+    auto = p.pill_button(AUTO, p.SIDE, 27, 972, 128, 'Play', [('', 'noop')], 'primary', 'play.png', inline=True)
     content += u.group(p, 182, auto, 'String.IsEqual(Window().Property(action),play)')
-    loading = p.image(PILL_X, 27, PILL_W, 128, p.MEDIA + 'glass_128.png', p.WHITE, border=64) + u.text(p, PILL_X, 27, PILL_W, 128, u.P('action.text'), 'p_btn', p.WHITE, 'center')
+    loading = (p.image(p.SIDE, 27, 972, 128, p.MEDIA + 'glass_128.png', p.WHITE, border=64) + u.text(p, p.SIDE, 27, 972, 128, u.P('action.text'), 'p_btn', p.WHITE, 'center') +
+               p.image(p.SIDE + 56, 27 + 42, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
     content += u.group(p, 182, loading, 'String.IsEqual(Window().Property(action),finding) | String.IsEqual(Window().Property(action),checking)')
     content += u.group(p, 70, u.text(p, p.SIDE, 0, 972, 60, u.P('action.note'), 'p_sub', p.GREY, 'center'), u.has('action.note'))
     # No source yet and the game has not started: Remind me (white) or Reminder on (frosted); the line under says what happens next.

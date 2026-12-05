@@ -91,7 +91,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     view = source_view.build(sources, checks, now, found_at, checking, wanted, searching, expanded, records, bool((check or {}).get('finished')))
     sources = [row['source'] for row in view['rows']]
     props['sources.head'] = view['count'] if sources else ''
-    props['sources.bar'] = str(view['bar']) if sources and view['action'] == 'checking' else ''
+    props['sources.bar'] = ''   # round four has no bar under "Sources": the loading capsule's spinner and "k of n" say it
     props['sources.bar.done'] = ''
     props['action'] = view['action']
     props['action.text'] = view['action_text']

@@ -971,19 +971,21 @@ index 0d88d1d..9c268d8 100644
  #include "filesystem/SpecialProtocol.h"
  #include "music/MusicDatabase.h"
  #include "music/tags/MusicInfoTag.h"
-@@ -89,6 +91,21 @@ void AnnounceBridge(ANNOUNCEMENT::AnnouncementFlag flag,
+@@ -89,6 +91,23 @@ void AnnounceBridge(ANNOUNCEMENT::AnnouncementFlag flag,
    CVariant nonConstData = data;
    const std::string& msg(message);
 
 +#if defined(TARGET_DARWIN_IOS)
 +  // Kodi-iOS r11: fullscreen video is landscape, the menus portrait. The video stream is often not open yet
-+  // at OnPlay (web streams), so OnAVStart decides; OnStop returns to portrait.
-+  if (msg == "OnAVStart" || msg == "OnPlay" || msg == "OnResume")
++  // at OnPlay (web streams), so OnAVStart decides; OnStop returns to portrait. r38 (ISSUE-618): only OnAVStart turns
++  // the phone. OnPlay and OnResume come first for a placeholder item (a resolver's "getting ready" clip), which turned the
++  // phone landscape for a second before the real video opened.
++  if (msg == "OnAVStart")
 +  {
 +    const auto appPlayer = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
 +    if (appPlayer && appPlayer->IsPlayingVideo())
 +      [g_xbmcController setVideoLandscape:YES];
-+    else if (msg == "OnAVStart")
++    else
 +      [g_xbmcController setVideoLandscape:NO];
 +  }
 +  else if (msg == "OnStop")
