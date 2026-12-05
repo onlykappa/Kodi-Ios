@@ -19,9 +19,10 @@ CASES=('cached','preparing','failure','no_service','resume','plugin_url')
 
 
 def make_clip(folder):
+    """Video only: this container has no sound card, so Kodi cannot open an audio sink and a clip with sound would not start."""
     folder=Path(folder);folder.mkdir(parents=True,exist_ok=True);clip=folder/'clip.mp4'
-    subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-t','120',
-                    '-c:v','libx264','-pix_fmt','yuv420p','-g','50','-c:a','aac','-movflags','+faststart',str(clip)],check=True)
+    subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-t','120',
+                    '-c:v','libx264','-pix_fmt','yuv420p','-g','50','-an','-movflags','+faststart',str(clip)],check=True)
     return clip
 
 
