@@ -607,7 +607,76 @@ class LiveTV:
         return out
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class CdnLive:
+    """cdnlivetv.tv: a documented public API on its free plan (`api.cdnlivetv.tv/api/v1/events/sports/?user=cdnlivetv&plan=free`): events by sport (golf, motorsport and UFC
+    included) with their start in UTC and the channels that carry them. A channel's player page writes its playlist address as a few base64 strings joined in the page's
+    own script (no key, no cipher: decoding them is the whole step); the playlist is an HLS list. Only events that name channels are listed."""
+    key = 'm'
+    API = 'https://api.cdnlivetv.tv/api/v1/events/sports/?user=cdnlivetv&plan=free'
+    BASE = 'https://cdnlivetv.tv'
+    MAX_CHANNELS = 3
+
+    def events(self, fetch):
+        _, body = fetch(self.API, {'Referer': self.BASE + '/'})
+        try:
+            groups = json.loads(body).get('cdn-live-tv') or {}
+        except (ValueError, AttributeError):
+            return []
+        out = []
+        for sport, items in groups.items():
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, dict) or item.get('status') == 'CANC' or not item.get('channels') or not item.get('event'):
+                    continue
+                try:
+                    start = calendar.timegm(time.strptime(str(item.get('start')), '%Y-%m-%d %H:%M'))
+                except ValueError:
+                    start = None
+                out.append({'title': str(item['event']), 'league': ('%s %s' % (item.get('tournament') or '', sport)).strip(), 'start': start,
+                            'ref': [(c.get('url'), c.get('channel_name') or '', c.get('viewers') or 0) for c in item['channels'] if c.get('url')]})
+        return out
+
+    @staticmethod
+    def address_in(page):
+        """The playlist address a player page spells out: `var a='..'; var b='..'; var c=f(a)+f(b);` with f a url-safe base64 decoder. '' when it is not written that way."""
+        parts = dict(re.findall(r"var (\w+)\s*=\s*'([A-Za-z0-9_-]{2,})'\s*;", page or ''))
+        joined = re.search(r'var \w+\s*=\s*(\w+\(\w+\)(?:\s*\+\s*\w+\(\w+\))+)\s*;', page or '')
+        if not joined:
+            return ''
+        text = ''
+        for name in re.findall(r'\((\w+)\)', joined.group(1)):
+            piece = parts.get(name)
+            if piece is None:
+                return ''
+            try:
+                text += base64.urlsafe_b64decode(piece + '=' * (-len(piece) % 4)).decode('utf-8')
+            except (ValueError, UnicodeDecodeError):
+                return ''
+        return text if text.startswith('https://') and '.m3u8' in text else ''
+
+    def streams(self, event, fetch):
+        out = []
+        for url, name, viewers in event['ref']:
+            if len(out) >= self.MAX_CHANNELS:
+                break
+            if host_of(url) != host_of(self.BASE):
+                continue
+            try:
+                player, page = fetch(url, {'Referer': self.BASE + '/'})
+                address = self.address_in(page)
+                if not address or not si.public_url(address):
+                    continue
+                playlist_url, playlist = fetch(address, {'Referer': player})
+            except Exception:
+                continue
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': player, 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': int(viewers or 0),
+                            'quality': sports_jet.quality_of(name), 'language': sports_jet.language_of(name)})
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
@@ -616,7 +685,7 @@ _FILLER = {'the', 'of', 'at', 'in', 'de', 'and', 'live', 'stream', 'streams', 'w
            'practice', 'sprint', 'fp1', 'fp2', 'fp3', 'session', 'free', 'final', 'finals'}
 _SESSION_WORDS = (('practice', 'practice'), ('fp1', 'practice'), ('fp2', 'practice'), ('fp3', 'practice'), ('qualifying', 'qualifying'), ('quali', 'qualifying'),
                   ('sprint', 'sprint'), ('race', 'race'))
-_SPORT_CUES = {'Golf': ('golf', 'pga', 'lpga', 'masters', 'open', 'tour'), 'Motorsport': ('f1', 'formula', 'grand prix', ' gp', 'motogp', 'nascar', 'indycar')}
+_SPORT_CUES = {'Golf': ('golf', 'pga', 'lpga', 'masters', 'open', 'tour'), 'Motorsport': ('motorsport', 'f1', 'formula', 'grand prix', ' gp', 'motogp', 'nascar', 'indycar')}
 
 
 def _event_words(text):
