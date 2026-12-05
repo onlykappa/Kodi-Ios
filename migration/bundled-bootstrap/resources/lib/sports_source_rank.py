@@ -41,6 +41,11 @@ def claimed_height(source):
     return 480 if 'sd' in low else 0
 
 
+def tier(height):
+    """1080p and above 3, 720p 2, 480p 1, below or unknown 0: streams in one tier compare by how many are watching."""
+    return 3 if height >= 1000 else 2 if height >= 700 else 1 if height >= 450 else 0
+
+
 def guess(source, record=None):
     """Higher means look at it sooner. Viewers count most (a stream nobody watches is usually dead), then the claimed picture, then this phone's record."""
     people = viewers(source)
@@ -65,7 +70,7 @@ def order_for_check(sources, records=None):
 
 def rank(sources, results, records=None):
     """Final order from what sports_source_check measured. results: {source key: {'state': working|slow|dead|untested, 'height', 'kbps', 'ratio'}}; a source
-    with no result is Not checked. Working > Slow > Not checked > Failed; inside a state: taller picture, then bitrate, then faster, then the guess.
+    with no result is Not checked. Working > Slow > Not checked > Failed; inside a state: the picture tier, then the people watching, then the exact picture, bitrate, speed and the guess.
     Returns (ordered sources, keys that moved up from where they were)."""
     records = records or {}
 
@@ -73,7 +78,10 @@ def rank(sources, results, records=None):
         i, s = pair
         r = results.get(check.source_key(s)) or {}
         state = STATE_OF.get(r.get('state'), UNCHECKED)
-        return (STATE_ORDER[state], -int(r.get('height') or 0), -int(r.get('kbps') or 0), -float(r.get('ratio') or 0), -guess(s, records.get(s.get('id'))), i)
+        height = int(r.get('height') or 0) or claimed_height(s)
+        # Owner, 2026-12-05: the people watching rank a stream too ("that could be how sources are ranked"). Order: how it checked, then the picture tier (1080, 720, 480, below),
+        # then how many are watching, then the exact height, the measured speed and the first-seconds ratio, then the earlier guess.
+        return (STATE_ORDER[state], -tier(height), -viewers(s), -height, -int(r.get('kbps') or 0), -float(r.get('ratio') or 0), -guess(s, records.get(s.get('id'))), i)
 
     ordered = [s for _, s in sorted(enumerate(sources), key=key)]
     before = {check.source_key(s): i for i, s in enumerate(sources)}

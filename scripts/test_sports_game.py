@@ -39,14 +39,13 @@ class Projection(unittest.TestCase):
         self.assertEqual((props['league'],props['starts'],props['clock'],props['day']),
                          ('EPL','Starts in 45 min','7:30 PM','Today'))
         self.assertEqual((props['away.code'],props['away.name'],props['home.code']),('ARS','Arsenal','CHE'))
-        # Round four (2026-12-05): "Source 1, 2", no provider names, a pill instead of a track-record line; nothing was checked, so Play shows at once
-        self.assertEqual((props['source.0.name'],props['source.1.name']),('Source 1','Source 2'))
-        self.assertEqual((props['source.0.pill'],props['source.0.quality']),('notchecked','1080p'))
-        self.assertEqual((props['action'],props['action.text'],props['action.note']),('play','Play','Plays Source 1'))
-        self.assertEqual(props['sources.head'],'2')
+        # Streams mockup (2026-12-05): rows lead with the picture, no source names; sample sources can only be judged by playing, so Play shows at once
+        self.assertEqual((props['source.0.title'],props['source.0.pill']),('1080p','ready'))
+        self.assertEqual((props['action'],props['action.text']),('play','Play'))
+        self.assertEqual(props['sources.head'],'2 found')
         self.assertEqual({id(s) for s in sources},{id(s) for s in self.game['sources']})
         self.assertEqual(sources[0]['play'] in [s['play'] for s in self.game['sources']],True)
-        for n in range(2):self.assertNotIn(self.game['sources'][n]['addon'],props['source.%d.name'%n]+props['source.%d.line'%n])
+        for n in range(2):self.assertNotIn(self.game['sources'][n]['addon'],props['source.%d.title'%n]+props['source.%d.meta'%n])
 
     def test_a_source_with_a_good_record_is_checked_and_played_first(self):
         names=[s['addon'] for s in self.game['sources']]
@@ -57,7 +56,7 @@ class Projection(unittest.TestCase):
     def test_the_loading_button_shows_until_sources_are_sorted_and_then_play(self):
         for source in self.game['sources']:source['play']='{"e":"direct","u":"https://x.invalid/a.m3u8"}'   # a plain stream address can be looked at before Play
         props=game_page.model(self.game,NOW,0,checking=True,wanted=True,found_at=NOW-2)[0]
-        self.assertEqual((props['action'],props['action.text']),('checking','Checking sources \u00b7 1 of 2'))
+        self.assertEqual((props['action'],props['action.text']),('finding','Finding a good stream'))   # not pressable until a good stream is ready
         self.assertEqual((props['source.0.pill'],props['source.1.pill']),('checking','waiting'))
         self.game['sources']=[]
         self.assertEqual(game_page.model(self.game,NOW,0,searching=True)[0]['action'],'finding')
@@ -69,7 +68,15 @@ class Projection(unittest.TestCase):
         self.game['sources']=self.game['sources'][:1]
         self.game['sources'][0].update(quality='',language='',also=[],tag='')
         props,_=game_page.model(self.game,NOW,0)
-        self.assertEqual((props['source.0.name'],props['source.0.quality'],props['source.0.line'],props['source.0.form']),('Source 1','','','0'))
+        self.assertEqual((props['source.0.title'],props['source.0.meta']),('Stream',''))
+
+    def test_a_long_list_shown_all_scrolls_inside_a_window(self):
+        base=self.game['sources'][0]
+        self.game['sources']=[dict(base,id='s%d'%i,play='{"e":"direct","u":"https://x.invalid/%d.m3u8"}'%i) for i in range(8)]
+        props,_=game_page.model(self.game,NOW,0,wanted=False,expanded=True)
+        self.assertEqual((props['sources.scroll'],props['more.text']),('true','Show fewer'))
+        props,_=game_page.model(self.game,NOW,0,wanted=False)
+        self.assertEqual((props['sources.scroll'],props['more.text']),('','Show 5 more'))
 
     def test_a_white_or_light_team_colour_never_washes_the_hero_out(self):
         # Owner, 2026-11-20: "the colors seem to flash white ... then goes to all white". Cologne's ESPN colour is ffffff.
@@ -86,7 +93,7 @@ class Projection(unittest.TestCase):
         self.assertEqual(props['state'],'empty')
         self.assertEqual(props['sources.count'],'')
         self.assertEqual(props['error.title'],'')
-        self.assertEqual(props['source.0.form'],'')
+        self.assertEqual(props['source.0.pill'],'')
         self.assertEqual(props['clock'],'7:30 PM')
         self.assertFalse(sources)
 
@@ -110,16 +117,16 @@ class Projection(unittest.TestCase):
         self.assertEqual(props['home.name'],'Brighton & Hove Albion')
         self.assertEqual(props['away.crest'],self.game['away']['crest'])
         for n in range(2):
-            joined=' '.join(props['source.%d.%s'%(n,k)] for k in ('name','quality','line'))
+            joined=' '.join(props['source.%d.%s'%(n,k)] for k in ('title','meta'))
             for word in ('International','Loop','Crew','Sports Hub','French'):self.assertNotIn(word,joined)
 
     def test_refresh_clears_removed_sources(self):
         props,sources=game_page.model(self.game,NOW,0)
-        self.assertEqual(props['source.0.name'],'Source 1')
+        self.assertEqual(props['source.0.pill'],'ready')
         self.game['sources']=[]
         props,_=game_page.model(self.game,NOW,0)
         for n in (0,1,page.SLOTS-1):
-            for field in ('name','quality','pill','line','form'):self.assertEqual(props['source.%d.%s'%(n,field)],'')
+            for field in ('title','meta','pill','bars','best'):self.assertEqual(props['source.%d.%s'%(n,field)],'')
         self.assertEqual((props['action'],props['sources.head']),('',''))
 
     def test_missing_game_failure_and_loading_stay_distinct(self):
@@ -216,8 +223,8 @@ class Structure(unittest.TestCase):
         xml=page.page(portrait);root=ET.fromstring(xml)
         ids=[c.get('id') for c in root.iter('control') if c.get('id')]
         self.assertEqual(len(ids),len(set(ids)))
-        self.assertNotIn('!(',xml);self.assertNotIn('…',xml)
-        self.assertIn('Check now',xml)
+        self.assertNotIn('!(',xml)
+        self.assertIn('Check again',xml)
         self.assertIn('Window().Property(away.tint)',xml)
         self.assertIn('Searching for sources',xml)
         self.assertIn('SetProperty(tab,plays)',xml); self.assertNotIn('14FFFFFF</texturefocus>'+'<texturenofocus /><onclick>SetProperty(tab',xml)   # the skin changes the tab itself
@@ -301,30 +308,22 @@ class Controller(unittest.TestCase):
             self.assertEqual(window.props['away.name'],'Arsenal')
             self.assertTrue(entered.wait(1))
             self.assertTrue(window.fetching)
-            ident=page.SOURCE+int(window.props['source.0.form'])
-            window.onClick(ident)
-            self.assertEqual(window.props['sheet.on'],'true')   # a tap on a row opens its sheet; nothing plays yet
-            window.onClick(page.SHEET_PLAY)
-            window.onClick(page.SOURCE+len(page.FORMS)+int(window.props['source.1.form']))
-            window.onClick(page.SHEET_PLAY)
+            window.onClick(page.SOURCE)       # the round play button on a row plays that stream at once
+            window.onClick(page.SOURCE+1)
             release.set();until(lambda:not window.fetching)
         _,played=self.exercise(provider,scenario)
         self.assertEqual(played.call_count,2)
         self.assertEqual([call.args[0]['id'] for call in played.call_args_list],
                          [source['id'] for source in provider.game('epl-1')['sources']])
 
-    def test_a_row_tap_only_opens_its_sheet_and_close_plays_nothing(self):
+    def test_a_row_tap_plays_that_stream_at_once(self):
         provider=sm.Sample(now=NOW)
         def scenario(window):
             until(lambda:not window.fetching)
-            window.onClick(page.SOURCE+int(window.props['source.0.form']))
-            self.assertEqual(window.props['sheet.on'],'true')
-            self.assertEqual(window.props['sheet.title'],window.props['source.0.name'])
-            self.assertEqual(window.props['sheet.0.label'],'Found a stream')
-            window.onClick(page.SHEET_CLOSE)
-            self.assertEqual(window.props['sheet.on'],'')
+            window.onClick(page.SOURCE)
+            self.assertNotEqual(window.props.get('sheet.on'),'true')
         _,played=self.exercise(provider,scenario)
-        self.assertEqual(played.call_count,0)
+        self.assertEqual(played.call_count,1)
 
     def test_background_read_picks_up_sources_without_forcing_another_scan(self):
         provider=sm.Sample(now=NOW)
@@ -380,7 +379,7 @@ class Controller(unittest.TestCase):
             provider.game=lambda ident:refreshed if ident==refreshed['id'] else None
             window.onClick(page.REFRESH);until(lambda:not window.fetching)
             self.assertEqual(window.props['state'],'empty')
-            self.assertEqual(window.props['source.0.form'],'')
+            self.assertEqual(window.props['source.0.pill'],'')
         self.exercise(provider,scenario)
 
     def test_close_during_fetch_prevents_late_window_writes(self):
@@ -418,11 +417,11 @@ class Controller(unittest.TestCase):
         provider=sm.Sample(now=NOW)
         def scenario(window):
             until(lambda:not window.fetching)
-            ident=page.SOURCE+int(window.props['source.0.form'])
-            window.onClick(ident);window.onClick(page.SHEET_PLAY)
+            ident=page.SOURCE
+            window.onClick(ident)
             self.assertEqual(window.props['play.error'],"Can't play this source right now. Try another source.")
             self.assertNotIn('raw-play-error',str(window.props))
-            window.onClick(ident);window.onClick(page.SHEET_PLAY)
+            window.onClick(ident)
             self.assertEqual(window.props['play.error'],'')
         _,played=self.exercise(provider,scenario,play=[RuntimeError('raw-play-error'),None])
         self.assertEqual(played.call_count,2)
@@ -431,7 +430,7 @@ class Controller(unittest.TestCase):
     def test_refresh_clears_a_previous_play_failure(self):
         def scenario(window):
             until(lambda:not window.fetching)
-            window.onClick(page.SOURCE+int(window.props['source.0.form']));window.onClick(page.SHEET_PLAY)
+            window.onClick(page.SOURCE)
             self.assertTrue(window.props['play.error'])
             window.refresh()
             until(lambda:not window.fetching)
@@ -456,7 +455,7 @@ class RemindThenPlay(unittest.TestCase):
 
     def test_play_says_which_source_it_plays_and_no_provider_is_named(self):
         props,found=game_page.model(self.game(True),NOW,0)
-        self.assertEqual((props['action'],props['action.note']),('play','Plays Source 1'))
+        self.assertEqual(props['action'],'play');self.assertIn('1080p',props['action.note'])
         self.assertNotIn('other.text',props)   # owner 2026-12-04: no "Other sources" link, every source is in the list below
         self.assertNotIn('play.best',props)    # no "Best source: The Loop ..." line
 

@@ -11,28 +11,26 @@ REMIND, REMIND_ON = 9006, 9008      # Remind me / Reminder on (two buttons, one 
 INFO_OPEN = 9011                    # the "Game info" card (opens the game's Info / Standings page)
 SHEET_DIM, SHEET_PLAY, SHEET_AGAIN, SHEET_CLOSE = 9070, 9071, 9072, 9073   # the tap-a-source sheet (docs/design/source-check-mockups.html board 4)
 SOURCE, SLOTS = 50000, 24
+SCROLL_LIST = 9400
+SCROLL_SOURCE = 50100               # the same rows again inside the scrolling list (a long list: sources.scroll)
+AUTO_SLOW = 9007                    # "Play anyway" (white) when nothing measured fast enough turned up
+SCROLL_AFTER, SCROLL_ROWS = 4, 4    # more rows than this, shown all: the list scrolls inside a window of SCROLL_ROWS rows instead of filling the page
+ROW_H = 140
 MORE = 9012                         # "Show more sources" / "Show fewer" under the top three
-# A source row (round-four mockup, 2026-12-05): "Source 1", its quality, a status pill and a play circle, with one small line under the name when there is something to say
-# (why it failed, or that it moved up). FORMS: (line,) 0 or 1.
-FORMS = (0, 1)
-TITLE_LINE, DETAIL_LINE = 66, 51
-PILLS = (('ready', 'Ready', 'GREEN', '3330D158'), ('slow', 'Slow', 'FFFF9F0A', '33FF9F0A'), ('failed', 'Failed', 'FFFF453A', '33FF453A'),
-         ('checking', 'Checking', 'ACCENT', '330A84FF'), ('waiting', 'Waiting', 'GREY', '24EBEBF5'), ('notchecked', 'Not checked', 'GREY', '24EBEBF5'))
-PILL_ROW_W = 230
-PILL_ROW_X = 626
-
+# A stream row (approved streams mockup, docs/design/sports-streams-mockups.html, 2026-12-05): no grey boxes, hairlines between rows, the picture as the title (a small green HD
+# from 720p), "6.1 Mb/s · 214 watching" under it with speed bars before the number, a slim round play button on the right. The filled one is the stream the big Play uses.
+# Rows being checked are dim with a small spinner; rows not reached yet are soft placeholders. A value that is not known is not drawn.
+BAR_W, BAR_GAP, BAR_HEIGHTS = 12, 6, (16, 26, 36)
+BAR_TONES = {3: 'FF30D158', 2: 'FFFFD60A', 1: 'FFFF453A'}
+PLAY_D = 92                           # 34 pt
 PILL_W = 640                    # the action capsule is centred and narrower than the cards (mockup page 6)
 PILL_X = (1080 - PILL_W) // 2
-
-
-def source_height(line):
-    return 210 if line else 161
 
 
 def bar(p):
     """The source check's progress bar (docs/design/source-check-mockups.html): a pill, grey track filled in tenths, blue while checking and green when done.
     Round ends are circles (dot.png) with a flat piece between them, so the shape is the same at any length."""
-    x0, w, h, y = p.SIDE + 4, 972 - 8, 14, 8
+    x0, w, h, y = p.SIDE + 4, 972 - 8, 8, 14   # a thin bar (3 pt), as the mockup draws it
     def pill(width, color, visible=''):
         extra = '<visible>%s</visible>' % visible if visible else ''
         return (p.image(x0, y, h, h, p.MEDIA + 'dot.png', color, extra) + p.image(x0 + h // 2, y, width - h, h, p.MEDIA + 'white.png', color, extra) +
@@ -45,36 +43,57 @@ def bar(p):
     return body
 
 
+def capsule(p, x, y, w, h, color, visible=''):
+    """A flat rounded bar made of a dot at each end and a flat piece between them (the same shape at any length)."""
+    extra = '<visible>%s</visible>' % visible if visible else ''
+    return (p.image(x, y, h, h, p.MEDIA + 'dot.png', color, extra) + p.image(x + h // 2, y, w - h, h, p.MEDIA + 'white.png', color, extra) +
+            p.image(x + w - h, y, h, h, p.MEDIA + 'dot.png', color, extra))
+
+
+def _row(p, n, ident, cond=''):
+    """One stream row (slot n), tapped as control `ident`."""
+    key = 'source.%d.' % n
+    is_ = lambda value: 'String.IsEqual(Window().Property(%spill),%s)' % (key, value)
+    ready, checking, waiting = is_('ready'), is_('checking'), is_('waiting')
+    b = u.tap(p, ident, p.SIDE, 0, 972, ROW_H)
+    b += p.image(p.SIDE, 0, 972, 3, p.MEDIA + 'white.png', '1FEBEBF5', '<visible>String.IsEqual(Window().Property(%spos),mid) | String.IsEqual(Window().Property(%spos),last)</visible>' % (key, key))
+    # the title (the picture) with the small HD after it; dim while the stream is being checked
+    for tint, cond in ((p.WHITE, ready), (p.GREY, checking)):
+        b += ('<control type="grouplist"><left>%d</left><top>20</top><width>620</width><height>66</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
+              '<visible>%s</visible><control type="label"><width max="440">auto</width><height>66</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
+              '<control type="label"><width>60</width><height>66</height><font>p_foot_b</font><textcolor>%s</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
+              '<visible>!String.IsEmpty(Window().Property(%shd))</visible></control></control>') % (p.SIDE, cond, tint, u.P(key + 'title'), p.GREEN, key)
+    # under it: speed bars before the speed (only when a speed was measured), then "6.1 Mb/s · 214 watching"
+    for level in (1, 2, 3):
+        for i in range(3):
+            lit = BAR_TONES[level] if i < level else '33EBEBF5'
+            b += p.image(p.SIDE + i * (BAR_W + BAR_GAP), 92 + 38 - BAR_HEIGHTS[i], BAR_W, BAR_HEIGHTS[i], p.MEDIA + 'white.png', lit,
+                         '<visible>%s + String.IsEqual(Window().Property(%sbars),%d)</visible>' % (ready, key, level))
+    no_bars = 'String.IsEqual(Window().Property(%sbars),0)' % key
+    b += u.text(p, p.SIDE, 86, 700, 51, u.P(key + 'meta'), 'p_sub', p.GREY).replace('</control>', '<visible>%s + %s</visible></control>' % (ready, no_bars))
+    b += u.text(p, p.SIDE + 3 * (BAR_W + BAR_GAP) + 14, 86, 640, 51, u.P(key + 'meta'), 'p_sub', p.GREY).replace('</control>', '<visible>%s + !%s</visible></control>' % (ready, no_bars))
+    b += u.text(p, p.SIDE, 86, 700, 51, 'Checking\u2026', 'p_sub', p.GREY).replace('</control>', '<visible>%s</visible></control>' % checking)
+    # not reached yet: soft placeholders where the title and the line will be
+    b += capsule(p, p.SIDE, 40, 250, 28, '1FEBEBF5', waiting) + capsule(p, p.SIDE, 96, 420, 22, '1AEBEBF5', waiting)
+    # the play slot: a soft filled disc (the best one solid white), a spinner while checking, a faint ring when not reached
+    x, y = 1080 - p.SIDE - PLAY_D, (ROW_H - PLAY_D) // 2
+    best = 'String.IsEqual(Window().Property(%sbest),true)' % key
+    b += p.image(x, y, PLAY_D, PLAY_D, p.MEDIA + 'pill_96.png', '2EEBEBF5', '<visible>%s + !%s</visible>' % (ready, best), border=46)
+    b += p.image(x + 31, y + 27, 32, 38, p.MEDIA + 'play.png', p.WHITE, '<visible>%s + !%s</visible>' % (ready, best), aspect='>keep')
+    b += p.image(x, y, PLAY_D, PLAY_D, p.MEDIA + 'pill_96.png', p.WHITE, '<visible>%s + %s</visible>' % (ready, best), border=46)
+    b += p.image(x + 31, y + 27, 32, 38, p.MEDIA + 'play.png', 'FF000000', '<visible>%s + %s</visible>' % (ready, best), aspect='>keep')
+    b += p.image(x + 24, y + 24, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>' % checking)
+    b += p.image(x, y, PLAY_D, PLAY_D, p.MEDIA + 'hdr_ring.png', '2EEBEBF5', '<visible>%s</visible>' % waiting)
+    return u.group(p, ROW_H, b, u.has(key + 'pill') + cond)
+
+
 def _sources(p):
-    """24 row slots in two forms (with or without the small line). The pill says Ready / Slow / Failed / Checking / Waiting / Not checked (the colour never carries the meaning alone)."""
-    out = ''
-    for n in range(SLOTS):
-        key = 'source.%d.' % n
-        for form, line in enumerate(FORMS):
-            h = source_height(line)
-            top = (h - TITLE_LINE - (DETAIL_LINE if line else 0)) // 2
-            b = u.row_back(p, key, 972, h)
-            b += u.tap(p, SOURCE + n * len(FORMS) + form, p.SIDE, 0, 972, h)
-            b += ('<control type="grouplist"><left>92</left><top>%d</top><width>520</width><height>%d</height><orientation>horizontal</orientation><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'
-                  '<control type="label"><width max="300">auto</width><height>%d</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
-                  '<control type="label"><width max="180">auto</width><height>%d</height><font>p_foot_b</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control></control>') % (
-                      top, TITLE_LINE, TITLE_LINE, p.WHITE, u.P(key + 'name'), TITLE_LINE, p.GREY, u.P(key + 'quality'))
-            if line:
-                b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREY).replace('</control>', '<visible>!String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
-                b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREEN).replace('</control>', '<visible>String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
-            for name, label, color, fill in PILLS:
-                tint = {'GREEN': p.GREEN, 'ACCENT': p.ACCENT, 'GREY': p.GREY}.get(color, color)
-                vis = '<visible>String.IsEqual(Window().Property(%spill),%s)</visible>' % (key, name)
-                b += p.image(PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, p.MEDIA + 'pill_56.png', fill, vis, border=28)
-                b += u.text(p, PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, label, 'p_foot_b', tint, 'center').replace('</control>', vis + '</control>')
-            spin = '<visible>String.IsEqual(Window().Property(%spill),checking)</visible>' % key
-            b += p.image(898 + 24, (h - 44) // 2, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, spin + '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>')
-            for tone, fill, glyph, names in (('on', p.WHITE, 'FF000000', ('ready', 'slow', 'notchecked')), ('off', '66EBEBF5', 'FF2C2C2E', ('waiting', 'failed'))):
-                vis = '<visible>%s</visible>' % ' | '.join('String.IsEqual(Window().Property(%spill),%s)' % (key, name) for name in names)
-                b += p.image(898, (h - 92) // 2, 92, 92, p.MEDIA + 'pill_96.png', fill, vis, border=46)
-                b += p.image(924, (h - 43) // 2, 43, 43, p.MEDIA + 'play.png', glyph, vis, aspect='>keep')
-            out += u.group(p, h, b, 'String.IsEqual(Window().Property(%sform),%d)' % (key, form))
-    return out
+    """The stream rows: 24 slots in the page, or the same 24 inside a window of SCROLL_ROWS rows that scrolls (a long list that is shown all)."""
+    plain = ''.join(_row(p, n, SOURCE + n, ' + String.IsEmpty(Window().Property(sources.scroll))') for n in range(SLOTS))   # direct children of the page's list: its rows add their own height
+    scrolled = ''.join(_row(p, n, SCROLL_SOURCE + n) for n in range(SLOTS))
+    box = ('<control type="grouplist" id="%d"><left>0</left><top>0</top><width>1080</width><height>%d</height><orientation>vertical</orientation><itemgap>0</itemgap>'
+           '<usecontrolcoords>true</usecontrolcoords><scrolltime tween="cubic" easing="out">200</scrolltime>%s</control>') % (SCROLL_LIST, SCROLL_ROWS * ROW_H, scrolled)
+    return plain + u.group(p, SCROLL_ROWS * ROW_H, box, u.has('sources.scroll'))
 
 
 def page(p):
@@ -84,9 +103,11 @@ def page(p):
     # The action under the teams (round-four mockup): a loading capsule while sources are found and checked one after another, and Play only once they are sorted.
     auto = p.pill_button(AUTO, p.SIDE, 27, 972, 128, 'Play', [('', 'noop')], 'primary', 'play.png', inline=True)
     content += u.group(p, 182, auto, 'String.IsEqual(Window().Property(action),play)')
+    slow = p.pill_button(AUTO_SLOW, p.SIDE, 27, 972, 128, 'Play anyway', [('', 'noop')], 'primary', 'play.png', inline=True)   # nothing measured fast enough: white, with an orange "Slow" note under it
+    content += u.group(p, 182, slow, 'String.IsEqual(Window().Property(action),slow)')
     loading = (p.image(p.SIDE, 27, 972, 128, p.MEDIA + 'glass_128.png', p.WHITE, border=64) + u.text(p, p.SIDE, 27, 972, 128, u.P('action.text'), 'p_btn', p.WHITE, 'center') +
                p.image(p.SIDE + 56, 27 + 42, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
-    content += u.group(p, 182, loading, 'String.IsEqual(Window().Property(action),finding) | String.IsEqual(Window().Property(action),checking)')
+    content += u.group(p, 182, loading, 'String.IsEqual(Window().Property(action),finding)')
     content += u.group(p, 70, u.text(p, p.SIDE, 0, 972, 60, u.P('action.note'), 'p_sub', p.GREY, 'center'), u.has('action.note'))
     # No source yet and the game has not started: Remind me (white) or Reminder on (frosted); the line under says what happens next.
     no_source = 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))'
@@ -101,7 +122,11 @@ def page(p):
     content += u.group(p, 36, bar(p), 'String.IsEqual(Window().Property(state),ready) + !String.IsEmpty(Window().Property(sources.bar))') + _sources(p)
     content += u.group(p, 118, u.link(p, MORE, 290, 0, 500, 118, u.P('more.text'), 'center'), u.has('more.text'))
     # No source yet: the note above says what Remind me does; "Check now" looks again (the big "None yet" card went with the redesign).
-    content += u.group(p, 118, u.link(p, SEARCH_RETRY, 290, 0, 500, 118, 'Check now', 'center'), 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))')
+    # A live game with no stream: the plain words and one white button (approved streams mockup, frame 5).
+    none_live = 'String.IsEqual(Window().Property(state),empty) + !String.IsEmpty(Window().Property(game.live))'
+    content += u.group(p, 150, u.text(p, p.SIDE, 20, 972, 90, 'No streams yet', 'p_h2', p.WHITE, 'center'), none_live)
+    content += u.group(p, 150, p.textbox(92, 0, 896, 130, 'They usually appear close to the start of the game.\n' + u.P('checked'), 'p_sub', p.GREY).replace('<autoscroll>', '<align>center</align><autoscroll>'), none_live)
+    content += u.group(p, 182, p.pill_button(SEARCH_RETRY, PILL_X, 27, PILL_W, 128, 'Check again', [('', 'noop')], 'primary', inline=True), none_live)
     searching = u.card(p, p.SIDE, 0, 972, 180) + u.text(p, 97, 48, 886, 80, 'Searching for sources', 'p_h3', align='center')
     content += u.group(p, 180, searching, 'String.IsEqual(Window().Property(state),searching)')
     error = p.textbox(108, 118, 864, 160, u.P('error.title'), 'p_h2').replace('<autoscroll>', '<align>center</align><autoscroll>')

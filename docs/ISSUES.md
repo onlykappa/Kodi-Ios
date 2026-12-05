@@ -8247,3 +8247,7 @@ the trigger expanded; updated expectation passes. New phone acceptance remains p
   `scripts/test_sports_presence.py`.
 - Limits: a Loop worker already running cannot be killed (Python has no way to stop a thread); the pause stops the next ones. First-visit sources are now searched
   after entering Sports, not before (owner's request). Device status: unproven until the owner tests on the phone.
+
+## ISSUE-623: Streams page rows looked generic and the list could fill the screen (owner, 2026-12-05)
+
+Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no bound. Fix: the streams section above (picture, speed, watchers; ranked by what matters; scrolling window). Follow-up: the row play button was a thin outline ("cheap"); now a filled disc. Retest: host tests pass; rig screenshots viewed; the phone has not been tested. Regression protection: `test_sports_source_view.py`, `test_sports_game.py`.

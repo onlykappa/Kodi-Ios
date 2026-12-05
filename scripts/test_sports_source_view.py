@@ -1,4 +1,4 @@
-"""The game page's sources as the round-four mockup shows them (owner, 2026-12-05)."""
+"""The game page's streams section as the approved mockup shows it (docs/design/sports-streams-mockups.html)."""
 import sys
 import unittest
 from pathlib import Path
@@ -6,85 +6,100 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+import sports_source_check as check  # noqa: E402
 import sports_source_view as v  # noqa: E402
 
 NOW = 1000.0
 
 
-def src(i, name='Stream', quality=''):
-    return {'id': i, 'addon': name, 'quality': quality, 'play': '{}'}
+def src(i, quality='', viewers=0, route=''):
+    s = {'id': 'id%d' % i, 'addon': route or 'own', 'quality': quality, 'viewers': viewers, 'play': '{}'}
+    if route:
+        s['play'] = '{"e": "%s"}' % route
+    return s
 
 
-def res(state, height=0, why=''):
-    return {'state': state, 'height': height, 'kbps': 0, 'ratio': 1.0, 'why': why, 'at': NOW}
+def ok(s, kbps, height=1080, state=None):
+    return {'state': state or check.WORKING, 'height': height, 'kbps': kbps, 'ratio': 1.0, 'at': NOW}
+
+
+def results(*pairs):
+    return {check.source_key(s): r for s, r in pairs}
 
 
 class View(unittest.TestCase):
-    def test_nothing_found_yet_is_a_loading_button_only(self):
+    def test_nothing_found_searching_is_a_finding_button(self):
         out = v.build([], {}, NOW, None, False, True, searching=True)
-        self.assertEqual((out['action'], out['action_text']), ('finding', 'Finding sources'))
+        self.assertEqual((out['action'], out['action_text']), ('finding', 'Finding a good stream'))
         self.assertEqual(out['rows'], [])
 
-    def test_nothing_found_and_not_searching_shows_nothing(self):
+    def test_nothing_found_not_searching_shows_nothing(self):
         self.assertEqual(v.build([], {}, NOW, None, False, True)['action'], '')
 
-    def test_checking_first_one(self):
-        out = v.build([src(1), src(2), src(3)], {}, NOW, NOW - 2, True, True)
-        self.assertEqual((out['action'], out['action_text']), ('checking', 'Checking sources · 1 of 3'))
+    def test_bar_thresholds(self):
+        self.assertEqual([v.bars_for(k) for k in (0, 500, 1999, 2000, 3999, 4000, 9000)], [0, 1, 1, 2, 2, 3, 3])
+
+    def test_fast_stream_turns_play_on_and_is_best(self):
+        a, b = src(1, '720p'), src(2, '1080p')
+        out = v.build([a, b], results((a, ok(a, 2500, 720)), (b, ok(b, 6100, 1080))), NOW, NOW, False, True)
+        self.assertEqual(out['action'], 'play')
+        self.assertIn('1080p', out['note'])
+        self.assertIn('6.1 Mb/s', out['note'])
+        self.assertEqual(out['rows'][out['best']]['title'], '1080p')
+
+    def test_viewers_rank_streams_of_the_same_speed(self):
+        a, b = src(1, '1080p', viewers=10), src(2, '1080p', viewers=900)
+        out = v.build([a, b], results((a, ok(a, 6000)), (b, ok(b, 6000))), NOW, NOW, False, True)
+        self.assertEqual(out['rows'][0]['meta'], '6.0 Mb/s · 900 watching')
+
+    def test_only_slow_streams_after_the_wait_offer_play_anyway(self):
+        a = src(1, '480p')
+        out = v.build([a], results((a, ok(a, 600, 480, check.SLOW))), NOW, NOW - v.SLOW_AFTER - 1, False, True)
+        self.assertEqual((out['action'], out['action_text'], out['note_tone']), ('slow', 'Play anyway', 'slow'))
+        self.assertEqual(out['rows'][0]['bars'], 1)
+
+    def test_slow_stream_before_the_wait_keeps_looking(self):
+        a, b = src(1, '480p'), src(2, '720p')
+        out = v.build([a, b], results((a, ok(a, 600, 480, check.SLOW))), NOW, NOW - 3, True, True)
+        self.assertEqual(out['action'], 'finding')
+
+    def test_dead_streams_are_not_listed(self):
+        a, b = src(1, '720p'), src(2, '720p')
+        out = v.build([a, b], results((a, {'state': check.DEAD}), (b, ok(b, 3000, 720))), NOW, NOW, False, True)
+        self.assertEqual(len(out['rows']), 1)
+
+    def test_unmeasured_streams_show_claims_only_and_no_bars(self):
+        a = src(1, '1080p', viewers=120, route='TheCrewRoute')
+        out = v.build([a], {}, NOW, NOW, False, True)
+        row = out['rows'][0]
+        self.assertEqual((row['pill'], row['bars'], row['meta']), ('ready', 0, '120 watching'))
+        self.assertEqual(out['action'], 'play')
+
+    def test_unknown_values_are_left_out_not_made_up(self):
+        a = src(1, '', route='TheLoopRoute')
+        row = v.build([a], {}, NOW, NOW, False, True)['rows'][0]
+        self.assertEqual((row['meta'], row['kbps']), ('', 0))
+
+    def test_no_source_names_in_rows(self):
+        a = src(1, '1080p', route='TheCrewRoute')
+        row = v.build([a], {}, NOW, NOW, False, True)['rows'][0]
+        text = ' '.join(str(row[k]) for k in ('title', 'meta'))
+        self.assertNotIn('Crew', text)
+        self.assertNotIn('Loop', text)
+
+    def test_long_list_shows_three_then_more_then_all(self):
+        s = [src(i, '720p') for i in range(8)]
+        r = results(*[(x, ok(x, 3000 - i, 720)) for i, x in enumerate(s)])
+        collapsed = v.build(s, r, NOW, NOW, False, True)
+        self.assertEqual((len(collapsed['shown']), collapsed['more']), (3, 'Show 5 more'))
+        full = v.build(s, r, NOW, NOW, False, True, expanded=True)
+        self.assertEqual((len(full['shown']), full['more']), (8, 'Show fewer'))
+
+    def test_checking_row_then_waiting_rows(self):
+        s = [src(i, '720p') for i in range(3)]
+        out = v.build(s, {}, NOW, NOW, True, True)
         self.assertEqual([r['pill'] for r in out['rows']], ['checking', 'waiting', 'waiting'])
-        self.assertEqual([r['name'] for r in out['rows']], ['Source 1', 'Source 2', 'Source 3'])
-
-    def test_checking_second_one_shows_what_the_first_measured(self):
-        out = v.build([src(1), src(2), src(3)], {'1': res('working', 720)}, NOW, NOW - 4, True, True)
-        self.assertEqual(out['action_text'], 'Checking sources · 2 of 3')
-        self.assertEqual([(r['pill'], r['quality']) for r in out['rows']], [('ready', '720p'), ('checking', ''), ('waiting', '')])
-
-    def test_sorted_by_measure_once_checked_and_play_appears(self):
-        results = {'1': res('working', 720), '2': res('slow', 720), '3': res('working', 1080)}
-        out = v.build([src(1), src(2), src(3)], results, NOW, NOW - 9, False, True, finished=True)
-        self.assertEqual(out['action'], 'play')
-        self.assertEqual([r['source']['id'] for r in out['rows']], [3, 1, 2])
-        self.assertEqual([r['name'] for r in out['rows']], ['Source 1', 'Source 2', 'Source 3'])
-        self.assertTrue(out['rows'][0]['moved'])
-        self.assertEqual(out['rows'][0]['quality'], '1080p')
-        self.assertEqual(out['order'][0]['id'], 3)
-
-    def test_play_waits_no_longer_than_settle(self):
-        out = v.build([src(1), src(2)], {}, NOW, NOW - v.SETTLE - 1, True, True)
-        self.assertEqual(out['action'], 'play')
-
-    def test_failed_row_says_why_and_sorts_last(self):
-        results = {'1': res('dead', why='no answer (404)'), '2': res('working', 720), '3': res('working', 480)}
-        out = v.build([src(1), src(2), src(3)], results, NOW, NOW - 9, False, True, finished=True)
-        self.assertEqual(out['rows'][-1]['pill'], 'failed')
-        self.assertEqual(out['rows'][-1]['why'], 'No stream came back')
-
-    def test_unchecked_sources_play_in_guess_order_after_measured_ones(self):
-        results = {'2': {'state': 'untested', 'why': 'checked when played', 'at': NOW}}
-        out = v.build([src(1), src(2), src(3)], results, NOW, NOW - 9, False, True, finished=True)
-        self.assertEqual([r['pill'] for r in out['rows']], ['notchecked'] * 3)
-        self.assertEqual([r['source']['id'] for r in out['rows']], [1, 2, 3])
-
-    def test_checker_done_with_nothing_checkable_does_not_leave_a_loading_button(self):
-        out = v.build([src(1), src(2)], {}, NOW, NOW - 2, False, True, finished=True)
-        self.assertEqual(out['action'], 'play')
-
-    def test_page_that_does_not_check_shows_play_at_once(self):
-        out = v.build([src(1), src(2)], {}, NOW, NOW, False, False)
-        self.assertEqual((out['action'], out['bar']), ('play', 0))
-
-    def test_top_three_and_show_more(self):
-        sources = [src(i) for i in range(1, 8)]
-        out = v.build(sources, {}, NOW, NOW - 20, False, False)
-        self.assertEqual((len(out['shown']), out['more'], out['count']), (3, 'Show more sources · 4', 'Top 3'))
-        out = v.build(sources, {}, NOW, NOW - 20, False, False, expanded=True)
-        self.assertEqual((len(out['shown']), out['more'], out['count']), (7, 'Show fewer', '7'))
-
-    def test_no_provider_name_leaks_into_a_row(self):
-        out = v.build([src(1, 'The Crew Sports'), src(2, 'Loop NBA')], {}, NOW, NOW - 20, False, False)
-        for r in out['rows']:
-            self.assertNotIn('Crew', r['name'] + r['quality'] + r['why'])
-            self.assertNotIn('Loop', r['name'] + r['quality'] + r['why'])
+        self.assertEqual(out['action'], 'finding')
 
 
 if __name__ == '__main__':

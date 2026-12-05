@@ -90,13 +90,17 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         wanted = any(probe_mod.checkable(x) for x in sources)
     view = source_view.build(sources, checks, now, found_at, checking, wanted, searching, expanded, records, bool((check or {}).get('finished')))
     sources = [row['source'] for row in view['rows']]
-    props['sources.head'] = view['count'] if sources else ''
-    props['sources.bar'] = ''   # round four has no bar under "Sources": the loading capsule's spinner and "k of n" say it
+    props['sources.head'] = view['head'] if sources else ''
+    # Approved streams mockup (2026-12-05): a thin blue bar under the heading while streams are being found and checked, tenths of the work done; gone when it is done.
+    props['sources.bar'] = str(max(1, view['bar'])) if view['bar'] and view['bar'] < 10 else ''
     props['sources.bar.done'] = ''
     props['action'] = view['action']
     props['action.text'] = view['action_text']
-    props['action.note'] = view['note']
+    props['action.note'] = view['note'].replace('Slow','[COLOR FFFF9F0A]Slow[/COLOR]',1) if view['note_tone'] == 'slow' else view['note']   # the orange word
+    props['action.tone'] = view['note_tone']
+    props['play.index'] = str(view['best']) if view['best'] >= 0 else ''
     props['more.text'] = view['more']
+    props['sources.scroll'] = 'true' if view['more'] == 'Show fewer' and len(view['rows']) > page.SCROLL_AFTER else ''
     picked = dict(zip(('away', 'home'), pick_colors(game['away'], game['home']))) if game else {}
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
@@ -144,11 +148,10 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         values = {}
         if n < len(shown):
             row = shown[n]
-            line = 'Moved up' if row['moved'] and not row['why'] else row['why']
-            values = {'name':row['name'],'quality':row['quality'],'pill':row['pill'],'line':line,'linetone':'green' if line == 'Moved up' else '',
-                      'form':'1' if line else '0',
+            values = {'title':row['title'],'hd':'true' if row['hd'] else '','meta':row['meta'],'bars':str(row['bars']),'pill':row['pill'],
+                      'best':'true' if view['best'] >= 0 and row['source'] is view['rows'][view['best']]['source'] else '',
                       'pos':'only' if len(shown)==1 else 'first' if n==0 else 'last' if n==len(shown)-1 else 'mid'}
-        for key in ('name','quality','pill','line','linetone','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
+        for key in ('title','hd','meta','bars','pill','best','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
     return props,sources
 
 
@@ -383,6 +386,13 @@ def run(game, provider=None, clock=time.time, search=False):
             self.check_stop.set()
             if wait and self.check_thread is not None:self.check_thread.join(wait)
 
+        def row_title(self,source):
+            """The sheet's title is the stream's own picture ('1080p'), the same as its row; 'Stream' when the picture is not known."""
+            import sports_source_check as sc
+            import sports_source_view as sv
+            height = sv._height(source,self.check_results.get(sc.source_key(source)))
+            return '%dp' % height if height else 'Stream'
+
         def show_sheet(self,source):
             """The tap-a-source sheet: what was checked for this source (sports_source_rows.sheet_rows)."""
             import sports_source_check as sc
@@ -392,7 +402,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 past = source_rows.sheet_history((self.health() or {}).get(source.get('addon') or ''),clock())
                 if past:when,rows = past
             if getattr(self,'sheet_again',False):when = 'Checking\u2026'
-            self.setProperty('sheet.title','Source %d' % (next((i for i,x in enumerate(self.sources) if x is source),0)+1))
+            self.setProperty('sheet.title',self.row_title(source))
             self.setProperty('sheet.when',when)
             import sports_source_probe as probe_mod
             self.setProperty('sheet.note','' if probe_mod.checkable(source) else 'Check again opens this stream in the player for a few seconds, then stops it.')
@@ -669,12 +679,14 @@ def run(game, provider=None, clock=time.time, search=False):
                     self.setProperty('tab',self.tab)
                     log('sports: tab %s (click)' % self.tab)
                     self.draw()
-            elif ident==page.AUTO:
+            elif ident in (page.AUTO,page.AUTO_SLOW):
                 with self.lock: sources=list(self.sources)
                 if sources:
                     import sports_loop_router
-                    # Play plays the top row of the sorted list; if it fails the next ones follow by themselves (round-four mockup)
-                    self.start_play(sports_loop_router.tapped_source(sources[0],sources))
+                    # Play plays the stream the big button names (the filled round button); if it fails the next ones follow by themselves
+                    try:chosen=sources[int(self.getProperty('play.index') or 0)]
+                    except (ValueError,IndexError):chosen=sources[0]
+                    self.start_play(sports_loop_router.tapped_source(chosen,sources))
             elif ident==page.MORE:
                 with self.lock:
                     self.expanded = not self.expanded
@@ -701,10 +713,13 @@ def run(game, provider=None, clock=time.time, search=False):
                 self.start_checks(only=source)
                 if self.check_thread is None or not self.check_thread.is_alive():
                     self.sheet_again = False;self.show_sheet(source)
-            elif page.SOURCE<=ident<page.SOURCE+page.SLOTS*len(page.FORMS):
-                n=(ident-page.SOURCE)//len(page.FORMS)
+            elif page.SOURCE<=ident<page.SOURCE+page.SLOTS or page.SCROLL_SOURCE<=ident<page.SCROLL_SOURCE+page.SLOTS:
+                n=ident-page.SOURCE if ident<page.SCROLL_SOURCE else ident-page.SCROLL_SOURCE
                 with self.lock:source=self.sources[n] if n<len(self.sources) else None
-                if source is not None:self.show_sheet(source)   # a tap on a row shows what was checked; it does not start a stream
+                if source is not None:   # the round play button on a row plays that stream at once (owner, 2026-12-05); if it fails the next ones follow by themselves
+                    import sports_loop_router
+                    with self.lock:every=list(self.sources)
+                    self.start_play(sports_loop_router.tapped_source(source,every))
 
         def start_play(self,source):
             self.setProperty('play.error','')
