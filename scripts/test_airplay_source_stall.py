@@ -71,4 +71,17 @@ class QuietConnection(unittest.TestCase):
   self.assertIn("second cast uses the saved keyframe scan",TEST)
   self.assertIn("'quiet'",SERVER)
 
-if __name__=='__main__':unittest.main()
+class SubtitleCueFile(unittest.TestCase):
+ """Owner log 74b16a87: a subtitle worker that needed 26 s answered 503 every 5 s and froze the Apple TV's player at 3.2 s."""
+ def test_a_slow_cue_file_gives_up_after_three_not_ready_answers(self):
+  self.assertIn('#define SUB_GIVE_UP 3',REMUX)
+  self.assertIn('gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP',REMUX)
+  self.assertIn('subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf)',REMUX)
+  self.assertIn('not ready; empty cue file (the worker keeps going)',REMUX)
+  self.assertLess(REMUX.index('for(int i=0;i<SUB_STRIKE_SLOTS;i++)atomic_store(&sub_strikes[i],0);'),REMUX.index('void kr_remux_cancel'))
+ def test_subtitles_off_lists_no_subtitle_rendition(self):
+  self.assertIn('for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {',REMUX)
+
+
+if __name__=='__main__':
+ unittest.main()

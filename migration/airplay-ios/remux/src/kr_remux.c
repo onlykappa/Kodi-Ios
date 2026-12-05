@@ -206,10 +206,19 @@ void kr_remux_player(unsigned ticket,int route_selected) {
     pthread_mutex_unlock(&N.lock);
 }
 
+// r79 (owner log 74b16a87, HDR movie): the subtitle worker needed 26 s and every cue-file request got a 503 every 5 s, so Apple's player
+// errored (-16849) and froze at 3.2 s. After SUB_GIVE_UP not-ready answers (about 12 s) a subtitle stream's cue files answer at once with
+// whatever the worker has, else an empty cue file: never a 503 loop. Real cues are served as soon as the worker has them. Counted per
+// subtitle stream, per play.
+#define SUB_GIVE_UP 3
+#define SUB_STRIKE_SLOTS 32
+static atomic_int sub_strikes[SUB_STRIKE_SLOTS];
+
 unsigned kr_remux_begin(int lan) {
     pthread_mutex_lock(&ticket_lock);
     unsigned ticket=atomic_fetch_add(&request_ticket,1)+1;
     abort_sources();network_begin_for(lan,ticket);
+    for(int i=0;i<SUB_STRIKE_SLOTS;i++)atomic_store(&sub_strikes[i],0);
     pthread_mutex_unlock(&ticket_lock);
     return ticket;
 }
@@ -1370,10 +1379,17 @@ static void serve(int fd, const char *method, const char *path, const char *rang
             log_line("subs: stream %d segment %d is before the resume position; empty cue file",idx,seg);
             respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;
         }
-        r=subtitle_part(idx,seg,SUB_WAIT_SECONDS,&buf);
+        int slot=idx>=0&&idx<SUB_STRIKE_SLOTS?idx:-1;
+        int gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP;
+        r=subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf);
         if(!r){respond(fd,head,range,"text/vtt",buf.data,(size_t)buf.len);free(buf.data);return;}
         free(buf.data);
         if(r==-2 || seg<0 || seg>=gm_stream_segment_count(S.gm)){fail(fd,404,"Not Found");return;}
+        if(gave_up || slot<0) {
+            log_line("subs: stream %d segment %d not ready; empty cue file (the worker keeps going)",idx,seg);
+            respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;
+        }
+        atomic_fetch_add(&sub_strikes[slot],1);
         log_line("subs: stream %d segment %d pending or failed; returning retryable 503",idx,seg);
         static const char retry[]="HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         t_status=503;snprintf(t_err,sizeof t_err,"Subtitle worker pending or retrying");
@@ -1818,7 +1834,9 @@ static int prepared_playlists(int align_plan) {
         for(int i=0;i<tracks;i++)if(gm_stream_track_info(S.gm,i,&t)==0 && t.kind==GM_TRACK_SUBTITLE && t.is_text_sub){first=t.src_index;break;}
         if(pick<0 && ord!=-1)pick=first;
         char used[16][100];
-        for(int i=0;i<tracks && nsub<16;i++) {
+        // r79 (owner: subtitles on the TV only when a downloaded one was applied): Kodi's choice is off, so no subtitle rendition is listed
+        // for the TV to auto-select.
+        for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {
             if(gm_stream_track_info(S.gm,i,&t)!=0 || t.kind!=GM_TRACK_SUBTITLE || !t.is_text_sub)continue;
             char name[100];const char *code=kr_language(t.language);
             if(t.title[0])snprintf(name,sizeof name,"%.80s",t.title);else if(*code)snprintf(name,sizeof name,"%s",t.language);else snprintf(name,sizeof name,"Subtitles %d",nsub+1);

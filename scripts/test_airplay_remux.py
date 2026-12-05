@@ -326,14 +326,19 @@ class R10BurnedSubtitles(unittest.TestCase):
                       {'result':{'subtitleenabled':True,'currentsubtitle':{'index':2,'language':'eng','name':'English'}}})
   vfs=types.SimpleNamespace(translatePath=lambda p:'/nonexistent/'+p.split('//')[1])
   lib=types.SimpleNamespace(kodi_airplay_subtitles=lambda *a:calls.append(a))
-  self.assertEqual(airplay.send_subtitles(lib,X,vfs,0),(2,'','eng'))
-  self.assertEqual(calls,[(2,b'',b'eng')])
-  X.ISO_639_1=1;X.ISO_639_2=2;X.convertLanguage=staticmethod(lambda lang,fmt:'en' if fmt==1 else 'eng')
-  self.assertEqual(airplay.send_subtitles(lib,X,vfs,0),(2,'','eng|en'))
-  self.assertEqual(calls[-1],(2,b'',b'eng|en'))
+  # Owner (2026-12-05): subtitles reach the TV only when a downloaded one was applied. The file's own track 2 is off.
+  self.assertEqual(airplay.send_subtitles(lib,X,vfs,0),(-1,'',''))
+  self.assertEqual(calls,[(-1,b'',b'')])
   self.assertIsNone(airplay.send_subtitles(types.SimpleNamespace(),X,vfs,0))
   source=(ROOT/'migration/bundled-bootstrap/cast.py').read_text()
   self.assertLess(source.index('airplay.send_subtitles('),source.index("lib.kodi_airplay_play(source.encode"))
+ def test_only_an_applied_download_reaches_the_tv(self):
+  now=1000.0
+  on=lambda **c:{'subtitleenabled':True,'currentsubtitle':c}
+  files=[('/t/Movie.2024.WEB.eng.srt',now-30)]
+  self.assertEqual(airplay.applied_download(airplay.subtitle_choice(on(index=3,language='eng',name='Movie.2024.WEB.eng'),files,now)),(-2,'/t/Movie.2024.WEB.eng.srt','eng'))
+  for props,found in ((on(index=1,language='eng',name='English'),[]),(on(index=1,language='eng',name='English'),files),({},files),({'subtitleenabled':False},files)):
+   self.assertEqual(airplay.applied_download(airplay.subtitle_choice(props,found,now)),(-1,'',''),props)
  def test_external_bitmap_choice(self):
   now=10_000_000
   props={'subtitleenabled':True,'currentsubtitle':{'index':4,'language':'eng','name':'Movie.PGS'}}
