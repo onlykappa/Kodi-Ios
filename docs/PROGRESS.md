@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Own movie pipeline, Phase 1 — 2026-12-05 (branch claude/own-tv-movies, host tests only, not on a phone)
+
+Owner agreed the gap list (DEC-091): hosters deferred, peer streaming without a debrid account wanted (VPN notification), Phase 1 = logging + entry point + own player file for movies and cached torrents. Built: `own_pipeline.py` (find, check, rank, resolve), `own_play.py` + `own_play_entry.py` (plugin entry, `setResolvedUrl`), a `pluginsource` extension in the bootstrap `addon.xml`, `players/ios.own.json` (movies only, opt-in), `scripts/test_own_pipeline.py` (18 pass). Not built: TV, season packs, anime, the "preparing" state, peer streaming, the backup sheet on failure, resume/Trakt checks. The owner's log 8e39e398 (build 1042) shows the Sports own scrapers and the AllDebrid check working; it has no movie play, so movie sources are still not seen on the phone. Nothing is removed. No PR, merge or IPA.
+
 ## Own TV and movie pipeline, Phase 0 map — 2026-12-05 (branch claude/own-tv-movies, docs only)
 
 Read-only map written to [TV-MOVIES-PIPELINE.md](TV-MOVIES-PIPELINE.md): current flow, target flow and a ten-item gap list. Finding: the Crew and the Loop are not TMDb Helper players (only the Umbrella and Elementum player files ship); the Loop's movie/TV scrapers are not on the phone. Nothing built, nothing removed, nothing proven on the phone. Waiting for the owner to agree the gap list before Phase 1.

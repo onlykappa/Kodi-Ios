@@ -1,0 +1,8 @@
+{
+  "name": "Own sources",
+  "plugin": "service.kodi.ios.bootstrap",
+  "priority": 100,
+  "is_resolvable": "true",
+  "play_movie": "plugin://service.kodi.ios.bootstrap/?action=play&type=movie&tmdb={tmdb}&imdb={imdb}&title={title_url}&year={year}",
+  "make_playlist": "false"
+}
