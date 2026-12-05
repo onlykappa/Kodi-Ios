@@ -91,6 +91,24 @@ class State(unittest.TestCase):
         self.assertEqual(si.states_from(False, 'signed', True, nn.ALLOWED)['notify'], si.DONE)
         self.assertEqual(si.states_from(False, 'none', True, None)['notify'], si.UNKNOWN)   # no framework: no row
 
+    def test_trakt_state_survives_the_removed_account_rows(self):
+        """ISSUE-612: Elementum and TMDb Helper have no Accounts row, but setup_state still asked for them (KeyError every 3 s on the phone)."""
+        class Fake:
+            def __init__(self, id):
+                self.id = id
+
+            def getSetting(self, key):
+                return 'token' if (self.id, key) == ('plugin.video.themoviedb.helper', 'trakt_token') else ''
+
+        class Kodi:
+            @staticmethod
+            def getCondVisibility(text):
+                return 'themoviedb' in text
+
+        class Addons:
+            Addon = Fake
+        self.assertEqual(ss.trakt_state(Kodi, Addons), (True, True))
+
     def test_rig_sample_overrides(self):
         self.assertEqual(ss.sample_states('drive:attention; trakt:done,bogus:todo,notify:nope'), {'drive': si.ATTENTION, 'trakt': si.DONE})
         self.assertEqual(ss.snooze('trakt', 'notify'), 'notify,trakt')

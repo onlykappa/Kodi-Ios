@@ -23,6 +23,14 @@ SERVICES=[
   'logins':[('Trakt','user','authorization')],'bare':True,
   'sign_in':'RunScript(script.trakt,action=auth_info)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,script.trakt)'},
 ]
+# Add-ons that have no Accounts row any more but whose Trakt sign-in still counts for the Settings setup card and the Home Trakt rows
+# (ISSUE-612: removing the rows made setup_state raise KeyError: 'elementum' every 3 seconds on the phone).
+TRAKT_HELPERS=[
+ {'key':'elementum','name':'Elementum','addon':'plugin.video.elementum','logins':[('Trakt','trakt_username','trakt_token')],'none':'Trakt not linked',
+  'sign_in':'RunPlugin(plugin://plugin.video.elementum/tracker/authorize?tracker=trakt)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.elementum)'},
+ {'key':'tmdb','name':'TMDb Helper','addon':'plugin.video.themoviedb.helper','logins':[('Trakt','','trakt_token')],'prefix':'Home rows · ',
+  'sign_in':'RunScript(plugin.video.themoviedb.helper,authenticate_trakt)','manage':'RunScript(service.kodi.ios.bootstrap,addon_settings,plugin.video.themoviedb.helper)'},
+]
 ADD_SERVICE='RunScript(service.kodi.ios.bootstrap,debrid_choose_page)'
 ADD_PLAYLIST='RunScript(service.kodi.ios.bootstrap,playlist_page)'
 PLAYLISTS=3                    # playlists the page lists (more are kept, the page shows the first three)

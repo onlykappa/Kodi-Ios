@@ -40,10 +40,12 @@ def trakt_state(xbmc, xbmcaddon):
             except Exception:
                 return ''
         return get
-    by_key = {s['key']: s for s in accounts.SERVICES}
+    by_key = {s['key']: s for s in list(accounts.SERVICES) + list(accounts.TRAKT_HELPERS)}
     trakt = present = False
     for key in ('trakt', 'elementum', 'tmdb'):
-        service = by_key[key]
+        service = by_key.get(key)
+        if service is None:
+            continue
         if xbmc.getCondVisibility('System.HasAddon(%s)' % service['addon']):
             present = True
             if accounts.status(service, True, reader(service['addon']))['signed']:
