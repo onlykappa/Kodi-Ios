@@ -973,6 +973,23 @@ def event_matches(game, event, now=None):
     return not (wanted and named and not (wanted & named))
 
 
+def fight_game(game):
+    return str(game.get('sport') or '').lower().startswith(('combat', 'mma', 'boxing', 'fight')) or game.get('league') in ('UFC', 'MMA', 'BOXING')
+
+
+def fight_matches(game, event):
+    """A fight listed with last names only: both fighters' last names are words of the event title, the time (when the site gives one) is within a day of the card's start,
+    and, for a site that lists what is on now with no time, the game is live."""
+    words = set(sports_merge.tokens(event.get('title')))
+    last = [(sports_merge.tokens((game.get(side) or {}).get('name')) or [''])[-1] for side in ('away', 'home')]
+    if not all(last) or not all(name in words for name in last):
+        return False
+    start = event.get('start')
+    if start:
+        return abs(start - (game.get('start') or 0)) <= 86400
+    return bool(event.get('live_only')) and game.get('state') == 'live'
+
+
 def pick(game, events, now=None):
     """The events that are this game. Same league, same two teams (either order: sites differ on who is listed first), start within
     sports_merge.SAME_GAME_WITHIN; an event with no start is never matched, except a `live_only` listing (a site that lists what is on now, with no time and no
@@ -993,6 +1010,9 @@ def pick(game, events, now=None):
             continue
         pair = sports_jet.teams(event.get('title'))
         start = event.get('start')
+        if fight_game(game) and fight_matches(game, event):          # 'UFC Fight Night: Adesanya vs. Kopylov' is ESPN's Israel Adesanya against Roman Kopylov
+            found.append(event)
+            continue
         timeless = bool(event.get('live_only')) and not start and game.get('state') == 'live'
         if not pair or not (start or timeless):
             continue

@@ -56,6 +56,13 @@ class Events(unittest.TestCase):
         g = f1(start=NOW + 30 * 3600); g['state'] = 'upcoming'
         self.assertEqual(o.pick(g, [ev('Formula 1: Las Vegas GP', 'F1', start=NOW + 30 * 3600)], now=NOW), [])
 
+    def test_a_fight_listed_by_last_names_is_found(self):
+        g = {'id': 'espn:UFC:3', 'league': 'UFC', 'sport': 'Combat sports', 'state': 'live', 'away': {'name': 'Israel Adesanya'}, 'home': {'name': 'Roman Kopylov'}, 'start': NOW}
+        self.assertEqual(len(o.pick(g, [ev('UFC Fight Night: Adesanya vs. Kopylov', 'UFC', start=NOW + 3600)], now=NOW)), 1)
+        self.assertEqual(len(o.pick(g, [ev('UFC Fight Night: Adesanya vs. Kopylov', 'UFC', start=None, live_only=True)], now=NOW)), 1)
+        self.assertEqual(o.pick(g, [ev('UFC Fight Night: Smith vs. Jones', 'UFC', start=NOW)], now=NOW), [])
+        self.assertEqual(o.pick(g, [ev('UFC Fight Night: Adesanya vs. Kopylov', 'UFC', start=NOW + 3 * 86400)], now=NOW), [])
+
     def test_team_games_still_match_by_two_teams(self):
         g = {'id': 'espn:NBA:5', 'league': 'NBA', 'sport': 'Basketball', 'state': 'live', 'away': {'name': 'Los Angeles Lakers'}, 'home': {'name': 'Boston Celtics'}, 'start': NOW}
         self.assertEqual(len(o.pick(g, [ev('Boston Celtics vs Los Angeles Lakers', 'NBA')], now=NOW)), 1)
