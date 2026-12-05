@@ -263,6 +263,26 @@
       "remove_services": false
     },
     {
+      "id": "script.module.future",
+      "repo": "xbmc/official-omega",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.future/script.module.future-1.0.0+matrix.1.zip",
+      "sha256": "609ed33eec1ecef8b301e81909f6a089ce8ec017c9c08b711ca6603185fbc81f",
+      "version": "1.0.0+matrix.1",
+      "license": "MIT",
+      "install": "app",
+      "remove_services": false
+    },
+    {
+      "id": "script.module.dateutil",
+      "repo": "xbmc/official-omega",
+      "url": "https://mirrors.kodi.tv/addons/omega/script.module.dateutil/script.module.dateutil-2.8.2.zip",
+      "sha256": "4f264a82986bcdd6880a73a894b263a7750e3e4f2b27a0f511bf82347ac5b2db",
+      "version": "2.8.2",
+      "license": "Apache-2.0 OR BSD-3-Clause",
+      "install": "app",
+      "remove_services": false
+    },
+    {
       "id": "script.module.inputstreamhelper",
       "repo": "xbmc/official-omega",
       "url": "https://mirrors.kodi.tv/addons/omega/script.module.inputstreamhelper/script.module.inputstreamhelper-0.8.6.zip",
