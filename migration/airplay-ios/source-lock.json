@@ -1,16 +1,16 @@
 {
   "framework_release": {
+    "tag": "kodi-airplay-r80",
+    "asset": "KodiAirPlay.framework.zip",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "previous": {
     "tag": "kodi-airplay-r79",
     "asset": "KodiAirPlay.framework.zip",
     "sha256": "1adc91c4261762f989e33d46d606fd45c4ab8265c3f6758ac346ab9714a69469"
   },
-  "previous": {
-    "tag": "kodi-airplay-r78",
-    "asset": "KodiAirPlay.framework.zip",
-    "sha256": "c3887d1e80a3dd9842b8dabfeb570482d9a5478f8b79d314da96188b5e8a3df6"
-  },
   "source_commit": "6a8ed30ddc6b39f7b6ec2d8c6c6813da7b4f3121",
   "verified_run": 47471379251,
   "verified_host_run": 47471379205,
-  "pin_note": "r79 built and published by AirPlay button for iPhoneOS run 47471379251 from 6a8ed30d; host tests in AirPlay MKV remuxer run 47471379205 passed. Adds the subtitle give-up and the external SRT/VTT subtitle rendition."
+  "staged_note": "r80 staged (owner request 2026-12-05, ISSUE-615 cause 2): the keyframe scan of a prepared movie no longer fails as a whole when one fragment header cannot be read; each header is tried three times, the scan has a 20 s budget, an unread fragment contributes its start time, and such a scan is used for the cast but not saved. A scan that fails now logs the fragment and the reason. Built and published by airplay-ios on its PR; pinned after the host tests and the framework build are green."
 }

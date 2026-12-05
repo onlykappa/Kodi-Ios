@@ -6,6 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -13,8 +14,16 @@
 #define KEY_LIMIT 2000000
 typedef struct {
     kr_source *source;const kr_mp4_fragment *fragments;kr_mp4_keys *result;int count,track;
-    atomic_int next,failed,total;int (*interrupt)(void *);void *context;
+    atomic_int next,failed,total,degraded,fail_at,fail_kind;int (*interrupt)(void *);void *context;double budget_end;
 } scan;
+// ISSUE-615 cause 2: one slow or failed Drive read used to void the whole scan, and the cast then served windows of up to 70 MB.
+// A fragment that cannot be read (after READ_TRIES) or is not reached within SCAN_BUDGET_S contributes only its start time, as
+// the index would; the scan is then used for this cast but not saved. A fragment whose header cannot be parsed still fails it.
+#define READ_TRIES 3
+#define SCAN_BUDGET_S 20.0
+#define FAIL_PARSE 1
+#define FAIL_FIRST 2
+static double clock_s(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (double)t.tv_sec+(double)t.tv_nsec/1e9;}
 
 static int stopped(void *opaque) {
     scan *s=opaque;return atomic_load(&s->failed) || (s->interrupt && s->interrupt(s->context));
@@ -93,15 +102,19 @@ int kr_mp4_moof_keys(const uint8_t *p,uint32_t len,int track,kr_mp4_keys *out) {
 // fragment's index is about 30 KB), and the scan uses SCAN_THREADS connections: about four times fewer waits.
 #define FIRST_READ 40960
 #define SCAN_THREADS 8
+// 0 keys read; -1 the bytes are not a usable fragment header; -2 the source could not be read.
 static int inspect(kr_source *source,const kr_mp4_fragment *fr,int track,kr_mp4_keys *out) {
     uint8_t *p=malloc(FIRST_READ);if(!p)return -1;
     int got=kr_source_read(source,fr->offset,p,FIRST_READ),result=-1;
+    if(got<=0){free(p);return -2;}
     if(got>=8 && !memcmp(p+4,"moof",4)) {
         uint32_t len=AV_RB32(p);
         if(len>=8 && len<=HEADER_LIMIT) {
             if(len>(uint32_t)FIRST_READ){uint8_t *q=realloc(p,len);if(!q){free(p);return -1;}p=q;}
             // A short first read (the source's own boundary) or a larger moof: read the rest.
-            if(got>=(int)len || !read_all(source,fr->offset+got,p+got,(int)len-got))result=kr_mp4_moof_keys(p,len,track,out);
+            if(got>=(int)len)result=kr_mp4_moof_keys(p,len,track,out);
+            else if(read_all(source,fr->offset+got,p+got,(int)len-got))result=-2;
+            else result=kr_mp4_moof_keys(p,len,track,out);
         }
     }
     free(p);return result;
@@ -111,8 +124,16 @@ static void *worker(void *opaque) {
     if(!source){atomic_store(&s->failed,1);return NULL;}
     while(!stopped(s)) {
         int i=atomic_fetch_add(&s->next,1);if(i>=s->count)break;
-        if(inspect(source,s->fragments+i,s->track,s->result+i) ||
-           atomic_fetch_add(&s->total,s->result[i].n)>KEY_LIMIT-s->result[i].n){atomic_store(&s->failed,1);break;}
+        int r=-2;
+        if(i==0 || clock_s()<s->budget_end)   // the first fragment is always read: it anchors the stream's timeline
+            for(int t=0;t<READ_TRIES && r==-2 && !stopped(s);t++){kr_mp4_keys_free(s->result+i);r=inspect(source,s->fragments+i,s->track,s->result+i);}
+        if(r==-2 && i>0 && !stopped(s)) {   // unread: the fragment's own start stands in for its keyframes
+            kr_mp4_keys_free(s->result+i);
+            s->result[i].ticks=malloc(sizeof(int64_t));
+            if(s->result[i].ticks){s->result[i].ticks[0]=s->fragments[i].time;s->result[i].n=s->result[i].cap=1;atomic_fetch_add(&s->degraded,1);r=0;}
+        }
+        if(r){atomic_store(&s->fail_at,i);atomic_store(&s->fail_kind,r==-2?FAIL_FIRST:FAIL_PARSE);atomic_store(&s->failed,1);break;}
+        if(atomic_fetch_add(&s->total,s->result[i].n)>KEY_LIMIT-s->result[i].n){atomic_store(&s->failed,1);break;}
     }
     kr_source_close(source);return NULL;
 }
@@ -124,15 +145,18 @@ int kr_mp4_keyframe_ticks(kr_source *source,const kr_mp4_fragment *fragments,int
     if(!source || !fragments || count<1 || count>32768 || track<1 || !out)return -1;
     memset(out,0,sizeof *out);
     kr_mp4_keys *result=calloc((size_t)count,sizeof *result);if(!result)return -1;
-    scan s={.source=source,.fragments=fragments,.result=result,.count=count,.track=track,.interrupt=interrupt,.context=context};
+    scan s={.source=source,.fragments=fragments,.result=result,.count=count,.track=track,.interrupt=interrupt,.context=context,
+            .budget_end=clock_s()+SCAN_BUDGET_S};
     pthread_t th[SCAN_THREADS-1];int n=0;for(int i=0;i<SCAN_THREADS-1 && i<count-1;i++)if(!pthread_create(th+n,NULL,worker,&s))n++;
     worker(&s);for(int i=0;i<n;i++)pthread_join(th[i],NULL);
     int ok=-1;
+    out->degraded=atomic_load(&s.degraded);
+    out->fail_kind=atomic_load(&s.failed)?atomic_load(&s.fail_kind):0;out->fail_fragment=atomic_load(&s.fail_at);
     // The first fragment must hold a keyframe; its first sample anchors the stream-wide presentation offset.
     if(!stopped(&s) && result[0].n>=1 && result[0].has_first) {
         out->first=result[0].first;out->has_first=1;ok=0;
         for(int i=0;i<count && !ok;i++)for(int j=0;j<result[i].n;j++)if(append(out,result[i].ticks[j])){ok=-1;break;}
-        if(ok)kr_mp4_keys_free(out);
+        if(ok){int d=out->degraded,k=out->fail_kind,f=out->fail_fragment;kr_mp4_keys_free(out);out->degraded=d;out->fail_kind=k;out->fail_fragment=f;}
     }
     for(int i=0;i<count;i++)free(result[i].ticks);
     free(result);return ok;

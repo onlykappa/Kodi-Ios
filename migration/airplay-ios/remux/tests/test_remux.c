@@ -2254,11 +2254,22 @@ static void test_roku214(const char *base,const char *work) {
     if(moof){
         uint8_t *trun=memmem(moof,size,"trun",4);CHECK(trun && (size_t)(trun-moof)+12<size,"sample metadata has a trun");
         if(trun && (size_t)(trun-moof)+12<size){
-            AV_WB32(trun+8,UINT32_MAX);snprintf(out,sizeof out,"%s/bad-moof",work);FILE *f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
+            uint32_t saved_count=AV_RB32(trun+8);AV_WB32(trun+8,UINT32_MAX);snprintf(out,sizeof out,"%s/bad-moof",work);FILE *f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
             char err[128];snprintf(url,sizeof url,"file:%s",out);kr_source *source=kr_source_open(url,2,err,sizeof err);
             kr_mp4_fragment fr={0,0};double *times=NULL;int nk=0;
             CHECK(source && kr_mp4_keyframes(source,&fr,1,1,1.0/12288,0,NULL,NULL,&times,&nk)<0 && !times && !nk,"corrupt sample count is rejected without publishing a partial keyframe plan");
             kr_source_close(source);free(times);
+            // ISSUE-615 cause 2: a later fragment that cannot be read stands in with its start; the scan is flagged, not failed.
+            AV_WB32(trun+8,saved_count);snprintf(out,sizeof out,"%s/one-moof",work);f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
+            snprintf(url,sizeof url,"file:%s",out);source=kr_source_open(url,2,err,sizeof err);
+            kr_mp4_fragment two[2]={{0,0},{900000,(int64_t)size+100000}};kr_mp4_keys keys;
+            CHECK(source && kr_mp4_keyframe_ticks(source,two,2,1,NULL,NULL,&keys)==0 && keys.degraded==1 && keys.n>=2 && keys.ticks[keys.n-1]==900000,
+                  "an unreadable later fragment header stands in with its start (degraded %d, %d keys)",source?keys.degraded:-1,source?keys.n:-1);
+            if(source)kr_mp4_keys_free(&keys);
+            kr_mp4_fragment lone[2]={{0,(int64_t)size+100000},{900000,0}};
+            CHECK(source && kr_mp4_keyframe_ticks(source,lone,2,1,NULL,NULL,&keys)<0 && keys.fail_kind==2 && keys.fail_fragment==0,
+                  "an unreadable first fragment still fails the scan and says why");
+            kr_source_close(source);
         }free(moof);
     }
 }

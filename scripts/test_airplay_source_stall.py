@@ -29,7 +29,7 @@ class QuietConnection(unittest.TestCase):
   # ISSUE-346: the cache moved to kr_mp4.c, which the preparation shares.
   MP4=(ROOT/'migration/airplay-ios/remux/src/kr_mp4.c').read_text()
   self.assertIn('kr_mp4_cache_load(key,&raw,&origin)==0',REMUX)
-  self.assertIn('if(!ok)kr_mp4_cache_save(key,&raw,0);',REMUX)
+  self.assertIn('if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);',REMUX)
   self.assertIn('Library/Caches/KodiAirPlay',MP4)
  def test_a_tv_stuck_after_a_stall_is_played_again_then_reloaded(self):
   # ISSUE-336 (owner log 53a92f39): the TV paused at 7.4 s after a source stall and never resumed.
@@ -81,6 +81,17 @@ class SubtitleCueFile(unittest.TestCase):
   self.assertLess(REMUX.index('for(int i=0;i<SUB_STRIKE_SLOTS;i++)atomic_store(&sub_strikes[i],0);'),REMUX.index('void kr_remux_cancel'))
  def test_subtitles_off_lists_no_subtitle_rendition(self):
   self.assertIn('for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {',REMUX)
+
+
+class KeyframeScanBudget(unittest.TestCase):
+ """ISSUE-615 cause 2: one unread fragment header must not void the keyframe scan (and with it six-second segments)."""
+ def test_scan_tolerates_unread_headers(self):
+  c=(ROOT/'migration/airplay-ios/remux/src/kr_mp4.c').read_text()
+  for need in ('#define READ_TRIES 3','#define SCAN_BUDGET_S 20.0','atomic_fetch_add(&s->degraded,1)','s->fragments[i].time'):
+   self.assertIn(need,c)
+  r=REMUX
+  self.assertIn('if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);',r)
+  self.assertIn('keyframe scan failed at fragment %d of %d',r)
 
 
 class ExternalSubtitle(unittest.TestCase):

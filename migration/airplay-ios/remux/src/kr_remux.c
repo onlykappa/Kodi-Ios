@@ -1794,10 +1794,15 @@ static int prepared_playlists(int align_plan) {
         } else if((kr_mp4_keys_free(&raw),kr_mp4_keyframe_ticks(S.src,fr,n,st->id,source_interrupted,(void *)(uintptr_t)atomic_load(&S.ticket),&raw))==0 &&
                   kr_mp4_keys_times(&raw,tb,first_time,&times,&keys)==0) {
             ok=gm_stream_plan_keyframes(S.gm,times,keys);
-            if(!ok)kr_mp4_cache_save(key,&raw,0);
+            int degraded=raw.degraded;
+            if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);
             free(times);kr_mp4_keys_free(&raw);
-            if(!ok)log_line("segmented: %d keyframes inside %d storage fragments give %d streaming segments (metadata %.0f ms)",keys,n,gm_stream_segment_count(S.gm),now_ms()-began);
-        } else if((kr_mp4_keys_free(&raw),!source_interrupted((void *)(uintptr_t)atomic_load(&S.ticket)))) {
+            if(!ok)log_line("segmented: %d keyframes inside %d storage fragments give %d streaming segments (metadata %.0f ms)%s",keys,n,gm_stream_segment_count(S.gm),now_ms()-began,
+                            degraded?"; some fragment headers were not read in time, their starts stand in and the scan is not saved":"");
+            if(!ok && degraded)log_line("segmented: %d of %d fragment headers unread (reads failed or the %d s scan budget ran out)",degraded,n,20);
+        } else if((raw.fail_kind?log_line("segmented: keyframe scan failed at fragment %d of %d: %s",raw.fail_fragment,n,
+                                          raw.fail_kind==1?"its header could not be parsed":"the source could not be read"),0:0),
+                  (kr_mp4_keys_free(&raw),!source_interrupted((void *)(uintptr_t)atomic_load(&S.ticket)))) {
             times=malloc((size_t)n*sizeof *times);if(!times)goto end;
             for(int i=0;i<n;i++)times[i]=(double)fr[i].time*tb;
             ok=gm_stream_plan_keyframes(S.gm,times,n);free(times);
