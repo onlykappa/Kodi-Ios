@@ -225,7 +225,7 @@ class Structure(unittest.TestCase):
         self.assertEqual(len(ids),len(set(ids)))
         self.assertNotIn('!(',xml)
         self.assertIn('Check again',xml)
-        self.assertIn('Window().Property(away.tint)',xml)
+        self.assertIn('Window().Property(away.glow)',xml)
         self.assertIn('Searching for sources',xml)
         self.assertIn('SetProperty(tab,plays)',xml); self.assertNotIn('14FFFFFF</texturefocus>'+'<texturenofocus /><onclick>SetProperty(tab',xml)   # the skin changes the tab itself
         self.assertIn('Window().Property(away.crest)',xml)

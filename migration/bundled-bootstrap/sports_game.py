@@ -428,6 +428,7 @@ def run(game, provider=None, clock=time.time, search=False):
                                        getattr(provider,'search_progress',lambda *args:None)(game_id),self.found_at,self.checks_wanted(),self.expanded)
             if self.sources and self.found_at is None:self.found_at = clock()
             keep_hero(props, self.__dict__.setdefault('_hero', {}))
+            props.update(__import__('sports_glow_file').glow_props(props))   # the colour baked into a picture per team (no tint at draw time, so no white frame)
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():

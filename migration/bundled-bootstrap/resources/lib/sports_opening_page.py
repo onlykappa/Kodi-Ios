@@ -48,8 +48,8 @@ def page(p):
     # whatever the glow texture spills below the band, so the band ends in a clean edge.
     band_h=at['names']+52+16-top
     glow_w=CARD_W*72//100      # a wide, soft wash from each side that fades before the middle
-    for tint_key,gx in (('away.tint',left),('home.tint',left+CARD_W-glow_w)):
-        body+=p.image(gx,top,glow_w,band_h+90,p.MEDIA+'sports_glow.png',u.P(tint_key),'<visible>%s</visible>'%has(tint_key),aspect='>stretch')
+    for tint_key,gx in (('away.glow',left),('home.glow',left+CARD_W-glow_w)):
+        body+=p.image(gx,top,glow_w,band_h+90,u.P(tint_key),p.WHITE,'<visible>%s</visible>'%has(tint_key),aspect='>stretch')
     body+=p.surface(left,top+band_h,CARD_W,card_h-band_h,'row_last.png',p.SURFACE,26)   # the lower part of the card, over any spill
     # LIVE, its dot and the tag under it, centered
     body+=('<control type="group"><visible>%s</visible>%s%s</control>')%(has('live'),

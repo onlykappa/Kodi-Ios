@@ -82,6 +82,11 @@ def details(source,crests=None):
             props[side+'.tint']='FF'+sports_colors.glow(colour)[2:] if colour else sports_colors.NEUTRAL   # the team's colour at full strength: the glow texture itself fades
     except Exception:
         props['away.tint']=props['home.tint']='445F6B7A'
+    try:
+        import sports_glow_file
+        props.update(sports_glow_file.glow_props(props))
+    except Exception:
+        props['away.glow']=props['home.glow']=''
     return props
 
 
