@@ -46,8 +46,8 @@ def page(p):
     # each team's colour glows behind its crest and name (the game page's hero, smaller), so the card is the game's own
     band=at['names']+52-top+70
     glow_w=CARD_W*7//10
-    body+=p.image(left-70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('away.tint'),aspect='>stretch')
-    body+=p.image(left+CARD_W-glow_w+70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('home.tint'),aspect='>stretch')
+    body+=p.image(left-70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('away.tint'),'<visible>%s</visible>'%has('away.tint'),aspect='>stretch')
+    body+=p.image(left+CARD_W-glow_w+70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('home.tint'),'<visible>%s</visible>'%has('home.tint'),aspect='>stretch')   # no tint yet (properties not set): no glow, never a bare white blob (iPhone 16 screenshot, build 1009)
     # LIVE, its dot and the tag under it, centered
     body+=('<control type="group"><visible>%s</visible>%s%s</control>')%(has('live'),
         p.image(cx-62,at['live']+11,22,22,p.MEDIA+'dot.png',LIVE_RED),u.text(p,cx-26,at['live'],130,44,'LIVE','p_foot_b',LIVE_RED,'left'))
