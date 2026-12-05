@@ -99,6 +99,10 @@ def problem_view(kind, title='', reason='', busy='', settings=False):
         props['text'] = ("The TV connected, but reading the movie from Drive took too long for playback to start.%s "
                          "Try again to reconnect to the movie." % (' %s at the same time.' % busy if busy else ''))
         buttons(('Try again', 'retry'), link=('Keep watching here', 'watch'))
+    elif kind == 'too_slow':
+        # Owner, 2026-12-05 (log d4a26dc8): a 20 GB 4K film at 0.3-1 MB/s played 30 seconds and failed; say so before the TV is asked.
+        props.update(title="This version is too slow to cast", icon='wifi.png', text=reason)
+        buttons(('Cast anyway', 'go'), link=('Keep watching here', 'watch'))
     elif kind == 'selection_timeout':
         props.update(title='No TV was chosen', icon='tv.png', text='Choose a TV in the AirPlay list to play there.')
         buttons(('Try again', 'retry'), link=('Keep watching here', 'watch'))
@@ -115,7 +119,7 @@ def problem_view(kind, title='', reason='', busy='', settings=False):
 # Owner screenshot IMG_0156 (log a83e06c7): the problem card opened after the video had been closed, so Kodi drew the
 # landscape (1080i) card on the upright screen: stretched, capsules turned into ovals, the title cut off. With no video
 # on screen the problem is asked in the portrait choice sheet instead (choice_sheet.py, the app's own bottom sheet).
-GLYPHS = {'retry': ('arrow-rotate-right.png', 'FF0A84FF'), 'pause_retry': ('pause.png', 'FFFF9F0A'),
+GLYPHS = {'go': ('tv.png', 'FF0A84FF'), 'retry': ('arrow-rotate-right.png', 'FF0A84FF'), 'pause_retry': ('pause.png', 'FFFF9F0A'),
           'settings': ('gear.png', 'FF8E8E93'), 'watch': ('mobile-screen.png', 'FF8E8E93')}
 
 

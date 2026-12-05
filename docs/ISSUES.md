@@ -8117,6 +8117,19 @@ Built (2026-12-05, owner approved round four and asked for the rebuild; evidence
 ## ISSUE-618: the phone turned landscape for a second when a show started (owner, 2026-12-05, iPhone 16 log d4a26dc8, build 1009)
 
 - **Symptom:** starting a show from Umbrella opened a landscape screen for about a second, then the real video; the same with Live TV.
-- **Root cause (from the patch, not proven on the phone):** `AnnounceReceiver.mm` (r11) rotated to landscape on `OnAVStart`, `OnPlay` and `OnResume` whenever `IsPlayingVideo()`. A resolver's placeholder item (and the item handed over before the real stream) announces `OnPlay` first, so the phone turned for it and back.
-- **Fix:** r38 rotates only on `OnAVStart`; `OnStop` still returns to portrait. A video whose stream opens late simply turns when it starts decoding, behind the r34 black cover. Needs a native build and a pinned release (`kodi-ios-portrait-r38`); `executable_release` stays r37 until then.
+- **Root cause (from the log, owner's iPhone 16, 2026-12-05 20:21:53):** `AnnounceReceiver.mm` (r11) turned the phone landscape on `OnAVStart`, `OnPlay` and `OnResume` whenever `IsPlayingVideo()`. Kodi announces `OnPlay` as soon as playback is requested; the video window only appears once the stream has opened, so portrait Home sat there in landscape (the log shows `Video orientation: landscape` and the rotation 0.4 s later). A local file opens fast, so it is a flash; a slow stream (Live TV took 12-14 s) leaves it up for much longer.
+- **Fix:** r38 rotates only on `OnAVStart`; `OnStop` still returns to portrait. A video whose stream opens late stays on the portrait page with Kodi's busy spinner until it starts decoding, then turns behind the r34 black cover. Needs a native build and a pinned release (`kodi-ios-portrait-r38`); `executable_release` stays r37 until then.
 - **Retest / protection:** `test_portrait.py` keeps the `msg == "OnAVStart"` guard; `test_kodi_patch_ios.py` guards that OnPlay/OnResume no longer rotate. Device acceptance pending.
+
+## ISSUE-619: slow delivery to the Apple TV had no evidence (owner, 2026-12-05, iPhone 16 log d4a26dc8, build 1009)
+
+- **Symptom:** the third Umbrella cast (Superstore S1E1, 1.7 GB 1080p) started in 4 s but the TV received segments very slowly and the position stuck at 154.5 s.
+- **Cause:** unknown. The log shows how long each request took but not where: no connection number, speed, or what the phone's TCP stack saw.
+- **Change (logging only, no behaviour change):** every converter answer now logs `| c<connection> open <n> <Mbps> rtt <ms> retx <B> cwnd <n>` after the old `GET ... 200 <B> B <ms> ms` prefix (`kr_remux.c`, `tcp_stats`: `TCP_CONNECTION_INFO` on iOS). `cast_cache.SEG_SENT` still reads the line. **Retest:** `test_airplay_send_speed.py`. Needs a new native framework build (kodi-airplay-r81) and an IPA; the next slow cast will show whether it is the phone's Wi-Fi (retx, rtt), too many connections, or the TV.
+
+## ISSUE-620: Umbrella casts of slow links failed after 30 seconds (owner, 2026-12-05, iPhone 16 log d4a26dc8)
+
+- **Symptom:** a 4K film of about 20 GB (about 12 MB per 6 s) arrived at 0.3-1 MB/s with stalls over 10 s; the TV played about 30 s and failed. The second attempt of a 1080p show hit `CCurlFile Timeout reached(28)` and `no usable Wi-Fi en0 IPv4` (the phone's connection dropped; the log does not say why).
+- **Fix:** before the TV is asked, `cast_preflight.check` reads the first 3 MB of the link (at most 4 s) and compares the speed with the film's own need (file size over running time). Only films needing 1 MB/s or more are measured. Clearly too slow (under 0.6 of the need, or a stalled read), the card says "This version is too slow to cast" with the numbers, "Cast anyway" and "Keep watching here". The measure is logged (`link check x MB/s, the film needs y MB/s`).
+- **Not fixed:** the debrid speed and the Wi-Fi drop themselves; a Wi-Fi drop mid-cast is still the "AirPlay needs Wi-Fi" card. **Retest:** `test_cast_preflight.py` (host); not proven on the phone. The card is a plain problem view on the existing choice sheet; it needs a rig look in the next UI pass.
+

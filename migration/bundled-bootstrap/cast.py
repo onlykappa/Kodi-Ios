@@ -429,6 +429,26 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
  # Owner-approved card (airplay_flow): the steps at once, with Cancel. A direct link has nothing to open first.
  ui=FlowUI(xbmc,xbmcgui,dialog,title)
  ui.show('opening' if converting else 'connecting',() if converting else ('opening','waiting_tv'))
+ # Owner 2026-12-05 (log d4a26dc8): a link that cannot keep up (a 20 GB 4K film at 0.3-1 MB/s) played 30 seconds and failed. A short ranged read measures it first;
+ # clearly too slow, the person is told now and chooses (cast_preflight).
+ slow=None
+ if converting and cast.format_name(source)!='M3U8':
+  try:
+   import cast_preflight
+   try:duration=player.getTotalTime()
+   except Exception:duration=0
+   slow=cast_preflight.check(source,duration)
+   if slow:xbmc.log('Kodi iOS Play on TV: link check %.1f MB/s, the film needs %.1f MB/s%s'%(slow['rate']/1048576,slow['need']/1048576,' (too slow)' if slow['slow'] else ''),xbmc.LOGINFO)
+  except Exception as error:diagnostics.log_exception(xbmc,'airplay_preflight',error);slow=None
+ if slow and slow['slow']:
+  import airplay_flow
+  action=ui.ask(airplay_flow.problem_view('too_slow',title,reason=cast_preflight.words(slow)),xbmc.Monitor())
+  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','choice',outcome='too_slow',action=action)
+  if action!='go':
+   ui.close();lib.kodi_airplay_close();airplay.clear_busy(home);airplay.clear_starting(home)
+   if xbmc.getCondVisibility('Player.Paused'):player.pause()
+   return
+  ui.show('opening',())
  # Reset evidence before starting; the service may drain native log lines before this script sees them.
  for key in (airplay.STARTED,airplay.LISTENING,airplay.TV_REQUEST):home.clearProperty(key)
  if converting and cast.format_name(source)!='M3U8':home.setProperty(airplay.STARTED,str(time.time()))

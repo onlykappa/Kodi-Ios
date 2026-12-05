@@ -20,6 +20,7 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -340,6 +341,22 @@ int kr_remux_port(void) { return atomic_load(&S.state) == KR_READY ? S.port : 0;
 
 // ── HTTP ───────────────────────────────────────────────────────────────────────
 static int phone_player(const char *ua);
+// Owner 2026-12-05 (ISSUE-619): "slow TV delivery" had no evidence of where the time went. Every answer's log line now carries the
+// connection number, how many connections were open, the speed the TV took the bytes at, and (on iOS) what the phone's TCP stack saw:
+// round trip, bytes it had to send again, congestion window.
+static atomic_int conn_seq;
+static __thread int t_conn;
+static void tcp_stats(int fd, char *out, size_t n) {
+    out[0] = 0;
+#if defined(__APPLE__) && defined(TCP_CONNECTION_INFO)
+    struct tcp_connection_info ci;
+    socklen_t len = sizeof ci;
+    if (!getsockopt(fd, IPPROTO_TCP, TCP_CONNECTION_INFO, &ci, &len))
+        snprintf(out, n, " rtt %u ms retx %llu B cwnd %u", (unsigned)ci.tcpi_rttcur, (unsigned long long)ci.tcpi_txretransmitbytes, (unsigned)ci.tcpi_snd_cwnd);
+#else
+    (void)fd;
+#endif
+}
 static int send_all(int fd, const void *p, size_t n) {
     const char *c = p;
     while (n) {
@@ -1482,6 +1499,7 @@ static void *connection(void *arg) {
     }
     req[got] = 0;
     struct sockaddr_in peer={0};socklen_t peerlen=sizeof peer;char peer_ip[INET_ADDRSTRLEN]="unknown";
+    t_conn = atomic_fetch_add(&conn_seq, 1) + 1;
     if (!getpeername(fd,(struct sockaddr *)&peer,&peerlen)) inet_ntop(AF_INET,&peer.sin_addr,peer_ip,sizeof peer_ip);
     char method[8] = "", path[1024] = "", version[16]="";
     int parsed=sscanf(req, "%7s %1023s %15s", method, path, version);
@@ -1525,8 +1543,12 @@ static void *connection(void *arg) {
             media_sent(strncmp(part,"/audio/",7)!=0 && strncmp(part,"/caudio/",8)!=0);
         }
         // "GET /video/seg3.m4s 200 1834567 B 412 ms"
-        log_line("%s %s%s%s %d %zu B %.0f ms%s%s", method, ok ? path + 1 + tl : "(no token)", *range ? " " : "", range,
-                 t_status, t_bytes, now_ms() - t0, *t_err ? ": " : "", t_err);
+        double took = now_ms() - t0;
+        char tcp[96];
+        tcp_stats(fd, tcp, sizeof tcp);
+        log_line("%s %s%s%s %d %zu B %.0f ms | c%d open %d %.1f Mbps%s%s%s", method, ok ? path + 1 + tl : "(no token)", *range ? " " : "", range,
+                 t_status, t_bytes, took, t_conn, atomic_load(&S.active), took > 1 ? (double)t_bytes * 8.0 / (took * 1000.0) : 0.0, tcp,
+                 *t_err ? ": " : "", t_err);
     } else fail(fd, 405, "Method Not Allowed");
     pthread_mutex_lock(&CLIENTS.lock);close(fd);CLIENTS.fd[slot]=0;pthread_mutex_unlock(&CLIENTS.lock);
     atomic_fetch_sub(&S.active, 1);
