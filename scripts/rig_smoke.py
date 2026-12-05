@@ -76,6 +76,7 @@ CHECKS = (
     {'name': 'settings_search', 'page': ['settings_search'], 'expect': '"page":"settings_search"'},
     {'name': 'settings_player', 'page': ['section_page', 'player'], 'expect': '"page":"section_page"'},
     {'name': 'skin_settings', 'page': ['skin_settings_page'], 'expect': '"page":"skin_settings_page"'},
+    {'name': 'providers', 'page': ['providers_page'], 'expect': '"page":"providers_page"'},
     {'name': 'navigation_menu', 'page': ['navigation_menu'], 'expect': '"page":"navigation_menu"'},
     {'name': 'library_status', 'page': ['library_status'], 'expect': '"page":"library_status"'},
     {'name': 'transfers', 'page': ['transfers'], 'expect': '"page":"transfers"'},

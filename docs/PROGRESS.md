@@ -1405,3 +1405,16 @@ Build 1041's log showed our scrapers finding streams but every tap failing: `spo
 ## 2026-12-05: Pick traces and the backup size unit (ISSUE-624)
 
 Fixed the backup sheet showing bytes as GB (`provider_fallback.size_gb`) and added `pick_trace.py`: one "Kodi iOS pick:" log line per pick and per backup attempt (provider, quality, GB, debrid, cached state, seconds, outcome; no links, hashes, tokens or ids). The reason the picked AllDebrid row did not play is NOT known; the next owner run with the new build will show it. `claude/torbox-debrid` changed the backup resolve and the key sharing into Umbrella, not Umbrella's own resolver; whether it caused this is unproven. Host tests only (`test_pick_trace.py` and the picker, fallback and search tests); not rendered in the rig; nothing proven on the iPhone. No IPA.
+
+## 2026-12-05: Settings > Providers (real data), first version
+
+New row **Providers** in Settings (between Media and Library) opens `providers_page.py`, built on the existing `IOSSkinList.xml` list page (the one Skin Settings uses), so no new skin XML. Data is `resources/lib/own_providers.py`:
+
+- **The list** is `own_sources.EXTRACTORS` (16 scrapers today), so it cannot drift from what the Sports search asks.
+- **Check all / Check this provider** run the scraper's own `events()` and `streams()` through the phone's fetch and store the result in `addon_data/service.kodi.ios.bootstrap/own-providers.json`: games listed, on now, how many of up to two tried gave a playlist that really answered, seconds to the first one, the site's HTTP number when it refused. Manual only; nothing runs on its own. A listing that gives no start times is tried and says so; a listing with nothing on now is "Listing works", never "Working".
+- **The switch is real:** `own_sources.find()` skips a scraper that is off (log line `off: <keys>`), so turning one off changes what the next search asks.
+- Fixed on the way: `OnDemand` and `GolyGoals` shared the key `h` (ISSUE-627).
+
+**Proven (desktop Kodi rig, 2026-12-05):** the page renders, Check all ran 16 real checks against the live sites (6 working, 6 listed only because nothing was on, 4 gave no stream), the provider page renders with its real numbers. Host tests: `test_own_providers.py` (11), `test_providers_page.py` (7), `test_settings_page.py`, `test_own_strm.py`.
+**Not proven:** the phone. The rig is not the iPhone (no touch, SF font, safe areas) and its network is not the phone's, so results there can differ from the phone's.
+**Differs from the approved mockup (`docs/design/providers-mockups.html`):** a plain list, no status capsules, no Streaming/Downloads tabs, no Add provider, no totals tiles, no check-finished sheet, no per-row progress bar. The Downloads tab and Add provider need a reader per site and were not built. Rig screenshots are not in Git. `test_settings_sections.py` fails on the base branch too (it expects a PVR section the app removed).

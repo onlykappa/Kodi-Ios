@@ -125,7 +125,10 @@ def check(extractor, fetch, now=None, clock=time.monotonic):
         return record
     events = [e for e in events or [] if isinstance(e, dict)]
     live = [e for e in events if is_on(e, now)]
-    record.update(listed=len(events), on=len(live), leagues=leagues_of(events))
+    undated = [e for e in events if e.get('start') is None]
+    record.update(listed=len(events), on=len(live), leagues=leagues_of(events), dated=len(undated) < len(events))
+    if not live and undated:        # a listing that gives no start times (so "on now" cannot be known): try its first games, and say so on the page
+        live = undated
     if not live:
         record['state'] = 'listing'
         record['reason'] = 'No game was on right now, so no stream could be tried.' if events else 'The site listed no games.'

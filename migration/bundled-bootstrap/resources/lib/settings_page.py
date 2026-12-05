@@ -70,6 +70,7 @@ ROOT=[
   R(9113,'Customisation',CUSTOM_PAGE,'sliders.png','FFD1D1D6'),
   R(9114,'Player','RunScript(service.kodi.ios.bootstrap,section_page,player)','circle-play.png',GREEN),
   R(9115,'Media','RunScript(service.kodi.ios.bootstrap,section_page,media)','film.png',ORANGE),
+  R(9118,'Providers','RunScript(service.kodi.ios.bootstrap,providers_page)','tower-broadcast.png',TEAL),
   R(9116,'Library',LIBRARY_PAGE,'folder.png',BLUE),
   # Settings › AI Upscale (ai-upscale-settings-mockups.html board A, DEC-042): right under Library, a purple wand.
   R(9117,'AI Upscale','RunScript(service.kodi.ios.bootstrap,upscale_settings)','wand-magic-sparkles.png',PURPLE,

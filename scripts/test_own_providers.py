@@ -48,6 +48,10 @@ class Providers(unittest.TestCase):
         listed = [{'key': 'x', 'name': 'X', 'off': False, 'state': 'listing', 'check': 'listing', 'record': r}]
         self.assertEqual((p.totals(listed)['working'], p.totals(listed)['listing']), (0, 1))
 
+    def test_a_listing_with_no_start_times_is_tried_not_guessed(self):
+        r = p.check(Fake('x', [{'title': 't', 'league': 'NFL', 'start': None}, {'title': 'u', 'league': 'NBA', 'start': None}], [{'address': 'a'}]), None, now=NOW)
+        self.assertEqual((r['state'], r['tried'], r['playable'], r['dated']), ('working', 2, 2, False))
+
     def test_games_on_but_no_stream_needs_a_look(self):
         r = p.check(Fake('x', live(2), []), None, now=NOW)
         self.assertEqual((r['state'], r['tried'], r['playable']), ('broken', 2, 0))
