@@ -1274,3 +1274,7 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+## 2026-12-05: Pick traces and the backup size unit (ISSUE-624)
+
+Fixed the backup sheet showing bytes as GB (`provider_fallback.size_gb`) and added `pick_trace.py`: one "Kodi iOS pick:" log line per pick and per backup attempt (provider, quality, GB, debrid, cached state, seconds, outcome; no links, hashes, tokens or ids). The reason the picked AllDebrid row did not play is NOT known; the next owner run with the new build will show it. `claude/torbox-debrid` changed the backup resolve and the key sharing into Umbrella, not Umbrella's own resolver; whether it caused this is unproven. Host tests only (`test_pick_trace.py` and the picker, fallback and search tests); not rendered in the rig; nothing proven on the iPhone. No IPA.

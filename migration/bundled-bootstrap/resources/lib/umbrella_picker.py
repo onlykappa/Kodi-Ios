@@ -183,6 +183,10 @@ def run(results,meta,deck=None,make_item=None,sm=None,ask=None):
  if choice<0:return (None,'')
  item=playable_items[choice][1]
  try:
+  import pick_trace,xbmcgui as _t
+  pick_trace.picked(item,'umbrella',_t.Window(10000))   # one log line: what was picked (no names, links or ids)
+ except Exception:pass
+ try:
   import source_speed,xbmcgui as _g
   source_speed.picked(_g.Window(10000),item)
  except Exception:pass
