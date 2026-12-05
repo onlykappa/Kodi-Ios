@@ -391,7 +391,10 @@
       "version": "26+matrix.2",
       "license": "GPL-3.0",
       "install": "app",
-      "remove_services": false
+      "remove_services": false,
+      "remove_requires": [
+        "script.module.pycryptodome"
+      ]
     },
     {
       "id": "plugin.video.the-loop",

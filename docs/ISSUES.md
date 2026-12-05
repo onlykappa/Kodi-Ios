@@ -8053,3 +8053,11 @@ exist in real precompiler output. Replacement packaging/audit remains necessary.
 - **Fix:** the worker now waits 20 ms between polls and needs 12 polls.
 - **Retest:** five runs in a row pass.
 - **Regression protection:** the test itself.
+
+## ISSUE-611: IPA build failed on a Loop TV dependency (2026-12-05)
+
+- **Symptom:** the first IPA run of this branch (run 47457698686) failed in "Test staged import and navigation safety": `test_provider_addons.ActualPinnedInputs` raised `Missing provider dependency: plugin.video.looptv -> script.module.pycryptodome`. The test runs only in CI (it needs the verified provider downloads), so the host suite skipped it.
+- **Root cause:** ISSUE-602 pinned the Loop packages, but `plugin.video.looptv` still requires `script.module.pycryptodome` (native code), which DEC-059 says is dropped from the Loop manifests. Its lock entry had no `remove_requires`.
+- **Fix:** `remove_requires: ["script.module.pycryptodome"]` on that entry in `migration/provider-fallback/source-lock.json`. Loop TV streams that need AES may not play (as DEC-059 already says).
+- **Retest:** host suites for provider add-ons, Loop lock and add-on lock pass; the CI run is the real retest.
+- **Regression protection:** the CI-only test stays; a host check that every non-optional import of a locked package is either staged, core or removed would catch this earlier (not added yet).
