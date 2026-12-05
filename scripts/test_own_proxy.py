@@ -135,6 +135,19 @@ class Proxy(unittest.TestCase):
   walk=lambda f,e,r:('https://good.example/m.m3u8',r,'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4000\nhigh.m3u8\n')
   seen=[];p=op.Proxy(walk,lambda u,h=None:(seen.append(u),fetch(u))[1],raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock)
   sid=p.open_stream('https://e.example/x','https://e.example/').sid;self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(seen,['https://good.example/high.m3u8'])
+ def test_shortcut_page_then_full_chain_fallback(self):
+  calls=[]
+  def walk(fetch,embed,ref):
+   calls.append(embed)
+   if embed=='https://page.example/hls' and len(calls)>3: return None
+   return ('https://good.example/p.m3u8','https://page.example/hls','#EXTM3U\n#EXTINF:4,\nhttps://good.example/a%d.image\n'%len(calls))
+  p=op.Proxy(walk,raw_fetch,raw_bytes,allow=lambda u:u.startswith('https://good.example/'),clock=self.clock)
+  sid=p.open_stream('https://e.example/x','https://e.example/').sid
+  self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.clock.t+=3
+  self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.clock.t+=3
+  self.assertEqual(calls,['https://e.example/x','https://page.example/hls'])      # second refresh started at the page
+  self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(calls[2:],['https://page.example/hls'])
+  self.clock.t+=3;self.assertEqual(p.handle('/live/%s.m3u8'%sid)[0],200);self.assertEqual(calls[3:],['https://page.example/hls','https://e.example/x'])   # page failed: the full chain
  def test_threads_are_bounded(self):
   p=op.Proxy(o.walk,raw_fetch,raw_bytes)
   for _ in range(op.MAX_THREADS):self.assertTrue(p.slots.acquire(blocking=False))

@@ -20,7 +20,7 @@ import own_segment
 import sports_independent as si
 
 CACHE = 2.0           # seconds a fetched playlist is reused
-STALE = 8.0           # seconds past that the last good playlist may still be served when a refresh fails
+STALE = 12.0          # seconds past that the last good playlist may still be served when a refresh fails
 SEED_TTL = 5.0        # seconds a playlist handed on by the verification walk may be used instead of a new walk
 SEGMENT_MAX = 8 * 1024 * 1024
 SEGMENT_KEEP = 12     # segments kept (LRU)
@@ -59,6 +59,7 @@ class Stream:
         self.embed, self.referer, self.sid = embed, referer, ''
         self.lock = threading.Lock()
         self.playlist, self.at = None, 0.0     # last rewritten playlist and when it was made
+        self.page = None                        # the embed page that minted the last grant: asking it again is one hop, not the whole chain
         self.seed = None                        # (time, final url, body) handed on by the verification walk
         self.numbers = OrderedDict()            # segment address -> number (stable across refreshes)
         self.next = 0
@@ -183,14 +184,18 @@ class Proxy:
             seed, stream.seed = stream.seed, None
             if seed and now - seed[0] < SEED_TTL:
                 found = (seed[1], stream.referer, seed[2])
-            for attempt in range(2):
-                if found:
-                    break
+            tries = [] if found else ([(stream.page, urljoin(stream.page, '/'))] if stream.page else []) + [(stream.embed, stream.referer)] * 2
+            for embed, referer in tries:
                 self.hits['walk'] += 1
                 try:
-                    found = self.walk(self.fetch, stream.embed, stream.referer)
+                    found = self.walk(self.fetch, embed, referer)
                 except Exception:
                     found = None
+                if found:
+                    stream.page = found[1]          # the page that minted this grant: the next refresh starts there (one hop instead of the whole chain)
+                    break
+                if embed == stream.page:
+                    stream.page = None              # the shortcut did not work: the full chain from now on
             playlist = self.rewrite(stream, found) if found else None
             if playlist is not None:
                 stream.playlist, stream.at = playlist, self.clock()
