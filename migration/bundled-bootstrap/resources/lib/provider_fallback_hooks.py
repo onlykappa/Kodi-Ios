@@ -69,6 +69,7 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
  profile=dict((auto or {}).get('profile') or {})
  purpose=(auto or {}).get('purpose') or ('stream' if mode=='stream' else 'download')
  request=pf.request_from_expected(exp,purpose,profile)
+ if mode=='stream':request['integrated_stream']=True
  home=deck._home()
  generation=_attempt(home,auto)
  def cancel():
@@ -118,9 +119,8 @@ def direct_wanted():
  """A torrent Stream may go to peers (behind the torrent prompt) when there is no debrid key at all, or once debrid has been failing (three
  service-level failures in a row, still cooling down). A working debrid or an unknown state keeps the old refusal."""
  try:
-  import debrid_account,debrid_token
-  if not debrid_token.has():return True
-  return debrid_account.is_unavailable()
+  import debrid_pick
+  return not debrid_pick.usable()      # no service signed in, or every signed-in one is unavailable
  except Exception:return False
 
 
@@ -163,8 +163,18 @@ def dispatch(selected,auto=None,cancel=None):
   params={'uri':url}
   for field in ('season','episode'):
    if request.get(field) not in (None,''):params[field]=request[field]
-  return bool(elementum_cloud.route('http://127.0.0.1:%d/play?'%__import__('elementum_engine').PORT+urllib.parse.urlencode(params),
-                 quiet=auto is not None,request_id=(auto or {}).get('request_id')))
+  target='http://127.0.0.1:%d/download?'%__import__('elementum_engine').PORT+urllib.parse.urlencode(params)
+  if elementum_cloud.route(target,quiet=auto is not None,request_id=(auto or {}).get('request_id'),gated=True):return True
+  # Not consumed by debrid: the existing download follower owns the P2P gate and engine start.
+  import elementum_download
+  try:elementum_download.follow(target,route=lambda url:False,cancel=cancel)
+  except elementum_download.Canceled:return True  # a declined prompt is handled, never another source
+  except (OSError,RuntimeError):
+   try:
+    import xbmcgui
+    xbmcgui.Dialog().ok('Download','Could not confirm the torrent download. Check Transfers before trying again.')
+   except Exception:pass
+  return True
  return bool(pf.queue_download(selected['candidate'],url,request,auto=auto,cancel=cancel))
 
 

@@ -34,6 +34,11 @@ sports_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_page)
 sys.modules.setdefault('sports_page',sports_page)   # sports_live_page imports it by name
 _spec=_iu.spec_from_file_location('sports_live_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_live_page.py'))
 sports_live_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_live_page)
+sys.modules.setdefault('sports_live_page',sports_live_page)   # live_page reuses its chip row by name
+_spec=_iu.spec_from_file_location('live_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'live_page.py'))
+live_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(live_page)
+_spec=_iu.spec_from_file_location('playlist_sheet',os.path.join(os.path.dirname(os.path.abspath(__file__)),'playlist_sheet.py'))
+playlist_sheet=_iu.module_from_spec(_spec);_spec.loader.exec_module(playlist_sheet)
 _spec=_iu.spec_from_file_location('sports_upcoming_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_upcoming_page.py'))
 sports_upcoming_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_upcoming_page)
 _spec=_iu.spec_from_file_location('sports_game_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_game_page.py'))
@@ -137,6 +142,7 @@ LIBRARY_PAGE='plugin://plugin.video.kodi.ios.watch/?action=library&type='
 # Owner (build 319): the Home Library tab keeps the poster grid; the file manager (DEC-043) opens from Settings › Library.
 LIBRARY=[('Movies','film.png',titled_page('Movies',LIBRARY_PAGE+'movie')),('TV Shows','tv.png',titled_page('TV Shows',LIBRARY_PAGE+'tv')),
          ('Sports','trophy.png','RunScript(service.kodi.ios.bootstrap,sports)'),   # DEC-054: between TV Shows and Favourites
+         ('Live','tower-broadcast.png','RunScript(service.kodi.ios.bootstrap,live)'),   # only with a playlist (Portrait.HasLive): the way in on a phone whose native bar has five tabs
          ('Favourites','star.png','RunScript(service.kodi.ios.bootstrap,favourites_page)')]
 TMDB='plugin://plugin.video.themoviedb.helper/'
 SEARCH_ACTION='ActivateWindow(Videos,%s?info=search&tmdb_type=multi,return)'%TMDB
@@ -185,13 +191,59 @@ POSTER=(300,450);CARD=(640,360);GAP=26;RADIUS=26
 HERO=1420
 # Pages scroll above the floating tab bar, so the row in focus is never hidden under it.
 PAGE_H=HEIGHT
-CAPSULES=(56,72,96,108,112,124,126,128,150,170,246)
+CAPSULES=(56,72,96,108,112,118,124,126,128,150,170,246)   # 118: the 44 pt hit area (the Sports opening card's buttons drew as bare text without it)
 
 # --- tiny PNG writer (no PIL on the build host) -------------------------------------------------------
 def types_ns():
  import types;return types.SimpleNamespace(png=png,coverage=coverage)
 
+# Every texture is drawn in pure Python (128 calls, about 24 s of the 26 s the first start spent on portrait files, iPhone 7 log 14f930eb). They depend on this code
+# only, so the build ships them: TEXTURE_CACHE maps each call (its size and sampled pixels, plus its turn among identical ones) to the finished PNG, and is trusted
+# only when the hash of this folder's own .py files equals the one it was made with. Anything else (a changed file, a missing entry) draws as before.
+TEXTURE_CACHE='extras/portrait/texture-cache.json'
+_TEX={'items':{},'new':{},'turn':{}}
+
+def texture_rev():
+ h=hashlib.sha256(REVISION.encode())
+ for path in sorted(Path(__file__).resolve().parent.glob('*.py')):h.update(path.name.encode());h.update(path.read_bytes())
+ return h.hexdigest()
+
+def texture_cache_start(skin):
+ """Begin a run: load the shipped cache when it was made by exactly this code. Returns how many pictures it holds."""
+ _TEX['items']={};_TEX['new']={};_TEX['turn']={}
+ try:
+  data=json.loads((Path(skin)/TEXTURE_CACHE).read_text(encoding='utf-8'))
+  if data.get('rev')==texture_rev():_TEX['items']=data['items']
+ except (OSError,ValueError,KeyError,TypeError,AttributeError):pass
+ return len(_TEX['items'])
+
+def texture_cache_save(skin):
+ """Build host: write every picture this run drew (and any it took from the cache) next to the skin's own textures."""
+ items={**_TEX['items'],**_TEX['new']};target=Path(skin)/TEXTURE_CACHE;target.parent.mkdir(parents=True,exist_ok=True)
+ target.write_text(json.dumps({'rev':texture_rev(),'items':items},separators=(',',':'))+'\n',encoding='utf-8')
+ return len(items)
+
+def _texture_key(width,height,pixel):
+ h=hashlib.sha1(('%dx%d'%(width,height)).encode())
+ for i in range(9):
+  for j in range(9):
+   h.update(struct.pack('4B',*pixel(min(width-1,i*width//8),min(height-1,j*height//8))))
+ for x,y in ((1,1),(2,2),(width-2,1),(1,height-2),(width//2,height//3)):h.update(struct.pack('4B',*pixel(max(0,min(width-1,x)),max(0,min(height-1,y)))))
+ base=h.hexdigest();_TEX['turn'][base]=turn=_TEX['turn'].get(base,0)+1
+ return '%s.%d'%(base,turn)
+
 def png(width,height,pixel):
+ key=_texture_key(width,height,pixel)
+ held=_TEX['items'].get(key)
+ if held:
+  import base64
+  return base64.b64decode(held)
+ data=_draw_png(width,height,pixel)
+ import base64
+ _TEX['new'][key]=base64.b64encode(data).decode()
+ return data
+
+def _draw_png(width,height,pixel):
  rows=b''.join(b'\0'+b''.join(struct.pack('4B',*pixel(x,y)) for x in range(width)) for y in range(height))
  chunk=lambda tag,data:struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
  return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(rows,9))+chunk(b'IEND',b'')
@@ -603,6 +655,11 @@ def header_width(tab=None):return WIDTH-2*SIDE-(3 if tab else 2)*(HDR+HDR_GAP)
 # in the desktop rig the window under Upcoming took 60 % of the drawing time).
 COVERED_CONDITION='![!String.IsEmpty(Window(Home).Property(KodiIOS.Covered)) + System.HasActiveModalDialog]'
 
+def _namespace():
+ # The module's names as an object, for getting_ready (the desktop rig loads this file under another name, so sys.modules[__name__] is not reliable).
+ import types
+ return types.SimpleNamespace(**globals())
+
 def covered(body):
  """A full window's controls inside one group that hides while an opaque page covers the window."""
  if not body.startswith('<controls>') or not body.endswith('</controls>'):return body
@@ -637,6 +694,11 @@ def strip_fuse_onloads(original):
    node.set('condition','!String.IsEqual(Skin.String(%s),%s)'%(m.group(1),m.group(2)) if m.re.pattern.startswith('Skin\\.SetString') else '!Skin.HasSetting(%s)'%m.group(1))
  return ET.tostring(root,encoding='unicode')
 
+def bottom_anchored(inner):
+ return ('<control type="group"><left>0</left><bottom>0</bottom><width>%d</width><height>%d</height>%s</control>'%(WIDTH,HEIGHT,inner))
+# A sheet drawn with tops measured from HEIGHT (2090) is cut off where the canvas is shorter (home-button phones: 1920, owner photo 2026-12-03). Wrapped
+# in this group its bottom edge stays on the screen's bottom edge at either height.
+
 def backdrop():return image(0,0,WIDTH,HEIGHT,MEDIA+'white.png',BG)
 
 # --- hubs: hero, rows, tab bar --------------------------------------------------------------------------
@@ -645,23 +707,29 @@ def backdrop():return image(0,0,WIDTH,HEIGHT,MEDIA+'white.png',BG)
 # (a saved skin setting, set or reset at each start from the framework's presence).
 NATIVE_TAB_BAR='Portrait.NativeTabBar'
 def tabbar(active):
- """One floating frosted capsule, centred: Home, Movies, TV, Library, Search. The current tab sits in a
- darker inner capsule with a blue icon and label (iOS 26 tab bar)."""
- tab_w=188;pad=12;h=150;bar_w=pad*2+tab_w*len(TABS);left=(WIDTH-bar_w)//2;items=[]
- for i,(key,text,glyph) in enumerate(TABS):
-  on=key==active;color=ACCENT if on else WHITE;x=pad+i*tab_w
+ """One floating frosted capsule, centred: Home, Movies, Live, TV, Library, Search. The current tab sits in a darker inner capsule with a blue icon and label
+ (iOS 26 tab bar). Settings > Tabs switches tabs off and Live shows only with a playlist (ios_tabs.sync writes Portrait.TabCount): one capsule per count (control ids 9430-9465, one range per count so ids stay unique),
+ each a centred horizontal list of the tabs that are on, so the bar always closes up around them."""
+ pad=12;h=150;groups=''
+ def tab(n,i,key,text,glyph,w):
+  on=key==active;color=ACCENT if on else WHITE
   clicks=''.join('<onclick%s>%s</onclick>'%(' condition="%s"'%e(c) if c else '',e(a)) for c,a in tab_actions(key))
-  items.append(('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+  cond='' if key=='library' else ('Skin.HasSetting(%s)'%ios_tabs.HAS_LIVE if key=='live' else '!Skin.HasSetting(%s%s)'%(ios_tabs.OFF,key))
+  return ('<control type="group">%s<width>%d</width><height>%d</height>'%('<visible>%s</visible>'%cond if cond else '',w,h-2*pad)+
+   '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
    '<texturefocus border="63" colordiffuse="%s">%spill_126.png</texturefocus><texturenofocus border="63" colordiffuse="%s">%spill_126.png</texturenofocus>'
-   '<label></label>%s<onup>5000</onup><onleft>%d</onleft><onright>%d</onright></control>'
-   )%(9201+i,x,pad,tab_w,h-2*pad,'26FFFFFF' if not on else 'CC000000',MEDIA,'B3000000' if on else '01000000',MEDIA,clicks,
-      9201+(i-1)%len(TABS),9201+(i+1)%len(TABS))
-   +icon(x+(tab_w-58)//2,24,58,glyph,color)+label(x,84,tab_w,40,text,'p_tab',color,'center'))
+   '<label></label>%s<onup>5000</onup></control>'%(9400+n*10+i,w,h-2*pad,'26FFFFFF' if not on else 'CC000000',MEDIA,'B3000000' if on else '01000000',MEDIA,clicks)
+   +icon((w-58)//2,12,58,glyph,color)+label(0,72,w,40,text,'p_tab',color,'center')+'</control>')
+ for n in range(3,len(ios_tabs.ALL)+1):   # Home, Library and Search are always there: 3 to 6 tabs, four capsules (the skin file stays small for the iPhone 7)
+  tab_w=min(188,(WIDTH-2*pad-60)//n);bar_w=pad*2+tab_w*n;left=(WIDTH-bar_w)//2
+  show=('String.IsEqual(Skin.String(%s),%d)'%(ios_tabs.COUNT,n))+(' | String.IsEmpty(Skin.String(%s))'%ios_tabs.COUNT if n==5 else '')
+  groups+=('<control type="group"><visible>%s</visible><left>%d</left><bottom>0</bottom><width>%d</width><height>%d</height>'%(show,left,bar_w,h)+
+   '<control type="image"><width>%d</width><height>%d</height><texture border="75">%sglass_150.png</texture></control>'%(bar_w,h,MEDIA)+
+   '<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>horizontal</orientation><align>center</align>'
+   '<itemgap>0</itemgap>%s</control></control>'%(pad,pad,tab_w*n,h-2*pad,''.join(tab(n,i,k,t,g,tab_w) for i,(k,t,g) in enumerate(ios_tabs.ALL))))
  return ('<control type="image"><left>0</left><bottom>0</bottom><width>%d</width><height>330</height><texture>%sfade_up.png</texture></control>'
-  '<control type="group" id="9200"><description>%s tab bar</description><left>%d</left><bottom>24</bottom><width>%d</width><height>%d</height>'
-  '<visible>!Skin.HasSetting(%s)</visible>'
-  '<control type="image"><width>%d</width><height>%d</height><texture border="75">%sglass_150.png</texture></control>%s</control>'
-  )%(WIDTH,MEDIA,MARKER,left,bar_w,h,NATIVE_TAB_BAR,bar_w,h,MEDIA,''.join(items))
+  '<control type="group" id="9200"><description>%s tab bar</description><left>0</left><bottom>24</bottom><width>%d</width><height>%d</height>'
+  '<visible>!Skin.HasSetting(%s)</visible>%s</control>'%(WIDTH,MEDIA,MARKER,WIDTH,h,NATIVE_TAB_BAR,groups))
 
 def usable(widget):
  path=str(widget.get('path') or '')
@@ -810,8 +878,10 @@ def cached_content(name,path,variables,spotlight=None,tab=None):
  if tab:
   # Another page while its copy is being made: the live list at that page.
   page='<value condition="%s">%s</value>'%(e('!String.IsEmpty(%s)%s'%(page_of(tab),tmdb)),e('%s&page=$INFO[%s]'%(path,page_of(tab))))
- variables[name]='<variable name="%s"><value condition="%s + %s">%s</value>%s<value>%s</value></variable>'%(
-  name,e(on),WATCH_ON,e(CACHE_ROUTE+key),page,e(path))
+ # Option 3 (iPhone 7 log 14f930eb: Home's TMDb Helper and Trakt rows loaded behind the first-run cover and kept Kodi's main thread busy, so one set-up step waited 16 s):
+ # nothing is asked for while the cover is up; the rows load when set-up takes it off (Skin.Reset(Portrait.FirstCover)).
+ variables[name]='<variable name="%s"><value condition="%s"></value><value condition="%s + %s">%s</value>%s<value>%s</value></variable>'%(
+  name,e('Skin.HasSetting(Portrait.FirstCover)'),e(on),WATCH_ON,e(CACHE_ROUTE+key),page,e(path))
  return '$VAR[%s]'%name
 
 def title_tap(id,title,path,visible):
@@ -855,7 +925,7 @@ def row(index,widget,last,tab='home',variables=None):
    '%s%s<scrolltime tween="cubic" easing="out">320</scrolltime><preloaditems>2</preloaditems><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
    '<content target="%s">%s</content></control>'
-   )%(id,WIDTH,h,'<ondown>9201</ondown>' if last else '',play_now(id) if style=='continue' else '',visible,w+GAP,h,item(False),w+GAP,h,item(True),
+   )%(id,WIDTH,h,'<ondown>9200</ondown>' if last else '',play_now(id) if style=='continue' else '',visible,w+GAP,h,item(False),w+GAP,h,item(True),
       e(widget.get('target') or 'videos'),cached_content('Portrait_Cache_Row_%s_%d'%(tab,index),widget['path'],variables,tab=tab)))
 
 def hero(spotlight,title,tab='home',variables=None):
@@ -913,7 +983,7 @@ def shift(xml,offset):
  """Move one hub's control ids (4000s hero, 5000s rows, 9200s tab bar, 9206-9208 header) out of the others' way."""
  def move(m):
   n=int(m.group(0))
-  return str(n+offset) if offset and (4000<=n<4200 or 5000<=n<6000 or 9200<=n<9210) else m.group(0)
+  return str(n+offset) if offset and (4000<=n<4200 or 5000<=n<6000 or 9200<=n<9210 or 9410<=n<9470) else m.group(0)
  return SHIFTED.sub(move,xml)
 
 def hub_body(title,widgets,tab,spotlight,resume='all',variables=None):
@@ -937,7 +1007,9 @@ def hubs_window(original,hubs,variables=None):
  groups=''.join('<control type="group" id="%d"><visible>%s</visible>%s</control>'%(3900+HUB_OFFSET[tab],tab_visible(tab),hub_body(*args,variables=variables))
                 for tab,args in hubs)
  focus=''.join('<onload condition="%s">SetFocus(%d)</onload>'%(e(tab_visible(tab)),4000+HUB_OFFSET[tab]) for tab,_ in hubs if HUB_OFFSET[tab])
- return window(strip_fuse_onloads(original),covered('<controls>%s%s</controls>'%(backdrop(),groups)),'4000',focus)
+ import getting_ready
+ body=covered('<controls>%s%s</controls>'%(backdrop(),groups))
+ return window(strip_fuse_onloads(original),body[:-len('</controls>')]+getting_ready.cover(_namespace())+'</controls>','4000',focus)   # the first-launch cover sits outside the covered group, on top
 
 def forward_window(original,tab):
  """Movies/TV windows (opened by Fuse menus or older shortcuts) show that hub in Home instead."""
@@ -953,11 +1025,11 @@ def clicks(actions):return ''.join('<onclick>%s</onclick>'%e(a) for a in actions
 def library_window(original):
  """Library: Movies and TV Shows (downloaded media in Kodi's library), then a poster grid."""
  row_h=150
- items=''.join('<item><label>%s</label><icon>%s</icon>%s</item>'%(e(t),ICONS+i,clicks(a)) for t,i,a in LIBRARY)
+ items=''.join('<item><label>%s</label><icon>%s</icon>%s%s</item>'%(e(t),ICONS+i,clicks(a),'<visible>Skin.HasSetting(%s)</visible>'%ios_tabs.HAS_LIVE if t=='Live' else '') for t,i,a in LIBRARY)
  item=lambda focused:((image(0,0,WIDTH,row_h,MEDIA+'white.png','14FFFFFF') if focused else '')+
   icon(SIDE-14,(row_h-112)//2,112,'$INFO[ListItem.Icon]',ACCENT)+label(SIDE+120,0,WIDTH-2*SIDE-200,row_h,'$INFO[ListItem.Label]','p_h3','FFFFFFFF','left','<font>p_body</font>')+
   label(WIDTH-SIDE-60,0,50,row_h,'›','p_h2',DIM,'right')+image(SIDE+120,row_h-2,WIDTH-SIDE-120,2,MEDIA+'white.png',SEP))
- lst=('<control type="list" id="5000"><left>0</left><top>200</top><width>%d</width><height>%d</height><ondown>9204</ondown>'
+ lst=('<control type="list" id="5000"><left>0</left><top>200</top><width>%d</width><height>%d</height><ondown>9200</ondown>'
       '<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout><content>%s</content></control>'
       )%(WIDTH,row_h*len(LIBRARY),row_h,item(False),row_h,item(True),items)
  body='<controls>%s%s%s%s</controls>'%(backdrop(),page_header('Library'),lst,tabbar('library'))
@@ -1872,6 +1944,7 @@ def phone_files(files):
 def portrait_files(skin,profile):
  """Every file of the portrait folder, derived from the current 1080i folder and widget lists."""
  skin=Path(skin);source=skin/'1080i';files={}
+ texture_cache_start(skin)
  for path in sorted(source.glob('*.xml')):
   if path.name in HANDMADE or path.name in SKIP_WRAP or path.name in VIDEO_ONLY:continue
   raw=path.read_bytes()
@@ -1880,6 +1953,13 @@ def portrait_files(skin,profile):
   try:data=shrink(raw,path.name)
   except ET.ParseError:continue
   if data:files[FOLDER+'/'+path.name]=data
+ # Fuse's own start-up rule rebuilds its Home rows with script.skinvariables in the FOREGROUND ("background=false"), which puts a "Skin Variables / Generating content... / Cancel" box over the
+ # screen at the first open and after every row edit (owner photo IMG_1023, 2026-12-03). The same rebuild runs identically with background=true, as a quiet progress indicator.
+ quiet=skin/'shortcuts/skinvariables-build-templates.json'
+ try:
+  text=quiet.read_text(encoding='utf-8');fixed=text.replace('background=false','background=true')
+  if fixed!=text:files['shortcuts/skinvariables-build-templates.json']=fixed.encode()
+ except OSError:pass
  read=lambda name:(source/name).read_text(encoding='utf-8') if (source/name).exists() else ''
  files[FOLDER+'/Font.xml']=fonts(read('Font.xml'),system_font(skin))
  files[FOLDER+'/MyVideoNav.xml']=with_variables(video_nav(read('MyVideoNav.xml'))).encode()
@@ -1900,7 +1980,7 @@ def portrait_files(skin,profile):
  # Fuse's startup splash ("Arctic Fuse - Reticulating Splines") showed over Home, shrunk into portrait, for up to a
  # minute at every start. The window stays (Fuse keeps its startup status in its properties) but never shows.
  files[FOLDER+'/Custom_1198_Dialog_Startup.xml']=SPLASH
- files[FOLDER+'/Startup.xml']=STARTUP
+ files[FOLDER+'/Startup.xml']=startup_xml()
  # Settings home, Customisation and Accounts in the iOS Settings style (settings_page.py).
  import types
  files.update(settings_page.files(types.SimpleNamespace(**globals()),read))
@@ -1917,6 +1997,8 @@ def portrait_files(skin,profile):
  files.update(sports_page.files(ns))
  files['fonts/'+SCORE_FONT]=score_font.data()   # Live Now's score font and football (sports_live_page.py): text in the repository, a TrueType file on the phone
  files['extras/portrait/football.png']=football()
+ files.update(playlist_sheet.files(ns))   # Add a playlist (playlist_sheet.py, driven by playlist_page.py)
+ files.update(live_page.files(ns))   # Live (DEC-082; live_page.py, filled by live.py)
  files.update(sports_live_page.files(ns))   # Library › Sports › Live Now (DEC-055; sports_live_page.py, filled by sports_live.py)
  files.update(sports_upcoming_page.files(ns))
  files.update(sports_game_page.files(ns))
@@ -1924,6 +2006,9 @@ def portrait_files(skin,profile):
  files.update(sports_opening_page.files(ns))
  files.update(sports_leagues_page.files(ns))
  files.update(signin_dialogs.files(ns))   # Drive's and Trakt's sign-in dialogs, redrawn (owner mockup, 2026-11-29)
+ import onboarding_page, getting_ready
+ files.update(onboarding_page.files(ns))
+ files.update(getting_ready.files(ns))   # first-open Getting ready screen (approved mockup, 2026-12-03)
  files.update(sports_remind_page.files(ns))   # Sports › Remind me, the reminder sheet (owner mockup page 7)
  files.update(sports_edit_page.files(ns))   # Sports › Edit, the league sheet (owner mockups B1-B2)
  files.update(copy_problems_page.files(ns))   # Settings › Library › Download problems (approved mockup)
@@ -1995,8 +2080,14 @@ STARTUP=('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: straight to Home afte
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">SetProperty(ReloadDone,1,Home)</onload>'
  '<onload condition="Skin.HasSetting(Portrait.FuseStartupDone)">ReplaceWindow(Home)</onload>'
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">RunScript(script.skinvariables,run_executebuiltin=special://skin/shortcuts/skinvariables-startup.json,use_rules=True,var_image_simplebackground=$VAR[Image_SimpleBackground])</onload>'
+ '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FirstCover)</onload>'
+ '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">SetProperty(Portrait.Tab,cover,home)</onload>'   # holds the native tab bar back (it showed over the cover, owner build 980)   # first launch only: the Getting ready screen is the first thing drawn (getting_ready.cover)
  '<onload condition="!Skin.HasSetting(Portrait.FuseStartupDone)">Skin.SetBool(Portrait.FuseStartupDone)</onload>'
  '<controls /></window>\n'%MARKER).encode()
+
+def startup_xml():
+ import getting_ready
+ return STARTUP.replace(b'<controls />',('<controls>%s</controls>'%getting_ready.cover(_namespace())).encode())
 
 def write(skin,files):
  changed=[]
@@ -2018,6 +2109,7 @@ def write(skin,files):
 def build(skin,profile):
  """Write the portrait folder into a Fuse copy (IPA build). Returns {relative path: bytes}."""
  files=portrait_files(skin,profile);write(skin,files);add_resolutions(Path(skin)/'addon.xml')
+ texture_cache_save(skin)
  return files
 
 def add_resolutions(addon):
@@ -2039,14 +2131,14 @@ def refresh(skin,profile):
 
 # Written into 1080i by this module (portrait_files' '1080i/' entries, incl. pages.py's Play on TV), so they are not
 # inputs: as an input, any later rewrite of one (navigation's start-up patching) would rebuild and reload at each start.
-OWN_1080I={'VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSSubtitleTest.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
+OWN_1080I={'IOSOnboarding.xml','IOSGettingReady.xml','VideoOSD.xml','DialogSeekBar.xml','Custom_1156_Buffering.xml','IOSPlayOnTV.xml','IOSSubtitleTest.xml','IOSTrackMenu.xml','IOSPictureMenu.xml','IOSAirPlayFlow.xml','IOSTVBanner.xml','IOSAirPlayCheck.xml','Includes.xml','Includes_Portrait.xml','DialogExtendedProgressBar.xml','DialogBusy.xml',pages.NOTIFY,pages.VOLUME,pages.INFO_WAIT}|set(player_osd.INSET)   # + skin_textures.py, pages.BUSY, player_osd.INSET
 INPUTS='addon_data/service.kodi.ios.bootstrap/portrait-inputs.json'
 
 def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__)):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(live_page.__file__),Path(playlist_sheet.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__),Path(__file__).with_name('onboarding_page.py'),Path(__file__).with_name('getting_ready.py')):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())
@@ -2214,6 +2306,18 @@ LOADED_AT_START={'Font.xml','Includes.xml','Includes_Portrait.xml','Home.xml','S
                  'DialogVolumeBar.xml','DialogExtendedProgressBar.xml','DialogSeekBar.xml','Custom_1151_OSD_MusicInfoOverlay.xml',
                  'Custom_1152_OSD_VideoInfoOverlay.xml','Custom_1153_OSD_VideoInfoOverlayTop.xml','Custom_1192_SeasonalTheme.xml',
                  'Custom_1194_Debug_Grid.xml','Custom_1198_Dialog_Startup.xml','Custom_1199_Debug_Overlay.xml'}
+RELOAD_WAIT=600   # seconds a needed reload waits for the person to be on Home with nothing playing
+def quiet_before_reload(xbmc,wait,limit=RELOAD_WAIT,every=2):
+ """Owner log 4dbe5fd7 (build 971): the reload came 5 minutes in, as the set-up checklist closed, while the person was on a Sports page (a reload throws the open
+ page away and rebuilds Home). Wait for Home with no video, up to `limit` s (then reload anyway). wait(seconds) is Kodi's waitForAbort: True means the app is closing."""
+ waited=0
+ while waited<limit:
+  if xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('Player.HasMedia'):return True
+  if wait(every):return False
+  waited+=every
+ xbmc.log('Kodi iOS portrait: the skin reload waited %d s for Home and went ahead'%limit,xbmc.LOGINFO)
+ return True
+
 def needs_reload(changed,visible=lambda condition:False):
  """ReloadSkin (Home, its rows and the tab pages built again) only for a change Kodi already read: a file loaded with
  the skin, a texture, addon.xml, or the window on screen. A window not opened yet is read from the new file when it
@@ -2304,16 +2408,19 @@ def refresh_listing(skin,folder=None):
   xbmcvfs.listdir(os.path.join(str(skin),folder or FOLDER)+'/')
  except Exception:pass
 
-def refresh_skin(xbmc,invoke,skin,profile):
+def refresh_skin(xbmc,invoke,skin,profile,wait=None):
  """Bring the portrait folder up to date and reload the skin when a change needs it; returns the changed paths."""
  import time
  started=time.monotonic()
+ update_launch=False
  if missing(skin):
   # Add the portrait folder and resolution, then have Kodi re-read addon.xml so the folder can be chosen.
   changed=list(build(skin,profile));invoke('UpdateLocalAddons')
   xbmc.log('Kodi iOS portrait layout added to the writable skin copy (%d files)'%len(changed),xbmc.LOGINFO)
  else:
+  had_marker=(Path(profile)/INPUTS).exists()   # ISSUE-612: a start that rewrites files over an earlier set is the first launch of an update
   changed=refresh_if_needed(skin,profile)
+  update_launch=bool(changed) and had_marker
   if add_resolutions(Path(skin)/'addon.xml'):
    # Kodi reads a skin's resolutions when it loads the skin add-on: the new label applies from the next start.
    invoke('UpdateLocalAddons');changed=list(changed)+['addon.xml']
@@ -2325,7 +2432,10 @@ def refresh_skin(xbmc,invoke,skin,profile):
  # Build 200: IOSAirPlayFlow.xml (1080i) was written after Kodi listed 1080i, so the Play on TV card was "missing" and
  # Kodi's plain dialogs showed instead. Re-list every folder a file was written to, not only portrait.
  for folder in sorted({c.split('/')[0] for c in changed if '/' in c} or ({FOLDER} if changed else set())):refresh_listing(skin,folder)
- reload=bool(changed) and needs_reload(changed,xbmc.getCondVisibility)
+ # ISSUE-612 (owner, build 1009): after an update the first pages showed the OLD layout (Accounts, Tabs & Rows) because the files were rewritten after
+ # Kodi had read them and nothing reloaded the skin. The first launch of an update reloads once (waiting for Home with nothing playing); other starts keep
+ # the narrower rule.
+ reload=bool(changed) and (update_launch or needs_reload(changed,xbmc.getCondVisibility))
  listed=(' ('+', '.join(c for c in changed if not c.startswith('extras/'))[:300]+')') if changed else ''
  xbmc.log('Kodi iOS portrait files checked in %s: %d updated%s%s (%.3fs)'%(skin,len(changed),listed,
           '; skin reloaded' if reload else ('; no reload needed' if changed else ''),time.monotonic()-started),xbmc.LOGINFO)
@@ -2335,7 +2445,9 @@ def refresh_skin(xbmc,invoke,skin,profile):
   xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Settings.SetSettingValue','params':{'setting':'filelists.showparentdiritems','value':False}}))
   marker.parent.mkdir(parents=True,exist_ok=True);marker.write_text(json.dumps({'revision':REVISION})+'\n')
  tune_cache(xbmc,profile)
- if reload and is_portrait(xbmc.getInfoLabel):invoke('ReloadSkin()')
+ if reload and is_portrait(xbmc.getInfoLabel):
+  if wait:quiet_before_reload(xbmc,wait)
+  invoke('ReloadSkin()')
  return changed
 
 # Build 206 (owner, build 205: seeking an Umbrella episode "nearly broke the app ... I need fluid seeking"): Kodi read
@@ -2369,7 +2481,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
   if skin.name!=fuse:
    xbmc.log('Kodi iOS portrait: the current skin is %s, not Arctic Fuse; layouts left alone'%skin,xbmc.LOGWARNING);return
-  try:refresh_skin(xbmc,invoke,skin,profile)
+  try:refresh_skin(xbmc,invoke,skin,profile,monitor.waitForAbort)
   except Exception as error:
    import traceback
    xbmc.log('Kodi iOS portrait refresh failed: %s\n%s'%(error,traceback.format_exc()),xbmc.LOGERROR)

@@ -85,7 +85,7 @@ def window(p, spec):
             '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'
             '<animation effect="fade" start="100" end="0" time="140">WindowClose</animation>'
-            '<controls>%s</controls></window>\n') % (p.MARKER, spec['open'], body + sheet + kept)
+            '<controls>%s</controls></window>\n') % (p.MARKER, spec['open'], p.bottom_anchored(body + sheet + kept))
 
 
 def spaced(code):
@@ -100,4 +100,4 @@ def minutes(seconds):
 
 def files(p):
     """{skin file: bytes}: Kodi finds these in the skin when the window is opened with this add-on's path (the add-ons' own dialogs are pointed at them by a patch)."""
-    return {p.FOLDER + '/' + spec['file']: window(p, spec).encode() for spec in (DRIVE, TRAKT)}
+    return {p.FOLDER + '/' + spec['file']: window(p, spec).encode() for spec in (DRIVE, TRAKT, dict(TRAKT,file='IOSSignInTMDb.xml',new_action='AlarmClock(tmdb-trakt,RunScript(plugin.video.themoviedb.helper,authenticate_trakt),00:06,silent)',open_action='',cancel_action='',sub='Link Trakt to TMDb Helper for Home rows and recommendations.'))}

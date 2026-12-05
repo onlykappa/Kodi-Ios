@@ -401,6 +401,12 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
  # Converting reads the video on the phone itself, so it uses the link Kodi plays (Drive's and Elementum's helpers
  # answer on 127.0.0.1 only: owner build-132 log, "Connection refused" on the Wi-Fi address).
  source=source_override or cast.airplay_source(playing,url,converting)
+ # A live HLS stream on the phone's own loopback (the Loop add-on's proxy) is unreachable for the TV: give it a Wi-Fi relay.
+ try:
+  import lan_relay
+  relayed=lan_relay.start(source,cast.phone_address())
+  if relayed:xbmc.log('Kodi iOS Play on TV: the stream answers on this phone only; the TV gets a Wi-Fi relay',xbmc.LOGINFO);source=relayed
+ except Exception as error:diagnostics.log_exception(xbmc,'airplay_relay',error)
  import urllib.parse
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','start',format=cast.format_name(playing,url),converts=converting,loopback=urllib.parse.urlsplit(source.split('|',1)[0]).hostname in ('127.0.0.1','localhost','::1'))
  # r10: the subtitle Kodi shows goes to the TV burned into the converted picture (TVs' AirPlay ignores WebVTT).
@@ -423,6 +429,26 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
  # Owner-approved card (airplay_flow): the steps at once, with Cancel. A direct link has nothing to open first.
  ui=FlowUI(xbmc,xbmcgui,dialog,title)
  ui.show('opening' if converting else 'connecting',() if converting else ('opening','waiting_tv'))
+ # Owner 2026-12-05 (log d4a26dc8): a link that cannot keep up (a 20 GB 4K film at 0.3-1 MB/s) played 30 seconds and failed. A short ranged read measures it first;
+ # clearly too slow, the person is told now and chooses (cast_preflight).
+ slow=None
+ if converting and cast.format_name(source)!='M3U8':
+  try:
+   import cast_preflight
+   try:duration=player.getTotalTime()
+   except Exception:duration=0
+   slow=cast_preflight.check(source,duration)
+   if slow:xbmc.log('Kodi iOS Play on TV: link check %.1f MB/s, the film needs %.1f MB/s%s'%(slow['rate']/1048576,slow['need']/1048576,' (too slow)' if slow['slow'] else ''),xbmc.LOGINFO)
+  except Exception as error:diagnostics.log_exception(xbmc,'airplay_preflight',error);slow=None
+ if slow and slow['slow']:
+  import airplay_flow
+  action=ui.ask(airplay_flow.problem_view('too_slow',title,reason=cast_preflight.words(slow)),xbmc.Monitor())
+  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','choice',outcome='too_slow',action=action)
+  if action!='go':
+   ui.close();lib.kodi_airplay_close();airplay.clear_busy(home);airplay.clear_starting(home)
+   if xbmc.getCondVisibility('Player.Paused'):player.pause()
+   return
+  ui.show('opening',())
  # Reset evidence before starting; the service may drain native log lines before this script sees them.
  for key in (airplay.STARTED,airplay.LISTENING,airplay.TV_REQUEST):home.clearProperty(key)
  if converting and cast.format_name(source)!='M3U8':home.setProperty(airplay.STARTED,str(time.time()))

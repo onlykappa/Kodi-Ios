@@ -102,7 +102,7 @@ def follow(url,opener=None,hops=6,timeout=600,route=None,engine=None,cancel=None
  if route is None:
   if opener is None:
    import elementum_cloud
-   route=elementum_cloud.route
+   route=lambda url:elementum_cloud.route(url,gated=True)
   else:route=lambda url:False
  interruptible=cancel is not None and opener is None
  if engine is None and opener is None:
@@ -110,13 +110,18 @@ def follow(url,opener=None,hops=6,timeout=600,route=None,engine=None,cancel=None
   engine=(lambda:elementum_engine.ensure_here(cancel=cancel)) if cancel else elementum_engine.ensure_here
  opener=opener or urllib.request.build_opener(Stop)
  url=url.replace(PLUGIN_PREFIX,ENGINE,1)
+ approved=set()
  for _ in range(hops):
   if cancel and cancel():raise Canceled('Source search canceled')
   if route(url):return url
   # Not the AllDebrid route: a chosen torrent (Elementum's /play or /download) would start on the phone itself, so that is where the question belongs. A search is not a torrent
   # starting (owner, 2026-11-30, build 856 log a54d32b6: Build Season fired 52 searches at once and the gate asked 52 times, "Download this torrent directly?", over the season sheet,
   # before a single source was found).
-  if urllib.parse.urlsplit(url).path.rstrip('/') in ('/play','/download'):(gate or _torrent_gate)()
+  if urllib.parse.urlsplit(url).path.rstrip('/') in ('/play','/download'):
+   params=urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+   approval=(params.get('uri') or params.get('resume') or [url])[0]
+   if approval not in approved:
+    (gate or _torrent_gate)();approved.add(approval)
   if engine is not None:engine();engine=None
   if cancel and cancel():raise Canceled('Source search canceled')
   try:

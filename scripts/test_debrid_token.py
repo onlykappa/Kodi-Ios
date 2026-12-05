@@ -27,6 +27,12 @@ class Token(unittest.TestCase):
   self.assertEqual(d.get(None,lambda:'KEY1'),'KEY1');self.assertEqual(d.get(None,lambda:''),'')
  def test_umbrella_reader_failure_is_quiet(self):
   self.assertEqual(d._umbrella(),'')
+ def test_missing_umbrella_does_not_construct_a_kodi_addon(self):
+  from types import SimpleNamespace
+  from unittest.mock import patch, Mock
+  addon=Mock();xbmc=SimpleNamespace(getCondVisibility=lambda expression:False)
+  with patch.dict(sys.modules,{'xbmc':xbmc,'xbmcaddon':SimpleNamespace(Addon=addon)}):
+   self.assertEqual(d._umbrella(),'');addon.assert_not_called()
  def test_stored_key_is_not_in_the_module_or_repo_text(self):
   src=Path(d.__file__).read_text();self.assertNotIn('KEY1',src)
 

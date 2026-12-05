@@ -93,9 +93,16 @@ class FillerForTheTv(unittest.TestCase):
         store,filler=self.make(allowed=lambda:False)
         for _ in range(5):filler.want('FILE0001',len(DATA),0)
         self.assertEqual([l for l in self.lines if 'not filling' in l],['Kodi iOS Drive cache: not filling FILE0001 (not on Wi-Fi)'])
-        self.lines.clear();store,filler=self.make(free=lambda:3*1024**3)
-        for _ in range(5):filler.want('FILE0002',8*1024**3,0)            # a 7.5 GB-class file: the cap (3 GB) plus the margin (2 GB) must be free
-        text=[l for l in self.lines if 'not filling' in l];self.assertEqual(len(text),1);self.assertIn('free space: 3072 MB free, 5120 MB needed',text[0])
+        self.lines.clear();store,filler=self.make(free=lambda:2560*1024**2)
+        for _ in range(5):filler.want('FILE0002',8*1024**3,0)            # a big file needs at least a 768 MB room beyond the 2 GB margin
+        text=[l for l in self.lines if 'not filling' in l];self.assertEqual(len(text),1);self.assertIn('free space: 2560 MB free, 2816 MB needed',text[0])
+    def test_a_big_movie_is_filled_in_a_window_when_the_phone_has_less_than_cap_plus_margin(self):
+        # owner log 74b16a87: 3.9 GB free, 5 GB wanted, so the filler never ran for any movie and each Drive read waited 0.4-9 s
+        store,filler=self.make(free=lambda:3906*1024**2)
+        filler.want('FILE0004',8*1024**3,0)
+        self.assertEqual([l for l in self.lines if 'not filling' in l],[])
+        self.assertTrue(any('filling FILE0004' in l and 'a window of' in l for l in self.lines),self.lines)
+        self.assertLessEqual(store.cap*B,1904*1024**2)                  # the cached blocks stay inside the room the phone can spare
     def test_a_started_filler_says_how_far_ahead_it_works(self):
         store,filler=self.make(cap=8*B)
         filler.want('FILE0003',len(DATA),0);self.assertTrue(wait(filler.done.is_set))

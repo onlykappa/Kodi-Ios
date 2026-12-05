@@ -59,7 +59,7 @@ def page(p):
             '<font>p_btn</font><textcolor>FFFF453A</textcolor><focusedcolor>FFFF453A</focusedcolor><align>center</align><aligny>center</aligny>'
             '<texturefocus /><texturenofocus /></control>') % (DELETE, S, y + 170, w, P('delete'))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Library file manager board C (DEC-043), drawn by library_item_page.py -->\n'
-            '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>' % (PRIMARY, out))
+            '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>' % (PRIMARY, p.bottom_anchored(out)))
 
 
 def files(p):

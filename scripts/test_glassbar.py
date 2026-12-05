@@ -1,4 +1,4 @@
-import importlib.util,io,json,sys,tempfile,unittest,zipfile
+import importlib.util,io,json,re,sys,tempfile,unittest,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('glassbar',ROOT/'migration/bundled-bootstrap/resources/lib/glassbar.py')
@@ -42,6 +42,24 @@ class ControllerTests(unittest.TestCase):
   self.assertEqual(self.lib.calls[-1],('show',0));self.assertEqual(self.props,{})
   self.dialog=False;self.portrait=False;self.lib.calls.clear();self.tick();self.assertEqual(self.lib.calls,[])
   self.portrait=True;self.active='videos';self.tick();self.assertEqual(self.lib.calls,[])
+ def test_six_tab_layout_from_ids(self):
+  # r10: a framework with kodi_glassbar_set_tabs gets the layout; select and taps count positions in it (Live between Movies and TV).
+  class Six(Lib):
+   def kodi_glassbar_set_tabs(self,csv):self.calls.append(('tabs',csv));return len(csv.split(b','))
+  lib=Six();keys=['home','movies','live','tv','library','search'];ran=[];active=['home:tv']
+  def visible(c):
+   return c=='Window.IsActive(home) + String.IsEqual(Window(Home).Property(Portrait.Tab),tv)' and active[0]=='home:tv'
+  acts=lambda k:[('','do(%s)'%k)]
+  tick,poll,_=glassbar.controller(lib,visible,lambda:True,ran.append,acts,tabs=lambda:keys)
+  tick();self.assertEqual(lib.calls,[('tabs',b'home,movies,live,tv,library,search'),('select',3),('show',1)])
+  lib.tap=2;poll();lib.tap=4;poll();self.assertEqual(ran,['do(live)','do(library)'])
+  keys[:]=['home','tv','library'];lib.calls.clear();tick()   # Movies, Live and Search switched off: three tabs
+  self.assertEqual(lib.calls,[('tabs',b'home,tv,library'),('select',1)])
+  active[0]='';lib.calls.clear();tick();self.assertEqual(lib.calls,[('show',0)])
+ def test_older_framework_keeps_five_tabs(self):
+  lib=Lib();ran=[];keys=['home','movies','live','tv','library','search']
+  tick,poll,_=glassbar.controller(lib,lambda c:c==glassbar.PAGES[2][0],lambda:True,ran.append,lambda k:[('','do(%s)'%k)],tabs=lambda:keys)
+  tick();self.assertEqual(lib.calls,[('select',2),('show',1)]);lib.tap=3;poll();self.assertEqual(ran,['do(library)'])
  def test_library_covers_both_download_hubs(self):
   self.active='1104';self.tick();self.assertIn(('select',3),self.lib.calls)
  def test_tap_runs_that_tab_once_and_not_the_current_page(self):
@@ -165,6 +183,12 @@ class IpaTests(unittest.TestCase):
   src=(ROOT/'migration/glassbar-ios/build-glassbar.sh').read_text()
   for name in ('kodi_glassbar_show','kodi_glassbar_select','kodi_glassbar_take_tap'):self.assertIn('void '+name if name!='kodi_glassbar_take_tap' else 'int '+name,src)
   self.assertIn('NSClassFromString(@"UIGlassEffect")',src)
+ def test_framework_source_takes_a_tab_layout(self):
+  src=(ROOT/'migration/glassbar-ios/build-glassbar.sh').read_text()
+  self.assertIn('__attribute__((visibility("default"))) int kodi_glassbar_set_tabs(const char *csv)',src)
+  self.assertIn('{"home", "movies", "live", "tv", "library", "search"}',src)
+  self.assertIn('static NSInteger layoutIds[6] = {0, 1, 3, 4, 5, -1};',src)   # never set: the five r9 tabs
+  self.assertNotIn('kCount',src);self.assertIn('# r10:',src)
  def test_skin_tab_bar_only_without_the_native_one(self):
   # Owner: two tab bars overlapped and swapped when switching quickly (the skin's showed whenever the native one hid).
   spec=importlib.util.spec_from_file_location('portrait',ROOT/'migration/bundled-bootstrap/resources/lib/portrait.py')
@@ -206,6 +230,7 @@ class NativeOwnerTests(unittest.TestCase):
   self.assertIn('set_native_owner|native_owner',self.SRC)
  def test_kodi_loads_the_framework_and_claims_it_from_its_frame_loop(self):
   block=self.native_block()
+  self.assertIn('dlsym(lib, "kodi_glassbar_set_tabs")',block)   # optional: an r9 framework keeps its five tabs
   for name in ('kodi_glassbar_set_native_owner','kodi_glassbar_show','kodi_glassbar_select','kodi_glassbar_take_tap'):
    self.assertIn('dlsym(lib, "%s")'%name,block);self.assertIn(name,self.SRC)
   self.assertIn('"KodiGlassBar.framework", "KodiGlassBar"',block);self.assertIn('CUtil::GetFrameworksPath()',block)
@@ -224,24 +249,30 @@ class NativeOwnerTests(unittest.TestCase):
   spec_t=importlib.util.spec_from_file_location('ios_tabs',ROOT/'migration/bundled-bootstrap/resources/lib/ios_tabs.py')
   tabs=importlib.util.module_from_spec(spec_t);spec_t.loader.exec_module(tabs)
   self.assertEqual([t[0] for t in tabs.TABS],['home','movies','tv','library','search'])
-  for key,_,_ in tabs.TABS:
+  # The Kodi executable's tab table is ios_tabs.ALL, and its layout rule is ios_tabs.shown.
+  self.assertEqual(re.findall(r'\{"(\w+)", "',block.split('kGlassBarTabs[] = {')[1].split('};')[0]),[t[0] for t in tabs.ALL])
+  self.assertEqual(tabs.shown(True,set()),['home','movies','live','tv','library','search'])
+  self.assertEqual(tabs.shown(False,{'movies'}),['home','tv','library','search'])
+  for text in ('"Skin.HasSetting(Portrait.HasLive)"','"Skin.HasSetting(Portrait.TabOff." + id + ")"','RunScript(service.kodi.ios.bootstrap,live)'):self.assertIn(text,block)
+  for key,_,_ in tabs.ALL:
    for condition,action in tabs.tab_actions(key):
     if action.startswith('SetProperty('):self.assertIn('std::string("SetProperty(Portrait.Tab,") +',block);self.assertIn('"%s"'%action.split(',')[1],block)
-    elif action.startswith('SetFocus('):self.assertIn('"SetFocus(" + std::to_string(4000 + 10000 * tapped) + ")"',block);self.assertIn(action,['SetFocus(%d)'%(4000+10000*i) for i in range(3)])
+    elif action.startswith('SetFocus('):self.assertIn('"SetFocus(" + std::to_string(4000 + 10000 * hub) + ")"',block);self.assertIn(action,['SetFocus(%d)'%(4000+10000*i) for i in range(3)])
+    elif action.startswith('RunScript('):self.assertIn(action,block)
     else:self.assertIn('"%s"'%action,block)
     if condition:self.assertIn('info.EvaluateBool("%s", context)'%condition,block)
- def test_locks_pin_r9_and_verified_r28(self):
+ def test_locks_pin_r10_and_verified_r28(self):
   bar=json.loads((ROOT/'migration/glassbar-ios/source-lock.json').read_text())
-  self.assertEqual(bar['framework_release']['tag'],'kodi-glassbar-r9')   # r9: open a link in Safari (kodi_open_url); r8 real iPhone notifications (kodi_notify_*); r7 the Files picker
+  self.assertEqual(bar['framework_release']['tag'],'kodi-glassbar-r10')   # r9: open a link in Safari (kodi_open_url); r8 real iPhone notifications (kodi_notify_*); r7 the Files picker
   self.assertRegex(bar['framework_release']['sha256'],r'^[0-9a-f]{64}$')
-  self.assertEqual(bar['previous']['tag'],'kodi-glassbar-r8')
+  self.assertEqual(bar['previous']['tag'],'kodi-glassbar-r9')
   self.assertNotIn('build_status',bar)
   exe=json.loads((ROOT/'migration/ios-portrait/source-lock.json').read_text())
-  self.assertEqual(exe['executable_release']['tag'],'kodi-ios-portrait-r36')   # r36: the seek slider drives the player labels, the buffer bar eases (ISSUE-462/464); r35 flick inertia on dialog pages
-  self.assertEqual(exe['executable_release']['sha256'],'6b4abd88dae6e00754b5c2826a0201bd5f8a8f52e62d87d9ef5a004ba7a13601')
-  self.assertEqual(exe['previous_executable_release']['tag'],'kodi-ios-portrait-r35')
+  self.assertEqual(exe['executable_release']['tag'],'kodi-ios-portrait-r38')   # r38 (landscape only when video decodes, ISSUE-618); r36: the seek slider drives the player labels, the buffer bar eases (ISSUE-462/464); r35 flick inertia on dialog pages
+  self.assertEqual(exe['executable_release']['sha256'],'56e781d0950a0df52062202a83a39aac780535d732eb9cd72be5e710b2eb4700')
+  self.assertEqual(exe['previous_executable_release']['tag'],'kodi-ios-portrait-r37')
   self.assertNotIn('build_status',exe)
-  self.assertEqual(exe['previous_executable_release']['sha256'],'411523c9482cf71603fd543a9ff16198b1b9f6f1655956de400d511c94a3f61c')
+  self.assertEqual(exe['previous_executable_release']['sha256'],'6de3c61fc6f0ed178095b5a289768a5afd074f48f9ab1e726b9787426d8819d7')
   workflow=(ROOT/'.github/workflows/glassbar-ios.yml').read_text()
   self.assertIn("d.get('build_tag') or d['framework_release']['tag']",workflow)
 

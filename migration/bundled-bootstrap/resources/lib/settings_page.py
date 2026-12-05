@@ -27,11 +27,12 @@ ON_TABS='String.IsEqual(%s,tabs)'%PAGE
 ON_INFO='String.IsEqual(%s,info)'%PAGE
 ON_VIEWS='String.IsEqual(%s,views)'%PAGE
 # Customisation's own pages: (page, condition, first row, the Customisation row it came from, title).
-SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs & Rows'),
+SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs'),
           ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'))
 ON_SUBPAGE=' | '.join('[%s]'%c for _,c,_,_,_ in SUBPAGES)
 COUNTS='RunScript(service.kodi.ios.bootstrap,customise_counts)'
 UPDATES='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
+import xml.etree.ElementTree as ET
 FUSE='skin.arctic.fuse.3'
 
 # iOS metrics at 2.687 units/pt: 52pt rows, 26pt group corners, 31pt icon tiles, 34pt between groups.
@@ -58,7 +59,7 @@ def textures(p):
 
 # Rows: (id, label, actions joined by \x00, glyph, tint, value, badge condition)
 def R(id,text,actions,glyph='',tint=SILVER,value='',badge=''):return (id,text,actions,glyph,tint,value,badge)
-CUSTOM_PAGE='SetProperty(Settings.Page,custom,%s)\x00SetFocus(9401)\x00RunScript(service.kodi.ios.bootstrap,customise_counts)'%WINDOW
+CUSTOM_PAGE='SetProperty(Settings.Page,custom,%s)\x00SetFocus(9401)\x00RunScript(service.kodi.ios.bootstrap,customise_counts)\x00RunScript(service.kodi.ios.bootstrap,tabs_sync)'%WINDOW   # tabs_sync: the Live row's playlist name and the bar's tab count
 LIBRARY_PAGE='SetProperty(Settings.Page,library,%s)\x00SetFocus(9453)'%WINDOW
 LIBRARY_SCAN='RunScript(service.kodi.ios.bootstrap,library_scan)'
 LIBRARY_STATUS='RunScript(service.kodi.ios.bootstrap,library_status)'
@@ -98,12 +99,12 @@ def fuse_dialog(items,title):
  return 'SetProperty(CustomDialogSettingsItems,%s,Home)\x00SetProperty(CustomDialogSettingsTitle,%s,Home)\x00ActivateWindow(1118)'%(items,title)
 def subpage(name):
  first=[f for n,_,f,_,_ in SUBPAGES if n==name][0]
- return 'SetProperty(Settings.Page,%s,%s)\x00SetFocus(%d)'%(name,WINDOW,first)
+ return 'SetProperty(Settings.Page,%s,%s)\x00SetFocus(%d)'%(name,WINDOW,first)+('\x00SetFocus(%d)'%(first+40) if name=='tabs' else '')   # the Tabs page has a variant without Live, whose ids sit 40 higher
 BADGES_PAGE,OSD_PAGE,TABS_PAGE,INFO_PAGE,VIEWS_PAGE=(subpage(n) for n in ('badges','osd','tabs','info','views'))
 COUNT=lambda key:'$INFO[Window(%s).Property(custom.%s)]'%(WINDOW,key)
 CUSTOM=[
- ('Home Screen',[R(9401,'Tabs & Rows',TABS_PAGE,'table-cells-large.png',BLUE,COUNT('rows'))],
-  'Choose which tabs show, their order and the rows on each.'),
+ ('Home Screen',[R(9401,'Tabs',TABS_PAGE,'table-cells-large.png',BLUE,COUNT('rows'))],
+  'Switch Movies, Live and TV on or off, and choose the rows on each tab.'),
  ('Pages',[R(9411,'Video Controls',OSD_PAGE,'circle-play.png',GREEN,COUNT('osd')),
   R(9412,'Info Page',INFO_PAGE,'circle-info.png',SILVER,COUNT('info')),
   R(9413,'View Types',VIEWS_PAGE,'grip.png',PURPLE,COUNT('views')),
@@ -128,7 +129,7 @@ LIBRARY=[
 
 # Native switch pages (round-4 mockups 08 and 10). Each switch writes the same skin setting as Fuse's box did:
 # S(id, label, setting, on when the setting is absent, needs this condition to be changeable).
-def S(id,text,setting,inverted=False,enable=''):return {'id':id,'text':text,'setting':setting,'inverted':inverted,'enable':enable}
+def S(id,text,setting,inverted=False,enable='',then='',sub=''):return {'id':id,'text':text,'setting':setting,'inverted':inverted,'enable':enable,'then':then,'sub':sub}
 def on_condition(sw):return ('!' if sw['inverted'] else '')+'Skin.HasSetting(%s)'%sw['setting']
 BADGES=[
  ('On Posters',[S(9501,'Watched','Indicator.DisableWatched',True),S(9502,'In Your Library','Indicator.DisableLibrary',True),
@@ -149,12 +150,30 @@ OSD=[
   S(9542,'Plot & Ratings','OSD.InfoOverlay.DisablePlotRatingsOnInfo',True)],'Shown when a video starts and when you pause it.'),
 ]
 ROWS_SCRIPT='RunScript(service.kodi.ios.bootstrap,customise_rows,tab=%s)'
-TABS_PAGE_ROWS=[
- ('Tab Bar',[('value',R(9551,'Home',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
-  ('value',R(9552,'Movies',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
-  ('value',R(9553,'TV Shows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
-  'Tap a tab to choose its rows. Library and Search are fixed pages.'),
-]
+ROWS_SCRIPT='RunScript(service.kodi.ios.bootstrap,customise_rows,tab=%s)'
+TABS_SYNC='RunScript(service.kodi.ios.bootstrap,tabs_sync)'
+HAS_LIVE='Skin.HasSetting(Portrait.HasLive)'
+def tab_switch(id,text,key,**more):return S(id,text,'Portrait.TabOff.'+key,True,then=TABS_SYNC,**more)
+def tab_page(live):
+ """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live only with a playlist. Two variants swap on the
+ playlist flag; the one without Live has its own ids (40 and 6 higher) so every id on the page stays unique."""
+ a=0 if live else 40;b=0 if live else 6
+ rows=[('value',R(9551+a,'Home','','','','Always on')),tab_switch(9552+a,'Movies','movies')]
+ if live:rows.append(tab_switch(9553,'Live','live',sub='$INFO[Window(Home).Property(KodiIOS.LiveName)]'))
+ rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),('value',R(9556+a,'Search','','','','Always on'))]
+ return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live appears once a playlist is added in Accounts.'),
+  ('Rows',[('value',R(9571+b,'Home Rows',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
+   ('value',R(9572+b,'Movies Rows',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
+   ('value',R(9573+b,'TV Shows Rows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
+   'Tap one to choose its rows. Library and Search are fixed pages.')]
+TABS_PAGE_ROWS=tab_page(True)
+TABS_PAGE_NO_LIVE=tab_page(False)
+def when(body,condition):
+ """`body` (a list's controls) shown only while `condition` holds: every top-level control gets the same <visible>."""
+ root=ET.fromstring('<r>%s</r>'%body)
+ for child in root:
+  v=ET.Element('visible');v.text=condition;child.insert(0,v)
+ return ''.join(ET.tostring(c,encoding='unicode') for c in root)
 # Our info page (portrait.video_info) draws these rows under the plot, from TMDb Helper.
 INFO=[
  ('Sections',[S(9561,'Starring','VideoInfo.Widgets.DisableStarring',True),S(9562,'Crew','VideoInfo.Widgets.DisableCrew',True),
@@ -176,7 +195,7 @@ def count_rules():
  return {'badges':[on_condition(sw) for sw in switches(BADGES)],'osd':[on_condition(sw) for sw in switches(OSD)],
          'info':[on_condition(sw) for sw in switches(INFO)]}
 
-def clicks(p,actions):return ''.join('<onclick>%s</onclick>'%p.e(a) for a in actions.split('\x00'))
+def clicks(p,actions):return ''.join('<onclick>%s</onclick>'%p.e(a) for a in actions.split('\x00') if a)
 
 def nav(ids):
  """onup/ondown between consecutive focusable rows. ids: [(id, visible condition or '')] in screen order; a row with
@@ -213,12 +232,12 @@ def row_xml(p,r,y,first,moves,w,height=ROW,check=''):
   xml+=p.surface(PAD,y+(height-TILE)//2,TILE,TILE,'tile84.png',TILE_BG,24)+p.icon(PAD+(TILE-GLYPH)//2,y+(height-GLYPH)//2,GLYPH,glyph,tint)
  xml+=p.label(x,y,w-x-300,height,text,'p_body')
  right=w-PAD-34
- if value:xml+=p.label(right-420,y,400,height,value,'p_body',p.GREY,'right')
+ if value:xml+=p.label(right-420+(0 if actions else 34),y,400,height,value,'p_body',p.GREY,'right')
  if badge:
   xml+=('<control type="group"><left>%d</left><top>%d</top><visible>%s</visible>'%(right-100,y+(height-60)//2,badge)+
         p.surface(0,0,80,60,'pill_56.png',RED,28)+p.label(0,0,80,60,'$INFO[System.AddonUpdateCount]','p_foot_b',p.WHITE,'center')+'</control>')
  if check:xml+=p.icon(right-10,y+(height-50)//2,50,'check.png',BLUE,'<visible>%s</visible>'%check)
- else:xml+=p.icon(right,y+(height-34)//2,34,'chevron-right.png',p.GREY)
+ elif actions:xml+=p.icon(right,y+(height-34)//2,34,'chevron-right.png',p.GREY)   # a row with no action (Library: Always on) has no chevron
  return xml
 
 def card(p,rows,moves,visible='',height=ROW):
@@ -273,10 +292,10 @@ def switch_row(p,sw,y,first,moves,w):
  on=on_condition(sw);tx,ty=w-PAD-130,y+(ROW-58)//2
  xml=('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s%s%s</control>'
       %(sw['id'],y,w,ROW,highlight(p,w,ROW),'<enable>%s</enable>'%sw['enable'] if sw['enable'] else '',
-        '<onclick>Skin.ToggleSetting(%s)</onclick>'%sw['setting'],nav_xml(p,moves)))
+        '<onclick>Skin.ToggleSetting(%s)</onclick>%s'%(sw['setting'],'<onclick>%s</onclick>'%p.e(sw['then']) if sw.get('then') else ''),nav_xml(p,moves)))
  if not first:xml+=p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP)
  dim='<animation effect="fade" start="100" end="40" time="0" condition="![%s]">Conditional</animation>'%sw['enable'] if sw['enable'] else ''
- return xml+('<control type="group">%s'%dim+p.label(PAD,y,w-PAD-200,ROW,sw['text'],'p_body')+
+ return xml+('<control type="group">%s'%dim+(p.label(PAD,y+12,w-PAD-200,70,sw['text'],'p_body')+p.label(PAD,y+78,w-PAD-200,44,sw['sub'],'p_foot',p.GREY,'left') if sw.get('sub') else p.label(PAD,y,w-PAD-200,ROW,sw['text'],'p_body'))+
   p.image(tx,ty,130,58,p.MEDIA+'toggle_on.png',p.WHITE,'<visible>%s</visible>'%on)+
   p.image(tx,ty,130,58,p.MEDIA+'toggle_off.png',p.WHITE,'<visible>![%s]</visible>'%on)+'</control>')
 
@@ -441,7 +460,7 @@ def settings_window(p,original):
  body=('<controls>'+p.backdrop()+lst(9300,ON_ROOT,root_list(p),SETTINGS_TOP)+lst(9310,ON_CUSTOM,custom_list(p),SETTINGS_TOP)+
        lst(9320,ON_LIBRARY,library_list(p),SETTINGS_TOP)+
        lst(9330,ON_BADGES,switch_list(p,BADGES,top=badges_preview(p)),SETTINGS_TOP)+lst(9340,ON_OSD,switch_list(p,OSD),SETTINGS_TOP)+
-       lst(9350,ON_TABS,switch_list(p,TABS_PAGE_ROWS),SETTINGS_TOP)+lst(9360,ON_INFO,switch_list(p,INFO),SETTINGS_TOP)+
+       lst(9350,ON_TABS,when(switch_list(p,TABS_PAGE_ROWS),HAS_LIVE)+when(switch_list(p,TABS_PAGE_NO_LIVE),'!'+HAS_LIVE),SETTINGS_TOP)+lst(9360,ON_INFO,switch_list(p,INFO),SETTINGS_TOP)+
        lst(9370,ON_VIEWS,switch_list(p,VIEWS),SETTINGS_TOP)+
        header(p,back,[('Settings',ON_ROOT),('Customisation',ON_CUSTOM),('Library',ON_LIBRARY)]+[(t,c) for _,c,_,_,t in SUBPAGES],SETTINGS_Y,
               '<ondown condition="%s">9300</ondown><ondown condition="%s">9401</ondown><ondown condition="%s">9453</ondown>'%(ON_ROOT,ON_CUSTOM,ON_LIBRARY)+
@@ -524,11 +543,60 @@ def account_row(p,n,y,first,moves,w):
 
 def icon_path(p,prop):return p.ICONS+prop
 
+ADD_SERVICE_ID,ADD_PLAYLIST_ID,PLAYLIST_BASE=9620,9630,9630      # Add a service, Add a playlist, playlist n is button 9630+n (1-3)
+POS_TEXTURES=(('only','row_only.png'),('first','row_first.png'),('mid','white.png'),('last','row_last.png'))
+
+def pos_back(p,w,key):
+ """A row's background in a group whose visible rows change: rounded ends only for the first and last visible row (property pos.<key>), a hairline above the others."""
+ S,M=p.SIDE,p.MEDIA;cond=lambda v:'String.IsEqual(Window().Property(pos.%s),%s)'%(key,v)
+ out=''.join(p.image(S,0,w,ROW2,M+tex,p.SURFACE,'<visible>%s</visible>'%cond(v),border=43 if v!='mid' else '') for v,tex in POS_TEXTURES)
+ return out+p.image(S+PAD+TILE+38,0,w-PAD-TILE-38,2,M+'white.png',p.SEP,'<visible>%s | %s</visible>'%(cond('mid'),cond('last')))
+
+def action_row(p,button,w,key,title,moves,cond,tint='FF2C2C2E'):
+ """"Add a service" / "Add a playlist": a grey tile with a plus, a blue title and a chevron (mockup boards 1-2)."""
+ x=PAD+TILE+38;tile=100
+ inner=(pos_back(p,w,key)+'<control type="group"><left>%d</left>'%p.SIDE+
+        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(button,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+        p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',tint,28)+p.icon(PAD+15,(ROW2-70)//2,70,'plus.png',p.ACCENT)+
+        p.label(x,0,w-x-90,ROW2,title,'p_body',p.ACCENT)+p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,cond,inner)
+
+def playlist_row(p,n,w,moves):
+ x=PAD+TILE+38;tile=100;P=lambda k:'$INFO[Window().Property(src.%d.%s)]'%(n,k)
+ key='src.%d'%n
+ inner=(pos_back(p,w,key)+'<control type="group"><left>%d</left>'%p.SIDE+
+        '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(PLAYLIST_BASE+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+        p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png','FF8E5BE8',28)+p.icon(PAD+15,(ROW2-70)//2,70,'tower-broadcast.png',p.WHITE)+
+        p.label(x,24,w-x-300,64,P('name'),'p_body')+p.label(x,88,w-x-300,56,P('sub'),'p_foot',p.GREY)+
+        p.label(w-PAD-330,0,260,ROW2,'Ready','p_foot',GREEN,'right')+p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM)+'</control>')
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,'!String.IsEmpty(Window().Property(src.%d.name))'%n,inner)
+
+def stream_row(p,n,w,moves):
+ """One signed-in streaming service (AllDebrid, TorBox) as the mockup draws it: tile, name, "Signed in" (green) or "Sign in required" (yellow) on the right, chevron.
+ Its background follows the group (pos.acct.N)."""
+ P=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
+ sg='!String.IsEmpty(Window().Property(acct.%d.signed))'%n;at='!String.IsEmpty(Window().Property(acct.%d.attention))'%n
+ shown='[%s | %s]'%(sg,at);tile=100;x=PAD+tile+38
+ content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+          p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',P('tint'),28)+p.icon(PAD+15,(ROW2-70)//2,70,icon_path(p,P('icon')),p.WHITE)+
+          p.label(x,0,w-x-380,ROW2,P('name'),'p_body')+
+          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s</visible>'%sg)+
+          p.label(w-PAD-70-360,0,360,ROW2,'Sign in required','p_foot',YELLOW,'right','<visible>%s</visible>'%at)+
+          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM))
+ inner=pos_back(p,w,'acct.%d'%n)+'<control type="group"><left>%d</left>%s</control>'%(p.SIDE,content)
+ return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,shown,inner)
+
 def accounts_page(p):
- """portrait/IOSAccounts.xml (Apple Account style): avatar, name and summary, then the services by section."""
+ """portrait/IOSAccounts.xml (owner-approved mockup docs/design/live-tv-mockups.html, boards 1-2): the profile card, then Streaming (only the services signed in, Add a service,
+ and the backup line), Your sources (playlists, Add a playlist) and Storage & History (Google Drive, Trakt)."""
  w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k
  services=accounts.SERVICES;links=accounts.LINKS
- order=[(9600+n,'') for n in range(1,len(services)+1)]+[(9611+i,'') for i in range(len(links))]
+ stream=[n for n,svc in enumerate(services,1) if svc['section']==accounts.STREAM]
+ storage=[n for n,svc in enumerate(services,1) if svc['section']==accounts.STORAGE]
+ order=[(9600+n,'[!String.IsEmpty(Window().Property(acct.%d.signed)) | !String.IsEmpty(Window().Property(acct.%d.attention))]'%(n,n)) for n in stream]
+ order+=[(ADD_SERVICE_ID,'!String.IsEmpty(Window().Property(stream.add))')]
+ order+=[(PLAYLIST_BASE+i,'!String.IsEmpty(Window().Property(src.%d.name))'%i) for i in range(1,accounts.PLAYLISTS+1)]+[(ADD_PLAYLIST_ID,'')]
+ order+=[(9600+n,'') for n in storage]+[(9611+i,'') for i in range(len(links))]
  moves=nav(order)
  thumb='!String.IsEmpty(Window().Property(thumb))';a=300;ax=(p.WIDTH-a)//2
  ay=70   # clear of the header's fade
@@ -537,16 +605,20 @@ def accounts_page(p):
   p.image(ax,ay,a,a,P('thumb'),p.WHITE,'<visible>%s</visible>'%thumb,'',p.MEDIA+'avatar.png')+
   p.label(p.SIDE,ay+330,w,100,P('name'),'p_title',p.WHITE,'center')+
   p.label(p.SIDE,ay+430,w,60,P('summary'),'p_sub',p.GREY,'center')+'</control>')
- body=head
- notes=('Tap a service to manage it or sign out. Debrid and scraper logins are inside each add-on.',
-        'Signing in to Trakt in TMDb Helper fills "Because You Watched" and the recommendation rows on Home.')
- for s,title in enumerate(accounts.SECTIONS):
-  rows=[n for n,svc in enumerate(services,1) if svc['section']==s]
-  h=ROW2*len(rows)
-  inner=''.join(account_row(p,n,i*ROW2,i==0,moves[9600+n],w) for i,n in enumerate(rows))
-  body+=(section(p,title)+'<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+
-         p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)+'<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,inner)+
-         footer(p,notes[s])+spacer(GAP-30))
+ body=head+section(p,accounts.SECTIONS[0])
+ body+=''.join(stream_row(p,n,w,moves[9600+n]) for n in stream)
+ body+=action_row(p,ADD_SERVICE_ID,w,'add','Add a service',moves[ADD_SERVICE_ID],'!String.IsEmpty(Window().Property(stream.add))')
+ note=lambda prop,color:('<control type="group"><width>%d</width><height>110</height><visible>!String.IsEmpty(Window().Property(%s))</visible>'%(p.WIDTH,prop)+
+   p.label(p.SIDE+PAD,0,w-2*PAD,110,P(prop),'p_foot',color,'left','<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')+'</control>')
+ body+=note('stream.note.ok',GREEN)+note('stream.note',p.GREY)+spacer(GAP-30)
+ body+=section(p,accounts.SECTIONS[1])
+ body+=''.join(playlist_row(p,i,w,moves[PLAYLIST_BASE+i]) for i in range(1,accounts.PLAYLISTS+1))
+ body+=action_row(p,ADD_PLAYLIST_ID,w,'srcadd','Add a playlist',moves[ADD_PLAYLIST_ID],'true')+spacer(GAP)
+ body+=section(p,accounts.SECTIONS[2])
+ h=ROW2*len(storage)
+ inner=''.join(account_row(p,n,i*ROW2,i==0,moves[9600+n],w) for i,n in enumerate(storage))
+ body+=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,h)+p.surface(p.SIDE,0,w,h,'group.png',p.SURFACE,RADIUS)+
+        '<control type="group"><left>%d</left>%s</control></control>'%(p.SIDE,inner)+spacer(GAP-30))
  link_rows=[R(9611+i,t,a_,g,c) for i,(t,g,c,a_) in enumerate(links)]
  # Link rows are handled by accounts_page.py (onClick), so they carry no onclick of their own.
  link_rows=[(r[0],r[1],'',r[3],r[4],'','') for r in link_rows]
@@ -641,7 +713,8 @@ def skin_list_page(p):
 
 # --- Add-on Updates (owner-approved mockup, docs/design/settings-pages-mockups.html, board 12) ---
 UPDATE_ROWS=8;UPDATE_ROW=9600          # row n is button 9600+n: it opens Kodi's add-on list
-UPDATE_CHECK=(9650,9651)               # Check Now: in the empty state, and under the list
+UPDATE_CHECK=(9650,9651,9652)          # Check Now: in the empty state, under a short list, and pinned under a long one
+UPDATE_VIEW=1340;UPDATE_PIN=1550       # the list's window (below the title) and where the pinned Check Now panel starts
 def addon_updates_page(p):
  """portrait/IOSAddonUpdates.xml for addon_updates.py. Properties: rows (0 shows the empty state; otherwise the rows to
  show, 8 meaning eight or more), upd.n.name and upd.n.icon for row n, checked (the line under the title) and button
@@ -674,17 +747,23 @@ def addon_updates_page(p):
         p.label(p.SIDE+PAD,930,w-2*PAD,200,P('checked'),'p_sub',p.GREY,'center','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+
         button(UPDATE_CHECK[0],(p.WIDTH-420)//2,1190,420)+'</control>')
  # The list: a card that fits the rows (property rows), then the line under it and Check Now, in one grouplist so they follow the rows.
+ fit=(UPDATE_PIN-top)//h   # rows that fit above the pinned panel (7); more rows scroll
  card=''.join('<control type="group"><visible>String.IsEqual(Window().Property(rows),%d)</visible>%s</control>'
-              %(k,p.surface(p.SIDE,0,w,k*h,'group.png',p.SURFACE,RADIUS)) for k in range(1,UPDATE_ROWS+1))
- foot=('<control type="group"><visible>%s</visible><width>%d</width><height>150</height>'%(has_rows,w)+
+              %(k,p.surface(p.SIDE,0,w,min(k*h,UPDATE_PIN-top),'group.png',p.SURFACE,RADIUS)) for k in range(1,UPDATE_ROWS+1))
+ cond=lambda ks:' | '.join('String.IsEqual(Window().Property(rows),%d)'%k for k in ks)
+ short=cond(range(1,fit));long_=cond(range(fit,UPDATE_ROWS+1))   # up to 6 rows the line and Check Now follow the rows; 7 or more pin them
+ foot=('<control type="group"><visible>%s</visible><width>%d</width><height>150</height>'%(short,w)+
        p.label(PAD,14,w-2*PAD,130,P('checked'),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
- check=('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>'%(has_rows,w)+button(UPDATE_CHECK[1],(w-420)//2,26,420)+'</control>')
+ check=('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>'%(short,w)+button(UPDATE_CHECK[1],(w-420)//2,26,420)+'</control>')
+ spacer='<control type="group"><visible>%s</visible><width>%d</width><height>%d</height></control>'%(long_,w,h)   # room to scroll the last row clear of the pinned panel
+ pinned=('<control type="group"><visible>%s</visible>'%long_+p.image(0,UPDATE_PIN,p.WIDTH,p.HEIGHT-UPDATE_PIN,p.MEDIA+'white.png',p.BG)+
+         p.label(p.SIDE+PAD,UPDATE_PIN+10,w-2*PAD,56,P('checked'),'p_foot',p.GREY,'center')+button(UPDATE_CHECK[2],(p.WIDTH-420)//2,UPDATE_PIN+80,420)+'</control>')
  lst=('<control type="grouplist" id="9310"><left>%d</left><top>0</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-      '<itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>%s%s%s</control>')%(p.SIDE,w,UPDATE_ROWS*h+400,
-      ''.join(row(n) for n in range(1,UPDATE_ROWS+1)),foot,check)
+      '<itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>%s%s%s%s</control>')%(p.SIDE,w,UPDATE_VIEW,
+      ''.join(row(n) for n in range(1,UPDATE_ROWS+1)),foot,check,spacer)
  rows_block=('<control type="group"><visible>%s</visible><left>0</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'
-             %(has_rows,top,p.WIDTH,UPDATE_ROWS*h+400,card,lst))
- body=('<controls>'+p.backdrop()+empty+rows_block+
+             %(has_rows,top,p.WIDTH,UPDATE_VIEW,card,lst))
+ body=('<controls>'+p.backdrop()+empty+rows_block+pinned+
        header(p,[('','Close')],[('Add-on Updates','')],36,
               '<ondown condition="%s">%d</ondown><ondown>%d</ondown>'%(is_empty,UPDATE_CHECK[0],UPDATE_ROW+1))+'</controls>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'

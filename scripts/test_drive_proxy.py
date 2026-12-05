@@ -258,7 +258,7 @@ class StartingMark(unittest.TestCase):
     def test_play_on_tv_marks_the_start_and_clears_it_on_every_way_out(self):
         src=(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/cast.py').read_text()
         self.assertEqual(src.count('airplay.mark_starting(home,time.time())'),1)
-        self.assertEqual(src.count('airplay.clear_starting(home)'),3)     # failure while starting, TV playing, every other outcome
+        self.assertEqual(src.count('airplay.clear_starting(home)'),4)     # link too slow and the person stops, failure while starting, TV playing, every other outcome
         self.assertLess(src.index('airplay.mark_starting(home,time.time())'),src.index("airplay.clear_starting(home)"))
 
 if __name__=='__main__':unittest.main()

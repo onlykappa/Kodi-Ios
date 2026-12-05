@@ -26,6 +26,7 @@ CHUNK_BLOCKS = 32                    # blocks asked of Drive in one request (eac
 CURSORS = 4                          # read positions the filler follows at once (see Filler._follow)
 NEAR_BLOCKS = 2 * CHUNK_BLOCKS       # two reads this close are the same stretch of the file
 WINDOW_DIVISOR = 3                   # a file bigger than the cap is cached this fraction of the cap ahead of the position
+MIN_USABLE = 768 * 1024 ** 2         # the least room worth filling for: a window of a third of it (256 MB) holds the cast cushion (<= 240 MB)
 
 
 class DiskBlocks(object):
@@ -230,33 +231,39 @@ class Filler(object):
                 self._remember(file_id, size, job['cursors'])
                 return
         try:
-            free, needs = self.free(), min(size, self.cap_bytes) + FREE_MARGIN
+            free = self.free()
         except OSError:
             self._decline(file_id, 'free space unknown')
             return
-        if free < needs:
-            self._decline(file_id, 'free space: %d MB free, %d MB needed' % (free // 1048576, needs // 1048576))
+        # Owner log 74b16a87 (every movie): 3.9 GB free, the cap (3 GB) plus the margin (2 GB) wanted, so the filler never ran and every
+        # Drive read waited 0.4-9 s while a TV starved. The cache may use what the phone can spare beyond the margin, down to a small window.
+        usable = min(self.cap_bytes, free - FREE_MARGIN)
+        least = min(size, self.cap_bytes, MIN_USABLE)
+        if usable < least:
+            self._decline(file_id, 'free space: %d MB free, %d MB needed' % (free // 1048576, (least + FREE_MARGIN) // 1048576))
             return
+        self.store.cap = max(1, usable // self.block)   # the cached blocks never take more than that
         with self.lock:
             job = self.jobs.get(file_id)
             if job and job['size'] == size:
                 self._follow(job, at)
                 return
-            job = {'size': size, 'at': at, 'cursors': [at], 'turn': 0, 'stop': False, 'generation': self.store.generation}
+            job = {'size': size, 'at': at, 'cursors': [at], 'turn': 0, 'stop': False, 'generation': self.store.generation, 'usable': usable}
             self.jobs[file_id] = job
             self._remember(file_id, size, job['cursors'])
             self.declined = {k for k in self.declined if k[0] != file_id}   # a later decline is news again
         total = (size + self.block - 1) // self.block
-        window = self.window_blocks(size, total)
+        window = self.window_blocks(size, total, usable)
         self.log('Kodi iOS Drive cache: filling %s from %d MB, %s' % (str(file_id)[:8], at * self.block // 1048576,
                  'the whole file' if window >= total else 'a window of %d MB ahead' % (window * self.block // 1048576)))
         threading.Thread(target=self._run, args=(file_id, job), daemon=True).start()
 
-    def window_blocks(self, size, total):
-        """How many blocks ahead of a position are kept: the whole file when it fits the cap, else a window (a third of the cap)."""
-        if size <= self.cap_bytes:
+    def window_blocks(self, size, total, usable=None):
+        """How many blocks ahead of a position are kept: the whole file when it fits the room, else a window (a third of the room)."""
+        usable = min(usable or self.cap_bytes, self.cap_bytes)
+        if size <= usable:
             return total
-        return min(self.cap_bytes // self.block, max(CHUNK_BLOCKS, self.cap_bytes // self.block // WINDOW_DIVISOR))
+        return min(usable // self.block, max(CHUNK_BLOCKS, usable // self.block // WINDOW_DIVISOR))
 
     def ahead_bytes(self, file_id):
         """Bytes in a row that are already on the phone from the furthest read position seen for this file (0 for a file never read): the cushion a reader
@@ -394,7 +401,7 @@ class Filler(object):
     def _run(self, file_id, job):
         size, block = job['size'], self.block
         total = (size + block - 1) // block
-        window = self.window_blocks(size, total)
+        window = self.window_blocks(size, total, job.get('usable'))
         try:
             while not job['stop'] and job['generation'] == self.store.generation and self.allowed():
                 cursors = list(job['cursors'])

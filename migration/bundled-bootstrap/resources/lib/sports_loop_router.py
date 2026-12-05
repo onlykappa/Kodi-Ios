@@ -138,6 +138,7 @@ def play(queue, logger, backend=None, clock=time.monotonic, timeout=90, owner=No
         item = xbmcgui.ListItem(label=choices[index][1])
         item.setProperty('IsPlayable', 'true')
         playlist.add(address, item)
+        dropped['done'] = False
     player = Observer()
     monitor = backend.Monitor()
     logger('sports: opening native addon queue (%d choices)' % len(choices))
@@ -178,6 +179,19 @@ def play(queue, logger, backend=None, clock=time.monotonic, timeout=90, owner=No
             used['chooser'] = False
 
     tries = {}   # address -> how many times it was put back at the end of the queue after a quick failure
+    dropped = {'done': False}
+
+    def drop_stale_entry():
+        """The add-on (The Loop, Crew) played the stream itself, so the playlist position is -1 while its own unresolved entry is still queued. Kodi then
+        logs "skipping unplayable item: -1", moves on to item 0 and runs the add-on AGAIN: build 1009 (iPhone 16, 2026-12-05) popped a second "Choose a link"
+        box over a game that was already playing, and when it was dismissed Kodi stopped the working stream (ISSUE-613). The entry is dropped as soon as
+        the add-on has taken over. Playing media of its own is not touched."""
+        if dropped['done'] or not owns_queue():
+            return
+        if playlist.getposition() < 0 and playlist.size() > 0 and backend.getCondVisibility('Player.HasMedia'):
+            playlist.clear()
+            dropped['done'] = True
+            logger('sports: the add-on is playing the stream itself; its playlist entry was dropped so Kodi does not run it again')
 
     def retry_same_source():
         """A source that fails within SAME_FAST seconds of being handed to Kodi is put back at the end of the queue, up to SAME_RETRIES times, after the others have had
@@ -231,6 +245,7 @@ def play(queue, logger, backend=None, clock=time.monotonic, timeout=90, owner=No
             while not watching.is_set():
                 try:
                     chooser_up(clock())
+                    drop_stale_entry()   # while play() is still blocked on the add-on: it may already be playing the stream itself
                 except Exception:
                     pass
                 time.sleep(.2)
@@ -252,6 +267,7 @@ def play(queue, logger, backend=None, clock=time.monotonic, timeout=90, owner=No
             previous = now
             if not player.ready and now - began >= timeout:
                 raise InterruptedError('native sports opening timed out')
+            drop_stale_entry()
             position = playlist.getposition()
             # Kodi also reports a user's stop during opening as a pre-AV
             # Stop. Never infer failure from that ambiguous callback.

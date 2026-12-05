@@ -140,7 +140,7 @@ index 84f28b0..4504250 100644
 diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 --- a/xbmc/application/Application.cpp
 +++ b/xbmc/application/Application.cpp
-@@ -209,6 +209,159 @@
+@@ -209,6 +209,202 @@
 
  #define MAX_FFWD_SPEED 5
 
@@ -158,6 +158,8 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +
 +#include <chrono>
 +#include <dlfcn.h>
++#include <string>
++#include <vector>
 +
 +namespace
 +{
@@ -167,22 +169,32 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +  void (*show)(int) = nullptr;
 +  void (*select)(int) = nullptr;
 +  int (*takeTap)() = nullptr;
-+  int page = -1; // tab page on screen (0 Home ... 4 Search), -1 none
++  int (*setTabs)(const char*) = nullptr; // KodiGlassBar r10 and later; without it the bar keeps its five tabs
++  std::vector<int> layout{0, 1, 3, 4, 5}; // kGlassBarTabs indices in bar order (the r9 five until set_tabs is called)
++  std::string layoutCsv;
++  int page = -1; // position in layout of the tab page on screen, -1 none
 +  bool shown = false;
 +  bool skinFlagChecked = false;
 +  std::chrono::steady_clock::time_point next{};
 +};
 +KodiIOSGlassBar s_glassBar;
 +
-+// Same conditions and order as glassbar.PAGES.
-+const char* const kGlassBarPages[] = {
-+    "Window.IsActive(home) + String.IsEmpty(Window(Home).Property(Portrait.Tab))",
-+    "Window.IsActive(home) + String.IsEqual(Window(Home).Property(Portrait.Tab),movies)",
-+    "Window.IsActive(home) + String.IsEqual(Window(Home).Property(Portrait.Tab),tv)",
-+    "Window.IsActive(1103) | Window.IsActive(1104)",
-+    "Window.IsActive(1105)",
++// Every tab the native bar knows, in ios_tabs.ALL order (the page conditions are glassbar.PAGES, the same ones in the
++// same order; Live has no page, it opens its own screen). The bar shows the subset glassbar.layout computes.
++struct KodiIOSGlassBarTab
++{
++  const char* id;
++  const char* page;
 +};
-+constexpr int kGlassBarTabs = 5;
++const KodiIOSGlassBarTab kGlassBarTabs[] = {
++    {"home", "Window.IsActive(home) + String.IsEmpty(Window(Home).Property(Portrait.Tab))"},
++    {"movies", "Window.IsActive(home) + String.IsEqual(Window(Home).Property(Portrait.Tab),movies)"},
++    {"live", ""},
++    {"tv", "Window.IsActive(home) + String.IsEqual(Window(Home).Property(Portrait.Tab),tv)"},
++    {"library", "Window.IsActive(1103) | Window.IsActive(1104)"},
++    {"search", "Window.IsActive(1105)"},
++};
++constexpr int kGlassBarTabCount = 6;
 +
 +void KodiIOSGlassBarLoad()
 +{
@@ -206,6 +218,7 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +    CLog::Log(LOGINFO, "Kodi iOS tab bar: KodiGlassBar before r5, the setup add-on drives it");
 +    return;
 +  }
++  s_glassBar.setTabs = reinterpret_cast<int (*)(const char*)>(dlsym(lib, "kodi_glassbar_set_tabs"));
 +  claim(1);
 +  s_glassBar.show = show;
 +  s_glassBar.select = select;
@@ -234,20 +247,24 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +
 +  // A tap: taken every loop (an atomic exchange), run unless it is the page already on screen (glassbar.poll).
 +  const int tapped = s_glassBar.takeTap();
-+  if (tapped >= 0 && tapped < kGlassBarTabs && tapped != s_glassBar.page)
++  if (tapped >= 0 && tapped < static_cast<int>(s_glassBar.layout.size()) && tapped != s_glassBar.page)
 +  {
-+    if (tapped <= 2)
++    const std::string tab = kGlassBarTabs[s_glassBar.layout[tapped]].id;
++    if (tab == "home" || tab == "movies" || tab == "tv")
 +    {
 +      // ios_tabs.tab_actions for home / movies / tv: the hubs are groups of Home picked by Portrait.Tab.
-+      KodiIOSPostBuiltin(tapped == 0 ? "ClearProperty(Portrait.Tab,home)"
-+                                     : std::string("SetProperty(Portrait.Tab,") +
-+                                           (tapped == 1 ? "movies" : "tv") + ",home)");
++      const int hub = tab == "home" ? 0 : (tab == "movies" ? 1 : 2);
++      KodiIOSPostBuiltin(hub == 0 ? "ClearProperty(Portrait.Tab,home)"
++                                  : std::string("SetProperty(Portrait.Tab,") +
++                                        (hub == 1 ? "movies" : "tv") + ",home)");
 +      if (info.EvaluateBool("!Window.IsActive(home)", context))
 +        KodiIOSPostBuiltin("ReplaceWindow(Home)");
-+      KodiIOSPostBuiltin("SetFocus(" + std::to_string(4000 + 10000 * tapped) + ")");
++      KodiIOSPostBuiltin("SetFocus(" + std::to_string(4000 + 10000 * hub) + ")");
 +    }
++    else if (tab == "live")
++      KodiIOSPostBuiltin("RunScript(service.kodi.ios.bootstrap,live)");
 +    else
-+      KodiIOSPostBuiltin(tapped == 3 ? "ReplaceWindow(1103)" : "ReplaceWindow(1105)");
++      KodiIOSPostBuiltin(tab == "library" ? "ReplaceWindow(1103)" : "ReplaceWindow(1105)");
 +  }
 +
 +  // Visibility: every 0.1 s, every 0.5 s during fullscreen video (the add-on checked every 0.5 s).
@@ -259,14 +276,40 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
 +  const CGraphicContext& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
 +  const bool fuse = g_SkinInfo && g_SkinInfo->ID() == "skin.arctic.fuse.3";
 +  const bool portrait = fuse && gfx.GetHeight() > gfx.GetWidth();
++  // The tabs shown (glassbar.layout / ios_tabs.shown): Library always; Live only with a playlist (Portrait.HasLive);
++  // the others unless switched off in Settings > Tabs (Portrait.TabOff.<id>). Pushed to a framework with set_tabs.
++  if (fuse && s_glassBar.setTabs)
++  {
++    std::vector<int> layout;
++    std::string csv;
++    for (int i = 0; i < kGlassBarTabCount; ++i)
++    {
++      const std::string id = kGlassBarTabs[i].id;
++      const bool on = id == "library" ||
++                      ((id != "live" || info.EvaluateBool("Skin.HasSetting(Portrait.HasLive)", context)) &&
++                       !info.EvaluateBool("Skin.HasSetting(Portrait.TabOff." + id + ")", context));
++      if (on)
++      {
++        layout.push_back(i);
++        csv += (csv.empty() ? "" : ",") + id;
++      }
++    }
++    if (layout.size() >= 2 && csv != s_glassBar.layoutCsv && s_glassBar.setTabs(csv.c_str()) > 0)
++    {
++      s_glassBar.layoutCsv = csv;
++      s_glassBar.layout = layout;
++      s_glassBar.page = -2; // positions changed: mark the page again
++    }
++  }
 +  int page = -1;
 +  if (portrait && !info.EvaluateBool("System.HasActiveModalDialog", context))
 +  {
-+    for (int i = 0; i < kGlassBarTabs; ++i)
++    for (size_t pos = 0; pos < s_glassBar.layout.size(); ++pos)
 +    {
-+      if (info.EvaluateBool(kGlassBarPages[i], context))
++      const char* condition = kGlassBarTabs[s_glassBar.layout[pos]].page;
++      if (*condition && info.EvaluateBool(condition, context))
 +      {
-+        page = i;
++        page = static_cast<int>(pos);
 +        break;
 +      }
 +    }
@@ -300,7 +343,7 @@ diff --git a/xbmc/application/Application.cpp b/xbmc/application/Application.cpp
  CApplication::CApplication(void)
    :
  #ifdef HAS_OPTICAL_DRIVE
-@@ -3231,6 +3384,11 @@
+@@ -3231,6 +3427,11 @@
    CServiceBroker::GetAppMessenger()->ProcessMessages();
    if (m_bStop) return; //we're done, everything has been unloaded
 
@@ -928,19 +971,21 @@ index 0d88d1d..9c268d8 100644
  #include "filesystem/SpecialProtocol.h"
  #include "music/MusicDatabase.h"
  #include "music/tags/MusicInfoTag.h"
-@@ -89,6 +91,21 @@ void AnnounceBridge(ANNOUNCEMENT::AnnouncementFlag flag,
+@@ -89,6 +91,23 @@ void AnnounceBridge(ANNOUNCEMENT::AnnouncementFlag flag,
    CVariant nonConstData = data;
    const std::string& msg(message);
 
 +#if defined(TARGET_DARWIN_IOS)
 +  // Kodi-iOS r11: fullscreen video is landscape, the menus portrait. The video stream is often not open yet
-+  // at OnPlay (web streams), so OnAVStart decides; OnStop returns to portrait.
-+  if (msg == "OnAVStart" || msg == "OnPlay" || msg == "OnResume")
++  // at OnPlay (web streams), so OnAVStart decides; OnStop returns to portrait. r38 (ISSUE-618): only OnAVStart turns
++  // the phone. OnPlay and OnResume come first for a placeholder item (a resolver's "getting ready" clip), which turned the
++  // phone landscape for a second before the real video opened.
++  if (msg == "OnAVStart")
 +  {
 +    const auto appPlayer = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
 +    if (appPlayer && appPlayer->IsPlayingVideo())
 +      [g_xbmcController setVideoLandscape:YES];
-+    else if (msg == "OnAVStart")
++    else
 +      [g_xbmcController setVideoLandscape:NO];
 +  }
 +  else if (msg == "OnStop")

@@ -104,6 +104,9 @@ class Alongside(unittest.TestCase):
         h = self.hybrid(lambda g, fresh=False: [{'id': 'c1'}], boom); t = h.request_game(GAME['id']); self.wait(h, t)
         self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['c1']); self.assertFalse(h.game_search_failed(t))
         h = self.hybrid(boom, lambda g: [{'id': 'l1'}]); t = h.request_game(GAME['id']); self.wait(h, t)
+        deadline = time.time() + 3      # Crew fails at once and The Loop's sources join a moment later (a search must not stay "failed" once they have)
+        while not h.found.get(GAME['id']) and time.time() < deadline:
+            time.sleep(0.02)
         self.assertEqual([x['id'] for x in h.found[GAME['id']]], ['l1']); self.assertFalse(h.game_search_failed(t))
 
     def test_nothing_from_either_and_both_failing_is_an_error(self):

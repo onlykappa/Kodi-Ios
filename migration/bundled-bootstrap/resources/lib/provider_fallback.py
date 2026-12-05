@@ -178,6 +178,10 @@ def search(request, primary='elementum', cancel=None, timeout=TOTAL_SECONDS, tra
         health = source_health.default()
     deadline = clock() + max(0, float(timeout))
     skipped = set(exclude) | {primary}
+    if request.get('integrated_stream'):
+        found=_independent(request,independent,transport,cancel,deadline,skipped,clock)
+        if found:return found
+        skipped.add('local')
     order = health.order(PROVIDERS) if health is not None else PROVIDERS   # cooling-down providers are skipped; recent winners go first
     for provider in order:
         _check(cancel, deadline, clock)
@@ -275,7 +279,18 @@ def resolve(candidate, request, cancel=None, transport=None, timeout=RESOLVE_SEC
     result = safe_url(result)
     if request.get('purpose') == 'stream' and result.startswith('magnet:'):
         # This app intercepts Elementum play routes as downloads. Never turn Stream into an implicit download.
-        raise ValueError('Streaming requires a resolved media link')
+        if not request.get('integrated_stream'):
+            raise ValueError('Streaming requires a resolved media link')
+        import debrid_token,debrid_pick
+        token=debrid_token.get()
+        if debrid_pick.usable(alldebrid_token=token):      # AllDebrid or TorBox signed in and not unavailable
+            import integrated_stream
+            result=integrated_stream.resolve(candidate,request,token,cancel=cancel or (lambda:False),
+                                             timeout=max(.1,deadline-clock()))
+        else:
+            # Only the integrated picker may hand a verified magnet to dispatch's gated P2P path.
+            note(provider,'resolved')
+            return result
     probe = getattr(transport, 'probe', None)
     if probe is not None and result.startswith(('http://', 'https://')):
         probe(result, deadline, cancel)

@@ -200,7 +200,7 @@ class RedirectBoundary(unittest.TestCase):
   self.fixture.setUp();self.addCleanup(self.fixture.doCleanups)
   # Primary-provider regression: no backup add-ons are configured and the user has not canceled.
   self.fixture.mods['xbmc'].Monitor.return_value.abortRequested.return_value=False
-  self.fixture.mods['xbmc'].getCondVisibility.return_value=False
+  self.fixture.mods['xbmc'].getCondVisibility.side_effect=lambda cond:cond=='System.HasAddon(plugin.video.umbrella)'
   self.home=Home();self.fixture.mods['xbmcgui'].Window=lambda ident:self.home
   self.exp=source_match.expected('episode',['Sample Show'],tmdb='123',season=1,episode=2)
   self.rows=[line('Sample.Show.S01E02.1080p.HEVC')]

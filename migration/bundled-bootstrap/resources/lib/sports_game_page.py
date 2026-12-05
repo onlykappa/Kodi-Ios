@@ -9,51 +9,24 @@ SEARCH_RETRY = 9004
 AUTO = 9005
 REMIND, REMIND_ON = 9006, 9008      # Remind me / Reminder on (two buttons, one visible at a time) (board C of docs/design/sports-game-mockups.html)
 INFO_OPEN = 9011                    # the "Game info" card (opens the game's Info / Standings page)
-OTHER = 9012                        # "Other sources (3)" under the best-source line: jumps to the list
 SHEET_DIM, SHEET_PLAY, SHEET_AGAIN, SHEET_CLOSE = 9070, 9071, 9072, 9073   # the tap-a-source sheet (docs/design/source-check-mockups.html board 4)
 SOURCE, SLOTS = 50000, 24
-# A source row (owner mockup, 2026-11-29): the name (1-2 lines), a row of chips when the picture is known (0/1), the track-record line (1-2 lines).
-FORMS = tuple((title, status, chips) for title in (1, 2) for status in (1, 2) for chips in (0, 1))
-TITLE_LINE, DETAIL_LINE, CHIP_ROW = 66, 51, 70
-CHIP_W = {'A': 150, 'B': 110, 'C': 190}   # a chip's width by what it holds (resolution, frame rate, bitrate); a row packs the ones it has from the left
-CHIP_GAP = 24
-DOT = 22
-MASKS = tuple(m for m in ('A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'))
-
+MORE = 9012                         # "Show more sources" / "Show fewer" under the top three
+# A source row (round-four mockup, 2026-12-05): "Source 1", its quality, a status pill and a play circle, with one small line under the name when there is something to say
+# (why it failed, or that it moved up). FORMS: (line,) 0 or 1.
+FORMS = (0, 1)
+TITLE_LINE, DETAIL_LINE = 66, 51
+PILLS = (('ready', 'Ready', 'GREEN', '3330D158'), ('slow', 'Slow', 'FFFF9F0A', '33FF9F0A'), ('failed', 'Failed', 'FFFF453A', '33FF453A'),
+         ('checking', 'Checking', 'ACCENT', '330A84FF'), ('waiting', 'Waiting', 'GREY', '24EBEBF5'), ('notchecked', 'Not checked', 'GREY', '24EBEBF5'))
+PILL_ROW_W = 230
+PILL_ROW_X = 626
 
 PILL_W = 640                    # the action capsule is centred and narrower than the cards (mockup page 6)
 PILL_X = (1080 - PILL_W) // 2
 
 
-def source_height(title, status, chips=0):
-    return max(161, 48 + TITLE_LINE*title + (CHIP_ROW if chips else 0) + DETAIL_LINE*status)
-
-
-def _badge(p, x, y, w, text, tint=None, fill=None):
-    return (p.image(x,y,w,56,p.MEDIA+'r21.png',fill or p.SURFACE2,border=21) +
-            u.text(p,x,y,w,56,text,'p_foot_b',tint or p.WHITE,'center'))
-
-
-def _chips(p, key, y):
-    """The chips of a row, packed from the left by which of the three it has (the script writes chips = 'AB', 'ABC' ... and the texts chipA/B/C); the resolution chip is green from 1080p."""
-    out = ''
-    for mask in MASKS:
-        x, body = 231, ''
-        for letter in mask:
-            w = CHIP_W[letter]
-            text = u.P(key + 'chip' + letter)
-            if letter == 'A':   # the picture size is the one pill (like Best): green tint from 1080p, a soft grey tint below
-                body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', '3330D158', '<visible>String.IsEqual(Window().Property(%schipAk),strong)</visible>' % key, border=28)
-                body += p.image(x, y, w, 56, p.MEDIA + 'pill_56.png', '24EBEBF5', '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible>' % key, border=28)
-                body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREEN, 'center').replace('</control>', '<visible>String.IsEqual(Window().Property(%schipAk),strong)</visible></control>' % key)
-                body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREY, 'center').replace('</control>', '<visible>!String.IsEqual(Window().Property(%schipAk),strong)</visible></control>' % key)
-            else:   # frame rate and bitrate are plain grey text, not pills: "59 fps · 9.5 Mbps"
-                if letter == 'C' and 'B' in mask:
-                    body += u.text(p, x - 24, y, 24, 56, '\u00b7', 'p_cap', p.GREY, 'center')
-                body += u.text(p, x, y, w, 56, text, 'p_cap', p.GREY, 'left')
-            x += w + CHIP_GAP
-        out += '<control type="group"><visible>String.IsEqual(Window().Property(%schips),%s)</visible>%s</control>' % (key, mask, body)
-    return out
+def source_height(line):
+    return 210 if line else 161
 
 
 def bar(p):
@@ -73,31 +46,33 @@ def bar(p):
 
 
 def _sources(p):
+    """24 row slots in two forms (with or without the small line). The pill says Ready / Slow / Failed / Checking / Waiting / Not checked (the colour never carries the meaning alone)."""
     out = ''
     for n in range(SLOTS):
         key = 'source.%d.' % n
-        for form, (title, status, chips) in enumerate(FORMS):
-            h = source_height(title, status, chips)
-            top = (h - TITLE_LINE*title - (CHIP_ROW if chips else 0) - DETAIL_LINE*status)//2
+        for form, line in enumerate(FORMS):
+            h = source_height(line)
+            top = (h - TITLE_LINE - (DETAIL_LINE if line else 0)) // 2
             b = u.row_back(p, key, 972, h)
-            b += u.tap(p, SOURCE + n*len(FORMS) + form, p.SIDE, 0, 972, h)
-            b += p.image(92, (h-108)//2, 108, 108, p.MEDIA + 'r27.png', p.SURFACE2, border=27)
-            b += u.text(p, 92, (h-108)//2, 108, 108, u.P(key + 'code'), 'p_foot_b', align='center')
-            for kind, badge_w in (('best', 119), ('plain', 0)):
-                text_w = 635 - (badge_w + 32 if badge_w else 0)
-                inside = p.textbox(231, top, text_w, TITLE_LINE*title, u.P(key + 'title'), 'p_h3')
-                if badge_w:
-                    inside += _badge(p, 866 - badge_w, top + (TITLE_LINE*title - 56)//2, badge_w, 'Best', p.ACCENT, '330A84FF')
-                b += '<control type="group"><visible>String.IsEqual(Window().Property(%stag),%s)</visible>%s</control>' % (key, kind, inside)
-            y = top + TITLE_LINE*title
-            if chips:
-                b += _chips(p, key, y + 6)
-                y += CHIP_ROW
-            for color, tint in (('green', p.GREEN), ('orange', 'FFFF9F0A'), ('red', 'FFFF453A'), ('grey', p.GREY)):
-                b += p.image(231, y + (DETAIL_LINE - DOT)//2 + 2, DOT, DOT, p.MEDIA + 'dot.png', tint, '<visible>String.IsEqual(Window().Property(%sdot),%s)</visible>' % (key, color))
-            b += p.textbox(231 + DOT + 16, y, 635 - DOT - 16, DETAIL_LINE*status, u.P(key + 'status'), 'p_sub', p.GREY)
-            b += p.image(898, (h-92)//2, 92, 92, p.MEDIA + 'pill_96.png', p.WHITE, border=46)
-            b += p.image(924, (h-43)//2, 43, 43, p.MEDIA + 'play.png', 'FF000000', aspect='>keep')
+            b += u.tap(p, SOURCE + n * len(FORMS) + form, p.SIDE, 0, 972, h)
+            b += ('<control type="grouplist"><left>92</left><top>%d</top><width>520</width><height>%d</height><orientation>horizontal</orientation><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'
+                  '<control type="label"><width max="300">auto</width><height>%d</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
+                  '<control type="label"><width max="180">auto</width><height>%d</height><font>p_foot_b</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control></control>') % (
+                      top, TITLE_LINE, TITLE_LINE, p.WHITE, u.P(key + 'name'), TITLE_LINE, p.GREY, u.P(key + 'quality'))
+            if line:
+                b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREY).replace('</control>', '<visible>!String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
+                b += u.text(p, 92, top + TITLE_LINE, 500, DETAIL_LINE, u.P(key + 'line'), 'p_sub', p.GREEN).replace('</control>', '<visible>String.IsEqual(Window().Property(%slinetone),green)</visible></control>' % key)
+            for name, label, color, fill in PILLS:
+                tint = {'GREEN': p.GREEN, 'ACCENT': p.ACCENT, 'GREY': p.GREY}.get(color, color)
+                vis = '<visible>String.IsEqual(Window().Property(%spill),%s)</visible>' % (key, name)
+                b += p.image(PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, p.MEDIA + 'pill_56.png', fill, vis, border=28)
+                b += u.text(p, PILL_ROW_X, (h - 64) // 2, PILL_ROW_W, 64, label, 'p_foot_b', tint, 'center').replace('</control>', vis + '</control>')
+            spin = '<visible>String.IsEqual(Window().Property(%spill),checking)</visible>' % key
+            b += p.image(898 + 24, (h - 44) // 2, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, spin + '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>')
+            for tone, fill, glyph, names in (('on', p.WHITE, 'FF000000', ('ready', 'slow', 'notchecked')), ('off', '66EBEBF5', 'FF2C2C2E', ('waiting', 'failed'))):
+                vis = '<visible>%s</visible>' % ' | '.join('String.IsEqual(Window().Property(%spill),%s)' % (key, name) for name in names)
+                b += p.image(898, (h - 92) // 2, 92, 92, p.MEDIA + 'pill_96.png', fill, vis, border=46)
+                b += p.image(924, (h - 43) // 2, 43, 43, p.MEDIA + 'play.png', glyph, vis, aspect='>keep')
             out += u.group(p, h, b, 'String.IsEqual(Window().Property(%sform),%d)' % (key, form))
     return out
 
@@ -106,11 +81,13 @@ def page(p):
     header = p.nav_button(BACK, 32, 5, 'chevron-left.png', 'noop')
     # No refresh button: ESPN's answer is kept fresh by the service (sports_data loop), so nothing needs refreshing by hand (owner, build 619)
     content = u.group(p, 134, header) + hero.hero(p)
-    auto = p.pill_button(AUTO, PILL_X, 27, PILL_W, 128, 'Play', [('', 'noop')], 'primary', 'play.png', inline=True)
-    content += u.group(p, 182, auto, u.has('sources.count'))
-    # "Best source: The Loop · 1080p · English", under Play (owner: "providing you with best source").
-    content += u.group(p, 70, u.text(p, p.SIDE, 0, 972, 60, u.P('play.best'), 'p_sub', p.GREY, 'center'), u.has('play.best'))
-    content += u.group(p, 130, u.link(p, OTHER, p.SIDE, 6, 972, 118, '', 'center', 'p_body').replace('<label></label>', '<label>%s</label>' % u.P('other.text')), u.has('other.text'))
+    # The action under the teams (round-four mockup): a loading capsule while sources are found and checked one after another, and Play only once they are sorted.
+    auto = p.pill_button(AUTO, p.SIDE, 27, 972, 128, 'Play', [('', 'noop')], 'primary', 'play.png', inline=True)
+    content += u.group(p, 182, auto, 'String.IsEqual(Window().Property(action),play)')
+    loading = (p.image(p.SIDE, 27, 972, 128, p.MEDIA + 'glass_128.png', p.WHITE, border=64) + u.text(p, p.SIDE, 27, 972, 128, u.P('action.text'), 'p_btn', p.WHITE, 'center') +
+               p.image(p.SIDE + 56, 27 + 42, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
+    content += u.group(p, 182, loading, 'String.IsEqual(Window().Property(action),finding) | String.IsEqual(Window().Property(action),checking)')
+    content += u.group(p, 70, u.text(p, p.SIDE, 0, 972, 60, u.P('action.note'), 'p_sub', p.GREY, 'center'), u.has('action.note'))
     # No source yet and the game has not started: Remind me (white) or Reminder on (frosted); the line under says what happens next.
     no_source = 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))'
     remind = p.pill_button(REMIND, PILL_X, 27, PILL_W, 128, 'Remind me', [('', 'noop')], 'primary', 'bell.png', inline=True)
@@ -122,6 +99,7 @@ def page(p):
     heading = u.text(p, p.SIDE, 43, 700, 70, 'Sources', 'p_h2') + u.text(p, p.SIDE + 520, 43, 452, 70, u.P('sources.head'), 'p_sub', p.GREY, 'right')   # "Checking..." / "Based on past plays"
     content += u.group(p, 134, heading, 'String.IsEqual(Window().Property(state),ready)')
     content += u.group(p, 36, bar(p), 'String.IsEqual(Window().Property(state),ready) + !String.IsEmpty(Window().Property(sources.bar))') + _sources(p)
+    content += u.group(p, 118, u.link(p, MORE, 290, 0, 500, 118, u.P('more.text'), 'center'), u.has('more.text'))
     # No source yet: the note above says what Remind me does; "Check now" looks again (the big "None yet" card went with the redesign).
     content += u.group(p, 118, u.link(p, SEARCH_RETRY, 290, 0, 500, 118, 'Check now', 'center'), 'String.IsEqual(Window().Property(state),empty) + String.IsEmpty(Window().Property(game.live))')
     searching = u.card(p, p.SIDE, 0, 972, 180) + u.text(p, 97, 48, 886, 80, 'Searching for sources', 'p_h3', align='center')

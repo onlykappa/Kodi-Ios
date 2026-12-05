@@ -54,4 +54,12 @@ class Tests(unittest.TestCase):
     obj.started.set()
   FakeObserver().onAVStarted()
   self.assertFalse(obj.started.is_set())
+ def test_the_card_also_closes_when_the_player_is_steadily_playing_a_new_file(self):
+  # owner log 7481976b: a Loop stream played behind the card for 8 s and Kodi never called onAVStarted
+  src=(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib/sports_opening.py').read_text()
+  self.assertIn("Player.HasVideo + Player.Playing + !Player.Caching",src)
+  self.assertIn("getInfoLabel('Player.Filenameandpath') != before[0]",src)   # what was already playing is not the game
+  self.assertIn("steady[0] >= STEADY_TICKS",src);self.assertEqual(opening.STEADY_TICKS,8)
+  self.assertLess(src.index("playing_now()"),src.index("if self.started.is_set():self.close();return"))
+
 if __name__=='__main__':unittest.main()

@@ -12,6 +12,7 @@
 #include "kr_subs.h"
 #include "kr_prepare.h"
 #include "kr_mp4.h"
+#include "kr_extsub.h"
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
@@ -19,6 +20,7 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -206,10 +208,22 @@ void kr_remux_player(unsigned ticket,int route_selected) {
     pthread_mutex_unlock(&N.lock);
 }
 
+// r79 (owner log 74b16a87, HDR movie): the subtitle worker needed 26 s and every cue-file request got a 503 every 5 s, so Apple's player
+// errored (-16849) and froze at 3.2 s. After SUB_GIVE_UP not-ready answers (about 12 s) a subtitle stream's cue files answer at once with
+// whatever the worker has, else an empty cue file: never a 503 loop. Real cues are served as soon as the worker has them. Counted per
+// subtitle stream, per play.
+#define SUB_GIVE_UP 3
+#define SUB_STRIKE_SLOTS 32
+static atomic_int sub_strikes[SUB_STRIKE_SLOTS];
+// r79: a downloaded .srt/.vtt Kodi has applied is served to the TV as WebVTT segments of this subtitle stream number.
+#define EXT_SUB_IDX 900
+static atomic_int ext_sub_on;
+
 unsigned kr_remux_begin(int lan) {
     pthread_mutex_lock(&ticket_lock);
     unsigned ticket=atomic_fetch_add(&request_ticket,1)+1;
     abort_sources();network_begin_for(lan,ticket);
+    for(int i=0;i<SUB_STRIKE_SLOTS;i++)atomic_store(&sub_strikes[i],0);
     pthread_mutex_unlock(&ticket_lock);
     return ticket;
 }
@@ -327,6 +341,22 @@ int kr_remux_port(void) { return atomic_load(&S.state) == KR_READY ? S.port : 0;
 
 // ── HTTP ───────────────────────────────────────────────────────────────────────
 static int phone_player(const char *ua);
+// Owner 2026-12-05 (ISSUE-619): "slow TV delivery" had no evidence of where the time went. Every answer's log line now carries the
+// connection number, how many connections were open, the speed the TV took the bytes at, and (on iOS) what the phone's TCP stack saw:
+// round trip, bytes it had to send again, congestion window.
+static atomic_int conn_seq;
+static __thread int t_conn;
+static void tcp_stats(int fd, char *out, size_t n) {
+    out[0] = 0;
+#if defined(__APPLE__) && defined(TCP_CONNECTION_INFO)
+    struct tcp_connection_info ci;
+    socklen_t len = sizeof ci;
+    if (!getsockopt(fd, IPPROTO_TCP, TCP_CONNECTION_INFO, &ci, &len))
+        snprintf(out, n, " rtt %u ms retx %llu B cwnd %u", (unsigned)ci.tcpi_rttcur, (unsigned long long)ci.tcpi_txretransmitbytes, (unsigned)ci.tcpi_snd_cwnd);
+#else
+    (void)fd;
+#endif
+}
 static int send_all(int fd, const void *p, size_t n) {
     const char *c = p;
     while (n) {
@@ -1370,10 +1400,22 @@ static void serve(int fd, const char *method, const char *path, const char *rang
             log_line("subs: stream %d segment %d is before the resume position; empty cue file",idx,seg);
             respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;
         }
-        r=subtitle_part(idx,seg,SUB_WAIT_SECONDS,&buf);
+        if(idx==EXT_SUB_IDX && atomic_load(&ext_sub_on) && seg>=0 && seg<gm_stream_segment_count(S.gm)) {
+            double a=gm_stream_segment_start(S.gm,seg),z=seg+1<gm_stream_segment_count(S.gm)?gm_stream_segment_start(S.gm,seg+1):gm_stream_duration(S.gm)+1.0;
+            char *body=NULL;int blen=0;
+            if(kr_extsub_segment(a,z,&body,&blen)==0){respond(fd,head,range,"text/vtt",(const uint8_t *)body,(size_t)blen);free(body);return;}
+        }
+        int slot=idx>=0&&idx<SUB_STRIKE_SLOTS?idx:-1;
+        int gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP;
+        r=subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf);
         if(!r){respond(fd,head,range,"text/vtt",buf.data,(size_t)buf.len);free(buf.data);return;}
         free(buf.data);
         if(r==-2 || seg<0 || seg>=gm_stream_segment_count(S.gm)){fail(fd,404,"Not Found");return;}
+        if(gave_up || slot<0) {
+            log_line("subs: stream %d segment %d not ready; empty cue file (the worker keeps going)",idx,seg);
+            respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;
+        }
+        atomic_fetch_add(&sub_strikes[slot],1);
         log_line("subs: stream %d segment %d pending or failed; returning retryable 503",idx,seg);
         static const char retry[]="HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         t_status=503;snprintf(t_err,sizeof t_err,"Subtitle worker pending or retrying");
@@ -1457,6 +1499,7 @@ static void *connection(void *arg) {
     }
     req[got] = 0;
     struct sockaddr_in peer={0};socklen_t peerlen=sizeof peer;char peer_ip[INET_ADDRSTRLEN]="unknown";
+    t_conn = atomic_fetch_add(&conn_seq, 1) + 1;
     if (!getpeername(fd,(struct sockaddr *)&peer,&peerlen)) inet_ntop(AF_INET,&peer.sin_addr,peer_ip,sizeof peer_ip);
     char method[8] = "", path[1024] = "", version[16]="";
     int parsed=sscanf(req, "%7s %1023s %15s", method, path, version);
@@ -1500,8 +1543,12 @@ static void *connection(void *arg) {
             media_sent(strncmp(part,"/audio/",7)!=0 && strncmp(part,"/caudio/",8)!=0);
         }
         // "GET /video/seg3.m4s 200 1834567 B 412 ms"
-        log_line("%s %s%s%s %d %zu B %.0f ms%s%s", method, ok ? path + 1 + tl : "(no token)", *range ? " " : "", range,
-                 t_status, t_bytes, now_ms() - t0, *t_err ? ": " : "", t_err);
+        double took = now_ms() - t0;
+        char tcp[96];
+        tcp_stats(fd, tcp, sizeof tcp);
+        log_line("%s %s%s%s %d %zu B %.0f ms | c%d open %d %.1f Mbps%s%s%s", method, ok ? path + 1 + tl : "(no token)", *range ? " " : "", range,
+                 t_status, t_bytes, took, t_conn, atomic_load(&S.active), took > 1 ? (double)t_bytes * 8.0 / (took * 1000.0) : 0.0, tcp,
+                 *t_err ? ": " : "", t_err);
     } else fail(fd, 405, "Method Not Allowed");
     pthread_mutex_lock(&CLIENTS.lock);close(fd);CLIENTS.fd[slot]=0;pthread_mutex_unlock(&CLIENTS.lock);
     atomic_fetch_sub(&S.active, 1);
@@ -1769,10 +1816,15 @@ static int prepared_playlists(int align_plan) {
         } else if((kr_mp4_keys_free(&raw),kr_mp4_keyframe_ticks(S.src,fr,n,st->id,source_interrupted,(void *)(uintptr_t)atomic_load(&S.ticket),&raw))==0 &&
                   kr_mp4_keys_times(&raw,tb,first_time,&times,&keys)==0) {
             ok=gm_stream_plan_keyframes(S.gm,times,keys);
-            if(!ok)kr_mp4_cache_save(key,&raw,0);
+            int degraded=raw.degraded;
+            if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);
             free(times);kr_mp4_keys_free(&raw);
-            if(!ok)log_line("segmented: %d keyframes inside %d storage fragments give %d streaming segments (metadata %.0f ms)",keys,n,gm_stream_segment_count(S.gm),now_ms()-began);
-        } else if((kr_mp4_keys_free(&raw),!source_interrupted((void *)(uintptr_t)atomic_load(&S.ticket)))) {
+            if(!ok)log_line("segmented: %d keyframes inside %d storage fragments give %d streaming segments (metadata %.0f ms)%s",keys,n,gm_stream_segment_count(S.gm),now_ms()-began,
+                            degraded?"; some fragment headers were not read in time, their starts stand in and the scan is not saved":"");
+            if(!ok && degraded)log_line("segmented: %d of %d fragment headers unread (reads failed or the %d s scan budget ran out)",degraded,n,20);
+        } else if((raw.fail_kind?log_line("segmented: keyframe scan failed at fragment %d of %d: %s",raw.fail_fragment,n,
+                                          raw.fail_kind==1?"its header could not be parsed":"the source could not be read"),0:0),
+                  (kr_mp4_keys_free(&raw),!source_interrupted((void *)(uintptr_t)atomic_load(&S.ticket)))) {
             times=malloc((size_t)n*sizeof *times);if(!times)goto end;
             for(int i=0;i<n;i++)times[i]=(double)fr[i].time*tb;
             ok=gm_stream_plan_keyframes(S.gm,times,n);free(times);
@@ -1818,7 +1870,9 @@ static int prepared_playlists(int align_plan) {
         for(int i=0;i<tracks;i++)if(gm_stream_track_info(S.gm,i,&t)==0 && t.kind==GM_TRACK_SUBTITLE && t.is_text_sub){first=t.src_index;break;}
         if(pick<0 && ord!=-1)pick=first;
         char used[16][100];
-        for(int i=0;i<tracks && nsub<16;i++) {
+        // r79 (owner: subtitles on the TV only when a downloaded one was applied): Kodi's choice is off, so no subtitle rendition is listed
+        // for the TV to auto-select.
+        for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {
             if(gm_stream_track_info(S.gm,i,&t)!=0 || t.kind!=GM_TRACK_SUBTITLE || !t.is_text_sub)continue;
             char name[100];const char *code=kr_language(t.language);
             if(t.title[0])snprintf(name,sizeof name,"%.80s",t.title);else if(*code)snprintf(name,sizeof name,"%s",t.language);else snprintf(name,sizeof name,"Subtitles %d",nsub+1);
@@ -2081,6 +2135,19 @@ int kr_remux_start_for(unsigned ticket,const char *url, int lan, int compat, cha
             if(!S.cplan){set_message("AirPlay: cannot allocate converted timeline.");goto done;}
             log_line("compat: copy windows up to %.1f s; converted video/audio use %d six-second windows",longest,gm_stream_segment_count(S.cplan));
         }
+    }
+    {   // r79: the downloaded subtitle (Kodi's applied file) goes to the TV as WebVTT; without one no subtitle is offered by default
+        char file[1024], lang[16];
+        pthread_mutex_lock(&SUBS.lock);
+        int ord = SUBS.ordinal;
+        snprintf(file, sizeof file, "%s", SUBS.file); snprintf(lang, sizeof lang, "%s", SUBS.lang);
+        pthread_mutex_unlock(&SUBS.lock);
+        char *bar = strchr(lang, '|'); if (bar) *bar = 0;
+        int on = ord == -2 && file[0] && kr_extsub_supported(file) && kr_extsub_load(file) == 0;
+        if (!on) kr_extsub_clear();
+        atomic_store(&ext_sub_on, on);
+        kr_hls_set_external_subtitle(on, lang);
+        if (on) log_line("subtitles: downloaded file (%s, %d cues) offered to the TV as WebVTT", strrchr(file, '.'), kr_extsub_count());
     }
     // r8: the playlists are fixed for the session: made once here, served without touching the demuxer.
     S.master_copy = kr_hls_master_receiver(S.gm,S.base,S.compat,"video",S.burn_index,S.roku_safe);

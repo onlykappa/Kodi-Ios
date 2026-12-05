@@ -1,5 +1,5 @@
 """Packaging contracts for pinned movie/TV source fallback add-ons; no network or IPA construction."""
-import copy,io,json,os,sqlite3,stat,tempfile,unittest,zipfile
+import copy,io,json,os,sqlite3,stat,sys,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -231,19 +231,19 @@ class OwnCopy(unittest.TestCase):
 
 
 class SportsLock(unittest.TestCase):
-    def test_the_loop_family_is_fetched_live_by_kodi_not_unzipped_in_place(self):
-        # ISSUE-357 follow-up (owner, 2026-11-16): unzipping The Loop's files gave it no repository origin and it failed on the phone
-        # ("Invalid params"). Only a tiny pointer add-on (its real repository) is bundled; Kodi's own installer fetches The Loop,
-        # LoopTV, Loop Guide and JetExtractors from it live, the same way a real install would, which the desktop rig showed working.
+    def test_the_loop_family_ships_in_the_app(self):
+        # Owner decision 2026-12-04: nothing is installed from a repository on first open. The Loop family is pinned and packed into the app;
+        # set-up only enables it and writes its repository origin (sports_loop.ensure_bundled; desktop rig: The Loop refuses to run with an empty origin).
         lock = json.loads(providers.LOCK.read_text())
-        ids = {s['id'] for s in lock['packages']}
-        self.assertEqual(lock['sports_roots'], ['repository.loop'])
-        self.assertIn('repository.loop', ids)
-        for id in ('plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'script.module.jetextractors'):
-            self.assertNotIn(id, ids)
-        spec = next(s for s in lock['packages'] if s['id'] == 'repository.loop')
-        self.assertTrue(spec['url'].startswith('https://loopaddon.uk/'))
-        self.assertRegex(spec['sha256'], r'^[0-9a-f]{64}$')
+        specs = {s['id']: s for s in lock['packages']}
+        self.assertEqual(lock['sports_roots'], ['repository.loop', 'plugin.video.the-loop', 'plugin.video.umbrella'])   # Umbrella too (owner, 2026-12-04: packed in the app)
+        for id in ('plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'script.module.jetextractors', 'plugin.video.jetproxy'):
+            self.assertEqual(specs[id]['install'], 'app')
+            self.assertRegex(specs[id]['sha256'], r'^[0-9a-f]{64}$')
+        self.assertTrue(specs['repository.loop']['url'].startswith('https://loopaddon.uk/'))
+        sys.path.insert(0, str(providers.ROOT / "migration/bundled-bootstrap/resources/lib"))
+        import sports_loop
+        self.assertTrue(set(sports_loop.FAMILY) <= set(specs))
 
     def test_the_host_that_answers_only_kodi_is_still_fetched_as_kodi(self):
         seen = []

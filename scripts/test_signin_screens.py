@@ -28,12 +28,42 @@ class Sheets(unittest.TestCase):
  def test_wording_is_plain_and_fits_the_sheet(self):
   spec=ui.pin_spec('ABCD');self.assertEqual(spec['rows'][0]['label'],'A B C D')
   for s in (spec,ui.signed_in_spec()):
-   props=cs.properties(s);texts=[s['heading'],s['sub']]+[r['label'] for r in s['rows']]+[r['detail'] for r in s['rows']]
+   props=cs.properties(s);texts=[s['heading'],s.get('sub') or s.get('chip','')]+[r['label'] for r in s['rows']]+[r['detail'] for r in s['rows']]
    for t in texts:self.assertNotIn('…',t);self.assertNotIn('...',t)
    for r in s['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
  def test_failure_texts_name_one_recovery_step_and_never_a_code_or_link(self):
   for kind,(title,text) in ui.OUTCOME_TEXT.items():
    self.assertTrue(text.endswith('.'));self.assertNotIn('http',title+text);self.assertNotIn('…',title+text)
+
+class Subscription(unittest.TestCase):
+ """Owner-approved 2026-12-03 (set-up-kodi-subscription-mockups.html, screen 1): signed in but not paid."""
+ def test_the_sheet_wording_is_plain_and_fits(self):
+  spec=ui.subscription_spec();self.assertEqual(spec['heading'],'Subscription needed');self.assertEqual([r['label'] for r in spec['rows']],['Open AllDebrid','Use a VPN instead']);self.assertEqual(spec['button'],'Not now')
+  for t in [spec['heading'],spec['sub']]+[r['label']+r['detail'] for r in spec['rows']]:self.assertNotIn('…',t);self.assertNotIn('...',t)
+  for r in spec['rows']:t,d=cs.shape(r);self.assertLessEqual((t,d),(3,2))
+ def run_sheet(self,picks,paid_after=None,opener=True):
+  notes,opened,seen=[],[],iter(picks)
+  def recheck():return paid_after is not None and len(opened)>=paid_after
+  r=ui.subscription(lambda spec:next(seen),lambda *a:notes.append(a),(lambda url:opened.append(url)) if opener else None,recheck);return r,notes,opened
+ def test_not_now_leaves_it_unpaid(self):
+  r,notes,opened=self.run_sheet([-1]);self.assertEqual((r,notes,opened),(ui.NO_SUBSCRIPTION,[],[]))
+ def test_open_goes_to_alldebrids_own_page_and_the_sheet_comes_back(self):
+  r,notes,opened=self.run_sheet([0,-1]);self.assertEqual((r,opened),(ui.NO_SUBSCRIPTION,[ui.UPGRADE]));self.assertTrue(ui.UPGRADE.startswith('https://alldebrid.com/'))
+ def test_paid_when_the_person_is_back_says_so(self):
+  r,notes,opened=self.run_sheet([0,-1],paid_after=1);self.assertEqual(r,'signed-in');self.assertEqual(notes[0][:2],('info','AllDebrid is ready'))
+ def test_vpn_choice_explains_the_torrent_path(self):
+  r,notes,opened=self.run_sheet([1]);self.assertEqual(r,ui.NO_SUBSCRIPTION);self.assertEqual(notes[0][0],'info');self.assertIn('VPN',notes[0][1]+notes[0][2])
+ def test_sign_in_to_a_free_account_ends_on_the_sheet_not_on_all_set(self):
+  d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup);import source_health as sh;h=sh.Health('',lambda:1000.0);notes=[];clk=Clock();shown=[]
+  def choose(spec):
+   shown.append(spec['heading'])
+   if spec['heading']=='Subscription needed':return -1
+   time.sleep(.3);return -1
+  r=ui.run(choose,lambda:None,lambda *a:notes.append(a),Service(1,premium=False),profile=d.name,health=h,sleep=lambda x:(time.sleep(.01),setattr(clk,'t',clk.t+x)),clock=lambda:clk.t)
+  self.assertEqual(r,ui.NO_SUBSCRIPTION);self.assertIn('Subscription needed',shown);self.assertNotIn(('info','AllDebrid is signed in','Downloads and streams can use it now.'),notes)
+ def test_the_set_up_rows_subscribe_action_opens_the_same_sheet(self):
+  seen=[];self.assertEqual(ui.run(lambda spec:seen.append(spec['heading']) or -1,lambda:None,lambda *a:None,subscribe=True),ui.NO_SUBSCRIPTION);self.assertEqual(seen,['Subscription needed'])
+
 
 class Flow(unittest.TestCase):
  def setUp(self):self.dir=tempfile.TemporaryDirectory();self.addCleanup(self.dir.cleanup);self.notes=[];self.closed=[]
@@ -85,5 +115,28 @@ class Wording(unittest.TestCase):
   clk=[0.0];ticks=[];pb=bp.Playback(P(),clock=lambda:clk[0],sleep=lambda d:clk.__setitem__(0,clk[0]+d))
   with self.assertRaises(c.Outcome):pb.start_resolved(('k',),lambda:__import__('fresh_resolve').Resolved('http://127.0.0.1:1/x',{},0),wait=3,tick=ticks.append)
   self.assertGreaterEqual(len(ticks),8);self.assertEqual(ticks,sorted(ticks));self.assertEqual(p2p.status_text(ticks[0],90).split(' · ')[0],'Waiting for peers')
+
+class TMDbSignIn(unittest.TestCase):
+ def test_branded_sheet_keeps_tmdb_credential_owner(self):
+  import sys
+  sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+  import tmdb_signin_patch as patcher,hashlib,ast
+  from unittest.mock import patch
+  source=('class TraktAuthenticator:\n    def auth_dialog(self):\n'+patcher.OLD+'\n    def ask_to_login(self):\n'+
+          '        # We only ask once per instance to avoid spamming user with login prompts\n        return self.login()\n'+
+          '    def poller(self):\n        return self.trakt_api.get_authorisation_token(self.device_code)\n').encode()
+  with patch.object(patcher,'SHA',hashlib.sha256(source).hexdigest()):result=patcher.patch(source)
+  ast.parse(result)
+  self.assertIn(b'tmdb_signin.progress(self.user_code,self.expires_in)',result)
+  self.assertIn(b'self.trakt_api.get_authorisation_token(self.device_code)',result)
+  self.assertNotIn(b'DialogProgress()',result)
+  with self.assertRaises(ValueError):patcher.patch(b'upstream changed')
+ def test_tmdb_sheet_does_not_restart_the_trakt_addon(self):
+  import signin_dialogs,portrait
+  files=signin_dialogs.files(portrait)
+  xml=files['portrait/IOSSignInTMDb.xml'].decode()
+  self.assertIn('TMDb Helper',xml)
+  self.assertIn('RunScript(plugin.video.themoviedb.helper,authenticate_trakt)',xml)
+  self.assertNotIn('RunScript(script.trakt',xml)
 
 if __name__=='__main__':unittest.main()

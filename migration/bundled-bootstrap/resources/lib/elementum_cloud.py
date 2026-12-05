@@ -101,7 +101,7 @@ def selected(url, read=None):
     return dict(q, hash=h.lower(), name=name)
 
 
-def route(url,quiet=False,request_id=None):
+def route(url,quiet=False,request_id=None,gated=False):
     """True means consumed (queued, cancelled or error). False means ordinary browsing."""
     # Test the route before importing Kodi APIs; don't affect Elementum browsing.
     p = urllib.parse.urlsplit(url)
@@ -116,9 +116,16 @@ def route(url,quiet=False,request_id=None):
         try:granted = xbmcgui.Window(10000)
         except Exception:granted = None
         if direct_stream.consume(granted, choice['hash']):return False   # the person approved streaming this one torrent from peers (step 18): Elementum plays it itself
-        import debrid_token
-        if not debrid_token.has():
-            raise RuntimeError('Sign in to AllDebrid in Umbrella › Accounts first.')
+        import debrid_pick
+        if not debrid_pick.signed_in():
+            # An interactive request continues through follow() and its torrent gate.
+            # Quiet automatic jobs must never start a swarm or prompt over another page.
+            if quiet or request_id:return True
+            if not gated:
+                from elementum_download import _torrent_gate,Canceled
+                try:_torrent_gate()
+                except Canceled:return True
+            return False
         # The Drive add-on owns its account registry; use the same registry as the service.
         import pinned_addons
         pinned_addons.use_clouddrive(xbmcaddon, xbmcvfs)   # ISSUE-270: the app's patched copy

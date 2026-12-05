@@ -11,6 +11,7 @@ NAME = 'alldebrid.token'
 OWN = 'alldebrid.own'          # present when the key was obtained by the app's own sign-in: it then wins over Umbrella's setting
 UMBRELLA = 'plugin.video.umbrella'
 SETTING = 'alldebridtoken'
+ENABLE = 'alldebrid.enable'
 
 
 def _path(profile=None):
@@ -25,7 +26,10 @@ def _path(profile=None):
 
 def _umbrella():
     try:
-        import xbmcaddon
+        import xbmc, xbmcaddon
+        # Kodi logs an error while constructing a missing add-on even when the exception is caught.
+        if not xbmc.getCondVisibility('System.HasAddon(%s)' % UMBRELLA):
+            return ''
         return (xbmcaddon.Addon(UMBRELLA).getSetting(SETTING) or '').strip()
     except Exception:
         return ''
@@ -107,3 +111,55 @@ def get(profile=None, umbrella=None):
 
 def has(profile=None, umbrella=None):
     return bool(get(profile, umbrella))
+
+
+def _umbrella_addon(addon=None):
+    if addon is not None:
+        return addon
+    import xbmc, xbmcaddon
+    if not xbmc.getCondVisibility('System.HasAddon(%s)' % UMBRELLA):
+        return None
+    return xbmcaddon.Addon(UMBRELLA)
+
+
+def share_with_umbrella(token, addon=None):
+    """Put the app's own key into Umbrella (its `alldebridtoken`, and `alldebrid.enable` on) so its source list asks AllDebrid too. Before this the app's own
+    sign-in was used only by the app's own downloads (ISSUE-488); Umbrella streamed only with a key typed into Umbrella. `addon` is Umbrella's xbmcaddon.Addon
+    (tests pass a fake). False when Umbrella is not there."""
+    try:
+        addon = _umbrella_addon(addon)
+        if addon is None or not token:
+            return False
+        if (addon.getSetting(SETTING) or '').strip() != token:
+            addon.setSetting(SETTING, token)
+        if addon.getSetting(ENABLE) != 'true':
+            addon.setSetting(ENABLE, 'true')
+        return True
+    except Exception:
+        return False
+
+
+def unshare_from_umbrella(token, addon=None):
+    """Sign out: take the key out of Umbrella only when it is the very key this app put there (a key the owner typed into Umbrella stays)."""
+    try:
+        addon = _umbrella_addon(addon)
+        if addon is not None and token and (addon.getSetting(SETTING) or '').strip() == token:
+            addon.setSetting(SETTING, '')
+            addon.setSetting(ENABLE, 'false')
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def sync_umbrella(profile=None, addon=None):
+    """A phone that signed in through the app before keys were shared: give Umbrella the app's own key once, only when Umbrella holds none. True when it wrote."""
+    try:
+        if not own(profile):
+            return False
+        addon = _umbrella_addon(addon)
+        if addon is None or (addon.getSetting(SETTING) or '').strip():
+            return False
+        return share_with_umbrella(_read(_path(profile)), addon)
+    except Exception:
+        return False

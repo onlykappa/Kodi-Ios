@@ -87,6 +87,23 @@ class Gate(unittest.TestCase):
         self.assertEqual((asked, len(touched), error), ([], 1, None))
         touched, error = self.follow(lambda: asked.append(1), url=self.PLAY)
         self.assertEqual((len(asked), len(touched)), (1, 1))   # a chosen torrent that AllDebrid did not take still asks
+    def test_download_to_play_redirect_keeps_one_approval_for_the_same_uri(self):
+        from urllib.error import HTTPError
+        import io
+        for changed in (False,True):
+            asked=[];calls=[]
+            class Opener:
+                def open(self,url,timeout=0):
+                    calls.append(url)
+                    if len(calls)==1:
+                        target='http://127.0.0.1:65220/play?uri='+('two' if changed else 'one')+'&background=true'
+                        raise HTTPError(url,302,'redirect',{'Location':target},None)
+                    return io.BytesIO(b'')
+            ed.follow('http://127.0.0.1:65220/download?uri=one',opener=Opener(),route=lambda url:False,
+                      gate=lambda:asked.append(len(calls)))
+            self.assertEqual(len(calls),2)
+            self.assertEqual(asked,[0,1] if changed else [0])
+
     def test_the_service_logs_the_hint_and_the_gate_is_wired_before_the_engine(self):
         service = (ROOT / 'migration/bundled-bootstrap/service.py').read_text(); self.assertIn('vpn_hint.line(found)', service); self.assertIn("KodiIOS.VPNLook", service)
         src = (ROOT / 'migration/bundled-bootstrap/resources/lib/elementum_download.py').read_text()

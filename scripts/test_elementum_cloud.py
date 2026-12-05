@@ -79,9 +79,13 @@ class Route(unittest.TestCase):
   self.dialog.select.return_value=-1
   self.assertTrue(cloud.route(url(uri=magnet())))
   self.assertEqual(self.jobs(),[]);self.mods['xbmc'].executebuiltin.assert_not_called()
- def test_missing_either_account_fails_closed(self):
+ def test_no_debrid_allows_manual_torrent_but_no_drive_still_fails_closed(self):
   self.addon.getSetting.return_value=''
-  self.assertTrue(cloud.route(url(uri=magnet())));self.assertEqual(self.jobs(),[])
+  self.gate=patch('elementum_download._torrent_gate');self.mock_gate=self.gate.start();self.addCleanup(self.gate.stop)
+  self.assertFalse(cloud.route(url(uri=magnet())));self.assertEqual(self.jobs(),[])
+  self.mock_gate.assert_called_once()
+  self.assertTrue(cloud.route(url(uri=magnet()),quiet=True));self.assertEqual(self.jobs(),[])
+  self.mock_gate.assert_called_once()
   self.addon.getSetting.return_value='synthetic';self.account.get_accounts.return_value={}
   self.assertTrue(cloud.route(url(uri=magnet())));self.assertEqual(self.jobs(),[])
   self.dialog.select.assert_not_called()

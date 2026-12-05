@@ -149,7 +149,7 @@ def sheet(p):
             p.image((W - 100) // 2, top + 22, 100, 14, M + 'dot.png', '4DFFFFFF', border=7) +
             head + close + stack + facts + listing + share + '</control>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s notice detail (DEC-046) -->\n<window><defaultcontrol always="true">%d</defaultcontrol>'
-            '<controls>%s</controls></window>\n') % (p.MARKER, CLOSE, body)
+            '<controls>%s</controls></window>\n') % (p.MARKER, CLOSE, p.bottom_anchored(body))
 
 
 def files(p):

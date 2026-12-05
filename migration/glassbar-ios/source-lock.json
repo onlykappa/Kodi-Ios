@@ -1,12 +1,12 @@
 {
   "framework_release": {
+    "tag": "kodi-glassbar-r10",
+    "asset": "KodiGlassBar.framework.zip",
+    "sha256": "71504142489308f7ddd557ea4a14a8571a1aecd470fb4c6010364c9e79a24e04"
+  },
+  "previous": {
     "tag": "kodi-glassbar-r9",
     "asset": "KodiGlassBar.framework.zip",
     "sha256": "7a4228fbb14381a20b7e86b8994efc9b7c79690147cae763c04dce1335cd2eae"
-  },
-  "previous": {
-    "tag": "kodi-glassbar-r8",
-    "asset": "KodiGlassBar.framework.zip",
-    "sha256": "bc487535e61dddcf980327f81da6ab062de075d3a8225d6771a7ee81dab69dd7"
   }
 }

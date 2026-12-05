@@ -23,12 +23,12 @@ def _here():
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def show(cls, xml, setup=None):
-    """Construct and run one page. A window file added while Kodi runs is "missing" until Kodi lists the skin folder
+def build(cls, xml):
+    """Construct one page without opening it. A window file added while Kodi runs is "missing" until Kodi lists the skin folder
     again (build 173): list it and try once more."""
     import xbmcvfs
     try:
-        window = cls(xml, _here(), 'Default', '1080i')
+        return cls(xml, _here(), 'Default', '1080i')
     except RuntimeError:
         skin = xbmcvfs.translatePath('special://skin/')
         for folder in ('portrait', '1080i'):
@@ -36,7 +36,12 @@ def show(cls, xml, setup=None):
                 xbmcvfs.listdir(os.path.join(skin, folder) + '/')
             except Exception:
                 pass
-        window = cls(xml, _here(), 'Default', '1080i')
+        return cls(xml, _here(), 'Default', '1080i')
+
+
+def show(cls, xml, setup=None):
+    """Construct and run one page."""
+    window = build(cls, xml)
     if setup:
         setup(window)
     window.doModal()

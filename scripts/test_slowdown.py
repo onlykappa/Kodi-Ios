@@ -108,7 +108,7 @@ class Workers(Reset):
   self.assertIsInstance(sink.gate,slowdown.Gate)
  def test_service_never_waits_for_playback(self):
   svc=(BOOT/'service.py').read_text()
-  self.assertIn("idle=lambda:not monitor.abortRequested()\n",svc)
+  self.assertIn("idle=lambda:not monitor.abortRequested() and not sports_focus()",svc)   # a new preparation does not start while a Sports page is open
   self.assertNotIn('and not airplay_busy()',svc)
   self.assertNotIn('isPlayingVideo() or transfer_control',svc)
   self.assertIn("preparation.paused=lambda:(not monitor.abortRequested() and transfer_control.paused(profile,'conv') and",svc)

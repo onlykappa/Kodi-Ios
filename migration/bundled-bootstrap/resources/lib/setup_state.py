@@ -5,7 +5,7 @@ import setup_items
 
 SAMPLE = 'KodiIOS.SetupSample'
 SNOOZED = 'KodiIOS.SetupSnoozed'      # keys the person chose "Remind me later" for; a window property, so it lasts until the app is closed
-VALID = (setup_items.TODO, setup_items.DONE, setup_items.ATTENTION, setup_items.UNKNOWN)
+VALID = (setup_items.TODO, setup_items.DONE, setup_items.ATTENTION, setup_items.SUBSCRIBE, setup_items.UNKNOWN)
 
 
 def sample_states(text):
@@ -26,13 +26,8 @@ def snooze(text, key):
     return ','.join(sorted(snoozed(text) | {key}))
 
 
-def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
-    """{key: state} for setup_items.ITEMS. drive_accounts() and own_signed() are the same readers the Accounts page uses."""
-    home = xbmcgui.Window(10000)
-
-    def installed(addon):
-        return xbmc.getCondVisibility('System.HasAddon(%s)' % addon)
-
+def trakt_state(xbmc, xbmcaddon):
+    """(signed in to Trakt through any of Trakt, Elementum or TMDb Helper, one of those add-ons is installed). Local state only."""
     def reader(addon):
         try:
             a = xbmcaddon.Addon(addon)
@@ -45,24 +40,60 @@ def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
             except Exception:
                 return ''
         return get
+    by_key = {s['key']: s for s in list(accounts.SERVICES) + list(accounts.TRAKT_HELPERS)}
+    trakt = present = False
+    for key in ('trakt', 'elementum', 'tmdb'):
+        service = by_key.get(key)
+        if service is None:
+            continue
+        if xbmc.getCondVisibility('System.HasAddon(%s)' % service['addon']):
+            present = True
+            if accounts.status(service, True, reader(service['addon']))['signed']:
+                trakt = True
+    return trakt, present
+
+
+def gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, drive_accounts, own_signed):
+    """{key: state} for setup_items.ITEMS. drive_accounts() and own_signed() are the same readers the Accounts page uses."""
+    home = xbmcgui.Window(10000)
+
     drive = 'none'
     accts = drive_accounts()
     if accts:
         drive = 'refused' if accounts.refused(home.getProperty('KodiIOS.DriveSignedOut'), accts) else 'signed'
-    by_key = {s['key']: s for s in accounts.SERVICES}
-    trakt = False
-    present = False
-    for key in ('trakt', 'elementum', 'tmdb'):
-        service = by_key[key]
-        if installed(service['addon']):
-            present = True
-            if accounts.status(service, True, reader(service['addon']))['signed']:
-                trakt = True
+    trakt, present = trakt_state(xbmc, xbmcaddon)
     import native_notify
     states = setup_items.states_from(bool(own_signed('alldebrid')), drive, trakt, native_notify.status(), installed_trakt=present,
-                                     alldebrid_refused=bool(alldebrid_refused(xbmcvfs)))
+                                     alldebrid_refused=bool(alldebrid_refused(xbmcvfs)), alldebrid_unpaid=alldebrid_unpaid(xbmcvfs))
     states.update(sample_states(home.getProperty(SAMPLE)))
     return states
+
+
+def alldebrid_was_paid(xbmcvfs):
+    try:
+        import json
+        import os
+        import debrid_account
+        import source_health
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+        with open(path, encoding='utf-8') as handle:
+            return debrid_account.was_paid(json.load(handle))
+    except Exception:
+        return False
+
+
+def alldebrid_unpaid(xbmcvfs):
+    """True when AllDebrid said the signed-in account has no active subscription (the shared source-health file)."""
+    try:
+        import json
+        import os
+        import debrid_account
+        import source_health
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+        with open(path, encoding='utf-8') as handle:
+            return debrid_account.unpaid(json.load(handle))
+    except Exception:
+        return False
 
 
 def alldebrid_refused(xbmcvfs):
@@ -79,6 +110,60 @@ def alldebrid_refused(xbmcvfs):
         return ''
 
 
+def _health_data(xbmcvfs):
+    import json
+    import os
+    import source_health
+    path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'), source_health.NAME)
+    with open(path, encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def torbox_refused(xbmcvfs):
+    """The code TorBox last refused the saved key with (the shared source-health file), else ''."""
+    try:
+        import torbox_account
+        return torbox_account.auth_problem(_health_data(xbmcvfs))
+    except Exception:
+        return ''
+
+
+def torbox_unpaid(xbmcvfs):
+    """True when TorBox said the signed-in account is on the free plan."""
+    try:
+        import torbox_account
+        return torbox_account.unpaid(_health_data(xbmcvfs))
+    except Exception:
+        return False
+
+
+def debrid_advice_now(xbmcvfs):
+    """The banner debrid_advice suggests right now, or None."""
+    try:
+        import debrid_advice
+        return debrid_advice.advise(_health_data(xbmcvfs), {'alldebrid': own_signed('alldebrid'), 'torbox': own_signed('torbox')})
+    except Exception:
+        return None
+
+
+def verify_torbox(request=None, log=None):
+    """Ask TorBox once whether it still accepts the saved key (torbox_account.verify), like verify_alldebrid."""
+    try:
+        import torbox_account
+        import torbox_token
+        token = torbox_token.get()
+        if not token:
+            return False
+        answer = torbox_account.verify(token, torbox_account.shared_health(), *([request] if request else []))
+        if log:
+            log('TorBox check: %s%s' % (torbox_account.verify.last or ('accepted' if answer else 'no answer'), (', subscription ' + torbox_account.verify.account) if answer and torbox_account.verify.account else ''))
+        return answer
+    except Exception as error:
+        if log:
+            log('TorBox check: failed (%s)' % type(error).__name__)
+        return False
+
+
 def verify_alldebrid(request=None, log=None):
     """Ask AllDebrid once whether it still accepts the saved key (debrid_account.verify); what it says reaches the setup card and Accounts through the shared source-health file."""
     try:
@@ -91,7 +176,7 @@ def verify_alldebrid(request=None, log=None):
             return None
         answer = debrid_account.verify(token, debrid_account.shared_health(), **({'request': request} if request else {}))
         if log:
-            log('AllDebrid check: %s' % (debrid_account.verify.last or ('accepted' if answer else 'no answer')))
+            log('AllDebrid check: %s%s' % (debrid_account.verify.last or ('accepted' if answer else 'no answer'), (', subscription ' + debrid_account.verify.account) if answer and debrid_account.verify.account else ''))
         return answer
     except Exception as error:
         if log:
@@ -112,6 +197,9 @@ def drive_accounts(xbmcaddon, xbmcvfs):
 
 def own_signed(key):
     try:
+        if key == 'torbox':
+            import torbox_token
+            return torbox_token.has()
         import debrid_token
         return debrid_token.has()
     except Exception:
@@ -135,6 +223,15 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
         if clock() >= verify_at:
             verify_at = clock() + 1800
             verify_alldebrid(log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
+            try:
+                import debrid_token
+                import torbox_token
+                for tokens in (debrid_token, torbox_token):   # a phone signed in through the app before keys were shared: Umbrella gets the key once
+                    if tokens.sync_umbrella():
+                        xbmc.log('Kodi iOS setup gave Umbrella the app\'s %s key' % tokens.__name__.split('_')[0], xbmc.LOGINFO)
+            except Exception:
+                pass
+            verify_torbox(log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
         try:
             states = gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, lambda: drive_accounts(xbmcaddon, xbmcvfs), own_signed)
             props = tracker.update(states, clock(), snoozed(home.getProperty(SNOOZED)))
@@ -143,9 +240,14 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
                 import time as _time
                 profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
                 if _time.time() >= setup_banner.hidden_until(profile):
-                    rows = [{'key': props['KodiIOS.Setup.%d.key' % n], 'kind': props['KodiIOS.Setup.%d.kind' % n], 'action': props['KodiIOS.Setup.%d.action' % n]}
+                    rows = [{'key': props['KodiIOS.Setup.%d.key' % n], 'kind': props['KodiIOS.Setup.%d.kind' % n], 'action': props['KodiIOS.Setup.%d.action' % n], 'tag': props['KodiIOS.Setup.%d.tag' % n]}
                             for n in range(1, setup_items.MAX_ROWS + 1) if props.get('KodiIOS.Setup.%d.kind' % n)]
-                    props.update(setup_banner.properties(setup_banner.pick(rows)))
+                    chosen = setup_banner.pick(rows)
+                    if chosen is None:     # nothing needs the person again: suggest the other debrid service when the one they use is not working
+                        chosen = debrid_advice_now(xbmcvfs)
+                    if chosen and chosen['key'] == 'alldebrid' and chosen['title'].startswith('Your AllDebrid') and not alldebrid_was_paid(xbmcvfs):
+                        chosen.update(title='AllDebrid needs a subscription', sub='Without one, Kodi uses torrents. Use a VPN.')   # a free account, not an ended trial
+                    props.update(setup_banner.properties(chosen))
             for key, value in props.items():
                 if shown.get(key) != value:
                     home.setProperty(key, value)

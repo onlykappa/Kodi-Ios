@@ -14,9 +14,34 @@ import os
 import re
 import shutil
 import time
+import threading
 
-PATCHED = ('plugin.googledrive', 'script.module.clouddrive.common', 'plugin.video.elementum', 'script.elementum.burst')
+PATCHED = ('skin.arctic.fuse.3','plugin.googledrive', 'script.module.clouddrive.common', 'plugin.video.elementum', 'script.elementum.burst',
+           'script.trakt', 'plugin.video.themoviedb.helper')
 NO_AUTO_UPDATE = 1   # Kodi's AddonUpdateRule::USER_DISABLED_AUTO_UPDATE
+
+
+class RefreshRequests:
+    """One watchdog consumes an add-on notification burst; callbacks never create threads."""
+    def __init__(self, clock=time.monotonic, delay=5, interval=300):
+        self.clock, self.delay, self.interval = clock, delay, interval
+        self.lock = threading.Lock()
+        self.pending = None
+        self.periodic = clock() + interval
+
+    def request(self):
+        with self.lock:
+            if self.pending is None:
+                self.pending = self.clock() + self.delay
+
+    def due(self):
+        with self.lock:
+            now = self.clock()
+            if now < self.periodic and (self.pending is None or now < self.pending):
+                return False
+            self.pending = None
+            self.periodic = now + self.interval
+            return True
 
 
 def version(folder):

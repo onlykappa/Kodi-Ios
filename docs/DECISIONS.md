@@ -705,3 +705,110 @@ probe and provider references to Cloudflare remain unrelated and unchanged.
 
 Repository change only: no Cloudflare resource, secret or variable was changed. No
 merge, IPA or release authorized. Host tests do not prove real Google/iPhone behavior.
+
+## DEC-078: Approved first-launch checklist (owner, 2026-12-02)
+
+Owner explicitly reconfirmed board 1 of docs/design/first-run-setup-mockups.html
+with the supplied picture: "beautiful! this is the page", asking that Allow fit.
+This supersedes the earlier removal of the additional checklist from PR #78's
+scope. Use that existing design and the existing Google Drive, AllDebrid and Trakt
+sign-in flows; notifications ask through the existing native permission API only
+after tapping Allow. Reuse portrait/status_ui typography, cards, icons and buttons.
+Give the trailing action its own inset column; bottom-anchor the footer for both
+1080x1920 and 1080x2090 canvases. No internal skin-ID/native-engine change.
+
+Show it once before mutable skin initialization on a new profile. A separate
+welcome.json receipt preserves shown/skip choices; a previously COMPLETE profile
+without that receipt is an upgrade and bypasses it. Existing Settings/Home setup
+reminders remain the way to finish later. Optional Trakt authentication waits for
+an explicit tap; its own credentials and OAuth client remain independent.
+
+Desktop Kodi rendering and synthetic host checks are not iPhone first-launch or
+live authentication evidence. Owner device retest remains required.
+
+## DEC-079: Set up Kodi page, sign-in sheets and AllDebrid subscription states (owner, 2026-12-03)
+
+Owner approved docs/design/set-up-kodi-simple-mockups.html, set-up-kodi-sign-in-mockups.html and set-up-kodi-subscription-mockups.html. This replaces the
+board-1 layout of DEC-078 (same flow, same sign-in actions). Everything on the page is optional: Google Drive (downloads go to the phone's Files without it) and
+AllDebrid (torrents work without it, with a P2P VPN) lose their REQUIRED status, in the page, the Settings card and the README. No tags; the subtitle is
+"Sign in to what you want."; one short detail line per row; a two-line no-AllDebrid note; a white button and "Skip for now".
+
+AllDebrid without a subscription: after sign-in the app asks AllDebrid about the account (user.isPremium, a field the AllDebrid API v4 documents; if the answer
+lacks it nothing is assumed). A free or ended account gets the "Subscription needed" sheet (Open AllDebrid, Use a VPN instead, Not now), a "Subscribe ›" action on
+the row and Settings card, and, at the next app start, the Home banner. The upgrade link is https://alldebrid.com/offer/ (AllDebrid's own page; the app promises
+nothing about trials). Owner confirmed it works: signed out it asks to log in first, then shows the plans; signed in with a subscription it says so. Not verified on a phone; whether the torrent fallback takes over by itself after a subscription ends is still to be confirmed from a log.
+
+## DEC-080: The Loop family and Umbrella are packed in the app (owner, 2026-12-04)
+
+Owner: "we need umbrella to be installed upon install"; all add-ons packed in the IPA, the first open only enables, configures and builds caches. The 14 The Loop
+add-ons (`source-lock.json` of provider-fallback, `install: app`, `sports_roots`) and Umbrella 6.8.02 ride inside the app and are listed in the system add-on
+manifest as optional, so Kodi enables them at discovery with no "Disabled add-ons" prompt. The app's hooks into Umbrella (Deck source page, backup providers, link
+recovery, unlock cache) are applied while building (`hook_umbrella`), because the app folder is read-only on the phone; its "External Providers" notice is shipped as
+already seen. The Loop's database origin is stamped before it is enabled. The fallback install from `repository.loop` stays for builds without it (ISSUE-601).
+
+**Open, owner's call before any IPA ships them:** the locks mark the rights to redistribute The Loop and Umbrella as not reviewed. Packing them puts their code in the
+IPA itself (Umbrella carries GPL-3.0 text; The Loop states none in the lock). Nothing is built or released until the owner approves. Not verified on a phone.
+
+## DEC-081: TorBox is the second debrid service, signed in like AllDebrid (owner, 2026-12-04)
+
+Owner: "add torbox as the second debrid ... coded just like alldebrid, so people have a choice to sign up with torbox for streaming or alldebrid for a premium
+streaming experience"; if one does not work the app recommends the other. Debrid services are the only live dependencies besides direct links; Elementum is not a
+substitute (it needs live peers, downloads before it plays, uses the phone's storage and shows the phone's IP).
+
+Built: `torbox.py` (client over TorBox's documented API), `torbox_token.py` (key store, the app's own sign-in outranks Umbrella's `torboxtoken`),
+`torbox_account.py` (device-code sign-in, typed errors, health under `torbox`), `torbox_signin_ui.py` + `torbox_signin_page.py` (the app's choice sheet, same
+steps as AllDebrid: code, Open link, Cancel; "Subscription needed" for the free plan), a TorBox row in Accounts, `debrid_advice.py` (Home banner suggesting the
+other service when one is refused, unpaid or not answering and the other is not signed in). A key signed in through the app is also given to Umbrella
+(`torboxtoken`, `torbox.enable`), so its source list asks TorBox; signing out removes it only if it is the key the app put there.
+
+Not yet built (each needs the owner): the prettier sign-in sheet and the TorBox row on the Set up page (mockup first); automatic retry of a failed stream on the
+other service; downloads to Drive through TorBox. Not verified with a real TorBox account or on a phone: sign-in start and polling were run against the real API
+(no account), everything after the code is entered runs only against a fake.
+
+DEC-081 addendum (2026-12-04): the app's own AllDebrid sign-in is now also handed to Umbrella (`alldebridtoken`, `alldebrid.enable`), closing the gap ISSUE-488 left; a phone signed in before this gets its key synced once. A streaming-service choice sheet (`debrid_choose_page`) lets people pick AllDebrid or TorBox. The first-run checklist (one "Streaming service" row), the Settings card and the banner words are drawn in docs/design/streaming-service-mockups.html and wait for the owner's approval; they are not built.
+
+DEC-081 addendum 2 (owner review of the mockup, 2026-12-04): sheets fit their content (no empty grey); the choice sheet and Accounts use tile icons from the app's own icon set (cloud-arrow-down for AllDebrid, box for TorBox; real brand logos are not used: they are trademarks and the repository refuses image files, so owner-supplied logos would need a DECISIONS entry and a check_project allowance); the TorBox code is one line; the "suggested" tag is gone and the app says plainly "AllDebrid is down right now" / "AllDebrid needs you to sign in again" / "AllDebrid has no active subscription" with "Sign in to TorBox to keep streaming." (and the same the other way round).
+
+## DEC-082: Live TV from the owner's own playlist, drawn by the app, not by Kodi's PVR (owner direction 2026-12-04; design only, nothing built)
+
+- **Owner direction:** a person adds a playlist (Accounts › Your sources). Sports channels in it go to a Live TV row under Library › Sports, and that row is
+  hidden when the playlist has none. Everything else live gets a Live tab (label "Live") that is switched on in a new Settings › Tabs page and sits between
+  Movies and TV; six tabs. Movies and episodes on a channel get their details from TMDb through TMDb Helper. Mockups: docs/design/live-tv-mockups.html.
+- **Rig test (desktop Kodi rig, 2026-12-04, iptv-org noram.m3u, a public playlist of free channels):** the playlist has 2,882 channels in 12+ groups (111 Sports,
+  173 News, 136 Movies, 150 Series), 88 % https. Kodi's own player opened and played HLS streams from it (720p and 1080p CMAF, video clock advancing). A dead
+  channel (refused connection) opened nothing and Kodi showed no message, so the app must say "this channel is not working" itself; about 4 in 10 sampled
+  channels were dead. Its XMLTV guide is 4.7 MB (38 MB unpacked), covers about 400 of the playlist's channels, and parses in 0.6 s on a desktop: on a phone it
+  must be read as a stream and only now and next kept.
+- **Kodi's IPTV Simple Client (`pvr.iptvsimple`) is not in the IPA** (the add-ons in build-275 include no PVR client), and the earlier idea of using it is
+  dropped. The app reads the M3U and the guide itself (Python, in the bootstrap add-on) and plays a channel with the normal player, which the test above shows works.
+- **Not proven:** the same playback on the iPhone (rig is desktop; no audio sink in the sandbox), the six-tab native bar (the KodiGlassBar framework is prebuilt
+  for five pages and needs a new build), and TMDb matches on real guide titles.
+
+DEC-080 / DEC-082 addendum (owner, 2026-12-04): **Loop and Umbrella are included in the IPA** (the rights question in DEC-080 is answered yes). The app uses
+Umbrella only as the dependency that resolves streams, so the Umbrella-only Real-Debrid/Premiumize sign-in page goes (the app's own sign-in pages replace it).
+**Real-Debrid is the third debrid service** (design drawn, not built). The Live tab and its page are named "Live", not "Live TV"; sports channels stay out of the
+Live tab because Library > Sports has them (its row is called "Live channels" in the mockup so it is not confused with Live Now). The owner asked for the IPTV
+client in the IPA; the app instead reads the playlist itself (rig-proven), and the client stays out unless the owner asks for it again with the signing risk in view.
+
+DEC-082 build status (2026-12-04, desktop Kodi rig only, nothing on an iPhone): **built and rig-checked** - Accounts (Streaming, Your sources, Storage & History), the
+Live page (rows, chips, See all, channel sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details (year, rating,
+plot, via TMDb Helper) on cards and the channel sheet, the Settings tab switches (Settings > Customisation > Tabs & Rows, Library always on, Live listed only with
+a playlist), and a six-tab skin bar (Live between Movies and TV; it closes up around switched-off tabs). **Not built / not proven:** the *native* glass bar still
+holds five tabs (its framework and the Kodi patch must be rebuilt on macOS CI and tried on the phones), so on a phone with the native bar Live is reached from
+Library > Live; drag-to-reorder tabs; the add-playlist sheet with three fields (it asks name, link and guide one after another with the iPhone keyboard);
+Real-Debrid; the single sources module (Loop/Crew inventory). Rig checks never prove iPhone behaviour.
+
+DEC-082 update (2026-12-04, later): the tab rules are Home first, Library then Search last (always on), and only Movies, Live and TV switch on and off (owner). Tab
+reordering is not built: a static skin cannot reorder at runtime. The settings page is titled "Tabs". The Add a playlist sheet is the approved board 4 (a dedicated window,
+playlist_sheet.py). Debrid backup (debrid_pick.py): signed-in services are tried AllDebrid first, then TorBox; a service that is offline, timed out, refused or that rejects the
+account hands new streams and new downloads to the other, a "no" about the item does not; TorBox also feeds the Drive download queue (`tb:` ids). The native glass bar takes a
+tab layout (framework r10 source, `kodi_glassbar_set_tabs`, Kodi patch table) and keeps five tabs with an older framework or executable; none of it is compiled or tried.
+Sports source evidence is recorded in docs/SPORTS-SOURCE-EVIDENCE.md.
+
+## DEC-088: Own our scrapers: vendor the MIT-licensed JetExtractors code (owner, 2026-12-05)
+
+- **Owner:** "Literally take everything from the jetextractors so we can upgrade it ourselves … I don't want to depend on someone else for anything other than a debrid service and the physical source itself … ensure rig testing is done so eventually we can remove the jet extractors add-on."
+- **Decision:** the readable, MIT-licensed JetExtractors v3.3.35 code (licence kept in `migration/own-extractors/LICENSE.md`) is imported into `migration/own-extractors/ownextractors/` and maintained by us. This reverses the DEC-062 line "do not import protected JetExtractors" for that code only.
+- **Replaced, not copied:** the upstream remote configuration, caller whitelist/ban check, version gate, endpoints and scraper updater are encrypted, layered exec blobs that fetch their rules from a third-party service. They are not decoded, copied or run. `extractor.get_extractors()` is our own (local `domains.json` overrides, local `own_config.json`); nothing is fetched or executed from a remote service. The 11 scrapers and 3 helpers that are also encrypted are listed in `NOT-IMPORTED.md`; we write those ourselves where wanted.
+- **Not authorized:** no IPA, merge or release. Not wired into Sports or any page yet. Live-site behaviour and rig testing come next; offline checks (`scripts/test_own_extractors.py`) prove only that the code loads and registers.
+- **Still open:** Loop-check option A/B, the Sports page mockup approval, which scrapers to keep.

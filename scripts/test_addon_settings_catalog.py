@@ -118,7 +118,7 @@ class Wiring(unittest.TestCase):
     def test_the_page_is_registered_and_the_account_rows_open_it(self):
         self.assertIn("'addon_settings'", (self.BOOT / 'default.py').read_text())
         accounts = (self.BOOT / 'resources/lib/accounts.py').read_text()
-        for addon in ('plugin.video.elementum', 'plugin.video.umbrella', 'script.trakt', 'plugin.video.themoviedb.helper'):
+        for addon in ('script.trakt',):   # Elementum, Umbrella and TMDb Helper have no Accounts row any more (owner, 2026-12-04)
             self.assertIn('RunScript(service.kodi.ios.bootstrap,addon_settings,%s)' % addon, accounts)
             self.assertNotIn('Addon.OpenSettings(%s)' % addon, accounts)
 

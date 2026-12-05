@@ -1,0 +1,319 @@
+"""Live TV, part 2: the owner's playlists, their cache, favourites, hidden and dead channels, and the properties the Live page shows (DEC-082).
+No Kodi imports: `request(url) -> bytes` and the clock are injected. Files live in the profile (never in Git): live_tv.json (the playlists and the person's
+choices) and live_cache/ (the last playlist and guide fetched, so the page opens at once and works when the link is slow)."""
+import hashlib
+import json
+import os
+import time
+
+import live_playlist as lp
+
+STORE = 'live_tv.json'
+CACHE = 'live_cache'
+PLAYLIST_FRESH = 6 * 3600        # a playlist is fetched again after 6 hours
+GUIDE_FRESH = 30 * 60            # the guide after 30 minutes
+DEAD_AFTER = 3                   # a channel that failed this many times in a row is hidden until the playlist is refreshed
+USER_AGENT = 'KodiIOS/1.0'
+ROWS = 6                         # rows on the Live page
+PER_ROW = 12                     # cards in a row
+FULL = 300                       # channels in a group's "See all" list
+TINTS = ('FF2F6FE0', 'FF8E5BE8', 'FFC4302B', 'FF1F9D55', 'FFE8A317', 'FF2B6F8A', 'FFB0357A', 'FF3A7D44')
+
+
+def default_request(url, timeout=25):
+    import urllib.request
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': USER_AGENT}), timeout=timeout) as response:
+        return response.read()
+
+
+def _path(profile, *parts):
+    return os.path.join(profile, *parts)
+
+
+def load(profile):
+    try:
+        with open(_path(profile, STORE), encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save(profile, data):
+    os.makedirs(profile, exist_ok=True)
+    tmp = _path(profile, STORE + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f)
+    os.replace(tmp, _path(profile, STORE))
+    try:
+        os.chmod(_path(profile, STORE), 0o600)     # the links can carry a login: owner only
+    except OSError:
+        pass
+
+
+def playlists(profile):
+    return [p for p in load(profile).get('playlists', []) if p.get('url')]
+
+
+def has_provider(profile):
+    return bool(playlists(profile))
+
+
+def valid_link(url):
+    url = str(url or '').strip()
+    return url.lower().startswith(('http://', 'https://')) and ' ' not in url and len(url) > 12
+
+
+def check(url, request=default_request):
+    """For the Add a playlist sheet: (True, channel count, sports count) or (False, reason). Nothing is saved."""
+    if not valid_link(url):
+        return False, 'That does not look like a link. It should start with https://'
+    try:
+        raw = request(url)
+    except Exception as error:
+        return False, 'The link did not answer (%s).' % type(error).__name__
+    channels = lp.parse_m3u(raw.decode('utf-8', 'replace') if isinstance(raw, (bytes, bytearray)) else str(raw))
+    if not channels:
+        return False, 'The link answered, but it is not a channel list.'
+    return True, len(channels), len(lp.sports(channels))
+
+
+def add(profile, name, url, guide='', request=default_request):
+    """Check, then save. Returns (True, summary) or (False, reason). A playlist added twice (same link) is updated, not repeated."""
+    ok, *info = check(url, request)
+    if not ok:
+        return False, info[0]
+    data = load(profile)
+    items = [p for p in data.get('playlists', []) if p.get('url') != url]
+    items.append({'name': (name or '').strip() or 'My IPTV', 'url': url.strip(), 'guide': (guide or '').strip(), 'channels': info[0], 'sports': info[1]})
+    data['playlists'] = items
+    save(profile, data)
+    return True, info
+
+
+def remove(profile, url):
+    data = load(profile)
+    data['playlists'] = [p for p in data.get('playlists', []) if p.get('url') != url]
+    save(profile, data)
+
+
+def sports_available(profile):
+    """True when any saved playlist has sports channels: the Live channels row under Library > Sports shows only then."""
+    return any(int(p.get('sports') or 0) > 0 for p in playlists(profile))
+
+
+def key_of(channel):
+    return channel.get('id') or hashlib.sha1(channel.get('url', '').encode()).hexdigest()[:12]
+
+
+def _cached(profile, name, fresh, now):
+    path = _path(profile, CACHE, name)
+    try:
+        if now - os.path.getmtime(path) < fresh:
+            with open(path, 'rb') as f:
+                return f.read()
+    except OSError:
+        pass
+    return None
+
+
+def _stale(profile, name):
+    try:
+        with open(_path(profile, CACHE, name), 'rb') as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _keep(profile, name, raw):
+    os.makedirs(_path(profile, CACHE), exist_ok=True)
+    with open(_path(profile, CACHE, name), 'wb') as f:
+        f.write(raw)
+
+
+def fetch(profile, playlist, request=default_request, now=None):
+    """(channels, text): the playlist's channels (from the cache while fresh, else fetched; the old copy is used when the fetch fails). Raises OSError when
+    there is neither."""
+    now = time.time() if now is None else now
+    name = hashlib.sha1(playlist['url'].encode()).hexdigest()[:16] + '.m3u'
+    raw = _cached(profile, name, PLAYLIST_FRESH, now)
+    if raw is None:
+        try:
+            raw = request(playlist['url'])
+            _keep(profile, name, raw)
+            data = load(profile)
+            data['fails'] = {}                    # a fresh playlist gives every channel another chance
+            save(profile, data)
+        except Exception:
+            raw = _stale(profile, name)
+            if raw is None:
+                raise OSError('playlist not reachable')
+    return lp.parse_m3u(raw.decode('utf-8', 'replace'))
+
+
+def guide_for(profile, playlist, channels, request=default_request, now=None, network=True):
+    """{guide id: {'now', 'next'}} for the channels that have a guide id. {} when there is no guide link or it cannot be read."""
+    now = time.time() if now is None else now
+    url = playlist.get('guide') or ''
+    if not url:
+        return {}
+    name = hashlib.sha1(url.encode()).hexdigest()[:16] + '.xml'
+    raw = _cached(profile, name, GUIDE_FRESH, now)
+    if raw is None and not network:      # the first draw never waits for the guide: what is saved (even stale) or nothing
+        raw = _stale(profile, name)
+        if raw is None:
+            return {}
+    if raw is None:
+        try:
+            raw = request(url, 60) if request is default_request else request(url)
+            _keep(profile, name, raw)
+        except Exception:
+            raw = _stale(profile, name)
+            if raw is None:
+                return {}
+    try:
+        return lp.now_next(raw, [c['id'] for c in channels if c.get('id')], now)
+    except Exception:
+        return {}
+
+
+def mark_failed(profile, channel):
+    data = load(profile)
+    fails = data.setdefault('fails', {})
+    k = key_of(channel)
+    fails[k] = int(fails.get(k, 0)) + 1
+    save(profile, data)
+
+
+def mark_played(profile, channel):
+    data = load(profile)
+    if data.get('fails', {}).pop(key_of(channel), None) is not None:
+        save(profile, data)
+
+
+def toggle(profile, bucket, channel):
+    """Add or remove a channel in 'fav' or 'hidden'. Returns True when it is in the list afterwards."""
+    data = load(profile)
+    items = data.setdefault(bucket, [])
+    k = key_of(channel)
+    if k in items:
+        items.remove(k)
+    else:
+        items.append(k)
+    save(profile, data)
+    return k in items
+
+
+def initials(name):
+    words = [w for w in str(name or '').replace('-', ' ').split() if w[:1].isalnum()]
+    return (''.join(w[0] for w in words[:2]) if len(words) > 1 else str(name or '')[:2]).upper() or '?'
+
+
+def tint(name):
+    return TINTS[int(hashlib.sha1(str(name).encode()).hexdigest(), 16) % len(TINTS)]
+
+
+def clock(epoch, tz_offset=0):
+    t = time.gmtime(epoch + tz_offset)
+    h = t.tm_hour % 12 or 12
+    return '%d:%02d' % (h, t.tm_min)
+
+
+def progress(show, now):
+    """0-9: how far through the show it is, in tenths (the page draws ten bar widths)."""
+    if not show or show['stop'] <= show['start']:
+        return 0
+    return max(0, min(9, int(10 * (now - show['start']) / float(show['stop'] - show['start']))))
+
+
+def card(channel, show, now, tz_offset=0, fav=False, detail='', info=None):
+    """One card's/row's fields. `detail` is the TMDb line ("2019 · ★ 7.2") when there is one, else the guide's title; no guide gives the quality."""
+    title = (show or {}).get('title') or ''
+    line = detail or title or channel.get('quality') or ''
+    return {'label': channel['name'], 'show': line, 'logo': channel.get('logo', ''), 'initials': initials(channel['name']), 'tint': tint(channel['name']),
+            'url': channel['url'], 'key': key_of(channel), 'bar': str(progress(show, now)) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '', 'fav': 'true' if fav else '',
+            'times': ('%s – %s' % (clock(show['start'], tz_offset), clock(show['stop'], tz_offset))) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '',   # an all-day loop (12:00 – 12:00) says nothing
+            'plot': (info or {}).get('plot', ''), 'poster': (info or {}).get('poster', ''), 'meta': (info or {}).get('meta', ''), 'title': title}
+
+
+def page(profile, request=default_request, now=None, tz_offset=0, details=None, network=True):
+    """What the Live tab shows: {'state': 'ok'|'none'|'error', 'title': playlist name, 'count': n, 'rows': [(title, [card...])], 'chips': [...]}.
+    Favourites first, then one row per group (sports left out), the biggest first. `details(show) -> {'line': '2019 · ★ 7.2', 'meta', 'plot', 'poster'} | None` is what TMDb said about the show (live_tmdb)."""
+    now = time.time() if now is None else now
+    lists = playlists(profile)
+    if not lists:
+        return {'state': 'none', 'rows': [], 'chips': []}
+    data = load(profile)
+    fav, hidden, fails = set(data.get('fav', [])), set(data.get('hidden', [])), data.get('fails', {})
+    channels, guide, name, errors = [], {}, lists[0].get('name') or 'My IPTV', 0
+    for pl in lists:
+        try:
+            got = fetch(profile, pl, request, now)
+        except OSError:
+            errors += 1
+            continue
+        channels += got
+        guide.update(guide_for(profile, pl, got, request, now, network))
+    if not channels:
+        return {'state': 'error', 'title': name, 'rows': [], 'chips': [], 'name': name}
+    live = [c for c in channels if key_of(c) not in hidden and int(fails.get(key_of(c), 0)) < DEAD_AFTER]
+
+    def make(c):
+        show = (guide.get(c.get('id')) or {}).get('now')
+        info = details(show) if details and show else None
+        return card(c, show, now, tz_offset, key_of(c) in fav, (info or {}).get('line', ''), info)
+    rows = []
+    hints = []
+    favs = [make(c) for c in live if key_of(c) in fav]
+    if favs:
+        rows.append(('Favourites', favs[:PER_ROW], len(favs), favs[:FULL]))
+    for group, members in lp.groups(live):
+        # channels with a guide entry first: they show what is on now
+        members = sorted(members, key=lambda c: 0 if (guide.get(c.get('id')) or {}).get('now') else 1)
+        for c in members[:PER_ROW]:
+            hints.append(lp.match_hint((guide.get(c.get('id')) or {}).get('now')))
+        full = [make(c) for c in members[:FULL]]
+        rows.append((group, full[:PER_ROW], len(members), full))
+    return {'state': 'ok', 'name': name, 'count': len(live), 'rows': rows[:ROWS], 'hints': [h for h in hints if h], 'chips': ['For you'] + [r[0] for r in rows[:ROWS]][:4]}
+
+
+def tmdb_details(profile):
+    """details(show) for page(): reads only the cache (fast); live_tmdb.fill puts answers there from a thread."""
+    import live_tmdb
+    cache = live_tmdb.load(profile)
+
+    def details(show):
+        hint = lp.match_hint(show)
+        known, result = live_tmdb.cached(cache, hint) if hint else (False, None)
+        if not result:
+            return None
+        return {'line': live_tmdb.line(result, hint), 'meta': live_tmdb.meta(result, hint), 'plot': result.get('plot', ''), 'poster': result.get('poster', '')}
+    return details
+
+
+def hints_of(page_data):
+    """The guide hints of the cards a page shows, for live_tmdb.fill (cards carry the show's title; the hint needs the guide entry, so page() keeps it)."""
+    return page_data.get('hints', [])
+
+
+def sports_page(profile, request=default_request, now=None, tz_offset=0, network=True):
+    """Library > Sports > Live channels: the sports channels of every playlist as one list."""
+    now = time.time() if now is None else now
+    out, guide, name = [], {}, 'My IPTV'
+    data = load(profile)
+    fav, hidden, fails = set(data.get('fav', [])), set(data.get('hidden', [])), data.get('fails', {})
+    lists = playlists(profile)
+    if lists:
+        name = lists[0].get('name') or name
+    for pl in lists:
+        try:
+            got = fetch(profile, pl, request, now)
+        except OSError:
+            continue
+        guide.update(guide_for(profile, pl, got, request, now, network))
+        out += lp.sports(got)
+    out = [c for c in out if key_of(c) not in hidden and int(fails.get(key_of(c), 0)) < DEAD_AFTER]
+    cards = [card(c, (guide.get(c.get('id')) or {}).get('now'), now, tz_offset, key_of(c) in fav) for c in out]
+    cards.sort(key=lambda c: (0 if c['bar'] != '' else 1))
+    cards = cards[:FULL]
+    return {'state': 'ok' if cards else 'none', 'name': name, 'count': len(cards), 'cards': cards}

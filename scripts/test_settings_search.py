@@ -18,7 +18,7 @@ class SettingsSearch(unittest.TestCase):
  def test_page_rows_are_indexed_with_their_actions(self):
   entries=search.page_entries(sp)
   self.assertIn(('Player','Settings','RunScript(service.kodi.ios.bootstrap,section_page,player)'),entries)
-  self.assertTrue(any(l=='Tabs & Rows' and w.startswith('Customisation') for l,w,_ in entries))
+  self.assertTrue(any(l=='Tabs' and w.startswith('Customisation') for l,w,_ in entries))
  def test_kodi_settings_open_their_section_at_the_category(self):
   entries=search.kodi_entries(KODI,NAMES.get)
   self.assertIn(('Play next video automatically','Player › Videos','RunScript(service.kodi.ios.bootstrap,settings_category,player,videoplayer,videoplayer.autoplaynextitem)'),entries)   # our page, on that row

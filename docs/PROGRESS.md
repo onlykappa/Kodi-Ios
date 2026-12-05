@@ -1,5 +1,23 @@
 # Persistent progress
 
+## Live, Accounts, tabs, TorBox backup — 2026-12-04 (branch claude/torbox-debrid, nothing on a phone yet)
+
+Built and rig-checked on the desktop Kodi rig (not on an iPhone): Accounts (Streaming, Your sources, Storage & History), the Live page (rows, chips, See all, channel
+sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details on cards and the sheet, the Add a playlist bottom sheet, Settings >
+Customisation > Tabs (Movies, Live and TV switch on and off; Home, Library and Search are fixed; Live only with a playlist), a six-tab skin bar, Library > Live, the
+debrid backup retry (AllDebrid then TorBox) and TorBox downloads to Drive (host tests only). Built on macOS CI (2026-12-05: kodi-glassbar-r10, kodi-ios-portrait-r37, pinned; IPA build 1009 from 9151041d) but not yet tried on a phone: the native glass bar for six tabs (framework r10 source,
+Kodi patch, glassbar.py): it needs the macOS CI build, then a new framework tag and sha256 in `migration/glassbar-ios/source-lock.json`, then the phones.
+Not built: Real-Debrid (owner skipped it), tab reordering (not needed), the Loop/Crew source port (see docs/SPORTS-SOURCE-EVIDENCE.md). Test to run on the phones: add the
+iptv-org noram link and play a channel; sign in to TorBox and play a title; Settings > Tabs; the Accounts page on the iPhone 7. No IPA, release or merge.
+
+## Sheets v2 — 2026-12-04 (branch claude/torbox-debrid, rig only)
+
+Owner: the manage-service, channel, Add a playlist and Add a service boxes were "bad and ugly". New look from the approved mockup `docs/design/sheets-v2-mockups.html`:
+the choice sheet (`choice_sheet.py`, so every picker too) is a floating 1C1C1E sheet with a grab bar, an optional header tile (`tile_tint`/`tile_glyph`/`tile_art`) and status chip
+(`chip`, kind good/live), the rows in one rounded 2C2C2E grouped card (row `pos` first/mid/last/only), one white main capsule (`primary`), red rows (`danger`), no chevron on
+actions that open no page (`plain`), a green tick or white "Add" pill (`status` ok/add) and Cancel/Done as blue text inside the sheet. Add a playlist: the three fields are one card with hairlines.
+Used by: TorBox and AllDebrid manage sheets, the Live channel sheet, Add a service. Rendered on the desktop Kodi rig (watch, quality, sort pickers too); host tests pass. Not on a phone.
+
 ## Settings > How it works, rebased onto main — 2026-11-30
 
 PR #29 merged to main without this page (it was pushed afterwards), so it was carried onto a fresh branch from main (renumbered DEC-075 images and DEC-076 K1-K4; the Settings row id is 9176 because main uses 9175 for Notifications). Sports exists on main now, so its row opens real steps with an honest "live playback still being tested" line instead of "Coming later". test_profiles_favourites has one failure that also fails on plain main (Favourites manager route). Owner approved boards K1-K4 (DEC-071). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
@@ -1274,3 +1292,92 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+
+## 2026-12-02 — Reimagined startup and Umbrella independence, PR #78
+
+Owner authorized one testing IPA, then narrowed scope: no new checklist. Removed
+that uncommitted UI/controller/state and its wiring; keep Claude's existing sign-in
+pages, setup card and reminders. Existing watch-choice/source picker now route
+without Umbrella to AllDebrid or confirmed P2P. Manual direct downloads reach
+Elementum; quiet/automatic work does not. Recovery preserves the current skin and
+archives only setup journals/backups, not account/queue data. Added independent
+TMDb Helper Trakt presentation using the existing sheet design and pinned-source
+guards. Actual desktop Kodi 21.2 fixture renders verify the chooser (simulated
+Elementum availability, absent Umbrella, synthetic signed-out state) and TMDb sheet
+(synthetic code, no OAuth account call). Not native/iPhone or live-peer evidence.
+Native cache reset fixed; ARM runner unavailability required documented Intel
+runner. Run 46775066853 is building; existing native pin remains unchanged pending
+artifact verification. Broad host results and active gates are in
+REIMAGINED-STARTUP-PROGRESS.md. No main merge.
+
+## 2026-12-02 — Owner reconfirms first-run checklist; fresh-profile and Sports repairs
+
+PR #78 now includes the explicitly reconfirmed existing checklist, with Allow
+inset and footer anchored for short/tall portrait canvases (DEC-078, ISSUE-580).
+Fresh launch presents it before mutating/generating the skin. Saved receipts and
+completed-upgrade detection prevent repeat prompts; existing account flows and
+Settings/Home reminders remain. Optional Trakt no longer prompts automatically.
+Fresh packaged update policy now matches the intended later housekeeping policy;
+early per-add-on protection and a coalesced watchdog replace notification Timers.
+Sports workers prioritize Crew and recover from thread-start refusal without
+stuck refresh flags or losing cached sources. No internal ID or native pin change.
+
+Actual build885 comparison and owner build912 log remain the evidence baseline.
+Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
+host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
+Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
+need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.
+
+## 2026-12-01 — Duplicate Library status preparation row (ISSUE-573)
+
+Owner build-885 screenshot/log: summary one conversion, page two identical rows.
+Reproduced the page selecting an extra lane as both main and lane row. Partition
+worker roles once; preserve same-title distinct jobs and numeric lane zero. Six
+slim-status, 59 library-status, 42 work-state and 17 library-page tests pass (124
+checks); project and UI-guidance checks pass. No layout changes; desktop rig absent,
+new phone verification pending. No IPA, release or merge. Next: review PR and, if
+separately authorized, test an IPA with only an extra preparation worker active.
+
+## 2026-12-01 — Missing-TV fresh parent-list diagnostic (ISSUE-572)
+
+Build 883 still finds no TV root after the owner's rename/restart. The scanner's
+folder lookup already makes fresh GETs; it does not use Drive.folder's upload cache.
+Added an opt-in, missing-TV-only parent listing probe with fixed name-free count
+categories, explicit incomplete/error states and bounded sampling. Actual background
+scan logging is covered by a regression test. No file operations, discovery behavior
+change or permission diagnosis; no UI changes. Phone result pending an authorized
+build. No IPA publication, release or merge.
+
+
+## 2026-12-01 — Expanded movie/TV folder and scan diagnostics
+
+Owner confirmed 105 episodes after moving files into the newer folder. Both sections
+use fresh exact-name/parent lookup, not cached upload IDs. Expanded PR #74 diagnostic
+callback to healthy scans, anonymous selected/candidate root correlation, movie naming
+variants, empty/revisited folders, scan duration, file-ID deltas/media selection and
+metadata/readiness counts. Details and uncertainty in DRIVE-FOLDER-DIAGNOSTICS.md.
+No discovery behavior, scopes, files, UI or queue execution changes. New diagnostic
+phone validation pending; no further IPA, release or merge authorized. Removed the
+previous build-ipa label before pushing to prevent an unintended second publication.
+Validation: 208 tests pass across drive_folder_probe (16), library_scan (36),
+prepare_downloads (62), library_refresh (17), log_hygiene (8), diagnostics (16),
+drive_library (23) and listing_cache (30). Project/UI-guidance and diff checks pass.
+Full CI suite not rerun locally; no live Google calls or new phone validation.
+
+## 2026-12-01 — AllDebrid verified recovery and supported-host checking
+
+Owner authorized work following PR #62 review. Implemented bounded failed-magnet
+restart in the fetch poller with account/hash/ID/status checks, durable shared attempt
+markers, concurrent enqueue preservation and reset stall timers. Integrated worker
+checks cached public host/stream/redirector domains at unlock, with metadata-failure
+fallback and unchanged source health. No remote deletion: exclusive ownership not
+established. Corrected PR #62 roadmap; cache batch API and streaming picker remain
+unverified/deferred. See ALLDEBRID-EXTRAS.md and ISSUE-574. No IPA, release or merge.
+Validation: 208 tests pass: alldebrid_extras 18, debrid_drive 72, alldebrid_busy 5,
+terminal_copy_errors 27, debrid_account 17, umbrella_recovery 23, download_e2e 8,
+source_health 19, debrid_ready 11, debrid_token 8. Project/UI-guidance/diff checks pass.
+Recovery reservation is atomic under the queue file lock; a second stale worker is
+covered. Existing fixture ResourceWarnings remain. Full CI suite not run locally;
+no live AllDebrid account or iPhone validation. Next: review implementation PR and
+owner-approved live failure/hoster testing; no IPA publication requested.

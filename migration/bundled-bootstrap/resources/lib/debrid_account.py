@@ -49,6 +49,7 @@ def outcome_for(error):
     return source_contract.classify(error)
 
 
+PREMIUM_CODES = ('MUST_BE_PREMIUM', 'MAGNET_MUST_BE_PREMIUM')   # AllDebrid says the account is signed in but has no active subscription (a free account, or a trial that ended)
 AUTH_CODES = ('AUTH_BLOCKED', 'AUTH_BAD_APIKEY', 'AUTH_MISSING_APIKEY', 'AUTH_USER_BANNED', 'ACCOUNT_INVALID')   # the saved sign-in itself was refused: the person is needed (not a busy server, not a title that is not cached)
 
 
@@ -64,13 +65,25 @@ def record(health, error=None):
         elif code in AUTH_CODES and entry.get('auth') != code:
             entry['auth'] = code
             health._save()
+        if code in PREMIUM_CODES and entry.get('premium') is not False:
+            entry['premium'] = False
+            health._save()
 
 
 def verify(token, health, request=alldebrid.default_request):
     """One small call (the account's own details) so a key AllDebrid refuses shows up now, not at the next copy: feeds the same record as every other call. Returns True when AllDebrid accepted the key."""
     try:
-        alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/v4/user')   # versioned like every other call: the bare /user path answers DISCONTINUED (build 841 log), which made a working key look refused
+        data = alldebrid.AllDebrid(token, request=request, observe=lambda error: record(health, error)).call('/v4/user')   # versioned like every other call: the bare /user path answers DISCONTINUED (build 841 log), which made a working key look refused
         verify.last = 'accepted'
+        paid = premium_of(data)
+        verify.account = 'paid' if paid else 'not paid' if paid is False else 'not stated'
+        if paid is not None and health is not None:
+            entry = health.data.setdefault(SOURCE, {})
+            if entry.get('premium') != paid or (paid and not entry.get('paid_once')):
+                entry['premium'] = paid
+                if paid:
+                    entry['paid_once'] = True     # so a later "unpaid" reads as an ended subscription, not a free account
+                health._save()
         return True
     except alldebrid.Problem as error:
         verify.last = 'refused: %s' % (getattr(error, 'code', '') or 'problem')
@@ -80,6 +93,24 @@ def verify(token, health, request=alldebrid.default_request):
         return False
 
 
+def premium_of(data):
+    """True / False from the account's own details (user.isPremium), None when AllDebrid did not say (then nothing is assumed)."""
+    user = (data or {}).get('user')
+    if isinstance(user, dict) and 'isPremium' in user:
+        return bool(user['isPremium'])
+    return None
+
+
+def unpaid(data):
+    """True when a source-health file's data says the signed-in account has no active AllDebrid subscription."""
+    return ((data or {}).get(SOURCE) or {}).get('premium') is False
+
+
+def was_paid(data):
+    return bool(((data or {}).get(SOURCE) or {}).get('paid_once'))
+
+
+verify.account = ''   # what the last verify() learned about the subscription, for the log: 'paid', 'not paid' or 'not stated' (the field was missing)
 verify.last = ''   # what the last verify() said, for the log
 
 
@@ -136,7 +167,7 @@ def pin_check(started, request=alldebrid.default_request):
     return str(data.get('apikey') or '') if data.get('activated') else ''
 
 
-def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sleep, clock=time.monotonic, profile=None, health=None):
+def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sleep, clock=time.monotonic, profile=None, health=None, share=None):
     """Whole flow. `show(pin, url)` displays the code. Returns True once the key is stored; raises source_contract.Outcome (canceled, expired, ...)."""
     try:
         started = pin_start(request)
@@ -152,6 +183,9 @@ def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sle
                 if not debrid_token.save_own(key, profile):
                     raise source_contract.Outcome(source_contract.OFFLINE)
                 record(health)
+                if share is not None:
+                    share(key)                  # Umbrella's source list asks AllDebrid with the same key
+                verify(key, health, request)      # is the account paid? (the sign-in sheet says so when it is not)
                 return True
             sleep(POLL_EVERY)
     except (alldebrid.Problem, alldebrid.Busy) as error:
@@ -160,8 +194,12 @@ def sign_in(show, request=alldebrid.default_request, cancel=None, sleep=time.sle
 
 
 def sign_out(profile=None):
-    """Forget the app's own key (Umbrella's setting is untouched; if it still holds one, that one is used again)."""
-    return debrid_token.clear(profile)
+    """Forget the app's own key and take it out of Umbrella when this app put it there; a key the owner typed into Umbrella stays and is used again."""
+    key = debrid_token.get(profile, umbrella=lambda: '') if debrid_token.own(profile) else ''
+    cleared = debrid_token.clear(profile)
+    if key:
+        debrid_token.unshare_from_umbrella(key)
+    return cleared
 
 
 _shared = []

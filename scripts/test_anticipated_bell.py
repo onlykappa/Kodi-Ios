@@ -219,7 +219,7 @@ class Skin(unittest.TestCase):
 
     def test_library_has_a_favourites_row(self):
         names = [n for n, icon, action in self.p.LIBRARY]
-        self.assertEqual(names, ['Movies', 'TV Shows', 'Sports', 'Favourites'])   # DEC-054: Sports sits between TV Shows and Favourites
+        self.assertEqual(names, ['Movies', 'TV Shows', 'Sports', 'Live', 'Favourites'])   # DEC-054: Sports sits between TV Shows and Favourites; Live (DEC-082) only shows with a playlist
 
     def test_season_sheet_has_only_two_choices(self):
         source = (ROOT / 'migration/bundled-bootstrap/download.py').read_text()

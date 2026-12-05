@@ -134,5 +134,13 @@ class Sources(unittest.TestCase):
         self.assertEqual(sm.league_codes(games), ['All', 'EPL', 'NBA'])
 
 
+    def test_the_same_loop_route_listed_twice_is_one_source(self):
+        # Owner, 2026-12-04 (IMG_1058): "Loop FawaNews 400p 25 fps" appeared twice with identical rows.
+        sources=self.sources(rec('Loop A',quality='400p',language='',play='first-name',route='plugin://x/?u=1',separate_source=True),
+                             rec('Loop A',quality='400p',language='',play='second-name',route='plugin://x/?u=1',separate_source=True),
+                             rec('Loop A',quality='400p',language='',play='third',route='plugin://x/?u=2',separate_source=True))
+        self.assertEqual(len(sources),2)
+
+
 if __name__ == '__main__':
     unittest.main()

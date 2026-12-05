@@ -126,4 +126,4 @@ def stepper_window(p):
              btn(S_MINUS, W // 2 - 200, 'minus.png', S_MINUS, S_PLUS) + btn(S_PLUS, W // 2 + 50, 'plus.png', S_MINUS, S_PLUS))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s number stepper -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="slide" start="0,300" end="0,0" time="240" tween="cubic" easing="out">WindowOpen</animation>'
-            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_PLUS, sheet)
+            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><controls>%s</controls></window>\n') % (p.MARKER, S_PLUS, p.bottom_anchored(sheet))

@@ -73,6 +73,16 @@ class Tests(unittest.TestCase):
   next(batches)
   self.assertEqual(calls[-1],ROOT+'next')
 
+ def test_a_walk_with_nothing_found_stops_after_the_empty_limit(self):
+  # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone and matched nothing
+  clock={'now':0.0};calls=[]
+  def read(route):
+   calls.append(route);clock['now']+=40.0
+   return [entry('site','f%d'%len(calls))]
+  with patch('time.monotonic',lambda:clock['now']):
+   for _ in crew.CrewSource('NBA',ROOT+'league',[GAME],read).batches():pass
+  self.assertEqual(len(calls),3)   # 40 s each: the third read (120 s) passes the 100 s empty limit
+
  def test_round_robin_refreshes_stale_provider_folders_after_another_league(self):
   from urllib.parse import parse_qs,urlsplit
   serial={'generation':0,'active':None};calls=[]
@@ -574,4 +584,68 @@ class Tests(unittest.TestCase):
   self.assertEqual(record['addon'],'Crew CS')
   self.assertEqual(json.loads(record['play'])['e'],crew.NAME)
   self.assertEqual(json.loads(record['play'])['l']['menu_path'][-1]['label'],'NHL LIVE (CS)')
+ def test_the_walk_ends_after_enough_folders_without_a_new_stream(self):
+  # owner log 7481976b: 5 streams in folders 2-6, then 18 folders and 53 s with none
+  calls=[]
+  def read(route):
+   calls.append(route)
+   n=len(calls)
+   if n==1:return [entry('f%d'%i,'f%d'%i) for i in range(1,20)]
+   if n==2:return [entry('Alpha vs Beta','?action=play&url=a',False)]
+   return []
+  list(crew.CrewSource('NBA',ROOT+'league',[GAME],read).batches())
+  self.assertEqual(len(calls),2+crew.QUIET_FOLDERS)   # the root, the folder with the stream, then six that added nothing
+
+ def test_a_page_opened_a_moment_ago_draws_before_the_next_folder_is_read(self):
+  slept=[];now={'t':100.0}
+  class Home:
+   def getProperty(self,key):return '99.0'
+  def sleep(ms):slept.append(ms);now['t']+=ms/1000
+  crew.page_first(Home(),clock=lambda:now['t'],sleep=sleep)
+  self.assertEqual(len(slept),12)   # 1 s old: waits until it is 4 s old, in quarter seconds
+  slept.clear();now['t']=200.0
+  crew.page_first(Home(),clock=lambda:now['t'],sleep=sleep)
+  self.assertEqual(slept,[])        # an old one never waits
+  crew.page_first(None)             # no window (outside Kodi): nothing to wait for
+
+ def test_no_folder_is_read_while_the_person_is_touching_the_screen(self):
+  # owner log 2cffb5ce: the hub's taps did nothing while the walk kept the interpreter busy after the game page was left
+  class Home:
+   def getProperty(self,key):return ''
+  slept=[];state={'idle':0.0}
+  def sleep(ms):slept.append(ms);state['idle']+=ms/1000
+  crew.page_first(Home(),sleep=sleep,idle=lambda:state['idle'])
+  self.assertEqual(len(slept),int(crew.INPUT_QUIET*4))   # waits in quarter seconds until two quiet seconds
+  slept.clear()
+  crew.page_first(Home(),sleep=sleep,idle=lambda:60.0)
+  self.assertEqual(slept,[])                              # an idle phone is never delayed
+  crew.page_first(Home(),sleep=sleep,idle=lambda:0.0)      # a person who never stops touching: bounded
+  self.assertEqual(len(slept),crew.INPUT_WAIT*4)
+
+
+class ScheduleRetry(unittest.TestCase):
+ def test_a_slow_first_answer_is_asked_for_again_with_more_time(self):
+  import sports_espn
+  seen=[];real=sports_espn.fetch_json
+  def fake(url,timeout=3):
+   seen.append(timeout)
+   if timeout<crew.SCHEDULE_RETRY_TIMEOUT:raise TimeoutError('slow')
+   return {'events':[]}
+  sports_espn.fetch_json=fake
+  try:crew.schedule('PGA')
+  finally:sports_espn.fetch_json=real
+  self.assertIn(crew.SCHEDULE_TIMEOUT,seen)
+  self.assertIn(crew.SCHEDULE_RETRY_TIMEOUT,seen)
+
+ def test_an_answer_that_arrived_is_not_asked_for_twice(self):
+  import sports_espn
+  seen=[];real=sports_espn.fetch_json
+  def fake(url,timeout=3):
+   seen.append(timeout);return {'events':[]}
+  sports_espn.fetch_json=fake
+  try:crew.schedule('PGA')
+  finally:sports_espn.fetch_json=real
+  self.assertEqual(set(seen),{crew.SCHEDULE_TIMEOUT})
+
+
 if __name__=='__main__':unittest.main()

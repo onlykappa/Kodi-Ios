@@ -10,6 +10,7 @@ class Rows(unittest.TestCase):
  def test_summary_uses_only_meaningful_values(self):
   settings=[{'type':'boolean','value':True},{'type':'integer','value':750},
             {'type':'string','value':'skin.arctic.fuse.3'},                       # an add-on id says nothing
+            {'type':'string','value':'skin.arctic.fuse.3'},                       # the product ID is mixed-case
             {'type':'string','value':'Arctic Fuse 3'},
             {'type':'integer','value':1,'options':[{'value':1,'label':'Skin default'},{'value':2,'label':'Dark'}]}]
   self.assertEqual(sr.summary(settings),'Arctic Fuse 3 · Skin default')

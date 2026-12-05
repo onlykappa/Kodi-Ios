@@ -14,6 +14,9 @@ Other add-ons (the watch add-on, the version picker) open it through load(); wit
 WINDOW = 'IOSChoiceSheet.xml'
 MAX_ROWS = 8
 ROW0, LINK, CANCEL, DIM = 9811, 9830, 9840, 9099
+PRIM0 = 9930        # a main action (a white capsule): 9930-9937, one id per row
+INSET = 28          # sheet v2: the grouped cards sit this far in from the sheet's edge
+HERO = 104          # the header tile
 TALL0 = 9850        # the same rows when they wrap: one id range per form (title 1-3 lines x detail 1-2 lines), 10 apart
 BACK_KEYS = (9, 10, 92, 110)
 SIDE = 32           # the sheet's distance from the screen's sides
@@ -62,6 +65,14 @@ def form(row):
 ART_H = 420
 
 
+def pos(grouped, index):
+    """A row's place in the grouped card: only / first / mid / last (primary rows are not in the card)."""
+    if index not in grouped:
+        return ''
+    at = grouped.index(index)
+    return 'only' if len(grouped) == 1 else 'first' if at == 0 else 'last' if at == len(grouped) - 1 else 'mid'
+
+
 def properties(spec):
     """Window properties for a spec (pure; tested without Kodi)."""
     rows = list(spec.get('rows') or [])[:MAX_ROWS]
@@ -70,7 +81,12 @@ def properties(spec):
              'foot': spec.get('foot') or '', 'rows': str(len(rows)), 'button': spec.get('button') or 'Cancel',
              'switches': 'true' if any(r.get('switch') is not None for r in rows) else '',
              # a plain choice list (settings pickers, owner 2026-11-29): a blue checkmark on the current row, no arrows, no Cancel (tap outside or Back closes it)
-             'checks': 'true' if spec.get('check') else ''}
+             'checks': 'true' if spec.get('check') else '',
+             # sheet v2 (owner-approved mockup docs/design/sheets-v2-mockups.html): a header tile (a tint and glyph, or a logo) and a status chip
+             'hero.tint': spec.get('tile_tint') or '', 'hero.glyph': glyph_path(spec.get('tile_glyph')), 'hero.art': spec.get('tile_art') or '',
+             'hero.letter': spec.get('tile_letter') or '',
+             'chip': spec.get('chip') or '', 'chip.kind': spec.get('chip_kind') or ''}
+    grouped = [i for i, r in enumerate(rows) if not r.get('primary')]
     for n in range(1, MAX_ROWS + 1):
         row = rows[n - 1] if n <= len(rows) else {}
         cover = row.get('cover')
@@ -82,6 +98,12 @@ def properties(spec):
                       'row.%d.switch' % n: '' if row.get('switch') is None else ('on' if row.get('switch') else 'off'),
                       # a read-only row (the sign-in code): no chevron, and a tap does nothing
                       'row.%d.inert' % n: 'true' if row.get('inert') else '',
+                      # sheet v2: 'primary' is the one white capsule, 'danger' a red row; pos is the row's place in the grouped card
+                      'row.%d.kind' % n: 'primary' if row.get('primary') else ('danger' if row.get('danger') else ''),
+                      'row.%d.pos' % n: pos(grouped, n - 1) if row and not row.get('primary') else '',
+                      'row.%d.color' % n: 'FFFF453A' if row.get('danger') else 'FFFFFFFF',
+                      'row.%d.status' % n: row.get('status') or ('none' if row.get('danger') or row.get('plain') else ''),   # an action that opens no page has no chevron
+                      'row.%d.letter' % n: row.get('letter') or '',
                       'row.%d.check' % n: 'true' if row.get('current') else '',
                       # the coverage bar in tenths (0-10); '' hides it
                       'row.%d.cover' % n: '' if cover is None else str(max(0, min(10, int(round(float(cover) / 10.0)))))})
@@ -98,6 +120,8 @@ def result(control, rows, link):
     """The answer for a tapped control: a row index, len(rows) for the link, -1 otherwise."""
     if ROW0 <= control < ROW0 + min(rows, MAX_ROWS):
         return control - ROW0
+    if PRIM0 <= control < PRIM0 + min(rows, MAX_ROWS):
+        return control - PRIM0
     for k in range(len(FORMS)):
         if TALL0 + 10 * k <= control < TALL0 + 10 * k + min(rows, MAX_ROWS):
             return control - TALL0 - 10 * k
@@ -189,7 +213,10 @@ def window(p):
     P = lambda k: '$INFO[Window().Property(%s)]' % k
     has = lambda k: '!String.IsEmpty(Window().Property(%s))' % k
     is_ = lambda k, v: 'String.IsEqual(Window().Property(%s),%s)' % (k, v)
-    card = p.SURFACE2
+    card = p.SURFACE          # the sheet (v2); the grouped cards are SURFACE2
+    grp = p.SURFACE2
+    Wc = W - 2 * INSET
+    kind_is = lambda n, v: is_('row.%d.kind' % n, v)
     slab = lambda h, extra='': p.image(0, 0, W, h, p.MEDIA + 'white.png', card, extra)
 
     def block(h, inner, visible=''):
@@ -215,6 +242,29 @@ def window(p):
     sub = block(108, p.label(56, 0, W - 112, 100, P('sub'), 'p_foot', p.GREY, 'center',
                              '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>'), has('sub'))
 
+    def gblock(n, h, inner, visible):
+        """A row of the grouped card (sheet v2): the sheet's colour behind, the card's slab (rounded at the ends by its place), the row's content inset."""
+        k = 'row.%d.pos' % n
+        white = lambda y, hh, cond: p.image(INSET, y, Wc, hh, p.MEDIA + 'white.png', grp, '<visible>%s</visible>' % cond)
+        capi = lambda name, y, cond: ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>48</height><visible>%s</visible>'
+                                      '<texture border="44,0,44,0" colordiffuse="%s">%s%s</texture></control>') % (INSET, y, Wc, cond, grp, p.MEDIA, name)
+        top, bottom_, mid_ = is_(k, 'first') + ' | ' + is_(k, 'only'), is_(k, 'last') + ' | ' + is_(k, 'only'), is_(k, 'mid')
+        slabs = (white(0, h, mid_) + capi('cap_top.png', 0, top) + white(48, h - 48, is_(k, 'first')) + white(0, h - 48, is_(k, 'last')) +
+                 capi('cap_bottom.png', h - 48, bottom_) + white(48, h - 96, is_(k, 'only')))
+        vis = '<visible>%s</visible>' % visible if visible else ''
+        return ('<control type="group"><width>%d</width><height>%d</height>%s%s%s<control type="group"><left>%d</left><width>%d</width><height>%d</height>%s</control></control>'
+                % (W, h, vis, slab(h), slabs, INSET, Wc, h, inner))
+
+    def prim(n):
+        """The one main action: a white capsule (sheet v2), outside the grouped card."""
+        k = 'row.%d.' % n
+        return block(172, '<control type="button" id="%d"><left>48</left><top>22</top><width>%d</width><height>128</height>'
+                     '<label>[B]%s[/B]</label><font>p_body</font><textcolor>FF000000</textcolor><focusedcolor>FF000000</focusedcolor><align>center</align><aligny>center</aligny>'
+                     '<texturefocus border="64" colordiffuse="FFE5E5EA">%spill_128.png</texturefocus><texturenofocus border="64" colordiffuse="FFFFFFFF">%spill_128.png</texturenofocus>'
+                     '<onup>%d</onup><ondown>%d</ondown></control>' % (PRIM0 + n - 1, W - 96, P(k + 'label'), p.MEDIA, p.MEDIA,
+                                                                       PRIM0 + n - 2 if n > 1 else PRIM0, PRIM0 + n if n < MAX_ROWS else LINK),
+                     has(k + 'label') + ' + ' + kind_is(n, 'primary'))
+
     def tag_button(n):
         kinds = (('best', p.GREEN, '3330D158'), ('warn', 'FFFF9F0A', '33FF9F0A'), ('', p.GREY, '24EBEBF5'))
         out = ''
@@ -234,9 +284,14 @@ def window(p):
         should be more pill shaped, not so fat"): a full pill, 112 x 56 (ends fully round), green when on, with a 46 knob."""
         on, off = is_(k + 'switch', 'on'), is_(k + 'switch', 'off')
         tw, th, kd = 112, 56, 46
-        x, y = W - 48 - tw, (h - th) // 2
-        chevron = ('<control type="group"><visible>!%s + !%s + String.IsEmpty(Window().Property(%sinert)) + String.IsEmpty(Window().Property(checks))</visible>%s</control>' % (on, off, k, p.icon(W - 72, (h - 34) // 2, 34, 'chevron-right.png', p.GREY)) +
-                   '<control type="group"><visible>!String.IsEmpty(Window().Property(%scheck))</visible>%s</control>' % (k, p.icon(W - 48 - 52, (h - 52) // 2, 52, 'check.png', p.ACCENT)))
+        x, y = Wc - 48 - tw, (h - th) // 2
+        chevron = ('<control type="group"><visible>!%s + !%s + String.IsEmpty(Window().Property(%sinert)) + String.IsEmpty(Window().Property(checks)) + String.IsEmpty(Window().Property(%sstatus))</visible>%s</control>' % (on, off, k, k, p.icon(Wc - 72, (h - 34) // 2, 34, 'chevron-right.png', p.GREY)) +
+                   '<control type="group"><visible>!String.IsEmpty(Window().Property(%scheck))</visible>%s</control>' % (k, p.icon(Wc - 48 - 52, (h - 52) // 2, 52, 'check.png', p.ACCENT)))
+        # sheet v2 (Add a service): "ok" a green tick (signed in), "add" a small white capsule
+        chevron += ('<control type="group"><visible>%s</visible>%s</control>' % (is_(k + 'status', 'ok'), p.icon(Wc - 48 - 52, (h - 52) // 2, 52, 'check.png', p.GREEN)) +
+                    '<control type="group"><visible>%s</visible>%s%s</control>' % (
+                        is_(k + 'status', 'add'), p.image(Wc - 48 - 150, (h - 64) // 2, 150, 64, p.MEDIA + 'pill_56.png', p.WHITE, '', border=28),
+                        p.label(Wc - 48 - 150, (h - 64) // 2, 150, 64, '[B]Add[/B]', 'p_cap', 'FF000000', 'center', '<scroll>false</scroll>')))
         track = lambda cond, color: p.image(x, y, tw, th, p.MEDIA + 'pill_56.png', color, '<visible>%s</visible>' % cond, border=28)
         knob = lambda cond, kx: p.image(kx, y + (th - kd) // 2, kd, kd, p.MEDIA + 'avatar_s.png', p.WHITE, '<visible>%s</visible>' % cond)
         return chevron + track(on, p.GREEN) + track(off, 'FF39393D') + knob(on, x + tw - 5 - kd) + knob(off, x + 5)
@@ -245,8 +300,8 @@ def window(p):
         k = 'row.%d.' % n
         tile = has(k + 'tint')
         tx_tile, tx_plain = 172, 48
-        text_w = W - 48 - 80
-        sep = p.image(48, 0, W - 48, 2, p.MEDIA + 'white.png', p.SEP, '<visible>!String.IsEqual(Window().Property(rows),0) + %s</visible>' % ('true' if n > 1 else 'false'))
+        text_w = Wc - 48 - 80
+        sep = p.image(48, 0, Wc - 48, 2, p.MEDIA + 'white.png', p.SEP, '<visible>!%s + !%s + !String.IsEmpty(Window().Property(row.%d.pos))</visible>' % (is_('row.%d.pos' % n, 'first'), is_('row.%d.pos' % n, 'only'), n))
         tiles = ('<control type="image"><left>48</left><top>%d</top><width>96</width><height>96</height>'
                  '<texture border="26" colordiffuse="%s">%stile100.png</texture><visible>%s</visible></control>'
                  % ((ROW_H - 96) // 2, P(k + 'tint'), p.MEDIA, tile) +
@@ -259,7 +314,7 @@ def window(p):
                 return ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>64</height><orientation>horizontal</orientation>'
                         '<itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>' % (x, top, w) +
                         '<control type="label"><width max="%d">auto</width><height>64</height><font>p_h3</font><textcolor>%s</textcolor>'
-                        '<aligny>center</aligny><label>%s</label><scroll>false</scroll></control>' % (w - 140, p.WHITE, P(k + 'label')) +
+                        '<aligny>center</aligny><label>%s</label><scroll>false</scroll></control>' % (w - 140, P(k + 'color'), P(k + 'label')) +
                         tag_button(n) + '</control>')
             # a row with no second line (a plain choice) has its title in the middle of the row, not at the top
             title = ('<control type="group"><visible>%s</visible>%s</control><control type="group"><visible>!%s + !%s</visible>%s</control>'
@@ -282,8 +337,8 @@ def window(p):
             chip = ('<control type="grouplist"><left>%d</left><top>28</top><width>%d</width><height>64</height><orientation>horizontal</orientation>'
                     '<align>right</align><usecontrolcoords>true</usecontrolcoords>' % (x, w) + tag_button(n) + '</control>')
             wrap = '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>'
-            title = p.label(x, 28, w - 150, th, P(k + 'label'), 'p_h3', p.WHITE, 'left', wrap)
-            title_wide = p.label(x, 28, w, th, P(k + 'label'), 'p_h3', p.WHITE, 'left', wrap)
+            title = p.label(x, 28, w - 150, th, P(k + 'label'), 'p_h3', P(k + 'color'), 'left', wrap)
+            title_wide = p.label(x, 28, w, th, P(k + 'label'), 'p_h3', P(k + 'color'), 'left', wrap)
             detail = p.label(x, 28 + th + 8, w, DETAIL_LINE * dlines, P(k + 'detail'), 'p_foot', p.GREY, 'left', wrap)
             return ('<control type="group"><visible>%s</visible>%s<control type="group"><visible>%s</visible>%s</control>'
                     '<control type="group"><visible>!%s</visible>%s</control>%s</control>') % (
@@ -296,7 +351,7 @@ def window(p):
             down = str(base + n) if n < MAX_ROWS else str(LINK)
             return ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
                     '<texturefocus /><texturenofocus /><onup>%s</onup><ondown>%s</ondown></control>'
-                    % (base + n - 1, W, h, up, down))
+                    % (base + n - 1, Wc, h, up, down))
 
         def tiles_at(h):
             return ('<control type="image"><left>48</left><top>%d</top><width>96</width><height>96</height>'
@@ -307,16 +362,16 @@ def window(p):
         talls = ''
         for index, (lines_, dlines) in enumerate(FORMS):
             h = tall_height(lines_, dlines)
-            talls += block(h, sep + button(h, index) + tiles_at(h) + tall_text(tx_tile, tile, lines_, dlines) +
+            talls += gblock(n, h, sep + button(h, index) + tiles_at(h) + tall_text(tx_tile, tile, lines_, dlines) +
                            tall_text(tx_plain, '!' + tile + ' + !' + has('switches'), lines_, dlines) +
                            tall_text(tx_plain, '!' + tile + ' + ' + has('switches'), lines_, dlines, True) + chevron_or_switch(h, k),
-                           has(k + 'label') + ' + ' + is_(k + 'tall', index + 1))
+                           has(k + 'label') + ' + ' + is_(k + 'tall', index + 1) + ' + !%s' % is_(k + 'kind', 'primary'))
         inner = (sep + '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
                  '<texturefocus /><texturenofocus /><onup>%s</onup><ondown>%s</ondown></control>'
-                 % (ROW0 + n - 1, W, ROW_H, ROW0 + n - 2 if n > 1 else ROW0, ROW0 + n if n < MAX_ROWS else LINK) +
+                 % (ROW0 + n - 1, Wc, ROW_H, ROW0 + n - 2 if n > 1 else ROW0, ROW0 + n if n < MAX_ROWS else LINK) +
                  tiles + text(tx_tile, tile) + text(tx_plain, '!' + tile + ' + !' + has('switches')) +
                  text(tx_plain, '!' + tile + ' + ' + has('switches'), True) + chevron_or_switch(ROW_H, k))
-        return block(ROW_H, inner, has(k + 'label') + ' + ' + '!' + has(k + 'tall')) + talls
+        return gblock(n, ROW_H, inner, has(k + 'label') + ' + ' + '!' + has(k + 'tall') + ' + !%s' % is_(k + 'kind', 'primary')) + prim(n) + talls
 
     link = block(132, p.image(0, 0, W, 2, p.MEDIA + 'white.png', p.SEP) +
                  '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>132</height>'
@@ -325,25 +380,43 @@ def window(p):
                  % (LINK, W, P('link'), p.ACCENT, p.ACCENT), has('link'))
     foot = block(150, p.label(56, 18, W - 112, 120, P('foot'), 'p_cap', p.GREY, 'center',
                               '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>'), has('foot'))
-    top_pad = block(20, '', '!' + has('art'))
-    bottom = 60
-    cancel_h = 128
-    sheet_h = p.HEIGHT - bottom - cancel_h - 22
-    stack = ('<control type="grouplist" id="9800"><left>%d</left><top>0</top><width>%d</width><height>%d</height>'
+    top_pad = block(44, p.image((W - 120) // 2, 6, 120, 8, p.MEDIA + 'white.png', 'FF5A5A5E'), '')
+    tx = (W - 1) // 2
+    hero = block(HERO + 36,
+                 p.image((W - HERO) // 2, 4, HERO, HERO, p.MEDIA + 'tile100.png', P('hero.tint'), '<visible>%s</visible>' % has('hero.tint'), border=26) +
+                 p.icon((W - 52) // 2, 4 + (HERO - 52) // 2, 52, P('hero.glyph'), p.WHITE, '<visible>%s + %s</visible>' % (has('hero.tint'), has('hero.glyph'))) +
+                 p.label((W - HERO) // 2, 4, HERO, HERO, '[B]%s[/B]' % P('hero.letter'), 'p_h2', p.WHITE, 'center', '<visible>%s + %s</visible><scroll>false</scroll>' % (has('hero.tint'), has('hero.letter'))) +
+                 p.image((W - 220) // 2, 4, 220, HERO, p.MEDIA + 'tile100.png', grp, '<visible>%s</visible>' % has('hero.art'), border=26) +
+                 p.image((W - 220) // 2 + 20, 4 + 12, 180, HERO - 24, P('hero.art'), p.WHITE, '<visible>%s</visible>' % has('hero.art'), '>keep'),
+                 has('hero.tint') + ' | ' + has('hero.art'))
+
+    def chip_button(kind, text, fill):
+        cond = is_('chip.kind', kind) if kind else '!%s + !%s' % (is_('chip.kind', 'good'), is_('chip.kind', 'live'))
+        return ('<control type="button"><width min="80" max="640">auto</width><height>52</height><label>[B]%s[/B]</label><font>p_cap</font>'
+                '<textoffsetx>26</textoffsetx><align>center</align><aligny>center</aligny><enable>false</enable><disabledcolor>%s</disabledcolor>'
+                '<texturenofocus border="28" colordiffuse="%s">%spill_56.png</texturenofocus><texturefocus border="28" colordiffuse="%s">%spill_56.png</texturefocus>'
+                '<visible>%s</visible></control>') % (P('chip'), text, fill, p.MEDIA, fill, p.MEDIA, cond)
+    chip = block(76, '<control type="grouplist"><left>0</left><top>8</top><width>%d</width><height>56</height><orientation>horizontal</orientation>'
+                 '<align>center</align><usecontrolcoords>true</usecontrolcoords>%s%s%s</control>' % (
+                     W, chip_button('good', p.GREEN, '2430D158'), chip_button('live', p.WHITE, 'FFFF453A'), chip_button('', p.GREY, '24EBEBF5')), has('chip'))
+    bottom = 36
+    cancel_h = 120
+    sheet_bottom = bottom   # anchored to the real bottom edge: a home-button phone's canvas is 1920 tall, not 2090, and absolute tops cut the sheet off there
+    # sheet v2: Cancel / Done is blue text inside the sheet (this spacer is its room; a plain choice list has none)
+    room = block(cancel_h, '', 'String.IsEmpty(Window().Property(checks))')
+    spacer = block(24, '', '!String.IsEmpty(Window().Property(checks))')
+    stack = ('<control type="grouplist" id="9800"><left>%d</left><top>0</top><width>%d</width><bottom>%d</bottom>'
              '<orientation>vertical</orientation><align>right</align><itemgap>0</itemgap><usecontrolcoords>false</usecontrolcoords>'
-             '<animation effect="slide" start="0,0" end="0,%d" time="0" condition="!String.IsEmpty(Window().Property(checks))">Conditional</animation>'
-             % (SIDE, W, sheet_h, cancel_h + 22 - 20) +
-             cap('cap_top.png') + top_pad + art + heading + sub + ''.join(row(n) for n in range(1, MAX_ROWS + 1)) +
-             link + foot + cap('cap_bottom.png') + '</control>')
-    cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+             % (SIDE, W, sheet_bottom) +
+             cap('cap_top.png') + top_pad + art + hero + heading + sub + chip + ''.join(row(n) for n in range(1, MAX_ROWS + 1)) +
+             link + foot + room + spacer + cap('cap_bottom.png') + '</control>')
+    cancel = ('<control type="button" id="%d"><left>%d</left><bottom>%d</bottom><width>%d</width><height>%d</height>'
               '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor>'
-              '<align>center</align><aligny>center</aligny>'
-              '<texturefocus border="64" colordiffuse="%s">%spill_128.png</texturefocus>'
-              '<texturenofocus border="64" colordiffuse="%s">%spill_128.png</texturenofocus><onup>%d</onup><visible>String.IsEmpty(Window().Property(checks))</visible></control>'
-              % (CANCEL, SIDE, p.HEIGHT - bottom - cancel_h, W, cancel_h, P('button'), p.WHITE, p.WHITE, card, p.MEDIA, card, p.MEDIA, ROW0))
-    body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
+              '<align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><visible>String.IsEmpty(Window().Property(checks))</visible></control>'
+              % (CANCEL, SIDE, bottom + 48 + 6, W, cancel_h - 12, P('button'), p.ACCENT, p.ACCENT, ROW0))
+    body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><bottom>0</bottom>'
             '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus>'
-            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.HEIGHT, p.MEDIA, p.MEDIA) + stack + cancel + '</controls>')
+            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.MEDIA, p.MEDIA) + stack + cancel + '</controls>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'

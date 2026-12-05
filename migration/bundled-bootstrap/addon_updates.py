@@ -1,6 +1,6 @@
 """Settings › Add-on Updates (RunScript(service.kodi.ios.bootstrap,addon_updates)), owner-approved mockup board 12.
-portrait/IOSAddonUpdates.xml. With add-ons to update it lists them: tapping one opens Kodi's add-on list
-(addons://outdated/), where it is updated. With none it says everything is up to date, when the check last ran, and
+portrait/IOSAddonUpdates.xml. With add-ons to update it lists them: tapping one updates it here (InstallAddon; Kodi's own add-on list
+(addons://outdated/) opens only when nothing starts). With none it says everything is up to date, when the check last ran, and
 offers Check Now, which runs Kodi's UpdateAddonRepos and then reads the list again.
 
 The list is Kodi's own addons://outdated/ directory, read with JSON-RPC Files.GetDirectory (the new version is not in
@@ -13,6 +13,8 @@ import addon_outdated,settings_page
 OPEN_LIST='ActivateWindow(addonbrowser,addons://outdated/,return)'
 ROW_BASE=settings_page.UPDATE_ROW;CHECK=settings_page.UPDATE_CHECK;BACK=9001
 BACK_KEYS=(9,10,92,110)
+UPDATE_WAIT=180   # seconds an update may take before the page stops watching it
+BUSY_WINDOWS=('yesnodialog','progressdialog','extendedprogressdialog','okdialog')
 REFRESH_WAIT=5   # seconds given to Kodi's repository check before the list is read again (no completion callback exists)
 STAMP_DIR='special://profile/addon_data/service.kodi.ios.bootstrap/'
 STAMP=STAMP_DIR+'addon_updates.json'
@@ -83,8 +85,32 @@ def run():
    elif ROW_BASE<control<=ROW_BASE+settings_page.UPDATE_ROWS:
     row=(getattr(self,'rows',None) or [{}]*99)[control-ROW_BASE-1] if control-ROW_BASE-1<len(getattr(self,'rows',None) or []) else {}
     if row.get('pinned'):xbmcgui.Dialog().notification('Kept by the app','The app updates this one itself, with its fixes. Updating it here would undo them.',xbmcgui.NOTIFICATION_INFO,6000)
+    elif row.get('id'):self.update(row)
     else:self.then=OPEN_LIST;self.finish()
    elif control==BACK:self.finish()
+  def update(self,row):
+   """Owner, 2026-12-04: tapping an add-on updates it from this page; Kodi's own list is not opened. Kodi's InstallAddon builtin is asked for the add-on; if nothing
+   starts in a few seconds (a Kodi that does not update an installed add-on that way) Kodi's own list opens instead, as before."""
+   if self.checking:return
+   self.checking=True;self.setProperty('button','Updating…')
+   def work():
+    try:
+     before=row.get('version','')
+     xbmc.executebuiltin('InstallAddon(%s)'%row['id'],False)
+     started=False;waited=0.0
+     while waited<UPDATE_WAIT and not self.closed.is_set():
+      busy=any(xbmc.getCondVisibility('Window.IsActive(%s)'%w) for w in BUSY_WINDOWS)
+      now=(rpc(xbmc,'Addons.GetAddonDetails',{'addonid':row['id'],'properties':['version']}) or {}).get('addon',{}).get('version','')
+      if busy or (now and now!=before):started=True
+      if started and not busy and now!=before:break
+      if started and not busy and waited>UPDATE_WAIT/2:break
+      self.closed.wait(1);waited+=1
+     if self.closed.is_set():return
+     if not started:self.then=OPEN_LIST;self.finish();return
+     write_stamp(xbmc,xbmcvfs,time.time());self.show(stamp=time.time());self.setProperty('button','Check Now')
+    except Exception as error:xbmc.log('Kodi iOS Add-on Updates: update not run: '+type(error).__name__,xbmc.LOGWARNING)
+    finally:self.checking=False
+   threading.Thread(target=work,daemon=True).start()
   def onAction(self,action):
    if action.getId() in BACK_KEYS:self.finish()
   def finish(self):

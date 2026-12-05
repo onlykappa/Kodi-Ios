@@ -12,11 +12,16 @@ _EARLY_UI_STARTED=False
 if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
  import xbmc,xbmcvfs
  if xbmc.getCondVisibility('System.Platform.IOS'):
+  # Fresh profiles already have Addons33.db here. Protect the patched copies before
+  # the generator imports/copies take time and the repository updater can replace them.
+  import pinned_addons
+  pinned_addons.block_updates(pinned_addons.addons_database(xbmcvfs.translatePath('special://database/')),
+                             log=lambda text:xbmc.log(text,xbmc.LOGINFO))
   import native_ui
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
 _PARTS=[('start',time.monotonic())]   # build 623 log f5848994: imports took 2.06 s on the phone (0.08 s on a computer) and a Sports tap in that time waited for them; this says which line
-from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,install_payload,umbrella_defaults,media_folders,elementum_library,umbrella_streaming_only,phone_housekeeping
+from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,install_payload,umbrella_defaults,umbrella_notices_seen,media_folders,elementum_library,umbrella_streaming_only,phone_housekeeping,brand_writable_skin
 _PARTS.append(('bootstrap',time.monotonic()))
 from navigation import upgrade,sync_skin_preferences,update_nodes,phone_defaults,REVISION
 _PARTS.append(('navigation',time.monotonic()))
@@ -51,6 +56,40 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ # Owner, 2026-12-03 (build 987 photo): The Crew's "NEW VERSION" window still showed over the Getting ready screen. The Crew has a switch for its start-up windows
+ # (builders.suppress_startup_ui, for Kodi builds); set it before the Crew's own service reads its settings, a few seconds after launch. crew_hide_loop stays as the safety net.
+ try:
+  if xbmc.getCondVisibility('System.HasAddon(plugin.video.thecrew)'):
+   crew_settings=xbmcaddon.Addon('plugin.video.thecrew')
+   if crew_settings.getSetting('builders.suppress_startup_ui')!='true':crew_settings.setSetting('builders.suppress_startup_ui','true')
+ except Exception as error:xbmc.log('Kodi iOS crew: start-up windows not muted (%s)'%type(error).__name__,xbmc.LOGINFO)
+ # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
+ # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
+ window.setProperty(LOCK,'true')
+ home=Path(xbmcvfs.translatePath('special://home/')).resolve()
+ # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
+ try:
+  path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
+  lib=airplay.cached_load(path)
+  if lib is not None and hasattr(lib,'kodi_background_keep'):
+   kept=str(updates.updates_folder(home).with_name('Kodi Downloads'))
+   def why():
+    # AirPlay playback has its own lifetime, even when background downloads are switched off.
+    if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
+    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
+     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
+    except ValueError:pass
+    if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
+    if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
+    # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
+    # so Kodi stays awake while AirPlay plays, even with nothing else to do.
+    uploading=xbmcaddon.Addon().getSettingBool('drive_upload') and xbmc.getCondVisibility('System.HasAddon(plugin.googledrive)')
+    import prepare_downloads,preparation_runtime,debrid_drive
+    if debrid_drive.active(profile):return 'AllDebrid download or Drive transfer'
+    preparing=xbmcaddon.Addon().getSettingBool('prepare_downloads') and (preparation_runtime.active() or preparation_runtime.pending(prepare_downloads.load(profile)))
+    return ('video preparation' if preparing else background.reason(notices.downloads(),notices.uploads(profile),uploading and background.videos_waiting(kept)))
+   threading.Thread(target=background.watch,args=(lib.kodi_background_keep,why,monitor.waitForAbort,lambda m:xbmc.log(m,xbmc.LOGINFO)),kwargs={"status":getattr(lib,"kodi_background_state",lambda:0),"notify":lambda title,text:notices.note("info",title,text)},daemon=True).start()
+ except Exception as error:xbmc.log('Kodi iOS background transfers unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # ESPN's games, scores and times are fetched here and kept on the phone, so every Sports page opens on a current answer without asking ESPN itself
  # (owner, build 619: "it should always know what is live and upcoming ... load instantly ... never need to refresh"). Faster while Sports is in use.
  def sports_data_loop():
@@ -209,29 +248,85 @@ def run():
     window.setProperty('KodiIOS.VPNLook',found['state'])
    except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
  threading.Thread(target=vpn_look_loop,daemon=True).start()
+ ready_screen=None   # the first-open Getting ready screen, set below
+ def uncover():
+  # Takes the first-launch cover (portrait.startup_xml / getting_ready.cover) off Startup and Home; Startup.xml sets the skin setting on a fresh install only.
+  try:
+   xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+   xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)') if window.getProperty('Portrait.Tab')=='cover' else None   # the native tab bar was held back by this value (see getting_ready.COVER_TAB)
+  except Exception:pass
+ def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
+ def screen_ready():
+  """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
+  return xbmc.getSkinDir()==FUSE and bool(xbmc.getInfoLabel('System.CurrentWindow')) and not xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)')
  def stage(value):
   state['stage']=value
   xbmc.log('Kodi iOS startup: %s +%.3fs'%(value,time.monotonic()-begun),xbmc.LOGINFO)
+  if ready_screen:ready_screen.set_stage(value)
  def api(method,params):return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
  def invoke(command):xbmc.executebuiltin(command,True)
  # r11: portrait rows follow the owner's widgets, Continue Watching follows playback, the glass tab bar. Started now:
  # the tab bar and the rest no longer wait for setup (build-132: ~4 s of setup, then the ~3 s refresh, before the tab
  # bar showed); only the portrait refresh waits for setup_done, set once setup and its reload are over.
  setup_done=threading.Event()
+ # Owner, 2026-12-03 (logs b36e1e9e, 983388ce): a game opened seconds after launch took 29-36 s to find sources because every background job started together.
+ # Those jobs start through defer(): after set-up, once the screen is quiet, and never while a Sports page was opened in the last 90 s (startup_gate.py).
+ import startup_gate
+ INSTALL_TRIES_LATE=3
+ sports_focus,calm,defer=startup_gate.build(xbmc,monitor,window,lambda:setup_done.is_set() and not window.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
+ # Owner, 2026-12-03: "pause work when someone is pressing the sports page". The loops below wait through `calm`: while any Sports page is open their next step waits.
  # Not for the gear menu's Recover (recover.py runs this with --recover next to the running service).
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
-  threading.Thread(target=episode_watch_runtime.run,args=(monitor,profile,setup_done.is_set),daemon=True).start()
+  threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
-  threading.Thread(target=onepace_show.run,args=(monitor,profile,setup_done.is_set,app_state.foreground,
+  threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,
                    lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
   import anticipated,source_match,xbmcgui
-  threading.Thread(target=anticipated.bell_service,args=(monitor,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
+  threading.Thread(target=defer(45,anticipated.bell_service),args=(calm,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
+ # First open only: the approved "Getting Kodi ready" screen covers the one-time set-up (it shows progress; set-up below is unchanged), then the approved checklist page follows.
+ # Every independent loop above has started first: build 925 showed a page here, inside this thread, so on a fresh install nothing below it ever ran until it was dismissed.
+ import onboarding_state,getting_ready
+ welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
+ # Recorded as pending before set-up, because pending() answers False once set-up has finished.
+ first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
+ if first_open:
+  if xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):xbmc.executebuiltin('SetProperty(Portrait.Tab,cover,home)')   # a relaunch mid set-up: the cover is still up, keep the native tab bar away
+  try:
+   try:resumed=json.loads((welcome_folder/'status.json').read_text()).get('status')=='IN PROGRESS'
+   except (ValueError,OSError):resumed=False
+   def open_ready(name):
+    import tool_windows
+    class Ready(xbmcgui.WindowXMLDialog):
+     def onAction(self,action):pass   # no back/close while set-up runs
+    shown=tool_windows.build(Ready,name);shown.show();return shown
+   ready_screen=getting_ready.Screen(xbmc,xbmcgui,open_ready,screen_ready,lambda text:xbmc.log('Kodi iOS startup: '+text,xbmc.LOGINFO))
+   ready_screen.start(resumed)
+   xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)
+  except Exception as error:ready_screen=None;uncover();diagnostics.log_exception(xbmc,'getting_ready',error)
+ else:uncover()   # not a first open (a recovery, or set-up already done): never leave the cover up
+ # After the Getting ready screen is up (CI run 971, iPhone 7: this copy took 9.5 s while the person could still swipe around). File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
+ try:
+  early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
+  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
+  if profile.is_relative_to(early_home):install_payload(root,early_home)
+ except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
+ def install_loop(tries,wait_seconds):
+  """Ask Kodi to install The Loop (sports_loop.ensure_installed) with its boxes drawn invisible (Window(home) KodiIOS.QuietBox: DialogConfirm fades to nothing, still answerable)."""
+  import sports_loop
+  if sports_loop.ensure_bundled(xbmc,xbmcvfs,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO)):return True   # shipped in the app: enable and stamp, no download
+  if xbmc.getCondVisibility('System.HasAddon(plugin.video.the-loop)'):return True
+  window.setProperty('KodiIOS.QuietBox','1')
+  try:
+   xbmc.executebuiltin('UpdateAddonRepos')
+   if monitor.waitForAbort(8):return False
+   return sports_loop.ensure_installed(xbmc,lambda text:xbmc.log('Kodi iOS loop: '+text,xbmc.LOGINFO),monitor.waitForAbort,wait_seconds=wait_seconds,between=5,tries=tries)
+  finally:window.clearProperty('KodiIOS.QuietBox')
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
@@ -240,8 +335,18 @@ def run():
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
   if skin.name!=FUSE or not skin.is_relative_to(home):raise RuntimeError('Writable Fuse path not selected')
+  try:   # a phone with no Trakt sign-in gets Home without the Trakt rows from the start, not a second skin reload later (build 971: 401 errors and empty rows)
+   import trakt_rows,setup_state
+   trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
+  except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows_early',error)
   generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage)
   generated=True
+  # Build 987 log 9022b4bf (iPhone 7, fresh install): the portrait service rebuilt about 300 pages 66 s later (5 files differed: Home, Font, Includes ...) and reloaded the skin while the
+  # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so
+  # the service finds nothing to do.
+  try:
+   stage('portrait_files');portrait.refresh_if_needed(skin,profile)
+  except Exception as error:diagnostics.log_exception(xbmc,'portrait_files',error)
  try:
   if len(sys.argv)>1 and sys.argv[1]=='--recover':
    if xbmcgui.Dialog().yesno('Recover Kodi setup','Restore pre-setup files and return to Estuary?'):restore(profile,api)
@@ -256,21 +361,61 @@ def run():
      prepare_generated();return True
    return False
   def refresh(paths):
+   xbmc.log('Kodi iOS startup: writable skin copied and verified +%.3fs'%(time.monotonic()-begun),xbmc.LOGINFO);rescan_begun=time.monotonic()   # separates the copy from the rescan and reload that follow it
    invoke('UpdateLocalAddons')
    for expected in paths:
     actual=Path(xbmcvfs.translatePath(xbmcaddon.Addon(expected.name).getAddonInfo('path'))).resolve()
     if actual!=expected.resolve():raise RuntimeError('Kodi did not select the writable skin copy')
+   # A fresh start may already be displaying the packaged default skin. The rescan registers
+   # its writable copy but does not change the active skin object until Kodi reloads it.
+   if xbmc.getSkinDir()==FUSE:
+    expected=next((p.resolve() for p in paths if p.name==FUSE),None)
+    if expected and Path(xbmcvfs.translatePath('special://skin/')).resolve()!=expected:
+     invoke('ReloadSkin()')
+     for _ in range(40):
+      if Path(xbmcvfs.translatePath('special://skin/')).resolve()==expected:break
+      if monitor.waitForAbort(0.25):raise RuntimeError('Startup interrupted during skin reload')
+     else:raise RuntimeError('Writable skin did not load after rescan')
+   xbmc.log('Kodi iOS startup: skin rescan and reload took %.3fs'%(time.monotonic()-rescan_begun),xbmc.LOGINFO)
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
   if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
+  # Completed installations bypass initialization, so update their writable descriptor independently.
+  try:
+   if brand_writable_skin(home):invoke('UpdateLocalAddons')
+  except Exception as error:xbmc.log('Kodi iOS skin name update skipped: '+type(error).__name__,xbmc.LOGWARNING)
   stage('navigation');navigation=upgrade(home,profile)
   keys['changed']|=bool(navigation.get('keymap_changed'))
   # Load the guarded XML before a legacy completed profile runs its helpers again.
   if navigation.get('changed_files') and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
   stage('initialize')
-  result=initialize(root/'seed',profile,api,verify_skin=verify_skin,home=home,refresh=refresh)
+  result=None;auto_retried=False
+  while not monitor.abortRequested():
+   try:
+    result=initialize(root/'seed',profile,api,verify_skin=verify_skin,home=home,refresh=refresh)
+    if result!='COMPLETE':raise RuntimeError('Initialization needs recovery')
+    break
+   except Exception as error:
+    import choice_sheet
+    from bootstrap import retry_initialization
+    diagnostics.log_exception(xbmc,'startup',error,stage=state['stage'])
+    # A set-up the last launch only started (the app was closed or suspended part-way, e.g. while signing in in Safari) is put back and run again once, without asking (iPhone 7 fresh install, build 933).
+    if not auto_retried and result=='IN PROGRESS':
+     auto_retried=True;xbmc.log('Kodi iOS startup: the last set-up was interrupted; retrying it once',xbmc.LOGINFO);retry_initialization(profile,api);continue
+    answer=choice_sheet.choose({'heading':'Kodi iOS Reimagined','sub':'Setup could not finish. Your accounts and library are kept.',
+     'rows':[{'label':'Retry setup','detail':'Try initialization again'},{'label':'Export diagnostic log','detail':'Save a redacted report'}],'button':'Close'})
+    if answer==1:
+     invoke('RunScript(service.kodi.ios.bootstrap,export_logs)')
+     continue
+    if answer!=0:raise
+    retry_initialization(profile,api)
+
   keys['changed']|=bool(upgrade(home,profile).get('keymap_changed'))
   stage('enable_addons')
   for addon in ensure_enabled(root/'seed',profile,api):xbmc.log('Kodi iOS setup enabled bundled add-on '+addon,xbmc.LOGINFO)
+  if (root/'testing-without-umbrella.json').exists() and xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.umbrella)'):
+   if api('Addons.SetAddonEnabled',{'addonid':'plugin.video.umbrella','enabled':False}).get('result')!='OK':
+    raise RuntimeError('Could not disable Umbrella for independence testing')
+   xbmc.log('Kodi iOS testing: Umbrella disabled; integrated sources enabled',xbmc.LOGINFO)
   # e.g. Umbrella, once installed, appears in "How would you like to watch?" through its TMDb Helper player.
   for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS setup added TMDb Helper player '+name,xbmc.LOGINFO)
   # CocoScrapers goes into the writable add-ons folder, where Umbrella looks for its scraper module.
@@ -294,6 +439,7 @@ def run():
     if umbrella_recovery.cache_hook(resolver):xbmc.log('Kodi iOS setup added the unlock cache to Umbrella AllDebrid',xbmc.LOGINFO)
    if xbmc.getCondVisibility('System.HasAddon(plugin.video.umbrella)') and xbmc.getCondVisibility('System.HasAddon(script.module.cocoscrapers)'):
     umbrella=xbmcaddon.Addon('plugin.video.umbrella')
+    if umbrella_notices_seen(umbrella.getSetting,umbrella.setSetting):xbmc.log('Kodi iOS setup marked Umbrella notices as seen',xbmc.LOGINFO)
     if umbrella_defaults(umbrella.getSetting,umbrella.setSetting):xbmc.log('Kodi iOS setup set Umbrella to CocoScrapers',xbmc.LOGINFO)
   except Exception as error:xbmc.log('Kodi iOS scraper setup skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   if xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.elementum)'):
@@ -344,23 +490,54 @@ def run():
    # One repair per revision on old COMPLETE profiles; preserve owner preferences.
    ready=profile/'addon_data/service.kodi.ios.bootstrap/startup-ready.json'
    previous=json.loads(ready.read_text()) if ready.exists() else {}
-   if previous.get('revision')!=REVISION or navigation.get('changed_files'):prepare_generated(sync=False)
+   identity_ready=profile/'addon_data/service.kodi.ios.bootstrap/reimagined-skin-ready'
+   if previous.get('revision')!=REVISION or navigation.get('changed_files') or not identity_ready.exists():
+    prepare_generated(sync=False)
+    identity_ready.parent.mkdir(parents=True,exist_ok=True);identity_ready.write_text('1\n')
   if generated:
    ready=profile/'addon_data/service.kodi.ios.bootstrap/startup-ready.json'
    ready.parent.mkdir(parents=True,exist_ok=True);ready.write_text(json.dumps({'revision':REVISION,'host_contract_only':True,'device_verified':False})+'\n')
+  if first_open and xbmc.getSkinDir()==FUSE:
+   # The Loop is Sports' second source and is not in the IPA (only its repository is): installed here, behind the Getting ready screen with Kodi's install boxes invisible,
+   # so a fresh phone has it from the first Sports tap (owner, 2026-12-03: "it needs to work out the box"; build 987 showed the progress box and the Loop's welcome window midway).
+   stage('sources')
+   try:install_loop(2,75)
+   except Exception as error:diagnostics.log_exception(xbmc,'loop_first_run',error)
   stage('complete')
  except Exception as error:
   diagnostics.log_exception(xbmc,'startup',error,stage=state['stage'])
   receipt=failure(error,state['stage']);dest=profile/'addon_data/service.kodi.ios.bootstrap/startup-error.json'
   dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(json.dumps(receipt,indent=2)+'\n')
   xbmc.log('Kodi iOS setup failed: '+json.dumps(receipt),xbmc.LOGERROR)
-  xbmcgui.Dialog().ok('Kodi setup needs review','Automatic setup failed at '+state['stage']+'. Settings and Recovery remain available. Report startup-error.json; do not share credentials.')
+  xbmcgui.Dialog().ok('Kodi iOS Reimagined','Automatic setup failed at '+state['stage']+'. Settings and Recovery remain available. Report startup-error.json; do not share credentials.')
  finally:
-  window.clearProperty(LOCK)
+  # On a first open that finished, the lock stays until the approved checklist page below has been shown and closed (never reload the skin under a person signing in).
+  welcome_next=bool(first_open and state['stage']=='complete')
+  if not welcome_next:window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')
   else:xbmc.log('Kodi iOS startup: keymaps unchanged, not reloaded',xbmc.LOGINFO)
   # Exactly one reload after verified generation, never during Keep Skin confirmation.
   if generated and state['stage']=='complete' and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
+  # The Getting ready screen covers that reload too: it is closed once Home is showing again (or after 15 s), then the checklist page opens on its own thread.
+  if ready_screen:
+   for _ in range(60):
+    if home_ready() or monitor.waitForAbort(0.25):break
+   ready_screen.finish()
+  if not welcome_next:uncover()
+  if welcome_next:
+   def welcome():
+    try:
+     for _ in range(120):
+      if home_ready():
+       if onboarding_state.pending(welcome_folder):
+        xbmc.log('Kodi iOS startup: first-run checklist page',xbmc.LOGINFO)
+        threading.Timer(1.5,uncover).start()   # the checklist page has its own backdrop by then
+        import onboarding;onboarding.run()
+       break
+      if monitor.waitForAbort(0.25):return
+    except Exception as error:diagnostics.log_exception(xbmc,'welcome',error)
+    finally:uncover();window.clearProperty(LOCK)
+   threading.Thread(target=welcome,daemon=True).start()
   setup_done.set()
   # After any reload has settled: the one-time calibration reset, then a quiet check for a newer build. In the
   # background (performance pass): the tab bar, Continue Watching and the rest below used to wait for these ten
@@ -373,6 +550,33 @@ def run():
     if xbmcaddon.Addon().getSettingBool('check_on_start'):updates.run(check_only=True)
    except Exception as error:xbmc.log('Kodi iOS update check skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   threading.Thread(target=later,daemon=True).start()
+ # Trakt rows ("Recommended ... For You") stay hidden until Trakt is signed in (trakt_rows); checked once set-up is over, then every 30 s.
+ def trakt_rows_loop():
+  import trakt_rows,setup_state
+  while not setup_done.is_set():
+   if monitor.waitForAbort(2):return
+  while not monitor.abortRequested():
+   try:
+    if window.getProperty(LOCK):   # build 971: this reloaded the skin 2 s after the first-run checklist opened and closed it; wait until set-up and the checklist are over
+     if monitor.waitForAbort(3):return
+     continue
+    signed,present=setup_state.trakt_state(xbmc,xbmcaddon)
+    if trakt_rows.sync(profile,signed):portrait.refresh_rows(xbmc,invoke,xbmcvfs.translatePath('special://skin/'),profile)
+   except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows',error)
+   if monitor.waitForAbort(30):return
+ threading.Thread(target=trakt_rows_loop,daemon=True).start()
+ # The Loop's add-ons are not in the IPA (only repository.loop is); sports_loop.WALK is off, so nothing installed them on a fresh phone (build 971, iPhone 7: "Unknown addon id plugin.video.the-loop").
+ # Ask Kodi's own installer once, quietly, a minute after set-up and the checklist are over.
+ def loop_install():
+  # Fallback for a phone whose first-run install did not finish (offline then): quietly, and only while nobody is touching the screen, since Kodi's box holds touches while it is up.
+  try:
+   waited=0
+   while not xbmc.getCondVisibility('System.IdleTime(20)') and waited<900:
+    if monitor.waitForAbort(5):return
+    waited+=5
+   install_loop(INSTALL_TRIES_LATE,150)
+  except Exception as error:diagnostics.log_exception(xbmc,'loop_install',error)
+ threading.Thread(target=defer(45,loop_install),daemon=True).start()
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video
@@ -390,7 +594,7 @@ def run():
   d=debrid_drive.load(profile)
   return transfer_history.activity(torrents,d.get('current'),prepare_downloads.load(profile).get('current'),d.get('lanes'))
  import transfer_history
- threading.Thread(target=transfer_history.watch,args=(profile,transfer_rates,monitor.waitForAbort),daemon=True).start()
+ threading.Thread(target=defer(40,transfer_history.watch),args=(profile,transfer_rates,calm.waitForAbort),daemon=True).start()
  # Roadmap 1A.1: the app's own Drive streaming proxy (Library playback of Drive copies), started once Drive is signed in.
  def drive_proxy_loop():
   import drive_proxy,drivelibrary
@@ -442,6 +646,7 @@ def run():
  # Sports discovery (DEC-058): the walk of the Loop add-ons' and The Crew's menus lives here, not on the Sports page's own script (ISSUE-356).
  def sports_discovery_loop():
   import sports_loop, sports_loop_routes
+  sports_loop.ensure_bundled(xbmc,xbmcvfs,lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))   # every start: the family stays on and keeps its origin
   sports_loop_routes.warmup_proxy(monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS Sports: '+text,xbmc.LOGINFO))
   sports_loop.serve(xbmc,xbmcvfs,xbmcgui,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_discovery_loop,daemon=True).start()
@@ -530,6 +735,21 @@ def run():
                                 lambda:xbmc.executebuiltin('Dialog.Close(progressdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
    jet_dialog_hider.watch(hider,monitor.waitForAbort)
  threading.Thread(target=jet_dialog_loop,daemon=True).start()
+ def origin_box_loop():   # The Loop's "installed by an unofficial repository" OK box (IMG_1067): closed if it ever shows
+   import jet_dialog_hider
+   body=lambda:' '.join(xbmc.getInfoLabel('Control.GetLabel(%d)'%i) for i in (9,10,11))
+   hider=jet_dialog_hider.OriginBoxHider(lambda:xbmc.getCondVisibility('Window.IsVisible(okdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),body,
+                                         lambda:xbmc.executebuiltin('Dialog.Close(okdialog,true)'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   jet_dialog_hider.watch(hider,monitor.waitForAbort)
+ threading.Thread(target=origin_box_loop,daemon=True).start()
+ # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
+ def torrent_card_loop():
+   import time,torrent_card
+   home=xbmcgui.Window(10000)
+   watcher=torrent_card.Watcher(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
+                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+   torrent_card.watch(watcher,monitor.waitForAbort)
+ threading.Thread(target=torrent_card_loop,daemon=True).start()
  # The Loop's own notice window as a portrait sheet (owner, 2026-11-27; loop_notice.py): only the exact pinned file, checked every 20 s.
  def loop_notice_loop():
   import loop_notice
@@ -538,6 +758,17 @@ def run():
    return xbmcvfs.translatePath(xbmcaddon.Addon(loop_notice.ADDON).getAddonInfo('path'))
   loop_notice.watch(folder,monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
  threading.Thread(target=loop_notice_loop,daemon=True).start()
+ # The Loop's own notice window ("Welcome to The Loop. UPDATE 8.5", notify.xml) opened over a Sports page the first time the add-on ran (owner photo, build 987). Its version is newer than the
+ # pinned restyle (loop_notice, 8.4), so it was the raw 1280 x 720 layout. Its OK (control 302) is pressed the moment it opens: the add-on marks the notice read and closes it.
+ def loop_window_loop():
+  import crew_notice
+  crew_notice.hide(lambda:xbmc.getCondVisibility('Window.IsActive(notify.xml)'),lambda:xbmc.executebuiltin('SendClick(302)'),monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text.replace('crew:','loop:'),xbmc.LOGINFO))
+ threading.Thread(target=loop_window_loop,daemon=True).start()
+ # The Crew's own version window, which cannot be restyled in the read-only add-on, is closed the moment it opens (crew_notice.hide).
+ def crew_hide_loop():
+  import crew_notice
+  crew_notice.hide(lambda:xbmc.getCondVisibility('Window.IsActive(%s)'%crew_notice.WINDOW),lambda:xbmc.executebuiltin('Action(PreviousMenu)'),monitor.waitForAbort,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+ threading.Thread(target=crew_hide_loop,daemon=True).start()
  # The Crew's version window as a portrait sheet (owner-approved board, crew_notice.py): only the exact pinned files, checked every 20 s.
  def crew_notice_loop():
   import crew_notice
@@ -657,7 +888,7 @@ def run():
  threading.Thread(target=source_guard.run,args=(window,notices.torrent_list,driveupload.remove_torrent,
   lambda title,text:notices.add(profile,'problem',title,text),monitor.waitForAbort),daemon=True).start()
  import library_watch
- threading.Thread(target=library_watch.run,args=(xbmc,xbmcaddon,xbmcvfs,monitor,profile),daemon=True).start()
+ threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,profile),daemon=True).start()
  # Umbrella's getting-ready-to-play screen: its source text, split into the badges the portrait page shows.
  threading.Thread(target=umbrella_ready.watch,args=(lambda:xbmc.getCondVisibility('Window.IsVisible(%s)'%umbrella_ready.WINDOW),
   lambda:xbmc.getInfoLabel('Control.GetLabel(2001)'),window.setProperty,window.clearProperty,monitor.waitForAbort),
@@ -688,41 +919,21 @@ def run():
                               'plugin.video.elementum':'Elementum','script.elementum.burst':'Burst'}.get(a,a) for a,_,_ in moved))
   except Exception as error:diagnostics.log_exception(xbmc,'pinned_addons',error)
  put_back()
+ import pinned_addons
+ pinned_requests=pinned_addons.RefreshRequests()
  class AddonWatch(xbmc.Monitor):
   def onNotification(self,sender,method,data):
-   if str(method).startswith('Addon.'):threading.Timer(5,put_back).start()
+   if str(method).startswith('Addon.'):pinned_requests.request()
  addon_watch=AddonWatch()   # kept referenced for the life of the service
  def pinned_loop():
-  while not monitor.waitForAbort(300):put_back()
+  while not monitor.waitForAbort(1):
+   if pinned_requests.due():put_back()
  threading.Thread(target=pinned_loop,daemon=True).start()
  # Kept Elementum videos go to Google Drive in the background, never during playback.
  try:
   if xbmcaddon.Addon().getSettingBool('drive_upload') or xbmcaddon.Addon().getSettingBool('prepare_downloads'):
    threading.Thread(target=keep_copying,args=(monitor,home,profile),daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS Drive upload unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
- # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
- try:
-  path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
-  lib=airplay.cached_load(path)
-  if lib is not None and hasattr(lib,'kodi_background_keep'):
-   kept=str(updates.updates_folder(home).with_name('Kodi Downloads'))
-   def why():
-    # AirPlay playback has its own lifetime, even when background downloads are switched off.
-    if airplay.playback_active(lib,xbmcgui.Window(10000),time.time()):return 'AirPlay'
-    try:   # a Google sign-in is open (google_direct.py): Safari reaches its one-time page on this phone only while the app is awake
-     if 0<=time.time()-float(xbmcgui.Window(10000).getProperty('KodiIOS.GoogleSignIn') or 0)<300:return 'Google sign-in'
-    except ValueError:pass
-    if not xbmcaddon.Addon().getSettingBool('background_transfers'):return ''
-    if xbmc.Player().isPlayingAudio():return ''  # Kodi's own music keeps it running; the silence would make it mixable
-    # Build 188 (owner: "airplay also stops if my screen turns off"): the TV reads the movie from Kodi's own server,
-    # so Kodi stays awake while AirPlay plays, even with nothing else to do.
-    uploading=xbmcaddon.Addon().getSettingBool('drive_upload') and xbmc.getCondVisibility('System.HasAddon(plugin.googledrive)')
-    import prepare_downloads,preparation_runtime,debrid_drive
-    if debrid_drive.active(profile):return 'AllDebrid download or Drive transfer'
-    preparing=xbmcaddon.Addon().getSettingBool('prepare_downloads') and (preparation_runtime.active() or preparation_runtime.pending(prepare_downloads.load(profile)))
-    return ('video preparation' if preparing else background.reason(notices.downloads(),notices.uploads(profile),uploading and background.videos_waiting(kept)))
-   threading.Thread(target=background.watch,args=(lib.kodi_background_keep,why,monitor.waitForAbort,lambda m:xbmc.log(m,xbmc.LOGINFO)),kwargs={"status":getattr(lib,"kodi_background_state",lambda:0),"notify":lambda title,text:notices.note("info",title,text)},daemon=True).start()
- except Exception as error:xbmc.log('Kodi iOS background transfers unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # r6: the AirPlay stream's requests, CODECS and Apple's player events into kodi.log (owner build-133: sound only).
  try:
   path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
@@ -780,6 +991,9 @@ def keep_copying(monitor,home,profile,run=None,wait=None):
 def drive_uploads(monitor,home,profile):
  """Download → upload → one-file preparation (build 193: slower, never stopped, while a video or AirPlay plays). Startup scan and new uploads share one queue/lock."""
  import urllib.parse,urllib.request,xbmc,xbmcaddon,xbmcgui,xbmcvfs
+ import startup_gate   # the copier, the Drive lists and the preparation queue start late and wait while a Sports page is open (ISSUE-595)
+ gate_window=xbmcgui.Window(10000)   # `home` here is the Kodi home folder (a Path), not the window: build 987 passed it and every deferred job died on `.getProperty`
+ sports_focus,calm,defer=startup_gate.build(xbmc,monitor,gate_window,lambda:not gate_window.getProperty(LOCK) and not xbmc.Player().isPlaying(),time.time)
  # (slowdown.configure is also called in run(); this keeps the same rule here.)
  # Build 186 held the AllDebrid copies, the uploads and the conversion while AirPlay played. Build 193 (owner: "stuff
  # should ALWAYS be moving even if an AirPlay movie is playing, just slower"): nothing waits for playback any more; every
@@ -898,7 +1112,7 @@ def drive_uploads(monitor,home,profile):
    # ISSUE-208: a Cancel or Cancel All wakes the copier within a second instead of after its wait (20-300 s).
    end=time.time()+seconds
    while time.time()<end:
-    if monitor.waitForAbort(min(1,max(0.1,end-time.time()))):return True
+    if calm.waitForAbort(min(1,max(0.1,end-time.time()))):return True
     try:
      if transfer_control.cancelled_copies(profile):return False
     except Exception:pass
@@ -912,7 +1126,7 @@ def drive_uploads(monitor,home,profile):
      notices.note('info','Uploads running again','AirPlay is over, so downloads and uploads to Google Drive continue.')
    except Exception as error:xbmc.log('Kodi iOS transfers: AirPlay pause check failed: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
    try:
-    import debrid_token;token=debrid_token.get()
+    import debrid_pick;token=debrid_pick.signed_in()   # AllDebrid or TorBox signed in (the name `token` stays; it is only a yes/no here)
    except Exception:token=''
    # A version played from the source page keeps downloading onto the phone after playback (Elementum's keep
    # downloading): once nothing plays, AllDebrid takes it to Drive and Elementum drops it (owner, build 160).
@@ -970,7 +1184,7 @@ def drive_uploads(monitor,home,profile):
      return debrid_ready.copy(q,profile,with_link,name,size,parent,going,progress,key,
                               log=lambda text:xbmc.log('Kodi iOS AllDebrid: '+diagnostics.redact(text),xbmc.LOGINFO),hold=slowdown.holding,
                               quality=quality)
-    delay=debrid_drive.step(profile,alldebrid.AllDebrid(token,observe=debrid_account.observer()),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
+    delay=debrid_drive.step(profile,debrid_pick.drive_api(profile,lambda text:xbmc.log('Kodi iOS debrid: '+text,xbmc.LOGWARNING)),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
                             keep_going=lambda:not monitor.abortRequested() and not transfer_control.paused(profile,'up') and not wifi_only_hold() and not slow_cell_hold(),on_done=done,
                             cancelled=lambda:transfer_control.cancelled_copies(profile),
                             forget=lambda h:transfer_control.clear_cancelled(profile,h),
@@ -980,7 +1194,7 @@ def drive_uploads(monitor,home,profile):
     notices.add(profile,'problem',"Couldn't download to Google Drive",str(problem));delay=300
    except Exception as error:
     diagnostics.log_exception(xbmc,'alldebrid_to_drive',error);delay=60
- threading.Thread(target=debrid_loop,daemon=True).start()
+ threading.Thread(target=defer(30,debrid_loop),daemon=True).start()
  # Roadmap 1A.1 (ISSUE-167): measure how long Python threads wait for the interpreter, only while a copy runs.
  def interpreter_wait():
   import interpreter_probe,debrid_drive
@@ -997,7 +1211,7 @@ def drive_uploads(monitor,home,profile):
  def library_lists():
   import drivelibrary
   state_dir=str(profile/'addon_data/service.kodi.ios.bootstrap')
-  while not monitor.waitForAbort(10):
+  while not calm.waitForAbort(10):
    try:
     if not accounts.get_accounts():continue
     done=drivelibrary.refresh_stale(state_dir)
@@ -1016,7 +1230,7 @@ def drive_uploads(monitor,home,profile):
     # ISSUE-276 (log 8d661d6e: this failed 207 times and every page kept old numbers in silence): the index says so.
     drive_health.update(ok=False,error="Can't reach Google Drive")
     diagnostics.log_exception(xbmc,'library_lists',error)
- threading.Thread(target=library_lists,daemon=True).start()
+ threading.Thread(target=defer(25,library_lists),daemon=True).start()
  # Owner (2026-11-25): tapping outside the Resume / Play from beginning menu took them out of the show. One line whenever the page's folder changes, with what was going on (page_watch.py).
  def page_watch_loop():
   import page_watch
@@ -1040,7 +1254,7 @@ def drive_uploads(monitor,home,profile):
                           'log':lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGWARNING),
                           'note':lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)},daemon=True).start()
  # Build 193: "idle" only means Kodi is not closing (build-192 log: one busy look made the queue wait 120 s).
- idle=lambda:not monitor.abortRequested()
+ idle=lambda:not monitor.abortRequested() and not sports_focus()   # a new preparation or scan does not start while a Sports page is open
  log=lambda message:xbmc.log('Kodi iOS '+diagnostics.redact(message),xbmc.LOGINFO)
  import library_scan,prepare_downloads,work_state
  preparation=None

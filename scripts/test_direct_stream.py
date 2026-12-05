@@ -100,8 +100,10 @@ class Route(unittest.TestCase):
   url='plugin://plugin.video.elementum/play?uri='+urllib.parse.quote('magnet:?xt=urn:btih:'+HASH,safe='')
   with patch.dict(sys.modules,mods),patch('debrid_token.has',return_value=False):
    ds.grant(home,HASH);self.assertFalse(cloud.route(url),'approved: Elementum plays it itself')
-   self.assertEqual(home.p,{});self.assertTrue(cloud.route(url),'second time: back to the debrid route (which refuses without a key)')
-   ds.grant(home,'b'*40);self.assertTrue(cloud.route(url),'a grant for another torrent changes nothing')
+   self.assertEqual(home.p,{});self.assertFalse(cloud.route(url,gated=True),'second time requires the interactive direct-download gate again when signed out')
+   with patch('elementum_download._torrent_gate') as gate:
+    ds.grant(home,'b'*40);self.assertFalse(cloud.route(url),'a mismatched stream grant must go through the manual download gate')
+    gate.assert_called_once()
 
 class Hook(unittest.TestCase):
  def test_dispatch_streams_a_magnet_from_peers_only_when_debrid_is_marked_unavailable(self):
