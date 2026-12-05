@@ -26,18 +26,21 @@ def make_clip(folder):
 
 
 def serve(folder):
-    class H(http.server.SimpleHTTPRequestHandler):
-        def __init__(self,*a,**k):super().__init__(*a,directory=str(folder),**k)
-        def log_message(self,*a):pass
-    server=socketserver.ThreadingTCPServer(('127.0.0.1',0),H);server.daemon_threads=True
-    threading.Thread(target=server.serve_forever,daemon=True).start();return server
+    """Loopback file server that answers Range requests like a real host (Kodi probes the end of an mp4); reused from the backup playback rig."""
+    sys.path.insert(0,str(ROOT/'scripts'));import rig_backup_playback as b
+    return b.serve(folder)
 
 
 def host():
     sys.path.insert(0,str(ROOT/'scripts'));import kodi_rig as rig
     which=[c for c in sys.argv[1:] if c in CASES] or list(CASES)
     work=Path(tempfile.mkdtemp(prefix='rig-own-'));clip=make_clip(work/'media');server=serve(clip.parent);port=server.server_address[1]
-    rig.sync(None);rig.run_builtins('UpdateLocalAddons');time.sleep(2)
+    rig.sync(None)
+    boot=rig.HOME/'.kodi/addons/service.kodi.ios.bootstrap';manifest=boot/'addon.xml'      # sync leaves the rig's own manifest alone (its service is off): add only the plugin entry
+    text=manifest.read_text()
+    if 'own_play_entry.py' not in text:
+        manifest.write_text(text.replace('</addon>',' <extension point="xbmc.python.pluginsource" library="own_play_entry.py"><provides>video</provides></extension>\n</addon>',1))
+    rig.run_builtins('UpdateLocalAddons');time.sleep(3)
     try:rig.rpc('Addons.SetAddonEnabled',{'addonid':'service.kodi.ios.bootstrap','enabled':True})
     except Exception:pass
     out=RIG/'own-movie';out.mkdir(exist_ok=True);report={}
