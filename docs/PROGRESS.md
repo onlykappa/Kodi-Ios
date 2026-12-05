@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Own pipeline Phase 4 (parity tables) — 2026-12-05 (branch claude/own-tv-movies, docs only)
+
+[TV-MOVIES-PARITY.md](TV-MOVIES-PARITY.md): the Loop, Crew, Umbrella and Elementum against our own pipeline (sources, quality, speed, subtitles, resume, next episode, settings read), each cell marked host / rig / code / needs the phone. Verdict: not green, so no removal is proposed. Biggest gaps: no hosters, AllDebrid rows unchecked, ranking ignores connection speed and the owner's quality choice, no real peer-swarm test, nothing run on a phone. Next: the phone test list in that file. All four phases are written and pushed; nothing built into an IPA, no PR, nothing removed.
+
 ## Own pipeline Phase 3 (TV and anime) — 2026-12-05 (branch claude/own-tv-movies; host tests + desktop rig with fixtures, nothing on a phone)
 
 Episodes through the own route: `request_from_params` for episodes (TMDb enrich, JP shows searched as anime, `absolute_base` for packs numbered straight through), `integrated_stream` passes that offset to the file picker, single-episode torrents rank before packs when the service must fetch, Continue Watching and Next Episode keep own plays on the own route (player `own`, DEC-093), failure opens the choose-source sheet. `ios.own.json` now has `play_episode`. Host: `scripts/test_own_pipeline.py` (28). Rig (`scripts/rig_own_movie.py`, fixtures): 7 of 7 pass, including `episode_pack` (file 015 chosen from a 24-file pack, Continue entry saved as `own`) and `failure` (the sheet is asked for). Known gaps: ISSUE-629 (absolute-range pack names rejected), binge auto-play, Trakt/watched state, a real peer swarm, the phone. Next: Phase 4 parity tables (Loop, Crew, Umbrella, Elementum); nothing removed.

@@ -95,7 +95,7 @@ Questions for the owner: (a) is G2 worth doing, given that only the Crew's hoste
 | G7 packs, anime | Built (Phase 3): episode requests; Japanese shows searched as anime; episodes-before-the-season passed to the file picker (`integrated_stream` now passes `offset`); uncached single episodes ranked before uncached packs. Rig: a 24-file pack numbered straight through gives file 015 for S02E03. Known gap: ISSUE-629. |
 | G8 phone sources | Still unknown: needs a phone log. |
 | G9 next episode / binge | Next Episode button works for own plays (host-tested). Auto-play at the end of an episode (binge) is not built. |
-| G10 parity tables | Not started (Phase 4). |
+| G10 parity tables | Written: [TV-MOVIES-PARITY.md](TV-MOVIES-PARITY.md). Not green; no removal proposed. |
 
 ## 5. Not proven
 
