@@ -14,7 +14,7 @@ import live_tv as lt  # noqa: E402
 BACK_KEYS = (9, 10, 92, 110)
 ERROR = {'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
-WAIT_PLAY = 15   # seconds a channel gets to start before the app says it is not working
+WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
 def tz_offset():
@@ -33,25 +33,28 @@ def items(cards, xbmcgui):
 
 
 def play(card, profile, xbmc, xbmcgui, notify, note):
-    """Start a channel. When it has not started after WAIT_PLAY seconds it counts as failed (a few failures hide it) and the person is told."""
+    """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
+    while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
     item = xbmcgui.ListItem(card['label'], path=card['url'])
     item.setArt({'thumb': card['logo']})
     item.setInfo('video', {'title': card['label']})
     xbmc.Player().play(card['url'], item)
+    return card
 
-    def watch():
-        monitor = xbmc.Monitor()
-        start = time.time()
-        while time.time() - start < WAIT_PLAY:
-            if monitor.waitForAbort(1):
-                return
-            if xbmc.Player().isPlayingVideo():
-                lt.mark_played(profile, {'id': card['key'], 'url': card['url']})
-                return
-        xbmc.Player().stop()
-        lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
-        notify('This channel isn’t working right now.')
-    threading.Thread(target=watch, daemon=True).start()
+
+def watch(card, profile, xbmc, notify):
+    """When the channel has not started after WAIT_PLAY seconds it counts as failed (a few failures hide it) and the person is told."""
+    monitor = xbmc.Monitor()
+    start = time.time()
+    while time.time() - start < WAIT_PLAY:
+        if monitor.waitForAbort(1):
+            return
+        if xbmc.Player().isPlayingVideo():
+            lt.mark_played(profile, {'id': card['key'], 'url': card['url']})
+            return
+    xbmc.Player().stop()
+    lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
+    notify('This channel isn’t working right now.')
 
 
 def run(args):
@@ -184,7 +187,9 @@ def run(args):
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
             if choice == 0:
-                play(card, profile, xbmc, xbmcgui, notify, None)
+                self.started = play(card, profile, xbmc, xbmcgui, notify, None)
+                self.finish()
+                xbmc.executebuiltin('Dialog.Close(all,true)')
             elif choice == 1:
                 lt.toggle(profile, 'fav', channel)
                 self.load()
@@ -243,7 +248,10 @@ def run(args):
     page.doModal()
     if hasattr(page, 'stop'):
         page.stop.set()
+    started = getattr(page, 'started', None)
     del page
+    if started:
+        watch(started, profile, xbmc, notify)
 
 
 if __name__ == '__main__':

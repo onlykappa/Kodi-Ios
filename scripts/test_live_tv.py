@@ -101,4 +101,16 @@ class Tmdb(unittest.TestCase):
   def boom(u):raise OSError('x')
   self.assertIsNone(tm.lookup(('movie','X','2019',None,None),boom))
 
+class WatchLiveClosesThePage(unittest.TestCase):
+ """Owner log ed915187: the Live page is a modal window; left open it sat over the video (weird, in landscape) and back did not stop playback."""
+ SRC=(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/live.py').read_text()
+ def test_watch_live_closes_the_page_then_watches_for_the_start(self):
+  s=self.SRC
+  self.assertIn("self.started = play(card, profile, xbmc, xbmcgui, notify, None)\n                self.finish()",s)
+  self.assertIn("Dialog.Close(all,true)",s)
+  self.assertIn("watch(started, profile, xbmc, notify)",s)
+  self.assertNotIn("threading.Thread(target=watch",s)
+ def test_a_slow_channel_gets_time_to_open(self):
+  import re;self.assertGreaterEqual(int(re.search(r'WAIT_PLAY = (\d+)',self.SRC).group(1)),25)
+
 if __name__=='__main__':unittest.main()
