@@ -422,3 +422,13 @@ reedstreams.link, ntvx.link, strmfree.link, foxlink.buzz (Foxje mirrors), taplin
 - Matching: a game the site lists as live is matched by its two teams alone (the site's start time was 95 minutes off ESPN's); listings that are not live need start time and league as before.
 - Unproven: playing it in Kodi (rig or phone), how long a minted address lives, and whether the issuer's request key rotates (it is in `own_taifood.INDIANS_KEY`).
 - Family not yet ported (same issuer or the same page layout): methstreams.gdn / ftrend.st / foxje.st pages directly, rockylive.st, embedsports/sportsframe.me, reedstreams.pk.
+
+## RockyLive, SportsBite, ReedStreams (2026-12-05, owner's link list; desktop sandbox network, real ESPN live games)
+| Site | Key | How | Live games it found sources for (this run) |
+|---|---|---|---|
+| RockyLive (`rockylive.st`) | o | JSON list, event id minted by the taifood issuer | EPL, La Liga |
+| SportsBite (`sportsbite.org`) | p | JSON list, embed page `atob` -> playlist path | NCAAF, EPL, Ligue 1 |
+| ReedStreams (`reedstreams.pk`) | q | API list whose sources name the issuer's reference | NCAAF, NCAAB x2, EPL, Ligue 1 |
+Left for later (looked at, not ported): matchora.st (a JavaScript player with a session handshake and token decoding), roxiestreams.info (clappr player script plus a remote domain list),
+isportsurge.ws, soccer100.st / soccerbox.st (match pages hand off to the methstreams family), stream-east.org, strmcrnr.st (a single-page app), onhockey.tv (behind a challenge page),
+givemenbastreams / givemenflstreams (parked domains), ninguno.cc (HTTP 406). None of the three above has been played in Kodi yet: only listing, resolving and a playlist fetch.

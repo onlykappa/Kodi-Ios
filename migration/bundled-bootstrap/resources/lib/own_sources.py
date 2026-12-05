@@ -865,7 +865,58 @@ class SportsBite:
         return out
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive, SportsBite)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class ReedStreams:
+    """reedstreams.pk: its API (`api.reedstreams.link/api/matches/live`) lists the games on now with teams, start (epoch ms) and sources; the sources that point at the taifood
+    issuer name its reference in their embed address (`.../embed/<ref>`), so they are minted like RockyLive's (own_taifood) and own_proxy mints again on every refresh. Sources
+    on other hosts are left alone."""
+    key = 'q'
+    API = 'https://api.reedstreams.link/api/matches/live'
+    BASE = 'https://reedstreams.pk'
+    MAX_STREAMS = 3
+
+    def events(self, fetch):
+        import own_taifood
+        _, body = fetch(self.API, {'Referer': self.BASE + '/'})
+        try:
+            listed = json.loads(body)
+        except ValueError:
+            return []
+        out = []
+        for item in listed if isinstance(listed, list) else []:
+            if not isinstance(item, dict) or not item.get('title') or not isinstance(item.get('date'), int):
+                continue
+            refs = []
+            for source in item.get('sources') or []:
+                address = str(source.get('embedUrl') or '') if isinstance(source, dict) else ''
+                if host_of(address) == host_of(own_taifood.HOST):
+                    match = re.search(r'/embed(?:-noads)?/(.+?)/?$', urlsplit(address).path)
+                    if match:
+                        refs.append((match.group(1), str(source.get('name') or '')))
+            if refs:
+                out.append({'title': html_lib.unescape(str(item['title'])).strip(), 'league': '%s %s' % (item.get('league_name') or '', item.get('category') or ''),
+                            'start': item['date'] // 1000, 'any_league': True, 'ref': refs})
+        return out
+
+    def streams(self, event, fetch):
+        import own_taifood
+        out = []
+        for ref, name in event['ref']:
+            if len(out) >= self.MAX_STREAMS:
+                break
+            address = own_taifood.mint(ref)
+            if not address:
+                continue
+            try:
+                playlist_url, playlist = fetch(address, {'Referer': own_taifood.HOST + '/'})
+            except Exception:
+                continue
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': own_taifood.HOST + '/', 'body': playlist, 'embed': TAIFOOD + ref, 'embed_referer': own_taifood.HOST + '/',
+                            'viewers': 0, 'quality': sports_jet.quality_of(playlist) or sports_jet.quality_of(name), 'language': sports_jet.language_of(name)})
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive, SportsBite, ReedStreams)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart

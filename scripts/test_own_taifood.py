@@ -155,5 +155,39 @@ class Rocky(unittest.TestCase):
         self.assertEqual(o.RockyLive().streams({'ref': '5'}, self.fetch), [])
 
 
+REED = [{'title': 'Manchester United vs. Coventry City', 'date': 1796488200000, 'league_name': 'English Premier League', 'category': 'football',
+         'sources': [{'embedUrl': 'https://taifood-blog.asia/embed/pl/2026-12-05/mun-cov', 'name': 'HD | Stan Sport'},
+                     {'embedUrl': 'https://watchthematch.online/embed/abc', 'name': 'Alpha'}]},
+        {'title': 'No Issuer FC vs Other FC', 'date': 1796488200000, 'sources': [{'embedUrl': 'https://watchthematch.online/embed/x'}]}]
+
+
+class Reed(unittest.TestCase):
+    def setUp(self):
+        self.real = t.mint
+        t.mint = lambda ref, **k: 'https://x.indianservers.st/secure/q/index.m3u8' if ref == 'pl/2026-12-05/mun-cov' else ''
+
+    def tearDown(self):
+        t.mint = self.real
+
+    def fetch(self, url, headers=None, timeout=None):
+        import json
+        if url.endswith('/api/matches/live'):
+            return url, json.dumps(REED)
+        if url == 'https://x.indianservers.st/secure/q/index.m3u8':
+            return url, MASTER
+        raise OSError(url)
+
+    def test_only_issuer_sources_are_kept(self):
+        ev = o.ReedStreams().events(self.fetch)
+        self.assertEqual(len(ev), 1)
+        self.assertEqual(ev[0]['ref'], [('pl/2026-12-05/mun-cov', 'HD | Stan Sport')])
+        self.assertEqual(ev[0]['start'], 1796488200)
+
+    def test_a_live_game_gets_a_re_mintable_source(self):
+        game = {'id': 'espn:EPL:1', 'league': 'EPL', 'sport': 'Soccer', 'state': 'live', 'away': {'name': 'Coventry City'}, 'home': {'name': 'Manchester United'}, 'start': 1796488500}
+        out = o.find(game, self.fetch, extractors=[o.ReedStreams], now=1796489000)
+        self.assertEqual(len(out), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
