@@ -91,7 +91,7 @@ def clock_text(seconds):
 
 SLOW=20   # owner, build 812: "Taking longer than usual" only after 20 s (it said so at 10 s although the stream was on its way)
 OPENING_STAGE='Opening your game'
-FAILED_STAGE,FAILED_SUB='This game didn’t open','None of its sources worked.'
+FAILED_STAGE,FAILED_SUB='This game didn’t open','The stream may not have started yet.'
 
 
 def sub_text(elapsed,choice='',slow=False):
