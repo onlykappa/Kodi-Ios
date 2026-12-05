@@ -73,6 +73,9 @@ class Resolver:
         import sports_independent
         if kind == sports_fawa.NAME:
             return sports_fawa.resolve(value['l']['address']), {}
+        if kind == 'OwnSources':   # own_sources.py (off by default): a plain playlist address with its headers after a pipe
+            address, headers = split_address(value['l']['address'])
+            return address, headers
         if kind == sports_independent.NAME:
             return sports_independent.resolve(value['l']['address'], note=self.log)
         return self.scraper(value)
