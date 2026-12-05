@@ -808,7 +808,64 @@ class RockyLive:
                  'viewers': 0, 'quality': sports_jet.quality_of(playlist), 'language': ''}]
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class SportsBite:
+    """sportsbite.org: one JSON list (`/api/forestgump/matches`: days of events with title, start, category, `is_live`, and a list of streams, each an embed page of the site itself).
+    An embed page writes its playlist path as `var source = window.atob("<base64>")`, a plain path on the same site: no key, no cipher. The playlist is a multi-quality HLS list."""
+    key = 'p'
+    BASE = 'https://sportsbite.org'
+    MAX_STREAMS = 3
+
+    def events(self, fetch):
+        self.BASE = base_of('sportsbite', SportsBite.BASE)
+        _, body = fetch(self.BASE + '/api/forestgump/matches', {'Referer': self.BASE + '/'})
+        try:
+            days = json.loads(body).get('days') or []
+        except (ValueError, AttributeError):
+            return []
+        out = []
+        for day in days:
+            for item in (day.get('events') or []) if isinstance(day, dict) else []:
+                if not isinstance(item, dict) or not item.get('title') or not item.get('streams'):
+                    continue
+                try:
+                    start = calendar.timegm(time.strptime(str(item.get('start'))[:19], '%Y-%m-%dT%H:%M:%S'))
+                except ValueError:
+                    start = None
+                live = bool(item.get('is_live'))
+                out.append({'title': html_lib.unescape(str(item['title'])).strip(), 'league': ('%s %s' % (item.get('category') or '', item.get('tournament_slug') or '')).strip(),
+                            'start': None if live else start, 'live_only': live, 'any_league': True, 'live': live,
+                            'ref': [(x.get('manifest_url'), x.get('quality') or '', x.get('language') or '', x.get('viewers') or 0) for x in item['streams']
+                                    if isinstance(x, dict) and x.get('manifest_url') and x.get('status', 'online') == 'online']})
+        return out
+
+    def streams(self, event, fetch):
+        if not event.get('live'):
+            return []
+        out = []
+        for embed, quality, language, viewers in event['ref']:
+            if len(out) >= self.MAX_STREAMS:
+                break
+            if not isinstance(embed, str) or host_of(embed) != host_of(self.BASE):
+                continue
+            try:
+                final, page = fetch(embed, {'Referer': self.BASE + '/'})
+                coded = re.search(r'var source\s*=\s*window\.atob\(\s*["\']([A-Za-z0-9+/=_-]{8,600})["\']\s*\)', page)
+                if not coded:
+                    continue
+                path = base64.b64decode(coded.group(1) + '=' * (-len(coded.group(1)) % 4)).decode('ascii')
+                address = urljoin(final, path)
+                if not si.public_url(address) or host_of(address) != host_of(self.BASE):
+                    continue
+                playlist_url, playlist = fetch(address, {'Referer': final})
+            except Exception:
+                continue
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': final, 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': int(viewers or 0),
+                            'quality': sports_jet.quality_of(playlist) or sports_jet.quality_of(quality), 'language': language if language in ('English', 'Spanish') else ''})
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV, CdnLive, CrackStreams, RockyLive, SportsBite)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 EVENT_DAYS = 3 * 86400    # a golf week or a race weekend: the site's start and ESPN's first session can be days apart
