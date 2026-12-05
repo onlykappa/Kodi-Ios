@@ -432,3 +432,12 @@ reedstreams.link, ntvx.link, strmfree.link, foxlink.buzz (Foxje mirrors), taplin
 Left for later (looked at, not ported): matchora.st (a JavaScript player with a session handshake and token decoding), roxiestreams.info (clappr player script plus a remote domain list),
 isportsurge.ws, soccer100.st / soccerbox.st (match pages hand off to the methstreams family), stream-east.org, strmcrnr.st (a single-page app), onhockey.tv (behind a challenge page),
 givemenbastreams / givemenflstreams (parked domains), ninguno.cc (HTTP 406). None of the three above has been played in Kodi yet: only listing, resolving and a playlist fetch.
+
+## Rig playback test, CrackStreams (2026-12-05, desktop Kodi 21.3 rig, sandbox network)
+
+Evidence class: desktop Kodi rig. Not a phone result. The source was resolved by `own_sources` (CrackStreams, "Manchester United vs Coventry City"), served through the local proxy and opened in the rig's Kodi with `Player.Open`. Kodi's play clock was sampled every 5 s for about 125 s, twice.
+
+- Both runs: playing speed stayed 1 in every sample (25 samples each); the clock advanced in step with wall time (step drift within 1 s); no stall or rebuffer seen; first picture within the first 5 s sample.
+- The screenshot (kept out of Git) showed a real picture, a broadcaster promo clip on the feed at that moment, not the match itself, so this proves the pipeline plays video through Kodi, not that the match picture was right.
+- At the end of a run the proxy logs a harmless `ConnectionResetError` because Kodi closes the connection when playback is stopped.
+- Not covered: a side-by-side run against the Crew or the Loop, other sites, golf or F1, and anything on the phone.
