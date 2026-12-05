@@ -294,6 +294,25 @@ class PortraitTests(unittest.TestCase):
    portrait.refresh_if_needed=lambda skin,profile:['portrait/Font.xml','portrait/Custom_1105_Search.xml']
    portrait.refresh_skin(xbmc,ran.append,self.skin,self.profile);self.assertIn('ReloadSkin()',ran)
   finally:portrait.refresh_if_needed=real
+ def test_the_first_launch_of_an_update_reloads_the_skin_once(self):
+  # ISSUE-612 (owner, build 1009): pages opened after an update showed the OLD layout because files were rewritten with no reload.
+  class X:
+   LOGINFO=1;LOGWARNING=2;LOGERROR=3
+   def __init__(self):self.logs=[]
+   def log(self,m,level=0):self.logs.append(m)
+   def getCondVisibility(self,c):return False
+   def getInfoLabel(self,k):return {'System.ScreenHeight':'1920','System.ScreenWidth':'1080'}.get(k,'')
+   def executeJSONRPC(self,r):return '{}'
+  portrait.build(self.skin,self.profile);ran=[];xbmc=X()
+  real=portrait.refresh_if_needed
+  try:
+   portrait.refresh_if_needed=lambda skin,profile:['portrait/IOSAccounts.xml']   # an unopened page: the old rule would not reload
+   portrait.refresh_skin(xbmc,ran.append,self.skin,self.profile);self.assertNotIn('ReloadSkin()',ran)   # no earlier marker: not an update launch
+   marker=Path(self.profile)/portrait.INPUTS;marker.parent.mkdir(parents=True,exist_ok=True);marker.write_text('{"inputs":"old"}\n')
+   portrait.refresh_skin(xbmc,ran.append,self.skin,self.profile);self.assertIn('ReloadSkin()',ran)
+   ran.clear();portrait.refresh_if_needed=lambda skin,profile:[]   # nothing rewritten: no reload
+   portrait.refresh_skin(xbmc,ran.append,self.skin,self.profile);self.assertNotIn('ReloadSkin()',ran)
+  finally:portrait.refresh_if_needed=real
  def test_san_francisco_from_the_phone_when_present(self):
   with tempfile.TemporaryDirectory() as tmp:
    sys_font=Path(tmp)/'SFUI.ttf';sys_font.write_bytes(b'font');skin=Path(tmp)/'skin'

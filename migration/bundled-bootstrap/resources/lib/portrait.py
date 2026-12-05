@@ -2065,7 +2065,10 @@ def refresh_rows(xbmc,invoke,skin,profile):
   marker=Path(profile)/INPUTS;marker.parent.mkdir(parents=True,exist_ok=True)
   marker.write_text(json.dumps({'inputs':fingerprint(skin,profile)})+'\n')
  except OSError:pass
- reload=bool(changed) and needs_reload(changed,xbmc.getCondVisibility)
+ # ISSUE-612 (owner, build 1009): after an update the first pages showed the OLD layout (Accounts, Tabs & Rows) because the files were rewritten after
+ # Kodi had read them and nothing reloaded the skin. The first launch of an update reloads once (waiting for Home with nothing playing); other starts keep
+ # the narrower rule.
+ reload=bool(changed) and (update_launch or needs_reload(changed,xbmc.getCondVisibility))
  if reload and is_portrait(xbmc.getInfoLabel):invoke('ReloadSkin()')
  xbmc.log('Kodi iOS rows: %d hub files updated%s (%.3fs)'%(len(changed),'; skin reloaded' if reload else '',time.monotonic()-started),xbmc.LOGINFO)
  return changed
@@ -2412,12 +2415,15 @@ def refresh_skin(xbmc,invoke,skin,profile,wait=None):
  """Bring the portrait folder up to date and reload the skin when a change needs it; returns the changed paths."""
  import time
  started=time.monotonic()
+ update_launch=False
  if missing(skin):
   # Add the portrait folder and resolution, then have Kodi re-read addon.xml so the folder can be chosen.
   changed=list(build(skin,profile));invoke('UpdateLocalAddons')
   xbmc.log('Kodi iOS portrait layout added to the writable skin copy (%d files)'%len(changed),xbmc.LOGINFO)
  else:
+  had_marker=(Path(profile)/INPUTS).exists()   # ISSUE-612: a start that rewrites files over an earlier set is the first launch of an update
   changed=refresh_if_needed(skin,profile)
+  update_launch=bool(changed) and had_marker
   if add_resolutions(Path(skin)/'addon.xml'):
    # Kodi reads a skin's resolutions when it loads the skin add-on: the new label applies from the next start.
    invoke('UpdateLocalAddons');changed=list(changed)+['addon.xml']
@@ -2429,7 +2435,10 @@ def refresh_skin(xbmc,invoke,skin,profile,wait=None):
  # Build 200: IOSAirPlayFlow.xml (1080i) was written after Kodi listed 1080i, so the Play on TV card was "missing" and
  # Kodi's plain dialogs showed instead. Re-list every folder a file was written to, not only portrait.
  for folder in sorted({c.split('/')[0] for c in changed if '/' in c} or ({FOLDER} if changed else set())):refresh_listing(skin,folder)
- reload=bool(changed) and needs_reload(changed,xbmc.getCondVisibility)
+ # ISSUE-612 (owner, build 1009): after an update the first pages showed the OLD layout (Accounts, Tabs & Rows) because the files were rewritten after
+ # Kodi had read them and nothing reloaded the skin. The first launch of an update reloads once (waiting for Home with nothing playing); other starts keep
+ # the narrower rule.
+ reload=bool(changed) and (update_launch or needs_reload(changed,xbmc.getCondVisibility))
  listed=(' ('+', '.join(c for c in changed if not c.startswith('extras/'))[:300]+')') if changed else ''
  xbmc.log('Kodi iOS portrait files checked in %s: %d updated%s%s (%.3fs)'%(skin,len(changed),listed,
           '; skin reloaded' if reload else ('; no reload needed' if changed else ''),time.monotonic()-started),xbmc.LOGINFO)
