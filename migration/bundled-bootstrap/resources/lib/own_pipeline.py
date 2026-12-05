@@ -7,14 +7,16 @@ The pieces it reuses are the ones the backup path already uses: `independent_sit
 Log lines (xbmc.log, "Kodi iOS own: ..."): one per scraper (found N / empty / the typed outcome), one for the cache check, one for the ranking and one per
 resolve attempt. Never a link, a token, a hash, a magnet or a release name.
 
-Phase 1 plays only what a debrid service can serve now: rows marked cached, then unchecked ones (a short wait). Rows known to be uncached are
-not started here (the "preparing" state and own peer streaming are later pieces); with no service signed in the result is `no_service`.
+Order of play: rows marked cached, then unchecked ones (a short wait), then, only when none of those started, the best row the service must fetch first
+(the "preparing" state: add the magnet and wait, with a progress callback). With no service signed in the result is `no_service` and carries the best
+row by resolution, size and seeders, so the caller can offer a peer stream (behind the existing torrent prompt, after a VPN notice).
 """
 import re
 import time
 
 CACHED, UNCHECKED, UNCACHED, UNKNOWN = 'cached', 'unchecked', 'uncached', 'unknown'
 MAX_TRIES = 3                      # resolve attempts before giving up on the list
+PREPARE_SECONDS = 120              # the preparing state: how long a service may take to fetch a torrent it does not have yet
 CACHED_SECONDS = 20                # a cached row resolves in a moment
 UNCHECKED_SECONDS = 25             # an unchecked row may need the service to fetch it first
 SEARCH_SECONDS = 25                # total search budget (the per-site timeouts live in independent_sites)
@@ -28,8 +30,8 @@ PLAY, NO_SERVICE, NONE, FAILED, CANCELED = 'play', 'no_service', 'none', 'failed
 
 class Result(object):
     """kind is PLAY (url set), NO_SERVICE, NONE (nothing found or nothing playable), FAILED (every try failed) or CANCELED."""
-    def __init__(self, kind, url='', item=None, why=''):
-        self.kind, self.url, self.item, self.why = kind, url, item, why
+    def __init__(self, kind, url='', item=None, why='', tried=()):
+        self.kind, self.url, self.item, self.why, self.tried = kind, url, item, why, list(tried)
 
 
 def line(log, text):
@@ -73,6 +75,10 @@ def find(request, search_fn, cancel=None, timeout=SEARCH_SECONDS, log=None):
         line(log, 'find site=%s %s' % (_word(site), 'found=%d' % count if count else 'outcome=%s' % _word(report.get(site, 'empty'))))
     line(log, 'find total=%d outcome=%s' % (len(found), _word(outcome)))
     return list(found), report
+
+
+def _key(item):
+    return item.get('_id') or str(item.get('torrent_hash') or '').lower() or id(item)
 
 
 def _word(value):
@@ -130,53 +136,77 @@ def describe(item):
             'debrid': item.get('cache_service'), 'source': (item.get('cache') or UNKNOWN).upper()}
 
 
-def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None):
-    """Try the best rows in order. Rows known uncached are not started in Phase 1. -> Result."""
+def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, skip=(), prepare=False, preparing=None):
+    """Try the best rows in order. Normal pass: cached then unchecked, at most MAX_TRIES, rows known uncached skipped. `prepare=True`: the best row not in
+    `skip` that the service must fetch first, once, with the long wait; `preparing(True/False)` tells the caller to show or clear its progress. -> Result."""
     import pick_trace
     import source_contract
     cancel = cancel or (lambda: False)
-    tried = 0
-    skipped = 0
+    tried, skipped, count = [], 0, 0
     for item in ranked:
         if cancel():
-            return Result(CANCELED)
-        if item.get('cache') == UNCACHED:
+            return Result(CANCELED, tried=tried)
+        if _key(item) in skip:
+            continue
+        if not prepare and item.get('cache') == UNCACHED:
             skipped += 1
             continue
-        if tried >= MAX_TRIES:
+        if count >= (1 if prepare else MAX_TRIES):
             break
-        tried += 1
-        limit = CACHED_SECONDS if item.get('cache') == CACHED else UNCHECKED_SECONDS
+        count += 1
+        tried.append(_key(item))
+        limit = PREPARE_SECONDS if prepare else CACHED_SECONDS if item.get('cache') == CACHED else UNCHECKED_SECONDS
         started = clock()
+        if prepare:
+            line(log, 'prepare state=preparing limit=%ds' % limit)
+            if preparing:
+                preparing(True)
         try:
             url = resolve_fn(item, request, token, cancel=cancel, timeout=limit)
             error = None if url else RuntimeError('no link')
         except Exception as caught:
             url, error = '', caught
+        finally:
+            if prepare and preparing:
+                preparing(False)
         took = clock() - started
         name = 'resolved' if not error else ('no_link' if str(error) == 'no link' else pick_trace.outcome_name(error))
-        pick_trace.attempt(describe(item), name, took, route='own', log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
+        pick_trace.attempt(dict(describe(item), source='PREPARING' if prepare else describe(item)['source']), name, took, route='own',
+                           log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
         if not error:
-            return Result(PLAY, url=url, item=item)
+            return Result(PLAY, url=url, item=item, tried=tried)
         if source_contract.classify(error) == source_contract.CANCELED:
-            return Result(CANCELED)
-    if tried == 0 and skipped:
-        return Result(NONE, why='only_uncached')
-    return Result(FAILED, why='tries=%d' % tried)
+            return Result(CANCELED, tried=tried)
+    if count == 0 and skipped:
+        return Result(NONE, why='only_uncached', tried=tried)
+    return Result(FAILED, why='tries=%d' % count, tried=tried)
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None):
-    """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in."""
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None):
+    """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream)."""
     started = clock()
-    if not pool:
-        line(log, 'play result=no_service')
-        return Result(NO_SERVICE)
     found, _ = find(request, search_fn, cancel=cancel, log=log)
     if not found:
         line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
         return Result(NONE, why='no_sources')
     ranked = rank(check(found, pool, log=log))
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
+    if not pool:
+        line(log, 'play result=no_service rows=%d took=%.1fs' % (len(ranked), clock() - started))
+        return Result(NO_SERVICE, item=ranked[0])
     result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log)
+    if result.kind in (NONE, FAILED) and result.why != 'no_sources':
+        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing)
+        if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
+            result = later
     line(log, 'play result=%s took=%.1fs%s' % (result.kind, clock() - started, ' why=' + result.why if result.why else ''))
     return result
+
+
+def resume_offset(entry):
+    """Seconds to start from for a saved Continue Watching entry: its position when it is past a minute and not within the last 5 % (finished)."""
+    try:
+        position, total = float(entry.get('position') or 0), float(entry.get('total') or 0)
+    except (AttributeError, TypeError, ValueError):
+        return 0
+    return int(position) if position >= 60 and (total <= 0 or position < total * .95) else 0

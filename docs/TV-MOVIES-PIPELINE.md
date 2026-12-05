@@ -81,6 +81,18 @@ Existing host-test patterns to copy: `scripts/test_own_strm.py`, `scripts/test_s
 
 Questions for the owner: (a) is G2 worth doing, given that only the Crew's hoster list exists and its source is not in Git; (b) is own torrent streaming without a debrid account wanted at all; (c) is it fine to start Phase 1 with logging + the entry point only (movies, cached torrents).
 
+## 4b. Status after Phase 2 (2026-12-05, branch claude/own-tv-movies; host tests + desktop rig with fixtures, nothing on a phone)
+
+| # | Status |
+|---|---|
+| G1 entry point | Built for movies: `plugin://service.kodi.ios.bootstrap/?action=play&type=movie&...`, player file `ios.own.json` (opt-in, priority 100). TV: Phase 3. |
+| G2 hosters | Deferred by the owner's answer (DEC-091). |
+| G3 parallel search with logs | Reused `independent_sites.search_all` (11 site adapters, Torrentio among them, plus the 1337x search, in parallel, per-site timeout, total budget, early return); one `Kodi iOS own: find site=` line per site. |
+| G4 check and rank | Built: TorBox `checkcached` in one batch; AllDebrid rows stay `unchecked` (no availability call in this app's client; whether AllDebrid still offers one is NOT known). Rank: cached, resolution, size in GB (cap 40), audio/HDR, seeders. |
+| G5 uncached torrents | Built: "preparing" state (service fetches, up to 120 s, progress box). Peer streaming with no account: VPN notice, then the existing gated peer stream (`provider_fallback_hooks.direct`); only the hand-off is rig-tested with a stub, not a real swarm. |
+| G6 resume / watched | Resume: the saved Continue Watching position becomes the start offset. Continue entry is written without a player name; whether Continue Watching can replay such an entry is NOT checked. Trakt/TMDb Helper watched state: not checked. |
+| G7-G10 | Not started (Phases 3 and 4). |
+
 ## 5. Not proven
 
 Everything above is from reading code. No scraper host was reachable from the sandbox. Phone behaviour (sources found, speed, resume, Trakt) is not proven; the first phone test list will ask for movie, TV episode, anime episode and a failure case with a debug-logging `kodi.log`.

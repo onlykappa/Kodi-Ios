@@ -1,53 +1,156 @@
-"""Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi (setResolvedUrl, so TMDb Helper, Trakt and the
-resume point see a normal play). Words shown to the person never name a source."""
+"""Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi, so TMDb Helper, Trakt and Continue Watching see a normal play.
+Words shown to the person never name a source. `deps` lets the desktop rig replace the network pieces (search, services, resolver, peer stream) and nothing else."""
 import urllib.parse
 
 
 def params(argv):
-    query=argv[2][1:] if len(argv)>2 and argv[2].startswith('?') else (argv[2] if len(argv)>2 else '')
-    return {k:v[0] for k,v in urllib.parse.parse_qs(query).items()}
+    query = argv[2][1:] if len(argv) > 2 and argv[2].startswith('?') else (argv[2] if len(argv) > 2 else '')
+    return {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
 
 
 def tell(text):
     try:
         import xbmcgui
-        xbmcgui.Dialog().notification('Kodi',text,xbmcgui.NOTIFICATION_INFO,6000)
-    except Exception:pass
+        xbmcgui.Dialog().notification('Kodi', text, xbmcgui.NOTIFICATION_INFO, 6000)
+    except Exception:
+        pass
 
 
-def play_item(url,values):
+def _continue():
+    """The Continue Watching store functions: (module, read, write), or None when the watch add-on is not there."""
+    import importlib.util
+    import xbmcaddon
+    import xbmcvfs
+    path = xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')) + '/resources/lib/ios_continue.py'
+    spec = importlib.util.spec_from_file_location('ios_continue', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def read(location):
+        source = xbmcvfs.File(location)
+        try:
+            return source.read()
+        finally:
+            source.close()
+
+    def write(location, text):
+        target = xbmcvfs.File(location, 'w')
+        try:
+            target.write(text)
+        finally:
+            target.close()
+    return module, read, write
+
+
+def remember(values, log=None):
+    """Continue Watching entry for this title (so Kodi iOS progress lands on the right title). -> saved resume seconds. Best effort: a failure is one log line."""
+    import own_pipeline
+    from types import SimpleNamespace
+    try:
+        module, read, write = _continue()
+        player = SimpleNamespace(tmdb_type='movie', tmdb_id=values.get('tmdb') or '', season='', episode='',
+                                 details=SimpleNamespace(infolabels={'title': values.get('title') or '', 'year': values.get('year') or ''}, art={}))
+        entry_key = module.record(player, read, write, preserve_player=True)
+        if not entry_key:
+            own_pipeline.line(log, 'continue: skipped:no_tmdb_id')
+            return 0
+        offset = own_pipeline.resume_offset(module.load(read)['items'].get(entry_key) or {})
+        own_pipeline.line(log, 'continue: recorded resume=%ds' % offset)
+        return offset
+    except Exception as error:
+        own_pipeline.line(log, 'continue: skipped:%s' % type(error).__name__)
+        return 0
+
+
+def play_item(url, values, offset=0):
     import xbmcgui
-    item=xbmcgui.ListItem(path=url)
-    tag=item.getVideoInfoTag()
-    tag.setMediaType('movie');tag.setTitle(values.get('title') or '')
-    try:tag.setYear(int(values.get('year') or 0))
-    except (TypeError,ValueError):pass
-    if values.get('tmdb'):tag.setUniqueIDs({'tmdb':str(values['tmdb'])},'tmdb')
-    if values.get('imdb'):tag.setIMDBNumber(values['imdb'])
+    item = xbmcgui.ListItem(path=url)
+    tag = item.getVideoInfoTag()
+    tag.setMediaType('movie')
+    tag.setTitle(values.get('title') or '')
+    try:
+        tag.setYear(int(values.get('year') or 0))
+    except (TypeError, ValueError):
+        pass
+    if values.get('tmdb'):
+        tag.setUniqueIDs({'tmdb': str(values['tmdb'])}, 'tmdb')
+    if values.get('imdb'):
+        tag.setIMDBNumber(values['imdb'])
+    if offset:
+        item.setProperty('StartOffset', str(offset))
     return item
 
 
-def main(argv):
-    import xbmc,xbmcgui,xbmcplugin
-    import debrid_pick,debrid_token,independent_sites,integrated_stream,own_pipeline
-    handle=int(argv[1]) if len(argv)>1 else -1
-    values=params(argv)
-    def done(url=None):
-        if handle<0:return
-        if url:xbmcplugin.setResolvedUrl(handle,True,play_item(url,values))
-        else:xbmcplugin.setResolvedUrl(handle,False,xbmcgui.ListItem())
-    request=own_pipeline.request_from_params(values) if values.get('action')=='play' else None
+class Preparing(object):
+    """The "Preparing" state: a progress box while a service fetches a torrent it did not have. Closed by `False`."""
+    def __init__(self):
+        self.box = None
+
+    def __call__(self, on):
+        import xbmcgui
+        try:
+            if on and self.box is None:
+                self.box = xbmcgui.DialogProgressBG()
+                self.box.create('Preparing', 'Getting this ready')
+            elif not on and self.box is not None:
+                self.box.close()
+                self.box = None
+        except Exception:
+            self.box = None
+
+
+def main(argv, deps=None):
+    """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
+    import xbmc
+    import xbmcgui
+    import xbmcplugin
+    import own_pipeline
+    deps = dict(deps or {})
+    handle = int(argv[1]) if len(argv) > 1 else -1
+    values = params(argv)
+
+    def done(url=None, offset=0):
+        if url and handle < 0:
+            xbmc.Player().play(url, play_item(url, values, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
+        elif handle >= 0:
+            if url:
+                xbmcplugin.setResolvedUrl(handle, True, play_item(url, values, offset))
+            else:
+                xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+    request = own_pipeline.request_from_params(values) if values.get('action') == 'play' else None
     if request is None:
-        own_pipeline.line(None,'play result=unsupported type=%s'%own_pipeline._word(values.get('type')))
-        tell('This title cannot be played this way yet');return done()
-    monitor=xbmc.Monitor()
-    token=debrid_token.get()
-    pool=debrid_pick.services(alldebrid_token=token)
-    result=own_pipeline.run(request,
-        lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),
-        pool,token,integrated_stream.resolve,cancel=monitor.abortRequested)
-    if result.kind==own_pipeline.PLAY:return done(result.url)
-    tell({own_pipeline.NO_SERVICE:'Sign in to a streaming service in Accounts. Streaming from peers needs a VPN.',
-          own_pipeline.NONE:'No source found for this title',
-          own_pipeline.FAILED:'None of the sources would start. Try again later.'}.get(result.kind,''))
+        own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
+        tell('This title cannot be played this way yet')
+        done()
+        return None
+    if 'search' not in deps:
+        import independent_sites
+        deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
+    if 'resolve' not in deps:
+        import integrated_stream
+        deps['resolve'] = integrated_stream.resolve
+    if 'pool' not in deps:
+        import debrid_pick
+        import debrid_token
+        deps['token'] = debrid_token.get()
+        deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
+    cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
+    result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
+                              log=deps.get('log'), preparing=deps.get('preparing') or Preparing())
+    if result.kind == own_pipeline.PLAY:
+        done(result.url, remember(values, deps.get('log')))
+        return result
+    if result.kind == own_pipeline.NO_SERVICE:
+        tell('A VPN is needed to stream without a streaming service')
+        peers = deps.get('peers')
+        if peers is None:
+            import provider_fallback_hooks
+            peers = provider_fallback_hooks.direct
+        own_pipeline.line(deps.get('log'), 'peers: offered (behind the torrent prompt)')
+        peers({'candidate': result.item, 'request': request}, request, cancel)
+        done()
+        return result
+    tell({own_pipeline.NONE: 'No source found for this title',
+          own_pipeline.FAILED: 'None of the sources would start. Try again later.'}.get(result.kind, ''))
     done()
+    return result

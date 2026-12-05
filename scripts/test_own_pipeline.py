@@ -79,10 +79,6 @@ class Run(unittest.TestCase):
     def search(self, rows, report=None):
         return lambda request, cancel=None, timeout=0: ('ok' if rows else 'empty', list(rows), report or {'a': 'ok'})
 
-    def test_no_service_signed_in(self):
-        r = p.run(self.request, self.search([row('a', '1080p', 2, 5)]), [], '', lambda *a, **k: 'x', log=lambda t: None)
-        self.assertEqual(r.kind, p.NO_SERVICE)
-
     def test_nothing_found(self):
         r = p.run(self.request, self.search([]), [Service('debrid')], 't', lambda *a, **k: 'x', log=lambda t: None)
         self.assertEqual((r.kind, r.why), (p.NONE, 'no_sources'))
@@ -101,16 +97,47 @@ class Run(unittest.TestCase):
         tried = []
 
         def res(item, request, token, cancel=None, timeout=0):
-            tried.append(item['torrent_hash'][0])
+            tried.append(timeout)
             raise TimeoutError('slow')
         rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abcde')]
         r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None)
-        self.assertEqual((r.kind, len(tried)), (p.FAILED, 3))
+        # three quick tries, then one preparing try with the long wait; never a fifth
+        self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS]))
 
-    def test_rows_known_uncached_are_not_started(self):
+    def test_an_uncached_row_is_only_prepared_when_nothing_else_started(self):
+        calls, shown = [], []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
         rows = [row('a', '1080p', 2, 5)]
-        r = p.run(self.request, self.search(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: 'x', log=lambda t: None)
-        self.assertEqual((r.kind, r.why), (p.NONE, 'only_uncached'))
+        r = p.run(self.request, self.search(rows), [Service('torbox', cached=set())], 't', res, log=lambda t: None, preparing=shown.append)
+        self.assertEqual((r.kind, calls, shown), (p.PLAY, [p.PREPARE_SECONDS], [True, False]))
+
+    def test_cached_and_unchecked_rows_are_tried_before_any_preparing(self):
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append((item['torrent_hash'][0], timeout))
+            if item['torrent_hash'][0] in 'bc':
+                raise TimeoutError('slow')
+            return 'https://host.example/v.mkv'
+        rows = [row('a', '4k', 30, 99), row('b', '1080p', 2, 5), row('c', '720p', 1, 4)]
+        r = p.run(self.request, self.search(rows), [Service('torbox', cached={'b' * 40, 'c' * 40})], 't', res, log=lambda t: None)
+        self.assertEqual((r.kind, calls), (p.PLAY, [('b', p.CACHED_SECONDS), ('c', p.CACHED_SECONDS), ('a', p.PREPARE_SECONDS)]))
+
+    def test_a_preparing_that_fails_ends_failed_and_clears_the_state(self):
+        shown = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            raise TimeoutError('still fetching')
+        r = p.run(self.request, self.search([row('a', '1080p', 2, 5)]), [Service('torbox', cached=set())], 't', res, log=lambda t: None, preparing=shown.append)
+        self.assertEqual((r.kind, shown), (p.FAILED, [True, False]))
+
+    def test_with_no_service_the_best_row_is_returned_for_a_peer_stream(self):
+        rows = [row('a', '720p', 4, 50), row('b', '1080p', 2, 5)]
+        r = p.run(self.request, self.search(rows), [], '', lambda *a, **k: 'x', log=lambda t: None)
+        self.assertEqual((r.kind, r.item['torrent_hash'][0]), (p.NO_SERVICE, 'b'))
 
     def test_a_cancel_stops_before_any_try(self):
         r = p.run(self.request, self.search([row('a', '1080p', 2, 5)]), [Service('debrid')], 't', lambda *a, **k: 'x', cancel=lambda: True, log=lambda t: None)
@@ -131,6 +158,15 @@ class Run(unittest.TestCase):
         p.find(self.request, self.search(rows, {'x': 'ok', 'y': 'empty', 'z': 'timeout'}), log=lines.append)
         self.assertEqual([t for t in lines if 'find site=' in t],
                          ['Kodi iOS own: find site=x found=1', 'Kodi iOS own: find site=y outcome=empty', 'Kodi iOS own: find site=z outcome=timeout'])
+
+
+class Resume(unittest.TestCase):
+    def test_resume_offset_ignores_the_start_and_the_end(self):
+        self.assertEqual(p.resume_offset({'position': 1500, 'total': 6000}), 1500)
+        self.assertEqual(p.resume_offset({'position': 30, 'total': 6000}), 0)
+        self.assertEqual(p.resume_offset({'position': 5900, 'total': 6000}), 0)
+        self.assertEqual(p.resume_offset({}), 0)
+        self.assertEqual(p.resume_offset(None), 0)
 
 
 class Entry(unittest.TestCase):
