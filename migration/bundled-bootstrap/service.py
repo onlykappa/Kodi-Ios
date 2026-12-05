@@ -434,6 +434,10 @@ def run():
      xbmc.log('Kodi iOS setup: this Umbrella version has a different source window; its own list stays',xbmc.LOGWARNING)
     import provider_fallback_hooks   # the backup providers (PR #32) hook Umbrella's sources module, whichever source window it has
     provider_fallback_hooks.install(str(source_window.parent.parent/'modules/sources.py'))
+    try:
+     import umbrella_trace   # one log line per source Umbrella tries to play (logs only; ISSUE-630)
+     if umbrella_trace.install(str(source_window.parent.parent/'modules/sources.py')):xbmc.log('Kodi iOS setup added play tracing to Umbrella',xbmc.LOGINFO)
+    except Exception:pass
     resolver=source_window.parents[1]/'debrid/alldebrid.py'
     if umbrella_recovery.hook(resolver):xbmc.log('Kodi iOS setup added selected-stream link recovery to Umbrella AllDebrid',xbmc.LOGINFO)
     if umbrella_recovery.cache_hook(resolver):xbmc.log('Kodi iOS setup added the unlock cache to Umbrella AllDebrid',xbmc.LOGINFO)
