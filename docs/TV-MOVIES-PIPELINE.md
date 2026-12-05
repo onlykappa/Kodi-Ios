@@ -91,7 +91,11 @@ Questions for the owner: (a) is G2 worth doing, given that only the Crew's hoste
 | G4 check and rank | Built: TorBox `checkcached` in one batch; AllDebrid rows stay `unchecked` (no availability call in this app's client; whether AllDebrid still offers one is NOT known). Rank: cached, resolution, size in GB (cap 40), audio/HDR, seeders. |
 | G5 uncached torrents | Built: "preparing" state (service fetches, up to 120 s, progress box). Peer streaming with no account: VPN notice, then the existing gated peer stream (`provider_fallback_hooks.direct`); only the hand-off is rig-tested with a stub, not a real swarm. |
 | G6 resume / watched | Resume: the saved Continue Watching position becomes the start offset. Continue entry is written without a player name; whether Continue Watching can replay such an entry is NOT checked. Trakt/TMDb Helper watched state: not checked. |
-| G7-G10 | Not started (Phases 3 and 4). |
+| G6 (update) | Own plays are saved with player `own`: Continue Watching and Next Episode send them back to the own route (DEC-093). Rig: the entry is saved with `own`. Trakt / TMDb Helper watched state: still NOT checked. |
+| G7 packs, anime | Built (Phase 3): episode requests; Japanese shows searched as anime; episodes-before-the-season passed to the file picker (`integrated_stream` now passes `offset`); uncached single episodes ranked before uncached packs. Rig: a 24-file pack numbered straight through gives file 015 for S02E03. Known gap: ISSUE-629. |
+| G8 phone sources | Still unknown: needs a phone log. |
+| G9 next episode / binge | Next Episode button works for own plays (host-tested). Auto-play at the end of an episode (binge) is not built. |
+| G10 parity tables | Not started (Phase 4). |
 
 ## 5. Not proven
 

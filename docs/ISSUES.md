@@ -8292,3 +8292,7 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 ## ISSUE-628: Kodi segfault in a Python thread during the rig's resume case (cause NOT known)
 
 Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segfault in `libpython3.13` on a `LanguageInvoker` thread that was starting a TMDb Helper row refresh (`dmesg`). It did not repeat on a rerun of the same case. It may be a rig or Kodi-on-Linux fault, or ours; not known. No behaviour change. If it shows on the phone, the log will have the `Kodi iOS own:` lines just before.
+
+## ISSUE-629: a pack named only by an absolute range ("Show - 001-024") is rejected by the identity check (known gap, NOT fixed)
+
+`source_match.check` answers "no season/episode in the name" for a release whose name is the show plus a bare absolute range, so such a pack is never offered for an anime episode, even though the file picker (`alldebrid.pick` with the season offset) could choose the right file inside it. Packs named `S01-S02`, `Season 2`, `Complete` or a single `- 15` pass (checked on saved names, host). Left as it is: loosening it risks whole-series packs and wrong shows (ISSUE-169). If an anime episode shows no sources on the phone, the `Kodi iOS own: find` lines and the rejected count will say whether this is the cause; not known yet.
