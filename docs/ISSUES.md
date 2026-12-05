@@ -8283,3 +8283,12 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 **Instrumentation added.** `sports.load()` now lays three more laps in the hub timing line: `load: overview`, `load: upcoming`, `load: props`. The next log after a first tap right after launch will say which step it is.
 
 **Retest.** Host tests `test_sports_fresh`, `test_sports_instant`, `test_sports_landing` pass. Nothing is proven on the iPhone.
+
+## ISSUE-627: a plugin entry added to the bootstrap add-on took over its script (found on the desktop rig, 2026-12-05, before anything shipped)
+
+**What happened.** Adding `xbmc.python.pluginsource` (own_play_entry.py) to `service.kodi.ios.bootstrap/addon.xml` for the own movie route made the rig's `Addons.ExecuteAddon` run the new entry instead of `default.py`; every rig case then timed out. The same add-on id is what the skin's `RunScript(service.kodi.ios.bootstrap, ...)` buttons use, so the phone would likely have been hit too (NOT checked on the phone).
+**Cause (confirmed on the rig):** the add-on had two runnable extensions and Kodi chose the plugin one. **Fix:** the entry moved into the watch plugin (DEC-092); the bootstrap manifest is unchanged. **Regression protection:** `test_own_pipeline.py` asserts no `pluginsource` in the bootstrap manifest. **Retest:** six rig cases pass (see PROGRESS).
+
+## ISSUE-628: Kodi segfault in a Python thread during the rig's resume case (cause NOT known)
+
+Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segfault in `libpython3.13` on a `LanguageInvoker` thread that was starting a TMDb Helper row refresh (`dmesg`). It did not repeat on a rerun of the same case. It may be a rig or Kodi-on-Linux fault, or ours; not known. No behaviour change. If it shows on the phone, the log will have the `Kodi iOS own:` lines just before.
