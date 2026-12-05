@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Own TV and movie pipeline, Phase 0 map — 2026-12-05 (branch claude/own-tv-movies, docs only)
+
+Read-only map written to [TV-MOVIES-PIPELINE.md](TV-MOVIES-PIPELINE.md): current flow, target flow and a ten-item gap list. Finding: the Crew and the Loop are not TMDb Helper players (only the Umbrella and Elementum player files ship); the Loop's movie/TV scrapers are not on the phone. Nothing built, nothing removed, nothing proven on the phone. Waiting for the owner to agree the gap list before Phase 1.
+
 ## Live, Accounts, tabs, TorBox backup — 2026-12-04 (branch claude/torbox-debrid, nothing on a phone yet)
 
 Built and rig-checked on the desktop Kodi rig (not on an iPhone): Accounts (Streaming, Your sources, Storage & History), the Live page (rows, chips, See all, channel
