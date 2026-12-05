@@ -507,7 +507,105 @@ class Kingdome:
         return [{'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': address, 'embed_referer': embed, 'viewers': 0, 'quality': '', 'language': ''}]
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+class StreamFree:
+    """streamfree.top: `/api/v1/streams` is plain JSON (name, league, `match_timestamp`, `iframe` = the embed page on the player host). The embed page itself states the
+    rest in the open: `const _0x = {"<variant>": {_t,_ta,_e,_s,_sa}}` (the signed-address parameters, `_e` an expiry epoch, hours ahead) and a call to
+    `/get-stream-key/<key>` whose answer names the server (`externalcdn` -> `/live-externalcdn/<variant>/index.m3u8`, another name -> `/live-cdn/...`, `origin` -> `/live/...`).
+    Nothing is executed or decoded: the parameters are read from the page's JSON and the address is built the way the page's own script builds it. Segments are WebP/PNG
+    wrapped MPEG-TS on an image CDN, so the stream goes through own_proxy (`embed` = the signed playlist address; the proxy re-reads it before `_e`)."""
+    key = 'k'
+    BASE = 'https://streamfree.top'
+    SERVER_PATH = {'externalcdn': '/live-externalcdn/', 'origin': '/live/'}
+
+    def events(self, fetch):
+        self.BASE = base_of('streamfree', StreamFree.BASE)
+        _, body = fetch(self.BASE + '/api/v1/streams', {'Referer': self.BASE + '/', 'Accept': 'application/json'})
+        out = []
+        for s in json.loads(body).get('streams') or []:
+            iframe = str(s.get('iframe') or '')
+            if s.get('name') and iframe.startswith('https://') and isinstance(s.get('match_timestamp'), int):
+                out.append({'title': str(s['name']), 'league': str(s.get('league') or s.get('category') or ''), 'start': s['match_timestamp'], 'ref': iframe})
+        return out
+
+    def streams(self, event, fetch):
+        embed, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        variant = re.sub(r'[^A-Za-z0-9_-]', '', urlsplit(event['ref']).path.rsplit('/', 1)[-1])
+        table = re.search(r'const _0x = (\{.*?\})\s*(?:;|\n)', page, re.S)
+        key = re.search(r"/get-stream-key/([A-Za-z0-9_-]+)", page)
+        if not (variant and table and key):
+            return []
+        try:
+            params = json.loads(table.group(1))[variant]
+        except (ValueError, KeyError, TypeError):
+            return []
+        origin = '%s://%s' % urlsplit(embed)[:2]
+        _, answer = fetch(origin + '/get-stream-key/' + key.group(1), {'Referer': embed, 'Accept': 'application/json'})
+        info = json.loads(answer)
+        if info.get('is_external') and info.get('external_url'):
+            address = str(info['external_url'])          # the page plays an outside address as it is
+        else:
+            server = str(info.get('server_name') or 'origin')
+            prefix = self.SERVER_PATH.get(server, '/live-cdn/')
+            query = '_t=%s&_ta=%s&_e=%s&_s=%s&_sa=%s' % tuple(str(params.get(k) or '') for k in ('_t', '_ta', '_e', '_s', '_sa'))
+            address = '%s%s%s/index.m3u8?%s' % (origin, prefix, variant, query)
+        if not si.public_url(address) or time.time() > int(params.get('_e') or 0) - 60:
+            return []
+        try:
+            playlist_url, playlist = fetch(address, {'Referer': embed})
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 404):      # this channel has no feed on air (the site lists matches before and after theirs): not a site-wide refusal
+                return []
+            raise
+        if not is_playlist(playlist):
+            return []
+        return [{'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': address, 'embed_referer': embed, 'viewers': 0, 'quality': '', 'language': ''}]
+
+
+class LiveTV:
+    """livetv.sx: the English front page lists what is on now (`a.live` links to `/enx/eventinfo/<id>_<slug>/`, title "Home &ndash; Away"; no usable kick-off or league there,
+    so these match by their two teams, live games only). An event page lists its links as `webplayer2.php?t=<type>&c=<channel>&eid=&lid=...`; for type `tvope` that page
+    iframes `<player host>/p2p/?id=<channel>`, whose page states in the open `window.__p2pPlayer = {"stream": "//<cdn>/hls/stream<name>/index.m3u8?cst=<token>"}`: a plain HLS
+    playlist with plain MPEG-TS segments (checked: no PNG wrapper). Nothing is decoded or executed; other link types (`ifr`, `alieztv`) are not read."""
+    key = 'l'
+    BASE = 'https://livetv.sx'
+    LINKS = 3      # channel links read per event: a few, not every mirror
+
+    def events(self, fetch):
+        self.BASE = base_of('livetv', LiveTV.BASE)
+        _, page = fetch(self.BASE + '/enx/', {'Referer': self.BASE + '/'})
+        out, seen = [], set()
+        for href, title in re.findall(r'<a class="live" href="(/enx/eventinfo/[^"]+)">([^<]+)</a>', page):
+            if href not in seen and '&ndash;' in title:
+                seen.add(href)
+                out.append({'title': html_lib.unescape(title).replace(' – ', ' vs '), 'league': '', 'start': None, 'live_only': True, 'ref': self.BASE + href})
+        return out
+
+    def streams(self, event, fetch):
+        final, page = fetch(event['ref'], {'Referer': self.BASE + '/enx/'})
+        out = []
+        for href in list(dict.fromkeys(re.findall(r'href="(/webplayer2\.php\?t=tvope&[^"]+)"', page)))[:self.LINKS]:
+            _, player = fetch(self.BASE + html_lib.unescape(href), {'Referer': final})
+            frame = next((f for f in _IFRAME.findall(player) if '/p2p/' in f), '')
+            frame = ('https:' + frame) if frame.startswith('//') else frame
+            if not frame.startswith('https://'):
+                continue
+            embed, body = fetch(frame, {'Referer': self.BASE + '/'})
+            found = re.search(r'window\.__p2pPlayer\s*=\s*(\{.*?\});', body, re.S)
+            try:
+                stream = str(json.loads(found.group(1)).get('stream') or '') if found else ''
+            except ValueError:
+                stream = ''
+            stream = ('https:' + stream) if stream.startswith('//') else stream
+            if not stream.startswith('https://') or not si.public_url(stream):
+                continue
+            playlist_url, playlist = fetch(stream, {'Referer': embed})
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''})
+            time.sleep(0.3)
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool, OnDemand, StreamEastGa, Kingdome, StreamFree, LiveTV)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 def pick(game, events, now=None):
@@ -673,6 +771,7 @@ def real_fetch(url, headers=None, timeout=STEP):
     referer = (headers or {}).get('Referer') or si.BASE + '/'
     ref = urlsplit(referer)
     origin = ref.scheme + '://' + ref.netloc if ref.scheme in ('http', 'https') and ref.netloc else si.BASE
+    url = quote(url, safe="%/:=&?~#+!$,;'@()*[]")      # a listing can name a game with letters outside ASCII (Monchengladbach) in its path; the request line must be ASCII
     request = urllib.request.Request(url, headers={'User-Agent': UA, 'Referer': referer, 'Origin': origin})
     with _OPENER.open(request, timeout=timeout) as response:
         final = response.geturl()

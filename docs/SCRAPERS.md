@@ -134,80 +134,108 @@ One stream asks its site at most about 2 requests a second (`own_proxy.Gate`). A
 
 <!-- own-sources-check:begin -->
 
-### Source checker run (`scripts/own_sources_check.py`), 2026-12-05 15:16 UTC, sandbox network
+### Source checker run (`scripts/own_sources_check.py`), 2026-12-05 15:51 UTC, desktop sandbox network 2026-12-05
 
 Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or starting within 15 min). "Playable" = playlist verified and at least one segment fetched.
 
 | Site | Listed | Live-looking | Resolved | Playable | Median kbps | Median time to first segment (s) | Needed proxy | Note |
 |---|---|---|---|---|---|---|---|---|
-| StreamsCenter | 39 | 9 | 1 | 1 | 3792 | 6.5 | yes | blocked: HTTP 403, left alone |
-| FawaNews | 146 | 146 | 3 | 3 | 391 | 1.3 | no | - |
-| TopSurge | 194 | 29 | 3 | 3 | 1253 | 3.0 | no | - |
-| StreamsEast | 166 | 94 | 2 | 2 | 5603 | 4.6 | no | - |
-| StreamEastCool | 15 | 15 | 3 | 3 | 5645 | 1.9 | no | - |
-| OnDemand | 423 | 62 | 3 | 0 | - | - | no | - |
-| StreamEastGa | 7 | 4 | 1 | 1 | 5521 | 2.6 | no | - |
-| Kingdome | 35 | 8 | 3 | 3 | 3770 | 1.3 | yes | - |
+| StreamsCenter | 38 | 8 | 0 | 0 | - | - | no | blocked: HTTP 403, left alone |
+| FawaNews | 169 | 169 | 3 | 3 | 3440 | 1.5 | no | - |
+| TopSurge | 192 | 30 | 3 | 3 | 1337 | 2.2 | no | - |
+| StreamsEast | 166 | 100 | 2 | 2 | 5188 | 2.5 | no | - |
+| StreamEastCool | 15 | 15 | 3 | 3 | 5922 | 1.8 | no | - |
+| OnDemand | 390 | 41 | 3 | 0 | - | - | no | - |
+| StreamEastGa | 6 | 2 | 1 | 1 | 2568 | 2.2 | no | - |
+| Kingdome | 35 | 7 | 3 | 3 | 3938 | 1.2 | yes | - |
+| StreamFree | 78 | 29 | 0 | 0 | - | - | no | blocked: HTTP 403, left alone |
+| LiveTV | 183 | 183 | 3 | 3 | 3718 | 2.5 | no | - |
 
 | Channel | Site | Resolved | Playlist ok | Segment bytes | kbps | Picture | First segment (s) | Proxy | Host | If not |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | StreamsCenter | yes | yes | 3820160 | 3792 | - | 6.49 | yes | edgestream3.pro | - |
-| 2 | StreamsCenter | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | StreamsCenter | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 1 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 2 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 3 | FawaNews | yes | yes | 349116 | 348 | - | 1.23 | no | 193.47.62.41 | - |
-| 4 | FawaNews | yes | yes | 391980 | 391 | - | 1.34 | no | 193.47.62.41 | - |
-| 5 | FawaNews | yes | yes | 546328 | 607 | - | 1.34 | no | 193.47.62.41 | - |
-| 1 | TopSurge | yes | yes | 559488 | 1118 | - | 3.44 | no | hls.lshls.st | - |
-| 2 | TopSurge | yes | yes | 645028 | 1290 | - | 3.0 | no | hls.lshls.st | - |
-| 3 | TopSurge | yes | yes | 626792 | 1253 | - | 2.57 | no | hls.lshls.st | - |
-| 1 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 2 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 3 | FawaNews | no | no | 0 | - | - | - | no | - | HTTP 404 |
+| 4 | FawaNews | no | no | 0 | - | - | - | no | - | HTTP 404 |
+| 5 | FawaNews | yes | yes | 841488 | 898 | - | 1.46 | no | 193.47.62.41 | - |
+| 6 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 7 | FawaNews | yes | yes | 5160788 | 3440 | - | 1.2 | no | live01-cn-ali.kdptepw.cn | - |
+| 8 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 9 | FawaNews | yes | yes | 5664628 | 3776 | - | 1.5 | no | live01-cn-ali.kdptepw.cn | - |
+| 1 | TopSurge | yes | yes | 657060 | 1314 | - | 2.19 | no | hls.lshls.st | - |
+| 2 | TopSurge | yes | yes | 668904 | 1337 | - | 2.16 | no | hls.lshls.st | - |
+| 3 | TopSurge | yes | yes | 679432 | 1358 | - | 3.03 | no | hls.lshls.st | - |
+| 1 | StreamsEast | yes | yes | 2542324 | 5084 | 1080p | 2.49 | no | mossmatrix.s3.eu-north-1.amazonaws.com | the picture list did not load |
+| 2 | StreamsEast | yes | yes | 1323144 | 5292 | 1080p | 2.57 | no | mossmatrix.s3.eu-north-1.amazonaws.com | segment answered 403 |
 | 3 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 4 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 5 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 6 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 7 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 8 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 9 | StreamsEast | yes | yes | 2888244 | 5776 | 1080p | 6.89 | no | mossmatrix.s3.eu-north-1.amazonaws.com | - |
-| 10 | StreamsEast | yes | yes | 2715472 | 5430 | 1080p | 2.38 | no | mossmatrix.s3.eu-north-1.amazonaws.com | - |
+| 9 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 10 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 11 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
 | 12 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 1 | StreamEastCool | yes | yes | 8468648 | 5645 | 720p | 1.69 | no | chatgpt.hereisman.net | - |
-| 2 | StreamEastCool | yes | yes | 9018172 | 7214 | 720p | 1.95 | no | chatgpt.hereisman.net | - |
-| 3 | StreamEastCool | yes | yes | 8276700 | 5517 | 720p | 2.13 | no | chatgpt.hereisman.net | - |
+| 13 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 14 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 15 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 16 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 17 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 18 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 19 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 20 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 21 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 22 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 23 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 24 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 25 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 26 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 27 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 28 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 29 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 30 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | StreamEastCool | yes | yes | 8348892 | 5565 | 720p | 1.71 | no | chatgpt.hereisman.net | - |
+| 2 | StreamEastCool | yes | yes | 7403628 | 5922 | 720p | 1.8 | no | chatgpt.hereisman.net | - |
+| 3 | StreamEastCool | yes | yes | 9144696 | 6096 | 720p | 1.8 | no | chatgpt.hereisman.net | - |
 | 1 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 2 | OnDemand | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 2 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
 | 3 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
 | 4 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
-| 5 | OnDemand | yes | yes | 0 | - | - | - | no | messi.damitv.st | segment answered 403 |
 | 1 | StreamEastGa | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 2 | StreamEastGa | yes | yes | 8428604 | 5521 | - | 2.56 | no | edge.candyshop.st | - |
-| 3 | StreamEastGa | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 4 | StreamEastGa | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
-| 1 | Kingdome | yes | yes | 3525376 | 3500 | - | 1.12 | yes | dovomin.cyou | - |
-| 2 | Kingdome | yes | yes | 3797976 | 3770 | - | 1.31 | yes | dovomin.cyou | - |
-| 3 | Kingdome | yes | yes | 3757932 | 3900 | - | 1.42 | yes | dovomin.cyou | - |
+| 2 | StreamEastGa | yes | yes | 3947060 | 2568 | - | 2.21 | no | edge.candyshop.st | - |
+| 1 | Kingdome | yes | yes | 4181872 | 4151 | - | 1.37 | yes | dovomin.cyou | - |
+| 2 | Kingdome | yes | yes | 3794592 | 3938 | - | 1.25 | yes | dovomin.cyou | - |
+| 3 | Kingdome | yes | yes | 3240556 | 3363 | - | 1.19 | yes | dovomin.cyou | - |
+| 1 | StreamFree | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 2 | StreamFree | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 3 | StreamFree | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 4 | StreamFree | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 5 | StreamFree | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | LiveTV | yes | yes | 6959008 | 3472 | - | 2.41 | no | a121.azplay58.me | - |
+| 2 | LiveTV | yes | yes | 7747292 | 3718 | - | 2.47 | no | a25.azplay58.me | - |
+| 3 | LiveTV | yes | yes | 8554940 | 3925 | - | 8.86 | no | a120.azplay58.me | - |
 
 | Candidate (not ported) | Listing probe |
 |---|---|
-| streameast.ga | answers (235623 bytes) at v2.streameast.ga, embed hosts: auth.streamea.st |
-| v2.streameast.ga | answers (235623 bytes) at v2.streameast.ga, embed hosts: auth.streamea.st |
-| stream-east.org | answers (268654 bytes) at stream-east.org |
-| streameast.vg | answers (101420 bytes) at streameast.vg, 154 listed events |
-| streameast.cool | answers (127464 bytes) at streameast.cool |
+| streameast.ga | answers (233444 bytes) at v2.streameast.ga, embed hosts: auth.streamea.st |
+| v2.streameast.ga | answers (233444 bytes) at v2.streameast.ga, embed hosts: auth.streamea.st |
+| stream-east.org | answers (267664 bytes) at stream-east.org |
+| streameast.vg | answers (101079 bytes) at streameast.vg, 152 listed events |
+| streameast.cool | answers (127460 bytes) at streameast.cool |
 | gooz.aapmains.net | HTTP 404 |
 | reedstreams.pk | answers (179907 bytes) at reedstreams.pk |
 | reedstreams.to | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
-| rockylive.st | answers (105905 bytes) at rockylive.st |
+| rockylive.st | answers (105164 bytes) at rockylive.st |
 | onhockey.tv | answers (16521 bytes) at onhockey.tv |
 | cdnsport.ru | answers (44362 bytes) at cdnsport.ru |
 | streamsports99.su | answers (6990 bytes) at streamsports99.su |
-| streamcenter.st | answers (187381 bytes) at streamcenter.st |
+| streamcenter.st | answers (177087 bytes) at streamcenter.st |
 | streamscenter.st | answers (122 bytes) at streamscenter.st |
-| totalsportekl.is | answers (228550 bytes) at totalsportekl.is |
+| totalsportekl.is | answers (227233 bytes) at totalsportekl.is |
 | totalsporteke.st | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
-| isportsurge.ws | answers (119989 bytes) at isportsurge.ws, feed hosts: isportsurge.ws |
+| isportsurge.ws | answers (119987 bytes) at isportsurge.ws, feed hosts: isportsurge.ws |
 | methstreams.gs | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
 | embedsports.top | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
 | embedsport.live | URLError: <urlopen error [Errno 104] Connection reset by peer> |
@@ -216,21 +244,21 @@ Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or
 | topembed.pw | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | cdnlivetv.tv | answers (166745 bytes) at cdnlivetv.tv, embed hosts: cdnlivetv.tv |
 | kingdome.li | answers (7230 bytes) at kingdome.li |
-| damitv.st | answers (853078 bytes) at ondemand.st |
-| 720pstream.cx | answers (723008 bytes) at 720pstream.cx |
+| damitv.st | answers (853156 bytes) at ondemand.st |
+| 720pstream.cx | answers (722996 bytes) at 720pstream.cx |
 | givemenbastreams.com | answers (122 bytes) at ww17.givemenbastreams.com |
 | givemenflstreams.com | answers (122 bytes) at ww17.givemenflstreams.com |
 | flyembed.cfd | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
-| tim-streams.com | answers (1475 bytes) at tim-streams.com |
+| tim-streams.com | answers (1474 bytes) at tim-streams.com |
 | volokit2.fun | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
 | nbawebcast.app | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
 | playoffsstream.com | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
 | blogs.st | answers (0 bytes) at blogs.st |
 | soccerbox.st | answers (692566 bytes) at soccerbox.st |
 | mybuffstreams.plus/home7 (Buffstreams) | answers (126413 bytes) at mybuffstreams.plus |
-| livetv.sx/enx/ | answers (286380 bytes) at livetv.sx |
+| livetv.sx/enx/ | answers (275058 bytes) at livetv.sx |
 | sportsbite.org | answers (191976 bytes) at sportsbite.org |
-| thedaddy.li | answers (1143384 bytes) at thedaddy.li |
+| thedaddy.li | answers (1144120 bytes) at thedaddy.li |
 | ntv.cx/matches/raptor | answers (10387 bytes) at ntv.cx |
 | www.fctv33go.quest | answers (68543 bytes) at www.fctv33go.quest |
 | strmcrnr.st | answers (2776 bytes) at strmcrnr.st |
@@ -240,7 +268,7 @@ Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or
 | roxiestreams.su | answers (12034 bytes) at roxiestreams.su |
 | crackstreams.io/index-v73 | answers (29030 bytes) at crackstreams.io |
 | www.fawanews.sc | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
-| soccer100.st | answers (94167 bytes) at soccer100.st |
+| soccer100.st | answers (90963 bytes) at soccer100.st |
 
 | Site (own_domains) | First known address | Serving now | Candidates contacted | Moved |
 |---|---|---|---|---|
@@ -307,7 +335,7 @@ The original add-on pushed current addresses into `domains.json` with an encrypt
 | v2.streameast.ga (StreamEastGa, key i) | **ported** | The "redirect loop" is a cookie need: the address bounces through `auth.streamea.st/SsoHandoff.php`, which sets a cookie and sends you back; without a cookie jar it loops forever. `real_fetch` now keeps an in-memory cookie jar (this Kodi session only), as a browser does. Chain: front page `a.m-card--live` (+ `data-time` epoch) -> event page -> `wikisport.info/strm/N.php` -> `xstream.st` player page -> `const streamUrls=[...m3u8?st=..&e=..]` (signed). Checker: 1 of 1 resolved channel playable, 5.6 Mbps, 2.5 s to first segment (the other 3 live-looking cards had no stream). |
 | kingdome.li | **ported later, see "Kingdome" below** | superseded: the decoder only wraps segments in PNG; own_segment strips them. |
 | cdnlivetv.tv | not ported | `api.cdnlivetv.tv/api/v1/events/sports/?user=cdnlivetv&plan=free` lists 212 events with channel player URLs, but the player page assembles the playlist address from base64 fragments in script and adds a `ref_token` plus a P2P engine. Script-assembled address with a token. |
-| streamfree.top | not ported | A documented public API (`/api/v1/streams?category=soccer`, 44 streams, with `match_timestamp`) giving `strmfree.st/embed/...` iframes; the embed's script builds `/live/<variant>/index.m3u8?_t=&_e=&_s=` from an obfuscated token table (`_0x[VARIANT]`). Token computed in JavaScript. |
+| streamfree.top | ported (fourth batch) | A documented public API (`/api/v1/streams?category=soccer`, 44 streams, with `match_timestamp`) giving `strmfree.st/embed/...` iframes; the embed's script builds `/live/<variant>/index.m3u8?_t=&_e=&_s=` from a token table (`_0x[VARIANT]`). **Corrected later (fourth batch): the table is plain JSON in the page, not computed; ported.** |
 | thedaddy.li (DaddyLiveHD) | not ported | 1.1 MB front page with 1757 `watch.php?id=N` channels; it is a 24/7 channel list, and the vendored OnDemand code shows the same network uses a short-lived `hls-token` call. Not traced further. |
 | livetv.sx | not ported | `eventinfo` pages lead to a script-driven web player; not traced. |
 | sportsbite.org | not ported | The only `.m3u8` on the front page is an "all streams" playlist link (`/_ds/all-streams.m3u8`); event pages not traced. |
@@ -341,3 +369,37 @@ The embed page loads `v7-decoder` scripts (a "stego loader" for hls.js) but its 
 - **TheDaddy (thedaddy.li):** confirmed the chain `/stream/stream-46.php` -> `dembed.st/premiumtv/daddy.php?id=46` -> `const SRC = "https://edge.wedd48c.top/premium46/index.m3u8"` (readable in the page). The playlist answers **403** (`forbidden`) also with the player's own `Referer`/`Origin` (`https://dembed.st`) and a phone UA; recorded and left alone. The player is a 650 KB minified, string-obfuscated bundle with a bot check (a `headless` user-agent test and other fingerprint probes), a P2P engine and its own `fetch` calls, so whatever it adds to be let in (cookie, token, key request) is not readable here and a plain script cannot reproduce it. Stopped, as instructed. What the owner could send: the request headers of the `index.m3u8` call from a browser network tab.
 - **RockyLive:** `/embed/waiting.php?id=N` -> `rockyembed.st/source/fetch.php?full=N` -> script-made iframe `taifood-blog.asia/embed/<name>`. A `/embed/<name>` path on that host is exactly the case the vendored resolver sends to the taifood mint (protobuf POST with a network API key, encrypted answer), so it is the same mint; the page itself holds no playlist. Stays on the "needs the owner's network-tab address" list.
 - **SportsBite (sportsbite.org):** `/_ds/all-streams.m3u8` is only a link inside an inert `<template>` on the front page; it answered 403 once and 404 on a second try with the page's own headers, so it is not a usable playlist. The real catalogue is plain JSON, `/api/forestgump/matches` (days -> events with `slug` such as `ppv-33350`, `live`, `category`, `popular`), same-origin with `Accept: application/json` (`/api/board/streams` is a compressed binary). The site is a React app (393 KB bundle) whose stream path goes through `/spb/manifest/...`, several helper hosts and a login/"premium coins" API; no game -> embed -> playlist chain was traced to a playlist. Not ported.
+
+## Fourth batch: owner leads from the ChatGPT run, verified one by one (2026-12-05, desktop Kodi rig and sandbox network)
+
+Each line says what was reproduced here and what was not. Nothing below is proven on the phone.
+
+| Lead | Result | Detail |
+|---|---|---|
+| streamfree.top | **ported (key k, `StreamFree`)** | Confirmed and simpler than first recorded: the signed-address parameters are **not computed**; they sit in the embed page as plain JSON (`const _0x = {"<variant>": {_t,_ta,_e,_s,_sa}}`), and `/get-stream-key/<key>` answers `{"server_name":"externalcdn"}`. The page's own script builds `/live-externalcdn/<variant>/index.m3u8?_t=..&_ta=..&_e=..&_s=..&_sa=..`; the extractor does the same (server `origin` -> `/live/`, other names -> `/live-cdn/`, `is_external` -> the given address). `_e` was about 8 h ahead and the extractor refuses parameters within 60 s of expiry; the proxy re-reads the playlist from the same signed address. The listing is plain JSON (`/api/v1/streams`: name, league, `match_timestamp`, `iframe`). Segments are WebP-wrapped MPEG-TS on an image CDN: `own_segment._strip_png` (its WebP path) recovered them (100 % sync bytes), about 5-7 MB per 3.84 s segment, so a stream of this site is **about 10-15 Mbps** and only suits a good link. Rig play through `own_proxy` of a live Bundesliga game: clock 104.2 s of 120 s, first picture 8.5 s, 1 freeze (6 s), Kodi "stalled" 0. A screenshot during play showed a 1. FC Union Berlin player in the club's kit (the game was Hamburg SV vs Union Berlin); the score was not on screen, so only the team is confirmed, not the exact match minute. Embeds for matches that had not started answered 404 (not offered). After about 40 embed requests in a row the site answered 403 for one checker run; left alone. |
+| mybuffstreams.plus/home7 | **not ported: no live chain to trace** | The listing is plain HTML (63 matches, `<time datetime=...>` in UTC, event links `/<league>/<slug>/<id>`), but an event page only offers stream buttons (`streamId`) shortly before kick-off; every match was still at least 1.5 h away, so no embed id existed to trace. `gooz.aapmains.net/new-stream-embed/` with no or another site's id answers an empty body, and `chatgpt.hereisman.net/playlist/<id>/load-playlist-multi` answers 404 for ids that are not real. The ChatGPT chain (base64 source in the embed JS -> `load-playlist-multi` master that needs Referer/Origin `https://gooz.aapmains.net/`) is therefore **unverified here**; to re-check when a game with stream buttons is on. It is the same `new-stream-embed` family as kingdome.li, but Kingdome's embed answers with a script that names a `dovomin.cyou` playlist, a different mechanism. |
+| reedstreams.pk | not ported | `/api/matches` (110 matches), `/api/matches/live` (14) and `/api/matches/live/popular` list 264 sources in total: **every one** is a `taifood-blog.asia/embed/<league>/<date>/<match>` embed. No other host. |
+| onhockey.tv | not ported (protected) | `schedule_table.php` lists 197 links; the playable ones go through `np_stream400.php?channel=//<host>/...` for matchora.st, tvp33.xyz, vertex.st, nexa.st, kora.st, thedaddy.li, embedsports.me and sportplus.watch. The matchora.st embed states in its own script that every `/api/play` call needs a "page pass" stamped into the served page (and optionally a Turnstile check) and that it exists so that "a program that never loads our pages gets no stream"; its segments are also wrapped in a Canvas image loader. That is an access control aimed at exactly this kind of client, so it was **not worked around**. |
+| cdnsport.ru | not ported | `/data.json` (300 KB: matches, channels, leagues) names two hosts only: image links (`purecatamphetamine.github.io`) and `nizar.nexa.st/ch.php?id=` for every channel. No non-nexa provider. |
+| soccerbox.st / sportsframe.me | not ported (protected) | `sportsframe.me/football/<slug>-stream-1` with Referer `https://soccerbox.st/` returns a page (9.7 KB) whose eval-wrapped script refuses to run unless it is embedded in a page of another site (checks for the top window, the referrer and sandbox attributes, and prints "Direct access blocked, place iframe embed code on your website"). Left alone. |
+| livetv.sx | **ported (key l, `LiveTV`)** | The English front page marks games on now with `a.live` links (`/enx/eventinfo/<id>_<slug>/`, "Home &ndash; Away", a live score; no usable league or time, so matching is by the two teams for games ESPN says are live). An event page lists links `webplayer2.php?t=<type>&c=<channel>&eid=..&lid=..`; for type `tvope` that page iframes `emb.tvp33.xyz/p2p/?id=<channel>`, whose page states `window.__p2pPlayer = {"stream":"//<cdn>/hls/stream<name>/index.m3u8?cst=<token>"}` in the open. Playlist plain HLS, segments **plain MPEG-TS** (about 3.9 MB per 8.4 s, 1.2-1.3 s to fetch), no proxy needed. Rig play direct with the app's headers: clock 105.2 s of 120 s, first picture 5.7 s, 1 freeze (4 s), Kodi "stalled" 0. Other link types (`ifr`, `alieztv`) were not read. The `cst` token's lifetime was not measured (not re-minted by the app; a long watch is unproven). Caveat: the site's team names are short ("Hamburg", "Union Berlin"), and the matcher needs the same names as ESPN, so games such as Hamburg SV vs 1. FC Union Berlin do not match by name today. |
+| thedaddy.li, sportsbite.org, RockyLive | see the section "Owner leads checked" above | 403 playlist behind an obfuscated, bot-checking player; catalogue only; taifood mint. |
+| ntv.cx, fctv33go.quest, strmcrnr.st, crackstreams | not traced | Lowest priority and the taifood group's gate (below) made the first (ntv.cx, which ends at taifood) moot. |
+
+### The taifood mint (Option B): stopped at the key, as instructed
+
+The owner approved building our own implementation of the taifood issuer protocol (readable reference: `migration/own-extractors/ownextractors/util/taifood_mint.py`, MIT), on the condition that its API key is **read from the live embed page** at run time and never copied from the vendored file, and that if the live page no longer carries a key in any form the work stops. Result on 2026-12-05:
+
+- The live embed page `taifood-blog.asia/embed/laliga/2026-12-05/rac-dep` (269 KB) holds ad scripts and, at the end, a loader that adds `/js/bundle-jw.js` (590 KB; a JW Player build with a P2P engine) or `/js/bundle.js` (Clappr). Neither the page nor either bundle contains, in plain text or after resolving `\xNN` / `\uNNNN` escapes: `indians`, `/fetch`, `octet-stream`, `access-control-expose-headers`, `indianservers`, `taifood`, a 64-hex string, or any ChaCha/Poly1305 code.
+- The last 230 bytes of `bundle-jw.js` are `Function("YHQxCg5", "<LZString-compressed, obfuscated program>")`: the site's own player logic (which is where the request to the issuer and its key would be) is shipped compressed and obfuscated and is only unpacked and run by the browser. Reading the key means decompressing and deobfuscating that program, which is deciphering a protected payload, not reading what the page states; that is outside the rule the owner set. **Stopped here.** No mint module (`own_taifood.py`), RFC 8439 code or taifood extractors were written, because they could not be proven or used without the key.
+- Consequence: stream-east.org (via soccerbox), streameast.vg, soccerbox.st, soccer100.st, RockyLive/EmbedHD, the taifood part of ReedStreams (all 264 of its sources) and ntv.cx stay unported.
+- What would unblock it: the owner's browser network tab for one taifood stream (the request to `taifood-blog.asia/fetch`: does the `indians` header come from a page or script that is readable, and what is the current value's origin), or a statement that decompressing the player script is acceptable.
+
+### Mirror directories seen (candidate status pages for `own_domains`)
+
+reedstreams.link, ntvx.link, strmfree.link, foxlink.buzz (Foxje mirrors), taplink.cc/fctvlink, soccer100 via the ftrend.st mirror directory, roxiestreams.cc (already a status page). They are recorded here; the resolver does not read them yet.
+
+### Fixes found while doing this
+
+- `real_fetch` now percent-encodes non-ASCII letters in a path (a listing named a game "Monchengladbach" with an umlaut; the request failed with an ASCII codec error before it was sent).
+- The checker no longer stops the whole table on a read timeout (it records the site as not served) and allows 12 MB segments (StreamFree's are 5-7 MB).

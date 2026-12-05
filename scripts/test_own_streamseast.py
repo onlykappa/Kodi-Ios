@@ -222,6 +222,71 @@ class MoreSites(unittest.TestCase):
         found = o.find(game, fetch, [o.Kingdome], now=NOW)
         self.assertIn('"embed":"https://media.example/web200?x=.m3u8"', found[0]['play'])
 
+    def test_streamfree_api_page_json_server_name_and_expiry(self):
+        import json
+        table = {'game1080p': {'_t': 'T1', '_ta': 'TA', '_e': NOW + 20000, '_s': 'S1', '_sa': 'SA'}}
+        page = 'x\nconst _0x = %s;\nawait sfFetch("/get-stream-key/game").then(r=>r.json())' % json.dumps(table)
+        api = {'count': 2, 'streams': [{'name': 'Boston Celtics vs Miami Heat', 'league': 'NBA', 'match_timestamp': NOW - 600, 'iframe': 'https://player.example/embed/nba/game1080p'},
+                                       {'name': 'no time', 'iframe': 'https://player.example/embed/x/y'}]}
+        keyed = {'is_external': False, 'server_name': 'externalcdn'}
+        want = 'https://player.example/live-externalcdn/game1080p/index.m3u8?_t=T1&_ta=TA&_e=%d&_s=S1&_sa=SA' % (NOW + 20000)
+
+        def fetch(url, headers=None, timeout=None):
+            if url.endswith('/api/v1/streams'):
+                return url, json.dumps(api)
+            if url.endswith('/embed/nba/game1080p'):
+                return url, page
+            if url.endswith('/get-stream-key/game'):
+                return url, json.dumps(keyed)
+            if url == want:
+                return url, PL
+            raise OSError(url)
+        events = o.StreamFree().events(fetch)
+        self.assertEqual([e['title'] for e in events], ['Boston Celtics vs Miami Heat'])
+        real_time = o.time.time
+        o.time.time = lambda: NOW
+        try:
+            stream = o.StreamFree().streams(events[0], fetch)[0]
+            self.assertEqual(stream['embed'], want)
+            keyed['server_name'] = 'origin'
+            with self.assertRaises(OSError) as asked:      # the page's own rule for server "origin": /live/<variant>/...
+                o.StreamFree().streams(events[0], fetch)
+            self.assertIn('/live/game1080p/index.m3u8?_t=T1', str(asked.exception))
+            table['game1080p']['_e'] = NOW - 5
+            page2 = page.replace(str(NOW + 20000), str(NOW - 5))
+            self.assertEqual(o.StreamFree().streams(events[0], lambda u, h=None, t=None: (u, page2) if u.endswith('game1080p') else fetch(u, h, t)), [])    # expired parameters: not offered
+        finally:
+            o.time.time = real_time
+
+    def test_livetv_live_list_webplayer_p2p_page_json_and_plain_playlist(self):
+        front = ('<a class="live" href="/enx/eventinfo/1_union_berlin_hamburg/">Union Berlin &ndash; Hamburg</a>'
+                 '<a class="live" href="/enx/eventinfo/1_union_berlin_hamburg/"><img></a><a href="/enx/eventinfo/2_x_y/">Not &ndash; Live</a>')
+        event = '<a href="/webplayer2.php?t=tvope&amp;c=268960&amp;eid=1">play</a><a href="/webplayer2.php?t=alieztv&c=9">other</a>'
+        player = '<iframe src="//emb.example/p2p/?id=268960"></iframe>'
+        p2p = 'x<script>window.__p2pPlayer = {"stream":"//cdn.example/hls/streama268960/index.m3u8?cst=abc","tracker":"wss://t.example"};</script>'
+
+        def fetch(url, headers=None, timeout=None):
+            if url.endswith('/enx/'):
+                return url, front
+            if url.endswith('/enx/eventinfo/1_union_berlin_hamburg/'):
+                return url, event
+            if 'webplayer2.php?t=tvope&c=268960' in url:
+                return url, player
+            if url == 'https://emb.example/p2p/?id=268960':
+                return url, p2p
+            if url == 'https://cdn.example/hls/streama268960/index.m3u8?cst=abc':
+                return url, PL
+            raise OSError(url)
+        events = o.LiveTV().events(fetch)
+        self.assertEqual([(e['title'], e['live_only']) for e in events], [('Union Berlin vs Hamburg', True)])
+        stream = o.LiveTV().streams(events[0], fetch)
+        self.assertEqual(len(stream), 1)
+        self.assertEqual(stream[0]['address'], 'https://cdn.example/hls/streama268960/index.m3u8?cst=abc')
+        self.assertEqual(stream[0]['embed'], '')
+        live = {'id': 'espn:GER.1:9', 'league': 'Bundesliga', 'state': 'live', 'start': NOW - 3000, 'away': {'name': 'Hamburg'}, 'home': {'name': 'Union Berlin'}}
+        self.assertEqual(len(o.pick(live, events, now=NOW)), 1)
+        self.assertEqual(o.pick(dict(live, state='pre'), events, now=NOW), [])      # a timeless listing never matches a game that is not live
+
     def test_png_wrapped_segment_is_recovered_by_the_existing_strip(self):
         import struct
         import zlib
@@ -235,7 +300,7 @@ class MoreSites(unittest.TestCase):
         self.assertTrue(out.endswith(ts) and out[0] == 0x47)
 
     def test_all_ported_sites_are_in_the_default_set(self):
-        for cls in (o.StreamsCenter, o.FawaNews, o.TopSurge, o.StreamsEast, o.StreamEastCool, o.OnDemand, o.StreamEastGa, o.Kingdome):
+        for cls in (o.StreamsCenter, o.FawaNews, o.TopSurge, o.StreamsEast, o.StreamEastCool, o.OnDemand, o.StreamEastGa, o.Kingdome, o.StreamFree, o.LiveTV):
             self.assertIn(cls, o.EXTRACTORS)
 
 

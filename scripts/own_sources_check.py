@@ -93,7 +93,7 @@ def reason(error):
 class Polite:
     """fetch with a gap between requests and a stop for a site that blocks."""
     def __init__(self):
-        self.last, self.blocked, self.count = 0.0, None, 0
+        self.last, self.blocked, self.count, self.refused = 0.0, None, 0, 0
 
     def __call__(self, url, headers=None, timeout=None):
         gap = SPACING - (time.monotonic() - self.last)
@@ -102,9 +102,12 @@ class Polite:
         self.last = time.monotonic()
         self.count += 1
         try:
-            return o.real_fetch(url, headers, timeout or o.STEP)
+            answer = o.real_fetch(url, headers, timeout or o.STEP)
+            self.refused = 0
+            return answer
         except urllib.error.HTTPError as error:
-            if error.code in (403, 429):
+            self.refused = self.refused + 1 if error.code == 403 else 0
+            if error.code == 429 or (error.code == 403 and self.refused >= 3):      # one 403 can be a single channel with nothing on air; three in a row is a block
                 self.blocked = error.code
             raise
 
@@ -120,7 +123,11 @@ def media_check(fetch_bytes, address, headers):
     """Time the first playlist answer and fetch SEGMENTS media segments: -> dict."""
     out = {'playlist_ok': False, 'segments': 0, 'bytes': 0, 'kbps': 0, 'first': None, 'why': ''}
     began = time.monotonic()
-    status, body, _ = fetch_bytes(address, headers, 12, 400000)
+    try:
+        status, body, _ = fetch_bytes(address, headers, 12, 400000)
+    except OSError as error:      # a read timeout is an answer too (the site did not serve), not a reason to stop the whole table
+        out['why'] = 'playlist: ' + type(error).__name__
+        return out
     text = body.decode('utf-8', 'replace') if status == 200 else ''
     if not o.is_playlist(text):
         out['why'] = 'playlist answered %s' % status
@@ -142,7 +149,11 @@ def media_check(fetch_bytes, address, headers):
     spent, seconds = 0.0, 0.0
     for length, uri in media[-SEGMENTS:]:          # newest segments: what a player would fetch
         time.sleep(SPACING)
-        status, data, took = fetch_bytes(uri, headers, 12, 6 * 1024 * 1024)
+        try:
+            status, data, took = fetch_bytes(uri, headers, 12, 12 * 1024 * 1024)      # 1080p segments of some sites are 5-7 MB
+        except OSError as error:
+            out['why'] = 'segment: ' + type(error).__name__
+            break
         if status != 200 or not data:
             out['why'] = 'segment answered %s' % status
             break
