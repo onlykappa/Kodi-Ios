@@ -8216,3 +8216,17 @@ the trigger expanded; updated expectation passes. New phone acceptance remains p
   real queue restart integration tests ensure the new path is actually exercised.
 - Deletion is deferred because association is not exclusive ownership. See
   ALLDEBRID-EXTRAS.md for scope, evidence and remaining live/phone acceptance.
+
+## ISSUE-621: taps in Sports (Live now, Leagues, Upcoming, Back) did nothing after a game was opened (owner, 2026-12-05, iPhone 16 log 2cffb5ce)
+- Symptom: after opening a game and going Back, the hub's taps were logged as handled by Kodi but no page opened and Back did not close the hub.
+- Log evidence: the Crew source walk kept reading folders for 20 s after the game page was left (08:00:24 to 08:00:46, one folder every 1-6 s), while the hub's taps
+  arrived at 08:00:26 to 08:00:42. A tap reaches the page's Python only when it gets the interpreter lock the walk's add-on code shares (the same cause as ISSUE
+  7481976b, which only covered the first 4 s after a page opened).
+- Cause (probable, not reproduced): the desktop rig with the sample provider opened every page on every tap, and a lingering script thread does not block a re-run, so
+  the rig cannot show it. The log shows the walk running and the taps dead at the same time; nothing else in the log explains it.
+- Fix: `sports_crew_routes.page_first` also waits while the person is touching the screen (`xbmc.getGlobalIdleTime()` under INPUT_QUIET = 2 s), at most INPUT_WAIT = 6 s per
+  folder, so no folder is read under a tap. Host tests: `scripts/test_sports_crew_routes.py`.
+- Same log, empty sources: the first search got "ESPN schedule ready in 2.84s (0 live, 1 upcoming)" because the schedule was fetched with a 3 s limit. A failed fetch is
+  now tried again with 10 s (SCHEDULE_TIMEOUT 4, SCHEDULE_RETRY_TIMEOUT 10); an answer that arrived is not asked for twice.
+- Device status: unproven until the owner taps through Sports on the phone. Still open from the same log: the Loop found 0 of 6 providers, and with The Crew installed
+  the independent and own scrapers are skipped (Crew routes only).
