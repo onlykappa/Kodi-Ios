@@ -3,7 +3,7 @@
 Why: a StreamsCenter edge grant answers only its first 1-3 requests and then 403s for good, and its segments are PNG-wrapped MPEG-TS on a CDN. A player cannot use
 that directly. So the player is pointed at 127.0.0.1 and this proxy:
   GET /live/<id>.m3u8      re-walks the embed chain for a FRESH grant (a playlist cached for CACHE seconds is reused so a player's repeat hits burn no grants; one
-                           retry on failure; the last good playlist is served for STALE seconds more, then 502), rewrites every segment to /seg/<id>/<n>.ts
+                           the last good playlist stays until DEAD seconds, then 502), rewrites every segment to /seg/<id>/<n>.ts
   GET /seg/<id>/<n>.ts     fetches that segment's CDN address (only one the proxy itself read from the playlist, by number, never a client-supplied URL), strips the
                            PNG wrapper (own_segment), checks for MPEG-TS sync bytes and the size cap, keeps a small LRU
 Only public https addresses are followed (allow(), default sports_independent.public_url + https). Bound handler threads. 127.0.0.1 only, random port.
@@ -13,6 +13,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urljoin, urlsplit
 
@@ -20,7 +21,14 @@ import own_segment
 import sports_independent as si
 
 CACHE = 2.0           # seconds a fetched playlist is reused
-STALE = 12.0          # seconds past that the last good playlist may still be served when a refresh fails
+REFRESH = 3.0         # seconds between background refreshes of a stream a player is pulling (the edge window moves every 4 s)
+DEAD = 25.0           # seconds without any new playlist after which the proxy stops serving the old one (502)
+FIRST_WAIT = 15.0     # seconds the first playlist request waits for the first walk
+IDLE = 40.0           # seconds without a player request after which a stream background refresh stops
+WINDOW = 6            # segments in the playlist served (the edge gives about 3; older ones stay while they are still cached)
+PREFETCH = 3          # newest segments fetched and unwrapped ahead of the player
+PARALLEL = 3          # grant walks started together; the first that gives a playlist wins (about 4 in 10 are refused at random)
+ROUNDS = 2
 SEED_TTL = 5.0        # seconds a playlist handed on by the verification walk may be used instead of a new walk
 SEGMENT_MAX = 8 * 1024 * 1024
 SEGMENT_KEEP = 12     # segments kept (LRU)
@@ -57,12 +65,16 @@ def ts_ok(data):
 class Stream:
     def __init__(self, embed, referer):
         self.embed, self.referer, self.sid = embed, referer, ''
-        self.lock = threading.Lock()
-        self.playlist, self.at = None, 0.0     # last rewritten playlist and when it was made
+        self.lock = threading.Condition()
+        self.playlist, self.at = None, 0.0     # the playlist served and when it was made
         self.page = None                        # the embed page that minted the last grant: asking it again is one hop, not the whole chain
         self.seed = None                        # (time, final url, body) handed on by the verification walk
         self.numbers = OrderedDict()            # segment address -> number (stable across refreshes)
+        self.window = OrderedDict()             # number -> (tags, extinf line, address): the segments known, oldest first
         self.next = 0
+        self.last_request = 0.0
+        self.worker = None
+        self.tick_lock = threading.Lock()
 
     def number(self, address):
         if address not in self.numbers:
@@ -74,7 +86,7 @@ class Stream:
 
 
 class Proxy:
-    def __init__(self, walk, fetch, fetch_bytes=default_fetch_bytes, allow=default_allow, clock=time.time, note=lambda text: None):
+    def __init__(self, walk, fetch, fetch_bytes=default_fetch_bytes, allow=default_allow, clock=time.time, note=lambda text: None, workers=True, parallel=PARALLEL):
         """walk(fetch, embed_url, referer) -> (playlist url, referer, body) or None (own_sources.walk); fetch(url, headers) -> (final, text)."""
         self.walk, self.fetch, self.fetch_bytes, self.allow, self.clock, self.note = walk, fetch, fetch_bytes, allow, clock, note
         self.streams, self.by_key = OrderedDict(), {}
@@ -83,12 +95,15 @@ class Proxy:
         self.seg_locks = {}
         self.slots = threading.BoundedSemaphore(MAX_THREADS)
         self.server = self.thread = None
-        self.hits = {'walk': 0, 'segment': 0}
+        self.hits = {'walk': 0, 'walk_ok': 0, 'segment': 0, 'refresh_ok': 0, 'refresh_fail': 0, 'stale_served': 0, 'seg_miss': 0, 'prefetched': 0}
+        self.workers, self.parallel = workers, max(1, parallel)
+        self.stopping = threading.Event()
 
     # -- life
     def start(self):
         if self.server:
             return self.port
+        self.stopping.clear()
         proxy = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -125,6 +140,7 @@ class Proxy:
         return self.port
 
     def stop(self):
+        self.stopping.set()
         server, self.server = self.server, None
         if server:
             server.shutdown()
@@ -138,7 +154,7 @@ class Proxy:
         """Local playlist address for an embed address (one stream per embed+referer). Starts the server when needed."""
         port = self.start()
         stream = self.open_stream(embed, referer)
-        return 'http://127.0.0.1:%d/live/%s.m3u8' % (port, self.sid_of(stream))
+        return 'http://127.0.0.1:%d/live/%s.m3u8' % (port, stream.sid)
 
     def seed(self, embed, referer, final, body):
         """The playlist the verification walk already fetched: the next refresh uses it instead of spending a grant."""
@@ -176,39 +192,92 @@ class Proxy:
         stream = self.stream_of(sid)
         if stream is None:
             return 404, 'text/plain', b'unknown stream'
+        stream.last_request = self.clock()
+        if self.workers:
+            self.ensure_worker(stream)
+            with stream.lock:       # the player never waits on a walk, except for the very first playlist
+                end = time.time() + FIRST_WAIT
+                while stream.playlist is None and time.time() < end and not self.stopping.is_set():
+                    stream.lock.wait(.25)
+        elif stream.playlist is None or self.clock() - stream.at >= CACHE:
+            self.tick(stream)
         with stream.lock:
-            now = self.clock()
-            if stream.playlist is not None and now - stream.at < CACHE:
-                return 200, 'application/vnd.apple.mpegurl', stream.playlist
-            found = None
-            seed, stream.seed = stream.seed, None
-            if seed and now - seed[0] < SEED_TTL:
-                found = (seed[1], stream.referer, seed[2])
-            tries = [] if found else ([(stream.page, urljoin(stream.page, '/'))] if stream.page else []) + [(stream.embed, stream.referer)] * 2
-            for embed, referer in tries:
-                self.hits['walk'] += 1
-                try:
-                    found = self.walk(self.fetch, embed, referer)
-                except Exception:
-                    found = None
-                if found:
-                    stream.page = found[1]          # the page that minted this grant: the next refresh starts there (one hop instead of the whole chain)
-                    break
-                if embed == stream.page:
-                    stream.page = None              # the shortcut did not work: the full chain from now on
-            playlist = self.rewrite(stream, found) if found else None
-            if playlist is not None:
-                stream.playlist, stream.at = playlist, self.clock()
-                return 200, 'application/vnd.apple.mpegurl', playlist
-            if stream.playlist is not None and now - stream.at < CACHE + STALE:
-                self.note('own proxy: refresh failed, serving the last playlist')
-                return 200, 'application/vnd.apple.mpegurl', stream.playlist
+            playlist, age = stream.playlist, self.clock() - stream.at
+        if playlist is None or age > DEAD:
             return 502, 'text/plain', b'no playlist'
+        if age > 2 * REFRESH:
+            with self.lock:
+                self.hits['stale_served'] += 1
+        return 200, 'application/vnd.apple.mpegurl', playlist
 
-    def rewrite(self, stream, found):
+    # -- keeping a stream fresh
+    def ensure_worker(self, stream):
+        with stream.lock:
+            if stream.worker is not None and stream.worker.is_alive():
+                return
+            stream.worker = threading.Thread(target=self.work, args=(stream,), daemon=True)
+            stream.worker.start()
+
+    def work(self, stream):
+        while not self.stopping.is_set() and self.clock() - stream.last_request < IDLE:
+            began = time.time()
+            try:
+                self.tick(stream)
+            except Exception:
+                pass
+            self.stopping.wait(max(.25, REFRESH - (time.time() - began)))
+
+    def mint(self, stream, page):
+        """A playlist from a fresh grant: several walks together (the edge refuses about 4 in 10 at random, whatever the spacing), the first that answers wins."""
+        for _ in range(ROUNDS):
+            start = (page, urljoin(page, '/')) if page else (stream.embed, stream.referer)
+            pool = ThreadPoolExecutor(max_workers=self.parallel)
+            try:
+                futures = [pool.submit(self.walk_once, *start) for _ in range(self.parallel)]
+                for future in as_completed(futures):
+                    found = future.result()
+                    if found:
+                        return found
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+            page = None            # the shortcut page did not give one: the full chain
+        return None
+
+    def walk_once(self, embed, referer):
+        with self.lock:
+            self.hits['walk'] += 1
+        try:
+            found = self.walk(self.fetch, embed, referer)
+        except Exception:
+            found = None
+        if found:
+            with self.lock:
+                self.hits['walk_ok'] += 1
+        return found
+
+    def tick(self, stream):
+        """One refresh: a fresh playlist (or the one the verification walk handed on), merged into the window, newest segments fetched ahead. True when it worked."""
+        with stream.tick_lock:
+            now = self.clock()
+            with stream.lock:
+                seed, stream.seed, page = stream.seed, None, stream.page
+            found = (seed[1], stream.referer, seed[2]) if seed and now - seed[0] < SEED_TTL else self.mint(stream, page)
+            ok = bool(found) and self.ingest(stream, found)
+            with self.lock:
+                self.hits['refresh_ok' if ok else 'refresh_fail'] += 1
+            if ok:
+                with stream.lock:
+                    stream.page = found[1] if found[1] != stream.referer else stream.page
+            else:
+                self.note('own proxy: refresh failed, the last playlist stays')
+            self.prefetch(stream)
+            return ok
+
+    def parse(self, stream, found):
+        """-> [(tags, extinf line, absolute address)] of a media playlist, or None (refused). A master list is followed to its best picture."""
         final, _, body = found
         lines = body.splitlines()
-        if any(l.startswith('#EXT-X-STREAM-INF') for l in lines):      # a master list: the best picture's own list is the one to rewrite
+        if any(l.startswith('#EXT-X-STREAM-INF') for l in lines):
             best, bandwidth = None, -1
             for i, line in enumerate(lines):
                 if line.startswith('#EXT-X-STREAM-INF') and i + 1 < len(lines):
@@ -224,28 +293,73 @@ class Proxy:
             lines = body.splitlines()
         if not body.lstrip().startswith('#EXTM3U'):
             return None
-        out, count = [], 0
+        out, tags, extinf = [], [], '#EXTINF:4,'
         for line in lines:
             text = line.strip()
-            if text and not text.startswith('#'):
+            if text.startswith(('#EXT-X-MAP', '#EXT-X-KEY', '#EXT-X-SESSION-KEY')):
+                return None                           # init segments and encryption are not handled: never serve what cannot be played right
+            if text.startswith('#EXTINF'):
+                extinf = text
+            elif text.startswith('#EXT-X-DISCONTINUITY') and not text.startswith('#EXT-X-DISCONTINUITY-SEQUENCE'):
+                tags = ['#EXT-X-DISCONTINUITY']
+            elif text and not text.startswith('#'):
                 address = urljoin(final, text)
                 if not self.allow(address):
                     return None                       # one address that is not a public https one: the whole playlist is refused, never partly followed
-                out.append('/seg/%s/%d.ts' % (self.sid_of(stream), stream.number(address)))
-                count += 1
-            elif text.startswith(('#EXT-X-MAP', '#EXT-X-KEY', '#EXT-X-SESSION-KEY')):
-                return None                           # init segments and encryption are not handled: never serve what cannot be played right
-            else:
-                out.append(line)
-        return ('\n'.join(out) + '\n').encode() if count else None
+                out.append((tags, extinf, address))
+                tags, extinf = [], '#EXTINF:4,'
+        return out or None
 
-    def sid_of(self, stream):
-        return stream.sid
+    def ingest(self, stream, found):
+        entries = self.parse(stream, found)
+        if entries is None:
+            return False
+        with stream.lock:
+            latest = set()
+            for tags, extinf, address in entries:
+                n = stream.number(address)
+                latest.add(n)
+                stream.window[n] = (tags, extinf, address)
+            with self.lock:
+                keep = [n for n in stream.window if n in latest or (stream.sid, n) in self.segments]
+            keep = sorted(keep)[-WINDOW:]
+            stream.window = OrderedDict((n, stream.window[n]) for n in keep)
+            if not keep:
+                return False
+            lengths = [float(m.group(1)) for m in (re.search(r'#EXTINF:([\d.]+)', e[1]) for e in stream.window.values()) if m] or [4.0]
+            target = int(max(lengths)) + (1 if max(lengths) % 1 else 0)
+            lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:%d' % target, '#EXT-X-MEDIA-SEQUENCE:%d' % keep[0]]
+            for n in keep:
+                tags, extinf, _ = stream.window[n]
+                lines.extend(tags + [extinf, '/seg/%s/%d.ts' % (stream.sid, n)])
+            stream.playlist, stream.at = ('\n'.join(lines) + '\n').encode(), self.clock()
+            stream.lock.notify_all()
+        return True
 
+    def prefetch(self, stream):
+        with stream.lock:
+            newest = list(stream.window)[-PREFETCH:]
+        for n in newest:
+            with self.lock:
+                have = (stream.sid, n) in self.segments
+            if not have:
+                code, _, _ = self.fetch_segment(stream, n)
+                if code == 200:
+                    with self.lock:
+                        self.hits['prefetched'] += 1
+
+    # -- segments
     def segment(self, sid, number):
         stream = self.stream_of(sid)
         if stream is None:
             return 404, 'text/plain', b'unknown stream'
+        with self.lock:
+            if (sid, number) not in self.segments:
+                self.hits['seg_miss'] += 1
+        return self.fetch_segment(stream, number)
+
+    def fetch_segment(self, stream, number):
+        sid = stream.sid
         with stream.lock:
             address = next((a for a, n in stream.numbers.items() if n == number), None)
         if address is None or not self.allow(address):
@@ -260,7 +374,7 @@ class Proxy:
             with self.lock:
                 if key in self.segments:
                     return 200, 'video/mp2t', self.segments[key]
-            self.hits['segment'] += 1
+                self.hits['segment'] += 1
             try:
                 raw = self.fetch_bytes(address, {}, SEG_TIMEOUT, SEGMENT_MAX)
             except Exception:
