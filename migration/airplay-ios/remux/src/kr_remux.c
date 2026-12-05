@@ -12,6 +12,7 @@
 #include "kr_subs.h"
 #include "kr_prepare.h"
 #include "kr_mp4.h"
+#include "kr_extsub.h"
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
@@ -213,6 +214,9 @@ void kr_remux_player(unsigned ticket,int route_selected) {
 #define SUB_GIVE_UP 3
 #define SUB_STRIKE_SLOTS 32
 static atomic_int sub_strikes[SUB_STRIKE_SLOTS];
+// r79: a downloaded .srt/.vtt Kodi has applied is served to the TV as WebVTT segments of this subtitle stream number.
+#define EXT_SUB_IDX 900
+static atomic_int ext_sub_on;
 
 unsigned kr_remux_begin(int lan) {
     pthread_mutex_lock(&ticket_lock);
@@ -1379,6 +1383,11 @@ static void serve(int fd, const char *method, const char *path, const char *rang
             log_line("subs: stream %d segment %d is before the resume position; empty cue file",idx,seg);
             respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;
         }
+        if(idx==EXT_SUB_IDX && atomic_load(&ext_sub_on) && seg>=0 && seg<gm_stream_segment_count(S.gm)) {
+            double a=gm_stream_segment_start(S.gm,seg),z=seg+1<gm_stream_segment_count(S.gm)?gm_stream_segment_start(S.gm,seg+1):gm_stream_duration(S.gm)+1.0;
+            char *body=NULL;int blen=0;
+            if(kr_extsub_segment(a,z,&body,&blen)==0){respond(fd,head,range,"text/vtt",(const uint8_t *)body,(size_t)blen);free(body);return;}
+        }
         int slot=idx>=0&&idx<SUB_STRIKE_SLOTS?idx:-1;
         int gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP;
         r=subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf);
@@ -2099,6 +2108,19 @@ int kr_remux_start_for(unsigned ticket,const char *url, int lan, int compat, cha
             if(!S.cplan){set_message("AirPlay: cannot allocate converted timeline.");goto done;}
             log_line("compat: copy windows up to %.1f s; converted video/audio use %d six-second windows",longest,gm_stream_segment_count(S.cplan));
         }
+    }
+    {   // r79: the downloaded subtitle (Kodi's applied file) goes to the TV as WebVTT; without one no subtitle is offered by default
+        char file[1024], lang[16];
+        pthread_mutex_lock(&SUBS.lock);
+        int ord = SUBS.ordinal;
+        snprintf(file, sizeof file, "%s", SUBS.file); snprintf(lang, sizeof lang, "%s", SUBS.lang);
+        pthread_mutex_unlock(&SUBS.lock);
+        char *bar = strchr(lang, '|'); if (bar) *bar = 0;
+        int on = ord == -2 && file[0] && kr_extsub_supported(file) && kr_extsub_load(file) == 0;
+        if (!on) kr_extsub_clear();
+        atomic_store(&ext_sub_on, on);
+        kr_hls_set_external_subtitle(on, lang);
+        if (on) log_line("subtitles: downloaded file (%s, %d cues) offered to the TV as WebVTT", strrchr(file, '.'), kr_extsub_count());
     }
     // r8: the playlists are fixed for the session: made once here, served without touching the demuxer.
     S.master_copy = kr_hls_master_receiver(S.gm,S.base,S.compat,"video",S.burn_index,S.roku_safe);

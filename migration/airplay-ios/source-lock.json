@@ -1,16 +1,16 @@
 {
- "framework_release": {
-  "tag": "kodi-airplay-r78",
-  "asset": "KodiAirPlay.framework.zip",
-  "sha256": "c3887d1e80a3dd9842b8dabfeb570482d9a5478f8b79d314da96188b5e8a3df6"
- },
- "previous": {
-  "tag": "kodi-airplay-r76",
-  "asset": "KodiAirPlay.framework.zip",
-  "sha256": "45ea9033a8c0d0dca5525f6626694d70713688a692d389ccb2cc07ee878aa979"
- },
- "source_commit": "5ff3fd1c4bdf49b3639b75d986ee46cb8ceda135",
- "pin_note": "r78 candidate (r77 is an earlier release that was never pinned, so the number was skipped) (owner, 2026-11-30, logs 474232a6 and 8b042592): the master playlist declares BANDWIDTH as four times the file's average and adds AVERAGE-BANDWIDTH (Apple logged 50 'Segment exceeds specified bandwidth' on a 1080p cast whose segments reached 3.2x the average); the audio copy log line carries shared_wait_ms. Run 46351544741 on 5ff3fd1: host tests, the end-to-end conversion and the iPhoneOS framework compile passed; the framework archive sha256 is the pin. Host evidence only: no phone result.",
- "verified_run": 46351544741,
- "verified_host_run": 46351544741
+  "framework_release": {
+    "tag": "kodi-airplay-r79",
+    "asset": "KodiAirPlay.framework.zip",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "previous": {
+    "tag": "kodi-airplay-r78",
+    "asset": "KodiAirPlay.framework.zip",
+    "sha256": "c3887d1e80a3dd9842b8dabfeb570482d9a5478f8b79d314da96188b5e8a3df6"
+  },
+  "source_commit": "5ff3fd1c4bdf49b3639b75d986ee46cb8ceda135",
+  "verified_run": 46351544741,
+  "verified_host_run": 46351544741,
+  "staged_note": "r79 staged (owner logs 74b16a87 and 2026-12-05): a subtitle cue file that is not ready answers an empty cue file after three tries instead of a 503 loop that froze the Apple TV's player; no subtitle rendition is selected by default; a downloaded .srt/.vtt that Kodi applied is served to the TV as WebVTT segments (kr_extsub). Built and published by airplay-ios on its PR; pinned after the host tests and the framework build are green."
 }

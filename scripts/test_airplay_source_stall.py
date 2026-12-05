@@ -83,5 +83,17 @@ class SubtitleCueFile(unittest.TestCase):
   self.assertIn('for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {',REMUX)
 
 
+class ExternalSubtitle(unittest.TestCase):
+ """Owner (2026-12-05): "when I press download and apply it should work for AirPlay": an applied .srt/.vtt is served to the TV as WebVTT."""
+ def test_wired_end_to_end(self):
+  ext=(ROOT/'migration/airplay-ios/remux/src/kr_extsub.c').read_text()
+  hls=(ROOT/'migration/airplay-ios/remux/src/kr_hls.c').read_text()
+  self.assertIn('int kr_extsub_segment(double start, double end, char **out, int *len)',ext)
+  self.assertIn('kr_hls_set_external_subtitle(on, lang);',REMUX)
+  self.assertIn('idx==EXT_SUB_IDX && atomic_load(&ext_sub_on)',REMUX)
+  self.assertIn('/subs/900/index.m3u8',hls)
+  self.assertIn('nsub < 64 && !external_sub',hls)
+  self.assertIn('test_extsub();',(ROOT/'migration/airplay-ios/remux/tests/test_remux.c').read_text())
+
 if __name__=='__main__':
  unittest.main()
