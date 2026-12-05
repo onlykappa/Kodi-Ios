@@ -11,12 +11,15 @@ answered with a playlist, and they come back as source dicts of the shape the ga
 `play` is {"e": "OwnSources", "l": {"address": "<hls>|Referer=..&Origin=..&User-Agent=.."}}: not a Crew or Loop route, so sports_source_probe.checkable() is true and
 the page may look at it before Play. LIVE BEHAVIOUR IS UNPROVEN: see docs/SCRAPERS.md.
 """
+import base64
+import calendar
 import hashlib
 import html as html_lib
 import json
 import os
 import re
 import threading
+import urllib.request
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from urllib.parse import urlencode, urljoin, urlsplit, quote
@@ -283,7 +286,119 @@ class TopSurge:
         return (final_playlist, referer, body) if is_playlist(body) else None
 
 
-EXTRACTORS = (StreamsCenter, FawaNews, TopSurge)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
+
+
+def unpack(html):
+    """The player pages of streamseast hide their script in an eval(function(h,u,n,t,e,r){...}("<cipher>",_,"<alphabet>",offset,base,_)) packer: the cipher is groups of
+    alphabet letters, split by the alphabet letter at index `base`, each group a number in base `base` whose value minus `offset` is one character. Pure arithmetic,
+    nothing is executed. '' when the page has no packer."""
+    found = re.search(r'eval\(function\(h,u,n,t,e,r\)\{.+?\}\("([^"]+)",\d+,"([^"]+)",(\d+),(\d+),\d+\)', html or '', re.S)
+    if not found:
+        return ''
+    cipher, alphabet, offset, base = found.group(1), found.group(2), int(found.group(3)), int(found.group(4))
+    if not 2 <= base < len(alphabet):
+        return ''
+    digit, out = {c: i for i, c in enumerate(alphabet)}, []
+    try:
+        for group in cipher.split(alphabet[base]):
+            if group:
+                value = 0
+                for c in group:
+                    value = value * base + digit[c]
+                out.append(chr(value - offset))
+    except (KeyError, ValueError, OverflowError):
+        return ''
+    return ''.join(out)
+
+
+class StreamsEast:
+    """streamseast (.ws, which forwards to the live domain): one page per sport lists its matches (`<a class="matches" href="/nba/<ESPN id>/slug">`), so a game matches by
+    its ESPN id as well as by teams. A match page says `isLive = "in"` once it is on and names one embed page; the embed hides its player script in a packer that is plain
+    arithmetic (`unpack`) and the script names a plain HLS playlist: a direct address, no grant, no wrapper. Pages are large (1.4 MB), so a game asks only its own sport."""
+    key = 'e'
+    BASE = 'https://streamseast.ws'
+    PAGES = {'NBA': 'nba', 'NFL': 'nfl', 'NHL': 'nhl', 'MLB': 'mlb', 'UFC': 'mma', 'F1': 'f1'}
+
+    def page_of(self, game):
+        if game.get('league') in self.PAGES:
+            return self.PAGES[game['league']]
+        return 'soccer' if str(game.get('sport') or '').lower().startswith(('soccer', 'football')) else ''
+
+    def events_for(self, game, fetch):
+        page = self.page_of(game)
+        return self.events(fetch, [page] if page else [])
+
+    def events(self, fetch, pages=None):
+        out = []
+        for page in (list(self.PAGES.values()) + ['soccer'] if pages is None else pages):
+            final, text = fetch('%s/%s' % (self.BASE, page), {'Referer': self.BASE + '/'})
+            root = '%s://%s' % tuple(urlsplit(final)[:2])
+            for href, label, block in re.findall(r'<a[^>]+href="(/%s/\d+/[^"#?]+)"[^>]*\baria-label="([^"]+)"[^>]*>(.*?)</a>' % re.escape(page), text, re.S):
+                title, _, league = html_lib.unescape(label).partition(' - ')
+                when = re.search(r"moment\('(\d{4}-\d\d-\d\dT\d\d:\d\dZ)'\)", block)       # the start time the page shows
+                start = calendar.timegm(time.strptime(when.group(1), '%Y-%m-%dT%H:%MZ')) if when else None
+                out.append({'title': title.strip(), 'league': league.strip(), 'start': start, 'live_only': not start, 'espn': href.split('/')[2], 'ref': root + href})
+        return out
+
+    def streams(self, event, fetch):
+        final, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        if (re.search(r'isLive\s*=\s*["\'](\w+)', page) or [None, ''])[1] != 'in':
+            return []
+        out = []
+        for frame in dict.fromkeys(f for f in _IFRAME.findall(page) if 'streamseast' in host_of(f)):
+            embed, text = fetch(frame, {'Referer': final})
+            address = hls_in(unpack(text), embed)
+            if not address or not si.public_url(address):
+                continue
+            playlist_url, playlist = fetch(address, {'Referer': embed})
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''})
+        return out
+
+
+class StreamEastCool:
+    """streameast.cool: the front page lists events as `li.f1-podium--item` with a "LIVE" pill on those on air (no start time, so only a live ESPN game is matched, by
+    its teams). An event page names one embed page (gooz...); the embed writes its playlist address as a plain base64 string handed to window.atob(...) (no key, no
+    cipher: the page is the whole answer); the playlist is a multi-quality HLS list."""
+    key = 'g'
+    BASE = 'https://streameast.cool'
+
+    def events(self, fetch):
+        _, page = fetch(self.BASE + '/', {'Referer': self.BASE + '/'})
+        out = []
+        for block in re.findall(r'<li[^>]*f1-podium--item.*?</li>', page, re.S):
+            if 'card-live-pill' not in block:
+                continue
+            href = re.search(r'href="(https://[^"]+)"', block)
+            name = re.search(r'f1-podium--driver[^>]*>(.*?)</span>\s*(?:<span|</a>)', block, re.S)
+            league = re.search(r'f1-podium--rank[^>]*>([^<]*)<', block)
+            if not href or not name or host_of(href.group(1)) != host_of(self.BASE):
+                continue
+            title = html_lib.unescape(re.sub(r'<[^>]+>', '', name.group(1))).strip()
+            out.append({'title': title, 'league': html_lib.unescape(league.group(1)).strip() if league else '', 'start': None, 'live_only': True, 'ref': href.group(1)})
+        return out
+
+    def streams(self, event, fetch):
+        final, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
+        out = []
+        for frame in dict.fromkeys(f for f in _IFRAME.findall(page) if f.startswith('https://') and host_of(f) != host_of(self.BASE)):
+            embed, text = fetch(frame, {'Referer': final})
+            coded = re.search(r"atob\(\s*['\"]([A-Za-z0-9+/=]{16,400})['\"]\s*\)", text)
+            if not coded:
+                continue
+            try:
+                address = base64.b64decode(coded.group(1)).decode('ascii')
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if not address.startswith('https://') or not si.public_url(address):
+                continue
+            playlist_url, playlist = fetch(address, {'Referer': embed})
+            if is_playlist(playlist):
+                out.append({'address': playlist_url, 'referer': embed, 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''})
+        return out
+
+
+EXTRACTORS = (StreamsCenter, FawaNews, TopSurge, StreamsEast, StreamEastCool)      # Streamed is closed (docs/SCRAPERS.md): kept as code, not asked
 
 
 def pick(game, events, now=None):
@@ -294,7 +409,11 @@ def pick(game, events, now=None):
     if sports_match.status(game, now) == 'stale':
         return []
     found = []
+    espn = str(game.get('id') or '').rsplit(':', 1)[-1]
     for event in events:
+        if event.get('espn') and event['espn'] == espn:        # the site names the ESPN event: no guessing from team names
+            found.append(event)
+            continue
         pair = sports_jet.teams(event.get('title'))
         start = event.get('start')
         timeless = bool(event.get('live_only')) and not start and game.get('state') == 'live'
@@ -354,7 +473,7 @@ def one_extractor(extractor, game, fetch, now, note, breaker=None):
         note('%s: resting' % extractor.key)
         return []
     try:
-        listed = extractor.events(fetch)
+        listed = extractor.events_for(game, fetch) if hasattr(extractor, 'events_for') else extractor.events(fetch)
         breaker.ok(extractor.key)
         events = pick(game, listed, now)
         if not events:
@@ -433,9 +552,25 @@ def sources_for(game, fetch=None, env=None, setting=None, **kw):
     return find(game, fetch or real_fetch, **kw)
 
 
+PAGE_MAX = 2 * 1024 * 1024    # a few sites' pages are 1.4 MB (streamseast); still capped
+
+
 def real_fetch(url, headers=None, timeout=STEP):
-    """The phone's fetch: public addresses only, redirects checked, 1 MB cap (sports_independent.fetch)."""
-    return si.fetch(url, (headers or {}).get('Referer') or si.BASE + '/', timeout)
+    """The phone's fetch: public addresses only, redirects checked, 2 MB cap."""
+    if not si.public_url(url):
+        raise ValueError('invalid source address')
+    referer = (headers or {}).get('Referer') or si.BASE + '/'
+    ref = urlsplit(referer)
+    origin = ref.scheme + '://' + ref.netloc if ref.scheme in ('http', 'https') and ref.netloc else si.BASE
+    request = urllib.request.Request(url, headers={'User-Agent': UA, 'Referer': referer, 'Origin': origin})
+    with urllib.request.build_opener(si.PublicRedirect()).open(request, timeout=timeout) as response:
+        final = response.geturl()
+        if not si.public_url(final):
+            raise ValueError('invalid redirect')
+        data = response.read(PAGE_MAX + 1)
+        if len(data) > PAGE_MAX:
+            raise ValueError('source response too large')
+        return final, data.decode('utf-8', 'replace')
 
 
 def sources_for_game(game, emit=None):

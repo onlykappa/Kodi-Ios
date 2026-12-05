@@ -131,3 +131,70 @@ One stream asks its site at most about 2 requests a second (`own_proxy.Gate`). A
 - A live ESPN game on the desktop rig with `KODIIOS_OWN_SOURCES=1` for a 120 s run per working site with stall counts (not done: nothing was live).
 - Live team-pair matching for FawaNews and TopSurge.
 - Everything on the phone: playback, proxy memory and CPU, local HTTP. Host tests and the rig prove none of it.
+
+<!-- own-sources-check:begin -->
+
+### Source checker run (`scripts/own_sources_check.py`), 2026-12-05 14:27 UTC, sandbox network
+
+Each site's own listing, not ESPN matches. "Live-looking" = listed as on now (or starting within 15 min). "Playable" = playlist verified and at least one segment fetched.
+
+| Site | Listed | Live-looking | Resolved | Playable | Median kbps | Median time to first segment (s) | Needed proxy | Note |
+|---|---|---|---|---|---|---|---|---|
+| StreamsCenter | 40 | 4 | 0 | 0 | - | - | no | blocked: HTTP 403, left alone |
+| FawaNews | 149 | 149 | 3 | 3 | 2256 | 1.7 | no | - |
+| TopSurge | 198 | 15 | 3 | 3 | 1337 | 2.2 | no | - |
+| StreamsEast | 166 | 166 | 0 | 0 | - | - | no | - |
+
+| Channel | Site | Resolved | Playlist ok | Segment bytes | kbps | Picture | First segment (s) | Proxy | Host | If not |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | StreamsCenter | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 1 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 2 | FawaNews | yes | yes | 3046916 | 2256 | - | 1.79 | no | rrty-sound.hunbiad.cn | - |
+| 3 | FawaNews | yes | yes | 8086444 | 5390 | - | 1.66 | no | live01-cn-ali.kdptepw.cn | - |
+| 4 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 5 | FawaNews | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 6 | FawaNews | yes | yes | 961808 | 977 | - | 1.33 | no | 193.47.62.41 | - |
+| 1 | TopSurge | yes | yes | 668904 | 1337 | - | 2.44 | no | hls.lshls.st | - |
+| 2 | TopSurge | yes | yes | 675860 | 1351 | - | 2.16 | no | hls.lshls.st | - |
+| 3 | TopSurge | yes | yes | 721732 | 1336 | - | 2.1 | no | hls.lshls.st | - |
+| 1 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 2 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 3 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 4 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 5 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 6 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 7 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 8 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 9 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+| 10 | StreamsEast | no | no | 0 | - | - | - | no | - | no stream (off air or not live) |
+
+| Candidate (not ported) | Listing probe |
+|---|---|
+| streameast.ga | HTTP 302 |
+| v2.streameast.ga | HTTP 302 |
+| streameast.vg | answers (102449 bytes) at streameast.vg, 159 listed events |
+| foxiy.st | answers (14102 bytes) at methstreams.gdn |
+| streameast.cool | answers (132116 bytes) at streameast.cool |
+| total-sportek.st | answers (227575 bytes) at totalsportekl.is |
+| isportsurge.ws | answers (120007 bytes) at isportsurge.ws, feed hosts: isportsurge.ws |
+| ihdstreams.top | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| mut.st | HTTP 403 (blocked) |
+| reedstreams.to | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| topembed.pw | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| cdnlivetv.tv | answers (166745 bytes) at cdnlivetv.tv, embed hosts: cdnlivetv.tv |
+| kingdome.li | answers (7230 bytes) at kingdome.li |
+| onhockey.tv | answers (16521 bytes) at onhockey.tv |
+| ondemand.st | answers (853060 bytes) at ondemand.st |
+| damitv.st | answers (853036 bytes) at ondemand.st |
+| cdnsport.ru | answers (44362 bytes) at cdnsport.ru |
+| 720pstream.cx | answers (723002 bytes) at 720pstream.cx |
+| givemenbastreams.com | answers (122 bytes) at ww17.givemenbastreams.com |
+| flyembed.cfd | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| tim-streams.com | answers (1475 bytes) at tim-streams.com |
+| volokit2.fun | URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway> |
+| nbawebcast.app | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| embedsports.me | answers (23 bytes) at sportsframe.me |
+| playoffsstream.com | URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate  |
+| blogs.st | answers (0 bytes) at blogs.st |
+
+<!-- own-sources-check:end -->
