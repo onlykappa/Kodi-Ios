@@ -76,6 +76,10 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
   # A newer request replaced this one (its id left the Home window): this search is stale and must stop.
   return base_cancel() or (bool(generation) and home is not None and _attempt(home,auto)!=generation)
  _mark(home,auto)
+ try:
+  import pick_trace
+  pick_trace.fallback_started(home,'umbrella gave no playable stream' if not auto else 'automatic search')
+ except Exception:pass
  while len(excluded)<len(pf.PROVIDERS) and time.monotonic()<deadline:
   if cancel():raise pf.Canceled('Source search canceled')
   candidates=pf.search(request,primary='umbrella' if mode=='stream' else 'elementum',cancel=cancel,
@@ -100,11 +104,21 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
   if index is None or index<0:raise pf.Canceled('Source selection canceled')
   if index>=len(candidates):return None
   chosen=candidates[index]
+  begun=time.monotonic();error=None;trace=None
+  try:
+   import pick_trace as trace
+  except Exception:trace=None
   try:
    url=pf.resolve(chosen,request,cancel=cancel,timeout=min(15,max(.1,deadline-time.monotonic())))
-   if url:return {'candidate':chosen,'url':url,'request':request}
-  except pf.Canceled:raise
-  except (RuntimeError,OSError,ValueError,TimeoutError):pass
+   if url:
+    if trace:trace.attempt(chosen,'resolved',time.monotonic()-begun)
+    return {'candidate':chosen,'url':url,'request':request}
+   if trace:trace.attempt(chosen,'no_link',time.monotonic()-begun)
+  except pf.Canceled:
+   if trace:trace.attempt(chosen,'canceled',time.monotonic()-begun)
+   raise
+  except (RuntimeError,OSError,ValueError,TimeoutError) as failure:
+   if trace:trace.attempt(chosen,trace.outcome_name(failure),time.monotonic()-begun)
   excluded.add(chosen['provider'])
  return None
 

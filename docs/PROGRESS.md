@@ -1401,3 +1401,7 @@ Evidence: `test_sports_source_view.py` rewritten (13 tests), `test_sports_game.p
 ## 2026-12-05: Own sources can be played (ISSUE-625)
 
 Build 1041's log showed our scrapers finding streams but every tap failing: `sports_jet.play_one` had no branch for our own sources and fell through to the refused JetExtractors. Added it (direct, or through `own_proxy`, held while it plays) with `test_sports_own_play.py`. Host tests only; the layout complaint (blank gap, unchecked rows showing little) is not fixed or explained yet. No PR or merge.
+
+## 2026-12-05: Pick traces and the backup size unit (ISSUE-624)
+
+Fixed the backup sheet showing bytes as GB (`provider_fallback.size_gb`) and added `pick_trace.py`: one "Kodi iOS pick:" log line per pick and per backup attempt (provider, quality, GB, debrid, cached state, seconds, outcome; no links, hashes, tokens or ids). The reason the picked AllDebrid row did not play is NOT known; the next owner run with the new build will show it. `claude/torbox-debrid` changed the backup resolve and the key sharing into Umbrella, not Umbrella's own resolver; whether it caused this is unproven. Host tests only (`test_pick_trace.py` and the picker, fallback and search tests); not rendered in the rig; nothing proven on the iPhone. No IPA.
