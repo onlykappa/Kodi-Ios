@@ -79,6 +79,16 @@ def save(profile, data):
     os.replace(tmp, target)
 
 
+DEFAULT_OFF = ('kick4ss', 'torrentdownload')   # refused or too slow on the phone log (build 1047); on again from Settings > Providers
+
+
+def is_off(record, key):
+    """The owner's own switch wins; with none, a provider in DEFAULT_OFF starts off."""
+    if 'off' in record:
+        return bool(record['off'])
+    return key in DEFAULT_OFF
+
+
 def off_keys(profile=None):
     """Providers the owner turned off for streaming. Read by independent_sites.search_all on every search; any problem reading means none are off."""
     if profile is None:
@@ -87,7 +97,8 @@ def off_keys(profile=None):
     if not profile:
         return set()
     try:
-        return {k for k, v in load(profile).items() if v.get('off')}
+        data = load(profile)
+        return {k for k in set(data) | set(DEFAULT_OFF) if is_off(data.get(k, {}), k)}
     except Exception:
         return set()
 
@@ -155,7 +166,7 @@ def rows(profile):
     for heading, keys in groups():
         for key in keys:
             record = dict(stored.get(key) or {})
-            off = bool(record.get('off'))
+            off = is_off(record, key)
             state = record.get('state', 'failed') if record.get('at') else 'unchecked'
             out.append({'key': key, 'name': name_of(key), 'group': heading, 'off': off, 'state': 'off' if off else state, 'check': state, 'record': record})
     return out

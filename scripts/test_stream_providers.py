@@ -32,16 +32,18 @@ class Listing(unittest.TestCase):
 
     def test_nothing_checked_claims_nothing(self):
         rows = sp.rows(tempfile.mkdtemp())
-        self.assertEqual(sp.totals(rows), {'all': 22, 'working': 0, 'attention': 0, 'unchecked': 22, 'off': 0, 'listing': 0})
-        self.assertTrue(all(r['state'] == 'unchecked' for r in rows))
+        self.assertEqual(sp.totals(rows), {'all': 22, 'working': 0, 'attention': 0, 'unchecked': 20, 'off': 2, 'listing': 0})
+        self.assertTrue(all(r['state'] == 'unchecked' for r in rows if not r['off']))
 
     def test_off_is_stored_and_the_search_skips_it(self):
         folder = tempfile.mkdtemp()
         sp.set_off(folder, 'yts', True)
-        self.assertEqual(sp.off_keys(folder), {'yts'})
-        self.assertEqual(sp.totals(sp.rows(folder))['off'], 1)
+        self.assertEqual(sp.off_keys(folder), {'yts', 'kick4ss', 'torrentdownload'})
+        self.assertEqual(sp.totals(sp.rows(folder))['off'], 3)
         sp.set_off(folder, 'yts', False)
-        self.assertEqual(sp.off_keys(folder), set())
+        self.assertEqual(sp.off_keys(folder), {'kick4ss', 'torrentdownload'})   # refused or slow on the phone: off until switched on
+        sp.set_off(folder, 'kick4ss', False)
+        self.assertEqual(sp.off_keys(folder), {'torrentdownload'})            # the owner's own switch wins
         self.assertEqual(sp.off_keys(''), set())
 
     def test_search_all_leaves_a_switched_off_provider_alone(self):

@@ -103,5 +103,92 @@ class Binge(unittest.TestCase):
         self.assertEqual((ids[9603]['setting'], ids[9603]['inverted']), (binge.NO_AUTO, True))
 
 
+class FakeCard(object):
+    def __init__(self):
+        self.shown, self.hidden, self.tap = [], 0, None
+
+    def show(self, item, seconds, slim):
+        self.shown.append((seconds, slim))
+
+    def hide(self):
+        self.hidden += 1
+
+    def take(self):
+        tap, self.tap = self.tap, None
+        return tap
+
+
+def with_card(left, speed=1, total=2700):
+    """A Binge whose player has `left` seconds to go."""
+    started, card = [], FakeCard()
+    clock = lambda: 1000.0
+
+    def rpc(method, params):
+        if method == 'Player.GetActivePlayers':
+            return {'result': [{'playerid': 1, 'type': 'video'}]}
+        if method == 'Player.GetItem':
+            return {'result': {'item': EP}}
+        if method == 'Player.GetProperties' and 'time' in params['properties']:
+            at = total - left
+            return {'result': {'speed': speed, 'time': {'hours': at // 3600, 'minutes': at % 3600 // 60, 'seconds': at % 60},
+                               'totaltime': {'hours': total // 3600, 'minutes': total % 3600 // 60, 'seconds': total % 60}}}
+        if method == 'Player.GetProperties':
+            return {'result': {'playlistid': -1, 'position': 0}}
+        return {'result': {'size': 0}}
+    b = binge.Binge(rpc, lambda cond: False, started.append, clock=clock, card=card)
+    b.started()
+    return b, card, started
+
+
+class UpNextCard(unittest.TestCase):
+    def test_the_card_shows_over_the_last_five_seconds_only(self):
+        b, card, _ = with_card(60)
+        b.tick()
+        self.assertEqual(card.shown, [])
+        b, card, _ = with_card(4)
+        b.tick(slim=True)
+        self.assertEqual(card.shown, [(4, True)])
+
+    def test_a_pause_hides_it(self):
+        b, card, _ = with_card(3, speed=0)
+        b.tick()
+        self.assertEqual(card.shown, [])
+
+    def test_cancel_means_no_next_episode(self):
+        b, card, started = with_card(3)
+        card.tap = 'cancel'
+        b.tick()
+        self.assertFalse(b.stopped('{"end": true}'))
+        self.assertEqual(started, [])
+
+    def test_play_now_starts_the_next_one_at_once(self):
+        b, card, started = with_card(3)
+        card.tap = 'play'
+        b.tick()
+        self.assertEqual(started, [EP])
+        self.assertFalse(b.stopped('{"end": true}'))     # the item is spent: no second start
+
+    def test_after_three_in_a_row_the_still_watching_card_replaces_it(self):
+        b, card, _ = with_card(3)
+        b.run = binge.IN_A_ROW
+        b.tick()
+        self.assertEqual(card.shown, [])
+
+    def test_the_next_label(self):
+        import up_next
+        self.assertEqual(up_next.next_label(EP), 'S02 \u00b7 E04')
+
+    def test_the_windows_build_and_are_registered_for_landscape(self):
+        import pages
+        import xml.dom.minidom
+        for xml_text in (pages.up_next_card(), pages.still_watching_card()):
+            xml.dom.minidom.parseString(xml_text.encode())
+        self.assertIn('id="9901"', pages.up_next_card())
+        self.assertIn('id="9911"', pages.still_watching_card())
+        portrait = (ROOT / 'migration/bundled-bootstrap/resources/lib/portrait.py').read_text()
+        self.assertEqual(portrait.count("'IOSUpNext.xml'"), 2)
+        self.assertIn("'1080i/'+UP_NEXT:up_next_card()", (ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text())
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -12,6 +12,7 @@ import time
 
 NO_AUTO = 'Stream.NoAutoNext'
 IN_A_ROW = 3             # episodes that play one after another without a touch; then the person is asked (DEC-097)
+CARD_SECONDS = 5          # the Up Next card shows over the last 5 seconds of an episode (DEC-101)
 GAP_SECONDS = 20          # two starts closer than this are one (a duplicate notification)
 PROPS = ['showtitle', 'season', 'episode', 'uniqueid', 'file', 'title']
 
@@ -33,9 +34,11 @@ def is_episode(item):
 
 class Binge(object):
     """rpc(method, params) -> dict; visible = xbmc.getCondVisibility; start(item) does the play (next_episode.play_after on its own thread); log(text)."""
-    def __init__(self, rpc, visible, start, log=None, clock=time.time, pause=None):
+    def __init__(self, rpc, visible, start, log=None, clock=time.time, pause=None, card=None):
         self.rpc, self.visible, self.start, self.log, self.clock = rpc, visible, start, log or (lambda text: None), clock
         self.pause = pause or (lambda item: None)     # called instead of start() once IN_A_ROW episodes played without a touch
+        self.card = card          # up_next.Cards: show(item, seconds, slim) / take() / hide(); None draws nothing
+        self.declined = False     # Cancel on the card: this episode ends without a next one
         self.item = None
         self.last = 0.0
         self.run = 0              # episodes played in this chain
@@ -44,6 +47,8 @@ class Binge(object):
     def started(self):
         """A video showed its first picture: keep it when it is an episode, forget the last one otherwise."""
         self.item = None
+        self.declined = False
+        self._hide()
         self.run = self.run + 1 if self.chained else 1       # a start we did not ask for is a person's: the count begins again
         self.chained = False
         try:
@@ -69,7 +74,9 @@ class Binge(object):
         except (TypeError, ValueError):
             ended = False
         item, self.item = self.item, None
-        if not ended or item is None:
+        declined, self.declined = self.declined, False
+        self._hide()
+        if not ended or item is None or declined:
             return False
         if not enabled(self.visible):
             self.log('Kodi iOS binge: the episode ended; auto-play is off')
@@ -87,3 +94,49 @@ class Binge(object):
         self.chained = True
         self.start(item)
         return True
+
+    def _hide(self):
+        if self.card is not None:
+            try:
+                self.card.hide()
+            except Exception:
+                pass
+
+    def tick(self, slim=False):
+        """Called about once a second by the service. Shows the card over the last CARD_SECONDS of an episode, hides it on a pause or a seek back, and acts on a tap."""
+        if self.card is None or self.item is None or self.declined or not enabled(self.visible):
+            self._hide()
+            return
+        if self.run >= IN_A_ROW:
+            return                # the Still watching card replaces Up Next
+        try:
+            players = (self.rpc('Player.GetActivePlayers', {}).get('result')) or []
+            video = [p['playerid'] for p in players if p.get('type') == 'video']
+            if not video:
+                self._hide()
+                return
+            got = (self.rpc('Player.GetProperties', {'playerid': video[0], 'properties': ['time', 'totaltime', 'speed']}).get('result')) or {}
+            seconds = lambda t: int(t.get('hours', 0)) * 3600 + int(t.get('minutes', 0)) * 60 + int(t.get('seconds', 0))
+            left = seconds(got.get('totaltime') or {}) - seconds(got.get('time') or {})
+            total = seconds(got.get('totaltime') or {})
+        except Exception:
+            self._hide()
+            return
+        tapped = self.card.take()
+        if tapped == 'cancel':
+            self.declined = True
+            self._hide()
+            self.log('Kodi iOS binge: Up Next cancelled')
+            return
+        if tapped == 'play':
+            item, self.item = self.item, None
+            self._hide()
+            self.last = self.clock()
+            self.chained = True
+            self.log('Kodi iOS binge: Play Now')
+            self.start(item)
+            return
+        if total <= 0 or left > CARD_SECONDS or left < 0 or got.get('speed', 1) == 0:
+            self._hide()
+            return
+        self.card.show(self.item, max(left, 0), slim)

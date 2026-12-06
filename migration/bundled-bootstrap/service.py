@@ -74,7 +74,22 @@ def run():
   import binge,next_episode
   _rpc=lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
   def _auto(item):threading.Thread(target=next_episode.play_after,args=(item,),daemon=True).start()
-  binger=binge.Binge(_rpc,xbmc.getCondVisibility,_auto,lambda text:xbmc.log(text,xbmc.LOGINFO),pause=lambda item:xbmcgui.Dialog().notification('Still watching?','Tap Next Episode to keep going',xbmcgui.NOTIFICATION_INFO,6000))
+  import up_next
+  cards=up_next.Cards(xbmcgui,xbmc)
+  def _still(item):
+   # DEC-101: the Still watching card (owner-approved); Keep Watching plays the next one and the count starts again.
+   def ask():
+    try:
+     if cards.ask_still(item):_auto(item)
+    except Exception as error:xbmc.log('Kodi iOS binge: still-watching card failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
+   threading.Thread(target=ask,daemon=True).start()
+  binger=binge.Binge(_rpc,xbmc.getCondVisibility,_auto,lambda text:xbmc.log(text,xbmc.LOGINFO),pause=_still,card=cards)
+  def _card_loop():
+   mon=xbmc.Monitor()
+   while not mon.waitForAbort(1):
+    try:binger.tick(xbmc.getCondVisibility('Window.IsActive(videoosd)'))
+    except Exception:pass
+  threading.Thread(target=_card_loop,daemon=True).start()
   class BingeWatcher(xbmc.Monitor):
    def onNotification(self,sender,method,data):
     if method=='Player.OnAVStart':binger.started()

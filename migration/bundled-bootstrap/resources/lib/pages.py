@@ -606,6 +606,55 @@ def play_on_tv():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV sheet r1 (navigation.patch_skin leaves this marker alone) -->\n'
          '<window type="dialog"><defaultcontrol always="true">9601</defaultcontrol><controls>%s</controls></window>\n')%body
 
+UP_NEXT='IOSUpNext.xml';STILL_WATCHING='IOSStillWatching.xml'
+UP_PLAY,UP_CANCEL,UP_PLAY_SLIM,UP_CANCEL_SLIM,STILL_KEEP,STILL_STOP=9901,9902,9903,9904,9911,9912
+def _land(MEDIA='special://skin/extras/portrait/'):
+ """Small helpers for the two landscape cards (Fuse's canvas: 2340 x 1080 on the phone, 2.68 units/pt)."""
+ P=lambda k:'$INFO[Window().Property(%s)]'%k
+ def img(x,y,w,h,tex,color='FFFFFFFF',extra='',border=''):
+  return ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture%s colordiffuse="%s">%s%s</texture>%s</control>'
+          %(x,y,w,h,' border="%s"'%border if border else '',color,MEDIA,tex,extra))
+ def lab(x,y,w,h,text,font,color='FFFFFFFF',align='left',extra=''):
+  return ('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor>'
+          '<align>%s</align><aligny>center</aligny><label>%s</label><scroll>false</scroll>%s</control>'%(x,y,w,h,font,color,align,text,extra))
+ def btn(id,x,y,w,h,label,white,nav=''):
+  fg='FF000000' if white else 'FF64D2FF'
+  bg=img(x,y,w,h,'pill_112.png','FFFFFFFF','','56') if white else img(x,y,w,h,'pill_112.png','1FFFFFFF','','56')
+  return (bg+img(x,y,w,h,'pill_112.png','33000000','<visible>Control.HasFocus(%d)</visible>'%id,'56')+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label>%s</label><font>font_main_bold</font>'
+   '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />%s</control>'%(id,x,y,w,h,label,fg,fg,nav))
+ return P,img,lab,btn
+def up_next_card():
+ """1080i/IOSUpNext.xml (approved mockup docs/design/up-next-mockups.html boards 1-3, DEC-101): a corner card over the last 5 seconds of an episode, a slim row above the seek bar while the
+ controls are up (window property slim). Properties: show, sub (S02 · E04), count (Up next · 5 s), line (what is happening). Controls: 9901 Play Now, 9902 Cancel (slim: 9903, 9904)."""
+ P,img,lab,btn=_land()
+ vis=lambda c:'<visible>%s</visible>'%c;slim='!String.IsEmpty(Window().Property(slim))';full='String.IsEmpty(Window().Property(slim))'
+ fade='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ big=('<control type="group"><right>70</right><bottom>110</bottom><width>820</width><height>330</height>'+vis(full)+fade+
+  img(0,0,820,330,'round_s.png','F52C2C2E','','26')+
+  lab(36,22,500,48,'[B]UP NEXT[/B]','font_mini','99EBEBF5')+lab(430,22,354,48,P('count'),'font_mini','99EBEBF5','right')+
+  lab(36,70,748,64,'[B]%s[/B]'%P('show'),'font_main_bold')+lab(36,128,748,50,P('sub')+'  ·  '+P('line'),'font_main','99EBEBF5')+
+  img(36,196,748,6,'white.png','1FFFFFFF')+
+  '<control type="image"><left>36</left><top>196</top><width>748</width><height>6</height><texture colordiffuse="FF64D2FF">%swhite.png</texture>'
+  '<animation effect="zoom" start="100,100" end="0,100" center="auto" time="5000" tween="linear" condition="String.IsEmpty(Window().Property(go))">Conditional</animation></control>'%'special://skin/extras/portrait/'+
+  btn(UP_PLAY,36,226,420,80,'Play Now',True,'<right>%d</right>'%UP_CANCEL)+btn(UP_CANCEL,480,226,304,80,'Cancel',False,'<left>%d</left>'%UP_PLAY)+'</control>')
+ small=('<control type="group"><right>70</right><bottom>330</bottom><width>1250</width><height>130</height>'+vis(slim)+fade+
+  img(0,0,1250,130,'round_s.png','F52C2C2E','','26')+
+  lab(32,12,520,52,'[B]%s[/B]'%P('count'),'font_mini','99EBEBF5')+lab(32,60,640,56,P('show')+'  ·  '+P('sub'),'font_main_bold')+
+  btn(UP_PLAY_SLIM,700,24,300,82,'Play Now',True,'<right>%d</right>'%UP_CANCEL_SLIM)+btn(UP_CANCEL_SLIM,1020,24,200,82,'Cancel',False,'<left>%d</left>'%UP_PLAY_SLIM)+'</control>')
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Up Next card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+         '<controls>%s%s</controls></window>\n')%(UP_PLAY,big,small)
+def still_watching_card():
+ """1080i/IOSStillWatching.xml: centred after the episodes in a row (mockup board 4). Properties: body. Controls: 9911 Keep Watching, 9912 Stop."""
+ P,img,lab,btn=_land()
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Still watching card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
+  '<control type="image"><width>100%%</width><height>100%%</height><texture colordiffuse="99000000">special://skin/extras/portrait/white.png</texture><animation effect="fade" start="0" end="100" time="200">WindowOpen</animation></control>'
+  '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>1000</width><height>520</height>'
+  '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>'%STILL_KEEP+
+  img(0,0,1000,520,'round_s.png','F52C2C2E','','26')+lab(60,50,880,90,'[B]Still watching?[/B]','font_main_bold','FFFFFFFF','center')+
+  '<control type="textbox"><left>80</left><top>150</top><width>840</width><height>130</height><font>font_main</font><textcolor>99EBEBF5</textcolor><align>center</align><label>%s</label></control>'%P('body')+
+  btn(STILL_KEEP,80,320,840,80,'Keep Watching',True,'<down>%d</down>'%STILL_STOP)+btn(STILL_STOP,80,414,840,80,'Stop',False,'<up>%d</up>'%STILL_KEEP)+
+  '</control></controls></window>\n')
 TRACK_MENU='IOSTrackMenu.xml'
 TRACK_ROWS=3   # rows shown before the list scrolls
 # Subtitles is a full-height drawer (owner, 2026-11-16, option C): up to five rows, its own list and controls.
@@ -1408,6 +1457,7 @@ def files(p,read):
       p.FOLDER+'/FileManager.xml':file_manager(p,read('FileManager.xml')),
       p.FOLDER+'/source_progress.xml':umbrella_ready(p),
       '1080i/IOSPlayOnTV.xml':play_on_tv(),
+      '1080i/'+UP_NEXT:up_next_card(),'1080i/'+STILL_WATCHING:still_watching_card(),   # DEC-101
       '1080i/'+TRACK_MENU:track_menu(),   # owner-approved Subtitles / Audio menus (tracks.py)
       '1080i/IOSAirPlayFlow.xml':_airplay_flow().page(close_button_1080),   # owner-approved Play on TV boards (2026-11-08)
       '1080i/IOSTVBanner.xml':_airplay_flow().banner_page(),   # ISSUE-345: Play on TV's progress banner (mockup C)

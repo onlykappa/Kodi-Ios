@@ -1516,3 +1516,7 @@ Quality sheet mockups, round 3: owner asked for more modern; boards E (refined: 
 ## 2026-12-06: Umbrella removed from the phone (DEC-100)
 
 Added Umbrella and its repositories to the retired list, gated on the debrid keys being saved in the app first. Removed the `without_umbrella` build flag, the service hooks and `umbrella_trace`. Tests updated (`test_retired_addons`, `test_speed_fixes`, `test_service_start_order`, `test_bundle_syntax`, `test_pages`). Left in place: the Umbrella helper modules that live code still imports, and the Sports Crew/Loop route modules (needs a Sports rig pass). Not proven on the phone.
+
+## 2026-12-06: Up Next and Still watching coded, Kick4ss and TorrentDownload off by default (DEC-101)
+
+`up_next.py`, two landscape windows, `Binge.tick`, a service thread; `test_binge.py` now 18 tests. `stream_providers.DEFAULT_OFF`. Host tests pass; not seen on the rig or the phone.

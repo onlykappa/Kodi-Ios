@@ -204,7 +204,7 @@ def run_check(extractor, fetch, profile, now=None):
     """Check one scraper and store what came back. Never raises."""
     record = op.check(extractor, fetch, now=now)
     data = op.load(profile)
-    off = bool(data.get(extractor.key, {}).get('off'))
+    off = sp.is_off(data.get(extractor.key, {}), extractor.key)
     record['off'] = off
     data[extractor.key] = record
     op.save(profile, data)
@@ -245,7 +245,7 @@ def run(key=''):
                     if tab == 'streaming':
                         record = sp.check(adapters()[k], independent_fetch())
                         data = sp.load(profile)
-                        record['off'] = bool(data.get(k, {}).get('off'))
+                        record['off'] = sp.is_off(data.get(k, {}), k)
                         data[k] = record
                         sp.save(profile, data)
                     else:

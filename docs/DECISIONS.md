@@ -890,3 +890,14 @@ The own pipeline (DEC-095 onward) now plays everything, and the phone log on bui
 - The `without_umbrella` build switch, the CocoScrapers/Umbrella hooks in `service.py`, the early player install and `umbrella_trace` are removed.
 - Not removed: `umbrella_recovery`, `umbrella_picker`, `provider_fallback_hooks`, `umbrella_ready` and `pages.umbrella_ready`. Live code (`remote_media`, `link_warm`, `continue_guard`, `season_sources`, `download.py`, `own_play`) still uses them, so taking them out is a separate refactor with its own tests.
 - Not proven on the phone: the removal itself. Check the log for `retired add-ons: removed N (... umbrella ...)` after the next install.
+
+## DEC-101: Up Next and Still watching cards coded; Kick4ss and TorrentDownload start off (2026-12-06, owner: "oh i approve number 2, Do 3 aswell")
+
+The owner approved the v2 mockups (`docs/design/up-next-mockups.html`). `up_next.py`, `pages.up_next_card` / `still_watching_card` (landscape windows `IOSUpNext.xml`, `IOSStillWatching.xml`, marked so the navigation patch leaves them alone) and `binge.Binge.tick` (called once a second by a service thread) draw them:
+
+- Up Next shows over the last 5 seconds of an episode as a corner card, or a slim row above the seek bar while the video controls are up. Play Now starts the next episode at once. Cancel (or Back) means no next episode for this one. A pause or a seek back hides it.
+- After 3 episodes in a row the centred Still watching card replaces it at the end. Keep Watching plays the next one and the count starts again; Stop leaves it.
+- Not in this change: the "Episodes in a row" setting row (2, 3, 5 or never ask). It stays 3.
+- Not proven on the phone, and not seen on the desktop rig: the cards were only checked by host tests (the XML builds, the countdown logic).
+
+Providers: `stream_providers.DEFAULT_OFF` = Kick4ss and TorrentDownload (refused or too slow in the build 1047 log). The owner's own switch on Settings > Providers wins either way. The Providers page already has a per-site Check.
