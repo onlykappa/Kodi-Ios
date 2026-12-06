@@ -1154,6 +1154,23 @@ def source_of(game, stream, key, n):
             'viewers': int(stream.get('viewers') or 0), 'play': json.dumps(play, separators=(',', ':'))}
 
 
+WORKERS_MIN = 4       # scrapers running at once, at least
+WORKERS_MAX = 8       # ... and at most (the iPhone 7 refused new threads at about 38 alive)
+THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
+
+
+def thread_names(threading, top=4):
+    """' (name x n, ...)' for the log: which kinds of thread are alive when a search starts, so a thread limit can be traced to who holds the threads."""
+    try:
+        names = {}
+        for t in threading.enumerate():
+            key = re.sub(r'[-_ ]?\d+.*$', '', t.name or '') or 'thread'
+            names[key] = names.get(key, 0) + 1
+        return ' (' + ', '.join('%s x%d' % item for item in sorted(names.items(), key=lambda item: -item[1])[:top]) + ')'
+    except Exception:
+        return ''
+
+
 def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None, skip=(), checked=None):
     """Source dicts for one ESPN game, most promising first. Never raises; [] when nothing matched. `fetch(url, headers=None, timeout=None)` is injected.
     Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed. `emit(sources)`, when given, is called with
@@ -1193,8 +1210,13 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
 
     import threading
-    note('search: %d threads alive' % threading.active_count())
-    pool = ThreadPoolExecutor(max_workers=max(1, len(extractors)))
+    alive = threading.active_count()
+    note('search: %d threads alive%s' % (alive, thread_names(threading)))
+    # Owner log 65351c47 (iPhone 7, build 1074): 17 threads were alive when the search began, the scrapers took it to 38, and the phone refused the next thread ("can't start new
+    # thread"): the live crests and the game refresh failed. Every scraper is still asked (nothing is trimmed); only how many run at once follows the room left, the rest queue.
+    workers = max(WORKERS_MIN, min(len(extractors), WORKERS_MAX, THREAD_BUDGET - alive))
+    pool = ThreadPoolExecutor(max_workers=workers)
+    timeout = timeout + STEP * max(0, -(-len(extractors) // workers) - 1)   # a scraper waiting in the queue gets its time once it starts
     finished, ranked = {}, []
     try:
         # Owner logs b6d7dc5c vs 2a5e5f82 (2026-12-06): on the iPhone 7, after Elementum's engine had been started, the system refused new threads ("can't start new thread", a RuntimeError)

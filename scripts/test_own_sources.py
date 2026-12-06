@@ -57,6 +57,18 @@ class Own(unittest.TestCase):
   with patch.object(ThreadPoolExecutor,'submit',stingy):
    out=o.find(game(),sc_fetch(),[o.StreamsCenter,o.StreamsCenter],now=NOW,note=notes.append)
   self.assertTrue(out);self.assertTrue(any('thread limit' in n for n in notes));self.assertTrue(any('threads alive' in n for n in notes))
+ def test_scrapers_run_in_a_bounded_pool_and_every_one_is_still_asked(self):
+  # Owner log 65351c47 (iPhone 7): 17 threads alive, the scrapers took it to 38, the phone refused the next thread. Nothing is trimmed: the rest queue.
+  from concurrent.futures import ThreadPoolExecutor
+  sizes=[];real=ThreadPoolExecutor.__init__
+  def spy(self,*a,**k):
+   sizes.append(k.get('max_workers'));return real(self,*a,**k)
+  notes=[]
+  with patch.object(ThreadPoolExecutor,'__init__',spy):
+   o.find(game(),sc_fetch(),[o.StreamsCenter]*17,now=NOW,note=notes.append)
+  self.assertTrue(all(o.WORKERS_MIN<=n<=o.WORKERS_MAX for n in sizes),sizes)
+ def test_the_thread_note_names_who_holds_the_threads(self):
+  self.assertIn(' (',o.thread_names(__import__('threading')))
  def test_on_by_default_and_switch_off(self):
   self.assertTrue(o.enabled({}));self.assertTrue(o.enabled({o.ENV:'1'}));self.assertTrue(o.enabled({},lambda k:'true'));self.assertFalse(o.enabled({o.ENV:'0'},lambda k:''));self.assertFalse(o.enabled({},lambda k:'off'))
   calls=[]
