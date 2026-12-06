@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Providers end-state mockup, 2026-12-06 (mockup only)
+
+`docs/design/providers-final-mockups.html` (evidence class: mockup): two tabs, Streaming & downloads (22 providers, one list) and Sports (16), a provider page for each, and the in-between page (only the streaming switch) for the build where Umbrella is gone and Elementum is not. Owner's order of work: Umbrella first (to see whether our providers find sources), then Elementum with our own download-to-Drive. Nothing built; needs the rig render before it is final.
+
 ## Providers by kind: mockup, 2026-12-06 (branch claude/own-tv-movies; mockup only, nothing built)
 
 `docs/design/providers-sources-mockups.html` (evidence class: mockup, browser-rendered, no overflow or cut-off text): Settings > Providers with tabs Movies & TV (22 providers), Sports (16) and Downloads, plus the alternative where Downloads share the Movies & TV list (two tabs, a Streaming and a Downloads switch on each provider). Streaming and downloading do not share a source today: streaming uses `independent_sites` (22), Download stays Elementum's own 84-definition list (3 answered in the 2026-12-06 sandbox check). Statuses and counts are sample data. Waiting for the owner's choice between the two layouts; the real page needs the desktop rig render. Also added this day: 22 movie and TV adapters (Torrentz2 unconfirmed live).
