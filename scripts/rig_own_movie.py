@@ -18,12 +18,22 @@ GB=1<<30
 CASES=('cached','preparing','failure','no_service','resume','episode_pack','plugin_url')
 
 
-def make_clip(folder):
-    """Video only: this container has no sound card, so Kodi cannot open an audio sink and a clip with sound would not start."""
-    folder=Path(folder);folder.mkdir(parents=True,exist_ok=True);clip=folder/'clip.mp4'
-    subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-t','120',
-                    '-c:v','libx264','-pix_fmt','yuv420p','-g','50','-an','-movflags','+faststart',str(clip)],check=True)
-    return clip
+LABELS={'cached':('MOVIE','Rig Movie (2020)','cached row, 1080p'),
+        'preparing':('MOVIE','Rig Movie (2020)','uncached row, prepared first'),
+        'resume':('MOVIE','Rig Movie (2020)','resumed from 1:10'),
+        'episode_pack':('TV EPISODE','Some Anime S02E03','file 015 of a 24 file pack')}
+
+
+def make_clips(folder):
+    """One labelled clip per playing case, so each screenshot says what was played. Video only: this container has no sound card, so Kodi cannot open an
+    audio sink and a clip with sound would not start. The text is burned in, so it is the only thing that tells the screenshots apart."""
+    folder=Path(folder);folder.mkdir(parents=True,exist_ok=True)
+    for case,(kind,title,note) in LABELS.items():
+        text=lambda t,size,y:"drawtext=text='%s':fontsize=%d:fontcolor=white:box=1:boxcolor=black@0.6:x=(w-text_w)/2:y=%d"%(t.replace("'",""),size,y)
+        vf=','.join([text(kind,16,20),text(title,18,70),text(note,13,120)])
+        subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=25','-t','120','-vf',vf,'-c:v','libx264','-pix_fmt','yuv420p','-g','50','-an',
+                        '-movflags','+faststart',str(folder/('clip_%s.mp4'%case))],check=True)
+    return folder
 
 
 def serve(folder):
@@ -35,7 +45,7 @@ def serve(folder):
 def host():
     sys.path.insert(0,str(ROOT/'scripts'));import kodi_rig as rig
     which=[c for c in sys.argv[1:] if c in CASES] or list(CASES)
-    work=Path(tempfile.mkdtemp(prefix='rig-own-'));clip=make_clip(work/'media');server=serve(clip.parent);port=server.server_address[1]
+    work=Path(tempfile.mkdtemp(prefix='rig-own-'));media=make_clips(work/'media');server=serve(media);port=server.server_address[1]
     rig.sync(None)
     import shutil;watch=rig.HOME/'.kodi/addons/plugin.video.kodi.ios.watch'      # the rig's copy of the watch plugin takes this checkout's default.py (the routing)
     shutil.copy2(ROOT/'migration/import-overlays/plugin.video.kodi.ios.watch/default.py',watch/'default.py')
@@ -46,10 +56,13 @@ def host():
     for case in which:
         result=out/(case+'.json');result.unlink(missing_ok=True);(out/(case+'.stage')).unlink(missing_ok=True)
         rig.run_builtins('Dialog.Close(all,true)','RunScript(%s,--inside-kodi,%s,%s,%d)'%(Path(__file__).resolve(),case,result,port))
-        t0=time.time();shot=False
+        for old in (out/(case+'.playing'),out/(case+'.shot-done')):old.unlink(missing_ok=True)
+        t0=time.time();shot=False;box=False
         while not result.exists() and time.time()-t0<150:
-            if case=='preparing' and (out/'preparing.stage').exists() and not shot:
-                time.sleep(.7);rig.shot('own-preparing');shot=True
+            if case=='preparing' and (out/'preparing.stage').exists() and not box:
+                time.sleep(.7);rig.shot('own-preparing-box');box=True
+            if (out/(case+'.playing')).exists() and not shot:
+                rig.shot('own-%s-playing'%case);shot=True;(out/(case+'.shot-done')).write_text('1')
             time.sleep(.3)
         report[case]=json.loads(result.read_text()) if result.exists() else {'status':'fail','error':'no answer from Kodi in 150 s'}
         if case=='plugin_url' and report[case].get('status')=='triggered':
@@ -93,7 +106,7 @@ def inside(case,output,port):
     import own_play,own_pipeline
     log=[];told=[];peers=[];stage=Path(output).with_name('preparing.stage')
     own_play.tell=told.append
-    url='http://127.0.0.1:%s/clip.mp4'%port
+    url='http://127.0.0.1:%s/clip_%s.mp4'%(port,case if case in LABELS else 'cached')
     deps={'log':log.append,'search':lambda request,cancel=None,timeout=0:('ok',rows(),{'fixture':'ok'}),'token':'t','cancel':lambda:False,
           'pool':[Service('torbox',{'b'*40})],'resolve':lambda item,request,token,cancel=None,timeout=0:url,
           'preparing':own_play.Preparing()}
@@ -147,6 +160,9 @@ def inside(case,output,port):
             first=player.getTime() if player.isPlayingVideo() else -1;time.sleep(3)
             later=player.getTime() if player.isPlayingVideo() else -1
             result.update(playing=player.isPlayingVideo(),time_first=round(first,1),time_later=round(later,1),advanced=later>first+1.5)
+            if later>first+1.5:
+                Path(output).with_name(case+'.playing').write_text('1');t1=time.time()
+                while not Path(output).with_name(case+'.shot-done').exists() and time.time()-t1<10:time.sleep(.2)
             xbmc.executebuiltin('PlayerControl(Stop)');time.sleep(1.5)
             ok=result['advanced']
             if case=='cached':ok=ok and any('cached' in l and 'resolved' in l for l in log)
