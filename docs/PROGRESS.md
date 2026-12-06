@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Providers by kind: mockup, 2026-12-06 (branch claude/own-tv-movies; mockup only, nothing built)
+
+`docs/design/providers-sources-mockups.html` (evidence class: mockup, browser-rendered, no overflow or cut-off text): Settings > Providers with tabs Movies & TV (22 providers), Sports (16) and Downloads, plus the alternative where Downloads share the Movies & TV list (two tabs, a Streaming and a Downloads switch on each provider). Streaming and downloading do not share a source today: streaming uses `independent_sites` (22), Download stays Elementum's own 84-definition list (3 answered in the 2026-12-06 sandbox check). Statuses and counts are sample data. Waiting for the owner's choice between the two layouts; the real page needs the desktop rig render. Also added this day: 22 movie and TV adapters (Torrentz2 unconfirmed live).
+
 ## Own pipeline review and test — 2026-12-06 (branch claude/own-tv-movies; host tests, desktop rig with fixtures, one live search; nothing on a phone)
 
 Review of 44c23d88 by a second agent. **Nine bugs found and fixed** (ISSUE-634): a blind service made another's "not cached" final; hash-less rows called uncached; empty cache asks; a raising search or any exception left the plugin handle unanswered; an untaggable play item lost the link; a blank notice on cancel; a false "choose-source opened" log; the Continue Watching entry lost when the watch add-on's profile folder did not exist. `scripts/test_own_pipeline_edges.py` (18 tests; the folder test fails on the old code). Host: `test_own_pipeline` 28 OK, the other eight suites in the brief OK, `check_project.py` passed with 0 findings in this checkout (the 376 findings are unfetched Git LFS archives and `__pycache__`; they depend on the checkout).
