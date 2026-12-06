@@ -57,7 +57,7 @@ def subscription(choose, notify, open_link=None, recheck=None):
 
 def signed_in_spec():
     return {'heading': 'TorBox', 'chip': 'Signed in on this phone', 'chip_kind': 'good', 'tile_tint': 'FF3FB950', 'tile_glyph': 'box.png',
-            'rows': [{'label': 'Sign out', 'detail': 'Removes the key from this phone and from Umbrella.', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'xmark.png'}],
+            'rows': [{'label': 'Sign out', 'detail': 'Removes the key from this phone.', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'xmark.png'}],
             'button': 'Done'}
 
 

@@ -8284,15 +8284,129 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 
 **Retest.** Host tests `test_sports_fresh`, `test_sports_instant`, `test_sports_landing` pass. Nothing is proven on the iPhone.
 
-## ISSUE-627: a plugin entry added to the bootstrap add-on took over its script (found on the desktop rig, 2026-12-05, before anything shipped)
+## ISSUE-627: two scrapers shared the key `h`
+
+**Found while reading the code for the Providers page.** `OnDemand` and `GolyGoals` (added 2026-12-05) both had `key = 'h'`. `find()` stores each scraper's streams in `finished[key]`, the circuit breaker rests by key, and the log and source ids use it, so whichever finished second replaced the other's streams. The phone logs show two `h:` lines per search ("no match" and "1 streams"), which is consistent with this. It is not proven that a stream was lost on the phone.
+
+**Fix.** `GolyGoals` is now `r`. `test_own_strm.py` asserts every extractor key is unique, so a new scraper cannot repeat one. Retest: `test_own_strm.py` passes. Not proven on the phone.
+
+## ISSUE-628: the game page showed a bitrate as if it were speed; no loader after a tap; a long black area (owner, build 1042, log aa8f376c)
+
+**What the owner saw.** Playing worked (the log has `playing our own source via the local proxy` twice). (1) A black area under three stream rows that scrolls. (2) "720p · 1.4 Mb/s", "Slow · may buffer" and one red speed bar for a stream that played smooth. (3) Pressing a row's play button showed nothing until the picture.
+
+**(2) Root cause, proven from the code.** `sports_source_check.probe` sets `kbps` from the master playlist's declared BANDWIDTH, or from segment bytes per second of video. That is how heavily the video is encoded, not how fast it arrives. `sports_source_view` used it as "speed": the Mb/s text, the bars (red under 2 Mb/s), "good" (needs 2 Mb/s) and "Slow · may buffer". A 720p stream at 1.4 Mb/s is normal and plays perfectly. The result of a played or watched stream carries the player's bitrate with a fixed `ratio` of 1.0.
+**Fix.** The view no longer shows or uses a Mb/s figure. Bars and "good" come from the measured load ratio (seconds of video that arrived per second spent downloading: 4x or more 3 bars, 2x 2 bars, under 2x 1 bar; good is 2x or more), or full bars for a stream that was played and kept real time (`played: True` on those results). "Slow · may buffer" appears only when the check itself rated the stream slow. Rows show the picture, the bars and the watchers. Detail sheet unchanged (it labels the figure "Bitrate seen"). Tests: `test_sports_source_view.py` (17), including the 1.4 Mb/s stream that loads fast being good.
+
+**(3) Root cause.** Only Crew and Loop sources opened the Opening card (`sports_jet.run_script` built it when `native`). Our own sources are not native, so a tap closed the page and showed nothing until the player started. **Fix:** our own sources now get the same card (`card = native or e == OwnSources`), with the stage line "Opening your game". Test: `test_sports_own_play.py` (4).
+
+**(1) Cause: NOT known.** Not reproduced in the desktop rig (the page does not scroll there with three rows). The page's controls below the rows are the tabs (130), the feed rows and an inert 220 end stop, which cannot add up to a screen of black by themselves. Added logging: `sports: game page: feed tab=… rows=… height=…` on every feed redraw. Needs the next phone log and, if possible, a screenshot scrolled to the end.
+
+**Not proven on the phone** for any of the three. Rig render (not the phone): bars now follow the load ratio and no Mb/s shows.
+
+## ISSUE-629: team-colour glow flashed white and showed square steps (owner, 2026-12-05, screenshots of the game page and the opening card)
+
+- **Symptom:** the glow behind the two teams sometimes flashed white, on the game page hero and on the opening card; the fade showed as square steps (owner screenshot, Stetson at Miami card).
+- **Cause (partly from code, not phone-proven):** the glow was one white picture tinted at draw time (`colordiffuse` read from the `away.tint` / `home.tint` window property). Any frame where that property was empty or being rewritten drew the white picture untinted (the same family as ISSUE-405 / 598 and the loader fix). A 256 px, 8-bit alpha fade stretched over about 700 units also shows steps.
+- **Fix:** `sports_glow_file.py` writes one finished picture per colour (`iosglow-<AARRGGBB>.png`, 160 px, the team's colour in the pixels, only alpha fades, dithered by one level, smooth at both ends) beside the team crests. `sports_game.py` and `sports_opening.details` set `away.glow` / `home.glow` (a file path) and both pages draw that file with no tint, visible only while the property is set. Nothing can draw white unless the team's colour is white (`sports_colors.glow` already softens that). A bad colour gives no file, so no glow, never a white one.
+- **Retest:** `test_sports_glow_file.py` (every pixel is the team colour, bad colours give no file), game and opening tests updated. Desktop Kodi rig (not a phone): the opening card showed smooth green and orange glows. First attempts with the file in Kodi's temp folder drew nothing in the rig, so the crest folder is used (crests already load from there).
+- **Not proven on the phone:** the white flash itself was never reproduced here; needs the owner's next build.
+
+## ISSUE-630: Umbrella goes through 20+ Black Clover S02E09 sources and never starts the player; why is not known (owner, 2026-12-05, build 1042, logs fb4b51dc and 21fa3ad1)
+
+- **Seen (both logs, three picks, 28 s / 14 s / 56 s):** pick 0.40 GB (or 0.34 GB) 1080p Torrentio via AllDebrid; the progress window closes with no player line; "pick: outcome=fallback_started ... umbrella gave no playable stream"; our backup list then finds 28 versions. The "Umbrella unlock" lines are Umbrella's `unrestrict_link` calls, about 1.3 s apart, over different releases (some S02E08).
+- **Checked:** Umbrella's own `seas_ep_filter` accepts the file names in the log for S02E09 (host run, the three names, no extras word), so a name mismatch is not shown. The shared cache route is not the cause of the later (unchecked) unlocks, which are not routed.
+- **Not known:** what Umbrella's `playItem` does after each resolve. It logs nothing; the owner's Umbrella debug logging was not on.
+- **Added (logging only, no behaviour change):** `umbrella_trace.py`, installed by the service next to the other Umbrella hooks, writes one `Kodi iOS umbrella play:` line per source: resolve gave no link / link has no video file type (only the ending) / handing the link to the player / exception type. Never a link or name. Best effort: another Umbrella version is left alone.
+- **Retest:** `test_umbrella_trace.py` (3, including a run on the real Umbrella source). Not run on a phone. Next phone log of this episode will name the step; then "play the first link found" can be fixed on evidence.
+
+- **ISSUE-630 update, cause found (owner screenshot of Umbrella's own log, 2026-12-05):** `plugin.video.umbrella: WARNING: Playback not supported for (playItem()): https://q3r4s5.debrid.it/dl?file=5gxc...` between `FAILED TO RESOLVE MAGNET ... (no matching episode found)` lines (those are S02E08 releases, correct rejections). AllDebrid now answers an unlock with an address that has no file name, and Umbrella's `playItem` skips any link holding no video ending, so it dropped the file it had just unlocked and went on through every other source until it gave up. (Umbrella's own log is a separate file from kodi.log, which is why kodi.log never showed it.) **Fix:** `umbrella_recovery.name_the_link` adds the file's own name after `|` (`|X-Kodi-File=<name>`), only for web links with no video ending and a known video file name; the address Kodi asks for is unchanged. Tests: `test_umbrella_trace.py` (6). **Not proven on a phone:** needs a build and the owner's play of Black Clover S02E09; kodi.log of 64569b4a is still build 1042.
+
+## ISSUE-631: game page long black gap under three stream rows, bare rows on 5G, opening card with no teams (owner, 2026-12-06, build 1044, log 4bcfce97)
+
+- **Seen:** the page nothing like the approved mockup (docs/design/sports-streams-mockups.html): three plain rows ("Stream", "1080p HD", "Stream", no speed, no bars), a long black gap under them with no "Show 3 more", no tabs or stats (the log said the feed had 56 rows); the opening card showed only "at" and a spinner; two own streams did not open.
+- **Cause 1 (confirmed in the desktop rig, the same picture as the phone): the gap.** In `sports_game_page._row` a loop variable named `cond` overwrote the function's own `cond` argument, so each row group got the visibility condition `!String.IsEmpty(pill)String.IsEqual(pill,checking)`, malformed, with no `+`. Kodi treated the 21 unused slots as visible: 21 x 140 units of empty space pushed "Show 3 more", the tabs and the whole stats feed far below the screen. Fix: the loop variable is `when`. Test `test_sports_page_fixes.Rows`.
+- **Cause 2 (confirmed from code and the screenshot's "5G"): bare rows.** `checks_wanted` refused to check sources on cellular, so every row stayed unmeasured: no speed, no bars, "Stream" for the title. Fix: sources are checked on cellular too (about 1 MB per stream; Settings > Activity > Check sources still turns it off).
+- **Speed shown again, honestly:** the mockup rows have "6.1 Mb/s · 214 watching". `sports_source_check.probe` now records `mbps` = bytes downloaded x 8 / seconds it took on this phone's line (not the stream's declared bitrate, which was the lie of ISSUE-628), and the row shows it only for a stream that was measured by downloading it; a played stream and an unmeasured one show no number.
+- **Cause 3 (confirmed from code): opening card without teams or colours.** `sports_jet.play_request` built the payload for the script without the `game` the page attaches, so `sports_opening.details` found no teams. Fix: the payload carries `game`.
+- **Streams that did not open (NOT fixed, evidence only):** (1) OnDemand direct: the playlist opened but every segment answered HTTP 403 (messi.damitv.st live-hls proxy) and Kodi gave up; (2) through our local proxy: segment 1.ts took 22 s and the first segment 0.ts failed after 30 s (own_proxy handler logged a traceback at the end of the reply). Both are scraper / proxy problems, separate from the page.
+- **Retest:** rig (desktop Kodi, not a phone): the same state as the phone now shows "Show 3 more" under the third row; with measured results the rows show the title with HD, bars and "6.1 Mb/s · 214 watching". Host tests: test_sports_page_fixes (4), test_sports_game, test_sports_source_view, test_sports_jet, test_sports_own_play, test_sports_opening pass. Not proven on a phone.
+
+
+## ISSUE-632: "N watching" on OnDemand streams was the game's total, not the stream's (owner, 2026-12-06)
+
+- **Question:** where does "people watching" come from. **Answer:** only the scraper sites' own JSON, never measured here. Four report a number: Streamed (per stream), CdnLive (per channel), SportsBite (per stream) and OnDemand (per game). The figure is the site's claim and is unverified. Sites that report nothing show nothing.
+- **Cause:** `own_sources.OnDemand.streams` copied the game's total onto its one stream, so the row said "N watching" about the wrong thing and ranking favoured it.
+- **Fix:** OnDemand's stream carries `viewers: 0`; the game-level count stays on the event. Per-stream counts from the other three are kept.
+- **Not proven on a phone.**
+
+## ISSUE-633: after build 1046 (owner, 2026-12-06, log be0e0c4d): debug logging on, stale baseline tests, bars, slowness review
+
+- **Owner result:** every game opened, logos and colours showed, the page matched the mock. Asked for: slimmer, better-looking speed bars; debug logging off (switchable by hand); a review of the log for slowness; the failing-test and dead-source clean-up.
+- **Debug logging:** the repo never set it. It is Kodi's own saved setting (`debug.showloginfo`, line 38 of the log: "Enabled debug logging due to GUI setting"), kept in the phone's profile, so every install kept it on. Fix: `debug_default.reset_once` (service start-up) switches it off ONCE, marked by a file, so the owner turning it on again is never undone. Tests: `test_debug_default.py`.
+- **Bars:** the three square blocks are now slim, fully rounded bars (`sports_game_page.upright`, the vertical twin of `capsule`), in the policy's GREEN, ORANGE and RED (the extra yellow is gone). Desktop-rig screenshot only; not seen on the phone.
+- **Slowness (log be0e0c4d, build 1046):** Sports pages 50-60 fps; the Library hub `Custom_1103_Hub` 18-20 fps, Search 18, `MyVideoNav` (shows and seasons) 24-36 fps. The hub has been 15-24 fps in builds 1041, 1042 and 1046 (51 fps once), so it is **old**, not caused by this branch, and it is stock Arctic Fuse drawing, not our Python (no script launches in those windows; the Crew settings reload noise is start-up only). Not fixed: the cause needs a device profile, which a log cannot give. Debug logging (11k-29k lines per session) added to it; now off by default.
+- **Playback "a little laggy":** no stall, rebuffer, 403 or dropped-frame line in the log. The 253 h264 `decode_slice_header`/PPS errors are all in the first 30 ms of one stream (joining mid-picture, normal). Start-up was 5.2 s and 5.9 s after the tap. Cause not found; unproven either way.
+- **Stale tests (all three were testing code removed on purpose, not failing code):** `test_activity.py` (the activity pill, removed in dc855342; deleted, policy sentence fixed); `test_settings_sections.py` (PVR and Games rows removed 2026-11-12; now asserts they stay gone); `test_umbrella_bundled.py` and `check_project.py` archive findings are unfetched Git LFS files in this checkout (CI loads LFS and passes). `check_project.py`'s other findings were `__pycache__` files and a stray `special:` folder from the rig, both deleted.
+- **Dead sources:** OnDemand's segments answer 403 for every header set (checked from here and from the phone log): the site blocks them, nothing to fix on our side; the source check marks it dead now that checks run on 5G. StreamFree and FawaNews answer from here; on the phone they failed with a bare "HTTPError": the log now adds the HTTP number (`h: failed (HTTPError 403)`), test in `test_own_streamseast.py`.
+
+## ISSUE-635: a plugin entry added to the bootstrap add-on took over its script (found on the desktop rig, 2026-12-05, before anything shipped)
 
 **What happened.** Adding `xbmc.python.pluginsource` (own_play_entry.py) to `service.kodi.ios.bootstrap/addon.xml` for the own movie route made the rig's `Addons.ExecuteAddon` run the new entry instead of `default.py`; every rig case then timed out. The same add-on id is what the skin's `RunScript(service.kodi.ios.bootstrap, ...)` buttons use, so the phone would likely have been hit too (NOT checked on the phone).
 **Cause (confirmed on the rig):** the add-on had two runnable extensions and Kodi chose the plugin one. **Fix:** the entry moved into the watch plugin (DEC-092); the bootstrap manifest is unchanged. **Regression protection:** `test_own_pipeline.py` asserts no `pluginsource` in the bootstrap manifest. **Retest:** six rig cases pass (see PROGRESS).
 
-## ISSUE-628: Kodi segfault in a Python thread during the rig's resume case (cause NOT known)
+## ISSUE-636: Kodi segfault in a Python thread during the rig's resume case (cause NOT known; REPRODUCED twice in review 2026-12-06)
+
+Reproduced by the review agent: twice on 2026-12-06, `LanguageInvoker ... segfault ... libpython3.13` (dmesg), once at the end of the resume case as TMDb Helper started a `discover` row refresh, once right after the harness's `UpdateLocalAddons`. Same signature. Still NOT known; it is the rig's Kodi and Python 3.13, not seen on a phone. Letting the rig settle for 100 s after a restart before running avoided it for the last run.
 
 Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segfault in `libpython3.13` on a `LanguageInvoker` thread that was starting a TMDb Helper row refresh (`dmesg`). It did not repeat on a rerun of the same case. It may be a rig or Kodi-on-Linux fault, or ours; not known. No behaviour change. If it shows on the phone, the log will have the `Kodi iOS own:` lines just before.
 
-## ISSUE-629: a pack named only by an absolute range ("Show - 001-024") is rejected by the identity check (known gap, NOT fixed)
+## ISSUE-637: a pack named only by an absolute range ("Show - 001-024") is rejected by the identity check (known gap, NOT fixed)
 
 `source_match.check` answers "no season/episode in the name" for a release whose name is the show plus a bare absolute range, so such a pack is never offered for an anime episode, even though the file picker (`alldebrid.pick` with the season offset) could choose the right file inside it. Packs named `S01-S02`, `Season 2`, `Complete` or a single `- 15` pass (checked on saved names, host). Left as it is: loosening it risks whole-series packs and wrong shows (ISSUE-169). If an anime episode shows no sources on the phone, the `Kodi iOS own: find` lines and the rejected count will say whether this is the cause; not known yet.
+
+## ISSUE-634: review of the own movie and TV pipeline: eight bugs found with host tests (2026-12-06, before any phone run)
+
+Found by trying to break `own_pipeline.py` / `own_play.py` with `scripts/test_own_pipeline_edges.py` (16 tests; 9 of them failed on commit 44c23d88). All causes are read from the code and reproduced on the host; none is a phone observation.
+
+1. **A service that cannot check made every other service's "not cached" final** (`own_pipeline.check`). AllDebrid has no availability call here, TorBox has: a row TorBox did not have became `uncached` and the quick pass skipped it, although AllDebrid might hold it. Fix: `uncached` only when every service in the pool could be asked; otherwise the row stays `unchecked`.
+2. **A row without a hash was called `uncached`** (looked up under the key ''), so it was never tried in the quick pass. Fix: such a row cannot be asked about and stays `unchecked`.
+3. **No hashes at all still sent an empty list to the service** (a wasted call, and on a strict API an error that turned every row `unknown`). Fix: nobody is asked.
+4. **A search that raised escaped `run()`** (a traceback, no `play result` line). Fix: `play result=failed why=search_error:<type>`.
+5. **Any exception in `own_play.main` left the plugin handle unanswered** (Kodi's "playback failed", no fallback sheet). Fix: the whole run is guarded; the handle is answered `False`, the notice shows and the choose-source sheet opens. The request building is guarded too.
+6. **A play item that could not be tagged lost the link** (`play_item` raising stopped `setResolvedUrl`). Fix: a plain item with the same path plays instead (`play item: plain (<type>)` in the log).
+7. **A cancel showed an empty notification** (`tell('')`). Fix: no text, no notice.
+8. **The log said "choose-source sheet opened" when nothing opened** (no TMDb id). Fix: `fallback()` returns whether it opened one and the line says so.
+
+**Retest:** `test_own_pipeline_edges.py` 16 OK; `test_own_pipeline.py` 28 OK. **Regression protection:** the edge file stays in the suite. **Not proven on the phone.**
+
+**Open risk, not fixed (cause NOT known, needs a phone log):** TMDb Helper's own comment (`player/action/resolver.py`) says Kodi retries a plugin that answers `setResolvedUrl(handle, False)`. Our failure path does exactly that, so on the phone a failed title might run the whole pipeline again. The rig only ran failure from a script (no handle). The route now logs `done: handle=yes/no resolved=...` so a log shows whether it ran twice.
+
+**Ninth finding (same entry): the Continue Watching entry was lost on a profile that never ran the watch add-on.** `xbmcvfs.File(path, 'w')` does not create the folder, so the first own play wrote nothing, and `continue: recorded` was logged anyway. Found because the rig profile here has no `plugin.video.kodi.ios.watch` folder: `resume` (starts at 0 s, not 70) and `episode_pack` (no saved entry) failed on the original commit 44c23d88 as well, so the earlier 7 of 7 depended on a profile where that folder already existed. Fix: `own_play._continue().write` makes the folder; a save that cannot be read back logs `continue: not saved`. Test `ContinueStore` (fails on the old code). On the phone the folder probably exists already; not proven.
+
+## ISSUE-638: host tests made a folder named `special:` in the working directory and broke `check_project.py` (found 2026-12-06 while merging the two branches)
+
+`sports_glow_file.temp_dir()` trusted `xbmcvfs.translatePath`. A host test's stub returns the address unchanged, so the glow pictures were written to `special:/profile/...` under the current directory (a runtime file, binary, wrong top level): `check_project.py` failed after any run of the Sports tests. Never on a phone. Fix: the folder is used only when the path is absolute, else the temp folder. Test `GlowFile.test_a_stub_that_returns_the_address...` (fails on the old code). Also renumbered here: this branch's ISSUE-627, 628, 629 are now 635, 636, 637 (the sports branch used the same numbers for other issues).
+
+## ISSUE-639: AllDebrid refused the `magnet/instant` cache check on every play (build 1047 log, 2026-12-06)
+
+Root cause: Umbrella's client still posts `magnet/instant`, which AllDebrid's public docs no longer list; the account answered `error:Problem`, so every play asked again, logged an error and left rows `unknown`. Fix: `own_pipeline.Refusals` remembers a refusal per service for 6 hours (`check-refused.json` in the add-on data), rows stay `unchecked`, and a refusing service counts as unable to answer so another service's "not cached" does not mark its rows uncached. Retest: `test_own_pipeline.Refused` (host). Regression protection: those two tests. Phone result still to confirm; whether AllDebrid has another availability call is open.
+
+ISSUE-639 update (2026-12-06, owner: "fix the alldebrid cache check"): AllDebrid's official API (docs.alldebrid.com, checked 2026-12-06) lists no `magnet/instant`; its only availability signal is `ready` in the `magnet/upload` answer. Fix: `AllDebrid.cached` uploads up to 12 chosen hashes (`own_pipeline.pick_for_check`: the most-seeded rows of each quality in turn) in one POST, reads `ready`, and deletes every not-ready magnet again at once (30 active magnets is the account limit); rows not asked stay `unchecked`, never `uncached`. The 6-hour refusal memory stays as the safety net. Retest: `test_own_pipeline.AllDebridCheck` (host). Phone result still to confirm: the log line `check services=... cached=N` should now show cached rows.
+
+## ISSUE-640: Continue Watching cards for titles played through the own route had no poster or fanart (owner screenshot, 2026-12-06)
+
+Symptom: The Rookie and Two and a Half Men showed as a dark card with the title in plain text and "S1, E1"; every other row had artwork.
+
+Root cause: TMDb Helper hands artwork to `ios_continue.record` through `player.details.art`. The own route has no TMDb Helper player, so `own_play.remember` built the entry with `art={}`, and the Continue row's `heal` only looks in the Drive Library's cached art, where a streamed title never is. Also, `record` replaced `art` on every play, so a later play that found none would have wiped good art.
+
+Fix: `own_play.art_for` fetches the poster, fanart and logo from TMDb by id (new `drivelibrary.movie_details` next to `show_details`; 4 s timeout; cached in `drive-library-art.json`, so the next episode of a show asks nothing) and `remember` records it. `ios_continue.record` keeps the earlier art when a play finds none. `ios_continue.filler` fills cards already saved without art on the next listing, at most 3 TMDb lookups per listing (`NET_FILLS`), cached afterwards.
+
+Retest: `test_own_pipeline.test_art_for_names_episode_and_film_art_and_caches_it`, `test_watch_continue.OwnRouteArtwork` (keeps earlier art; fills five cards with only three lookups, a film, and a second listing asks nothing). Host-tested only, not proven on the phone: the owner's two existing cards should gain posters on the next Home visit if the phone can reach TMDb; a new own-route play logs `continue: art=...`.
+
+## ISSUE-641: the stream quality sheet showed a grey square where the poster should be (owner screenshot, build 1051, 2026-12-06)
+
+Root cause: `own_play.poster_of` read the home property `IOSSeason.Poster`, which only the Season sheet (`download.py`) sets, so on a streamed title it was empty and the sheet drew its blank placeholder.
+
+Fix: `poster_of` now takes the title's own poster from `art_for` (TMDb by id, cached with the Library art). Retest: `test_stream_quality.PosterOf`. Host-tested only; not proven on the phone. The owner also asked for a new look for the page: three directions are mocked in `docs/design/stream-quality-sheet-v2-mockups.html`, awaiting a choice before any code.
+
+Log check of the same run (build 1051): `check services=1 asked=yes cached=10 uncached=2` and `cached=12`, so the AllDebrid upload check (ISSUE-639) worked on the phone; art was recorded (`continue: art=tvshow.clearlogo,tvshow.fanart,tvshow.poster`); Crew, Loop and the other retired add-ons were removed at first launch ("removed 6"); no play went through Umbrella.

@@ -36,9 +36,9 @@ class Words(unittest.TestCase):
                 self.assertLessEqual(len(text), 126, text)
 
     def test_watching_switch_flips_the_steps(self):
-        a, b = hw.properties('watching', 'umbrella'), hw.properties('watching', 'without')
+        a, b = hw.properties('watching', 'stream'), hw.properties('watching', 'without')
         self.assertEqual(a['switch'], 'true')
-        self.assertIn('Umbrella', a['step.2.title'])
+        self.assertIn('Stream', a['step.2.title'])
         self.assertIn('Elementum', b['step.2.title'])
         self.assertNotEqual(a['lead'], b['lead'])
         self.assertEqual(hw.properties('downloading')['switch'], '')

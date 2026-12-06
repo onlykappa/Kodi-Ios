@@ -73,6 +73,180 @@ class Check(unittest.TestCase):
         self.assertEqual((rows[0]['cache'], rows[0]['cache_service']), (p.CACHED, 'torbox'))
 
 
+class Fit(unittest.TestCase):
+    """The automatic ranking knows the connection and what opened fast on this phone (gap 3 of docs/DEPENDENCIES.md). With no fit nothing changes."""
+    def cached(self, *rows):
+        for r in rows:
+            r['cache'] = p.CACHED
+        return list(rows)
+
+    def test_without_a_fit_the_order_is_the_old_one(self):
+        big, small = self.cached(row('a', '4k', 30, 1), row('b', '1080p', 6, 9))
+        self.assertEqual(p.rank([small, big])[0]['torrent_hash'][0], 'a')
+
+    def test_a_version_too_heavy_for_the_connection_goes_after_a_lighter_one(self):
+        big, small = self.cached(row('a', '4k', 30, 1), row('b', '1080p', 6, 9))
+        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)               # a 30 GB film over 110 min averages about 39 Mbit/s
+        self.assertEqual(p.rank([big, small], fit=fit)[0]['torrent_hash'][0], 'b')
+        self.assertEqual(p.heavy(big, fit), 1)
+        self.assertEqual(p.heavy(small, fit), 0)
+
+    def test_an_unknown_limit_never_calls_a_version_heavy(self):
+        big, = self.cached(row('a', '4k', 30, 1))
+        self.assertEqual(p.heavy(big, p.make_fit({'media_type': 'movie'}, limit=0)), 0)
+
+    def test_a_disc_copy_is_always_heavy(self):
+        disc, = self.cached(row('a', '1080p', 2, 1, name='Movie.2020.COMPLETE.UHD.BLURAY.%s'))
+        self.assertEqual(p.heavy(disc, p.make_fit({'media_type': 'movie'})), 1)
+
+    def test_a_file_that_never_opened_goes_last_and_a_fast_source_wins_a_tie(self):
+        import source_speed
+        a, b = self.cached(row('a', '1080p', 3, 5, site='slow', name='Movie.A.%s'), row('b', '1080p', 3, 5, site='quick', name='Movie.B.%s'))
+        store = source_speed.Speed(None)
+        store.ok('|quick', 2.0)
+        store.ok('|slow', 20.0)
+        self.assertEqual(p.rank([a, b], fit=p.make_fit({'media_type': 'movie'}, speed=store))[0]['site'], 'quick')
+        store.bad(source_speed.fingerprint(b))
+        self.assertEqual(p.rank([a, b], fit=p.make_fit({'media_type': 'movie'}, speed=store))[0]['site'], 'slow')
+
+    def test_the_fit_line_says_whether_it_fits(self):
+        big, small = row('a', '4k', 30, 1), row('b', '1080p', 6, 9)
+        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)
+        self.assertTrue(p.fit_text(big, fit).startswith('Heavy, needs about 39'))
+        self.assertTrue(p.fit_text(small, fit).startswith('Fits your connection, needs about 8'))
+        self.assertEqual(p.fit_text(big, None), '')
+
+
+class QualityPick(unittest.TestCase):
+    request = {'media_type': 'movie', 'title': 'Movie', 'year': 2020}
+
+    def run_with(self, choose, resolved, extra=()):
+        rows = [row('a', '1080p', 3, 5), row('b', '720p', 1, 9), row('c', '1080p', 2, 2)] + list(extra)
+        pool = [Service('torbox', cached={r['torrent_hash'] for r in rows})]
+        tried = []
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            tried.append(item['torrent_hash'][0])
+            return 'https://x/' + item['torrent_hash'][0] if item['torrent_hash'][0] in resolved else ''
+        out = p.run(self.request, lambda request, cancel=None, timeout=0: ('ok', list(rows), {'a': 'ok'}), pool, 't', resolve_fn, log=lambda t: None, choose=choose)
+        return out, tried
+
+    def test_no_choice_plays_the_best_match_by_itself(self):
+        out, tried = self.run_with(None, {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried, out.quality), (p.PLAY, ['a'], '1080p'))
+
+    def test_a_chosen_quality_plays_the_best_source_at_that_quality(self):
+        out, tried = self.run_with(lambda ranked: '720p', {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried, out.quality, out.wanted), (p.PLAY, ['b'], '720p', '720p'))
+
+    def test_the_next_source_at_the_same_quality_is_tried_before_another_quality(self):
+        out, tried = self.run_with(lambda ranked: '1080p', {'c', 'b'})
+        self.assertEqual((out.kind, tried, out.quality), (p.PLAY, ['a', 'c'], '1080p'))
+
+    def test_another_quality_only_when_none_at_the_chosen_one_start(self):
+        out, tried = self.run_with(lambda ranked: '1080p', {'b'})
+        self.assertEqual((out.kind, tried, out.quality, out.wanted), (p.PLAY, ['a', 'c', 'b'], '720p', '1080p'))
+
+    def test_a_quality_nothing_was_found_in_falls_to_best_match(self):
+        out, tried = self.run_with(lambda ranked: '4k', {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried[0], out.quality, out.wanted), (p.PLAY, 'a', '1080p', '4k'))
+
+    def test_cancel_in_the_sheet_plays_nothing(self):
+        out, tried = self.run_with(lambda ranked: p.CANCEL, {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried), (p.CANCELED, []))
+
+    def test_a_sheet_that_breaks_plays_the_best_match(self):
+        def broken(ranked):
+            raise RuntimeError('x')
+        out, tried = self.run_with(broken, {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried), (p.PLAY, ['a']))
+
+    def test_buckets(self):
+        self.assertEqual([p.bucket_of(q) for q in ('4k', '2160p', '1440p', '1080p', '720p', '480p', 'sd', None)], ['4k', '4k', '1080p', '1080p', '720p', 'sd', 'sd', 'sd'])
+
+
+class Refused(unittest.TestCase):
+    def test_a_service_that_refused_is_not_asked_again_for_a_while(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            clock = [1000.0]
+            memory = p.Refusals(d, clock=lambda: clock[0])
+            asked = []
+
+            class Boom(Service):
+                def make(self):
+                    asked.append(1)
+                    raise OSError('Problem')
+            service = Boom('debrid', cached=set())
+            rows = [row('a', '1080p', 2, 5)]
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertEqual((len(asked), rows[0]['cache']), (2, p.UNKNOWN))      # blind pass + the ask
+            asked.clear()
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertEqual((asked, rows[0]['cache']), ([], p.UNCHECKED))
+            clock[0] += p.REFUSED_SECONDS + 1
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertTrue(asked)
+
+    def test_another_service_saying_not_cached_does_not_stand_for_the_refusing_one(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            memory = p.Refusals(d)
+            memory.note('debrid')
+            rows = [row('a', '1080p', 2, 5)]
+            p.check(rows, [Service('debrid', cached=set()), Service('torbox', cached=set())], log=lambda t: None, refused=memory)
+            self.assertEqual(rows[0]['cache'], p.UNCHECKED)
+
+
+class AllDebridCheck(unittest.TestCase):
+    """AllDebrid has no availability call (its docs list none): the cache check uploads the best candidates, reads `ready` and deletes the rest."""
+    def api(self, ready):
+        import json as _json
+        import alldebrid
+        asked = []
+
+        def request(method, url, data, headers):
+            asked.append((method, url, data))
+            if '/magnet/upload' in url:
+                return _json.dumps({'status': 'success', 'data': {'magnets': [{'magnet': h, 'hash': h, 'id': n, 'ready': h in ready} for n, h in enumerate(data['magnets[]'])]}}).encode()
+            return _json.dumps({'status': 'success', 'data': {'message': 'deleted'}}).encode()
+        return alldebrid.AllDebrid('token', request=request), asked
+
+    def test_ready_ones_are_cached_and_the_others_are_deleted_again(self):
+        api, asked = self.api({'a' * 40})
+        self.assertEqual(api.cached(['A' * 40, 'b' * 40]), {'a' * 40: True})
+        posts = [(url.split('?')[0].rsplit('/', 2)[-2:], data) for method, url, data in asked]
+        self.assertEqual(posts[0][0], ['magnet', 'upload'])
+        self.assertEqual([p[0] for p in posts[1:]], [['magnet', 'delete']])
+        self.assertEqual(posts[1][1], {'id': 1})          # only the one that was not ready
+
+    def test_at_most_the_limit_is_uploaded(self):
+        api, asked = self.api(set())
+        api.cached([chr(97 + n) * 40 for n in range(20)])
+        self.assertEqual(len(asked[0][2]['magnets[]']), api.CHECK_LIMIT)
+
+    def test_rows_that_were_not_asked_stay_unchecked(self):
+        api, _ = self.api({'a' * 40})
+        service = type('S', (), {'name': 'debrid', 'label': 'AllDebrid', 'make': lambda self: api})()
+        rows = [row(chr(97 + n), '1080p', 2, 100 - n) for n in range(15)]
+        p.check(rows, [service], log=lambda t: None)
+        self.assertEqual(rows[0]['cache'], p.CACHED)
+        counts = {c: sum(1 for r in rows if r['cache'] == c) for c in (p.UNCACHED, p.UNCHECKED)}
+        self.assertEqual(counts, {p.UNCACHED: api.CHECK_LIMIT - 1, p.UNCHECKED: 3})
+
+    def test_every_quality_gets_its_best_rows_asked_first(self):
+        rows = [row('a', '1080p', 3, 9), row('b', '1080p', 3, 8), row('c', '720p', 1, 1), row('d', '4k', 20, 2), row('e', 'sd', .7, 1)]
+        self.assertEqual([h[0] for h in p.pick_for_check(rows, 4)], ['d', 'a', 'c', 'e'])
+
+    def test_the_pipeline_marks_alldebrid_rows_cached_and_uncached(self):
+        api, _ = self.api({'a' * 40})
+        service = type('S', (), {'name': 'debrid', 'label': 'AllDebrid', 'make': lambda self: api})()
+        rows = [row('a', '1080p', 2, 5), row('b', '1080p', 2, 5)]
+        p.check(rows, [service], log=lambda t: None)
+        self.assertEqual([r['cache'] for r in rows], [p.CACHED, p.UNCACHED])
+        self.assertEqual(rows[0]['cache_service'], 'debrid')
+
+
 class Run(unittest.TestCase):
     request = {'media_type': 'movie', 'title': 'Movie', 'year': 2020}
 
@@ -219,6 +393,25 @@ class ContinueAndNext(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
+
+    def test_art_for_names_episode_and_film_art_and_caches_it(self):
+        import tempfile
+        import own_play
+        profile = tempfile.mkdtemp()
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return json.dumps({'id': 5, 'name': 'Show', 'title': 'Film', 'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg'})
+        show = own_play.art_for({'type': 'episode', 'tmdb': '5'}, profile, 'k' * 32, get)
+        self.assertEqual(sorted(show), ['tvshow.fanart', 'tvshow.poster'])
+        film = own_play.art_for({'type': 'movie', 'tmdb': '9'}, profile, 'k' * 32, get)
+        self.assertEqual(sorted(film), ['fanart', 'poster'])
+        self.assertEqual(len(asked), 2)
+        own_play.art_for({'type': 'episode', 'tmdb': '5'}, profile, 'k' * 32, get)
+        self.assertEqual(len(asked), 2)      # cached
+        self.assertEqual(own_play.art_for({'type': 'movie', 'tmdb': ''}, profile, 'k' * 32, get), {})
+        self.assertEqual(own_play.art_for({'type': 'movie', 'tmdb': '9'}, profile, '', get), {})
 
     def test_continue_replays_an_own_play_through_the_own_route(self):
         ic = self.continue_module()

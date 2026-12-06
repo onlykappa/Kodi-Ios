@@ -34,6 +34,15 @@ class DialogTests(unittest.TestCase):
   umbrella=SimpleNamespace(file='ios.umbrella.json',is_local=False,kodi_file=None);self.player.player_items.items_play=[self.engine,umbrella]
   self.xbmc.getCondVisibility.side_effect=lambda cond:'umbrella' in cond;self.dialog.select.return_value=1
   self.assertIs(module.choose_player(self.player),umbrella)
+ def test_stream_is_our_own_sources_even_when_umbrella_is_installed(self):
+  own=SimpleNamespace(file='ios.own.json',is_local=False,kodi_file=None);umbrella=SimpleNamespace(file='ios.umbrella.json',is_local=False,kodi_file=None)
+  self.player.player_items.items_play=[self.engine,umbrella,own];self.xbmc.getCondVisibility.side_effect=lambda cond:'umbrella' in cond;self.dialog.select.return_value=1
+  self.assertIs(module.choose_player(self.player),own)
+ def test_an_older_umbrella_choice_continues_with_our_own_sources(self):
+  own=SimpleNamespace(file='ios.own.json',is_local=False,kodi_file=None)
+  umbrella,recorded=self.continue_setup({'player':'umbrella','version':{'name':'Film.1080p','quality':'1080p'}},['plugin://x','1','?info=play&tmdb_type=movie&tmdb_id=1&ios_continue=1'])
+  self.player.player_items.items_play=[self.engine,umbrella,own]
+  self.assertIs(module.choose_player(self.player),own);self.dialog.select.assert_not_called();self.assertEqual(recorded,['own'])
  def test_missing_umbrella_opens_integrated_stream_entry(self):
   self.dialog.select.return_value=1;self.assertIsNone(module.choose_player(self.player));self.dialog.ok.assert_not_called()
   self.assertIn(',source_watch,',self.xbmc.executebuiltin.call_args.args[0])

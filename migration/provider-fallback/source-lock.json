@@ -7,7 +7,6 @@
     "plugin.video.pov",
     "script.module.magneto",
     "plugin.video.otaku",
-    "plugin.video.thecrew",
     "plugin.video.prism"
   ],
   "core_dependencies": [
@@ -17,10 +16,7 @@
   "policy": {
     "reuse_existing_modules_if_minimum_dependencies_satisfied": true,
     "disable_new_background_services": true,
-    "required_service_exceptions": [
-      "plugin.video.thecrew"
-    ],
-    "exclude_adult_only_crew_dependency_and_artwork": true,
+    "required_service_exceptions": [],
     "preserve_upstream_licences_and_headers": true,
     "no_device_verification_claim": true
   },
@@ -132,44 +128,6 @@
       "install": "app",
       "remove_services": false,
       "hide_context_menus": true
-    },
-    {
-      "id": "plugin.video.thecrew",
-      "repo": "thecrewwh/zips",
-      "commit": "68e8a45518d0ff60db0f315b87c0178edcf100d7",
-      "url": "https://raw.githubusercontent.com/thecrewwh/zips/68e8a45518d0ff60db0f315b87c0178edcf100d7/matrix/_zip/plugin.video.thecrew/plugin.video.thecrew-3.2.2.zip",
-      "sha256": "b60a2f93abf80fd528133c197bb5c7c56cf713eac4ffbf6df5d703d2a0a0f3b7",
-      "version": "3.2.2",
-      "license": "GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007",
-      "install": "app",
-      "remove_services": false,
-      "required_services": [
-        "service.py"
-      ],
-      "remove_requires": [
-        "script.module.resolveurl.xxx"
-      ]
-    },
-    {
-      "id": "script.module.thecrew",
-      "repo": "thecrewwh/zips",
-      "commit": "68e8a45518d0ff60db0f315b87c0178edcf100d7",
-      "url": "https://raw.githubusercontent.com/thecrewwh/zips/68e8a45518d0ff60db0f315b87c0178edcf100d7/matrix/_zip/script.module.thecrew/script.module.thecrew-3.2.29.zip",
-      "sha256": "f04792b0b0b24d845fcd151a45e6baa77863b5601bafce1faa6e20d66f8282cd",
-      "version": "3.2.29",
-      "license": "GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007",
-      "install": "app",
-      "remove_services": false,
-      "profile_copy": true,
-      "remove_requires": [
-        "script.module.resolveurl.xxx"
-      ],
-      "exclude_prefixes": [
-        "lib/resources/lib/adult_sites/"
-      ],
-      "exclude_files": [
-        "xml/xxx.xml"
-      ]
     },
     {
       "version": "5.1.212",
@@ -353,75 +311,11 @@
       "remove_services": false
     },
     {
-      "id": "script.thecrew.artwork",
-      "repo": "thecrewwh/zips",
-      "commit": "68e8a45518d0ff60db0f315b87c0178edcf100d7",
-      "url": "https://raw.githubusercontent.com/thecrewwh/zips/68e8a45518d0ff60db0f315b87c0178edcf100d7/matrix/_zip/script.thecrew.artwork/script.thecrew.artwork-3.2.0.zip",
-      "sha256": "798883ced19cbaad6f030812f85cb34d2721162325cb5f20cac1d87d8878cd6b",
-      "version": "3.2.0",
-      "license": "GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007",
-      "install": "app",
-      "remove_services": true
-    },
-    {
-      "id": "repository.loop",
-      "repo": "loopaddon.uk/theloop",
-      "url": "https://loopaddon.uk/theloop/repository.loop-3.0.4.zip",
-      "sha256": "9d0addce2bf96831b3d77b85c38f6efda40eddc648b1277b89bf3bdbf20d0431",
-      "version": "3.0.4",
-      "license": "see package",
-      "install": "app",
-      "remove_services": false
-    },
-    {
       "id": "plugin.video.dailymotion_com",
       "repo": "mirrors.kodi.tv",
       "url": "https://mirrors.kodi.tv/addons/omega/plugin.video.dailymotion_com/plugin.video.dailymotion_com-2.4.5.zip",
       "sha256": "952085f320df8f7d2b1f31af52b1ce73197cf62bc01a9c150ea178906b21ad79",
       "version": "2.4.5",
-      "license": "GPL-2.0-or-later",
-      "install": "app",
-      "remove_services": false
-    },
-    {
-      "id": "plugin.video.jetproxy",
-      "repo": "loopaddon.uk",
-      "url": "https://loopaddon.uk/zips19/plugin.video.jetproxy/plugin.video.jetproxy-1.1.0.zip",
-      "sha256": "e4a0c7d4512bd826df91b8cfd8d3bd85f65e1969b644e017226a2d395fe31d31",
-      "version": "1.1.0",
-      "license": "see package",
-      "install": "app",
-      "remove_services": false
-    },
-    {
-      "id": "plugin.video.loopguide",
-      "repo": "loopaddon.uk",
-      "url": "https://loopaddon.uk/zips19/plugin.video.loopguide/plugin.video.loopguide-3.8.4.zip",
-      "sha256": "626d5936cc9e6a21c79867d44a1b9d681d96fafa358cf5f22a3250627229ba12",
-      "version": "3.8.4",
-      "license": "GPL-3.0",
-      "install": "app",
-      "remove_services": false
-    },
-    {
-      "id": "plugin.video.looptv",
-      "repo": "loopaddon.uk",
-      "url": "https://loopaddon.uk/zips19/plugin.video.looptv/plugin.video.looptv-26+matrix.2.zip",
-      "sha256": "d7a00cd9c16d36595ec69887146c1ce33eba3f814da57339d2d1167ea67b1fee",
-      "version": "26+matrix.2",
-      "license": "GPL-3.0",
-      "install": "app",
-      "remove_services": false,
-      "remove_requires": [
-        "script.module.pycryptodome"
-      ]
-    },
-    {
-      "id": "plugin.video.the-loop",
-      "repo": "loopaddon.uk",
-      "url": "https://loopaddon.uk/zips19/plugin.video.the-loop/plugin.video.the-loop-8.5.zip",
-      "sha256": "f8b865b8d99b33cc2c5411a6ea5084927c9c61297465a6c447d0638c1150fef2",
-      "version": "8.5",
       "license": "GPL-2.0-or-later",
       "install": "app",
       "remove_services": false
@@ -590,8 +484,6 @@
     }
   ],
   "sports_roots": [
-    "repository.loop",
-    "plugin.video.the-loop",
     "plugin.video.umbrella"
   ]
 }

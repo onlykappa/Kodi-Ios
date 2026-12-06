@@ -606,6 +606,55 @@ def play_on_tv():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV sheet r1 (navigation.patch_skin leaves this marker alone) -->\n'
          '<window type="dialog"><defaultcontrol always="true">9601</defaultcontrol><controls>%s</controls></window>\n')%body
 
+UP_NEXT='IOSUpNext.xml';STILL_WATCHING='IOSStillWatching.xml'
+UP_PLAY,UP_CANCEL,UP_PLAY_SLIM,UP_CANCEL_SLIM,STILL_KEEP,STILL_STOP=9901,9902,9903,9904,9911,9912
+def _land(MEDIA='special://skin/extras/portrait/'):
+ """Small helpers for the two landscape cards (Fuse's canvas: 2340 x 1080 on the phone, 2.68 units/pt)."""
+ P=lambda k:'$INFO[Window().Property(%s)]'%k
+ def img(x,y,w,h,tex,color='FFFFFFFF',extra='',border=''):
+  return ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture%s colordiffuse="%s">%s%s</texture>%s</control>'
+          %(x,y,w,h,' border="%s"'%border if border else '',color,MEDIA,tex,extra))
+ def lab(x,y,w,h,text,font,color='FFFFFFFF',align='left',extra=''):
+  return ('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor>'
+          '<align>%s</align><aligny>center</aligny><label>%s</label><scroll>false</scroll>%s</control>'%(x,y,w,h,font,color,align,text,extra))
+ def btn(id,x,y,w,h,label,white,nav=''):
+  fg='FF000000' if white else 'FF64D2FF'
+  bg=img(x,y,w,h,'pill_112.png','FFFFFFFF','','56') if white else img(x,y,w,h,'pill_112.png','1FFFFFFF','','56')
+  return (bg+img(x,y,w,h,'pill_112.png','33000000','<visible>Control.HasFocus(%d)</visible>'%id,'56')+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label>%s</label><font>font_main_bold</font>'
+   '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />%s</control>'%(id,x,y,w,h,label,fg,fg,nav))
+ return P,img,lab,btn
+def up_next_card():
+ """1080i/IOSUpNext.xml (approved mockup docs/design/up-next-mockups.html boards 1-3, DEC-101): a corner card over the last 5 seconds of an episode, a slim row above the seek bar while the
+ controls are up (window property slim). Properties: show, sub (S02 · E04), count (Up next · 5 s), line (what is happening). Controls: 9901 Play Now, 9902 Cancel (slim: 9903, 9904)."""
+ P,img,lab,btn=_land()
+ vis=lambda c:'<visible>%s</visible>'%c;slim='!String.IsEmpty(Window().Property(slim))';full='String.IsEmpty(Window().Property(slim))'
+ fade='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ big=('<control type="group"><right>70</right><bottom>110</bottom><width>820</width><height>330</height>'+vis(full)+fade+
+  img(0,0,820,330,'round_s.png','F52C2C2E','','26')+
+  lab(36,22,500,48,'[B]UP NEXT[/B]','font_mini','99EBEBF5')+lab(430,22,354,48,P('count'),'font_mini','99EBEBF5','right')+
+  lab(36,70,748,64,'[B]%s[/B]'%P('show'),'font_main_bold')+lab(36,128,748,50,P('sub')+'  ·  '+P('line'),'font_main','99EBEBF5')+
+  img(36,196,748,6,'white.png','1FFFFFFF')+
+  '<control type="image"><left>36</left><top>196</top><width>748</width><height>6</height><texture colordiffuse="FF64D2FF">%swhite.png</texture>'
+  '<animation effect="zoom" start="100,100" end="0,100" center="auto" time="5000" tween="linear" condition="String.IsEmpty(Window().Property(go))">Conditional</animation></control>'%'special://skin/extras/portrait/'+
+  btn(UP_PLAY,36,226,420,80,'Play Now',True,'<right>%d</right>'%UP_CANCEL)+btn(UP_CANCEL,480,226,304,80,'Cancel',False,'<left>%d</left>'%UP_PLAY)+'</control>')
+ small=('<control type="group"><right>70</right><bottom>330</bottom><width>1250</width><height>130</height>'+vis(slim)+fade+
+  img(0,0,1250,130,'round_s.png','F52C2C2E','','26')+
+  lab(32,12,520,52,'[B]%s[/B]'%P('count'),'font_mini','99EBEBF5')+lab(32,60,640,56,P('show')+'  ·  '+P('sub'),'font_main_bold')+
+  btn(UP_PLAY_SLIM,700,24,300,82,'Play Now',True,'<right>%d</right>'%UP_CANCEL_SLIM)+btn(UP_CANCEL_SLIM,1020,24,200,82,'Cancel',False,'<left>%d</left>'%UP_PLAY_SLIM)+'</control>')
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Up Next card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+         '<controls>%s%s</controls></window>\n')%(UP_PLAY,big,small)
+def still_watching_card():
+ """1080i/IOSStillWatching.xml: centred after the episodes in a row (mockup board 4). Properties: body. Controls: 9911 Keep Watching, 9912 Stop."""
+ P,img,lab,btn=_land()
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Still watching card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
+  '<control type="image"><width>100%%</width><height>100%%</height><texture colordiffuse="99000000">special://skin/extras/portrait/white.png</texture><animation effect="fade" start="0" end="100" time="200">WindowOpen</animation></control>'
+  '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>1000</width><height>520</height>'
+  '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>'%STILL_KEEP+
+  img(0,0,1000,520,'round_s.png','F52C2C2E','','26')+lab(60,50,880,90,'[B]Still watching?[/B]','font_main_bold','FFFFFFFF','center')+
+  '<control type="textbox"><left>80</left><top>150</top><width>840</width><height>130</height><font>font_main</font><textcolor>99EBEBF5</textcolor><align>center</align><label>%s</label></control>'%P('body')+
+  btn(STILL_KEEP,80,320,840,80,'Keep Watching',True,'<down>%d</down>'%STILL_STOP)+btn(STILL_STOP,80,414,840,80,'Stop',False,'<up>%d</up>'%STILL_KEEP)+
+  '</control></controls></window>\n')
 TRACK_MENU='IOSTrackMenu.xml'
 TRACK_ROWS=3   # rows shown before the list scrolls
 # Subtitles is a full-height drawer (owner, 2026-11-16, option C): up to five rows, its own list and controls.
@@ -872,7 +921,7 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
 # BURST_PATCHES: _kios_card) and keeps Window(home).Property(IOSSearch.*) up to date: Title, Answered, Total, Found, Pct.
 # Stop (9801) ends the search and goes on with what was found; Cancel (9802) drops the search.
 SEARCHING='IOSSearching.xml'
-SEASON_QUALITY='IOSSeasonQuality.xml';SEASON_READY='IOSSeasonReady.xml'
+SEASON_QUALITY='IOSSeasonQuality.xml';STREAM_QUALITY='IOSStreamQuality.xml';SEASON_READY='IOSSeasonReady.xml'
 def searching_card(p):
  """IOSSearching.xml (season-pack-mockups boards A and C, owner 2026-11-12): one card for every wait on sources. Burst's
  site search (build_customized_ipa BURST_CARD) and Build Season (season_sheet.Card) fill Window(home).Property(IOSSearch.*):
@@ -936,11 +985,11 @@ def _sheet(p,name,comment,default,h,body,shift=''):
   p.image((W-100)//2,22,100,14,M+'dot.png','4DFFFFFF',border=7)+'</control>'+
   body+'</control></controls></window>\n')
 
-def _header(p,title,sub,y=70):
+def _header(p,title,sub,y=70,poster='$INFO[Window(home).Property(IOSSeason.Poster)]'):
  """Poster (the show's) beside the large title and the grey line under it."""
  M=p.MEDIA;S=p.SIDE
  return (p.image(S,y,118,172,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
-  p.image(S,y,118,172,'$INFO[Window(home).Property(IOSSeason.Poster)]',p.WHITE,'','>scale',M+'poster_mask.png',background=True)+
+  p.image(S,y,118,172,poster,p.WHITE,'','>scale',M+'poster_mask.png',background=True)+
   p.label(S+150,y+30,p.WIDTH-2*S-150,74,title,'p_h2',p.WHITE,'left','<scroll>false</scroll>')+
   p.label(S+150,y+104,p.WIDTH-2*S-150,52,sub,'p_foot',p.GREY,'left','<scroll>false</scroll>'))
 
@@ -1031,6 +1080,65 @@ def season_quality_sheet(p):
  # has() is '!String.IsEmpty(...)': its negation is written plainly, not as '!!'.
  return _sheet(p,SEASON_QUALITY,'Build Season quality sheet (board B3)',9720,h,body.replace('!!String.IsEmpty','String.IsEmpty'),
                shift.replace('!!String.IsEmpty','String.IsEmpty'))
+
+def stream_quality_sheet(p):
+ """IOSStreamQuality.xml (owner-approved mockup C3, docs/design/stream-quality-sheet-v2-mockups.html, DEC-096): a full-screen page, the title's fanart on top fading into the
+ page with its logo (or its name), the line of rating, year and genres, and what is playing; one big white Play button (slot 1, 9801: the quality Best match would play, with its
+ BEST FIT or MAY BUFFER tag and size), OTHER QUALITIES as a short list (slots 2-4, 9802-9804: name, size; a quality nobody has greyed and not tappable); the tapped one lit
+ with a spinner while the source is found; one sentence and Cancel (9811, also the back arrow 9812). stream_quality.props fills Window().Property(...)."""
+ M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S
+ P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k;no=lambda k:'String.IsEmpty(Window().Property(%s))'%k
+ is_=lambda k,v:'String.IsEqual(Window().Property(%s),%s)'%(k,v)
+ vis=lambda live:'<visible>%s</visible>'%live
+ art_h=950;play_y=art_h+60;play_h=150;oh_y=play_y+play_h+40;list_y=oh_y+62;rh=128;note_y=list_y+3*rh+26;cancel_y=note_y+120
+ # The picture: fanart filling the top, a black fade under the back arrow, a fade into the page (SURFACE) below it, the logo (or the name) and the lines under it.
+ art=(p.image(0,0,W,art_h,'$INFO[Window().Property(fanart)]','CCFFFFFF',vis(has('fanart')),'>scale',background=True)+
+      p.image(0,0,W,art_h,M+'hero_fade.png','FF1C1C1E')+p.image(0,0,W,300,M+'fade_down.png')+p.image(0,art_h-560,W,560,M+'fade_tint.png',p.SURFACE))
+ logo=('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>250</height><aspectratio align="center" aligny="bottom">keep</aspectratio>'
+       '<texture background="true">$INFO[Window().Property(clearlogo)]</texture>%s</control>')%(S+80,art_h-380,w-160,vis(has('clearlogo')))
+ name=p.label(S,art_h-380,w,250,'[B]%s[/B]'%P('title'),'p_title',p.WHITE,'center','<scroll>false</scroll><wrapmultiline>true</wrapmultiline>'+vis(no('clearlogo')))
+ lines=(p.label(S,art_h-122,w,52,P('meta'),'p_foot',p.GREY,'center','<scroll>false</scroll>'+vis(has('meta')))+
+        p.label(S,art_h-62,w,56,'[B]%s[/B]'%P('sub'),'p_foot_b',p.WHITE,'center','<scroll>false</scroll>'))
+ back=('<control type="group"><left>%d</left><top>110</top>'%(S-30)+
+       p.image(0,0,118,118,M+'close_disc.png','59000000')+p.icon(25,25,68,'chevron-left.png',p.WHITE)+
+       '<control type="button" id="9812"><width>118</width><height>118</height><label></label><texturefocus /><texturenofocus /><onright>9801</onright><ondown>9801</ondown></control></control>')
+ # Play (slot 1): a white pill; lit blue with a spinner once tapped. The tag (BEST FIT green, MAY BUFFER orange) above the name, the size on the right.
+ busy1=has('q.1.on');px=S+60
+ tag=lambda kind,col:p.label(px+90,play_y+20,500,44,'[B]%s[/B]'%P('q.1.tag'),'p_cap',col,'left','<scroll>false</scroll>'+vis('%s + !%s'%(is_('q.1.kind',kind),busy1)))
+ play=(p.image(S,play_y,w,play_h,M+'pill_150.png','FF0A84FF',vis(busy1),border=70)+
+       p.image(S+6,play_y+6,w-12,play_h-12,M+'pill_150.png','FF16273D',vis(busy1),border=64)+
+       p.image(S,play_y,w,play_h,M+'pill_150.png','FFFFFFFF',vis('!'+busy1),border=70)+
+       p.image(S+54,play_y+(play_h-52)//2,52,52,M+'play.png','FF000000',vis('!'+busy1),'>keep')+
+       tag('best','FF1F9D4A')+tag('warn','FFB46A00')+
+       p.label(px+90,play_y+54,w-460,70,'[B]Play %s[/B]'%P('q.1.label'),'p_btn','FF000000','left','<scroll>false</scroll>'+vis('!'+busy1))+
+       p.label(px,play_y+34,w-400,80,'[B]Finding %s\u2026[/B]'%P('q.1.label'),'p_btn',p.WHITE,'left','<scroll>false</scroll>'+vis(busy1))+
+       p.label(S+w-70-330,play_y+40,330,70,P('q.1.size'),'p_foot_b','FF48484A','right','<scroll>false</scroll>'+vis('!'+busy1))+
+       p.image(S+w-96,play_y+(play_h-50)//2,50,50,M+'circle_line.png','4DEBEBF5',vis(busy1))+
+       p.image(S+w-96,play_y+(play_h-50)//2,50,50,M+'ring.png','FFEBEBF5','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%busy1)+
+       '<control type="button" id="9801"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus colordiffuse="14000000" border="70">%spill_150.png</texturefocus>'
+       '<texturenofocus /><enable>%s + %s</enable><onup>9812</onup><ondown>9802</ondown></control>'%(S,play_y,w,play_h,M,no('q.1.off'),no('busy')))
+ # OTHER QUALITIES (slots 2-4): one rounded block, a thin line between the rows, the name on the left, the size (or Not found) on the right.
+ rows=p.image(S,list_y,w,3*rh,M+'round.png',p.SURFACE2,border=32)
+ for n in range(2,5):
+  y=list_y+(n-2)*rh;on=has('q.%d.on'%n);off=has('q.%d.off'%n);up=9800+n-1;down=9800+n+1 if n<4 else 9811
+  if n>2:rows+=p.image(S+38,y,w-76,2,M+'white.png',p.SEP)
+  rows+=(p.image(S,y,w,rh,M+'round.png','FF0A84FF',vis(on),border=32)+p.image(S+5,y+5,w-10,rh-10,M+'round.png','FF16273D',vis(on),border=28)+
+   p.label(S+44,y,300,rh,'[B]%s[/B]'%P('q.%d.label'%n),'p_btn',p.WHITE,'left','<scroll>false</scroll>'+vis('!'+off))+
+   p.label(S+44,y,300,rh,'[B]%s[/B]'%P('q.%d.label'%n),'p_btn',p.DIM,'left','<scroll>false</scroll>'+vis(off))+
+   p.label(S+360,y,330,rh,'[B]%s[/B]'%P('q.%d.tag'%n),'p_cap','FFFF9F0A','left','<scroll>false</scroll>'+vis('%s + !%s + !%s'%(is_('q.%d.kind'%n,'warn'),off,on)))+
+   p.label(S+w-44-420,y,420,rh,P('q.%d.size'%n),'p_foot_b',p.WHITE,'right','<scroll>false</scroll>'+vis('!%s + !%s'%(off,on)))+
+   p.label(S+w-44-420,y,420,rh,P('q.%d.size'%n),'p_foot',p.DIM,'right','<scroll>false</scroll>'+vis(off))+
+   p.image(S+w-44-46,y+(rh-46)//2,46,46,M+'circle_line.png','4DEBEBF5',vis(on))+
+   p.image(S+w-44-46,y+(rh-46)//2,46,46,M+'ring.png','FFEBEBF5','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%on)+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus colordiffuse="14FFFFFF" border="32">%sround.png</texturefocus>'
+   '<texturenofocus /><enable>!%s + %s</enable><onup>%d</onup><ondown>%d</ondown></control>'%(9800+n,S,y,w,rh,M,off,no('busy'),up,down))
+ body=(p.label(S+6,oh_y,w-12,52,'OTHER QUALITIES','p_cap',p.GREY,'left','<scroll>false</scroll>')+rows+
+  '<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>110</height><font>p_foot</font><textcolor>%s</textcolor><label>%s</label></control>'%(S+6,note_y,w-12,p.GREY,P('note'))+
+  _text_button(p,9811,S,cancel_y,w,'Cancel','<onup>9804</onup>'))
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: stream quality page (owner-approved mockup C3) -->\n<window type="dialog"><defaultcontrol always="true">9801</defaultcontrol><controls>'
+  +p.image(0,0,W,p.HEIGHT,M+'white.png',p.SURFACE,'<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>')+
+  '<control type="group"><animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
+  +art+logo+name+lines+back+play+body+'</control></controls></window>\n')
 
 def season_ready_sheet(p):
  """IOSSeasonReady.xml (season-pack board D round 2): the season, three numbers (episodes, quality, size), up to four
@@ -1317,7 +1425,7 @@ def info_card():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: info card (board 08) -->\n'
          '<window type="dialog" id="1193"><zorder>3</zorder><defaultcontrol always="true">9500</defaultcontrol><controls>%s</controls></window>\n')%body
 
-HANDMADE={SEARCHING,SEASON_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,*(n for n,_,_,_ in BELL_VARIANTS),NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
+HANDMADE={SEARCHING,SEASON_QUALITY,STREAM_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,*(n for n,_,_,_ in BELL_VARIANTS),NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
 
 SLIDER='DialogSlider.xml';TRACK_MENU_OPEN='KodiIOS.TrackMenu'
 def slider_quiet(original):
@@ -1349,12 +1457,13 @@ def files(p,read):
       p.FOLDER+'/FileManager.xml':file_manager(p,read('FileManager.xml')),
       p.FOLDER+'/source_progress.xml':umbrella_ready(p),
       '1080i/IOSPlayOnTV.xml':play_on_tv(),
+      '1080i/'+UP_NEXT:up_next_card(),'1080i/'+STILL_WATCHING:still_watching_card(),   # DEC-101
       '1080i/'+TRACK_MENU:track_menu(),   # owner-approved Subtitles / Audio menus (tracks.py)
       '1080i/IOSAirPlayFlow.xml':_airplay_flow().page(close_button_1080),   # owner-approved Play on TV boards (2026-11-08)
       '1080i/IOSTVBanner.xml':_airplay_flow().banner_page(),   # ISSUE-345: Play on TV's progress banner (mockup C)
       p.FOLDER+'/'+BUSY:busy_dialog(p.MARKER,'p_pill'),
       p.FOLDER+'/'+SEARCHING:searching_card(p),   # boards 09 / season A, C
-      p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
+      p.FOLDER+'/'+STREAM_QUALITY:stream_quality_sheet(p),p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
       p.FOLDER+'/'+SEASON_EPISODES:season_episodes_sheet(p),   # Build Season F: every episode
       p.FOLDER+'/'+SEASON_MENU:season_menu_sheet(p),   # the season selector's menu
       **{p.FOLDER+'/'+n:bell_sheet(p,mode=m,out=o,rows=r) for n,m,o,r in BELL_VARIANTS},   # the bell: upcoming episodes and the two switches

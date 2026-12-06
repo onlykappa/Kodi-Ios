@@ -76,6 +76,7 @@ CHECKS = (
     {'name': 'settings_search', 'page': ['settings_search'], 'expect': '"page":"settings_search"'},
     {'name': 'settings_player', 'page': ['section_page', 'player'], 'expect': '"page":"section_page"'},
     {'name': 'skin_settings', 'page': ['skin_settings_page'], 'expect': '"page":"skin_settings_page"'},
+    {'name': 'providers', 'page': ['providers_page'], 'expect': '"page":"providers_page"'},
     {'name': 'navigation_menu', 'page': ['navigation_menu'], 'expect': '"page":"navigation_menu"'},
     {'name': 'library_status', 'page': ['library_status'], 'expect': '"page":"library_status"'},
     {'name': 'transfers', 'page': ['transfers'], 'expect': '"page":"transfers"'},
@@ -87,6 +88,8 @@ CHECKS = (
     {'name': 'resume_sheet', 'script': ['rig_smoke_sheet.py', 'resume'], 'expect': 'rig smoke: sheet resume opened'},
     {'name': 'bell_sheet', 'script': ['rig_smoke_sheet.py', 'bell'], 'expect': 'rig smoke: sheet bell opened'},
     {'name': 'quality_sheet', 'script': ['rig_smoke_sheet.py', 'quality'], 'expect': 'rig smoke: sheet quality opened'},
+    {'name': 'stream_quality_sheet', 'script': ['rig_smoke_sheet.py', 'stream'], 'expect': 'rig smoke: sheet stream opened'},
+    {'name': 'stream_quality_busy', 'script': ['rig_smoke_sheet.py', 'stream_busy'], 'expect': 'rig smoke: sheet stream_busy opened'},
     # ISSUE-500: the Deck's Choose a version page, with the Wi-Fi line (speed known) and as before (not measured).
     {'name': 'deck_wifi', 'script': ['rig_smoke_deck.py', 'wifi'], 'expect': 'rig smoke: deck wifi opened'},
     {'name': 'deck_plain', 'script': ['rig_smoke_deck.py', 'plain'], 'expect': 'rig smoke: deck plain opened'},

@@ -46,6 +46,10 @@ class Fast(unittest.TestCase):
         self.assertEqual(played,[(7,'https://dl.example.invalid/f.mkv',300.0)])
         self.assertFalse(m.fast_stream(7,dict(params,ios_choose='1'),read,alive=lambda url:True,play=lambda *a:played.append('x'),now=lambda:1500.0))   # asked to choose
         self.assertEqual(len(played),1)
+    def test_our_own_sources_get_the_same_reopen_and_record_their_link(self):   # DEC-098: an own-route title resumes from its link, no new search
+        m=self.load();played=[];read=self.seeded(player_name='own')
+        self.assertTrue(m.fast_stream(7,self.PARAMS,read,alive=lambda url:True,play=lambda h,entry,url,pos,total:played.append(url),now=lambda:1500.0))
+        self.assertEqual(played,['https://dl.example.invalid/f.mkv'])
     def test_every_reason_to_use_the_normal_way(self):
         m=self.load();never=lambda *a:self.fail('must not play')
         run=lambda read,params=None,**k:m.fast_stream(7,params or self.PARAMS,read,alive=k.get('alive',lambda url:True),play=never,now=k.get('now',lambda:1500.0))

@@ -192,7 +192,7 @@ class PageProperties(unittest.TestCase):
     def test_the_page_carries_the_hero_the_action_capsule_and_the_tabs(self):
         import portrait
         text = self.page.page(portrait)
-        for needle in ('Window().Property(away.tint)', 'Remind me', 'Reminder on', '>Play<', 'Window().Property(tab)', 'Window().Property(has.tabs)',
+        for needle in ('Window().Property(away.glow)', 'Remind me', 'Reminder on', '>Play<', 'Window().Property(tab)', 'Window().Property(has.tabs)',
                        'Divisional', 'Wild Card', 'Recent form'):
             self.assertIn(needle, text)
         for ident in (self.page.TAB_INFO, self.page.TAB_STANDINGS, self.page.AUTO, self.page.REMIND, self.page.REMIND_ON):

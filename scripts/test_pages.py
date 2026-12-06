@@ -319,8 +319,6 @@ class OpeningStages(unittest.TestCase):
   self.assertIn('IOSReady.Line',xml)   # the staged/unstaged switch still reads it
   self.assertIn('Integer.IsGreaterOrEqual(Window(home).Property(IOSReady.Fill),50)',xml)
   self.assertIn('Getting ready to play',xml);self.assertNotIn('!!',xml)
-  service=(BOOT/'service.py').read_text()
-  self.assertIn("'linked':lambda:window.getProperty('KodiIOS.UmbrellaRenewal')",service)
 
 
 class JetBoxes(unittest.TestCase):

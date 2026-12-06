@@ -9,7 +9,7 @@ from unittest import mock
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'migration/bundled-bootstrap/resources/lib'))
-from provider_adapters import thecrew,prism,otaku
+from provider_adapters import prism,otaku
 
 FIXTURES=Path(os.environ.get('PROVIDER_FIXTURES','/workspace/scratch/provider-fallback'))
 MOVIE={'media_type':'movie','title':'Heat','year':1995,'imdb':'tt0113277','tmdb':'949','quality':'1080p'}
@@ -40,30 +40,6 @@ def upstream_class(package,relative,name,namespace=None):
  globals_={'__name__':'upstream_fixture','BrowserBase':object,**(namespace or {})}
  exec(compile(ast.Module(body=[node],type_ignores=[]),matches[0],'exec'),globals_)
  return globals_[name]
-
-class CrewContract(unittest.TestCase):
- def test_calls_real_scraper_contract_without_ui_flags_or_plugin_play(self):
-  scraper=mock.Mock();scraper.getSources.return_value=[dict(NATIVE),dict(NATIVE,local=True)]
-  module=types.SimpleNamespace(Sources=lambda:scraper,cleanup_playback_ui=mock.Mock())
-  context=Context({'resources.lib.modules.sources':module});result=thecrew.search(EPISODE,context)
-  self.assertEqual(len(result),1);self.assertEqual(result[0]['quality'],'1080p');self.assertEqual(result[0]['size'],4)
-  args=scraper.getSources.call_args
-  self.assertEqual(args.kwargs['season'],'2');self.assertEqual(args.kwargs['episode'],'2')
-  self.assertEqual(args.kwargs['tvshowtitle'],'Example Show');self.assertFalse(args.kwargs['show_dialog']);self.assertFalse(args.kwargs['use_overlay'])
-  self.assertEqual(args.kwargs['timeout'],7.25);module.cleanup_playback_ui.assert_not_called()
- def test_native_resolver_keeps_encoded_http_headers(self):
-  scraper=mock.Mock();scraper.sourcesResolve.return_value='https://media.example/movie.mkv|User-Agent=Kodi+iOS&Cookie=opaque'
-  result=thecrew.resolve({'resolver':{'source':dict(NATIVE)}},Context({'resources.lib.modules.sources':types.SimpleNamespace(Sources=lambda:scraper)}))
-  self.assertEqual(result,{'url':'https://media.example/movie.mkv','headers':{'User-Agent':'Kodi iOS','Cookie':'opaque'}})
-  scraper.sourcesResolve.assert_called_once_with(dict(NATIVE),info=False)
- def test_cancel_before_or_after_upstream_cannot_become_a_normal_provider_miss(self):
-  context=Context();context.stopped=True
-  with self.assertRaisesRegex(RuntimeError,'cancelled'):thecrew.search(MOVIE,context)
-  context.import_module.assert_not_called()
-  context=Context();scraper=mock.Mock()
-  def stopped(*args,**kwargs):context.stopped=True;return []
-  scraper.getSources.side_effect=stopped;context.modules['resources.lib.modules.sources']=types.SimpleNamespace(Sources=lambda:scraper)
-  with self.assertRaisesRegex(RuntimeError,'cancelled'):thecrew.search(MOVIE,context)
 
 class PrismContract(unittest.TestCase):
  def setup_search(self,result):
@@ -134,15 +110,6 @@ class OtakuContract(unittest.TestCase):
   api.resolve_single_magnet.assert_called_once_with('abc','magnet:?xt=urn:btih:abc','14',False,'episode14.mkv')
 
 class Admission(unittest.TestCase):
- def test_verified_cached_crew_torrent_with_no_peers_survives_real_admission(self):
-  import provider_fallback
-  source=dict(NATIVE,url='magnet:?xt=urn:btih:'+'a'*40,source='cached torrent',seeders=0)
-  scraper=mock.Mock();scraper.getSources.return_value=[source]
-  context=Context({'resources.lib.modules.sources':types.SimpleNamespace(Sources=lambda:scraper)})
-  candidate=thecrew.search(MOVIE,context)
-  self.assertTrue(candidate[0]['cached']);self.assertEqual(len(provider_fallback.verified(candidate,MOVIE,'thecrew')),1)
-  source['source']='uncached torrent';candidate=thecrew.search(MOVIE,context)
-  self.assertFalse(candidate[0]['cached']);self.assertEqual(provider_fallback.verified(candidate,MOVIE,'thecrew'),[])
  def test_prism_confirmed_cached_torrent_with_no_peers_survives_real_admission(self):
   import provider_fallback
   source={'type':'torrent','hash':'b'*40,'release_title':'Heat.1995.1080p.mkv','quality':'1080p','size':2048,'seeds':0,'debrid_provider':'all_debrid'}
@@ -218,15 +185,6 @@ class MappingDiscovery(unittest.TestCase):
   self.assertEqual(scraper.get_sources.call_args.args[1:3],(123,'14'))
 
 class RealUpstreamFixtures(unittest.TestCase):
- def test_crew_real_getSources_cache_api_uses_exact_media_coordinates_silently(self):
-  c=types.SimpleNamespace(log=lambda *a,**k:None,devmode=False)
-  control=types.SimpleNamespace(setting=lambda key:'true')
-  Sources=upstream_class('script.module.thecrew','lib/resources/lib/modules/sources.py','Sources',{'c':c,'control':control})
-  scraper=Sources.__new__(Sources);scraper.get_cached_sources=mock.Mock(return_value=[dict(NATIVE)])
-  module=types.SimpleNamespace(Sources=lambda:scraper)
-  result=thecrew.search(EPISODE,Context({'resources.lib.modules.sources':module}))
-  self.assertEqual(len(result),1);self.assertTrue(scraper.silent_mode)
-  scraper.get_cached_sources.assert_called_once_with('tt123','100','2','2')
  def test_prism_real_finalizer_miss_does_not_start_cache_assist_or_stop_playback(self):
   g=types.SimpleNamespace(ADDON_ID='plugin.video.prism',abort_requested=lambda:False,cancel_playback=mock.Mock(),notification=mock.Mock(),ADDON_NAME='Prism',get_language_string=lambda key:str(key))
   Sources=upstream_class('plugin.video.prism','resources/lib/modules/getSources.py','Sources',{'g':g,'monkey_requests':types.SimpleNamespace(allow_provider_requests=True)})
@@ -252,14 +210,4 @@ class RealUpstreamFixtures(unittest.TestCase):
   result=otaku.search(request,context)
   self.assertEqual(len(result),1);self.assertEqual(real.kitsu_id,12)
   real.process_torrentio_episodes.assert_called_once_with(123,'14',None,None)
- def test_crew_selected_movie_tv_entrypoint_does_not_import_adult_only_modules(self):
-  archive=FIXTURES/'script.module.thecrew.zip'
-  if not archive.is_file():self.skipTest('Pinned Crew ZIP is not staged')
-  with zipfile.ZipFile(archive) as source:
-   path=next(n for n in source.namelist() if n.endswith('/lib/resources/lib/modules/sources.py'))
-   tree=ast.parse(source.read(path).decode('utf-8-sig'))
-  imports=[n.module or '' for n in ast.walk(tree) if isinstance(n,ast.ImportFrom)]
-  imports+=[a.name for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names]
-  self.assertFalse(any('adult_sites' in name or 'resolveurl.xxx' in name for name in imports))
-
 if __name__=='__main__':unittest.main()

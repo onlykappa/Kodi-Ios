@@ -118,11 +118,6 @@ on:
   # bundle; the IPA (foundation, portrait pieces, Elementum, build, prerelease) is built only when asked for: Run workflow
   # (workflow_dispatch) on the branch, or the "build-ipa" label on the pull request.
   workflow_dispatch:
-    inputs:
-      without_umbrella:
-        description: Disable Umbrella in this testing IPA
-        type: boolean
-        default: false
 permissions:
   contents: read
 # A requested IPA build (Run workflow) has its own group, so a later push's test run never cancels it.
@@ -212,7 +207,6 @@ jobs:
           python3 -B scripts/test_header_icons.py
           python3 -B scripts/test_sports_hybrid.py
           python3 -B scripts/test_sports_sources_prefetch.py
-          python3 -B scripts/test_loop_quiet.py
           python3 -B scripts/test_subtitle_fonts.py
           python3 -B scripts/test_no_shadowed_imports.py
           python3 -B scripts/test_google_direct.py
@@ -230,14 +224,11 @@ jobs:
           python3 -B scripts/test_log_hygiene.py
           python3 -B scripts/test_elementum_engine.py
           python3 -B scripts/test_busy_hold.py
-          python3 -B scripts/test_jet_dialog_hider.py
           python3 -B scripts/test_busy_watchdog.py
           python3 -B scripts/test_mp4_tracks.py
-          python3 -B scripts/test_sports_crew_patch.py
           python3 -B scripts/test_sports_landing.py
           python3 -B scripts/test_sports_live.py
           python3 -B scripts/test_sports_merge.py
-          python3 -B scripts/test_sports_loop.py
           python3 -B scripts/test_startup_gate.py
           python3 -B scripts/test_workflow_limits.py
           python3 -B scripts/test_sports_upcoming.py
@@ -282,10 +273,8 @@ jobs:
           python3 -B scripts/test_continue_known.py
           python3 -B scripts/test_caption_repair.py
           python3 -B scripts/test_cache_skip.py
-          python3 -B scripts/test_crew_warm.py
           python3 -B scripts/test_zip_loose.py
           python3 -B scripts/test_play_now.py
-          python3 -B scripts/test_crew_memory.py
           python3 -B scripts/test_relay_tail.py
           python3 -B scripts/test_auto_subtitles.py
           python3 -B scripts/test_sports_loop_proxy_compat.py
@@ -308,6 +297,9 @@ jobs:
           python3 -B scripts/test_source_contract.py
           python3 -B scripts/test_independent_search.py
           python3 -B scripts/test_independent_sites.py
+          python3 -B scripts/test_stream_providers.py
+          python3 -B scripts/test_stream_quality.py
+          python3 -B scripts/test_binge.py
           python3 -B scripts/test_fresh_resolve.py
           python3 -B scripts/test_backup_playback.py
           python3 -B scripts/test_sports_match.py
@@ -329,7 +321,6 @@ jobs:
           python3 -B scripts/test_loop_addons_lock.py
           python3 -B scripts/test_preserve_addons.py
           python3 -B scripts/test_ipa_addon_lock.py
-          python3 -B scripts/test_crew_remote.py
           python3 -B scripts/test_provider_probe.py
           python3 -B scripts/test_provider_queue_bridge.py
           python3 -B scripts/test_provider_worker.py
@@ -395,7 +386,6 @@ jobs:
           python3 -B scripts/test_setup_items.py
           python3 -B scripts/test_onboarding.py
           python3 -B scripts/test_sports_kickoff.py
-          python3 -B scripts/test_sports_loop_fallback.py
           python3 -B scripts/test_sports_source_rows.py
           python3 -B scripts/test_sports_source_check.py
           python3 -B scripts/test_favourites_flow.py
@@ -420,7 +410,6 @@ jobs:
           python3 -B scripts/test_trakt_rows.py
           python3 -B scripts/test_getting_ready.py
           python3 -B scripts/test_torrent_card.py
-          python3 -B scripts/test_crew_notice_hide.py
           python3 -B scripts/test_quiet_rebuild.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
@@ -543,7 +532,7 @@ jobs:
         run: |
           # The bundle was just rebuilt from pinned, hash-checked sources; pin the IPA to that exact bundle.
           bundle_sha=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['sha256'])" "$RUNNER_TEMP/kodi-import-review/import-review-report.json")
-          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs" --fonts "$RUNNER_TEMP/subtitle-fonts" ${{ (inputs.without_umbrella || contains(github.event.pull_request.labels.*.name, 'without-umbrella')) && '--without-umbrella' || '' }}
+          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs" --fonts "$RUNNER_TEMP/subtitle-fonts"
       # The owner installs the raw .ipa: publish it as a prerelease asset instead of a zipped artifact.
       - name: Publish raw IPA as a prerelease download
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')

@@ -22,6 +22,11 @@ def textures(p):
     return {'sports_glow.png': p.png(size, size, pixel)}
 
 
+def glow(p, x, height, side):
+    """One team's glow: a picture with the colour in its pixels (sports_glow_file), drawn only while its path property is set, so it can never show white."""
+    return p.image(x, -40, 1000, height + 80, u.P(side + '.glow'), p.WHITE, '<visible>' + u.has(side + '.glow') + '</visible>', aspect='>stretch')
+
+
 def event_height(lines):
     return 190 + EVENT_LOGO + 34 + NAME_LINE * lines + 51 + 16 + 94 + 51 + 80
 
@@ -34,7 +39,7 @@ def event_hero(p):
         height = event_height(lines)
         x = (p.WIDTH - EVENT_LOGO) // 2
         name_y = 190 + EVENT_LOGO + 34
-        card = p.image(40, -40, 1000, height + 80, p.MEDIA + 'sports_glow.png', u.P('away.tint'), aspect='>stretch')
+        card = glow(p, 40, height, 'away')
         card += u.text(p, p.SIDE, 134, 972, 56, u.P('league'), 'p_foot_b', p.GREY, 'center')
         card += p.image(x, 190, EVENT_LOGO, EVENT_LOGO, p.MEDIA + 'avatar_s.png', p.SURFACE2, '<visible>' + u.neg(u.has('away.crest')) + '</visible>')
         card += p.image(x, 190, EVENT_LOGO, EVENT_LOGO, u.P('away.crest'), extra='<visible>' + u.has('away.crest') + '</visible>', aspect='>keep', background=True)
@@ -50,8 +55,8 @@ def hero(p):
     out = ''
     for lines in TEAM_FORMS:
         height = hero_height(lines)
-        card = p.image(-300, -40, 1000, height + 80, p.MEDIA + 'sports_glow.png', u.P('away.tint'), aspect='>stretch')
-        card += p.image(380, -40, 1000, height + 80, p.MEDIA + 'sports_glow.png', u.P('home.tint'), aspect='>stretch')
+        card = glow(p, -300, height, 'away')
+        card += glow(p, 380, height, 'home')
         card += u.text(p, p.SIDE, 134, 972, 56, u.P('league'), 'p_foot_b', p.GREY, 'center')
         for side, x in (('away', 90), ('home', 760)):
             side_xml = p.image(x, 200, CREST, CREST, p.MEDIA + 'avatar_s.png', p.SURFACE2, '<visible>' + u.neg(u.has(side + '.crest')) + '</visible>')

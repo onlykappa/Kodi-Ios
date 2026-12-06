@@ -58,7 +58,7 @@ class Players(unittest.TestCase):
    dest=profile/'addon_data/plugin.video.themoviedb.helper/players/ios.umbrella.json'
    self.assertEqual(json.loads(dest.read_text())['plugin'],'plugin.video.umbrella')
    dest.write_text('{"plugin":"plugin.video.umbrella","owner":"edited"}')
-   self.assertEqual(bootstrap.install_players(root,profile,lambda a:True),['ios.elementum.json']);self.assertIn('edited',dest.read_text())
+   self.assertEqual(bootstrap.install_players(root,profile,lambda a:True),['ios.elementum.json','ios.own.json']);self.assertIn('edited',dest.read_text())
 class PlayOnTV(unittest.TestCase):
  def test_web_links_go_straight_to_the_tv_and_phone_links_use_its_wifi_address(self):
   cast=load('cast')

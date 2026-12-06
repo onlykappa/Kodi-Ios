@@ -70,6 +70,8 @@ class Extractor(unittest.TestCase):
 
     def test_it_is_one_of_the_extractors(self):
         self.assertIn(o.GolyGoals, o.EXTRACTORS)
+        keys = [e.key for e in o.EXTRACTORS]
+        self.assertEqual(len(keys), len(set(keys)), 'two extractors share a key, so their results, rest timers and source ids collide')
 
 
 if __name__ == '__main__':

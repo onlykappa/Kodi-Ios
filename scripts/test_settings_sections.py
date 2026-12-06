@@ -27,6 +27,8 @@ class Rows(unittest.TestCase):
  def test_every_section_has_a_window_and_the_home_rows_route_to_it(self):
   src=(LIB/'settings_page.py').read_text()
   for sec,(title,window,foot) in sr.SECTIONS.items():
+   if sec in ('pvr','games'):   # their home rows were removed on purpose (2026-11-12: the app ships without PVR clients and game cores)
+    self.assertNotIn('section_page,%s)'%sec,src);continue
    self.assertIn('RunScript(service.kodi.ios.bootstrap,section_page,%s)'%sec,src)
    self.assertNotIn("'ActivateWindow(%s)'"%window,src)                         # no row opens the chip page directly
    self.assertTrue(title and foot)

@@ -20,7 +20,7 @@ Scraper names never appear in UI text. See [TV-MOVIES-PIPELINE.md](TV-MOVIES-PIP
 |---|---|---|---|---|---|
 | **Sources (breadth)** | 26 CocoScrapers torrent modules (code) | 61 Burst definitions (code) | 18 torrent + 17 hoster (code) | 12 torrent/magnet adapters; **no hosters** (deferred, DEC-091) | **no**: fewer sources, no hosters; which ones answer on the phone is unknown (phone?) |
 | **Sources answering on the phone** | phone? | phone? | phone? | phone? (sandbox cannot reach sites; per-site log lines exist: `Kodi iOS own: find site=...`) | phone? |
-| **Right title / episode** | its own filter | its own filter | its own filter | `source_match` identity, anime absolute numbers, JP shows as anime (host + rig); ISSUE-629 bare absolute-range packs rejected | partial |
+| **Right title / episode** | its own filter | its own filter | its own filter | `source_match` identity, anime absolute numbers, JP shows as anime (host + rig); ISSUE-637 bare absolute-range packs rejected | partial |
 | **Season packs / right file in a pack** | picks file in its resolver (code) | picks file in the torrent (code) | n/a | `alldebrid.pick` with season offset (host, rig: file 015 of 24) | yes on fixtures; phone? |
 | **Cache check** | yes, per service (code) | n/a (P2P) | n/a | TorBox batched `checkcached` (host, rig); AllDebrid rows stay "unchecked" (no availability call in our client; whether one exists is NOT known) | **no**: half the picture for AllDebrid |
 | **Ranking** | its sort + our deck hooks ("BEST MATCH", "fits your connection") (code) | n/a | n/a | cached, resolution, size (GB, cap 40), audio/HDR, seeders (host). **Does not use the learned connection speed** (`connection_speed.py`) or the owner's quality choice | **no** |
@@ -46,7 +46,7 @@ Scraper names never appear in UI text. See [TV-MOVIES-PIPELINE.md](TV-MOVIES-PIP
 5. **Hosters** (the Crew's 17): only if the phone log shows the torrent family misses titles; the Crew source is not in Git (DEC-091).
 6. **Real peer-swarm test** of the no-account path on the phone (with a VPN).
 7. **Binge** auto-play and the Trakt/watched check.
-8. **ISSUE-629** (bare absolute-range packs) only if the log shows anime episodes with no sources.
+8. **ISSUE-637** (bare absolute-range packs) only if the log shows anime episodes with no sources.
 
 ## 4. Removal
 
