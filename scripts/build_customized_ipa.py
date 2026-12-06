@@ -931,7 +931,7 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
  if without_umbrella:(bootstrap/'testing-without-umbrella.json').write_text('{"disabled":true}\n')
- import fetch_crew_remote;fetch_crew_remote.stage(bootstrap)   # Crew's four remote modules, pinned: the fallback copy for a phone that cannot download them (step 25)  # the Deck page (add_deck_picker) may already be in it
+ # the Deck page (add_deck_picker) may already be in it
  profile_addons=add_profile_addons(elementum,bootstrap) if elementum else []
  fallback=provider_addons.install(providers,addonroot,bootstrap) if providers else None
  if fallback:profile_addons+=fallback['profile_copies']

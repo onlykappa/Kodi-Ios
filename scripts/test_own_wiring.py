@@ -1,4 +1,4 @@
-"""Own scrapers on the Sports page: asked together with Crew and the Loop, results stream in, nothing changes while the switch is off."""
+"""Own scrapers on the Sports page: the only source of a game's streams, results stream in, nothing changes while the switch is off."""
 import sys
 import time
 import unittest
@@ -45,26 +45,24 @@ class Wiring(unittest.TestCase):
     def setUp(self):
         o.BREAKER.state.clear()
 
-    def test_own_sources_join_crew_and_loop_for_a_game(self):
-        p = th.provider(lambda game: [src('crew1', 'The Crew')])
-        p.own_sources = lambda game, emit=None: [src('own1', 'Own')]
+    def test_own_sources_answer_for_a_game(self):
+        p = th.provider(lambda game, emit=None: [src('own1', 'Own')])
         gid = p.upcoming_games()[0]['id']
         token = p.request_game(gid)
         self.assertTrue(th.wait_until(lambda: not p.searching_game(gid, token)))
-        self.assertTrue(th.wait_until(lambda: {s['id'] for s in p.game(gid)['sources']} == {'crew1', 'own1'}))
+        self.assertEqual([s['id'] for s in p.game(gid)['sources']], ['own1'])
 
-    def test_own_failure_never_hides_crew(self):
+    def test_own_failure_is_a_failed_search_not_a_crash(self):
         def boom(game, emit=None):
             raise OSError('down')
-        p = th.provider(lambda game: [src('crew1', 'The Crew')])
-        p.own_sources = boom
+        p = th.provider(boom)
         gid = p.upcoming_games()[0]['id']
         token = p.request_game(gid)
         self.assertTrue(th.wait_until(lambda: not p.searching_game(gid, token)))
-        self.assertEqual([s['id'] for s in p.game(gid)['sources']], ['crew1'])
+        self.assertTrue(p.game_search_failed(token))
 
     def test_switch_off_means_no_own_provider(self):
-        p = th.provider(lambda game: [src('crew1', 'The Crew')])
+        p = th.provider(None)
         self.assertIsNone(p.own_sources)        # the test provider never wires it
         self.assertFalse(o.enabled({o.ENV: 'off'}))
         self.assertTrue(o.enabled({}))           # on the phone it is on unless switched off

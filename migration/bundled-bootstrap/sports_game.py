@@ -172,29 +172,6 @@ def auto_due(now, last, searching, every=AUTO_EVERY):
     return not searching and now - last >= every
 
 
-def warm_best(sources, warm=None):
-    """The best source is a Crew link: do Crew's folder listing for it now, while the page is open, so the Play tap does not (owner, build 639 log fd1d028c: two
-    folder listings, 2.7 s, after every tap). Off the main thread; never raises. True when a link was warmed."""
-    try:
-        import json
-        best = sources[0]   # the top row of the sorted list is what Play plays
-        value = json.loads(best['play'])
-        if value.get('e') != 'TheCrewRoute':
-            return False
-        try:
-            import xbmc
-            if xbmc.Player().isPlayingVideo():
-                return False
-        except Exception:
-            pass
-        if warm is None:
-            import sports_crew_routes
-            warm = sports_crew_routes.warm
-        return bool(warm(value['l']))
-    except Exception:
-        return False
-
-
 def run(game, provider=None, clock=time.time, search=False):
     import xbmc
     import xbmcgui
@@ -434,11 +411,6 @@ def run(game, provider=None, clock=time.time, search=False):
             self._shown = props.copy()
             self.draw_feed(props.get('info.sub',''))
             self.start_checks()
-            if self.sources:   # the best source's Crew folder is listed now, not at the tap
-                best = str((self.sources[0] if self.sources else {}).get('play') or '')
-                if getattr(self, '_warmed', None) != best:
-                    self._warmed = best
-                    start_worker(warm_best, args=(list(self.sources),), log=log)
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""

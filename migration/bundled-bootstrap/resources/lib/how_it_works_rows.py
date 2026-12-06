@@ -92,11 +92,11 @@ PAGES = {
         )},
     'sports': {
         'title': 'Sports',
-        'lead': 'Games come from ESPN; The Crew and The Loop supply the sources. Live playback is still being tested on the phone.',
+        'lead': 'Games come from ESPN; the app finds the streams itself. Live playback is still being tested on the phone.',
         'steps': (
             ('Open Sports', 'Library, then Sports. Live now and upcoming games are listed.'),
             ('Games come from ESPN', 'Schedules, scores and whether a game is live all come from ESPN.'),
-            ('Sources are found for the game', 'The Crew is searched for the same game, and The Loop too where it is installed.'),
+            ('Sources are found for the game', 'The app looks for streams for that game on its own list of sports sites.'),
             ('Pick a source', 'Several can be listed. If one does not open, the app can try another.'),
             ('Remind me', 'A reminder tells you before a game starts.'),
         )},

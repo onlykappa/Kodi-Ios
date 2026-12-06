@@ -35,8 +35,8 @@ def child(lib):
         return run
     out['healthy primary (no backup runs)']={'median_ms':0,'requests':0}
     out['first backup answers']=timed(chain({'jacktook':[SRC]}))
-    out['three backups fail, fourth answers']=timed(chain({'jacktook':ConnectionError(),'pov':TimeoutError(),'otaku':ConnectionError(),'thecrew':[SRC]}))
-    out['every add-on backup empty']=timed(chain({'jacktook':[],'pov':[],'thecrew':[],'prism':[]}))
+    out['three backups fail, fourth answers']=timed(chain({'jacktook':ConnectionError(),'pov':TimeoutError(),'otaku':ConnectionError(),'prism':[SRC]}))
+    out['every add-on backup empty']=timed(chain({'jacktook':[],'pov':[],'prism':[]}))
     try:
         import independent_sites as s,fixtures_independent_sites as fx
     except ImportError:s=None

@@ -17,9 +17,9 @@ import urllib.parse
 
 import source_contract
 
-PROVIDERS = ('jacktook', 'pov', 'otaku', 'thecrew', 'prism')
+PROVIDERS = ('jacktook', 'pov', 'otaku', 'prism')
 ADDONS = {'jacktook': 'plugin.video.jacktook', 'pov': 'plugin.video.pov',
-          'otaku': 'plugin.video.otaku', 'thecrew': 'plugin.video.thecrew', 'prism': 'plugin.video.prism'}
+          'otaku': 'plugin.video.otaku', 'prism': 'plugin.video.prism'}
 INDEPENDENT = ('local',)   # first-party search that needs no add-on (independent_search.py); not in the add-on loop
 TOTAL_SECONDS = 60
 PROVIDER_SECONDS = 12

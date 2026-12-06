@@ -21,8 +21,8 @@ class Fallback(unittest.TestCase):
   t=Transport({'jacktook':[self.source],'pov':[self.source]})
   self.assertEqual(f.search(self.request,transport=t)[0]['provider'],'jacktook');self.assertEqual(t.calls,['jacktook'])
  def test_offline_and_empty_continue(self):
-  t=Transport({'jacktook':ConnectionError('private-url'),'pov':[],'thecrew':[self.source]})
-  self.assertEqual(f.search(self.request,transport=t)[0]['provider'],'thecrew');self.assertEqual(t.calls,['jacktook','pov','thecrew'])
+  t=Transport({'jacktook':ConnectionError('private-url'),'pov':[],'prism':[self.source]})
+  self.assertEqual(f.search(self.request,transport=t)[0]['provider'],'prism');self.assertEqual(t.calls,['jacktook','pov','prism'])
  def test_wrong_title_year_and_quality_are_not_usable(self):
   wrong=[dict(self.source,name='Other.Film.2024.1080p.mkv'),dict(self.source,name='Example.Film.2025.1080p.mkv'),dict(self.source,quality='720p')]
   t=Transport({'jacktook':wrong,'pov':[self.source]})
@@ -32,8 +32,8 @@ class Fallback(unittest.TestCase):
   with self.assertRaises(f.Canceled):f.search(self.request,transport=t,cancel=lambda:True)
   self.assertEqual(t.calls,[])
  def test_no_anime_guess_or_primary_recursion(self):
-  t=Transport({'jacktook':[self.source],'otaku':[self.source],'thecrew':[self.source]})
-  self.assertEqual(f.search(self.request,primary='jacktook',transport=t)[0]['provider'],'thecrew');self.assertEqual(t.calls,['thecrew'])
+  t=Transport({'jacktook':[self.source],'otaku':[self.source],'prism':[self.source]})
+  self.assertEqual(f.search(self.request,primary='jacktook',transport=t)[0]['provider'],'prism');self.assertEqual(t.calls,['prism'])
  def test_empty_and_deadline(self):
   self.assertEqual(f.search(self.request,transport=Transport({})),[])
   with self.assertRaises(TimeoutError):f.search(self.request,transport=Transport({}),timeout=0)
@@ -62,13 +62,13 @@ class Typed(unittest.TestCase):
    class H(Exception):
     def __init__(s,code):super().__init__('https://private.invalid/?token=SECRET');s.code=code
    src={'name':'Example.Film.2024.1080p.WEB-DL.mkv','quality':'1080p','url':'https://fixture.invalid/m.mkv','size':1,'seeders':0}
-   t=Transport({'jacktook':H(403),'pov':H(401),'otaku':ValueError('x'),'thecrew':TimeoutError(),'prism':[src]})
+   t=Transport({'jacktook':H(403),'pov':H(401),'otaku':ValueError('x'),'prism':[src]})
    req={'media_type':'episode','title':'Example Film','show_title':'Example Film','year':2024,'season':1,'episode':1,'profile':{}}
    t.answers['prism']=[dict(src,name='Example.Film.S01E01.1080p.WEB.mkv')]
    f.search(req,transport=t)
   finally:sys.modules.pop('xbmc',None)
   text='\n'.join(logs)
-  for want in ('provider=jacktook status=refused','provider=pov status=account-required','provider=otaku status=unsupported','provider=thecrew status=timeout','provider=prism status=ready'):
+  for want in ('provider=jacktook status=refused','provider=pov status=account-required','provider=otaku status=unsupported','provider=prism status=ready'):
    self.assertIn(want,text)
   self.assertNotIn('SECRET',text);self.assertNotIn('private.invalid',text)
 

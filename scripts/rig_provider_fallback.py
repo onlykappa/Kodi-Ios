@@ -17,7 +17,7 @@ TITLE='Provider Rig Show'
 NAME='Provider.Rig.Show.S01E02.1080p.WEB-DL.H264.mkv'
 LINK='https://media.example.invalid/fixture.mkv'
 HASH='1234567890abcdef1234567890abcdef12345678'
-PROVIDERS=('jacktook','pov','prism','thecrew','otaku')
+PROVIDERS=('jacktook','pov','prism','otaku')
 
 
 def write(path,value):
@@ -58,14 +58,6 @@ def fixture_modules(context,scenario,events):
                 hasMovies=True;hasEpisodes=True
                 def sources(self,*a,**k):return rows()
             module.sources=lambda:[('fixture',Source)]
-        elif provider=='thecrew' and name=='resources.lib.modules.sources':
-            class Sources:
-                def getSources(self,*a,**kwargs):
-                    if kwargs.get('show_dialog') is not False or kwargs.get('use_overlay') is not False:
-                        raise AssertionError('Crew opened a discovery dialog')
-                    return [dict(row,release_title=row['name']) for row in rows()]
-                def sourcesResolve(self,*a,**k):return resolved()
-            module.Sources=Sources
         elif provider=='prism' and name=='resources.lib.modules.providers':
             class Packages:
                 def update_known_packages(self):pass

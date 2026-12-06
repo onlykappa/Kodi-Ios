@@ -19,7 +19,6 @@ ACCOUNT_KEYS = {
     'jacktook': {'alldebrid_token': None, 'alldebrid_enabled': 'enabled'},
     'pov': {'ad.token': None, 'ad.enabled': 'enabled', 'ad.torrent.enabled': 'enabled'},
     'prism': {'alldebrid.apikey': None, 'alldebrid.enabled': 'enabled'},
-    'thecrew': {'alldebridtoken': None, 'alldebrid.enabled': 'enabled'},
     'otaku': {'alldebrid.token': None, 'alldebrid.enabled': 'enabled'},
 }
 

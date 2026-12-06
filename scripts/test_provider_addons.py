@@ -146,19 +146,16 @@ class PrivateReleaseFetch(unittest.TestCase):
 class ReviewedLock(unittest.TestCase):
  def test_six_fallback_roots_and_dependencies_have_immutable_digest_pins(self):
   lock=json.loads(providers.LOCK.read_text());ids={s['id'] for s in lock['packages']}
-  self.assertEqual(set(lock['roots']),{'plugin.video.jacktook','plugin.video.pov','script.module.magneto','plugin.video.otaku','plugin.video.thecrew','plugin.video.prism'})
+  self.assertEqual(set(lock['roots']),{'plugin.video.jacktook','plugin.video.pov','script.module.magneto','plugin.video.otaku','plugin.video.prism'})
   self.assertTrue(set(lock['roots'])<=ids)
   for spec in lock['packages']+lock['provider_packages']+lock.get('data_assets',[]):
    self.assertRegex(spec['sha256'],r'^[0-9a-f]{64}$');self.assertTrue(spec['url'].startswith('https://'))
    if 'raw.githubusercontent.com' in spec['url'] or 'codeload.github.com' in spec['url']:self.assertRegex(spec['commit'],r'^[0-9a-f]{40}$');self.assertIn(spec['commit'],spec['url'])
    if spec.get('id') not in lock.get('sports_roots',[]):self.assertFalse(spec.get('id','').startswith('repository.'))   # sports_roots: a real repository add-on, by design
- def test_crew_preserves_required_artwork_and_omits_unused_extensions(self):
-  lock=json.loads(providers.LOCK.read_text());specs={s['id']:s for s in lock['packages']}
-  self.assertNotIn('script.module.resolveurl.xxx',specs);self.assertIn('script.thecrew.artwork',specs)
-  self.assertIn('script.module.resolveurl.xxx',specs['script.module.thecrew']['remove_requires'])
-  self.assertNotIn('script.thecrew.artwork',specs['plugin.video.thecrew']['remove_requires'])
-  crew=specs['plugin.video.thecrew'];self.assertFalse(crew['remove_services']);self.assertEqual(crew['required_services'],['service.py'])
-  self.assertTrue(all(s.get('remove_services') for s in lock['packages'] if s['id'] in lock['roots'] and s['id'].startswith('plugin.video.') and s['id']!='plugin.video.thecrew'))
+ def test_every_add_on_that_keeps_a_service_has_it_removed(self):
+  lock=json.loads(providers.LOCK.read_text())
+  self.assertTrue(all(s.get('remove_services') for s in lock['packages'] if s['id'] in lock['roots'] and s['id'].startswith('plugin.video.')))
+  self.assertFalse([s['id'] for s in lock['packages'] if 'crew' in s['id']])   # The Crew is retired (2026-12-06)
 
 class PreservedBuild(unittest.TestCase):
     """2026-11-24: POV's upstream repository began answering 404. Its archive is rebuilt from the reviewed tree in a published build, pinned by that build's digest."""
@@ -231,19 +228,15 @@ class OwnCopy(unittest.TestCase):
 
 
 class SportsLock(unittest.TestCase):
-    def test_the_loop_family_ships_in_the_app(self):
-        # Owner decision 2026-12-04: nothing is installed from a repository on first open. The Loop family is pinned and packed into the app;
-        # set-up only enables it and writes its repository origin (sports_loop.ensure_bundled; desktop rig: The Loop refuses to run with an empty origin).
+    def test_the_loop_family_no_longer_ships_in_the_app(self):
+        # The Crew and The Loop are retired (owner, 2026-12-06). Umbrella stays packed in the app; the Jet library the Sports code still imports stays too.
         lock = json.loads(providers.LOCK.read_text())
         specs = {s['id']: s for s in lock['packages']}
-        self.assertEqual(lock['sports_roots'], ['repository.loop', 'plugin.video.the-loop', 'plugin.video.umbrella'])   # Umbrella too (owner, 2026-12-04: packed in the app)
-        for id in ('plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'script.module.jetextractors', 'plugin.video.jetproxy'):
-            self.assertEqual(specs[id]['install'], 'app')
-            self.assertRegex(specs[id]['sha256'], r'^[0-9a-f]{64}$')
-        self.assertTrue(specs['repository.loop']['url'].startswith('https://loopaddon.uk/'))
-        sys.path.insert(0, str(providers.ROOT / "migration/bundled-bootstrap/resources/lib"))
-        import sports_loop
-        self.assertTrue(set(sports_loop.FAMILY) <= set(specs))
+        self.assertEqual(lock['sports_roots'], ['plugin.video.umbrella'])
+        for id in ('repository.loop', 'plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'plugin.video.jetproxy'):
+            self.assertNotIn(id, specs)
+        self.assertEqual(specs['script.module.jetextractors']['install'], 'app')
+        self.assertRegex(specs['script.module.jetextractors']['sha256'], r'^[0-9a-f]{64}$')
 
     def test_the_host_that_answers_only_kodi_is_still_fetched_as_kodi(self):
         seen = []

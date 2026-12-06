@@ -89,8 +89,8 @@ def _():
 @scenario('outage','shared backend failure: two add-on providers fail for the same reason','chain continues to a third provider; both cool down')
 def _():
     src={'name':'Example.Film.2024.1080p.WEB-DL.mkv','quality':'1080p','url':'https://fixture.invalid/m.mkv','size':1,'seeders':0};h=sh.Health('',lambda:1e6)
-    t=tpf.Transport({'jacktook':ConnectionError(),'pov':ConnectionError(),'thecrew':[src]});found=pf.search(MOVIE,transport=t,health=h)
-    assert found[0]['provider']=='thecrew' and h.state('jacktook')==h.state('pov')=='cooldown';return 'thecrew answered; jacktook, pov cooling'
+    t=tpf.Transport({'jacktook':ConnectionError(),'pov':ConnectionError(),'prism':[src]});found=pf.search(MOVIE,transport=t,health=h)
+    assert found[0]['provider']=='prism' and h.state('jacktook')==h.state('pov')=='cooldown';return 'prism answered; jacktook, pov cooling'
 
 @scenario('outage','DNS failure (real resolver, .invalid host)','typed offline')
 def _():

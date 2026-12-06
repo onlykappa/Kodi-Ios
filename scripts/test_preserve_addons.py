@@ -52,7 +52,7 @@ class Scanner(unittest.TestCase):
 
 class Committed(unittest.TestCase):
  def test_manifest_matches_the_locks_and_every_archive_verifies(self):
-  m=json.loads(pa.MANIFEST.read_text())['archives'];self.assertGreaterEqual(len(m),17)
+  m=json.loads(pa.MANIFEST.read_text())['archives'];self.assertGreaterEqual(len(m),16)
   ids=[a['id'] for a in m];self.assertEqual(len(ids),len(set(ids)));self.assertIn('plugin.video.umbrella',ids);self.assertIn('plugin.video.the-loop',ids);self.assertIn('crew-remote-modules',ids);self.assertNotIn('plugin.video.youtube',ids)
   for a in m:
    self.assertEqual(pa.locked(a),(a['sha256'],a['bytes']),a['id'])
