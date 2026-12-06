@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stream quality picker mockups</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Tokens from portrait.py / pages.py. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--blue-text:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--purple:#bf5af2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro{max-width:1180px;margin:0 auto 10px}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px;margin-bottom:8px}
+.board{max-width:1180px;margin:30px auto 0;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:880px;margin-bottom:16px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.srow .t span,.vrow .t b,.vrow .t span,.nrow .t span,.pr .t b,.pr .t span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.cap{color:var(--grey);font-size:13px;line-height:1.4;margin-top:10px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;padding:44px 14px 16px;font-size:14px}
+.nb{color:var(--blue-text);font-size:15px;font-weight:600;margin-bottom:4px}
+.ps h3{font-size:30px;font-weight:800;margin-bottom:12px;letter-spacing:-.01em}
+.sh{color:var(--grey);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:14px 6px 6px}
+.grp{background:var(--s1);border-radius:12px;overflow:hidden}
+.pr{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px}
+.pr+.pr::before{content:"";position:absolute;top:0;left:12px;right:0;height:1px;background:var(--sep)}
+.pr .t{flex:1;min-width:0}.pr .t b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .t span{display:block;color:var(--grey);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .v{color:var(--grey);font-size:14px;white-space:nowrap}
+.go{color:var(--dim);font-size:17px;font-weight:600}
+.ico{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:15px}
+.tile{width:30px;height:44px;border-radius:5px;flex:none}
+.toggle{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
+.toggle.on{background:var(--green)}.toggle.on::after{left:20px}
+.foot{color:var(--grey);font-size:12px;margin:6px 6px 0;line-height:1.35}
+.thin{height:4px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:6px}.thin i{display:block;height:100%;background:var(--blue)}
+.chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.chip.g{background:rgba(48,209,88,.18);color:var(--green)}.chip.b{background:rgba(10,132,255,.2);color:var(--blue-text)}
+.chip.n{background:rgba(235,235,245,.12);color:var(--grey)}
+.status{background:var(--s1);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}
+.status .t b{font-size:15px}.status .t span{color:var(--grey);font-size:12.5px;display:block;margin-top:2px}
+.seg{display:flex;background:var(--s2);border-radius:9px;padding:2px;margin:0 0 8px}
+.seg div{flex:1;text-align:center;padding:6px 0;border-radius:7px;font-size:13px;font-weight:600;color:var(--grey)}.seg div.on{background:#636366;color:#fff}
+.btn{margin-top:12px;height:46px;border-radius:23px;background:#fff;color:#000;display:grid;place-items:center;font-weight:700;font-size:15.5px}
+.red{color:var(--red);text-align:center;font-weight:600;font-size:15px;margin-top:12px}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.hero i{width:58px;height:84px;border-radius:7px;flex:none}
+.hero b{display:block;font-size:22px;font-weight:800}.hero span{color:var(--grey);font-size:13px}
+.slider{background:var(--s1);border-radius:12px;padding:12px}
+.slider .row{display:flex;justify-content:space-between;align-items:baseline}.slider .row b{font-size:15px}.slider .row span{color:var(--blue-text);font-weight:700}
+.track{position:relative;height:4px;background:rgba(235,235,245,.25);border-radius:2px;margin:16px 6px 8px}
+.track i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--blue);border-radius:2px}
+.track em{position:absolute;top:-10px;right:-12px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--grey)}.ticks .on{color:#fff;font-weight:700}
+.notes{max-width:1180px;margin:30px auto 0;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+
+:root{--s2a:#2c2c2e;--label:#fff;--label2:rgba(235,235,245,.6)}
+.back{position:absolute;inset:0;background:linear-gradient(180deg,#2b3a55 0%,#14181f 55%,#000 100%)}
+.back .t{position:absolute;left:18px;top:78px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.back .s{position:absolute;left:18px;top:112px;color:var(--grey);font-size:14px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.asheet{position:absolute;left:10px;right:10px;bottom:26px;z-index:50}
+.asheet .grp{background:var(--s2a);border-radius:26px;overflow:hidden;position:relative}
+.asheet .hd{padding:16px 20px 12px;text-align:center}
+.asheet .hd b{display:block;font-size:16px;font-weight:700}
+.asheet .hd span{display:block;font-size:13px;color:var(--label2);margin-top:3px;line-height:1.35}
+.crow{position:relative;display:flex;align-items:center;gap:12px;padding:8px 16px;min-height:58px}
+.crow::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.crow .t{flex:1;min-width:0}
+.crow .t b{display:block;font-size:16.5px;font-weight:600}
+.crow .t span.s{display:block;font-size:12.5px;color:var(--label2);margin-top:1px;line-height:1.3}
+.crow .tile{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:13px;font-weight:800}
+.crow .chev{color:var(--dim);font-size:16px;font-weight:600}
+.crow .ck{color:var(--blue-text);font-size:17px;font-weight:700}
+.asheet .foot{padding:10px 22px 14px;font-size:12.5px;color:var(--label2);text-align:center;line-height:1.35;position:relative;margin:0}
+.asheet .foot::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.asheet .cancel{margin-top:10px;background:var(--s2a);border-radius:26px;height:56px;display:grid;place-items:center;font-size:18px;font-weight:700;color:var(--blue-text)}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.tag.best{background:rgba(48,209,88,.18);color:var(--green)}.tag.warn{background:rgba(255,159,10,.18);color:var(--orange)}
+.crow .t b,.crow .t span.s{white-space:normal}
+</style></head><body><div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Stream quality picker</h1><p>Build 1047 played shows well but never asked which quality. This adds a quality step after Stream, with Best match as the first row so the quick path stays one tap, and a setting for how often it asks.</p></div>
+<section class="board"><div class="n">BOARD 1-4</div><h2>Ask, pick, remember</h2><div class="shots"><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="back"><div class="t">The Bear</div><div class="s">S02 &middot; E03</div></div><div class="dim"></div><div class="asheet"><div class="grp"><div class="hd"><b>The Bear &middot; S02 E03</b><span>Pick a quality &middot; 56 sources found</span></div><div class="crow"><span class="tile" style="background:#30d158">&#9733;</span><div class="t"><b>Best match</b><span class="s">1080p &middot; 2.1 GB &middot; ready now &middot; fits your connection</span></div><span class="tag best">PLAYS FIRST</span></div><div class="crow"><span class="tile" style="background:#8e55e0">4K</span><div class="t"><b>4K Ultra HD</b><span class="s">6 versions, from 9.8 GB &middot; needs about 22 Mbit/s</span></div><span class="tag warn">MAY BUFFER</span></div><div class="crow"><span class="tile" style="background:#0a84ff">HD</span><div class="t"><b>1080p Full HD</b><span class="s">31 versions, from 0.4 GB</span></div><span class="chev">&#8250;</span></div><div class="crow"><span class="tile" style="background:#c27a1c">720</span><div class="t"><b>720p HD</b><span class="s">14 versions, from 0.3 GB</span></div><span class="chev">&#8250;</span></div><div class="crow"><span class="tile" style="background:#636366">SD</span><div class="t"><b>SD</b><span class="s">5 versions, from 0.2 GB</span></div><span class="chev">&#8250;</span></div><p class="foot">Best match is what plays by itself. Change this in Settings &gt; Streaming.</p></div><div class="cancel">Cancel</div></div></div></div><p class="cap"><b>1 &middot; After you tap Stream</b><br>The same sheet as Choose source. One tap on Best match plays at once, so the fast path stays one tap. The other rows list how many versions each quality has and what they need.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="back"><div class="t">The Bear</div><div class="s">S02 &middot; E03</div></div><div class="dim"></div><div class="asheet"><div class="grp"><div class="hd"><b>1080p Full HD</b><span>31 versions &middot; best first</span></div><div class="crow"><div class="t"><b>2.1 GB &middot; Torrentio</b><span class="s">Ready now &middot; fits your connection, needs 8 Mbit/s</span></div><span class="tag best">BEST MATCH</span></div><div class="crow"><div class="t"><b>0.9 GB &middot; Meteor</b><span class="s">Ready now &middot; fits your connection, needs 3 Mbit/s</span></div><span class="chev">&#8250;</span></div><div class="crow"><div class="t"><b>4.4 GB &middot; Zilean</b><span class="s">Needs fetching first &middot; needs 16 Mbit/s</span></div><span class="tag warn">MAY BUFFER</span></div><div class="crow"><div class="t"><b>0.6 GB &middot; Apibay</b><span class="s">Ready now &middot; fits your connection, needs 2 Mbit/s</span></div><span class="chev">&#8250;</span></div><div class="crow"><div class="t"><b>Show all 31 versions</b><span class="s"></span></div><span class="chev">&#8250;</span></div><p class="foot">Tap a version to play it. If it will not start, the next best one plays.</p></div><div class="cancel">Cancel</div></div></div></div><p class="cap"><b>2 &middot; After you pick a quality</b><br>The version list already coded (Choose source then Stream), now reached from a quality row. Same sheet, same tags.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div style="position:absolute;inset:0;background:#000;padding:48px 14px 16px"><div class="nb">&#8249; Settings</div><h3>Streaming</h3>
+<div class="sh">Quality</div><div class="grp">
+<div class="pr"><div class="t"><b>Streaming quality</b><span>What happens when you tap Stream</span></div><span class="v">Ask each time</span><span class="go">&#8250;</span></div>
+<div class="pr"><div class="t"><b>Best match fits my connection</b><span>Lighter versions first when yours is slow</span></div><span class="toggle on"></span></div></div>
+<p class="foot">Best match is always the top row, so playing stays one tap. Continue Watching and Next Episode reuse the quality you used last.</p>
+<div class="sh">Sources</div><div class="grp"><div class="pr"><div class="t"><b>Providers</b><span>22 for streaming &middot; 16 for sports</span></div><span class="go">&#8250;</span></div></div></div></div></div><p class="cap"><b>3 &middot; Settings &gt; Streaming</b><br>Where the behaviour is chosen. Default would be Ask each time, so the quality sheet appears like Umbrella's did.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="back"><div class="t">Streaming quality</div><div class="s">Settings</div></div><div class="dim"></div><div class="asheet"><div class="grp"><div class="hd"><b>Streaming quality</b><span>What happens when you tap Stream</span></div><div class="crow"><div class="t"><b>Ask each time</b><span class="s">Best match on top, other qualities below</span></div><span class="ck">&#10003;</span></div><div class="crow"><div class="t"><b>Always best match</b><span class="s">Plays by itself, no question</span></div></div><div class="crow"><div class="t"><b>Always 1080p</b><span class="s">The best 1080p version, if there is one</span></div></div><div class="crow"><div class="t"><b>Always 720p</b><span class="s">Lightest for a slow connection</span></div></div><p class="foot">If your chosen quality is not found, Best match plays instead.</p></div><div class="cancel">Cancel</div></div></div></div><p class="cap"><b>4 &middot; The setting's choices</b><br>Ask each time, always best match, or one fixed quality. A fixed quality falls back to best match rather than stopping.</p></div></div></section><div class="notes"><h3>What is real and what is sample</h3><ul><li>Real: the rows and tags (BEST MATCH, MAY BUFFER, ready now, needs fetching first, the fits-your-connection line) come from the version sheet already in the app (build 1047). The quality rows (count of versions and the smallest size per quality) are computed from the same list.</li><li>Sample: every number, title and provider on these frames.</li><li>Not a render of Kodi (APPLE-UI-POLICY section 9). Phone frames are 402 x 874 pt. Built from the existing choice sheet (choice_sheet.py), so no new layout is needed.</li></ul><h3>Open questions for the owner</h3><ul><li>Default: Ask each time (like Umbrella), or Always best match (like build 1047)?</li><li>Next Episode and Continue Watching: reuse the last quality without asking (recommended), or ask again?</li></ul></div></body></html>

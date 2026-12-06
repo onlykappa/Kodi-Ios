@@ -1471,3 +1471,7 @@ Add-ons retired once at start-up, hooks and modules deleted, Sports own-sources 
 ## 2026-12-06: Umbrella gaps 1 to 3 coded (DEC-095)
 
 Stream row = own sources; AllDebrid cache check (`AllDebrid.cached`, magnet/instant); ranking with connection limit, speed memory and a Choose-a-version sheet (`own_play.version_rows`). Tests: `test_own_pipeline` (43), `test_watch_dialog` (17). Not proven on the phone; no build; the AllDebrid endpoint is unverified on a live account.
+
+## 2026-12-06: Build 1047 phone log and the stream quality picker mockup
+
+Owner's log (build 1047, two shows): our own route played both, `find` answered from several sites (eztv, limetorrents, meteor, torrentio, zilean on one; apibay, knaben, torrentio on the other), play took 3.9 s and 5.1 s. **Findings:** the AllDebrid cache check failed (`check service=debrid outcome=error:Problem`, every row `unknown`): `magnet/instant` is refused for this account/API, as the public docs implied, so rows are tried in the automatic order and the call wastes about half a second; the connection limit was 4 Mbit/s (a guess length of 45 min), so the best match was a 0.9 GB 1080p; several sites answered late (`pending`) or were refused (kick4ss, torrentdownload). The owner noted it never asked which quality. Mockup only, no code: `docs/design/stream-quality-mockups.html` (quality sheet after Stream with Best match first, version list per quality, Settings > Streaming setting and its choices). Awaiting approval.
