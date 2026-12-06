@@ -116,6 +116,11 @@ class Order(unittest.TestCase):
         self.assertLess(flag, SERVICE.index("invoke('ReloadSkin()')", flag))
         self.assertIn("state['stage']=='complete'", SERVICE[flag - 400:flag])
 
+    def test_tmdb_helper_player_files_are_installed_on_every_start(self):
+        # Owner log 65351c47: a fresh iPhone 7 profile had no ios.own.json / ios.elementum.json (commit dbb3e58 removed the calls), so Download said Elementum was not installed.
+        self.assertIn('install_players(root,profile,', SERVICE)
+        self.assertLess(SERVICE.index('install_players(root,profile,'), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
+
 
 if __name__ == '__main__':
     unittest.main()

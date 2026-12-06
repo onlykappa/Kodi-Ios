@@ -21,7 +21,7 @@ if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
 _PARTS=[('start',time.monotonic())]   # build 623 log f5848994: imports took 2.06 s on the phone (0.08 s on a computer) and a Sports tap in that time waited for them; this says which line
-from bootstrap import initialize,restore,ensure_enabled,elementum_defaults,elementum_upload_cap,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
+from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
 _PARTS.append(('bootstrap',time.monotonic()))
 from navigation import upgrade,sync_skin_preferences,update_nodes,phone_defaults,REVISION
 _PARTS.append(('navigation',time.monotonic()))
@@ -390,6 +390,12 @@ def run():
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
  first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
+ # Owner log 65351c47 (iPhone 7, fresh install, build 1074): Download said "Elementum not installed" and Stream fell to Umbrella then peer-to-peer. Commit dbb3e58 (Umbrella removal)
+ # had dropped both install_players calls with the Umbrella steps, so a new profile had no ios.own.json or ios.elementum.json for TMDb Helper (its log lists the missing
+ # addon_data/.../players/ folder; an old profile kept the files an earlier build copied). Files are copied once, never over a file that is there; every start.
+ try:
+  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: TMDb Helper player '+name+' added',xbmc.LOGINFO)
+ except Exception as error:diagnostics.log_exception(xbmc,'players',error)
  if first_open:
   window.setProperty('KodiIOS.FirstRun','1')   # portrait.listing_cache makes the Home hero and first row copies at once while this is set
   if xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):xbmc.executebuiltin('SetProperty(Portrait.Tab,cover,home)')   # a relaunch mid set-up: the cover is still up, keep the native tab bar away
