@@ -394,6 +394,25 @@ class ContinueAndNext(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
+    def test_art_for_names_episode_and_film_art_and_caches_it(self):
+        import tempfile
+        import own_play
+        profile = tempfile.mkdtemp()
+        asked = []
+
+        def get(url):
+            asked.append(url)
+            return json.dumps({'id': 5, 'name': 'Show', 'title': 'Film', 'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg'})
+        show = own_play.art_for({'type': 'episode', 'tmdb': '5'}, profile, 'k' * 32, get)
+        self.assertEqual(sorted(show), ['tvshow.fanart', 'tvshow.poster'])
+        film = own_play.art_for({'type': 'movie', 'tmdb': '9'}, profile, 'k' * 32, get)
+        self.assertEqual(sorted(film), ['fanart', 'poster'])
+        self.assertEqual(len(asked), 2)
+        own_play.art_for({'type': 'episode', 'tmdb': '5'}, profile, 'k' * 32, get)
+        self.assertEqual(len(asked), 2)      # cached
+        self.assertEqual(own_play.art_for({'type': 'movie', 'tmdb': ''}, profile, 'k' * 32, get), {})
+        self.assertEqual(own_play.art_for({'type': 'movie', 'tmdb': '9'}, profile, '', get), {})
+
     def test_continue_replays_an_own_play_through_the_own_route(self):
         ic = self.continue_module()
         movie = {'kind': 'movie', 'tmdb_id': '603', 'title': 'The Matrix', 'year': '1999', 'player': 'own'}

@@ -63,6 +63,7 @@ def record(player,read,write,now=time.time,choice=None,preserve_player=False):
  if old.get('version') and entry['player']==old.get('player'):entry['version']=old['version']
  if old.get('stream') and entry['player']==old.get('player'):entry['stream']=old['stream']
  if not entry.get('plot') and old.get('plot'):entry['plot']=old['plot']
+ if not entry['art'] and old.get('art'):entry['art']=old['art']   # a play that could not fetch artwork keeps what an earlier one found
  if not entry['player']:del entry['player']
  data['items'][key(entry)]=entry;data['current']=key(entry);save(data,write)
  return key(entry)
@@ -276,20 +277,41 @@ def heal(entry,lookup):
   fixed['art']={pre+k:found[k] for k in ('poster','fanart','clearlogo') if found.get(k)}
  return fixed
 
-def filler(xbmcvfs):
- """heal() with the Library's saved art (drive-library-art.json), or a no-op when it cannot be read."""
+NET_FILLS=3   # artwork lookups over the network per listing; each is cached, so a card costs this once
+
+def filler(xbmcvfs,fetch=None):
+ """heal() with the Library's saved art (drive-library-art.json), or a no-op when it cannot be read. A title with a TMDb id and no art (streamed through our own
+ route, which has no Library entry) is looked up on TMDb, at most NET_FILLS per listing; the answer is cached, so the next listing is instant."""
  try:
   import os,sys
   boot=xbmcvfs.translatePath('special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib')
   if boot not in sys.path:sys.path.insert(0,boot)
   import drivelibrary as lib
-  cache=lib.load_json(os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'),'drive-library-art.json'),{})
+  path=os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'),'drive-library-art.json')
+  cache=lib.load_json(path,{})
  except Exception:return lambda entry:entry
+ net={'left':NET_FILLS,'key':None}
+ def online(kind,tmdb):
+  """TMDb art by id when the cache has none; bounded and cached; {} when offline."""
+  if not tmdb or net['left']<=0:return {}
+  try:
+   if net['key'] is None:
+    import source_match;net['key']=source_match.tmdb_key() or ''
+   if not net['key']:return {}
+   def get(url):
+    import urllib.request
+    return urllib.request.urlopen(url,timeout=3).read().decode('utf-8')
+   net['left']-=1
+   found=(lib.show_details if kind=='tv' else lib.movie_details)(tmdb,net['key'],cache,fetch or get) or {}
+   if found:lib.save_json(path,cache)
+   return found
+  except Exception:return {}
  def lookup(kind,title,year,tmdb):
   found=dict(lib.artwork(kind,title,year,'',cache,None,cached_only=True) or {})
   if not found and kind=='movie':found=dict(lib.artwork(kind,title,'','',cache,None,cached_only=True) or {})
   tmdb=found.get('tmdb_id') or tmdb
-  if kind=='tv' and tmdb:found.update({k:v for k,v in (lib.show_details(tmdb,'',cache,None,cached_only=True) or {}).items() if v})
+  cached=lib.show_details(tmdb,'',cache,None,cached_only=True) if kind=='tv' and tmdb else lib.movie_details(tmdb,'',cache,None,cached_only=True) if tmdb else {}
+  found.update({k:v for k,v in (cached or online(kind,tmdb)).items() if v})
   return found
  return lambda entry:heal(entry,lookup)
 

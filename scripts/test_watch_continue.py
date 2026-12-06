@@ -110,6 +110,40 @@ class ContinueTests(unittest.TestCase):
    self.assertEqual(self.data()['items'][key]['playback_source'],source)
   module.record(player,self.read,self.write,choice='elementum')
   self.assertEqual(module.saved_choice(self.read,key),{'player':'elementum'})
+class OwnRouteArtwork(unittest.TestCase):
+ """Owner (build 13xx screenshot): Continue Watching cards for titles streamed through the own route had no poster. TMDb Helper hands artwork over; the own route did not."""
+ def test_a_play_without_artwork_keeps_what_an_earlier_play_found(self):
+  files={};read=lambda p:files.get(p,'');write=files.__setitem__
+  def player(art):return SimpleNamespace(tmdb_type='tv',tmdb_id='5',season='1',episode='1',details=SimpleNamespace(infolabels={'title':'Pilot','tvshowtitle':'Show','year':2020},art=art))
+  module.record(player({'tvshow.poster':'p.jpg'}),read,write,choice='own')
+  module.record(player({}),read,write,choice='own')
+  entry=list(json.loads(files[module.STORE])['items'].values())[0]
+  self.assertEqual(entry['art'],{'tvshow.poster':'p.jpg'})
+ def test_a_card_without_artwork_is_filled_from_tmdb_a_few_at_a_time(self):
+  import tempfile,os
+  from pathlib import Path as P
+  root=P(tempfile.mkdtemp());boot=root/'xbmc/addons/service.kodi.ios.bootstrap/resources/lib';boot.mkdir(parents=True)
+  import shutil;[shutil.copy(P(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib'/n,boot) for n in ('drivelibrary.py','source_match.py')]
+  helper=root/'xbmc/addons/plugin.video.themoviedb.helper/resources/tmdbhelper/lib/api/api_keys';helper.mkdir(parents=True)
+  (helper/'tmdb.py').write_text('API_KEY = %r'%('ab'*16))
+  profile=root/'profile/addon_data/service.kodi.ios.bootstrap/';profile.mkdir(parents=True)
+  def translate(text):return str(root/text.replace('special://xbmc/','xbmc/').replace('special://profile/','profile/'))
+  vfs=SimpleNamespace(translatePath=translate)
+  import sys;sys.path.insert(0,str(boot))
+  import source_match
+  source_match.tmdb_key=lambda paths=None:'ab'*16
+  asked=[]
+  def fetch(url):
+   asked.append(url);return json.dumps({'id':1,'name':'Show','title':'Film','poster_path':'/p.jpg','backdrop_path':'/b.jpg'})
+  fill=module.filler(vfs,fetch)
+  cards=[{'kind':'episode','tmdb_id':str(n),'tvshowtitle':'Show %d'%n,'title':'Ep','season':'1','episode':'1'} for n in range(1,6)]
+  filled=[fill(c) for c in cards]
+  self.assertEqual(len(asked),module.NET_FILLS)
+  self.assertTrue(all(f.get('art',{}).get('tvshow.poster','').endswith('/p.jpg') for f in filled[:module.NET_FILLS]))
+  self.assertFalse(filled[-1].get('art'))
+  film=module.filler(vfs,fetch)({'kind':'movie','tmdb_id':'9','title':'Film','year':'2001'})
+  self.assertTrue(film['art']['poster'].endswith('/p.jpg'))
+  again=len(asked);module.filler(vfs,fetch)(cards[0]);self.assertEqual(len(asked),again)   # cached: the second listing asks nothing
 class RemoveFromContinue(unittest.TestCase):
  """ISSUE-284 (owner, build 442: "Remove From Continue Watching does nothing")."""
  def test_library_resume_point_is_cleared_and_the_rows_reload(self):

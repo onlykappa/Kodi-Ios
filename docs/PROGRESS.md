@@ -1496,3 +1496,7 @@ Service start-up no longer sets Umbrella's notices, CocoScrapers default or stre
 ## 2026-12-06: Up Next and Still watching mockups
 
 `docs/design/up-next-mockups.html` (Up Next card with 5 s countdown, the starting state, Still watching after 3 in a row, the settings row). Awaiting owner approval; no card code. Auto-play stops after 3 episodes in a row with a notice meanwhile.
+
+## 2026-12-06: Continue Watching artwork for own-route titles (ISSUE-640)
+
+Cards for titles streamed through the own route had no poster: the route recorded no artwork. It now fetches it from TMDb by id (cached), keeps it across plays, and Continue heals cards already saved without art (3 lookups per listing). Host tests pass; not proven on the phone.

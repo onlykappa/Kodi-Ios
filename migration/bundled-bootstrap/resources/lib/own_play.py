@@ -56,6 +56,38 @@ def _continue():
     return module, read, write
 
 
+ART_SECONDS = 4
+
+
+def art_for(values, profile=None, key=None, get=None):
+    """The poster, fanart and logo of the title (TMDb, by its id), named as ios_continue.record keeps them ('tvshow.' for an episode). Cached with the Library's art
+    (drive-library-art.json), so the next episode of a show costs nothing. {} when there is no id or key, or TMDb cannot be reached. Never raises."""
+    try:
+        import os
+        import drivelibrary
+        import source_match
+        tmdb = str(values.get('tmdb') or '')
+        profile = profile_dir() if profile is None else profile
+        key = source_match.tmdb_key() if key is None else key
+        if not tmdb or not key or not profile:
+            return {}
+        episode = values.get('type') == 'episode'
+        path = os.path.join(str(profile), 'addon_data', 'service.kodi.ios.bootstrap', 'drive-library-art.json')
+        cache = drivelibrary.load_json(path, {})
+        had = ('show:' if episode else 'film:') + tmdb in cache
+        if get is None:
+            def get(url):
+                import urllib.request
+                return urllib.request.urlopen(url, timeout=ART_SECONDS).read().decode('utf-8')
+        found = (drivelibrary.show_details if episode else drivelibrary.movie_details)(tmdb, key, cache, get) or {}
+        if found and not had:
+            drivelibrary.save_json(path, cache)
+        prefix = 'tvshow.' if episode else ''
+        return {prefix + name: found[name] for name in ('poster', 'fanart', 'clearlogo') if found.get(name)}
+    except Exception:
+        return {}
+
+
 def remember(values, log=None):
     """Continue Watching entry for this title, with `own` as its player (so Continue and Next Episode come back here). -> saved resume seconds. Best effort: a failure is one log line."""
     import own_pipeline
@@ -66,8 +98,10 @@ def remember(values, log=None):
         info = {'title': values.get('title') or '', 'year': values.get('year') or ''}
         if episode:
             info['tvshowtitle'] = values.get('title') or ''
+        art = art_for(values)
+        own_pipeline.line(log, 'continue: art=%s' % (','.join(sorted(art)) or 'none'))
         player = SimpleNamespace(tmdb_type='tv' if episode else 'movie', tmdb_id=values.get('tmdb') or '', season=values.get('season') or '',
-                                 episode=values.get('episode') or '', details=SimpleNamespace(infolabels=info, art={}))
+                                 episode=values.get('episode') or '', details=SimpleNamespace(infolabels=info, art=art))
         entry_key = module.record(player, read, write, choice='own')
         if not entry_key:
             own_pipeline.line(log, 'continue: skipped:no_tmdb_id')
