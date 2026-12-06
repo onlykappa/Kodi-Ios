@@ -1504,3 +1504,5 @@ Cards for titles streamed through the own route had no poster: the route recorde
 ## 2026-12-06: build 1051 phone log read; quality sheet poster fix and three new mockups
 
 Log: AllDebrid check works (cached=10/12), own-route art recorded, retired add-ons removed, no play through Umbrella (its services still start). Sheet poster fixed (ISSUE-641). `docs/design/stream-quality-sheet-v2-mockups.html`: compact list, tiles, best first; awaiting the owner's pick. No sheet code change beyond the poster.
+
+Owner picked direction C (best first) and asked for the show's picture across the top so the page fills the screen. Mocked as C3 (episode), C4 (after a tap) and C5 (film) in `docs/design/stream-quality-sheet-v2-mockups.html`; awaiting approval, no sheet code yet. Open for the code: the picture is the show's fanart (already saved with the Continue art), so a window with a top image and the content below, not a bottom sheet.
