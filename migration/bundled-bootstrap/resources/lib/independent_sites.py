@@ -247,14 +247,22 @@ class Lime(_Html):
 
 # ---- Kick4ss (captured 2026-11-26): the hash is inside the URL-encoded magnet of each row ----
 class Kick(_Html):
+    """Kickass Torrents. The same pages answer on several domains and the phone's connection is refused by some of them (HTTP 403 on kick4ss.com in the build 1057 log while the
+    cloud container got 200), so the first domain that answers wins and is tried first next time (ISSUE-646). Checked 2026-12-06: each lists 60 rows with the hash in the link."""
     name, host, marker = 'kick4ss', 'https://kick4ss.com', 'cellMainLink'
+    mirrors = ('https://kick4ss.com', 'https://kickasstorrents.id', 'https://kickasstorrents.bz', 'https://kkat.net', 'https://thekat.cc', 'https://kickasst.net')
+    good = None
 
-    def plan(self, request):
-        return ['%s/usearch/%s/' % (self.host, urllib.parse.quote(_words(request)))]
+    def plan(self, request, host=None):
+        return ['%s/usearch/%s/' % (host or self.host, urllib.parse.quote(_words(request)))]
 
     def parse(self, text, request):
         self.check(text)
         return self._rows(text, r'btih(?:%3A|:)([0-9A-Fa-f]{40}).*?class="cellMainLink">(.*?)</a>')
+
+    def order(self):
+        """The domains, the one that worked last first."""
+        return ((self.good,) if self.good else ()) + tuple(h for h in self.mirrors if h != self.good)
 
 
 # ---- Nyaa RSS (captured 2026-11-26): anime releases; the info hash is in the feed ----
@@ -613,7 +621,23 @@ COVERAGE = {
 
 
 def _one(adapter, request, fetch, deadline, clock):
-    """Rows for one adapter, or raises. Each adapter makes its own requests and nothing else."""
+    """Rows for one adapter, or raises. Each adapter makes its own requests and nothing else. An adapter with `mirrors` (the same site on several domains) tries them in order until one
+    answers; when none does, the last error is the answer (a refusal stays a refusal)."""
+    if getattr(adapter, 'mirrors', None):
+        failure = None
+        for host in adapter.order():
+            if deadline - clock() < .5 and failure is not None:
+                break
+            try:
+                rows = []
+                for url in adapter.plan(request, host)[:2]:
+                    text = fetch(url, max(.5, min(independent_search.FETCH_SECONDS, deadline - clock())))
+                    rows.extend(adapter.parse(text, request))
+                adapter.good = host
+                return rows
+            except Exception as error:
+                failure = error
+        raise failure
     rows = []
     for url in adapter.plan(request)[:2]:
         text = fetch(url, max(.5, min(independent_search.FETCH_SECONDS, deadline - clock())))

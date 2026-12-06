@@ -129,6 +129,20 @@ class RealCaptures(unittest.TestCase):
    with self.assertRaises(ValueError):a.parse('<html>redesigned</html>',BBB)
   with self.assertRaises(ValueError):s.Nyaa().parse('<html>',ONE)
   with self.assertRaises(ValueError):s.Nyaa().parse('<rss><!DOCTYPE x [<!ENTITY a "b">]></rss>',ONE)
+ def test_kick4ss_tries_its_other_domains_when_one_is_refused(self):
+  # ISSUE-646: kick4ss.com answered HTTP 403 on the phone (build 1057) while other domains of the same site answer; the first that answers wins and is tried first next time.
+  import urllib.error
+  asked=[]
+  def fetch(url,timeout):
+   asked.append(url)
+   if url.startswith('https://kick4ss.com') or url.startswith('https://kickasstorrents.id'):raise urllib.error.HTTPError(url,403,'Forbidden',None,None)
+   return CAPTURES['kick4ss']
+  k=s.Kick();rows=s._one(k,BBB,fetch,1e9,lambda:0)
+  self.assertEqual(len(rows),2);self.assertEqual([u.split('/usearch')[0] for u in asked],['https://kick4ss.com','https://kickasstorrents.id','https://kickasstorrents.bz'])
+  self.assertEqual(k.order()[0],'https://kickasstorrents.bz');asked.clear();s._one(k,BBB,fetch,1e9,lambda:0)
+  self.assertEqual(len(asked),1,'the domain that worked is asked first')
+  def all_refused(url,timeout):raise urllib.error.HTTPError(url,403,'Forbidden',None,None)
+  with self.assertRaises(urllib.error.HTTPError):s._one(s.Kick(),BBB,all_refused,1e9,lambda:0)
  def test_nyaa_only_for_episodes(self):
   self.assertTrue(s.Nyaa().applies(ONE));self.assertFalse(s.Nyaa().applies(BBB))
 

@@ -23,7 +23,7 @@ GROUPS = (
     ('Only some titles', ('yts', 'eztv', 'nyaa')),
 )
 NAMES = {'torrentio': 'Torrentio', 'knaben': 'Knaben', 'torrentsdb': 'TorrentsDB', 'meteor': 'Meteor', 'comet': 'Comet', 'torz': 'Torz', 'zilean': 'Zilean',
-         'bitmagnet': 'BitMagnet', 'torrents-csv': 'Torrents-CSV', 'apibay': 'Apibay', 'bitsearch': 'Bitsearch', 'torrentdownload': 'TorrentDownload',
+         'bitmagnet': 'BitMagnet', 'torrents-csv': 'Torrents-CSV', 'apibay': 'Pirate Bay', 'bitsearch': 'Bitsearch', 'torrentdownload': 'TorrentDownload',
          'limetorrents': 'LimeTorrents', 'kick4ss': 'Kick4ss', 'rutor': 'Rutor', 'torlock': 'Torlock', 'torrentgalaxy': 'TorrentGalaxy',
          'torrentz2': 'Torrentz2', '1337x': '1337x', 'yts': 'YTS', 'eztv': 'EZTV', 'nyaa': 'Nyaa'}
 COVERS = {'yts': 'Movies only', 'eztv': 'TV episodes only', 'nyaa': 'Anime only'}
