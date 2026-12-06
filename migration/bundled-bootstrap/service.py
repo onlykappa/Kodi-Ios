@@ -398,7 +398,7 @@ def run():
   # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so
   # the service finds nothing to do.
   try:
-   stage('portrait_files');setup_profile.run('portrait_files',lambda:portrait.refresh_if_needed(skin,profile),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),first_open)
+   stage('portrait_files');portrait.refresh_if_needed(skin,profile)  # never profiled: cProfile on this pure-Python page build left the iPhone 7 at 92 % for minutes (owner log ae373716)
   except Exception as error:diagnostics.log_exception(xbmc,'portrait_files',error)
  try:
   if len(sys.argv)>1 and sys.argv[1]=='--recover':

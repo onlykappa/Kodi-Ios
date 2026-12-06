@@ -1,5 +1,5 @@
 """Where does the first-run set-up spend its time? (owner, 2026-12-06, fresh iPhone 7: 72.6 s; skin_preferences 18.8 s, portrait_files 29 s, skin copy 13.8 s.)
-run(label, fn, log, on) calls fn; when `on` it is profiled and the six calls that took longest (cumulative) are logged as one line each. Never changes fn's result or error."""
+run(label, fn, log, on) calls fn; when `on` it is profiled and the six calls that took longest (cumulative) are logged as one line each. Never changes fn's result or error. Only for steps that wait on Kodi (builtin calls): cProfile slows pure-Python work many times over on a phone (portrait_files hung the iPhone 7 at 92 %).""" 
 import cProfile
 import pstats
 

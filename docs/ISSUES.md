@@ -8578,3 +8578,11 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Rig check (desktop Kodi rig, not the phone):** with a folder open (as on the phone) a real TMDb Helper play to own_play took **2.07 s** from `Resolving...` to `own_play: plugin entered`; with the wait removed it took **0.06 s**. With no folder open the wait never runs (0.06 s), which is why plays started from a run script never showed it.
 - **Not changed (no safe win yet):** the 2.4 s search deadline (a faster answer needs fewer sites, which needs the owner's OK), Kodi's 1.9 s + 1.8 s stream open (server side; probe is already capped at 3 MB / 3 s).
 - **Also seen:** `GetDirectory - Error getting .../resources/players/` still appears twice per play (about 0.2 s); sports extractor `k` fails with `JSONDecodeError` on every search; Jeopardy had no source (expected).
+
+## ISSUE-664: first run stuck at 92 % "Building home" on the iPhone 7 (owner log ae373716, build 1072, 2026-12-06)
+
+- **Seen:** `startup: portrait_files +46.1 s` at 13:17:49, then no `enable_addons`, no `setup profile portrait_files` line, and the screen never left 92 % until the log ended at 13:21 (over 195 s; it took 29 s on earlier builds). `skin_preferences` finished normally (16.5 s).
+- **Root cause (strong, not proven on the phone):** the set-up profiler added in ISSUE-661 wrapped `portrait.refresh_if_needed` in cProfile. That step is pure Python building about 300 pages, and cProfile slows that many times over on an iPhone 7. The profiler I added caused the stall.
+- **Fix:** `portrait_files` is no longer profiled; only `skin_preferences` (waiting on Kodi builtins, 16.5 s) keeps the profiler. The stage lines still time every step.
+- **Retest:** fresh install: `portrait_files` to `enable_addons` should be back near 29 s and the screen reach home. Regression guard: `test_setup_profile` does not cover phone speed, so the next fresh-device log is the check.
+- **What the profile showed for skin_preferences:** 13.1 s in 225 `executebuiltin` calls (about 58 ms each) and 2.8 s in 72 `getCondVisibility` calls. A later change can batch or skip unchanged skin settings; not done now.
