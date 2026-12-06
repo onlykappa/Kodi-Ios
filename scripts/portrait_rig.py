@@ -13,11 +13,12 @@ LIB=ROOT/'migration/bundled-bootstrap/resources/lib'
 def module(name):
  spec=importlib.util.spec_from_file_location('rig_'+name,LIB/(name+'.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 FUSE='skin.arctic.fuse.3'
+LEGACY_FUSE='skin.arctic.fuse.3'
 TMDB_POPULAR={'home':'plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie',
  '1101':'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&sort_by=popularity.desc',
  '1102':'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc'}
 
-def prepare(addons,fuse,home):
+def prepare(addons,fuse,home,seed=None):
  nav,portrait=module('navigation'),module('portrait')
  # Keep the profile (add-on database, Kodi's own guisettings) between runs: Kodi asks before enabling add-ons
  # it finds on disk, which a headless rig cannot answer on a fresh profile. Enable them once over JSON-RPC.
@@ -25,14 +26,20 @@ def prepare(addons,fuse,home):
  (kodi/'addons').mkdir(parents=True);profile=kodi/'userdata'
  for src in Path(addons).iterdir():shutil.copytree(src,kodi/'addons'/src.name,symlinks=True)
  skin=kodi/'addons'/FUSE;shutil.copytree(fuse,skin)
- snap=ROOT/'snapshot/userdata'
- for rel in ['addon_data/script.skinvariables','addon_data/skin.arctic.fuse.3/settings.xml']:
-  (profile/rel).parent.mkdir(parents=True,exist_ok=True)
-  if (snap/rel).is_dir():shutil.copytree(snap/rel,profile/rel,dirs_exist_ok=True)
-  else:shutil.copy2(snap/rel,profile/rel)
+ snap=Path(seed) if seed else ROOT/'migration/ios/userdata'
+ skin_settings='addon_data/'+FUSE+'/settings.xml'
+ if not (snap/skin_settings).is_file():skin_settings='addon_data/'+LEGACY_FUSE+'/settings.xml'
+ for rel in ['addon_data/script.skinvariables',skin_settings]:
+  src=snap/rel
+  files=src.rglob('*') if src.is_dir() else [src]
+  for f in files:
+   if not f.is_file():continue
+   dst=profile/str(f.relative_to(snap)).replace(LEGACY_FUSE,FUSE)
+   dst.parent.mkdir(parents=True,exist_ok=True)
+   dst.write_bytes(f.read_bytes().replace(LEGACY_FUSE.encode(),FUSE.encode()))
  nav.update_nodes(profile)
  # As on the phone: library spotlights become TMDb lists (navigation.phone_defaults does this at runtime).
- settings=profile/'addon_data/skin.arctic.fuse.3/settings.xml';text=settings.read_text()
+ settings=profile/'addon_data'/FUSE/'settings.xml';text=settings.read_text()
  for hub,path in TMDB_POPULAR.items():
   text=re.sub(r'<setting id="HomeSwitcher\.%s\.Spotlight\.Path" type="string"\s*(/>|>[^<]*</setting>)'%re.escape(hub),'',text,flags=re.I)
   text=text.replace('</settings>','    <setting id="HomeSwitcher.%s.Spotlight.Path" type="string">%s</setting>\n</settings>'%(hub,path.replace('&','&amp;')))

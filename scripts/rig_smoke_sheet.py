@@ -46,5 +46,34 @@ def flip(index):
     return state[index]
 
 
+if name.startswith('stream'):
+    # The stream quality picker (DEC-096): sample cards; 'stream_busy' shows the state right after a tap. Sample numbers, not real sources.
+    import stream_quality
+    import own_pipeline
+    GB = 1 << 30
+    case = name.split('_')[1] if '_' in name else ''
+    best = {'4k': '4k', '720': '720p', 'sd': 'sd'}.get(case, '1080p')
+    sizes = {'4k': 12.4, '1080p': 3.2, '720p': 1.4, 'sd': 0.7}
+    rows = [{'provider': 'local', 'torrent_hash': str(n) * 40, 'quality': k, 'size': int(sizes[k] * GB), 'seeders': 9, 'name': 'Sample.%s' % k, 'site': 'a', 'cache': own_pipeline.CACHED}
+            for n, k in enumerate(('4k', '1080p', '720p', 'sd')) if not (k == '4k' and case == '')]
+    rows.sort(key=lambda r: r['quality'] != best)       # the first row is what Best match plays: the best fit
+    cards = stream_quality.model(rows)
+    # A real poster from the rig's own thumbnail cache stands in for the TMDb poster (no network in the rig).
+    import glob
+    posters = sorted(glob.glob(os.path.join(xbmcvfs.translatePath('special://profile/Thumbnails'), '*', '*.jpg')))
+    poster = next((f for f in posters if os.path.getsize(f) > 20000), '')
+    sheet = stream_quality.Sheet(cards, 'Dune: Part Two', '2024 \u00b7 2 h 46 min', {'poster': poster}, xbmc=xbmc, home=here)
+    if name == 'stream_busy':
+        sheet.state['tapped'] = '1080p'
+    import threading
+    window = None
+
+    def shut():
+        sheet.close()
+    answer = sheet.ask(wait=lambda seconds: xbmc.sleep(int(seconds * 1000)))
+    xbmc.log('Kodi iOS rig smoke: sheet %s answered %s' % (name, answer), xbmc.LOGINFO)
+    while not sheet.cancelled():
+        xbmc.sleep(200)
+    raise SystemExit
 answer = choice_sheet.choose(SPECS.get(name, SPECS['watch']), path=here, toggle=flip if name == 'bell' else None)
 xbmc.log('Kodi iOS rig smoke: sheet %s answered %s' % (name, answer), xbmc.LOGINFO)

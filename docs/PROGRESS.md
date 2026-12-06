@@ -1,5 +1,58 @@
 # Persistent progress
 
+## Providers end-state mockup, 2026-12-06 (mockup only)
+
+`docs/design/providers-final-mockups.html` (evidence class: mockup): two tabs, Streaming & downloads (22 providers, one list) and Sports (16), a provider page for each, and the in-between page (only the streaming switch) for the build where Umbrella is gone and Elementum is not. Owner's order of work: Umbrella first (to see whether our providers find sources), then Elementum with our own download-to-Drive. Nothing built; needs the rig render before it is final.
+
+## Providers by kind: mockup, 2026-12-06 (branch claude/own-tv-movies; mockup only, nothing built)
+
+`docs/design/providers-sources-mockups.html` (evidence class: mockup, browser-rendered, no overflow or cut-off text): Settings > Providers with tabs Movies & TV (22 providers), Sports (16) and Downloads, plus the alternative where Downloads share the Movies & TV list (two tabs, a Streaming and a Downloads switch on each provider). Streaming and downloading do not share a source today: streaming uses `independent_sites` (22), Download stays Elementum's own 84-definition list (3 answered in the 2026-12-06 sandbox check). Statuses and counts are sample data. Waiting for the owner's choice between the two layouts; the real page needs the desktop rig render. Also added this day: 22 movie and TV adapters (Torrentz2 unconfirmed live).
+
+## Own pipeline review and test — 2026-12-06 (branch claude/own-tv-movies; host tests, desktop rig with fixtures, one live search; nothing on a phone)
+
+Review of 44c23d88 by a second agent. **Nine bugs found and fixed** (ISSUE-634): a blind service made another's "not cached" final; hash-less rows called uncached; empty cache asks; a raising search or any exception left the plugin handle unanswered; an untaggable play item lost the link; a blank notice on cancel; a false "choose-source opened" log; the Continue Watching entry lost when the watch add-on's profile folder did not exist. `scripts/test_own_pipeline_edges.py` (18 tests; the folder test fails on the old code). Host: `test_own_pipeline` 28 OK, the other eight suites in the brief OK, `check_project.py` passed with 0 findings in this checkout (the 376 findings are unfetched Git LFS archives and `__pycache__`; they depend on the checkout).
+**Rig (desktop Kodi 21.3, fixtures):** one full run gave cached, preparing, failure, no_service, plugin_url pass and resume and episode_pack fail. Both failed on the original commit too (no watch add-on profile folder in this rig profile), and pass after the fix (rerun of those two: 2 of 2). A single 7-of-7 run on the final code was not made: Kodi segfaulted twice in a Python thread (ISSUE-636 reproduced). Screenshots looked at: cached ("cached row, 1080p"), episode_pack ("file 015 of a 24 file pack"), resume (clock 1:13). Not captured: the Preparing box on screen, the failure notice and choose-source sheet.
+**Live search (one movie, one episode, this sandbox; counts only; not a phone result):** movie 78 rows from 6 of 10 sites asked; episode 16 rows from 3; two sites refused, one empty on both.
+Phone steps are at the end of ISSUE-634's report in the review message.
+
+## Own pipeline Phase 4 (parity tables) — 2026-12-05 (branch claude/own-tv-movies, docs only)
+
+[TV-MOVIES-PARITY.md](TV-MOVIES-PARITY.md): the Loop, Crew, Umbrella and Elementum against our own pipeline (sources, quality, speed, subtitles, resume, next episode, settings read), each cell marked host / rig / code / needs the phone. Verdict: not green, so no removal is proposed. Biggest gaps: no hosters, AllDebrid rows unchecked, ranking ignores connection speed and the owner's quality choice, no real peer-swarm test, nothing run on a phone. Next: the phone test list in that file. All four phases are written and pushed; nothing built into an IPA, no PR, nothing removed.
+
+## Own pipeline Phase 3 (TV and anime) — 2026-12-05 (branch claude/own-tv-movies; host tests + desktop rig with fixtures, nothing on a phone)
+
+Episodes through the own route: `request_from_params` for episodes (TMDb enrich, JP shows searched as anime, `absolute_base` for packs numbered straight through), `integrated_stream` passes that offset to the file picker, single-episode torrents rank before packs when the service must fetch, Continue Watching and Next Episode keep own plays on the own route (player `own`, DEC-093), failure opens the choose-source sheet. `ios.own.json` now has `play_episode`. Host: `scripts/test_own_pipeline.py` (28). Rig (`scripts/rig_own_movie.py`, fixtures): 7 of 7 pass, including `episode_pack` (file 015 chosen from a 24-file pack, Continue entry saved as `own`) and `failure` (the sheet is asked for). Known gaps: ISSUE-637 (absolute-range pack names rejected), binge auto-play, Trakt/watched state, a real peer swarm, the phone. Next: Phase 4 parity tables (Loop, Crew, Umbrella, Elementum); nothing removed.
+
+## Own movie pipeline, Phase 2 rig results — 2026-12-05 (branch claude/own-tv-movies; desktop Kodi rig with fixtures, not a phone)
+
+Built on Phase 1: the "preparing" state for uncached torrents (progress box, up to 120 s), the no-account path (VPN notice, then the existing gated peer stream; the hand-off was tested with a stub, not a real swarm), the saved Continue Watching position as the start offset, and the entry route in the watch plugin (DEC-092). Host tests: `scripts/test_own_pipeline.py` (21). Real Kodi 21.3 on the rig, `scripts/rig_own_movie.py`, fixtures only: cached, preparing, failure, no_service, resume and plugin_url all pass (plugin_url had no network, so it ends in a clean "none" with one log line per site). Found on the way: ISSUE-635 (a pluginsource on the bootstrap add-on took over its script). Open: ISSUE-636 (one unexplained Kodi segfault on the rig). Not done: TV, season packs, anime, next episode (Phase 3), the parity tables (Phase 4), the backup sheet on failure, Trakt/watched checks, whether Continue Watching can replay an own-play entry. Nothing on a phone, no IPA, no PR, nothing removed.
+
+## Own movie pipeline, Phase 1 — 2026-12-05 (branch claude/own-tv-movies, host tests only, not on a phone)
+
+Owner agreed the gap list (DEC-091): hosters deferred, peer streaming without a debrid account wanted (VPN notification), Phase 1 = logging + entry point + own player file for movies and cached torrents. Built: `own_pipeline.py` (find, check, rank, resolve), `own_play.py` + `own_play_entry.py` (plugin entry, `setResolvedUrl`), a `pluginsource` extension in the bootstrap `addon.xml`, `players/ios.own.json` (movies only, opt-in), `scripts/test_own_pipeline.py` (18 pass). Not built: TV, season packs, anime, the "preparing" state, peer streaming, the backup sheet on failure, resume/Trakt checks. The owner's log 8e39e398 (build 1042) shows the Sports own scrapers and the AllDebrid check working; it has no movie play, so movie sources are still not seen on the phone. Nothing is removed. No PR, merge or IPA.
+
+## Own TV and movie pipeline, Phase 0 map — 2026-12-05 (branch claude/own-tv-movies, docs only)
+
+Read-only map written to [TV-MOVIES-PIPELINE.md](TV-MOVIES-PIPELINE.md): current flow, target flow and a ten-item gap list. Finding: the Crew and the Loop are not TMDb Helper players (only the Umbrella and Elementum player files ship); the Loop's movie/TV scrapers are not on the phone. Nothing built, nothing removed, nothing proven on the phone. Waiting for the owner to agree the gap list before Phase 1.
+
+## Live, Accounts, tabs, TorBox backup — 2026-12-04 (branch claude/torbox-debrid, nothing on a phone yet)
+
+Built and rig-checked on the desktop Kodi rig (not on an iPhone): Accounts (Streaming, Your sources, Storage & History), the Live page (rows, chips, See all, channel
+sheet, favourites, can't-load), sports channels under Library > Sports > "Live channels", TMDb details on cards and the sheet, the Add a playlist bottom sheet, Settings >
+Customisation > Tabs (Movies, Live and TV switch on and off; Home, Library and Search are fixed; Live only with a playlist), a six-tab skin bar, Library > Live, the
+debrid backup retry (AllDebrid then TorBox) and TorBox downloads to Drive (host tests only). Built on macOS CI (2026-12-05: kodi-glassbar-r10, kodi-ios-portrait-r37, pinned; IPA build 1009 from 9151041d) but not yet tried on a phone: the native glass bar for six tabs (framework r10 source,
+Kodi patch, glassbar.py): it needs the macOS CI build, then a new framework tag and sha256 in `migration/glassbar-ios/source-lock.json`, then the phones.
+Not built: Real-Debrid (owner skipped it), tab reordering (not needed), the Loop/Crew source port (see docs/SPORTS-SOURCE-EVIDENCE.md). Test to run on the phones: add the
+iptv-org noram link and play a channel; sign in to TorBox and play a title; Settings > Tabs; the Accounts page on the iPhone 7. No IPA, release or merge.
+
+## Sheets v2 — 2026-12-04 (branch claude/torbox-debrid, rig only)
+
+Owner: the manage-service, channel, Add a playlist and Add a service boxes were "bad and ugly". New look from the approved mockup `docs/design/sheets-v2-mockups.html`:
+the choice sheet (`choice_sheet.py`, so every picker too) is a floating 1C1C1E sheet with a grab bar, an optional header tile (`tile_tint`/`tile_glyph`/`tile_art`) and status chip
+(`chip`, kind good/live), the rows in one rounded 2C2C2E grouped card (row `pos` first/mid/last/only), one white main capsule (`primary`), red rows (`danger`), no chevron on
+actions that open no page (`plain`), a green tick or white "Add" pill (`status` ok/add) and Cancel/Done as blue text inside the sheet. Add a playlist: the three fields are one card with hairlines.
+Used by: TorBox and AllDebrid manage sheets, the Live channel sheet, Add a service. Rendered on the desktop Kodi rig (watch, quality, sort pickers too); host tests pass. Not on a phone.
+
 ## Settings > How it works, rebased onto main — 2026-11-30
 
 PR #29 merged to main without this page (it was pushed afterwards), so it was carried onto a fresh branch from main (renumbered DEC-075 images and DEC-076 K1-K4; the Settings row id is 9176 because main uses 9175 for Notifications). Sports exists on main now, so its row opens real steps with an honest "live playback still being tested" line instead of "Coming later". test_profiles_favourites has one failure that also fails on plain main (Favourites manager route). Owner approved boards K1-K4 (DEC-071). Settings gets a How it works row (second group, with Favourites and Check for updates). It opens
@@ -1274,3 +1327,200 @@ Crew provider ZIP containing an unrelated guide endpoint. Text source is clear.
 Archive unchanged per provider scope; owner clarification requested before opening
 the PR. No real Google or iPhone validation, IPA publication, release, merge,
 infrastructure, secret or variable changes.
+
+
+## 2026-12-02 — Reimagined startup and Umbrella independence, PR #78
+
+Owner authorized one testing IPA, then narrowed scope: no new checklist. Removed
+that uncommitted UI/controller/state and its wiring; keep Claude's existing sign-in
+pages, setup card and reminders. Existing watch-choice/source picker now route
+without Umbrella to AllDebrid or confirmed P2P. Manual direct downloads reach
+Elementum; quiet/automatic work does not. Recovery preserves the current skin and
+archives only setup journals/backups, not account/queue data. Added independent
+TMDb Helper Trakt presentation using the existing sheet design and pinned-source
+guards. Actual desktop Kodi 21.2 fixture renders verify the chooser (simulated
+Elementum availability, absent Umbrella, synthetic signed-out state) and TMDb sheet
+(synthetic code, no OAuth account call). Not native/iPhone or live-peer evidence.
+Native cache reset fixed; ARM runner unavailability required documented Intel
+runner. Run 46775066853 is building; existing native pin remains unchanged pending
+artifact verification. Broad host results and active gates are in
+REIMAGINED-STARTUP-PROGRESS.md. No main merge.
+
+## 2026-12-02 — Owner reconfirms first-run checklist; fresh-profile and Sports repairs
+
+PR #78 now includes the explicitly reconfirmed existing checklist, with Allow
+inset and footer anchored for short/tall portrait canvases (DEC-078, ISSUE-580).
+Fresh launch presents it before mutating/generating the skin. Saved receipts and
+completed-upgrade detection prevent repeat prompts; existing account flows and
+Settings/Home reminders remain. Optional Trakt no longer prompts automatically.
+Fresh packaged update policy now matches the intended later housekeeping policy;
+early per-add-on protection and a coalesced watchdog replace notification Timers.
+Sports workers prioritize Crew and recover from thread-start refusal without
+stuck refresh flags or losing cached sources. No internal ID or native pin change.
+
+Actual build885 comparison and owner build912 log remain the evidence baseline.
+Desktop Kodi21.2 render confirms checklist text fit (including Allow); synthetic
+host tests cover routing, launch receipt, skip, burst coalescing and worker failure.
+Automatic iOS presentation, sign-in, reduced startup time and Sports playback still
+need device verification. Final test/build status: REIMAGINED-STARTUP-PROGRESS.md.
+
+## 2026-12-01 — Duplicate Library status preparation row (ISSUE-573)
+
+Owner build-885 screenshot/log: summary one conversion, page two identical rows.
+Reproduced the page selecting an extra lane as both main and lane row. Partition
+worker roles once; preserve same-title distinct jobs and numeric lane zero. Six
+slim-status, 59 library-status, 42 work-state and 17 library-page tests pass (124
+checks); project and UI-guidance checks pass. No layout changes; desktop rig absent,
+new phone verification pending. No IPA, release or merge. Next: review PR and, if
+separately authorized, test an IPA with only an extra preparation worker active.
+
+## 2026-12-01 — Missing-TV fresh parent-list diagnostic (ISSUE-572)
+
+Build 883 still finds no TV root after the owner's rename/restart. The scanner's
+folder lookup already makes fresh GETs; it does not use Drive.folder's upload cache.
+Added an opt-in, missing-TV-only parent listing probe with fixed name-free count
+categories, explicit incomplete/error states and bounded sampling. Actual background
+scan logging is covered by a regression test. No file operations, discovery behavior
+change or permission diagnosis; no UI changes. Phone result pending an authorized
+build. No IPA publication, release or merge.
+
+
+## 2026-12-01 — Expanded movie/TV folder and scan diagnostics
+
+Owner confirmed 105 episodes after moving files into the newer folder. Both sections
+use fresh exact-name/parent lookup, not cached upload IDs. Expanded PR #74 diagnostic
+callback to healthy scans, anonymous selected/candidate root correlation, movie naming
+variants, empty/revisited folders, scan duration, file-ID deltas/media selection and
+metadata/readiness counts. Details and uncertainty in DRIVE-FOLDER-DIAGNOSTICS.md.
+No discovery behavior, scopes, files, UI or queue execution changes. New diagnostic
+phone validation pending; no further IPA, release or merge authorized. Removed the
+previous build-ipa label before pushing to prevent an unintended second publication.
+Validation: 208 tests pass across drive_folder_probe (16), library_scan (36),
+prepare_downloads (62), library_refresh (17), log_hygiene (8), diagnostics (16),
+drive_library (23) and listing_cache (30). Project/UI-guidance and diff checks pass.
+Full CI suite not rerun locally; no live Google calls or new phone validation.
+
+## 2026-12-01 — AllDebrid verified recovery and supported-host checking
+
+Owner authorized work following PR #62 review. Implemented bounded failed-magnet
+restart in the fetch poller with account/hash/ID/status checks, durable shared attempt
+markers, concurrent enqueue preservation and reset stall timers. Integrated worker
+checks cached public host/stream/redirector domains at unlock, with metadata-failure
+fallback and unchanged source health. No remote deletion: exclusive ownership not
+established. Corrected PR #62 roadmap; cache batch API and streaming picker remain
+unverified/deferred. See ALLDEBRID-EXTRAS.md and ISSUE-574. No IPA, release or merge.
+Validation: 208 tests pass: alldebrid_extras 18, debrid_drive 72, alldebrid_busy 5,
+terminal_copy_errors 27, debrid_account 17, umbrella_recovery 23, download_e2e 8,
+source_health 19, debrid_ready 11, debrid_token 8. Project/UI-guidance/diff checks pass.
+Recovery reservation is atomic under the queue file lock; a second stale worker is
+covered. Existing fixture ResourceWarnings remain. Full CI suite not run locally;
+no live AllDebrid account or iPhone validation. Next: review implementation PR and
+owner-approved live failure/hoster testing; no IPA publication requested.
+## 2026-12-05: Sports streams page mockups (for approval)
+
+`docs/design/sports-streams-mockups.html` (mockup, browser rendering, not Kodi): redesign of the Sports game page streams list with Mb/s, watching count, per-source loading status, quality chip and Play. Based on the owner's screenshot; the page itself was not found in the repo. No code yet; waiting for owner approval.
+
+## 2026-12-05: Sports streams section built (host and desktop-rig evidence only)
+
+Built the approved `docs/design/sports-streams-mockups.html` on the Sports game page. Rows lead with the picture (small HD from 720p), then "6.1 Mb/s · 214 watching"; speed bars only where a speed was measured; no source names, no add-on names. Ranking (`sports_source_rank`): state, then picture tier, then watchers, then speed. The big button is a non-pressable "Finding a good stream" until a stream measured at 2 Mb/s or more is ready, then Play, which plays at once; after 20 s with nothing that fast it becomes "Play anyway" with an orange note. The round button on a row plays that stream at once (the old tap-a-row sheet is no longer opened from a row). Three rows show, "Show N more" expands, and a long expanded list scrolls inside a 4-row window. Crew and Loop streams cannot be measured: they show only their claimed picture and watchers, no bars. Row play buttons changed from a thin outline to a soft filled disc after the owner called them cheap.
+Evidence: `test_sports_source_view.py` rewritten (13 tests), `test_sports_game.py` updated (46 tests), all sports tests pass. Desktop-rig screenshots of the finding, ready and long-list states were viewed (rig, not phone). Not verified: touch scrolling of the nested list, the slow/empty states in the rig, the phone. No IPA, no PR.
+
+## 2026-12-05: Test build with only our scrapers (Sports)
+
+`sports_provider.CREW_AND_LOOP = False`: Sports no longer asks the Crew or the Loop for a game's sources; `HybridProvider.use_crew = False` ends the search when our scrapers do. Crew/Loop code is kept for now (DEC-090). Tests: `test_sports_hybrid.py` (2 new), sports tests pass on the host. Rig re-check of the "open failures" found a harness fault (SCRAPERS.md).
+
+## 2026-12-05: GolyGoals feed scraper (StreamEast)
+
+`own_strm.py` (feed decoder, pure Python AES-GCM) and extractor `GolyGoals` in `own_sources.py`; see SCRAPERS.md. Host tests pass (`test_own_strm.py` 7, sports and own tests). Sandbox network only; rig playback and the phone are not done.
+
+## 2026-12-05: Own sources can be played (ISSUE-625)
+
+Build 1041's log showed our scrapers finding streams but every tap failing: `sports_jet.play_one` had no branch for our own sources and fell through to the refused JetExtractors. Added it (direct, or through `own_proxy`, held while it plays) with `test_sports_own_play.py`. Host tests only; the layout complaint (blank gap, unchecked rows showing little) is not fixed or explained yet. No PR or merge.
+
+## 2026-12-05: Pick traces and the backup size unit (ISSUE-624)
+
+Fixed the backup sheet showing bytes as GB (`provider_fallback.size_gb`) and added `pick_trace.py`: one "Kodi iOS pick:" log line per pick and per backup attempt (provider, quality, GB, debrid, cached state, seconds, outcome; no links, hashes, tokens or ids). The reason the picked AllDebrid row did not play is NOT known; the next owner run with the new build will show it. `claude/torbox-debrid` changed the backup resolve and the key sharing into Umbrella, not Umbrella's own resolver; whether it caused this is unproven. Host tests only (`test_pick_trace.py` and the picker, fallback and search tests); not rendered in the rig; nothing proven on the iPhone. No IPA.
+
+## 2026-12-05: Settings > Providers (real data), first version
+
+New row **Providers** in Settings (between Media and Library) opens `providers_page.py`, built on the existing `IOSSkinList.xml` list page (the one Skin Settings uses), so no new skin XML. Data is `resources/lib/own_providers.py`:
+
+- **The list** is `own_sources.EXTRACTORS` (16 scrapers today), so it cannot drift from what the Sports search asks.
+- **Check all / Check this provider** run the scraper's own `events()` and `streams()` through the phone's fetch and store the result in `addon_data/service.kodi.ios.bootstrap/own-providers.json`: games listed, on now, how many of up to two tried gave a playlist that really answered, seconds to the first one, the site's HTTP number when it refused. Manual only; nothing runs on its own. A listing that gives no start times is tried and says so; a listing with nothing on now is "Listing works", never "Working".
+- **The switch is real:** `own_sources.find()` skips a scraper that is off (log line `off: <keys>`), so turning one off changes what the next search asks.
+- Fixed on the way: `OnDemand` and `GolyGoals` shared the key `h` (ISSUE-627).
+
+**Proven (desktop Kodi rig, 2026-12-05):** the page renders, Check all ran 16 real checks against the live sites (6 working, 6 listed only because nothing was on, 4 gave no stream), the provider page renders with its real numbers. Host tests: `test_own_providers.py` (11), `test_providers_page.py` (7), `test_settings_page.py`, `test_own_strm.py`.
+**Not proven:** the phone. The rig is not the iPhone (no touch, SF font, safe areas) and its network is not the phone's, so results there can differ from the phone's.
+**Differs from the approved mockup (`docs/design/providers-mockups.html`):** a plain list, no status capsules, no Streaming/Downloads tabs, no Add provider, no totals tiles, no check-finished sheet, no per-row progress bar. The Downloads tab and Add provider need a reader per site and were not built. Rig screenshots are not in Git. `test_settings_sections.py` fails on the base branch too (it expects a PVR section the app removed).
+
+## 2026-12-05: Providers page, capsules and mockup layout (second version)
+
+Replaced the plain list with two dedicated windows built from the approved mockup (`IOSProviders.xml`, `IOSProvider.xml` in `settings_page.py`): the totals card (providers, working, need a look, not checked), Check all (white) and Stop checking (while a run is on, with the "Checking n of N" card and a bar), a BUILT IN section, rows with a lettered tile, the name, what the site was seen to cover (or what the check found), and a coloured status (green Working, orange No stream or Blocked, grey Listing works or Not checked or Off), and the provider page with the tile, status, Covers, LAST CHECK rows, the Use switch and Check. Every value is the stored result of a real check (`own_providers.py`); nothing is sample.
+**Reviewed against the mockup (desktop rig, not the phone):** matches boards 2, 5 and 6 in layout. **Differences, on purpose:** no Streaming/Downloads tabs and no Add provider (each needs a reader per site; mockup open question 3 is unanswered), "not checked" counts listing-only sites too (nothing was tried for them), tiles are the name's initials in a colour from the site's key, and "Covers" is what the site's own listing named at the last check, so it is empty before one. The check-finished sheet (board 7) is not built: results appear on the rows as each finishes. Hosts tests: `test_providers_page.py` (12), `test_own_providers.py`, `test_settings_page.py`. The rig needs `kodi_rig.py generate` after a new window file is added.
+
+## 2026-12-06: The Loop and the Crew cut (DEC-094)
+
+Add-ons retired once at start-up, hooks and modules deleted, Sports own-sources only, `docs/DEPENDENCIES.md` written (Umbrella gaps listed). Full suite: only the ten earlier failures remain (`test_portrait` needs about 220 s, over the loop's 120 s limit). `check_project` passes. Not proven on the phone; no build.
+
+## 2026-12-06: Providers page coded: Streaming & downloads and Sports tabs
+
+`stream_providers.py` (the 22 real adapters in three groups, manual check with one well-known title, a streaming switch that `independent_sites.search_all` honours), `providers_page.py` (tab state, group headings, 28 slots, per-provider page "Use for streaming"), `settings_page.py` (segmented tabs 9101/9102, heading rows, switch label from a property). Tests: `scripts/test_stream_providers.py` (11) and `test_providers_page.py`.
+**Reviewed on the desktop Kodi rig, not the phone:** both tabs and a provider page render; a live check of Torrentio from the rig gave 26 sources in 0.2 s (rig network, not the phone's). **Differences from the approved mockup, on purpose:** no "Add provider" row and no "Use for downloads" switch (both need the download engine that replaces Elementum, a later step); Check all runs the open tab only. Rig screenshots stay out of Git.
+
+## 2026-12-06: Umbrella gaps 1 to 3 coded (DEC-095)
+
+Stream row = own sources; AllDebrid cache check (`AllDebrid.cached`, magnet/instant); ranking with connection limit, speed memory and a Choose-a-version sheet (`own_play.version_rows`). Tests: `test_own_pipeline` (43), `test_watch_dialog` (17). Not proven on the phone; no build; the AllDebrid endpoint is unverified on a live account.
+
+## 2026-12-06: Build 1047 phone log and the stream quality picker mockup
+
+Owner's log (build 1047, two shows): our own route played both, `find` answered from several sites (eztv, limetorrents, meteor, torrentio, zilean on one; apibay, knaben, torrentio on the other), play took 3.9 s and 5.1 s. **Findings:** the AllDebrid cache check failed (`check service=debrid outcome=error:Problem`, every row `unknown`): `magnet/instant` is refused for this account/API, as the public docs implied, so rows are tried in the automatic order and the call wastes about half a second; the connection limit was 4 Mbit/s (a guess length of 45 min), so the best match was a 0.9 GB 1080p; several sites answered late (`pending`) or were refused (kick4ss, torrentdownload). The owner noted it never asked which quality. Mockup only, no code: `docs/design/stream-quality-mockups.html` (second version after the owner found the first "hideous" and did not want sources shown: a plain quality sheet after Stream, Best match first, qualities only; Settings > Streaming setting and its choices). Awaiting approval.
+**Mockup v3 (same day, owner chose the Elementum season card look, "no Build Season"):** `docs/design/stream-quality-mockups.html` now shows big quality cards with a Play button (no sources), the 4K may-buffer sentence, Settings > Streaming with Auto select and "Keep my quality for a season", and the next-episode banner. Awaiting approval; no code.
+**Mockup v4:** no Play button, one tap on a quality plays it (tapped card shows a spinner); same file. Awaiting approval; no code.
+**Mockup v5:** tags fixed (one size and position on every card, pills beside the quality name, equal card heights, shorter lines); spinner restored. Awaiting approval; no code.
+**Mockup v6:** quality names smaller (26 to 21 pt), cards 58 pt. Awaiting approval; no code.
+**Mockup v7:** movie boards added (every quality found, only some found, Auto select banner). Awaiting approval; no code.
+
+## 2026-12-06: Stream quality picker coded (DEC-096)
+
+`stream_quality.py` (cards, props, switches, season memory, banner, the sheet window), `IOSStreamQuality.xml` (`pages.stream_quality_sheet`), `own_pipeline.run` takes a quality from `choose` and tries that quality's sources first (`Result.quality/wanted`), `own_play.make_chooser` (Auto select, kept season quality, sheet), Settings > Customisation > Streaming, the version-source sheet and `OwnPick` removed. `Refusals` stops the AllDebrid `magnet/instant` ask for 6 hours after a refusal. Tests: `test_stream_quality.py` (new, in `import-review.yml`), `test_own_pipeline.py` (46). Desktop Kodi rig renders checked (sheet, tapped state, settings page); screenshots stay out of Git. Not proven on the phone; no build started.
+
+## 2026-12-06: Auto-play next episode coded (DEC-097)
+
+`binge.py`, `next_episode.play_after`, the service hook and the Streaming settings row. `test_binge.py` (9 tests, in `import-review.yml`). Not proven on the phone; no build started.
+
+## 2026-12-06: Umbrella rows and settings removed
+
+Service start-up no longer sets Umbrella's notices, CocoScrapers default or streaming-only flag, and no longer copies debrid keys into it (`setup_state`). Watching guide: Stream / Download switch, no Umbrella wording; sign-in texts cleaned. `test_how_it_works` updated. Known, not from this change: `test_conversion_speed.test_read_ahead_while_a_video_plays` fails on the branch before and after (it matches a line of `drive_proxy.py` that changed); not fixed here.
+
+## 2026-12-06: Up Next and Still watching mockups
+
+`docs/design/up-next-mockups.html` (Up Next card with 5 s countdown, the starting state, Still watching after 3 in a row, the settings row). Awaiting owner approval; no card code. Auto-play stops after 3 episodes in a row with a notice meanwhile.
+
+## 2026-12-06: Continue Watching artwork for own-route titles (ISSUE-640)
+
+Cards for titles streamed through the own route had no poster: the route recorded no artwork. It now fetches it from TMDb by id (cached), keeps it across plays, and Continue heals cards already saved without art (3 lookups per listing). Host tests pass; not proven on the phone.
+
+## 2026-12-06: build 1051 phone log read; quality sheet poster fix and three new mockups
+
+Log: AllDebrid check works (cached=10/12), own-route art recorded, retired add-ons removed, no play through Umbrella (its services still start). Sheet poster fixed (ISSUE-641). `docs/design/stream-quality-sheet-v2-mockups.html`: compact list, tiles, best first; awaiting the owner's pick. No sheet code change beyond the poster.
+
+Owner picked direction C (best first) and asked for the show's picture across the top so the page fills the screen. Mocked as C3 (episode), C4 (after a tap) and C5 (film) in `docs/design/stream-quality-sheet-v2-mockups.html`; awaiting approval, no sheet code yet. Open for the code: the picture is the show's fanart (already saved with the Continue art), so a window with a top image and the content below, not a bottom sheet.
+
+Quality sheet mockups, round 3: owner asked for more modern; boards E (refined: taller picture, Play with a mark, three quality tiles, round close) and F (minimal: Play plus plain labels, no sizes, badges or footer) added to the v2 mockup file. Speed display was considered and dropped (owner: "no i dont like that"). Awaiting a pick; no sheet code yet.
+
+## 2026-12-06: quality page coded as mockup C3 (DEC-099)
+
+`pages.stream_quality_sheet` is now a full-screen page (fanart, logo, meta line, big Play, OTHER QUALITIES list, Cancel and back). `stream_quality.arrange` puts the Best match quality in slot 1 (Play) and the rest in order; `props` carries fanart, clearlogo and meta; `own_play.page_art` fetches them (TMDb by id, cached; the movie lookup now keeps rating and genres). The "Always pick for me" switch is gone from the page. Tests: `test_stream_quality` (22). Desktop Kodi rig: the sample page and the tapped state render as the mockup (stand-in picture); screenshots not in Git. Not proven on the phone.
+
+## 2026-12-06: Umbrella removed from the phone (DEC-100)
+
+Added Umbrella and its repositories to the retired list, gated on the debrid keys being saved in the app first. Removed the `without_umbrella` build flag, the service hooks and `umbrella_trace`. Tests updated (`test_retired_addons`, `test_speed_fixes`, `test_service_start_order`, `test_bundle_syntax`, `test_pages`). Left in place: the Umbrella helper modules that live code still imports, and the Sports Crew/Loop route modules (needs a Sports rig pass). Not proven on the phone.
+
+## 2026-12-06: Up Next and Still watching coded, Kick4ss and TorrentDownload off by default (DEC-101)
+
+`up_next.py`, two landscape windows, `Binge.tick`, a service thread; `test_binge.py` now 18 tests. `stream_providers.DEFAULT_OFF`. Host tests pass; not seen on the rig or the phone.
+
+## 2026-12-06: quality picker is the compact 2x2 card (DEC-102)
+
+`stream_quality.arrange/props` fixed order and "Opening %s…", `pages.stream_quality_sheet` rewritten, tests (23) and rig cases added (`stream_quality_4k/720/sd`; no MAY BUFFER pill). Desktop rig only; phone not proven.

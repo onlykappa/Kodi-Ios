@@ -30,7 +30,9 @@ class StartupLoad(unittest.TestCase):
   self.assertEqual(len(variables),3*(len(WIDGETS)+1))
   for name,xml in variables.items():
    values=ET.fromstring(xml).findall('value')
-   self.assertEqual(len(values),3,name);self.assertIsNone(values[2].get('condition'))
+   # The first-run cover rule (empty while Portrait.FirstCover is set, ISSUE-603) comes first; the three rules follow.
+   self.assertEqual(len(values),4,name);self.assertEqual(values[0].get('condition'),'Skin.HasSetting(Portrait.FirstCover)');self.assertEqual(values[0].text or '','')
+   values=values[1:];self.assertIsNone(values[2].get('condition'))
    self.assertTrue(values[0].text.startswith(portrait.CACHE_ROUTE));self.assertIn(portrait.CACHE_FLAG,values[0].get('condition'))
    self.assertIn('Skin.String(Portrait.Page.',values[1].get('condition'))
    for v in values[:2]:self.assertNotIn('Window(',v.get('condition'));self.assertNotIn('Alarm',v.get('condition'))
@@ -79,7 +81,8 @@ class ServiceLoad(unittest.TestCase):
   # refresh (~3 s) before the tab bar; now it starts first and only the refresh waits for setup_done.
   start=SERVICE.index('target=portrait.run_service');self.assertLess(start,SERVICE.index('initialize(root/'))
   self.assertIn("'ready':setup_done",SERVICE[start:start+200])
-  self.assertLess(SERVICE.index("invoke('ReloadSkin()')\n  setup_done.set()"),SERVICE.index('def later():'))
+  self.assertLess(SERVICE.index('  setup_done.set()'),SERVICE.index('def later():'))
+  self.assertLess(SERVICE.index("invoke('ReloadSkin()')"),SERVICE.index('  setup_done.set()'))
   src=Path(portrait.__file__).read_text();run=src[src.index('def run_service('):]
   self.assertLess(run.index('target=native_ui.run'),run.index('threading.Thread(target=keep_current'))
   self.assertNotIn('glassbar.controller(',run,'portrait worker must not own a second native bar')

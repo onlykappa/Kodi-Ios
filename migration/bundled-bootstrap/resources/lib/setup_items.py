@@ -7,19 +7,21 @@ Settings moves up. With nothing to do there is no card. Plain Python: the servic
 """
 DONE_SECONDS = 5
 MAX_ROWS = 4
-TODO, DONE, ATTENTION, UNKNOWN = 'todo', 'done', 'attention', 'unknown'
+TODO, DONE, ATTENTION, SUBSCRIBE, UNKNOWN = 'todo', 'done', 'attention', 'subscribe', 'unknown'
 
 OPEN = 'RunScript(service.kodi.ios.bootstrap,setup_open,%d)'
 # key, name, what it is for, required?, glyph (icons/), tint, what tapping it opens
 ITEMS = [
-    ('alldebrid', 'AllDebrid', 'To stream movies and shows', True, 'cloud-arrow-down.png', 'FFE8A317', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
-    ('drive', 'Google Drive', 'To keep downloads and your library', True, 'cloud.png', 'FF1A9E5C', 'RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video)'),
+    ('alldebrid', 'AllDebrid', 'To stream movies and shows', False, 'cloud-arrow-down.png', 'FFE8A317', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
+    ('drive', 'Google Drive', 'To keep downloads and your library', False, 'cloud.png', 'FF1A9E5C', 'RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video)'),
     ('trakt', 'Trakt', 'Watch history and recommendations', False, 'circle-check.png', 'FFED1C24', 'RunScript(script.trakt,action=auth_info)'),
     ('notify', 'Notifications', 'Episode and game alerts', False, 'bell.png', 'FFFF453A', 'RunScript(service.kodi.ios.bootstrap,notify_test)'),
 ]
 ATTENTION_SUB = 'Google needs your sign-in'
 ATTENTION_TEXT = {'alldebrid': 'AllDebrid refused your sign-in'}   # per item; others use ATTENTION_SUB
 ATTENTION_ACTION = {'alldebrid': 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
+SUBSCRIBE_SUB = 'Signed in, but needs a subscription'
+SUBSCRIBE_ACTION = 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,subscribe)'
 DONE_SUB = 'Signed in. You are all set'
 
 
@@ -40,7 +42,7 @@ class Tracker:
             before = self.last.get(key)
             self.last[key] = state
             if state == DONE:
-                if before in (TODO, ATTENTION):
+                if before in (TODO, ATTENTION, SUBSCRIBE):
                     self.finished[key] = now
                 at = self.finished.get(key)
                 if at is None or now - at >= self.seconds:
@@ -49,7 +51,9 @@ class Tracker:
                 rows.append({'key': key, 'name': name, 'sub': DONE_SUB, 'tag': 'DONE ✓', 'kind': 'green', 'icon': glyph, 'tint': tint, 'action': ''})
                 continue
             self.finished.pop(key, None)
-            if state == ATTENTION:
+            if state == SUBSCRIBE:
+                rows.append({'key': key, 'name': name, 'sub': SUBSCRIBE_SUB, 'tag': 'SUBSCRIBE', 'kind': 'yellow', 'icon': glyph, 'tint': tint, 'action': SUBSCRIBE_ACTION})
+            elif state == ATTENTION:
                 rows.append({'key': key, 'name': name, 'sub': ATTENTION_TEXT.get(key, ATTENTION_SUB), 'tag': 'SIGN IN NEEDED', 'kind': 'yellow', 'icon': glyph, 'tint': tint,
                              'action': ATTENTION_ACTION.get(key, action)})
             elif required:
@@ -92,10 +96,10 @@ def properties(rows):
     return props
 
 
-def states_from(alldebrid_signed, drive, trakt_signed, notify_status, installed_trakt=True, alldebrid_refused=False):
+def states_from(alldebrid_signed, drive, trakt_signed, notify_status, installed_trakt=True, alldebrid_refused=False, alldebrid_unpaid=False):
     """{key: state} from what the service gathered. drive is 'signed', 'refused' or 'none'; notify_status is native_notify's number or None."""
     import native_notify
-    states = {'alldebrid': (ATTENTION if alldebrid_refused else DONE) if alldebrid_signed else TODO,
+    states = {'alldebrid': (ATTENTION if alldebrid_refused else SUBSCRIBE if alldebrid_unpaid else DONE) if alldebrid_signed else TODO,
               'drive': {'signed': DONE, 'refused': ATTENTION}.get(drive, TODO)}
     states['trakt'] = DONE if trakt_signed else (TODO if installed_trakt else UNKNOWN)
     if notify_status is None:

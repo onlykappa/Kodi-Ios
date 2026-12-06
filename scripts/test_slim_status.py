@@ -45,6 +45,40 @@ class Slim(unittest.TestCase):
         self.assertEqual(out['run.heading'], 'WORKING NOW · 3')
         self.assertEqual(out['lane.1.pos'], '')
 
+    def test_extra_lane_alone_is_not_also_the_main_worker(self):
+        sys.path.insert(0, str(BOOT))
+        import library_status
+        lane = {'kind': 'repack', 'lane': '1', 'title': 'Example (2017)',
+                'pct': 52, 'state': 'running'}
+        # The old selector returns this lane for the main row too.
+        import work_state
+        model = {'jobs': [lane]}
+        self.assertIs(work_state.job(model, 'conv'), lane)
+        main, lanes = library_status.preparation_slots(model)
+        self.assertEqual(main, {})
+        self.assertEqual(lanes, [lane])
+        props = library_status.slim_rows(library_status.slim_slots(main, lanes, [], model['jobs']))
+        self.assertEqual(props['work.title'], '')
+        self.assertEqual(props['lane.0.title'], lane['title'])
+        self.assertEqual(props['run.heading'], 'WORKING NOW · 1')
+        # refresh must use the same partition for rendering and tap/long-press routing.
+        source = (BOOT / 'library_status.py').read_text()
+        self.assertIn('conv,lanes=preparation_slots(model)', source)
+        self.assertNotIn("conv=work_state.job(model,'conv')", source)
+
+    def test_same_title_distinct_workers_are_preserved(self):
+        sys.path.insert(0, str(BOOT))
+        import library_status
+        main = {'kind': 'conv', 'title': 'Same title', 'id': 'file-a'}
+        lanes = [{'kind': 'repack', 'title': 'Same title', 'lane': n,
+                  'id': 'file-' + str(n)} for n in (0, '1')]
+        selected, extra = library_status.preparation_slots({'jobs': lanes + [main]})
+        self.assertIs(selected, main)
+        self.assertEqual(extra, lanes)
+        props = library_status.slim_rows(library_status.slim_slots(selected, extra, [], []))
+        self.assertEqual(props['run.heading'], 'WORKING NOW · 3')
+        self.assertEqual(library_status.preparation_slots({}), ({}, []))
+
     def test_time_left_from_progress(self):
         sys.path.insert(0, str(BOOT))
         try:

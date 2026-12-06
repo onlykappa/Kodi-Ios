@@ -37,8 +37,8 @@ def idle_for_search(seen, started, now, on_wifi):
 
 
 class Prefetch:
-    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep):
-        self.get_provider, self.busy, self.log, self.clock, self.sleep = get_provider, busy, log, clock, sleep
+    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False):
+        self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
         self.attempts = {}   # game id -> when it was last searched
         self.fresh = False   # the game the last tick searched had never been searched before (the first pass over the live games)
 
@@ -74,6 +74,11 @@ class Prefetch:
         try:
             token = provider.request_game(gid)
             while provider.searching_game(gid, token) and self.clock() - began < MAX_SEARCH:
+                if self.paused():   # the last Sports page closed: stop here, look again when one opens
+                    provider.cancel_game_search(token)
+                    self.attempts.pop(gid, None)
+                    self.log('prefetch: %s paused, Sports was closed' % gid)
+                    return
                 self.sleep(1)
             if provider.searching_game(gid, token):
                 provider.cancel_game_search(token)
@@ -84,10 +89,10 @@ class Prefetch:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
 
 
-def watch(get_provider, busy, wait, log=lambda text: None, every=EVERY, first=20, poke=lambda: False):
+def watch(get_provider, busy, wait, log=lambda text: None, every=EVERY, first=20, poke=lambda: False, paused=lambda: False):
     """The service loop; `wait(seconds)` returns True when Kodi is quitting. `poke()` is True once when a Sports page has just been opened: the look
     then happens at once instead of at the next minute (owner, build 618: tapping a live game said "Searching for sources" for a minute)."""
-    prefetch = Prefetch(get_provider, busy, log)
+    prefetch = Prefetch(get_provider, busy, log, paused=paused)
     waited, limit = 0, first
     while True:
         if wait(1):

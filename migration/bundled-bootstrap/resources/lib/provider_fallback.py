@@ -17,9 +17,9 @@ import urllib.parse
 
 import source_contract
 
-PROVIDERS = ('jacktook', 'pov', 'otaku', 'thecrew', 'prism')
+PROVIDERS = ('jacktook', 'pov', 'otaku', 'prism')
 ADDONS = {'jacktook': 'plugin.video.jacktook', 'pov': 'plugin.video.pov',
-          'otaku': 'plugin.video.otaku', 'thecrew': 'plugin.video.thecrew', 'prism': 'plugin.video.prism'}
+          'otaku': 'plugin.video.otaku', 'prism': 'plugin.video.prism'}
 INDEPENDENT = ('local',)   # first-party search that needs no add-on (independent_search.py); not in the add-on loop
 TOTAL_SECONDS = 60
 PROVIDER_SECONDS = 12
@@ -178,6 +178,10 @@ def search(request, primary='elementum', cancel=None, timeout=TOTAL_SECONDS, tra
         health = source_health.default()
     deadline = clock() + max(0, float(timeout))
     skipped = set(exclude) | {primary}
+    if request.get('integrated_stream'):
+        found=_independent(request,independent,transport,cancel,deadline,skipped,clock)
+        if found:return found
+        skipped.add('local')
     order = health.order(PROVIDERS) if health is not None else PROVIDERS   # cooling-down providers are skipped; recent winners go first
     for provider in order:
         _check(cancel, deadline, clock)
@@ -275,7 +279,18 @@ def resolve(candidate, request, cancel=None, transport=None, timeout=RESOLVE_SEC
     result = safe_url(result)
     if request.get('purpose') == 'stream' and result.startswith('magnet:'):
         # This app intercepts Elementum play routes as downloads. Never turn Stream into an implicit download.
-        raise ValueError('Streaming requires a resolved media link')
+        if not request.get('integrated_stream'):
+            raise ValueError('Streaming requires a resolved media link')
+        import debrid_token,debrid_pick
+        token=debrid_token.get()
+        if debrid_pick.usable(alldebrid_token=token):      # AllDebrid or TorBox signed in and not unavailable
+            import integrated_stream
+            result=integrated_stream.resolve(candidate,request,token,cancel=cancel or (lambda:False),
+                                             timeout=max(.1,deadline-clock()))
+        else:
+            # Only the integrated picker may hand a verified magnet to dispatch's gated P2P path.
+            note(provider,'resolved')
+            return result
     probe = getattr(transport, 'probe', None)
     if probe is not None and result.startswith(('http://', 'https://')):
         probe(result, deadline, cancel)
@@ -284,12 +299,23 @@ def resolve(candidate, request, cancel=None, transport=None, timeout=RESOLVE_SEC
     return result
 
 
+def size_gb(candidate):
+    """The size the picker's labels want: gigabytes. Our own search (INDEPENDENT) keeps bytes, because it reads "2.1 GB" and the like off a page and the download and
+    verification code works in bytes; every label ("[%.2f GB]"), the heavy-file rule (HEAVY_GB) and the bitrate check read GB. Converted here, at the one place a
+    candidate becomes a label, so the stored value stays in bytes. Add-on providers' sizes are left as they are (their unit is not known here)."""
+    try:
+        size = float(candidate.get('size') or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return size / float(1 << 30) if candidate.get('provider') in INDEPENDENT else size
+
+
 def picker_items(candidates):
     import umbrella_picker
     labels = []
     for c in candidates:
         # The Deck's existing parser/ranker is shared with Elementum and Umbrella.
-        item = {'name': c['name'], 'quality': c['quality'], 'size': c.get('size', 0),
+        item = {'name': c['name'], 'quality': c['quality'], 'size': size_gb(c),
                 'seeders': c.get('seeders') or (1 if c.get('cached') or c.get('url') else 0),
                 'provider': c['provider'], 'info': c.get('info') or '',
                 'source': 'CACHED' if c.get('cached') or c.get('url') else 'torrent',

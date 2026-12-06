@@ -122,6 +122,12 @@ char *kr_hls_master_selected(gm_stream *s,const char *base,int compat,const char
 char *kr_hls_master_receiver(gm_stream *s,const char *base,int compat,const char *video_dir,int subtitle,int stereo) {
     return kr_hls_master_paths(s,base,compat,video_dir,subtitle,stereo,"audio");
 }
+static int external_sub;
+static char external_lang[16];
+void kr_hls_set_external_subtitle(int on, const char *language) {
+    external_sub = on ? 1 : 0;
+    snprintf(external_lang, sizeof external_lang, "%s", language ? language : "");
+}
 char *kr_hls_master_paths(gm_stream *s,const char *base,int compat,const char *video_dir,int subtitle,int stereo,const char *audio_dir) {
     sb b = {0};
     sb_add(&b, "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n");
@@ -147,7 +153,13 @@ char *kr_hls_master_paths(gm_stream *s,const char *base,int compat,const char *v
         // CHANNELS left out on purpose (GMPlayer: container counts can disagree with the stream; AVPlayer rejects).
         sb_add(&b, ",DEFAULT=%s,AUTOSELECT=YES,URI=\"%s/%s/%d/index.m3u8\"\n", t.src_index == deflt ? "YES" : "NO", base, audio_dir, t.src_index);
     }
-    for (int i = 0; i < n && nsub < 64; i++) {
+    if (external_sub) {   // r79: the downloaded subtitle is the only one listed, and the one the TV selects
+        sb_add(&b, "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"Subtitles\"");
+        if (*kr_language(external_lang)) sb_add(&b, ",LANGUAGE=\"%s\"", kr_language(external_lang));
+        sb_add(&b, ",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,URI=\"%s/subs/900/index.m3u8\"\n", base);
+        nsub = 1;
+    }
+    for (int i = 0; i < n && nsub < 64 && !external_sub; i++) {
         if (gm_stream_track_info(s, i, &t) != 0 || t.kind != GM_TRACK_SUBTITLE || !t.is_text_sub) continue;
         char name[160]; rendition_name(&t, nsub + 1, name, sizeof name);
         for (int k = 2; name_taken(names + nau, nsub, name); k++) {

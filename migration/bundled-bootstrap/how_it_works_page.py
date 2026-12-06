@@ -1,5 +1,5 @@
 """Settings > How it works (DEC-076, boards K1-K4): a page of rows (portrait/IOSSection.xml, the Settings category page), and for
-each row a page of numbered steps (portrait/IOSHowSteps.xml). Watching has a With Umbrella / Without switch.
+each row a page of numbered steps (portrait/IOSHowSteps.xml). Watching has a Stream / Download switch.
 RunScript(service.kodi.ios.bootstrap,how_it_works_page[,<page key>]). The words are in resources/lib/how_it_works_rows.py."""
 import os
 import sys
@@ -10,7 +10,7 @@ import how_it_works_rows as hw
 
 BACK = (9, 10, 92, 110)
 ROW_BASE = 9600     # IOSSection.xml: row n is button 9600+n
-SWITCH_BASE = 9020  # IOSHowSteps.xml: the With Umbrella / Without switch
+SWITCH_BASE = 9020  # IOSHowSteps.xml: the Stream / Download switch
 
 
 def show_steps(xbmcgui, key):

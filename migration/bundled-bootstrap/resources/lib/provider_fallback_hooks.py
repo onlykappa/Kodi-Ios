@@ -69,12 +69,17 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
  profile=dict((auto or {}).get('profile') or {})
  purpose=(auto or {}).get('purpose') or ('stream' if mode=='stream' else 'download')
  request=pf.request_from_expected(exp,purpose,profile)
+ if mode=='stream':request['integrated_stream']=True
  home=deck._home()
  generation=_attempt(home,auto)
  def cancel():
   # A newer request replaced this one (its id left the Home window): this search is stale and must stop.
   return base_cancel() or (bool(generation) and home is not None and _attempt(home,auto)!=generation)
  _mark(home,auto)
+ try:
+  import pick_trace
+  pick_trace.fallback_started(home,'umbrella gave no playable stream' if not auto else 'automatic search')
+ except Exception:pass
  while len(excluded)<len(pf.PROVIDERS) and time.monotonic()<deadline:
   if cancel():raise pf.Canceled('Source search canceled')
   candidates=pf.search(request,primary='umbrella' if mode=='stream' else 'elementum',cancel=cancel,
@@ -99,11 +104,21 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
   if index is None or index<0:raise pf.Canceled('Source selection canceled')
   if index>=len(candidates):return None
   chosen=candidates[index]
+  begun=time.monotonic();error=None;trace=None
+  try:
+   import pick_trace as trace
+  except Exception:trace=None
   try:
    url=pf.resolve(chosen,request,cancel=cancel,timeout=min(15,max(.1,deadline-time.monotonic())))
-   if url:return {'candidate':chosen,'url':url,'request':request}
-  except pf.Canceled:raise
-  except (RuntimeError,OSError,ValueError,TimeoutError):pass
+   if url:
+    if trace:trace.attempt(chosen,'resolved',time.monotonic()-begun)
+    return {'candidate':chosen,'url':url,'request':request}
+   if trace:trace.attempt(chosen,'no_link',time.monotonic()-begun)
+  except pf.Canceled:
+   if trace:trace.attempt(chosen,'canceled',time.monotonic()-begun)
+   raise
+  except (RuntimeError,OSError,ValueError,TimeoutError) as failure:
+   if trace:trace.attempt(chosen,trace.outcome_name(failure),time.monotonic()-begun)
   excluded.add(chosen['provider'])
  return None
 
@@ -118,9 +133,8 @@ def direct_wanted():
  """A torrent Stream may go to peers (behind the torrent prompt) when there is no debrid key at all, or once debrid has been failing (three
  service-level failures in a row, still cooling down). A working debrid or an unknown state keeps the old refusal."""
  try:
-  import debrid_account,debrid_token
-  if not debrid_token.has():return True
-  return debrid_account.is_unavailable()
+  import debrid_pick
+  return not debrid_pick.usable()      # no service signed in, or every signed-in one is unavailable
  except Exception:return False
 
 
@@ -163,8 +177,18 @@ def dispatch(selected,auto=None,cancel=None):
   params={'uri':url}
   for field in ('season','episode'):
    if request.get(field) not in (None,''):params[field]=request[field]
-  return bool(elementum_cloud.route('http://127.0.0.1:%d/play?'%__import__('elementum_engine').PORT+urllib.parse.urlencode(params),
-                 quiet=auto is not None,request_id=(auto or {}).get('request_id')))
+  target='http://127.0.0.1:%d/download?'%__import__('elementum_engine').PORT+urllib.parse.urlencode(params)
+  if elementum_cloud.route(target,quiet=auto is not None,request_id=(auto or {}).get('request_id'),gated=True):return True
+  # Not consumed by debrid: the existing download follower owns the P2P gate and engine start.
+  import elementum_download
+  try:elementum_download.follow(target,route=lambda url:False,cancel=cancel)
+  except elementum_download.Canceled:return True  # a declined prompt is handled, never another source
+  except (OSError,RuntimeError):
+   try:
+    import xbmcgui
+    xbmcgui.Dialog().ok('Download','Could not confirm the torrent download. Check Transfers before trying again.')
+   except Exception:pass
+  return True
  return bool(pf.queue_download(selected['candidate'],url,request,auto=auto,cancel=cancel))
 
 

@@ -29,16 +29,26 @@ class DialogTests(unittest.TestCase):
   self.assertIs(module.choose_player(self.player),self.engine)
  def test_deck_style_question_with_umbrella_slot(self):
   module.choose_player(self.player);title=self.dialog.select.call_args[0][0];self.assertTrue(title.startswith('How would you like to watch'))
-  labels=[c.kwargs.get('label') for c in self.mods['xbmcgui'].ListItem.call_args_list];self.assertEqual(labels[:2],['Download — not available on iPhone yet','Stream — coming soon'])
+  labels=[c.kwargs.get('label') for c in self.mods['xbmcgui'].ListItem.call_args_list];self.assertEqual(labels[:2],['Download — not available on iPhone yet','Stream'])
  def test_umbrella_offered_once_installed(self):
   umbrella=SimpleNamespace(file='ios.umbrella.json',is_local=False,kodi_file=None);self.player.player_items.items_play=[self.engine,umbrella]
   self.xbmc.getCondVisibility.side_effect=lambda cond:'umbrella' in cond;self.dialog.select.return_value=1
   self.assertIs(module.choose_player(self.player),umbrella)
- def test_umbrella_placeholder_shows_status_only(self):
-  self.dialog.select.return_value=1;self.assertIsNone(module.choose_player(self.player));self.dialog.ok.assert_called_once();self.xbmc.executebuiltin.assert_not_called()
+ def test_stream_is_our_own_sources_even_when_umbrella_is_installed(self):
+  own=SimpleNamespace(file='ios.own.json',is_local=False,kodi_file=None);umbrella=SimpleNamespace(file='ios.umbrella.json',is_local=False,kodi_file=None)
+  self.player.player_items.items_play=[self.engine,umbrella,own];self.xbmc.getCondVisibility.side_effect=lambda cond:'umbrella' in cond;self.dialog.select.return_value=1
+  self.assertIs(module.choose_player(self.player),own)
+ def test_an_older_umbrella_choice_continues_with_our_own_sources(self):
+  own=SimpleNamespace(file='ios.own.json',is_local=False,kodi_file=None)
+  umbrella,recorded=self.continue_setup({'player':'umbrella','version':{'name':'Film.1080p','quality':'1080p'}},['plugin://x','1','?info=play&tmdb_type=movie&tmdb_id=1&ios_continue=1'])
+  self.player.player_items.items_play=[self.engine,umbrella,own]
+  self.assertIs(module.choose_player(self.player),own);self.dialog.select.assert_not_called();self.assertEqual(recorded,['own'])
+ def test_missing_umbrella_opens_integrated_stream_entry(self):
+  self.dialog.select.return_value=1;self.assertIsNone(module.choose_player(self.player));self.dialog.ok.assert_not_called()
+  self.assertIn(',source_watch,',self.xbmc.executebuiltin.call_args.args[0])
  def test_no_google_drive_rows(self):
   module.choose_player(self.player);labels=[c.kwargs.get('label') for c in self.mods['xbmcgui'].ListItem.call_args_list]
-  self.assertEqual(labels,['Download — not available on iPhone yet','Stream — coming soon'])
+  self.assertEqual(labels,['Download — not available on iPhone yet','Stream'])
  def test_other_backend_not_substituted(self):
   other=SimpleNamespace(file='some-other-player.json',is_local=False,kodi_file=None);self.player.player_items.items_play=[other];self.dialog.select.return_value=0
   self.assertIsNone(module.choose_player(self.player));self.dialog.ok.assert_called_once()

@@ -228,7 +228,7 @@ class PagesXml(unittest.TestCase):
         root = ET.fromstring(settings.read_text())
         clicks = {c.get('id'): [o.text for o in c.findall('onclick')] for c in root.iter('control') if c.get('id')}
         self.assertEqual(clicks['9133'], ['RunScript(service.kodi.ios.bootstrap,profiles_page)'])
-        self.assertEqual(clicks['9172'], ['RunScript(service.kodi.ios.bootstrap,favourites_page)'])
+        self.assertEqual(clicks['9172'], ['RunScript(service.kodi.ios.bootstrap,favourites_manager)'])
 
     def test_the_pages_are_registered_and_their_scripts_exist(self):
         dispatch = load('default_pf', BOOT / 'default.py')

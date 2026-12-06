@@ -1,0 +1,9 @@
+{
+  "name": "Own sources",
+  "plugin": "plugin.video.kodi.ios.watch",
+  "priority": 100,
+  "is_resolvable": "true",
+  "play_movie": "plugin://plugin.video.kodi.ios.watch/?action=own_play&type=movie&tmdb={tmdb}&imdb={imdb}&title={title_url}&year={year}",
+  "make_playlist": "false",
+  "play_episode": "plugin://plugin.video.kodi.ios.watch/?action=own_play&type=episode&tmdb={tmdb}&imdb={imdb}&title={showname_url}&year={showyear}&season={season}&episode={episode}"
+}

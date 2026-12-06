@@ -17,6 +17,9 @@
 # and the time to show it, and iOS shows it (a banner on the lock screen and in Notification Center) even while Kodi is closed. Written on Linux and NOT yet
 # compiled or run anywhere: the first macOS build is its first test.
 # r9: open a link in Safari (kodi_open_url; native_open.py): the Google Drive sign-in dialog's "Open link" button, because a QR code cannot be scanned by the phone that shows it.
+# r10: three to six tabs from a tab-id layout (kodi_glassbar_set_tabs("home,movies,live,tv,library,search"); DEC-082): Live sits between Movies and TV and
+# switched-off tabs are left out. select/take_tap use the position in the current layout. Never called = the five r9 tabs, so an older Kodi executable
+# (which never calls it) behaves exactly as before. Written on Linux and NOT yet compiled or run anywhere: the first macOS build is its first test.
 # Usage: build-glassbar.sh OUT_DIR
 set -euo pipefail
 [[ "$(uname -s)" == Darwin ]] || { echo 'BLOCKED: macOS with the iPhoneOS SDK is required.' >&2; exit 2; }
@@ -30,9 +33,13 @@ cat > "$WORK/KodiGlassBar.m" <<'OBJC'
 #import <stdatomic.h>
 #import <UserNotifications/UserNotifications.h>
 
-static NSString *const kTitles[] = {@"Home", @"Movies", @"TV", @"Library", @"Search"};
-static NSString *const kSymbols[] = {@"house.fill", @"film.fill", @"tv.fill", @"square.stack.fill", @"magnifyingglass"};
-static const NSInteger kCount = 5;
+// r10: every tab the bar knows, by id (ios_tabs.ALL order). A layout is a list of these ids; the default is the five r9 tabs.
+static const char *const kIds[] = {"home", "movies", "live", "tv", "library", "search"};
+static NSString *const kTitles[] = {@"Home", @"Movies", @"Live", @"TV", @"Library", @"Search"};
+static NSString *const kSymbols[] = {@"house.fill", @"film.fill", @"antenna.radiowaves.left.and.right", @"tv.fill", @"square.stack.fill", @"magnifyingglass"};
+static const NSInteger kAll = 6;
+static NSInteger layoutIds[6] = {0, 1, 3, 4, 5, -1}; // main thread only: indices into kIds, in bar order
+static NSInteger layoutCount = 5;
 static atomic_int pendingTap = -1;
 static atomic_int nativeOwner = 0; // r5: 1 once the Kodi executable drives the bar
 
@@ -74,11 +81,15 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
     NSMutableArray<UIImageView *> *_icons;
     NSMutableArray<UILabel *> *_labels;
     BOOL _dragging;
+    NSInteger _ids[6];   // r10: kIds index of each slot
+    NSInteger _count;    // r10: tabs shown
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _selected = 0;
+    _count = layoutCount;
+    for (NSInteger i = 0; i < kAll; i++) _ids[i] = layoutIds[i];
     _background = [[UIVisualEffectView alloc] initWithEffect:glassEffect(NO)];
     [self addSubview:_background];
     if (!hasGlass()) {
@@ -95,7 +106,7 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
     _icons = [NSMutableArray array];
     _labels = [NSMutableArray array];
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:21 weight:UIImageSymbolWeightSemibold];
-    for (NSInteger i = 0; i < kCount; i++) {
+    for (NSInteger i = 0; i < kAll; i++) { // one view pair per known tab (indexed by kIds); the layout hides and places them
         UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:kSymbols[i] withConfiguration:config]];
         icon.contentMode = UIViewContentModeScaleAspectFit;
         UILabel *label = [[UILabel alloc] init];
@@ -131,7 +142,23 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
            inWindow.x >= CGRectGetMinX(window.bounds) && inWindow.x <= CGRectGetMaxX(window.bounds);
 }
 
-- (CGFloat)tabWidth { return (self.bounds.size.width - 8) / kCount; }
+- (CGFloat)tabWidth { return (self.bounds.size.width - 8) / MAX(_count, 1); }
+
+// r10: position of tab `tab` (a kIds index) in the layout, -1 when it is not shown.
+- (NSInteger)slotOf:(NSInteger)tab {
+    for (NSInteger s = 0; s < _count; s++) if (_ids[s] == tab) return s;
+    return -1;
+}
+
+// r10: show these tabs (kIds indices) in this order; the selection stays on the same tab if it is still there.
+- (void)setLayout:(const NSInteger *)ids count:(NSInteger)count {
+    NSInteger current = (_selected >= 0 && _selected < _count) ? _ids[_selected] : -1;
+    _count = count;
+    for (NSInteger i = 0; i < count; i++) _ids[i] = ids[i];
+    NSInteger slot = current >= 0 ? [self slotOf:current] : -1;
+    _selected = slot >= 0 ? slot : 0;
+    [self setNeedsLayout];
+}
 
 - (CGRect)lensFrameAt:(CGFloat)centerX {
     CGFloat w = [self tabWidth] + 6, h = self.bounds.size.height - 8;
@@ -144,8 +171,11 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
     _background.frame = self.bounds;
     makeCapsule(_background, self.bounds.size.height);
     CGFloat tab = [self tabWidth];
-    for (NSInteger i = 0; i < kCount; i++) {
-        CGFloat x = 4 + i * tab;
+    for (NSInteger i = 0; i < kAll; i++) {
+        NSInteger slot = [self slotOf:i];
+        _icons[i].hidden = _labels[i].hidden = slot < 0;
+        if (slot < 0) continue;
+        CGFloat x = 4 + slot * tab;
         _icons[i].frame = CGRectMake(x + (tab - 28) / 2, 9, 28, 26);
         _labels[i].frame = CGRectMake(x, 37, tab, 16);
     }
@@ -165,15 +195,15 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
 }
 
 - (void)updateColors {
-    for (NSInteger i = 0; i < kCount; i++) {
-        UIColor *color = i == _selected ? UIColor.systemBlueColor : UIColor.whiteColor;
+    for (NSInteger i = 0; i < kAll; i++) {
+        UIColor *color = [self slotOf:i] == _selected ? UIColor.systemBlueColor : UIColor.whiteColor;
         _icons[i].tintColor = color;
         _labels[i].textColor = color;
     }
 }
 
 - (void)setSelected:(NSInteger)selected {
-    if (selected < 0 || selected >= kCount || selected == _selected) return;
+    if (selected < 0 || selected >= _count || selected == _selected) return;
     _selected = selected;
     [self updateColors];
     [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.78 initialSpringVelocity:0.4
@@ -184,7 +214,7 @@ static void makeCapsule(UIVisualEffectView *view, CGFloat height) {
 // Touch down lifts the lens (it grows a little, like iOS's tab bar), dragging slides it, lifting picks a tab.
 - (void)touched:(UILongPressGestureRecognizer *)gesture {
     CGFloat x = [gesture locationInView:self].x;
-    NSInteger index = MIN(MAX((NSInteger)((x - 4) / [self tabWidth]), 0), kCount - 1);
+    NSInteger index = MIN(MAX((NSInteger)((x - 4) / [self tabWidth]), 0), _count - 1);
     UIGestureRecognizerState state = gesture.state;
     if (state == UIGestureRecognizerStateBegan) {
         _dragging = YES;
@@ -276,7 +306,7 @@ __attribute__((visibility("default"))) void kodi_glassbar_show(int visible) {
     });
 }
 
-// Marks the tab of the page Kodi is showing (0 Home, 1 Movies, 2 TV, 3 Library, 4 Search).
+// Marks the tab of the page Kodi is showing: its position in the current layout (the default five: 0 Home, 1 Movies, 2 TV, 3 Library, 4 Search).
 __attribute__((visibility("default"))) void kodi_glassbar_select(int index) {
     dispatch_async(dispatch_get_main_queue(), ^{ ensureBar().selected = index; });
 }
@@ -284,6 +314,27 @@ __attribute__((visibility("default"))) void kodi_glassbar_select(int index) {
 // The tab the owner last tapped, once (-1 if none since the previous call).
 __attribute__((visibility("default"))) int kodi_glassbar_take_tap(void) {
     return atomic_exchange(&pendingTap, -1);
+}
+
+// r10: sets the tabs, a comma-separated list of ids from home, movies, live, tv, library, search (3 to 6 of them, in bar order). Unknown or repeated ids are
+// skipped; fewer than 2 valid ids leaves the layout as it was. select and take_tap then count positions in this list. Returns the number of tabs now shown.
+__attribute__((visibility("default"))) int kodi_glassbar_set_tabs(const char *csv) {
+    NSMutableArray<NSNumber *> *picked = [NSMutableArray array];
+    for (NSString *part in [[NSString stringWithUTF8String:csv ?: ""] componentsSeparatedByString:@","]) {
+        NSString *id_ = [part stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        for (NSInteger i = 0; i < kAll; i++)
+            if ([id_ isEqualToString:@(kIds[i])] && ![picked containsObject:@(i)]) { [picked addObject:@(i)]; break; }
+    }
+    if (picked.count < 2) return -1;
+    NSArray<NSNumber *> *tabs = [picked copy];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSInteger ids[6];
+        NSInteger count = (NSInteger)tabs.count;
+        for (NSInteger i = 0; i < count; i++) { ids[i] = tabs[i].integerValue; layoutIds[i] = ids[i]; }
+        layoutCount = count;
+        if (bar) [bar setLayout:ids count:count];
+    });
+    return (int)tabs.count;
 }
 
 // r5: the Kodi executable claims the bar (1) before driving it; the setup add-on then only keeps the Search field.

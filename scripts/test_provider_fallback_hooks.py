@@ -196,4 +196,52 @@ class UmbrellaPatch(unittest.TestCase):
    path=Path(tmp)/'sources.py';path.write_text('class Different:\n def play(self):pass\n')
    before=path.read_bytes();self.assertFalse(hooks.install(path));self.assertEqual(path.read_bytes(),before)
 
+class DirectDownloadHandoff(unittest.TestCase):
+ def selected(self):
+  return {'url':'magnet:?xt=urn:btih:'+'a'*40,'request':{'purpose':'download','tmdb':'1'}}
+ def test_no_debrid_hands_off_to_the_existing_gated_downloader(self):
+  import elementum_cloud
+  with patch.object(elementum_cloud,'route',return_value=False) as cloud,patch.object(elementum_download,'follow') as follow:
+   self.assertTrue(hooks.dispatch(self.selected(),cancel=lambda:False))
+   self.assertIn('/download?',follow.call_args.args[0])
+   self.assertTrue(cloud.call_args.kwargs['gated'])
+   self.assertFalse(follow.call_args.kwargs['route']('anything'))
+ def test_debrid_or_quiet_background_consumption_never_starts_the_engine(self):
+  import elementum_cloud
+  with patch.object(elementum_cloud,'route',return_value=True),patch.object(elementum_download,'follow') as follow:
+   self.assertTrue(hooks.dispatch(self.selected(),auto={'request_id':'fixture'},cancel=lambda:False))
+   follow.assert_not_called()
+ def test_declining_the_gate_is_handled_without_source_fallback(self):
+  import elementum_cloud
+  with patch.object(elementum_cloud,'route',return_value=False),patch.object(elementum_download,'follow',side_effect=elementum_download.Canceled('declined')):
+   self.assertTrue(hooks.dispatch(self.selected(),cancel=lambda:False))
+
+class IntegratedResolution(unittest.TestCase):
+ def setUp(self):
+  exp=source_match.expected('movie',['Film'],year=2020,tmdb='1')
+  self.request=pf.request_from_expected(exp,'stream');self.request['integrated_stream']=True
+  self.found={'provider':'local','name':'Film.2020.1080p.WEB-DL.H264','quality':'1080p',
+              'size':3,'seeders':10,'torrent_hash':'a'*40,'magnet':'magnet:?xt=urn:btih:'+'a'*40}
+ def test_signed_out_integrated_magnet_reaches_gated_dispatch(self):
+  import debrid_token
+  with patch.object(debrid_token,'get',return_value=''):
+   self.assertTrue(pf.resolve(self.found,self.request,transport=object()).startswith('magnet:'))
+ def test_generic_stream_still_rejects_magnets(self):
+  request=dict(self.request);request.pop('integrated_stream')
+  with self.assertRaises(ValueError):pf.resolve(self.found,request,transport=object())
+ def test_signed_in_resolves_without_drive(self):
+  import debrid_token,debrid_account,integrated_stream
+  with patch.object(debrid_token,'get',return_value='synthetic'),patch.object(debrid_account,'is_unavailable',return_value=False),patch.object(integrated_stream,'resolve',return_value='https://fixture.invalid/video') as resolved:
+   self.assertEqual(pf.resolve(self.found,self.request,transport=object()),'https://fixture.invalid/video')
+   resolved.assert_called_once()
+ def test_known_outage_reaches_torrent_dispatch(self):
+  import debrid_token,debrid_account
+  with patch.object(debrid_token,'get',return_value='synthetic'),patch.object(debrid_account,'is_unavailable',return_value=True):
+   self.assertTrue(pf.resolve(self.found,self.request,transport=object()).startswith('magnet:'))
+ def test_cancel_before_debrid_submission(self):
+  import integrated_stream
+  class API:
+   def add(self,digest):raise AssertionError('must not submit')
+  with self.assertRaises(pf.Canceled):integrated_stream.resolve(self.found,self.request,'synthetic',cancel=lambda:True,api=API())
+
 if __name__=='__main__':unittest.main()

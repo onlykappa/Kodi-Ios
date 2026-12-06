@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Kodi, sign-in sheets</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-03: the sheets that open from the approved Set up Kodi page.
+Same tokens as the app: BG black, SURFACE 1C1C1E, GREY 60 %, blue 4FA8FF for text, green 30D158 for done, white primary pill. Text sizes follow the iOS styles at 0.75 px per pt (title 34 pt, row 17 pt, detail 13 pt). -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:700px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:6px 0 16px}
+.card{background:var(--s1);border-radius:14px}
+.row{padding:10px 14px 11px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .h{display:flex;align-items:center;justify-content:space-between;min-height:26px}.row .h b{font-size:15px;font-weight:700}.row>span{display:block;color:var(--grey);font-size:12.5px;line-height:1.4;margin-top:3px}
+.row .h b em{font-style:normal;display:inline-block;margin-left:8px;vertical-align:2px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--grey);background:#2c2c2e;border-radius:6px;padding:2px 7px}
+.act{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}.ok{color:var(--green);font-size:18px;font-weight:800}
+.vpn{color:var(--grey);font-size:12.5px;line-height:1.4;margin:14px 4px 0}.vpn b{color:#fff}
+.foot{position:absolute;left:15px;right:15px;bottom:20px;text-align:center}
+.pill{height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.skip{color:var(--grey);font-size:14px;margin-top:14px}
+
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.sh{position:absolute;left:0;right:0;bottom:0;top:300px;background:var(--s1);border-radius:26px 26px 0 0;padding:10px 18px 24px;text-align:center}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 18px}
+.sh h5{font-size:20px;font-weight:800}.sh .s{color:var(--grey);font-size:13px;line-height:1.4;margin:6px 4px 16px}
+.code{background:#2c2c2e;border-radius:16px;padding:14px 12px}.code small{display:block;color:var(--grey);font-size:10.5px;font-weight:700;letter-spacing:.07em}
+.code b{display:block;font-size:34px;letter-spacing:.14em;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}.code span{color:var(--grey);font-size:12px}
+.big{margin-top:14px;height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.can{color:var(--grey);font-size:14px;margin-top:14px}.wait{color:var(--grey);font-size:12px;margin-top:16px}.wait i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--blue);margin-right:7px}
+.note{color:var(--grey);font-size:11.5px;line-height:1.4;margin-top:14px}
+.al{position:absolute;left:34px;right:34px;top:250px;background:#2c2c2e;border-radius:16px;text-align:center;overflow:hidden}
+.al .t{padding:18px 16px 16px}.al b{display:block;font-size:15px;line-height:1.3}.al span{display:block;color:var(--grey);font-size:12.5px;line-height:1.35;margin-top:6px}
+.al .bt{display:flex;border-top:1px solid var(--sep)}.al .bt div{flex:1;padding:13px 0;font-size:15px;color:var(--blue)}.al .bt div+div{border-left:1px solid var(--sep);font-weight:700}
+.dimrows{opacity:.5}
+.row{padding:15px 14px 16px}.row .h{min-height:28px}.row>span{margin-top:6px;line-height:1.35}
+</style></head><body><div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Set up Kodi, sign-in sheets</h1><p>What opens when you tap a row. Drive, AllDebrid and Trakt share one sheet: a big code, one white Open link button, Cancel. The sheet closes by itself when the sign-in lands. Notifications is the system alert.</p></div><div class="board"><div class="shots"><div class="slot"><div class="n">1</div><h2>Google Drive</h2><div class="pf"><div class="ps"><div class="dimrows"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="act">Sign in ›</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div></div><div class="dim"></div><div class="sh"><div class="grab"></div><h5>Sign in to Google Drive</h5><p class="s">Opens Google in Safari. It takes about a minute.</p>
+<div class="code"><small>YOUR CODE</small><b>12717F</b><span>Expires in 2:00</span></div><div class="big">Open link</div><div class="can">Cancel</div><div class="wait"><i></i>Waiting for you to finish</div><p class="note">Open link has the code filled in. Come back to Kodi afterwards.</p></div></div></div><p class="cap">Tap <b>Sign in ›</b> on the page. <b>Open link</b> is the main button. The sheet closes itself when Google confirms, and the row gets its green tick.</p></div><div class="slot"><div class="n">2</div><h2>AllDebrid</h2><div class="pf"><div class="ps"><div class="dimrows"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="act">Sign in ›</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div></div><div class="dim"></div><div class="sh"><div class="grab"></div><h5>Sign in to AllDebrid</h5><p class="s">Enter the code on AllDebrid, on any device.</p>
+<div class="code"><small>YOUR CODE</small><b>7 K Q 2</b><span>Works for 10 minutes</span></div><div class="big">Open link</div><div class="can">Cancel</div><div class="wait"><i></i>Waiting for you to finish</div><p class="note">Open link opens alldebrid.com/pin in Safari.</p></div></div></div><p class="cap">Same sheet, same buttons. The code is short because AllDebrid asks for it. If you have no account, <b>Cancel</b> and use a VPN instead.</p></div><div class="slot"><div class="n">3</div><h2>Trakt</h2><div class="pf"><div class="ps"><div class="dimrows"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="act">Sign in ›</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div></div><div class="dim"></div><div class="sh"><div class="grab"></div><h5>Sign in to Trakt</h5><p class="s">Links this phone to your Trakt account.</p>
+<div class="code"><small>YOUR CODE</small><b>A1B2C3D4</b><span>Expires in 9:40</span></div><div class="big">Open link</div><div class="can">Cancel</div><div class="wait"><i></i>Waiting for you to finish</div><p class="note">Open link opens trakt.tv/activate. Enter the code there if it asks.</p></div></div></div><p class="cap">Same sheet again. Nothing new to learn: tap Open link, finish in Safari, come back.</p></div><div class="slot"><div class="n">4</div><h2>Notifications</h2><div class="pf"><div class="ps"><div class="dimrows"><h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p><div class="card"><div class="row"><div class="h"><b>Google Drive</b><div class="ok">✓</div></div><span>Where all your media is stored.</span></div><div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div><div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div><div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div></div></div><div class="dim"></div><div class="al"><div class="t"><b>“Kodi” Would Like to Send You Notifications</b><span>Notifications may include alerts, sounds and icon badges. These can be configured in Settings.</span></div><div class="bt"><div>Don’t Allow</div><div>Allow</div></div></div></div></div><p class="cap">This one is <b>iOS’s own alert</b>, so the wording is Apple’s and cannot change. Allow gives a green tick. Don’t Allow leaves it on the page to try later.</p></div></div></div></body></html>

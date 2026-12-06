@@ -36,6 +36,20 @@ class Restore(unittest.TestCase):
 
 
 class BlockUpdates(unittest.TestCase):
+    def test_notification_bursts_use_one_delayed_check_and_keep_periodic_check(self):
+        now = [0]
+        requests = pa.RefreshRequests(clock=lambda:now[0])
+        for _ in range(1000):requests.request()
+        self.assertFalse(requests.due())
+        now[0] = 5
+        self.assertTrue(requests.due())
+        self.assertFalse(requests.due())
+        now[0] = 305
+        self.assertTrue(requests.due())
+        source = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
+        self.assertNotIn('threading.Timer(5,put_back)', source)
+        self.assertLess(source.index('pinned_addons.block_updates('), source.index('from bootstrap import'))
+
     def test_kodis_no_auto_update_rule_is_written_once(self):
         with tempfile.TemporaryDirectory() as t:
             db = os.path.join(t, 'Addons33.db')

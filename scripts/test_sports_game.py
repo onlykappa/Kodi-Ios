@@ -39,36 +39,44 @@ class Projection(unittest.TestCase):
         self.assertEqual((props['league'],props['starts'],props['clock'],props['day']),
                          ('EPL','Starts in 45 min','7:30 PM','Today'))
         self.assertEqual((props['away.code'],props['away.name'],props['home.code']),('ARS','Arsenal','CHE'))
-        self.assertEqual(props['source.0.status'],'Checked when played · Also on Loop TV'); self.assertEqual((props['source.0.dot'],props['source.0.chipA'],props['source.0.chips']),('grey','1080p','A'))   # nothing played yet: the add-on's own size as the one chip
-        self.assertEqual((props['source.0.code'],props['source.1.code']),('TL','LG'))
-        self.assertEqual((props['source.0.tag'],props['source.1.tag']),('plain','plain'))   # "Best" only from evidence: nothing has played, so nothing is called best
-        self.assertEqual(props['sources.count'],'2')
-        self.assertIs(sources[0],self.game['sources'][0])
-        self.assertEqual(sources[0]['play'],self.game['sources'][0]['play'])
+        # Streams mockup (2026-12-05): rows lead with the picture, no source names; sample sources can only be judged by playing, so Play shows at once
+        self.assertEqual((props['source.0.title'],props['source.0.pill']),('1080p','ready'))
+        self.assertEqual((props['action'],props['action.text']),('play','Play'))
+        self.assertEqual(props['sources.head'],'2 found')
+        self.assertEqual({id(s) for s in sources},{id(s) for s in self.game['sources']})
+        self.assertEqual(sources[0]['play'] in [s['play'] for s in self.game['sources']],True)
+        for n in range(2):self.assertNotIn(self.game['sources'][n]['addon'],props['source.%d.title'%n]+props['source.%d.meta'%n])
 
-
-    def test_a_source_that_has_played_is_best_and_leads_with_its_chips_and_record(self):
+    def test_a_source_with_a_good_record_is_checked_and_played_first(self):
         names=[s['addon'] for s in self.game['sources']]
-        health={names[1]:{'ok':5,'ok_at':NOW-7200,'height':1080,'fps':30,'kbps':4800},names[0]:{'fail':2,'fail_at':NOW-3600}}
+        health={names[1]:{'ok':5,'ok_at':NOW-7200},names[0]:{'fail':2,'fail_at':NOW-3600}}
         props,sources=game_page.model(self.game,NOW,0,health=health)
         self.assertEqual(sources[0]['addon'],names[1]); self.assertEqual(sources[-1]['addon'],names[0])
-        self.assertEqual((props['source.0.tag'],props['source.0.dot'],props['source.0.chips'],props['source.0.chipA'],props['source.0.chipB'],props['source.0.chipC'],props['source.0.chipAk']),
-                         ('best','green','ABC','1080p','30 fps','4.8 Mbps','strong'))
-        self.assertEqual(props['source.0.status'],'Worked 5 of 5'); self.assertEqual((props['source.1.tag'],props['source.1.dot']),('plain','red'))
-        self.assertEqual(int(props['source.0.form']),page.FORMS.index((1,1,1)))
 
-    def test_the_sources_heading_says_checking_then_how_long_ago(self):
-        self.assertEqual(game_page.model(self.game,NOW,0,searching=True,checked=NOW)[0]['sources.head'],'Checking\u2026')
-        props=game_page.model(self.game,NOW,0,searching=True,checked=NOW,progress=(3,7))[0]   # Crew and the Loop's providers still being asked: how far it is
-        self.assertEqual((props['sources.head'],props['sources.bar'],props['sources.bar.done']),('Searched 3 of 7','4',''))
-        self.assertNotEqual(game_page.model(self.game,NOW,0,progress=(7,7))[0]['sources.head'],'Searched 7 of 7')
-        self.assertEqual(game_page.model(self.game,NOW,0,checked=NOW-130)[0]['sources.head'],'Based on past plays')
+    def test_the_loading_button_shows_until_sources_are_sorted_and_then_play(self):
+        for source in self.game['sources']:source['play']='{"e":"direct","u":"https://x.invalid/a.m3u8"}'   # a plain stream address can be looked at before Play
+        props=game_page.model(self.game,NOW,0,checking=True,wanted=True,found_at=NOW-2)[0]
+        self.assertEqual((props['action'],props['action.text']),('finding','Finding a good stream'))   # not pressable until a good stream is ready
+        self.assertEqual((props['source.0.pill'],props['source.1.pill']),('checking','waiting'))
+        self.game['sources']=[]
+        self.assertEqual(game_page.model(self.game,NOW,0,searching=True)[0]['action'],'finding')
+        self.game['sources']=copy.deepcopy(self.provider.game('epl-1')['sources'])
+        props=game_page.model(self.game,NOW,0,checking=True,wanted=True,found_at=NOW-40)[0]
+        self.assertEqual(props['action'],'play')   # never longer than the settle time
 
-    def test_unknown_quality_has_readable_copy_without_empty_separator(self):
+    def test_unknown_quality_shows_a_row_with_no_quality_and_no_empty_separator(self):
         self.game['sources']=self.game['sources'][:1]
         self.game['sources'][0].update(quality='',language='',also=[],tag='')
         props,_=game_page.model(self.game,NOW,0)
-        self.assertEqual((props['source.0.status'],props['source.0.chips']),('Checked when played',''))   # no size known: no chips
+        self.assertEqual((props['source.0.title'],props['source.0.meta']),('Stream',''))
+
+    def test_a_long_list_shown_all_scrolls_inside_a_window(self):
+        base=self.game['sources'][0]
+        self.game['sources']=[dict(base,id='s%d'%i,play='{"e":"direct","u":"https://x.invalid/%d.m3u8"}'%i) for i in range(8)]
+        props,_=game_page.model(self.game,NOW,0,wanted=False,expanded=True)
+        self.assertEqual((props['sources.scroll'],props['more.text']),('true','Show fewer'))
+        props,_=game_page.model(self.game,NOW,0,wanted=False)
+        self.assertEqual((props['sources.scroll'],props['more.text']),('','Show 5 more'))
 
     def test_a_white_or_light_team_colour_never_washes_the_hero_out(self):
         # Owner, 2026-11-20: "the colors seem to flash white ... then goes to all white". Cologne's ESPN colour is ffffff.
@@ -85,7 +93,7 @@ class Projection(unittest.TestCase):
         self.assertEqual(props['state'],'empty')
         self.assertEqual(props['sources.count'],'')
         self.assertEqual(props['error.title'],'')
-        self.assertEqual(props['source.0.form'],'')
+        self.assertEqual(props['source.0.pill'],'')
         self.assertEqual(props['clock'],'7:30 PM')
         self.assertFalse(sources)
 
@@ -97,7 +105,7 @@ class Projection(unittest.TestCase):
         self.assertEqual((props['state'],props['game.live']),('empty','true'))
         self.assertIn('Try again',props['empty.text'])
 
-    def test_long_teams_and_source_metadata_keep_all_text(self):
+    def test_long_teams_keep_all_text_and_rows_never_carry_a_provider_name(self):
         self.game['away'].update(name='Borussia Mönchengladbach',code='BMG',crest='https://example.invalid/crest.png')
         self.game['home'].update(name='Brighton & Hove Albion',code='BHA')
         self.game.update(league='UCL',league_name='UEFA Champions League')
@@ -108,21 +116,18 @@ class Projection(unittest.TestCase):
         self.assertEqual(props['away.name'],'Borussia Mönchengladbach')
         self.assertEqual(props['home.name'],'Brighton & Hove Albion')
         self.assertEqual(props['away.crest'],self.game['away']['crest'])
-        title,status,chips=page.FORMS[int(props['source.1.form'])]   # the row's name and track-record line wrap, never cut with "..."
-        self.assertGreater(title,1);self.assertGreater(status,1)
-        self.assertEqual(status,2)   # the track-record line is at most two lines; a longer one wraps in the row, it is never cut
-        self.assertEqual(props['source.1.title'],source['addon'])
-        self.assertIn('French Canadian commentary',props['source.1.detail'])
-        self.assertIn('Sports Hub',props['source.1.detail'])
+        for n in range(2):
+            joined=' '.join(props['source.%d.%s'%(n,k)] for k in ('title','meta'))
+            for word in ('International','Loop','Crew','Sports Hub','French'):self.assertNotIn(word,joined)
 
-    def test_refresh_clears_removed_sources_and_reorders_new_sources(self):
-        self.game['sources'].reverse()
+    def test_refresh_clears_removed_sources(self):
         props,sources=game_page.model(self.game,NOW,0)
-        self.assertEqual(sources[0]['tag'],'best')
+        self.assertEqual(props['source.0.pill'],'ready')
         self.game['sources']=[]
         props,_=game_page.model(self.game,NOW,0)
         for n in (0,1,page.SLOTS-1):
-            for field in ('title','detail','form','tag'):self.assertEqual(props['source.%d.%s'%(n,field)],'')
+            for field in ('title','meta','pill','bars','best'):self.assertEqual(props['source.%d.%s'%(n,field)],'')
+        self.assertEqual((props['action'],props['sources.head']),('',''))
 
     def test_missing_game_failure_and_loading_stay_distinct(self):
         for state,expected in [('ready','gone'),('loading','loading'),('error','error')]:
@@ -218,9 +223,9 @@ class Structure(unittest.TestCase):
         xml=page.page(portrait);root=ET.fromstring(xml)
         ids=[c.get('id') for c in root.iter('control') if c.get('id')]
         self.assertEqual(len(ids),len(set(ids)))
-        self.assertNotIn('!(',xml);self.assertNotIn('…',xml)
-        self.assertIn('Check now',xml)
-        self.assertIn('Window().Property(away.tint)',xml)
+        self.assertNotIn('!(',xml)
+        self.assertIn('Check again',xml)
+        self.assertIn('Window().Property(away.glow)',xml)
         self.assertIn('Searching for sources',xml)
         self.assertIn('SetProperty(tab,plays)',xml); self.assertNotIn('14FFFFFF</texturefocus>'+'<texturenofocus /><onclick>SetProperty(tab',xml)   # the skin changes the tab itself
         self.assertIn('Window().Property(away.crest)',xml)
@@ -242,6 +247,17 @@ class Structure(unittest.TestCase):
 
 
 class Controller(unittest.TestCase):
+    def test_refused_workers_do_not_abort_page_or_leave_refresh_stuck(self):
+        provider = sm.Sample(now=NOW)
+        def scenario(w):
+            self.assertFalse(w.fetching)
+            self.assertFalse(w.detail_busy)
+            w.refresh()
+            self.assertFalse(w.fetching)
+            w.onClick(page.BACK)
+        with patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+            self.exercise(provider, scenario, search=True)
+
     def exercise(self,provider,scenario,play=None,search=False):
         seed=copy.deepcopy(sm.Sample(now=NOW).game('epl-1'))
         windows=[];writes_after_close=[]
@@ -292,30 +308,22 @@ class Controller(unittest.TestCase):
             self.assertEqual(window.props['away.name'],'Arsenal')
             self.assertTrue(entered.wait(1))
             self.assertTrue(window.fetching)
-            ident=page.SOURCE+int(window.props['source.0.form'])
-            window.onClick(ident)
-            self.assertEqual(window.props['sheet.on'],'true')   # a tap on a row opens its sheet; nothing plays yet
-            window.onClick(page.SHEET_PLAY)
-            window.onClick(page.SOURCE+len(page.FORMS)+int(window.props['source.1.form']))
-            window.onClick(page.SHEET_PLAY)
+            window.onClick(page.SOURCE)       # the round play button on a row plays that stream at once
+            window.onClick(page.SOURCE+1)
             release.set();until(lambda:not window.fetching)
         _,played=self.exercise(provider,scenario)
         self.assertEqual(played.call_count,2)
         self.assertEqual([call.args[0]['id'] for call in played.call_args_list],
                          [source['id'] for source in provider.game('epl-1')['sources']])
 
-    def test_a_row_tap_only_opens_its_sheet_and_close_plays_nothing(self):
+    def test_a_row_tap_plays_that_stream_at_once(self):
         provider=sm.Sample(now=NOW)
         def scenario(window):
             until(lambda:not window.fetching)
-            window.onClick(page.SOURCE+int(window.props['source.0.form']))
-            self.assertEqual(window.props['sheet.on'],'true')
-            self.assertEqual(window.props['sheet.title'],window.props['source.0.title'])
-            self.assertEqual(window.props['sheet.0.label'],'Found a stream')
-            window.onClick(page.SHEET_CLOSE)
-            self.assertEqual(window.props['sheet.on'],'')
+            window.onClick(page.SOURCE)
+            self.assertNotEqual(window.props.get('sheet.on'),'true')
         _,played=self.exercise(provider,scenario)
-        self.assertEqual(played.call_count,0)
+        self.assertEqual(played.call_count,1)
 
     def test_background_read_picks_up_sources_without_forcing_another_scan(self):
         provider=sm.Sample(now=NOW)
@@ -336,7 +344,8 @@ class Controller(unittest.TestCase):
             w.onClick(page.AUTO)
         _,played=self.exercise(provider,scenario)
         self.assertEqual(played.call_count,1)
-        self.assertTrue(played.call_args.args[0]['alts'])
+        top=played.call_args.args[0]   # Play plays the top row of the sorted list; a native route keeps the rest to fall through to (sports_loop_router.tapped_source)
+        self.assertIn(top['play'],[s['play'] for s in sm.Sample(now=NOW).game('epl-1')['sources']])
 
     def test_native_handoff_closes_modal_before_dispatch(self):
         import sports_jet
@@ -370,7 +379,7 @@ class Controller(unittest.TestCase):
             provider.game=lambda ident:refreshed if ident==refreshed['id'] else None
             window.onClick(page.REFRESH);until(lambda:not window.fetching)
             self.assertEqual(window.props['state'],'empty')
-            self.assertEqual(window.props['source.0.form'],'')
+            self.assertEqual(window.props['source.0.pill'],'')
         self.exercise(provider,scenario)
 
     def test_close_during_fetch_prevents_late_window_writes(self):
@@ -408,11 +417,11 @@ class Controller(unittest.TestCase):
         provider=sm.Sample(now=NOW)
         def scenario(window):
             until(lambda:not window.fetching)
-            ident=page.SOURCE+int(window.props['source.0.form'])
-            window.onClick(ident);window.onClick(page.SHEET_PLAY)
+            ident=page.SOURCE
+            window.onClick(ident)
             self.assertEqual(window.props['play.error'],"Can't play this source right now. Try another source.")
             self.assertNotIn('raw-play-error',str(window.props))
-            window.onClick(ident);window.onClick(page.SHEET_PLAY)
+            window.onClick(ident)
             self.assertEqual(window.props['play.error'],'')
         _,played=self.exercise(provider,scenario,play=[RuntimeError('raw-play-error'),None])
         self.assertEqual(played.call_count,2)
@@ -421,7 +430,7 @@ class Controller(unittest.TestCase):
     def test_refresh_clears_a_previous_play_failure(self):
         def scenario(window):
             until(lambda:not window.fetching)
-            window.onClick(page.SOURCE+int(window.props['source.0.form']));window.onClick(page.SHEET_PLAY)
+            window.onClick(page.SOURCE)
             self.assertTrue(window.props['play.error'])
             window.refresh()
             until(lambda:not window.fetching)
@@ -438,26 +447,59 @@ class RemindThenPlay(unittest.TestCase):
     def test_no_source_offers_a_reminder_then_says_it_is_on(self):
         import sports_reminders as sr
         props,_=game_page.model(self.game(False),NOW,0)
-        self.assertEqual((props['state'],props['remind.on'],props['remind.note'],props['play.best']),('empty','',"No source yet. Tap Remind me for a notification when one is ready.",''))
+        self.assertEqual((props['state'],props['remind.on'],props['remind.note'],props['action']),('empty','',"No source yet. Tap Remind me for a notification when one is ready.",''))
         record={'on_source':True,'before':True}
         props,_=game_page.model(self.game(False),NOW,0,reminder=record)
         self.assertEqual(props['remind.on'],'true')
         self.assertEqual(props['remind.note'],'Reminders are set for this game.')   # plain words, no bold (owner)
 
-    def test_a_source_names_the_best_one_under_play(self):
+    def test_play_says_which_source_it_plays_and_no_provider_is_named(self):
         props,found=game_page.model(self.game(True),NOW,0)
-        self.assertTrue(props['play.best'].startswith('[COLOR FFFFFFFF][B]Best source:[/B][/COLOR] '))   # the label is bold white, the rest grey
-        self.assertEqual(props['other.text'],'Other sources (%d)' % (len(found)-1))
-        self.assertIn('1080p',props['play.best'])
+        self.assertEqual(props['action'],'play');self.assertIn('1080p',props['action.note'])
+        self.assertNotIn('other.text',props)   # owner 2026-12-04: no "Other sources" link, every source is in the list below
+        self.assertNotIn('play.best',props)    # no "Best source: The Loop ..." line
 
     def test_the_page_has_both_buttons_and_the_script_runs_the_sheet(self):
         import portrait
         xml=page.files(portrait)['portrait/'+page.WINDOW].decode()
         ET.fromstring(xml)
         for ident in (page.REMIND,page.REMIND_ON):self.assertIn('id="%d"'%ident,xml)
-        self.assertIn('Window().Property(remind.note)',xml);self.assertIn('Window().Property(play.best)',xml)
+        self.assertIn('Window().Property(remind.note)',xml);self.assertIn('Window().Property(action.note)',xml);self.assertNotIn('play.best',xml)
         src=(BOOT/'sports_game.py').read_text()
         self.assertIn('ident in (page.REMIND,page.REMIND_ON)',src);self.assertIn('sports_remind.ask(',src)
+
+
+class HeroKeepTests(unittest.TestCase):
+    def test_a_refresh_without_colours_or_crests_keeps_the_last_good_hero(self):
+        kept={}
+        good={'away.tint':'B8112233','home.tint':'B8445566','away.crest':'/c/a.png','home.crest':'/c/h.png','away.name':'Wizards','home.name':'Heat','hero.lines':'1'}
+        game_page.keep_hero(good,kept)
+        blank={'away.tint':game_page.NEUTRAL,'home.tint':game_page.NEUTRAL,'away.crest':'','home.crest':'','away.name':'','home.name':'','hero.lines':''}
+        game_page.keep_hero(blank,kept)
+        self.assertEqual(blank,{**good})
+
+    def test_a_team_that_never_had_a_colour_stays_neutral(self):
+        props={'away.tint':game_page.NEUTRAL};game_page.keep_hero(props,{})
+        self.assertEqual(props['away.tint'],game_page.NEUTRAL)
+
+    def test_a_new_good_value_replaces_the_kept_one(self):
+        kept={};game_page.keep_hero({'away.crest':'/c/a.png'},kept)
+        props={'away.crest':'/c/b.png'};game_page.keep_hero(props,kept)
+        self.assertEqual(props['away.crest'],'/c/b.png')
+
+
+class PickColorsTests(unittest.TestCase):
+    def test_two_alike_colours_give_the_first_team_its_second_colour(self):
+        self.assertEqual(game_page.pick_colors({'color':'e31837','alt':'002b5c'},{'color':'98002e','alt':'000000'}),('002b5c','98002e'))
+
+    def test_different_colours_stay_as_they_are(self):
+        self.assertEqual(game_page.pick_colors({'color':'0a4ea0','alt':'ffffff'},{'color':'d4001a','alt':'000000'}),('0a4ea0','d4001a'))
+
+    def test_black_or_white_second_colours_are_never_used(self):
+        self.assertEqual(game_page.pick_colors({'color':'98002e','alt':'ffffff'},{'color':'98002e','alt':'000000'}),('98002e','98002e'))
+
+    def test_missing_colours_do_not_break(self):
+        self.assertEqual(game_page.pick_colors({},{'color':'zzz'}),('',''))
 
 
 if __name__=='__main__':unittest.main()

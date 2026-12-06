@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Kodi, simple</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-03: rebuild the Set up Kodi page; the first redesign was too busy.
+Same tokens as the app: BG black, SURFACE 1C1C1E, GREY 60 %, blue 4FA8FF for text, green 30D158 for done, white primary pill. Text sizes follow the iOS styles at 0.75 px per pt (title 34 pt, row 17 pt, detail 13 pt). -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--s1:#1c1c1e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:300px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:700px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000;padding:50px 15px 0}
+h3{font-size:26px;font-weight:800;line-height:1.1}.sub{color:var(--grey);font-size:14px;line-height:1.4;margin:6px 0 16px}
+.card{background:var(--s1);border-radius:14px}
+.row{padding:10px 14px 11px;border-top:1px solid var(--sep)}.row:first-child{border-top:0}
+.row .h{display:flex;align-items:center;justify-content:space-between;min-height:26px}.row .h b{font-size:15px;font-weight:700}.row>span{display:block;color:var(--grey);font-size:12.5px;line-height:1.4;margin-top:3px}
+.row .h b em{font-style:normal;display:inline-block;margin-left:8px;vertical-align:2px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--grey);background:#2c2c2e;border-radius:6px;padding:2px 7px}
+.act{color:var(--blue);font-size:14px;font-weight:600;white-space:nowrap}.ok{color:var(--green);font-size:18px;font-weight:800}
+.vpn{color:var(--grey);font-size:12.5px;line-height:1.4;margin:14px 4px 0}.vpn b{color:#fff}
+.foot{position:absolute;left:15px;right:15px;bottom:20px;text-align:center}
+.pill{height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center}
+.skip{color:var(--grey);font-size:14px;margin-top:14px}
+.row{padding:15px 14px 16px}.row .h{min-height:28px}.row>span{margin-top:6px;line-height:1.35}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Set up Kodi, simple</h1>
+<p>The page that opens right after Getting ready. One list, four rows, one big button. No tiles or groups: the subtitle says it is yours to choose, and the no-AllDebrid advice is a short note under the list. Everything is optional: without Google Drive, downloads stay in this phone’s Files.</p></div>
+<div class="board"><div class="shots">
+<div class="slot"><div class="n">1</div><h2>The page</h2><div class="pf"><div class="ps">
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p>
+<div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="act">Sign in ›</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div>
+</div>
+<p class="vpn"><b>No AllDebrid? Use a P2P VPN.</b><br>Kodi then finds torrent sources by itself. They start a little slower, and the VPN keeps them private.</p>
+<div class="foot"><div class="pill">Start with Google Drive</div><div class="skip">Skip for now</div></div>
+</div></div><p class="cap">Everything is white or grey except the blue actions. Row titles are 17 pt, details 13 pt.</p></div>
+<div class="slot"><div class="n">2</div><h2>After Google Drive</h2><div class="pf"><div class="ps">
+<h3>Set up Kodi</h3><p class="sub">Sign in to what you want.</p>
+<div class="card">
+<div class="row"><div class="h"><b>Google Drive</b><div class="ok">✓</div></div><span>Where all your media is stored.</span></div>
+<div class="row"><div class="h"><b>AllDebrid</b><div class="act">Sign in ›</div></div><span>Faster, higher-quality sources.</span></div>
+<div class="row"><div class="h"><b>Trakt</b><div class="act">Sign in ›</div></div><span>Personalizes your Home pages.</span></div>
+<div class="row"><div class="h"><b>Notifications</b><div class="act">Allow ›</div></div><span>For sports and episode releases.</span></div>
+</div>
+<p class="vpn"><b>No AllDebrid? Use a P2P VPN.</b><br>Kodi then finds torrent sources by itself. They start a little slower, and the VPN keeps them private.</p>
+<div class="foot"><div class="pill">Continue with AllDebrid</div><div class="skip">Skip for now</div></div>
+</div></div><p class="cap">A green tick replaces Sign in. The button moves to the next step. At the last step it says <b>Start watching</b>.</p></div>
+</div></div></body></html>

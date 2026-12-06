@@ -58,11 +58,12 @@ def record(player,read,write,now=time.time,choice=None,preserve_player=False):
  entry.update(position=old.get('position',0),total=old.get('total',0),played=now())
  # A downloaded copy is a playback location, not a new provider choice. Keep Umbrella/Elementum for when that
  # copy is moved or removed; an explicit player selection still replaces the old choice/version.
- entry['player']=old.get('player') if preserve_player and old.get('player') in ('umbrella','elementum') else choice or old.get('player')
+ entry['player']=old.get('player') if preserve_player and old.get('player') in ('umbrella','elementum','own') else choice or old.get('player')
  if choice:entry['playback_source']=choice
  if old.get('version') and entry['player']==old.get('player'):entry['version']=old['version']
  if old.get('stream') and entry['player']==old.get('player'):entry['stream']=old['stream']
  if not entry.get('plot') and old.get('plot'):entry['plot']=old['plot']
+ if not entry['art'] and old.get('art'):entry['art']=old['art']   # a play that could not fetch artwork keeps what an earlier one found
  if not entry['player']:del entry['player']
  data['items'][key(entry)]=entry;data['current']=key(entry);save(data,write)
  return key(entry)
@@ -91,7 +92,7 @@ def update(read,write,position,total,now=time.time,stream=None,plot=''):
  if not entry or total<=0:return None
  entry.update(position=round(position),total=round(total),played=now())
  if plot and not entry.get('plot'):entry['plot']=str(plot)[:2000]
- if stream and entry.get('player')=='umbrella' and str(stream).startswith(('http://','https://')) and not str(stream).startswith(('http://127.0.0.1','http://localhost')):
+ if stream and entry.get('player') in ('umbrella','own') and str(stream).startswith(('http://','https://')) and not str(stream).startswith(('http://127.0.0.1','http://localhost')):
   if (entry.get('stream') or {}).get('url')!=stream:entry['stream']={'url':str(stream),'at':now()}   # when this link was first seen: it is the link's age that matters
  save(data,write)
  return entry
@@ -134,6 +135,13 @@ def watched_set(data):
 # sys.argv and plays the player and version picked last time instead of asking.
 CONTINUE_FLAG='ios_continue=1'
 
+def own_url(entry,season=None,episode=None):
+ """Our own pipeline's link for a title (the watch plugin's own_play route; bootstrap resources/lib/own_play.py)."""
+ from urllib.parse import urlencode
+ query={'action':'own_play','type':'movie' if entry['kind']=='movie' else 'episode','tmdb':entry['tmdb_id'],'title':entry.get('tvshowtitle') or entry.get('title') or '','year':entry.get('year') or ''}
+ if entry['kind']!='movie':query.update(season=season if season is not None else entry['season'],episode=episode if episode is not None else entry['episode'])
+ return 'plugin://plugin.video.kodi.ios.watch/?'+urlencode(query)
+
 def play_url(entry):
  if entry.get('download_key') and entry.get('download_path'):
   from ios_library import play_route
@@ -142,6 +150,7 @@ def play_url(entry):
                    {'mediatype':entry['kind'],'year':entry.get('year',''),'resume':{'position':entry.get('position',0),'total':entry.get('total',0)}},False))
   parts=urlsplit(route);query=dict(parse_qsl(parts.query));query['ask']='0'
   return urlunsplit(parts._replace(query=urlencode(query)))
+ if entry.get('player')=='own':return own_url(entry)
  if entry['kind']=='movie':return HELPER+'?info=play&tmdb_type=movie&tmdb_id='+entry['tmdb_id']+'&'+CONTINUE_FLAG
  return HELPER+'?info=play&tmdb_type=tv&tmdb_id=%s&season=%s&episode=%s&%s'%(entry['tmdb_id'],entry['season'],entry['episode'],CONTINUE_FLAG)
 
@@ -268,20 +277,41 @@ def heal(entry,lookup):
   fixed['art']={pre+k:found[k] for k in ('poster','fanart','clearlogo') if found.get(k)}
  return fixed
 
-def filler(xbmcvfs):
- """heal() with the Library's saved art (drive-library-art.json), or a no-op when it cannot be read."""
+NET_FILLS=3   # artwork lookups over the network per listing; each is cached, so a card costs this once
+
+def filler(xbmcvfs,fetch=None):
+ """heal() with the Library's saved art (drive-library-art.json), or a no-op when it cannot be read. A title with a TMDb id and no art (streamed through our own
+ route, which has no Library entry) is looked up on TMDb, at most NET_FILLS per listing; the answer is cached, so the next listing is instant."""
  try:
   import os,sys
   boot=xbmcvfs.translatePath('special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib')
   if boot not in sys.path:sys.path.insert(0,boot)
   import drivelibrary as lib
-  cache=lib.load_json(os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'),'drive-library-art.json'),{})
+  path=os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'),'drive-library-art.json')
+  cache=lib.load_json(path,{})
  except Exception:return lambda entry:entry
+ net={'left':NET_FILLS,'key':None}
+ def online(kind,tmdb):
+  """TMDb art by id when the cache has none; bounded and cached; {} when offline."""
+  if not tmdb or net['left']<=0:return {}
+  try:
+   if net['key'] is None:
+    import source_match;net['key']=source_match.tmdb_key() or ''
+   if not net['key']:return {}
+   def get(url):
+    import urllib.request
+    return urllib.request.urlopen(url,timeout=3).read().decode('utf-8')
+   net['left']-=1
+   found=(lib.show_details if kind=='tv' else lib.movie_details)(tmdb,net['key'],cache,fetch or get) or {}
+   if found:lib.save_json(path,cache)
+   return found
+  except Exception:return {}
  def lookup(kind,title,year,tmdb):
   found=dict(lib.artwork(kind,title,year,'',cache,None,cached_only=True) or {})
   if not found and kind=='movie':found=dict(lib.artwork(kind,title,'','',cache,None,cached_only=True) or {})
   tmdb=found.get('tmdb_id') or tmdb
-  if kind=='tv' and tmdb:found.update({k:v for k,v in (lib.show_details(tmdb,'',cache,None,cached_only=True) or {}).items() if v})
+  cached=lib.show_details(tmdb,'',cache,None,cached_only=True) if kind=='tv' and tmdb else lib.movie_details(tmdb,'',cache,None,cached_only=True) if tmdb else {}
+  found.update({k:v for k,v in (cached or online(kind,tmdb)).items() if v})
   return found
  return lambda entry:heal(entry,lookup)
 

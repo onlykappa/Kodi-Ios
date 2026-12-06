@@ -1,0 +1,368 @@
+"""Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi, so TMDb Helper, Trakt and Continue Watching see a normal play.
+Words shown to the person never name a source. `deps` lets the desktop rig replace the network pieces (search, services, resolver, peer stream) and nothing else."""
+import urllib.parse
+
+
+def params(argv):
+    query = argv[2][1:] if len(argv) > 2 and argv[2].startswith('?') else (argv[2] if len(argv) > 2 else '')
+    return {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+
+
+def fallback(values):
+    import xbmc
+    if not values.get('tmdb'):
+        return False
+    kind = 'tv&season=%s&episode=%s' % (values.get('season') or '', values.get('episode') or '') if values.get('type') == 'episode' else 'movie'
+    xbmc.executebuiltin('PlayMedia(plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=%s&tmdb_id=%s&ios_choose=1)' % (kind, values['tmdb']))
+    return True
+
+
+def tell(text):
+    if not text:
+        return
+    try:
+        import xbmcgui
+        xbmcgui.Dialog().notification('Kodi', text, xbmcgui.NOTIFICATION_INFO, 6000)
+    except Exception:
+        pass
+
+
+def _continue():
+    """The Continue Watching store functions: (module, read, write), or None when the watch add-on is not there."""
+    import importlib.util
+    import xbmcaddon
+    import xbmcvfs
+    path = xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')) + '/resources/lib/ios_continue.py'
+    spec = importlib.util.spec_from_file_location('ios_continue', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def read(location):
+        source = xbmcvfs.File(location)
+        try:
+            return source.read()
+        finally:
+            source.close()
+
+    def write(location, text):
+        folder = location.rsplit('/', 1)[0] + '/'
+        if not xbmcvfs.exists(folder):      # xbmcvfs.File(..., 'w') does not make the folder: on a profile that never ran the watch add-on the entry was lost without a sound
+            xbmcvfs.mkdirs(folder)
+        target = xbmcvfs.File(location, 'w')
+        try:
+            target.write(text)
+        finally:
+            target.close()
+    return module, read, write
+
+
+ART_SECONDS = 4
+
+
+def info_for(values, profile=None, key=None, get=None):
+    """What TMDb knows of the title by its id, cached with the Library's art (drive-library-art.json, so the next episode of a show costs nothing): {} when there is no id or
+    key, or TMDb cannot be reached. Never raises."""
+    try:
+        import os
+        import drivelibrary
+        import source_match
+        tmdb = str(values.get('tmdb') or '')
+        profile = profile_dir() if profile is None else profile
+        key = source_match.tmdb_key() if key is None else key
+        if not tmdb or not key or not profile:
+            return {}
+        episode = values.get('type') == 'episode'
+        path = os.path.join(str(profile), 'addon_data', 'service.kodi.ios.bootstrap', 'drive-library-art.json')
+        cache = drivelibrary.load_json(path, {})
+        had = ('show:' if episode else 'film:') + tmdb in cache
+        if get is None:
+            def get(url):
+                import urllib.request
+                return urllib.request.urlopen(url, timeout=ART_SECONDS).read().decode('utf-8')
+        found = (drivelibrary.show_details if episode else drivelibrary.movie_details)(tmdb, key, cache, get) or {}
+        if found and not had:
+            drivelibrary.save_json(path, cache)
+        return found
+    except Exception:
+        return {}
+
+
+def art_of(found, episode):
+    """The poster, fanart and logo of `info_for`'s answer, named as ios_continue.record keeps them ('tvshow.' for an episode)."""
+    prefix = 'tvshow.' if episode else ''
+    return {prefix + name: found[name] for name in ('poster', 'fanart', 'clearlogo') if (found or {}).get(name)}
+
+
+def art_for(values, profile=None, key=None, get=None):
+    """The title's artwork for Continue Watching (see art_of)."""
+    return art_of(info_for(values, profile, key, get), values.get('type') == 'episode')
+
+
+def remember(values, log=None):
+    """Continue Watching entry for this title, with `own` as its player (so Continue and Next Episode come back here). -> saved resume seconds. Best effort: a failure is one log line."""
+    import own_pipeline
+    from types import SimpleNamespace
+    try:
+        module, read, write = _continue()
+        episode = values.get('type') == 'episode'
+        info = {'title': values.get('title') or '', 'year': values.get('year') or ''}
+        if episode:
+            info['tvshowtitle'] = values.get('title') or ''
+        art = art_for(values)
+        own_pipeline.line(log, 'continue: art=%s' % (','.join(sorted(art)) or 'none'))
+        player = SimpleNamespace(tmdb_type='tv' if episode else 'movie', tmdb_id=values.get('tmdb') or '', season=values.get('season') or '',
+                                 episode=values.get('episode') or '', details=SimpleNamespace(infolabels=info, art=art))
+        entry_key = module.record(player, read, write, choice='own')
+        if not entry_key:
+            own_pipeline.line(log, 'continue: skipped:no_tmdb_id')
+            return 0
+        saved = module.load(read)['items'].get(entry_key)
+        if not saved:      # written but not found again: say so, never "recorded"
+            own_pipeline.line(log, 'continue: not saved')
+            return 0
+        offset = own_pipeline.resume_offset(saved)
+        own_pipeline.line(log, 'continue: recorded resume=%ds' % offset)
+        return offset
+    except Exception as error:
+        own_pipeline.line(log, 'continue: skipped:%s' % type(error).__name__)
+        return 0
+
+
+def tv_details(exp):
+    """TMDb's titles, country and absolute number for the episode (source_match.enrich); never raises."""
+    import source_match
+    return source_match.enrich(exp)
+
+
+def season_offset(exp):
+    """How many episodes come before this season (None when unknown): for packs that number episodes straight through."""
+    import json
+    import urllib.request
+    import drivelibrary
+    import source_match
+    key = source_match.tmdb_key()
+    if not key or not exp.get('tmdb'):
+        return None
+    counts = drivelibrary.season_counts(str(exp['tmdb']), key, {}, lambda url: urllib.request.urlopen(url, timeout=8).read())
+    return drivelibrary.absolute_offset(counts, exp.get('season'))
+
+
+def play_item(url, values, offset=0):
+    import xbmcgui
+    item = xbmcgui.ListItem(path=url)
+    tag = item.getVideoInfoTag()
+    episode = values.get('type') == 'episode'
+    tag.setMediaType('episode' if episode else 'movie')
+    if episode:
+        tag.setTvShowTitle(values.get('title') or '')
+        for setter, field in ((tag.setSeason, 'season'), (tag.setEpisode, 'episode')):
+            try:
+                setter(int(values.get(field) or 0))
+            except (TypeError, ValueError):
+                pass
+    else:
+        tag.setTitle(values.get('title') or '')
+    try:
+        tag.setYear(int(values.get('year') or 0))
+    except (TypeError, ValueError):
+        pass
+    if values.get('tmdb'):
+        tag.setUniqueIDs({('tvshow.tmdb' if episode else 'tmdb'): str(values['tmdb'])}, 'tvshow.tmdb' if episode else 'tmdb')
+    if values.get('imdb'):
+        tag.setIMDBNumber(values['imdb'])
+    if offset:
+        item.setProperty('StartOffset', str(offset))
+    return item
+
+
+class Preparing(object):
+    """The "Preparing" state: a progress box while a service fetches a torrent it did not have. Closed by `False`."""
+    def __init__(self):
+        self.box = None
+
+    def __call__(self, on):
+        import xbmcgui
+        try:
+            if on and self.box is None:
+                self.box = xbmcgui.DialogProgressBG()
+                self.box.create('Preparing', 'Getting this ready')
+            elif not on and self.box is not None:
+                self.box.close()
+                self.box = None
+        except Exception:
+            self.box = None
+
+
+def connection_fit(request):
+    """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
+    import own_pipeline
+    limit, speed = 0.0, None
+    try:
+        import connection_speed
+        speeds = connection_speed.open_speeds()
+        key = connection_speed.current_key()
+        limit = connection_speed.allowed(speeds.estimate(connection_speed.stream_key(key)), speeds.estimate(key))
+    except Exception:
+        pass
+    try:
+        import source_speed
+        speed = source_speed.open_store()
+    except Exception:
+        pass
+    return own_pipeline.make_fit(request, limit, speed)
+
+
+def profile_dir():
+    try:
+        import own_providers
+        return own_providers.profile_dir()
+    except Exception:
+        return ''
+
+
+def page_art(values, info=None):
+    """-> (art, meta) for the quality page: the title's own poster (DEC-102: the page behind the card shows it), fanart and logo (TMDb, by id; cached, so only a show's first page can wait, 4 s at most) and the line under the logo
+    ('\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama'). Build 1051 showed a grey square because the sheet read a property only the Season sheet sets. ({}, '') when nothing is known:
+    the page then shows the title as text on a plain top."""
+    import stream_quality
+    info = info_for(values) if info is None else info
+    return {name: info.get(name, '') for name in ('poster', 'fanart', 'clearlogo')}, stream_quality.meta_line(info)
+
+
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
+    """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
+    has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
+    `closer()` closes the sheet once the play has started or failed."""
+    import own_pipeline
+    import stream_quality
+    state = {'sheet': None, 'how': 'auto'}
+    if stream_quality.auto_on(visible):
+        return None, (lambda: None), state
+    profile = profile_dir()
+    earlier = stream_quality.recall(profile, values) if stream_quality.keep_on(visible) else ''
+
+    def choose(ranked):
+        cards = stream_quality.model(ranked, fit)
+        if earlier:
+            state['how'] = 'kept'
+            own_pipeline.line(log, 'quality kept for the season')
+            return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
+        state['how'] = 'picked'
+        art, meta = page_art(values)
+        sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+        state['sheet'] = sheet
+        answer = sheet.ask()
+        own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
+        return answer if answer else own_pipeline.CANCEL
+
+    def closer():
+        if state['sheet'] is not None:
+            state['sheet'].close()
+    return choose, closer, state
+
+
+def announce(values, result, how):
+    """After a start: remember a tapped quality for the season and say which quality plays (short banner)."""
+    import stream_quality
+    try:
+        if how.get('how') == 'picked' and result.wanted and result.quality:
+            stream_quality.remember(profile_dir(), values, result.quality)
+        text = stream_quality.banner(result.quality, result.wanted, how.get('how') or 'auto')
+        if text:
+            tell(text)
+    except Exception:
+        pass
+
+
+def main(argv, deps=None):
+    """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
+    import xbmc
+    import xbmcgui
+    import xbmcplugin
+    import own_pipeline
+    deps = dict(deps or {})
+    handle = int(argv[1]) if len(argv) > 1 else -1
+    values = params(argv)
+
+    def item_for(url, offset):
+        try:
+            return play_item(url, values, offset)
+        except Exception as error:      # tags are a nicety (TMDb Helper, Trakt): never lose a link that was found
+            own_pipeline.line(deps.get('log'), 'play item: plain (%s)' % type(error).__name__)
+            return xbmcgui.ListItem(path=url)
+
+    def done(url=None, offset=0):
+        own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
+        if url and handle < 0:
+            xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
+        elif handle >= 0:
+            if url:
+                xbmcplugin.setResolvedUrl(handle, True, item_for(url, offset))
+            else:
+                xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+    try:
+        request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
+                                                    offset=deps.get('offset', season_offset))
+                   if values.get('action') in ('own_play', 'play') else None)
+    except Exception as error:      # a title the matcher cannot read: the same "cannot be played this way" answer, never a traceback
+        own_pipeline.line(deps.get('log'), 'request: failed:%s' % type(error).__name__)
+        request = None
+    if request is None:
+        own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
+        tell('This title cannot be played this way yet')
+        done()
+        return None
+    try:
+        if 'search' not in deps:
+            import independent_sites
+            deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
+        if 'resolve' not in deps:
+            import integrated_stream
+            deps['resolve'] = integrated_stream.resolve
+        if 'pool' not in deps:
+            import debrid_pick
+            import debrid_token
+            deps['token'] = debrid_token.get()
+            deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
+        cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
+        if 'fit' not in deps:
+            deps['fit'] = connection_fit(request)
+        if 'choose' not in deps:
+            deps['choose'], close_sheet, how = make_chooser(values, deps['fit'], request, deps.get('log'))
+        else:
+            close_sheet, how = (lambda: None), {'how': 'picked', 'sheet': None}
+        stop = cancel
+
+        def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
+            sheet = how.get('sheet')
+            return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
+        try:
+            result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
+        finally:
+            close_sheet()
+    except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
+        own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
+        result = own_pipeline.Result(own_pipeline.FAILED, why='error')
+    if result.kind == own_pipeline.PLAY:
+        announce(values, result, how)
+        done(result.url, remember(values, deps.get('log')))
+        return result
+    if result.kind == own_pipeline.NO_SERVICE:
+        tell('A VPN is needed to stream without a streaming service')
+        peers = deps.get('peers')
+        if peers is None:
+            import provider_fallback_hooks
+            peers = provider_fallback_hooks.direct
+        own_pipeline.line(deps.get('log'), 'peers: offered (behind the torrent prompt)')
+        peers({'candidate': result.item, 'request': request}, request, cancel)
+        done()
+        return result
+    tell({own_pipeline.NONE: 'No source found for this title',
+          own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
+    done()
+    if result.kind in (own_pipeline.NONE, own_pipeline.FAILED):
+        # Never a dead end: the usual "choose how to watch" sheet opens for this title (the same link Choose source uses).
+        opened = (deps.get('fallback') or fallback)(values)
+        own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
+    return result

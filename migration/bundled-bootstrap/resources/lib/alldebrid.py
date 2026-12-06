@@ -8,6 +8,9 @@ The key is the one Umbrella keeps (Umbrella › Accounts › AllDebrid: setting 
 API: https://docs.alldebrid.com (v4). Pure functions over an injectable `request(method, url, data, headers)`.
 """
 import json
+import hashlib
+import time
+import threading
 import re
 import urllib.error
 import urllib.parse
@@ -15,6 +18,9 @@ import urllib.request
 
 API = 'https://api.alldebrid.com'
 AGENT = 'KodiIOS'
+_HOST_LOCK = threading.Lock()
+_HOST_CACHE = {'until': 0, 'domains': None}
+
 READY, FAILED = 4, 5          # magnet statusCode: 0-3 being fetched, 4 ready, 5 and up an error
 VIDEO = ('.mkv', '.mp4', '.m4v', '.avi', '.mov', '.webm', '.ts', '.m2ts', '.mts', '.wmv', '.mpg', '.mpeg')
 
@@ -71,9 +77,11 @@ def default_request(method, url, data=None, headers=None, timeout=30):
 
 
 class AllDebrid(object):
-    def __init__(self, token, request=default_request, observe=None):
+    def __init__(self, token, request=default_request, observe=None, validate_hosts=False):
         if not token:
             raise Problem(ERRORS['AUTH_MISSING_APIKEY'], 'AUTH_MISSING_APIKEY')
+        self.validate_hosts = validate_hosts
+        self.account_key = hashlib.sha256(token.encode()).hexdigest()
         self.token = token
         self.request = request
         self.observe = observe       # observe(None) after a good answer, observe(error) after a failed one (debrid_account.record feeds source health)
@@ -130,6 +138,34 @@ class AllDebrid(object):
             raise Problem(ERRORS.get(code, 'AllDebrid: %s' % magnet['error'].get('message', code)), code)
         return str(magnet['id']), bool(magnet.get('ready'))
 
+    CHECK_LIMIT = 12      # how many torrents one cache check may upload (the account holds at most 30 active ones)
+
+    def cached(self, hashes):
+        """{info-hash: True} for the torrents AllDebrid already has (they unlock at once). AllDebrid has no availability call any more: the official API lists no
+        `magnet/instant` (the owner's build 1047 log: `error:Problem` on every play), and says only that `magnet/upload` returns `ready` ("whether the magnet is already
+        available"). So the hashes are uploaded in one batch, `ready` is read, and every one that is not ready is deleted again at once so it does not start fetching or
+        fill the account's 30 active slots. A ready one stays: the play that follows asks for it again and gets it instantly. At most CHECK_LIMIT hashes (the caller
+        chooses them); a failed upload raises, so the caller can say "not asked" and not "not cached"."""
+        found, stale = {}, []
+        wanted = [str(h).lower() for h in hashes if h][:self.CHECK_LIMIT]
+        if not wanted:
+            return found
+        data = self.call('/v4/magnet/upload', post={'magnets[]': wanted})
+        for entry in data.get('magnets') or []:
+            if not isinstance(entry, dict) or entry.get('error'):
+                continue
+            key = str(entry.get('hash') or '').lower()
+            if entry.get('ready') and key:
+                found[key] = True
+            elif entry.get('id') is not None:
+                stale.append(entry['id'])
+        for magnet_id in stale:
+            try:
+                self.call('/v4/magnet/delete', post={'id': magnet_id})
+            except Exception:
+                pass          # a leftover is only a tidy-up; the account's own list shows it
+        return found
+
     def status(self, magnet_id):
         """(statusCode, fraction fetched 0..1, AllDebrid's words) for a torrent it is fetching."""
         data = self.call('/v4.1/magnet/status', {'id': magnet_id})
@@ -157,8 +193,54 @@ class AllDebrid(object):
         walk(magnet.get('files'), '')
         return out
 
+    def magnet_info(self, magnet_id):
+        data = self.call('/v4.1/magnet/status', {'id': magnet_id})
+        magnet = data.get('magnets') or {}
+        if isinstance(magnet, list):
+            magnet = next((m for m in magnet if str(m.get('id')) == str(magnet_id)), {})
+        return magnet
+
+    def restart(self, magnet_id):
+        """Only failed magnets may restart; caller must verify hash/account association."""
+        return self.call('/v4/magnet/restart', post={'id': str(magnet_id)})
+
+    def host_support(self, link, now=time.monotonic):
+        """True=supported domain, False=not listed, None=unknown. Never send the link.
+
+        Cache public domains for six hours; failures retry after five minutes and
+        leave unlock available. Internal magnet links bypass hoster classification.
+        """
+        try:
+            parsed=urllib.parse.urlsplit(link)
+            host=(parsed.hostname or '').lower().rstrip('.')
+        except ValueError:
+            return None
+        if parsed.scheme not in ('http','https') or not host:
+            return None
+        if any(host == d or host.endswith('.'+d) for d in ('alldebrid.com','alldebrid.fr','alldebrid.link')):
+            return True
+        with _HOST_LOCK:
+            if now() >= _HOST_CACHE['until']:
+                try:
+                    # Optional metadata must not alter account/source health.
+                    data=self._call('/v4/hosts/domains')
+                    groups=[data[k] for k in ('hosts','streams','redirectors')]
+                    if not all(isinstance(g,list) for g in groups):raise ValueError()
+                    entries=[d for g in groups for d in g]
+                    if not entries or not all(isinstance(d,str) and re.fullmatch(r'[a-zA-Z0-9.-]+',d) for d in entries):
+                        raise ValueError()
+                    domains={d.lower().rstrip('.') for d in entries}
+                    _HOST_CACHE.update(domains=domains,until=now()+21600)
+                except (Problem,Busy,ValueError,KeyError,TypeError):
+                    _HOST_CACHE.update(domains=None,until=now()+300)
+            domains=_HOST_CACHE['domains']
+            if domains is None:return None
+            return any(host == d or host.endswith('.'+d) for d in domains)
+
     def unlock(self, link):
         """(direct HTTPS URL, file name, size) for one AllDebrid link."""
+        if self.validate_hosts and self.host_support(link) is False:
+            raise Problem('AllDebrid does not list this file host as supported.', 'LINK_HOST_NOT_SUPPORTED')
         data = self.call('/v4/link/unlock', {'link': link})
         if not data.get('link'):
             raise Problem('AllDebrid did not give a download link for this file yet.')

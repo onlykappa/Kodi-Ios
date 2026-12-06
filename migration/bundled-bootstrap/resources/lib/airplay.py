@@ -99,6 +99,11 @@ def subtitle_choice(props,files,now):
   if name and len(name)>=4 and (name in base or os.path.splitext(base)[0] in name):return (-2,path,lang)
  return (index,recent[0][1] if recent else '',lang)
 
+def applied_download(choice):
+ """Owner: subtitles reach the TV only when a downloaded one was applied (Download and apply puts a recent file on the phone and Kodi
+ names it as the current subtitle); the file's own tracks and its default never show on their own. Everything else is off."""
+ return choice if choice[0]==-2 and choice[1] else (-1,'','')
+
 def recent_subtitle_files(translate,listdir,mtime):
  """[(path, mtime)] of subtitle files in SUB_DIRS (translate: xbmcvfs.translatePath)."""
  found=[]
@@ -128,7 +133,7 @@ def send_subtitles(lib,xbmc,xbmcvfs,now):
    props=json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Player.GetProperties','params':{
     'playerid':video[0],'properties':['subtitleenabled','currentsubtitle']}}))).get('result') or {}
  except Exception:props={}
- choice=subtitle_choice(props,recent_subtitle_files(xbmcvfs.translatePath,os.listdir,os.path.getmtime),now)
+ choice=applied_download(subtitle_choice(props,recent_subtitle_files(xbmcvfs.translatePath,os.listdir,os.path.getmtime),now))
  # Kodi can report names/ISO 639-2 while VobSub uses ISO 639-1. Let Kodi's complete language table normalize it.
  try:
   aliases=[choice[2]] if len(choice[2]) in (2,3) else []

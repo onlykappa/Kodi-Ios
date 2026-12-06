@@ -27,11 +27,19 @@ def fresh():
 
 
 class Card(unittest.TestCase):
-    def test_fresh_phone_lists_four_with_red_for_required(self):
+    def test_fresh_phone_lists_four_and_everything_is_optional(self):
+        # Owner, 2026-12-03: Google Drive and AllDebrid are optional too (downloads go to the phone's Files without Drive; torrents work without AllDebrid).
         props = si.Tracker().update(fresh(), 0)
-        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.SetupHead'], props['KodiIOS.SetupLeft'], props['KodiIOS.SetupDot']), ('4', 'Finish setting up', '4 left', 'true'))
-        self.assertEqual([props['KodiIOS.Setup.%d.kind' % n] for n in (1, 2, 3, 4)], ['red', 'red', 'grey', 'grey'])
-        self.assertEqual([props['KodiIOS.Setup.%d.tag' % n] for n in (1, 2)], ['REQUIRED', 'REQUIRED'])
+        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.SetupHead'], props['KodiIOS.SetupLeft'], props['KodiIOS.SetupDot']), ('4', 'Finish setting up', '4 left', ''))
+        self.assertEqual([props['KodiIOS.Setup.%d.kind' % n] for n in (1, 2, 3, 4)], ['grey'] * 4)
+        self.assertEqual([props['KodiIOS.Setup.%d.tag' % n] for n in (1, 2)], ['OPTIONAL', 'OPTIONAL'])
+
+    def test_a_signed_in_account_without_a_subscription_is_a_subscribe_row(self):
+        props = si.Tracker().update({'alldebrid': si.SUBSCRIBE, 'drive': si.DONE, 'trakt': si.DONE, 'notify': si.DONE}, 0)
+        self.assertEqual((props['KodiIOS.Setup.1.tag'], props['KodiIOS.Setup.1.kind'], props['KodiIOS.Setup.1.sub'], props['KodiIOS.SetupDot']), ('SUBSCRIBE', 'yellow', si.SUBSCRIBE_SUB, 'true'))
+        self.assertIn('debrid_signin_page,subscribe', props['KodiIOS.Setup.1.action'])
+        self.assertEqual(si.states_from(True, 'signed', True, None, alldebrid_unpaid=True)['alldebrid'], si.SUBSCRIBE)
+        self.assertEqual(si.states_from(False, 'signed', True, None, alldebrid_unpaid=True)['alldebrid'], si.TODO)
 
     def test_nothing_to_do_is_no_card_and_no_dot(self):
         done = {k: si.DONE for k in fresh()}
@@ -66,10 +74,10 @@ class Card(unittest.TestCase):
         props = si.Tracker().update({'alldebrid': si.DONE, 'drive': si.DONE, 'trakt': si.TODO, 'notify': si.TODO}, 0)
         self.assertEqual((props['KodiIOS.SetupDot'], props['KodiIOS.SetupKind']), ('', 'grey'))
 
-    def test_snoozed_optional_items_are_hidden_but_required_ones_stay(self):
+    def test_snoozed_items_are_hidden(self):
         props = si.Tracker().update(fresh(), 0, snoozed={'trakt', 'alldebrid'})
-        self.assertEqual(props['KodiIOS.SetupV'], '3')
-        self.assertEqual([props['KodiIOS.Setup.%d.name' % n] for n in (1, 2, 3)], ['AllDebrid', 'Google Drive', 'Notifications'])
+        self.assertEqual(props['KodiIOS.SetupV'], '2')
+        self.assertEqual([props['KodiIOS.Setup.%d.name' % n] for n in (1, 2)], ['Google Drive', 'Notifications'])
 
     def test_unknown_state_is_not_shown(self):
         props = si.Tracker().update(dict(fresh(), notify=si.UNKNOWN), 0)
@@ -82,6 +90,24 @@ class State(unittest.TestCase):
         self.assertEqual(s, {'alldebrid': si.DONE, 'drive': si.ATTENTION, 'trakt': si.TODO, 'notify': si.TODO})
         self.assertEqual(si.states_from(False, 'signed', True, nn.ALLOWED)['notify'], si.DONE)
         self.assertEqual(si.states_from(False, 'none', True, None)['notify'], si.UNKNOWN)   # no framework: no row
+
+    def test_trakt_state_survives_the_removed_account_rows(self):
+        """ISSUE-612: Elementum and TMDb Helper have no Accounts row, but setup_state still asked for them (KeyError every 3 s on the phone)."""
+        class Fake:
+            def __init__(self, id):
+                self.id = id
+
+            def getSetting(self, key):
+                return 'token' if (self.id, key) == ('plugin.video.themoviedb.helper', 'trakt_token') else ''
+
+        class Kodi:
+            @staticmethod
+            def getCondVisibility(text):
+                return 'themoviedb' in text
+
+        class Addons:
+            Addon = Fake
+        self.assertEqual(ss.trakt_state(Kodi, Addons), (True, True))
 
     def test_rig_sample_overrides(self):
         self.assertEqual(ss.sample_states('drive:attention; trakt:done,bogus:todo,notify:nope'), {'drive': si.ATTENTION, 'trakt': si.DONE})
@@ -206,7 +232,7 @@ class SignInPages(unittest.TestCase):
         self.assertEqual(sd.minutes(112), 'Expires in 1:52')
 
     def test_pages_are_written_with_the_portrait_files(self):
-        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml'})
+        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml', 'portrait/IOSSignInTMDb.xml'})
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()
@@ -224,9 +250,11 @@ class SignInPages(unittest.TestCase):
             folder = Path(root) / 'script.trakt'
             os.makedirs(folder / 'resources/lib')
             (folder / 'addon.xml').write_text('<addon id="script.trakt" version="3.9.0">')
-            (folder / 'resources/lib/traktapi.py').write_text(tp.OLD)
+            (folder / 'resources/lib/traktapi.py').write_text(tp.OLD + tp.PROMPT)
+            (folder / 'resources/lib/service.py').write_text(tp.DISPATCH)
             entries = build.patch_trakt(Path(root))
-            self.assertEqual(len(entries), 1)
+            self.assertEqual(len(entries), 2)
+            self.assertIn('KodiIOS.OnboardingOpen', (folder / 'resources/lib/service.py').read_text())
             self.assertIn('IOSSignInTrakt.xml', (folder / 'resources/lib/traktapi.py').read_text())
             self.assertEqual(build.patch_trakt(Path(root) / 'nothing'), [])
 
@@ -234,7 +262,7 @@ class SignInPages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, 'resources/lib'))
             open(os.path.join(folder, 'addon.xml'), 'w').write('<addon id="script.trakt" version="3.9.0">')
-            open(os.path.join(folder, 'resources/lib/traktapi.py'), 'w').write('x\n' + tp.OLD + 'y\n')
+            open(os.path.join(folder, 'resources/lib/traktapi.py'), 'w').write('x\n' + tp.OLD + tp.PROMPT + 'y\n')
             self.assertEqual(tp.apply(folder), 'patched')
             self.assertEqual(tp.apply(folder), 'already')
             self.assertIn('IOSSignInTrakt.xml', open(os.path.join(folder, 'resources/lib/traktapi.py')).read())

@@ -10,7 +10,9 @@ int kr_mp4_keyframes(kr_source *source,const kr_mp4_fragment *fragments,int coun
 // ISSUE-346: the same scan in the track's own ticks, so it can be kept and re-timed. first: the presentation time
 // of the first sample of the first fragment. kr_mp4_moof_keys adds one fragment header's keyframes (preparation reads
 // each header as it is written); kr_mp4_keys_times gives kr_mp4_keyframes' sorted seconds from them.
-typedef struct { int64_t *ticks; int n, cap; int64_t first; int has_first; } kr_mp4_keys;
+// degraded: fragments whose header could not be read, which stand in with their start time (such a scan is not saved).
+// fail_kind (0 none, 1 a header that cannot be parsed, 2 the first fragment unreadable) and fail_fragment say why a scan failed.
+typedef struct { int64_t *ticks; int n, cap; int64_t first; int has_first; int degraded, fail_kind, fail_fragment; } kr_mp4_keys;
 int kr_mp4_keyframe_ticks(kr_source *source,const kr_mp4_fragment *fragments,int count,int track,
                           int (*interrupt)(void *),void *context,kr_mp4_keys *out);
 int kr_mp4_moof_keys(const uint8_t *moof,uint32_t len,int track,kr_mp4_keys *out);

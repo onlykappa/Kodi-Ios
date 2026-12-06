@@ -58,7 +58,7 @@ class Players(unittest.TestCase):
    dest=profile/'addon_data/plugin.video.themoviedb.helper/players/ios.umbrella.json'
    self.assertEqual(json.loads(dest.read_text())['plugin'],'plugin.video.umbrella')
    dest.write_text('{"plugin":"plugin.video.umbrella","owner":"edited"}')
-   self.assertEqual(bootstrap.install_players(root,profile,lambda a:True),['ios.elementum.json']);self.assertIn('edited',dest.read_text())
+   self.assertEqual(bootstrap.install_players(root,profile,lambda a:True),['ios.elementum.json','ios.own.json']);self.assertIn('edited',dest.read_text())
 class PlayOnTV(unittest.TestCase):
  def test_web_links_go_straight_to_the_tv_and_phone_links_use_its_wifi_address(self):
   cast=load('cast')
@@ -324,6 +324,10 @@ class Scrapers(unittest.TestCase):
   self.assertEqual(settings,{'provider.external.enabled':'true','external_provider.name':'cocoscrapers','external_provider.module':'script.module.cocoscrapers'})
   settings['external_provider.module']='script.module.other'
   self.assertFalse(bootstrap.umbrella_defaults(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings['external_provider.module'],'script.module.other')
+ def test_umbrella_first_run_notice_marked_seen_once(self):
+  settings={}
+  self.assertTrue(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings,{'umbrella.externalWarning':'true'})
+  self.assertFalse(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__))
  def test_tmdbhelper_long_press_entries_off_once(self):
   # Board 07 (owner): Browse lists, Trakt/TMDb user options, Refresh details, Modify artwork and Add node go; once per phone.
   with tempfile.TemporaryDirectory() as t:

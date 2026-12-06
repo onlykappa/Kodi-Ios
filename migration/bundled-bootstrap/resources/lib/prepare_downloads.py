@@ -982,8 +982,15 @@ class Queue:
   converting=running_id(self.state) if beside else ''
   with self.lock:self.state['checking' if beside else 'current']=status
   self.commit()
-  listed_all=library_scan.remote_files(self.drive,keep_going,report=lambda found:self.log('library scan: '+'; '.join('%s: %d top folder%s found, %d walked, %d videos (items %s)'%(name,v['roots'],'' if v['roots']==1 else 's',v['folders'],v['videos'],', '.join('%s %d'%(k,n) for k,n in sorted(v.get('items',{}).items(),key=lambda kv:-kv[1])[:8]) or 'none') for name,v in found.items())))
-  found=self.unique(listed_all);seen=set();counts={'videos':len(found),'ready':0,'unreadable':0};entries=[]
+  listed_all=library_scan.remote_files(self.drive,keep_going,report=lambda found:self.log('library scan: '+'; '.join('%s: %d top folder%s found, %d walked, %d videos (items %s)'%(name,v['roots'],'' if v['roots']==1 else 's',v['folders'],v['videos'],', '.join('%s %d'%(k,n) for k,n in sorted(v.get('items',{}).items(),key=lambda kv:-kv[1])[:8]) or 'none') for name,v in found.items())),folder_report=lambda summary:self.log('library folder probe: '+json.dumps(summary,sort_keys=True)))
+  previous_ids={str(x.get('id')) for x in (self.state.get('library') or {}).get('items',[]) if x.get('id')}
+  listed_ids={str(x.get('id')) for x in listed_all if x.get('id')}
+  found=self.unique(listed_all)
+  self.log('library reconciliation: '+json.dumps({'listed':len(listed_all),'distinct_ids':len(listed_ids),
+   'repeated_ids':len(listed_all)-len(listed_ids),'retained_after_media_selection':len(found),
+   'new_ids':len(listed_ids-previous_ids),'missing_previous_ids':len(previous_ids-listed_ids),
+   'listing_only':bool(listing_only),'inspection':bool(inspection)},sort_keys=True))
+  seen=set();counts={'videos':len(found),'ready':0,'unreadable':0};entries=[]
   # ISSUE-208 (owner: "the refresh in the library status is super slow"): each video's details were one Drive request
   # after another (hundreds of round trips); they are asked eight at a time, in the listing's order.
   details=fetch_metadata(self.drive,[listed['id'] for listed in found],keep_going)
@@ -1087,6 +1094,8 @@ class Queue:
    self.state['last_scan']=self.clock()
    if not beside:self.state.pop('current',None)
   self.commit()
+  self.log('library scan result: '+json.dumps({'videos':counts['videos'],'ready':counts['ready'],
+   'unreadable_metadata':counts['unreadable'],'inspection_pending':bool(self.inspection_pending)},sort_keys=True))
   if not self.inspection_pending:
    with check_request(self.profile):
     try:

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sheets v2: one new look for the four boxes</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi.
+Owner, 2026-12-04: the manage-service box, the channel box, Add a playlist and Add a service "are bad and ugly".
+What was wrong: one flat grey slab; rows with no shape, a tiny chevron and nothing to tell actions apart; Cancel/Done a separate
+grey pill that let the page show through the gap; no icon or status; no primary action.
+New: the sheet floats with an even margin, 1C1C1E; a header with a tile and a status; grouped 2C2C2E cards for rows and fields;
+ONE white primary capsule when there is a main action; Cancel / Done as blue text inside the sheet; red for the destructive row.
+Same tokens as the app: BG black, SURFACE 1C1C1E, SURFACE2 2C2C2E, GREY 60 %, blue 4FA8FF text, green 30D158, red FF453A. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.14);--blue:#4fa8ff;--s1:#1c1c1e;--s2:#2c2c2e;--green:#30d158;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1400px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:30px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px}
+.shots{display:grid;grid-template-columns:repeat(2,max-content);gap:34px 40px;margin-top:24px}.slot{width:auto}.slot.one .vs{flex-wrap:nowrap}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:300px;height:640px;border-radius:42px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;background:#000}
+.bgart{position:absolute;inset:0;background:linear-gradient(160deg,#1d2a44,#3b1d2b 55%,#1a1a1c)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.sh{position:absolute;left:8px;right:8px;bottom:8px;background:var(--s1);border-radius:27px;padding:8px 14px 14px;text-align:center}
+.grab{width:36px;height:5px;border-radius:3px;background:#5a5a5f;margin:0 auto 14px}
+.tile{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin:0 auto 10px;font-weight:800;font-size:22px;color:#fff}
+.sh h5{font-size:20px;font-weight:800}.sh .s{color:var(--grey);font-size:13px;line-height:1.4;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:700}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.g{color:var(--green);background:rgba(48,209,88,.14)}.chip.lv{color:#fff;background:var(--red)}
+.grp{background:var(--s2);border-radius:18px;margin-top:16px;text-align:left;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:13px 14px;min-height:56px}.r+.r{border-top:1px solid var(--sep);margin-left:14px;padding-left:0}
+.gl{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;background:#3a3a3c}
+.gl svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.r b{display:block;font-size:15.5px;font-weight:600}.r span{display:block;color:var(--grey);font-size:12.5px;line-height:1.35;margin-top:2px}
+.r.d b{color:var(--red)}.r.d .gl{background:rgba(255,69,58,.18)}.r.d .gl svg{stroke:var(--red)}
+.r .tr{margin-left:auto;color:var(--grey);font-size:20px;line-height:1;flex:none}
+.r .ok{margin-left:auto;color:var(--green);font-size:12.5px;font-weight:700;flex:none;display:flex;align-items:center;gap:5px}
+.r .add{margin-left:auto;flex:none;background:#fff;color:#000;font-size:13px;font-weight:700;border-radius:15px;padding:7px 14px}
+.f{padding:11px 14px 12px}.f+.f{border-top:1px solid var(--sep);margin-left:14px;padding-left:0}
+.f small{display:block;color:var(--grey);font-size:10.5px;font-weight:700;letter-spacing:.07em}.f b{display:block;font-size:15.5px;font-weight:500;margin-top:3px}.f b.ph{color:#636366}
+.note{color:var(--grey);font-size:11.5px;line-height:1.4;margin-top:12px}
+.prim{margin-top:14px;height:50px;border-radius:25px;background:#fff;color:#000;font-weight:700;font-size:15.5px;display:flex;align-items:center;justify-content:center;gap:8px}
+.prim svg{width:15px;height:15px;fill:#000}
+.txt{color:var(--blue);font-size:15.5px;font-weight:600;height:46px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.lg{width:84px;height:48px;border-radius:12px;background:#1f3f9a;margin:0 auto 10px;display:grid;place-items:center;font-weight:900;font-size:13px;letter-spacing:-.02em}
+.old{opacity:1}.old .sh{background:var(--s2);border-radius:26px 26px 0 0;left:0;right:0;bottom:62px;padding:22px 14px 8px}
+.old .sh h5{font-size:17px}.old .orow{padding:20px 6px;text-align:left;font-weight:700;font-size:16px;display:flex;justify-content:space-between;border-top:1px solid var(--sep)}
+.old .orow:first-of-type{border-top:0}.old .cx{position:absolute;left:0;right:0;bottom:4px;height:52px;border-radius:26px;background:var(--s2);display:grid;place-items:center;font-weight:700}
+.vs{display:flex;gap:16px;align-items:flex-start;flex-wrap:nowrap}.slot .cap{max-width:620px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP</span><h1>Sheets v2: one new look for the four boxes</h1>
+<p>Left of each pair is what you have now (drawn from your phone screenshots). Right is the new look. All four share one design, so every box on the phone matches: even floating margin, a header with a tile and a status, grouped cards for the rows, one white main button, blue text to dismiss, red for the risky row. Nothing in the app has changed yet.</p></div>
+
+<div class="board"><div class="shots">
+
+<div class="slot"><div class="n">1 · MANAGE A SERVICE</div><h2>TorBox</h2>
+<div class="vs">
+<div class="pf"><div class="ps old"><div class="bgart"></div><div class="dim"></div><div class="sh" style="top:auto"><h5>TorBox</h5><div class="s" style="margin:14px 0 8px">Signed in on this phone</div><div class="orow" style="display:block"><b>Sign out</b><span style="display:block;color:var(--grey);font-weight:400;font-size:13px;margin-top:4px">Removes the key from this phone and from Umbrella.</span></div></div><div class="cx">Done</div></div></div>
+<div class="pf"><div class="ps"><div class="bgart"></div><div class="dim"></div>
+<div class="sh"><div class="grab"></div>
+<div class="tile" style="background:#3fb950"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg></div>
+<h5>TorBox</h5><span class="chip g"><i></i>Signed in on this phone</span>
+<div class="grp"><div class="r d"><div class="gl"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></div><div><b>Sign out</b><span>Removes the key from this phone and from Umbrella.</span></div></div></div>
+<div class="txt" style="margin-top:10px">Done</div></div></div></div>
+<div class="cap"><b>Before:</b> a bare title, a grey line, a text row, a separate Done pill. <b>After:</b> tile and status up top, the risky action is red and in its own card.</div></div>
+
+<div class="slot"><div class="n">2 · CHANNEL</div><h2>ABC News Live</h2>
+<div class="vs">
+<div class="pf"><div class="ps old"><div class="bgart"></div><div class="dim"></div><div class="sh"><h5>ABC News Live</h5><div class="s" style="margin:10px 0 6px">Burden of Proof · 10:30 – 11:00</div><div class="orow"><span>Watch live</span><span style="color:var(--grey)">›</span></div><div class="orow"><span>Remove from favourites</span><span style="color:var(--grey)">›</span></div><div class="orow"><span>Hide this channel</span><span style="color:var(--grey)">›</span></div></div><div class="cx">Cancel</div></div></div>
+<div class="pf"><div class="ps"><div class="bgart"></div><div class="dim"></div>
+<div class="sh"><div class="grab"></div>
+<div class="lg">NEWS</div>
+<h5>ABC News Live</h5><div class="s">Burden of Proof · 10:30 – 11:00</div><span class="chip lv"><i></i>LIVE</span>
+<div class="prim"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>Watch live</div>
+<div class="grp"><div class="r"><div class="gl"><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.6L18.2 22 12 18l-6.2 4 1.5-7.8L2 9.6 9 9z"/></svg></div><div><b>Remove from favourites</b></div><div class="tr">›</div></div>
+<div class="r d"><div class="gl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div><div><b>Hide this channel</b></div></div></div>
+<div class="txt" style="margin-top:6px">Cancel</div></div></div></div></div>
+<div class="cap"><b>After:</b> Watch live is the one white button (what you almost always want). The rest sit in one card, Hide is red. No chevrons on actions that do not open a page.</div></div>
+
+<div class="slot"><div class="n">3 · ADD A PLAYLIST</div><h2>Fields in one card</h2>
+<div class="pf" style="margin-top:8px;width:300px"><div class="ps"><div class="bgart"></div><div class="dim"></div>
+<div class="sh"><div class="grab"></div>
+<h5>Add a playlist</h5><div class="s">Live TV or channels from your own provider.</div>
+<div class="grp"><div class="f"><small>NAME</small><b>My IPTV</b></div><div class="f"><small>PLAYLIST LINK (M3U)</small><b class="ph">https://example.com/list.m3u</b></div><div class="f"><small>GUIDE LINK (OPTIONAL)</small><b class="ph">Paste the XMLTV link</b></div></div>
+<div class="note">Links stay on this phone. Kodi checks the playlist before saving it.</div>
+<div class="prim">Add playlist</div><div class="txt">Cancel</div></div></div></div>
+<div class="cap"><b>After:</b> the three fields are one card with hairlines, not three loose boxes. One white button, Cancel as text. Error text shows red where the note is.</div></div>
+
+<div class="slot"><div class="n">4 · ADD A SERVICE</div><h2>Add and manage</h2>
+<div class="pf" style="margin-top:8px;width:300px"><div class="ps"><div class="bgart"></div><div class="dim"></div>
+<div class="sh"><div class="grab"></div>
+<h5>Streaming services</h5><div class="s">Kodi uses the others if one is down.</div>
+<div class="grp"><div class="r"><div class="tile" style="width:40px;height:40px;border-radius:11px;margin:0;background:#e8a317;font-size:17px">A</div><div><b>AllDebrid</b><span>Signed in</span></div><div class="ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30d158" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div></div>
+<div class="r"><div class="tile" style="width:40px;height:40px;border-radius:11px;margin:0;background:#3fb950;font-size:17px">T</div><div><b>TorBox</b><span>Not signed in</span></div><div class="add">Add</div></div></div>
+<div class="note">Tap a signed-in service to manage it.</div>
+<div class="txt" style="margin-top:6px">Not now</div></div></div>
+<div class="cap"><b>After:</b> each service is a row with its coloured tile. Signed in shows a green tick, not signed in shows a white Add button, so you can tell at a glance.</div></div>
+
+</div></div></body></html>

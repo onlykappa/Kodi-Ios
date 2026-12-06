@@ -133,7 +133,7 @@ class Page(unittest.TestCase):
 
     def test_every_property_the_page_reads_is_set_by_the_controller(self):
         read = set(re.findall(r'Window\(\)\.Property\(([\w.]+)\)', self.xml))
-        given = set(ctl.props_for(overview(), NOW, 0)) | set(ctl.props_for(overview(live=0), NOW, 0)) | set(ctl.ERROR) | set(ctl.props_updating()) | set(ctl.next_props([], NOW, 0))
+        given = set(ctl.props_for(overview(), NOW, 0)) | set(ctl.props_for(overview(live=0), NOW, 0)) | set(ctl.ERROR) | set(ctl.props_updating()) | set(ctl.next_props([], NOW, 0)) | {'live.channels'}   # live.channels: set by sports.py from the Live playlist, not the overview
         self.assertEqual(sorted(read - given), [])
 
     def test_kodi_condition_rules(self):
@@ -172,7 +172,7 @@ class Skin(unittest.TestCase):
 class Routes(unittest.TestCase):
     def test_library_has_the_sports_row_between_tv_shows_and_favourites(self):
         names = [n for n, _, _ in portrait.LIBRARY]
-        self.assertEqual(names[names.index('TV Shows') + 1:names.index('Favourites')], ['Sports'])
+        self.assertEqual(names[names.index('TV Shows') + 1:names.index('Favourites')], ['Sports', 'Live'])   # Live: DEC-082, shown only with a playlist
         self.assertIn('RunScript(service.kodi.ios.bootstrap,sports)', dict((n, a) for n, _, a in portrait.LIBRARY)['Sports'])
 
     def test_only_pages_that_exist_are_started(self):

@@ -7,7 +7,7 @@ this add-on. Without a page this is the recovery script, as the add-on's script 
 """
 import os,runpy,sys
 HERE=os.path.dirname(os.path.abspath(__file__))
-PAGES=('drive_accounts_page','addon_changelog','addon_search','addon_zip','notify_test','setup_open','setup_banner_action','open_url','drive_attention','debrid_signin_page','export_logs','notifications','cast','airplay_settings','speed','accounts_page','profiles_page','favourites_page','how_it_works_page','favourites_manager','favourites_import_page','anticipated_bell','settings_search','addon_updates','navigation_menu','check_updates','download','season_menu','library_scan','prepare_check','library_status','tool_pages','refresh_rows','customise_counts','customise_rows','sports','sports_live','sports_jet_run','next_episode','tracks','resume_uploads','section_page','settings_category','subtitle_test','addon_settings','skin_settings_page','upscale_test','upscale_settings','library_manager','library_repair_page','picture_page','copy_problems','quality_choice','sports_upcoming','sports_leagues','sports_edit','sports_game','sports_league','recover')
+PAGES=('onboarding','source_watch','drive_accounts_page','addon_changelog','addon_search','addon_zip','notify_test','setup_open','setup_banner_action','open_url','drive_attention','debrid_signin_page','torbox_signin_page','live','playlist_page','tabs_sync','debrid_choose_page','export_logs','notifications','cast','airplay_settings','speed','accounts_page','profiles_page','favourites_page','how_it_works_page','providers_page','favourites_manager','favourites_import_page','anticipated_bell','settings_search','addon_updates','navigation_menu','check_updates','download','season_menu','library_scan','prepare_check','library_status','tool_pages','refresh_rows','customise_counts','customise_rows','sports','sports_live','sports_jet_run','next_episode','tracks','resume_uploads','section_page','settings_category','subtitle_test','addon_settings','skin_settings_page','upscale_test','upscale_settings','library_manager','library_repair_page','picture_page','copy_problems','quality_choice','sports_upcoming','sports_leagues','sports_edit','sports_game','sports_league','recover')
 
 def target(argv):
  """(script path, its argv) for RunScript's arguments."""
@@ -40,11 +40,21 @@ if __name__=='__main__':
   except Exception:pass
  if twice:write('Kodi iOS page: %s is already opening, extra tap ignored'%page)
  else:
+  counted=page.startswith('sports') and page not in ('sports_jet_run','sports_remind')   # a Sports page: source searching runs only while one is open (sports_presence)
+  if counted:
+   try:
+    import sports_presence,xbmcgui;home=xbmcgui.Window(10000)
+    if sports_presence.close_stale_card(xbmc,home):write('Kodi iOS page: closed an old Opening your game card')
+    sports_presence.enter(home);write('Kodi iOS page: %s started (%d Sports page(s) open)'%(page,sports_presence.count(home)))
+   except Exception:counted=False
   try:runpy.run_path(path,run_name='__main__')
   except Exception as error:
    diagnostics.log_exception(xbmc,'ui',error,page=page);raise
   finally:
    diagnostics.event(write,'ui','close',page=page,elapsed_s=round(time.monotonic()-begun,3))
+   if counted:
+    try:import sports_presence,xbmcgui;sports_presence.leave(xbmcgui.Window(10000),time.time())
+    except Exception:pass
    if page.startswith('sports'):
     try:import xbmcgui;xbmcgui.Window(10000).clearProperty('KodiIOS.Opening.'+page)
     except Exception:pass

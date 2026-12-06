@@ -80,7 +80,7 @@ class NextEpisode(unittest.TestCase):
         self.assertEqual(calls[-1],'Dialog.Close(busydialognocancel,true)')
     def test_both_routes_show_the_circle_tidy_up_and_wait_for_the_picture(self):
         text=(BOOT/'next_episode.py').read_text()
-        self.assertEqual(text.count('spinner(xbmc, True)'),2);self.assertEqual(text.count('finish(xbmc)'),2);self.assertEqual(text.count('        tidy(xbmc)\n        xbmc.executebuiltin'),1)
+        self.assertEqual(text.count('spinner(xbmc, True)'),3);self.assertEqual(text.count('finish(xbmc)'),3);self.assertEqual(text.count('        tidy(xbmc)\n        xbmc.executebuiltin'),1)
         self.assertIn("                tidy(xbmc)\n                xbmc.executebuiltin('PlayMedia(%s)' % found[1])",text)
     def test_a_library_play_right_after_launch_waits_for_the_apps_drive_proxy(self):
         lib=(ROOT/'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_library.py').read_text()

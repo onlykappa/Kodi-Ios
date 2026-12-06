@@ -20,6 +20,7 @@
 #include <libavutil/dovi_meta.h>
 #include <libavutil/intreadwrite.h>
 #include "../src/kr_subs.h"
+#include "../src/kr_extsub.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <time.h>
@@ -2253,11 +2254,22 @@ static void test_roku214(const char *base,const char *work) {
     if(moof){
         uint8_t *trun=memmem(moof,size,"trun",4);CHECK(trun && (size_t)(trun-moof)+12<size,"sample metadata has a trun");
         if(trun && (size_t)(trun-moof)+12<size){
-            AV_WB32(trun+8,UINT32_MAX);snprintf(out,sizeof out,"%s/bad-moof",work);FILE *f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
+            uint32_t saved_count=AV_RB32(trun+8);AV_WB32(trun+8,UINT32_MAX);snprintf(out,sizeof out,"%s/bad-moof",work);FILE *f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
             char err[128];snprintf(url,sizeof url,"file:%s",out);kr_source *source=kr_source_open(url,2,err,sizeof err);
             kr_mp4_fragment fr={0,0};double *times=NULL;int nk=0;
             CHECK(source && kr_mp4_keyframes(source,&fr,1,1,1.0/12288,0,NULL,NULL,&times,&nk)<0 && !times && !nk,"corrupt sample count is rejected without publishing a partial keyframe plan");
             kr_source_close(source);free(times);
+            // ISSUE-615 cause 2: a later fragment that cannot be read stands in with its start; the scan is flagged, not failed.
+            AV_WB32(trun+8,saved_count);snprintf(out,sizeof out,"%s/one-moof",work);f=fopen(out,"wb");fwrite(moof,1,size,f);fclose(f);
+            snprintf(url,sizeof url,"file:%s",out);source=kr_source_open(url,2,err,sizeof err);
+            kr_mp4_fragment two[2]={{0,0},{900000,(int64_t)size+100000}};kr_mp4_keys keys;
+            CHECK(source && kr_mp4_keyframe_ticks(source,two,2,1,NULL,NULL,&keys)==0 && keys.degraded==1 && keys.n>=2 && keys.ticks[keys.n-1]==900000,
+                  "an unreadable later fragment header stands in with its start (degraded %d, %d keys)",source?keys.degraded:-1,source?keys.n:-1);
+            if(source)kr_mp4_keys_free(&keys);
+            kr_mp4_fragment lone[2]={{0,(int64_t)size+100000},{900000,0}};
+            CHECK(source && kr_mp4_keyframe_ticks(source,lone,2,1,NULL,NULL,&keys)<0 && keys.fail_kind==2 && keys.fail_fragment==0,
+                  "an unreadable first fragment still fails the scan and says why");
+            kr_source_close(source);
         }free(moof);
     }
 }
@@ -2778,6 +2790,22 @@ static void test_seek_audio_retry(const char *base) {
     kr_remux_stop();
 }
 
+// r79: a downloaded .srt/.vtt becomes WebVTT segments for the TV (owner, 2026-12-05).
+static void test_extsub(void) {
+    const char *srt="\xEF\xBB\xBF" "1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>Hello</i> {\\an8}there\r\n\r\n2\r\n00:00:05,000 --> 00:00:12,000\r\nSecond line\r\nwith two\r\n\r\n3\r\n00:00:08,000 --> 00:00:09,000\r\nThird\r\n";
+    CHECK(kr_extsub_parse(srt,(int)strlen(srt))==0 && kr_extsub_count()==3,"an SRT with a BOM and CRLF reads three cues (%d)",kr_extsub_count());
+    char *out=NULL;int n=0;
+    CHECK(kr_extsub_segment(0,6,&out,&n)==0 && out && strstr(out,"X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000") && strstr(out,"Hello there") && !strstr(out,"<i>"),"tags are dropped and the time map leads");
+    CHECK(out && strstr(out,"00:00:05.000 --> 00:00:08.000"),"a cue ends where the next one starts");free(out);out=NULL;
+    CHECK(kr_extsub_segment(6,12,&out,&n)==0 && out && strstr(out,"Third") && strstr(out,"Second line\nwith two") && !strstr(out,"Hello"),"a later segment holds only its cues, a spanning cue in both");free(out);out=NULL;
+    CHECK(kr_extsub_segment(20,26,&out,&n)==0 && out && !strstr(out,"-->"),"a segment with no cue is a valid empty file");free(out);out=NULL;
+    const char *vtt="WEBVTT\n\nNOTE x\n\ncue1\n01:02.500 --> 01:04.000 align:start\nA &amp; B\n";
+    CHECK(kr_extsub_parse(vtt,(int)strlen(vtt))==0 && kr_extsub_segment(60,66,&out,&n)==0 && out && strstr(out,"00:01:02.500 --> 00:01:04.000"),"a VTT with an id line and settings reads");free(out);
+    CHECK(kr_extsub_supported("/t/Movie.SRT") && kr_extsub_supported("a.vtt") && !kr_extsub_supported("a.ass") && !kr_extsub_supported(NULL),"only .srt and .vtt");
+    CHECK(kr_extsub_parse("nothing here",12)!=0,"text without cues is refused");
+    kr_extsub_clear();
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: test_remux FIXTURE_DIR [HTTP_BASE]\n"); return 2; }
     fixture_dir = argv[1];
@@ -2887,6 +2915,7 @@ int main(int argc, char **argv) {
     kr_video_set_encoder("mpeg4");
     CHECK(kr_video_available(), "host FFmpeg has the test encoder");
     test_color_mapping();
+    test_extsub();
     test_dovi_render(work);
     {
         const char *names[] = { "av1_opus.mkv", "wmv_wma.asf", "flv_mp3.flv", "theora_vorbis.ogv", "mpeg2_mp2.mpg", "h264_10bit.mp4", "h264_aac.mp4", "rv20_ac3.rm", "mpeg2_ac3.wtv", "mpeg4_pcm.nut", "prores_pcm.mov", "dovi.mkv" };

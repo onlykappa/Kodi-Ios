@@ -73,6 +73,12 @@ class Resolver:
         import sports_independent
         if kind == sports_fawa.NAME:
             return sports_fawa.resolve(value['l']['address']), {}
+        if kind == 'OwnSources':   # own_sources.py (off by default): a plain playlist address with its headers after a pipe
+            link = value['l']
+            if link.get('embed'):      # the edge grant behind it is single-use and its segments are wrapped: through our own local proxy (own_proxy.py), started on first use
+                import own_proxy
+                return own_proxy.shared().open(link['embed'], link.get('embed_referer') or ''), {}
+            return split_address(link['address'])
         if kind == sports_independent.NAME:
             return sports_independent.resolve(value['l']['address'], note=self.log)
         return self.scraper(value)
@@ -129,7 +135,7 @@ class Resolver:
             except Exception:
                 return {'state': sc.DEAD, 'why': 'would not play', 'tries': 1}
             stats = sh.read_stats(self.xbmc.getInfoLabel)
-            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1, 'played': True}
         finally:
             try:   # only stop what a check started: a person's own Play tap must not be cut off
                 if not replaced:
@@ -152,5 +158,5 @@ class Resolver:
             self.sleep(.5)
         stats = watch.stats or {}
         if verdict == 'good':
-            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1}
+            return {'state': sc.WORKING, 'height': stats.get('height', 0), 'fps': stats.get('fps', 0), 'kbps': stats.get('kbps', 0), 'ratio': 1.0, 'tries': 1, 'played': True}
         return {'state': sc.DEAD, 'why': watch.reason or 'no picture', 'tries': 1}

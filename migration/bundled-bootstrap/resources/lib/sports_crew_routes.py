@@ -10,7 +10,17 @@ NAME = 'TheCrewRoute'
 # Only sports menus, never movie/TV/replay/account routes during discovery.
 ACTIONS = {'nfl', 'nhl', 'nba', 'mlb', 'ncaa', 'ncaab', 'fifa', 'fullsites',
            'ufc', 'f1', 'pga'}   # Crew's own UFC, Formula 1 and PGA menus (3.2.2 has them): scanned for sources too (owner, 2026-11-20)
+# Owner log 983388ce (iPhone 7, build 980): the leagues are walked in turn by one thread, so each league's clock covered all of them; a 40 s cap with nothing matched
+# ended every walk after 3-4 folders ("0 event-looking titles"), while earlier walks that found streams read 6-24 folders over 12-170 s (ISSUE-595).
+WALK_LIMIT = 150   # seconds a Crew walk may run at most
+WALK_LIMIT_EMPTY = 100   # ...and when it has matched no game yet
 MAX_FOLDERS = 24
+QUIET_FOLDERS = 6   # folders in a row that add no stream once one is found: the walk is over
+SCHEDULE_TIMEOUT = 4   # seconds ESPN gets to answer the first time
+SCHEDULE_RETRY_TIMEOUT = 10   # ...and when that failed, the second time
+INPUT_QUIET = 2   # seconds without a touch before the walk reads another folder
+INPUT_WAIT = 6   # ...and the most it waits for that, per folder
+PAGE_FIRST = 4   # seconds after a Sports page is opened during which the walk reads no new folder: the page draws first
 MAX_DEPTH = 3
 SCAN_BUSY = 'KodiIOS.SportsCrewListing'
 OWNER = 'KodiIOS.SportsNativeOwner'
@@ -48,6 +58,42 @@ def wait_for_listing(timeout=10):
             raise RuntimeError('Crew catalog is still finishing a request')
         xbmc.sleep(100)
 
+
+
+def page_first(home, clock=None, sleep=None, idle=None):
+    """Owner log 7481976b: the Sports hub took 7 s and 16 s to its first frame while the walk read folders (their Python shares the interpreter lock with the page's). A page opened
+    in the last PAGE_FIRST seconds draws before the next folder is read.
+    Owner log 2cffb5ce: after leaving a game the walk kept reading folders and the hub's taps (Live now, Leagues, Upcoming, Back) did nothing for 20 s: a tap reaches the page's
+    Python only when it gets the interpreter lock. So no new folder is read while the person is touching the screen (the last INPUT_QUIET seconds), for INPUT_WAIT seconds at most."""
+    import time
+    clock = clock or time.time
+    if home is None:
+        return
+    for _ in range(PAGE_FIRST * 4):
+        try:
+            seen = float(home.getProperty('KodiIOS.SportsSeen') or 0)
+        except (ValueError, TypeError, AttributeError):
+            return
+        if not seen or clock() - seen >= PAGE_FIRST:
+            break
+        if sleep is None:
+            import xbmc
+            sleep = xbmc.sleep
+        sleep(250)
+    if idle is None or sleep is None:
+        try:
+            import xbmc
+            idle = idle or xbmc.getGlobalIdleTime
+            sleep = sleep or xbmc.sleep
+        except (ImportError, AttributeError):
+            return
+    for _ in range(INPUT_WAIT * 4):
+        try:
+            if float(idle()) >= INPUT_QUIET:
+                return
+        except (ValueError, TypeError):
+            return
+        sleep(250)
 
 
 def valid_route(value):
@@ -511,16 +557,32 @@ class CrewSource:
                 fresh_path.append({'address':address, 'label':step['label']})
                 entries = self.read(address)
             return entries, fresh_path
-        while pending and len(visited) < MAX_FOLDERS and not playback_requested() and (home is None or sports_crew_context.valid(home, self.session)):
+        last_new = [0, 0]   # [folders read when the last stream was found, streams then]
+        def spent():   # owner log 4dbe5fd7: 24 folders took 64-164 s on the phone with nothing found while Live Now was opening: stop early when nothing matched
+            took = time.monotonic() - began
+            if len(items) != last_new[1]:
+                last_new[0], last_new[1] = len(visited), len(items)
+            # Owner log 7481976b (iPhone 16): all 5 streams of the game were in folders 2-6; folders 7-24 found none in the next 53 s, while the Sports pages opened 7-16 s late
+            # (the add-ons' Python shares one interpreter lock). Enough folders without a new stream ends the walk.
+            quiet_folders = items and len(visited) - last_new[0] >= QUIET_FOLDERS
+            return took > WALK_LIMIT or (not items and took > WALK_LIMIT_EMPTY) or bool(quiet_folders)
+        while pending and len(visited) < MAX_FOLDERS and not spent() and not playback_requested() and (home is None or sports_crew_context.valid(home, self.session)):
             route, depth, parent_game, menu_path = pending.pop(0)
             if route in visited or not valid_route(route):
                 continue
             visited.add(route)
+            page_first(home)
+            read_began = time.monotonic()
             try:
                 if self.cache_state is not None and self.cache_state.get('owner') != self.route and depth:
                     entries, menu_path = read_fresh(menu_path)
                 else:
                     entries = self.read(route)
+                try:   # one line per folder, so the next log shows where the time goes (owner log 983388ce had only the totals)
+                    import sports_jet
+                    sports_jet.log('jet: %s: folder %d "%s" depth %d: %d entries in %.1fs' % (self.name, len(visited), str(menu_path[-1].get('label'))[:40], depth, len(entries), time.monotonic() - read_began))
+                except Exception:
+                    pass
                 if self.cache_state is not None:
                     self.cache_state['owner'] = self.route
             except Exception:
@@ -616,6 +678,22 @@ def schedule(only=None):
     """ESPN's games for Crew's search: every league (or just the one game's league, which is faster). It was American leagues only, so a live soccer
     match, UFC fight or race was never "live" here and its sources were never looked for."""
     import sports_espn
-    provider = sports_espn.EspnProvider(fetch=lambda url: sports_espn.fetch_json(url, timeout=3), leagues={only} if only else None)
-    snapshot = provider._load()
+    # Owner log 2cffb5ce: a 3 s limit on a slow first launch gave "0 live, 1 upcoming", so no game was searched for. A fetch that fails or times out is
+    # tried once more with a longer limit; an answer that arrived is never asked for twice.
+    def load(timeout):
+        failed = []
+        def fetch(url):
+            try:
+                return sports_espn.fetch_json(url, timeout=timeout)
+            except Exception:
+                failed.append(url)
+                raise
+        provider = sports_espn.EspnProvider(fetch=fetch, leagues={only} if only else None)
+        return provider._load(), failed
+    try:
+        snapshot, failed = load(SCHEDULE_TIMEOUT)
+    except Exception:   # nothing answered at all (sports_model.SportsUnavailable)
+        snapshot, failed = None, True
+    if failed:
+        snapshot, failed = load(SCHEDULE_RETRY_TIMEOUT)
     return snapshot['live'] + snapshot['upcoming']

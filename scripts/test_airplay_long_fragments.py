@@ -19,7 +19,7 @@ class LongFragments(unittest.TestCase):
  def test_subtitle_waits_end_before_apples_timeout(self):
   wait=int(re.search(r'#define SUB_WAIT_SECONDS (\d+)',SRC).group(1))
   self.assertLess(wait,6)
-  self.assertIn('subtitle_part(idx,seg,SUB_WAIT_SECONDS,&buf)',SRC)
+  self.assertIn('subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf)',SRC)
   self.assertNotIn('until.tv_sec+=8',SRC)
  def test_cue_files_behind_the_resume_point_are_empty_at_once(self):
   self.assertIn('kr_remux_subtitle_answer_now(seg)',SRC)

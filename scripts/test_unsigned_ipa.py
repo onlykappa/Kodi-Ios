@@ -1,9 +1,24 @@
 import struct,tempfile,unittest,zipfile,stat,os
 from pathlib import Path
-from build_unsigned_ipa import unsign,zip_tree,validate_staging
+from build_unsigned_ipa import unsign,zip_tree,validate_staging,build_object,BUILD_OBJECTS
 from inspect_ios_foundation import macho
 from test_ios_foundation import image
 class UnsignedTests(unittest.TestCase):
+ def test_only_the_known_python_build_object_is_omitted(self):
+  obj=bytearray(image());struct.pack_into('<I',obj,12,1)
+  self.assertTrue(build_object(bytes(obj),next(iter(BUILD_OBJECTS))))
+  with self.assertRaisesRegex(AssertionError,'Unsupported runtime Mach-O type'):
+   build_object(bytes(obj),'Frameworks/unexpected.o')
+  with self.assertRaisesRegex(AssertionError,'Unexpected native type'):
+   build_object(image(),next(iter(BUILD_OBJECTS)))
+ def test_signer_unsupported_objects_are_rejected(self):
+  obj=bytearray(image());struct.pack_into('<I',obj,12,1)
+  with self.assertRaisesRegex(AssertionError,'Unsupported runtime Mach-O type'):unsign(bytes(obj))
+ def test_runtime_bundle_and_dylib_are_preserved(self):
+  for kind in (2,6,8):
+   data=bytearray(image());struct.pack_into('<I',data,12,kind)
+   self.assertFalse(build_object(bytes(data),'Frameworks/runtime'))
+   self.assertEqual(unsign(bytes(data)),(bytes(data),0))
  def test_signature_removed_payload_preserved(self):
   cmd=struct.pack('<4I',0x1d,16,56,4)
   original=image(cmd,1)+b'PAYLOAD!SIGN'

@@ -29,7 +29,7 @@ class QuietConnection(unittest.TestCase):
   # ISSUE-346: the cache moved to kr_mp4.c, which the preparation shares.
   MP4=(ROOT/'migration/airplay-ios/remux/src/kr_mp4.c').read_text()
   self.assertIn('kr_mp4_cache_load(key,&raw,&origin)==0',REMUX)
-  self.assertIn('if(!ok)kr_mp4_cache_save(key,&raw,0);',REMUX)
+  self.assertIn('if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);',REMUX)
   self.assertIn('Library/Caches/KodiAirPlay',MP4)
  def test_a_tv_stuck_after_a_stall_is_played_again_then_reloaded(self):
   # ISSUE-336 (owner log 53a92f39): the TV paused at 7.4 s after a source stall and never resumed.
@@ -71,4 +71,40 @@ class QuietConnection(unittest.TestCase):
   self.assertIn("second cast uses the saved keyframe scan",TEST)
   self.assertIn("'quiet'",SERVER)
 
-if __name__=='__main__':unittest.main()
+class SubtitleCueFile(unittest.TestCase):
+ """Owner log 74b16a87: a subtitle worker that needed 26 s answered 503 every 5 s and froze the Apple TV's player at 3.2 s."""
+ def test_a_slow_cue_file_gives_up_after_three_not_ready_answers(self):
+  self.assertIn('#define SUB_GIVE_UP 3',REMUX)
+  self.assertIn('gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP',REMUX)
+  self.assertIn('subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf)',REMUX)
+  self.assertIn('not ready; empty cue file (the worker keeps going)',REMUX)
+  self.assertLess(REMUX.index('for(int i=0;i<SUB_STRIKE_SLOTS;i++)atomic_store(&sub_strikes[i],0);'),REMUX.index('void kr_remux_cancel'))
+ def test_subtitles_off_lists_no_subtitle_rendition(self):
+  self.assertIn('for(int i=0;i<tracks && nsub<16 && ord!=-1;i++) {',REMUX)
+
+
+class KeyframeScanBudget(unittest.TestCase):
+ """ISSUE-615 cause 2: one unread fragment header must not void the keyframe scan (and with it six-second segments)."""
+ def test_scan_tolerates_unread_headers(self):
+  c=(ROOT/'migration/airplay-ios/remux/src/kr_mp4.c').read_text()
+  for need in ('#define READ_TRIES 3','#define SCAN_BUDGET_S 20.0','atomic_fetch_add(&s->degraded,1)','s->fragments[i].time'):
+   self.assertIn(need,c)
+  r=REMUX
+  self.assertIn('if(!ok && !degraded)kr_mp4_cache_save(key,&raw,0);',r)
+  self.assertIn('keyframe scan failed at fragment %d of %d',r)
+
+
+class ExternalSubtitle(unittest.TestCase):
+ """Owner (2026-12-05): "when I press download and apply it should work for AirPlay": an applied .srt/.vtt is served to the TV as WebVTT."""
+ def test_wired_end_to_end(self):
+  ext=(ROOT/'migration/airplay-ios/remux/src/kr_extsub.c').read_text()
+  hls=(ROOT/'migration/airplay-ios/remux/src/kr_hls.c').read_text()
+  self.assertIn('int kr_extsub_segment(double start, double end, char **out, int *len)',ext)
+  self.assertIn('kr_hls_set_external_subtitle(on, lang);',REMUX)
+  self.assertIn('idx==EXT_SUB_IDX && atomic_load(&ext_sub_on)',REMUX)
+  self.assertIn('/subs/900/index.m3u8',hls)
+  self.assertIn('nsub < 64 && !external_sub',hls)
+  self.assertIn('test_extsub();',(ROOT/'migration/airplay-ios/remux/tests/test_remux.c').read_text())
+
+if __name__=='__main__':
+ unittest.main()

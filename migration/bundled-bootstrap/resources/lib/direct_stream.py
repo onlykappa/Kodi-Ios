@@ -52,8 +52,8 @@ def plan(candidate, request, health=None, force=False):
     found = backup_playback.verify_torrent(candidate)
     source_contract.check_usable(dict(candidate, capabilities=candidate.get('capabilities') or source_contract.capabilities(candidate),
                                       expires_at=candidate.get('expires_at') or source_contract.expiry(candidate)), dict(request, purpose='download'))
-    import debrid_token
-    if not (force or debrid_account.unavailable(health) or not debrid_token.has()):
+    import debrid_pick
+    if not (force or not debrid_pick.usable(health=health)):
         raise source_contract.Outcome(source_contract.UNSUPPORTED)      # debrid works: use it, not peers
     return found
 

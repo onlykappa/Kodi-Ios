@@ -1,5 +1,5 @@
 """Bundle the validated configuration in an isolated official app; no native patching."""
-import argparse,contextlib,hashlib,io,json,os,plistlib,shutil,subprocess,xml.etree.ElementTree as ET,zipfile
+import argparse,contextlib,hashlib,io,json,os,plistlib,shutil,subprocess,sys,xml.etree.ElementTree as ET,zipfile
 from pathlib import Path
 from build_unsigned_ipa import build as unsigned,validate_staging
 import ios_portrait
@@ -13,6 +13,24 @@ _navspec=importlib.util.spec_from_file_location('ipa_navigation',Path(__file__).
 _nav=importlib.util.module_from_spec(_navspec);_navspec.loader.exec_module(_nav)
 ROOT=Path(__file__).resolve().parents[1]
 BOOT='service.kodi.ios.bootstrap'
+OLD_SKIN='skin.arctic.fuse.3'
+PRODUCT_SKIN='skin.arctic.fuse.3'
+
+def rekey_skin(addonroot):
+ """Retain the ID supported by the pinned executable; branding is separate."""
+ source=Path(addonroot)/OLD_SKIN
+ if not source.is_dir():raise ValueError('Missing packaged skin')
+ if ET.parse(source/'addon.xml').getroot().get('id')!=OLD_SKIN:
+  raise ValueError('Unexpected upstream skin identity')
+ if any(path.is_symlink() for path in source.rglob('*')):
+  raise ValueError('Skin symlink refused')
+ return source
+
+def require_native_skin_support(app):
+ """Check that the pinned executable recognizes the retained internal skin ID."""
+ app=Path(app);name=plistlib.loads((app/'Info.plist').read_bytes())['CFBundleExecutable']
+ if PRODUCT_SKIN.encode() not in (app/name).read_bytes():
+  raise ValueError('iOS executable lacks the supported internal skin ID')
 # Drive requests need bounded timeouts and the existing iOS TLS compatibility path
 # (TMDb Helper's requests work). Requests now step through certifi, TLS 1.2 only, then Kodi's own curl stack,
 # keeping the first that works; the iPhone menu's network diagnostics records which one that is.
@@ -194,6 +212,32 @@ def patch_drive(addonroot):
   path.write_bytes(data.replace(old,new))
  return [{'path':'addons/'+os.path.normpath(DRIVE_COMMON+name),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())} for name,(path,before) in files.items()]
 
+def hook_umbrella(addonroot):
+ """Umbrella is packed inside the app (owner, 2026-12-04), read-only on the phone like script.trakt, so the app's hooks into it are applied while building: the Deck's
+ "Choose a version" page, the backup providers, the selected-stream link recovery and the unlock cache. The same hooks run again on the phone after an Umbrella update
+ (service.py) and find nothing to do here. Returns patch entries; any hook that does not apply to this Umbrella version stops the build."""
+ folder=Path(addonroot)/'plugin.video.umbrella'
+ if not (folder/'addon.xml').is_file():return []
+ lib=str(ROOT/'migration/bundled-bootstrap/resources/lib')
+ if lib not in sys.path:sys.path.insert(0,lib)
+ import umbrella_picker,umbrella_recovery,provider_fallback_hooks
+ jobs=[('resources/lib/windows/source_results.py',umbrella_picker.umbrella_hook),('resources/lib/modules/sources.py',provider_fallback_hooks.install),
+       ('resources/lib/debrid/alldebrid.py',umbrella_recovery.hook),('resources/lib/debrid/alldebrid.py',umbrella_recovery.cache_hook)]
+ before={};entries=[]
+ for relative,hook in jobs:
+  path=folder/relative;before.setdefault(relative,path.read_bytes() if path.is_file() else b'')
+  if not hook(str(path)):raise ValueError('Umbrella hook did not apply (a different Umbrella version?): '+relative+' '+hook.__name__)
+ # Umbrella's "External Providers" help window opens once, on its first start, unless umbrella.externalWarning is already true. Its own service starts before the
+ # app's setup code can write that setting, so the packed copy ships it as already seen (the phone is set to CocoScrapers anyway).
+ relative='resources/settings.xml';path=folder/relative;before[relative]=path.read_bytes();text=before[relative].decode('utf-8')
+ anchor='<setting id="umbrella.externalWarning" type="boolean" label="ew" help="">'
+ start=text.find(anchor);fixed=text.find('<default>false</default>',start) if start>=0 else -1
+ if fixed<0 or fixed-start>300:raise ValueError('Umbrella settings.xml has no umbrella.externalWarning default to set (a different Umbrella version?)')
+ path.write_text(text[:fixed]+'<default>true</default>'+text[fixed+len('<default>false</default>'):],encoding='utf-8')
+ for relative,old in before.items():
+  new=(folder/relative).read_bytes();entries.append({'id':'plugin.video.umbrella','path':relative,'before_sha256':digest(old),'after_sha256':digest(new),'changes':['Kodi iOS hooks' if relative!='resources/settings.xml' else 'External Providers notice marked as seen']})
+ return entries
+
 def patch_trakt(addonroot):
  """Trakt's sign-in dialog as the app's page (trakt_patch.py): script.trakt is inside the app here (read-only on the phone: the run-time check logged PermissionError, build 829), so the one line is changed while building."""
  folder=addonroot/'script.trakt'
@@ -205,7 +249,11 @@ def patch_trakt(addonroot):
  path=folder/trakt_patch.RELATIVE;before=path.read_bytes()
  result=trakt_patch.apply(str(folder))
  assert result in ('patched','already'),'Unexpected Trakt source: '+result
- return [{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
+ entries=[{'path':'addons/script.trakt/'+trakt_patch.RELATIVE.replace(os.sep,'/'),'before_sha256':digest(before),'after_sha256':digest(path.read_bytes())}]
+ dispatch=folder/'resources/lib/service.py';before=dispatch.read_bytes()
+ dispatch.write_bytes(trakt_patch.patch_dispatch(before))
+ entries.append({'path':'addons/script.trakt/resources/lib/service.py','before_sha256':digest(before),'after_sha256':digest(dispatch.read_bytes())})
+ return entries
 
 # Roadmap 1E.2: Kodi's build ships ~200 add-ons; Kodi scans every addon.xml at launch and each binary add-on carries its own
 # dylib (about 230 MB unpacked of 850 MB). This app plays video: it never uses PVR clients, music-tracker audio decoders,
@@ -773,6 +821,88 @@ def install_fonts(fonts,base):
  assert len(names)==5,'Expected the five subtitle fonts, got '+str(names)
  return names
 
+def brand_skin(skin):
+ """Change only the public name; retain Fuse's ID, metadata and attribution."""
+ path=Path(skin)/'addon.xml'
+ tree=ET.parse(path);root=tree.getroot()
+ if root.tag!='addon' or root.get('id') not in (OLD_SKIN,PRODUCT_SKIN):
+  raise ValueError('Unexpected skin descriptor')
+ root.set('name','Kodi iOS Reimagined')
+ tree.write(path,encoding='utf-8',xml_declaration=True)
+
+def brand_portrait_skin(skin,portrait):
+ """Record the final descriptor hash for the IPA's source-to-output audit."""
+ descriptor=Path(skin)/'addon.xml';before=digest(descriptor.read_bytes())
+ brand_skin(skin)
+ path='addons/'+Path(skin).name+'/addon.xml'
+ entry=next((e for e in portrait['changed'] if e['path']==path),None)
+ if entry:entry['after_sha256']=digest(descriptor.read_bytes())
+ else:portrait['changed'].append({'path':path,'before_sha256':before,'after_sha256':digest(descriptor.read_bytes())})
+
+def skin_dependencies(addonroot,skin_id):
+ """Resolve required imports from files that will actually ship in the app."""
+ from import_runtime.safe_import import version
+ done=set();active=set()
+ def visit(id,minimum=None):
+  if not id or '/' in id or '\\' in id or '..' in id:raise ValueError('Invalid dependency ID')
+  descriptor=Path(addonroot)/id/'addon.xml'
+  if not descriptor.is_file():raise ValueError('Missing skin dependency: '+id)
+  xml=ET.parse(descriptor).getroot()
+  if xml.get('id')!=id:raise ValueError('Dependency identity mismatch: '+id)
+  if minimum and version(xml.get('version','0'))<version(minimum):raise ValueError('Dependency version too old: '+id)
+  if id in active:raise ValueError('Skin dependency cycle: '+id)
+  if id in done:return
+  active.add(id)
+  for dep in xml.findall('requires/import'):
+   if dep.get('optional')!='true':visit(dep.get('addon'),dep.get('version'))
+  active.remove(id);done.add(id)
+ visit(skin_id)
+ return sorted(done)
+
+def audit_skin_archive(archive,base,skin_id):
+ """Verify the complete required graph against the final IPA, not just staging."""
+ from import_runtime.safe_import import version
+ manifest=ET.fromstring(archive.read(base+'/system/addon-manifest.xml'))
+ entries={}
+ for node in manifest.findall('addon'):entries.setdefault(node.text,[]).append(node)
+ seen=set();active=set()
+ def visit(id,minimum=None):
+  if not id or '/' in id or '\\' in id or '..' in id:raise ValueError('Invalid dependency ID')
+  nodes=entries.get(id,[])
+  if len(nodes)!=1 or nodes[0].get('optional')=='true':raise ValueError('Skin dependency not required in final IPA: '+id)
+  try:xml=ET.fromstring(archive.read(base+'/addons/'+id+'/addon.xml'))
+  except KeyError as error:raise ValueError('Skin dependency missing from final IPA: '+id) from error
+  if xml.get('id')!=id:raise ValueError('Skin dependency identity mismatch in final IPA: '+id)
+  if minimum and version(xml.get('version','0'))<version(minimum):raise ValueError('Skin dependency too old in final IPA: '+id)
+  if id in active:raise ValueError('Skin dependency cycle: '+id)
+  if id in seen:return
+  active.add(id)
+  for dep in xml.findall('requires/import'):
+   if dep.get('optional')!='true':visit(dep.get('addon'),dep.get('version'))
+  active.remove(id);seen.add(id)
+ visit(skin_id)
+ return sorted(seen)
+
+def set_skin_default(system,skin_id):
+ """Fresh-profile defaults: product skin and notify about add-on updates before services start.
+ Saved profile settings take precedence. The update choice matches phone_housekeeping,
+ which previously ran too late to stop replacements during first-run setup.
+ """
+ receipt=[]
+ for name in ('settings.xml','darwin_ios.xml'):
+  path=Path(system)/'settings'/name;tree=ET.parse(path)
+  matches=tree.findall('.//setting[@id="lookandfeel.skin"]/default')
+  if len(matches)!=1 or matches[0].text!='skin.estuary':raise ValueError('Unexpected Kodi skin default: '+str(path))
+  matches[0].text=skin_id
+  updates=tree.findall('.//setting[@id="general.addonupdates"]/default')
+  if name=='settings.xml' and (len(updates)!=1 or updates[0].text!='0'):raise ValueError('Unexpected Kodi add-on update default')
+  for update in updates:
+   if update.text!='0':raise ValueError('Unexpected Kodi platform add-on update default')
+   update.text='1'  # notify; manual installation remains available
+  tree.write(path,encoding='utf-8',xml_declaration=True)
+  receipt.append({'path':'settings/'+name,'sha256':digest(path.read_bytes())})
+ return receipt
+
 def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  validate_staging(app,work)
  manifest,addons,config=validate_bundle(bundle,expected)
@@ -788,20 +918,28 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
   dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
  pruned=prune_unused_addons(addonroot,system)
  subtitle_fonts=install_fonts(fonts,base)
- navigation_files=_nav.patch_skin(addonroot/'skin.arctic.fuse.3') if (addonroot/'skin.arctic.fuse.3').is_dir() else []
+ skin=rekey_skin(addonroot) if (addonroot/OLD_SKIN).is_dir() else None
+ navigation_files=_nav.patch_skin(skin) if skin else []
  drive_files=patch_drive(addonroot) if (addonroot/DRIVE_COMMON).is_dir() else []
  drive_files+=add_drive_direct(addonroot,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
  drive_files+=patch_trakt(addonroot)
+ from tmdb_signin_patch import REL as auth_rel,patch as auth_patch
+ tmdb_auth=addonroot/'plugin.video.themoviedb.helper'/auth_rel
+ if tmdb_auth.exists():
+  before=tmdb_auth.read_bytes();tmdb_auth.write_bytes(auth_patch(before))
+  drive_files.append({'path':'addons/plugin.video.themoviedb.helper/'+auth_rel,'before_sha256':digest(before),'after_sha256':digest(tmdb_auth.read_bytes())})
  engine=add_elementum(elementum,target,addonroot) if elementum else None
  bootstrap=addonroot/BOOT;shutil.copytree(ROOT/'migration/bundled-bootstrap',bootstrap,dirs_exist_ok=True)
- import fetch_crew_remote;fetch_crew_remote.stage(bootstrap)   # Crew's four remote modules, pinned: the fallback copy for a phone that cannot download them (step 25)  # the Deck page (add_deck_picker) may already be in it
+ # the Deck page (add_deck_picker) may already be in it
  profile_addons=add_profile_addons(elementum,bootstrap) if elementum else []
  fallback=provider_addons.install(providers,addonroot,bootstrap) if providers else None
  if fallback:profile_addons+=fallback['profile_copies']
+ if fallback:fallback['patches']+=hook_umbrella(addonroot)
  # The in-app updater compares this with the build-N release tags.
  (bootstrap/'build.json').write_text(json.dumps(build_identity(),sort_keys=True)+'\n')
  seed=bootstrap/'seed';seed.mkdir();entries=[]
  for name,data in sorted(config.items()):
+  name=name.replace(OLD_SKIN,PRODUCT_SKIN);data=data.replace(OLD_SKIN.encode(),PRODUCT_SKIN.encode())
   relative=name[len('userdata/'):]
   if relative=='guisettings.xml':
    gui=ET.fromstring(data)
@@ -810,11 +948,12 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
    data=ET.tostring(gui,encoding='utf-8')+b'\n'
   dest=seed/relative;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data);entries.append({'path':relative,'sha256':digest(data)})
  # r11 portrait: skin folder (rows from the seeded widget lists), Info.plist, optional rotation-aware executable.
- portrait=ios_portrait.apply(target,addonroot/'skin.arctic.fuse.3',seed,portrait_inputs) if (addonroot/'skin.arctic.fuse.3').is_dir() else None
+ portrait=ios_portrait.apply(target,skin,seed,portrait_inputs) if skin else None
+ if portrait:brand_portrait_skin(skin,portrait)
  keymap=seed/'keymaps/zz-kodi-ios-navigation.xml';keymap.parent.mkdir(parents=True,exist_ok=True);keymap.write_bytes(_nav.TOUCH.encode()+b'\n');entries.append({'path':'keymaps/zz-kodi-ios-navigation.xml','sha256':digest(keymap.read_bytes())})
  # Topological dependency order, excluding native/core providers already in the foundation.
  requires={}
- for id in manifest['addon_ids']+(engine['addons'] if engine else [])+(fallback['addons'] if fallback else []):
+ for id in [PRODUCT_SKIN if id==OLD_SKIN else id for id in manifest['addon_ids']]+(engine['addons'] if engine else [])+(fallback['addons'] if fallback else []):
   xml=ET.parse(addonroot/id/'addon.xml').getroot();requires[id]=[d.get('addon') for d in xml.findall('requires/import') if d.get('optional')!='true']
  order=[];visiting=set()
  def visit(id):
@@ -824,13 +963,18 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
    if dep in requires:visit(dep)
   visiting.remove(id);order.append(id)
  for id in sorted(requires):visit(id)
- mutable=[{'id':id,'version':ET.parse(addonroot/id/'addon.xml').getroot().get('version'),'tree_sha256':tree_digest(addonroot/id)} for id in order if id.startswith('skin.')]
+ mutable=[{'id':id,'version':ET.parse(addonroot/id/'addon.xml').getroot().get('version'),'tree_sha256':tree_digest(addonroot/id)} for id in order if id.startswith('skin.') or id==PRODUCT_SKIN]
  (seed/'seed-manifest.json').write_text(json.dumps({'version':'3-touch-r10','files':entries,'addons':order,'mutable_skins':mutable,'navigation_revision':_nav.REVISION},indent=2)+'\n')
  tree=ET.parse(system);root=tree.getroot();existing={a.text for a in root.findall('addon')}
+ skin_required=set(skin_dependencies(addonroot,PRODUCT_SKIN)) if portrait else set()
+ defaults=set_skin_default(system.parent,PRODUCT_SKIN) if portrait else []
+ for node in root.findall('addon'):
+  if node.text in skin_required:node.attrib.pop('optional',None)
  for id in order+[BOOT]:
-  assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT else {'optional':'true'}).text=id
+  assert id not in existing,'System manifest collision';ET.SubElement(root,'addon',{} if id==BOOT or id in skin_required else {'optional':'true'}).text=id
  ET.indent(root);tree.write(system,encoding='utf-8',xml_declaration=True)
- return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
+ skin_files={p.relative_to(base).as_posix():digest(p.read_bytes()) for p in skin.rglob('*') if p.is_file()} if skin else {}
+ return target,{'subtitle_fonts':subtitle_fonts,'addon_ids':order,'seed_files':entries,'system_manifest':str(system.relative_to(target)),'bootstrap_id':BOOT,'import_sha256':expected,'mutable_skins':mutable,'skin_required':sorted(skin_required),'skin_defaults':defaults,'skin_files':skin_files,'navigation_patch':{'revision':_nav.REVISION,'files':navigation_files},'drive_patch':{'files':drive_files},'pruned_addons':pruned,'elementum':engine,'profile_addons':profile_addons,'provider_fallback':fallback,'portrait':portrait,'splash':splash}
 
 # Owner crash report (build 142, cpu_resource_fatal): iOS killed Kodi for CPU use, and part of it was Python compiling
 # source (builtin_compile / Py_CompileStringObject under import). The app bundle is read-only, so Python can never save
@@ -839,6 +983,13 @@ def prepare(app,bundle,expected,work,elementum=None,portrait_inputs=None,provide
 # again. They are now compiled here by the same Python version (3.11, cache tag cpython-311), as unchecked-hash .pyc
 # files, which Python uses without comparing them with the source (the bundle never changes after signing).
 PYC_TAG='cpython-311'
+PYC_OPTIMIZE=1  # Kodi iOS starts CPython with PYTHONOPTIMIZE=1 (owner build912 log).
+PYC_CACHE_TAG='%s.opt-%d'%(PYC_TAG,PYC_OPTIMIZE)
+
+def standard_library_caches():
+ """The final IPA must contain caches in the same mode the precompiler writes."""
+ return tuple('Frameworks/lib/python3.11/'+name%PYC_CACHE_TAG for name in
+              ('__pycache__/os.%s.pyc','json/__pycache__/decoder.%s.pyc'))
 def python311():
  exe=os.environ.get('KODI_IOS_PYTHON311') or shutil.which('python3.11')
  assert exe,'Python 3.11 is required to precompile the bundle (set KODI_IOS_PYTHON311)'
@@ -848,17 +999,19 @@ def python311():
 def precompile(app):
  app=Path(app);roots=sorted(str(p) for p in list(app.glob('Frameworks/lib/python3.11'))+list(app.rglob('AppHome/addons')) if p.is_dir())
  assert len(roots)==2,'Expected the Python standard library and AppHome/addons, got %r'%roots
- before=sum(1 for _ in app.rglob('*.%s.pyc'%PYC_TAG))
+ cache_suffix='*.%s.pyc'%PYC_CACHE_TAG
+ before=sum(1 for _ in app.rglob(cache_suffix))
  # Files that are not Python 3 (old test data, Python 2 back-ports) fail to compile and stay source-only.
- subprocess.run([python311(),'-I','-m','compileall','-q','-j','0','--invalidation-mode','unchecked-hash',
+ subprocess.run([python311(),'-I','-m','compileall','-q','-j','0','-o',str(PYC_OPTIMIZE),'--invalidation-mode','unchecked-hash',
                  '-s',str(app),'-p','Kodi.app']+roots,check=False,stdout=subprocess.DEVNULL)
- after=sum(1 for _ in app.rglob('*.%s.pyc'%PYC_TAG))
+ after=sum(1 for _ in app.rglob(cache_suffix))
  sources=sum(1 for root in roots for _ in Path(root).rglob('*.py'))
  assert after-before>sources//2,'Too few modules precompiled (%d of %d)'%(after-before,sources)
- return {'tag':PYC_TAG,'added':after-before,'sources':sources}
+ return {'tag':PYC_TAG,'optimize':PYC_OPTIMIZE,'added':after-before,'sources':sources}
 
 def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=None,providers=None,fonts=None):
  staged,details=prepare(app,bundle,expected,work,elementum,portrait_inputs,providers,fonts)
+ if details['skin_required']:require_native_skin_support(staged)
  details['bytecode']=precompile(staged)
  # The shared native packer emits a diagnostic-only intermediate label; publish only the final verified customized report.
  with contextlib.redirect_stdout(io.StringIO()):report=unsigned(staged,output,deb)
@@ -867,17 +1020,26 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
   assert z.testzip() is None
   base='Payload/Kodi.app/'+details['system_manifest'].rsplit('/system/',1)[0]
   for id in details['addon_ids']+[BOOT]:assert base+'/addons/'+id+'/addon.xml' in z.namelist()
-  patches={'addons/skin.arctic.fuse.3/'+e['path']:e for e in details['navigation_patch']['files']}
+  patches={'addons/'+PRODUCT_SKIN+'/'+e['path']:e for e in details['navigation_patch']['files']}
   patches.update({e['path']:e for e in details['drive_patch']['files']})
   for e in (details['portrait'] or {}).get('changed',[]):
    # A file the navigation patch already edited (VideoOSD.xml): its source is the bundle's, its result the portrait one.
    patches[e['path']]=dict(e,before_sha256=patches[e['path']]['before_sha256']) if e['path'] in patches else e
   for name,body in validate_bundle(bundle,expected)[1].items():
+   if name.startswith('addons/'+OLD_SKIN+'/'):continue # verified below against the transformed staged skin
    if name in patches:assert digest(body)==patches[name]['before_sha256'],'Navigation patch source mismatch'
    expected_hash=patches[name]['after_sha256'] if name in patches else digest(body)
    assert digest(z.read(base+'/'+name))==expected_hash,'Bundled addon bytes changed unexpectedly'
   for e in details['seed_files']:assert digest(z.read(base+'/addons/'+BOOT+'/seed/'+e['path']))==e['sha256']
+  for name,expected_hash in details['skin_files'].items():assert digest(z.read(base+'/'+name))==expected_hash,'Packaged skin changed: '+name
   assert digest(z.read(base+'/system/advancedsettings.xml'))==details['splash']['sha256'],'Splash setting missing from IPA'
+  for item in details['skin_defaults']:assert digest(z.read(base+'/system/'+item['path']))==item['sha256'],'Skin default missing from IPA'
+  manifest_xml=ET.fromstring(z.read(base+'/system/addon-manifest.xml'))
+  for id in details['skin_required']:
+   nodes=[node for node in manifest_xml.findall('addon') if node.text==id]
+   assert len(nodes)==1 and nodes[0].get('optional')!='true','Required skin dependency not registered: '+id
+  if details['skin_required']:
+   assert audit_skin_archive(z,base,PRODUCT_SKIN)==details['skin_required'],'Final IPA skin dependency closure differs from staging'
   names=set(z.namelist())
   if details.get('provider_fallback'):
    fallback=details['provider_fallback']
@@ -889,8 +1051,9 @@ def build(app,bundle,expected,deb,output,work,elementum=None,portrait_inputs=Non
     assert digest(z.read(base+'/addons/'+BOOT+'/'+entry['path']))==entry['sha256'],'Fallback public metadata missing from IPA'
    for entry in fallback['providers']:
     assert base+'/addons/'+BOOT+'/'+entry['path']+'/meta.json' in names,'Fallback scraper package missing from IPA'
-  for module in ('Payload/Kodi.app/Frameworks/lib/python3.11/__pycache__/os.%s.pyc','Payload/Kodi.app/Frameworks/lib/python3.11/json/__pycache__/decoder.%s.pyc'):
-   assert module%PYC_TAG in names,'Precompiled standard library missing from IPA: '+module%PYC_TAG
+  for module in standard_library_caches():
+   expected='Payload/Kodi.app/'+module
+   assert expected in names,'Precompiled standard library missing from IPA: '+expected
   if details['elementum']:
    assert digest(z.read('Payload/Kodi.app/Frameworks/elementum.framework/elementum'))==details['elementum']['framework_sha256'],'Engine framework missing from IPA'
    for e in details['elementum']['patches']:assert digest(z.read(base+'/'+e['path']))==e['after_sha256']

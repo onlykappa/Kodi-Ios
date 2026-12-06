@@ -10,6 +10,7 @@ class Rows(unittest.TestCase):
  def test_summary_uses_only_meaningful_values(self):
   settings=[{'type':'boolean','value':True},{'type':'integer','value':750},
             {'type':'string','value':'skin.arctic.fuse.3'},                       # an add-on id says nothing
+            {'type':'string','value':'skin.arctic.fuse.3'},                       # the product ID is mixed-case
             {'type':'string','value':'Arctic Fuse 3'},
             {'type':'integer','value':1,'options':[{'value':1,'label':'Skin default'},{'value':2,'label':'Dark'}]}]
   self.assertEqual(sr.summary(settings),'Arctic Fuse 3 · Skin default')
@@ -26,6 +27,8 @@ class Rows(unittest.TestCase):
  def test_every_section_has_a_window_and_the_home_rows_route_to_it(self):
   src=(LIB/'settings_page.py').read_text()
   for sec,(title,window,foot) in sr.SECTIONS.items():
+   if sec in ('pvr','games'):   # their home rows were removed on purpose (2026-11-12: the app ships without PVR clients and game cores)
+    self.assertNotIn('section_page,%s)'%sec,src);continue
    self.assertIn('RunScript(service.kodi.ios.bootstrap,section_page,%s)'%sec,src)
    self.assertNotIn("'ActivateWindow(%s)'"%window,src)                         # no row opens the chip page directly
    self.assertTrue(title and foot)

@@ -21,10 +21,6 @@ class Syntax(unittest.TestCase):
         self.assertGreater(count, 100)
         self.assertEqual(bad, [])
 
-    def test_service_hooks_the_provider_fallback_after_the_umbrella_window_check(self):
-        text = (ROOT / 'migration/bundled-bootstrap/service.py').read_text(encoding='utf-8')
-        self.assertLess(text.index("elif source_window.is_file()"), text.index('provider_fallback_hooks.install('))
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -64,7 +64,7 @@ class Wiring(unittest.TestCase):
  def test_the_version_page_and_the_service_use_it(self):
   picker=(LIB/'umbrella_picker.py').read_text();service=(ROOT/'migration/bundled-bootstrap/service.py').read_text()
   self.assertIn('source_speed.open_store().order(playable_items',picker);self.assertIn('source_speed.picked(',picker)
-  self.assertIn('open_timing.LISTENERS.append(_credit)',service)
+  self.assertNotIn('open_timing.LISTENERS.append(_credit)',service)   # DEC-100: Umbrella's listeners are gone; the own route keeps its own speed memory
  def test_the_picker_lists_a_fast_source_first(self):
   import umbrella_picker as up
   with tempfile.TemporaryDirectory() as d:
@@ -101,6 +101,6 @@ class LateVerdict(unittest.TestCase):
         self.assertEqual(home.getProperty(S.PICK_FILE),S.fingerprint(it))
     def test_the_service_judges_by_the_first_picture(self):
         svc=(ROOT/'migration/bundled-bootstrap/service.py').read_text() if 'ROOT' in globals() else ''
-        self.assertIn('open_timing.LATE.append(_late)',svc);self.assertIn('_speed.bad(fp)',svc);self.assertIn('source_speed.LATE_SLOW',svc)
+        self.assertNotIn('open_timing.LATE.append(_late)',svc)   # DEC-100: Umbrella is gone from the phone
 
 if __name__=='__main__':unittest.main()

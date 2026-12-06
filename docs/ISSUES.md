@@ -7599,3 +7599,822 @@ Build 646 is the Sports build line with the other agent's Live Now rows merged i
 - The new `library scan:` line said: `Movies: 1 top folder found, 8 walked, 16 videos; TV Shows: 1 top folder found, 3 walked, 0 videos`. So the "Kodi Downloads / TV Shows" folder IS found and has two show folders, but no video file is seen in them. The queue snapshot said 140 episode copies "done", 94 episode copies failed (66 "Not the quality you picked", 22 "Cancelled", the rest AllDebrid errors) and 3 movies failed.
 - Owner: the movies are all from the older sign-in and show, so a "the new sign-in only sees files the app made" explanation (drive.file, `docs/DRIVE-WITHOUT-SERVER.md`) does not fit by itself. The scan treats Movies and TV Shows by the same code, so the difference is in what is in those folders or how episodes got there (an episode is staged in `.Preparation` and then moved into its show folder with a `PATCH`, the one call that returned HTTP 403 for a Naruto episode).
 - Added (this change): the `library scan:` line now ends with `(items ...)`: what each section holds by kind and file type, never names (`folder`, `video`, `video no size`, `shortcut`, `google doc`, `other .nfo`), and the `Drive downloads account:` line ends with `sign-in: direct | older | unknown` (`google_direct.sign_in_kind`, no token is logged). Together they say whether the TV show folders are empty, hold only non-video or size-less entries, or hold nothing the signed-in account can see.
+
+## ISSUE-77: Skin identity transition validation (2026-12-01)
+- The host run of `test_profiles_favourites.py` found a stale assertion expecting `favourites_page`; current Settings already routes to `favourites_manager`. Updated the assertion to match the existing working route; all 29 tests passed on retest.
+- `test_activity.py` cannot run on this branch because its imported `migration/bundled-bootstrap/resources/lib/activity.py` is absent in the existing checkout. No device or native executable result is implied by host tests.
+- Transition retains the existing pinned executable until the product-ID native candidate is built and independently checked. The IPA builder refuses the old executable when packaging the new skin ID.
+- `test_settings_sections.py` also contains a pre-existing assertion that every `section_rows.SECTIONS` entry has a Settings home route; it fails for the current `pvr` section on this checkout. The focused mixed-case product-ID summary test passes. The unrelated route is not changed by the identity transition.
+
+## ISSUE-77: Desktop rig product-skin update (2026-12-01)
+- The repository rig still selected `skin.arctic.fuse.3` and sourced an old release, so it could not test the new package accurately. It now uses `Kodi.ios.Reimagined`, accepts a current local IPA, rejects an old-only IPA, seeds the renamed profile paths, and can run the app's verified view and shortcut generation. Its service-disabled desktop setup is explicitly not evidence of native iOS first launch.
+- Host regression `test_rig_smoke.py` had two existing stale assumptions: it treated every helper as a sheet and omitted the `anticipated` namespace for the bell fixture. Corrected those checks; all 13 tests pass on retest. In an isolated Kodi 21.2 desktop container, Kodi registered the new skin, rendered Home, and verified view and shortcut generation; this is not the project’s Kodi 21.3 rig or an iPhone test.
+- The desktop smoke run exposed repeated Kodi `Unknown addon id 'plugin.video.umbrella'` errors from AllDebrid token polling when Umbrella was absent. Added an installed-add-on check before constructing the Kodi add-on; the app's own saved token fallback is unchanged. `test_debrid_token.py` (9), `test_debrid_account.py` (17), setup/sign-in tests, and focused smoke checks passed after a clean restart.
+- The unmodified offline Kodi 21.2 run also produced repeated `argument "buffer" for "write"` errors from The Crew's separate background service, causing two of three initial page smoke checks to fail. After stopping that service for isolation, Notifications, Accounts and Settings search passed 3/3; this isolated run does not validate The Crew, its startup or iPhone behavior.
+
+
+## ISSUE-575: Reimagined native build cache and hosted runner availability (2026-12-01)
+
+Build 46760638111 failed before compilation: git checkout restored tracked Kodi
+files but left two files created by the prior portrait patch. Targeted git clean
+now removes only IOSScrub.h and the MKV attachment patch before reapplying the pinned
+patches; depends outputs remain cached. Retest 46772477025 ran no native steps:
+GitHub annotations said a hosted runner was not acquired after multiple attempts
+and macOS ARM capacity was constrained. Use the documented macos-15-intel label
+instead; cache keys already include runner architecture. No paid large runner is
+selected. Native compile/artifact validation remains pending; neither source checks
+nor a desktop Kodi render prove iPhone startup.
+
+
+## ISSUE-576: Existing source picker was unreachable or stopped before direct torrents (2026-12-02)
+
+- Stream required enabled Umbrella and its player entry; otherwise it displayed a
+  coming-soon row despite existing independent search/P2P components. The integrated
+  entry now reuses the same picker and approved watch-choice sheet without Umbrella.
+- Stream resolution rejected magnets before the existing direct-stream dispatcher.
+  Only the explicit integrated route may resolve via the existing AllDebrid client
+  or reach the gated P2P dispatcher. Service health now reaches its eligibility test.
+- Signed-out download interception consumed the request as a sign-in error. Manual
+  requests now reach the existing torrent gate; quiet/automatic jobs remain consumed.
+  The backup dispatch also needed to forward a non-consumed download to follow(),
+  not simply return False. Same-URI redirects reuse one confirmation; changed URIs
+  ask again. Declines and ambiguous failures cannot silently advance to another source.
+- Regression tests exercise missing Umbrella, account modes, explicit stream opt-in,
+  cancellation, manual/background download handoff and redirect confirmation scope.
+  Existing season test fixtures now explicitly model installed Umbrella when their
+  synthetic token lives there; the prior installed-add-on guard exposed that mismatch.
+- Initial validation exposed service import scoping and generated-page ownership
+  issues during discarded checklist work, plus a brittle performance source assertion.
+  Those changes were corrected or removed with the owner's no-checklist clarification.
+  A host matrix DNS fixture needed both no_proxy/NO_PROXY exclusions for .invalid;
+  production code and the network tripwire were not weakened.
+- TMDb Helper uses separate Trakt credentials. Its pinned progress-dialog factory
+  now reuses the existing branded Trakt sheet with Open link and correct-client retry;
+  OAuth polling/token ownership stay upstream. A missing-window desktop cache issue
+  was fixed by using the existing tool_windows constructor/retry path. Unknown
+  authenticator source hashes fail packaging. No new checklist is shipped.
+- Native/IPA validation and real iPhone acceptance remain separate gates. See
+  REIMAGINED-STARTUP-PROGRESS.md; no physical success is implied by host/rig results.
+
+## ISSUE-577: Native candidate fails in embedded OpenSSL under C23 (2026-12-02)
+
+Run 46775066853 failed before producing an executable. Kodi's pinned OpenSSL
+Makefile deliberately replaces sig_atomic_t with an implicit int declaration;
+current clang in C23 mode rejects that declaration even with the existing warning
+relaxation. The build now changes that replacement to explicit int, preserving the
+upstream workaround's intended type. Exact source-shape validation fails loudly
+if upstream changes. Shell syntax and seven native patch host tests pass; the
+replacement native build and actual IPA/device validation remain pending.
+
+Follow-up to ISSUE-577: run46783781202 passed the OpenSSL compilation and
+failed in dav1d setup; serial retry then reported missing build.ninja. The first
+configuration error was not retained in the abbreviated console output. Preserve
+full build and Meson logs as failure artifacts and print original error context
+before serial retry; do not infer a codec fix from the secondary missing-file
+message. Import review46783781240 also caught the setup-items fixture's old
+two-page expectation; include the TMDb-owned Trakt sheet. Focused setup-items
+and seven native patch host checks pass; replacement CI remains pending.
+
+Run46791271316 retained the actual dav1d failure: autoconf embeds -std=gnu23
+in CC and writes it as one quoted executable in the Meson cross-file. Meson
+cannot execute that filename. Normalize generated C/C++ compiler commands into
+argument arrays, preserving flags and already-array commands. Missing/invalid
+compiler entries fail loudly. Eight native patch host tests pass, including
+argument preservation, idempotence and changed-format rejection. Native retry
+and IPA verification remain pending. OpenSSL passed in this run.
+
+Run46797099990 passed dav1d setup after command-array normalization, then failed
+GMP6.2.1's long-long reliability compiler probe. Autoconf selected -std=gnu23;
+the probe defines g() with an empty parameter list and calls it with arguments,
+which is invalid under C23. Extracted the exact pinned configure probe and
+compiled it in the isolated Linux toolchain: clang19 C23 exits1 (too many
+arguments); C17 exits0. Normalize the generated depends Makefile and Meson
+commands to gnu17, preserving C++17 and other flags. Eight host patch checks
+pass. Preserve dependency config.log files in failure artifacts as well. This
+is compiler-probe evidence, not an iPhone/native build success; new CI pending.
+Import review46797099984 passed.
+
+Run46803251060 exposed the incomplete scope of the prior C17 correction:
+Makefile/Meson used C17, but target/share/config.site reset CC to C23. Downloaded
+the full diagnostic artifact via the GitHub connector after direct blob access
+failed; GMP config.log confirms the same too-many-arguments error under C23.
+Normalize CC/CPP and platform_cflags in the pinned configure.ac before autoconf
+renders any site/Makefile/CMake/Meson outputs. Exact source anchor validation
+rejects upstream drift. A shell regression executes that setup and verifies pure
+compiler names, C17 flags and preserved C++17. Nine host patch checks pass.
+The native script now loads the actual generated CONFIG_SITE and compiles a
+legacy declaration probe before building dependencies, catching this failure
+without a forty-minute wait. A one-time marker invalidates pre-fix completed
+caches. Local full GMP configure passed its compiler checks but could not finish
+because m4 was missing; further container provisioning hit the workspace disk
+limit. Removed the additional temporary image; no full configure/native success
+is claimed. Native retry and final IPA audit remain outstanding.
+
+Run46896462486 passed the corrected C/GMP compiler probe, then exposed a
+regression in that fix: platform_cflags also populates CONFIG_SITE CPPFLAGS,
+which C++ preprocessing consumes. Putting -std=gnu17 there breaks C++ checks;
+GMP eventually reports fallback /lib/cpp failing. Move the C dialect argument
+into CC only, keep CPP and C++ flags separate, and retain Meson's command-array
+normalization. Native preflight now checks both C compilation and C++
+preprocessing through the generated site settings before dependency compilation.
+Twelve focused checks pass in an isolated tool environment, including real C/C++
+compilation, CMake toolchain builds and Meson/Ninja builds. No project dependency
+was added. The last successful r36 run137929972232 reused the ARM64 dependency
+cache; current Intel runs were clean builds. The diagnostics upload in this run
+also hit GitHub artifact-service timeouts; decoded job logs remain available via
+the connector. Replacement native build/IPA and phone validation are pending.
+
+## ISSUE-578: Testing IPA unnecessarily depended on a renamed internal skin ID (2026-12-02)
+
+Owner deferred the internal-ID change. Retain skin.arctic.fuse.3, the independently
+pinned r36 executable and its existing native portrait handling. Keep the displayed
+Kodi iOS Reimagined name, required dependency closure, packaged default settings,
+startup recovery and independent source routes. Remove the unused identity-copy
+migration and candidate native patch/compiler-workflow changes. No new native build
+is needed for this candidate; IPA repackaging and archive verification still are.
+Focused packaging/bootstrap and applicable UI/rig regressions pass; the rig's
+negative fixture was updated to use an actually absent skin ID. Extra unregistered
+settings_sections/header_buttons checks have one/four failures respectively, also
+reproduced unchanged on main e79e69e in a separate clean worktree; do not alter
+unrelated UI behavior to satisfy them. Full portrait run and IPA inspection pending.
+Fresh/default-profile startup and upgrades already using Fuse retain the known ID.
+An explicitly saved Estuary override is a separate upgrade case; packaged defaults
+alone are not evidence that such a profile switches before its first interface.
+No actual iPhone verification is claimed.
+
+## ISSUE-579: TrollStore recursive signing stops on a bundled Python object (2026-12-02)
+
+Owner iPhone7/iOS15.4/TrollStore2.0.15 log: main executable signs and receives
+the CoreTrust bypass, but recursive ldid returns1 (Unsupported Mach-O type) and
+the bypass later fails on inputstream.ffmpegdirect. The IPA contains54 Mach-O
+images:53 runtime images and one MH_OBJECT development file,
+Frameworks/lib/python3.11/config-3.11-darwin/python.o. The upstream ldid guard
+rejects MH_OBJECT; TrollStore2.0.15 calls recursive signing without checking its
+return before trying the bypass on each image. This can leave a library unsigned.
+
+Reproduction: compiled public opa334/ldid tag v2.1.5-procursus7-new at
+aaf8f23d7975ecdb8e77e3a8f22253e0a2352cef for the Linux host using existing
+libcrypto/libplist. Extracted build908's actual native images and bundle plists
+(no accounts/media) into a private fixture. Recursive ldid -S exits1 with exactly
+Unsupported Mach-O type; removing only python.o then yields exit0. Not an iPhone
+CoreTrust-bypass execution and not proof of final sideloader acceptance.
+
+Fix: omit that exact known MH_OBJECT build artifact during unsigned packaging;
+retain every runtime image. Unexpected types/changed type at that path fail
+loudly. Record omitted build artifacts and native filetypes in the build report.
+Ten unsigned-packer tests and22 customized-IPA tests pass; actual archive
+classification retains53 runtime images and omits exactly that one object.
+The unsigned-packer suite is now registered in the import-review workflow.
+No Kodi engine rebuild, account reset or runtime add-on removal. Repacked IPA
+and owner TrollStore retest remain pending.
+
+## ISSUE-580: Fresh first launch misses the approved checklist; Sports cannot create workers (2026-12-02)
+
+Evidence: owner identifies configured build885 on iPhone16 as working. Actual
+885/912 archives contain identical bootstrap Sports Python and native executable;
+these are different profile/device conditions, not evidence of a packaged Sports
+code regression. Owner's fresh build912 iPhone7 log confirms direct custom-skin
+startup and TrollStore installation, but about133s initialization, repeated skin
+reloads, premature repository updates replacing patched Drive modules, unsolicited
+Trakt auth, and RuntimeError("can't start new thread") in game refresh/search.
+A Crew route is eventually found. The supplied segment does not include the later
+failed stream-open trace, so its cause and live playback remain unverified.
+
+Fix: implement explicitly reconfirmed checklist (DEC-078) before mutable skin setup,
+with an inset Allow column and a bottom-anchored footer. Persist presentation/skip
+separately from setup/account state; completed upgrades do not replay onboarding.
+Trakt's pinned constructor prompts only on explicit auth; its dispatcher preserves
+the checklist underneath. Package Kodi's existing intended notify-about-updates
+choice as the fresh default (rather than waiting until housekeeping); saved
+preferences win. Install patched add-on rules before heavyweight imports and
+coalesce notification bursts in one existing watchdog instead of a Timer per event.
+Protect the patched Trakt and TMDb Helper copies too.
+
+Sports starts the primary Crew search before optional sources. Worker refusal
+ends the primary search as a retryable error, preserves any cached sources, and
+cannot leave refresh/detail/map/check flags stuck. Optional crest/details work
+cannot abort game onInit; failed player handoff releases its tap guard. Provider
+routing and source play payloads remain those compared with885.
+
+Initial regressions: navigation framed the new 1080i checklist, breaking page and
+portrait idempotence checks. Mark the owned window and exclude it from the portrait
+input fingerprint, like other app-owned fallback windows. An initial focused test
+command used the wrong unittest class name; rerun with PortraitTests. Desktop rig
+initially fell back to Estuary while dependencies were disabled; after enabling
+the closure and restarting, the real checklist rendered with all four rows and
+Allow inset. Rig is Debian Kodi21.2, synthetic signed-out state, bootstrap disabled;
+not proof of automatic iOS presentation or authenticated flows. Complete final
+suite/IPA and device results are recorded in REIMAGINED-STARTUP-PROGRESS.md.
+
+Pre-publication review found an ordering risk: showing the modal before starting
+the existing background keeper could suspend Google's local Safari callback.
+Cancelled candidate918 before publication. Move that one existing keeper before
+the checklist (do not create a second owner); the synthetic launch-prefix test now
+asserts that a fresh Google sign-in marker actually requests native keep-awake
+before the welcome opens. Background recovery8, performance13 and service-scoping1
+pass. No native lifetime/API changes. The first wake fixture used a future stamp
+by a few microseconds; use a fixed recent stamp, as the real sign-in writes.
+
+## ISSUE-581: Packaged Python cache misses the iPhone's optimization mode (2026-12-02)
+
+Owner build912 log sets PYTHONOPTIMIZE=1. Actual downloaded IPA contains5093 plain
+cpython-311.pyc files and no opt-1 caches. The precompiler omitted compileall -o1;
+CPython selects a different cache filename in optimized mode, so those cached
+modules cannot avoid source recompilation on the read-only app bundle.
+
+Fix: explicitly compile optimization1 unchecked-hash caches and count that suffix
+in the packaging receipt. Preserve the Python3.11 requirement, source filenames and
+all runtime modules. Regression test imports with isolated CPython3.11 -O -B after
+replacing synthetic source with a deliberate exception: it must load the packaged
+cache and return the original fixture value. This proves cache use, not a measured
+phone startup improvement. Keep the owner’s native r36 binary unchanged.
+
+Candidate920 was cancelled before publication to include this confirmed packaging
+fix. Final tests, replacement IPA and device timing remain tracked in the progress
+report. No account, library or peer/network behavior changes.
+
+Build922's full CI regression step passed, but the final IPA audit still expected
+the old plain os/json cache filenames and rejected the newly optimized archive.
+No922 IPA was published. Correct that missed audit to use a shared optimization-
+aware cache tag; the packaging regression now checks that its final required paths
+exist in real precompiler output. Replacement packaging/audit remains necessary.
+
+## ISSUE-582: Fresh iPhone 7 install, build 925: nothing worked until the first-run page was dismissed; the skin reloaded about once a second (owner logs kodi_2/kodi_3, 2026-12-02)
+- Owner (fresh install, no app data, iPhone 7 / iOS 15.4): Sports found no sources (it works on the iPhone 16 with build 885 and its saved profile), a searched show's download opened only TMDb Helper, and everything was slow and buggy. The same IPA works on the owner's existing install.
+- Evidence in the log (build 925, 19 minutes): `Unloaded skin` / `load skin from` 244 times (about once a second at the start), every load ending in `Skin has invalid include: skinvariables-homewidgets-standard-onunload`; no `Kodi iOS startup: <stage>` line at all, no runtime snapshot, no `Sports: background refresh` line and `Sports: a page waited 3.1 s for ESPN (no saved answer)`; 121 TMDb Helper `trakt_becauseyouwatched` list errors (each reload asked again).
+- Causes in `service.py` (PR #78): (1) the approved "Set up Kodi" page was shown with `doModal()` inside the service's own thread BEFORE the Sports data loop, the Crew / DNS patch, the diagnostics watcher, the vpn look, the portrait service and the whole set-up (`ensure_enabled`, `install_players` that gives TMDb Helper its Elementum source route, defaults), so on a fresh install none of them ran while the page was pending; (2) the lock `KodiIOS.Activating` that the patched Fuse Home honours was set only after that point, and Fuse's Home schedules `ReloadSkin()` on every load while `Home.FirstRun` is unset unless the lock is set, so a fresh install reloaded the skin in a loop, which also made the page unreliable and starved the phone.
+- Fix: the lock is set first thing in `run()`; the first-run page wait moved to just before the skin set-up (after every independent loop has started) and logs `first-run page pending` / `first-run page finished`. The page still comes before the mutable-skin copy and generator, as approved. `scripts/test_service_start_order.py` pins the order (it fails on build 925's order); `scripts/test_onboarding.py` follows the new order.
+- Not changed, to decide: the set-up (including the TMDb Helper source route) still waits for the person to leave the first-run page, so a person who leaves the page open has no source route until they finish or skip it. Home still shows Trakt rows ("Because you watched") on a fresh install with no Trakt sign-in, and each fails.
+- Not verified on a phone: needs a build on the iPhone 7 (fresh install) and on the iPhone 16 over its existing install.
+
+## ISSUE-583: Trakt "Recommended ... For You" rows showed empty on a fresh install (owner decision, 2026-12-03)
+- Owner: hide the two Trakt "Because you watched" rows on Home (Recommended Movies / Shows For You) until Trakt is signed in. Without Trakt TMDb Helper returns nothing for them.
+- Fix: `trakt_rows.py` hides those rows with the same `disabled` flag Tabs & Rows uses and marks them `auto_hidden`; a loop in `service.py` (after set-up, every 30 s) hides them while signed out and restores them after sign-in, then refreshes the hub files (`portrait.refresh_rows`). It never undoes a row the person turned off or turned on themselves. `setup_state.trakt_state` is the shared sign-in check (Trakt, Elementum or TMDb Helper).
+- Regression: `scripts/test_trakt_rows.py`. Not verified on a phone.
+
+## ISSUE-584: TMDb Helper source routes waited for the first-run page (owner asked to fix, 2026-12-03)
+- The Elementum/Umbrella player files and the scraper payload are only file copies, but ran after the first-run page. Now the same idempotent calls also run just before the page waits (`service.py`, log line `early TMDb Helper player`); the later set-up still runs them again. Limit: they write only for add-ons Kodi already knows at that moment, so a route for an add-on that set-up enables later still appears after the page. Not verified on a phone. Test: `scripts/test_service_start_order.py`.
+
+## ISSUE-585: iPhone 7 fresh install, build 933 (owner log kodi_4, 2026-12-03): interrupted first set-up showed "Setup could not finish"; signed-out Trakt rows still logged errors
+- Log: `initialize` failed at once with "Initialization needs recovery": `status.json` was still `IN PROGRESS` from the previous launch, which was closed or suspended part-way through set-up. The person had to tap Retry setup. After Retry, set-up took 89 s (skin copy 28 s, and a 48 s gap with no log lines while the app was in the background/suspended). `trakt_recommendations` (movie and TV) failed in `GetDirectory` three times: those two rows are in the Movies and TV lists and were not covered by ISSUE-583.
+- Fix: `service.py` retries an `IN PROGRESS` set-up once, silently (`retry_initialization`, the same restore the Retry button does), logging `the last set-up was interrupted; retrying it once`. `trakt_rows.py` now also hides `trakt_recommendations` rows until Trakt is signed in.
+- AllDebrid card reworded (owner, 2026-12-03): "Without it, shows stream by torrent. Use a VPN."
+- Not verified on a phone. Tests: `scripts/test_service_start_order.py`, `scripts/test_trakt_rows.py`.
+
+## ISSUE-586: First open felt unfinished: Home, then a page 5 s later, grey rows, no sign anything was happening (owner photos IMG_1020-1026, 2026-12-03)
+- Owner design (approved mockup `docs/design/getting-ready-mockups.html`): on the first open only, a "Getting Kodi ready" screen (Kodi's K, one thin blue line, a percentage and one status line) covers the one-time set-up, then the approved "Set up Kodi" checklist page opens straight away. Later launches show neither.
+- Change: `getting_ready.py` (window, the K drawn in code as `extras/portrait/kodi_k.png`, stage table, `Screen` helper); `portrait.py` registers it (and hashes it into the generation signature); `service.py` decides first open with `onboarding_state.pending` BEFORE set-up (it answers False once set-up finishes), starts the screen, feeds it from `stage()`, closes it after the final skin reload, then opens the checklist on its own thread with the skin lock held until it closes. An interrupted set-up reuses the screen with "Picking up where it left off." The window swallows back actions; a window that cannot open never stops set-up.
+- The packaged skin already carries every generated window (`ios_portrait.apply` runs `portrait.build` at IPA build time), so the screen can open before the writable skin exists.
+- Percentages are a guide taken from the build 933 log (set-up about 89 s), not a measurement.
+- Not verified on a phone or in the rig (the rig does not run the bootstrap service). Tests: `scripts/test_getting_ready.py`, `scripts/test_service_start_order.py`, `scripts/test_onboarding.py`.
+- Desktop Kodi rig check of the screen (2026-12-03, rig screenshots, not a phone): the first render exposed three defects, all fixed before pushing: (1) the progress line drew as a faint lens with no fill (a `progress` control reads only whole-number infolabels, not a window property, and a 96 px pill squeezed to 10 units); now a track plus 100 one-percent slices; (2) `Window.getId()` does not exist on a Python window, so the keeper thought the screen was closed and re-opened it every half second (visible flicker); it now asks Kodi by file name; (3) the K was small and flat; now larger with the soft blue glow, matching the approved board. The percentage creeps forward between stages so the line never sits still.
+- Owner review of the rig render (2026-12-03): the Inter look was the rig's stand-in (Linux has no San Francisco); the phone uses its own San Francisco through the existing `p_*` styles, which the screen now uses (no font of its own). Owner approved the San Francisco render ("beautiful"). "Stay in Kodi" moved to bottom middle, centred. Not verified on a phone. Open: a foreground "Skin Variables: Generating content... Cancel" box (owner photo IMG_1023) is drawn over every screen, including this one; a script.skinvariables rebuild without `background=true` triggers it and is not yet found.
+
+## ISSUE-587: Skin Variables "Generating content... Cancel" box, and first-open set-up time (owner photo IMG_1023 and request, 2026-12-03)
+- Box: Fuse's own start-up rule (`shortcuts/skinvariables-build-templates.json`, run from Home's onload and after row edits) calls `script.skinvariables` with `background=false`, which makes the add-on draw a foreground Kodi progress dialog with a Cancel button over every screen. Fix: the portrait build rewrites that rule to `background=true` (same rebuild, quiet progress indicator). `scripts/test_quiet_rebuild.py`. Could not reproduce the box in the desktop rig (the rebuild finished in under a second with the rig's data), so this is read from the add-on and skin code, not seen fixed. Not verified on a phone.
+- Time: build 933 `stage()` lines on the iPhone 7 (first open): initialize about 28 s (copy and verify the 92 MB, 3,600-file skin, then rescan and reload), skin preferences about 17 s (about 60 settings, two JSON-RPC calls each; the log shows a further 31 s when iOS suspended the app during the Google sign-in), build and finish about 7 s. The earlier "89 s" included that suspension; a clean set-up is about 52 s. Estuary is not in this path: Fuse was already the loaded skin and Estuary is only the recovery fallback (`restore`), so removing it would not speed anything up and would remove the fallback.
+- Change: `bootstrap.stage_skins` copies and verifies in one pass (`copy_verified`: each file read once, hashed and written from the same bytes; the old way hashed the source, copied, then hashed the copy). Same integrity check, fewer reads. `service.py` logs `writable skin copied and verified` and `skin rescan and reload took` so the next phone log separates the copy from the reload. Gain on the phone not measured.
+
+## ISSUE-588: A Sports game search could say "failed" although The Loop had found sources (CI run 47183727107, 2026-12-03)
+- Symptom: the first iPhone 7 build run of this branch stopped on `test_sports_loop_fallback.py` (`test_a_failing_loop_never_hides_crew_and_a_failing_crew_never_hides_the_loop`), and the same test failed one run in three on the dev box.
+- Root cause: `sports_hybrid.request_game` ends the search when Crew's answer comes back. When Crew fails first with nothing found, the search was marked `error`; The Loop's sources, which join a moment later, were stored but the search stayed `error`, so the page could say the search failed while sources existed. The test also read `found` the instant the search ended, before The Loop had added them.
+- Fix: `add()` turns an `error` search into `done` as soon as any source arrives; the test waits (up to 3 s) for The Loop's sources before asserting.
+- Retest: 6 of 6 runs of the test pass; the other sports tests pass. Not seen on a phone: the Sports sources question on the iPhone 7 still needs a log with a game's sources opened.
+
+## ISSUE-589: Build 971 on the iPhone 7 (owner log 9e03225d, 2026-12-03): late loader, set-up page closed by a skin reload, Loop add-ons never installed, slow Sports
+- Log (device): the Getting ready screen opened about 10 s after launch, after the 9.5 s payload copy and the `Window.IsActive(home)` gate, so the person could swipe Home first. When the set-up page appeared, `trakt_rows.sync` hid the signed-out Trakt rows and `portrait.refresh_rows` reloaded the skin, which closed the page at once. First open took about 82 s (payload copy about 29 s, phone menus about 13 s, generation about 7 s). Sports taps logged `Unknown addon id 'plugin.video.the-loop'` (the Loop add-ons were never installed on a fresh phone: only `sports_loop.discover_once` installed them and it is off with `WALK = False`). Live now took 10.7-14.1 s to the first frame, of which the saved-answer step was 8.6-9.2 s (the same work takes about 55 ms on a computer: the 2 cores are busy with first-open work), 18-20 fps. Also logged: `crew: version window check failed (PermissionError)`, `crests (FileNotFoundError)`, Trakt 401s.
+- Fix: `service.py` starts Getting ready before the payload copy and opens it over any window (`screen_ready`); the Trakt rows are hidden before the skin is generated and `trakt_rows_loop` waits until the set-up page is closed (`LOCK`); a `loop_install` thread installs the Loop add-ons through `Addons.InstallAddon` after set-up closes (60 s later, so it never competes with the first open).
+- Not fixed yet: Sports saved-answer time (needs the first-open load to shrink), grey pages after the loader, first open still about 82 s (target 30 s), the Crew and crests log noise. Not verified on a phone.
+- Tests: `scripts/test_service_start_order.py`, `scripts/test_onboarding.py`, `scripts/test_setup_items.py`.
+
+## ISSUE-590: Add-on Updates page could not scroll, and Check Now was out of reach with many add-ons (owner, 2026-12-03)
+- Root cause: the list's group was 8 rows + 400 px tall (about 1,760 px), taller than the screen, so Kodi never scrolled it and the line and Check Now under the last row sat off-screen.
+- Fix (`settings_page.addon_updates_page`): the list is a fixed 1,340 px window that scrolls. Up to 6 rows keep the approved layout (line and Check Now follow the rows). With 7 or more rows the line and Check Now are pinned on a panel at the bottom and the list has a spacer so the last row scrolls clear of it. The card behind the rows is capped at the visible height.
+- Not seen in the desktop rig or on a phone. Tests: `scripts/test_search_updates.py` (AddonUpdatesPage passes; its 2 other failures are older ones on the base commit).
+
+## ISSUE-591: Menus cut off at the bottom on the iPhone 7 (owner photo of "Available streams", 2026-12-03)
+- Root cause: the portrait skin has two canvases, 1080 x 2090 (modern phones) and 1080 x 1920 (home-button phones: Kodi picks `9:16`), but one XML per page. Pages that anchor with `<bottom>` adapt; bottom sheets that measured their tops from `HEIGHT` (2090) drew 170 units below the 1920 canvas, so the last rows ("Show All 10 Links"), Cancel and buttons were off screen.
+- Fix: `choice_sheet.py` (quality, source and other pickers) anchors its stack, Cancel and dim layer with `<bottom>`. `portrait.bottom_anchored()` wraps the other bottom sheets (Drive/Trakt/AllDebrid code sheets, the notice sheet, the library item sheet, the number stepper) in a group whose bottom edge is the screen's bottom edge, so their layout is the same on both canvases.
+- Not checked on a phone or at the 1920 canvas in the desktop rig. Pages that place content by absolute tops from the top edge are unaffected; sports pages and library select/freeup pages still use `p.HEIGHT` and need a look on the iPhone 7. Tests: `scripts/test_choice_sheet.py`, `test_signin_screens.py`, `test_notices.py`, `test_quality_choice.py`.
+
+## ISSUE-592: Elementum's raw "Buffering" box over Home, Crew scan 64-164 s with nothing found, skin reload during a Sports page (owner photo and log 4dbe5fd7, build 971, 2026-12-03)
+- Torrent box: with no AllDebrid the play falls back to Elementum, which opens a Kodi progress box titled "Elementum" with its own text (`Buffering (0.00%) | (0 B / 42 MB) - 256 MB`, `D:0kB/s U:0kB/s S:0/6 P:8/10`, the file name). Kodi draws it with `DialogConfirm.xml`. Owner: that information belongs in Library status and Notifications.
+- Change (mockup `docs/design/torrent-opening-mockups.html`, boards 1-3): `torrent_card.py` (a service thread) reads the box's heading and text and sets `Window(home)` `IOSTorrent.*`; `pages.confirm_dialog` draws the app's Searching-style card from them (kicker, title, tick / ring / dash lines, hint after 60 s at 0 %, bar, Cancel = the box's own Cancel) and hides the raw card while it is up. The box stays open, never closed by the app (closing could cancel the stream).
+- Not built: Close on the card (a hidden modal box would swallow touches), the Library status row (board 4) and the failure card (board 5). File names and speeds are simply not shown.
+- Crew walk: `sports_crew_routes` stops after 40 s when no game matched and after 90 s at most (it ran 64 s and 164 s over 24 folders on the iPhone 7 while Live Now opened).
+- Skin reload: `portrait.quiet_before_reload` makes a needed `ReloadSkin()` wait (up to 10 min) for Home with nothing playing; it came 5 minutes in, as the set-up checklist closed, while a Sports page was open.
+- Checked in the desktop rig (screenshots, not a phone) with hand-set properties: starting and slow-start states. The text parsing is checked only against the text in the owner's photo; `Control.GetLabel(9)` on the progress box's text is unverified on a phone (if it returns nothing the card still shows "Starting your stream"). Tests: `test_torrent_card.py`, `test_sports_crew_routes.py`, `test_portrait.py`.
+
+## ISSUE-593: The first-open Getting ready screen was not the first thing on screen (owner, build 971, 2026-12-03: "something else loaded first")
+- Log 9e03225d: the app started at 12:24:15, Kodi's own start window and then Home drew from 12:24:20, the bootstrap service was entered at 12:24:21 and the Getting ready dialog was logged at 12:24:36. The dialog can only be opened by the service, so Home (and its grey rows) showed for 15-20 s first, and could be swiped.
+- Fix: the screen is also drawn by the skin itself, so it is on screen from the first frame. `Startup.xml` (the first window Kodi shows) sets the skin setting `Portrait.FirstCover` on a fresh install only (`!Portrait.FuseStartupDone`; an install that already ran never gets it) and draws `getting_ready.cover()`; `Home.xml` carries the same cover on top, with a full-screen button that takes every touch. The service clears the setting when set-up ends, when the checklist page opens, on a start that is not a first open, and if the screen cannot open (`uncover()`). Skin settings survive the skin reloads that set-up makes. The status and percentage show "Preparing the app" and "0 %" until the service sets them.
+- Checked in the desktop rig (screenshot, not a phone): with the setting set Home is fully covered by the screen. Not checked on a phone: the very first frames on a fresh install, and the hand-over to the dialog and to the checklist page.
+- Tests: `scripts/test_getting_ready.py` (FirstLaunchCover), `scripts/test_service_start_order.py`.
+
+## ISSUE-594: Build 980 first launch (owner log d2befd8d and photos IMG_0007 / IMG_0008, 2026-12-03)
+- Getting ready is now the first screen (log: service entered 15:22:24, screen 15:22:29, 11 s after launch; the skin cover covers the 6 s before). Three defects remained:
+  1. The glass tab bar (native UIKit, shown by the Kodi patch whenever `Window.IsActive(home)` with `Portrait.Tab` empty, movies or tv) drew over the cover. The cover now sets `Window(home)` `Portrait.Tab` to `cover` (Startup.xml, and the service on a relaunch mid set-up), which matches none of the patch's page conditions; `uncover()` clears it.
+  2. The Crew's own "NEW VERSION" window (`script.thecrew.artwork`, `VersionAnnouncement.xml`, 1920 x 1080) opened over the screen at 15:22:33 and stayed until tapped. The app's restyled sheet (`crew_notice`) can never be written: the add-on is in the read-only app bundle (`version window check failed (PermissionError)` every 20 s, in builds 971 and 980). `crew_notice.hide` now closes the raw window within 0.2 s of it opening (Back action; The Crew logs "Version announcement handled"), and the failed check is reported once.
+  3. "Froze after Notifications": the log shows the checklist opened at 15:23:51, Notifications tapped 15:24:00 (control 9103), then taps on the done Drive row (9100) and on rows 9101 / 9102 (15:24:14-15) that opened nothing, Continue (9200) tapped twice at 15:24:34, and the AllDebrid sign-in page logging "open" only at 15:24:40, 6 s later; the log ends there. Not explained: no `Loading skin file` for the sign-in sheet follows, so it is unknown whether the page ever drew. Not fixed; needs a log with the freeze in the middle of it (the gear menu's log export after waiting 30 s).
+- Not verified on a phone. Tests: `scripts/test_getting_ready.py`, `scripts/test_crew_notice_hide.py`.
+
+## ISSUE-595: The Loop never installs; Sports finds sources slowly (owner logs a29d000e, 983388ce on the iPhone 7 build 980; b36e1e9e on the iPhone 16 build 885, 2026-12-03)
+- Loop: `loop_install` ran and logged `install: attempt 1/2/3 did not finish ({'code': -32601, 'message': 'Method not found.'})`. Kodi 21.3's JSON-RPC has no `Addons.InstallAddon` (only GetAddons, GetAddonDetails, SetAddonEnabled, ExecuteAddon; `JSONServiceDescription.cpp`). The earlier unit test used a fake that always succeeded, so it never showed. The Loop therefore never installed on a fresh phone and each Sports open logged `Unknown addon id 'plugin.video.the-loop'`. `repository.xbmc.org` v3.4.0 is bundled and `repository.loop` serves the Loop's own dependencies, so the install itself is possible.
+- Fix: `sports_loop.ensure_installed` calls the `InstallAddon()` builtin, answers Kodi's "install?" box (Yes, control 11) and the "additional add-ons will be installed" list (OK, control 5) once each, waits up to 150 s per attempt, reads the repositories again between attempts and logs every step (`Kodi iOS loop: install: ...`). The thread starts through the quiet gate (below).
+- Crew walk: every league's walk ended after 3-4 folders with `0 event-looking titles` because the leagues are read in turn by one thread and the 40 s empty cap I added in build 980 covered all of them. Limits are now 150 s / 100 s empty, and each folder logs `jet: Crew <league>: folder N "<name>" depth D: E entries in S s`.
+- Slow Sports on a cold start: on the iPhone 16 (b36e1e9e) a game opened 10 s after launch found Crew's stream at +29 s and the Loop's at +36 s, while the library scan, the Drive list refresh, One Pace, the episode check, the bell, the AllDebrid-to-Drive pass and JetExtractors' manifest fetches all started in the same seconds. On the iPhone 7 the saved Sports answer took 3.9 s for the same reason. New `startup_gate.py`: those jobs (episode watch 30 s, One Pace 60 s, bell 45 s, library watch 20 s, AllDebrid to Drive 30 s, Drive list refresh 25 s, speed history 40 s, the Loop install 45 s) now start only after set-up and the checklist are over, the screen has been quiet for that long, no video is playing, and no Sports page was opened in the last 90 s; at the latest 600 s later.
+- Not changed: JetExtractors' failing hosts (`playoffsstream.com` SSL, `embedsport.live`) are the Loop's own scrapers; Crew listing the same game four times in 10 s.
+- Not verified on a phone. Tests: `scripts/test_sports_loop.py`, `scripts/test_startup_gate.py`, `scripts/test_service_start_order.py`, `scripts/test_sports_crew_routes.py`.
+- Added the same day (owner: "pause work when someone is pressing the sports page"): `startup_gate.Calm` wraps the monitor given to the app's own loops (episode watch, One Pace, the bell, library watch, speed history, Drive list refresh, the AllDebrid-to-Drive wait, the preparation queue's start check). While any of the ten `IOSSports*.xml` windows is open their next wait is held (0.5 s steps, at most 300 s per wait); work already running is not interrupted. `Window.IsActive(<name>.xml)` as a condition is the form already used for The Crew's version window.
+- The 527 "Setting most video properties through ListItem.setInfo() is deprecated" lines (b36e1e9e) are Kodi's own warning, raised when the Crew, Loop and TMDb Helper add-ons build list items; none of the app's own code calls `setInfo`. Kodi already folds the repeats ("Skipped 527 duplicate messages"), so the cost is the listings, not the log. Pausing the app's work and ending the repeated Crew listings is what reduces it. Silencing the line itself needs a change in Kodi's C++ (`LOGWARNING` to `LOGDEBUG`), which only the separate Kodi build workflow can ship; not done.
+
+## ISSUE-596: The Loop installed midway with Kodi's box on screen; its welcome window opened over Sports; Home grey after a second skin reload (owner log 9022b4bf, build 987, iPhone 7 fresh install, 2026-12-03)
+- The install now works (`install: The Loop installed from repository.loop (attempt 1, 8 s; answered Yes 1, OK 0)`), but it ran 10 minutes after launch because the quiet gate (ISSUE-595) waited for the checklist, and Kodi's own "Installing The Loop... Installing add-on dependencies..." box (the app's DialogConfirm card, with Cancel) was on screen for the 30 s it took. A person could tap Cancel and the Loop's add-ons would stay half installed.
+- The Loop (v8.5 from its repository; the notice sheet is pinned to 8.4 and was therefore not applied) then opened its own 1280 x 720 `notify.xml` ("Welcome to The Loop. UPDATE 8.5") over a Sports page the first time a game asked it for sources.
+- The Crew's "NEW VERSION" window still showed for a moment over the Getting ready screen (build 987 photo): closing it after it opened leaves a flash.
+- Grey rows: the portrait service rebuilt about 300 pages 66 s after set-up on the iPhone 7 (`portrait files checked ... 5 updated (DialogSlider, Font, Home, Includes, Includes_Portrait); skin reloaded (66.379s)`, 16:47:13) while the first-run checklist was open. The skin reloaded (the 6th unload in 2 minutes) and Home's rows, which had been loading at about 13 a minute (`rows tmdb 13`), started again from nothing. TMDb Helper's Trakt sync also waited 12-14 s on 401 answers with no sign-in.
+- Fix: (1) on a first open the Loop is installed during set-up, after the add-ons are enabled and before "complete", as its own step ("Adding Sports sources", 2 tries of 75 s), with `Window(home) KodiIOS.QuietBox` set: `DialogConfirm` fades to nothing (a transparent control, not `visible=false`, so `SendClick(11)` still answers it; checked in the desktop Kodi rig: invisible with the property, Yes answered) and the dim behind it is not drawn. The late fallback (a phone whose first-run install did not finish) uses the same call, only after `System.IdleTime(20)`, because the box holds touches while it is up. (2) `builders.suppress_startup_ui` (The Crew's own switch for its start-up windows) is set at the first second of the service, before the Crew's service reads its settings; `crew_hide_loop` stays as the safety net. (3) The Loop's `notify.xml` is answered at once with its own OK (`SendClick(302)`; the add-on marks the notice read). (4) `portrait.refresh_if_needed` runs inside set-up (stage `portrait_files`) under the Getting ready screen before the one reload, so its inputs are recorded and the service finds nothing to rebuild or reload later; the first open's covered time grows by the length of that rebuild (it ran after set-up before).
+- Not changed: Crew folders take 3-13 s each on the phone (`jet: Crew <league>: folder 1 "..." depth 0: 31 entries in 4.9s`, `folder 2 ... 13.3s`), which is the Crew's own scraping; TMDb Helper's Trakt sync 401s while signed out.
+- Not verified on a phone. Tests: `scripts/test_service_start_order.py`, `scripts/test_sports_loop.py`, `scripts/test_pages.py`.
+
+## ISSUE-597: iPhone 16 log 7481976b: "Connecting to the source" card stayed over a playing game; sources slow
+
+- **Symptom:** owner photo IMG_1056: the Sports opening card ("Connecting to the source 0:06") stayed over the playing video. Sources took many seconds after the tap.
+- **Root cause:** the card closed only on `Observer.onAVStarted`, which did not fire for this stream. The Crew walk read up to 13 s per folder and kept walking after streams were already found; the hub's first frame was also contending with it.
+- **Fix (host-tested, not phone-verified):** `sports_opening.py` also closes when the player reports a steady video (8 ticks of 0.2 s, new file, not caching); `sports_crew_routes.py` ends the walk after 6 folders with no new stream (`QUIET_FOLDERS`) and waits up to 4 s while a Sports page was just opened (`page_first`).
+- **Retest / protection:** `test_sports_opening.py` (static fallback test), `test_sports_crew_routes.py` (quiet-folders, page_first). Device retest: owner's iPhone 16.
+- **Design:** `docs/design/sports-opening-loader-mockups.html` (mockup only, awaiting owner approval before any XML change).
+
+## ISSUE-598: game page hero flashes white; glow is not the team's colour (owner photo IMG_1057, 2026-12-04)
+
+- **Symptom:** on a live game page (Wizards at Heat) the colours sometimes flash white; the Wizards' glow was red, not navy like their crest.
+- **Root cause (from code, not phone-verified):** (1) every 1 s draw rebuilt the hero properties; a refresh that returned the game without a colour, crest or name (or no game for a moment) set the glow to the neutral grey and switched the `hero.lines` group, which shows as a flash. (2) ESPN's primary colour for the Wizards is e31837 (red) and for the Heat 98002e (maroon): both glows read as one red wash. Their second colours are navy 002b5c and black.
+- **Fix:** `sports_game.keep_hero` holds the last good colours, crests, names, records and line count; `sports_game.pick_colors` uses a team's second colour when the two primaries are alike (never near black or white); `sports_espn` carries `alt`.
+- **Retest / protection:** `test_sports_game.py` (HeroKeepTests, PickColorsTests). Device retest: owner's iPhone 16.
+
+## ISSUE-599: build 987 deferred jobs crashed in drive_uploads; duplicate Loop source; Add-on Updates opened Kodi's list (owner log 040a0b50, IMG_1058-1060)
+
+- **Symptom:** log 040a0b50 (build 987): `AttributeError: 'PosixPath' object has no attribute 'getProperty'` in `startup_gate.age`, in many threads. The game page listed "Loop FawaNews 400p 25 fps" twice. Tapping an add-on on Settings > Add-on Updates opened Kodi's own "Available updates" page, which looks different.
+- **Root cause:** (1) in `drive_uploads`, `home` is the Kodi home folder (a Path), not the window; build 987 passed it to `startup_gate.build`, so every job deferred there died. (2) Loop sources were kept apart by their whole play value, so one route listed twice with a different name or header showed twice (log 7481976b: "6 provider(s) asked, 7 stream(s) found"). Whether the two FawaNews entries share one route cannot be told from the log. (3) The page deliberately opened `addons://outdated/`.
+- **Fix:** `gate_window=xbmcgui.Window(10000)` in `drive_uploads`; Loop sources group by route (`route` added to the records); a tap on an add-on runs `InstallAddon(id)` and watches for the install, and opens Kodi's list only if nothing starts (not phone-verified: whether Kodi's InstallAddon updates an installed add-on is unknown).
+- **Not done:** global auto-update was rejected, it would also update the add-ons the app keeps patched (`PINNED`).
+- **Retest / protection:** `test_service_start_order.py` (gate_window), `test_sports_merge.py` (same route once). Device retest needed.
+
+## ISSUE-600: Sports opening card rebuilt as an opening-only loader (owner approved the mockup, 2026-12-04)
+
+- **Change:** `sports_opening_page.py`: one turning ring (`ring.png`, as the Searching card), one line "Opening your game", "Source 2 of 4" only once a source failed, "Can take a moment" after 20 s, Cancel; a red "!" in the ring's place when every source failed. The sliding bar, the clock, "Connecting to the source" and "Taking longer than usual" are gone (`sports_opening.py`, `sports_jet.py`). Mockup: `docs/design/sports-opening-loader-mockups.html`.
+- **Evidence:** host tests only (`test_sports_opening_card.py`, `test_sports_opening.py`: text fits, XML parses). Not looked at in the desktop rig (the rig opened its first-run screen instead of the card) and not on a phone. Device check needed on the iPhone 16: the ring turns, the card shows crests, closes when the video plays.
+- **Found in the desktop rig (ISSUE-600):** the card's buttons are 118 units (44 pt) but `portrait.CAPSULES` had no 118, so `pill_118.png` / `glass_118.png` did not exist: Cancel drew as bare text and "Back to Sports" as black text on the dark card. Added 118 to `CAPSULES`. Rig screenshots (desktop Kodi rig, not a phone): ring, "Opening your game", "Trying another source / Source 2 of 4", the failed state with a white Back to Sports pill. Crests show as team codes in the rig (no network there).
+- **Owner, 2026-12-04:** the first built card had no colour and did not match the mockup. Fixed: each team's colour glows behind its crest and name (`sports_colors.py`, moved out of `sports_game.py`; `sports_opening.details` sets `away.tint` / `home.tint`; the page draws `sports_glow.png` twice). The mockup was updated to the built layout (ring above the line, colour glows, "Can take a moment"). Desktop-rig screenshot checked against it (the rig has no crests, so stand-in circles were used for them). Device check still needed.
+
+## ISSUE-601: iPhone 7 fresh install (build 993, log 14f930eb): the loader sat at 99 % for two minutes
+
+- **Findings from the log:** the whole first-run set-up took 216 s: skin copy 32 s, Home pages 55 s, add-ons 81 s, sources 84 s, then "Adding Sports sources" until 216 s (132 s). No popups, no Crew or Loop windows, the Loop was installed (`answered Yes 1, OK 0`). Cause of the long wait: Kodi's download of The Loop's dependency Loop Guide from loopaddon.uk timed out (`CCurlFile ... Timeout was reached(28)`, 07:56:15), Kodi gave up at 07:56:42 (61 s in), but `ensure_installed` waited its whole 75 s before asking again; the second attempt installed in 3 s.
+- **Fix:** an attempt ends as soon as Kodi's progress card has been seen and is gone for 4 s while the add-on is still missing (`BUSY_CARDS`, `QUIET_AFTER` in `sports_loop.py`), then it asks again. Saves about 50 s here. Test: `test_sports_loop.py`.
+- **Not fixed:** the network timeouts themselves; the install still runs after the Home pages instead of beside them (about 26 s could overlap).
+- **Device retest:** iPhone 7 fresh install.
+
+## ISSUE-602: Option 5 — The Loop family ships in the app instead of being installed on first open
+
+- **Owner, 2026-12-04:** all add-ons should come with the app; first open only sets them up. Options 5, 4, 3, 1 are done one at a time, each tested in the desktop rig, no build until all four are tested.
+- **Cause found (rig):** the 14 Loop packages dropped into the add-ons folder are found disabled (`Addons.SetAddonEnabled` fixes that, no popup). The Loop still aborted ("script aborted", directory "Invalid params") because its row in `Addons33.db` had an empty `origin`. With `origin='repository.loop'` it listed its menu at once, also while Kodi ran, and also from the system add-ons folder (the layout inside the IPA). Earlier evidence (ISSUE-357, build 548) was this same missing origin.
+- **Fix:** the 14 packages are pinned in `migration/provider-fallback/source-lock.json` (`install: app`; The Loop 8.5 and JetExtractors 3.3.35, the versions tested; `sports_roots`). `sports_loop.ensure_bundled` enables what is off (modules first) and `stamp_origin` writes the origin; the first-run `install_loop` calls it before any download, and the Sports service calls it on every start. The repository install stays only as a fallback when The Loop is not in the app.
+- **Rig test:** from disabled + empty origin, `ensure_bundled` enabled all 14, wrote origin for 5 rows, The Loop listed its menu. Unit tests: `test_sports_loop.py` (Bundled), `test_provider_addons.py`.
+- **Open:** the preserved archives and `migration/loop-addons/source-lock.json` still name The Loop 8.4 / JetExtractors 3.3.34 (refresh with `scripts/preserve_addons.py build`, needs network + LFS); the lock note says rights are unreviewed, so the owner decides before an IPA ships these; a full IPA build has not run with them (no build until options 4, 3, 1 are tested); device check needed.
+
+## ISSUE-603: Option 4 — the first start no longer draws the skin's textures on the phone
+
+- **Findings:** CI already builds the portrait folder into the IPA (`ios_portrait.apply`). One page set serves both screen heights (`RES` lists `1080:2090` and `9:16` against the same folder), so no per-height set is needed. The 26 s `portrait_files` step on the iPhone 7 (log 14f930eb) re-ran `portrait_files` because the start marker has to be made on the phone. Profiling it (host): nearly all of it is `png()`, 128 textures drawn pixel by pixel in Python (8 s on the host, 24 s under the profiler); the XML itself is small.
+- **Fix:** `portrait.png` looks each texture up in `extras/portrait/texture-cache.json` (285 KB), written by the build next to the skin's textures. A call is identified by its size, 89 sampled pixels and its turn among identical ones. The cache is trusted only when its hash of the bootstrap's own `.py` files equals the phone's (the build copies that folder unchanged), otherwise or on any miss the texture is drawn as before.
+- **Rig test (Kodi's own Python):** uncached 8.3 s, cached 0.4 s, output byte-identical, 128 hits, 0 new. Unit tests: `test_portrait.py` (TextureCache, build ships the cache).
+- **Not done / open:** the phone still builds the hub pages from its own widget lists (about 0.3 s on the host); `generate()` (script.skinvariables) and the 16 s `phone_menus` wait are option 3. Phone timing is a host-scaled estimate (about 26 s to about 1-2 s); the iPhone 7 retest decides.
+
+## ISSUE-604: Option 3 — Home's TMDb Helper and Trakt rows stay unloaded while the first-run cover is up
+
+- **Cause (log 14f930eb):** behind the first-run cover Home was already loading its hero and rows from TMDb Helper / Trakt (401 errors, a busy Kodi main thread); set-up steps that need the main thread (`phone_menus`, 16 s) waited for it.
+- **Fix:** every cacheable row and hero content variable (`portrait.cached_content`) now starts with a rule `Skin.HasSetting(Portrait.FirstCover)` → empty, so no address is asked for while the cover is up. `uncover()` (`Skin.Reset(Portrait.FirstCover)`, after set-up) makes the variables resolve to the real addresses and the rows load. A non-first start never has the setting, so nothing changes there.
+- **Rig test (Kodi 21.3, desktop rig):** Home before: hero 9 items, rows 21/19/21/21/21/21. With `Portrait.FirstCover` set and the skin reloaded: 0 for all, for 38 s. After `Skin.Reset`: all back within 8 s. Unit tests: `test_listing_cache.py` (cover rule first in rows and hero).
+- **Not shown by the rig:** the iPhone 7 time saved (needs the phone); Fuse's own landscape widgets are not shown in portrait and are untouched.
+
+## ISSUE-602 (addendum, rig, 2026-12-04): origin must be written before The Loop runs
+
+- With the IPA's layout (add-ons listed in the system manifest) Kodi gives the Loop family its built-in "system" origin, not an empty one. The Loop shows an "installed by an unofficial repository" box (and refuses to run) for anything but a repository id. At start nothing shows; the box appears when a Loop plugin first runs. `ensure_bundled` therefore writes the origin FIRST (`stamp_origin` creates a missing row switched off, corrects an existing one), then switches the family on. Rig: system origin → stamped → The Loop lists its menu, no box.
+- The "Disabled add-ons — enable this add-on?" box seen in the rig only appears for add-ons missing from the system manifest; the IPA lists the Loop family there (`optional`), like every other bundled add-on, and the phone logs show no such box.
+
+## ISSUE-605: The Loop's "unofficial repository" box and a "Disabled add-ons" box seen in the rig (owner photos IMG_1067, IMG_1068)
+
+- **Owner, 2026-12-04:** neither box may ever show; every bundled add-on is turned on at install like the others.
+- **Cause:** the rig's system manifest did not list the Loop family, so Kodi found them disabled and asked "Would you like to enable this add-on?" (DailyMotion, JetProxy). The Loop's own OK box appears when it runs with the system origin Kodi gives an app add-on.
+- **Fix:** (1) the build lists every Loop package (`fallback['addons']` → `order`) in `system/addon-manifest.xml`, like all bundled add-ons, so Kodi turns them on at discovery (rig with the same entries: 14 add-ons enabled=1 at first start, no prompt, screenshot checked); (2) `sports_loop.ensure_bundled` writes the repository origin before The Loop first runs (ISSUE-602 addendum); (3) safety net: `jet_dialog_hider.OriginBoxHider` (service.py `origin_box_loop`) closes an OK box headed "The Loop" whose text says "unofficial repository" within 50 ms. Rig: box forced with the system origin, closed in one tick (`HIDERTEST closed=1`). Tests: `test_jet_dialog_hider.py`.
+- **Not claimed:** the phone. The IPA build has not run; the manifest entries are by code reading and the rig mimic.
+
+## ISSUE-601 (addendum, rig, 2026-12-04): option 1 tested; an attempt with no progress card is asked again after 25 s
+
+- **Rig, Loop removed from the app (the fallback path):** The Loop installed from `repository.loop`: once on attempt 1 in 6 s; in an earlier run attempt 1 got "Yes" and then Kodi did nothing for the whole 75 s (it was reading the repositories; no progress card ever showed), attempt 2 installed in 3 s. The early-end rule only knew the card-closed case, and the Yes/No and OK prompts were counted as cards.
+- **Fix:** `NO_CARD_AFTER = 25`: if no progress card has shown 25 s after Yes, the attempt is asked again; `BUSY_CARDS` no longer lists the prompts the loop answers itself. Test: `test_sports_loop.py` (no card at all). The stalled case did not recur in the rerun, so it is unit-tested, not rig-reproduced a second time.
+- **Scope:** only a build without the Loop packed in uses this path (ISSUE-602).
+
+## ISSUE-606 (2026-12-04): Umbrella packed in the app showed its "External Providers" window on first start
+
+- **Symptom (desktop rig):** with Umbrella enabled from the system manifest, its own service opened a text window ("External Providers") at first start; log also had `Unknown addon id 'repository.umbrella'`.
+- **Root cause:** `umbrella.externalWarning` defaults to false and Umbrella's first sync shows the help once. The app's setup code runs after Umbrella's service starts, so writing the setting there loses the race. The `repository.umbrella` line is Umbrella's version-report lookup of its own repository add-on, caught by Umbrella; harmless noise.
+- **Fix:** `hook_umbrella` sets the default of `umbrella.externalWarning` to true in the packed copy (build fails if the setting is not found); `bootstrap.umbrella_notices_seen` marks it seen on phones where Umbrella was already installed.
+- **Retest (rig):** profile removed, restart: 0 text windows, Umbrella enabled 6.8.02, plugin root lists its menus. Tests: `test_umbrella_bundled.py`, `test_updates_calibration.py`.
+- **Regression protection:** the tests above; the build stops if a different Umbrella has no such setting.
+
+## ISSUE-607 (2026-12-04): TorBox refused the app's first live call (Cloudflare error 1010)
+
+- **Symptom:** the first real `device/start` call answered HTTP 403 `error code: 1010`; every test against the fake service passed.
+- **Root cause:** TorBox is behind Cloudflare, which blocks Python's default `Python-urllib` User-Agent. AllDebrid does not.
+- **Fix:** `torbox.default_request` sends `User-Agent: KodiIOS/1.0` and `Accept: application/json`.
+- **Retest:** live `device/start` returns a code and page, a poll before the code is entered returns "not yet", a made-up key returns BAD_TOKEN (typed); rig sheet showed the real code; Cancel ended with `canceled`.
+- **Regression protection:** `test_torbox.py::test_the_real_request_names_the_app_because_cloudflare_refuses_pythons_default`. A fake service cannot catch this: re-run a live start when the client changes.
+
+## ISSUE-608 (2026-12-04): the six-tab skin bar repeated control ids and broke five Sports suites
+
+- **Symptom:** after the skin bar drew one capsule per tab count, `test_sports_game`, `test_sports_game_info`, `test_sports_leagues`, `test_sports_upcoming` and `test_portrait` failed on "control ids are unique" (the count variants all used ids 9201-9206).
+- **Root cause:** the variants shared ids, and the hub shifter (`portrait.shift`) only moved ids 9200-9209, so the Movies and TV hubs repeated them too.
+- **Fix:** ids are now `9400 + count*10 + position` (9410-9465) and `shift` moves 9410-9469. Tests that named 9201/19202 now name 9450/19451.
+- **Retest:** the five suites and `test_portrait` pass; desktop rig shows five and six tabs, Live opens, a switched-off Movies closes the bar up. Not seen on an iPhone.
+- **Regression protection:** the unique-id assertions in those suites.
+
+## ISSUE-609 (2026-12-04): work lost between helpers sharing one checkout (a `git stash`)
+
+- **Symptom:** after two helpers worked in the same worktree, `glassbar.py` and `test_glassbar.py` were back at their old versions, `test_native_ui` failed ("native UI unavailable: TypeError") and the Add a playlist change had been committed without its runner.
+- **Root cause:** one helper ran `git stash` while another was editing; the pop did not restore the other's files, and a commit made in between recorded a mixed state.
+- **Fix:** the two files were restored from the stash, one stale `argtypes` line moved into `glassbar.load`, the stash dropped, and everything re-run and re-committed.
+- **Retest:** `test_glassbar`, `test_native_ui`, `test_native_notify`, `test_kodi_patch_ios`, `test_debrid_backup`, `test_torbox`, `test_settings_page` pass.
+- **Regression protection:** none in code. Helpers working in parallel must not stash or commit; the parent commits.
+
+## ISSUE-610 (2026-12-04): a TorBox sign-in test passed only when a thread was slow
+
+- **Symptom:** `test_tapping_it_opens_the_page_with_the_code_and_the_sheet_stays` failed about one run in three.
+- **Root cause:** the test's fake sleep returned at once, so the sign-in worker could finish before the tap, and Open link is offered only while it runs.
+- **Fix:** the worker now waits 20 ms between polls and needs 12 polls.
+- **Retest:** five runs in a row pass.
+- **Regression protection:** the test itself.
+
+## ISSUE-611: IPA build failed on a Loop TV dependency (2026-12-05)
+
+- **Symptom:** the first IPA run of this branch (run 47457698686) failed in "Test staged import and navigation safety": `test_provider_addons.ActualPinnedInputs` raised `Missing provider dependency: plugin.video.looptv -> script.module.pycryptodome`. The test runs only in CI (it needs the verified provider downloads), so the host suite skipped it.
+- **Root cause:** ISSUE-602 pinned the Loop packages, but `plugin.video.looptv` still requires `script.module.pycryptodome` (native code), which DEC-059 says is dropped from the Loop manifests. Its lock entry had no `remove_requires`.
+- **Fix:** `remove_requires: ["script.module.pycryptodome"]` on that entry in `migration/provider-fallback/source-lock.json`. Loop TV streams that need AES may not play (as DEC-059 already says).
+- **Retest:** host suites for provider add-ons, Loop lock and add-on lock pass; the CI run is the real retest.
+- **Regression protection:** the CI-only test stays; a host check that every non-optional import of a locked package is either staged, core or removed would catch this earlier (not added yet).
+- **Second failure, same step (run 47458270628):** `plugin.video.looptv -> script.module.future`. The Loop lock listed `future` and `dateutil` as shipped in the IPA (test_loop_addons_lock's built-in list), but the provider-lock staging test only sees the provider lock, so neither was staged. **Fix:** both pinned in the provider lock from Kodi's official Omega mirror (`script.module.future` 1.0.0+matrix.1, `script.module.dateutil` 2.8.2; pure Python, sha256 checked), like `six`.
+
+## ISSUE-612: setup card KeyError every 3 s; old pages after the first launch of an update (2026-12-05, iPhone 16 log, build 1009)
+
+- **Symptom 1:** the log repeats `Kodi iOS setup card: KeyError` every 3 s and `trakt_rows` fails with `KeyError: 'elementum'` (setup_state.py:46). **Root cause:** the Accounts catalog lost its Elementum and TMDb Helper rows (owner, 2026-12-04) but `setup_state.trakt_state` still looked them up. **Fix:** `accounts.TRAKT_HELPERS` keeps those two for the Trakt check only, and `trakt_state` skips an unknown key. **Retest:** new test `test_trakt_state_survives_the_removed_account_rows`; setup, settings, torbox, onboarding suites pass. Needs a new IPA.
+- **Symptom 2:** the owner's first screenshots after installing showed the OLD Accounts page ("Streaming & Sources", "Cloud & Tracking") and the old "Tabs & Rows" page, although the new data (AllDebrid, TorBox, Drive, Trakt) was there. **Cause (from the log):** the portrait files were rewritten 10 s after launch ("20 updated", 18:02:08) but there is no second "Loading skin includes" line after it, so the skin was not reloaded; pages opened before the rewrite stay as they were until Kodi restarts. **Workaround:** quit the app fully and open it again. **Fix (2026-12-05):** `portrait.refresh_skin` reloads the skin once on the first launch of an update (a start that rewrites files over an earlier inputs marker), waiting for Home with nothing playing (`quiet_before_reload`); other starts keep the narrower rule (`needs_reload`). **Retest:** `test_the_first_launch_of_an_update_reloads_the_skin_once` (66 portrait tests pass). Rig and device confirmation pending: the cause was read from the log, not reproduced.
+- **Regression caught by CI before any build shipped (2026-12-05):** the first fix put the reload rule `update_launch` into `refresh_rows` as well as `refresh_skin`, but only `refresh_skin` defines it, so changing Tabs & Rows would have raised a NameError. `test_undefined_names` caught it; `refresh_rows` is back on the narrower rule. Retest: `test_undefined_names`, `test_portrait` (66 tests).
+
+## ISSUE-613: a Loop game's stream died when Kodi ran the plugin a second time; white blobs on the opening loader (2026-12-05, iPhone 16 sports log, build 1009)
+
+- **Symptom:** after picking a link in the Loop sports chooser the stream started, then playback stopped and the plugin ran again. The opening loader showed two bare white blobs and no team names or crests.
+- **Root cause (loader):** the two glow images had no visibility condition, so before the `away.tint` and `home.tint` properties were set they drew as plain white. **Fix:** each glow is visible only when its tint property is set (`sports_opening_page.py`). **Not yet seen in the rig:** the shot taken for this was of Home, not the loader. The empty team names and crests were not root-caused; `start_play` passes `game=latest or {}`.
+- **Root cause (double run):** `sports_loop_router.play` stages a playlist item that points at the plugin. The Loop add-on then plays the stream itself with `Player.play`, which leaves the staged entry unresolved at playlist position -1, so Kodi ran that entry again and killed the working stream. **Fix:** `drop_stale_entry()` clears the playlist once, when the position is below 0, the playlist is non-empty and the player has media, and logs why. It runs in the watcher thread and on each main-loop tick, and `stage()` resets it per game.
+- **Retest:** new test `test_an_add_on_that_plays_its_own_stream_has_its_playlist_entry_dropped`; `test_sports_loop_router`, `test_sports_stream_health`, `test_sports_opening_card`, `test_sports_crew_routes`, `test_host_check`, `test_portrait` and `test_smooth_pages` pass on the host. Nothing is proven on a phone.
+- **Other log findings, not fixed:** `reedstreams.to` does not resolve; the first picture took about 30 s from the tap (about 12 s to resolve, about 12 s stream probe); two identical "Prime Video [US]" entries come from Crew's own labels.
+- **Regression protection:** the new router test.
+
+## ISSUE-614: live AirPlay never started, and large 4K movies froze on the Apple TV (2026-12-05, iPhone 16 logs e55bc6da, f63f1673, fce8f208, 2b2593d0, build 1009)
+
+- **Symptom (live):** Play on TV during a Loop game: the TV connected (`external 1`) but asked for nothing (`tv_requests 0`, `listen_age_s -1`), sat at 0.0 s and the app restarted the cast after 25 s.
+- **Root cause:** Kodi played `http://127.0.0.1:61094/embedhd_api/<id>.m3u8`, the Loop add-on's loopback proxy. For an HLS source KodiAirPlay returns `KR_DIRECT` and gives the link straight to Apple's player, so the TV opened 127.0.0.1 (itself). No converter server was ever started.
+- **Fix:** `lan_relay.py` starts a relay on the phone's Wi-Fi address for a plain loopback `.m3u8` (not the app's own `prepared.m3u8`). It forwards each request, rewrites playlists so later links return through it, serves private network addresses only, uses a random path, and stops after 120 s without a request or when the next relay starts. `cast._send_airplay` hands the TV the relay link and logs "the stream answers on this phone only; the TV gets a Wi-Fi relay". No native rebuild.
+- **Retest:** `test_lan_relay.py` (8 tests: link choice, rewriting, ranges, wrong token, private-only, replacement, idle stop) passes on the host. Not proven on the Apple TV.
+- **Not fixed, open (movies):** three 3.8K-wide HEVC 10-bit movies (about 25 Mbps peak, 15-18 MB video segments) froze after one or two segments: the TV re-fetched a segment or stopped asking, presentation `0x0` or position stuck at 2.9 s, `-15628` and `-12889 No response for media file`. The phone served every segment from cache in milliseconds. A 1080p episode played but only about 7 s in the log. Starting mid-file and from the beginning both fail, so it is not the resume path. Cause unknown; needs the Apple TV model and a longer 1080p run to separate decode limits from segment size.
+- **Regression protection:** the relay test, wired into import-review.yml.
+
+## ISSUE-615: Play on TV movies open slowly and stall; the Drive cushion never ran (2026-12-05, iPhone 16 log 74b16a87, build 1010)
+
+Seven downloaded movies cast for about 30 s each. Time to a picture: 4.6 s, 5 s, 10 s, 15 s, 31 s, one failed after 34 s, one never played (frozen at 3.2 s).
+- **Cause 1 (fixed in Python, host-tested):** every cast logged `cushion: not filling, 0 of 24 MB ahead (filler idle)` and `Drive cache: not filling <id> (free space: 3906 MB free, 5120 MB needed)`. The filler wanted the cap (3 GB) plus the margin (2 GB) free even for a windowed file, so with 3.9 GB free it never ran for a big movie. Each segment was then produced from on-demand Drive reads (0.3 to 9 s before the first byte), which fits the 10 to 26 s first segments and the `-12889 No response for media file in 7-13 s` stalls around segment 6 or 7. **Fix:** `drive_cache.Filler.want` lets the cache use what the phone can spare beyond the 2 GB margin (at least 768 MB), keeps the window a third of that, and caps the cached blocks to it. **Retest:** `test_drive_cache` (new test for 3.9 GB free) and the Drive and cast suites pass. Device effect unproven.
+- **Cause 2 (native; r80 fix below, device effect unproven):** the two 4K movies without a saved keyframe scan logged `sample metadata unavailable; using 123 indexed random-access windows`. The scan gave up after about 3 s (a Drive read took 9 s), so the first video segment was 70 MB and took 26 to 34 s to produce; the first of those failed (`result=-5`). Movies with a scan (`saved scan made while preparing`) opened in 5 to 40 ms. Needs a framework change: a larger scan budget, or a background scan for movies prepared before the scan existed.
+- **Cause 3 (native, fixed in source, needs a framework build):** the HDR movie's subtitle was served to the Apple TV as WebVTT (the "burning source stream 2" log line is printed whenever Kodi has a subtitle on, but burning only reaches a third-party TV that gets the H.264 picture). The cue worker failed after 26 s and the server answered `503` for `seg0.vtt` every 5 s, so the TV's player errored (`-16849`) and froze at 3.2 s. **Fix (kr_remux.c, r79 candidate):** after three not-ready answers (about 12 s) a subtitle stream answers at once with what the worker has, else an empty cue file, never a 503 loop (`sub_strikes`, `SUB_GIVE_UP`). **Owner rule (2026-12-05):** subtitles reach the TV only when a downloaded one was applied (Download and apply), never from the file's own tracks or its default: `airplay.applied_download` sends "off" otherwise, and the converter lists no subtitle rendition when Kodi's choice is off. **Retest:** `test_airplay_remux`, `test_airplay_source_stall`, `test_play_on_tv_network`, `test_caption_log` pass; `kr_remux.c` compiles (syntax check against host FFmpeg headers); the C host tests and the iPhoneOS compile run in CI. **Downloaded subtitle on the Apple TV (owner: "when I press download and apply it should work for AirPlay"):** `kr_extsub.c` reads the applied `.srt` or `.vtt` and the converter serves it as the one WebVTT rendition (`/subs/900/`, DEFAULT, six-second segments with cues in both neighbours, each cue ends where the next starts); the file's own tracks are not listed then. `test_extsub` in `test_remux.c` (8 checks, also run by hand on the host) covers parsing and segmenting. Not covered: `.ass`, `.sup`, `.idx` (burned in only for a third-party TV), and the unsegmented byte-range path (fragments of 10 s or less). Framework r79 is staged in `source-lock.json` (zero sha) until CI builds and publishes it.
+- **Not explained:** 3 to 4 `Receiver write failed` per cast and segment deliveries of 4 to 50 Mbps against 6.4 Mbps average, 25 Mbps peak. The phone's own player also fetches every segment. Needs per-connection send speed in the log.
+- **Download and apply formats (owner, 2026-12-05: "it should only download and use srt or vtt"):** the sources (SubDL zips, OpenSubtitles, Podnapisi) could hand back `.srt`, `.vtt`, `.ass`, `.ssa` or `.sub`, and the zip picker took any of them. `subtitle_sources.fetch` now returns only SubRip or WebVTT: `.ass`/`.ssa` (anime releases) are converted to SubRip by `subtitle_format.py` (tags and drawings dropped, stacked copies kept once), `.sub`, `.idx`, `.sup` and anything else give None so the next release is tried; a zip is searched `.srt`, `.vtt`, `.ass`, `.ssa`. **Retest:** `test_subtitle_format` (new) and the subtitle suites pass.
+- **Cause 2 fix (owner 2026-12-05: "fix the 4k keyframe scan lag next"; framework r80, kr_mp4.c):** one failed fragment-header read used to void the whole scan, after which the cast served the file's own windows (up to 70 MB, first segment 26 to 34 s). Now each header read is tried three times, the scan has a 20 s budget (fragments are taken in order, so the start of the movie is scanned first), and a fragment that still cannot be read stands in with its start time. Such a degraded scan is used for the cast but not saved, so a later cast scans again. A scan that still fails logs `keyframe scan failed at fragment N of M: ...` (a header that cannot be parsed, or the first fragment unreadable). The log line for a degraded plan ends `some fragment headers were not read in time`. **Not known:** the real reason these two files failed (the owner's log shows the fallback 0.5 s after the scan began, which points at a parse or first-read failure rather than a slow read); the new log line will name it. **Retest:** `test_airplay_source_stall` (guards) and `test_airplay_remux` pass; `kr_mp4.c`, `kr_remux.c` and the new C host test (an unreadable later header stands in; an unreadable first header fails with its reason) compile and run in CI.
+
+## ISSUE-616: Live channel plays under the Live page; leaving is glitchy (2026-12-05, iPhone 16 logs d2cb0686 and ed915187, build 1016)
+
+An IPTV playlist loaded (2,889 channels) and channels play. The owner: the screen "is mad weird when it plays video and sits like this before video opens", and exiting is "a little glitchy".
+- **Cause (fixed in Python, host-tested):** the Live page is a modal `WindowXMLDialog`, and `live.play` started the player without closing it, so the page (the portrait layout, drawn in the rotated landscape surface: stretched pills and badges, title over subtitle) stayed on top of the video while it opened (12 to 14 s for ABC News Live), taps went to the page (`Click ... in IOSLive.xml` during playback), and the back arrow closed only the page. Sports Live Now already closes its stack before playing. **Fix:** a tap on Watch live now closes the page and the sheet, then watches for the start from the script (not a thread that dies with it). A channel gets 30 s (was 15) before it counts as failed, because 12 to 14 s is normal here.
+- **Retest:** `test_live_tv` (new source guards) passes. `test_build193_pages` fails in this container before and after the change (it did in the earlier full run too). Device behaviour unproven.
+- **Not fixed / open:** ABC News Live (Akamai CMAF HLS with a separate audio playlist) opened in 12 to 14 s and then logged `stream stalled` and `eof reading from demuxer` after about 11 s, twice. The log names no failed fetch. The other stream (cloudfront scheduleMaster) opened in 3.5 s and kept playing. The stretched pill and badge shapes in the screenshot were seen only in that landscape page; whether they also show in portrait is not checked.
+
+## ISSUE-617: Sports game page: slow and confusing sources, green from history, a different opening card (owner, 2026-12-05, iPhone 16 log cc4b5b97, build 1016) - mockup drawn, not built
+
+- **Log facts (NBA, Spurs at Mavericks):** page opened 20:28:02; first Crew source 20:28:11 (9 s of "Searching for sources"); Crew's 7 folders crawled one after another (19.7 s), the Loop's 6 providers answered at 20:28:22 (7 streams). "Searched 6 of 7" counts Crew folders. The first Play of Crew TS (20:28:24) failed: Crew's resolver returned `$doregex[makelist2]`, which Kodi cannot open (`error opening`), then Kodi's playback-failed box; the same source opened at 20:29:10 (first picture 10 s after dispatch). "Worked 4 of 5, green" is past plays, not a check. The opening card (`IOSSportsOpening`) is a centred card over the Library page.
+- **Owner asks:** say "our sources", not Crew or Loop; a green source must open; Loop sources checked when they show; the opening card should match the page.
+- **Mockup (evidence class: mockup):** `docs/design/sports-sources-mockups.html`, six boards (round two: quieter rows, Play falls through to the next source, top 3 plus Show more sources, quality only). Not built; waits for owner approval. Open design question: Crew sources cannot be checked without playing (DEC-070, 2026-11-29: the page's own check opened pickers and lagged).
+
+Round four (2026-12-05, mockup only, `docs/design/sports-sources-mockups.html`): loading button until checks finish, sources checked one after another, then ranked by measured result (Ready > Slow > Not checked > Failed; quality, start speed, past plays); Play appears after the re-sort and plays the top row. Waiting on owner approval, JetExtractors recreate-vs-import decision (DEC-062) and Loop-check option A/B. Not built.
+
+Built (2026-12-05, owner approved round four and asked for the rebuild; evidence: desktop Kodi rig for the layout, offline tests for the logic; device: pending): the game page now shows "Source 1, 2, 3" (no provider names), a loading capsule instead of Play while sources are found and looked at one after another in a best-guess order (`sports_source_rank.guess`: viewers, claimed picture, English, this phone's record), then a sort by what was measured (`sports_source_view`: Ready > Slow > Not checked > Failed; picture, bitrate, speed) and Play, which plays the top row and keeps the rest to fall through to (`tapped_source`). Top 3 rows and Show more sources; pills say Ready / Slow / Failed / Checking / Waiting / Not checked; fps and Mbps are gone. A page whose sources can only be judged by playing them (Crew and Loop routes) shows Play at once with "Not checked" (option A). Not done: the loading capsule has no spinner (the policy's thin bar sits under "Sources" instead); the "Opening, trying Source 2" fall-through card is not on this page because Play hands over to the player, which does the fall-through; the opening card still needs the owner's phone to confirm it matches the page. Files: `sports_source_view.py`, `sports_source_rank.py`, `sports_game.py`, `sports_game_page.py`; tests `test_sports_source_view.py`, `test_sports_source_rank.py`, `test_sports_game.py`.
+
+
+## ISSUE-618: the phone turned landscape for a second when a show started (owner, 2026-12-05, iPhone 16 log d4a26dc8, build 1009)
+
+- **Symptom:** starting a show from Umbrella opened a landscape screen for about a second, then the real video; the same with Live TV.
+- **Root cause (from the log, owner's iPhone 16, 2026-12-05 20:21:53):** `AnnounceReceiver.mm` (r11) turned the phone landscape on `OnAVStart`, `OnPlay` and `OnResume` whenever `IsPlayingVideo()`. Kodi announces `OnPlay` as soon as playback is requested; the video window only appears once the stream has opened, so portrait Home sat there in landscape (the log shows `Video orientation: landscape` and the rotation 0.4 s later). A local file opens fast, so it is a flash; a slow stream (Live TV took 12-14 s) leaves it up for much longer.
+- **Fix:** r38 rotates only on `OnAVStart`; `OnStop` still returns to portrait. A video whose stream opens late stays on the portrait page with Kodi's busy spinner until it starts decoding, then turns behind the r34 black cover. Needs a native build and a pinned release (`kodi-ios-portrait-r38`); `executable_release` stays r37 until then.
+- **Retest / protection:** `test_portrait.py` keeps the `msg == "OnAVStart"` guard; `test_kodi_patch_ios.py` guards that OnPlay/OnResume no longer rotate. Device acceptance pending.
+
+## ISSUE-619: slow delivery to the Apple TV had no evidence (owner, 2026-12-05, iPhone 16 log d4a26dc8, build 1009)
+
+- **Symptom:** the third Umbrella cast (Superstore S1E1, 1.7 GB 1080p) started in 4 s but the TV received segments very slowly and the position stuck at 154.5 s.
+- **Cause:** unknown. The log shows how long each request took but not where: no connection number, speed, or what the phone's TCP stack saw.
+- **Change (logging only, no behaviour change):** every converter answer now logs `| c<connection> open <n> <Mbps> rtt <ms> retx <B> cwnd <n>` after the old `GET ... 200 <B> B <ms> ms` prefix (`kr_remux.c`, `tcp_stats`: `TCP_CONNECTION_INFO` on iOS). `cast_cache.SEG_SENT` still reads the line. **Retest:** `test_airplay_send_speed.py`. Needs a new native framework build (kodi-airplay-r81) and an IPA; the next slow cast will show whether it is the phone's Wi-Fi (retx, rtt), too many connections, or the TV.
+
+## ISSUE-620: Umbrella casts of slow links failed after 30 seconds (owner, 2026-12-05, iPhone 16 log d4a26dc8)
+
+- **Symptom:** a 4K film of about 20 GB (about 12 MB per 6 s) arrived at 0.3-1 MB/s with stalls over 10 s; the TV played about 30 s and failed. The second attempt of a 1080p show hit `CCurlFile Timeout reached(28)` and `no usable Wi-Fi en0 IPv4` (the phone's connection dropped; the log does not say why).
+- **Fix:** before the TV is asked, `cast_preflight.check` reads the first 3 MB of the link (at most 4 s) and compares the speed with the film's own need (file size over running time). Only films needing 1 MB/s or more are measured. Clearly too slow (under 0.6 of the need, or a stalled read), the card says "This version is too slow to cast" with the numbers, "Cast anyway" and "Keep watching here". The measure is logged (`link check x MB/s, the film needs y MB/s`).
+- **Not fixed:** the debrid speed and the Wi-Fi drop themselves; a Wi-Fi drop mid-cast is still the "AirPlay needs Wi-Fi" card. **Retest:** `test_cast_preflight.py` (host); not proven on the phone. The card is a plain problem view on the existing choice sheet; it needs a rig look in the next UI pass.
+
+
+## ISSUE-573: Library status lists an extra preparation worker twice (2026-12-01)
+
+- Device evidence: owner screenshot shows one Working in the summary but two identical
+  52% preparation rows. Supplied build-885 log at 11:18:39 reports 121 of 122 ready,
+  one converting; 11:18:37 self-check reports zero duplicate files. The log does not
+  serialize the rendered slots, so it alone cannot prove their identities.
+- Reproduced cause: work_state.job(model, 'conv') returns the first conv OR repack,
+  including an extra lane when the main worker is idle. library_status.refresh put
+  that job in work. and independently put every lane into lane.N., displaying the
+  same worker twice and counting two visible rows. This does not start a second job.
+- Fix: partition the model into the main preparation worker (no lane) and extra
+  workers (lane present) once, before properties and interaction state are filled.
+  Preserve worker identities, including numeric lane zero; never deduplicate titles.
+  Layout, queue execution, Drive files and download admission are unchanged.
+- Regression: test_slim_status reproduces the old selector's lane-only behavior and
+  asserts one populated slot/heading after the partition, plus same-title distinct
+  main/extra jobs, multiple lanes, numeric zero and empty state. Existing status,
+  page and model suites pass. New phone/desktop visual validation remains pending;
+  the desktop rig is not installed in this workspace. No IPA or merge.
+
+
+## ISSUE-572: Build 883 finds no TV root after renaming; fresh folder visibility is unknown (2026-12-01)
+
+- Seen: the owner verified episodes in Drive, renamed the differently capitalized TV
+  folder and restarted Kodi. The 07:56:37 scan still found 17 movie videos and zero TV
+  roots. Earlier scans found one TV root and only two folder entries, no episodes.
+  An earlier TV rehome PATCH returned 403 without a Google reason.
+- Cause: not proven. The service's find_folders performs fresh name/parent API GETs,
+  independently of the uploader's cached folder IDs. Existing logs do not compare
+  that lookup with all visible entries under the accessible Kodi Downloads parents.
+  Case, whitespace, different parents, account/grant visibility and changes between
+  sequential requests remain hypotheses; do not declare a permissions or cache fix.
+- Diagnostic: when a TV root lookup is empty, a separate read-only probe freshly
+  resolves the parent and lists visible entries, logging fixed count categories for
+  exact/case/spacing TV names, non-folder TV candidates, Movies, preparation, other
+  folders and duplicate roots. At most three roots/three child-list pages are sampled
+  with an inter-request time budget; limits/errors are explicitly incomplete. An
+  in-flight request retains the existing transport timeout/retry policy. No names,
+  IDs, page tokens, raw responses or account details are logged. No folder creation,
+  renaming, deletion, cache clearing, scope change or automatic alternative selection.
+- Tests: test_drive_folder_probe covers fresh re-query on the same Drive object,
+  no uploader-cache access, matching categories, pagination/limits, redaction, HTTP/
+  malformed/exception handling, cancellation and opt-in missing-TV-only scan wiring.
+  test_prepare_downloads exercises the actual background log callback. Registered
+  in import-review.yml; related regression checks recorded in the PR.
+- Phone acceptance remains pending a separately authorized build: look for
+  `Kodi iOS library folder probe:` after the existing missing-TV scan. Zero visible
+  candidates do not distinguish inaccessible folders from folders elsewhere. No
+  request to rename the library again is justified by the current evidence.
+
+
+### ISSUE-572 follow-up — Existing exact TV root hid useful diagnostic evidence
+
+Build 885 and the owner's move confirmed 105 TV videos become discoverable in the
+newer folder. The missing-root-only probe would not run with an empty/new exact root,
+so it could not compare that root with a visible older naming variant. Expanded the
+explicit scan callback to always inspect bounded parent listings for both sections,
+record selected opaque root references and empty/revisited folder counts, and log
+file-ID reconciliation and final metadata/readiness counts. No discovery or file
+operations change. Source trace and evidence limits: docs/DRIVE-FOLDER-DIAGNOSTICS.md.
+Regression tests cover healthy roots, selection correlation, redaction, candidate
+caps and actual queue log records. Earlier source assertions failed as expected when
+the trigger expanded; updated expectation passes. New phone acceptance remains pending.
+
+
+## ISSUE-574: AllDebrid extras needed verified API and bounded recovery (2026-12-01)
+
+- PR #62 proposed an undocumented instant-cache endpoint and general streaming quality
+  choices. Current public docs do not list that cache API; streams are conditional
+  on supported video links. Uncached must not be treated as dead. Plan corrected.
+- Existing failed fetching jobs had no magnet-restart path. Added one verified,
+  persist-before-POST restart per associated account/ID/hash in the actual fetch
+  poller. Keep old unverified jobs on their existing path and reset stall timers.
+  Shared episodes, concurrent enqueue and ambiguous replies cannot reset the budget.
+- Added bounded cached supported-domain checks on the integrated worker's unlock
+  path; unknown metadata fails open to normal unlock, without poisoning source health.
+- During regression, a source-string service-wiring assertion failed because the
+  new validate_hosts argument changed the call text. Updated that expectation;
+  real queue restart integration tests ensure the new path is actually exercised.
+- Deletion is deferred because association is not exclusive ownership. See
+  ALLDEBRID-EXTRAS.md for scope, evidence and remaining live/phone acceptance.
+
+## ISSUE-621: taps in Sports (Live now, Leagues, Upcoming, Back) did nothing after a game was opened (owner, 2026-12-05, iPhone 16 log 2cffb5ce)
+- Symptom: after opening a game and going Back, the hub's taps were logged as handled by Kodi but no page opened and Back did not close the hub.
+- Log evidence: the Crew source walk kept reading folders for 20 s after the game page was left (08:00:24 to 08:00:46, one folder every 1-6 s), while the hub's taps
+  arrived at 08:00:26 to 08:00:42. A tap reaches the page's Python only when it gets the interpreter lock the walk's add-on code shares (the same cause as ISSUE
+  7481976b, which only covered the first 4 s after a page opened).
+- Cause (probable, not reproduced): the desktop rig with the sample provider opened every page on every tap, and a lingering script thread does not block a re-run, so
+  the rig cannot show it. The log shows the walk running and the taps dead at the same time; nothing else in the log explains it.
+- Fix: `sports_crew_routes.page_first` also waits while the person is touching the screen (`xbmc.getGlobalIdleTime()` under INPUT_QUIET = 2 s), at most INPUT_WAIT = 6 s per
+  folder, so no folder is read under a tap. Host tests: `scripts/test_sports_crew_routes.py`.
+- Same log, empty sources: the first search got "ESPN schedule ready in 2.84s (0 live, 1 upcoming)" because the schedule was fetched with a 3 s limit. A failed fetch is
+  now tried again with 10 s (SCHEDULE_TIMEOUT 4, SCHEDULE_RETRY_TIMEOUT 10); an answer that arrived is not asked for twice.
+- Device status: unproven until the owner taps through Sports on the phone. Still open from the same log: the Loop found 0 of 6 providers, and with The Crew installed
+  the independent and own scrapers are skipped (Crew routes only).
+
+## ISSUE-622: Sports page would not open again after a game, and a Loop search froze the app for minutes (owner, 2026-12-05, iPhone 16, build 1037, logs 00858c55 and dad8d2b8)
+- Symptom: source 1 played; after leaving it, taps on Sports did nothing, an old "Opening your game" card (Louisville at Michigan) showed over the Library page, and
+  everything else still worked.
+- Log evidence: the Sports page script opened at 11:02:50 and never logged its first frame; 17 more taps were ignored as "already opening" or started pages that also
+  never closed. From 11:03:48 to 11:06:08 (2 min 20 s) the whole log has no line at all, not even the Drive and library loops that print every minute. The Sports hub
+  then opened in 247 ms at 11:06:17, nine seconds after "loop: 6 provider(s) asked, 3 stream(s) found" was logged (the Loop's search, started right after the game).
+- Cause (probable, not reproduced): the Loop's provider scrapers (JetExtractors) hold the interpreter for minutes, and nothing stopped a search once the Sports page
+  was left. The search was allowed to run for three hours after Sports was last seen. Taps queue behind it. The stale card: an opening card from the earlier game
+  was not closed when the page closed; why it stayed is not proven.
+- Fix: `sports_presence` (Home properties) counts open Sports pages (`default.py`). The service does not search while none is open (`service.py` busy), the prefetch
+  stops a running search when the last page closes and asks that game again on the next open (`sports_sources_prefetch`), and the Loop's workers do not start and the
+  wait ends once no page is open (`sports_provider._page_open`). Crew's walk already stopped on its own ticket. The opening card records its window id; the next Sports
+  page closes a card left over. `default.py` now logs "Sports page(s) open" counts, so the next log shows whether a page hung. Host tests:
+  `scripts/test_sports_presence.py`.
+- Limits: a Loop worker already running cannot be killed (Python has no way to stop a thread); the pause stops the next ones. First-visit sources are now searched
+  after entering Sports, not before (owner's request). Device status: unproven until the owner tests on the phone.
+
+## ISSUE-623: Streams page rows looked generic and the list could fill the screen (owner, 2026-12-05)
+
+Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no bound. Fix: the streams section above (picture, speed, watchers; ranked by what matters; scrolling window). Follow-up: the row play button was a thin outline ("cheap"); now a filled disc. Retest: host tests pass; rig screenshots viewed; the phone has not been tested. Regression protection: `test_sports_source_view.py`, `test_sports_game.py`.
+
+## ISSUE-625: Tapping one of our own sources did nothing: "jet: play failed (PermissionError)" (owner, 2026-12-05, iPhone, build 1041, log 062ab662)
+
+**What the log shows.** The scrapers worked on the phone: the prefetch found "4 source(s) ready" for two NCAAB games, and `h` (GolyGoals) and `o`, `q` each returned streams ("Sports own: h: 1 streams"). Tapping a source logged "sports: play own-4a71da41d6 from Own", then started `sports_jet_run`, then "jet: paused (access refused)", "jet: a source failed (PermissionError); no more", "jet: play failed (PermissionError)".
+
+**Root cause (confirmed from the code).** `sports_jet.play_one` had a branch for the Crew/Loop routes, FawaNews and StreamsCenter, but none for our own sources (`e` = `OwnSources`). The checker (`sports_source_probe`) knew how to resolve them; the player never did. A tap fell through to JetExtractors, which has no scraper by that name, and JetExtractors was refused ("access refused" pauses it). My earlier rig playback of the other sites went through `own_proxy` directly from a script, not through this path, so it never exercised the app's tap. Every own source was unplayable in build 1041.
+
+**Fix.** `play_one` now plays `OwnSources` itself: a plain playlist address (with its pipe headers) directly, or an embed through `own_proxy.shared().open(...)`, recording the proxy address so `hold_local_proxy` keeps the script alive while it plays. Regression protection: `scripts/test_sports_own_play.py` (3 tests: direct, proxy and held, and the branch comes before the Jet import; Jet is made to fail the test if it is called).
+
+**Not fixed, noted.** Kingdome (`k`) failed with HTTPError and JSONDecodeError on the phone; most other sites said "no match" for those games (expected where a site does not list the game). Source checks never ran on that page (no "check" line in the log): the page only checks a game that is live or about to start, on Wi-Fi, with the setting on, so rows showed only what the site claims ("Stream", "7 watching", "720p HD") and no speed. The page layout on the phone (the blank gap above "Show 4 more") is not explained by the log and was not reproduced in the rig. Nothing here is proven on the phone until the owner retests.
+
+## ISSUE-624: Black Clover S02E09 through Umbrella: the picked version never played and the backup list came up with sizes like "704328499.20 GB" (owner, 2026-12-05, iPhone, build 1037, log b035d068; numbered above 623 to stay clear of the numbers used on the other open branches)
+
+**What the log shows.** The version list opened (kept 18) and the owner picked the top row (1.72 GB, AllDebrid, Torrentio, unchecked, BEST MATCH). Umbrella's progress window opened and closed 20.4 s later with no line logged. The same Umbrella script thread then logged "provider fallback: provider=local status=search count=0" and, 2.6 s later, "ready count=28", and opened a second list. No player, fullscreen video or OnPlayBack line was logged: the player never started. About 3 minutes later the app logged "no picture after 183 s via umbrella" and "Umbrella source alldebrid|torrentio: did not open".
+
+**Cause 1 (confirmed, fixed): bytes shown as GB.** `independent_search` keeps a candidate's size in bytes (it reads "2.1 GB" off a page and the download and verification code works in bytes). `provider_fallback.picker_items` passed that straight to `umbrella_picker.label`, which prints it as "%.2f GB", so 1.72 GiB read "1847688478.72 GB" (the log shows 704328499.20 GB and 12884901888.00 GB). Knock-on: `deck_picker.too_heavy` (HEAVY_GB 40) marked every backup row MAY STUTTER and sorted it last, so BEST MATCH and "Fits your connection" never showed. Fix: `provider_fallback.size_gb` converts at the one place a candidate becomes a label, for our own search only (provider `local`); the stored value stays in bytes, so `test_independent_search.py` is unchanged and still right. Other providers' sizes are left alone because their unit is not known here.
+
+**Cause 2 (NOT known): why the picked AllDebrid row gave no stream.** Nothing is logged inside Umbrella's own resolver, and it runs in Umbrella's code, which we do not change. Candidates, none proven: the row was "unchecked" (not known to be cached) and AllDebrid took longer than Umbrella waits; AllDebrid refused or timed out; the app's key shared into Umbrella (`debrid_token.share_with_umbrella`, added on `claude/torbox-debrid`) was missing or refused; iOS was about to suspend Kodi (it was suspended for about 9.5 minutes right after). `claude/torbox-debrid` changed the backup resolve (`integrated_stream` now goes through `debrid_pick`, with the AllDebrid then TorBox order) and the sign-in sharing, but did not touch Umbrella's resolver or the picker hook, so it could only have caused this through the key sharing; that is unproven.
+
+**Instrumentation added (no behaviour change).** `pick_trace.py` writes one line per pick and per backup attempt: route, provider, quality, size in GB, debrid service, cached/unchecked/uncached/unknown, seconds and the outcome (resolved, timeout, error:<ExceptionType>, no_link, canceled, fallback_started with seconds since the pick and why). Never a link, token, hash, Drive id or release name. Wired in `umbrella_picker.run` (the pick), `provider_fallback_hooks._resolved` (fallback start and each backup attempt).
+
+**Retest.** Host tests: `test_pick_trace.py` (11, new), `test_deck_picker.py`, `test_independent_search.py`, `test_provider_fallback.py`, `test_independent_sites.py` pass. The backup sheet was not rendered in the desktop rig. Nothing is proven on the iPhone. The owner's next run (debug logging on, Black Clover S02E09, pick the top version, wait for the resolving screen to close, upload kodi.log) will say why from the new "Kodi iOS pick:" lines. If they show unchecked rows timing out, preferring cached rows for BEST MATCH, or "may take a while to prepare", is a proposal that needs the owner's approval.
+
+## ISSUE-626: first tap on Sports took 19.5 s on the phone (build 1041), cause not pinned
+
+**Evidence (log 062ab662).** First Sports tap after launch: "hub: first frame from the saved answer (19552 ms: window 0, provider 1112, saved answer 9, load 18416, edit state 3, upcoming 10, next game 2, properties 0)". The next taps took 3.9 s and 2.6 s. Kodi had launched about 19 s earlier, and the Loop add-on's own startup service (JetExtractors, with a timeout logged) plus TMDb Helper, Elementum and a library refresh were running at the same time.
+
+**Cause: NOT known.** 18.4 s sits inside `sports.load()`, which does `provider.overview()`, `provider.upcoming_games()` and `props_for`. Which of the three was slow, or whether they were waiting on the busy startup, was not logged. No behaviour change shipped.
+
+**Instrumentation added.** `sports.load()` now lays three more laps in the hub timing line: `load: overview`, `load: upcoming`, `load: props`. The next log after a first tap right after launch will say which step it is.
+
+**Retest.** Host tests `test_sports_fresh`, `test_sports_instant`, `test_sports_landing` pass. Nothing is proven on the iPhone.
+
+## ISSUE-627: two scrapers shared the key `h`
+
+**Found while reading the code for the Providers page.** `OnDemand` and `GolyGoals` (added 2026-12-05) both had `key = 'h'`. `find()` stores each scraper's streams in `finished[key]`, the circuit breaker rests by key, and the log and source ids use it, so whichever finished second replaced the other's streams. The phone logs show two `h:` lines per search ("no match" and "1 streams"), which is consistent with this. It is not proven that a stream was lost on the phone.
+
+**Fix.** `GolyGoals` is now `r`. `test_own_strm.py` asserts every extractor key is unique, so a new scraper cannot repeat one. Retest: `test_own_strm.py` passes. Not proven on the phone.
+
+## ISSUE-628: the game page showed a bitrate as if it were speed; no loader after a tap; a long black area (owner, build 1042, log aa8f376c)
+
+**What the owner saw.** Playing worked (the log has `playing our own source via the local proxy` twice). (1) A black area under three stream rows that scrolls. (2) "720p · 1.4 Mb/s", "Slow · may buffer" and one red speed bar for a stream that played smooth. (3) Pressing a row's play button showed nothing until the picture.
+
+**(2) Root cause, proven from the code.** `sports_source_check.probe` sets `kbps` from the master playlist's declared BANDWIDTH, or from segment bytes per second of video. That is how heavily the video is encoded, not how fast it arrives. `sports_source_view` used it as "speed": the Mb/s text, the bars (red under 2 Mb/s), "good" (needs 2 Mb/s) and "Slow · may buffer". A 720p stream at 1.4 Mb/s is normal and plays perfectly. The result of a played or watched stream carries the player's bitrate with a fixed `ratio` of 1.0.
+**Fix.** The view no longer shows or uses a Mb/s figure. Bars and "good" come from the measured load ratio (seconds of video that arrived per second spent downloading: 4x or more 3 bars, 2x 2 bars, under 2x 1 bar; good is 2x or more), or full bars for a stream that was played and kept real time (`played: True` on those results). "Slow · may buffer" appears only when the check itself rated the stream slow. Rows show the picture, the bars and the watchers. Detail sheet unchanged (it labels the figure "Bitrate seen"). Tests: `test_sports_source_view.py` (17), including the 1.4 Mb/s stream that loads fast being good.
+
+**(3) Root cause.** Only Crew and Loop sources opened the Opening card (`sports_jet.run_script` built it when `native`). Our own sources are not native, so a tap closed the page and showed nothing until the player started. **Fix:** our own sources now get the same card (`card = native or e == OwnSources`), with the stage line "Opening your game". Test: `test_sports_own_play.py` (4).
+
+**(1) Cause: NOT known.** Not reproduced in the desktop rig (the page does not scroll there with three rows). The page's controls below the rows are the tabs (130), the feed rows and an inert 220 end stop, which cannot add up to a screen of black by themselves. Added logging: `sports: game page: feed tab=… rows=… height=…` on every feed redraw. Needs the next phone log and, if possible, a screenshot scrolled to the end.
+
+**Not proven on the phone** for any of the three. Rig render (not the phone): bars now follow the load ratio and no Mb/s shows.
+
+## ISSUE-629: team-colour glow flashed white and showed square steps (owner, 2026-12-05, screenshots of the game page and the opening card)
+
+- **Symptom:** the glow behind the two teams sometimes flashed white, on the game page hero and on the opening card; the fade showed as square steps (owner screenshot, Stetson at Miami card).
+- **Cause (partly from code, not phone-proven):** the glow was one white picture tinted at draw time (`colordiffuse` read from the `away.tint` / `home.tint` window property). Any frame where that property was empty or being rewritten drew the white picture untinted (the same family as ISSUE-405 / 598 and the loader fix). A 256 px, 8-bit alpha fade stretched over about 700 units also shows steps.
+- **Fix:** `sports_glow_file.py` writes one finished picture per colour (`iosglow-<AARRGGBB>.png`, 160 px, the team's colour in the pixels, only alpha fades, dithered by one level, smooth at both ends) beside the team crests. `sports_game.py` and `sports_opening.details` set `away.glow` / `home.glow` (a file path) and both pages draw that file with no tint, visible only while the property is set. Nothing can draw white unless the team's colour is white (`sports_colors.glow` already softens that). A bad colour gives no file, so no glow, never a white one.
+- **Retest:** `test_sports_glow_file.py` (every pixel is the team colour, bad colours give no file), game and opening tests updated. Desktop Kodi rig (not a phone): the opening card showed smooth green and orange glows. First attempts with the file in Kodi's temp folder drew nothing in the rig, so the crest folder is used (crests already load from there).
+- **Not proven on the phone:** the white flash itself was never reproduced here; needs the owner's next build.
+
+## ISSUE-630: Umbrella goes through 20+ Black Clover S02E09 sources and never starts the player; why is not known (owner, 2026-12-05, build 1042, logs fb4b51dc and 21fa3ad1)
+
+- **Seen (both logs, three picks, 28 s / 14 s / 56 s):** pick 0.40 GB (or 0.34 GB) 1080p Torrentio via AllDebrid; the progress window closes with no player line; "pick: outcome=fallback_started ... umbrella gave no playable stream"; our backup list then finds 28 versions. The "Umbrella unlock" lines are Umbrella's `unrestrict_link` calls, about 1.3 s apart, over different releases (some S02E08).
+- **Checked:** Umbrella's own `seas_ep_filter` accepts the file names in the log for S02E09 (host run, the three names, no extras word), so a name mismatch is not shown. The shared cache route is not the cause of the later (unchecked) unlocks, which are not routed.
+- **Not known:** what Umbrella's `playItem` does after each resolve. It logs nothing; the owner's Umbrella debug logging was not on.
+- **Added (logging only, no behaviour change):** `umbrella_trace.py`, installed by the service next to the other Umbrella hooks, writes one `Kodi iOS umbrella play:` line per source: resolve gave no link / link has no video file type (only the ending) / handing the link to the player / exception type. Never a link or name. Best effort: another Umbrella version is left alone.
+- **Retest:** `test_umbrella_trace.py` (3, including a run on the real Umbrella source). Not run on a phone. Next phone log of this episode will name the step; then "play the first link found" can be fixed on evidence.
+
+- **ISSUE-630 update, cause found (owner screenshot of Umbrella's own log, 2026-12-05):** `plugin.video.umbrella: WARNING: Playback not supported for (playItem()): https://q3r4s5.debrid.it/dl?file=5gxc...` between `FAILED TO RESOLVE MAGNET ... (no matching episode found)` lines (those are S02E08 releases, correct rejections). AllDebrid now answers an unlock with an address that has no file name, and Umbrella's `playItem` skips any link holding no video ending, so it dropped the file it had just unlocked and went on through every other source until it gave up. (Umbrella's own log is a separate file from kodi.log, which is why kodi.log never showed it.) **Fix:** `umbrella_recovery.name_the_link` adds the file's own name after `|` (`|X-Kodi-File=<name>`), only for web links with no video ending and a known video file name; the address Kodi asks for is unchanged. Tests: `test_umbrella_trace.py` (6). **Not proven on a phone:** needs a build and the owner's play of Black Clover S02E09; kodi.log of 64569b4a is still build 1042.
+
+## ISSUE-631: game page long black gap under three stream rows, bare rows on 5G, opening card with no teams (owner, 2026-12-06, build 1044, log 4bcfce97)
+
+- **Seen:** the page nothing like the approved mockup (docs/design/sports-streams-mockups.html): three plain rows ("Stream", "1080p HD", "Stream", no speed, no bars), a long black gap under them with no "Show 3 more", no tabs or stats (the log said the feed had 56 rows); the opening card showed only "at" and a spinner; two own streams did not open.
+- **Cause 1 (confirmed in the desktop rig, the same picture as the phone): the gap.** In `sports_game_page._row` a loop variable named `cond` overwrote the function's own `cond` argument, so each row group got the visibility condition `!String.IsEmpty(pill)String.IsEqual(pill,checking)`, malformed, with no `+`. Kodi treated the 21 unused slots as visible: 21 x 140 units of empty space pushed "Show 3 more", the tabs and the whole stats feed far below the screen. Fix: the loop variable is `when`. Test `test_sports_page_fixes.Rows`.
+- **Cause 2 (confirmed from code and the screenshot's "5G"): bare rows.** `checks_wanted` refused to check sources on cellular, so every row stayed unmeasured: no speed, no bars, "Stream" for the title. Fix: sources are checked on cellular too (about 1 MB per stream; Settings > Activity > Check sources still turns it off).
+- **Speed shown again, honestly:** the mockup rows have "6.1 Mb/s · 214 watching". `sports_source_check.probe` now records `mbps` = bytes downloaded x 8 / seconds it took on this phone's line (not the stream's declared bitrate, which was the lie of ISSUE-628), and the row shows it only for a stream that was measured by downloading it; a played stream and an unmeasured one show no number.
+- **Cause 3 (confirmed from code): opening card without teams or colours.** `sports_jet.play_request` built the payload for the script without the `game` the page attaches, so `sports_opening.details` found no teams. Fix: the payload carries `game`.
+- **Streams that did not open (NOT fixed, evidence only):** (1) OnDemand direct: the playlist opened but every segment answered HTTP 403 (messi.damitv.st live-hls proxy) and Kodi gave up; (2) through our local proxy: segment 1.ts took 22 s and the first segment 0.ts failed after 30 s (own_proxy handler logged a traceback at the end of the reply). Both are scraper / proxy problems, separate from the page.
+- **Retest:** rig (desktop Kodi, not a phone): the same state as the phone now shows "Show 3 more" under the third row; with measured results the rows show the title with HD, bars and "6.1 Mb/s · 214 watching". Host tests: test_sports_page_fixes (4), test_sports_game, test_sports_source_view, test_sports_jet, test_sports_own_play, test_sports_opening pass. Not proven on a phone.
+
+
+## ISSUE-632: "N watching" on OnDemand streams was the game's total, not the stream's (owner, 2026-12-06)
+
+- **Question:** where does "people watching" come from. **Answer:** only the scraper sites' own JSON, never measured here. Four report a number: Streamed (per stream), CdnLive (per channel), SportsBite (per stream) and OnDemand (per game). The figure is the site's claim and is unverified. Sites that report nothing show nothing.
+- **Cause:** `own_sources.OnDemand.streams` copied the game's total onto its one stream, so the row said "N watching" about the wrong thing and ranking favoured it.
+- **Fix:** OnDemand's stream carries `viewers: 0`; the game-level count stays on the event. Per-stream counts from the other three are kept.
+- **Not proven on a phone.**
+
+## ISSUE-633: after build 1046 (owner, 2026-12-06, log be0e0c4d): debug logging on, stale baseline tests, bars, slowness review
+
+- **Owner result:** every game opened, logos and colours showed, the page matched the mock. Asked for: slimmer, better-looking speed bars; debug logging off (switchable by hand); a review of the log for slowness; the failing-test and dead-source clean-up.
+- **Debug logging:** the repo never set it. It is Kodi's own saved setting (`debug.showloginfo`, line 38 of the log: "Enabled debug logging due to GUI setting"), kept in the phone's profile, so every install kept it on. Fix: `debug_default.reset_once` (service start-up) switches it off ONCE, marked by a file, so the owner turning it on again is never undone. Tests: `test_debug_default.py`.
+- **Bars:** the three square blocks are now slim, fully rounded bars (`sports_game_page.upright`, the vertical twin of `capsule`), in the policy's GREEN, ORANGE and RED (the extra yellow is gone). Desktop-rig screenshot only; not seen on the phone.
+- **Slowness (log be0e0c4d, build 1046):** Sports pages 50-60 fps; the Library hub `Custom_1103_Hub` 18-20 fps, Search 18, `MyVideoNav` (shows and seasons) 24-36 fps. The hub has been 15-24 fps in builds 1041, 1042 and 1046 (51 fps once), so it is **old**, not caused by this branch, and it is stock Arctic Fuse drawing, not our Python (no script launches in those windows; the Crew settings reload noise is start-up only). Not fixed: the cause needs a device profile, which a log cannot give. Debug logging (11k-29k lines per session) added to it; now off by default.
+- **Playback "a little laggy":** no stall, rebuffer, 403 or dropped-frame line in the log. The 253 h264 `decode_slice_header`/PPS errors are all in the first 30 ms of one stream (joining mid-picture, normal). Start-up was 5.2 s and 5.9 s after the tap. Cause not found; unproven either way.
+- **Stale tests (all three were testing code removed on purpose, not failing code):** `test_activity.py` (the activity pill, removed in dc855342; deleted, policy sentence fixed); `test_settings_sections.py` (PVR and Games rows removed 2026-11-12; now asserts they stay gone); `test_umbrella_bundled.py` and `check_project.py` archive findings are unfetched Git LFS files in this checkout (CI loads LFS and passes). `check_project.py`'s other findings were `__pycache__` files and a stray `special:` folder from the rig, both deleted.
+- **Dead sources:** OnDemand's segments answer 403 for every header set (checked from here and from the phone log): the site blocks them, nothing to fix on our side; the source check marks it dead now that checks run on 5G. StreamFree and FawaNews answer from here; on the phone they failed with a bare "HTTPError": the log now adds the HTTP number (`h: failed (HTTPError 403)`), test in `test_own_streamseast.py`.
+
+## ISSUE-635: a plugin entry added to the bootstrap add-on took over its script (found on the desktop rig, 2026-12-05, before anything shipped)
+
+**What happened.** Adding `xbmc.python.pluginsource` (own_play_entry.py) to `service.kodi.ios.bootstrap/addon.xml` for the own movie route made the rig's `Addons.ExecuteAddon` run the new entry instead of `default.py`; every rig case then timed out. The same add-on id is what the skin's `RunScript(service.kodi.ios.bootstrap, ...)` buttons use, so the phone would likely have been hit too (NOT checked on the phone).
+**Cause (confirmed on the rig):** the add-on had two runnable extensions and Kodi chose the plugin one. **Fix:** the entry moved into the watch plugin (DEC-092); the bootstrap manifest is unchanged. **Regression protection:** `test_own_pipeline.py` asserts no `pluginsource` in the bootstrap manifest. **Retest:** six rig cases pass (see PROGRESS).
+
+## ISSUE-636: Kodi segfault in a Python thread during the rig's resume case (cause NOT known; REPRODUCED twice in review 2026-12-06)
+
+Reproduced by the review agent: twice on 2026-12-06, `LanguageInvoker ... segfault ... libpython3.13` (dmesg), once at the end of the resume case as TMDb Helper started a `discover` row refresh, once right after the harness's `UpdateLocalAddons`. Same signature. Still NOT known; it is the rig's Kodi and Python 3.13, not seen on a phone. Letting the rig settle for 100 s after a restart before running avoided it for the last run.
+
+Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segfault in `libpython3.13` on a `LanguageInvoker` thread that was starting a TMDb Helper row refresh (`dmesg`). It did not repeat on a rerun of the same case. It may be a rig or Kodi-on-Linux fault, or ours; not known. No behaviour change. If it shows on the phone, the log will have the `Kodi iOS own:` lines just before.
+
+## ISSUE-637: a pack named only by an absolute range ("Show - 001-024") is rejected by the identity check (known gap, NOT fixed)
+
+`source_match.check` answers "no season/episode in the name" for a release whose name is the show plus a bare absolute range, so such a pack is never offered for an anime episode, even though the file picker (`alldebrid.pick` with the season offset) could choose the right file inside it. Packs named `S01-S02`, `Season 2`, `Complete` or a single `- 15` pass (checked on saved names, host). Left as it is: loosening it risks whole-series packs and wrong shows (ISSUE-169). If an anime episode shows no sources on the phone, the `Kodi iOS own: find` lines and the rejected count will say whether this is the cause; not known yet.
+
+## ISSUE-634: review of the own movie and TV pipeline: eight bugs found with host tests (2026-12-06, before any phone run)
+
+Found by trying to break `own_pipeline.py` / `own_play.py` with `scripts/test_own_pipeline_edges.py` (16 tests; 9 of them failed on commit 44c23d88). All causes are read from the code and reproduced on the host; none is a phone observation.
+
+1. **A service that cannot check made every other service's "not cached" final** (`own_pipeline.check`). AllDebrid has no availability call here, TorBox has: a row TorBox did not have became `uncached` and the quick pass skipped it, although AllDebrid might hold it. Fix: `uncached` only when every service in the pool could be asked; otherwise the row stays `unchecked`.
+2. **A row without a hash was called `uncached`** (looked up under the key ''), so it was never tried in the quick pass. Fix: such a row cannot be asked about and stays `unchecked`.
+3. **No hashes at all still sent an empty list to the service** (a wasted call, and on a strict API an error that turned every row `unknown`). Fix: nobody is asked.
+4. **A search that raised escaped `run()`** (a traceback, no `play result` line). Fix: `play result=failed why=search_error:<type>`.
+5. **Any exception in `own_play.main` left the plugin handle unanswered** (Kodi's "playback failed", no fallback sheet). Fix: the whole run is guarded; the handle is answered `False`, the notice shows and the choose-source sheet opens. The request building is guarded too.
+6. **A play item that could not be tagged lost the link** (`play_item` raising stopped `setResolvedUrl`). Fix: a plain item with the same path plays instead (`play item: plain (<type>)` in the log).
+7. **A cancel showed an empty notification** (`tell('')`). Fix: no text, no notice.
+8. **The log said "choose-source sheet opened" when nothing opened** (no TMDb id). Fix: `fallback()` returns whether it opened one and the line says so.
+
+**Retest:** `test_own_pipeline_edges.py` 16 OK; `test_own_pipeline.py` 28 OK. **Regression protection:** the edge file stays in the suite. **Not proven on the phone.**
+
+**Open risk, not fixed (cause NOT known, needs a phone log):** TMDb Helper's own comment (`player/action/resolver.py`) says Kodi retries a plugin that answers `setResolvedUrl(handle, False)`. Our failure path does exactly that, so on the phone a failed title might run the whole pipeline again. The rig only ran failure from a script (no handle). The route now logs `done: handle=yes/no resolved=...` so a log shows whether it ran twice.
+
+**Ninth finding (same entry): the Continue Watching entry was lost on a profile that never ran the watch add-on.** `xbmcvfs.File(path, 'w')` does not create the folder, so the first own play wrote nothing, and `continue: recorded` was logged anyway. Found because the rig profile here has no `plugin.video.kodi.ios.watch` folder: `resume` (starts at 0 s, not 70) and `episode_pack` (no saved entry) failed on the original commit 44c23d88 as well, so the earlier 7 of 7 depended on a profile where that folder already existed. Fix: `own_play._continue().write` makes the folder; a save that cannot be read back logs `continue: not saved`. Test `ContinueStore` (fails on the old code). On the phone the folder probably exists already; not proven.
+
+## ISSUE-638: host tests made a folder named `special:` in the working directory and broke `check_project.py` (found 2026-12-06 while merging the two branches)
+
+`sports_glow_file.temp_dir()` trusted `xbmcvfs.translatePath`. A host test's stub returns the address unchanged, so the glow pictures were written to `special:/profile/...` under the current directory (a runtime file, binary, wrong top level): `check_project.py` failed after any run of the Sports tests. Never on a phone. Fix: the folder is used only when the path is absolute, else the temp folder. Test `GlowFile.test_a_stub_that_returns_the_address...` (fails on the old code). Also renumbered here: this branch's ISSUE-627, 628, 629 are now 635, 636, 637 (the sports branch used the same numbers for other issues).
+
+## ISSUE-639: AllDebrid refused the `magnet/instant` cache check on every play (build 1047 log, 2026-12-06)
+
+Root cause: Umbrella's client still posts `magnet/instant`, which AllDebrid's public docs no longer list; the account answered `error:Problem`, so every play asked again, logged an error and left rows `unknown`. Fix: `own_pipeline.Refusals` remembers a refusal per service for 6 hours (`check-refused.json` in the add-on data), rows stay `unchecked`, and a refusing service counts as unable to answer so another service's "not cached" does not mark its rows uncached. Retest: `test_own_pipeline.Refused` (host). Regression protection: those two tests. Phone result still to confirm; whether AllDebrid has another availability call is open.
+
+ISSUE-639 update (2026-12-06, owner: "fix the alldebrid cache check"): AllDebrid's official API (docs.alldebrid.com, checked 2026-12-06) lists no `magnet/instant`; its only availability signal is `ready` in the `magnet/upload` answer. Fix: `AllDebrid.cached` uploads up to 12 chosen hashes (`own_pipeline.pick_for_check`: the most-seeded rows of each quality in turn) in one POST, reads `ready`, and deletes every not-ready magnet again at once (30 active magnets is the account limit); rows not asked stay `unchecked`, never `uncached`. The 6-hour refusal memory stays as the safety net. Retest: `test_own_pipeline.AllDebridCheck` (host). Phone result still to confirm: the log line `check services=... cached=N` should now show cached rows.
+
+## ISSUE-640: Continue Watching cards for titles played through the own route had no poster or fanart (owner screenshot, 2026-12-06)
+
+Symptom: The Rookie and Two and a Half Men showed as a dark card with the title in plain text and "S1, E1"; every other row had artwork.
+
+Root cause: TMDb Helper hands artwork to `ios_continue.record` through `player.details.art`. The own route has no TMDb Helper player, so `own_play.remember` built the entry with `art={}`, and the Continue row's `heal` only looks in the Drive Library's cached art, where a streamed title never is. Also, `record` replaced `art` on every play, so a later play that found none would have wiped good art.
+
+Fix: `own_play.art_for` fetches the poster, fanart and logo from TMDb by id (new `drivelibrary.movie_details` next to `show_details`; 4 s timeout; cached in `drive-library-art.json`, so the next episode of a show asks nothing) and `remember` records it. `ios_continue.record` keeps the earlier art when a play finds none. `ios_continue.filler` fills cards already saved without art on the next listing, at most 3 TMDb lookups per listing (`NET_FILLS`), cached afterwards.
+
+Retest: `test_own_pipeline.test_art_for_names_episode_and_film_art_and_caches_it`, `test_watch_continue.OwnRouteArtwork` (keeps earlier art; fills five cards with only three lookups, a film, and a second listing asks nothing). Host-tested only, not proven on the phone: the owner's two existing cards should gain posters on the next Home visit if the phone can reach TMDb; a new own-route play logs `continue: art=...`.
+
+## ISSUE-641: the stream quality sheet showed a grey square where the poster should be (owner screenshot, build 1051, 2026-12-06)
+
+Root cause: `own_play.poster_of` read the home property `IOSSeason.Poster`, which only the Season sheet (`download.py`) sets, so on a streamed title it was empty and the sheet drew its blank placeholder.
+
+Fix: `poster_of` now takes the title's own poster from `art_for` (TMDb by id, cached with the Library art). Retest: `test_stream_quality.PosterOf`. Host-tested only; not proven on the phone. The owner also asked for a new look for the page: three directions are mocked in `docs/design/stream-quality-sheet-v2-mockups.html`, awaiting a choice before any code.
+
+Log check of the same run (build 1051): `check services=1 asked=yes cached=10 uncached=2` and `cached=12`, so the AllDebrid upload check (ISSUE-639) worked on the phone; art was recorded (`continue: art=tvshow.clearlogo,tvshow.fanart,tvshow.poster`); Crew, Loop and the other retired add-ons were removed at first launch ("removed 6"); no play went through Umbrella.
+
+## ISSUE-642: the compact quality card did not draw on the first rig run (2026-12-06)
+
+Root cause: a skin visibility condition written as `!(A + B)`; Kodi cannot parse a negated group ("Error parsing boolean expression"). Fix: `!A | !B`. Second find: the Cancel pill showed a line through it because `pill_150.png` was stretched with border 70 on a 130 tall control; border 60 fixed it. Retest: rig_smoke for the pick, busy, 4K, 720p, SD and MAY BUFFER cases all pass and were looked at. Protection: `test_stream_quality` builds the window and the rig smoke fails on a skin expression error.
+
+## ISSUE-643: the build review hung for 24 minutes and was cancelled (2026-12-06)
+
+Root cause: the Up Next countdown loop (`service._card_loop`) started early in `run()`. `test_onboarding` runs `run()` with a thread double that executes a target inline and a Monitor whose `waitForAbort` answers at once, so the loop never ended. Fix: the loop starts beside the other loops, after the part that test reads, and sleeps at least half a second per turn. Retest: `test_onboarding` now ends in under a second; every test the workflow runs passes locally (test_portrait needs about 4 minutes; test_source_offline_restore fails only on this host's Python, as before). Mistake to avoid: my local full run used a timeout and showed a killed test as a short line; read the exit code, not the last line.

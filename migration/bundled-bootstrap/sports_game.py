@@ -10,6 +10,8 @@ import choice_sheet
 import page_wait
 import sports_model as sm
 import sports_source_rows as source_rows
+import sports_source_rank as rank_mod
+import sports_source_view as source_view
 import sports_rows as srow
 import sports_provider
 import sports_game_page as page
@@ -24,6 +26,17 @@ BACK_KEYS = (9,10,92,110)
 LIVE_EVERY = 5   # seconds between score refreshes while a game is live
 
 
+def start_worker(target, args=(), log=lambda text:None):
+    """Optional work must not abort the game page when iOS refuses another thread."""
+    try:
+        worker = threading.Thread(target=target, args=args, daemon=True)
+        worker.start()
+        return worker
+    except RuntimeError:
+        log('sports: worker unavailable (%s)' % getattr(target, '__name__', 'background'))
+        return None
+
+
 def _lines(text, width):
     # Count long words too: a name such as Mönchengladbach wraps inside its team column.
     words = ' '.join(word[n:n+width] for word in text.split() for n in range(0,len(word),width))
@@ -31,34 +44,23 @@ def _lines(text, width):
 
 
 WHITE_B = '[COLOR FFFFFFFF][B]%s[/B][/COLOR]'   # "Best source:" is bold white inside its grey line (the owner's live mockup)
-NEUTRAL,TINT = '445F6B7A','B8'   # a team without a colour gets a soft grey glow; ESPN's colours are 6 hex digits
+from sports_colors import NEUTRAL,TINT,lighten,MAX_GLOW,glow,pick_colors,_hex,_far,_luminance   # noqa: F401  (the page and its tests use these names)
 
 
-def lighten(color, amount=.3):
-    """ESPN's team colours are often very dark (navy, maroon): mix them toward white so the glow behind the crest is a colour, not black."""
-    return ''.join('%02X' % round(int(color[i:i+2],16)+(255-int(color[i:i+2],16))*amount) for i in (0,2,4))
+HERO_KEYS = tuple(side + '.' + k for side in ('away', 'home') for k in ('tint', 'crest', 'name', 'code', 'record')) + ('hero.lines', 'league')
 
 
-MAX_GLOW = .62   # the brightest a glow may be (relative luminance): above it the hero washes out to white
-
-
-def _luminance(rgb):
-    return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
-
-
-def glow(color):
-    """The tint of a team's glow behind its crest: its colour, lightened a little, but never bright. Owner, 2026-11-20: "the colors seem to flash white
-    ... then goes to all white": a team whose ESPN colour is white or very light (Cologne's is ffffff) lit the hero up white at 72 % opacity, and two
-    light teams washed the whole hero out. A light colour is pulled down to MAX_GLOW and a colour that is nearly white gets the soft grey of a team with
-    no colour at all."""
-    rgb = [int(color[i:i + 2], 16) for i in (0, 2, 4)]
-    if _luminance(rgb) > .85:
-        return NEUTRAL
-    mixed = [round(c + (255 - c) * .3) for c in rgb]
-    light = _luminance(mixed)
-    if light > MAX_GLOW:
-        mixed = [round(c * MAX_GLOW / light) for c in mixed]
-    return TINT + ''.join('%02X' % c for c in mixed)
+def keep_hero(props, kept):
+    """The hero (team colours, crests, names) never goes back to blank or to the neutral grey once it has shown: a refresh that returns the game without them
+    (or a moment with no game) used to redraw the glow grey and switch the hero's line-count group, which showed as a flash. Edits `props` in place; `kept` is the
+    page's own memory of the last good values."""
+    for key in HERO_KEYS:
+        value = props.get(key, '')
+        if value and value != NEUTRAL:
+            kept[key] = value
+        elif kept.get(key):
+            props[key] = kept[key]
+    return props
 
 
 def checked_text(checked, now):
@@ -71,26 +73,35 @@ def checked_text(checked, now):
     return 'Checked %d hour%s ago' % (hours,'' if hours==1 else 's')
 
 
-def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False, progress=None):
+def model(game, now, offset, state='ready', searching=False, reminder=None, checked=None, crests=None, health=None, checks=None, check=None, checking=False, progress=None, found_at=None, wanted=None, expanded=False):
     """Project the contract without losing source identities or opaque play values."""
     props = {'state':state,'hero.lines':'','league':'','starts':'','clock':'','day':'',
              'sources.count':'','error.title':'','play.error':'','empty.text':'','game.live':'',
-             'play.best':'','remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
-             'other.text':'','when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
+             'remind.on':'true' if reminder else '','remind.note':'Reminders are set for this game.' if reminder else '',
+             'when':'','checked':'','info.title':'','info.sub':'','away.record':'','home.record':'','away.tint':NEUTRAL,'home.tint':NEUTRAL,'event':'','event.sub':''}
     sources = sm.order_sources(game['sources']) if game else []
-    infos = {}
-    if sources:   # what each row says from what this phone has learned (sports_source_rows); with nothing learned yet the order stays as it was
-        arranged = source_rows.arrange(sources, health, now, reorder=bool(health or checks), checks=checks)
-        sources = [s for s, _ in arranged]
-        infos = {id(s): i for s, i in arranged}
-    props['sources.head'] = source_rows.heading_text(searching, checked, now) if sources else ''
-    said = source_rows.check_heading(check, checking) if sources else None
-    if said:
-        props['sources.head'] = said
-    props['sources.bar'], props['sources.bar.done'] = source_rows.check_bar(check, checking) if sources and (checking or (check or {}).get('checked')) else ('', '')
-    if sources and progress and progress[0] < progress[1] and not said:   # Crew and The Loop's providers are still being asked: say how far it is
-        props['sources.head'] = 'Searched %d of %d' % progress
-        props['sources.bar'], props['sources.bar.done'] = str(max(0, min(10, int(round(10.0 * progress[0] / progress[1]))))), ''
+    # Round-four mockup (2026-12-05): "Source 1, 2, 3" with no provider names, looked at one after another in a best-guess order, then sorted by what was measured.
+    # Play shows only once they are sorted (sports_source_view).
+    records = {s.get('id'): (health or {}).get(s.get('addon') or '') for s in sources}
+    sources = rank_mod.order_for_check(sources, records)
+    if wanted is None:wanted = bool(checking or check)
+    if wanted:   # a page whose sources can only be judged by playing them has nothing to wait for
+        import sports_source_probe as probe_mod
+        wanted = any(probe_mod.checkable(x) for x in sources)
+    view = source_view.build(sources, checks, now, found_at, checking, wanted, searching, expanded, records, bool((check or {}).get('finished')))
+    sources = [row['source'] for row in view['rows']]
+    props['sources.head'] = view['head'] if sources else ''
+    # Approved streams mockup (2026-12-05): a thin blue bar under the heading while streams are being found and checked, tenths of the work done; gone when it is done.
+    props['sources.bar'] = str(max(1, view['bar'])) if view['bar'] and view['bar'] < 10 else ''
+    props['sources.bar.done'] = ''
+    props['action'] = view['action']
+    props['action.text'] = view['action_text']
+    props['action.note'] = view['note'].replace('Slow','[COLOR FFFF9F0A]Slow[/COLOR]',1) if view['note_tone'] == 'slow' else view['note']   # the orange word
+    props['action.tone'] = view['note_tone']
+    props['play.index'] = str(view['best']) if view['best'] >= 0 else ''
+    props['more.text'] = view['more']
+    props['sources.scroll'] = 'true' if view['more'] == 'Show fewer' and len(view['rows']) > page.SCROLL_AFTER else ''
+    picked = dict(zip(('away', 'home'), pick_colors(game['away'], game['home']))) if game else {}
     for side in ('away','home'):
         props[side+'.code'] = game[side].get('code','') if game else ''
         crest = game[side].get('crest','') if game else ''
@@ -99,7 +110,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
         if game:   # the short name on the hero ("Colts"), the record under it, the team's colour behind it
             props[side+'.name'] = game[side].get('short') or game[side].get('name','')
             props[side+'.record'] = game[side].get('record','')
-            color = str(game[side].get('color') or '')
+            color = picked.get(side) or str(game[side].get('color') or '')
             if len(color) == 6 and all(c in '0123456789abcdefABCDEF' for c in color):props[side+'.tint'] = glow(color)
         else:props[side+'.name'] = ''
     if game and srow.is_event(game):   # ISSUE-508: a race or tournament: its league's logo where the team crest goes, drawn large and centred (sports_hero.event_hero)
@@ -132,36 +143,15 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     else:props.update(state='gone',**{'error.title':'This game is no longer listed'})
     if game and not sources and state != 'error' and not reminder and not game.get('state')=='live':
         props['remind.note'] = "No source yet. Tap Remind me for a notification when one is ready."
-    if sources:   # the best source, named under Play (the same choice the Play button makes)
-        try:
-            import sports_loop_router
-            best = sports_loop_router.automatic_source(sources)
-            props['play.best'] = (WHITE_B % 'Best source:') + ' ' + ' · '.join(v for v in (best.get('addon'),best.get('quality'),best.get('language')) if v)
-        except Exception:
-            props['play.best'] = ''
-        props['other.text'] = 'Other sources (%d)' % (len(sources)-1) if len(sources)>1 else ''
+    shown = view['shown']
     for n in range(page.SLOTS):
         values = {}
-        if n < len(sources):
-            source = sources[n]
-            info = infos.get(id(source)) or {'status': 'Checked when played', 'dot': 'grey', 'chips': [], 'best': False}
-            tag = 'best' if info['best'] else 'plain'
-            title = source['addon']
-            status = info['status']
-            if source.get('language') and source['language'] != 'English':status += ' \u00b7 ' + source['language']   # a commentary language other than English is still said
-            if source.get('also'):status += ' \u00b7 Also on ' + ', '.join(source['also'])
-            title_cols = 20 if tag == 'best' else 27
-            title_lines = min(2,_lines(title,title_cols))
-            status_lines = min(2,_lines(status,27))
-            chips = {key:text for key,text,_ in info['chips']}
-            mask = ''.join(k for k in source_rows.CHIP_KEYS if k in chips)
-            values = {'title':title,'detail':status,'status':status,'dot':info['dot'],'tag':tag,'chips':mask,
-                      'chipA':chips.get('A',''),'chipB':chips.get('B',''),'chipC':chips.get('C',''),
-                      'chipAk':'strong' if any(k == 'A' and strong for k,_,strong in info['chips']) else 'plain',
-                      'code':''.join(w[0] for w in title.split())[:2].upper(),
-                      'form':str(page.FORMS.index((title_lines,status_lines,1 if mask else 0))),
-                      'pos':'only' if len(sources)==1 else 'first' if n==0 else 'last' if n==len(sources)-1 else 'mid'}
-        for key in ('title','detail','status','dot','tag','chips','chipA','chipB','chipC','chipAk','code','form','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
+        if n < len(shown):
+            row = shown[n]
+            values = {'title':row['title'],'hd':'true' if row['hd'] else '','meta':row['meta'],'bars':str(row['bars']),'pill':row['pill'],
+                      'best':'true' if view['best'] >= 0 and row['source'] is view['rows'][view['best']]['source'] else '',
+                      'pos':'only' if len(shown)==1 else 'first' if n==0 else 'last' if n==len(shown)-1 else 'mid'}
+        for key in ('title','hd','meta','bars','pill','best','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
     return props,sources
 
 
@@ -180,30 +170,6 @@ def auto_wanted(live, has_sources, now, until, failed=False):
 def auto_due(now, last, searching, every=AUTO_EVERY):
     """True when another look is due (none running and `every` seconds since the last)."""
     return not searching and now - last >= every
-
-
-def warm_best(sources, warm=None):
-    """The best source is a Crew link: do Crew's folder listing for it now, while the page is open, so the Play tap does not (owner, build 639 log fd1d028c: two
-    folder listings, 2.7 s, after every tap). Off the main thread; never raises. True when a link was warmed."""
-    try:
-        import json
-        import sports_loop_router
-        best = sports_loop_router.automatic_source(sources)
-        value = json.loads(best['play'])
-        if value.get('e') != 'TheCrewRoute':
-            return False
-        try:
-            import xbmc
-            if xbmc.Player().isPlayingVideo():
-                return False
-        except Exception:
-            pass
-        if warm is None:
-            import sports_crew_routes
-            warm = sports_crew_routes.warm
-        return bool(warm(value['l']))
-    except Exception:
-        return False
 
 
 def run(game, provider=None, clock=time.time, search=False):
@@ -250,8 +216,10 @@ def run(game, provider=None, clock=time.time, search=False):
             self.check_results = {}
             self.check_snap = None
             self.checking = False
+            self.found_at = None   # when sources first showed: the loading button waits at most sports_source_view.SETTLE seconds from then
+            self.expanded = False  # Show more sources
             self.load_checks()
-            threading.Thread(target=self.load_crests,daemon=True).start()
+            start_worker(self.load_crests, log=log)
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
             self.load_detail()
@@ -293,7 +261,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     if clock()-last>=(LIVE_EVERY if live else 30):
                         self.refresh(reload=False)
                         last=clock()
-            threading.Thread(target=tick,daemon=True).start()
+            start_worker(tick, log=log)
 
         def health(self):
             """What this phone has learned about each source (sports_stream_health's file), read again only when it changed: a source that was just played shows its record at once."""
@@ -319,7 +287,7 @@ def run(game, provider=None, clock=time.time, search=False):
             except Exception:self.check_results = {}
 
         def checks_wanted(self):
-            """Only for a game that is on or about to start, when nothing plays, on Wi-Fi, and when the setting allows it (Settings > Activity > Check sources)."""
+            """Only for a game that is on or about to start, when nothing plays, and when the setting allows it (Settings > Activity > Check sources)."""
             try:
                 import xbmcaddon
                 if not xbmcaddon.Addon('service.kodi.ios.bootstrap').getSettingBool('source_check'):return False
@@ -329,10 +297,7 @@ def run(game, provider=None, clock=time.time, search=False):
             try:
                 if xbmc.Player().isPlaying():return False
             except Exception:return False
-            try:
-                import cache_tune
-                if cache_tune.link_kind() == 'cellular':return False
-            except Exception:pass
+            # Cellular too (owner, 2026-12-06: the page showed bare rows on 5G, nothing like the approved mockup): a check reads about 1 MB per stream, the Settings switch turns it off.
             return True
 
         def start_checks(self,only=None):
@@ -359,7 +324,9 @@ def run(game, provider=None, clock=time.time, search=False):
                     store = self.check_store()
                     health = sh.open_health()
                     import sports_merge
-                    history = lambda s:health.score(s.get('addon') or '',sports_merge.quality_rank(s.get('quality')))
+                    learned = self.health() or {}
+                    records = {x.get('id'):learned.get(x.get('addon') or '') for x in self.sources}
+                    history = lambda s:rank_mod.guess(s,records.get(s.get('id')))
                     checker = sc.Checker(store,sp.Resolver(xbmc,xbmcgui,log=log,play=only is not None),sp.fetch,clock,log,history=history,**({'target':1} if only is not None else {}))
                     def on_update(snap):
                         self.check_snap,self.check_results = snap,store.get(game_id)
@@ -383,13 +350,22 @@ def run(game, provider=None, clock=time.time, search=False):
                     if not self.stop.is_set():
                         try:self.draw()
                         except Exception:pass
-            self.check_thread = threading.Thread(target=work,daemon=True)
-            self.check_thread.start()
+            self.check_thread = start_worker(work, log=log)
+            if self.check_thread is None:
+                self.checking = False
+                if home.getProperty('KodiIOS.SourceChecking').startswith(game_id+'@'):home.clearProperty('KodiIOS.SourceChecking')
 
         def end_checks(self,wait=0):
             """Stop the checker (a tap on Play, or leaving the page); `wait` lets a test-play in progress finish stopping first."""
             self.check_stop.set()
             if wait and self.check_thread is not None:self.check_thread.join(wait)
+
+        def row_title(self,source):
+            """The sheet's title is the stream's own picture ('1080p'), the same as its row; 'Stream' when the picture is not known."""
+            import sports_source_check as sc
+            import sports_source_view as sv
+            height = sv._height(source,self.check_results.get(sc.source_key(source)))
+            return '%dp' % height if height else 'Stream'
 
         def show_sheet(self,source):
             """The tap-a-source sheet: what was checked for this source (sports_source_rows.sheet_rows)."""
@@ -400,7 +376,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 past = source_rows.sheet_history((self.health() or {}).get(source.get('addon') or ''),clock())
                 if past:when,rows = past
             if getattr(self,'sheet_again',False):when = 'Checking\u2026'
-            self.setProperty('sheet.title',str(source.get('addon') or 'Source'))
+            self.setProperty('sheet.title',self.row_title(source))
             self.setProperty('sheet.when',when)
             import sports_source_probe as probe_mod
             self.setProperty('sheet.note','' if probe_mod.checkable(source) else 'Check again opens this stream in the player for a few seconds, then stops it.')
@@ -423,7 +399,10 @@ def run(game, provider=None, clock=time.time, search=False):
                 self.check_snap = sc.Checker(_Saved,None,None,clock).snapshot(game_id,[s for s in self.sources if __import__('sports_source_probe').checkable(s)])
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
                                        sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
-                                       getattr(provider,'search_progress',lambda *args:None)(game_id))
+                                       getattr(provider,'search_progress',lambda *args:None)(game_id),self.found_at,self.checks_wanted(),self.expanded)
+            if self.sources and self.found_at is None:self.found_at = clock()
+            keep_hero(props, self.__dict__.setdefault('_hero', {}))
+            props.update(__import__('sports_glow_file').glow_props(props))   # the colour baked into a picture per team (no tint at draw time, so no white frame)
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
@@ -432,11 +411,6 @@ def run(game, provider=None, clock=time.time, search=False):
             self._shown = props.copy()
             self.draw_feed(props.get('info.sub',''))
             self.start_checks()
-            if self.sources:   # the best source's Crew folder is listed now, not at the tap
-                best = str((self.sources[0] if self.sources else {}).get('play') or '')
-                if getattr(self, '_warmed', None) != best:
-                    self._warmed = best
-                    threading.Thread(target=warm_best, args=(list(self.sources),), daemon=True).start()
 
         def draw_feed(self,when=''):
             """The rows under the tabs (sports_game_feed): written only where they changed; a stat bar is filled by script (a progress cannot read a property)."""
@@ -471,6 +445,10 @@ def run(game, provider=None, clock=time.time, search=False):
                     except Exception:pass
                 values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
             self._fed = values
+            try:   # ISSUE-628: the owner saw a long black area under three stream rows; what the page draws under the sources is logged once per change, so the next log shows its height
+                heights = [feed_page.HEIGHTS.get(r.get('form'),0) for r in rows[:feed_page.SLOTS]]
+                log('sports: game page: feed tab=%s rows=%d height=%d quarters=%d' % (self.tab,len(heights),sum(heights),len(quarters)))
+            except Exception:pass
 
         def update_map(self):
             """The live map of the cars (F1 only, while a session is on): every 3 s a new picture; with no session on the card is gone."""
@@ -530,7 +508,7 @@ def run(game, provider=None, clock=time.time, search=False):
                         self.setProperty('map.count','%d cars' % len(cars))
                 except Exception as error:log('sports: map: %s' % type(error).__name__)
                 finally:self.map_busy = False
-            threading.Thread(target=work,daemon=True).start()
+            if start_worker(work, log=log) is None:self.map_busy = False
 
         def when_text(self,start):
             """'Fri, Nov 27 · 5:30 AM' in the phone's time for a session's start."""
@@ -586,7 +564,8 @@ def run(game, provider=None, clock=time.time, search=False):
                     with self.lock:
                         self.detail_busy = False
                         self.detail_at = clock()
-            threading.Thread(target=work,daemon=True).start()
+            if start_worker(work, log=log) is None:
+                with self.lock:self.detail_busy = False
 
         def load_crests(self):
             """The teams' real crests, downloaded once and kept on the phone; the page draws first (a ring with the code) and gains them a moment later."""
@@ -620,7 +599,13 @@ def run(game, provider=None, clock=time.time, search=False):
                         if not self.stop.is_set():self.draw(error=True)
                 finally:
                     with self.lock:self.fetching=False
-            threading.Thread(target=fetch,daemon=True).start()
+            try:
+                threading.Thread(target=fetch,daemon=True).start()
+            except RuntimeError:
+                log('sports: game refresh worker unavailable')
+                with self.lock:
+                    self.fetching=False
+                    if not self.stop.is_set():self.draw(error=True)
 
         def pick_quarter(self,ident,how):
             """A quarter pill (focus or click): the Play-By-Play shows that quarter."""
@@ -660,9 +645,6 @@ def run(game, provider=None, clock=time.time, search=False):
                 if current is not None:
                     sports_remind.ask(current,xbmcvfs.translatePath('special://profile/'))
                     with self.lock: self.draw()
-            elif ident==page.OTHER:   # jump to the first source (the list scrolls to the focused row)
-                try:self.setFocusId(page.SOURCE+int(self.getProperty('source.0.form') or 0))
-                except Exception:pass
             elif ident in feed_page.QTR_IDS.values():
                 self.pick_quarter(ident,'click')
             elif ident in feed_page.TAB_IDS.values():
@@ -671,11 +653,18 @@ def run(game, provider=None, clock=time.time, search=False):
                     self.setProperty('tab',self.tab)
                     log('sports: tab %s (click)' % self.tab)
                     self.draw()
-            elif ident==page.AUTO:
+            elif ident in (page.AUTO,page.AUTO_SLOW):
                 with self.lock: sources=list(self.sources)
                 if sources:
                     import sports_loop_router
-                    self.start_play(sports_loop_router.automatic_source(sources))
+                    # Play plays the stream the big button names (the filled round button); if it fails the next ones follow by themselves
+                    try:chosen=sources[int(self.getProperty('play.index') or 0)]
+                    except (ValueError,IndexError):chosen=sources[0]
+                    self.start_play(sports_loop_router.tapped_source(chosen,sources))
+            elif ident==page.MORE:
+                with self.lock:
+                    self.expanded = not self.expanded
+                    self.draw()
             elif ident in (page.SHEET_DIM,page.SHEET_CLOSE):self.close_sheet()
             elif ident==page.SHEET_PLAY and getattr(self,'sheet_source',None) is not None:
                 # Only this button (and Play under the title, which picks the best) starts a stream: a source's own sheet, then its Play (owner, 2026-11-29).
@@ -698,10 +687,13 @@ def run(game, provider=None, clock=time.time, search=False):
                 self.start_checks(only=source)
                 if self.check_thread is None or not self.check_thread.is_alive():
                     self.sheet_again = False;self.show_sheet(source)
-            elif page.SOURCE<=ident<page.SOURCE+page.SLOTS*len(page.FORMS):
-                n=(ident-page.SOURCE)//len(page.FORMS)
+            elif page.SOURCE<=ident<page.SOURCE+page.SLOTS or page.SCROLL_SOURCE<=ident<page.SCROLL_SOURCE+page.SLOTS:
+                n=ident-page.SOURCE if ident<page.SCROLL_SOURCE else ident-page.SCROLL_SOURCE
                 with self.lock:source=self.sources[n] if n<len(self.sources) else None
-                if source is not None:self.show_sheet(source)   # a tap on a row shows what was checked; it does not start a stream
+                if source is not None:   # the round play button on a row plays that stream at once (owner, 2026-12-05); if it fails the next ones follow by themselves
+                    import sports_loop_router
+                    with self.lock:every=list(self.sources)
+                    self.start_play(sports_loop_router.tapped_source(source,every))
 
         def start_play(self,source):
             self.setProperty('play.error','')
@@ -738,7 +730,10 @@ def run(game, provider=None, clock=time.time, search=False):
                         try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
                         except Exception:pass
                     finally:release()   # a second tap during the hand-off did nothing; later taps work again
-                threading.Thread(target=handoff,daemon=True).start()
+                if start_worker(handoff, log=log) is None:
+                    release()
+                    try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
+                    except Exception:pass
 
         def find_sources(self, fresh=False):
             self.checked = clock()

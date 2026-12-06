@@ -232,7 +232,7 @@ def records(item, extractor, now):
                     'away': {'code': code_of(away), 'name': away, 'score': None},
                     'home': {'code': code_of(home), 'name': home, 'score': None},
                     'joiner': joiner, 'clock': '', 'left': None, 'quality': quality_of(label), 'language': language_of(label),
-                    'play': descriptor(extractor, link), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
+                    'play': descriptor(extractor, link), 'route': str(address), 'separate_source': str(address).startswith(('plugin://plugin.video.the-loop/', 'plugin://plugin.video.thecrew/'))})
     return out
 
 
@@ -806,10 +806,15 @@ def run_script(args, window=None):
                 native = bool(source.get('native_queue')) or json.loads(source.get('play') or '{}').get('e') in ('TheCrewRoute', 'TheLoopRoute')
             except (ValueError, TypeError):
                 native = False
+            try:
+                import own_sources
+                card = native or json.loads(source.get('play') or '{}').get('e') == own_sources.NAME     # our own sources get the same opening card (ISSUE-628: a tap showed nothing until the picture)
+            except (ValueError, TypeError):
+                card = native
             # Native Loop owns its plugin interpreter and identity. Only direct
             # Jet imports need the bootstrap's bare-Addon context.
             with (contextlib.nullcontext() if native else named_addon()):
-                if native:
+                if card:
                     import sports_opening
                     opening = sports_opening.Opening(source, home)
                     opening.open()
@@ -895,7 +900,8 @@ def play_request(source, logger=log, window=None, launch=None):
     import sports_crew_context
     sports_crew_context.cancel_current(home)
     payload = {'play': source.get('play'), 'alts': source.get('alts') or [], 'id': source.get('id'),
-               'native_queue': source.get('native_queue') or [], 'native_owner': key, 'native_pinned': bool(source.get('native_pinned'))}
+               'native_queue': source.get('native_queue') or [], 'native_owner': key, 'native_pinned': bool(source.get('native_pinned')),
+               'game': source.get('game') if isinstance(source.get('game'), dict) else {}}   # the opening card names the teams and shows their crests and colours (ISSUE-631: it was dropped here, so the card said just "at")
     home.setProperty(PLAY + key, json.dumps(payload, separators=(',', ':')))
     logger('sports: play %s from %s (%s, %s)' % (source.get('id'), source.get('addon'), source.get('quality'), source.get('language')))
     (launch or _launch)('sports_jet_run', 'play', key)
@@ -1080,7 +1086,7 @@ def play_one(play_value, logger=log):
         sports_native_routes.prepare_proxy([route])
         if value['e'] == 'TheCrewRoute':
             import sports_crew_routes
-            if getattr(_play_session,'opening',None):_play_session.opening.stage('Getting the source ready')
+            if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
             import time as _time
             _began = _time.monotonic()
             try:
@@ -1091,7 +1097,7 @@ def play_one(play_value, logger=log):
         logger('sports: opening via %s' % ('The Crew' if value['e'] == 'TheCrewRoute' else 'The Loop'))
         if value['e'] == 'TheCrewRoute':
             logger('sports: Crew link ready after %.2fs' % _ready)
-        if getattr(_play_session,'opening',None):_play_session.opening.stage('Connecting to the source')
+        if getattr(_play_session,'opening',None):_play_session.opening.stage('Opening your game')
         xbmc.Player().play(route)
         if value['e'] == 'TheCrewRoute':
             _route = route
@@ -1107,6 +1113,21 @@ def play_one(play_value, logger=log):
         xbmc.Player().play(address, item)
         _play_session.proxy_url = address
         logger('sports: playing FawaNews via local proxy')
+        return True
+    import own_sources
+    if value.get('e') == own_sources.NAME:   # our own scrapers (own_sources.py). They were found and checked but never played here: a tap fell through to JetExtractors, which has no scraper by this name and was refused (build 1041 log 062ab662, "jet: play failed (PermissionError)").
+        link = value['l']
+        if link.get('embed'):   # an edge grant that is good once and wrapped segments: through our own local proxy, which stays up while this script holds it (hold_local_proxy)
+            import own_proxy
+            address = own_proxy.shared().open(link['embed'], link.get('embed_referer') or '')
+            _play_session.proxy_url = address
+            logger('sports: playing our own source via the local proxy')
+        else:
+            address = link['address']   # a plain playlist address with its headers after a pipe
+            logger('sports: playing our own source directly')
+        if getattr(_play_session, 'opening', None):
+            _play_session.opening.stage('Opening your game')
+        xbmc.Player().play(address)
         return True
     if value.get('e') == sports_independent.NAME:
         address, headers = sports_independent.resolve(value['l']['address'], note=logger)

@@ -11,6 +11,7 @@ import sports_upcoming_page as upcoming_page
 
 WINDOW = 'IOSSports.xml'
 BACK, REFRESH, LIVE, UPCOMING, LEAGUES, FINISHED, RETRY = 9001, 9002, 9101, 9102, 9103, 9104, 9105
+LIVE_CHANNELS = 9109            # the slim "Live channels" row (DEC-082): shown only when a playlist has sports channels
 SEE_ALL, LIST, NEXT, NEXT_ROWS = 9106, 9300, 9120, 12     # See all, the scrolling list, the twelve Up next rows' ids (today's games only) (NEXT + 4 * row + form - 1)
 TOP = 370                       # the list starts 14 pt under the subtitle
 TILE_H = 150                    # 56 pt: a slim tile, title and one line (owner-approved mockup docs/design/sports-home-tiles.html, 2026-11-20: the 115 pt tiles were bulky)
@@ -117,6 +118,12 @@ def page(p):
     # The Upcoming and Leagues tiles sit right under Live now so they are never cut off by the floating tab bar (owner, 2026-11-20); the four games scroll below them.
     tiles = _tile_xml(p, UPCOMING, 'up', S, half, 'up', 'sports_half_mask.png') + _tile_xml(p, LEAGUES, 'lg', S + half + GAP, half, 'lg', 'sports_half_mask.png')
     items += u.group(p, TILE_H + 8, tiles)
+    chan = (p.image(S, 0, w, FINISHED_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43) + p.surface(S + PAD, (FINISHED_H - 80) // 2, 80, 80, 'tile100.png', 'FF8E5BE8', 28) +
+            p.icon(S + PAD - 8, (FINISHED_H - 96) // 2, 96, 'tower-broadcast.png', p.WHITE) + u.text(p, S + PAD + 110, 0, 420, FINISHED_H, 'Live channels', 'p_body', p.WHITE) +
+            u.text(p, W - S - PAD - 70 - 360, 0, 360, FINISHED_H, P('live.channels'), 'p_foot', p.GREY, 'right') + p.icon(W - S - PAD - 34, (FINISHED_H - 34) // 2, 34, 'chevron-right.png', p.DIM) +
+            u.tap(p, LIVE_CHANNELS, S, 0, w, FINISHED_H))
+    items += u.group(p, 24, '', u.has('live.channels'))
+    items += u.group(p, FINISHED_H + GAP, chan, u.has('live.channels'))
     see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>118</height><label>See all</label><font>p_sub</font>'
                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><textoffsetx>0</textoffsetx><scroll>false</scroll>'
                '<texturefocus /><texturenofocus /></control>' % (SEE_ALL, W - S - 260, p.GREY, p.GREY))

@@ -44,7 +44,7 @@ class Pages(unittest.TestCase):
   self.assertEqual([o.text for o in self.control(9414).findall('onclick')],['SetProperty(Settings.Page,badges,10004)','SetFocus(9501)'])
   self.assertEqual([o.text for o in self.control(9411).findall('onclick')],['SetProperty(Settings.Page,osd,10004)','SetFocus(9531)'])
   labels=[l.text for l in self.root.iter('label')]
-  for text in ('Poster Badges','Video Controls','Tabs & Rows','$INFO[Window(10004).Property(custom.badges)]','$INFO[Window(10004).Property(custom.osd)]'):
+  for text in ('Poster Badges','Video Controls','Tabs','$INFO[Window(10004).Property(custom.badges)]','$INFO[Window(10004).Property(custom.osd)]'):
    self.assertIn(text,labels)
   self.assertNotIn('Indicators',labels)
  def test_back_changes_the_page_before_moving_focus(self):
@@ -68,14 +68,20 @@ class Pages(unittest.TestCase):
   self.assertEqual(counts.rules(),rules)
   self.assertIn('customise_counts',load('dispatch_c',BOOT/'default.py').PAGES)
  def test_settings_search_finds_the_new_names(self):
-  rows=[r[1] for _,rows,_ in sp.CUSTOM for r in rows];self.assertIn('Poster Badges',rows);self.assertIn('Tabs & Rows',rows)
+  rows=[r[1] for _,rows,_ in sp.CUSTOM for r in rows];self.assertIn('Poster Badges',rows);self.assertIn('Tabs',rows)
 
 class MorePages(Pages):
  def test_tabs_page_opens_each_tabs_rows(self):
-  for id,tab in ((9551,'home'),(9552,'movies'),(9553,'tv')):
+  for id,tab in ((9571,'home'),(9572,'movies'),(9573,'tv')):
    self.assertEqual([o.text for o in self.control(id).findall('onclick')],['RunScript(service.kodi.ios.bootstrap,customise_rows,tab=%s)'%tab])
   self.assertIn('$INFO[Window(10004).Property(custom.rows.movies)]',[l.text for l in self.root.iter('label')])
   rows=load('rows_c',LIB/'rows_editor.py');self.assertEqual([l for _,_,l in rows.TABS],[portrait.HUBS[f][1][0] for f in ('Home.xml','Custom_1102_Hub.xml','Custom_1101_Hub.xml')])
+ def test_tab_switches_toggle_the_skin_setting_then_sync_the_bar(self):
+  for id,key in ((9552,'movies'),(9553,'live'),(9554,'tv')):
+   self.assertEqual([o.text for o in self.control(id).findall('onclick')],['Skin.ToggleSetting(Portrait.TabOff.%s)'%key,'RunScript(service.kodi.ios.bootstrap,tabs_sync)'])
+  [self.assertIsNone(self.control(i).find('onclick')) for i in (9551,9555,9556)]   # Home, Library and Search are always on
+  self.assertIn('Always on',[l.text for l in self.root.iter('label')])
+  self.assertEqual({sw['id'] for sw in sp.switches(sp.TABS_PAGE_NO_LIVE)}&{9553},set())   # no Live switch without a playlist
  def test_info_page_switches_match_the_rows_on_our_info_page(self):
   self.assertEqual([sw['setting'] for sw in sp.switches(sp.INFO)],[r[3] for r in portrait.INFO_ROWS])
   for sw in sp.switches(sp.INFO):self.assertEqual([o.text for o in self.control(sw['id']).findall('onclick')],['Skin.ToggleSetting(%s)'%sw['setting']])

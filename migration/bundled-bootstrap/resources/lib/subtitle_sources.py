@@ -213,9 +213,12 @@ def find(get, keys, lang, title, year=None, season=None, episode=None, filename=
 
 
 def fetch(get, post, keys, result, season=None, episode=None):
-    """(file name, bytes) of one result, or None."""
+    """(file name, bytes) of one result, or None. Only SubRip or WebVTT comes back (ASS/SSA is converted; anything else is None)."""
+    import subtitle_format
     if result.get('source') == 'subdl':
-        return subdl_fetch(lambda url: get(url, None), result, season, episode)
-    if result.get('source') == 'opensubtitles':
-        return os_fetch(lambda url: get(url, None), post, keys, result)
-    return tm.fetch(lambda url: get(url, None), result)
+        got = subdl_fetch(lambda url: get(url, None), result, season, episode)
+    elif result.get('source') == 'opensubtitles':
+        got = os_fetch(lambda url: get(url, None), post, keys, result)
+    else:
+        got = tm.fetch(lambda url: get(url, None), result)
+    return subtitle_format.usable(*got) if got else None

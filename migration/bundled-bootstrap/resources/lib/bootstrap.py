@@ -2,6 +2,8 @@
 import hashlib,json,os,re,shutil,xml.etree.ElementTree as ET
 from pathlib import Path,PurePosixPath
 ID='service.kodi.ios.bootstrap'
+FUSE_ID='skin.arctic.fuse.3'
+FUSE_NAME='Kodi iOS Reimagined'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def checked_name(name):
  p=PurePosixPath(name)
@@ -15,13 +17,50 @@ def tree_digest(root):
   if path.is_file():parts.append(path.relative_to(root).as_posix()+' '+sha(path.read_bytes()))
  return sha(('\n'.join(parts)).encode())
 
+def copy_verified(source,destination):
+  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file)."""
+  source=Path(source);destination=Path(destination);parts=[]
+  destination.mkdir(parents=True)
+  for path in sorted(source.rglob('*')):
+   if path.is_symlink():raise ValueError('Skin source symlink refused')
+   target=destination/path.relative_to(source)
+   if path.is_dir():target.mkdir(parents=True,exist_ok=True)
+   elif path.is_file():
+    data=path.read_bytes();parts.append(path.relative_to(source).as_posix()+' '+sha(data));target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);shutil.copystat(path,target)
+  return sha(('\n'.join(parts)).encode())
+
+def brand_writable_skin(home):
+ """Update only the name in the writable Fuse descriptor, including on completed profiles."""
+ import uuid
+ home=Path(home);skin=home/'addons'/FUSE_ID;path=skin/'addon.xml'
+ if not skin.exists():return False
+ if skin.is_symlink() or path.is_symlink() or (home/'addons').is_symlink():raise ValueError('Writable skin symlink refused')
+ data=path.read_bytes();root=ET.fromstring(data)
+ if root.tag!='addon' or root.get('id')!=FUSE_ID:raise ValueError('Unexpected writable skin descriptor')
+ if root.get('name')==FUSE_NAME:return False
+ # Change only the attribute's value: preserve comments, credits, version and formatting.
+ opening=re.search(br'<addon\s[^>]*>',data)
+ if not opening:raise ValueError('Writable skin opening tag missing')
+ match=re.search(br'''\sname\s*=\s*(["'])(.*?)\1''',opening.group(),re.DOTALL)
+ if not match:raise ValueError('Writable skin name missing')
+ start=opening.start()+match.start(2);end=opening.start()+match.end(2)
+ updated=data[:start]+FUSE_NAME.encode('utf-8')+data[end:]
+ verified=ET.fromstring(updated)
+ if verified.get('id')!=FUSE_ID or verified.get('name')!=FUSE_NAME:raise ValueError('Writable skin branding failed')
+ temp=path.with_name('.ios-brand-'+uuid.uuid4().hex)
+ try:
+  temp.write_bytes(updated);os.chmod(temp,path.stat().st_mode & 0o777);os.replace(temp,path)
+ finally:
+  if temp.exists():temp.unlink()
+ return True
+
 def stage_skins(seed,home,descriptors,refresh):
  import uuid
  for item in descriptors:
   id=item['id']
-  if not id.startswith('skin.') or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
+  if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
   source=seed.parent.parent/id
-  if tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
+  if (home/'addons'/id).exists() and tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
  for item in descriptors:
   id=item['id'];source=seed.parent.parent/id;destination=home/'addons'/id
   if destination.is_symlink() or any(x.is_symlink() for x in destination.parents):raise ValueError('Writable skin symlink refused')
@@ -31,8 +70,9 @@ def stage_skins(seed,home,descriptors,refresh):
    continue # Preserve owner edits/generated files; no overwrite of an existing skin.
   destination.parent.mkdir(parents=True,exist_ok=True);temporary=destination.parent/('.ios-skin-'+uuid.uuid4().hex)
   try:
-   shutil.copytree(source,temporary)
-   if tree_digest(temporary)!=item['tree_sha256']:raise ValueError('Writable skin copy mismatch')
+   # One pass: each source file is read once, hashed and written from the same bytes, so the copy is exactly what was verified (the old way read the whole skin three times:
+   # hash the source, copy it, hash the copy; about 92 MB in 3,600 files, a large part of the 28 s first-open "initialize" step on the iPhone 7, build 933).
+   if copy_verified(source,temporary)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
    os.replace(temporary,destination)
   finally:
    if temporary.exists():shutil.rmtree(temporary)
@@ -40,7 +80,7 @@ def stage_skins(seed,home,descriptors,refresh):
   if refresh is None:raise ValueError('Kodi rescan callback required for writable skins')
   refresh([home/'addons'/item['id'] for item in descriptors])
 
-def restore(profile,api):
+def restore(profile,api,preserve_skin=False):
  state=profile/'addon_data'/ID;record=json.loads((state/'journal.json').read_text())
  for item in reversed(record['files']):
   dest=profile/checked_name(item['path'])
@@ -54,7 +94,7 @@ def restore(profile,api):
   if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:errors.append(key)
  for item in reversed(record.get('enabled',[])):
   if api('Addons.SetAddonEnabled',{'addonid':item,'enabled':False}).get('result')!='OK':errors.append(item)
- if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.estuary'}).get('result') is not True:errors.append('skin.estuary')
+ if not preserve_skin and api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.estuary'}).get('result') is not True:errors.append('skin.estuary')
  if errors:
   (state/'status.json').write_text(json.dumps({'status':'RECOVERY INCOMPLETE','failed_api_requests':errors,'phone_verified':False}));raise RuntimeError('Recovery API requests failed')
  (state/'status.json').write_text(json.dumps({'status':'RESTORED','phone_verified':False}))
@@ -87,6 +127,12 @@ def umbrella_defaults(get_setting,set_setting):
  if get_setting('external_provider.module'):return False
  set_setting('provider.external.enabled','true');set_setting('external_provider.name','cocoscrapers');set_setting('external_provider.module','script.module.cocoscrapers')
  return True
+
+def umbrella_notices_seen(get_setting,set_setting):
+ """Umbrella shows its "External Providers" help text once, on its first sync (`umbrella.externalWarning`). The phone
+ already points it at CocoScrapers, so mark that notice as seen and nothing pops up. True when this changed it."""
+ if get_setting('umbrella.externalWarning')=='true':return False
+ set_setting('umbrella.externalWarning','true');return True
 
 def media_folders(root):
  """Documents/Kodi Downloads/{Movies,TV Shows}, visible in the Files app; created on first use."""
@@ -179,19 +225,6 @@ def embuary_service_off(profile):
  tmp=path.with_name(path.name+'.tmp');tmp.write_bytes(b'<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'+ET.tostring(root,encoding='utf-8'));os.replace(tmp,path)
  return True
 
-def seed_crew_remote_cache(profile,source):
- """Crew downloads four Python modules at every use and keeps a disk copy as its fallback (control.cdnImport: <profile>/addon_data/plugin.video.thecrew/<name>.py).
- On a phone that has never downloaded them, or cannot, that fallback is empty. Copy the pinned build-time copies in `source` (crew_remote/*.xml) there, only where
- no copy exists: Crew still downloads a fresh one first and overwrites it. Returns the names seeded."""
- source=Path(source);seeded=[]
- if not source.is_dir():return seeded
- target=Path(profile)/'addon_data/plugin.video.thecrew'
- for f in sorted(source.glob('*.xml')):
-  dest=target/(f.stem+'.py')
-  if not dest.exists():
-   target.mkdir(parents=True,exist_ok=True);tmp=dest.with_name(dest.name+'.tmp');tmp.write_bytes(f.read_bytes());os.replace(tmp,dest);seeded.append(f.stem)
- return seeded
-
 def umbrella_update_check_off(profile):
  """Umbrella checks its own repository for updates at every start (`general.checkAddonUpdates`). Set it false in its settings file, only when that file exists
  (a phone without Umbrella is left alone). Other settings are kept. True once the file says false."""
@@ -273,11 +306,6 @@ def phone_housekeeping(profile,elementum_setting=None,api=None):
  # Owner, 2026-11-26 (source resilience): add-ons stay as they are. The owner's build 722 log shows eight add-ons updated from repositories, and Umbrella also
  # checks its own repository at every start; either could swap a known-good copy for an upstream one. Kodi is set to "notify, do not install" (Settings > Add-ons >
  # Updates changes it) and Umbrella's own check goes off. Once each; a choice the owner makes later stays.
- # Source resilience (owner 2026-11-26): Crew's fallback copies of its remote modules, pinned at build time (scripts/fetch_crew_remote.py). Only fills a missing copy, once.
- if 'crew_remote_cache' not in done:
-  try:
-   if seed_crew_remote_cache(profile,Path(__file__).resolve().parents[2]/'crew_remote'):now.append('crew_remote_cache')
-  except OSError:pass
  if 'addon_updates' not in done and api:
   if 'error' not in api('Settings.SetSettingValue',{'setting':'general.addonupdates','value':1}):now.append('addon_updates')
  if 'umbrella_update_check' not in done:
@@ -304,16 +332,34 @@ def ensure_enabled(seed,profile,api):
   record=json.loads(journal.read_text());record['enabled']=record.get('enabled',[])+[a for a in enabled if a not in record.get('enabled',[])];journal.write_text(json.dumps(record,indent=2))
  return enabled
 
+def retry_initialization(profile,api):
+ import uuid
+ state=Path(profile)/'addon_data'/ID
+ if (state/'journal.json').exists():restore(Path(profile),api,preserve_skin=True)
+ archive=state.with_name(ID+'.history-'+uuid.uuid4().hex);archive.mkdir()
+ for name in ('status.json','journal.json','backup'):
+  if (state/name).exists():os.replace(state/name,archive/name)
+ return archive
+
+
 def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refresh=None):
  seed=Path(seed);profile=Path(profile)
  if '/.var/app/tv.kodi.Kodi' in str(profile.resolve()) or profile.is_symlink():raise ValueError('Original Deck/symlink refused')
  manifest=json.loads((seed/'seed-manifest.json').read_text());state=profile/'addon_data'/ID;status=state/'status.json'
  if status.exists():
   previous=json.loads(status.read_text())
+  if previous['status']=='COMPLETE':
+   # A completed legacy profile still needs the new writable product skin. Do not
+   # replay its profile seed or touch its account and library configuration.
+   product=[item for item in manifest.get('mutable_skins',[]) if item['id']==FUSE_ID]
+   if product:stage_skins(seed,Path(home) if home is not None else profile.parent,product,refresh)
+   return 'COMPLETE'
   if previous['status']=='FAILED; RECOVERED TO ESTUARY' and previous.get('seed')!=manifest['version']:
    import uuid
    # Retain old journals/backups/failure evidence before a revised, explicitly approved setup retry.
-   os.replace(state,state.with_name(ID+'.history-'+uuid.uuid4().hex))
+   archive=state.with_name(ID+'.history-'+uuid.uuid4().hex);archive.mkdir()
+   for name in ('status.json','journal.json','backup'):
+    if (state/name).exists():os.replace(state/name,archive/name)
   else:return previous['status']
  # Validate every input and all API availability before the first profile write.
  bodies={}
@@ -346,7 +392,9 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if name.startswith('addon_data/') and name.endswith('/settings.xml') and dest.exists():
     old=ET.fromstring(dest.read_bytes());incoming=ET.fromstring(data);mapping={e.get('id'):e for e in old.findall('setting')}
     for entry in incoming.findall('setting'):
-     if entry.get('id') in mapping:old.remove(mapping[entry.get('id')])
+     if entry.get('id') in mapping:
+      if name=='addon_data/'+FUSE_ID+'/settings.xml':continue
+      old.remove(mapping[entry.get('id')])
      old.append(entry)
     data=ET.tostring(old,encoding='utf-8')
    dest.parent.mkdir(parents=True,exist_ok=True);temp=dest.with_name(dest.name+'.ios-seed-tmp');temp.write_bytes(data);os.replace(temp,dest)
@@ -365,9 +413,12 @@ def initialize(seed,profile,api,fail_after=None,verify_skin=None,home=None,refre
    if 'error' in current:raise RuntimeError('Unknown GUI setting: '+key)
    old=current['result']['value'];journal['gui'][key]=old;save();raw=setting.text or '';value=(raw.lower()=='true') if isinstance(old,bool) else int(raw) if isinstance(old,int) else raw
    if api('Settings.SetSettingValue',{'setting':key,'value':value}).get('result') is not True:raise RuntimeError('GUI preference failed: '+key)
-  if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
+  selected=api('Settings.GetSettingValue',{'setting':'lookandfeel.skin'})
+  if 'error' in selected:raise RuntimeError('Cannot read selected skin')
+  if selected['result']['value']!='skin.arctic.fuse.3':
+   if api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'}).get('result') is not True:raise RuntimeError('Skin activation failed')
   if verify_skin is not None and not verify_skin():raise RuntimeError('Fuse did not load or its confirmation was declined')
   status.write_text(json.dumps({'status':'COMPLETE','seed':manifest['version'],'phone_verified':False}))
   return 'COMPLETE'
  except BaseException:
-  restore(profile,api);status.write_text(json.dumps({'status':'FAILED; RECOVERED TO ESTUARY','seed':manifest['version'],'phone_verified':False}));raise
+  restore(profile,api,preserve_skin=True);status.write_text(json.dumps({'status':'FAILED; RECOVERED TO ESTUARY','seed':manifest['version'],'phone_verified':False}));raise

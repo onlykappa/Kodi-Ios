@@ -107,7 +107,7 @@ class Tests(unittest.TestCase):
   with patch.dict(sys.modules,{'xbmcgui':gui}),patch.object(router.routes,'prepare_proxy'),patch.object(router.routes,'prepare_source',side_effect=prepare):
    try:result=router.play([source(path='token-private'),source(path='second'),source(path='second')][:sources],logs.append,backend,lambda:state['now'],timeout=timeout)
    except Exception as error:result=error
-  self.assertEqual(state["clears"],1 if replaced else 3 if (http_error or stopped) else 2) if not late_stop else None
+  self.assertEqual(state["clears"],1 if replaced else 3 if (http_error or stopped) else 2 + (1 if takeover else 0)) if not late_stop else None   # takeover: the add-on's own entry is dropped (ISSUE-613)
   self.assertNotIn('token-private',' '.join(logs))
   return result,state,logs
  def test_native_success_clears_future_sources_without_stopping_video(self):
@@ -126,6 +126,13 @@ class Tests(unittest.TestCase):
   self.assertEqual(len(state['prepared']),2)
   self.assertTrue(state['advanced']);self.assertIn('Dialog.Close(okdialog)',state['closed'])
   self.assertEqual(sum('media open failed' in line for line in logs),1)
+ def test_an_add_on_that_plays_its_own_stream_has_its_playlist_entry_dropped(self):
+  # ISSUE-613 (iPhone 16 log, build 1009): The Loop played the stream itself, Kodi then ran the unresolved entry again and a second link box stopped the picture.
+  result,state,logs=self.exercise(takeover=True,slow_play=True)
+  self.assertEqual(sum('its playlist entry was dropped' in line for line in logs),1)
+  self.assertEqual(state['entries'],[])
+  result,state,logs=self.exercise(ready=True)   # an ordinary resolved item (position 0) keeps its entry until the queue ends
+  self.assertEqual(sum('its playlist entry was dropped' in line for line in logs),0)
  def test_crew_playing_its_own_stream_is_not_taken_for_an_ended_opening(self):
   # Build 611: Crew plays the resolved stream itself (the playlist no longer holds our item) while it is still opening; the queue must wait
   # for it, not stop it as "ended without a confirmed error" (that check used to be held off by Crew's progress box, now silent).
