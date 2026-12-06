@@ -1480,3 +1480,7 @@ Owner's log (build 1047, two shows): our own route played both, `find` answered 
 **Mockup v5:** tags fixed (one size and position on every card, pills beside the quality name, equal card heights, shorter lines); spinner restored. Awaiting approval; no code.
 **Mockup v6:** quality names smaller (26 to 21 pt), cards 58 pt. Awaiting approval; no code.
 **Mockup v7:** movie boards added (every quality found, only some found, Auto select banner). Awaiting approval; no code.
+
+## 2026-12-06: Stream quality picker coded (DEC-096)
+
+`stream_quality.py` (cards, props, switches, season memory, banner, the sheet window), `IOSStreamQuality.xml` (`pages.stream_quality_sheet`), `own_pipeline.run` takes a quality from `choose` and tries that quality's sources first (`Result.quality/wanted`), `own_play.make_chooser` (Auto select, kept season quality, sheet), Settings > Customisation > Streaming, the version-source sheet and `OwnPick` removed. `Refusals` stops the AllDebrid `magnet/instant` ask for 6 hours after a refusal. Tests: `test_stream_quality.py` (new, in `import-review.yml`), `test_own_pipeline.py` (46). Desktop Kodi rig renders checked (sheet, tapped state, settings page); screenshots stay out of Git. Not proven on the phone; no build started.

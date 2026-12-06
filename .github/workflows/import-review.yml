@@ -303,6 +303,7 @@ jobs:
           python3 -B scripts/test_independent_search.py
           python3 -B scripts/test_independent_sites.py
           python3 -B scripts/test_stream_providers.py
+          python3 -B scripts/test_stream_quality.py
           python3 -B scripts/test_fresh_resolve.py
           python3 -B scripts/test_backup_playback.py
           python3 -B scripts/test_sports_match.py

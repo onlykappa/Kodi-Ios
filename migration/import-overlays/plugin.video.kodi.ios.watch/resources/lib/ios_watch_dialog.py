@@ -99,7 +99,7 @@ def drive_note():
 def choose_player(player):
  import xbmc,xbmcgui,xbmcaddon,xbmcvfs
  player.allow_playlist=False
- home=xbmcgui.Window(10000);home.clearProperty(RESUME_PROPERTY);home.clearProperty(NEXT_PROPERTY);home.clearProperty('KodiIOS.OwnPick')
+ home=xbmcgui.Window(10000);home.clearProperty(RESUME_PROPERTY);home.clearProperty(NEXT_PROPERTY)
  resume=continuing()
  if getattr(player,'_ios_copy_selected',False):
   xbmcgui.Dialog().ok('Downloaded copy','The completed copy could not be opened.'+(drive_note() or ' Check the file or Drive connection.')+' No replacement download was started.')
@@ -239,7 +239,6 @@ def choose_player(player):
   record(player,read,write,choice=kind_of(item))
  except Exception as error:_quiet('ios_watch_dialog:169',error)
  if item is engine:share_details(player)
- if kind_of(item)=='own' and choosing(player):home.setProperty('KodiIOS.OwnPick','1')   # Choose source + Stream: own_play shows the versions to pick from (once)
  log('playing with %s (%s)'%(kind_of(item),getattr(item,'file','')))
  try:
   import ios_library;ios_library.mark_open(kind_of(item))

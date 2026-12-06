@@ -149,9 +149,6 @@ class Preparing(object):
             self.box = None
 
 
-PICK = 'KodiIOS.OwnPick'     # set by the "How would you like to watch" sheet when Choose source was used and Stream was picked: show the versions once
-
-
 def connection_fit(request):
     """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
     import own_pipeline
@@ -171,42 +168,64 @@ def connection_fit(request):
     return own_pipeline.make_fit(request, limit, speed)
 
 
-def wants_pick():
-    """True once when the person asked to choose (and clears the flag)."""
+def profile_dir():
+    try:
+        import own_providers
+        return own_providers.profile_dir()
+    except Exception:
+        return ''
+
+
+def poster_of(values):
     try:
         import xbmcgui
-        home = xbmcgui.Window(10000)
-        on = home.getProperty(PICK) == '1'
-        home.clearProperty(PICK)
-        return on
+        return xbmcgui.Window(10000).getProperty('IOSSeason.Poster') or ''
     except Exception:
-        return False
+        return ''
 
 
-def version_rows(ranked, fit):
-    """The rows of the Choose a version sheet: what a person needs to pick (quality, size, where it came from, whether it plays at once, whether the connection copes)."""
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
+    """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
+    has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
+    `closer()` closes the sheet once the play has started or failed."""
     import own_pipeline
-    import stream_providers
-    words = {own_pipeline.CACHED: 'Ready now', own_pipeline.UNCACHED: 'Needs fetching first'}
-    rows = []
-    for number, item in enumerate(ranked[:8]):
-        parts = [stream_providers.name_of(item.get('site') or item.get('provider') or ''), words.get(item.get('cache'), ''), own_pipeline.fit_text(item, fit)]
-        row = {'label': '%s \u00b7 %.1f GB' % (str(item.get('quality') or 'SD').upper(), own_pipeline.size_gb(item)), 'detail': ' \u00b7 '.join(x for x in parts if x)}
-        if number == 0:
-            row['tag'], row['tag_kind'] = 'BEST MATCH', 'best'
-        elif own_pipeline.heavy(item, fit):
-            row['tag'], row['tag_kind'] = 'MAY BUFFER', 'warn'
-        rows.append(row)
-    return rows
+    import stream_quality
+    state = {'sheet': None, 'how': 'auto'}
+    if stream_quality.auto_on(visible):
+        return None, (lambda: None), state
+    profile = profile_dir()
+    earlier = stream_quality.recall(profile, values) if stream_quality.keep_on(visible) else ''
+
+    def choose(ranked):
+        cards = stream_quality.model(ranked, fit)
+        if earlier:
+            state['how'] = 'kept'
+            own_pipeline.line(log, 'quality kept for the season')
+            return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
+        state['how'] = 'picked'
+        sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), poster_of(values))
+        state['sheet'] = sheet
+        answer = sheet.ask()
+        own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
+        return answer if answer else own_pipeline.CANCEL
+
+    def closer():
+        if state['sheet'] is not None:
+            state['sheet'].close()
+    return choose, closer, state
 
 
-def choose_version(ranked, fit, values):
-    """Show the versions and return the index picked, or -1. Cancel stops the play; the sheet is the same one Choose source uses."""
-    import choice_sheet
-    import xbmcgui
-    heading = str(values.get('title') or 'Choose a version')
-    return choice_sheet.choose({'heading': heading, 'sub': 'Pick a version \u00b7 %d found' % len(ranked), 'rows': version_rows(ranked, fit),
-                                'foot': 'Best match is what plays by itself.'}, xbmcgui=xbmcgui)
+def announce(values, result, how):
+    """After a start: remember a tapped quality for the season and say which quality plays (short banner)."""
+    import stream_quality
+    try:
+        if how.get('how') == 'picked' and result.wanted and result.quality:
+            stream_quality.remember(profile_dir(), values, result.quality)
+        text = stream_quality.banner(result.quality, result.wanted, how.get('how') or 'auto')
+        if text:
+            tell(text)
+    except Exception:
+        pass
 
 
 def main(argv, deps=None):
@@ -263,13 +282,24 @@ def main(argv, deps=None):
         if 'fit' not in deps:
             deps['fit'] = connection_fit(request)
         if 'choose' not in deps:
-            deps['choose'] = (lambda ranked: choose_version(ranked, deps['fit'], values)) if wants_pick() else None
-        result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                  log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
+            deps['choose'], close_sheet, how = make_chooser(values, deps['fit'], request, deps.get('log'))
+        else:
+            close_sheet, how = (lambda: None), {'how': 'picked', 'sheet': None}
+        stop = cancel
+
+        def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
+            sheet = how.get('sheet')
+            return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
+        try:
+            result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
+        finally:
+            close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
         result = own_pipeline.Result(own_pipeline.FAILED, why='error')
     if result.kind == own_pipeline.PLAY:
+        announce(values, result, how)
         done(result.url, remember(values, deps.get('log')))
         return result
     if result.kind == own_pipeline.NO_SERVICE:

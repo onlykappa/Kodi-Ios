@@ -29,12 +29,20 @@ GUESS_SECONDS = {'movie': 110 * 60, 'episode': 45 * 60}      # a typical length 
 HDR = re.compile(r'(?i)\bhdr10\+?\b|\bhdr\b|\bdv\b|dolby[ .-]?vision')
 
 PLAY, NO_SERVICE, NONE, FAILED, CANCELED = 'play', 'no_service', 'none', 'failed', 'canceled'
+BUCKETS = ('4k', '1080p', '720p', 'sd')     # the four qualities the picker offers (DEC-096); 1440p counts with 1080p, 480p and below with SD
+CANCEL = 'cancel'                           # what `choose` returns when the person closed the picker
+
+
+def bucket_of(quality):
+    quality = str(quality or '').lower()
+    return '4k' if quality in ('4k', '2160p') else '1080p' if quality in ('1080p', '1440p') else '720p' if quality == '720p' else 'sd'
 
 
 class Result(object):
     """kind is PLAY (url set), NO_SERVICE, NONE (nothing found or nothing playable), FAILED (every try failed) or CANCELED."""
-    def __init__(self, kind, url='', item=None, why='', tried=()):
+    def __init__(self, kind, url='', item=None, why='', tried=(), quality='', wanted=''):
         self.kind, self.url, self.item, self.why, self.tried = kind, url, item, why, list(tried)
+        self.quality, self.wanted = quality, wanted      # the quality that plays, and the one asked for (they differ only when it had to be dropped)
 
 
 def line(log, text):
@@ -116,7 +124,59 @@ def _word(value):
     return ''.join(c for c in str(value or '') if c.isalnum() or c in '-_.')[:30] or '?'
 
 
-def check(items, pool, log=None):
+REFUSED_FILE = 'check-refused.json'
+REFUSED_SECONDS = 6 * 3600       # a service that refused the cache check is not asked again for this long (the owner's phone log: AllDebrid answered error:Problem every play)
+
+
+class Refusals(object):
+    """Which services refused the cache check lately, kept in the profile so the next play does not ask again. Best effort: no profile means no memory."""
+    def __init__(self, profile=None, clock=time.time):
+        self.profile, self.clock = profile, clock
+
+    def _path(self):
+        import os
+        if self.profile is None:
+            try:
+                import own_providers
+                self.profile = own_providers.profile_dir() or ''
+            except Exception:
+                self.profile = ''
+        return os.path.join(str(self.profile), 'addon_data', 'service.kodi.ios.bootstrap', REFUSED_FILE) if self.profile else ''
+
+    def _load(self):
+        import json
+        try:
+            with open(self._path(), encoding='utf-8') as handle:
+                data = json.load(handle)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    def active(self, name):
+        try:
+            at = float(self._load().get(name) or 0)
+            return at > 0 and self.clock() - at < REFUSED_SECONDS
+        except (TypeError, ValueError):
+            return False
+
+    def note(self, name):
+        import json
+        import os
+        target = self._path()
+        if not target:
+            return
+        try:
+            data = self._load()
+            data[name] = int(self.clock())
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + '.tmp', 'w', encoding='utf-8') as handle:
+                json.dump(data, handle)
+            os.replace(target + '.tmp', target)
+        except OSError:
+            pass
+
+
+def check(items, pool, log=None, refused=None):
     """Mark each row cached / unchecked / uncached / unknown, in place. One batched call per service that can answer (TorBox's checkcached); a
     service that cannot answer leaves its rows `unchecked` (AllDebrid answers through magnet/instant, as Umbrella does). A failed call leaves them `unknown`."""
     hashes = [str(i.get('torrent_hash') or '').lower() for i in items if i.get('torrent_hash')]
@@ -127,6 +187,9 @@ def check(items, pool, log=None):
     # service in the pool could be asked. A row with no hash cannot be asked about at all.
     blind = False
     for service in pool:
+        if refused is not None and refused.active(service.name):
+            blind = True
+            continue
         try:
             api = service.make()
             client = getattr(api, 'client', api)         # TorBox's api wraps its client; AllDebrid's client is the api itself
@@ -138,6 +201,9 @@ def check(items, pool, log=None):
     for service in pool:
         if not hashes:
             break
+        if refused is not None and refused.active(service.name):
+            line(log, 'check service=%s outcome=skipped (refused lately)' % _word(service.name))
+            continue
         try:
             api = service.make()
             client = getattr(api, 'client', api)
@@ -147,6 +213,9 @@ def check(items, pool, log=None):
             hit = ask(hashes)
         except Exception as error:
             line(log, 'check service=%s outcome=error:%s' % (_word(service.name), type(error).__name__))
+            blind = True        # a service that could not answer must not let another's "not cached" stand for it
+            if refused is not None:
+                refused.note(service.name)
             for item in items:
                 if item['cache'] == UNCHECKED:
                     item['cache'] = UNKNOWN
@@ -283,10 +352,21 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     return Result(FAILED, why='tries=%d' % count, tried=tried)
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None):
+def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed):
+    """The usual way through a ranked list: cached and unchecked rows first, then (only when none started) the best row the service must fetch first."""
+    result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
+    if result.kind in (NONE, FAILED) and result.why != 'no_sources':
+        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed)
+        if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
+            result = later
+    return result
+
+
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
-    `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` is the hand-pick: it returns the index of the version
-    the person picked (or -1 for none); a picked version is tried first, the automatic order is the way on if it fails."""
+    `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
+    in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
+    passes; only when none of its sources start does the play fall to the other qualities (Result.wanted then differs from Result.quality)."""
     started = clock()
     try:
         found, _ = find(request, search_fn, cancel=cancel, log=log)
@@ -296,7 +376,7 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     if not found:
         line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
         return Result(NONE, why='no_sources')
-    ranked = rank(check(found, pool, log=log), episode=request.get('media_type') == 'episode', fit=fit)
+    ranked = rank(check(found, pool, log=log, refused=refused if refused is not None else Refusals()), episode=request.get('media_type') == 'episode', fit=fit)
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
     if fit:
         line(log, 'rank fit limit=%.1f length=%d min%s heavy=%d' % (fit.get('limit') or 0, (fit.get('runtime') or 0) // 60, ' (guess)' if fit.get('guessed') else '',
@@ -305,28 +385,36 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     if not pool:
         line(log, 'play result=no_service rows=%d took=%.1fs' % (len(ranked), clock() - started))
         return Result(NO_SERVICE, item=ranked[0])
-    if choose and pool:
+    wanted = ''
+    if choose:
         try:
-            index = choose(ranked)
+            answer = choose(ranked)
         except Exception as error:
-            line(log, 'pick sheet failed:%s' % type(error).__name__)
-            index = None
-        if index is not None and index < 0:
-            line(log, 'play result=canceled at=pick took=%.1fs' % (clock() - started))
+            line(log, 'quality sheet failed:%s' % type(error).__name__)
+            answer = None
+        if answer == CANCEL:
+            line(log, 'play result=canceled at=quality took=%.1fs' % (clock() - started))
             return Result(CANCELED)
-        if index is not None and 0 <= index < len(ranked):
-            picked = ranked[index]
-            line(log, 'pick index=%d %s' % (index + 1, describe(picked)['source']))
-            chosen = resolve([picked], request, token, resolve_fn, cancel=cancel, clock=clock, log=log, prepare=picked.get('cache') == UNCACHED, preparing=preparing, speed=speed)
-            if chosen.kind in (PLAY, CANCELED):
-                line(log, 'play result=%s took=%.1fs by=hand' % (chosen.kind, clock() - started))
-                return chosen
-            ranked = [i for i in ranked if i is not picked]     # the picked one did not start: the rest, in the automatic order
-    result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
-    if result.kind in (NONE, FAILED) and result.why != 'no_sources':
-        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed)
-        if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
-            result = later
+        wanted = answer if answer in BUCKETS else ''
+    result = None
+    if wanted:
+        mine = [i for i in ranked if bucket_of(i.get('quality')) == wanted]
+        line(log, 'quality wanted=%s rows=%d' % (wanted, len(mine)))
+        if mine:
+            result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed)
+            if result.kind in (PLAY, CANCELED):
+                result.quality, result.wanted = (bucket_of(result.item.get('quality')) if result.item else ''), wanted
+                line(log, 'play result=%s took=%.1fs quality=%s' % (result.kind, clock() - started, result.quality or '-'))
+                return result
+        ranked = [i for i in ranked if bucket_of(i.get('quality')) != wanted]
+        line(log, 'quality dropped=%s' % wanted)
+    if ranked:
+        result = _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed)
+    if result is None:
+        result = Result(FAILED, why='tries=0')
+    result.wanted = wanted
+    if result.kind == PLAY and result.item:
+        result.quality = bucket_of(result.item.get('quality'))
     line(log, 'play result=%s took=%.1fs%s' % (result.kind, clock() - started, ' why=' + result.why if result.why else ''))
     return result
 

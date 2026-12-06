@@ -26,9 +26,10 @@ ON_OSD='String.IsEqual(%s,osd)'%PAGE
 ON_TABS='String.IsEqual(%s,tabs)'%PAGE
 ON_INFO='String.IsEqual(%s,info)'%PAGE
 ON_VIEWS='String.IsEqual(%s,views)'%PAGE
+ON_STREAM='String.IsEqual(%s,streaming)'%PAGE
 # Customisation's own pages: (page, condition, first row, the Customisation row it came from, title).
 SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs'),
-          ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'))
+          ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'),('streaming',ON_STREAM,9601,9415,'Streaming'))
 ON_SUBPAGE=' | '.join('[%s]'%c for _,c,_,_,_ in SUBPAGES)
 COUNTS='RunScript(service.kodi.ios.bootstrap,customise_counts)'
 UPDATES='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
@@ -101,7 +102,7 @@ def fuse_dialog(items,title):
 def subpage(name):
  first=[f for n,_,f,_,_ in SUBPAGES if n==name][0]
  return 'SetProperty(Settings.Page,%s,%s)\x00SetFocus(%d)'%(name,WINDOW,first)+('\x00SetFocus(%d)'%(first+40) if name=='tabs' else '')   # the Tabs page has a variant without Live, whose ids sit 40 higher
-BADGES_PAGE,OSD_PAGE,TABS_PAGE,INFO_PAGE,VIEWS_PAGE=(subpage(n) for n in ('badges','osd','tabs','info','views'))
+BADGES_PAGE,OSD_PAGE,TABS_PAGE,INFO_PAGE,VIEWS_PAGE,STREAM_PAGE=(subpage(n) for n in ('badges','osd','tabs','info','views','streaming'))
 COUNT=lambda key:'$INFO[Window(%s).Property(custom.%s)]'%(WINDOW,key)
 CUSTOM=[
  ('Home Screen',[R(9401,'Tabs',TABS_PAGE,'table-cells-large.png',BLUE,COUNT('rows'))],
@@ -109,7 +110,8 @@ CUSTOM=[
  ('Pages',[R(9411,'Video Controls',OSD_PAGE,'circle-play.png',GREEN,COUNT('osd')),
   R(9412,'Info Page',INFO_PAGE,'circle-info.png',SILVER,COUNT('info')),
   R(9413,'View Types',VIEWS_PAGE,'grip.png',PURPLE,COUNT('views')),
-  R(9414,'Poster Badges',BADGES_PAGE,'circle-check.png',ORANGE,COUNT('badges'))],''),
+  R(9414,'Poster Badges',BADGES_PAGE,'circle-check.png',ORANGE,COUNT('badges')),
+  R(9415,'Streaming',STREAM_PAGE,'film.png',TEAL)],''),
  ('',[R(9421,'Skin Settings','RunScript(service.kodi.ios.bootstrap,skin_settings_page)','paintbrush.png',PURPLE),
   R(9422,'TMDb Helper','Addon.OpenSettings(plugin.video.themoviedb.helper)','film.png','FF01B4E4')],
   'TMDb Helper fills the Home rows. Sign in to Trakt from Accounts.'),
@@ -142,6 +144,13 @@ BADGES=[
   'Episodes Left counts the episodes you have not watched yet, on shows you have started.'),
  ('Trakt (TMDb Helper)',[S(9521,'On Your Watchlist','Indicator.TraktWatchlist'),S(9522,'In Your Favourites','Indicator.TraktFavourites')],
   'Shown when you are signed in to Trakt in TMDb Helper.'),
+]
+# Streaming (DEC-096, owner-approved docs/design/stream-quality-mockups.html board 3): the quality question. Keep my quality is stored inverted (Stream.NoSeasonKeep), so it is on until switched off.
+STREAM=[
+ ('Quality',[S(9601,'Auto select quality','Stream.AutoQuality',sub='Plays the best match, no question')],
+  'Off: you choose a quality each time. On: Best match plays by itself.'),
+ ('Seasons',[S(9602,'Keep my quality for a season','Stream.NoSeasonKeep',True,sub='Next episodes use the quality you chose')],
+  'Turn this on and you pick once per season. A new season asks again, or follows Auto select.'),
 ]
 OSD_TIMEOUT='Skin.String(OSD_Timeout)'
 OSD=[
@@ -462,7 +471,7 @@ def settings_window(p,original):
        lst(9320,ON_LIBRARY,library_list(p),SETTINGS_TOP)+
        lst(9330,ON_BADGES,switch_list(p,BADGES,top=badges_preview(p)),SETTINGS_TOP)+lst(9340,ON_OSD,switch_list(p,OSD),SETTINGS_TOP)+
        lst(9350,ON_TABS,when(switch_list(p,TABS_PAGE_ROWS),HAS_LIVE)+when(switch_list(p,TABS_PAGE_NO_LIVE),'!'+HAS_LIVE),SETTINGS_TOP)+lst(9360,ON_INFO,switch_list(p,INFO),SETTINGS_TOP)+
-       lst(9370,ON_VIEWS,switch_list(p,VIEWS),SETTINGS_TOP)+
+       lst(9370,ON_VIEWS,switch_list(p,VIEWS),SETTINGS_TOP)+lst(9380,ON_STREAM,switch_list(p,STREAM),SETTINGS_TOP)+
        header(p,back,[('Settings',ON_ROOT),('Customisation',ON_CUSTOM),('Library',ON_LIBRARY)]+[(t,c) for _,c,_,_,t in SUBPAGES],SETTINGS_Y,
               '<ondown condition="%s">9300</ondown><ondown condition="%s">9401</ondown><ondown condition="%s">9453</ondown>'%(ON_ROOT,ON_CUSTOM,ON_LIBRARY)+
               ''.join('<ondown condition="%s">%d</ondown>'%(c,f) for _,c,f,_,_ in SUBPAGES))+'</controls>')

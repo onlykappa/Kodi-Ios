@@ -46,5 +46,24 @@ def flip(index):
     return state[index]
 
 
+if name.startswith('stream'):
+    # The stream quality picker (DEC-096): sample cards; 'stream_busy' shows the state right after a tap. Sample numbers, not real sources.
+    import stream_quality
+    cards = [{'key': '720p', 'label': '720p', 'found': True, 'size': '1.1 GB', 'tag': '', 'kind': '', 'line': 'Lighter'},
+             {'key': '1080p', 'label': '1080p', 'found': True, 'size': '2.1 GB', 'tag': 'BEST FIT', 'kind': 'best', 'line': 'Good fit'},
+             {'key': '4k', 'label': '4K', 'found': True, 'size': '9.8 GB', 'tag': 'MAY BUFFER', 'kind': 'warn', 'line': 'Fast connection'}][::-1] + [{'key': 'sd', 'label': 'SD', 'found': False}]
+    sheet = stream_quality.Sheet(cards, 'The Bear', 'S02 \u00b7 E03', xbmc=xbmc, home=here)
+    if name == 'stream_busy':
+        sheet.state['tapped'] = '1080p'
+    import threading
+    window = None
+
+    def shut():
+        sheet.close()
+    answer = sheet.ask(wait=lambda seconds: xbmc.sleep(int(seconds * 1000)))
+    xbmc.log('Kodi iOS rig smoke: sheet %s answered %s' % (name, answer), xbmc.LOGINFO)
+    while not sheet.cancelled():
+        xbmc.sleep(200)
+    raise SystemExit
 answer = choice_sheet.choose(SPECS.get(name, SPECS['watch']), path=here, toggle=flip if name == 'bell' else None)
 xbmc.log('Kodi iOS rig smoke: sheet %s answered %s' % (name, answer), xbmc.LOGINFO)

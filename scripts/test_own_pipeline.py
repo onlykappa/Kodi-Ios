@@ -117,12 +117,12 @@ class Fit(unittest.TestCase):
         self.assertEqual(p.fit_text(big, None), '')
 
 
-class HandPick(unittest.TestCase):
+class QualityPick(unittest.TestCase):
     request = {'media_type': 'movie', 'title': 'Movie', 'year': 2020}
 
-    def run_with(self, choose, resolved):
-        rows = [row('a', '1080p', 3, 5), row('b', '720p', 1, 9)]
-        pool = [Service('torbox', cached={'a' * 40, 'b' * 40})]
+    def run_with(self, choose, resolved, extra=()):
+        rows = [row('a', '1080p', 3, 5), row('b', '720p', 1, 9), row('c', '1080p', 2, 2)] + list(extra)
+        pool = [Service('torbox', cached={r['torrent_hash'] for r in rows})]
         tried = []
 
         def resolve_fn(item, request, token, cancel=None, timeout=0):
@@ -131,47 +131,71 @@ class HandPick(unittest.TestCase):
         out = p.run(self.request, lambda request, cancel=None, timeout=0: ('ok', list(rows), {'a': 'ok'}), pool, 't', resolve_fn, log=lambda t: None, choose=choose)
         return out, tried
 
-    def test_no_pick_plays_the_best_match_by_itself(self):
-        out, tried = self.run_with(None, {'a', 'b'})
-        self.assertEqual((out.kind, tried), (p.PLAY, ['a']))
+    def test_no_choice_plays_the_best_match_by_itself(self):
+        out, tried = self.run_with(None, {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried, out.quality), (p.PLAY, ['a'], '1080p'))
 
-    def test_the_picked_version_is_tried_first(self):
-        out, tried = self.run_with(lambda ranked: 1, {'a', 'b'})
-        self.assertEqual((out.kind, tried[0]), (p.PLAY, 'b'))
+    def test_a_chosen_quality_plays_the_best_source_at_that_quality(self):
+        out, tried = self.run_with(lambda ranked: '720p', {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried, out.quality, out.wanted), (p.PLAY, ['b'], '720p', '720p'))
+
+    def test_the_next_source_at_the_same_quality_is_tried_before_another_quality(self):
+        out, tried = self.run_with(lambda ranked: '1080p', {'c', 'b'})
+        self.assertEqual((out.kind, tried, out.quality), (p.PLAY, ['a', 'c'], '1080p'))
+
+    def test_another_quality_only_when_none_at_the_chosen_one_start(self):
+        out, tried = self.run_with(lambda ranked: '1080p', {'b'})
+        self.assertEqual((out.kind, tried, out.quality, out.wanted), (p.PLAY, ['a', 'c', 'b'], '720p', '1080p'))
+
+    def test_a_quality_nothing_was_found_in_falls_to_best_match(self):
+        out, tried = self.run_with(lambda ranked: '4k', {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried[0], out.quality, out.wanted), (p.PLAY, 'a', '1080p', '4k'))
 
     def test_cancel_in_the_sheet_plays_nothing(self):
-        out, tried = self.run_with(lambda ranked: -1, {'a', 'b'})
+        out, tried = self.run_with(lambda ranked: p.CANCEL, {'a', 'b', 'c'})
         self.assertEqual((out.kind, tried), (p.CANCELED, []))
 
-    def test_a_picked_version_that_fails_falls_back_to_the_automatic_order(self):
-        out, tried = self.run_with(lambda ranked: 1, {'a'})
-        self.assertEqual((out.kind, tried[:2]), (p.PLAY, ['b', 'a']))
+    def test_a_sheet_that_breaks_plays_the_best_match(self):
+        def broken(ranked):
+            raise RuntimeError('x')
+        out, tried = self.run_with(broken, {'a', 'b', 'c'})
+        self.assertEqual((out.kind, tried), (p.PLAY, ['a']))
+
+    def test_buckets(self):
+        self.assertEqual([p.bucket_of(q) for q in ('4k', '2160p', '1440p', '1080p', '720p', '480p', 'sd', None)], ['4k', '4k', '1080p', '1080p', '720p', 'sd', 'sd', 'sd'])
 
 
-class VersionSheet(unittest.TestCase):
-    def test_rows_say_quality_size_source_readiness_and_fit(self):
-        import own_play
-        big, small = row('a', '4k', 30, 1, site='apibay'), row('b', '1080p', 6, 9, site='torrentio')
-        big['cache'], small['cache'] = p.UNCACHED, p.CACHED
-        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)
-        rows = own_play.version_rows(p.rank([big, small], fit=fit), fit)
-        self.assertEqual(rows[0]['label'], '1080P \u00b7 6.0 GB')
-        self.assertEqual((rows[0]['tag'], rows[0]['tag_kind']), ('BEST MATCH', 'best'))
-        self.assertIn('Torrentio', rows[0]['detail'])
-        self.assertIn('Ready now', rows[0]['detail'])
-        self.assertIn('Fits your connection', rows[0]['detail'])
-        self.assertEqual(rows[1]['tag'], 'MAY BUFFER')
-        self.assertIn('Needs fetching first', rows[1]['detail'])
+class Refused(unittest.TestCase):
+    def test_a_service_that_refused_is_not_asked_again_for_a_while(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            clock = [1000.0]
+            memory = p.Refusals(d, clock=lambda: clock[0])
+            asked = []
 
-    def test_no_more_than_eight_rows(self):
-        import own_play
-        many = [row(chr(97 + n), '1080p', 3, n) for n in range(12)]
-        self.assertEqual(len(own_play.version_rows(many, None)), 8)
+            class Boom(Service):
+                def make(self):
+                    asked.append(1)
+                    raise OSError('Problem')
+            service = Boom('debrid', cached=set())
+            rows = [row('a', '1080p', 2, 5)]
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertEqual((len(asked), rows[0]['cache']), (2, p.UNKNOWN))      # blind pass + the ask
+            asked.clear()
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertEqual((asked, rows[0]['cache']), ([], p.UNCHECKED))
+            clock[0] += p.REFUSED_SECONDS + 1
+            p.check(rows, [service], log=lambda t: None, refused=memory)
+            self.assertTrue(asked)
 
-    def test_the_flag_is_in_the_dialog_and_read_once(self):
-        root = ROOT / 'migration'
-        self.assertIn("KodiIOS.OwnPick", (root / 'import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_watch_dialog.py').read_text())
-        self.assertIn("PICK = 'KodiIOS.OwnPick'", (root / 'bundled-bootstrap/resources/lib/own_play.py').read_text())
+    def test_another_service_saying_not_cached_does_not_stand_for_the_refusing_one(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            memory = p.Refusals(d)
+            memory.note('debrid')
+            rows = [row('a', '1080p', 2, 5)]
+            p.check(rows, [Service('debrid', cached=set()), Service('torbox', cached=set())], log=lambda t: None, refused=memory)
+            self.assertEqual(rows[0]['cache'], p.UNCHECKED)
 
 
 class AllDebridCheck(unittest.TestCase):

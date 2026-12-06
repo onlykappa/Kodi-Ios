@@ -88,6 +88,8 @@ CHECKS = (
     {'name': 'resume_sheet', 'script': ['rig_smoke_sheet.py', 'resume'], 'expect': 'rig smoke: sheet resume opened'},
     {'name': 'bell_sheet', 'script': ['rig_smoke_sheet.py', 'bell'], 'expect': 'rig smoke: sheet bell opened'},
     {'name': 'quality_sheet', 'script': ['rig_smoke_sheet.py', 'quality'], 'expect': 'rig smoke: sheet quality opened'},
+    {'name': 'stream_quality_sheet', 'script': ['rig_smoke_sheet.py', 'stream'], 'expect': 'rig smoke: sheet stream opened'},
+    {'name': 'stream_quality_busy', 'script': ['rig_smoke_sheet.py', 'stream_busy'], 'expect': 'rig smoke: sheet stream_busy opened'},
     # ISSUE-500: the Deck's Choose a version page, with the Wi-Fi line (speed known) and as before (not measured).
     {'name': 'deck_wifi', 'script': ['rig_smoke_deck.py', 'wifi'], 'expect': 'rig smoke: deck wifi opened'},
     {'name': 'deck_plain', 'script': ['rig_smoke_deck.py', 'plain'], 'expect': 'rig smoke: deck plain opened'},
