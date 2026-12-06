@@ -206,4 +206,12 @@ class FiveMore(unittest.TestCase):
  def test_all_listed(self):
   for name in ('comet','torz','bitmagnet','torlock','torrentgalaxy'):self.assertIn(name,s.SITES);self.assertIn(name,s.COVERAGE)
 
+class Torrentz2Test(unittest.TestCase):
+ def test_reads_a_list_row_and_flags_a_changed_layout(self):
+  row='<dl><dt><a href="/x">Example Film 2024</a></dt><dd><span><a href="magnet:?xt=urn:btih:%s&amp;dn=Example.Film.2024.1080p&amp;tr=udp://t">m</a></span><span>3 days</span><span>1.5 GB</span><span>1,204</span></dd></dl>'%H(10)
+  r=s.Torrentz2().parse('<html>'+row+'</html>',MOVIE)
+  self.assertEqual((r[0]['torrent_hash'],r[0]['name'],r[0]['seeders']),(H(10),'Example.Film.2024.1080p',1204));self.assertGreater(r[0]['size'],1.4e9)
+  with self.assertRaises(ValueError):s.Torrentz2().parse('<html>blocked</html>',MOVIE)
+  self.assertIn('torrentz2',s.SITES)
+
 if __name__=='__main__':unittest.main()

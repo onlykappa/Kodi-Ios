@@ -554,6 +554,27 @@ class TorrentGalaxy:
         return rows
 
 
+# ---- Torrentz2 (written from the site's documented list layout, not a capture: it did not answer from the sandbox, so the first phone log is the check) ----
+class Torrentz2(_Html):
+    name, host, marker = 'torrentz2', 'https://torrentz2.nz', '<dl'
+
+    def plan(self, request):
+        return ['%s/search?q=%s' % (self.host, urllib.parse.quote_plus(_words(request)))]
+
+    def parse(self, text, request):
+        self.check(text)
+        rows = []
+        for row in re.findall(r'<dl[^>]*>(.*?)</dl>', text, re.S):
+            link = re.search(r'btih(?:%3A|:)([0-9A-Fa-f]{40})', row)
+            cols = [_text(c) for c in re.findall(r'<span[^>]*>(.*?)</span>', row, re.S)]
+            name = re.search(r'dn(?:=|%3D)([^&"\s]+)', row)
+            title = _text(urllib.parse.unquote_plus(name.group(1))) if name else ''
+            if link and _hash(link.group(1)) and title:
+                rows.append({'name': title, 'torrent_hash': _hash(link.group(1)), 'seeders': _count(re.fullmatch(r'([\d,]+)', cols[3])) if len(cols) > 3 else 0,
+                             'size': _size(cols[2]) if len(cols) > 2 else 0.0})
+        return rows[:MAX_ROWS]
+
+
 class Leet:
     """The 1337x list/detail adapter from independent_search, as one more family (its pages are not JSON)."""
     name, host = '1337x', independent_search.DOMAINS[0]
@@ -562,7 +583,7 @@ class Leet:
         return True
 
 
-SIMPLE = (Apibay(), Yts(), Eztv(), Knaben(), Bitsearch(), TorrentDownload(), Lime(), Kick(), Nyaa(), Torrentio(), TorrentsCsv(), TorrentsDb(), Meteor(), Zilean(), Rutor(), Comet(), Torz(), BitMagnet(), Torlock(), TorrentGalaxy())
+SIMPLE = (Apibay(), Yts(), Eztv(), Knaben(), Bitsearch(), TorrentDownload(), Lime(), Kick(), Nyaa(), Torrentio(), TorrentsCsv(), TorrentsDb(), Meteor(), Zilean(), Rutor(), Comet(), Torz(), BitMagnet(), Torlock(), TorrentGalaxy(), Torrentz2())
 SITES = tuple(a.name for a in SIMPLE) + (Leet.name,)
 # family -> (media, transport, needs, notes): the coverage matrix kept in docs/SOURCE-COVERAGE.md
 COVERAGE = {
@@ -586,6 +607,7 @@ COVERAGE = {
     'bitmagnet': ('movie+episode (IMDb id)', 'public Torznab feed', 'none', 'index of torrents found on the DHT network'),
     'torlock': ('movie+episode', 'public Torznab feed', 'none', 'remote index'),
     'torrentgalaxy': ('movie+episode', 'public JSON API', 'none', 'remote index'),
+    'torrentz2': ('movie+episode', 'HTML list page', 'none', 'remote index; layout from documentation, unconfirmed live'),
     '1337x': ('movie+episode', 'HTML list + detail pages', 'none', 'remote index; Cloudflare on mirrors'),
 }
 

@@ -27,6 +27,7 @@ Code: `migration/bundled-bootstrap/resources/lib/independent_sites.py` (one adap
 | BitMagnet | movie, episode (needs an IMDb id) | public Torznab feed | nothing | adapter; no seeder count in the feed, so each row counts as 1; live check returned rows for both |
 | Torlock | movie, episode | public Torznab feed | nothing | adapter, hash and seeders come in the feed; live check returned rows for both (few for episodes) |
 | TorrentGalaxy | movie, episode | public JSON API | nothing | adapter on the `.info` mirror (the other two mirrors did not answer from the sandbox); live check returned rows for both |
+| Torrentz2 | movie, episode | HTML list page | nothing | adapter written from the site's list layout (rows with a magnet and size/seeder columns); it did not answer from the sandbox, so it is unconfirmed until a phone log shows `find site=torrentz2` |
 | Add-on backups | movie, episode (otaku: anime) | Jacktook, POV, Otaku, Crew, Prism through their own add-ons | each add-on's upstream, usually a debrid account | wired in step 8; share backends (Torrentio/Comet and others) |
 | Burst (84 definitions), CocoScrapers (26 torrent modules: 14 direct site/API scrapers, 12 aggregator or self-hosted service adapters, counted from each module's base link) | movie, episode | not adapted | varies | locked only; next increments |
 | Umbrella-style resolution, Crew, Sports | | not adapted here | account / dynamic modules | step 10 and later |
