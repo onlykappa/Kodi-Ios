@@ -1492,3 +1492,7 @@ Owner's log (build 1047, two shows): our own route played both, `find` answered 
 ## 2026-12-06: Umbrella rows and settings removed
 
 Service start-up no longer sets Umbrella's notices, CocoScrapers default or streaming-only flag, and no longer copies debrid keys into it (`setup_state`). Watching guide: Stream / Download switch, no Umbrella wording; sign-in texts cleaned. `test_how_it_works` updated. Known, not from this change: `test_conversion_speed.test_read_ahead_while_a_video_plays` fails on the branch before and after (it matches a line of `drive_proxy.py` that changed); not fixed here.
+
+## 2026-12-06: Up Next and Still watching mockups
+
+`docs/design/up-next-mockups.html` (Up Next card with 5 s countdown, the starting state, Still watching after 3 in a row, the settings row). Awaiting owner approval; no card code. Auto-play stops after 3 episodes in a row with a notice meanwhile.

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Up Next and Still watching mockups</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Tokens from portrait.py / pages.py. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--blue-text:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--purple:#bf5af2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro{max-width:1180px;margin:0 auto 10px}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px;margin-bottom:8px}
+.board{max-width:1180px;margin:30px auto 0;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:880px;margin-bottom:16px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.srow .t span,.vrow .t b,.vrow .t span,.nrow .t span,.pr .t b,.pr .t span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.cap{color:var(--grey);font-size:13px;line-height:1.4;margin-top:10px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;padding:44px 14px 16px;font-size:14px}
+.nb{color:var(--blue-text);font-size:15px;font-weight:600;margin-bottom:4px}
+.ps h3{font-size:30px;font-weight:800;margin-bottom:12px;letter-spacing:-.01em}
+.sh{color:var(--grey);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:14px 6px 6px}
+.grp{background:var(--s1);border-radius:12px;overflow:hidden}
+.pr{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px}
+.pr+.pr::before{content:"";position:absolute;top:0;left:12px;right:0;height:1px;background:var(--sep)}
+.pr .t{flex:1;min-width:0}.pr .t b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .t span{display:block;color:var(--grey);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .v{color:var(--grey);font-size:14px;white-space:nowrap}
+.go{color:var(--dim);font-size:17px;font-weight:600}
+.ico{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:15px}
+.tile{width:30px;height:44px;border-radius:5px;flex:none}
+.toggle{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
+.toggle.on{background:var(--green)}.toggle.on::after{left:20px}
+.foot{color:var(--grey);font-size:12px;margin:6px 6px 0;line-height:1.35}
+.thin{height:4px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:6px}.thin i{display:block;height:100%;background:var(--blue)}
+.chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.chip.g{background:rgba(48,209,88,.18);color:var(--green)}.chip.b{background:rgba(10,132,255,.2);color:var(--blue-text)}
+.chip.n{background:rgba(235,235,245,.12);color:var(--grey)}
+.status{background:var(--s1);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}
+.status .t b{font-size:15px}.status .t span{color:var(--grey);font-size:12.5px;display:block;margin-top:2px}
+.seg{display:flex;background:var(--s2);border-radius:9px;padding:2px;margin:0 0 8px}
+.seg div{flex:1;text-align:center;padding:6px 0;border-radius:7px;font-size:13px;font-weight:600;color:var(--grey)}.seg div.on{background:#636366;color:#fff}
+.btn{margin-top:12px;height:46px;border-radius:23px;background:#fff;color:#000;display:grid;place-items:center;font-weight:700;font-size:15.5px}
+.red{color:var(--red);text-align:center;font-weight:600;font-size:15px;margin-top:12px}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.hero i{width:58px;height:84px;border-radius:7px;flex:none}
+.hero b{display:block;font-size:22px;font-weight:800}.hero span{color:var(--grey);font-size:13px}
+.slider{background:var(--s1);border-radius:12px;padding:12px}
+.slider .row{display:flex;justify-content:space-between;align-items:baseline}.slider .row b{font-size:15px}.slider .row span{color:var(--blue-text);font-weight:700}
+.track{position:relative;height:4px;background:rgba(235,235,245,.25);border-radius:2px;margin:16px 6px 8px}
+.track i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--blue);border-radius:2px}
+.track em{position:absolute;top:-10px;right:-12px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--grey)}.ticks .on{color:#fff;font-weight:700}
+.notes{max-width:1180px;margin:30px auto 0;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+
+:root{--s2a:#1c1c1e;--card:#2c2c2e}
+.back{position:absolute;inset:0;background:linear-gradient(180deg,#3a2f20 0%,#17130e 55%,#000 100%)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#1c1c1e;border-radius:26px 26px 0 0;padding:10px 16px 26px;z-index:50}
+.grab{width:38px;height:5px;border-radius:3px;background:#555;margin:0 auto 14px}
+.sh1{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.sh1 i{width:44px;height:64px;border-radius:7px;background:linear-gradient(145deg,#e9c46a,#7a5a2a);flex:none}
+.sh1 b{display:block;font-size:20px;font-weight:800;letter-spacing:-.01em}.sh1 span{color:var(--grey);font-size:13px}
+.qc{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:0 14px;margin-bottom:8px;height:58px;border:2px solid transparent}
+.qc.sel{background:#16273f;border-color:var(--blue)}
+.qc.na{opacity:.38}
+.qc .q{display:flex;align-items:center;gap:8px;flex:1;min-width:0;white-space:nowrap}
+.qc .q b{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.qc .q small{font-size:10.5px;font-weight:800;letter-spacing:.05em;line-height:1;border-radius:6px;padding:4px 7px;white-space:nowrap}
+.qc .q small.g{color:var(--green);background:rgba(48,209,88,.18)}
+.qc .q small.o{color:var(--orange);background:rgba(255,159,10,.18)}
+.qc .m{text-align:right;line-height:1.25;white-space:nowrap}.qc .m b{display:block;font-size:14px;font-weight:700}.qc .m span{font-size:12px;color:var(--grey)}
+.go2{color:var(--dim);font-size:22px;font-weight:600;flex:none;line-height:1}.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;flex:none}
+.note{font-size:13px;color:var(--grey);line-height:1.4;margin:4px 4px 10px}.note b{color:#fff}
+.auto{display:flex;align-items:center;gap:10px;margin:2px 4px 10px}.auto b{flex:1;font-size:14px;font-weight:600}
+.pbtn{height:50px;border-radius:25px;background:#fff;color:#000;display:grid;place-items:center;font-weight:800;font-size:16px}
+.cnl{text-align:center;color:var(--blue-text);font-weight:600;font-size:16px;margin-top:12px}
+.toast{position:absolute;left:14px;right:14px;bottom:30px;background:#2c2c2e;border-radius:16px;padding:12px 14px;z-index:50;display:flex;gap:10px;align-items:center}
+.toast i{width:34px;height:34px;border-radius:9px;background:var(--green);display:grid;place-items:center;font-style:normal;font-weight:800;color:#000;flex:none}
+.toast b{display:block;font-size:14px}.toast span{font-size:12.5px;color:var(--grey)}
+
+.vid{position:absolute;inset:0;background:linear-gradient(160deg,#2a2118 0%,#0d0b09 70%)}
+.vid::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.next{position:absolute;left:14px;right:14px;bottom:34px;background:#1c1c1e;border-radius:22px;padding:14px;z-index:5}
+.nx{display:flex;gap:12px;align-items:center}
+.nx i{width:96px;height:54px;border-radius:8px;background:linear-gradient(145deg,#c9a45a,#5a4220);flex:none}
+.nx small{display:block;color:var(--blue-text);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.nx b{display:block;font-size:17px;font-weight:800;margin:1px 0}.nx span{color:var(--grey);font-size:12.5px}
+.cd{margin:12px 0 4px;height:4px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden}.cd i{display:block;height:100%;background:var(--blue);width:62%}
+.cdl{color:var(--grey);font-size:12.5px;margin-bottom:12px}
+.row2{display:flex;gap:10px}.row2 .pbtn{flex:1;height:46px;font-size:15px}.row2 .gbtn{flex:1;height:46px;border-radius:23px;background:var(--card);display:grid;place-items:center;font-weight:700;font-size:15px}
+.cardc{position:absolute;left:18px;right:18px;top:50%;transform:translateY(-50%);background:#1c1c1e;border-radius:26px;padding:22px 18px 16px;z-index:5;text-align:center}
+.cardc b{display:block;font-size:22px;font-weight:800;margin-bottom:6px}.cardc p{color:var(--grey);font-size:14px;line-height:1.45;margin-bottom:16px}
+.cardc .pbtn{margin-bottom:10px}.cardc .cnl{margin-top:4px}
+.dots{display:flex;gap:6px;justify-content:center;margin-bottom:12px}.dots i{width:30px;height:5px;border-radius:3px;background:var(--blue)}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;flex:none}
+</style></head><body><div class="intro"><span class="mk">MOCKUP, not Kodi</span><h1>Up Next and Still watching</h1><p>What you see when an episode ends. Auto-play is built and waits for these cards. Until you approve them the app only shows the small &ldquo;Next Episode S02, E04&rdquo; notice and, after 3 episodes in a row, the notice &ldquo;Still watching?&rdquo;.</p></div>
+<section class="board"><div class="n">BOARD 1-4</div><h2>When an episode ends</h2><p>Kodi tells the app only when an episode has ended, so the card appears at the end, not during the credits. If you want it to appear over the last 20 seconds instead, say so and it can use the video&rsquo;s length.</p><div class="shots"><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="vid"></div><div class="next"><div class="nx"><i></i><div><small>Up next</small><b>Forks</b><span>S02 &middot; E04</span></div></div><div class="cd"><i></i></div><div class="cdl">Starts in 5 s</div><div class="row2"><div class="pbtn">Play Now</div><div class="gbtn" style="color:var(--blue-text)">Cancel</div></div></div></div></div><div class="cap"><b>1 &middot; Episode ends</b><br>A card over the last frame. A thin bar runs down 5 seconds, Play Now skips the wait, Cancel stays on this episode.</div></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="vid"></div><div class="next"><div class="nx"><i></i><div><small>Up next</small><b>Forks</b><span>S02 &middot; E04</span></div><div class="spin" style="margin-left:auto"></div></div><div class="cdl" style="margin:12px 0 12px">Finding the best 1080p source&hellip;</div><div class="row2"><div class="gbtn" style="color:var(--blue-text)">Cancel</div></div></div></div></div><div class="cap"><b>2 &middot; After the countdown</b><br>The same card: the line says what is happening. Cancel still stops it. The card closes when the picture starts.</div></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="vid"></div><div class="cardc"><div class="dots"><i></i><i></i><i></i></div><b>Still watching?</b><p>You have watched 3 episodes in a row. The next one is S02 &middot; E06, Forks.</p><div class="pbtn">Keep Watching</div><div class="cnl">Stop</div></div></div></div><div class="cap"><b>3 &middot; After 3 episodes in a row</b><br>Instead of the Up Next card. Keep Watching plays the next one and starts the count again. Stop leaves the player. Nothing starts by itself while it is open.</div></div><div class="slot"><div class="pframe"><div class="ps"><div class="nb">&lsaquo; Settings</div><h3>Streaming</h3><div class="sh">Next episode</div><div class="grp"><div class="pr"><div class="t"><b>Auto-play next episode</b><span>Starts the next one when an episode ends</span></div><div class="toggle on"></div></div><div class="pr"><div class="t"><b>Episodes in a row</b><span>Then it asks if you are still watching</span></div><span class="v">3 &rsaquo;</span></div></div><div class="foot">Stopping an episode yourself never starts the next one. The Next Episode button in the video controls works either way.</div></div></div><div class="cap"><b>4 &middot; Settings &gt; Streaming</b><br>The switch exists today. The new row sets the number of episodes (2, 3, 5 or Never ask).</div></div></div></section>
+<div class="notes"><h3>Rules</h3><ul><li>Auto-play off, a film, a stop by you, or the last aired episode: no card.</li><li>The quality sheet does not appear for later episodes when &ldquo;Keep my quality for a season&rdquo; is on.</li><li>Sample titles and numbers; not a render of Kodi (APPLE-UI-POLICY section 9). Phone frames are 402 x 874 pt.</li></ul></div>
+</body></html>
