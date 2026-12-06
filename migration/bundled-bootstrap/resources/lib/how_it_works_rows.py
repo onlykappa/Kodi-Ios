@@ -8,13 +8,13 @@ TITLE = 'How it works'
 LEAD = 'What each part of the app does, and where your downloads go.'
 FOOT = 'The same guide, with diagrams, is in the project on GitHub.'
 MAX_STEPS = 5
-SWITCH = (('umbrella', 'With Umbrella'), ('without', 'Without'))   # Watching only (boards K2, K3)
+SWITCH = (('stream', 'Stream'), ('without', 'Download'))   # Watching only (boards K2, K3)
 
 BLUE, GREEN, SILVER, PURPLE, ORANGE, RED = 'FF0A84FF', 'FF30D158', 'FF8E8E93', 'FF5E5CE6', 'FFFF9F0A', 'FFFF453A'
 
 # key, row name, second line (short: one line on the phone), icon, tint
 ROWS = (
-    ('watching', 'Watching', 'With or without Umbrella', 'circle-play.png', BLUE),
+    ('watching', 'Watching', 'Stream or download a title', 'circle-play.png', BLUE),
     ('downloading', 'Downloading', 'Where a download goes', 'circle-down.png', GREEN),
     ('preparing', 'Preparing', 'How a file plays everywhere', 'gear.png', SILVER),
     ('tv', 'Watching on a TV', 'Roku and AirPlay', 'tv.png', PURPLE),
@@ -28,15 +28,15 @@ PAGES = {
     'watching': {
         'title': 'Watching',
         'variants': {
-            'umbrella': {
-                'lead': 'Tap a title and choose how to watch. Umbrella shows only if you installed it.',
+            'stream': {
+                'lead': 'Tap a title and choose how to watch. Stream plays it live from the app\u2019s own sources.',
                 'steps': (
                     ('Tap a movie or episode', 'The app asks “How would you like to watch?”'),
-                    ('Pick Umbrella', 'It finds a live stream through its sources.'),
+                    ('Pick Stream', 'It picks the best source for the quality you choose.'),
                     ('It plays live', 'Nothing is kept afterwards, so there is no copy for AirPlay and no AI Upscale.'),
                 )},
             'without': {
-                'lead': 'Without Umbrella you still have downloads, Google Drive and files on the phone.',
+                'lead': 'A download keeps a copy. Google Drive and files on the phone open straight away.',
                 'steps': (
                     ('Tap a movie or episode', 'The app lists what is available for it.'),
                     ('Elementum or a copy you have', 'Elementum downloads it first. A copy in Google Drive or on the phone opens straight away.'),
@@ -103,11 +103,11 @@ PAGES = {
 }
 
 
-def properties(key, variant='umbrella'):
+def properties(key, variant='stream'):
     """Window properties for IOSHowSteps.xml."""
     page = PAGES[key]
     switch = 'variants' in page
-    body = page['variants'][variant if variant in page['variants'] else 'umbrella'] if switch else page
+    body = page['variants'][variant if variant in page['variants'] else 'stream'] if switch else page
     props = {'title': page['title'], 'lead': body['lead'], 'switch': 'true' if switch else '', 'variant': variant if switch else '',
              'steps': str(len(body['steps']))}
     for n in range(1, MAX_STEPS + 1):

@@ -223,14 +223,6 @@ def loop(xbmc, xbmcgui, xbmcaddon, xbmcvfs, monitor, time_source=None):
         if clock() >= verify_at:
             verify_at = clock() + 1800
             verify_alldebrid(log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
-            try:
-                import debrid_token
-                import torbox_token
-                for tokens in (debrid_token, torbox_token):   # a phone signed in through the app before keys were shared: Umbrella gets the key once
-                    if tokens.sync_umbrella():
-                        xbmc.log('Kodi iOS setup gave Umbrella the app\'s %s key' % tokens.__name__.split('_')[0], xbmc.LOGINFO)
-            except Exception:
-                pass
             verify_torbox(log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
         try:
             states = gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs, lambda: drive_accounts(xbmcaddon, xbmcvfs), own_signed)

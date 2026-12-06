@@ -1488,3 +1488,7 @@ Owner's log (build 1047, two shows): our own route played both, `find` answered 
 ## 2026-12-06: Auto-play next episode coded (DEC-097)
 
 `binge.py`, `next_episode.play_after`, the service hook and the Streaming settings row. `test_binge.py` (9 tests, in `import-review.yml`). Not proven on the phone; no build started.
+
+## 2026-12-06: Umbrella rows and settings removed
+
+Service start-up no longer sets Umbrella's notices, CocoScrapers default or streaming-only flag, and no longer copies debrid keys into it (`setup_state`). Watching guide: Stream / Download switch, no Umbrella wording; sign-in texts cleaned. `test_how_it_works` updated. Known, not from this change: `test_conversion_speed.test_read_ahead_while_a_video_plays` fails on the branch before and after (it matches a line of `drive_proxy.py` that changed); not fixed here.
