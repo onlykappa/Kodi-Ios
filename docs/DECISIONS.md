@@ -910,3 +910,11 @@ Checked on the desktop Kodi rig (pick, busy, best fit in each of the four boxes,
 DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loader circle", "a thicker blue circle"): the loader is a thick blue arc on a faint ring and only appears if opening takes longer than 1.5 s (`LOADER_DELAY` in `pages.stream_quality_sheet`); until then the name stays centred, after it the name slides over to make room. Desktop rig only; the 1.5 s timing is not proven on the phone.
 
 **Addendum (2026-12-06, owner: "after I pick streaming it should instantly pop up the quality page"; ISSUE-645):** the card opens before the search, greyed, with "Finding sources…" and "Searching…" in the four boxes, and fills in place; the Up Next card shows the show's picture. No new look beyond the approved boards; the Searching state reuses the greyed box style.
+
+## DEC-103: Own downloads replace Elementum; Umbrella, The Crew and The Loop are removed from the repo (PROPOSED, awaiting owner confirmation, 2026-12-06)
+
+- **Owner's request (hand-over prompt):** a download system of our own for Google Drive "so the app no longer needs Elementum", Elementum removed "eventually, once the replacement is proven on the phone",
+  and Umbrella, The Crew and The Loop "completely gone from the app so the app stays fast".
+- **Proposed:** this supersedes DEC-017 and DEC-018 ("Elementum primary", "phone-local engine") and DEC-021 **only on the day the new path is the default and the owner has tested it on the phone**.
+  Until then Elementum stays. Umbrella is dropped from the IPA build first (it is still bundled, 24.7 MB, and deleted at first start); Crew/Loop code in Sports waits for the `claude/gifted-tesla-2t10ow` Sports branch.
+- **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`. Not proven on the phone. Wording to be confirmed by the owner before any deletion.

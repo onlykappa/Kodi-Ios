@@ -1532,3 +1532,9 @@ The card opens first and fills in; the poster is saved as a file; a second tap i
 ## 2026-12-06: Kick4ss tries six domains; Apibay is shown as Pirate Bay (ISSUE-646)
 
 `Kick.mirrors` and `_one` fallback; Providers label. Tests pass; the phone has not tried it. Kick4ss stays off by default until the phone's Check shows an answer.
+
+## 2026-12-06: audit and plan for own downloads and the removals (no code changed)
+
+Wrote `docs/REMOVAL-AUDIT.md` and `docs/OWN-DOWNLOADS-PLAN.md`, DEC-103 (proposed). Findings from the build-1062 IPA and the repo: Umbrella (24.7 MB, 1,980 files) and `script.module.jetextractors` are still bundled
+(Umbrella is deleted at first start); The Crew and The Loop add-ons are not in the IPA, their Sports routes only run if the add-on folder exists; `provider_fallback_hooks`/`umbrella_picker` still serve Download and the peer
+offer; the `gifted-tesla` branch edits the same Sports files; Elementum is about 56 MB of the IPA. Desktop rig setup started in the background. Docs only; no build, no merge.
