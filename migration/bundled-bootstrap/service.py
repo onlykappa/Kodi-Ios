@@ -352,6 +352,28 @@ def run():
   # Team crests and league logos are saved on the phone in the background (first open: set-up below already waits for the Home hero and first row; owner 2026-12-06).
   import sports_crest_warm
   threading.Thread(target=defer(15,sports_crest_warm.run),args=(calm,profile,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
+  # Owner, 2026-12-06: sources are looked for while a movie or episode page is open, so Play only has to rank and resolve (own_prefetch.py). It stops when the page closes.
+  def title_watch():
+   import own_prefetch,own_pipeline,own_play,independent_sites,debrid_pick,debrid_token,importlib.util,xbmcaddon
+   while not setup_done.is_set():
+    if monitor.waitForAbort(2):return
+   log=lambda text:xbmc.log(text,xbmc.LOGINFO)
+   def job(values,stop):
+    store=own_prefetch.Store(str(profile))
+    cancel=lambda:stop.is_set() or monitor.abortRequested() or xbmc.getCondVisibility('Player.HasVideo')
+    def copy_job():
+     try:
+      lib=Path(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')))/'resources/lib/ios_downloaded.py'
+      spec=importlib.util.spec_from_file_location('ios_downloaded',lib);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+      own_prefetch.warm_copy(values,store,lambda *a:module.completed_copy(*a,cloud='cached'),cancel,log)
+     except Exception as error:log('Kodi iOS own: prefetch: copy check not run (%s)'%type(error).__name__)
+    threading.Thread(target=copy_job,daemon=True).start()
+    pool=debrid_pick.services(alldebrid_token=debrid_token.get())
+    own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
+                          lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text))
+   own_prefetch.run(monitor.waitForAbort,lambda:bool(xbmc.getCondVisibility('Window.IsActive(videos) | Window.IsActive(movieinformation)')) and not window.getProperty(LOCK),
+                    xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')))
+  threading.Thread(target=title_watch,daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
   threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,

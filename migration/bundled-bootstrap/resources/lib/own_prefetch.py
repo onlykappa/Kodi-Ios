@@ -1,0 +1,253 @@
+"""Sources looked for while a title's page is open (owner, 2026-12-06: "start the search once I enter the page, end it when I leave").
+
+Breaking Bad, build 1074 log: after Play the app spent 3.2 s finding sites, checking the debrid cache and ranking, plus about 1.7 s in TMDb Helper's player step.
+While a movie or episode page is on screen and one item has been focused for a moment, the service does the find and the cache check ahead of the tap and saves the
+checked list in one small file in the profile. own_play reads it (or waits for it when it is still running) and goes straight to ranking and resolving. The work stops
+when the page closes, the focus moves, a video starts or Kodi quits, so a search never runs in the background of anything else. A saved list is good for FRESH seconds.
+
+Pure apart from the profile file: the search, the debrid pool and the clock are injected. Never stores links, tokens or magnets: only what the search returned."""
+import json
+import os
+import threading
+import time
+from urllib.parse import parse_qsl, urlparse
+
+FILE = 'own-prefetch.json'
+FRESH = 600          # a saved list is used for this long (a cache answer rarely changes in ten minutes; a failed link falls to the next source anyway)
+RUNNING = 40         # a search marked running for longer than this died with its process; ignore the mark
+DWELL = 1.0          # one item focused this long before anything starts: scrolling a list does not search every row
+HELPER = 'plugin.video.themoviedb.helper'
+
+
+def key_of(values):
+    """'episode:1396:1:3' / 'movie:603' from the play URL's values, or '' when the title is not identified."""
+    tmdb = str(values.get('tmdb') or '')
+    kind = values.get('type') or 'movie'
+    if not tmdb or kind not in ('movie', 'episode'):
+        return ''
+    return ':'.join((kind, tmdb, str(values.get('season') or '') if kind == 'episode' else '', str(values.get('episode') or '') if kind == 'episode' else ''))
+
+
+class Store(object):
+    """One entry: {'key', 'state': 'running'|'done', 'time', 'found': [...]}. The newest search replaces the one before."""
+    def __init__(self, profile, clock=time.time):
+        self.profile, self.clock = profile, clock
+
+    def path(self):
+        return os.path.join(str(self.profile), 'addon_data', 'service.kodi.ios.bootstrap', FILE) if self.profile else ''
+
+    def load(self):
+        try:
+            with open(self.path(), encoding='utf-8') as handle:
+                data = json.load(handle)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    def save(self, entry):
+        target = self.path()
+        if not target:
+            return False
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + '.tmp', 'w', encoding='utf-8') as handle:
+                json.dump(entry, handle, default=str)
+            os.replace(target + '.tmp', target)
+            return True
+        except (OSError, TypeError, ValueError):
+            return False
+
+    _lock = threading.Lock()
+
+    def merge(self, key, **fields):
+        """Set fields on the entry for `key` (a field given as None is removed); another title's entry is replaced. Only the service writes, from two threads."""
+        with self._lock:
+            entry = self.load()
+            if entry.get('key') != key:
+                entry = {'key': key}
+            for name, value in fields.items():
+                if value is None:
+                    entry.pop(name, None)
+                else:
+                    entry[name] = value
+            return self.save(entry)
+
+    def drop(self, key):
+        """Forget a search that was stopped or found nothing (a saved Drive/phone copy answer stays)."""
+        self.merge(key, state=None, found=None, time=None)
+
+    def copy(self, key):
+        """The saved completed-copy answer for this title: {} for 'no copy', {'path', 'source'} for one, None when nothing fresh is saved."""
+        entry = self.load()
+        try:
+            age = self.clock() - float(entry.get('copy_time') or 0)
+        except (TypeError, ValueError):
+            return None
+        return entry.get('copy') if entry.get('key') == key and isinstance(entry.get('copy'), dict) and -60 < age < FRESH else None
+
+    def fresh(self, key):
+        """The saved checked list for `key`, or None."""
+        entry = self.load()
+        try:
+            age = self.clock() - float(entry.get('time') or 0)
+        except (TypeError, ValueError):
+            return None
+        if entry.get('key') == key and entry.get('state') == 'done' and entry.get('found') and -60 < age < FRESH:
+            return entry
+        return None
+
+    def running(self, key):
+        entry = self.load()
+        try:
+            age = self.clock() - float(entry.get('time') or 0)
+        except (TypeError, ValueError):
+            return False
+        return entry.get('key') == key and entry.get('state') == 'running' and -60 < age < RUNNING
+
+
+def prefetch(values, store, request_for, search, pool, cancel, log=None, refused=None):
+    """Find and check the sources for one title now and save them. True when a list was saved. `request_for(values)` is own_pipeline.request_from_params
+    with the phone's TMDb helpers; `search(request, cancel=, timeout=)` and `pool` are the ones a play uses."""
+    import own_pipeline
+    key = key_of(values)
+    if not key or store.fresh(key) or store.running(key):
+        return False
+    store.merge(key, state='running', time=store.clock())
+    try:
+        request = request_for(values)
+        if request is None:
+            store.drop(key)
+            return False
+        found, _ = own_pipeline.find(request, search, cancel=cancel, log=log)
+        if cancel() or not found:
+            store.drop(key)
+            return False
+        checked = own_pipeline.check(found, pool, log=log, refused=refused if refused is not None else own_pipeline.Refusals()) if pool else found
+        if cancel():
+            store.drop(key)
+            return False
+        ok = store.merge(key, state='done', time=store.clock(), found=checked)
+        own_pipeline.line(log, 'prefetch: %d sources %s' % (len(checked), 'saved' if ok else 'not saved'))
+        return ok
+    except Exception as error:
+        own_pipeline.line(log, 'prefetch: stopped (%s)' % type(error).__name__)
+        store.drop(key)
+        return False
+
+
+def warm_copy(values, store, find_copy, cancel, log=None):
+    """The completed-copy answer (a finished download on the phone, or a copy on Drive: the saved listing only) for the title, kept beside its sources so the player step
+    does not look again (0.7 s in the Breaking Bad log). `find_copy(kind, title, year, season, episode)` -> {'path','source'} or None."""
+    import own_pipeline
+    key = key_of(values)
+    if not key or store.copy(key) is not None:
+        return False
+    try:
+        answer = find_copy(values.get('type') or 'movie', values.get('title') or '', values.get('year') or '', values.get('season') or '', values.get('episode') or '')
+    except Exception as error:
+        own_pipeline.line(log, 'prefetch: copy check stopped (%s)' % type(error).__name__)
+        return False
+    if cancel():
+        return False
+    return store.merge(key, copy=dict(answer) if answer else {}, copy_time=store.clock())
+
+
+def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=15.0, clock=time.monotonic):
+    """The list saved for this play, or None. A search still running for it is waited for (up to `limit` s): that is never slower than starting again."""
+    import own_pipeline
+    key = key_of(values)
+    if not key:
+        return None
+    entry = store.fresh(key)
+    if entry is None and store.running(key):
+        began = clock()
+        while clock() - began < limit and not cancel():
+            sleep(0.1)
+            entry = store.fresh(key)
+            if entry is not None or not store.running(key):
+                break
+    if entry is None:
+        return None
+    own_pipeline.line(log, 'find: used the search made when the page opened (%d sources, %d s old)' % (len(entry['found']), max(0, int(store.clock() - float(entry['time'])))))
+    return entry['found']
+
+
+def saved_copy(store, tmdb_type, tmdb, season='', episode=''):
+    """For the player step: the saved completed-copy answer for the title TMDb Helper is playing ({} = none, a dict with 'path' = a copy, None = not known)."""
+    kind = 'movie' if tmdb_type == 'movie' else 'episode'
+    return store.copy(key_of({'type': kind, 'tmdb': tmdb, 'season': season, 'episode': episode}))
+
+
+def focused_values(info):
+    """The play URL's values of the focused list item on a TMDb Helper movie or episode list, or None. `info(label)` is xbmc.getInfoLabel.
+    The year is left blank for an episode (its own year is not the show's; TMDb fills it in)."""
+    path = info('ListItem.FileNameAndPath') or info('ListItem.Path')
+    try:
+        parsed = urlparse(path)
+    except ValueError:
+        return None
+    if parsed.scheme != 'plugin' or parsed.netloc != HELPER:
+        return None
+    query = dict(parse_qsl(parsed.query))
+    if query.get('info') != 'play' or not query.get('tmdb_id'):
+        return None
+    imdb = info('ListItem.IMDBNumber')
+    imdb = imdb if str(imdb).startswith('tt') else ''
+    if query.get('tmdb_type') == 'movie':
+        title = info('ListItem.Title')
+        return {'type': 'movie', 'tmdb': query['tmdb_id'], 'title': title, 'year': info('ListItem.Year'), 'imdb': imdb} if title else None
+    if query.get('tmdb_type') == 'tv' and query.get('season') and query.get('episode'):
+        title = info('ListItem.TVShowTitle')
+        return {'type': 'episode', 'tmdb': query['tmdb_id'], 'title': title, 'year': info('ListItem.Property(tvshow.year)'), 'imdb': imdb,
+                'season': query['season'], 'episode': query['episode']} if title else None
+    return None
+
+
+class Watcher(object):
+    """tick() every half second. `read()` -> values of the focused title or None (not on a title page); `start(values)` begins a prefetch and returns a
+    threading.Event that stops it. One search at a time; the focus moving, the page closing or a video starting stops it; a title is searched once per visit."""
+    def __init__(self, read, start, clock=time.monotonic, dwell=DWELL):
+        self.read, self.start, self.clock, self.dwell = read, start, clock, dwell
+        self.item, self.since, self.stop_event, self.started = '', 0.0, None, set()
+
+    def stop(self):
+        if self.stop_event is not None:
+            self.stop_event.set()
+            self.stop_event = None
+
+    def tick(self):
+        try:
+            values = self.read()
+        except Exception:
+            values = None
+        key = key_of(values) if values else ''
+        if not key:
+            self.stop()
+            self.item = ''
+            self.started.clear()          # the page was left: the next visit searches again
+            return
+        if key != self.item:
+            self.stop()
+            self.item, self.since = key, self.clock()
+            return
+        if key not in self.started and self.clock() - self.since >= self.dwell:
+            self.started.add(key)
+            self.stop_event = self.start(values)
+
+
+def run(monitor_wait, visible, info, make_job, playing, every=0.5):
+    """The service thread: while a title page is open and nothing plays, keep a Watcher ticking. `make_job(values, stop_event)` runs one prefetch (blocking)."""
+    def read():
+        if playing() or not visible():
+            return None
+        return focused_values(info)
+
+    def start(values):
+        event = threading.Event()
+        threading.Thread(target=make_job, args=(values, event), daemon=True).start()
+        return event
+
+    watcher = Watcher(read, start)
+    while not monitor_wait(every):
+        watcher.tick()
+    watcher.stop()

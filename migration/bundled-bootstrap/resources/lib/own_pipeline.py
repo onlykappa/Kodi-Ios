@@ -102,10 +102,10 @@ def size_gb(candidate):
     return provider_fallback.size_gb(candidate)
 
 
-def find(request, search_fn, cancel=None, timeout=SEARCH_SECONDS, log=None):
+def find(request, search_fn, cancel=None, timeout=SEARCH_SECONDS, log=None, on_early=None):
     """-> (candidates, report). `search_fn(request, cancel=, timeout=)` returns (outcome, candidates, {site: outcome}), like independent_sites.search_all.
     One line per site: how many rows it gave (or its typed outcome)."""
-    outcome, found, report = search_fn(request, cancel=cancel, timeout=timeout)
+    outcome, found, report = search_fn(request, cancel=cancel, timeout=timeout, **({'on_early': on_early} if on_early else {}))
     per = {}
     for item in found:
         per[item.get('site') or '?'] = per.get(item.get('site') or '?', 0) + 1
@@ -258,6 +258,39 @@ def check(items, pool, log=None, refused=None):
     return items
 
 
+class EarlyCheck(object):
+    """The cache check, started on the first candidates while the slower sites are still answering (owner, 2026-12-06: the check waited for the whole search, 1.2 s in the
+    Breaking Bad log). `start(items)` checks them on a thread, marking each row in place; `finish(found)` waits for that, then checks only the rows it did not
+    answer (a row it marked cached or uncached is kept), and returns the whole list marked."""
+    def __init__(self, pool, log, refused):
+        self.pool, self.log, self.refused, self.thread, self.items = pool, log, refused, None, []
+
+    def start(self, items):
+        import threading
+        if self.thread is not None or not items:
+            return
+        self.items = list(items)
+
+        def work():
+            try:
+                check(self.items, self.pool, log=self.log, refused=self.refused)
+            except Exception:
+                pass
+        self.thread = threading.Thread(target=work, daemon=True)
+        self.thread.start()
+
+    def finish(self, found):
+        if self.thread is not None:
+            self.thread.join(30)
+        done = {id(item) for item in self.items if item.get('cache') in (CACHED, UNCACHED)}
+        rest = [item for item in found if id(item) not in done]
+        if len(rest) == len(found):
+            return check(found, self.pool, log=self.log, refused=self.refused)
+        if rest:
+            check(rest, self.pool, log=self.log, refused=self.refused)
+        return found
+
+
 def heavy(item, fit):
     """A raw disc copy, a file bigger than SIZE_CAP_GB, or (once the connection's limit is known) one whose average bitrate (size over the title's length) is over it:
     listed after the lighter ones, never dropped (the version page of Umbrella did the same, ISSUE-497)."""
@@ -384,21 +417,27 @@ def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, 
     return result
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None):
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
     `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
     in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
     passes; only when none of its sources start does the play fall to the other qualities (Result.wanted then differs from Result.quality)."""
     started = clock()
-    try:
-        found, _ = find(request, search_fn, cancel=cancel, log=log)
-    except Exception as error:
-        line(log, 'play result=failed why=search_error:%s took=%.1fs' % (type(error).__name__, clock() - started))
-        return Result(FAILED, why='search_error')
-    if not found:
-        line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
-        return Result(NONE, why='no_sources')
-    ranked = rank(check(found, pool, log=log, refused=refused if refused is not None else Refusals()), episode=request.get('media_type') == 'episode', fit=fit)
+    refused = refused if refused is not None else Refusals()
+    if saved:
+        checked = list(saved)           # found and checked while the title's page was open (own_prefetch): straight to ranking
+    else:
+        early = EarlyCheck(pool, log, refused) if pool and getattr(search_fn, 'takes_early', False) else None
+        try:
+            found, _ = find(request, search_fn, cancel=cancel, log=log, on_early=early.start if early else None)
+        except Exception as error:
+            line(log, 'play result=failed why=search_error:%s took=%.1fs' % (type(error).__name__, clock() - started))
+            return Result(FAILED, why='search_error')
+        if not found:
+            line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
+            return Result(NONE, why='no_sources')
+        checked = early.finish(found) if early else check(found, pool, log=log, refused=refused)
+    ranked = rank(checked, episode=request.get('media_type') == 'episode', fit=fit)
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
     if fit:
         line(log, 'rank fit limit=%.1f length=%d min%s heavy=%d' % (fit.get('limit') or 0, (fit.get('runtime') or 0) // 60, ' (guess)' if fit.get('guessed') else '',

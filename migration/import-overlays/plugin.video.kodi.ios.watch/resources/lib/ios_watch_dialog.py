@@ -58,7 +58,18 @@ def downloaded_item(player,candidates,find=None,folders=None,cloud=False):
   movie=getattr(player,'tmdb_type','')=='movie'
   title=info.get('title') if movie else (info.get('tvshowtitle') or info.get('title'))
   args=('movie' if movie else 'episode',title,info.get('year') or '',getattr(player,'season','') or '',getattr(player,'episode','') or '')
-  copy_info={'path':find((folders or d.folders)(),*args),'source':'local'} if find else d.completed_copy(*args,cloud=cloud)
+  # Looked up while the title's page was open (own_prefetch, owner 2026-12-06): the player step no longer waits for it. {} = no copy, None = not known.
+  saved=None
+  if not find and cloud=='cached':
+   try:
+    import os,sys,xbmcvfs
+    boot=xbmcvfs.translatePath('special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib')
+    if boot not in sys.path:sys.path.insert(0,boot)
+    import own_prefetch
+    saved=own_prefetch.saved_copy(own_prefetch.Store(xbmcvfs.translatePath('special://profile/')),getattr(player,'tmdb_type',''),getattr(player,'tmdb_id',''),getattr(player,'season','') or '',getattr(player,'episode','') or '')
+    if saved and saved.get('source')=='local' and not os.path.exists(saved.get('path') or ''):saved=None
+   except Exception:saved=None
+  copy_info=({'path':find((folders or d.folders)(),*args),'source':'local'} if find else (saved or None) if saved is not None else d.completed_copy(*args,cloud=cloud))
   path=(copy_info or {}).get('path')
   try:
    import xbmc;xbmc.log('Kodi iOS watch: completed-copy check (%s): %s'%(args[0],copy_info['source'] if path else 'none'),xbmc.LOGINFO)

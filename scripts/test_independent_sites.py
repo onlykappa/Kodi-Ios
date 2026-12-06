@@ -166,6 +166,12 @@ class Early(unittest.TestCase):
    if url.startswith('https://bitsearch.eu'):_time.sleep(.8);done.append(1);return CAPTURES['bitsearch']
    return base(url,timeout)
   out,found,rep=s.search_all(MOVIE,fetch=fetch);self.assertTrue(done);self.assertNotEqual(rep['bitsearch'],'pending')
+ def test_on_early_gets_the_candidates_in_hand_once_when_the_grace_starts(self):
+  old=(s.GRACE,s.EARLY_CANDIDATES);s.GRACE=.2;s.EARLY_CANDIDATES=2;self.addCleanup(lambda:(setattr(s,'GRACE',old[0]),setattr(s,'EARLY_CANDIDATES',old[1])))
+  seen=[];out,found,rep=s.search_all(MOVIE,fetch=Fetch(pages()),on_early=seen.append)
+  self.assertEqual(len(seen),1);self.assertGreaterEqual(len(seen[0]),2)
+  def boom(items):raise RuntimeError('x')
+  self.assertEqual(s.search_all(MOVIE,fetch=Fetch(pages()),on_early=boom)[0],c.OK)   # a failing callback never breaks the search
  def test_nothing_pending_when_everything_answers_fast(self):
   out,found,rep=s.search_all(MOVIE,fetch=Fetch(pages()));self.assertNotIn('pending',rep.values())
 

@@ -671,8 +671,9 @@ def absorb(job, adapter, request, report, found, waits):
 
 
 def search_all(request, fetch=independent_search.default_fetch, cancel=None, timeout=independent_search.TOTAL_SECONDS,
-               clock=time.monotonic, disabled=(), health=None):
-    """-> (outcome, candidates, {site: outcome}). `disabled` skips a site entirely (used by tests and a future setting)."""
+               clock=time.monotonic, disabled=(), health=None, on_early=None):
+    """-> (outcome, candidates, {site: outcome}). `disabled` skips a site entirely (used by tests and a future setting). `on_early(found)` is called once, with the
+    candidates in hand, when EARLY_CANDIDATES are in and the grace starts (own_pipeline checks them in the debrid cache while the slower sites finish)."""
     if not provider_fallback.eligible(request):
         return source_contract.UNSUPPORTED, [], {}
     deadline = clock() + max(0, float(timeout))
@@ -703,6 +704,11 @@ def search_all(request, fetch=independent_search.default_fetch, cancel=None, tim
                 absorb(job, jobs[job], request, report, found, waits)
             if first_at is None and len(found) >= EARLY_CANDIDATES:
                 first_at = clock()
+                if on_early is not None:
+                    try:
+                        on_early(list(found))
+                    except Exception:
+                        pass
         for job in waiting:
             job.cancel()
             # Late, not failed: a site still answering when we had enough (or when time ran out) is not penalised in health.

@@ -480,7 +480,14 @@ def _main(argv, deps=None):
     try:
         if 'search' not in deps:
             import independent_sites
-            deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
+            deps['search'] = lambda request, cancel=None, timeout=0, on_early=None: independent_sites.search_all(request, cancel=cancel, timeout=timeout, on_early=on_early)
+            deps['search'].takes_early = True      # the cache check starts on the first candidates (own_pipeline.EarlyCheck)
+            if 'saved' not in deps:
+                try:        # the search made when the title's page opened (own_prefetch), or the one still running for it
+                    import own_prefetch
+                    deps['saved'] = own_prefetch.take(values, own_prefetch.Store(profile_dir()), cancel=xbmc.Monitor().abortRequested, log=deps.get('log'))
+                except Exception as error:
+                    own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
         if 'resolve' not in deps:
             import integrated_stream
             deps['resolve'] = integrated_stream.resolve
@@ -499,7 +506,7 @@ def _main(argv, deps=None):
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'))
         finally:
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
