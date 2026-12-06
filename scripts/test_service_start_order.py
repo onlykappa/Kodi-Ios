@@ -56,15 +56,10 @@ class Order(unittest.TestCase):
         self.assertIn('if ready_screen:ready_screen.set_stage(value)', RUN)
         self.assertIn("diagnostics.log_exception(xbmc,'getting_ready',error)", RUN)
 
-    def test_the_source_routes_are_written_before_the_welcome_page_can_block(self):
-        early = at('early TMDb Helper player')
-        self.assertLess(early, at('first-run checklist page'))
-        self.assertLess(at('install_players(root'), at('first-run checklist page'))
-
     def test_the_getting_ready_screen_starts_before_the_slow_file_copies_and_opens_over_any_window(self):
         # Build 971 (iPhone 7): the screen started 9.5 s after the service because the add-on payload was copied first, and opened 14 s later still because
         # someone who had opened Settings was not on Home. It now starts first and opens whenever a skin window is showing.
-        self.assertLess(at("ready_screen.start(resumed)"), at('install_players(root'))
+        self.assertLess(at("ready_screen.start(resumed)"), at('first-run checklist page'))
         self.assertIn('getting_ready.Screen(xbmc,xbmcgui,open_ready,screen_ready,', RUN)
         self.assertIn("Window.IsActive(fullscreenvideo)", RUN)
 

@@ -15,9 +15,9 @@ class Rpc:
 class Retired(unittest.TestCase):
     def test_switches_off_only_what_is_on_and_only_once(self):
         with tempfile.TemporaryDirectory() as folder:
-            rpc=Rpc({'plugin.video.the-loop','plugin.video.thecrew','plugin.video.umbrella'});lines=[]
+            rpc=Rpc({'plugin.video.the-loop','plugin.video.thecrew','plugin.video.elementum'});lines=[]
             self.assertEqual(r.disable_once(rpc,folder,lines.append),'done')
-            self.assertEqual(rpc.on,{'plugin.video.umbrella'})                    # nothing else is touched
+            self.assertEqual(rpc.on,{'plugin.video.elementum'})                   # nothing else is touched
             self.assertIn('switched off 2',lines[0])
             rpc2=Rpc({'plugin.video.the-loop'})                                     # a person turned it back on later
             self.assertEqual(r.disable_once(rpc2,folder,lines.append),'already done');self.assertEqual(rpc2.calls,[])
@@ -25,8 +25,10 @@ class Retired(unittest.TestCase):
         self.assertEqual(r.disable_once(Rpc(()),'',print),'skipped')
         def boom(method,params):raise RuntimeError('x')
         with tempfile.TemporaryDirectory() as folder:self.assertEqual(r.disable_once(boom,folder,lambda t:None),'done')
-    def test_never_lists_umbrella_elementum_or_our_own_add_ons(self):
-        for keep in ('umbrella','elementum','bootstrap','themoviedb','watch'):self.assertFalse(any(keep in a for a in r.RETIRED))
+    def test_never_lists_elementum_or_our_own_add_ons(self):
+        for keep in ('elementum','bootstrap','themoviedb','watch'):self.assertFalse(any(keep in a for a in r.RETIRED))
+    def test_umbrella_is_retired_with_its_repository(self):
+        self.assertIn('plugin.video.umbrella',r.RETIRED);self.assertIn('repository.umbrella',r.LEFTOVERS)
 
 class Removed(unittest.TestCase):
     def test_removes_only_the_named_add_ons_once_and_asks_for_a_rescan(self):
@@ -38,16 +40,41 @@ class Removed(unittest.TestCase):
             os.makedirs(os.path.join(data,'plugin.video.the-loop'))
             rpc=Rpc(());scans=[];lines=[]
             self.assertEqual(r.remove_once(rpc,state,lines.append,addons,data,lambda:scans.append(1)),'removed')
-            self.assertEqual(sorted(os.listdir(addons)),['plugin.video.elementum','plugin.video.umbrella','script.module.jetextractors'])
+            self.assertEqual(sorted(os.listdir(addons)),['plugin.video.elementum','script.module.jetextractors'])
             self.assertFalse(os.path.exists(os.path.join(data,'plugin.video.the-loop')))
-            self.assertEqual((len(scans),'removed 3' in lines[0]),(1,True))
+            self.assertEqual((len(scans),'removed 4' in lines[0]),(1,True))
             self.assertEqual(r.remove_once(rpc,state,lines.append,addons,data,lambda:scans.append(1)),'already done');self.assertEqual(len(scans),1)
+    def test_umbrella_goes_with_its_saved_data_and_its_tmdb_helper_players(self):
+        import os
+        with tempfile.TemporaryDirectory() as root:
+            addons=os.path.join(root,'addons');data=os.path.join(root,'data');state=os.path.join(root,'state')
+            os.makedirs(os.path.join(addons,'plugin.video.umbrella'));open(os.path.join(addons,'plugin.video.umbrella','addon.xml'),'w').close()
+            os.makedirs(os.path.join(data,'plugin.video.umbrella'));open(os.path.join(data,'plugin.video.umbrella','settings.xml'),'w').close()
+            helper=os.path.join(data,'plugin.video.themoviedb.helper')
+            for sub,name in (('players','ios.umbrella.json'),('players','keep.json'),('reconfigured_players','autogen.plugin.video.umbrella.json')):
+                os.makedirs(os.path.join(helper,sub),exist_ok=True);open(os.path.join(helper,sub,name),'w').close()
+            self.assertEqual(r.remove_once(Rpc(()),state,lambda t:None,addons,data),'removed')
+            self.assertEqual(os.listdir(addons),[]);self.assertFalse(os.path.exists(os.path.join(data,'plugin.video.umbrella')))
+            self.assertEqual(os.listdir(os.path.join(helper,'players')),['keep.json'])       # a player of anything else stays
+            self.assertEqual(os.listdir(os.path.join(helper,'reconfigured_players')),[])
+    def test_nothing_is_touched_until_the_keys_are_saved(self):
+        import os
+        with tempfile.TemporaryDirectory() as root:
+            addons=os.path.join(root,'addons');state=os.path.join(root,'state')
+            os.makedirs(os.path.join(addons,'plugin.video.umbrella'));lines=[]
+            self.assertEqual(r.remove_once(Rpc(()),state,lines.append,addons,root,safe=lambda:False),'waiting')
+            self.assertTrue(os.path.isdir(os.path.join(addons,'plugin.video.umbrella')))
+            self.assertFalse(os.path.exists(os.path.join(state,r.REMOVED_MARKER)))            # it asks again next launch
+            def boom():raise RuntimeError('x')
+            self.assertEqual(r.remove_once(Rpc(()),state,lines.append,addons,root,safe=boom),'waiting')
+            self.assertEqual(r.remove_once(Rpc(()),state,lines.append,addons,root,safe=lambda:True),'removed')
+            self.assertFalse(os.path.isdir(os.path.join(addons,'plugin.video.umbrella')))
     def test_nothing_installed_still_marks_it_done_and_never_raises(self):
         with tempfile.TemporaryDirectory() as root:
             def boom(method,params):raise RuntimeError('x')
             self.assertEqual(r.remove_once(boom,root+'/s',lambda t:None,root+'/none',root+'/data'),'removed')
             self.assertEqual(r.remove_once(boom,'',print,root,root),'skipped')
     def test_jet_framework_and_the_other_players_are_never_removed(self):
-        for keep in ('jetextractors','umbrella','elementum','bootstrap','themoviedb','kodi.ios'):self.assertFalse(any(keep in a for a in r.RETIRED+r.LEFTOVERS))
+        for keep in ('jetextractors','elementum','bootstrap','themoviedb','kodi.ios'):self.assertFalse(any(keep in a for a in r.RETIRED+r.LEFTOVERS))
 
 if __name__=='__main__':unittest.main()

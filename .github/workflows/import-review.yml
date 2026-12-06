@@ -118,11 +118,6 @@ on:
   # bundle; the IPA (foundation, portrait pieces, Elementum, build, prerelease) is built only when asked for: Run workflow
   # (workflow_dispatch) on the branch, or the "build-ipa" label on the pull request.
   workflow_dispatch:
-    inputs:
-      without_umbrella:
-        description: Disable Umbrella in this testing IPA
-        type: boolean
-        default: false
 permissions:
   contents: read
 # A requested IPA build (Run workflow) has its own group, so a later push's test run never cancels it.
@@ -537,7 +532,7 @@ jobs:
         run: |
           # The bundle was just rebuilt from pinned, hash-checked sources; pin the IPA to that exact bundle.
           bundle_sha=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['sha256'])" "$RUNNER_TEMP/kodi-import-review/import-review-report.json")
-          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs" --fonts "$RUNNER_TEMP/subtitle-fonts" ${{ (inputs.without_umbrella || contains(github.event.pull_request.labels.*.name, 'without-umbrella')) && '--without-umbrella' || '' }}
+          python3 -B scripts/build_customized_ipa.py --app "$RUNNER_TEMP/customized-foundation/unpacked/Applications/Kodi.app" --deb "$RUNNER_TEMP/customized-foundation/foundation.deb" --bundle "$RUNNER_TEMP/kodi-import-review/Kodi-iOS-Customized-Import.zip" --expected-sha256 "$bundle_sha" --work "$RUNNER_TEMP/customized-app" --output "$RUNNER_TEMP/customized-ipa" --elementum "$RUNNER_TEMP/elementum-inputs" --portrait-inputs "$RUNNER_TEMP/portrait-inputs" --providers "$RUNNER_TEMP/provider-inputs" --fonts "$RUNNER_TEMP/subtitle-fonts"
       # The owner installs the raw .ipa: publish it as a prerelease asset instead of a zipped artifact.
       - name: Publish raw IPA as a prerelease download
         if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'build-ipa')

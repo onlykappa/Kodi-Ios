@@ -1512,3 +1512,7 @@ Quality sheet mockups, round 3: owner asked for more modern; boards E (refined: 
 ## 2026-12-06: quality page coded as mockup C3 (DEC-099)
 
 `pages.stream_quality_sheet` is now a full-screen page (fanart, logo, meta line, big Play, OTHER QUALITIES list, Cancel and back). `stream_quality.arrange` puts the Best match quality in slot 1 (Play) and the rest in order; `props` carries fanart, clearlogo and meta; `own_play.page_art` fetches them (TMDb by id, cached; the movie lookup now keeps rating and genres). The "Always pick for me" switch is gone from the page. Tests: `test_stream_quality` (22). Desktop Kodi rig: the sample page and the tapped state render as the mockup (stand-in picture); screenshots not in Git. Not proven on the phone.
+
+## 2026-12-06: Umbrella removed from the phone (DEC-100)
+
+Added Umbrella and its repositories to the retired list, gated on the debrid keys being saved in the app first. Removed the `without_umbrella` build flag, the service hooks and `umbrella_trace`. Tests updated (`test_retired_addons`, `test_speed_fixes`, `test_service_start_order`, `test_bundle_syntax`, `test_pages`). Left in place: the Umbrella helper modules that live code still imports, and the Sports Crew/Loop route modules (needs a Sports rig pass). Not proven on the phone.

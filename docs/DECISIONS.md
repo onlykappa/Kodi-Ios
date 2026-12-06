@@ -880,3 +880,13 @@ DEC-097 second addendum (2026-12-06, owner: "at the end is the best option", "po
 ## DEC-099: The quality picker is a full-screen picture page, best first (2026-12-06, owner: "thats nice" on mockup C3, "id prefer this")
 
 Supersedes the look of DEC-096 (the behaviour is unchanged: one tap plays a quality, the app picks the best source for it, Cancel stops). After build 1051 on the phone the owner found the bottom sheet heavy and its poster square blank, and asked for a new mock, then for a picture across the top so it fills the screen. Chosen: mockup C3 of `docs/design/stream-quality-sheet-v2-mockups.html`. The title's fanart fills the top and fades into the page with its logo (its name when there is none), a line of rating, year and genres, and the episode line; one big white **Play** button for the quality Best match would play (BEST FIT or MAY BUFFER, size), the other qualities as a short list under OTHER QUALITIES; Cancel and a back arrow. "Always pick for me" left the page (it stays as Auto select quality in Settings > Streaming; the page says so in one line). Speed was considered and dropped. Not proven on the phone: the picture, the fade and the layout were checked in the desktop Kodi rig only.
+
+## DEC-100: Umbrella is deleted from the phone, keys saved first (2026-12-06, owner: "lets get umbrella gone", "we could delete it i dont care to bloat the app")
+
+The own pipeline (DEC-095 onward) now plays everything, and the phone log on build 1051 showed AllDebrid cache checks, quality picking and playback all working without Umbrella. Umbrella is therefore retired for good.
+
+- `retired_addons.remove_once` (marker `retired_addons.removed2`) deletes `plugin.video.umbrella`, its two repositories, its saved data and its TMDb Helper player entries at the next launch. Crew and Loop were already in that list (the log showed "removed 6").
+- It runs only after the AllDebrid and TorBox keys are saved in the app's own profile (`service._keys_saved`, which passes `safe=` to `remove_once`). Until then it logs "waiting" and tries again at the next launch. This stops the removal from taking the only copy of the owner's keys with it.
+- The `without_umbrella` build switch, the CocoScrapers/Umbrella hooks in `service.py`, the early player install and `umbrella_trace` are removed.
+- Not removed: `umbrella_recovery`, `umbrella_picker`, `provider_fallback_hooks`, `umbrella_ready` and `pages.umbrella_ready`. Live code (`remote_media`, `link_warm`, `continue_guard`, `season_sources`, `download.py`, `own_play`) still uses them, so taking them out is a separate refactor with its own tests.
+- Not proven on the phone: the removal itself. Check the log for `retired add-ons: removed N (... umbrella ...)` after the next install.

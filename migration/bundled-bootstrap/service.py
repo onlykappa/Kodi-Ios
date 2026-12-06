@@ -21,7 +21,7 @@ if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
 _PARTS=[('start',time.monotonic())]   # build 623 log f5848994: imports took 2.06 s on the phone (0.08 s on a computer) and a Sports tap in that time waited for them; this says which line
-from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,install_payload,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
+from bootstrap import initialize,restore,ensure_enabled,elementum_defaults,elementum_upload_cap,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
 _PARTS.append(('bootstrap',time.monotonic()))
 from navigation import upgrade,sync_skin_preferences,update_nodes,phone_defaults,REVISION
 _PARTS.append(('navigation',time.monotonic()))
@@ -37,7 +37,7 @@ class _Late:
   if self._module is None:
    import importlib;self._module=importlib.import_module(self._name)
   return getattr(self._module,attribute)
-background,calibration,driveupload,portrait,umbrella_ready=[_Late(n) for n in ('background','calibration','driveupload','portrait','umbrella_ready')]
+background,calibration,driveupload,portrait=[_Late(n) for n in ('background','calibration','driveupload','portrait')]
 _IMPORT_SECONDS=time.monotonic()-_IMPORT_STARTED
 
 def run():
@@ -56,12 +56,18 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
- # The Loop and The Crew are retired (owner, 2026-12-06: "we can uninstall them"): the IPA does not carry them, and a phone that still has them gets them removed once
+ # The Loop, The Crew and Umbrella are retired (owner, 2026-12-06: "we can uninstall them", "lets get umbrella gone"): the IPA does not carry them, and a phone that still has them gets them removed once
  # (retired_addons.remove_once: switched off, folder and saved data deleted, Kodi asked to rescan). Nothing else of theirs is read, installed or hidden.
  try:
-  import retired_addons;_home=Path(xbmcvfs.translatePath('special://home/'))
+  import retired_addons,debrid_token,torbox_token;_home=Path(xbmcvfs.translatePath('special://home/'))
+  def _keys_saved():
+   # Umbrella held the AllDebrid and TorBox keys for people who signed in there: save each in the app's own profile first, and only then let it go.
+   for module in (debrid_token,torbox_token):
+    module.get();live=module._umbrella()
+    if live and not module.own() and module.get(umbrella=lambda:'')!=live:return False
+   return True
   retired_addons.remove_once(lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}))).get('result') or {},
-   profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),_home/'addons',profile/'addon_data',lambda:xbmc.executebuiltin('UpdateLocalAddons'))
+   profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),_home/'addons',profile/'addon_data',lambda:xbmc.executebuiltin('UpdateLocalAddons'),safe=_keys_saved)
  except Exception as error:xbmc.log('Kodi iOS retired add-ons: not removed (%s)'%type(error).__name__,xbmc.LOGINFO)
  # Auto-play the next episode (binge.py): the Next Episode button's work, started by the natural end of an episode. Its own guard: it never depends on the Drive proxy.
  try:
@@ -316,12 +322,6 @@ def run():
    xbmc.log('Kodi iOS startup: first open, Getting ready screen%s'%(' (resuming an interrupted set-up)' if resumed else ''),xbmc.LOGINFO)
   except Exception as error:ready_screen=None;uncover();diagnostics.log_exception(xbmc,'getting_ready',error)
  else:uncover()   # not a first open (a recovery, or set-up already done): never leave the cover up
- # After the Getting ready screen is up (CI run 971, iPhone 7: this copy took 9.5 s while the person could still swipe around). File-only steps that need no skin reload run now (idempotent; the same calls run again in set-up below): the TMDb Helper source routes and the scraper payload.
- try:
-  early_home=Path(xbmcvfs.translatePath('special://home/')).resolve()
-  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: early TMDb Helper player '+name,xbmc.LOGINFO)
-  if profile.is_relative_to(early_home):install_payload(root,early_home)
- except Exception as error:diagnostics.log_exception(xbmc,'early_players',error)
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
@@ -407,36 +407,6 @@ def run():
   keys['changed']|=bool(upgrade(home,profile).get('keymap_changed'))
   stage('enable_addons')
   for addon in ensure_enabled(root/'seed',profile,api):xbmc.log('Kodi iOS setup enabled bundled add-on '+addon,xbmc.LOGINFO)
-  if (root/'testing-without-umbrella.json').exists() and xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.umbrella)'):
-   if api('Addons.SetAddonEnabled',{'addonid':'plugin.video.umbrella','enabled':False}).get('result')!='OK':
-    raise RuntimeError('Could not disable Umbrella for independence testing')
-   xbmc.log('Kodi iOS testing: Umbrella disabled; integrated sources enabled',xbmc.LOGINFO)
-  # e.g. Umbrella, once installed, appears in "How would you like to watch?" through its TMDb Helper player.
-  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS setup added TMDb Helper player '+name,xbmc.LOGINFO)
-  # CocoScrapers goes into the writable add-ons folder, where Umbrella looks for its scraper module.
-  try:
-   copied=install_payload(root,home)
-   if copied:
-    invoke('UpdateLocalAddons');monitor.waitForAbort(2)
-    for addon in copied:api('Addons.SetAddonEnabled',{'addonid':addon,'enabled':True});xbmc.log('Kodi iOS setup installed '+addon,xbmc.LOGINFO)
-   if xbmc.getCondVisibility('System.HasAddon(plugin.video.umbrella)'):
-    # Umbrella's sources open on the Deck's "Choose a version" page (again after each Umbrella update).
-    import umbrella_picker,umbrella_recovery
-    # (Not "window": that name is the Home window, used again when setup finishes.)
-    source_window=Path(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.umbrella').getAddonInfo('path')))/'resources/lib/windows/source_results.py'
-    if umbrella_picker.umbrella_hook(str(source_window)):xbmc.log('Kodi iOS setup added the Deck source page to Umbrella',xbmc.LOGINFO)
-    elif source_window.is_file() and umbrella_picker.HOOK_MARK not in source_window.read_text(encoding='utf-8',errors='replace'):
-     xbmc.log('Kodi iOS setup: this Umbrella version has a different source window; its own list stays',xbmc.LOGWARNING)
-    import provider_fallback_hooks   # the backup providers (PR #32) hook Umbrella's sources module, whichever source window it has
-    provider_fallback_hooks.install(str(source_window.parent.parent/'modules/sources.py'))
-    try:
-     import umbrella_trace   # one log line per source Umbrella tries to play (logs only; ISSUE-630)
-     if umbrella_trace.install(str(source_window.parent.parent/'modules/sources.py')):xbmc.log('Kodi iOS setup added play tracing to Umbrella',xbmc.LOGINFO)
-    except Exception:pass
-    resolver=source_window.parents[1]/'debrid/alldebrid.py'
-    if umbrella_recovery.hook(resolver):xbmc.log('Kodi iOS setup added selected-stream link recovery to Umbrella AllDebrid',xbmc.LOGINFO)
-    if umbrella_recovery.cache_hook(resolver):xbmc.log('Kodi iOS setup added the unlock cache to Umbrella AllDebrid',xbmc.LOGINFO)
-  except Exception as error:xbmc.log('Kodi iOS scraper setup skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   if xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.elementum)'):
    try:
     engine=xbmcaddon.Addon('plugin.video.elementum')
@@ -707,27 +677,6 @@ def run():
  threading.Thread(target=trakt_page_loop,daemon=True).start()
  # Roadmap 1C.1: "open timing" log line per video (tap to picture).
  import open_timing
- # Owner, 2026-11-20 (a stream took 20 s to open): remember how fast each Umbrella source opened, so the version page lists the fast ones first.
- import source_speed
- _speed=source_speed.open_store()
- def _credit(ok,via):
-  if via!='umbrella':return
-  done=source_speed.settle(xbmcgui.Window(10000),_speed,ok)
-  if done:xbmcgui.Window(10000).setProperty(open_timing.SOURCE,done[0])
-  if done:xbmc.log('Kodi iOS Umbrella source %s: %s'%(done[0],'opened in %.1f s from the choice to the streams being ready'%done[1] if done[1] is not None else 'did not open'),xbmc.LOGINFO)
- open_timing.LISTENERS.append(_credit)
- def _late(ok,via,seconds):
-  # The speed was only measured up to "streams ready"; the picture is what counts (build 698 log f12dfcdd: 12.8 s to ready, then stalls and no picture for 30 s).
-  if via!='umbrella':return
-  home=xbmcgui.Window(10000);name=home.getProperty(open_timing.SOURCE);fp=home.getProperty(source_speed.PICK_FILE)
-  if not name:return
-  if ok:
-   _speed.ok(name,seconds)
-   if seconds>=source_speed.LATE_SLOW:_speed.bad(fp)
-  else:
-   _speed.fail(name);_speed.bad(fp)
-  xbmc.log('Kodi iOS Umbrella source %s: %s'%(name,'first picture after %.1f s%s'%(seconds,' (slow: ranked last for a while)' if ok and seconds>=source_speed.LATE_SLOW else '') if ok else 'no picture (ranked last for a while)'),xbmc.LOGINFO)
- open_timing.LATE.append(_late)
  import cache_tune   # roadmap 1B.3: Kodi's cache read factor follows Wi-Fi / cellular, set as a video is about to open
  threading.Thread(target=open_timing.watch,args=(xbmcgui.Window(10000),lambda:xbmc.getCondVisibility('Player.HasVideo + Player.Playing'),
                   lambda text:xbmc.log(text,xbmc.LOGINFO),monitor.waitForAbort),
@@ -801,12 +750,6 @@ def run():
   lambda title,text:notices.add(profile,'problem',title,text),monitor.waitForAbort),daemon=True).start()
  import library_watch
  threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,profile),daemon=True).start()
- # Umbrella's getting-ready-to-play screen: its source text, split into the badges the portrait page shows.
- threading.Thread(target=umbrella_ready.watch,args=(lambda:xbmc.getCondVisibility('Window.IsVisible(%s)'%umbrella_ready.WINDOW),
-  lambda:xbmc.getInfoLabel('Control.GetLabel(2001)'),window.setProperty,window.clearProperty,monitor.waitForAbort),
-  # ISSUE-280 (board S1): the stage line, from the unlocked link (umbrella_recovery) and the stream cache's own counts.
-  kwargs={'linked':lambda:window.getProperty('KodiIOS.UmbrellaRenewal'),
-          'cache':lambda:__import__('remote_media').stats(window)},daemon=True).start()
  # ISSUE-287: no activity pill. Elementum Burst's error lines in Kodi's (invisible) background box still reach Notifications.
  import background_box
  threading.Thread(target=background_box.watch,args=(lambda:background_box.read_box(xbmc,xbmcgui),
