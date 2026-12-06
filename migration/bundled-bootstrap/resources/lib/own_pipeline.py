@@ -176,6 +176,24 @@ class Refusals(object):
             pass
 
 
+def pick_for_check(items, limit):
+    """The info-hashes worth asking a service that checks only `limit` at a time: the most-seeded rows of each quality in turn (so every quality gets an answer for its
+    best candidates before any quality gets a second one)."""
+    groups = {}
+    for item in items:
+        if item.get('torrent_hash'):
+            groups.setdefault(bucket_of(item.get('quality')), []).append(item)
+    for rows in groups.values():
+        rows.sort(key=lambda i: -(i.get('seeders') or 0))
+    chosen = []
+    for depth in range(limit):
+        for key in BUCKETS:
+            rows = groups.get(key, [])
+            if depth < len(rows) and len(chosen) < limit:
+                chosen.append(str(rows[depth]['torrent_hash']).lower())
+    return chosen
+
+
 def check(items, pool, log=None, refused=None):
     """Mark each row cached / unchecked / uncached / unknown, in place. One batched call per service that can answer (TorBox's checkcached); a
     service that cannot answer leaves its rows `unchecked` (AllDebrid answers through magnet/instant, as Umbrella does). A failed call leaves them `unknown`."""
@@ -210,7 +228,9 @@ def check(items, pool, log=None, refused=None):
             ask = getattr(client, 'cached', None)
             if ask is None:
                 continue
-            hit = ask(hashes)
+            limit = getattr(client, 'CHECK_LIMIT', 0)
+            asked = set(pick_for_check(items, limit)) if limit else set(hashes)
+            hit = ask([h for h in hashes if h in asked]) if limit else ask(hashes)
         except Exception as error:
             line(log, 'check service=%s outcome=error:%s' % (_word(service.name), type(error).__name__))
             blind = True        # a service that could not answer must not let another's "not cached" stand for it
@@ -225,6 +245,8 @@ def check(items, pool, log=None, refused=None):
             key = str(item.get('torrent_hash') or '').lower()
             if item['cache'] == CACHED or not key:
                 continue
+            if key not in asked:
+                continue          # not asked (a service that can check only a few at a time): it stays unchecked, never "not cached"
             if hit.get(key):
                 item['cache'], item['cache_service'] = CACHED, service.name
             elif not blind:

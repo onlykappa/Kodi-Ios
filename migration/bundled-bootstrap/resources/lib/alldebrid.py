@@ -138,18 +138,32 @@ class AllDebrid(object):
             raise Problem(ERRORS.get(code, 'AllDebrid: %s' % magnet['error'].get('message', code)), code)
         return str(magnet['id']), bool(magnet.get('ready'))
 
+    CHECK_LIMIT = 12      # how many torrents one cache check may upload (the account holds at most 30 active ones)
+
     def cached(self, hashes):
-        """{info-hash: True} for the torrents AllDebrid already has (they unlock at once), asked in one batch (Umbrella asks the same way: POST magnet/instant).
-        Up to 100 hashes a call. A failed call raises, so the caller can say "not asked" and not "not cached"."""
-        found = {}
-        wanted = [str(h).lower() for h in hashes if h]
-        for start in range(0, len(wanted), 100):
-            data = self.call('/v4/magnet/instant', post={'magnets[]': wanted[start:start + 100]})
-            for entry in data.get('magnets') or []:
-                if isinstance(entry, dict) and entry.get('instant') and not entry.get('error'):
-                    key = str(entry.get('hash') or entry.get('magnet') or '').lower()
-                    if key:
-                        found[key] = True
+        """{info-hash: True} for the torrents AllDebrid already has (they unlock at once). AllDebrid has no availability call any more: the official API lists no
+        `magnet/instant` (the owner's build 1047 log: `error:Problem` on every play), and says only that `magnet/upload` returns `ready` ("whether the magnet is already
+        available"). So the hashes are uploaded in one batch, `ready` is read, and every one that is not ready is deleted again at once so it does not start fetching or
+        fill the account's 30 active slots. A ready one stays: the play that follows asks for it again and gets it instantly. At most CHECK_LIMIT hashes (the caller
+        chooses them); a failed upload raises, so the caller can say "not asked" and not "not cached"."""
+        found, stale = {}, []
+        wanted = [str(h).lower() for h in hashes if h][:self.CHECK_LIMIT]
+        if not wanted:
+            return found
+        data = self.call('/v4/magnet/upload', post={'magnets[]': wanted})
+        for entry in data.get('magnets') or []:
+            if not isinstance(entry, dict) or entry.get('error'):
+                continue
+            key = str(entry.get('hash') or '').lower()
+            if entry.get('ready') and key:
+                found[key] = True
+            elif entry.get('id') is not None:
+                stale.append(entry['id'])
+        for magnet_id in stale:
+            try:
+                self.call('/v4/magnet/delete', post={'id': magnet_id})
+            except Exception:
+                pass          # a leftover is only a tidy-up; the account's own list shows it
         return found
 
     def status(self, magnet_id):

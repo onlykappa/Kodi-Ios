@@ -199,21 +199,44 @@ class Refused(unittest.TestCase):
 
 
 class AllDebridCheck(unittest.TestCase):
-    """AllDebrid answers the cache check through magnet/instant (as Umbrella asks); its client is the api itself."""
-    def api(self, instant):
+    """AllDebrid has no availability call (its docs list none): the cache check uploads the best candidates, reads `ready` and deletes the rest."""
+    def api(self, ready):
         import json as _json
         import alldebrid
         asked = []
 
         def request(method, url, data, headers):
             asked.append((method, url, data))
-            return _json.dumps({'status': 'success', 'data': {'magnets': [{'magnet': h, 'hash': h, 'instant': h in instant} for h in data['magnets[]']]}}).encode()
+            if '/magnet/upload' in url:
+                return _json.dumps({'status': 'success', 'data': {'magnets': [{'magnet': h, 'hash': h, 'id': n, 'ready': h in ready} for n, h in enumerate(data['magnets[]'])]}}).encode()
+            return _json.dumps({'status': 'success', 'data': {'message': 'deleted'}}).encode()
         return alldebrid.AllDebrid('token', request=request), asked
 
-    def test_cached_returns_only_the_instant_hashes_in_one_post(self):
+    def test_ready_ones_are_cached_and_the_others_are_deleted_again(self):
         api, asked = self.api({'a' * 40})
         self.assertEqual(api.cached(['A' * 40, 'b' * 40]), {'a' * 40: True})
-        self.assertEqual((len(asked), asked[0][0], '/v4/magnet/instant' in asked[0][1]), (1, 'POST', True))
+        posts = [(url.split('?')[0].rsplit('/', 2)[-2:], data) for method, url, data in asked]
+        self.assertEqual(posts[0][0], ['magnet', 'upload'])
+        self.assertEqual([p[0] for p in posts[1:]], [['magnet', 'delete']])
+        self.assertEqual(posts[1][1], {'id': 1})          # only the one that was not ready
+
+    def test_at_most_the_limit_is_uploaded(self):
+        api, asked = self.api(set())
+        api.cached([chr(97 + n) * 40 for n in range(20)])
+        self.assertEqual(len(asked[0][2]['magnets[]']), api.CHECK_LIMIT)
+
+    def test_rows_that_were_not_asked_stay_unchecked(self):
+        api, _ = self.api({'a' * 40})
+        service = type('S', (), {'name': 'debrid', 'label': 'AllDebrid', 'make': lambda self: api})()
+        rows = [row(chr(97 + n), '1080p', 2, 100 - n) for n in range(15)]
+        p.check(rows, [service], log=lambda t: None)
+        self.assertEqual(rows[0]['cache'], p.CACHED)
+        counts = {c: sum(1 for r in rows if r['cache'] == c) for c in (p.UNCACHED, p.UNCHECKED)}
+        self.assertEqual(counts, {p.UNCACHED: api.CHECK_LIMIT - 1, p.UNCHECKED: 3})
+
+    def test_every_quality_gets_its_best_rows_asked_first(self):
+        rows = [row('a', '1080p', 3, 9), row('b', '1080p', 3, 8), row('c', '720p', 1, 1), row('d', '4k', 20, 2), row('e', 'sd', .7, 1)]
+        self.assertEqual([h[0] for h in p.pick_for_check(rows, 4)], ['d', 'a', 'c', 'e'])
 
     def test_the_pipeline_marks_alldebrid_rows_cached_and_uncached(self):
         api, _ = self.api({'a' * 40})
