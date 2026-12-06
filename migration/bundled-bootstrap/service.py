@@ -1209,9 +1209,14 @@ def drive_uploads(monitor,home,profile):
     notify=lambda kind,title,text:notices.add(profile,kind,title,text),stream=stream,log=log)
  # Start automatically after 5 s; discover new idle work within 20 s without opening Library status.
  delay=5;last_schedule=None
+ import scan_calm   # a new scan waits for a calm phone (owner log 3d2571b0: it delayed a stream's opening to 17 s and the Sports hub's first frame to 4 s)
+ scan_gate=scan_calm.Calm(lambda:xbmc.getCondVisibility('Player.HasMedia'),xbmc.getGlobalIdleTime,time.time)
+ def scan_gate_poll():
+  while not monitor.waitForAbort(1):scan_gate.poll()
+ threading.Thread(target=scan_gate_poll,daemon=True).start()
  while not monitor.waitForAbort(delay):
   delay=20
-  if not idle():continue
+  if not idle() or not scan_gate.ok():continue
   if not accounts.get_accounts():
    schedule={'reason':'drive_account_missing'}
    if schedule!=last_schedule:

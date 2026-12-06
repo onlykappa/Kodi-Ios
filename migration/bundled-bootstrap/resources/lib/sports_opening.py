@@ -175,6 +175,13 @@ class Opening:
                 ok = xbmc.getCondVisibility('Player.HasVideo + Player.Playing + !Player.Caching') and xbmc.getInfoLabel('Player.Filenameandpath') != before[0]
             except Exception:
                 ok = False
+            if ok:
+                # Owner log 3d2571b0 (iPhone 16, build 1072): the card closed 6.8 s after the tap while the first picture came 10 s later, leaving the Sports page showing for no reason.
+                # "Playing" is true before the first picture; the playback clock moving is what the picture needs.
+                try:
+                    ok = float(xbmc.Player().getTime()) > 0.4
+                except Exception:
+                    ok = True
             steady[0] = steady[0] + 1 if ok else 0
             return steady[0] >= STEADY_TICKS
         def tick():
