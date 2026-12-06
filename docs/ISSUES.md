@@ -8524,3 +8524,10 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Root cause:** ISSUE-455 (2026-11-23) switched DHT off once because debrid did all the torrenting. A bare magnet found by the app's own search has no peers to ask except through the DHT, so no metadata ever arrived. Not proven on the phone that DHT alone fixes it.
 - **Fix:** `bootstrap.phone_housekeeping` now switches `disable_dht` back to false once (marker `elementum_dht_on`); the old `elementum_dht` marker is left as it was. Test: `test_phone_housekeeping_once`.
 - **Retest on the phone:** pick a torrent source with no debrid service; the log should show peers found and a picture, not the 60 s metadata timeout. If it still times out, the next step is adding trackers to the magnet (the link has none) and shortening the wait.
+
+## ISSUE-656: peer-to-peer streams now pick the best source and open by themselves (owner request, 2026-12-06)
+
+- **Before:** with no streaming service, Stream showed the version list, then a question about streaming directly (even with a VPN on), then a 60 s wait.
+- **Now:** when no debrid service is usable, `provider_fallback_hooks._resolved` skips the version list and hands every ranked candidate to `p2p_rules.stream_best`, which tries the best and moves to the next if one fails. `torrent_prompt.ask` no longer asks for a stream when a VPN looks active (logged as `torrent prompt: not asked`); with no VPN, and for every download, the question stays (Cancel is still the safe default).
+- **Tests:** `AutomaticPeers` (2) and `test_a_stream_with_a_vpn_looking_active_is_not_asked_...`. A service-signed-in phone still gets the picker (existing tests patched with `direct_wanted` false).
+- **Not proven on the phone.** Retest after the DHT fix (ISSUE-655): no list, no question with the VPN on, a picture within about a minute.

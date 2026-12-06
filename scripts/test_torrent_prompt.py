@@ -49,6 +49,15 @@ class Prompt(unittest.TestCase):
     def test_a_vpn_look_is_never_called_protected_or_verified_as_true(self):
         text = torrent_prompt.message({'state': 'tunnel', 'route': 'utun4', 'tunnels': ['utun4']})[0]
         self.assertIn('not verified', text.lower()); self.assertNotIn('protected', text.lower())
+    def test_a_stream_with_a_vpn_looking_active_is_not_asked_but_a_download_and_no_vpn_still_are(self):
+        tunnel = {'state': 'tunnel', 'route': 'utun4', 'tunnels': ['utun4']}
+        dialog = self.Dialog(False); lines = []
+        self.assertTrue(torrent_prompt.ask(tunnel, dialog, lines.append, stream=True))
+        self.assertEqual(dialog.shown, []); self.assertTrue(any('not asked' in l for l in lines))
+        dialog = self.Dialog(False); self.assertFalse(torrent_prompt.ask(tunnel, dialog))                       # a download still asks
+        self.assertEqual(len(dialog.shown), 1)
+        dialog = self.Dialog(False); self.assertFalse(torrent_prompt.ask({'state': 'direct', 'route': 'en0', 'tunnels': []}, dialog, stream=True))
+        self.assertEqual(len(dialog.shown), 1)
     def test_the_answer_is_returned_and_logged_without_addresses(self):
         lines = []; self.assertTrue(torrent_prompt.ask({'state': 'direct', 'route': 'en0', 'tunnels': []}, self.Dialog(True), lines.append))
         self.assertFalse(torrent_prompt.ask({'state': 'direct', 'route': 'en0', 'tunnels': []}, self.Dialog(False), lines.append))

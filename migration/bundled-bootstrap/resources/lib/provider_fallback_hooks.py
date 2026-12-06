@@ -98,6 +98,9 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
    if not isinstance(index,int) or not 0<=index<len(candidates):return False
    candidate=candidates[index]
    return bool(pf.verified([candidate],request,candidate.get('provider')))
+  if mode=='stream' and not auto and direct_wanted():
+   # Owner, 2026-12-06: with no streaming service the app picks the best peer-to-peer source itself and opens it; no list of versions (stream_best ranks and tries the next on a failure).
+   return {'candidates':candidates,'candidate':candidates[0],'request':request,'p2p_auto':True}
   index=deck.run(title,labels,expect=exp,mode=mode,fallback=False,source_check=source_check)
   if auto and purpose in ('scan','survey'):
    return {'scan':True,'request':request}
@@ -155,7 +158,7 @@ def direct(selected,request,cancel=None):
   except Exception:pass
  def stop():return bool((cancel and cancel()) or (bar and bar[0].iscanceled()))     # its Cancel button ends the wait and never moves on to another swarm
  try:
-  p2p_rules.stream_best([selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
+  p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show)
   return True
  except source_contract.Outcome:return False
@@ -165,6 +168,7 @@ def direct(selected,request,cancel=None):
 def dispatch(selected,auto=None,cancel=None):
  pf=broker();cancel=cancel_callback(cancel)
  if cancel():raise pf.Canceled('Source search canceled')
+ if selected.get('p2p_auto'):return direct(selected,selected['request'],cancel)
  url=selected['url'];request=selected['request']
  if request['purpose']=='stream':
   if urllib.parse.urlsplit(url).scheme=='magnet' and direct_wanted():

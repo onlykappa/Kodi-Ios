@@ -28,6 +28,7 @@ class Hooks(unittest.TestCase):
            'xbmcgui':types.SimpleNamespace(Window=lambda i:self.home)}
   self.mods=patch.dict(sys.modules,modules);self.mods.start();self.addCleanup(self.mods.stop)
   self.h=patch.object(deck,'_home',return_value=self.home);self.h.start();self.addCleanup(self.h.stop)
+  self.dw=patch.object(hooks,'direct_wanted',return_value=False);self.dw.start();self.addCleanup(self.dw.stop)   # a debrid service is signed in: the picker shows
   self.loader=patch.object(umbrella_picker,'load',return_value=deck);self.loader.start();self.addCleanup(self.loader.stop)
   self.sm=patch.object(deck,'_matcher',return_value=source_match);self.sm.start();self.addCleanup(self.sm.stop)
   self.pick=patch.object(deck,'choose_source',return_value=0);self.pick.start();self.addCleanup(self.pick.stop)
@@ -195,6 +196,24 @@ class UmbrellaPatch(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    path=Path(tmp)/'sources.py';path.write_text('class Different:\n def play(self):pass\n')
    before=path.read_bytes();self.assertFalse(hooks.install(path));self.assertEqual(path.read_bytes(),before)
+
+class AutomaticPeers(unittest.TestCase):
+ def test_dispatch_streams_every_ranked_candidate_without_the_picker(self):
+  picked={'candidates':[{'id':1},{'id':2}],'candidate':{'id':1},'request':{'purpose':'stream'},'p2p_auto':True}
+  with patch.object(hooks,'direct',return_value=True) as direct:
+   self.assertTrue(hooks.dispatch(picked,cancel=lambda:False))
+  self.assertIs(direct.call_args.args[0],picked)
+ def test_direct_hands_the_whole_list_to_stream_best(self):
+  import types as T,sys as S
+  stub=lambda name,**k:T.SimpleNamespace(**k)
+  seen={}
+  p2p=T.SimpleNamespace(STATUS='s',stream_best=lambda cands,*a,**k:seen.update(cands=cands))
+  mods={'xbmcgui':T.SimpleNamespace(Window=lambda i:T.SimpleNamespace(setProperty=lambda *a:0,clearProperty=lambda *a:0)),'elementum_download':T.SimpleNamespace(_torrent_gate=lambda stream=False:None),
+        'backup_playback':T.SimpleNamespace(Playback=lambda p:0,KodiPlayer=lambda:0),'p2p_rules':p2p,'debrid_account':T.SimpleNamespace(shared_health=lambda:None),'source_contract':T.SimpleNamespace(Outcome=Exception)}
+  with patch.dict(S.modules,mods):
+   self.assertTrue(hooks.direct({'candidates':[{'id':1},{'id':2}],'candidate':{'id':1}},{}))
+  self.assertEqual(seen['cands'],[{'id':1},{'id':2}])
+
 
 class DirectDownloadHandoff(unittest.TestCase):
  def selected(self):

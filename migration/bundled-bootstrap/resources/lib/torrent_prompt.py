@@ -31,6 +31,9 @@ def message(found, stream=False):
 
 def ask(found, dialog, log=lambda text: None, stream=False):
     """True when the person chose to go on. `dialog` is xbmcgui.Dialog(): yesno(heading, message, nolabel, yeslabel). Cancel is the first, safe choice."""
+    if stream and found.get('state') == 'tunnel':      # owner, 2026-12-06: a stream from peers with a VPN looking active just starts; the question stays for no VPN and for downloads
+        log('torrent prompt: not asked; %s' % vpn_hint.line(found))
+        return True
     text, yes = message(found, stream)
     log('torrent prompt: asked (%s)%s' % (vpn_hint.line(found), ' to stream' if stream else ''))
     answer = bool(dialog.yesno(STREAM_HEADING if stream else HEADING, text, nolabel='Cancel', yeslabel=yes))
