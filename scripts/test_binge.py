@@ -70,6 +70,28 @@ class Binge(unittest.TestCase):
         self.assertFalse(b.stopped('{"end": true}'))
         self.assertEqual(len(started), 1)
 
+    def test_three_in_a_row_then_it_asks(self):
+        b, started, now = make()
+        paused = []
+        b.pause = paused.append
+        for n in range(3):
+            b.started()
+            now[0] += 3000
+            b.stopped('{"end": true}')
+        self.assertEqual((len(started), len(paused)), (2, 1))
+
+    def test_a_start_by_the_person_begins_the_count_again(self):
+        b, started, now = make()
+        b.pause = lambda item: None
+        for n in range(2):
+            b.started()
+            now[0] += 3000
+            b.stopped('{"end": true}')
+        b.chained = False           # the person started the next one themselves
+        b.started()
+        now[0] += 3000
+        self.assertTrue(b.stopped('{"end": true}'))
+
     def test_bad_data_is_a_no(self):
         b, _, _ = make()
         b.started()

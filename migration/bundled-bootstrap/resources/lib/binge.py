@@ -11,6 +11,7 @@ import threading
 import time
 
 NO_AUTO = 'Stream.NoAutoNext'
+IN_A_ROW = 3             # episodes that play one after another without a touch; then the person is asked (DEC-097)
 GAP_SECONDS = 20          # two starts closer than this are one (a duplicate notification)
 PROPS = ['showtitle', 'season', 'episode', 'uniqueid', 'file', 'title']
 
@@ -32,14 +33,19 @@ def is_episode(item):
 
 class Binge(object):
     """rpc(method, params) -> dict; visible = xbmc.getCondVisibility; start(item) does the play (next_episode.play_after on its own thread); log(text)."""
-    def __init__(self, rpc, visible, start, log=None, clock=time.time):
+    def __init__(self, rpc, visible, start, log=None, clock=time.time, pause=None):
         self.rpc, self.visible, self.start, self.log, self.clock = rpc, visible, start, log or (lambda text: None), clock
+        self.pause = pause or (lambda item: None)     # called instead of start() once IN_A_ROW episodes played without a touch
         self.item = None
         self.last = 0.0
+        self.run = 0              # episodes played in this chain
+        self.chained = False      # the video that just started was started by us
 
     def started(self):
         """A video showed its first picture: keep it when it is an episode, forget the last one otherwise."""
         self.item = None
+        self.run = self.run + 1 if self.chained else 1       # a start we did not ask for is a person's: the count begins again
+        self.chained = False
         try:
             players = (self.rpc('Player.GetActivePlayers', {}).get('result')) or []
             video = [p['playerid'] for p in players if p.get('type') == 'video']
@@ -72,6 +78,12 @@ class Binge(object):
         if now - self.last < GAP_SECONDS:
             return False
         self.last = now
+        if self.run >= IN_A_ROW:
+            self.log('Kodi iOS binge: %d episodes in a row; asking if still watching' % self.run)
+            self.run = 0
+            self.pause(item)
+            return False
         self.log('Kodi iOS binge: the episode ended; asking for the next one')
+        self.chained = True
         self.start(item)
         return True
