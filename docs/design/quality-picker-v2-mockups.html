@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quality picker v2 mockups</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md §9). Not a render of Kodi. Portrait 402 x 874 pt.
+     Compact pop-ups (not a full page), tokens from portrait.py / pages.py. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--blue-text:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a;--purple:#bf5af2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro{max-width:1180px;margin:0 auto 10px}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px;margin-bottom:8px}
+.board{max-width:1180px;margin:30px auto 0;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:880px;margin-bottom:16px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.srow .t span,.vrow .t b,.vrow .t span,.nrow .t span,.pr .t b,.pr .t span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.cap{color:var(--grey);font-size:13px;line-height:1.4;margin-top:10px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;padding:44px 14px 16px;font-size:14px}
+.nb{color:var(--blue-text);font-size:15px;font-weight:600;margin-bottom:4px}
+.ps h3{font-size:30px;font-weight:800;margin-bottom:12px;letter-spacing:-.01em}
+.sh{color:var(--grey);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:14px 6px 6px}
+.grp{background:var(--s1);border-radius:12px;overflow:hidden}
+.pr{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px}
+.pr+.pr::before{content:"";position:absolute;top:0;left:12px;right:0;height:1px;background:var(--sep)}
+.pr .t{flex:1;min-width:0}.pr .t b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .t span{display:block;color:var(--grey);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .v{color:var(--grey);font-size:14px;white-space:nowrap}
+.go{color:var(--dim);font-size:17px;font-weight:600}
+.ico{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:15px}
+.tile{width:30px;height:44px;border-radius:5px;flex:none}
+.toggle{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
+.toggle.on{background:var(--green)}.toggle.on::after{left:20px}
+.foot{color:var(--grey);font-size:12px;margin:6px 6px 0;line-height:1.35}
+.thin{height:4px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:6px}.thin i{display:block;height:100%;background:var(--blue)}
+.chip{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.chip.g{background:rgba(48,209,88,.18);color:var(--green)}.chip.b{background:rgba(10,132,255,.2);color:var(--blue-text)}
+.chip.n{background:rgba(235,235,245,.12);color:var(--grey)}
+.status{background:var(--s1);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}
+.status .t b{font-size:15px}.status .t span{color:var(--grey);font-size:12.5px;display:block;margin-top:2px}
+.seg{display:flex;background:var(--s2);border-radius:9px;padding:2px;margin:0 0 8px}
+.seg div{flex:1;text-align:center;padding:6px 0;border-radius:7px;font-size:13px;font-weight:600;color:var(--grey)}.seg div.on{background:#636366;color:#fff}
+.btn{margin-top:12px;height:46px;border-radius:23px;background:#fff;color:#000;display:grid;place-items:center;font-weight:700;font-size:15.5px}
+.red{color:var(--red);text-align:center;font-weight:600;font-size:15px;margin-top:12px}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.hero i{width:58px;height:84px;border-radius:7px;flex:none}
+.hero b{display:block;font-size:22px;font-weight:800}.hero span{color:var(--grey);font-size:13px}
+.slider{background:var(--s1);border-radius:12px;padding:12px}
+.slider .row{display:flex;justify-content:space-between;align-items:baseline}.slider .row b{font-size:15px}.slider .row span{color:var(--blue-text);font-weight:700}
+.track{position:relative;height:4px;background:rgba(235,235,245,.25);border-radius:2px;margin:16px 6px 8px}
+.track i{position:absolute;left:0;top:0;bottom:0;width:100%;background:var(--blue);border-radius:2px}
+.track em{position:absolute;top:-10px;right:-12px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--grey)}.ticks .on{color:#fff;font-weight:700}
+.notes{max-width:1180px;margin:30px auto 0;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+</style><style>
+.bk{position:absolute;inset:0;background:linear-gradient(170deg,#3b2a55 0%,#18121f 45%,#0b0b0e 100%)}
+.bk .pz{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:170px;height:250px;border-radius:12px;background:linear-gradient(160deg,#ff7a45,#7a2cff);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.bk .tt{position:absolute;left:0;right:0;top:340px;text-align:center}.bk .tt b{font-size:22px;font-weight:800;display:block}.bk .tt span{color:var(--grey);font-size:13px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.card{position:absolute;left:14px;right:14px;bottom:30px;background:rgba(44,44,46,.96);border-radius:26px;padding:16px 14px 14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h4{font-size:16px;font-weight:700;text-align:center}.card .sub{text-align:center;color:var(--grey);font-size:12.5px;margin:3px 0 12px}
+.q4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.qc{background:var(--s1);border-radius:14px;padding:10px 0 9px;text-align:center;border:1.5px solid transparent}
+.qc b{display:block;font-size:17px;font-weight:800}.qc span{display:block;color:var(--grey);font-size:11.5px;margin-top:2px}
+.qc.on{border-color:#fff;background:#3a3a3d}.qc.off{opacity:.4}
+.qc .bf{display:block;font-size:9.5px;font-weight:800;color:var(--green);letter-spacing:.04em;margin-top:3px;font-style:normal}
+.play{margin-top:12px;height:48px;border-radius:24px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px}
+.tiny{text-align:center;color:var(--grey);font-size:12px;margin-top:10px}
+.mini{position:absolute;left:0;right:0;bottom:0;background:var(--s2);border-radius:22px 22px 0 0;padding:10px 14px 26px}
+.mini .grab{width:36px;height:5px;border-radius:3px;background:rgba(235,235,245,.3);margin:0 auto 10px}
+.mini h4{font-size:15px;font-weight:700;margin:0 4px 6px}
+.mr{display:flex;align-items:center;gap:12px;height:54px;padding:0 12px;border-radius:14px}
+.mr b{font-size:17px;font-weight:700;width:58px}.mr .d{flex:1;color:var(--grey);font-size:13px}.mr .sz{color:var(--grey);font-size:14px}
+.mr.best{background:#fff;color:#000}.mr.best .d,.mr.best .sz{color:rgba(0,0,0,.6)}
+.tag{background:#000;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:3px 6px;letter-spacing:.04em;font-style:normal}
+.mr.off{opacity:.38}
+.strip{position:absolute;left:14px;right:14px;bottom:30px}
+.auto{background:rgba(44,44,46,.96);border-radius:22px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.auto .top{display:flex;align-items:center;gap:12px}
+.ring{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:16px;background:conic-gradient(#fff 0 62%,rgba(235,235,245,.2) 0)}
+.ring i{width:34px;height:34px;border-radius:50%;background:#2c2c2e;display:grid;place-items:center;font-style:normal}
+.auto .top b{display:block;font-size:16px;font-weight:700}.auto .top span{display:block;color:var(--grey);font-size:12.5px;margin-top:2px}
+.pills{display:flex;gap:7px;margin-top:12px}
+.pl{flex:1;height:38px;border-radius:19px;background:var(--s1);display:grid;place-items:center;font-weight:700;font-size:14px}
+.pl.off{opacity:.38}.pl.x{flex:none;padding:0 16px;color:var(--grey);font-weight:600}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;flex:none}
+</style>
+<body><div class="intro"><span class="mk">MOCKUP (not Kodi)</span><h1>Quality picker v2</h1>
+<p>A full page feels slow, so these are small pop-ups over the movie page; the page behind stays visible. Three ways, from most control to fastest. Nothing is built yet.</p></div><div class="board"><div class="n">A</div><h2>Floating card</h2><p>Everything in one small card: four size chips and Play. Most control, still one screen.</p><div class="shots"><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="card"><h4>Pick a quality</h4><div class="sub">Best fit for your connection is ready</div>
+<div class="q4"><div class="qc off"><b>4K</b><span>Not found</span></div><div class="qc on"><b>1080p</b><span>3.2 GB</span><i class="bf">BEST FIT</i></div><div class="qc"><b>720p</b><span>1.4 GB</span></div><div class="qc"><b>SD</b><span>0.7 GB</span></div></div>
+<div class="play">&#9654;&#xFE0E; Play 1080p</div><div class="tiny">Always pick for me · Settings › Streaming</div></div></div></div><p class="cap"><b>A1.</b> Floating card. Four chips side by side, best fit pre-selected, one big Play button.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="card"><div style="display:flex;align-items:center;gap:12px;padding:6px 4px"><div class="spin"></div><div><b style="font-size:16px">Finding the best 1080p source…</b><div style="color:var(--grey);font-size:12.5px;margin-top:2px">Checking 12 sites</div></div></div><div class="tiny" style="margin-top:12px">Cancel</div></div></div></div><p class="cap"><b>A2.</b> After tapping Play: the card shrinks to one line while it searches.</p></div></div></div><div class="board"><div class="n">B</div><h2>Short sheet, tap to play</h2><p>Big rows. A single tap on a row plays it. Fewest steps while still choosing.</p><div class="shots"><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="mini"><div class="grab"></div><h4>Play Dune: Part Two in…</h4>
+<div class="mr best"><b>1080p</b><span class="d"><i class="tag">BEST FIT</i></span><span class="sz">3.2 GB</span></div>
+<div class="mr"><b>720p</b><span class="d">Faster to start</span><span class="sz">1.4 GB</span></div>
+<div class="mr"><b>SD</b><span class="d">Smallest</span><span class="sz">0.7 GB</span></div>
+<div class="mr off"><b>4K</b><span class="d">Not found</span><span class="sz">—</span></div></div></div></div><p class="cap"><b>B1.</b> Short bottom sheet. Tap a row and it plays straight away: one tap, no Play button. The best fit is the white row, the easiest target for a thumb.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="mini"><div class="grab"></div><h4>Play Dune: Part Two in…</h4>
+<div class="mr best"><b>1080p</b><span class="d" style="display:flex;align-items:center;gap:8px"><span class="spin" style="border-color:rgba(0,0,0,.2);border-top-color:#000;width:18px;height:18px"></span>Finding source…</span><span class="sz"></span></div>
+<div class="mr off"><b>720p</b><span class="d"></span><span class="sz">1.4 GB</span></div>
+<div class="mr off"><b>SD</b><span class="d"></span><span class="sz">0.7 GB</span></div></div></div></div><p class="cap"><b>B2.</b> After the tap: the chosen row shows the search, the others dim. The sheet keeps its shape, nothing jumps.</p></div></div></div><div class="board"><div class="n">C</div><h2>Auto-play with a countdown</h2><p>The fastest: nothing to decide unless you want to. Counts three, then plays the best fit.</p><div class="shots"><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="strip"><div class="auto"><div class="top"><div class="ring"><i>3</i></div><div><b>Playing 1080p in 3…</b><span>3.2 GB · best fit</span></div></div>
+<div class="pills"><div class="pl off">4K</div><div class="pl">720p</div><div class="pl">SD</div><div class="pl x">Cancel</div></div></div></div></div></div><p class="cap"><b>C1.</b> The quickest: it chooses for you and counts down. Do nothing and it plays 1080p. Tap another chip to switch, Cancel to stop.</p></div><div class="slot"><div class="pframe"><div class="ps" style="padding:0"><div class="bk"><div class="pz"></div><div class="tt"><b>Dune: Part Two</b><span>2024 · 2 h 46 m</span></div></div><div class="dim"></div><div class="strip"><div class="auto"><div class="top"><div class="spin"></div><div><b>Finding the best 1080p source…</b><span>Checking 12 sites</span></div></div>
+<div class="pills"><div class="pl x" style="flex:1">Cancel</div></div></div></div></div></div><p class="cap"><b>C2.</b> After the countdown: same card, a search line and one Cancel.</p></div></div></div><div class="notes"><h3>Notes</h3><ul><li>Wording comes from the current picker (Best fit, Not found, sizes).</li><li>Real Kodi draws these as skin XML; translucency is a static texture, not Liquid Glass.</li><li>Device review pending.</li></ul></div></body></html>
