@@ -155,4 +155,27 @@ class Early(unittest.TestCase):
  def test_nothing_pending_when_everything_answers_fast(self):
   out,found,rep=s.search_all(MOVIE,fetch=Fetch(pages()));self.assertNotIn('pending',rep.values())
 
+class MoreSites(unittest.TestCase):
+ def test_stremio_style_sites_read_title_or_description_and_filename(self):
+  body=json.dumps({'streams':[{'name':'X\n1080p','description':'\U0001F4C4 Example Film 2024 1080p WEB.mkv\n\U0001F4BE 2.00 GiB   \U0001F465 9 seeders','infoHash':H(1)},
+   {'name':'X','title':'Example Film\n\U0001F464 4 \U0001F4BE 1.5 GB','infoHash':H(2),'behaviorHints':{'filename':'Example.Film.2024.720p.mkv'}},{'infoHash':'','description':'none'}]})
+  for site in (s.TorrentsDb(),s.Meteor()):
+   rows=site.parse(body,MOVIE);self.assertEqual([r['torrent_hash'] for r in rows],[H(1),H(2)])
+   self.assertEqual((rows[0]['seeders'],rows[1]['seeders']),(9,4));self.assertGreater(rows[0]['size'],2e9)
+   self.assertTrue(site.plan(EP)[0].endswith('/stream/series/tt7654321:2:5.json'));self.assertFalse(site.applies(dict(MOVIE,imdb='')))
+   for bad in ('[]','{"streams":3}','{"streams":[1]}'):
+    with self.assertRaises(ValueError):site.parse(bad,MOVIE)
+ def test_zilean_reads_its_list_and_plans_by_year_or_episode(self):
+  z=s.Zilean();body=json.dumps([{'raw_title':'Example Film 2024 1080p','info_hash':H(3),'size':'1000000000'},{'raw_title':'no hash','info_hash':''}])
+  rows=z.parse(body,MOVIE);self.assertEqual(len(rows),1);self.assertEqual(rows[0]['torrent_hash'],H(3));self.assertGreater(rows[0]['seeders'],0)
+  self.assertIn('Year=2024',z.plan(MOVIE)[0]);self.assertIn('Season=2&Episode=5',z.plan(EP)[0])
+  with self.assertRaises(ValueError):z.parse('{"a":1}',MOVIE)
+ def test_rutor_reads_magnet_size_and_seeders_and_flags_a_changed_layout(self):
+  row='<tr class="gai"><td>x</td><td ><a class="downgif" href="//d/1"></a><a href="magnet:?xt=urn:btih:%s&dn=x"><img/></a>\n<a href="/torrent/1/example">Example Film (2024) WEB 1080p</a></td><td align="right">1<img/></td>\n<td align="right">1.50&nbsp;GB</td><td align="center"><span class="green"><img src="a/arrowup.gif" alt="S" />&nbsp;31</span></td></tr>'%H(4)
+  r=s.Rutor();rows=r.parse('<html><table>'+row+'</table></html>',MOVIE)
+  self.assertEqual((rows[0]['torrent_hash'],rows[0]['seeders']),(H(4),31));self.assertGreater(rows[0]['size'],1.4e9)
+  with self.assertRaises(ValueError):r.parse('<html>blocked</html>',MOVIE)
+ def test_the_new_sites_are_listed_and_covered(self):
+  for name in ('torrentsdb','meteor','zilean','rutor'):self.assertIn(name,s.SITES);self.assertIn(name,s.COVERAGE)
+
 if __name__=='__main__':unittest.main()

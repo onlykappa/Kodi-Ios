@@ -345,6 +345,97 @@ class TorrentsCsv:
         return rows
 
 
+# ---- Stremio-style indexers that answer like Torrentio: one lookup by IMDb id, the info hash in each stream ----
+class _Stremio(Torrentio):
+    """Same request shape and `streams` list as Torrentio. Details can sit in `title` or in `description`."""
+
+    def parse(self, text, request):
+        data = json.loads(text)
+        if not isinstance(data, dict) or not isinstance(data.get('streams'), list):
+            raise ValueError('layout changed')
+        rows = []
+        for item in data['streams'][:MAX_ROWS * 3]:
+            if not isinstance(item, dict):
+                raise ValueError('layout changed')
+            found = _hash(item.get('infoHash'))
+            hint = item.get('behaviorHints') if isinstance(item.get('behaviorHints'), dict) else {}
+            body = str(item.get('description') or item.get('title') or '')
+            lines = body.split('\n')
+            name = str(hint.get('filename') or '').strip()
+            if not name:
+                name = re.sub(r'^\U0001F4C4\s*', '', lines[0]).strip() if lines else ''
+            if not found or not name:
+                continue
+            seeds = re.search(r'(?:\U0001F464|\U0001F465)\s*([\d,]+)', body) or re.search(r'([\d,]+)\s*seeders', body)
+            size = re.search(r'\U0001F4BE\s*([\d.,]+\s*[KMGT]i?B)', body)
+            rows.append({'name': name, 'torrent_hash': found, 'seeders': _count(seeds), 'size': _size(size.group(1)) if size else 0.0})
+        return rows[:MAX_ROWS]
+
+
+class TorrentsDb(_Stremio):
+    name, host = 'torrentsdb', 'https://torrentsdb.com'
+
+
+class Meteor(_Stremio):
+    name, host = 'meteor', 'https://meteorfortheweebs.midnightignite.me'
+
+
+# ---- Zilean (a public index of debrid-cached release names): one search by title (and year or season/episode), JSON list ----
+class Zilean:
+    name, host = 'zilean', 'https://zileanfortheweebs.midnightignite.me'
+
+    def applies(self, request):
+        return True
+
+    def plan(self, request):
+        title, exp = _title(request)
+        query = 'Query=%s' % urllib.parse.quote(title)
+        if request.get('media_type') == 'episode':
+            query += '&Season=%d&Episode=%d' % (int(exp['season']), int(exp['episode']))
+        elif exp.get('year'):
+            query += '&Year=%s' % exp['year']
+        return ['%s/dmm/filtered?%s' % (self.host, query)]
+
+    def parse(self, text, request):
+        data = json.loads(text)
+        if not isinstance(data, list):
+            raise ValueError('layout changed')
+        rows = []
+        for item in data[:MAX_ROWS]:
+            if not isinstance(item, dict):
+                raise ValueError('layout changed')
+            found = _hash(item.get('info_hash'))
+            if found and item.get('raw_title'):
+                # the index records no seeder count: a cached release is available, so it counts as 1 for the strict filter
+                rows.append({'name': str(item['raw_title']), 'torrent_hash': found, 'seeders': 1, 'size': _num(item.get('size'))})
+        return rows
+
+
+# ---- Rutor (captured 2026-12-06): list rows with a magnet link, the size and the seeder count ----
+class Rutor(_Html):
+    name, host, marker = 'rutor', 'https://rutor.info', 'class="gai"'
+
+    def check(self, text):
+        if not isinstance(text, str) or ('class="gai"' not in text and 'class="tum"' not in text and 'torrent' not in text.lower()):
+            raise ValueError('layout changed')
+
+    def plan(self, request):
+        return ['%s/search/0/0/000/0/%s' % (self.host, urllib.parse.quote(_words(request)))]
+
+    def parse(self, text, request):
+        self.check(text)
+        rows = []
+        for row in re.findall(r'<tr class="(?:gai|tum)">(.*?)</tr>', text, re.S):
+            link = re.search(r'btih:([0-9A-Fa-f]{40})', row)
+            name = re.search(r'<a href="/torrent/[^"]*">(.*?)</a>', row, re.S)
+            seeds = re.search(r'arrowup\.gif"[^>]*/>&nbsp;([\d,]+)', row)
+            size = re.search(r'<td align="right">([\d.,]+&nbsp;[KMGT]B)</td>', row)
+            if link and name and _hash(link.group(1)):
+                rows.append({'name': _text(name.group(1)), 'torrent_hash': _hash(link.group(1)), 'seeders': _count(seeds),
+                             'size': _size(size.group(1).replace('&nbsp;', ' ')) if size else 0.0})
+        return rows[:MAX_ROWS]
+
+
 class Leet:
     """The 1337x list/detail adapter from independent_search, as one more family (its pages are not JSON)."""
     name, host = '1337x', independent_search.DOMAINS[0]
@@ -353,7 +444,7 @@ class Leet:
         return True
 
 
-SIMPLE = (Apibay(), Yts(), Eztv(), Knaben(), Bitsearch(), TorrentDownload(), Lime(), Kick(), Nyaa(), Torrentio(), TorrentsCsv())
+SIMPLE = (Apibay(), Yts(), Eztv(), Knaben(), Bitsearch(), TorrentDownload(), Lime(), Kick(), Nyaa(), Torrentio(), TorrentsCsv(), TorrentsDb(), Meteor(), Zilean(), Rutor())
 SITES = tuple(a.name for a in SIMPLE) + (Leet.name,)
 # family -> (media, transport, needs, notes): the coverage matrix kept in docs/SOURCE-COVERAGE.md
 COVERAGE = {
@@ -368,6 +459,10 @@ COVERAGE = {
     'nyaa': ('episode (anime)', 'RSS feed', 'none', 'remote index'),
     'torrentio': ('movie+episode (IMDb id)', 'public JSON API', 'none', 'aggregator over about ten trackers'),
     'torrents-csv': ('movie+episode', 'public JSON API', 'none', 'open index'),
+    'torrentsdb': ('movie+episode (IMDb id)', 'public JSON API', 'none', 'aggregator'),
+    'meteor': ('movie+episode (IMDb id)', 'public JSON API', 'none', 'aggregator'),
+    'zilean': ('movie+episode', 'public JSON API', 'none', 'open index of cached releases'),
+    'rutor': ('movie+episode', 'HTML list page', 'none', 'remote index'),
     '1337x': ('movie+episode', 'HTML list + detail pages', 'none', 'remote index; Cloudflare on mirrors'),
 }
 
