@@ -56,11 +56,26 @@ There is no backup toggle: you choose one service, or none. Downloads need a ser
 <div class="sec">Streaming</div>
 <div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · off</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · off</span></div><div class="pill"></div></div></div>
 <div class="note">Streams use peers. Downloads need a service.</div>
-</div></div><p class="cap"><b>3.</b> Both pills off: peer-to-peer streams (the VPN route as today). A download shows "Turn on AllDebrid or TorBox to download" until peer downloads exist.</p></div></div></div>
+</div></div><p class="cap"><b>3.</b> Both pills off: peer-to-peer streams (the VPN route as today). A download shows "Turn on AllDebrid or TorBox to download" until peer downloads exist.</p></div><div class="slot"><div class="n">4</div><h2>Only AllDebrid</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>3 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>In use</span></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
+<div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
+<div class="note g">&#10003; Streams and downloads use AllDebrid</div>
+</div></div><p class="cap"><b>4.</b> One service: no pill, because there is nothing to switch. It is simply in use. Tap the row to sign out or manage it.</p></div><div class="slot"><div class="n">5</div><h2>Only TorBox</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>3 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>In use</span></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
+<div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
+<div class="note g">&#10003; Streams and downloads use TorBox</div>
+</div></div><p class="cap"><b>5.</b> Same layout for TorBox. "Add a service" is how a second one gets signed in; the pills then appear.</p></div></div></div>
 <div class="notes"><h3>Rules</h3><ul>
 <li>Only one pill can be on. Turning on the other first needs the current one turned off (it is greyed out, not swapped silently).</li>
 <li>Both off: peer-to-peer. Downloads are refused with a short message for now.</li>
 <li>Signing in to a service turns its pill on if the other is off; signing out removes its row.</li>
 <li>A download already fetching keeps polling its own service; the pill applies to new streams and downloads.</li>
+<li>One service signed in: no pill and no greyed row; the service is always in use. A second sign-in brings the pills.</li>
 <li>Open question: today, with both signed in, AllDebrid leads and TorBox is the automatic backup. With this design there is no automatic backup; confirm that is what you want.</li></ul></div>
 </body></html>
