@@ -194,6 +194,50 @@ class Main(unittest.TestCase):
         self.assertEqual(calls['resolved'], [(7, False)])         # the handle is answered (no dead spinner / black screen)
         self.assertEqual(len(opened), 1)                          # and the usual choose-source sheet opens
 
+    def test_nothing_found_the_open_card_says_so_and_no_stream_download_sheet_follows(self):
+        # Build 1062 on the phone: the card sat on "Finding sources", then the app hopped back to the Stream/Download question.
+        import unittest.mock as mock
+        events, opened = [], []
+
+        class Card(object):
+            def __init__(self):
+                self.state = {}
+
+            def cancelled(self):
+                return False
+
+            def end(self, kind):
+                events.append(('end', kind))
+
+            def wait_closed(self, *a, **k):
+                events.append(('wait',))
+
+            def close(self):
+                events.append(('close',))
+        card = Card()
+        def chooser(*a, **k):
+            return (lambda ranked: None), (lambda: events.append(('close',))), {'how': 'picked', 'sheet': card, 'begin': lambda: None}
+        mods, calls = fake_kodi()
+        saved = {k: sys.modules.get(k) for k in mods}
+        sys.modules.update(mods)
+        try:
+            import importlib
+            import own_play
+            importlib.reload(own_play)
+            with mock.patch.object(own_play, 'make_chooser', chooser):
+                own_play.main(self.ARGV, self.deps(search=search_of([]), fallback=opened.append))
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+        self.assertEqual(opened, [])                                   # no hop back to the choose-source sheet
+        self.assertEqual([e[0] for e in events], ['end', 'wait', 'close'])
+        self.assertEqual(events[0], ('end', 'none'))
+        self.assertEqual(calls['resolved'], [(7, False)])             # the handle is still answered, after the card was read
+        self.assertEqual(calls['notes'], [])                          # and no second message on top
+
     def test_a_row_the_pipeline_cannot_even_read_still_answers_the_handle(self):
         opened = []
         result, calls, error = self.run_main(self.ARGV, self.deps(search=search_of([None]), fallback=opened.append))

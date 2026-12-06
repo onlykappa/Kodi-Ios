@@ -223,6 +223,15 @@ class EarlyCard(Chooser):
         self.assertEqual(q.props(q.model([]), 'Show', '')['q.2.size'], 'Not found')
 
 
+class EndedCard(unittest.TestCase):
+    def test_the_card_can_say_nothing_was_found(self):
+        out = q.props(q.model([]), 'Show', 'S01 \u00b7 E01', ended='none')
+        self.assertEqual(out['head'], 'No sources found')
+        self.assertIn('Providers', out['hint'])
+        self.assertEqual(q.props(q.model([]), 'Show', '', ended='failed')['head'], 'Could not start it')
+        self.assertEqual(q.props(q.model([]), 'Show', '')['head'], q.HEAD)
+
+
 class SavedPoster(unittest.TestCase):
     def test_the_poster_is_saved_once_and_then_found_without_the_network(self):
         import os
