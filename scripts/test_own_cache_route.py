@@ -78,5 +78,24 @@ class Switch(unittest.TestCase):
             self.assertTrue(ask.call_args.kwargs['bare'])
 
 
+class KeptOpenings(unittest.TestCase):
+    """ISSUE-652: the pieces that made Umbrella's resumes fast (the kept opening, the warm-up) only took titles played by Umbrella; own-source titles qualify now."""
+    def test_recent_links_take_own_titles(self):
+        import link_warm
+        row = {'player': 'own', 'position': 600, 'total': 2700, 'stream': {'url': BARE, 'at': 1000}}
+        self.assertEqual(len(link_warm.recent_links([row], 1100)), 1)
+        self.assertEqual(link_warm.recent_links([dict(row, player='elementum')], 1100), [])
+
+    def test_capture_later_takes_own_titles(self):
+        import resume_cache
+        started = []
+        entry = {'player': 'own', 'position': 600, 'total': 2700, 'stream': {'url': BARE, 'at': 1000}}
+        with mock.patch.object(resume_cache.threading, 'Thread') as thread:
+            thread.return_value.start.side_effect = lambda: started.append(1)
+            resume_cache.capture_later(entry, lambda link: None, wifi=lambda: True)
+            resume_cache.capture_later(dict(entry, player='elementum'), lambda link: None, wifi=lambda: True)
+        self.assertEqual(started, [1])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -269,12 +269,12 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
 
 
 def capture_later(entry, make_source, wifi=lambda: True, log=lambda text: None, root=None, stop=lambda: False, idle=lambda: True):
-    """From the progress tracker when a title stops: if it was an Umbrella stream with a place to resume, keep its opening, in a thread, on Wi-Fi only."""
+    """From the progress tracker when a title stops: if it was an Umbrella or own-source stream with a place to resume, keep its opening, in a thread, on Wi-Fi only."""
     try:
         stream = (entry or {}).get('stream') or {}
         link = str(stream.get('url') or '')
         position, total = float((entry or {}).get('position') or 0), float((entry or {}).get('total') or 0)
-        if (entry or {}).get('player') != 'umbrella' or not link.startswith(('http://', 'https://')) or link.startswith(('http://127.0.0.1', 'http://localhost')) or position < 5 or total <= 0 or position >= 0.92 * total:
+        if (entry or {}).get('player') not in ('umbrella', 'own') or not link.startswith(('http://', 'https://')) or link.startswith(('http://127.0.0.1', 'http://localhost')) or position < 5 or total <= 0 or position >= 0.92 * total:
             return None
         if not wifi():
             log('resume cache: not kept (not on Wi-Fi: it costs about 40 MB of data)')   # owner log 1b574ee3: on mobile data nothing was kept and nothing said why

@@ -425,7 +425,7 @@ def _cache_route(url,resume=None):
   import xbmcgui,xbmcvfs,ios_library
   ios_library.boot_path(xbmcvfs)
   import remote_media
-  return remote_media.for_kodi(url,xbmcgui.Window(10000),resume=resume)
+  return remote_media.for_kodi(url,xbmcgui.Window(10000),resume=resume,bare=True)   # ISSUE-652: our own sources' debrid links have no file ending
  except Exception as error:
   _quiet('ios_watch_dialog:cache_route',error)
   return url
