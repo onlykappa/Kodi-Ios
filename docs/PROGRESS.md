@@ -1524,3 +1524,11 @@ Added Umbrella and its repositories to the retired list, gated on the debrid key
 ## 2026-12-06: quality picker is the compact 2x2 card (DEC-102)
 
 `stream_quality.arrange/props` fixed order and "Opening %s…", `pages.stream_quality_sheet` rewritten, tests (23) and rig cases added (`stream_quality_4k/720/sd`; no MAY BUFFER pill). Desktop rig only; phone not proven.
+
+## 2026-12-06: quality card opens at once; Up Next card with a picture (ISSUE-645)
+
+The card opens first and fills in; the poster is saved as a file; a second tap is held back; Up Next/Still watching pills fixed and the Up Next card shows the show's picture. Tests pass; rig looked at; not proven on the phone.
+
+## 2026-12-06: Kick4ss tries six domains; Apibay is shown as Pirate Bay (ISSUE-646)
+
+`Kick.mirrors` and `_one` fallback; Providers label. Tests pass; the phone has not tried it. Kick4ss stays off by default until the phone's Check shows an answer.

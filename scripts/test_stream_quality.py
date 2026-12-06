@@ -142,6 +142,18 @@ class Chooser(unittest.TestCase):
         def ask(self):
             return '720p'
 
+        def open(self):
+            self.opened = True
+
+        def fill(self, cards, art=None, meta=''):
+            self.cards = cards
+
+        def wait(self):
+            return '720p'
+
+        def set_art(self, art, meta=''):
+            self.art = art
+
         def close(self):
             self.closed = True
 
@@ -154,7 +166,7 @@ class Chooser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             if remembered:
                 q.remember(d, self.values, remembered)
-            with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v: ({}, '')):
+            with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
                 return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible)
 
     def test_auto_select_asks_nothing(self):
@@ -182,6 +194,80 @@ class Chooser(unittest.TestCase):
         choose, _, state = self.make(no_keep=True, remembered='1080p')
         choose(ranked([row('a', '1080p', 4)]))
         self.assertEqual((len(self.FakeSheet.shown), state['how']), (1, 'picked'))
+
+
+class EarlyCard(Chooser):
+    """Build 1057 on the phone: Stream was answered about 8 s later. The card now opens first, greyed and saying Searching…, and the real boxes fill in."""
+
+    def test_the_card_opens_before_anything_is_found_and_fills_in(self):
+        choose, closer, state = self.make()
+        state['begin']()
+        sheet = state['sheet']
+        self.assertTrue(sheet.opened)
+        self.assertEqual(len(self.FakeSheet.shown), 1)
+        self.assertEqual(choose(ranked([row('a', '1080p', 4), row('b', '720p', 1)])), '720p')
+        self.assertEqual(len(self.FakeSheet.shown), 1)        # the same card, not a second one
+        self.assertTrue(any(c['found'] for c in sheet.cards))
+        closer()
+        self.assertTrue(sheet.closed)
+
+    def test_no_early_card_for_auto_select_or_a_kept_season(self):
+        for kwargs in ({'auto': True}, {'remembered': '1080p'}):
+            choose, _, state = self.make(**kwargs)
+            state['begin']()
+            self.assertEqual(self.FakeSheet.shown, [])
+
+    def test_the_greyed_boxes_say_searching(self):
+        out = q.props(q.model([]), 'Show', 'S01 \u00b7 E02', searching=True)
+        self.assertEqual((out['head'], out['q.2.size'], out['q.2.off']), (q.FINDING, 'Searching\u2026', '1'))
+        self.assertEqual(q.props(q.model([]), 'Show', '')['q.2.size'], 'Not found')
+
+
+class SavedPoster(unittest.TestCase):
+    def test_the_poster_is_saved_once_and_then_found_without_the_network(self):
+        import os
+        import own_play
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            fetch = lambda url: calls.append(url) or b'x' * 5000
+            first = own_play.local_poster('https://image.tmdb.org/t/p/w500/a.jpg', d, fetch)
+            self.assertTrue(os.path.isfile(first) and first.startswith(d))
+            self.assertEqual(own_play.local_poster('https://image.tmdb.org/t/p/w500/a.jpg', d, fetch), first)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(own_play.local_poster('https://image.tmdb.org/t/p/w500/b.jpg', d, download=False), 'https://image.tmdb.org/t/p/w500/b.jpg')
+
+    def test_a_failed_download_keeps_the_address(self):
+        import own_play
+
+        def boom(url):
+            raise OSError('timed out')
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(own_play.local_poster('https://image.tmdb.org/t/p/w500/a.jpg', d, boom), 'https://image.tmdb.org/t/p/w500/a.jpg')
+            self.assertEqual(own_play.local_poster('', d, boom), '')
+
+
+class OneAtATime(unittest.TestCase):
+    def test_a_second_tap_while_one_is_prepared_is_held_back(self):
+        import sys
+        import types
+        import own_play
+        props = {}
+        window = types.SimpleNamespace(getProperty=lambda k: props.get(k, ''), setProperty=lambda k, v: props.__setitem__(k, v))
+        fake = types.SimpleNamespace(Window=lambda _id: window)
+        old = sys.modules.get('xbmcgui')
+        sys.modules['xbmcgui'] = fake
+        try:
+            mine, release = own_play.hold(clock=lambda: 1000.0)
+            self.assertTrue(mine)
+            self.assertFalse(own_play.hold(clock=lambda: 1005.0)[0])
+            self.assertTrue(own_play.hold(clock=lambda: 1000.0 + own_play.GUARD_SECONDS + 1)[0])     # a stale mark expires
+            release()
+            self.assertTrue(own_play.hold(clock=lambda: 1006.0)[0])
+        finally:
+            if old is None:
+                sys.modules.pop('xbmcgui', None)
+            else:
+                sys.modules['xbmcgui'] = old
 
 
 class Window(unittest.TestCase):

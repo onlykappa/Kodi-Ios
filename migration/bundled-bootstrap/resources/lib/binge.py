@@ -14,7 +14,7 @@ NO_AUTO = 'Stream.NoAutoNext'
 IN_A_ROW = 3             # episodes that play one after another without a touch; then the person is asked (DEC-097)
 CARD_SECONDS = 5          # the Up Next card shows over the last 5 seconds of an episode (DEC-101)
 GAP_SECONDS = 20          # two starts closer than this are one (a duplicate notification)
-PROPS = ['showtitle', 'season', 'episode', 'uniqueid', 'file', 'title']
+PROPS = ['showtitle', 'season', 'episode', 'uniqueid', 'file', 'title', 'art']
 
 
 def enabled(visible):

@@ -908,3 +908,5 @@ Supersedes the full-screen picture page of DEC-099 (behaviour of DEC-096 unchang
 Checked on the desktop Kodi rig (pick, busy, best fit in each of the four boxes, 4K not found), not on the phone.
 
 DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loader circle", "a thicker blue circle"): the loader is a thick blue arc on a faint ring and only appears if opening takes longer than 1.5 s (`LOADER_DELAY` in `pages.stream_quality_sheet`); until then the name stays centred, after it the name slides over to make room. Desktop rig only; the 1.5 s timing is not proven on the phone.
+
+**Addendum (2026-12-06, owner: "after I pick streaming it should instantly pop up the quality page"; ISSUE-645):** the card opens before the search, greyed, with "Finding sources…" and "Searching…" in the four boxes, and fills in place; the Up Next card shows the show's picture. No new look beyond the approved boards; the Searching state reuses the greyed box style.
