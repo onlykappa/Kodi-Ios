@@ -8402,3 +8402,11 @@ Root cause: TMDb Helper hands artwork to `ios_continue.record` through `player.d
 Fix: `own_play.art_for` fetches the poster, fanart and logo from TMDb by id (new `drivelibrary.movie_details` next to `show_details`; 4 s timeout; cached in `drive-library-art.json`, so the next episode of a show asks nothing) and `remember` records it. `ios_continue.record` keeps the earlier art when a play finds none. `ios_continue.filler` fills cards already saved without art on the next listing, at most 3 TMDb lookups per listing (`NET_FILLS`), cached afterwards.
 
 Retest: `test_own_pipeline.test_art_for_names_episode_and_film_art_and_caches_it`, `test_watch_continue.OwnRouteArtwork` (keeps earlier art; fills five cards with only three lookups, a film, and a second listing asks nothing). Host-tested only, not proven on the phone: the owner's two existing cards should gain posters on the next Home visit if the phone can reach TMDb; a new own-route play logs `continue: art=...`.
+
+## ISSUE-641: the stream quality sheet showed a grey square where the poster should be (owner screenshot, build 1051, 2026-12-06)
+
+Root cause: `own_play.poster_of` read the home property `IOSSeason.Poster`, which only the Season sheet (`download.py`) sets, so on a streamed title it was empty and the sheet drew its blank placeholder.
+
+Fix: `poster_of` now takes the title's own poster from `art_for` (TMDb by id, cached with the Library art). Retest: `test_stream_quality.PosterOf`. Host-tested only; not proven on the phone. The owner also asked for a new look for the page: three directions are mocked in `docs/design/stream-quality-sheet-v2-mockups.html`, awaiting a choice before any code.
+
+Log check of the same run (build 1051): `check services=1 asked=yes cached=10 uncached=2` and `cached=12`, so the AllDebrid upload check (ISSUE-639) worked on the phone; art was recorded (`continue: art=tvshow.clearlogo,tvshow.fanart,tvshow.poster`); Crew, Loop and the other retired add-ons were removed at first launch ("removed 6"); no play went through Umbrella.

@@ -171,5 +171,14 @@ class Window(unittest.TestCase):
         self.assertTrue(re.search(r'IOSStreamQuality', (ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()))
 
 
+class PosterOf(unittest.TestCase):
+    """Build 1051 (owner screenshot): the quality sheet showed a grey square, because it read a property only the Season sheet sets."""
+    def test_the_poster_is_the_titles_own(self):
+        import own_play
+        self.assertEqual(own_play.poster_of({}, {'tvshow.poster': 'show.jpg', 'tvshow.fanart': 'f.jpg'}), 'show.jpg')
+        self.assertEqual(own_play.poster_of({}, {'poster': 'film.jpg'}), 'film.jpg')
+        self.assertEqual(own_play.poster_of({}, {}), '')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1500,3 +1500,7 @@ Service start-up no longer sets Umbrella's notices, CocoScrapers default or stre
 ## 2026-12-06: Continue Watching artwork for own-route titles (ISSUE-640)
 
 Cards for titles streamed through the own route had no poster: the route recorded no artwork. It now fetches it from TMDb by id (cached), keeps it across plays, and Continue heals cards already saved without art (3 lookups per listing). Host tests pass; not proven on the phone.
+
+## 2026-12-06: build 1051 phone log read; quality sheet poster fix and three new mockups
+
+Log: AllDebrid check works (cached=10/12), own-route art recorded, retired add-ons removed, no play through Umbrella (its services still start). Sheet poster fixed (ISSUE-641). `docs/design/stream-quality-sheet-v2-mockups.html`: compact list, tiles, best first; awaiting the owner's pick. No sheet code change beyond the poster.

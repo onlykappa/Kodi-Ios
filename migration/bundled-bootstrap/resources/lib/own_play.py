@@ -210,12 +210,11 @@ def profile_dir():
         return ''
 
 
-def poster_of(values):
-    try:
-        import xbmcgui
-        return xbmcgui.Window(10000).getProperty('IOSSeason.Poster') or ''
-    except Exception:
-        return ''
+def poster_of(values, art=None):
+    """The poster for the quality sheet: the title's own (TMDb, by id; cached, so only a show's first sheet can wait, 4 s at most), never the Season sheet's leftover property (blank on the
+    phone, build 1051). '' when there is none: the sheet then shows no poster block."""
+    art = art_for(values) if art is None else art
+    return art.get('tvshow.poster') or art.get('poster') or ''
 
 
 def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
