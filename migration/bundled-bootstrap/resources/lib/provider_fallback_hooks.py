@@ -163,7 +163,8 @@ def direct(selected,request,cancel=None):
   p2p_engine_rest.wake(log=note)       # a paused engine (after an earlier video) starts again; the first start is Elementum's own
   try:
    candidates=selected.get('candidates') or [selected['candidate']]
-   note('p2p: %d sources, %d worth trying'%(len(candidates),len(p2p_rules.rank(candidates))))   # owner log 772eee7e: it ended at once with no word on why
+   shared=debrid_account.shared_health()
+   note('p2p: %d sources, %d worth trying (%s)'%(len(candidates),len(p2p_rules.rank(candidates,health=shared)),' '.join('%s=%d'%kv for kv in p2p_rules.explain(candidates,shared).items())))   # owner log 772eee7e: it ended at once with no word on why
   except Exception:pass
   p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show)

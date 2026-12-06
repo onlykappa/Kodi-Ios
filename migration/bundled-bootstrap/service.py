@@ -558,6 +558,12 @@ def run():
   if not welcome_next:window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')
   else:xbmc.log('Kodi iOS startup: keymaps unchanged, not reloaded',xbmc.LOGINFO)
+  # Owner log 62675475 (iPhone 7, build 1074): the moment the lock above cleared (the checklist closed), the patched Fuse Home ran its own first-run work: script.skinvariables
+  # update_xml 10.5 s, then a second skin reload, so Home showed no hero or rows for 10 to 15 s. Our set-up has already built the views and shortcuts and verified them,
+  # so the flag Fuse looks for is set here and Fuse leaves them alone.
+  if state['stage']=='complete' and xbmc.getSkinDir()==FUSE and not xbmc.getCondVisibility('Skin.HasSetting(Home.FirstRun)'):
+   invoke('Skin.SetBool(Home.FirstRun)')
+   xbmc.log('Kodi iOS startup: Fuse first-run flag set (views and shortcuts were built by set-up)',xbmc.LOGINFO)
   # Exactly one reload after verified generation, never during Keep Skin confirmation.
   if generated and state['stage']=='complete' and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
   # The Getting ready screen covers that reload too: it is closed once Home is showing again (or after 15 s), then the checklist page opens on its own thread.

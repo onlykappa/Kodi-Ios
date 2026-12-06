@@ -39,6 +39,21 @@ class Rank(unittest.TestCase):
  def test_status_text_is_plain(self):
   self.assertEqual(p2p.status_text(10,90),'Waiting for peers · 80 s');self.assertNotIn('…',p2p.status_text(0,90))
 
+class Packs(unittest.TestCase):
+ """Owner log 62675475 (Naruto, iPhone 7): 11 sources, 0 worth trying. Packs over the size cap are the usual answer for an anime episode."""
+ def test_when_every_row_is_only_too_big_the_smallest_are_tried_instead_of_nothing(self):
+  big=[cand(1,5,size=80<<30),cand(2,9,size=45<<30),cand(3,7,size=31<<30)]
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank(big)][0],'2')   # then the usual order: most seeders first
+  self.assertEqual(len(p2p.rank(big)),3)
+ def test_a_normal_row_still_beats_the_oversized_ones_and_they_are_not_added(self):
+  rows=[cand(1,5,size=80<<30),cand(2,3,size=2<<30)]
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank(rows)],['2'])
+ def test_lonely_and_hashless_rows_stay_out_even_as_a_last_resort(self):
+  self.assertEqual(p2p.rank([cand(1,1,size=80<<30),dict(cand(2,9,size=80<<30),torrent_hash='')]),[])
+ def test_explain_counts_the_reasons(self):
+  rows=[cand(1,1),dict(cand(2,9),torrent_hash=''),cand(3,9,size=80<<30),cand(4,9)]
+  self.assertEqual(p2p.explain(rows),{'no_hash':1,'lonely':1,'cooling':0,'big':1,'ok':1})
+
 class Chain(unittest.TestCase):
  def setUp(self):self.home=Home();self.patch=patch('debrid_token.has',return_value=False);self.patch.start();self.addCleanup(self.patch.stop)
  def test_the_first_swarm_that_starts_wins_and_the_prompt_is_asked_once(self):

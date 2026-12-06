@@ -30,11 +30,37 @@ def viable(candidate):
     return (seeders >= MIN_SEEDERS or seeders == 0) and (size <= MAX_STREAM_BYTES or not size) and bool(candidate.get('torrent_hash'))
 
 
+def _lonely(candidate):
+    return not (int(candidate.get('seeders') or 0) >= MIN_SEEDERS or int(candidate.get('seeders') or 0) == 0)
+
+
 def rank(candidates, wanted_quality='', health=None):
-    """Viable candidates, swarms in cooldown left out, best first: asked-for quality, then seeders (capped so a huge count does not beat a sane size), then smaller."""
-    out = [c for c in candidates if viable(c) and (health is None or health.state(key(c)) != 'cooldown')]
+    """Viable candidates, swarms in cooldown left out, best first: asked-for quality, then seeders (capped so a huge count does not beat a sane size), then smaller.
+    When every row is only too big (season and series packs, the usual answer for an anime episode) the smallest of those are tried rather than nothing: the engine
+    fetches only the pieces of the one episode, so a pack's size is not what the phone downloads (owner log 62675475: Naruto, 11 sources, 0 worth trying)."""
+    cooling = lambda c: health is not None and health.state(key(c)) == 'cooldown'
+    out = [c for c in candidates if viable(c) and not cooling(c)]
+    if not out:
+        out = sorted((c for c in candidates if c.get('torrent_hash') and not _lonely(c) and not cooling(c)), key=lambda c: float(c.get('size') or 0))
     return sorted(out, key=lambda c: (str(c.get('quality') or '').lower() != str(wanted_quality or '').lower() if wanted_quality else 0,
                                       QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5), -min(int(c.get('seeders') or 0), 200), float(c.get('size') or 0)))
+
+
+def explain(candidates, health=None):
+    """Why rows are out, as counts for the log: 'no_hash', 'lonely' (one seeder), 'cooling' (a swarm resting after failing), 'big' (over the size cap), 'ok'."""
+    counts = {'no_hash': 0, 'lonely': 0, 'cooling': 0, 'big': 0, 'ok': 0}
+    for c in candidates:
+        if not c.get('torrent_hash'):
+            counts['no_hash'] += 1
+        elif _lonely(c):
+            counts['lonely'] += 1
+        elif health is not None and health.state(key(c)) == 'cooldown':
+            counts['cooling'] += 1
+        elif not viable(c):
+            counts['big'] += 1
+        else:
+            counts['ok'] += 1
+    return counts
 
 
 def status_text(elapsed, wait):

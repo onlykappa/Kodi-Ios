@@ -110,6 +110,12 @@ class Order(unittest.TestCase):
         self.assertLess(SERVICE.index('retired_addons.remove_once('), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
         self.assertLess(at("stage('sources')"), at("stage('complete')"))
 
+    def test_fuse_first_run_flag_is_set_before_the_lock_clears_and_the_reload(self):
+        # Owner log 62675475: Fuse's own first-run work (10.5 s update_xml + a reload) ran when the lock cleared, so Home showed nothing for 10 to 15 s.
+        flag = SERVICE.index("invoke('Skin.SetBool(Home.FirstRun)')")
+        self.assertLess(flag, SERVICE.index("invoke('ReloadSkin()')", flag))
+        self.assertIn("state['stage']=='complete'", SERVICE[flag - 400:flag])
+
 
 if __name__ == '__main__':
     unittest.main()

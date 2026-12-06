@@ -2426,7 +2426,14 @@ def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=N
    def one(key):
     have.add(key)
     if wanted and set(wanted)<=have:signal()
-   done,failed=cache.refresh(current,store,flags,fetch,pace,clock,**({'after_each':one} if first else {}))
+   try:done,failed=cache.refresh(current,store,flags,fetch,pace,clock,**({'after_each':one} if first else {}))
+   except TimeoutError as error:
+    # Owner log 62675475 (iPhone 7): a row's call got no answer for 90 s while the app was in Safari for the Google sign-in, and the whole cache stopped for
+    # the session. The row is marked stuck (refresh skips it); the others carry on a minute later.
+    log('a row did not answer (%s): skipped, the others go on'%error)
+    signal()
+    if pace(60):return
+    continue
    signal()
    cache.prune(store,current,clock)
    if done or failed:log('%d copies made or refreshed, %d failed%s'%(len(done),len(failed),(' ('+'; '.join(failed[:3])+')') if failed else ''))

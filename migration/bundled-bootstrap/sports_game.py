@@ -219,9 +219,12 @@ def run(game, provider=None, clock=time.time, search=False):
             self.found_at = None   # when sources first showed: the loading button waits at most sports_source_view.SETTLE seconds from then
             self.expanded = False  # Show more sources
             self.load_checks()
-            start_worker(self.load_crests, log=log)
             profile = xbmcvfs.translatePath('special://profile/')
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
+            # Owner log 62675475 (iPhone 7, build 1074): the page stayed black (only the tab line) for about 7 s while the crest, detail and source-search threads
+            # started and ran ahead of the first draw. The first frame comes from what is already known; the workers start after it.
+            self.draw()
+            start_worker(self.load_crests, log=log)
             self.load_detail()
             if search:
                 self.find_sources()
