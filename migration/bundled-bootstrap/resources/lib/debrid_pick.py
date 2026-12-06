@@ -132,6 +132,12 @@ class TorBoxApi(object):
             out.append((path, size, link))
         return out
 
+    def created(self, ident):
+        return self.client.created(ident)
+
+    def delete(self, ident):
+        return self.client.delete(ident)
+
     def unlock(self, link):
         ident, _, file_id = link[len(TORBOX_PREFIX):].partition(':')
         url = self.client.link(ident, file_id)
@@ -147,6 +153,7 @@ class Pooled(object):
     saved by the AllDebrid-only builds have no tag and go to AllDebrid."""
     def __init__(self, pool, log=lambda text: None):
         self.pool, self.log, self.apis, self.label = pool, log, {}, 'AllDebrid'
+        self.preferred = ''
 
     def _api(self, service):
         if service.name not in self.apis:
@@ -173,8 +180,15 @@ class Pooled(object):
                     raise alldebrid.Problem(str(error), getattr(error, 'code', None))
             raise
 
+    def prefer_service(self, name):
+        """The service that said this torrent is cached goes first for the next add (DEC-103): it is instant there. The other one stays the automatic retry."""
+        self.preferred = str(name or '')
+
+    def _first(self):
+        return sorted(self.pool, key=lambda s: s.name != self.preferred) if self.preferred else self.pool
+
     def add(self, info_hash):
-        service, (ident, ready) = attempt(self.pool, lambda s: self._wrapped(s, lambda api: api.add(info_hash)), self.log)
+        service, (ident, ready) = attempt(self._first(), lambda s: self._wrapped(s, lambda api: api.add(info_hash)), self.log)
         self.label = service.label
         return (TORBOX_PREFIX + ident if service.name == 'torbox' else ident), ready
 
@@ -205,6 +219,17 @@ class Pooled(object):
         if str(ident).startswith(TORBOX_PREFIX):
             return {}
         return self._wrapped(self._by_tag(ident), lambda api: api.magnet_info(ident))
+
+    def created(self, ident):
+        """When the service first saw this torrent (epoch seconds), or None."""
+        service = self._by_tag(ident)
+        raw = str(ident)[len(TORBOX_PREFIX):] if service.name == 'torbox' else ident
+        return self._wrapped(service, lambda api: api.created(raw))
+
+    def delete(self, ident):
+        service = self._by_tag(ident)
+        raw = str(ident)[len(TORBOX_PREFIX):] if service.name == 'torbox' else ident
+        return self._wrapped(service, lambda api: api.delete(raw))
 
     def restart(self, ident):
         if str(ident).startswith(TORBOX_PREFIX):

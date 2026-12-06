@@ -200,6 +200,17 @@ class AllDebrid(object):
             magnet = next((m for m in magnet if str(m.get('id')) == str(magnet_id)), {})
         return magnet
 
+    def created(self, magnet_id):
+        """When AllDebrid first saw this magnet (epoch seconds), or None when it does not say: the proof that this app added it (a magnet already in the account is the person's)."""
+        try:
+            return float(self.magnet_info(magnet_id).get('uploadDate')) or None
+        except (TypeError, ValueError):
+            return None
+
+    def delete(self, magnet_id):
+        """Remove one magnet from the account's list (never the file on Drive). The caller has checked it is this app's own."""
+        return self.call('/v4/magnet/delete', post={'id': str(magnet_id)})
+
     def restart(self, magnet_id):
         """Only failed magnets may restart; caller must verify hash/account association."""
         return self.call('/v4/magnet/restart', post={'id': str(magnet_id)})

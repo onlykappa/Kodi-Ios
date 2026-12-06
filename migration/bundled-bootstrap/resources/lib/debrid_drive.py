@@ -447,12 +447,12 @@ def info_hash(torrent):
     return ''
 
 
-def queue(profile, torrent, kind, title='', season='', episode='', now=None, episodes=(), watch=False,show_tmdb=None,quality=''):
+def queue(profile, torrent, kind, title='', season='', episode='', now=None, episodes=(), watch=False,show_tmdb=None,quality='',prefer='',cleanup=False):
     # Serialize the read/deduplicate/save transaction across the foreground picker and opening watcher.
     target=location(profile);target.parent.mkdir(parents=True,exist_ok=True)
     with open(str(target)+'.enqueue.lock','a') as guard:
         fcntl.flock(guard,fcntl.LOCK_EX)
-        return _queue(profile,torrent,kind,title,season,episode,now,episodes,watch,show_tmdb,quality)
+        return _queue(profile,torrent,kind,title,season,episode,now,episodes,watch,show_tmdb,quality,prefer=prefer,cleanup=cleanup)
 
 
 def direct_parts(url):
@@ -544,7 +544,7 @@ def queue_direct(profile, url, candidate, request, watch=False, open_url=None, c
 
 
 
-def _queue(profile, torrent, kind, title='', season='', episode='', now=None, episodes=(), watch=False,show_tmdb=None,quality='',_direct=None,_enqueue_check=None):
+def _queue(profile, torrent, kind, title='', season='', episode='', now=None, episodes=(), watch=False,show_tmdb=None,quality='',_direct=None,_enqueue_check=None,prefer='',cleanup=False):
     """Add a Download to the queue (once per torrent and episode). Returns the job."""
     state = load(profile)
     if _enqueue_check:_enqueue_check()
@@ -586,6 +586,8 @@ def _queue(profile, torrent, kind, title='', season='', episode='', now=None, ep
            'added': time.time() if now is None else now}
     if show_tmdb:job['show_tmdb']=str(show_tmdb)
     if quality:job['quality']=str(quality)   # ISSUE-231: the quality the owner chose (an automatic pick); checked once on Drive
+    if prefer:job['prefer']=str(prefer)   # DEC-103: the service that said it is cached; add goes there first
+    if cleanup:job['cleanup']=True        # DEC-103: the own download route only: its magnet is removed from the account's list once Drive has the file
     if _direct:job.update(_direct)
     if _enqueue_check:_enqueue_check()
     state['jobs'].append(job)
@@ -1148,10 +1150,44 @@ def active(profile):
     return any(j['status'] not in ('done', 'failed') for j in load(profile).get('jobs', []))
 
 
+MAGNET_SLACK = 120   # seconds a service's clock may differ from ours when deciding a magnet was added by this job
+
+
+def sweep_magnets(profile, state, api, clock=time.time, log=lambda text: None):
+    """DEC-103: remove the finished downloads' magnets from the debrid account's list, only when it is surely this app's to remove. All of these must hold:
+    the job came from the own download route (`cleanup`), is `done` (Drive has the file: the upload was checked by size and checksum before `done`), no other job still
+    uses the same magnet (a season pack feeds several episode jobs), and the service says it first saw the magnet AFTER this job was queued (a magnet that was already in the
+    account is the person's and stays). Anything unknown fails closed: nothing is deleted. A failed call is logged by class and tried again on a later step."""
+    changed = False
+    if not (hasattr(api, 'created') and hasattr(api, 'delete')):
+        return False
+    for job in state.get('jobs', []):
+        ident = job.get('magnet')
+        if not (job.get('cleanup') and job.get('status') == 'done' and ident) or job.get('magnet_cleaned'):
+            continue
+        if any(o is not job and o.get('magnet') == ident and o.get('status') not in ('done', 'failed') for o in state['jobs']):
+            continue
+        try:
+            made = api.created(ident)
+            if made is None or made < float(job.get('added') or 0) - MAGNET_SLACK:
+                job['magnet_cleaned'] = 'kept'       # not provably ours (or unknown): leave it, never ask again
+                changed = True
+                continue
+            api.delete(ident)
+            job['magnet_cleaned'] = 'removed'
+            changed = True
+        except Exception as error:
+            log('magnet cleanup: %s (will try again)' % type(error).__name__)
+    if changed:
+        save(profile, state)
+    return changed
+
+
 def start_magnet(api, job):
     """Associate newly submitted records with this credential, privately on disk.
     This is NOT exclusive ownership and never authorizes remote deletion.
     """
+    if job.get('prefer') and hasattr(api,'prefer_service'):api.prefer_service(job['prefer'])
     ident,ready=api.add(job['hash'])
     job['magnet']=ident
     if getattr(api,'account_key',None) and not str(ident).startswith('tb:'):job['magnet_account']=api.account_key   # AllDebrid's id only; TorBox's are tagged 'tb:'
@@ -1354,6 +1390,8 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
         return say(kind, title_, text)
 
     state = load(profile)
+    if any(j.get('cleanup') and j.get('status') == 'done' and j.get('magnet') and not j.get('magnet_cleaned') for j in state['jobs']):
+        sweep_magnets(profile, state, api, clock, log)      # a cleanup that could not run at once (offline) or after a restart
     drop = {str(h).lower() for h in cancelled()}
     for job in state['jobs']:
         if job['status'] not in ('done', 'failed') and str(job.get('hash', '')).lower() in drop:
@@ -1814,6 +1852,7 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
             state.pop('current', None)
             state.pop('current_also', None)
             commit()
+            sweep_magnets(profile, state, api, clock, log)      # DEC-103: own-route downloads only (the job carries `cleanup`)
             files = job.get('files') or []
             if job['kind'] not in ('movie', 'episode') and len(files) == 1:
                 # Owner (build 205): "i pressed full season" and the version picked held episode 1 alone. Say so.

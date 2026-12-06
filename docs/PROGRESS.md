@@ -1561,3 +1561,9 @@ Hooked into `download.py` (`own_route`, season branch) behind the skin setting `
 
 Desktop Kodi rig (build-1062 add-ons, this checkout's skin and bootstrap): full smoke 32 of 32 with Umbrella present; after deleting Umbrella's add-on folders and its data from the rig, 32 of 32 again, including the Download card checks. A first no-Umbrella attempt
 failed 0 of 32 only because the rig had two Kodi processes (rig error, not the app). The Elementum engine thread traceback in the rig log is the known rig noise. Not proven on the phone: the rig does not show a real first start from a fresh IPA without Umbrella.
+
+## 2026-12-06: TorBox gaps (host tests only)
+
+Downloads now try the service that reported the torrent as cached first (`Pooled.prefer_service`, `queue(prefer=)`). After a download from the app's own route is on Drive, the magnet the job itself added is deleted from AllDebrid or TorBox
+(`sweep_magnets`); it is kept when it was already in the account, when its age is unknown, or when another unfinished job shares the pack. A failed delete is retried later. `scripts/test_torbox_downloads.py` (12 tests) covers this.
+Not proven on the phone or against the live APIs: the creation-time field names (AllDebrid `uploadDate`, TorBox `created_at`) come from documentation, not a live reply. The "Use first" / backup setting is not built; its mockup awaits the owner.
