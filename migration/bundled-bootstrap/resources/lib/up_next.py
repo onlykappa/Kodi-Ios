@@ -9,6 +9,15 @@ UP_PLAY, UP_CANCEL, UP_PLAY_SLIM, UP_CANCEL_SLIM, STILL_KEEP, STILL_STOP = 9901,
 BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467)
 
 
+def thumb_of(item):
+    """The picture for the card: the show's wide art first, then its poster, then whatever the item has ('' when it has none; the card then shows a plain box)."""
+    art = (item or {}).get('art') or {}
+    for name in ('tvshow.fanart', 'fanart', 'tvshow.landscape', 'landscape', 'thumb', 'tvshow.poster', 'poster'):
+        if art.get(name):
+            return str(art[name])
+    return ''
+
+
 def next_label(item):
     """'S02 · E04' for the episode after `item`."""
     try:
@@ -51,8 +60,8 @@ class Cards(object):
             if self.window is None:
                 self.answer = None
                 self._open()
-            values = {'show': str(item.get('showtitle') or ''), 'sub': next_label(item), 'count': 'Up next · %d s' % seconds,
-                      'line': 'Starts soon' if seconds > 0 else 'Starting…', 'slim': '1' if slim else ''}
+            values = {'show': str(item.get('showtitle') or ''), 'sub': next_label(item), 'count': 'Starts in %d s' % seconds,
+                      'line': 'Starts soon' if seconds > 0 else 'Starting…', 'slim': '1' if slim else '', 'thumb': thumb_of(item)}
             for key, value in values.items():
                 try:
                     self.window.setProperty(key, value)

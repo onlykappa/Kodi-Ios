@@ -46,6 +46,18 @@ def flip(index):
     return state[index]
 
 
+if name == 'upnext':
+    # The Up Next card (DEC-101) over the last seconds of an episode: sample show, a real poster from the rig's thumbnail cache as the picture. The rig screen is portrait, so
+    # the landscape card shows squeezed: this checks the pieces (picture, texts, pills), not the phone's shape.
+    import glob
+    import up_next
+    posters = sorted(glob.glob(os.path.join(xbmcvfs.translatePath('special://profile/Thumbnails'), '*', '*.jpg')))
+    thumb = next((f for f in posters if os.path.getsize(f) > 20000), '')
+    cards = up_next.Cards(__import__('xbmcgui'), xbmc, home=here)
+    cards.show({'showtitle': 'Superstore', 'season': 2, 'episode': 4, 'art': {'fanart': thumb}}, 3, False)
+    while cards.window is not None:
+        xbmc.sleep(200)
+    raise SystemExit
 if name.startswith('stream'):
     # The stream quality picker (DEC-096): sample cards; 'stream_busy' shows the state right after a tap. Sample numbers, not real sources.
     import stream_quality
@@ -57,7 +69,7 @@ if name.startswith('stream'):
     rows = [{'provider': 'local', 'torrent_hash': str(n) * 40, 'quality': k, 'size': int(sizes[k] * GB), 'seeders': 9, 'name': 'Sample.%s' % k, 'site': 'a', 'cache': own_pipeline.CACHED}
             for n, k in enumerate(('4k', '1080p', '720p', 'sd')) if not (k == '4k' and case == '')]
     rows.sort(key=lambda r: r['quality'] != best)       # the first row is what Best match plays: the best fit
-    cards = stream_quality.model(rows)
+    cards = [] if case == 'finding' else stream_quality.model(rows)       # 'finding': the card as it opens, before anything is found
     # A real poster from the rig's own thumbnail cache stands in for the TMDb poster (no network in the rig).
     import glob
     posters = sorted(glob.glob(os.path.join(xbmcvfs.translatePath('special://profile/Thumbnails'), '*', '*.jpg')))

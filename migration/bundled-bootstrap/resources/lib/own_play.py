@@ -1,5 +1,6 @@
 """Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi, so TMDb Helper, Trakt and Continue Watching see a normal play.
 Words shown to the person never name a source. `deps` lets the desktop rig replace the network pieces (search, services, resolver, peer stream) and nothing else."""
+import time
 import urllib.parse
 
 
@@ -59,7 +60,7 @@ def _continue():
 ART_SECONDS = 4
 
 
-def info_for(values, profile=None, key=None, get=None):
+def info_for(values, profile=None, key=None, get=None, cached_only=False):
     """What TMDb knows of the title by its id, cached with the Library's art (drive-library-art.json, so the next episode of a show costs nothing): {} when there is no id or
     key, or TMDb cannot be reached. Never raises."""
     try:
@@ -79,7 +80,7 @@ def info_for(values, profile=None, key=None, get=None):
             def get(url):
                 import urllib.request
                 return urllib.request.urlopen(url, timeout=ART_SECONDS).read().decode('utf-8')
-        found = (drivelibrary.show_details if episode else drivelibrary.movie_details)(tmdb, key, cache, get) or {}
+        found = (drivelibrary.show_details if episode else drivelibrary.movie_details)(tmdb, key, cache, get, cached_only) or {}
         if found and not had:
             drivelibrary.save_json(path, cache)
         return found
@@ -172,6 +173,14 @@ def play_item(url, values, offset=0):
         tag.setIMDBNumber(values['imdb'])
     if offset:
         item.setProperty('StartOffset', str(offset))
+    try:        # the title's own pictures (cached, never a wait here): the Up Next card at the end of an episode shows them
+        found = info_for(values, cached_only=True)
+        art = {name: found[name] for name in ('poster', 'fanart') if found.get(name)}
+        if art:
+            art['thumb'] = art.get('fanart') or art['poster']
+            item.setArt(art)
+    except Exception:
+        pass
     return item
 
 
@@ -220,13 +229,56 @@ def profile_dir():
         return ''
 
 
-def page_art(values, info=None):
+POSTER_SECONDS = 8
+POSTER_KEEP = 60
+
+
+def local_poster(url, profile=None, fetch=None, download=True):
+    """The poster saved as a file in the profile, so Kodi shows it without its own network call: build 1057's phone log had image.tmdb.org time out after 25 s while twenty sites were
+    being searched, and the card kept a grey box. A saved poster also costs nothing the next time. `download` False only looks for a saved file. The url itself when it cannot be saved."""
+    import hashlib
+    import os
+    profile = profile_dir() if profile is None else profile
+    if not url or not profile or not str(url).startswith('http'):
+        return url
+    folder = os.path.join(str(profile), 'addon_data', 'service.kodi.ios.bootstrap', 'quality-art')
+    target = os.path.join(folder, hashlib.sha1(str(url).encode('utf-8')).hexdigest()[:20] + '.jpg')
+    try:
+        if os.path.getsize(target) > 2000:
+            return target
+    except OSError:
+        pass
+    if not download:
+        return url
+    try:
+        if fetch is None:
+            def fetch(address):
+                import urllib.request
+                return urllib.request.urlopen(address, timeout=POSTER_SECONDS).read()
+        data = fetch(url)
+        if len(data or b'') < 2000:
+            return url
+        os.makedirs(folder, exist_ok=True)
+        with open(target + '.tmp', 'wb') as handle:
+            handle.write(data)
+        os.replace(target + '.tmp', target)
+        names = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith('.jpg')), key=os.path.getmtime)
+        for old in names[:-POSTER_KEEP]:
+            os.remove(old)
+        return target
+    except Exception:
+        return url
+
+
+def page_art(values, info=None, cached_only=False):
     """-> (art, meta) for the quality page: the title's own poster (DEC-102: the page behind the card shows it), fanart and logo (TMDb, by id; cached, so only a show's first page can wait, 4 s at most) and the line under the logo
-    ('\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama'). Build 1051 showed a grey square because the sheet read a property only the Season sheet sets. ({}, '') when nothing is known:
-    the page then shows the title as text on a plain top."""
+    ('\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama'). The poster is a saved file when it could be saved (local_poster). ({}, '') when nothing is known: the page then shows the title as text on a plain top.
+    `cached_only` never waits for the network (the card opens before the search is done, and fills the picture in when the thread that does wait is finished)."""
     import stream_quality
-    info = info_for(values) if info is None else info
-    return {name: info.get(name, '') for name in ('poster', 'fanart', 'clearlogo')}, stream_quality.meta_line(info)
+    info = info_for(values, cached_only=cached_only) if info is None else info
+    art = {name: info.get(name, '') for name in ('poster', 'fanart', 'clearlogo')}
+    art['poster'] = local_poster(art['poster'], download=not cached_only)
+    return art, stream_quality.meta_line(info)
 
 
 def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
@@ -235,29 +287,57 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     `closer()` closes the sheet once the play has started or failed."""
     import own_pipeline
     import stream_quality
-    state = {'sheet': None, 'how': 'auto'}
+    state = {'sheet': None, 'how': 'auto', 'begin': (lambda: None)}
     if stream_quality.auto_on(visible):
         return None, (lambda: None), state
     profile = profile_dir()
     earlier = stream_quality.recall(profile, values) if stream_quality.keep_on(visible) else ''
 
+    def begin():
+        """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
+        picture comes from the cache now, or from a thread that may wait for the network and fills it in."""
+        if earlier or state['sheet'] is not None:
+            return
+        import threading
+        state['how'] = 'picked'
+        art, meta = page_art(values, cached_only=True)
+        sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+        state['sheet'] = sheet
+        sheet.open()
+
+        def fetch():
+            try:
+                found, line = page_art(values)
+                if found.get('poster') and getattr(sheet, 'set_art', None):
+                    sheet.set_art(found, line)
+            except Exception:
+                pass
+        threading.Thread(target=fetch, daemon=True).start()
+
     def choose(ranked):
-        cards = stream_quality.model(ranked, fit)
+        cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
         if earlier:
             state['how'] = 'kept'
             own_pipeline.line(log, 'quality kept for the season')
             return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
         state['how'] = 'picked'
-        art, meta = page_art(values)
-        sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
-        state['sheet'] = sheet
-        answer = sheet.ask()
+        sheet = state['sheet']
+        if sheet is not None:       # opened early: the real boxes replace the greyed ones
+            art, meta = page_art(values, cached_only=True)
+            sheet.fill(cards, art, meta)
+            answer = sheet.wait()
+        else:
+            art, meta = page_art(values)
+            sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+            state['sheet'] = sheet
+            answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
         return answer if answer else own_pipeline.CANCEL
 
     def closer():
         if state['sheet'] is not None:
             state['sheet'].close()
+    state['begin'] = begin
     return choose, closer, state
 
 
@@ -274,7 +354,49 @@ def announce(values, result, how):
         pass
 
 
+GUARD = 'kodi_ios.own_play_started'
+GUARD_SECONDS = 90
+
+
+def hold(deps=None, clock=time.time):
+    """-> (mine, release). A second tap while one play is still being prepared is ignored (build 1057's phone log: tapping again because nothing happened opened two pipelines and two quality cards for
+    one title). The mark is a Kodi window property, so it goes with Kodi, and it expires after GUARD_SECONDS. Anything unexpected: not held, so a play is never blocked by this."""
+    try:
+        import xbmcgui
+        window = xbmcgui.Window(10000)
+        since = window.getProperty(GUARD)
+        now = clock()
+        if since and 0 <= now - float(since) < GUARD_SECONDS:
+            return False, (lambda: None)
+        window.setProperty(GUARD, '%.3f' % now)
+        return True, (lambda: window.setProperty(GUARD, ''))
+    except Exception:
+        return True, (lambda: None)
+
+
 def main(argv, deps=None):
+    """The own-route play (see _main). Only one at a time: a repeat tap is answered "not playable" quietly while the first is still being prepared."""
+    deps = dict(deps or {})
+    values = params(argv)
+    if 'search' in deps or values.get('action') not in ('own_play', 'play'):
+        return _main(argv, deps)
+    mine, release = hold(deps)
+    if not mine:
+        import own_pipeline
+        import xbmcgui
+        import xbmcplugin
+        own_pipeline.line(deps.get('log'), 'play ignored: one is already being prepared')
+        handle = int(argv[1]) if len(argv) > 1 else -1
+        if handle >= 0:
+            xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+        return None
+    try:
+        return _main(argv, deps)
+    finally:
+        release()
+
+
+def _main(argv, deps=None):
     """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
     import xbmc
     import xbmcgui
@@ -300,6 +422,14 @@ def main(argv, deps=None):
                 xbmcplugin.setResolvedUrl(handle, True, item_for(url, offset))
             else:
                 xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+    # The quality card opens before anything else is looked up (the TMDb details, the sources): the tap on Stream is answered at once.
+    close_sheet, how = (lambda: None), {'how': 'picked', 'sheet': None}
+    if 'choose' not in deps and values.get('action') in ('own_play', 'play'):
+        try:
+            deps['choose'], close_sheet, how = make_chooser(values, lambda: deps.get('fit'), None, deps.get('log'))
+            how['begin']()
+        except Exception as error:
+            own_pipeline.line(deps.get('log'), 'quality card: not opened early (%s)' % type(error).__name__)
     try:
         request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
                                                     offset=deps.get('offset', season_offset))
@@ -309,6 +439,7 @@ def main(argv, deps=None):
         request = None
     if request is None:
         own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
+        close_sheet()
         tell('This title cannot be played this way yet')
         done()
         return None
@@ -327,10 +458,6 @@ def main(argv, deps=None):
         cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
         if 'fit' not in deps:
             deps['fit'] = connection_fit(request)
-        if 'choose' not in deps:
-            deps['choose'], close_sheet, how = make_chooser(values, deps['fit'], request, deps.get('log'))
-        else:
-            close_sheet, how = (lambda: None), {'how': 'picked', 'sheet': None}
         stop = cancel
 
         def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
@@ -343,6 +470,7 @@ def main(argv, deps=None):
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
+        close_sheet()
         result = own_pipeline.Result(own_pipeline.FAILED, why='error')
     if result.kind == own_pipeline.PLAY:
         announce(values, result, how)

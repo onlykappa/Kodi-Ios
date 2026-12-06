@@ -630,18 +630,23 @@ def up_next_card():
  P,img,lab,btn=_land()
  vis=lambda c:'<visible>%s</visible>'%c;slim='!String.IsEmpty(Window().Property(slim))';full='String.IsEmpty(Window().Property(slim))'
  fade='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
- big=('<control type="group"><right>70</right><bottom>110</bottom><width>820</width><height>330</height>'+vis(full)+fade+
-  img(0,0,820,330,'round_s.png','F52C2C2E','','26')+
-  lab(36,22,500,48,'[B]UP NEXT[/B]','font_mini','99EBEBF5')+lab(430,22,354,48,P('count'),'font_mini','99EBEBF5','right')+
-  lab(36,70,748,64,'[B]%s[/B]'%P('show'),'font_main_bold')+lab(36,128,748,50,P('sub')+'  ·  '+P('line'),'font_main','99EBEBF5')+
-  img(36,196,748,6,'white.png','1FFFFFFF')+
-  '<control type="image"><left>36</left><top>196</top><width>748</width><height>6</height><texture colordiffuse="FF64D2FF">%swhite.png</texture>'
-  '<animation effect="zoom" start="100,100" end="0,100" center="auto" time="5000" tween="linear" condition="String.IsEmpty(Window().Property(go))">Conditional</animation></control>'%'special://skin/extras/portrait/'+
-  btn(UP_PLAY,36,226,420,80,'Play Now',True,'<right>%d</right>'%UP_CANCEL)+btn(UP_CANCEL,480,226,304,80,'Cancel',False,'<left>%d</left>'%UP_PLAY)+'</control>')
- small=('<control type="group"><right>70</right><bottom>330</bottom><width>1250</width><height>130</height>'+vis(slim)+fade+
-  img(0,0,1250,130,'round_s.png','F52C2C2E','','26')+
-  lab(32,12,520,52,'[B]%s[/B]'%P('count'),'font_mini','99EBEBF5')+lab(32,60,640,56,P('show')+'  ·  '+P('sub'),'font_main_bold')+
-  btn(UP_PLAY_SLIM,700,24,300,82,'Play Now',True,'<right>%d</right>'%UP_CANCEL_SLIM)+btn(UP_CANCEL_SLIM,1020,24,200,82,'Cancel',False,'<left>%d</left>'%UP_PLAY_SLIM)+'</control>')
+ # Approved board 1: a 872 x 454 card, UP NEXT in blue, the show, S02 · E04, a blue bar running down the seconds, "Starts in 5 s", then two pills. The pills are 112 high: pill_112.png has a
+ # 56 border, so a shorter control squeezes the border and draws a band through the pill (build 1057 on the phone).
+ MUTED='99EBEBF5';BLUE='FF0A84FF';MEDIA_='special://skin/extras/portrait/'
+ big=('<control type="group"><right>94</right><bottom>94</bottom><width>872</width><height>454</height>'+vis(full)+fade+
+  img(0,0,872,454,'round_s.png','F52C2C2E','','26')+
+  img(36,34,248,140,'white.png','1FFFFFFF','','')+
+  '<control type="image"><left>36</left><top>34</top><width>248</width><height>140</height><aspectratio>scale</aspectratio><texture background="true">%s</texture></control>'%P('thumb')+
+  lab(312,30,524,44,'[B]UP NEXT[/B]','font_mini',BLUE)+lab(312,76,524,60,'[B]%s[/B]'%P('show'),'font_main_bold')+lab(312,130,524,44,P('sub'),'font_main',MUTED)+
+  img(36,206,800,8,'white.png','1FFFFFFF','','')+
+  '<control type="image"><left>36</left><top>206</top><width>800</width><height>8</height><texture colordiffuse="%s">%swhite.png</texture>'
+  '<animation effect="zoom" start="0,100" end="100,100" center="36,0" time="5000" tween="linear" condition="String.IsEmpty(Window().Property(go))">Conditional</animation></control>'%(BLUE,MEDIA_)+
+  lab(36,222,800,48,P('count'),'font_mini',MUTED)+
+  btn(UP_PLAY,36,290,386,112,'Play Now',True,'<right>%d</right>'%UP_CANCEL)+btn(UP_CANCEL,450,290,386,112,'Cancel',False,'<left>%d</left>'%UP_PLAY)+'</control>')
+ small=('<control type="group"><right>70</right><bottom>330</bottom><width>1250</width><height>150</height>'+vis(slim)+fade+
+  img(0,0,1250,150,'round_s.png','F52C2C2E','','26')+
+  lab(36,18,640,48,'[B]%s[/B]'%P('count'),'font_mini',BLUE)+lab(36,66,640,64,'[B]%s[/B]'%P('show')+'  ·  '+P('sub'),'font_main_bold')+
+  btn(UP_PLAY_SLIM,690,19,300,112,'Play Now',True,'<right>%d</right>'%UP_CANCEL_SLIM)+btn(UP_CANCEL_SLIM,1010,19,204,112,'Cancel',False,'<left>%d</left>'%UP_PLAY_SLIM)+'</control>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Up Next card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
          '<controls>%s%s</controls></window>\n')%(UP_PLAY,big,small)
 def still_watching_card():
@@ -649,11 +654,11 @@ def still_watching_card():
  P,img,lab,btn=_land()
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Still watching card (approved mockup, DEC-101; navigation.patch_skin leaves this marker alone) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
   '<control type="image"><width>100%%</width><height>100%%</height><texture colordiffuse="99000000">special://skin/extras/portrait/white.png</texture><animation effect="fade" start="0" end="100" time="200">WindowOpen</animation></control>'
-  '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>1000</width><height>520</height>'
+  '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>1000</width><height>620</height>'
   '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>'%STILL_KEEP+
-  img(0,0,1000,520,'round_s.png','F52C2C2E','','26')+lab(60,50,880,90,'[B]Still watching?[/B]','font_main_bold','FFFFFFFF','center')+
+  img(0,0,1000,620,'round_s.png','F52C2C2E','','26')+lab(60,50,880,90,'[B]Still watching?[/B]','font_main_bold','FFFFFFFF','center')+
   '<control type="textbox"><left>80</left><top>150</top><width>840</width><height>130</height><font>font_main</font><textcolor>99EBEBF5</textcolor><align>center</align><label>%s</label></control>'%P('body')+
-  btn(STILL_KEEP,80,320,840,80,'Keep Watching',True,'<down>%d</down>'%STILL_STOP)+btn(STILL_STOP,80,414,840,80,'Stop',False,'<up>%d</up>'%STILL_KEEP)+
+  btn(STILL_KEEP,80,310,840,112,'Keep Watching',True,'<down>%d</down>'%STILL_STOP)+btn(STILL_STOP,80,440,840,112,'Stop',False,'<up>%d</up>'%STILL_KEEP)+
   '</control></controls></window>\n')
 TRACK_MENU='IOSTrackMenu.xml'
 TRACK_ROWS=3   # rows shown before the list scrolls

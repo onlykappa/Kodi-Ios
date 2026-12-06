@@ -168,6 +168,15 @@ class UpNextCard(unittest.TestCase):
         self.assertEqual(started, [EP])
         self.assertFalse(b.stopped('{"end": true}'))     # the item is spent: no second start
 
+    def test_the_card_shows_a_picture_not_a_box(self):
+        import pages
+        import up_next
+        self.assertEqual(up_next.thumb_of({'art': {'tvshow.fanart': 'f.jpg', 'poster': 'p.jpg'}}), 'f.jpg')
+        self.assertEqual(up_next.thumb_of({'art': {'poster': 'p.jpg'}}), 'p.jpg')
+        self.assertEqual(up_next.thumb_of({}), '')
+        self.assertIn('Property(thumb)', pages.up_next_card())
+        self.assertIn('art', binge.PROPS)
+
     def test_after_three_in_a_row_the_still_watching_card_replaces_it(self):
         b, card, _ = with_card(3)
         b.run = binge.IN_A_ROW

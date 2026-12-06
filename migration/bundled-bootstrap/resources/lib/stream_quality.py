@@ -26,6 +26,8 @@ BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
 BUSY_NOTE = 'Opening %s…'
 HEAD = 'Tap a quality to play'
 HINT = 'Best fit is highlighted'
+FINDING = 'Finding sources…'          # the card opens at once, before anything is found (the boxes fill in when the search is done)
+FINDING_HINT = 'Checking for the best fit'
 NOTE = 'Always pick for me \u00b7 Settings \u203a Streaming'
 
 
@@ -103,18 +105,19 @@ def meta_line(info):
     return ' \u00b7 '.join(parts)
 
 
-def props(cards, title, sub, auto=False, tapped=None, art=None, meta=''):
+def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False):
     """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
     others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
-    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'head': HEAD, 'hint': HINT, 'note': NOTE, 'auto': 'on' if auto else '', 'busy': ''}
+    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'head': FINDING if searching else HEAD, 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
+           'auto': 'on' if auto else '', 'busy': ''}
     for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
         out[base + 'label'] = card['label']
         out[base + 'off'] = '' if card['found'] else '1'
         out[base + 'tag'] = card.get('tag', '') if card['found'] else ''
         out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
-        out[base + 'size'] = card.get('size', '') if card['found'] else 'Not found'
+        out[base + 'size'] = card.get('size', '') if card['found'] else ('Searching…' if searching else 'Not found')
         out[base + 'on'] = '1' if tapped == card['key'] else ''
     if tapped:
         out['busy'] = '1'
@@ -216,11 +219,35 @@ class Sheet(object):
         self.xbmcgui, self.xbmc = xbmcgui, xbmc
         self.cards, self.title, self.sub, self.art, self.meta = cards, title, sub, art or {}, meta
         self.home = home or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        self.state = {'answer': None, 'closed': False, 'tapped': None, 'auto': auto_on(xbmc.getCondVisibility)}
+        self.state = {'answer': None, 'closed': False, 'tapped': None, 'auto': auto_on(xbmc.getCondVisibility), 'searching': not cards}
+        if not cards:       # opened before the search is done: four greyed boxes saying Searching…, until fill() has the real ones
+            self.cards = model([])
         self.window = None
 
     def props(self):
-        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta)
+        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'])
+
+    def fill(self, cards, art=None, meta=''):
+        """The search is done: the real boxes replace the greyed ones, focus goes to the best fit. The picture is kept when this has none yet."""
+        self.cards = cards
+        if art and art.get('poster'):
+            self.art = art
+        self.meta = meta or self.meta
+        self.state['searching'] = False
+        self.apply()
+        try:
+            order = arrange(cards)
+            if self.window is not None:
+                self.window.setFocusId(next((ROW0 + n for n, c in enumerate(order) if c.get('top') and c['found']), next((ROW0 + n for n, c in enumerate(order) if c['found']), CANCEL)))
+        except Exception:
+            pass
+
+    def set_art(self, art, meta=''):
+        """The title's picture arrived after the card opened."""
+        if art and art.get('poster'):
+            self.art = art
+            self.meta = meta or self.meta
+            self.apply()
 
     def apply(self):
         if self.window is None:
@@ -232,6 +259,18 @@ class Sheet(object):
                 pass
 
     def ask(self, wait=None, tick=0.1):
+        self.open()
+        return self.wait(wait, tick)
+
+    def wait(self, wait=None, tick=0.1):
+        state = self.state
+        pause = wait or (lambda seconds: self.xbmc.sleep(int(seconds * 1000)))
+        while state['answer'] is None and not state['closed']:
+            pause(tick)
+        return state['answer']
+
+    def open(self):
+        """Show the card now and return; wait() then answers the tap."""
         import threading
         state, me = self.state, self
 
@@ -266,10 +305,6 @@ class Sheet(object):
 
         self.window = Window(WINDOW, self.home, 'Default', '1080i')
         threading.Thread(target=self.window.doModal, daemon=True).start()
-        pause = wait or (lambda seconds: self.xbmc.sleep(int(seconds * 1000)))
-        while state['answer'] is None and not state['closed']:
-            pause(tick)
-        return state['answer']
 
     def cancelled(self):
         return self.state['closed']

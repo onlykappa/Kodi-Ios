@@ -92,6 +92,8 @@ CHECKS = (
     {'name': 'stream_quality_busy', 'script': ['rig_smoke_sheet.py', 'stream_busy'], 'expect': 'rig smoke: sheet stream_busy opened'},
     {'name': 'stream_quality_4k', 'script': ['rig_smoke_sheet.py', 'stream_4k'], 'expect': 'rig smoke: sheet stream_4k opened'},
     {'name': 'stream_quality_720', 'script': ['rig_smoke_sheet.py', 'stream_720'], 'expect': 'rig smoke: sheet stream_720 opened'},
+    {'name': 'stream_quality_finding', 'script': ['rig_smoke_sheet.py', 'stream_finding'], 'expect': 'rig smoke: sheet stream_finding opened'},
+    {'name': 'up_next_card', 'script': ['rig_smoke_sheet.py', 'upnext'], 'expect': 'rig smoke: sheet upnext opened'},
     {'name': 'stream_quality_sd', 'script': ['rig_smoke_sheet.py', 'stream_sd'], 'expect': 'rig smoke: sheet stream_sd opened'},
     # ISSUE-500: the Deck's Choose a version page, with the Wi-Fi line (speed known) and as before (not measured).
     {'name': 'deck_wifi', 'script': ['rig_smoke_deck.py', 'wifi'], 'expect': 'rig smoke: deck wifi opened'},
