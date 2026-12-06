@@ -113,7 +113,22 @@ def problem_view(kind, title='', reason='', busy='', settings=False):
         props.update(title="AirPlay couldn't play this", icon='triangle-exclamation.png', text=reason or 'The TV did not answer.')
         buttons(('Try again', 'retry'), link=('Keep watching here', 'watch'))
     props['size'] = 'long' if props['check1'] else 'mid' if props['link.label'] else 'short'
+    props['layout'] = card_layout(props)
     return props
+
+
+# Owner (2026-12-06): "i approve the new 3abc cards" (docs/design/play-on-tv-round2-mockups.html, board 2). The card is
+# centred: a round orange icon, the title, a short grey line, then full-width capsules, one white main button. Kodi cannot
+# size a card to its text, so one card is drawn per button set and number of text lines; `layout` names the one to show.
+CARD_W, CARD_PAD, CARD_CHARS = 1300, 64, 50   # CARD_CHARS: characters per line, kept low so text never runs out of its box
+
+
+def card_layout(props):
+    """'<set><lines>': the button set (solo, link, stack, checks) and how many lines the text needs (1 to 4)."""
+    base = ('checks' if props.get('check1') else 'stack' if props.get('b2.label') and props.get('link.label')
+            else 'link' if props.get('link.label') else 'solo')
+    lines = min(2 if base == 'checks' else 4, max(1, -(-len(str(props.get('text') or '')) // CARD_CHARS)))   # the checklist card has room for two
+    return '%s%d' % (base, lines)
 
 
 # Owner screenshot IMG_0156 (log a83e06c7): the problem card opened after the video had been closed, so Kodi drew the
@@ -212,6 +227,71 @@ def _step(n, y):
     return icon + label
 
 
+CARD_LINE = 54   # height of one line of the card's text
+
+
+def _card(base, lines, close_button):
+    """One card (see card_layout): its height, then the group that draws it at its own height, centred on the screen."""
+    inner, y = CARD_W - 2 * CARD_PAD, 52
+    parts = [_img((CARD_W - 120) // 2, y, 120, 120, MEDIA + 'dot.png', '29FF9F0A'),
+             _img((CARD_W - 68) // 2, y + 26, 68, 68, ICONS + _p('icon'), 'FFFF9F0A', '<aspectratio>keep</aspectratio>')]
+    y += 146
+    parts.append(_lab(CARD_PAD, y, inner, 64, _p('title'), 'font_head_bold', WHITE, 'center'))
+    y += 78
+    parts.append('<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>font_main</font>'
+                 '<textcolor>%s</textcolor><align>center</align><autoscroll>false</autoscroll><label>%s</label></control>'
+                 % (CARD_PAD + 30, y, inner - 60, lines * CARD_LINE, GREY, _p('text')))
+    y += lines * CARD_LINE
+    nav = lambda up, down, left='', right='': ('<onup>%d</onup><ondown>%d</ondown>' % (up, down) +
+                                              ('<onleft>%d</onleft>' % left if left else '') + ('<onright>%d</onright>' % right if right else ''))
+    at = lambda x, top, control: '<control type="group"><left>%d</left><top>%d</top>%s</control>' % (x, top, control)
+    link = base in ('link', 'stack')
+    if base == 'checks':
+        y += 24
+        row = lambda top, h, n: (_img(34, top + (h - 56) // 2, 56, 56, MEDIA + 'ring.png', '66EBEBF5') +
+                                 _lab(122, top + 10, inner - 140, 52, _p('check%d' % n), 'font_main', WHITE, 'left', '<visible>%s</visible>' % _has('check%d.note' % n)) +
+                                 _lab(122, top, inner - 140, h, _p('check%d' % n), 'font_main', WHITE, 'left', '<visible>String.IsEmpty(Window().Property(check%d.note))</visible>' % n) +
+                                 _lab(122, top + 60, inner - 140, 40, _p('check%d.note' % n), 'font_mini', GREY, 'left', '<visible>%s</visible>' % _has('check%d.note' % n)))
+        panel = ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>230</height>' % (CARD_PAD, y, inner) +
+                 _img(0, 0, inner, 230, MEDIA + 'row_only.png', SURF1, border='43') + row(0, 114, 1) +
+                 _img(122, 114, inner - 158, 3, MEDIA + 'white.png', '1FEBEBF5') + row(116, 114, 2) + '</control>')
+        parts.append(panel)
+        y += 230
+    y += 34
+    down = LINK if link else B2 if base in ('checks',) else B1
+    parts.append(at(CARD_PAD, y, _capsule(B1, inner, _p('b1.label'), True, _has('b1.label'),
+                                          nav(CLOSE, B2 if base in ('stack', 'checks') else LINK if link else B1))))
+    y += 129
+    if base == 'stack':
+        y += 20
+        parts.append(at(CARD_PAD, y, _capsule(B2, inner, _p('b2.label'), False, _has('b2.label'), nav(B1, LINK))))
+        y += 129
+    if base == 'checks':
+        y += 20
+        half = (inner - 20) // 2
+        parts.append(at(CARD_PAD, y, _capsule(B2, half, _p('b2.label'), False, _has('b2.label'), nav(B1, B2, '', B3))))
+        parts.append(at(CARD_PAD + half + 20, y, _capsule(B3, half, _p('b3.label'), False, _has('b3.label'), nav(B1, B3, B2, ''))))
+        y += 129
+    if link:
+        y += 8
+        parts.append(at(CARD_PAD, y, '<control type="button" id="%d"><width>%d</width><height>118</height><label>%s</label><font>font_main_bold</font>'
+                        '<textcolor>FF4FA8FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny>'
+                        '<texturefocus border="30" colordiffuse="26FFFFFF">%sround_s.png</texturefocus><texturenofocus />%s<visible>%s</visible></control>'
+                        % (LINK, inner, _p('link.label'), MEDIA, nav(B2 if base == 'stack' else B1, LINK), _has('link.label'))))
+        y += 118
+    height = y + 30
+    parts.insert(0, _img(0, 0, CARD_W, height, MEDIA + 'row_only.png', SURF2, border='43'))
+    parts.append(close_button(CLOSE, CARD_W - 118 - 12, 12, '<ondown>%d</ondown>' % B1, size=118))
+    top = (1080 - height) // 2
+    return height, ('<control type="group"><visible>%s</visible><left>0</left><top>%d</top><width>%d</width><height>%d</height>%s</control>'
+                    % (_is('layout', '%s%d' % (base, lines)), top, CARD_W, height, ''.join(parts)))
+
+
+def _problem_cards(close_button):
+    return ''.join(_card(base, lines, close_button)[1] for base in ('solo', 'link', 'stack', 'checks') for lines in ((1, 2) if base == 'checks' else (1, 2, 3, 4)))
+
+
+
 def page(close_button):
     steps_body = (
         _img(0, 0, W, HEIGHTS['steps'], MEDIA + 'row_only.png', SURF2, border='43') +
@@ -226,42 +306,16 @@ def page(close_button):
         _lab(PAD, 602, W - 2 * PAD - 360, 129, _p('foot'), 'font_mini', GREY) +
         '<control type="group"><left>%d</left><top>602</top>' % (W - PAD - 320) +
         _capsule(9704, 320, _p('cancel.label'), False, _has('cancel.label'), '<onup>%d</onup>' % CLOSE) + '</control>')
-    backs = ''.join(_img(0, 0, W, h, MEDIA + 'row_only.png', SURF2, '<visible>%s</visible>' % _is('size', k), '43')
-                    for k, h in HEIGHTS.items() if k != 'steps')
-    checks = ('<control type="group"><width>%d</width><height>250</height><visible>%s</visible>' % (W, _has('check1')) +
-              _img(PAD, 0, W - 2 * PAD, 220, MEDIA + 'row_only.png', SURF1, border='43') +
-              ''.join(_img(PAD + 38, 22 + n * 110, 54, 54, MEDIA + 'dot.png', 'FF3A3A3C') +
-                      _lab(PAD + 38, 22 + n * 110, 54, 54, '$NUMBER[%d]' % (n + 1), 'font_mini_bold', WHITE, 'center') +
-                      _lab(PAD + 120, 0 + n * 110, W - 2 * PAD - 120 - 420, 98, _p('check%d' % (n + 1)), 'font_main') +
-                      _lab(W - PAD - 400, 0 + n * 110, 362, 98, _p('check%d.note' % (n + 1)), 'font_mini', GREY, 'right')
-                      for n in range(2)) +
-              _img(PAD + 120, 108, W - 2 * PAD - 158, 3, MEDIA + 'white.png', '1FEBEBF5') + '</control>')
-    row = ('<control type="grouplist" id="9720"><width>%d</width><height>160</height><left>%d</left><orientation>horizontal</orientation>'
-           '<itemgap>27</itemgap><usecontrolcoords>true</usecontrolcoords>' % (W - 2 * PAD, PAD) +
-           _capsule(B1, 760, _p('b1.label'), True, _has('b1.label')) + _capsule(B2, 300, _p('b2.label'), False, _has('b2.label')) +
-           _capsule(B3, 270, _p('b3.label'), False, _has('b3.label')) + '</control>')
-    link = ('<control type="group"><width>%d</width><height>129</height><visible>%s</visible>' % (W, _has('link.label')) +
-            '<control type="button" id="%d"><left>%d</left><width>%d</width><height>118</height><label>%s</label><font>font_main_bold</font>'
-            '<textcolor>FF4FA8FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny>'
-            '<texturefocus border="30" colordiffuse="26FFFFFF">%sround_s.png</texturefocus><texturenofocus /></control></control>'
-            % (LINK, PAD, W - 2 * PAD, _p('link.label'), MEDIA))
-    problem_body = (
-        backs + _img(PAD, PAD, 107, 107, MEDIA + 'r27.png', '2EFF9F0A', border='27') +
-        _img(PAD - 10, PAD - 10, 127, 127, ICONS + _p('icon'), 'FFFF9F0A', '<aspectratio>keep</aspectratio>') +
-        _lab(PAD + 139, PAD, W - 2 * PAD - 139 - 160, 64, _p('title'), 'font_head_bold') +
-        '<control type="grouplist"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-        '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>' % (PAD + 72, W, HEIGHTS['long']) +
-        '<control type="group"><width>%d</width><height>200</height>%s</control>' % (W, _box(PAD + 139, 0, W - 2 * PAD - 139 - 160, 180, _p('text'), 'font_main')) +
-        checks + '<control type="group"><width>%d</width><height>160</height>%s</control>' % (W, row) + link + '</control>')
+    problem = _problem_cards(close_button)
+    anim = ('<animation effect="zoom" start="94" end="100" center="auto" time="220" tween="back" easing="out">WindowOpen</animation>'
+            '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation>'
+            '<animation effect="fade" start="100" end="0" time="120">WindowClose</animation>')
     body = (
         _img(0, 0, 1920, 1080, MEDIA + 'white.png', '8C000000').replace('<width>1920</width>', '<width>100%</width>') +
-        '<control type="group"><centerleft>50%%</centerleft><top>130</top><width>%d</width>' % W +
-        '<animation effect="zoom" start="94" end="100" center="auto" time="220" tween="back" easing="out">WindowOpen</animation>'
-        '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation>'
-        '<animation effect="fade" start="100" end="0" time="120">WindowClose</animation>' +
-        '<control type="group"><visible>%s</visible>%s</control>' % (_is('mode', 'steps'), steps_body) +
-        '<control type="group"><visible>%s</visible>%s</control>' % (_is('mode', 'problem'), problem_body) +
-        close_button(CLOSE, W - PAD - 118, 40, size=118) + '</control>')
+        '<control type="group"><visible>%s</visible><centerleft>50%%</centerleft><top>130</top><width>%d</width>' % (_is('mode', 'steps'), W) + anim +
+        steps_body + close_button(CLOSE, W - PAD - 118, 40, size=118) + '</control>' +
+        '<control type="group"><visible>%s</visible><centerleft>50%%</centerleft><top>0</top><width>%d</width><height>1080</height>' % (_is('mode', 'problem'), CARD_W) +
+        anim + problem + '</control>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV flow (owner-approved boards 1-3, 5, 6) -->\n'
             '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>\n' % (B1, body))
 

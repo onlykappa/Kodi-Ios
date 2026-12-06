@@ -553,12 +553,14 @@ def close_button_1080(id,x,y,extra='',size=100,disc=None,circle=True):
 TV_ROWS=6
 def play_on_tv():
  """1080i/IOSPlayOnTV.xml for cast.py, on Fuse's landscape 1920x1080 canvas with Fuse's fonts: an AirPlay-style
- glass sheet. Rows 9601+ are filled through properties tv.<n>.name / .kind / .icon / .on; 9500 closes. The sheet is
- as tall as its rows and centred with <centerleft> (the phone's landscape layout is wider than 1920): cast.py sets `count` (rows shown, plus one while searching) and one of the backgrounds matches."""
+ sheet (owner-approved round 2, docs/design/play-on-tv-sheet-mockups.html): This iPhone, then AirPlay with a blue tile and a
+ chevron. Rows 9601+ are filled through properties tv.<n>.name / .kind / .icon / .on / .accent; 9500 closes. No search for other TVs
+ (no spinner) and no "Last time" button (owner, 2026-12-06). The sheet is as tall as its rows and centred with <centerleft>
+ (the phone's landscape layout is wider than 1920): cast.py sets `count` (rows shown) and one of the backgrounds matches."""
  MEDIA='special://skin/extras/portrait/';ICONS='special://skin/extras/icons/'
  P=lambda k:'$INFO[Window().Property(%s)]'%k
  has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
- w=760;row=104;head=150;foot=120;y=60
+ w=760;row=132;head=170;foot=124
  def img(x,y,w,h,tex,color='FFFFFFFF',extra='',border=''):
   return ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture%s colordiffuse="%s">%s</texture>%s</control>'
           %(x,y,w,h,' border="%s"'%border if border else '',color,tex,extra))
@@ -569,41 +571,35 @@ def play_on_tv():
  backs=''.join(img(0,0,w,head+k*row+foot,MEDIA+'sheet_l.png',border='40',extra='<visible>String.IsEqual(%s,%d)</visible>'%(count,k))
                for k in range(1,TV_ROWS+2))
  def tv_row(n):
-  pre='tv.%d.'%n
+  pre='tv.%d.'%n;acc='<visible>%s</visible>'%has(pre+'accent')
+  plain='<visible>String.IsEmpty(Window().Property(%saccent))</visible>'%pre
   return ('<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>'%(w,row,has(pre+'name'))+
    '<control type="button" id="%d"><left>12</left><top>0</top><width>%d</width><height>%d</height><label></label>'
    '<texturefocus border="30" colordiffuse="26FFFFFF">%sround_s.png</texturefocus><texturenofocus />'
    '<onup>%d</onup><ondown>%d</ondown></control>'%(9600+n,w-24,row,MEDIA,9600+n-1 if n>1 else 9500,9600+n+1 if n<TV_ROWS else 9600+n)+
-   (img(126,0,w-162,2,MEDIA+'white.png','1AFFFFFF') if n>1 else '')+
-   img(36,(row-68)//2,68,68,MEDIA+'tile_mask.png','24FFFFFF')+img(46,(row-48)//2,48,48,ICONS+P(pre+'icon'))+
-   lab(126,10,w-260,48,P(pre+'name'),'font_main_bold')+lab(126,54,w-260,40,P(pre+'kind'),'font_mini','99EBEBF5')+
-   img(w-90,(row-40)//2,40,40,ICONS+'check.png','FF0A84FF','<visible>%s</visible>'%has(pre+'on'))+'</control>')
- searching=('<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>'%(w,row,has('searching'))+
-  img(44,(row-52)//2,52,52,MEDIA+'ring.png','FFFFFFFF','<visible>String.IsEqual(Window().Property(spin),true)</visible>'
-      '<animation effect="rotate" end="-360" center="auto" time="1200" loop="true" reversible="false" condition="true">Conditional</animation>')+
-  '<control type="textbox"><left>126</left><top>8</top><width>%d</width><height>%d</height><font>font_mini</font><textcolor>FFD1D1D6</textcolor>'
-  '<label>%s</label></control>'%(w-160,row-16,P('searching'))+'</control>')
- note=('<control type="textbox"><left>36</left><top>14</top><width>%d</width><height>%d</height><font>font_mini</font><textcolor>99EBEBF5</textcolor>'
-       '<label>%s</label></control>')%(w-72,foot-24,P('note'))
+   (img(150,0,w-186,2,MEDIA+'white.png','1AFFFFFF') if n>1 else '')+
+   img(36,(row-88)//2,88,88,MEDIA+'tile_mask.png','24FFFFFF',plain)+img(36,(row-88)//2,88,88,MEDIA+'tile_mask.png','FF0A84FF',acc)+
+   img(54,(row-52)//2,52,52,ICONS+P(pre+'icon'),'FFFFFFFF',plain)+img(54,(row-52)//2,52,52,MEDIA+'airplay.png','FFFFFFFF',acc)+
+   lab(150,20,w-290,48,P(pre+'name'),'font_main_bold')+lab(150,68,w-290,42,P(pre+'kind'),'font_mini','99EBEBF5')+
+   img(w-96,(row-40)//2,40,40,ICONS+'check.png','FF4FA8FF','<visible>%s</visible>'%has(pre+'on'))+
+   lab(w-110,0,64,row,'\u203a','font_head_bold','99EBEBF5','center',acc)+'</control>')
+ note=('<control type="textbox"><left>36</left><top>16</top><width>%d</width><height>%d</height><font>font_mini</font><textcolor>99EBEBF5</textcolor>'
+       '<autoscroll>false</autoscroll><label>%s</label></control>')%(w-72,foot-28,P('note'))
  stack=('<control type="grouplist" id="9300"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
         '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'%(head,w,(TV_ROWS+1)*row+foot)+
-        ''.join(tv_row(n) for n in range(1,TV_ROWS+1))+searching+
+        ''.join(tv_row(n) for n in range(1,TV_ROWS+1))+
         '<control type="group"><width>%d</width><height>%d</height>%s</control></control>'%(w,foot,note))
  body=('<control type="image"><left>0</left><top>0</top><width>100%%</width><height>100%%</height><texture colordiffuse="73000000">%swhite.png</texture></control>'%MEDIA+
   '<control type="button" id="9099"><left>0</left><top>0</top><width>100%%</width><height>100%%</height><texturefocus /><texturenofocus /><onclick>Close</onclick><onfocus>SetFocus(9601)</onfocus></control>'
-  '<control type="group"><centerleft>50%%</centerleft><top>%d</top><width>%d</width>'%(y,w)+
+  '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'%(w,head+2*row+foot)+
   '<animation effect="zoom" start="94" end="100" center="auto" time="220" tween="back" easing="out">WindowOpen</animation>'+
   '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'+
-  backs+img(36,40,76,76,MEDIA+'dot.png','1FFFFFFF')+img(55,59,38,38,MEDIA+'airplay.png')+
-  lab(134,34,w-280,52,'Play on TV','font_head_bold')+lab(134,84,w-280,40,P('subtitle'),'font_mini','99EBEBF5','left','<visible>!%s</visible>'%has('last'))+
-  lab(134,84,w-400,40,P('subtitle'),'font_mini','99EBEBF5','left','<visible>%s</visible>'%has('last'))+
-  # How the last Play on TV over AirPlay went (the AirPlay check, library_tools_page.airplay_sheet), once there is one.
-  '<control type="button" id="9501"><left>%d</left><top>28</top><width>190</width><height>100</height><label>Last time</label><font>font_mini</font>'
-  '<textcolor>FF4FA8FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny>'
-  '<texturefocus border="30" colordiffuse="26FFFFFF">%sround_s.png</texturefocus><texturenofocus />'
-  '<visible>%s</visible><onright>9500</onright><ondown>9601</ondown></control>'%(w-336,MEDIA,has('last'))+
-  close_button_1080(9500,w-126,28,'<ondown>9601</ondown><onleft>9501</onleft>')+stack+'</control>')
- return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV sheet r1 (navigation.patch_skin leaves this marker alone) -->\n'
+  backs+img(36,36,80,80,MEDIA+'dot.png','1FFFFFFF')+img(56,56,40,40,MEDIA+'airplay.png')+
+  lab(140,26,w-290,56,'Play on TV','font_head_bold')+
+  '<control type="textbox"><left>140</left><top>84</top><width>%d</width><height>72</height><font>font_mini</font><textcolor>99EBEBF5</textcolor>'
+  '<autoscroll>false</autoscroll><label>%s</label></control>'%(w-290,P('subtitle'))+
+  close_button_1080(9500,w-130,26,'<ondown>9601</ondown>')+stack+'</control>')
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV sheet r2 (navigation.patch_skin leaves this marker alone) -->\n'
          '<window type="dialog"><defaultcontrol always="true">9601</defaultcontrol><controls>%s</controls></window>\n')%body
 
 UP_NEXT='IOSUpNext.xml';STILL_WATCHING='IOSStillWatching.xml'

@@ -47,12 +47,14 @@ class PlayOnTV(unittest.TestCase):
  def test_last_tv_first_and_iphone_on_top(self):
   tvs=castui.ordered(self.TVS,'dlna|1.2.3.5');self.assertEqual(tvs[0]['name'],'Samsung')
   rows=castui.rows(tvs);self.assertEqual(rows[0]['name'],'This iPhone');self.assertEqual(rows[0]['on'],'true')
-  self.assertEqual([r['kind'] for r in rows[1:]],['Smart TV','Roku','AirPlay'])
+  self.assertEqual([r['kind'] for r in rows[1:]],['Smart TV','Roku','Choose a TV'])   # AirPlay is named plainly, with a blue tile
+  self.assertEqual([r['name'] for r in rows[1:]][-1],'AirPlay');self.assertEqual(rows[-1]['accent'],'true')
  def test_sheet_height_follows_rows(self):
-  self.assertEqual(castui.properties([],True,'t','n')['count'],'2')          # iPhone + searching
+  # Owner (2026-12-06): no search row and no spinner; the height follows the rows shown.
+  self.assertEqual(castui.properties([],False,'t','n')['count'],'1')         # This iPhone only
   self.assertEqual(castui.properties(self.TVS,False,'t','n')['count'],'4')   # iPhone + 3 TVs
-  none=castui.properties([],False,'t','n');self.assertEqual(none['count'],'2');self.assertTrue(none['searching'].startswith('No other TV'))
-  many=castui.properties(self.TVS*4,True,'t','n');self.assertEqual(many['count'],str(castui.ROWS+1))
+  self.assertEqual(castui.properties(self.TVS*4,False,'t','n')['count'],str(castui.ROWS))
+  self.assertFalse(castui.SEARCH_OTHER_TVS)
  def test_rows_match_the_sheet(self):
   pages=portrait.pages;self.assertEqual(castui.ROWS,pages.TV_ROWS)
   root=ET.fromstring(pages.play_on_tv());ids={c.get('id') for c in root.iter('control')}

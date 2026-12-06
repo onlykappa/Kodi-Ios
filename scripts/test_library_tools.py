@@ -237,7 +237,7 @@ class AirPlayCheck(unittest.TestCase):
   cast_src=(BOOT/'cast.py').read_text();self.assertIn('library_tools.begin_airplay(profile,title)',cast_src)
   self.assertLess(cast_src.index('library_tools.begin_airplay'),cast_src.index("lib.kodi_airplay_play(source"))
   self.assertIn('library_tools.note_airplay(profile,',cast_src);self.assertIn("'keep':lambda lines:(library_tools.note_airplay(profile,lines),",(BOOT/'service.py').read_text())
-  sheet=load('pages_tools',LIB/'pages.py').play_on_tv();self.assertIn('id="9501"',sheet);self.assertIn('Last time',sheet)
+  sheet=load('pages_tools',LIB/'pages.py').play_on_tv();self.assertNotIn('id="9501"',sheet);self.assertNotIn('Last time',sheet)   # owner 2026-12-06: gone from the sheet
   self.assertTrue(lt.airplay_notice({'title':"AirPlay didn't start"}));self.assertFalse(lt.airplay_notice({'title':'Saved to Google Drive'}))
 
 class Buttons(unittest.TestCase):
@@ -350,17 +350,5 @@ class TapEveryButton(unittest.TestCase):
    load('notifications_tools',BOOT/'notifications.py').run()
   self.assertEqual(seen['headline'],'It worked');self.assertEqual(seen['step.1.detail'],'A TV with AirPlay built in (TCL-Roku)')
   self.assertFalse(any(w.xml=='IOSNoticeDetail.xml' for w in kodi.windows));self.assertTrue(all(w.closed for w in kodi.windows))
- def test_last_time_from_the_play_on_tv_sheet(self):
-  lt.note_airplay(self.profile,THIRD)
-  seen={}
-  kodi=ls.FakeKodi(self.profile,[('IOSPlayOnTV.xml',lambda w:seen.update(last=w.getProperty('last'))),('IOSPlayOnTV.xml',ls.tap(9501)),
-                                 (ltp.AIRPLAY,lambda w:seen.update(title=w.getProperty('title'))),(ltp.AIRPLAY,ls.tap(ltp.CLOSE)),
-                                 ('IOSPlayOnTV.xml',ls.tap(9500))])
-  import threading
-  done=threading.Event();done.set()
-  with patch.dict(sys.modules,kodi.modules):
-   cast_page=load('cast_tools',BOOT/'cast.py')
-   chosen=cast_page.pick_sheet(kodi.modules['xbmc'],kodi.modules['xbmcgui'],str(BOOT),'Inception','',[],{},done,'')
-  self.assertIsNone(chosen);self.assertEqual(seen,{'last':'true','title':'Last Play on TV'})
 
 if __name__=='__main__':unittest.main()

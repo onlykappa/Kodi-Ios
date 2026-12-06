@@ -95,5 +95,54 @@ class Window(unittest.TestCase):
         self.assertIn('self.guard.percent(BAR', src)   # from the attempt's thread; onInit sets the first value itself
 
 
+class ProblemCards(unittest.TestCase):
+    """Owner (2026-12-06): "i approve the new 3abc cards" (docs/design/play-on-tv-round2-mockups.html, board 2): one centred card per
+    button set and text length. Structural only; the look is checked in the rig and on the phone."""
+    KINDS = (('startup_timeout', {}), ('startup_timeout', {'busy': 'Interstellar is uploading to Google Drive at 0.3 MB/s'}),
+             ('unreachable', {'settings': True}), ('unreachable', {}), ('slow_source', {'busy': 'Interstellar is uploading'}),
+             ('selection_timeout', {}), ('failed', {'reason': 'The TV did not answer. ' * 6}), ('mirroring', {'reason': 'Not this one.'}),
+             ('too_slow', {'reason': 'This 20 GB 4K film moves at 0.3 MB/s, so playback would stop. ' * 2}))
+
+    def groups(self):
+        root = ET.fromstring(f.page(pages.close_button_1080).split('\n', 2)[2])
+        out = {}
+        for g in root.iter('control'):
+            vis = g.findtext('visible') or ''
+            if g.get('type') == 'group' and 'Property(layout)' in vis:
+                out[vis.split(',')[1].rstrip(')')] = g
+        return out
+
+    def test_every_problem_has_a_card(self):
+        groups = self.groups()
+        self.assertEqual(len(groups), 14)   # four sets of 1-4 lines, and the checklist card with 1-2
+        for kind, kw in self.KINDS:
+            v = f.problem_view(kind, 'Ep', **kw)
+            self.assertIn(v['layout'], groups, (kind, v['layout']))
+            self.assertLessEqual(len(v['text']), f.CARD_CHARS * 4, kind)   # the longest card holds four lines
+
+    def test_cards_fit_the_screen_and_keep_the_buttons(self):
+        for key, g in self.groups().items():
+            height = int(g.findtext('height'))
+            self.assertLessEqual(height, 1000, key)
+            self.assertEqual(int(g.findtext('top')), (1080 - height) // 2, key)
+            ids = {c.get('id') for c in g.iter('control') if c.get('id')}
+            self.assertTrue({str(f.CLOSE), str(f.B1)} <= ids, key)
+            if key.startswith('checks'):
+                self.assertTrue({str(f.B2), str(f.B3)} <= ids, key)
+            if key.startswith(('link', 'stack')):
+                self.assertIn(str(f.LINK), ids, key)
+            for c in g.iter('control'):
+                if c.get('type') == 'button':
+                    self.assertGreaterEqual(int(c.findtext('height')), 118, (key, c.get('id')))
+                if c.get('type') == 'label':
+                    self.assertEqual(c.findtext('scroll'), 'false', (key, c.findtext('label')))
+
+    def test_the_card_words_follow_the_text_length(self):
+        self.assertEqual(f.card_layout({'text': 'x' * 50}), 'solo1')
+        self.assertEqual(f.card_layout({'text': 'x' * 51, 'link.label': 'Keep watching here'}), 'link2')
+        self.assertEqual(f.card_layout({'text': 'x', 'link.label': 'k', 'b2.label': 'Try again'}), 'stack1')
+        self.assertEqual(f.card_layout({'text': 'x' * 400, 'check1': 'c'}), 'checks2')   # the checklist card holds two lines
+
+
 if __name__ == '__main__':
     unittest.main()

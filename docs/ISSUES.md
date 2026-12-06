@@ -8619,3 +8619,19 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Change:** `network_scan` runs once 60 s after launch and once 10 minutes later (never during a video): one UPnP/SSDP multicast search (each answer's description page is read for name, maker, model) and one mDNS query for AirPlay, Google Cast, Spotify Connect, Samsung and DLNA service names. Log lines: `network scan: SSDP N devices answered in X s`, `network device: ssdp ip=... name=... maker=... model=... type=... st=...`, `network device: mdns ip=... PTR/SRV/A/TXT ...`, `network scan: mDNS N records`. Only home-network addresses; TXT keys limited to model-like ones; nothing is stored or sent. Tests: `test_network_scan.py` (6).
 - **Added after the owner said AirPlay already works for Apple TV and Roku:** `cast.py` finds Roku, Chromecast and DLNA TVs by asking each address on the phone's /24 one by one (a sideloaded app may not send multicast), so the scan does the same: unicast SSDP to every address, plus every address tried on the ports TVs open (Samsung 8001/8002/9197/55000, AirPlay 7000/7100, Roku 8060, Cast 8008/8009, LG 3000/3001, Philips, Sony), from one thread with non-blocking sockets (no new threads; the iPhone 7 refuses them). A Samsung answering on 8001 is asked its name and model. Extra log lines: `network scan: phone address ...`, `network device: tcp ip=... ports=... samsung_name=... samsung_model=...`.
 - **Look for next time:** a refused scan (`SSDP refused` / `mDNS refused`) means iOS blocks multicast for this unsigned app (it needs the multicast entitlement), which is the answer to why the TV is missing. Separately, the log shows `CZeroconfDarwin::registerCallback returned (domain = 10, error = -72000)` on every launch: iOS refusing Kodi's own Bonjour browsing, probably the same cause (the app declares no Bonjour service types). Not proven on the phone.
+
+## ISSUE-670: Play on TV sheet, preparing banner and problem cards redone (owner mockups, 2026-12-06)
+
+- **Owner:** AirPlay already works on every TV that has it (Apple TV, Roku, the Samsung), so the sheet must not search for other TVs; remove "Last time"; the
+  banner at the top "needs a redesign, or removed": chose C (no banner); "i approve the new 3abc cards".
+- **Change:** `cast.py`: `SEARCH_OTHER_TVS=False` (no search, no spinner), one note ("AirPlay streams from this iPhone, so keep Kodi open."), the AirPlay row reads
+  "AirPlay / Choose a TV" with a blue tile and a chevron; `SHOW_BANNER=False` (the Banner class stays, a no-op, and its 3 s wait for the video is skipped).
+  `pages.play_on_tv()`: no search row, no "Last time" (9501). `airplay_flow.py`: the problem cards are centred, one per button set and text length
+  (`card_layout`, `_card`), same words as before. The old three-step card is untouched (still switched off).
+- **Mockups:** `docs/design/play-on-tv-sheet-mockups.html`, `play-on-tv-current-mockups.html` (what showed before), `play-on-tv-round2-mockups.html`.
+- **Evidence:** structural tests (`test_airplay_flow.py` ProblemCards, `test_pages.py`); desktop Kodi rig: `rig_smoke.py` 32 of 32, and the sheet (short and long
+  title) and three problem cards opened in the rig with no traceback, XML or expression error. The rig squeezes these landscape windows into a portrait screen,
+  so shapes are distorted and text fit there is pessimistic (a check line showed "…"; its label was widened). **Not proven on the phone:** how the cards and
+  sheet look in landscape, that Apple's AirPlay list opens with no banner, and that a second tap on Play on TV during a start is harmless.
+- **Risk:** without the banner nothing shows during the wait; a second press is ignored (logged "a start is under way").
+

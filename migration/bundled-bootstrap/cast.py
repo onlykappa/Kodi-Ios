@@ -1,9 +1,9 @@
 """Video controls › Play on TV: send what's playing to a TV on the same Wi-Fi (Roku, smart TV, Chromecast,
 Apple TV / AirPlay TV).
 
-The picker is one AirPlay-style sheet over the video (1080i/IOSPlayOnTV.xml, written by pages.py): This iPhone
-first, then the TVs as the search finds them, with a spinner while it keeps looking. If that page cannot be
-loaded (an older skin copy), the previous progress box and list are used instead."""
+The picker is one AirPlay-style sheet over the video (1080i/IOSPlayOnTV.xml, written by pages.py): This iPhone,
+then AirPlay (Choose a TV). It does not search for other TVs (SEARCH_OTHER_TVS): they are reached through AirPlay.
+If that page cannot be loaded (an older skin copy), the previous progress box and list are used instead."""
 import json,os,re,sys
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),'resources','lib'))
 import airplay,cast,notices,diagnostics
@@ -13,9 +13,12 @@ ICONS={'phone':'mobile-screen-button.png','roku':'tv.png','dlna':'tv.png','chrom
 ROWS=6          # pages.TV_ROWS
 ROW_BASE=9600   # row n is button 9600+n
 CLOSE=(9500,9099)
-LAST=9501       # Last time: the AirPlay check
 BACK=(9,10,92,110)
-SEARCHING='Looking for more TVs on this Wi-Fi…'
+SEARCHING='Looking for more TVs on this Wi-Fi…'   # no longer shown: the sheet does not search (SEARCH_OTHER_TVS)
+AIRPLAY_NOTE='AirPlay streams from this iPhone, so keep Kodi open.'
+# Owner (2026-12-06): "airplay works no matter the device ... no need to do more for the airplay": the sheet no longer looks for Roku,
+# Chromecast and smart TVs (those TVs are reached through AirPlay). The search code stays, switched off.
+SEARCH_OTHER_TVS=False
 NONE_FOUND=('No other TV answered on this Wi-Fi. Check the TV is on the same network. On a Roku: Settings › System › '
             'Advanced system settings › Control by mobile apps › Network access: Default.')
 
@@ -28,6 +31,8 @@ def rows(tvs):
  """[{name, kind, icon, on}] for the sheet: This iPhone, then up to ROWS-1 TVs."""
  out=[{'name':'This iPhone','kind':'Playing here','icon':ICONS['phone'],'on':'true'}]
  for t in tvs[:ROWS-1]:
+  if t['kind']=='airplay':   # owner (2026-12-06): "airplay is quite straightforward": no device names, a blue tile, a chevron
+   out.append({'name':'AirPlay','kind':'Choose a TV','icon':ICONS['airplay'],'on':'','accent':'true'});continue
   out.append({'name':t['name'],'kind':KINDS[t['kind']],
               'icon':ICONS.get(t['kind'],'tv.png'),'on':''})
  return out
@@ -36,11 +41,11 @@ def properties(tvs,searching,subtitle,note):
  props={'subtitle':subtitle,'note':note,'searching':SEARCHING if searching else ('' if tvs else NONE_FOUND),
         'spin':'true' if searching else ''}
  shown=rows(tvs)
- # The sheet's height follows what it shows: one background per row count (pages.play_on_tv).
- props['count']=str(len(shown)+(1 if props['searching'] else 0))
+ # The sheet's height follows what it shows: one background per row count (pages.play_on_tv). There is no search row any more.
+ props['count']=str(len(shown))
  for n in range(1,ROWS+1):
   r=shown[n-1] if n<=len(shown) else {}
-  for key in ('name','kind','icon','on'):props['tv.%d.%s'%(n,key)]=r.get(key,'')
+  for key in ('name','kind','icon','on','accent'):props['tv.%d.%s'%(n,key)]=r.get(key,'')
  return props
 
 def run():
@@ -100,7 +105,7 @@ def run_owned():
    return
  except Exception as error:xbmc.log('Kodi iOS Play on TV: preparation check skipped (%s)'%type(error).__name__,xbmc.LOGWARNING)
  extra=[]
- note='Plays from where you are now. '
+ note=AIRPLAY_NOTE
  if library:
   # ISSUE-079: Apple's player opens MP4/MOV/HLS only; ISSUE-083: KodiAirPlay r5 converts MKV/AVI/WebM/TS on the
   # phone; the rest go to Screen Mirroring (Kodi keeps playing).
@@ -109,9 +114,7 @@ def run_owned():
   direct=cast.apple_playable(url,playing)
   apple=direct or cast.apple_playable(url,playing,converts=converting)
   extra=[{'kind':'airplay','host':'','name':'Apple TV / AirPlay TV'+('' if apple else '  (Screen Mirroring)')}]
-  note+=('AirPlay sends MP4 and HLS; other TVs use their own player.' if direct
-         else 'AirPlay streams from this iPhone: keep Kodi open. Other TVs use their own player.' if apple
-         else 'AirPlay shows this %s video through Screen Mirroring; other TVs use their own player.'%cast.format_name(url,playing))
+  note=AIRPLAY_NOTE   # owner (2026-12-06): one short line in every case
  if DIRECT_AIRPLAY and extra:
   tv=extra[0]
   addon.setSettingString('last_tv',tv['kind']+'|'+tv['host'])
@@ -124,7 +127,8 @@ def run_owned():
   try:found['tvs']=cast.find_tvs(phone,cast.http_get)
   except Exception as error:diagnostics.log_exception(xbmc,'tv_discovery',error)
   finally:done.set()
- threading.Thread(target=search,daemon=True).start()
+ if SEARCH_OTHER_TVS:threading.Thread(target=search,daemon=True).start()
+ else:done.set()
  tv=pick_sheet(xbmc,xbmcgui,os.path.dirname(os.path.abspath(__file__)),title,note,extra,found,done,last)
  if tv=='fallback':tv=pick_dialogs(xbmc,xbmcgui,dialog,extra,found,done,last)
  if not tv:return
@@ -137,12 +141,7 @@ def pick_sheet(xbmc,xbmcgui,home,title,note,extra,found,done,last):
  chosen={}
  class Sheet(xbmcgui.WindowXMLDialog):
   def onInit(self):
-   self.tvs=[];self.stop=threading.Event();self.show(searching=True)
-   # Last time: how the last Play on TV over AirPlay went (tool_windows.open_airplay), once there has been one.
-   try:
-    import library_tools,xbmcvfs
-    self.setProperty('last','true' if library_tools.load_airplay(xbmcvfs.translatePath('special://profile/')) else '')
-   except Exception:self.setProperty('last','')
+   self.tvs=[];self.stop=threading.Event();self.show(searching=not done.is_set())
    threading.Thread(target=self.wait_search,daemon=True).start()
   def show(self,searching):
    self.tvs=ordered(extra+(found.get('tvs') or []),last)
@@ -157,8 +156,6 @@ def pick_sheet(xbmc,xbmcgui,home,title,note,extra,found,done,last):
    self.stop.set();self.close()
   def onClick(self,control):
    if control in CLOSE or control==ROW_BASE+1:self.finish()
-   elif control==LAST:
-    import tool_windows;tool_windows.open_airplay()
    elif ROW_BASE+1<control<=ROW_BASE+ROWS:
     n=control-ROW_BASE-2
     if n<len(self.tvs):chosen['tv']=self.tvs[n];self.finish()
@@ -202,12 +199,18 @@ def video_on_screen(xbmc):
  except Exception:return True
 
 
+# Owner (2026-12-06, mockups round 2, option C): "i like C": no banner while a start is prepared; Apple's AirPlay list opens
+# by itself and only a problem shows a card. The Banner class below stays, switched off, so it can come back.
+SHOW_BANNER=False
+
+
 class Banner:
  """ISSUE-345 (owner-approved mockup C): the slim banner at the top from the moment a TV is picked: the step, a thin
  bar and Stop (which sets TV_STOP, as Play on TV tapped again used to); "Playing on your TV" for two seconds at the end."""
  def __init__(self,xbmc,xbmcgui,tv=''):
   import airplay_flow
   self.xbmc,self.xbmcgui,self.flow,self.win,self.tv=xbmc,xbmcgui,airplay_flow,None,tv
+  if not SHOW_BANNER:return   # nothing is drawn (and the 3 s wait for the video below is skipped); stage/progress/done/close are no-ops
   home=xbmcgui.Window(10000)
   def stop():
    home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','stop':''})
