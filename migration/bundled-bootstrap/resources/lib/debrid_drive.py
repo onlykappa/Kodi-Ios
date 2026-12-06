@@ -1019,6 +1019,18 @@ def episode_name(job, name):
 REHOME_TRIES = 3
 
 
+def drive_reason(reply):
+    """', <reason>: <message>' from a Google error answer (names only, never an address or id), or '' when there is none. Owner, 2026-12-06: "a line in the logs that says why Drive can't transfer"."""
+    import json as _json
+    try:
+        error = _json.loads(reply or b'{}').get('error') or {}
+        reason = ((error.get('errors') or [{}])[0].get('reason') or error.get('status') or '').strip()
+        message = ' '.join(str(error.get('message') or '').split())[:90]
+        return ', %s: %s' % (reason or 'no reason given', message) if (reason or message) else ''
+    except Exception:
+        return ''
+
+
 def rehome(drive, job, log=lambda text: None):
     """Files a job already copied into a folder named after the hash move into the show's folder; the empty hash folder
     goes to Drive's Trash. Returns how many files moved."""
@@ -1036,7 +1048,7 @@ def rehome(drive, job, log=lambda text: None):
         if right == wrong:
             continue
         named = episode_name(job, f.get('drive_name') or os.path.basename(f.get('path') or ''))
-        status, _, _ = drive.call('PATCH', driveupload.API + '/' + _p.quote(str(f['drive_id']), safe='') + '?addParents=' +
+        status, _, reply = drive.call('PATCH', driveupload.API + '/' + _p.quote(str(f['drive_id']), safe='') + '?addParents=' +
                                   _p.quote(right, safe='') + '&removeParents=' + _p.quote(wrong, safe=''),
                                   _json.dumps({'name': named}).encode(), {'Content-Type': 'application/json'})
         if status == 200:
@@ -1045,7 +1057,7 @@ def rehome(drive, job, log=lambda text: None):
             moved += 1
         else:
             f['rehome_tries'] = int(f.get('rehome_tries') or 0) + 1   # owner log 2a5e5f82: a 403 here was tried again every queue pass, 16 times in 40 minutes; three tries, then it is left where it is
-            log('%s: could not move it into %s (HTTP %s)%s' % (f.get('drive_name') or f.get('path'), job.get('title'), status, '; leaving it there' if f['rehome_tries'] >= REHOME_TRIES else ''))
+            log('%s: could not move it into %s (HTTP %s%s)%s' % (f.get('drive_name') or f.get('path'), job.get('title'), status, drive_reason(reply), '; leaving it there' if f['rehome_tries'] >= REHOME_TRIES else ''))
     if all(f.get('rehomed') or not f.get('drive_id') or int(f.get('rehome_tries') or 0) >= REHOME_TRIES for f in job.get('files') or []):
         try:
             status, _, body = drive.call('GET', driveupload.API + '?q=' + _p.quote("'%s' in parents and trashed=false" % wrong) +

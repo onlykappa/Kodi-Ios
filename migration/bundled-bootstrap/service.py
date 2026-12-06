@@ -361,7 +361,7 @@ def run():
  if monitor.waitForAbort(2):return
  # First open only: the approved "Getting Kodi ready" screen covers the one-time set-up (it shows progress; set-up below is unchanged), then the approved checklist page follows.
  # Every independent loop above has started first: build 925 showed a page here, inside this thread, so on a fresh install nothing below it ever ran until it was dismissed.
- import onboarding_state,getting_ready
+ import onboarding_state,getting_ready,setup_profile
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
  first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
@@ -383,7 +383,7 @@ def run():
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
-  if sync:sync_skin_preferences(root/'seed',api,invoke,lambda id,is_bool:xbmc.getCondVisibility('Skin.HasSetting('+id+')') if is_bool else xbmc.getInfoLabel('Skin.String('+id+')'))
+  if sync:setup_profile.run('skin_preferences',lambda:sync_skin_preferences(root/'seed',api,invoke,lambda id,is_bool:xbmc.getCondVisibility('Skin.HasSetting('+id+')') if is_bool else xbmc.getInfoLabel('Skin.String('+id+')')),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),first_open)
   # Before generation, so the rebuilt menus include Drive/recovery in the gear menu.
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
@@ -398,7 +398,7 @@ def run():
   # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so
   # the service finds nothing to do.
   try:
-   stage('portrait_files');portrait.refresh_if_needed(skin,profile)
+   stage('portrait_files');setup_profile.run('portrait_files',lambda:portrait.refresh_if_needed(skin,profile),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),first_open)
   except Exception as error:diagnostics.log_exception(xbmc,'portrait_files',error)
  try:
   if len(sys.argv)>1 and sys.argv[1]=='--recover':

@@ -327,6 +327,9 @@ class Duplicates(unittest.TestCase):
     calls.append(method);return (403,{},b'{}')
   for _ in range(6):debrid_drive.rehome(Drive(),job,lines.append)
   self.assertEqual(calls.count('PATCH'),3);self.assertTrue(any('leaving it there' in l for l in lines))
+  import debrid_drive as d
+  self.assertEqual(d.drive_reason(b'{"error":{"code":403,"message":"The user does not have sufficient permissions for this file.","errors":[{"reason":"insufficientFilePermissions"}]}}'),', insufficientFilePermissions: The user does not have sufficient permissions for this file.')
+  self.assertEqual(d.drive_reason(b'not json'),'');self.assertEqual(d.drive_reason(None),'')
  def test_jobs_take_the_show_title_and_copied_files_move_into_its_folder(self):
   h='3c90db2e05'+'a'*30
   state={'jobs':[{'hash':h,'name':h,'title':h,'kind':'episode','season':'1','episode':'2','show_tmdb':'31910','status':'done',

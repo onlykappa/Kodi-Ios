@@ -99,6 +99,16 @@ OPENING_STAGE='Opening your game'
 FAILED_STAGE,FAILED_SUB='This game didn’t open','The stream may not have started yet.'
 
 
+STEPS=('Finding the stream','Opening the stream','Starting the picture')
+SLOW_NOTICE_AFTER=8       # seconds: owner-approved screen 4 says the stream is slow to start
+SLOW_NOTICE='Slow to start. It can take 30 s.'
+
+
+def step_of(has_media,has_video):
+    """1 finding (the player has nothing yet), 2 opening (Kodi has the stream), 3 starting (the video stream is open, the first picture is coming)."""
+    return 3 if has_video else 2 if has_media else 1
+
+
 def sub_text(elapsed,choice='',slow=False):
     """'Source 2 of 4' (only once the first source did not work, owner: "checking sources 1 of 7" when it was just opening), then 'Can take a moment'
     once the wait is long. No clock: nothing counts up on the card any more (owner, 2026-12-04)."""
@@ -128,7 +138,7 @@ class Opening:
                 self.setProperty('matchup',matchup(parent.source))
                 for key,value in details(parent.source).items():self.setProperty(key,value)
                 self.setProperty('at','at')
-                self.setProperty('stage',parent.stage_text);self.setProperty('sub',sub_text(0,parent.choice()))
+                self.setProperty('stage',parent.stage_text);self.setProperty('sub',sub_text(0,parent.choice()) or STEPS[0]);self.setProperty('step','1')
                 try:parent.home.setProperty('KodiIOS.SportsOpeningWindow',str(xbmcgui.getCurrentWindowDialogId()))   # sports_presence.close_stale_card
                 except Exception:pass
                 parent.ready.set()
@@ -183,7 +193,11 @@ class Opening:
                 if self.failed:continue
                 elapsed=time.monotonic()-self.began;slow=elapsed>=SLOW
                 self.window.setProperty('stage','Trying another source' if self.choice() and not self.choice().startswith('1/') else self.stage_text)
-                self.window.setProperty('sub',sub_text(elapsed,self.choice(),slow))
+                try:step=step_of(xbmc.getCondVisibility('Player.HasMedia'),xbmc.getCondVisibility('Player.HasVideo'))
+                except Exception:step=1
+                self.window.setProperty('step',str(step))
+                text=sub_text(elapsed,self.choice(),slow)
+                self.window.setProperty('sub',text or (SLOW_NOTICE if elapsed>=SLOW_NOTICE_AFTER else STEPS[step-1]))
         threading.Thread(target=tick,daemon=True).start()
         threading.Thread(target=self.crests,daemon=True).start()
 

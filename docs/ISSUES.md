@@ -8557,3 +8557,10 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Constraint:** the engine is Go code inside Kodi; it cannot be unloaded or started twice in one process (elementum_engine), so it cannot truly be ended without closing the app.
 - **Change:** `p2p_engine_rest` pauses the engine's whole session through its own routes (`/torrents/pause`, checked against Elementum's routes file) when the peer-to-peer picture closes, when the player never starts within 90 s, or when the attempt fails; `/torrents/resume` runs before the next peer-to-peer play. A paused session has no peers, no DHT traffic and no downloading. Its idle threads stay until the app is closed. Log lines: `p2p engine: pause`, `p2p engine: resume`, `... not sent`.
 - **Tests:** `test_p2p_engine_rest.py` (5). Not proven on the phone: after leaving a peer-to-peer show the log shows `p2p engine: pause`, and the thread count at the next search (`search: N threads alive`) is read against the earlier one.
+
+## ISSUE-661: set-up time profile, Drive refusal reason, opening-card stage marks (owner request, 2026-12-06)
+
+- **Set-up time:** first-run steps `portrait_files` (~29 s) and `skin_preferences` (~19 s) on iPhone 7 are now profiled on first open only (`setup_profile.run`); the log gets `setup profile <step>: X s in file:line name`. No speed-up yet; the next fresh install shows where the time goes.
+- **Drive:** the `could not move it into <title> (HTTP 403...)` line now adds Google's reason and message (`debrid_drive.drive_reason`), so the next log says why the move is refused.
+- **Opening card (approved mockup screens 3 and 4):** three stage marks under the line (finding, opening, starting; property `step`) and, after 8 s, the slow-start notice. Tests: `test_sports_opening*`, `test_debrid_drive`.
+- **Not built:** the "Try another stream" button (needs a skip hook in `sports_loop_router`). Not proven on the phone.
