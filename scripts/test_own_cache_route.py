@@ -61,9 +61,13 @@ class Handover(unittest.TestCase):
 
 
 class Switch(unittest.TestCase):
-    def test_the_route_is_off_by_default_and_hands_the_raw_link_over(self):
-        self.assertFalse(own_play.CACHE_ROUTE)
-        self.assertEqual(own_play.cached(BARE), BARE)
+    def test_the_route_is_on_and_the_raw_link_comes_back_when_the_cache_is_not_there(self):
+        self.assertTrue(own_play.CACHE_ROUTE)
+        self.assertEqual(own_play.cached(BARE), BARE)       # no Kodi, no cache service on the host: the link is returned untouched
+
+    def test_turned_off_it_hands_the_raw_link_over(self):
+        with mock.patch.object(own_play, 'CACHE_ROUTE', False):
+            self.assertEqual(own_play.cached(BARE), BARE)
 
     def test_turned_on_it_asks_the_cache(self):
         with mock.patch.object(own_play, 'CACHE_ROUTE', True), mock.patch.object(rm, 'for_kodi', return_value='http://127.0.0.1:1/x') as ask:

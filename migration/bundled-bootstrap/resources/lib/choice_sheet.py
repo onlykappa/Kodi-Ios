@@ -78,7 +78,10 @@ def properties(spec):
     rows = list(spec.get('rows') or [])[:MAX_ROWS]
     props = {'art': spec.get('art') or '', 'badge': spec.get('badge') or '', 'art_title': spec.get('art_title') or '',
              'heading': spec.get('heading') or '', 'sub': spec.get('sub') or '', 'link': spec.get('link') or '',
-             'foot': spec.get('foot') or '', 'rows': str(len(rows)), 'button': spec.get('button') or 'Cancel',
+             'foot': spec.get('foot') or '', 'rows': str(len(rows)),
+             # 'capsule': the button is a grey capsule with white text (Add a service, owner-approved mockup 2026-12-06); otherwise blue text
+             'button': ('[COLOR FFFFFFFF]%s[/COLOR]' % (spec.get('button') or 'Cancel')) if spec.get('capsule') else (spec.get('button') or 'Cancel'),
+             'capsule': 'true' if spec.get('capsule') else '',
              'switches': 'true' if any(r.get('switch') is not None for r in rows) else '',
              # a plain choice list (settings pickers, owner 2026-11-29): a blue checkmark on the current row, no arrows, no Cancel (tap outside or Back closes it)
              'checks': 'true' if spec.get('check') else '',
@@ -414,9 +417,11 @@ def window(p):
               '<label>[B]%s[/B]</label><font>p_body</font><textcolor>%s</textcolor><focusedcolor>%s</focusedcolor>'
               '<align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onup>%d</onup><visible>String.IsEmpty(Window().Property(checks))</visible></control>'
               % (CANCEL, SIDE, bottom + 48 + 6, W, cancel_h - 12, P('button'), p.ACCENT, p.ACCENT, ROW0))
+    capsule = ('<control type="image"><left>%d</left><bottom>%d</bottom><width>%d</width><height>96</height><texture border="48" colordiffuse="FF2C2C2E">%spill_128.png</texture>'
+               '<visible>!String.IsEmpty(Window().Property(capsule))</visible></control>' % (SIDE + INSET, bottom + 48 + 6 + 6, W - 2 * INSET, p.MEDIA))
     body = ('<controls><control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><bottom>0</bottom>'
             '<texturefocus colordiffuse="99000000">%swhite.png</texturefocus><texturenofocus colordiffuse="99000000">%swhite.png</texturenofocus>'
-            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.MEDIA, p.MEDIA) + stack + cancel + '</controls>')
+            '<onclick>Close</onclick></control>' % (DIM, p.WIDTH, p.MEDIA, p.MEDIA) + stack + capsule + cancel + '</controls>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="slide" start="0,300" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>'
             '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'

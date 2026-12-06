@@ -397,10 +397,11 @@ def main(argv, deps=None):
         release()
 
 
-# ISSUE-649: OFF until a phone log shows a stall the cache would fix. Measured on the host with a local server at 0.7 MB/s per connection: one connection needs 18.3 s for the
+# ISSUE-650: ON (owner, 2026-12-06: "why doesn't our route use it, don't skip it"). Any failure hands Kodi the raw link as before. The first phone log should show `own: hand-over: cache` and `route=cache`.
+# Measurements behind the caution: Measured on the host with a local server at 0.7 MB/s per connection: one connection needs 18.3 s for the
 # first 12 MB, the cache 5.4 s with 6 connections but 12.6 s with the 2 serial connections debrid.it gets (remote_media.SERIAL_FAMILIES, build 653), and build 1069's own opens
 # read the link in 1.9-2.4 s, so there is little to win and the address Kodi would open is guessed as Matroska when the link has no ending.
-CACHE_ROUTE = False
+CACHE_ROUTE = True
 
 
 def cached(url, log=None, route=None):

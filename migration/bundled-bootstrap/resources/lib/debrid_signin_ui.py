@@ -30,7 +30,8 @@ def pin_spec(pin, url='', can_open=False):
     rows = [{'label': ' '.join(str(pin)), 'detail': 'Enter it at %s on any device. It works for 10 minutes.' % page, 'inert': True}]
     if can_open:   # owner, 2026-11-29: a direct Open link instead of typing the address
         rows.append({'label': 'Open link', 'detail': 'Opens AllDebrid in Safari. Come back to Kodi afterwards.'})
-    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel'}
+    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel',
+            'signin': {'window': 'IOSSignInAllDebrid.xml', 'code': str(pin), 'expires': 'Works for 10 minutes', 'can_open': can_open}}   # the sign-in sheet (signin_sheet.py); the rows stay for the plain choice sheet
 
 
 def subscription_spec():

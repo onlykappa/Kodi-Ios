@@ -5,8 +5,8 @@ says "Signed in" once it is. Tapping a row goes to that service's own sign-in sh
 the page opener are injected, so every rule is tested without Kodi.
 """
 SERVICES = (
-    ('alldebrid', 'AllDebrid', 'Premium streaming experience.', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
-    ('torbox', 'TorBox', 'Streaming, and a backup.', 'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)'),
+    ('alldebrid', 'AllDebrid', 'Debrid service', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
+    ('torbox', 'TorBox', 'Debrid service', 'RunScript(service.kodi.ios.bootstrap,torbox_signin_page)'),
 )
 LOOK = {'alldebrid': ('FFE8A317', 'cloud-arrow-down.png'), 'torbox': ('FF3FB950', 'box.png')}   # the tile each service wears (same as the Accounts page)
 
@@ -18,8 +18,8 @@ def spec(signed, advice=None):
         detail = 'Signed in. Tap to manage it.' if signed.get(key) else line
         tint, glyph = LOOK[key]
         rows.append({'label': name, 'detail': detail, 'tint': tint, 'glyph': glyph, 'status': 'ok' if signed.get(key) else 'add'})
-    sub = advice['title'] + '. ' + advice['sub'] if advice else 'Pick another one. Kodi uses the others if one is down.'
-    return {'heading': 'Add a service', 'sub': sub, 'rows': rows, 'button': 'Not now'}
+    sub = advice['title'] + '. ' + advice['sub'] if advice else 'Use one at a time. Two switches on Accounts choose which. Nothing switches by itself.'
+    return {'heading': 'Add a service', 'sub': sub, 'rows': rows, 'button': 'Not now', 'capsule': True}
 
 
 def run(choose, go, signed, advice=None):
