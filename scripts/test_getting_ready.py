@@ -161,6 +161,16 @@ class ScreenHelper(unittest.TestCase):
         self.assertIsNone(screen.window)
         self.assertTrue(any('could not open' in line for line in logs))
 
+    def test_after_finish_the_keeper_can_never_open_the_screen_again(self):
+        # Build 1069 fresh-device log: the keeper was mid-loop when finish() ran and opened the screen again; it stayed up under the checklist ("stuck on Getting Kodi ready").
+        opens = []
+        home = FakeHome()
+        screen = g.Screen(types.SimpleNamespace(Monitor=None), types.SimpleNamespace(Window=lambda i: home), lambda name: opens.append(name) or object(), lambda: True)
+        screen.finish()
+        screen._open()
+        self.assertEqual(opens, [])
+        self.assertIsNone(screen.window)
+
 
 class FirstLaunchCover(unittest.TestCase):
     """Owner, build 971: the Getting ready screen was not the first thing seen; Home showed for about 16 s."""

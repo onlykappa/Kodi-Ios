@@ -8503,3 +8503,16 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 **Why own-source titles lost it:** (3) and (2) were gated on `player == 'umbrella'` (`resume_cache.capture_later`, `link_warm.recent_links`), and Continue's cache route called `for_kodi` without `bare=True`, which refuses a link with no file ending. Umbrella is deleted, so no title qualified: every own-source Continue read the link directly, and (4) was not used on own plays at all.
 **Changed:** `capture_later` and `recent_links` accept `own`; Continue's `_cache_route` passes `bare=True`; own plays ask the cache before handing over (ISSUE-650). `test_own_cache_route.py` (11).
 **Expected on the phone (not proven):** the first Continue of a title after a stop on Wi-Fi is still direct (nothing is kept yet); the next ones should log `resume cache: N kept blocks given to the opening` and `route=cache`, with a few-second open.
+
+## ISSUE-653: "Getting Kodi ready" stayed up after "Skip for now" on a fresh device (build 1069)
+
+- **Seen:** owner, fresh iPhone 7, build 1069. After the first-run checklist was skipped, the "Getting Kodi ready" screen (blank percentage, no status words) was showing and stayed.
+- **Root cause (from the log, not proven on the phone):** `getting_ready.Screen._keep` re-opens the screen whenever a skin reload closes it. `finish()` set `stop` and closed the window, but the keeper could already be past its `stop` check and open the screen again a moment later (the log shows `IOSGettingReady.xml` loaded again at 11:35:34.3, after set-up completed at 11:35:33.4, then the checklist loaded on top). Nothing closed that second copy, so it showed under the checklist and was all that was left once the checklist closed. Its properties were already cleared, which is why the percentage and status were empty.
+- **Fix:** `open` and `finish` now share a lock and `_open` returns at once after `finish()`. Test: `test_after_finish_the_keeper_can_never_open_the_screen_again`.
+- **Retest on the phone:** fresh install, tap "Skip for now" (and also finish the checklist): Home shows, no Getting ready screen. Not proven on the phone.
+- **Also found:** the first-run set-up took 72.6 s (writable skin copy 13.8 s, phone_menus 18.8 s, a 29 s gap between `portrait_files` and `enable_addons`). Being looked at separately.
+
+## ISSUE-654: sports own source took 37 s from tap to picture (iPhone 7, build 1069)
+
+- **Breakdown (log a6c8d42d):** tap 11:39:42.3; opening page 45.3; "playing our own source directly" 48.2; `OpenFile` 49.2; Kodi's open of the stream (`Creating Demuxer` to `probe limits`) 50.1 to 18.5 = **28 s**; first picture 19.5. Our check had read the same stream's playlist and segments in about 2.4 s earlier, ratio x1.0 (so the red speed bar is correct: it measures how fast the stream loads, not its quality).
+- **Not yet known:** whether the playlist or the first segment is the slow request for Kodi. Added a timed playlist read log: `sports: own playlist read in N s`. Read it in the next phone log before building the proxy hand-over.
