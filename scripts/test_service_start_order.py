@@ -108,11 +108,11 @@ class Order(unittest.TestCase):
 
 
     def test_the_loop_and_the_crew_are_retired_not_installed_or_handled(self):
-        # Owner, 2026-12-06: the app installs, patches and hides nothing of theirs; a phone that has them gets them switched off once (retired_addons.py).
+        # Owner, 2026-12-06: the app installs, patches and hides nothing of theirs; a phone that has them gets them removed once (retired_addons.py).
         for gone in ('install_loop', 'loop_install', 'sports_loop', 'loop_quiet', 'jet_dialog_hider', 'loop_notice', 'crew_notice', 'sports_crew_patch', 'QuietBox', 'suppress_startup_ui'):
             self.assertNotIn(gone, SERVICE, gone)
-        self.assertIn('retired_addons.disable_once(', SERVICE)
-        self.assertLess(SERVICE.index('retired_addons.disable_once('), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
+        self.assertIn('retired_addons.remove_once(', SERVICE)
+        self.assertLess(SERVICE.index('retired_addons.remove_once('), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
         self.assertLess(at("stage('sources')"), at("stage('complete')"))
 
 

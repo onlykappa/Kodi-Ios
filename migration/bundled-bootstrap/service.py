@@ -56,12 +56,13 @@ def run():
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
  window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
- # The Loop and The Crew are retired (owner, 2026-12-06): the app no longer uses, installs or hides anything of theirs. A phone that still has them
- # gets them switched off once (retired_addons.py; switched off, not uninstalled, so the owner can still remove them in Kodi).
+ # The Loop and The Crew are retired (owner, 2026-12-06: "we can uninstall them"): the IPA does not carry them, and a phone that still has them gets them removed once
+ # (retired_addons.remove_once: switched off, folder and saved data deleted, Kodi asked to rescan). Nothing else of theirs is read, installed or hidden.
  try:
-  import retired_addons;retired_addons.disable_once(lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}))).get('result') or {},
-   profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
- except Exception as error:xbmc.log('Kodi iOS retired add-ons: not switched off (%s)'%type(error).__name__,xbmc.LOGINFO)
+  import retired_addons;_home=Path(xbmcvfs.translatePath('special://home/'))
+  retired_addons.remove_once(lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}))).get('result') or {},
+   profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),_home/'addons',profile/'addon_data',lambda:xbmc.executebuiltin('UpdateLocalAddons'))
+ except Exception as error:xbmc.log('Kodi iOS retired add-ons: not removed (%s)'%type(error).__name__,xbmc.LOGINFO)
  # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
  # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
  window.setProperty(LOCK,'true')

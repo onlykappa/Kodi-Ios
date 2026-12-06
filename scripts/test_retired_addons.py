@@ -28,4 +28,26 @@ class Retired(unittest.TestCase):
     def test_never_lists_umbrella_elementum_or_our_own_add_ons(self):
         for keep in ('umbrella','elementum','bootstrap','themoviedb','watch'):self.assertFalse(any(keep in a for a in r.RETIRED))
 
+class Removed(unittest.TestCase):
+    def test_removes_only_the_named_add_ons_once_and_asks_for_a_rescan(self):
+        import os
+        with tempfile.TemporaryDirectory() as root:
+            addons=os.path.join(root,'addons');data=os.path.join(root,'data');state=os.path.join(root,'state')
+            for name in ('plugin.video.the-loop','plugin.video.thecrew','repository.loop','plugin.video.umbrella','script.module.jetextractors','plugin.video.elementum'):
+                os.makedirs(os.path.join(addons,name));open(os.path.join(addons,name,'addon.xml'),'w').close()
+            os.makedirs(os.path.join(data,'plugin.video.the-loop'))
+            rpc=Rpc(());scans=[];lines=[]
+            self.assertEqual(r.remove_once(rpc,state,lines.append,addons,data,lambda:scans.append(1)),'removed')
+            self.assertEqual(sorted(os.listdir(addons)),['plugin.video.elementum','plugin.video.umbrella','script.module.jetextractors'])
+            self.assertFalse(os.path.exists(os.path.join(data,'plugin.video.the-loop')))
+            self.assertEqual((len(scans),'removed 3' in lines[0]),(1,True))
+            self.assertEqual(r.remove_once(rpc,state,lines.append,addons,data,lambda:scans.append(1)),'already done');self.assertEqual(len(scans),1)
+    def test_nothing_installed_still_marks_it_done_and_never_raises(self):
+        with tempfile.TemporaryDirectory() as root:
+            def boom(method,params):raise RuntimeError('x')
+            self.assertEqual(r.remove_once(boom,root+'/s',lambda t:None,root+'/none',root+'/data'),'removed')
+            self.assertEqual(r.remove_once(boom,'',print,root,root),'skipped')
+    def test_jet_framework_and_the_other_players_are_never_removed(self):
+        for keep in ('jetextractors','umbrella','elementum','bootstrap','themoviedb','kodi.ios'):self.assertFalse(any(keep in a for a in r.RETIRED+r.LEFTOVERS))
+
 if __name__=='__main__':unittest.main()
