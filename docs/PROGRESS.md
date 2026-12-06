@@ -1549,3 +1549,10 @@ Removed `plugin.video.umbrella` from `migration/provider-fallback/source-lock.js
 
 `debrid_drive.step` turns a service that does not answer into "Waiting for AllDebrid/TorBox" with automatic retry that never counts toward giving up (`test_debrid_drive.ServiceDown`, 74 tests pass). `docs/TORBOX-AUDIT.md`: TorBox support exists
 (client, sign-in, failover, cache check, queue ids) but has gaps (no mid-job handover, no season-pack test, no magnet cleanup). Host tests only; not proven on the phone. DEC-103 wording sent to the owner in chat; not yet committed.
+
+## 2026-12-06: own downloads, back end and card wording (DEC-103 order b; default off)
+
+New `own_download.py` (Kodi-free core + phone glue): find -> check -> rank (own_pipeline) -> the same quality card (verb "download": "Tap a quality to download", "Adding 1080p to Drive…", "Adding…" in the tapped box) -> `debrid_drive.queue`. Movie, episode and whole season (the card is
+asked once with the season's totals; each episode gets that quality or the best it has; one notification for the season). Download only, no "download and watch" question; Auto select skips the card. No service / nothing found / any error returns False and Elementum's route runs as before.
+Hooked into `download.py` (`own_route`, season branch) behind the skin setting `Stream.OwnDownloads` (Settings > Streaming > "Download with the app itself", default off). `elementum_cloud` is untouched (deviation from plan step 1: the shared function was not extracted; the new path calls
+`debrid_drive.queue` itself and the old route is deleted later, so there is no regression risk now). Tests: `test_own_download.py` (29), `test_stream_quality.py` (38). Host tests and desktop Kodi rig only; not proven on the phone; no build dispatched.

@@ -25,6 +25,9 @@ ROW0, CANCEL, BACK, CANCEL_BUSY = 9801, 9811, 9812, 9813        # the four boxes
 BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
 BUSY_NOTE = 'Opening %s…'
 HEAD = 'Tap a quality to play'
+# DEC-103: the same card for Download. Only these words differ; the heading, the line under it after a tap and the word inside the tapped box.
+WORDS = {'play': {'head': HEAD, 'busy': BUSY_NOTE, 'box': 'Opening\u2026'},
+         'download': {'head': 'Tap a quality to download', 'busy': 'Adding %s to Drive…', 'box': 'Adding\u2026'}}
 HINT = 'Best fit is highlighted'
 FINDING = 'Finding sources…'          # the card opens at once, before anything is found (the boxes fill in when the search is done)
 FINDING_HINT = 'Checking for the best fit'
@@ -105,11 +108,12 @@ def meta_line(info):
     return ' \u00b7 '.join(parts)
 
 
-def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False):
+def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False, verb='play'):
     """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
     others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
-    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'head': FINDING if searching else HEAD, 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
+    words = WORDS.get(verb) or WORDS['play']
+    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'busy_word': words['box'], 'head': FINDING if searching else words['head'], 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
            'auto': 'on' if auto else '', 'busy': ''}
     for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
@@ -121,7 +125,7 @@ def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searchi
         out[base + 'on'] = '1' if tapped == card['key'] else ''
     if tapped:
         out['busy'] = '1'
-        out['hint'] = BUSY_NOTE % label(tapped)
+        out['hint'] = words['busy'] % label(tapped)
         out['note'] = ''
     return out
 
@@ -211,12 +215,12 @@ def banner(played, wanted='', how=''):
 class Sheet(object):
     """The sheet while a play is prepared. `ask()` shows it and waits for a tap -> a quality key, or
     None when cancelled. The sheet stays open on the tapped card (spinner) until `close()`. xbmcgui, xbmc and wait are injected so the rig can drive it."""
-    def __init__(self, cards, title, sub, art=None, xbmcgui=None, xbmc=None, home=None, meta=''):
+    def __init__(self, cards, title, sub, art=None, xbmcgui=None, xbmc=None, home=None, meta='', verb='play'):
         if xbmcgui is None:
             import xbmcgui
         if xbmc is None:
             import xbmc
-        self.xbmcgui, self.xbmc = xbmcgui, xbmc
+        self.xbmcgui, self.xbmc, self.verb = xbmcgui, xbmc, verb
         self.cards, self.title, self.sub, self.art, self.meta = cards, title, sub, art or {}, meta
         self.home = home or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.state = {'answer': None, 'closed': False, 'tapped': None, 'auto': auto_on(xbmc.getCondVisibility), 'searching': not cards}
@@ -225,7 +229,7 @@ class Sheet(object):
         self.window = None
 
     def props(self):
-        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'])
+        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'], self.verb)
 
     def fill(self, cards, art=None, meta=''):
         """The search is done: the real boxes replace the greyed ones, focus goes to the best fit. The picture is kept when this has none yet."""

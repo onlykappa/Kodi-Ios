@@ -151,6 +151,8 @@ STREAM=[
   'Off: you choose a quality each time. On: Best match plays by itself.'),
  ('Seasons',[S(9602,'Keep my quality for a season','Stream.NoSeasonKeep',True,sub='Next episodes use the quality you chose')],
   'Turn this on and you pick once per season. A new season asks again, or follows Auto select.'),
+ ('Downloads (testing)',[S(9604,'Download with the app itself','Stream.OwnDownloads',sub='Tap a quality, it goes to Drive')],
+  'Off: Elementum finds the download as before. On: the app searches and shows the quality card. Peers still use Elementum.'),
  ('Next episode',[S(9603,'Auto-play next episode','Stream.NoAutoNext',True,sub='Starts the next one when an episode ends')],
   'Stopping an episode yourself never starts the next one. The Next Episode button in the video controls works either way.'),
 ]

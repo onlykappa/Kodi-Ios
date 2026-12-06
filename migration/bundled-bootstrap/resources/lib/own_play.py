@@ -281,13 +281,14 @@ def page_art(values, info=None, cached_only=False):
     return art, stream_quality.meta_line(info)
 
 
-def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play'):
     """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
     has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
     `closer()` closes the sheet once the play has started or failed."""
     import own_pipeline
     import stream_quality
     state = {'sheet': None, 'how': 'auto', 'begin': (lambda: None)}
+    extra = {} if verb == 'play' else {'verb': verb}       # only the Download card asks for other words
     if stream_quality.auto_on(visible):
         return None, (lambda: None), state
     profile = profile_dir()
@@ -301,7 +302,7 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         import threading
         state['how'] = 'picked'
         art, meta = page_art(values, cached_only=True)
-        sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+        sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
         state['sheet'] = sheet
         sheet.open()
 
@@ -328,7 +329,7 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             answer = sheet.wait()
         else:
             art, meta = page_art(values)
-            sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+            sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
             state['sheet'] = sheet
             answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))

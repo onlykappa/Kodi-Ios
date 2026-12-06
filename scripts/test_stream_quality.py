@@ -297,5 +297,41 @@ class PageArt(unittest.TestCase):
         self.assertEqual(own_play.page_art({}, {}), ({'poster': '', 'fanart': '', 'clearlogo': ''}, ''))
 
 
+class DownloadWords(unittest.TestCase):
+    """DEC-103: the Download card is the same card with its own words: the heading, the line after a tap, and the word inside the tapped box."""
+    def cards(self):
+        return q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.9)]))
+
+    def test_streaming_words_are_unchanged(self):
+        out = q.props(self.cards(), 'T', 's', tapped='1080p')
+        self.assertEqual((out['head'], out['hint'], out['busy_word']), ('Tap a quality to play', 'Opening 1080p\u2026', 'Opening\u2026'))
+
+    def test_download_words(self):
+        out = q.props(self.cards(), 'T', 's', verb='download')
+        self.assertEqual((out['head'], out['hint']), ('Tap a quality to download', 'Best fit is highlighted'))
+        out = q.props(self.cards(), 'T', 's', tapped='1080p', verb='download')
+        self.assertEqual((out['hint'], out['busy_word'], out['note']), ('Adding 1080p to Drive\u2026', 'Adding\u2026', ''))
+
+    def test_the_searching_card_keeps_its_words_and_an_unknown_verb_falls_back(self):
+        self.assertEqual(q.props([], 'T', 's', searching=True, verb='download')['head'], q.FINDING)
+        self.assertEqual(q.props(self.cards(), 'T', 's', verb='x')['head'], q.HEAD)
+
+    def test_the_sheet_and_the_chooser_carry_the_verb(self):
+        import own_play
+        made = []
+
+        class Sheet(object):
+            def __init__(self, cards, title, sub, art=None, meta='', verb='play'):
+                made.append(verb)
+
+            def open(self):
+                pass
+        own_play.make_chooser({'title': 'T'}, None, None, sheet_factory=Sheet, visible=lambda c: False, verb='download')[2]['begin']()
+        self.assertEqual(made, ['download'])
+        made[:] = []
+        own_play.make_chooser({'title': 'T'}, None, None, sheet_factory=Sheet, visible=lambda c: False)[2]['begin']()
+        self.assertEqual(made, ['play'])
+
+
 if __name__ == '__main__':
     unittest.main()

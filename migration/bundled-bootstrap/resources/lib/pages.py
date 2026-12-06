@@ -1113,7 +1113,7 @@ def stream_quality_sheet(p):
     out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(on)+
                  '<animation type="Visible" effect="slide" start="0,0" end="46,0" delay="%d" time="250" tween="cubic" easing="out">Visible</animation>'%LOADER_DELAY)
     out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'on')))
-    out+=p.label(x,y+166,bw,55,'Opening\u2026','p_body','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
+    out+=p.label(x,y+166,bw,55,P('busy_word'),'p_body','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
     out+=('<control type="group"><left>0</left><top>0</top>%s<animation type="Visible" effect="fade" start="0" end="100" delay="%d" time="250">Visible</animation>'
           '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'
           '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="FF0A84FF">%sqc_arc.png</texture>'
