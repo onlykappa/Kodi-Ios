@@ -699,44 +699,68 @@ def run(game, provider=None, clock=time.time, search=False):
                     self.start_play(sports_loop_router.tapped_source(source,every))
 
         def start_play(self,source):
+            """A tap on Play / Stream. The "Opening your game" card is up at once, from the game this page already shows; the lookup of the latest state, the end of a test-play and the
+            provider's work come after it, off the tap (owner, 2026-12-06: build 1074 showed nothing for 6 s and a second tap fell through to the hub underneath)."""
             self.setProperty('play.error','')
             import sports_match
-            try:latest=provider.game(game_id) or self.data
-            except Exception:latest=self.data
-            if sports_match.blocked(latest,clock()):   # ESPN says it is over (or its state is stale): a source for it would only open a dead stream
-                self.setProperty('play.error','This game is not live any more.')
-                return
-            self.end_checks(3.0)   # a test-play in progress ends before the real one starts
-            source = dict(source, game=latest or {})   # the opening card names the teams and shows their crests even for a link that carries no game (the Loop's)
             if not sports_match.LAUNCH.begin(game_id):return   # a tap is already opening this game
             release=lambda:sports_match.LAUNCH.end(game_id)
-            pending=[]
-            try:sports_provider.play(source,log,launch=lambda *args:pending.append(args))
-            except Exception as error:
-                release()
-                log('sports: play: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
-                self.setProperty('play.error',"Can't play this source right now. Try another source.")
-                return
-            if not pending:release()   # nothing left to hand over: the start is done
-            if pending:
-                # Native Loop may open its own selector. Dismiss the Sports modal
-                # stack before dispatch, instead of opening over this callback.
+            card=None
+            try:
+                import sports_opening
+                with self.lock:shown=dict(self.data or {})
+                card=sports_opening.open_early(shown,xbmcgui.Window(10000))
+            except Exception as error:   # no card is no reason to refuse the tap: the play script opens its own
+                log('sports: early opening card failed (%s)' % type(error).__name__)
+            if start_worker(lambda:self.begin_play(source,card,release),log=log) is None:
+                self.begin_play(source,card,release)
+
+        def drop_card(self,card):
+            if card is None:return
+            try:
+                import sports_opening
+                sports_opening.drop_early(xbmcgui.Window(10000))
+            except Exception:pass
+
+        def begin_play(self,source,card,release):
+            import sports_match
+            handed=False
+            try:
+                try:latest=provider.game(game_id) or self.data
+                except Exception:latest=self.data
+                if card is not None and card.cancelled:return   # Cancel was tapped on the card before the start began
+                if sports_match.blocked(latest,clock()):   # ESPN says it is over (or its state is stale): a source for it would only open a dead stream
+                    self.drop_card(card)
+                    self.setProperty('play.error','This game is not live any more.')
+                    return
+                self.end_checks(3.0)   # a test-play in progress ends before the real one starts
+                source = dict(source, game=latest or {})   # the opening card names the teams and shows their crests even for a link that carries no game (the Loop's)
+                pending=[]
+                try:sports_provider.play(source,log,launch=lambda *args:pending.append(args))
+                except Exception as error:
+                    self.drop_card(card)
+                    log('sports: play: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
+                    self.setProperty('play.error',"Can't play this source right now. Try another source.")
+                    return
+                if not pending:
+                    self.drop_card(card)
+                    return   # nothing left to hand over: the start is done
+                if card is not None and card.cancelled:return
+                # Native Loop may open its own selector. The page closes; the card (if it is up) stays over everything until the play script's card takes over.
                 self.finish()
-                xbmc.executebuiltin('Dialog.Close(all,true)')
-                def handoff():
-                    xbmc.sleep(250)
-                    import sports_jet
-                    try:
-                        for args in pending:sports_jet._launch(*args)
-                    except Exception as error:
-                        log('sports: player handoff failed (%s)' % type(error).__name__)
-                        try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
-                        except Exception:pass
-                    finally:release()   # a second tap during the hand-off did nothing; later taps work again
-                if start_worker(handoff, log=log) is None:
-                    release()
+                if card is None:xbmc.executebuiltin('Dialog.Close(all,true)')
+                xbmc.sleep(250)
+                import sports_jet
+                handed=True
+                try:
+                    for args in pending:sports_jet._launch(*args)
+                except Exception as error:
+                    self.drop_card(card)
+                    log('sports: player handoff failed (%s)' % type(error).__name__)
                     try:xbmcgui.Dialog().notification('Sports',"Can't open the player right now. Try again.",xbmcgui.NOTIFICATION_WARNING,4000)
                     except Exception:pass
+            finally:
+                release()   # a second tap during the start did nothing; later taps work again
 
         def find_sources(self, fresh=False):
             self.checked = clock()
@@ -779,6 +803,10 @@ def run(game, provider=None, clock=time.time, search=False):
         window.doModal()
     if hasattr(window,'stop'):window.stop.set();window.end_checks()
     del window
+    try:   # a page opened on its own (a reminder) ends with this script: the card it opened lives in it until the play script's card is up over it
+        home=xbmcgui.Window(10000);until=time.monotonic()+12
+        while home.getProperty('KodiIOS.SportsOpeningEarly') and time.monotonic()<until:xbmc.sleep(100)
+    except Exception:pass
 
 
 def main(args):

@@ -62,4 +62,42 @@ class Tests(unittest.TestCase):
   self.assertIn("steady[0] >= STEADY_TICKS",src);self.assertEqual(opening.STEADY_TICKS,8)
   self.assertLess(src.index("playing_now()"),src.index("if self.started.is_set():self.close();return"))
 
+ def home(self):
+  self.props={};self.calls=[]
+  return NS(getProperty=lambda k:self.props.get(k,''),setProperty=lambda k,v:self.props.__setitem__(k,v),clearProperty=lambda k:self.props.pop(k,None))
+ def test_the_tap_opens_an_early_card_marked_for_the_play_script(self):
+  # owner, 2026-12-06: the card must be up at the tap, not after the lookup
+  home=self.home()
+  with patch.object(opening.Opening,'open',lambda self:None):
+   card=opening.open_early({'away':{'name':'A'},'home':{'name':'B'}},home)
+  self.assertTrue(card.early);self.assertEqual(self.props[opening.EARLY],'1')
+  self.assertEqual(opening.matchup(card.source),'A\nB')   # the page's own game names the teams
+ def test_an_early_card_that_fails_to_show_leaves_no_mark(self):
+  home=self.home()
+  with patch.object(opening.Opening,'open',side_effect=RuntimeError('x')):
+   with self.assertRaises(RuntimeError):opening.open_early({},home)
+  self.assertNotIn(opening.EARLY,self.props)
+ def test_cancel_on_the_early_card_tells_the_play_script_not_to_start(self):
+  home=self.home();home.setProperty(opening.EARLY,'1')
+  obj=opening.Opening({},home);obj.early=True;obj.window=NS(close=lambda:None)
+  with patch.dict(sys.modules,{'xbmc':NS(Player=lambda:self.fail('stopped'))}):obj.cancel()
+  self.assertEqual(self.props[opening.CANCEL],'1')
+ def test_the_play_script_s_card_is_not_shown_after_an_early_cancel(self):
+  home=self.home();home.setProperty(opening.EARLY,'1');home.setProperty(opening.CANCEL,'1')
+  obj=opening.Opening({},home)
+  with patch.dict(sys.modules,{'xbmc':NS(),'xbmcgui':NS(WindowXMLDialog=object,getCurrentWindowDialogId=lambda:1),'xbmcvfs':NS()}):obj.open()
+  self.assertTrue(obj.cancelled);self.assertNotIn(opening.EARLY,self.props);self.assertNotIn(opening.CANCEL,self.props)
+ def test_drop_closes_the_early_card_and_clears_its_marks(self):
+  home=self.home();home.setProperty(opening.EARLY,'1');home.setProperty(opening.CARD,'13007')
+  with patch.dict(sys.modules,{'xbmc':NS(executebuiltin=lambda text:self.calls.append(text))}):opening.drop_early(home)
+  self.assertEqual(self.calls,['Dialog.Close(13007,true)']);self.assertNotIn(opening.EARLY,self.props)
+ def test_a_card_never_clears_a_newer_card_s_window_mark(self):
+  home=self.home();home.setProperty(opening.CARD,'new')
+  obj=opening.Opening({},home);obj.window_id='old';obj.window=NS(close=lambda:None);obj.close()
+  self.assertEqual(self.props[opening.CARD],'new')
+ def test_the_early_card_closes_itself_once_the_play_script_s_card_is_up(self):
+  src=(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib/sports_opening.py').read_text()
+  self.assertIn("if self.early and not self.home.getProperty(EARLY)",src)
+  self.assertLess(src.index("if taking:self.home.clearProperty(EARLY)   # now"),src.index("threading.Thread(target=tick"))   # cleared only after the new card is ready
+
 if __name__=='__main__':unittest.main()

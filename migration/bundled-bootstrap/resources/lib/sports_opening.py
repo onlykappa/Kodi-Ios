@@ -120,9 +120,40 @@ def sub_text(elapsed,choice='',slow=False):
 STEADY_TICKS = 8   # 8 x 0.2 s of steady playback
 
 
+EARLY='KodiIOS.SportsOpeningEarly'     # '1' while a card opened by the game page's tap waits for the play script to take it over
+CANCEL='KodiIOS.SportsOpeningCancel'   # '1' when that early card was cancelled before the play script started
+CARD='KodiIOS.SportsOpeningWindow'
+
+
+def open_early(game,home):
+    """The card opened by the tap itself, from the game the page already shows (owner, 2026-12-06: after Stream the card must be instant, not after the lookup).
+    The play script (sports_jet.run_script) takes it over when it starts: its own card is shown first and this one closes behind it, so nothing flashes."""
+    home.clearProperty(CANCEL)
+    card=Opening({'game':game if isinstance(game,dict) else {}},home)
+    card.early=True
+    home.setProperty(EARLY,'1')
+    try:card.open()
+    except Exception:
+        home.clearProperty(EARLY)
+        raise
+    return card
+
+
+def drop_early(home):
+    """The start was refused or failed before the play script took the card: close it."""
+    window=home.getProperty(CARD)
+    home.clearProperty(EARLY)
+    if window:
+        try:
+            import xbmc
+            xbmc.executebuiltin('Dialog.Close(%s,true)'%window)
+        except Exception:pass
+
+
 class Opening:
     def __init__(self,source,home):
         self.source,self.home=source,home
+        self.early=False;self.window_id=''
         self.owner=source.get('native_owner','')
         self.ready=threading.Event();self.closed=threading.Event()
         self.started=threading.Event();self.cancelled=False;self.dismissed=threading.Event();self.failed=False
@@ -132,14 +163,20 @@ class Opening:
 
     def open(self):
         import xbmc,xbmcgui,xbmcvfs
-        parent=self
+        parent=self;taking=False
+        if not self.early and self.home.getProperty(EARLY):
+            # the tap already opened a card: this one is shown over it and the early one closes behind (its tick sees the mark gone)
+            taking=True
+            if self.home.getProperty(CANCEL):
+                self.home.clearProperty(CANCEL);self.home.clearProperty(EARLY);self.cancelled=True;return
         class Surface(xbmcgui.WindowXMLDialog):
             def onInit(self):
                 self.setProperty('matchup',matchup(parent.source))
                 for key,value in details(parent.source).items():self.setProperty(key,value)
                 self.setProperty('at','at')
                 self.setProperty('stage',parent.stage_text);self.setProperty('sub',sub_text(0,parent.choice()) or STEPS[0]);self.setProperty('step','1')
-                try:parent.home.setProperty('KodiIOS.SportsOpeningWindow',str(xbmcgui.getCurrentWindowDialogId()))   # sports_presence.close_stale_card
+                parent.window_id=str(xbmcgui.getCurrentWindowDialogId())
+                try:parent.home.setProperty(CARD,parent.window_id)   # sports_presence.close_stale_card
                 except Exception:pass
                 parent.ready.set()
             def onClick(self,control):
@@ -165,7 +202,9 @@ class Opening:
         while not self.ready.is_set() and time.monotonic()<until:
             xbmc.sleep(50)
         if not self.ready.is_set():
+            if taking:self.home.clearProperty(EARLY)
             self.close();raise RuntimeError('Sports opening surface did not initialize')
+        if taking:self.home.clearProperty(EARLY)   # now the early card may go: this one is up over it
         before = [xbmc.getInfoLabel('Player.Filenameandpath')]   # what was playing when this card opened: it is not the game
         steady = [0]
         def playing_now():
@@ -186,6 +225,8 @@ class Opening:
             return steady[0] >= STEADY_TICKS
         def tick():
             while not self.closed.wait(.2):
+                if self.early and not self.home.getProperty(EARLY):   # the play script's card is up: this one has done its job
+                    self.close();return
                 if self.owner and self.home.getProperty(OWNER)!=self.owner:
                     self.close();return
                 if not self.started.is_set() and playing_now():
@@ -211,6 +252,7 @@ class Opening:
     def cancel(self):
         import xbmc
         self.cancelled=True
+        if self.early and self.home.getProperty(EARLY):self.home.setProperty(CANCEL,'1')   # the play script has not started yet: it must not
         if self.owner and self.home.getProperty(OWNER)==self.owner:
             self.home.clearProperty(OWNER)
             xbmc.Player().stop()
@@ -263,7 +305,8 @@ class Opening:
     def close(self):
         if self.closed.is_set():return
         self.closed.set()
-        try:self.home.clearProperty('KodiIOS.SportsOpeningWindow')
+        try:
+            if self.home.getProperty(CARD)==self.window_id:self.home.clearProperty(CARD)   # only this card's own mark: a newer card's stays
         except Exception:pass
         if hasattr(self,'window'):self.window.close()
         self.observer=None
