@@ -37,8 +37,10 @@ class Job(unittest.TestCase):
    lines=[];notes=[]
    delay=debrid_drive.step(p,api(lambda *a:b'<html>maintenance</html>'),FakeDrive(),lambda k,t,x:notes.append(t),log=lines.append)
    job=debrid_drive.load(p)['jobs'][0]
-   self.assertEqual((delay,job['status'],job['tries']),(30,'new',1));self.assertEqual(notes,[])
-   self.assertIn('Inception (2010): try 1, again in 30 s: Busy: AllDebrid gave an answer this app cannot read (a web page: "maintenance"',lines[0])
+   # DEC-103: a service that does not answer is waited out, never given up on (no try counter): "Waiting for AllDebrid", then an automatic retry.
+   self.assertEqual((delay,job['status'],job['svc_waits']),(15,'new',1));self.assertEqual(notes,[])
+   self.assertEqual(job['error'],'Busy: waiting for AllDebrid')
+   self.assertIn('Inception (2010): AllDebrid did not answer (offline); again in 15 s',lines[0])
 
 class Notices(unittest.TestCase):
  def test_focus_chatter_is_never_what_happened(self):
