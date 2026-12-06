@@ -654,6 +654,11 @@ def search_all(request, fetch=independent_search.default_fetch, cancel=None, tim
     deadline = clock() + max(0, float(timeout))
     cooling = {a.name for a in SIMPLE + (Leet(),) if health is not None and health.state(a.name) == 'cooldown'}
     disabled = tuple(disabled) + tuple(cooling)            # a source cooling down is not asked again until its cooldown ends
+    try:
+        import stream_providers
+        disabled = disabled + tuple(stream_providers.off_keys())      # switched off on Settings > Providers
+    except Exception:
+        pass
     adapters = [a for a in SIMPLE if a.name not in disabled and a.applies(request)]
     report, found, waits = {}, [], {}
     pool = ThreadPoolExecutor(max_workers=MAX_WORKERS)

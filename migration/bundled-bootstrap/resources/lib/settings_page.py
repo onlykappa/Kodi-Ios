@@ -1096,7 +1096,7 @@ def drive_account_page(p):
 
 
 # --- Settings > Providers (mockup docs/design/providers-mockups.html boards 2-8, owner-approved 2026-12-05) ---------------------------------------------------------
-PROV_SLOTS=20;PROV_ROW=170
+PROV_SLOTS=28;PROV_ROW=170
 TONES=(('ok','FF30D158'),('warn','FFFF9F0A'),('dim','FF8E8E93'))
 def status_mark(p,x,y,w,key,align='right'):
  """A coloured dot and the status word, in the tone the property <key>.tone names (ok green, warn orange, dim grey)."""
@@ -1107,8 +1107,8 @@ def status_mark(p,x,y,w,key,align='right'):
  return out
 
 def providers_page(p):
- """portrait/IOSProviders.xml for providers_page.py. Properties: lead, n.total / n.working / n.attention / n.unchecked, foot, running, run.title / run.note / run.bar (0-10),
- count, and for each row N (1-%d) prov.N.name / .sub / .initial / .tint / .status / .tone / .pos (only|first|mid|last). Buttons: 9611+ a provider, 9620 Check all,
+ """portrait/IOSProviders.xml for providers_page.py. Properties: tab (streaming|sports), lead, n.total / n.working / n.attention / n.unchecked, foot, running, run.title / run.note / run.bar (0-10),
+ count, and for each slot N (1-%d) prov.N.head (a group heading, no row) or prov.N.name / .sub / .initial / .tint / .status / .tone / .pos (only|first|mid|last). Buttons: 9101/9102 the tabs, 9611+ a provider, 9620 Check all,
  9621 Stop checking, 9001 back. Nothing is drawn for a value that is not set."""%PROV_SLOTS
  w=p.WIDTH-2*p.SIDE;h=PROV_ROW;P=lambda k:'$INFO[Window().Property(%s)]'%k;M=p.MEDIA;tile=100;x=p.SIDE+PAD+tile+34
  running='!String.IsEmpty(Window().Property(running))';idle='String.IsEmpty(Window().Property(running))'
@@ -1142,9 +1142,16 @@ def providers_page(p):
      p.pill_button(9621,p.SIDE,16,w,128,'Stop checking',[('','noop')],'glass',extra='<visible>%s</visible>'%running)+'</control>')
  head=('<control type="group"><width>%d</width><height>230</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,p.WIDTH-2*(p.SIDE+PAD),130,'Providers','p_large',p.WHITE,'left','<scroll>false</scroll>')+
        p.label(p.SIDE+PAD,120,p.WIDTH-2*(p.SIDE+PAD),70,P('lead'),'p_sub',p.GREY,'left','<scroll>false</scroll>')+'</control>')
- built=('<control type="group"><width>%d</width><height>80</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,w,70,'BUILT IN','p_cap',p.GREY,'left')+
+ built=('<control type="group"><width>%d</width><height>80</height>'%p.WIDTH+p.label(p.SIDE+PAD,0,w,70,P('list.title'),'p_cap',p.GREY,'left')+
         p.label(p.SIDE+PAD,0,w-2*PAD,70,P('count'),'p_cap',p.GREY,'right')+'</control>')
- body=head+'<control type="group"><visible>%s</visible><width>%d</width><height>340</height>%s</control>'%(idle,p.WIDTH,totals)+progress+go+built+''.join(row(n) for n in range(1,PROV_SLOTS+1))+footer(p,'Tap a provider to see what it does, turn it off or check it.',110)+spacer(200)
+ import importlib.util as _u,os as _os
+ _sp=_u.spec_from_file_location('notifications_skin',_os.path.join(_os.path.dirname(_os.path.abspath(__file__)),'notifications_skin.py'))
+ ns=_u.module_from_spec(_sp);_sp.loader.exec_module(ns)
+ tabs=('<control type="group"><width>%d</width><height>130</height>'%p.WIDTH+ns.segmented(p,(('streaming','Streaming & downloads'),('sports','Sports')),prop='tab',y=0,base=9101)+'</control>')
+ def heading(n):
+  return ('<control type="group"><visible>!String.IsEmpty(Window().Property(prov.%d.head))</visible><width>%d</width><height>80</height>'%(n,p.WIDTH)+
+          p.label(p.SIDE+PAD,0,w,70,'$INFO[Window().Property(prov.%d.head)]'%n,'p_cap',p.GREY,'left')+'</control>')
+ body=head+tabs+'<control type="group"><visible>%s</visible><width>%d</width><height>340</height>%s</control>'%(idle,p.WIDTH,totals)+progress+go+built+''.join(heading(n)+row(n) for n in range(1,PROV_SLOTS+1))+footer(p,'Tap a provider to see what it does, turn it off or check it.',110)+spacer(200)
  lst=('<control type="grouplist" id="9300"><left>0</left><top>190</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
       '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>')%(p.WIDTH,body)
  page='<controls>'+p.backdrop()+lst+header(p,[('','Close')],[])+'</controls>'
@@ -1152,7 +1159,7 @@ def providers_page(p):
          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>%s</window>\n')%(p.MARKER,page)
 
 def provider_page(p):
- """portrait/IOSProvider.xml: one provider. Properties: name, initial, tint, head.status, head.tone, covers, when, facts (how many fact rows, 0-5), fact.N.label / fact.N.value (1-5), on (the switch), busy, note. Buttons: 9611 the switch, 9612 Check this provider, 9001 back."""
+ """portrait/IOSProvider.xml: one provider. Properties: name, initial, tint, head.status, head.tone, covers, when, facts (how many fact rows, 0-5), fact.N.label / fact.N.value (1-5), on (the switch), switch.label, busy, note. Buttons: 9611 the switch, 9612 Check this provider, 9001 back."""
  w=p.WIDTH-2*p.SIDE;P=lambda k:'$INFO[Window().Property(%s)]'%k;M=p.MEDIA;a=200;ax=(p.WIDTH-a)//2;ay=30;R=ROW
  head=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,ay+a+220)+p.surface(ax,ay,a,a,'avatar.png',P('tint'))+p.label(ax,ay,a,a,P('initial'),'p_title',p.WHITE,'center')+
        p.label(p.SIDE,ay+a+20,w,100,P('name'),'p_title',p.WHITE,'center','<scroll>false</scroll>')+status_mark(p,p.SIDE,ay+a+120,w,'head','center')+'</control>')
@@ -1170,7 +1177,7 @@ def provider_page(p):
       p.label(p.SIDE+PAD,0,w-2*PAD,70,P('when'),'p_cap',p.GREY,'right')+'</control>')
  sw=('<control type="group"><width>%d</width><height>%d</height>'%(p.WIDTH,R)+p.surface(p.SIDE,0,w,R,'group.png',p.SURFACE,RADIUS)+
      '<control type="button" id="9611"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>'%(p.SIDE,w,R,highlight(p,w,R))+
-     p.label(p.SIDE+PAD,0,w-2*PAD-200,R,'Use this provider','p_body')+
+     p.label(p.SIDE+PAD,0,w-2*PAD-200,R,P('switch.label'),'p_body')+
      p.image(p.SIDE+w-PAD-130,(R-58)//2,130,58,M+'toggle_on.png',p.WHITE,'<visible>!String.IsEmpty(Window().Property(on))</visible>')+
      p.image(p.SIDE+w-PAD-130,(R-58)//2,130,58,M+'toggle_off.png',p.WHITE,'<visible>String.IsEmpty(Window().Property(on))</visible>')+'</control>')
  btn=('<control type="group"><width>%d</width><height>170</height>'%p.WIDTH+p.pill_button(9612,p.SIDE,20,w,128,'Check this provider',[('','noop')],'primary',extra='<visible>String.IsEmpty(Window().Property(busy))</visible>')+
