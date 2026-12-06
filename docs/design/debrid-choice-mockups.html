@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Accounts: which streaming service is used first</title>
+<title>Accounts: pill switches for AllDebrid and TorBox</title>
 <!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-06: with AllDebrid and TorBox both signed in there should be a way to
 choose which one is used, for testing TorBox on the phone. Built on the Accounts page the owner sent (Streaming card, rounded groups, footnote). Same tokens as the app: black, SURFACE 1C1C1E,
 GREY 60 %, blue 4FA8FF text / 0A84FF fills, green 30D158. Every string is the one the app would use. Nothing is built yet. -->
@@ -31,50 +31,36 @@ h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-
 .toggle.on{background:var(--green)}.toggle.on::after{left:20px}
 .add .ti{background:var(--s2);color:var(--blue);font-size:20px;font-weight:500}.add b{color:var(--blue)!important}
 .notes{max-width:1100px;margin:34px auto 0;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:14px 0 6px}.notes li{margin:3px 0 3px 18px}
+.row.dim{opacity:.38}.row.dim .t b,.row.dim .t span{color:var(--grey)}
+.pill{flex:none;width:51px;height:31px;border-radius:16px;background:#39393d;position:relative}.pill::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pill.on{background:var(--green)}.pill.on::after{left:22px}
 </style></head><body>
-<div class="intro"><span class="mk">MOCKUP (not Kodi)</span><h1>Accounts: which streaming service is used first</h1>
-<p>Only appears once both AllDebrid and TorBox are signed in. It sits under the Streaming card on the Accounts page, in the same rounded style. Streaming, the quality card's cache check and downloads all follow it.
-Three boards: both signed in (the usual), TorBox only for testing, and one service signed in (nothing extra is shown).</p></div>
-
-<div class="board"><div class="shots">
-
-<div class="slot"><div class="n">1</div><h2>Both signed in</h2>
+<div class="intro"><span class="mk">MOCKUP (not Kodi)</span><h1>Accounts: pill switches for AllDebrid and TorBox</h1>
+<p>Replaces the earlier "Use first" idea. Each signed-in service gets a pill switch in the Streaming card. Turning one on greys out the other (and the reverse); both off means peer-to-peer streams.
+There is no backup toggle: you choose one service, or none. Downloads need a service until peer-to-peer downloads are built.</p></div>
+<div class="board"><div class="shots"><div class="slot"><div class="n">1</div><h2>AllDebrid on</h2>
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
 <div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
-<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid <em class="first">FIRST</em></b></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
-<div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div></div>
-<div class="sec">Use first</div>
-<div class="card pad"><div class="seg"><div class="on">AllDebrid</div><div>TorBox</div></div></div>
-<div class="card" style="margin-top:10px"><div class="row"><div class="t"><b>Use the other one as backup</b><span>If the first is down, Kodi uses the other</span></div><div class="toggle on"></div></div></div>
-<div class="note g">Backup ready. If AllDebrid is down, Kodi uses TorBox.</div>
-</div></div><p class="cap"><b>1.</b> AllDebrid first, backup on: how it works today, now with a choice. A small FIRST tag shows which one leads.</p></div>
-
-<div class="slot"><div class="n">2</div><h2>TorBox only (testing)</h2>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · in use</span></div><div class="pill on"></div></div><div class="row dim"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · turn AllDebrid off to use</span></div><div class="pill"></div></div></div>
+<div class="note g">AllDebrid is used for streams, the cached check and downloads. TorBox is greyed out.</div>
+</div></div><p class="cap"><b>1.</b> One switch on: the other greys out and cannot be tapped until this one is turned off.</p></div><div class="slot"><div class="n">2</div><h2>TorBox on (testing)</h2>
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
 <div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
-<div class="card"><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox <em class="first">FIRST</em></b></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
-<div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div></div>
-<div class="sec">Use first</div>
-<div class="card pad"><div class="seg"><div>AllDebrid</div><div class="on">TorBox</div></div></div>
-<div class="card" style="margin-top:10px"><div class="row"><div class="t"><b>Use the other one as backup</b><span>If the first is down, Kodi uses the other</span></div><div class="toggle"></div></div></div>
-<div class="note">Only TorBox is used. If it is down you see it at once; AllDebrid is not tried.</div>
-</div></div><p class="cap"><b>2.</b> Backup off, TorBox first: every cache check, stream and download goes to TorBox alone, so a TorBox problem is never hidden by AllDebrid stepping in. This is the testing setup.</p></div>
-
-<div class="slot"><div class="n">3</div><h2>One service signed in</h2>
+<div class="card"><div class="row dim"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · turn TorBox off to use</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · in use</span></div><div class="pill on"></div></div></div>
+<div class="note g">TorBox is used for streams, the cached check and downloads. AllDebrid is greyed out. A TorBox problem is never hidden by AllDebrid stepping in.</div>
+</div></div><p class="cap"><b>2.</b> The testing setup: flip one pill and everything goes through that service.</p></div><div class="slot"><div class="n">3</div><h2>Both off: peer-to-peer</h2>
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
-<div class="ah"><div class="av">MU</div><b>Master user</b><span>3 of 4 services signed in</span></div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
-<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
-<div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
-<div class="note">Sign in to a second service and Kodi switches to it when the first is down.</div>
-</div></div><p class="cap"><b>3.</b> Unchanged from today (your screenshot). The choice rows appear only when there are two to choose from.</p></div>
-
-</div></div>
-<div class="notes"><h3>What each setting does</h3><ul>
-<li><b>Use first:</b> AllDebrid or TorBox leads for everything: the cached check on the quality card, streams and downloads.</li>
-<li><b>Use the other one as backup:</b> on (default): if the first does not answer, the other is tried automatically, as now. Off: only the first is used.</li>
-<li>A download already fetching on one service keeps polling that one. The choice applies to new downloads and streams.</li>
-<li>Switching is instant; nothing is signed out. Wording: no sentence is cut off; the longest line wraps.</li></ul></div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · off</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · off</span></div><div class="pill"></div></div></div>
+<div class="note">No service is used, so streams use peer-to-peer. Downloads to Drive do not work yet in this mode.</div>
+</div></div><p class="cap"><b>3.</b> Both pills off: peer-to-peer streams (the VPN route as today). A download shows "Turn on AllDebrid or TorBox to download" until peer downloads exist.</p></div></div></div>
+<div class="notes"><h3>Rules</h3><ul>
+<li>Only one pill can be on. Turning on the other first needs the current one turned off (it is greyed out, not swapped silently).</li>
+<li>Both off: peer-to-peer. Downloads are refused with a short message for now.</li>
+<li>Signing in to a service turns its pill on if the other is off; signing out removes its row.</li>
+<li>A download already fetching keeps polling its own service; the pill applies to new streams and downloads.</li>
+<li>Open question: today, with both signed in, AllDebrid leads and TorBox is the automatic backup. With this design there is no automatic backup; confirm that is what you want.</li></ul></div>
 </body></html>
