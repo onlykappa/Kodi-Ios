@@ -1159,12 +1159,13 @@ WORKERS_MAX = 8       # ... and at most (the iPhone 7 refused new threads at abo
 THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
 
 
-def thread_names(threading, top=4):
+def thread_names(threading, top=8):
     """' (name x n, ...)' for the log: which kinds of thread are alive when a search starts, so a thread limit can be traced to who holds the threads."""
     try:
         names = {}
         for t in threading.enumerate():
-            key = re.sub(r'[-_ ]?\d+.*$', '', t.name or '') or 'thread'
+            named = re.search(r'\((.+)\)', t.name or '')      # Python 3.10+ names a thread 'Thread-12 (target)'
+            key = named.group(1) if named else (re.sub(r'[-_ ]?\d+.*$', '', t.name or '') or 'thread')
             names[key] = names.get(key, 0) + 1
         return ' (' + ', '.join('%s x%d' % item for item in sorted(names.items(), key=lambda item: -item[1])[:top]) + ')'
     except Exception:

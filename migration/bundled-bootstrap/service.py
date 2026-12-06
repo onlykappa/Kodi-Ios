@@ -1225,6 +1225,14 @@ def drive_uploads(monitor,home,profile):
     if line:xbmc.log(line,xbmc.LOGINFO)
    except Exception as error:diagnostics.log_exception(xbmc,'page_watch',error)
  threading.Thread(target=page_watch_loop,daemon=True).start()
+ def thread_census():
+  # Owner log 65351c47 (iPhone 7): the phone refused new threads at about 38 alive. Once, a minute after start, say which loops hold the service's threads.
+  if monitor.waitForAbort(60):return
+  try:
+   import own_sources
+   xbmc.log('Kodi iOS threads: %d alive in the service%s'%(threading.active_count(),own_sources.thread_names(threading,top=40)),xbmc.LOGINFO)
+  except Exception:pass
+ threading.Thread(target=thread_census,daemon=True).start()
  # DEC-052 (PR #27): one Library index every screen reads, rebuilt when its inputs change; the counter property makes
  # open pages redraw at once.
  import library_index

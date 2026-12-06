@@ -725,15 +725,19 @@ def run(game, provider=None, clock=time.time, search=False):
         def begin_play(self,source,card,release):
             import sports_match
             handed=False
+            began=time.monotonic();marks=[]
+            def mark(name):marks.append('%s %.1fs'%(name,time.monotonic()-began))
             try:
                 try:latest=provider.game(game_id) or self.data
                 except Exception:latest=self.data
+                mark('game')
                 if card is not None and card.cancelled:return   # Cancel was tapped on the card before the start began
                 if sports_match.blocked(latest,clock()):   # ESPN says it is over (or its state is stale): a source for it would only open a dead stream
                     self.drop_card(card)
                     self.setProperty('play.error','This game is not live any more.')
                     return
                 self.end_checks(3.0)   # a test-play in progress ends before the real one starts
+                mark('checks ended')
                 source = dict(source, game=latest or {})   # the opening card names the teams and shows their crests even for a link that carries no game (the Loop's)
                 pending=[]
                 try:sports_provider.play(source,log,launch=lambda *args:pending.append(args))
@@ -742,6 +746,8 @@ def run(game, provider=None, clock=time.time, search=False):
                     log('sports: play: %s: %s' % (type(error).__name__,diagnostics.error_text(error)))
                     self.setProperty('play.error',"Can't play this source right now. Try another source.")
                     return
+                mark('provider play')
+                log('sports: start took (%s)' % ', '.join(marks))   # where the seconds between the tap and the player went (owner log 65351c47: 6 s)
                 if not pending:
                     self.drop_card(card)
                     return   # nothing left to hand over: the start is done
