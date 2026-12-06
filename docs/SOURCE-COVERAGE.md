@@ -22,6 +22,11 @@ Code: `migration/bundled-bootstrap/resources/lib/independent_sites.py` (one adap
 | Zilean | movie, episode | public JSON API | nothing | adapter, an open index of cached release names; it records no seeder count, so each row counts as 1; live check 2026-12-06 returned rows for both |
 | Rutor | movie, episode | HTML list page | nothing | adapter, list rows carry the magnet, size and seeders; mostly Russian-language releases, so episodes often return nothing; live check 2026-12-06 returned film rows |
 | 1337x | HTML list + detail pages | nothing | adapter + fixtures (step 5) |
+| Comet | movie, episode (needs an IMDb id) | public JSON API | nothing | adapter, Torrentio-style answer; it lists no seeder count, so each row counts as 1; live check 2026-12-06 returned rows for both |
+| Torz | movie, episode (needs an IMDb id) | public JSON API | nothing | adapter; the answer lists every file of every torrent and can pass the page limit, so a cut-off answer is read up to its last complete item; live check returned rows for both |
+| BitMagnet | movie, episode (needs an IMDb id) | public Torznab feed | nothing | adapter; no seeder count in the feed, so each row counts as 1; live check returned rows for both |
+| Torlock | movie, episode | public Torznab feed | nothing | adapter, hash and seeders come in the feed; live check returned rows for both (few for episodes) |
+| TorrentGalaxy | movie, episode | public JSON API | nothing | adapter on the `.info` mirror (the other two mirrors did not answer from the sandbox); live check returned rows for both |
 | Add-on backups | movie, episode (otaku: anime) | Jacktook, POV, Otaku, Crew, Prism through their own add-ons | each add-on's upstream, usually a debrid account | wired in step 8; share backends (Torrentio/Comet and others) |
 | Burst (84 definitions), CocoScrapers (26 torrent modules: 14 direct site/API scrapers, 12 aggregator or self-hosted service adapters, counted from each module's base link) | movie, episode | not adapted | varies | locked only; next increments |
 | Umbrella-style resolution, Crew, Sports | | not adapted here | account / dynamic modules | step 10 and later |

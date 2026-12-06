@@ -178,4 +178,32 @@ class MoreSites(unittest.TestCase):
  def test_the_new_sites_are_listed_and_covered(self):
   for name in ('torrentsdb','meteor','zilean','rutor'):self.assertIn(name,s.SITES);self.assertIn(name,s.COVERAGE)
 
+class FiveMore(unittest.TestCase):
+ def test_comet_has_no_seeder_count_so_a_listed_release_counts_as_one(self):
+  body=json.dumps({'streams':[{'name':'C 1080p','description':'\U0001F4C4 Example.Film.2024.1080p.mkv\n\U0001F4BE 2 GB','infoHash':H(5),'behaviorHints':{'filename':'Example.Film.2024.1080p.mkv','videoSize':2000000000}}]})
+  r=s.Comet().parse(body,MOVIE);self.assertEqual(r[0]['seeders'],1);self.assertGreater(r[0]['size'],1.9e9)
+ def test_torz_reads_json_and_survives_an_answer_cut_at_the_size_limit(self):
+  item=lambda n,h:'{"hash": "%s", "name": "Example Film 2024 %d", "size": 123, "indexer": "", "src": "dht", "category": "movie", "seeders": 7, "files": [{"p": "/a", "i": 0}]}'%(h,n)
+  whole='{"data": {"items": [%s, %s]}}'%(item(1,H(6)),item(2,H(7)))
+  self.assertEqual([x['torrent_hash'] for x in s.Torz().parse(whole,MOVIE)],[H(6),H(7)])
+  cut=whole[:whole.index(H(7))+40]       # the second item is cut off inside its hash
+  rows=s.Torz().parse(cut,MOVIE);self.assertEqual([x['torrent_hash'] for x in rows],[H(6)]);self.assertEqual(rows[0]['seeders'],7)
+  with self.assertRaises(ValueError):s.Torz().parse('{"x":1}',MOVIE)
+  with self.assertRaises(ValueError):s.Torz().parse('not json at all',MOVIE)
+ def test_torznab_feeds_bitmagnet_and_torlock(self):
+  feed=lambda extra:'<?xml version="1.0"?><rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel><title>t</title><item><title>Example Film 2024 1080p</title><guid>%s</guid><size>1500000000</size>%s</item><item><title>no hash</title><guid>x</guid></item></channel></rss>'%(H(8),extra)
+  bm=s.BitMagnet().parse(feed('<torznab:attr name="infohash" value="%s"/>'%H(8)),MOVIE);self.assertEqual((bm[0]['torrent_hash'],bm[0]['seeders']),(H(8),1))
+  tl=s.Torlock().parse(feed('<torznab:attr name="infohash" value="%s"/><torznab:attr name="seeders" value="574"/>'%H(8)),MOVIE);self.assertEqual(tl[0]['seeders'],574);self.assertEqual(len(tl),1)
+  for site in (s.BitMagnet(),s.Torlock()):
+   for bad in ('<html>blocked</html>','not xml'):
+    with self.assertRaises(ValueError):site.parse(bad,MOVIE)
+  self.assertIn('imdbid=tt7654321&season=2&ep=5',s.BitMagnet().plan(EP)[0]);self.assertFalse(s.BitMagnet().applies(dict(MOVIE,imdb='')))
+  self.assertIn('t=tvsearch',s.Torlock().plan(EP)[0])
+ def test_torrentgalaxy_reads_posts(self):
+  body=json.dumps({'count':1,'results':[{'n':'Example Film 2024 1080p','s':1500000000,'se':12,'h':H(9)},{'n':'x','h':''}]})
+  r=s.TorrentGalaxy().parse(body,MOVIE);self.assertEqual((len(r),r[0]['seeders'],r[0]['torrent_hash']),(1,12,H(9)))
+  with self.assertRaises(ValueError):s.TorrentGalaxy().parse('{"a":1}',MOVIE)
+ def test_all_listed(self):
+  for name in ('comet','torz','bitmagnet','torlock','torrentgalaxy'):self.assertIn(name,s.SITES);self.assertIn(name,s.COVERAGE)
+
 if __name__=='__main__':unittest.main()
