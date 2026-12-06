@@ -8410,3 +8410,7 @@ Root cause: `own_play.poster_of` read the home property `IOSSeason.Poster`, whic
 Fix: `poster_of` now takes the title's own poster from `art_for` (TMDb by id, cached with the Library art). Retest: `test_stream_quality.PosterOf`. Host-tested only; not proven on the phone. The owner also asked for a new look for the page: three directions are mocked in `docs/design/stream-quality-sheet-v2-mockups.html`, awaiting a choice before any code.
 
 Log check of the same run (build 1051): `check services=1 asked=yes cached=10 uncached=2` and `cached=12`, so the AllDebrid upload check (ISSUE-639) worked on the phone; art was recorded (`continue: art=tvshow.clearlogo,tvshow.fanart,tvshow.poster`); Crew, Loop and the other retired add-ons were removed at first launch ("removed 6"); no play went through Umbrella.
+
+## ISSUE-642: the compact quality card did not draw on the first rig run (2026-12-06)
+
+Root cause: a skin visibility condition written as `!(A + B)`; Kodi cannot parse a negated group ("Error parsing boolean expression"). Fix: `!A | !B`. Second find: the Cancel pill showed a line through it because `pill_150.png` was stretched with border 70 on a 130 tall control; border 60 fixed it. Retest: rig_smoke for the pick, busy, 4K, 720p, SD and MAY BUFFER cases all pass and were looked at. Protection: `test_stream_quality` builds the window and the rig smoke fails on a skin expression error.

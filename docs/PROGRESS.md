@@ -1520,3 +1520,7 @@ Added Umbrella and its repositories to the retired list, gated on the debrid key
 ## 2026-12-06: Up Next and Still watching coded, Kick4ss and TorrentDownload off by default (DEC-101)
 
 `up_next.py`, two landscape windows, `Binge.tick`, a service thread; `test_binge.py` now 18 tests. `stream_providers.DEFAULT_OFF`. Host tests pass; not seen on the rig or the phone.
+
+## 2026-12-06: quality picker is the compact 2x2 card (DEC-102)
+
+`stream_quality.arrange/props` fixed order and "Opening %s…", `pages.stream_quality_sheet` rewritten, tests (23) and rig cases added (`stream_quality_4k/720/sd`; no MAY BUFFER pill). Desktop rig only; phone not proven.

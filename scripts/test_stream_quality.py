@@ -31,21 +31,21 @@ class Cards(unittest.TestCase):
         cards = q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.9)]))
         self.assertEqual(([c['tag'] for c in cards], cards[0]['found'], cards[1]['line']), (['', 'BEST FIT', '', ''], False, 'Good fit'))
 
-    def test_a_quality_too_heavy_for_the_connection_may_buffer(self):
+    def test_there_is_no_may_buffer_pill(self):
         fit = p.make_fit({'media_type': 'movie'}, limit=10.0)
         cards = q.model(ranked([row('a', '1080p', 4.4), row('c', '4k', 30)], fit), fit)
-        self.assertEqual((cards[0]['tag'], cards[0]['kind'], cards[0]['line']), ('MAY BUFFER', 'warn', 'Fast connection'))
-        self.assertEqual(cards[1]['tag'], 'BEST FIT')
+        self.assertNotIn('MAY BUFFER', [c['tag'] for c in cards])        # owner, DEC-102: not in the mockup
+        self.assertEqual((cards[0]['tag'], cards[1]['tag']), ('', 'BEST FIT'))
 
     def test_lighter_and_smallest_lines(self):
         cards = q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.9), row('c', 'sd', .7)]))
         self.assertEqual((cards[2]['line'], cards[3]['line']), ('Lighter', 'Smallest'))
 
     def test_nothing_found_stays_in_place_and_says_so(self):
-        out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'Wolf Hall', 'Movie · 2015')
-        # Screen order: the Play slot (q.1) is the quality Best match plays, then the others in quality order (4K is q.2 here).
-        self.assertEqual((out['q.2.label'], out['q.2.off'], out['q.2.size'], out['q.2.line']), ('4K', '1', 'Not found', 'Nothing for this film'))
-        self.assertEqual((out['q.1.label'], out['q.1.off']), ('1080p', ''))
+        out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'Wolf Hall', 'Movie \u00b7 2015')
+        # Fixed places (DEC-102): 4K, 1080p, 720p, SD, whatever fits best.
+        self.assertEqual((out['q.1.label'], out['q.1.off'], out['q.1.size'], out['q.1.tag']), ('4K', '1', 'Not found', ''))
+        self.assertEqual((out['q.2.label'], out['q.2.off'], out['q.2.tag'], out['q.2.kind']), ('1080p', '', 'BEST FIT', 'best'))
 
     def test_no_source_names_anywhere_in_the_properties(self):
         rows = [row('a', '1080p', 4.4)]
@@ -57,15 +57,24 @@ class Cards(unittest.TestCase):
 
 
 class Props(unittest.TestCase):
-    def test_a_tapped_card_lights_up_and_the_note_says_what_happens(self):
-        out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'The Bear', 'S02 · E03', tapped='1080p')
-        self.assertEqual((out['q.1.on'], out['busy'], out['note']), ('1', '1', 'Finding the best 1080p source…'))
-        self.assertEqual(out['q.2.on'], '')
+    def test_a_tapped_box_shows_opening_and_the_others_dim(self):
+        out = q.props(q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.4)])), 'The Bear', 'S02 \u00b7 E03', tapped='1080p')
+        self.assertEqual((out['q.2.on'], out['busy'], out['hint'], out['note']), ('1', '1', 'Opening 1080p\u2026', ''))
+        self.assertEqual((out['q.3.on'], out['q.2.tag']), ('', 'BEST FIT'))        # the tapped best fit keeps its pill
+        self.assertEqual(q.props(q.model([]), 'T', 'S')['hint'], 'Best fit is highlighted')
 
-    def test_the_best_match_leads_and_the_rest_follow_in_order(self):
-        cards = q.model([row('a', '720p', 1.9), row('b', '1080p', 4.4), row('c', 'sd', .7)])   # as the pipeline ranked them: 720p first (a slow connection)
-        self.assertEqual([c['label'] for c in q.arrange(cards)], ['720p', '4K', '1080p', 'SD'])
-        self.assertEqual([c['label'] for c in q.arrange(q.model([]))], ['4K', '1080p', '720p', 'SD'])
+    def test_the_places_never_move_and_every_best_fit_case_is_tagged(self):
+        cards = q.model([row('a', '720p', 1.9), row('b', '1080p', 4.4), row('c', 'sd', .7)])   # as the pipeline ranked them: 720p leads
+        self.assertEqual([c['label'] for c in q.arrange(cards)], ['4K', '1080p', '720p', 'SD'])
+        for best, slot in (('4k', 1), ('1080p', 2), ('720p', 3), ('sd', 4)):
+            rows = [row('a', best, 4)] + [row(str(n), b, 2) for n, b in enumerate(('4k', '1080p', '720p', 'sd')) if b != best]
+            out = q.props(q.model(rows), 'T', 'Movie')
+            self.assertEqual([out['q.%d.tag' % n] for n in range(1, 5)], ['BEST FIT' if n == slot else '' for n in range(1, 5)], best)
+
+    def test_the_tags_and_sizes_are_never_longer_than_the_boxes_allow(self):
+        out = q.props(q.model(ranked([row('a', '4k', 12.4)])), 'T', 'Movie')
+        self.assertEqual(out['q.1.size'], '12.4 GB')
+        self.assertEqual(q.BUSY_NOTE % '1080p', 'Opening 1080p\u2026')
 
     def test_the_line_under_the_logo(self):
         self.assertEqual(q.meta_line({'rating': 8.12, 'year': '2018', 'genres': ['Crime', 'Drama', 'Thriller']}), '\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama')
@@ -73,15 +82,15 @@ class Props(unittest.TestCase):
         self.assertEqual(q.meta_line({}), '')
         self.assertEqual(q.meta_line({'rating': 'x', 'year': ''}), '')
 
-    def test_the_picture_properties(self):
+    def test_the_picture_arguments_are_still_accepted_and_ignored(self):
         out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'Show', 'S01 \u00b7 E01', art={'fanart': 'f.jpg', 'clearlogo': 'l.png'}, meta='1995')
-        self.assertEqual((out['fanart'], out['clearlogo'], out['meta']), ('f.jpg', 'l.png', '1995'))
-        self.assertEqual(q.props(q.model([]), 'T', 'S')['fanart'], '')
+        self.assertEqual(out['poster'], '')
+        self.assertEqual(q.props(q.model([]), 'T', 'S', art={'poster': 'p.jpg'})['poster'], 'p.jpg')
 
     def test_sub_lines(self):
         self.assertEqual(q.sub_line({'type': 'episode', 'season': '2', 'episode': '3'}), 'S02 · E03')
-        self.assertEqual(q.sub_line({'type': 'movie', 'year': '1995'}), 'Movie · 1995')
-        self.assertEqual(q.sub_line({'type': 'movie', 'year': '1995'}, runtime=170 * 60), 'Movie · 1995 · 2 h 50 min')
+        self.assertEqual(q.sub_line({'type': 'movie', 'year': '1995'}), '1995')
+        self.assertEqual(q.sub_line({'type': 'movie', 'year': '1995'}, runtime=170 * 60), '1995 · 2 h 50 min')
 
 
 class Memory(unittest.TestCase):
@@ -176,21 +185,19 @@ class Chooser(unittest.TestCase):
 
 
 class Window(unittest.TestCase):
-    def test_the_window_has_play_a_short_list_cancel_and_back(self):
+    def test_the_window_is_a_compact_card_with_four_boxes_cancel_and_the_footer(self):
         import pages
         import portrait
-        import re
         import xml.dom.minidom
         xml_text = pages.stream_quality_sheet(portrait)
         xml.dom.minidom.parseString(xml_text.encode())
         for control in (9801, 9802, 9803, 9804, 9811, 9812):
             self.assertIn('id="%d"' % control, xml_text)
-        self.assertNotIn('id="9810"', xml_text)             # "Always pick for me" lives in Settings > Streaming now (mockup C3)
-        self.assertIn('OTHER QUALITIES', xml_text)
-        self.assertIn('Property(fanart)', xml_text)
-        self.assertIn('Property(clearlogo)', xml_text)
+        self.assertNotIn('OTHER QUALITIES', xml_text)       # the full-screen page (DEC-099) is gone
+        self.assertIn('Property(poster)', xml_text)       # the page behind the card shows the title's own poster
+        for key in ('head', 'hint', 'note', 'q.1.label', 'q.4.size'):
+            self.assertIn('Property(%s)' % key, xml_text)
         self.assertNotRegex(xml_text, r'(?i)apibay|torrentio|release')
-        self.assertTrue(re.search(r'IOSStreamQuality', (ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()))
 
 
 class PageArt(unittest.TestCase):
@@ -199,9 +206,9 @@ class PageArt(unittest.TestCase):
         import own_play
         info = {'poster': 'p.jpg', 'fanart': 'f.jpg', 'clearlogo': 'l.png', 'rating': 8.1, 'year': '2018', 'genres': ['Crime', 'Drama']}
         art, meta = own_play.page_art({}, info)
-        self.assertEqual(art, {'fanart': 'f.jpg', 'clearlogo': 'l.png'})
+        self.assertEqual(art, {'poster': 'p.jpg', 'fanart': 'f.jpg', 'clearlogo': 'l.png'})
         self.assertEqual(meta, '\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama')
-        self.assertEqual(own_play.page_art({}, {}), ({'fanart': '', 'clearlogo': ''}, ''))
+        self.assertEqual(own_play.page_art({}, {}), ({'poster': '', 'fanart': '', 'clearlogo': ''}, ''))
 
 
 if __name__ == '__main__':

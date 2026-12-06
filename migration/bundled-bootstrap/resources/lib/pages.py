@@ -1082,63 +1082,68 @@ def season_quality_sheet(p):
                shift.replace('!!String.IsEmpty','String.IsEmpty'))
 
 def stream_quality_sheet(p):
- """IOSStreamQuality.xml (owner-approved mockup C3, docs/design/stream-quality-sheet-v2-mockups.html, DEC-096): a full-screen page, the title's fanart on top fading into the
- page with its logo (or its name), the line of rating, year and genres, and what is playing; one big white Play button (slot 1, 9801: the quality Best match would play, with its
- BEST FIT or MAY BUFFER tag and size), OTHER QUALITIES as a short list (slots 2-4, 9802-9804: name, size; a quality nobody has greyed and not tappable); the tapped one lit
- with a spinner while the source is found; one sentence and Cancel (9811, also the back arrow 9812). stream_quality.props fills Window().Property(...)."""
- M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S
+ """IOSStreamQuality.xml: the quality card of the approved mockup (docs/design/quality-picker-v2-mockups.html boards G, J, K; DEC-102), measured from its CSS at 3.42 units per mockup px
+ (the mockup phone is 316 px wide, this window 1080 units). The title's own poster, name, year and length sit dimmed behind a card at the foot: "Tap a quality to play", "Best fit is
+ highlighted", four boxes in fixed places (slots 1-4 = 9801-9804: 4K, 1080p / 720p, SD), a full-width Cancel (9811) and the footer "Always pick for me". The best fit has a green outline, a
+ soft green fill and a BEST FIT pill centred on its top edge; a quality nothing was found for stays in place at 35% ("Not found"). Once one is tapped its box shows a spinner and "Opening...",
+ the others dim to 30%, the sub line says "Opening 1080p...", Cancel turns red and the footer goes (the card is then shorter, as in G2). stream_quality.props fills Window().Property(...)."""
+ M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k;no=lambda k:'String.IsEmpty(Window().Property(%s))'%k
  is_=lambda k,v:'String.IsEqual(Window().Property(%s),%s)'%(k,v)
  vis=lambda live:'<visible>%s</visible>'%live
- art_h=950;play_y=art_h+60;play_h=150;oh_y=play_y+play_h+40;list_y=oh_y+62;rh=128;note_y=list_y+3*rh+26;cancel_y=note_y+120
- # The picture: fanart filling the top, a black fade under the back arrow, a fade into the page (SURFACE) below it, the logo (or the name) and the lines under it.
- art=(p.image(0,0,W,art_h,'$INFO[Window().Property(fanart)]','CCFFFFFF',vis(has('fanart')),'>scale',background=True)+
-      p.image(0,0,W,art_h,M+'hero_fade.png','FF1C1C1E')+p.image(0,0,W,300,M+'fade_down.png')+p.image(0,art_h-560,W,560,M+'fade_tint.png',p.SURFACE))
- logo=('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>250</height><aspectratio align="center" aligny="bottom">keep</aspectratio>'
-       '<texture background="true">$INFO[Window().Property(clearlogo)]</texture>%s</control>')%(S+80,art_h-380,w-160,vis(has('clearlogo')))
- name=p.label(S,art_h-380,w,250,'[B]%s[/B]'%P('title'),'p_title',p.WHITE,'center','<scroll>false</scroll><wrapmultiline>true</wrapmultiline>'+vis(no('clearlogo')))
- lines=(p.label(S,art_h-122,w,52,P('meta'),'p_foot',p.GREY,'center','<scroll>false</scroll>'+vis(has('meta')))+
-        p.label(S,art_h-62,w,56,'[B]%s[/B]'%P('sub'),'p_foot_b',p.WHITE,'center','<scroll>false</scroll>'))
- back=('<control type="group"><left>%d</left><top>110</top>'%(S-30)+
-       p.image(0,0,118,118,M+'close_disc.png','59000000')+p.icon(25,25,68,'chevron-left.png',p.WHITE)+
-       '<control type="button" id="9812"><width>118</width><height>118</height><label></label><texturefocus /><texturenofocus /><onright>9801</onright><ondown>9801</ondown></control></control>')
- # Play (slot 1): a white pill; lit blue with a spinner once tapped. The tag (BEST FIT green, MAY BUFFER orange) above the name, the size on the right.
- busy1=has('q.1.on');px=S+60
- tag=lambda kind,col:p.label(px+90,play_y+20,500,44,'[B]%s[/B]'%P('q.1.tag'),'p_cap',col,'left','<scroll>false</scroll>'+vis('%s + !%s'%(is_('q.1.kind',kind),busy1)))
- play=(p.image(S,play_y,w,play_h,M+'pill_150.png','FF0A84FF',vis(busy1),border=70)+
-       p.image(S+6,play_y+6,w-12,play_h-12,M+'pill_150.png','FF16273D',vis(busy1),border=64)+
-       p.image(S,play_y,w,play_h,M+'pill_150.png','FFFFFFFF',vis('!'+busy1),border=70)+
-       p.image(S+54,play_y+(play_h-52)//2,52,52,M+'play.png','FF000000',vis('!'+busy1),'>keep')+
-       tag('best','FF1F9D4A')+tag('warn','FFB46A00')+
-       p.label(px+90,play_y+54,w-460,70,'[B]Play %s[/B]'%P('q.1.label'),'p_btn','FF000000','left','<scroll>false</scroll>'+vis('!'+busy1))+
-       p.label(px,play_y+34,w-400,80,'[B]Finding %s\u2026[/B]'%P('q.1.label'),'p_btn',p.WHITE,'left','<scroll>false</scroll>'+vis(busy1))+
-       p.label(S+w-70-330,play_y+40,330,70,P('q.1.size'),'p_foot_b','FF48484A','right','<scroll>false</scroll>'+vis('!'+busy1))+
-       p.image(S+w-96,play_y+(play_h-50)//2,50,50,M+'circle_line.png','4DEBEBF5',vis(busy1))+
-       p.image(S+w-96,play_y+(play_h-50)//2,50,50,M+'ring.png','FFEBEBF5','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%busy1)+
-       '<control type="button" id="9801"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus colordiffuse="14000000" border="70">%spill_150.png</texturefocus>'
-       '<texturenofocus /><enable>%s + %s</enable><onup>9812</onup><ondown>9802</ondown></control>'%(S,play_y,w,play_h,M,no('q.1.off'),no('busy')))
- # OTHER QUALITIES (slots 2-4): one rounded block, a thin line between the rows, the name on the left, the size (or Not found) on the right.
- rows=p.image(S,list_y,w,3*rh,M+'round.png',p.SURFACE2,border=32)
- for n in range(2,5):
-  y=list_y+(n-2)*rh;on=has('q.%d.on'%n);off=has('q.%d.off'%n);up=9800+n-1;down=9800+n+1 if n<4 else 9811
-  if n>2:rows+=p.image(S+38,y,w-76,2,M+'white.png',p.SEP)
-  rows+=(p.image(S,y,w,rh,M+'round.png','FF0A84FF',vis(on),border=32)+p.image(S+5,y+5,w-10,rh-10,M+'round.png','FF16273D',vis(on),border=28)+
-   p.label(S+44,y,300,rh,'[B]%s[/B]'%P('q.%d.label'%n),'p_btn',p.WHITE,'left','<scroll>false</scroll>'+vis('!'+off))+
-   p.label(S+44,y,300,rh,'[B]%s[/B]'%P('q.%d.label'%n),'p_btn',p.DIM,'left','<scroll>false</scroll>'+vis(off))+
-   p.label(S+360,y,330,rh,'[B]%s[/B]'%P('q.%d.tag'%n),'p_cap','FFFF9F0A','left','<scroll>false</scroll>'+vis('%s + !%s + !%s'%(is_('q.%d.kind'%n,'warn'),off,on)))+
-   p.label(S+w-44-420,y,420,rh,P('q.%d.size'%n),'p_foot_b',p.WHITE,'right','<scroll>false</scroll>'+vis('!%s + !%s'%(off,on)))+
-   p.label(S+w-44-420,y,420,rh,P('q.%d.size'%n),'p_foot',p.DIM,'right','<scroll>false</scroll>'+vis(off))+
-   p.image(S+w-44-46,y+(rh-46)//2,46,46,M+'circle_line.png','4DEBEBF5',vis(on))+
-   p.image(S+w-44-46,y+(rh-46)//2,46,46,M+'ring.png','FFEBEBF5','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%on)+
-   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus colordiffuse="14FFFFFF" border="32">%sround.png</texturefocus>'
-   '<texturenofocus /><enable>!%s + %s</enable><onup>%d</onup><ondown>%d</ondown></control>'%(9800+n,S,y,w,rh,M,off,no('busy'),up,down))
- body=(p.label(S+6,oh_y,w-12,52,'OTHER QUALITIES','p_cap',p.GREY,'left','<scroll>false</scroll>')+rows+
-  '<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>110</height><font>p_foot</font><textcolor>%s</textcolor><label>%s</label></control>'%(S+6,note_y,w-12,p.GREY,P('note'))+
-  _text_button(p,9811,S,cancel_y,w,'Cancel','<onup>9804</onup>'))
- return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: stream quality page (owner-approved mockup C3) -->\n<window type="dialog"><defaultcontrol always="true">9801</defaultcontrol><controls>'
-  +p.image(0,0,W,p.HEIGHT,M+'white.png',p.SURFACE,'<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>')+
-  '<control type="group"><animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
-  +art+logo+name+lines+back+play+body+'</control></controls></window>\n')
+ GREEN='FF30D158';DIM_OFF='A62C2C2E';DIM_BUSY='B32C2C2E'      # opacity .35 and .30 of a box over the card, as the mockup's .gt.off / .gt.dm
+ cx=48;cw=W-2*cx;pad=62;gap=34;bw=(cw-2*pad-gap)//2;bh=280;bottom=103
+ def card(busy):
+  top_pad=75 if busy else 62;h4_y=top_pad;sub_y=h4_y+70+14;grid_y=sub_y+54+(55 if busy else 48);btn_y=grid_y+2*bh+gap+41;end=btn_y+150
+  foot_y=end+41;ch=(end if busy else foot_y+53)+pad
+  def box(n):
+   x=pad+(n-1)%2*(bw+gap);y=grid_y+(n-1)//2*(bh+gap);q='q.%d.'%n;best=is_(q+'kind','best');on=has(q+'on');off=has(q+'off')
+   out=p.image(x,y,bw,bh,M+'qc_box.png',p.SURFACE,border=62)
+   out+=p.image(x,y,bw,bh,M+'qc_box.png','2930D158',vis(best),border=62)+p.image(x,y,bw,bh,M+'qc_box_line.png',GREEN,vis(best),border=62)
+   if busy:
+    tw=(145,290,262,135)[n-1];sx=x+(bw-(62+31+tw))//2        # the spinner, a gap of 9 px and the name, centred as one (name widths are the quality names at this font)
+    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(no(q+'on')))
+    out+=p.label(sx+93,y+58,x+bw-(sx+93)+60,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'left','<scroll>false</scroll>'+vis(on))
+    out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'on')))
+    out+=p.label(x,y+166,bw,55,'Opening\u2026','p_body','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
+    out+=('<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="FFFFFFFF">%sring.png</texture>%s'
+          '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation></control>')%(sx,y+58+18,M,vis(on))
+    out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_BUSY,vis(no(q+'on')),border=62)
+   else:
+    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>')
+    out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>')
+    out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_OFF,vis(off),border=62)
+   if True:
+    pill=has(q+'tag')+' + '+best
+    out+=(p.image(x+(bw-232)//2,y-31,232,62,M+'qc_tag.png',GREEN,vis(pill),border=31)+
+          p.label(x+(bw-232)//2,y-31,232,62,'[B]%s[/B]'%P(q+'tag'),'p_foot_b','FF000000','center','<scroll>false</scroll>'+vis(pill)))
+   if not busy:
+    nav={1:'<onright>9802</onright><ondown>9803</ondown><onup>9811</onup>',2:'<onleft>9801</onleft><ondown>9804</ondown><onup>9811</onup>',
+         3:'<onright>9804</onright><onup>9801</onup><ondown>9811</ondown>',4:'<onleft>9803</onleft><onup>9802</onup><ondown>9811</ondown>'}[n]
+    out+=('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus border="62" colordiffuse="1AFFFFFF">%sqc_box.png</texturefocus><texturenofocus />%s</control>'
+          %(9800+n,x,y,bw,bh,M,nav))
+   return out
+  body=(p.image(0,0,cw,ch,M+'qc_card.png','F52C2C2E',border=96)+
+   p.label(pad,h4_y,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h2',p.WHITE,'center','<scroll>false</scroll>')+
+   p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_body',p.GREY,'center','<scroll>false</scroll>')+
+   ''.join(box(n) for n in (1,2,3,4))+
+   p.image(pad,btn_y,cw-2*pad,150,M+'qc_btn.png','24FF453A' if busy else p.SURFACE,border=75)+
+   p.label(pad,btn_y,cw-2*pad,150,'[B]Cancel[/B]','p_h2','FFFF453A' if busy else p.WHITE,'center','<scroll>false</scroll>')+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>150</height><texturefocus border="75" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>9803</onup></control>'%(9813 if busy else 9811,pad,btn_y,cw-2*pad,M))   # one Cancel per state: ids stay unique (9813 while opening)
+  if not busy:
+   body+=p.label(pad,foot_y,cw-2*pad,53,P('note'),'p_body',p.GREY,'center','<scroll>false</scroll>')
+  return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'%(cx,H-bottom-ch,cw,ch,vis(has('busy') if busy else no('busy')),body))
+ anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ # The page behind the card, dimmed as the mockup's .dim (45% black): the title's own poster, its name, the year and length.
+ pw_=328;ph_=480
+ page=(p.image(0,0,W,H,M+'white.png','FF060608')+p.image(0,0,W,1300,M+'fade_down.png','FF2A1E3D')+
+  p.image((W-pw_)//2,70,pw_,ph_,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
+  p.image((W-pw_)//2,70,pw_,ph_,'$INFO[Window().Property(poster)]','FF8C8C8C',vis(has('poster')),'>scale',M+'poster_mask.png',background=True)+
+  p.label(cx,570,cw,89,'[B]%s[/B]'%P('title'),'p_title','FF8C8C8C','center','<scroll>false</scroll>')+
+  p.label(cx,659,cw,55,P('sub'),'p_body','FF545456','center','<scroll>false</scroll>'))
+ outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: quality picker card (boards G, J, K; DEC-102) -->\n<window type="dialog"><defaultcontrol always="true">9801</defaultcontrol><controls>'
+  '<control type="group">%s%s%s%s%s</control></controls></window>\n')%(anim,page,outside,card(False),card(True))
 
 def season_ready_sheet(p):
  """IOSSeasonReady.xml (season-pack board D round 2): the season, three numbers (episodes, quality, size), up to four

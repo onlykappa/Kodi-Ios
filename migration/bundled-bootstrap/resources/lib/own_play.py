@@ -221,12 +221,12 @@ def profile_dir():
 
 
 def page_art(values, info=None):
-    """-> (art, meta) for the quality page: the title's own fanart and logo (TMDb, by id; cached, so only a show's first page can wait, 4 s at most) and the line under the logo
+    """-> (art, meta) for the quality page: the title's own poster (DEC-102: the page behind the card shows it), fanart and logo (TMDb, by id; cached, so only a show's first page can wait, 4 s at most) and the line under the logo
     ('\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama'). Build 1051 showed a grey square because the sheet read a property only the Season sheet sets. ({}, '') when nothing is known:
     the page then shows the title as text on a plain top."""
     import stream_quality
     info = info_for(values) if info is None else info
-    return {name: info.get(name, '') for name in ('fanart', 'clearlogo')}, stream_quality.meta_line(info)
+    return {name: info.get(name, '') for name in ('poster', 'fanart', 'clearlogo')}, stream_quality.meta_line(info)
 
 
 def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):

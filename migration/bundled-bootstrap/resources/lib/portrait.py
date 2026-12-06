@@ -273,6 +273,10 @@ def coverage(x,y,width,height,radius,inset=0):
 def rounded(width,height,radius):
  return png(width,height,lambda x,y:(255,255,255,int(255*coverage(x,y,width,height,radius))))
 
+def outline(width,height,radius,stroke):
+ """A white outline `stroke` wide following a rounded rectangle, nothing inside it (the quality picker's best-fit box, DEC-102)."""
+ return png(width,height,lambda x,y:(255,255,255,int(255*max(coverage(x,y,width,height,radius)-coverage(x,y,width,height,radius,stroke),0))))
+
 def scrub_card(width,height,radius,stroke):
  """The seek preview card (player-scrubber-mockup.html): one picture, a white outline `stroke` wide around a dark blue-grey face, so nothing has to line up."""
  def pixel(x,y):
@@ -452,7 +456,8 @@ def textures():
          'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:min(1.0,t**0.9*1.0),(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
          
          'hero_fade.png':fade(lambda t:0 if t<0.3 else ((t-0.3)/0.7)**1.25),
-         'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
+         'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'qc_card.png':rounded(256,256,96),'qc_box.png':rounded(192,192,62),'qc_box_line.png':outline(192,192,62,7),'qc_tag.png':rounded(64,64,31),'qc_btn.png':rounded(200,200,75),   # the quality card (DEC-102): radii of the mockup at 3.42 units per px
+         'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
          'thumb_mask.png':rounded(400,225,20),'tile_mask.png':rounded(80,80,18),'dot.png':rounded(24,24,12),'scrub_card.png':scrub_card(470,264,26,5),'skip_arrow.png':skip_arrow(160,8),'knob.png':rounded(48,48,24),'clear48.png':png(4,48,lambda x,y:(0,0,0,0)),
          'white.png':png(4,4,lambda x,y:(255,255,255,255)),'play.png':triangle(64),'airplay.png':player_osd.airplay_png(png),'ring.png':ring(132,7),'circle_line.png':circle_line(132,12),
          # Capsules per height: 9-slice borders of h/2 keep the ends perfectly round at any width.

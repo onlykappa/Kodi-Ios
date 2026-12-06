@@ -1,9 +1,9 @@
 """The stream quality picker (owner-approved mockup docs/design/stream-quality-mockups.html, DEC-096).
 
-After Stream, with Auto select quality off, a full-screen page (the title's picture on top, mockup C3 of docs/design/stream-quality-sheet-v2-mockups.html) shows one big
-Play button for the quality that fits best and the other qualities as a short list below; one tap on any of them plays that quality and the app picks the best source for it. Nothing here names a source, a site or a release. This module is pure Python (the Kodi window is in `Sheet`, built with an injected xbmcgui):
+After Stream, with Auto select quality off, a compact card pops up over the page (owner-approved boards G, J, K of docs/design/quality-picker-v2-mockups.html, DEC-102): four boxes in
+fixed places (4K, 1080p / 720p, SD), the best fit outlined in green with a BEST FIT pill; one tap on a box plays that quality and the app picks the best source for it. Nothing here names a source, a site or a release. This module is pure Python (the Kodi window is in `Sheet`, built with an injected xbmcgui):
 
-* `model(ranked, fit)`: the four cards from the ranked candidates (what is found, size of the best one, BEST FIT / MAY BUFFER, the short line);
+* `model(ranked, fit)`: the four cards from the ranked candidates (what is found, size of the best one, BEST FIT, the short line);
 * `props(...)`: the window properties IOSStreamQuality.xml reads;
 * the two switches (Settings > Customisation > Streaming): Auto select quality, Keep my quality for a season;
 * the season memory (stream-choice.json): the quality chosen for a show's season, so later episodes match it; movies are never remembered.
@@ -21,10 +21,12 @@ AUTO = 'Stream.AutoQuality'        # skin setting: on = no sheet, Best match pla
 NO_KEEP = 'Stream.NoSeasonKeep'    # skin setting, inverted on the page: off by default, so keeping a season's quality is on by default
 FILE = 'stream-choice.json'
 KEEP_MAX = 200
-ROW0, CANCEL, BACK = 9801, 9811, 9812        # the four slots are 9801-9804: 9801 is the Play button, 9802-9804 the list
+ROW0, CANCEL, BACK, CANCEL_BUSY = 9801, 9811, 9812, 9813        # the four boxes are 9801-9804 in the fixed order 4K, 1080p, 720p, SD
 BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
-BUSY_NOTE = 'Finding the best %s source…'
-NOTE = 'Tap a quality to play it. Always picking for you? Turn it on in Settings › Streaming.'
+BUSY_NOTE = 'Opening %s…'
+HEAD = 'Tap a quality to play'
+HINT = 'Best fit is highlighted'
+NOTE = 'Always pick for me \u00b7 Settings \u203a Streaming'
 
 
 def label(bucket):
@@ -37,7 +39,7 @@ def gb_text(gb):
 
 def model(ranked, fit=None):
     """-> [{key, label, found, size, tag, kind, line}] for the four qualities, in order. `ranked` is the pipeline's automatic order, so the first row is what Best match
-    would play: its quality carries BEST FIT. A quality whose best row is too heavy for the connection carries MAY BUFFER. A quality with nothing found stays in
+    would play: its quality carries BEST FIT. A quality with nothing found stays in
     its place, greyed (found False)."""
     best = {}
     for item in ranked:
@@ -51,9 +53,7 @@ def model(ranked, fit=None):
         card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top}
         if item is not None:
             card['size'] = gb_text(own_pipeline.size_gb(item))
-            if own_pipeline.heavy(item, fit):
-                card['tag'], card['kind'], card['line'] = 'MAY BUFFER', 'warn', 'Fast connection'
-            elif key == top:
+            if key == top:        # no MAY BUFFER pill (owner, DEC-102: not in the mockup); the ranking already keeps a too-heavy quality from leading
                 card['tag'], card['kind'], card['line'] = 'BEST FIT', 'best', 'Good fit'
             elif key == smallest and len(found) > 1:
                 card['line'] = 'Smallest'
@@ -66,25 +66,24 @@ def model(ranked, fit=None):
 
 
 def sub_line(values, runtime=0):
-    """'S02 · E03' for an episode, 'Movie · 1995' (and the length when it is really known) for a film."""
+    """'S02 · E03' for an episode, '1995 · 2 h 50 min' (the year, and the length when it is really known) for a film."""
     if values.get('type') == 'episode':
         try:
             return 'S%02d · E%02d' % (int(values.get('season') or 0), int(values.get('episode') or 0))
         except (TypeError, ValueError):
             return 'Episode'
-    parts = ['Movie']
+    parts = []
     if values.get('year'):
         parts.append(str(values['year']))
     if runtime and runtime >= 60:
         minutes = int(runtime // 60)
         parts.append(('%d h %d min' % (minutes // 60, minutes % 60)) if minutes >= 60 else '%d min' % minutes)
-    return ' · '.join(parts)
+    return ' · '.join(parts) or 'Movie'
 
 
 def arrange(cards):
-    """The cards in screen order: the one Best match would play first (the Play button), then the others in quality order. With no top card the first found one leads."""
-    lead = next((c for c in cards if c.get('top')), None) or next((c for c in cards if c.get('found')), None)
-    return ([lead] if lead else []) + [c for c in cards if c is not lead]
+    """The boxes in screen order. Fixed (DEC-102): 4K, 1080p, 720p, SD, whatever fits best; the best fit is marked by its tag, not by its place."""
+    return sorted(cards, key=lambda c: BUCKETS.index(c['key']) if c.get('key') in BUCKETS else len(BUCKETS))
 
 
 def meta_line(info):
@@ -105,25 +104,22 @@ def meta_line(info):
 
 
 def props(cards, title, sub, auto=False, tapped=None, art=None, meta=''):
-    """The window's properties; slot N (q.N.*) is the Nth card of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that slot lights up, the others stop
-    answering, the note says what is happening. `art`: {'fanart', 'clearlogo'} (any may be missing)."""
+    """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
+    others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
-    out = {'title': title, 'sub': sub, 'fanart': art.get('fanart', ''), 'clearlogo': art.get('clearlogo', ''), 'meta': meta, 'note': NOTE, 'auto': 'on' if auto else ''}
-    miss = 'film' if sub.startswith('Movie') else 'episode'
+    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'head': HEAD, 'hint': HINT, 'note': NOTE, 'auto': 'on' if auto else '', 'busy': ''}
     for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
         out[base + 'label'] = card['label']
         out[base + 'off'] = '' if card['found'] else '1'
-        out[base + 'tag'] = card.get('tag', '')
-        out[base + 'kind'] = card.get('kind', '')
+        out[base + 'tag'] = card.get('tag', '') if card['found'] else ''
+        out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
         out[base + 'size'] = card.get('size', '') if card['found'] else 'Not found'
-        out[base + 'line'] = card.get('line', '') if card['found'] else 'Nothing for this %s' % miss
         out[base + 'on'] = '1' if tapped == card['key'] else ''
     if tapped:
         out['busy'] = '1'
-        out['note'] = BUSY_NOTE % label(tapped)
-    else:
-        out['busy'] = ''
+        out['hint'] = BUSY_NOTE % label(tapped)
+        out['note'] = ''
     return out
 
 
@@ -243,12 +239,13 @@ class Sheet(object):
             def onInit(self):
                 me.apply()
                 try:
-                    self.setFocusId(next((ROW0 + n for n, c in enumerate(arrange(me.cards)) if c['found']), CANCEL))
+                    order = arrange(me.cards)
+                    self.setFocusId(next((ROW0 + n for n, c in enumerate(order) if c.get('top') and c['found']), next((ROW0 + n for n, c in enumerate(order) if c['found']), CANCEL)))
                 except Exception:
                     pass
 
             def onClick(self, control):
-                if control in (CANCEL, BACK):
+                if control in (CANCEL, BACK, CANCEL_BUSY):
                     state['closed'] = True
                     self.close()
                     return
