@@ -201,44 +201,6 @@ class Main(unittest.TestCase):
         self.assertEqual(calls['resolved'], [(7, False)])
         self.assertEqual(len(opened), 1)
 
-    def test_the_handed_over_item_skips_the_content_type_lookup(self):
-        """ISSUE-647: a debrid link has no extension, so Kodi asked the server first; the item says not to (and still plays when the call is missing)."""
-        mods, calls = fake_kodi()
-        seen = []
-
-        class Item(object):
-            def __init__(self, path=''):
-                self.path = path
-
-            def setContentLookup(self, flag):
-                seen.append(flag)
-
-            def getVideoInfoTag(self):
-                return types.SimpleNamespace(setMediaType=lambda *a: None, setTitle=lambda *a: None, setYear=lambda *a: None, setUniqueIDs=lambda *a: None, setIMDBNumber=lambda *a: None)
-
-            def setProperty(self, *a):
-                pass
-
-            def setArt(self, *a):
-                pass
-        mods['xbmcgui'].ListItem = Item
-        saved = {k: sys.modules.get(k) for k in mods}
-        sys.modules.update(mods)
-        try:
-            import importlib
-            import own_play
-            importlib.reload(own_play)
-            item = own_play.play_item('https://x.debrid.it/dl?file=a', {'type': 'movie', 'title': 'Dune'})
-            self.assertEqual((seen, item.path), ([False], 'https://x.debrid.it/dl?file=a'))
-            Item.setContentLookup = None      # an old Kodi without the call: no error
-            self.assertEqual(own_play.play_item('https://x/y', {'type': 'movie'}).path, 'https://x/y')
-        finally:
-            for k, v in saved.items():
-                if v is None:
-                    sys.modules.pop(k, None)
-                else:
-                    sys.modules[k] = v
-
     def test_a_play_item_that_cannot_be_tagged_still_plays_the_link(self):
         mods, calls = fake_kodi()
         mods['xbmcgui'].ListItem = lambda path='': types.SimpleNamespace(path=path, getVideoInfoTag=lambda: (_ for _ in ()).throw(RuntimeError('tag')),

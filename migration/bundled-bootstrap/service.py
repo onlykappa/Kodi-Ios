@@ -191,6 +191,40 @@ def run():
    ios_continue,read,_=continue_store();return ios_continue.resume_of(read,item_key)
   def restore(item_key,held):
    ios_continue,read,write=continue_store();return ios_continue.keep_resume(read,write,item_key,held[0],held[1])
+  def recovery_wiring():
+   # ISSUE-647: after a seek a debrid link can stop delivering ranges and Kodi closes the player. stream_recovery.Watcher reopens the same link at the saved position once,
+   # then asks for a fresh link, then says so once. Only remote http(s) links; nothing polls (Kodi's own play notifications).
+   import stream_recovery,json
+   log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO);state={'item':None}
+   def current():
+    ios_continue,read,_=continue_store();data=ios_continue.load(read);return ios_continue,(data.get('items',{}).get(data.get('current')) or {})
+   def reopen(url,position):
+    item=state['item'] or xbmcgui.ListItem(path=url)
+    try:item.setProperty('StartOffset',str(int(position)))
+    except Exception:pass
+    xbmc.Player().play(url,item);return True
+   def fresh(position):
+    ios_continue,entry=current()
+    if entry.get('player')!='own' or not entry.get('tmdb_id'):return False   # only our own route can find a fresh link here; anything else ends in the message
+    xbmc.executebuiltin('PlayMedia(%s)'%ios_continue.own_url(entry));return True   # own_play resumes from the saved position
+   def tell(text):
+    try:xbmcgui.Dialog().notification('Kodi',text,xbmcgui.NOTIFICATION_WARNING,6000)
+    except Exception:pass
+   watcher=stream_recovery.Watcher(reopen,fresh,tell,log_tail,log=log)
+   class RecoveryMonitor(xbmc.Monitor):
+    def onNotification(self,sender,method,data):
+     try:
+      if method=='Player.OnAVStart':
+       playing=xbmc.Player().getPlayingFile()
+       try:state['item']=xbmc.Player().getPlayingItem()
+       except Exception:state['item']=None
+       watcher.started(playing)
+      elif method=='Player.OnStop':
+       ios_continue,entry=current();info=json.loads(data or '{}')
+       watcher.stopped(info.get('end'),entry.get('position',0),entry.get('total',0))
+     except Exception as error:xbmc.log('Kodi iOS stream recovery: %s'%type(error).__name__,xbmc.LOGWARNING)
+   return RecoveryMonitor()
+  recovery_monitor=recovery_wiring()   # kept referenced while the guard loop below runs
   continue_guard.watch(home,playing,box,
    lambda:player.stop(),close_boxes,lambda url:xbmc.executebuiltin('PlayMedia(%s)'%url),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),monitor.waitForAbort,
    opened=lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),circle=circle,probe=continue_guard.Probe(__import__('link_warm').link_answers),forget=forget,has_media=lambda:bool(xbmc.getCondVisibility('Player.HasMedia')),

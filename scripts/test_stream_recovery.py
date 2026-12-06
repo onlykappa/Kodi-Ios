@@ -50,7 +50,7 @@ class Steps(unittest.TestCase):
         rig = Rig(fresh_ok=False)
         rig.rec.ended(1098, True)
         self.assertEqual(rig.rec.ended(1101, True), 'message')
-        self.assertEqual(rig.told, ['Lost the stream, tap to retry'])
+        self.assertEqual(rig.told, [r.MESSAGE])
 
     def test_a_reopen_that_cannot_start_goes_straight_to_the_fresh_link(self):
         rig = Rig(reopen_ok=False)
@@ -89,6 +89,103 @@ class LogReader(unittest.TestCase):
         self.assertFalse(r.failure_since(text, 1010))
         self.assertFalse(r.failure_since('nothing here', 0))
         self.assertFalse(r.failure_since(None, 0))
+
+
+class WatcherRules(unittest.TestCase):
+    URL = 'https://abc.debrid.it/dl?file=x'
+
+    def make(self, fresh_ok=True, reopen_ok=True):
+        self.t = [1000.0]
+        self.calls, self.told, self.log_text = [], [], ''
+        w = r.Watcher(lambda url, position: (self.calls.append(('same', int(position))), reopen_ok)[1],
+                      lambda position: (self.calls.append(('fresh', int(position))), fresh_ok)[1],
+                      self.told.append, lambda: self.log_text, now=lambda: self.t[0])
+        return w
+
+    def lose(self, w, position, at):
+        self.t[0] = at
+        self.log_text = '%s T:1 error <general>: CCurlFile::CReadState::FillBuffer: Requested range was not delivered by the server(33)' % stamp(at - 1)
+        return w.stopped(False, position, 2400)
+
+    def test_only_remote_links_are_watched(self):
+        for url in ('http://127.0.0.1:18220/play', 'plugin://x/', '', 'smb://nas/a.mkv', 'http://localhost/a'):
+            self.assertFalse(r.remote_link(url), url)
+        self.assertTrue(r.remote_link(self.URL))
+        w = self.make()
+        w.started('http://127.0.0.1:1/x')
+        self.assertEqual(self.lose(w, 100, 1010), '')
+
+    def test_a_stop_without_a_failure_line_is_left_alone(self):
+        w = self.make()
+        w.started(self.URL)
+        self.t[0] = 1100
+        self.assertEqual(w.stopped(False, 500, 2400), '')
+        self.assertEqual(self.calls, [])
+
+    def test_an_old_failure_line_from_an_earlier_play_does_not_count(self):
+        w = self.make()
+        self.log_text = '%s T:1 error <general>: Requested range was not delivered by the server' % stamp(900)
+        w.started(self.URL)
+        self.t[0] = 1005
+        self.assertEqual(w.stopped(False, 500, 2400), '')
+
+    def test_the_end_of_the_video_is_not_a_lost_stream(self):
+        w = self.make()
+        w.started(self.URL)
+        self.t[0] = 1010
+        self.log_text = '%s T:1 error <general>: source read didn\'t return any data before eof!' % stamp(1009)
+        self.assertEqual(w.stopped(True, 2390, 2400), '')
+
+    def test_a_late_stop_long_after_the_failure_is_the_person_pressing_stop(self):
+        w = self.make()
+        w.started(self.URL)
+        self.log_text = '%s T:1 error <general>: Requested range was not delivered by the server' % stamp(1001)
+        self.t[0] = 1001 + r.WINDOW + 5
+        self.assertEqual(w.stopped(False, 500, 2400), '')
+
+    def test_three_steps_across_reopened_plays_and_no_loop(self):
+        w = self.make()
+        w.started(self.URL)
+        self.assertEqual(self.lose(w, 1098, 1010), 'reopen')
+        w.started(self.URL)                                   # the reopened play: the same Recovery carries on
+        self.assertEqual(self.lose(w, 1100, 1030), 'fresh')
+        w.started('https://def.debrid.it/dl?file=y')           # the fresh link plays
+        self.assertEqual(self.lose(w, 1101, 1050), 'spent')
+        self.assertEqual(self.calls, [('same', 1098), ('fresh', 1100)])
+        self.assertEqual(self.told, [])
+
+    def test_a_fresh_link_that_cannot_be_found_ends_in_the_message(self):
+        w = self.make(fresh_ok=False)
+        w.started(self.URL)
+        self.lose(w, 1098, 1010)
+        w.started(self.URL)
+        self.assertEqual(self.lose(w, 1100, 1030), 'message')
+        self.assertEqual(self.told, [r.MESSAGE])
+
+    def test_a_new_play_starts_a_new_recovery(self):
+        w = self.make()
+        w.started(self.URL)
+        self.lose(w, 10, 1010)
+        w.started(self.URL)
+        self.lose(w, 10, 1020)                                # fresh
+        w.stopped(False, 5, 2400)                             # normal stop clears the pending step
+        w.started('https://zzz.debrid.it/dl?file=new')        # a different play later
+        self.assertEqual(self.lose(w, 50, 1100), 'reopen')    # starts over
+
+
+class ServiceWiring(unittest.TestCase):
+    def test_the_service_connects_the_watcher_to_kodi_play_events(self):
+        svc = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
+        for text in ('stream_recovery.Watcher(reopen,fresh,tell,log_tail,log=log)', "method=='Player.OnAVStart'", "method=='Player.OnStop'", 'ios_continue.own_url(entry)',
+                     'recovery_monitor=recovery_wiring()'):
+            self.assertIn(text, svc)
+        compile(svc, 'service.py', 'exec')           # the inserted block is valid Python
+
+    def test_the_wiring_is_not_a_polling_loop(self):
+        svc = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
+        block = svc[svc.index('def recovery_wiring'):svc.index('recovery_monitor=recovery_wiring()')]
+        self.assertNotIn('while ', block)
+        self.assertNotIn('waitForAbort', block)
 
 
 if __name__ == '__main__':

@@ -1578,5 +1578,5 @@ Desktop Kodi rig (not the phone): all six Accounts states drawn, and taps on the
 
 ## 2026-12-06: stream-open stall, Continue guard, range-failure recovery (ISSUE-647)
 
-The 24 s open on debrid links could not be reproduced here (no key, debrid.it not reachable), so its cause is unproven. Changes made and tested on the host: the played item turns off Kodi's content-type lookup; the Continue guard no longer cuts an open whose demuxer is running (ceiling 50 s) and keeps the resume point across the stop;
-`stream_recovery.py` holds the one-reopen / fresh-link / message rules (not yet wired). Not proven on the phone. Next phone log: "open timing ... open X s" should fall well under 24 s, no "remembered link did not open" on a normal Continue, and `resume=` should keep its value.
+The 24 s open on debrid links could not be reproduced here (no key, debrid.it not reachable), so its cause is unproven. Changes made and tested on the host: the Continue guard no longer cuts an open whose demuxer is running (ceiling 50 s) and keeps the resume point across the stop;
+`stream_recovery.py` holds the one-reopen / fresh-link / message rules, wired to Kodi's play events in `service.py` (remote links only). No stall fix was made: AllDebrid refuses add/unlock from this container (NO_SERVER), so the cause stays not found. Not proven on the phone. Next phone log: "open timing ... open X s" should fall well under 24 s, no "remembered link did not open" on a normal Continue, and `resume=` should keep its value.
