@@ -293,7 +293,7 @@ For every UI change:
    unless the PR explains why the existing ones cannot work.
 4. **Check** structure and regressions: `python3 -B scripts/check_project.py`, `python3 -B scripts/check_ui_guidance.py`,
    and the relevant suites (`test_portrait.py`, `test_pages.py`, `test_settings_page.py`, `test_notices.py`,
-   `test_glassbar.py`, `test_native_ui.py`, and `test_activity.py` once PR #9 lands).
+   `test_glassbar.py` and `test_native_ui.py`; the activity pill and its `test_activity.py` were removed in dc855342).
 5. **Render and look:** render the changed pages in the desktop Kodi rig, `scripts/kodi_rig.py` (guide:
    [KODI-RIG.md](KODI-RIG.md); `boards` renders every approved board next to its mockup), and mockups in a browser.
    Inspect them for overlap, cut-off text (any "…" or clipped chip fails, §4.2), contrast, hit areas and alignment,

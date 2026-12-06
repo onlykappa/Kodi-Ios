@@ -39,6 +39,26 @@ def web(url):
  except (TypeError,ValueError):return False
 
 def remember(link,response,home=None,warm=None,route=None):
+ try:return _remember(link,response,home,warm,route)
+ finally:name_the_link(response)
+
+VIDEO_ENDINGS=('.3gp','.avi','.divx','.flv','.m4v','.mp4','.mpeg','.mpg','.m2ts','.mov','.mkv','.wmv','.webm','.xvid','.ts')
+
+def name_the_link(response):
+ """ISSUE-630 (owner, Umbrella's own log: 'Playback not supported for (playItem()): https://....debrid.it/dl?file=...'): AllDebrid now answers an unlock with an address that has no file
+ name, and Umbrella skips any link that holds no video ending, so it dropped the very file it had just unlocked and went on through every other source. The file's own name is
+ added after a '|' (Kodi's header separator, which every use of the link here already cuts off: a header the site ignores, never part of the address Kodi asks for), so the link
+ carries the ending. A link that already has one, or no name to take it from, is left as it is."""
+ try:
+  link=response.get('link') if isinstance(response,dict) else None
+  name=str(response.get('filename') or '')
+  if not isinstance(link,str) or not web(link) or '://127.0.0.1' in link or any(e in link.lower() for e in VIDEO_ENDINGS):return   # the cache's own address already ends in the file's name
+  ending=next((e for e in VIDEO_ENDINGS if name.lower().endswith(e)),'')
+  if not ending:return
+  response['link']=link+('&' if '|' in link else '|')+'X-Kodi-File='+urllib.parse.quote(name,safe='.-_')
+ except Exception:pass
+
+def _remember(link,response,home=None,warm=None,route=None):
  if not isinstance(response,dict) or not web(response.get('link','')) or not isinstance(link,str) or not 0<len(link)<8192:return
  real=home is None
  if real:

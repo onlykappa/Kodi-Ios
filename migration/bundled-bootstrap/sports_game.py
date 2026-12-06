@@ -310,7 +310,7 @@ def run(game, provider=None, clock=time.time, search=False):
             except Exception:self.check_results = {}
 
         def checks_wanted(self):
-            """Only for a game that is on or about to start, when nothing plays, on Wi-Fi, and when the setting allows it (Settings > Activity > Check sources)."""
+            """Only for a game that is on or about to start, when nothing plays, and when the setting allows it (Settings > Activity > Check sources)."""
             try:
                 import xbmcaddon
                 if not xbmcaddon.Addon('service.kodi.ios.bootstrap').getSettingBool('source_check'):return False
@@ -320,10 +320,7 @@ def run(game, provider=None, clock=time.time, search=False):
             try:
                 if xbmc.Player().isPlaying():return False
             except Exception:return False
-            try:
-                import cache_tune
-                if cache_tune.link_kind() == 'cellular':return False
-            except Exception:pass
+            # Cellular too (owner, 2026-12-06: the page showed bare rows on 5G, nothing like the approved mockup): a check reads about 1 MB per stream, the Settings switch turns it off.
             return True
 
         def start_checks(self,only=None):
@@ -428,6 +425,7 @@ def run(game, provider=None, clock=time.time, search=False):
                                        getattr(provider,'search_progress',lambda *args:None)(game_id),self.found_at,self.checks_wanted(),self.expanded)
             if self.sources and self.found_at is None:self.found_at = clock()
             keep_hero(props, self.__dict__.setdefault('_hero', {}))
+            props.update(__import__('sports_glow_file').glow_props(props))   # the colour baked into a picture per team (no tint at draw time, so no white frame)
             if self.search_failed and not self.sources:
                 props['state']='error';props['error.title']="Can't search for sources right now"
             for key,value in props.items():
@@ -475,6 +473,10 @@ def run(game, provider=None, clock=time.time, search=False):
                     except Exception:pass
                 values['bar.%d' % n] = row['pct'] if row['form'] == 'stat' else ''
             self._fed = values
+            try:   # ISSUE-628: the owner saw a long black area under three stream rows; what the page draws under the sources is logged once per change, so the next log shows its height
+                heights = [feed_page.HEIGHTS.get(r.get('form'),0) for r in rows[:feed_page.SLOTS]]
+                log('sports: game page: feed tab=%s rows=%d height=%d quarters=%d' % (self.tab,len(heights),sum(heights),len(quarters)))
+            except Exception:pass
 
         def update_map(self):
             """The live map of the cars (F1 only, while a session is on): every 3 s a new picture; with no session on the card is gone."""

@@ -80,7 +80,7 @@ def parse_media(text, base=''):
 
 def probe(fetch, address, headers=None, clock=time.monotonic):
     """Measure one stream. Returns {'ok','why','height','fps','kbps','ratio','secs'}; never raises."""
-    result = {'ok': False, 'why': '', 'height': 0, 'fps': 0, 'kbps': 0, 'ratio': 0.0, 'secs': 0.0}
+    result = {'ok': False, 'why': '', 'height': 0, 'fps': 0, 'kbps': 0, 'mbps': 0.0, 'ratio': 0.0, 'secs': 0.0}
     began = clock()
     try:
         status, body, took = fetch(address, headers or {}, REQUEST_TIMEOUT, 200000)
@@ -90,7 +90,7 @@ def probe(fetch, address, headers=None, clock=time.monotonic):
         text = body[:200000].decode('utf-8', 'replace')
         if not text.lstrip().startswith('#EXTM3U'):   # a plain stream (not a playlist): time what comes
             kbps = len(body) * 8 / max(took, .05) / 1000
-            result.update(ok=len(body) >= 100000, kbps=int(kbps), ratio=2.0 if len(body) >= 100000 else 0.0, secs=clock() - began)
+            result.update(ok=len(body) >= 100000, kbps=int(kbps), mbps=round(kbps / 1000, 1), ratio=2.0 if len(body) >= 100000 else 0.0, secs=clock() - began)
             result['why'] = '' if result['ok'] else 'almost no video came'
             return result
         variants = parse_master(text, address)
@@ -121,6 +121,7 @@ def probe(fetch, address, headers=None, clock=time.monotonic):
             result['why'] = 'no video came'
             return result
         result['ratio'] = round(got_seconds / max(spent, .05), 2)
+        result['mbps'] = round(got_bytes * 8 / max(spent, .05) / 1e6, 1)   # what this stream really downloaded at on this phone's line, just now
         if not result['kbps'] and got_seconds:
             result['kbps'] = int(got_bytes * 8 / got_seconds / 1000)
         result['ok'] = True
@@ -292,5 +293,5 @@ class Checker:
 def probe_result(fetch, address, headers, clock):
     measure = probe(fetch, address, headers, clock)
     state = classify(measure)
-    return {'state': state, 'height': measure['height'], 'fps': measure['fps'], 'kbps': measure['kbps'], 'ratio': measure['ratio'],
+    return {'state': state, 'height': measure['height'], 'fps': measure['fps'], 'kbps': measure['kbps'], 'mbps': measure.get('mbps', 0.0), 'ratio': measure['ratio'],
             'why': '' if state != DEAD else (measure['why'] or 'too slow')}

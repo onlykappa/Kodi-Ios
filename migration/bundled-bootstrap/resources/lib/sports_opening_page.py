@@ -43,11 +43,14 @@ def page(p):
     x=left+PAD;cx=left+CARD_W//2
     body=p.image(0,0,p.WIDTH,p.HEIGHT,p.MEDIA+'white.png',SHADE)   # the page behind is dimmed
     body+=p.surface(left,top,CARD_W,card_h,'round_s.png',p.SURFACE,26)
-    # each team's colour glows behind its crest and name (the game page's hero, smaller), so the card is the game's own
-    band=at['names']+52-top+70
-    glow_w=CARD_W*7//10
-    body+=p.image(left-70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('away.tint'),'<visible>%s</visible>'%has('away.tint'),aspect='>stretch')
-    body+=p.image(left+CARD_W-glow_w+70,top-20,glow_w,band,p.MEDIA+'sports_glow.png',u.P('home.tint'),'<visible>%s</visible>'%has('home.tint'),aspect='>stretch')   # no tint yet (properties not set): no glow, never a bare white blob (iPhone 16 screenshot, build 1009)
+    # Approved mockup (docs/design/sports-opening-loader-mockups.html): the top of the card is a band washed with each team's colour (away on the left, home on the right),
+    # with a crisp lower edge; the part under it (the ring, the line, Cancel) is plain card grey. The glows stay inside the card, and the grey lower part is drawn over
+    # whatever the glow texture spills below the band, so the band ends in a clean edge.
+    band_h=at['names']+52+16-top
+    glow_w=CARD_W*72//100      # a wide, soft wash from each side that fades before the middle
+    for tint_key,gx in (('away.glow',left),('home.glow',left+CARD_W-glow_w)):
+        body+=p.image(gx,top,glow_w,band_h+90,u.P(tint_key),p.WHITE,'<visible>%s</visible>'%has(tint_key),aspect='>stretch')
+    body+=p.surface(left,top+band_h,CARD_W,card_h-band_h,'row_last.png',p.SURFACE,26)   # the lower part of the card, over any spill
     # LIVE, its dot and the tag under it, centered
     body+=('<control type="group"><visible>%s</visible>%s%s</control>')%(has('live'),
         p.image(cx-62,at['live']+11,22,22,p.MEDIA+'dot.png',LIVE_RED),u.text(p,cx-26,at['live'],130,44,'LIVE','p_foot_b',LIVE_RED,'left'))
@@ -65,7 +68,10 @@ def page(p):
     body+='<control type="group"><visible>%s</visible>%s</control>'%(ok,p.image(cx-RING//2,at['ring'],RING,RING,p.MEDIA+'ring.png','FF0A84FF',
         '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
     body+='<control type="group"><visible>%s</visible>%s%s</control>'%(bad,p.image(cx-RING//2,at['ring'],RING,RING,p.MEDIA+'dot.png',LIVE_RED),u.text(p,cx-RING//2,at['ring'],RING,RING,'!','p_h3',p.WHITE,'center'))
-    body+='<control type="group"><visible>%s</visible>%s</control>'%(ok,p.pill_button(CANCEL,x,at['buttons'],INNER,BUTTON,'Cancel',[('','noop')],'secondary'))
+    cancel=(p.image(x,at['buttons'],INNER,BUTTON,p.MEDIA+'pill_%d.png'%BUTTON,'2EEBEBF5',border=BUTTON//2)+
+            '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label>Cancel</label><font>p_btn</font><textcolor>FFFFFFFF</textcolor>'
+            '<focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /></control>'%(CANCEL,x,at['buttons'],INNER,BUTTON))
+    body+='<control type="group"><visible>%s</visible>%s</control>'%(ok,cancel)   # a filled soft-grey capsule, as in the mockup (not an outline)
     body+='<control type="group"><visible>%s</visible>%s</control>'%(bad,p.pill_button(BACK,x,at['buttons'],INNER,BUTTON,'Back to Sports',[('','noop')],'primary'))
     return '<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol>9001</defaultcontrol><controls>%s</controls></window>'%body
 
