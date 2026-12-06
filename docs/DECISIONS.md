@@ -911,10 +911,11 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 
 **Addendum (2026-12-06, owner: "after I pick streaming it should instantly pop up the quality page"; ISSUE-645):** the card opens before the search, greyed, with "Finding sources…" and "Searching…" in the four boxes, and fills in place; the Up Next card shows the show's picture. No new look beyond the approved boards; the Searching state reuses the greyed box style.
 
-## DEC-103: Own downloads replace Elementum; Umbrella, The Crew and The Loop are removed from the repo (PROPOSED, awaiting owner confirmation, 2026-12-06)
+## DEC-103: Own downloads replace Elementum's downloading; Umbrella, The Crew and The Loop are removed (2026-12-06)
 
-- **Owner's request (hand-over prompt):** a download system of our own for Google Drive "so the app no longer needs Elementum", Elementum removed "eventually, once the replacement is proven on the phone",
-  and Umbrella, The Crew and The Loop "completely gone from the app so the app stays fast".
-- **Proposed:** this supersedes DEC-017 and DEC-018 ("Elementum primary", "phone-local engine") and DEC-021 **only on the day the new path is the default and the owner has tested it on the phone**.
-  Until then Elementum stays. Umbrella is dropped from the IPA build first (it is still bundled, 24.7 MB, and deleted at first start); Crew/Loop code in Sports waits for the `claude/gifted-tesla-2t10ow` Sports branch.
-- **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`. Not proven on the phone. Wording to be confirmed by the owner before any deletion.
+- **Owner's request:** a download system of our own for Google Drive so the app no longer needs Elementum to download; "eventually remove Elementum"; Umbrella, The Crew and The Loop gone so the app stays fast.
+- **Decision:** this supersedes DEC-017, DEC-018 and DEC-021 (Elementum primary, phone-local engine). Downloads now go through the app's own path: own search, AllDebrid or TorBox chosen by the Accounts pill switches, then Drive.
+- **Elementum stays until the owner has tested the new path.** The Elementum add-on, its screens and Burst are removed only after the owner has tested the new download path on the phone.
+- **The peer engine is kept.** Elementum's engine stays for peer-to-peer streaming, and peer downloads will be built on it later. Until then, with both pills off, streams use peers and downloads need a service. Replacing or trimming the engine's wrapper is a separate later decision.
+- **Umbrella:** dropped from the IPA build, proven by a host test and the desktop rig. The Crew and The Loop outside Sports go next. Their Sports route modules wait until `claude/gifted-tesla-2t10ow` is merged.
+- **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`, `docs/TORBOX-AUDIT.md`, `docs/PHONE-TEST-OWN-DOWNLOADS.md`. Not proven on the phone.
