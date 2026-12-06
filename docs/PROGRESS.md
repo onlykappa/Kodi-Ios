@@ -1580,3 +1580,8 @@ Desktop Kodi rig (not the phone): all six Accounts states drawn, and taps on the
 
 The 24 s open on debrid links could not be reproduced here (no key, debrid.it not reachable), so its cause is unproven. Changes made and tested on the host: the Continue guard no longer cuts an open whose demuxer is running (ceiling 50 s) and keeps the resume point across the stop;
 `stream_recovery.py` holds the one-reopen / fresh-link / message rules, wired to Kodi's play events in `service.py` (remote links only). No stall fix was made: AllDebrid refuses add/unlock from this container (NO_SERVER), so the cause stays not found. Not proven on the phone. Next phone log: "open timing ... open X s" should fall well under 24 s, no "remembered link did not open" on a normal Continue, and `resume=` should keep its value.
+
+## 2026-12-06: CocoScrapers removed from the build (owner: "no longer needed")
+
+CocoScrapers was Umbrella's scraper pack; Umbrella is gone from the build and our own search has its own site readers, so nothing calls it. Removed from `migration/elementum-ios/source-lock.json` (the module and its repository), the dead `umbrella_defaults` / `umbrella_notices_seen` code and their tests deleted, and the two add-on ids added to `retired_addons.LEFTOVERS` so a phone that already has them loses them on its next start.
+Everything else from jurialmunkey stays (Arctic Fuse 3, Skin Variables, TMDb Helper, script.module.jurialmunkey, Texture Maker, his repository entry). ResolveURL stays for Sports. Host tests only; first appears in the next build (not in build 1069).

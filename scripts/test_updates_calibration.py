@@ -318,16 +318,6 @@ class Scrapers(unittest.TestCase):
    (dest/'addon.xml').write_text('<addon id="script.module.cocoscrapers" version="1.0.50"/>')
    self.assertEqual(bootstrap.install_payload(root,home),[]);self.assertIn('1.0.50',(dest/'addon.xml').read_text())
    self.assertEqual(bootstrap.install_payload(Path(t)/'none',home),[])
- def test_umbrella_pointed_at_cocoscrapers_unless_owner_chose(self):
-  settings={}
-  self.assertTrue(bootstrap.umbrella_defaults(lambda k:settings.get(k,''),settings.__setitem__))
-  self.assertEqual(settings,{'provider.external.enabled':'true','external_provider.name':'cocoscrapers','external_provider.module':'script.module.cocoscrapers'})
-  settings['external_provider.module']='script.module.other'
-  self.assertFalse(bootstrap.umbrella_defaults(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings['external_provider.module'],'script.module.other')
- def test_umbrella_first_run_notice_marked_seen_once(self):
-  settings={}
-  self.assertTrue(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings,{'umbrella.externalWarning':'true'})
-  self.assertFalse(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__))
  def test_tmdbhelper_long_press_entries_off_once(self):
   # Board 07 (owner): Browse lists, Trakt/TMDb user options, Refresh details, Modify artwork and Add node go; once per phone.
   with tempfile.TemporaryDirectory() as t:

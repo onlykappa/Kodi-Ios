@@ -15,7 +15,7 @@ REMOVED_MARKER = 'retired_addons.removed2'      # the first step (Loop, Crew) us
 # TMDb Helper's player files for Umbrella (profile addon_data/plugin.video.themoviedb.helper/<folder>/<file>).
 PLAYER_FILES = (('players', 'ios.umbrella.json'), ('players', 'deck.umbrella.json'), ('reconfigured_players', 'autogen.plugin.video.umbrella.json'))
 # Their helpers and repositories go with them. NOT listed: script.module.jetextractors (Sports code still imports its link model), elementum.
-LEFTOVERS = ('repository.loop', 'script.loop.sportshub', 'script.module.thecrew', 'script.thecrew.artwork', 'repository.thecrew', 'repository.umbrella', 'repository.umbrellaplug.github.io')
+LEFTOVERS = ('repository.loop', 'script.loop.sportshub', 'script.module.thecrew', 'script.thecrew.artwork', 'repository.thecrew', 'repository.umbrella', 'repository.umbrellaplug.github.io', 'script.module.cocoscrapers', 'repository.cocoscrapers')
 
 
 def disable_once(rpc, folder, log):

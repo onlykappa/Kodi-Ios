@@ -122,18 +122,6 @@ def install_payload(root,home):
   shutil.copytree(source,temp);os.replace(temp,dest);copied.append(source.name)
  return copied
 
-def umbrella_defaults(get_setting,set_setting):
- """Point Umbrella at CocoScrapers, as on the Deck, unless the owner already chose an external provider module."""
- if get_setting('external_provider.module'):return False
- set_setting('provider.external.enabled','true');set_setting('external_provider.name','cocoscrapers');set_setting('external_provider.module','script.module.cocoscrapers')
- return True
-
-def umbrella_notices_seen(get_setting,set_setting):
- """Umbrella shows its "External Providers" help text once, on its first sync (`umbrella.externalWarning`). The phone
- already points it at CocoScrapers, so mark that notice as seen and nothing pops up. True when this changed it."""
- if get_setting('umbrella.externalWarning')=='true':return False
- set_setting('umbrella.externalWarning','true');return True
-
 def media_folders(root):
  """Documents/Kodi Downloads/{Movies,TV Shows}, visible in the Files app; created on first use."""
  root=Path(root);folders={'movies':root/'Movies','shows':root/'TV Shows'}
