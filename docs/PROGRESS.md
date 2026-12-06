@@ -1544,3 +1544,8 @@ offer; the `gifted-tesla` branch edits the same Sports files; Elementum is about
 Removed `plugin.video.umbrella` from `migration/provider-fallback/source-lock.json` (and `sports_roots`), `hook_umbrella` and its call from `build_customized_ipa.py`, `test_umbrella_bundled`. New `test_umbrella_not_bundled`
 (lock, no hook, start code reads no Umbrella path, startup modules import without it). Expected: about -24.7 MB and no first-start delete. `retired_addons` still cleans old phones; the preserved-archive set
 (`migration/umbrella`, `addon-preserve`) is untouched for now. Host tests pass; rig smoke NOT run (rig setup could not download ffmpeg through this container's network); not proven on the phone.
+
+## 2026-12-06: AllDebrid-down wait (DEC-103 order a) and TorBox audit (order c)
+
+`debrid_drive.step` turns a service that does not answer into "Waiting for AllDebrid/TorBox" with automatic retry that never counts toward giving up (`test_debrid_drive.ServiceDown`, 74 tests pass). `docs/TORBOX-AUDIT.md`: TorBox support exists
+(client, sign-in, failover, cache check, queue ids) but has gaps (no mid-job handover, no season-pack test, no magnet cleanup). Host tests only; not proven on the phone. DEC-103 wording sent to the owner in chat; not yet committed.

@@ -897,4 +897,34 @@ class FetchingDoesNotHoldTheLine(unittest.TestCase):
    clock['t']+=debrid_drive.FETCH_STALL-60;pct['v']+=.1;step()
   self.assertEqual(debrid_drive.load(self.p)['jobs'][0]['status'],'fetching')
 
+class ServiceDown(unittest.TestCase):
+ """DEC-103 (a): AllDebrid (or TorBox) not answering queues the download, says who it waits for and retries by itself, however long it lasts."""
+ def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.p=self.tmp.name
+ def tearDown(self):self.tmp.cleanup()
+ def test_a_refused_or_down_service_waits_and_never_counts_toward_giving_up(self):
+  class Down(FakeAPI):
+   def add(self,h):
+    busy=alldebrid.Busy('AllDebrid did not answer (HTTP 403).');busy.kind='refused';raise busy
+  debrid_drive.queue(self.p,{'id':H,'name':'Fall'},'movie','Fall')   # queueing needs no service
+  clock={'t':1000.0}
+  for n in range(30):
+   debrid_drive.step(self.p,Down(),FakeDrive(),clock=lambda:clock['t']);clock['t']+=400
+  job=debrid_drive.load(self.p)['jobs'][0]
+  self.assertEqual(job['status'],'new');self.assertEqual(job.get('tries',0),0);self.assertGreaterEqual(job['svc_waits'],20)
+  self.assertEqual(job['error'],'Busy: waiting for AllDebrid')
+ def test_it_carries_on_when_the_service_is_back(self):
+  state={'down':True}
+  class Flaky(FakeAPI):
+   def add(self,h):
+    if state['down']:
+     busy=alldebrid.Busy('AllDebrid could not be reached (OSError).');busy.kind='offline';raise busy
+    return FakeAPI.add(self,h)
+  debrid_drive.queue(self.p,{'id':H,'name':'Fall'},'movie','Fall')
+  clock={'t':1000.0};api=Flaky()
+  debrid_drive.step(self.p,api,FakeDrive(),clock=lambda:clock['t'])
+  self.assertEqual(debrid_drive.load(self.p)['jobs'][0]['error'],'Busy: waiting for AllDebrid')
+  state['down']=False;clock['t']+=1000
+  debrid_drive.step(self.p,api,FakeDrive(),clock=lambda:clock['t'])
+  self.assertEqual(api.added,[H])
+
 if __name__=='__main__':unittest.main()

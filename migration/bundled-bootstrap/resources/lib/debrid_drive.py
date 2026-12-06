@@ -1870,6 +1870,19 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
             log('%s: %s; again in %d s' % (title, str(error)[:100], wait))
             commit()
             return wait
+        if isinstance(error, alldebrid.Busy):
+            # DEC-103 (a): the service did not answer (down, refused, busy, an unreadable answer). The download stays queued, says who it waits for and tries again by itself;
+            # it never counts toward giving up. (AllDebrid's real refusals of the key or the torrent are alldebrid.Problem and end the job above.)
+            who = 'TorBox' if str(error).startswith('TorBox') else 'AllDebrid'
+            job['svc_waits'] = job.get('svc_waits', 0) + 1
+            job['error'] = 'Busy: waiting for %s' % who
+            wait = net_wait(job['svc_waits'])
+            job['retry_at'] = clock() + wait
+            timed_step(job, 'problem', 'Waiting for %s' % who)
+            timed_step(job, 'retry', 'Tries again in %d min' % max(1, int(wait / 60)))
+            log('%s: %s did not answer (%s); again in %d s' % (title, who, getattr(error, 'kind', '') or 'unreadable', wait))
+            commit()
+            return wait
         if network_error(error):
             # ISSUE-198: a dropped connection, a Wi-Fi / cellular switch, the phone asleep: wait and carry on from what
             # Drive confirmed; never counts toward giving up.
