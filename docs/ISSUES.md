@@ -8594,3 +8594,22 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Fix:** (1) `scan_calm`: a new scan or upload run waits until no video is open or playing, 20 s after one stops, and 8 s after the last touch (tests: `test_scan_calm.py`). A scan already running is not stopped. (2) The opening card closes only once the playback clock is moving (over 0.4 s), not when Kodi says "playing", so the card stays until the picture is there.
 - **Not changed:** the game-page search starting again on every visit (needs its own rule; the `threads alive` log will show whether it still piles up).
 - **Retest on the phone:** play a game, exit, tap Sports at once: `hub: first frame` should be tens of ms. Look for `library scan` lines only 20 s or more after a video stops.
+
+## ISSUE-666: the shipped texture cache never matched, so every fresh install drew 137 pictures (owner log 772eee7e, iPhone 7, build 1072)
+
+- **Seen:** `setup profile portrait_files: 144.2 s ... png (137 calls) 140.7 s` (profiled; about 24 to 29 s unprofiled on earlier builds). The build already ships `texture-cache.json` with 137 pictures, but the phone threw it away.
+- **Root cause (checked against the build 1072 IPA):** the cache is trusted only when a hash of the add-on's `lib/*.py` equals the one it was made with. The IPA build copies `deck_picker.py` into that folder after the pictures are drawn (303 files on the phone, 302 at hash time), so the hashes differed on every install. With the file left out of the hash, the phone's value is `6c418123c955dbc3`, equal to the cache's.
+- **Fix:** `portrait.texture_rev` ignores files in `BUILD_ADDED`. Tests: `test_a_file_the_build_adds_afterwards_does_not_change_the_hash` and `test_the_build_adds_only_files_the_hash_knows_about` (fails if the build starts adding another file to `lib`). Not proven on the phone: a fresh install should show `portrait_files` to `enable_addons` in a few seconds.
+
+## ISSUE-667: each game page searched every site again (owner request, 2026-12-06)
+
+- **Seen:** 17, then 54 and 70 threads alive on the iPhone 7 (`search: N threads alive`, `thread limit`, `can't start new thread` in the stream proxy), a black game page, missing crests (`worker unavailable (load_crests)`).
+- **Change (owner: remember what was checked, check each site once per game, continue where it left off):** `sports_asked` keeps one record per game on the Home window: the sites that answered, when the search started and its last sign of life. A page opened again skips the search (all asked within 30 minutes), waits for a search another page is running, or continues with only the sites not yet asked (`own_sources.find(skip=, checked=)`). Found sources add to the list instead of replacing it. A refresh (`fresh`) still asks everything. Tests: `test_sports_asked.py` (9).
+- **Not changed:** the number of threads one search uses. The `threads alive` and `already checked: N of M` lines show whether it is now enough.
+
+## ISSUE-668: peer-to-peer ended at once with nothing on screen (owner log 772eee7e, Naruto episodes 4 and 5, no streaming service saved)
+
+- **Seen:** `fallback ... status=ready count=11`, then `p2p engine: resume not sent (URLError)` and `pause not sent` a millisecond apart, no peer attempt, no message. The engine had not started yet (`engine waits until it is needed`, so the first resume cannot connect; expected). The attempt ended before any swarm was tried.
+- **Likely cause (not proven; the log carried no reason):** `p2p_rules.viable` dropped every source whose site did not give a seeder count (stored as 0), leaving nothing to try. Several of our search sites list hashes without counts.
+- **Change:** a count of 0 now means unknown: those sources are tried last, after every source with a known count; 1 seeder is still out. `direct` logs `p2p: N sources, M worth trying` and `p2p: ended without playing (kind)`, and shows a notice ("No stream started") instead of ending silently.
+- **Not changed:** a loading indicator for the search and the wait is a screen change and needs an approved mockup first.

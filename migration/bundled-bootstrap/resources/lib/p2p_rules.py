@@ -25,7 +25,9 @@ def key(candidate):
 
 def viable(candidate):
     size = float(candidate.get('size') or 0)
-    return int(candidate.get('seeders') or 0) >= MIN_SEEDERS and (size <= MAX_STREAM_BYTES or not size) and bool(candidate.get('torrent_hash'))
+    seeders = int(candidate.get('seeders') or 0)
+    # 0 means the site did not say (several of our search sites list hashes without a count): tried last, after every source with a known count. 1 is a known lonely seeder: out.
+    return (seeders >= MIN_SEEDERS or seeders == 0) and (size <= MAX_STREAM_BYTES or not size) and bool(candidate.get('torrent_hash'))
 
 
 def rank(candidates, wanted_quality='', health=None):

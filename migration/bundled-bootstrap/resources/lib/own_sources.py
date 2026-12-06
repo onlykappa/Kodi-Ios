@@ -1154,7 +1154,7 @@ def source_of(game, stream, key, n):
             'viewers': int(stream.get('viewers') or 0), 'play': json.dumps(play, separators=(',', ':'))}
 
 
-def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None):
+def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None, skip=(), checked=None):
     """Source dicts for one ESPN game, most promising first. Never raises; [] when nothing matched. `fetch(url, headers=None, timeout=None)` is injected.
     Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed. `emit(sources)`, when given, is called with
     everything found so far each time one extractor finishes, so a page can show the first results at once and let the rest stream in."""
@@ -1166,6 +1166,19 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         if off:
             note('off: %s' % ','.join(sorted(off)))
     extractors = [e() if isinstance(e, type) else e for e in extractors]
+    if skip:   # scrapers another page's search already asked for this game: not asked again (sports_asked)
+        left = [e for e in extractors if e.key not in skip]
+        note('already checked: %d of %d scrapers' % (len(extractors) - len(left), len(extractors)))
+        extractors = left
+    if not extractors:
+        return []
+
+    def done_with(key):
+        if checked is not None:
+            try:
+                checked(key)
+            except Exception:
+                pass
 
     def bound(url, headers=None, _fetch=fetch):
         return _fetch(url, headers, step)
@@ -1199,6 +1212,7 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         while waiting and time.time() < end:
             e = waiting.pop(0)
             finished[e.key] = one_extractor(e, game, bound, now, note, breaker)
+            done_with(e.key)
             ranked = build(finished)
             if emit is not None and ranked:
                 try:
@@ -1209,6 +1223,7 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
             done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
             for f in done:
                 finished[futures[f].key] = f.result()
+                done_with(futures[f].key)
             if done:
                 ranked = build(finished)
                 if emit is not None and ranked:
@@ -1256,7 +1271,7 @@ def real_fetch(url, headers=None, timeout=STEP):
         return final, data.decode('utf-8', 'replace')
 
 
-def sources_for_game(game, emit=None):
+def sources_for_game(game, emit=None, skip=(), checked=None):
     """What the Sports provider calls (sports_provider.real, only when enabled()): the shared proxy for sources that need it, the phone's fetch, a log line per site
     (counts only, never an address)."""
     import own_proxy
@@ -1265,7 +1280,7 @@ def sources_for_game(game, emit=None):
     if _DOMAINS[0] is None:
         import own_domains
         _DOMAINS[0] = own_domains.Domains(real_fetch)
-    return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log)
+    return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log, skip=skip, checked=checked)
 
 
 def _log(text):

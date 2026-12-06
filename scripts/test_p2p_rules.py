@@ -28,6 +28,11 @@ class Rank(unittest.TestCase):
   a,b,c_,d,e=cand(1,3),cand(2,50),cand(3,1),cand(4,200,'720p'),cand(5,40,size=40e9)
   self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([a,b,c_,d,e])],['2','1','4'],'1 seeder and a 40 GB file are out; the better quality leads over more seeders')
   self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([a,d],wanted_quality='720p')],['4','1'])
+ def test_a_source_with_no_seeder_count_is_tried_after_the_ones_that_have_one(self):
+  unknown,known=cand(1,0),cand(2,5)
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([unknown,known])],['2','1'])
+  self.assertEqual(len(p2p.rank([unknown])),1)
+  self.assertEqual(p2p.rank([cand(3,1)]),[])        # one seeder is a known lonely swarm, still out
  def test_a_cooling_swarm_is_left_out_and_unknown_is_kept(self):
   clk=Clock();h=sh.Health('',clk);a,b=cand(1),cand(2);h.record(p2p.key(a),c.TIMEOUT)
   self.assertEqual(p2p.rank([a,b],health=h),[b]);clk.t+=3600;self.assertEqual(len(p2p.rank([a,b],health=h)),2)

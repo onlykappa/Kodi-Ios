@@ -266,6 +266,7 @@ jobs:
           python3 -B scripts/test_host_check.py
           python3 -B scripts/test_sports_opening_card.py
           python3 -B scripts/test_scan_calm.py
+          python3 -B scripts/test_sports_asked.py
           python3 -B scripts/test_tls_roots.py
           python3 -B scripts/test_continue_guard.py
           python3 -B scripts/test_dns_override.py

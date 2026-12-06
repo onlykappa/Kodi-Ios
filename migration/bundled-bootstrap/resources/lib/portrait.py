@@ -203,9 +203,15 @@ def types_ns():
 TEXTURE_CACHE='extras/portrait/texture-cache.json'
 _TEX={'items':{},'new':{},'turn':{}}
 
-def texture_rev():
+# Files the IPA build copies into the shipped lib folder AFTER the textures were drawn (build_customized_ipa.add_deck_picker puts deck_picker.py there). They draw nothing, but the
+# phone's hash of the folder included them and never matched the cache's: owner log 772eee7e (iPhone 7, build 1072) drew all 137 pictures again, 144 s under the profiler.
+BUILD_ADDED=('deck_picker.py',)
+
+def texture_rev(folder=None):
  h=hashlib.sha256(REVISION.encode())
- for path in sorted(Path(__file__).resolve().parent.glob('*.py')):h.update(path.name.encode());h.update(path.read_bytes())
+ for path in sorted(Path(folder or Path(__file__).resolve().parent).glob('*.py')):
+  if path.name in BUILD_ADDED:continue
+  h.update(path.name.encode());h.update(path.read_bytes())
  return h.hexdigest()
 
 def texture_cache_start(skin):

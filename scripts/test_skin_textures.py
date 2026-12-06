@@ -1,7 +1,7 @@
 """ISSUE-287: the activity pill and its sheet are removed (owner: "I use Library status or the notification tray").
 What it carried for other pages stays: the ring and row textures, Kodi's invisible background progress box, and
 Elementum Burst's error lines reaching Notifications."""
-import sys,tempfile,types,unittest
+import re,sys,tempfile,types,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];BOOT=ROOT/'migration/bundled-bootstrap';LIB=BOOT/'resources/lib'
 sys.dont_write_bytecode=True
@@ -56,6 +56,24 @@ class BurstErrors(unittest.TestCase):
  def test_service_wires_it(self):
   src=(BOOT/'service.py').read_text()
   self.assertIn('target=background_box.watch',src);self.assertIn("'Elementum Burst'",src)
+
+
+class TextureCacheMatchesTheShippedFolder(unittest.TestCase):
+ """Owner log 772eee7e: the IPA's lib folder holds deck_picker.py, which the build adds after the textures are drawn, so the phone's hash never matched the cache's and all 137 pictures were drawn again."""
+ def test_a_file_the_build_adds_afterwards_does_not_change_the_hash(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   folder=Path(tmp)
+   for path in LIB.glob('*.py'):(folder/path.name).write_bytes(path.read_bytes())
+   before=portrait.texture_rev(folder)
+   (folder/'deck_picker.py').write_text('x=1\n')
+   self.assertEqual(portrait.texture_rev(folder),before)
+   (folder/'scan_calm.py').write_text('# changed\n')
+   self.assertNotEqual(portrait.texture_rev(folder),before)    # any other change still discards the cache
+
+ def test_the_build_adds_only_files_the_hash_knows_about(self):
+  src=(ROOT/'scripts/build_customized_ipa.py').read_text()
+  added=set(re.findall(r"'lib/([A-Za-z0-9_]+\.py)'",src))
+  self.assertTrue(added<=set(portrait.BUILD_ADDED),added)
 
 
 if __name__=='__main__':unittest.main()

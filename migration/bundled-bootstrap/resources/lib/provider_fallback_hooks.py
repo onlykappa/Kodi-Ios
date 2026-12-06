@@ -161,12 +161,21 @@ def direct(selected,request,cancel=None):
  note=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
  try:
   p2p_engine_rest.wake(log=note)       # a paused engine (after an earlier video) starts again; the first start is Elementum's own
+  try:
+   candidates=selected.get('candidates') or [selected['candidate']]
+   note('p2p: %d sources, %d worth trying'%(len(candidates),len(p2p_rules.rank(candidates))))   # owner log 772eee7e: it ended at once with no word on why
+  except Exception:pass
   p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show)
   p2p_engine_rest.watch(xbmc,note)     # the picture closing pauses the engine again
   return True
- except source_contract.Outcome:
-  p2p_engine_rest.rest(log=note);return False
+ except source_contract.Outcome as outcome:
+  p2p_engine_rest.rest(log=note)
+  note('p2p: ended without playing (%s)'%getattr(outcome,'kind','?'))
+  if getattr(outcome,'kind','') not in (source_contract.CANCELED,):
+   try:xbmcgui.Dialog().notification('No stream started','Peers did not answer. Try again, or add a streaming service in Settings.',xbmcgui.NOTIFICATION_WARNING,6000)   # it used to end with nothing on screen
+   except Exception:pass
+  return False
  finally:show('')
 
 
