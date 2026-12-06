@@ -1556,3 +1556,8 @@ New `own_download.py` (Kodi-free core + phone glue): find -> check -> rank (own_
 asked once with the season's totals; each episode gets that quality or the best it has; one notification for the season). Download only, no "download and watch" question; Auto select skips the card. No service / nothing found / any error returns False and Elementum's route runs as before.
 Hooked into `download.py` (`own_route`, season branch) behind the skin setting `Stream.OwnDownloads` (Settings > Streaming > "Download with the app itself", default off). `elementum_cloud` is untouched (deviation from plan step 1: the shared function was not extracted; the new path calls
 `debrid_drive.queue` itself and the old route is deleted later, so there is no regression risk now). Tests: `test_own_download.py` (29), `test_stream_quality.py` (38). Host tests and desktop Kodi rig only; not proven on the phone; no build dispatched.
+
+## 2026-12-06: rig smoke with and without Umbrella
+
+Desktop Kodi rig (build-1062 add-ons, this checkout's skin and bootstrap): full smoke 32 of 32 with Umbrella present; after deleting Umbrella's add-on folders and its data from the rig, 32 of 32 again, including the Download card checks. A first no-Umbrella attempt
+failed 0 of 32 only because the rig had two Kodi processes (rig error, not the app). The Elementum engine thread traceback in the rig log is the known rig noise. Not proven on the phone: the rig does not show a real first start from a fresh IPA without Umbrella.
