@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play on TV: what shows today</title>
+<!-- MOCKUP of the CURRENT design (evidence class: mockup, APPLE-UI-POLICY §9). Redrawn from airplay_flow.py: positions, colours and
+     texts are the code's own, on Fuse's 1920 x 1080 canvas at 0.4x. Font sizes are estimates (Fuse's font table is not in the repository).
+     The bar values are illustrative: the real bar is an estimate that climbs, never a measured percent. Not a Kodi render. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--blue-text:#4fa8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board{max-width:1700px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:8px}
+.board{margin-top:30px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:900px;margin-bottom:16px}
+.shots{display:flex;gap:22px;flex-wrap:wrap}
+.slot{width:768px}.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.wrap{width:768px;height:432px;overflow:hidden;border-radius:14px;border:1px solid #2a2a2d}
+.stage{position:relative;width:1920px;height:1080px;transform:scale(.4);transform-origin:0 0;background:linear-gradient(120deg,#3b2a1a,#16314a 60%,#0d1b2a);overflow:hidden}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.a{position:absolute}
+.main{font-size:40px;line-height:1.1}.bold{font-weight:700}.head{font-size:54px;font-weight:700}.mini{font-size:30px;color:var(--grey)}
+.surf2{background:#2c2c2e;border-radius:43px}.surf1{background:#1c1c1e;border-radius:43px}
+.cap1{display:grid;place-items:center;border-radius:64px;background:#48484a;font-weight:700;font-size:40px}
+.cap1.w{background:#fff;color:#000}
+.disc{border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:52px}
+.bar{position:absolute;height:11px;border-radius:6px;background:#3a3a3c;overflow:hidden}.bar i{display:block;height:100%;background:#0a84ff;border-radius:6px}
+/* banner */
+.banner{position:absolute;left:370px;top:28px;width:1180px;height:196px;background:rgba(28,28,30,.95);border-radius:43px}
+.tile{position:absolute;left:34px;top:50px;width:96px;height:96px;border-radius:24px;display:grid;place-items:center;font-size:48px}
+.tile.b{background:rgba(10,132,255,.22)}.tile.g{background:rgba(48,209,88,.22);color:#30d158}
+.stop{position:absolute;left:966px;top:48px;width:180px;height:100px;border-radius:50px;background:#48484a;color:#ff453a;font-weight:700;font-size:40px;display:grid;place-items:center}
+/* cards */
+.card{position:absolute;left:210px;top:130px;width:1500px}
+.dotc{position:absolute;width:65px;height:65px;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:700}
+.chk{position:absolute;width:54px;height:54px;border-radius:50%;background:#3a3a3c;display:grid;place-items:center;font-size:28px;font-weight:700}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP · CURRENT DESIGN</span><h1>Play on TV: what shows today, before and after you choose</h1>
+<p>So we are on the same page before anything is remade. Everything here is what the app draws now. Board 1 is the one that shows at the top while the video is
+prepared (the slim banner). Board 2 is the big three-step card, which is switched off since ISSUE-251, shown so you know it exists. Board 3 is what shows when something goes wrong.
+Redrawn from the code, so positions, colours and words are exact; fonts are estimated, and the bar percents are only examples (the real bar is an estimate that climbs). Not a Kodi render.</p></div>
+
+<div class="board"><div class="n">1 · THE BANNER AT THE TOP (what you see while it prepares)</div><h2>Shows from the moment you pick the TV until it plays</h2>
+<p>One strip over the video: a blue TV tile, what is happening, a thin blue bar, and a red Stop. A second tap on Play on TV only keeps it shown; Stop is the only way to stop. When the TV plays it turns green for two seconds, then goes.</p>
+<div class="shots">
+<div class="slot"><div class="wrap"><div class="stage"><div class="banner"><div class="tile b">📺</div>
+<div class="a main bold" style="left:156px;top:30px;width:784px;height:62px">Getting the video ready for your TV</div>
+<div class="a mini" style="left:156px;top:92px;width:784px;height:46px">Step 1 of 3 · usually a few seconds</div>
+<div class="bar" style="left:156px;top:148px;width:784px"><i style="width:22%"></i></div><div class="stop">Stop</div></div></div></div>
+<p class="cap"><b>1a · Step 1.</b> “usually a few seconds” is replaced by what it is doing: “Reading the video”, “Getting the first seconds ready”.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="banner"><div class="tile b">📺</div>
+<div class="a main bold" style="left:156px;top:30px;width:784px;height:62px">Converting the picture for your TV</div>
+<div class="a mini" style="left:156px;top:92px;width:784px;height:46px">Step 1 of 3 · this video needs it</div>
+<div class="bar" style="left:156px;top:148px;width:784px"><i style="width:30%"></i></div><div class="stop">Stop</div></div></div></div>
+<p class="cap"><b>1b · Step 1 for a video that must be converted</b> (MKV and the like).</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="banner"><div class="tile b">📺</div>
+<div class="a main bold" style="left:156px;top:30px;width:784px;height:62px">Choose your TV in the AirPlay list</div>
+<div class="a mini" style="left:156px;top:92px;width:784px;height:46px">Step 2 of 3 · on the same Wi-Fi as this iPhone</div>
+<div class="bar" style="left:156px;top:148px;width:784px"><i style="width:48%"></i></div><div class="stop">Stop</div></div></div></div>
+<p class="cap"><b>1c · Step 2.</b> Apple’s own AirPlay list is open on top; this banner stays above it.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="banner"><div class="tile b">📺</div>
+<div class="a main bold" style="left:156px;top:30px;width:784px;height:62px">Waiting for your TV to start playing</div>
+<div class="a mini" style="left:156px;top:92px;width:784px;height:46px">Step 3 of 3 · up to 15 s</div>
+<div class="bar" style="left:156px;top:148px;width:784px"><i style="width:74%"></i></div><div class="stop">Stop</div></div></div></div>
+<p class="cap"><b>1d · Step 3.</b></p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="banner"><div class="tile g">✓</div>
+<div class="a main bold" style="left:156px;top:44px;width:990px;height:62px">Playing on your TV</div>
+<div class="a mini" style="left:156px;top:104px;width:990px;height:46px">From 27:03</div></div></div></div>
+<p class="cap"><b>1e · Done.</b> Green tick, no bar, no Stop. Two seconds, then it goes.</p></div>
+</div></div>
+
+<div class="board"><div class="n">2 · THE BIG STEP CARD (switched off today)</div><h2>“Opening the movie · Choose your TV · Connect and play”</h2>
+<p>This was the first design; the owner called it ugly (ISSUE-251) and the banner replaced it. The code is still there, switched off. Shown only so we agree what is gone.</p>
+<div class="shots"><div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card surf2" style="height:770px">
+<div class="a" style="left:54px;top:54px;width:107px;height:161px;background:#3a3a3c"></div>
+<div class="a head" style="left:193px;top:74px;width:1000px;height:64px">Play on TV</div>
+<div class="a mini" style="left:193px;top:142px;width:1000px;height:50px">Sample Movie · 4K</div>
+<div class="a disc" style="left:1328px;top:40px;width:118px;height:118px">✕</div>
+<div class="dotc" style="left:54px;top:270px;border:5px solid #0a84ff"></div><div class="a main bold" style="left:151px;top:270px;height:65px;line-height:65px">Opening the movie</div><div class="a mini" style="left:1126px;top:270px;width:320px;height:65px;line-height:65px;text-align:right">reading its index</div>
+<div class="dotc" style="left:54px;top:362px;border:4px solid rgba(235,235,245,.3);color:rgba(235,235,245,.6)">2</div><div class="a main" style="left:151px;top:362px;height:65px;line-height:65px;color:var(--grey)">Choose your TV</div>
+<div class="dotc" style="left:54px;top:454px;border:4px solid rgba(235,235,245,.3);color:rgba(235,235,245,.6)">3</div><div class="a main" style="left:151px;top:454px;height:65px;line-height:65px;color:var(--grey)">Connect and play</div>
+<div class="bar" style="left:54px;top:560px;width:1392px"><i style="width:22%"></i></div>
+<div class="a mini" style="left:54px;top:602px;width:1100px;height:129px">Usually a few seconds. Your downloads keep going, slower.</div>
+<div class="a cap1" style="left:1126px;top:602px;width:320px;height:129px">Cancel</div>
+</div></div></div><p class="cap"><b>2 · Step 1 of the old card.</b> Not shown today.</p></div></div></div>
+
+<div class="board"><div class="n">3 · WHEN SOMETHING GOES WRONG (shows today)</div><h2>One card in plain words, with the button that fixes it</h2>
+<p>Orange tile, a title, what happened, and buttons: a white primary, up to two grey ones, and a blue “Keep watching here”. Three of the six variants are drawn; the others (slow source, can’t play, too slow to cast) use the same layout.</p>
+<div class="shots">
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card surf2" style="height:680px">
+<div class="a" style="left:54px;top:54px;width:107px;height:107px;border-radius:27px;background:rgba(255,159,10,.18);display:grid;place-items:center;color:#ff9f0a;font-size:60px">⏱</div>
+<div class="a head" style="left:193px;top:54px;width:1100px;height:64px">The movie took too long to open</div>
+<div class="a disc" style="left:1328px;top:40px;width:118px;height:118px">✕</div>
+<div class="a main" style="left:193px;top:126px;width:1093px;height:180px;color:var(--grey);line-height:1.3">Your internet is busy: Interstellar is uploading to Google Drive at 0.3 MB/s. The TV was never asked to connect, so your Wi-Fi and settings are fine.</div>
+<div class="a cap1 w" style="left:54px;top:326px;width:760px;height:129px">Pause uploads and try again</div><div class="a cap1" style="left:841px;top:326px;width:300px;height:129px">Try again</div>
+<div class="a main bold" style="left:54px;top:486px;width:1392px;height:118px;line-height:118px;text-align:center;color:#4fa8ff">Keep watching here</div>
+</div></div></div><p class="cap"><b>3a · Took too long to open</b>, with the “internet is busy” line when uploads are running.</p></div>
+
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card surf2" style="height:820px">
+<div class="a" style="left:54px;top:54px;width:107px;height:107px;border-radius:27px;background:rgba(255,159,10,.18);display:grid;place-items:center;color:#ff9f0a;font-size:60px">📶</div>
+<div class="a head" style="left:193px;top:54px;width:1100px;height:64px">Your TV can't reach this iPhone</div>
+<div class="a disc" style="left:1328px;top:40px;width:118px;height:118px">✕</div>
+<div class="a main" style="left:193px;top:126px;width:1093px;height:100px;color:var(--grey)">The movie was ready, but the TV couldn't connect to it.</div>
+<div class="a surf1" style="left:54px;top:326px;width:1392px;height:220px">
+<div class="chk" style="left:38px;top:22px">1</div><div class="a main" style="left:120px;top:0;height:98px;line-height:98px">Local Network is on for Kodi</div><div class="a mini" style="left:1000px;top:0;width:362px;height:98px;line-height:98px;text-align:right">Settings › Kodi</div>
+<div class="a" style="left:120px;top:108px;width:1234px;height:3px;background:rgba(235,235,245,.12)"></div>
+<div class="chk" style="left:38px;top:132px">2</div><div class="a main" style="left:120px;top:110px;height:98px;line-height:98px">The TV and this iPhone are on the same Wi-Fi</div></div>
+<div class="a cap1 w" style="left:54px;top:580px;width:760px;height:129px">Open Settings</div><div class="a cap1" style="left:841px;top:580px;width:300px;height:129px">Try again</div><div class="a cap1" style="left:1168px;top:580px;width:270px;height:129px">Cancel</div>
+</div></div></div><p class="cap"><b>3b · The TV can’t reach the iPhone</b> (the Local Network switch is the usual cause).</p></div>
+
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card surf2" style="height:680px">
+<div class="a" style="left:54px;top:54px;width:107px;height:107px;border-radius:27px;background:rgba(255,159,10,.18);display:grid;place-items:center;color:#ff9f0a;font-size:60px">📺</div>
+<div class="a head" style="left:193px;top:54px;width:1100px;height:64px">No TV was chosen</div>
+<div class="a disc" style="left:1328px;top:40px;width:118px;height:118px">✕</div>
+<div class="a main" style="left:193px;top:126px;width:1093px;height:100px;color:var(--grey)">Choose a TV in the AirPlay list to play there.</div>
+<div class="a cap1 w" style="left:54px;top:326px;width:760px;height:129px">Try again</div>
+<div class="a main bold" style="left:54px;top:486px;width:1392px;height:118px;line-height:118px;text-align:center;color:#4fa8ff">Keep watching here</div>
+</div></div></div><p class="cap"><b>3c · No TV chosen</b> in Apple’s list.</p></div>
+</div></div>
+</body></html>
