@@ -157,11 +157,16 @@ def direct(selected,request,cancel=None):
    bar[0].update(percent or 0,text)
   except Exception:pass
  def stop():return bool((cancel and cancel()) or (bar and bar[0].iscanceled()))     # its Cancel button ends the wait and never moves on to another swarm
+ import p2p_engine_rest,xbmc
+ note=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
  try:
+  p2p_engine_rest.wake(log=note)       # a paused engine (after an earlier video) starts again; the first start is Elementum's own
   p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show)
+  p2p_engine_rest.watch(xbmc,note)     # the picture closing pauses the engine again
   return True
- except source_contract.Outcome:return False
+ except source_contract.Outcome:
+  p2p_engine_rest.rest(log=note);return False
  finally:show('')
 
 
