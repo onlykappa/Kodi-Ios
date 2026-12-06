@@ -1091,6 +1091,7 @@ def stream_quality_sheet(p):
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k;no=lambda k:'String.IsEmpty(Window().Property(%s))'%k
  is_=lambda k,v:'String.IsEqual(Window().Property(%s),%s)'%(k,v)
  vis=lambda live:'<visible>%s</visible>'%live
+ LOADER_DELAY=1500      # ms before the loader appears
  GREEN='FF30D158';DIM_OFF='A62C2C2E';DIM_BUSY='B32C2C2E'      # opacity .35 and .30 of a box over the card, as the mockup's .gt.off / .gt.dm
  cx=48;cw=W-2*cx;pad=62;gap=34;bw=(cw-2*pad-gap)//2;bh=280;bottom=103
  def card(busy):
@@ -1101,13 +1102,17 @@ def stream_quality_sheet(p):
    out=p.image(x,y,bw,bh,M+'qc_box.png',p.SURFACE,border=62)
    out+=p.image(x,y,bw,bh,M+'qc_box.png','2930D158',vis(best),border=62)+p.image(x,y,bw,bh,M+'qc_box_line.png',GREEN,vis(best),border=62)
    if busy:
-    tw=(145,290,262,135)[n-1];sx=x+(bw-(62+31+tw))//2        # the spinner, a gap of 9 px and the name, centred as one (name widths are the quality names at this font)
+    tw=(130,255,230,120)[n-1];sx=x+(bw-(62+31+tw))//2        # the spinner, a gap of 9 px and the name, centred as one (name widths are the quality names at this font)
     out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(no(q+'on')))
-    out+=p.label(sx+93,y+58,x+bw-(sx+93)+60,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'left','<scroll>false</scroll>'+vis(on))
+    # The loader only appears when opening takes a moment (owner: "depending on speed we may not need a loader circle"): after LOADER_DELAY ms it fades in and the name slides over to make room.
+    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(on)+
+                 '<animation type="Visible" effect="slide" start="0,0" end="46,0" delay="%d" time="250" tween="cubic" easing="out">Visible</animation>'%LOADER_DELAY)
     out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'on')))
     out+=p.label(x,y+166,bw,55,'Opening\u2026','p_body','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
-    out+=('<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="FFFFFFFF">%sring.png</texture>%s'
-          '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation></control>')%(sx,y+58+18,M,vis(on))
+    out+=('<control type="group"><left>0</left><top>0</top>%s<animation type="Visible" effect="fade" start="0" end="100" delay="%d" time="250">Visible</animation>'
+          '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'
+          '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="FF0A84FF">%sqc_arc.png</texture>'
+          '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>')%(vis(on),LOADER_DELAY,sx,y+58+18,M,sx,y+58+18,M)   # a thick blue arc turning on a faint ring
     out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_BUSY,vis(no(q+'on')),border=62)
    else:
     out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>')

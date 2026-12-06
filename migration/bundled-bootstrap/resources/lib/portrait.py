@@ -342,6 +342,18 @@ def ring(size,stroke):
   return (255,255,255,int(255*max(outer-inner,0)*(0 if 230<angle<320 else 1)))
  return png(size,size,pixel)
 
+def loader_ring(size,stroke,sweep=None):
+ """The quality card's loader (DEC-102): a thick ring. sweep=None: the whole ring (the faint track); sweep=270: an arc that fades in along its length like a comet, white so it can be tinted."""
+ import math
+ def pixel(x,y):
+  edge=max(coverage(x,y,size,size,size/2)-coverage(x,y,size,size,size/2,stroke),0)
+  if sweep is None:
+   return (255,255,255,int(255*edge))
+  angle=(math.degrees(math.atan2(y+0.5-size/2,x+0.5-size/2))+90)%360      # 0 at 12 o'clock, clockwise
+  alpha=0 if angle>sweep else 0.12+0.88*(angle/float(sweep))
+  return (255,255,255,int(255*edge*alpha))
+ return png(size,size,pixel)
+
 def shape(size,inside,samples=4):
  """Anti-aliased white glyph: inside(u,v) on a 24x24 design grid (the mockups' SVG viewBox), supersampled."""
  k=24/size;n=samples*samples
@@ -456,7 +468,7 @@ def textures():
          'fade_down.png':fade(lambda t:(1-t)**1.6*0.85),'fade_up.png':fade(lambda t:t**1.5),'fade_tint.png':fade(lambda t:min(1.0,t**0.9*1.0),(255,255,255)),   # white: a list's foot fades into whatever colour it is tinted
          
          'hero_fade.png':fade(lambda t:0 if t<0.3 else ((t-0.3)/0.7)**1.25),
-         'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'qc_card.png':rounded(256,256,96),'qc_box.png':rounded(192,192,62),'qc_box_line.png':outline(192,192,62,7),'qc_tag.png':rounded(64,64,31),'qc_btn.png':rounded(200,200,75),   # the quality card (DEC-102): radii of the mockup at 3.42 units per px
+         'poster_mask.png':rounded(POSTER[0],POSTER[1],RADIUS),'qc_card.png':rounded(256,256,96),'qc_track.png':loader_ring(132,20),'qc_arc.png':loader_ring(132,20,290),'qc_box.png':rounded(192,192,62),'qc_box_line.png':outline(192,192,62,7),'qc_tag.png':rounded(64,64,31),'qc_btn.png':rounded(200,200,75),   # the quality card (DEC-102): radii of the mockup at 3.42 units per px
          'card_mask.png':rounded(CARD[0],CARD[1],RADIUS),
          'thumb_mask.png':rounded(400,225,20),'tile_mask.png':rounded(80,80,18),'dot.png':rounded(24,24,12),'scrub_card.png':scrub_card(470,264,26,5),'skip_arrow.png':skip_arrow(160,8),'knob.png':rounded(48,48,24),'clear48.png':png(4,48,lambda x,y:(0,0,0,0)),
          'white.png':png(4,4,lambda x,y:(255,255,255,255)),'play.png':triangle(64),'airplay.png':player_osd.airplay_png(png),'ring.png':ring(132,7),'circle_line.png':circle_line(132,12),
