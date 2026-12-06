@@ -673,6 +673,17 @@ def run():
   sports_reminders.watch(xbmcvfs.translatePath('special://profile/'),sports_provider.get,notify,monitor.waitForAbort,
                          log=lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_reminder_loop,daemon=True).start()
+ # Owner, 2026-12-06: what TVs and speakers can the phone see on the Wi-Fi? Logged once after launch and once ten minutes later (never while a video plays), for building AirPlay to the Samsung TV.
+ def network_scan_loop():
+  import network_scan
+  log_line=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
+  for wait in (60,540):
+   if monitor.waitForAbort(wait):return
+   try:
+    if xbmc.Player().isPlayingVideo():continue
+    network_scan.scan(log_line)
+   except Exception as error:log_line('network scan: failed (%s)'%type(error).__name__)
+ threading.Thread(target=network_scan_loop,daemon=True).start()
  # Sources for live games are looked for ahead of time (owner, 2026-11-20), one search at a time, never while a video plays or a game page searches.
  def sports_prefetch_loop():
   import sports_provider,sports_sources_prefetch
