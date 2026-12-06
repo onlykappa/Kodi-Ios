@@ -153,7 +153,8 @@ class MoreSites(unittest.TestCase):
         self.assertEqual([e['ref'] for e in events], ['tsdb-1'])                 # the 24/7 channel is not an event
         found = o.find(GAME, fetch, [o.OnDemand], now=NOW)
         self.assertEqual(len(found), 1)
-        self.assertEqual(found[0]['viewers'], 345)
+        self.assertEqual(events[0]['viewers'], 345)                              # the game's total stays on the event
+        self.assertEqual(found[0]['viewers'], 0)                                 # but is not claimed as this one stream's (ISSUE-632)
         self.assertIn('tk%3Dabc', found[0]['play'].replace('=', '%3D') if 'tk=abc' in found[0]['play'] else found[0]['play'])
 
     def test_extractors_follow_the_resolved_address(self):
