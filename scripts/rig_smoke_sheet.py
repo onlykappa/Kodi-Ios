@@ -75,8 +75,17 @@ if name.startswith('stream'):
     posters = sorted(glob.glob(os.path.join(xbmcvfs.translatePath('special://profile/Thumbnails'), '*', '*.jpg')))
     poster = next((f for f in posters if os.path.getsize(f) > 20000), '')
     sheet = stream_quality.Sheet(cards, 'Dune: Part Two', '2024 \u00b7 2 h 46 min', {'poster': poster}, xbmc=xbmc, home=here)
-    if name == 'stream_busy':
+    if name in ('stream_busy', 'stream_dlbusy'):
         sheet.state['tapped'] = '1080p'
+    if name.startswith('stream_dl'):
+        # DEC-103 proposal, wording only: the Download version of the same card (rig preview; nothing in the app changes yet).
+        real = sheet.props
+        def worded():
+            out = real()
+            out['head'] = out['head'].replace('to play', 'to download')
+            out['hint'] = out['hint'].replace('Opening', 'Starting').replace('\u2026', ' download\u2026') if out.get('busy') else out['hint']
+            return out
+        sheet.props = worded
     import threading
     window = None
 

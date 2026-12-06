@@ -89,6 +89,8 @@ CHECKS = (
     {'name': 'bell_sheet', 'script': ['rig_smoke_sheet.py', 'bell'], 'expect': 'rig smoke: sheet bell opened'},
     {'name': 'quality_sheet', 'script': ['rig_smoke_sheet.py', 'quality'], 'expect': 'rig smoke: sheet quality opened'},
     {'name': 'stream_quality_sheet', 'script': ['rig_smoke_sheet.py', 'stream'], 'expect': 'rig smoke: sheet stream opened'},
+    {'name': 'stream_download', 'script': ['rig_smoke_sheet.py', 'stream_dl'], 'expect': 'rig smoke: sheet stream_dl opened'},
+    {'name': 'stream_download_busy', 'script': ['rig_smoke_sheet.py', 'stream_dlbusy'], 'expect': 'rig smoke: sheet stream_dlbusy opened'},
     {'name': 'stream_quality_busy', 'script': ['rig_smoke_sheet.py', 'stream_busy'], 'expect': 'rig smoke: sheet stream_busy opened'},
     {'name': 'stream_quality_4k', 'script': ['rig_smoke_sheet.py', 'stream_4k'], 'expect': 'rig smoke: sheet stream_4k opened'},
     {'name': 'stream_quality_720', 'script': ['rig_smoke_sheet.py', 'stream_720'], 'expect': 'rig smoke: sheet stream_720 opened'},
