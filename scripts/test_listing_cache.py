@@ -323,6 +323,40 @@ class SkinTests(unittest.TestCase):
   portrait.listing_cache(fake,None,None,lambda:[],None,lambda s:calls.append(s) or next(waits),lambda:next(busy,False),lambda t:None)
   self.assertEqual(calls,[portrait.REFRESH_AFTER,30,30,'refresh',portrait.REFRESH_EVERY])
 
+class FirstOpenTests(unittest.TestCase):
+ """Owner, 2026-12-06: the Home hero and first row are made during first-run set-up, so Home opens with them."""
+ def run_it(self,quick,keys,waits):
+  calls=[];signals=[]
+  def refresh(lists,store,flags,fetch,wait,clock,after_each=None):
+   for key,_ in lists:
+    calls.append(key)
+    if after_each:after_each(key)
+   return [],[]
+  fake=SimpleNamespace(check=lambda *a:(0,0),refresh=refresh,prune=lambda *a:None)
+  seen=[];it=iter(waits)
+  def wait(s):seen.append(s);return next(it)
+  portrait.listing_cache(fake,None,None,lambda:[(k,'u') for k in keys],None,wait,lambda:False,lambda t:None,quick=quick,first=lambda:signals.append(len(calls)))
+  return seen,signals,calls
+ def test_first_open_starts_at_once_and_signals_after_hero_and_first_row(self):
+  seen,signals,calls=self.run_it(lambda:True,['hero.home','row.a','row.b'],[False,True])
+  self.assertLessEqual(seen[0],0.2);self.assertEqual(signals,[2])   # signalled once, after the hero and first row, not at the end
+ def test_normal_start_still_waits_and_does_not_signal_early(self):
+  seen,signals,calls=self.run_it(lambda:False,['hero.home','row.a'],[False,True])
+  self.assertEqual(seen[0],portrait.REFRESH_AFTER)
+ def test_signal_comes_even_when_the_pass_ends_without_rows(self):
+  seen,signals,calls=self.run_it(lambda:True,[],[False,True])
+  self.assertEqual(signals,[0])
+ def test_after_each_runs_for_kept_and_made_rows(self):
+  sys.path.insert(0,str(ROOT/'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib'))
+  import ios_cache
+  class Store:
+   def stuck(self,n):return set()
+   def load(self,k,n):return {'url':'u','time':n}
+   def write(self,*a):return True
+  flags=SimpleNamespace(on=lambda k,u:True,set=lambda k,u:True)
+  got=[];ios_cache.refresh([('a','u'),('b','u')],Store(),flags,None,lambda s:False,after_each=got.append)
+  self.assertEqual(got,['a','b'])
+
 class ReusedInterpreterTests(unittest.TestCase):
  """r9 startup: the cached rows run this plugin ~30 times at launch; Kodi keeps its interpreter between runs."""
  def test_reuse_and_no_mutable_module_state(self):

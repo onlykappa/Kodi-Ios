@@ -2393,24 +2393,41 @@ def tab_lists(profile,tab):
   return keys,ids
  return [],[]
 
-def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None):
+def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None,quick=None,first=None):
  """Background thread (run_service). At once: flags whose copy is gone go off, so those rows load TMDb Helper again.
  After REFRESH_AFTER: missing and stale copies are made one at a time (Files.GetDirectory from this service, never
- from the plugin), each row's flag going on once its copy reads back; never during video or outside Fuse."""
+ from never the plugin), each row's flag going on once its copy reads back; never during video or outside Fuse.
+ First open (owner, 2026-12-06: loaded during set-up so it always opens quickly): while quick() is true the copies start at once, the
+ skin is looked for every 2 s and rows follow each other after 0.2 s; first() is called once the Home hero and its first row have copies
+ (or the pass is over), so set-up can wait for exactly that."""
  import time
  clock=clock or time.time
+ fast=lambda:bool(quick and quick())
  def pace(seconds):
+  if fast():seconds=min(seconds,0.2)
   if seconds>0 and wait(seconds):return True   # Kodi's waitForAbort(0) waits for ever
   while busy():
-   if wait(30):return True
+   if wait(2 if fast() else 30):return True
   return False
+ signalled=[False]
+ def signal():
+  if first and not signalled[0]:
+   signalled[0]=True
+   try:first()
+   except Exception as error:log('first-open signal failed: %r'%error)
  try:
   on,cleared=cache.check(lists(),store,flags,clock)
   log('%d rows and heroes served from copies, %d flags turned off (copy missing or unusable)'%(on,cleared))
-  if pace(REFRESH_AFTER):return
+  if pace(0 if fast() else REFRESH_AFTER):return
   while True:
    current=lists()
-   done,failed=cache.refresh(current,store,flags,fetch,pace,clock)
+   wanted=[k for k,_ in current if k.startswith('hero.')][:1]+[k for k,_ in current if not k.startswith('hero.')][:1]
+   have=set()
+   def one(key):
+    have.add(key)
+    if wanted and set(wanted)<=have:signal()
+   done,failed=cache.refresh(current,store,flags,fetch,pace,clock,**({'after_each':one} if first else {}))
+   signal()
    cache.prune(store,current,clock)
    if done or failed:log('%d copies made or refreshed, %d failed%s'%(len(done),len(failed),(' ('+'; '.join(failed[:3])+')') if failed else ''))
    if after:   # roadmap 1C.4: the titles now on screen get their details fetched before anyone taps Play
@@ -2674,7 +2691,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
  except Exception as error:xbmc.log('Kodi iOS continue watching unavailable: '+type(error).__name__,xbmc.LOGWARNING)
  # Listing cache: check the row flags against the copies now, then fill and refresh copies in the background.
  try:
-  import importlib.util,threading,xbmcaddon
+  import importlib.util,threading,xbmcaddon,xbmcgui
   lib=Path(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')))/'resources/lib/ios_cache.py'
   spec=importlib.util.spec_from_file_location('ios_cache',lib);cache=importlib.util.module_from_spec(spec);spec.loader.exec_module(cache)
   def fetch(url):
@@ -2697,6 +2714,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
    flags=cache.Flags(xbmc.getCondVisibility,xbmc.getInfoLabel,xbmc.executebuiltin),
    lists=lambda:cache.targets(*cache_lists(profile,lambda s:xbmc.getInfoLabel(spotlight_path(s)),lambda tab:xbmc.getInfoLabel(page_of(tab)))),fetch=bounded(fetch),
    wait=monitor.waitForAbort,busy=lambda:xbmc.getSkinDir()!=fuse or xbmc.getCondVisibility('Player.HasVideo'),
+   quick=lambda:xbmcgui.Window(10000).getProperty('KodiIOS.FirstRun')=='1',first=lambda:xbmcgui.Window(10000).setProperty('KodiIOS.RowsReady','1'),
    log=lambda text:xbmc.log('Kodi iOS listing cache: '+text,xbmc.LOGINFO))).start()
  except Exception as error:import diagnostics;xbmc.log('Kodi iOS listing cache unavailable: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
  import xbmcgui

@@ -136,6 +136,12 @@ def crest(profile, url, get=download):
     return target
 
 
+def cached_crest(profile, url):
+    """The crest's saved file, or '' (nothing is downloaded)."""
+    target = crest_file(profile, url)
+    return target if os.path.isfile(target) and os.path.getsize(target) > 100 else ''
+
+
 def crests(profile, urls, get=download):
     """{url: file} for the crests that could be had (several at once, so a table does not wait on them one by one)."""
     from concurrent.futures import ThreadPoolExecutor

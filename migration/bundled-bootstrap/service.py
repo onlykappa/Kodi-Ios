@@ -349,6 +349,9 @@ def run():
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
   threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
+  # Team crests and league logos are saved on the phone in the background (first open: set-up below already waits for the Home hero and first row; owner 2026-12-06).
+  import sports_crest_warm
+  threading.Thread(target=defer(15,sports_crest_warm.run),args=(calm,profile,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
   threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,
@@ -366,6 +369,7 @@ def run():
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
  first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
  if first_open:
+  window.setProperty('KodiIOS.FirstRun','1')   # portrait.listing_cache makes the Home hero and first row copies at once while this is set
   if xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):xbmc.executebuiltin('SetProperty(Portrait.Tab,cover,home)')   # a relaunch mid set-up: the cover is still up, keep the native tab bar away
   try:
    try:resumed=json.loads((welcome_folder/'status.json').read_text()).get('status')=='IN PROGRESS'
@@ -538,7 +542,13 @@ def run():
   if ready_screen:
    for _ in range(60):
     if home_ready() or monitor.waitForAbort(0.25):break
+   # Owner, 2026-12-06: Home must open with its hero and first row already made. Wait (at most 45 s) while the screen still covers it.
+   rows_wait=time.monotonic()
+   while first_open and not window.getProperty('KodiIOS.RowsReady') and time.monotonic()-rows_wait<45:
+    if monitor.waitForAbort(0.5):break
+   xbmc.log('Kodi iOS startup: Home rows %s after %.1f s'%('ready' if window.getProperty('KodiIOS.RowsReady') else 'not ready',time.monotonic()-rows_wait),xbmc.LOGINFO)
    ready_screen.finish()
+  window.clearProperty('KodiIOS.FirstRun')
   if not welcome_next:uncover()
   if welcome_next:
    def welcome():

@@ -52,6 +52,7 @@ on:
       - 'scripts/test_continue_downloads.py'
       - 'scripts/test_drive_library.py'
       - 'scripts/test_listing_cache.py'
+      - 'scripts/test_sports_crest_warm.py'
       - 'scripts/test_activation.py'
       - 'migration/import-inputs/**'
       - 'migration/import-overlays/**'
@@ -109,6 +110,7 @@ on:
       - 'scripts/test_continue_downloads.py'
       - 'scripts/test_drive_library.py'
       - 'scripts/test_listing_cache.py'
+      - 'scripts/test_sports_crest_warm.py'
       - 'scripts/test_activation.py'
       - 'migration/import-inputs/**'
       - 'migration/import-overlays/**'
@@ -482,6 +484,7 @@ jobs:
           python3 -B scripts/test_continue_downloads.py
           python3 -B scripts/test_drive_library.py
           python3 -B scripts/test_listing_cache.py
+          python3 -B scripts/test_sports_crest_warm.py
           python3 -B scripts/test_activation.py
           python3 -B scripts/test_ios.py
           python3 -B scripts/test_review_low_items.py

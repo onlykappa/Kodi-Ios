@@ -221,7 +221,7 @@ def stale(entry,now):
  age=now-float(entry['time'])
  return age>MAX_AGE or age<-600
 
-def refresh(lists,store,flags,fetch,wait,now=time.time,pause=1.0,log=lambda text:None):
+def refresh(lists,store,flags,fetch,wait,now=time.time,pause=1.0,log=lambda text:None,after_each=None):
  """Fill missing copies and refresh stale ones, one TMDb Helper run at a time; turn each row's flag on once its
  copy is on disk and reads back. A failed run keeps the old copy. wait(seconds) returns True when Kodi is exiting.
  Returns (refreshed keys, failures). A fetch that timed out (TimeoutError) is marked stuck and raised: the caller
@@ -232,6 +232,7 @@ def refresh(lists,store,flags,fetch,wait,now=time.time,pause=1.0,log=lambda text
   entry=store.load(key,now())
   if entry is not None and entry['url']==url and not stale(entry,now()):
    if not flags.on(key,url):flags.set(key,url)
+   if after_each:after_each(key)
    continue
   try:
    items=from_rpc(fetch(url))
@@ -244,6 +245,7 @@ def refresh(lists,store,flags,fetch,wait,now=time.time,pause=1.0,log=lambda text
   else:
    done.append(key)
    if not flags.on(key,url):flags.set(key,url)
+  if after_each:after_each(key)
   if wait(pause):break
  return done,failed
 

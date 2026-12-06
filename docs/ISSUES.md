@@ -8635,3 +8635,11 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
   sheet look in landscape, that Apple's AirPlay list opens with no banner, and that a second tap on Play on TV during a start is harmless.
 - **Risk:** without the banner nothing shows during the wait; a second press is ignored (logged "a start is under way").
 
+
+## ISSUE-671: Home hero, first row and team crests were made after set-up; Bonjour types missing (owner, 2026-12-06)
+
+- **Owner:** crests slow, Home hero and first row still loading after set-up; "that should be loaded upon the first setup, caches made, images put in, so it will always load quickly". Search sites are NOT to be trimmed.
+- **Cause:** the cached copies of the Home hero and rows started 20 s after launch and the first Sports page fetched crests on demand. `Info.plist` had no `NSBonjourServices`, so iOS may refuse the TV scan (`-72000`).
+- **Change:** `portrait.listing_cache(quick,first)`: while `KodiIOS.FirstRun` is set (first open) copies start at once, hero first, polling the skin every 2 s; `first()` sets `KodiIOS.RowsReady` after the hero and first row. `service.py` keeps the "Getting Kodi ready" screen up for that (at most 45 s; logs `Home rows ready|not ready after N s`). `sports_crest_warm` saves league logos and team crests of live and upcoming games (cap 120 s, repeats every 30 min, deferred until the screen is quiet). `build_customized_ipa.py` adds `_airplay._tcp`, `_googlecast._tcp` and friends to `NSBonjourServices` (upstream entries kept).
+- **Evidence:** unit tests only (`test_listing_cache.py` FirstOpenTests, `test_sports_crest_warm.py`, `test_customized_ipa.py`). **Not proven on the phone.** Home hero and first row also depend on TMDb Helper answering during set-up.
+- **Not done yet:** Naruto search speed, loading circle while streams are found and "Try another stream" (both need approved mockups first).

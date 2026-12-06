@@ -769,12 +769,18 @@ LOCAL_NETWORK_PURPOSE='Kodi streams the video from this iPhone to your TV over W
 # asks for speech recognition without this text).
 SPEECH_PURPOSE='Kodi listens to a little of the video on this iPhone to check that subtitles match what is said.'
 
+BONJOUR_SERVICES=('_airplay._tcp','_raop._tcp','_googlecast._tcp','_companion-link._tcp','_xbmc-jsonrpc-h._tcp','_xbmc-web._tcp','_xbmc-events._tcp')
+
 def allow_local_network(app):
- # Direct unicast TV discovery triggers the permission request; no Bonjour types are browsed or advertised.
- # Preserve upstream service declarations and every other plist key.
+ # Direct unicast TV discovery triggers the permission request. Since iOS 14 a Bonjour type must also be declared before
+ # it can be browsed: without NSBonjourServices Kodi's own Zeroconf browse fails with -72000 (owner logs, ISSUE-671) and the
+ # TV scan's mDNS lookups can be refused. Upstream declarations and every other plist key are kept; ours are added after them.
  path=Path(app)/'Info.plist'
  info=plistlib.loads(path.read_bytes()) if path.exists() else {}
  info['NSLocalNetworkUsageDescription']=LOCAL_NETWORK_PURPOSE
+ services=list(info.get('NSBonjourServices') or [])
+ services+=[name for name in BONJOUR_SERVICES if name not in services]
+ info['NSBonjourServices']=services
  info['NSSpeechRecognitionUsageDescription']=SPEECH_PURPOSE
  modes=list(info.get('UIBackgroundModes') or [])
  if 'audio' not in modes:modes.append('audio')
