@@ -114,5 +114,22 @@ class Pool(unittest.TestCase):
         self.assertEqual(debrid_pick.Pooled([svc('debrid')], allowed=[])._first(), [])
 
 
+class DriveQueueFindsTheKey(unittest.TestCase):
+    """ISSUE-648: build 1069 handed the drive queue the Kodi profile root, but the keys live in addon_data/service.kodi.ios.bootstrap, so a
+    signed-in phone saw nobody signed in and every download said 'account required'."""
+    def test_the_key_in_the_add_on_folder_is_found(self):
+        import debrid_token
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertTrue(debrid_token.save_own('key-for-test', folder))
+            pooled = debrid_pick.drive_api(folder)
+            self.assertEqual([s.name for s in pooled.pool], ['debrid'])
+            self.assertEqual(pooled.allowed, ['debrid'])
+
+    def test_service_gives_the_queue_the_add_on_folder_not_the_profile_root(self):
+        text = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
+        self.assertIn("debrid_pick.drive_api(profile/'addon_data'/'service.kodi.ios.bootstrap'", text)
+        self.assertNotIn('debrid_pick.drive_api(profile,', text)
+
+
 if __name__ == '__main__':
     unittest.main()
