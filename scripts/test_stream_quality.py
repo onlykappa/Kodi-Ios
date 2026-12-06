@@ -43,8 +43,9 @@ class Cards(unittest.TestCase):
 
     def test_nothing_found_stays_in_place_and_says_so(self):
         out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'Wolf Hall', 'Movie · 2015')
-        self.assertEqual((out['q.1.off'], out['q.1.size'], out['q.1.line']), ('1', 'Not found', 'Nothing for this film'))
-        self.assertEqual(out['q.2.off'], '')
+        # Screen order: the Play slot (q.1) is the quality Best match plays, then the others in quality order (4K is q.2 here).
+        self.assertEqual((out['q.2.label'], out['q.2.off'], out['q.2.size'], out['q.2.line']), ('4K', '1', 'Not found', 'Nothing for this film'))
+        self.assertEqual((out['q.1.label'], out['q.1.off']), ('1080p', ''))
 
     def test_no_source_names_anywhere_in_the_properties(self):
         rows = [row('a', '1080p', 4.4)]
@@ -58,8 +59,24 @@ class Cards(unittest.TestCase):
 class Props(unittest.TestCase):
     def test_a_tapped_card_lights_up_and_the_note_says_what_happens(self):
         out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'The Bear', 'S02 · E03', tapped='1080p')
-        self.assertEqual((out['q.2.on'], out['busy'], out['note']), ('1', '1', 'Finding the best 1080p source…'))
-        self.assertEqual(out['q.1.on'], '')
+        self.assertEqual((out['q.1.on'], out['busy'], out['note']), ('1', '1', 'Finding the best 1080p source…'))
+        self.assertEqual(out['q.2.on'], '')
+
+    def test_the_best_match_leads_and_the_rest_follow_in_order(self):
+        cards = q.model([row('a', '720p', 1.9), row('b', '1080p', 4.4), row('c', 'sd', .7)])   # as the pipeline ranked them: 720p first (a slow connection)
+        self.assertEqual([c['label'] for c in q.arrange(cards)], ['720p', '4K', '1080p', 'SD'])
+        self.assertEqual([c['label'] for c in q.arrange(q.model([]))], ['4K', '1080p', '720p', 'SD'])
+
+    def test_the_line_under_the_logo(self):
+        self.assertEqual(q.meta_line({'rating': 8.12, 'year': '2018', 'genres': ['Crime', 'Drama', 'Thriller']}), '\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama')
+        self.assertEqual(q.meta_line({'year': '1995'}), '1995')
+        self.assertEqual(q.meta_line({}), '')
+        self.assertEqual(q.meta_line({'rating': 'x', 'year': ''}), '')
+
+    def test_the_picture_properties(self):
+        out = q.props(q.model(ranked([row('a', '1080p', 4.4)])), 'Show', 'S01 \u00b7 E01', art={'fanart': 'f.jpg', 'clearlogo': 'l.png'}, meta='1995')
+        self.assertEqual((out['fanart'], out['clearlogo'], out['meta']), ('f.jpg', 'l.png', '1995'))
+        self.assertEqual(q.props(q.model([]), 'T', 'S')['fanart'], '')
 
     def test_sub_lines(self):
         self.assertEqual(q.sub_line({'type': 'episode', 'season': '2', 'episode': '3'}), 'S02 · E03')
@@ -109,7 +126,7 @@ class Chooser(unittest.TestCase):
     class FakeSheet(object):
         shown = []
 
-        def __init__(self, cards, title, sub, poster=''):
+        def __init__(self, cards, title, sub, art=None, meta=''):
             self.cards, self.title, self.sub, self.closed = cards, title, sub, False
             Chooser.FakeSheet.shown.append(self)
 
@@ -128,7 +145,7 @@ class Chooser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             if remembered:
                 q.remember(d, self.values, remembered)
-            with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'poster_of', lambda v: ''):
+            with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v: ({}, '')):
                 return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible)
 
     def test_auto_select_asks_nothing(self):
@@ -159,25 +176,32 @@ class Chooser(unittest.TestCase):
 
 
 class Window(unittest.TestCase):
-    def test_the_window_has_four_cards_a_switch_and_cancel(self):
+    def test_the_window_has_play_a_short_list_cancel_and_back(self):
         import pages
         import portrait
         import re
-        xml = pages.stream_quality_sheet(portrait)
-        for control in (9801, 9802, 9803, 9804, 9810, 9811):
-            self.assertIn('id="%d"' % control, xml)
-        self.assertIn('Always pick for me', xml)
-        self.assertNotRegex(xml, r'(?i)apibay|torrentio|release')
+        import xml.dom.minidom
+        xml_text = pages.stream_quality_sheet(portrait)
+        xml.dom.minidom.parseString(xml_text.encode())
+        for control in (9801, 9802, 9803, 9804, 9811, 9812):
+            self.assertIn('id="%d"' % control, xml_text)
+        self.assertNotIn('id="9810"', xml_text)             # "Always pick for me" lives in Settings > Streaming now (mockup C3)
+        self.assertIn('OTHER QUALITIES', xml_text)
+        self.assertIn('Property(fanart)', xml_text)
+        self.assertIn('Property(clearlogo)', xml_text)
+        self.assertNotRegex(xml_text, r'(?i)apibay|torrentio|release')
         self.assertTrue(re.search(r'IOSStreamQuality', (ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read_text()))
 
 
-class PosterOf(unittest.TestCase):
-    """Build 1051 (owner screenshot): the quality sheet showed a grey square, because it read a property only the Season sheet sets."""
-    def test_the_poster_is_the_titles_own(self):
+class PageArt(unittest.TestCase):
+    """Build 1051 (owner screenshot): the sheet showed a grey square, because it read a property only the Season sheet sets. The page now uses the title's own fanart and logo."""
+    def test_the_art_and_the_line_come_from_the_titles_own_details(self):
         import own_play
-        self.assertEqual(own_play.poster_of({}, {'tvshow.poster': 'show.jpg', 'tvshow.fanart': 'f.jpg'}), 'show.jpg')
-        self.assertEqual(own_play.poster_of({}, {'poster': 'film.jpg'}), 'film.jpg')
-        self.assertEqual(own_play.poster_of({}, {}), '')
+        info = {'poster': 'p.jpg', 'fanart': 'f.jpg', 'clearlogo': 'l.png', 'rating': 8.1, 'year': '2018', 'genres': ['Crime', 'Drama']}
+        art, meta = own_play.page_art({}, info)
+        self.assertEqual(art, {'fanart': 'f.jpg', 'clearlogo': 'l.png'})
+        self.assertEqual(meta, '\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama')
+        self.assertEqual(own_play.page_art({}, {}), ({'fanart': '', 'clearlogo': ''}, ''))
 
 
 if __name__ == '__main__':

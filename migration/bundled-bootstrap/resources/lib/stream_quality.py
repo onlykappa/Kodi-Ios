@@ -1,7 +1,7 @@
 """The stream quality picker (owner-approved mockup docs/design/stream-quality-mockups.html, DEC-096).
 
-After Stream, with Auto select quality off, a bottom sheet lists four qualities (4K, 1080p, 720p, SD); one tap plays that quality and the app picks the best
-source for it. Nothing here names a source, a site or a release. This module is pure Python (the Kodi window is in `Sheet`, built with an injected xbmcgui):
+After Stream, with Auto select quality off, a full-screen page (the title's picture on top, mockup C3 of docs/design/stream-quality-sheet-v2-mockups.html) shows one big
+Play button for the quality that fits best and the other qualities as a short list below; one tap on any of them plays that quality and the app picks the best source for it. Nothing here names a source, a site or a release. This module is pure Python (the Kodi window is in `Sheet`, built with an injected xbmcgui):
 
 * `model(ranked, fit)`: the four cards from the ranked candidates (what is found, size of the best one, BEST FIT / MAY BUFFER, the short line);
 * `props(...)`: the window properties IOSStreamQuality.xml reads;
@@ -21,10 +21,10 @@ AUTO = 'Stream.AutoQuality'        # skin setting: on = no sheet, Best match pla
 NO_KEEP = 'Stream.NoSeasonKeep'    # skin setting, inverted on the page: off by default, so keeping a season's quality is on by default
 FILE = 'stream-choice.json'
 KEEP_MAX = 200
-ROW0, TOGGLE, CANCEL = 9801, 9810, 9811       # the four cards are 9801-9804
+ROW0, CANCEL, BACK = 9801, 9811, 9812        # the four slots are 9801-9804: 9801 is the Play button, 9802-9804 the list
 BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
 BUSY_NOTE = 'Finding the best %s source…'
-NOTE = 'Tap a quality to play it. The app picks the best source for it.'
+NOTE = 'Tap a quality to play it. Always picking for you? Turn it on in Settings › Streaming.'
 
 
 def label(bucket):
@@ -48,7 +48,7 @@ def model(ranked, fit=None):
     cards = []
     for key in BUCKETS:
         item = best.get(key)
-        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': ''}
+        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top}
         if item is not None:
             card['size'] = gb_text(own_pipeline.size_gb(item))
             if own_pipeline.heavy(item, fit):
@@ -81,11 +81,36 @@ def sub_line(values, runtime=0):
     return ' · '.join(parts)
 
 
-def props(cards, title, sub, auto=False, tapped=None, poster=''):
-    """The window's properties. `tapped` is a quality key once the person tapped it: that card lights up, the others stop answering, the note says what is happening."""
-    out = {'title': title, 'sub': sub, 'poster': poster, 'note': NOTE, 'auto': 'on' if auto else ''}
+def arrange(cards):
+    """The cards in screen order: the one Best match would play first (the Play button), then the others in quality order. With no top card the first found one leads."""
+    lead = next((c for c in cards if c.get('top')), None) or next((c for c in cards if c.get('found')), None)
+    return ([lead] if lead else []) + [c for c in cards if c is not lead]
+
+
+def meta_line(info):
+    """'★ 8.1 · 2018 · Crime / Drama' from what is known (any part may be missing), or ''."""
+    info = info or {}
+    parts = []
+    try:
+        if float(info.get('rating') or 0) > 0:
+            parts.append('\u2605 %.1f' % float(info['rating']))
+    except (TypeError, ValueError):
+        pass
+    if info.get('year'):
+        parts.append(str(info['year']))
+    genres = [g for g in (info.get('genres') or [])[:2] if g]
+    if genres:
+        parts.append(' / '.join(genres))
+    return ' \u00b7 '.join(parts)
+
+
+def props(cards, title, sub, auto=False, tapped=None, art=None, meta=''):
+    """The window's properties; slot N (q.N.*) is the Nth card of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that slot lights up, the others stop
+    answering, the note says what is happening. `art`: {'fanart', 'clearlogo'} (any may be missing)."""
+    art = art or {}
+    out = {'title': title, 'sub': sub, 'fanart': art.get('fanart', ''), 'clearlogo': art.get('clearlogo', ''), 'meta': meta, 'note': NOTE, 'auto': 'on' if auto else ''}
     miss = 'film' if sub.startswith('Movie') else 'episode'
-    for number, card in enumerate(cards, 1):
+    for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
         out[base + 'label'] = card['label']
         out[base + 'off'] = '' if card['found'] else '1'
@@ -185,22 +210,21 @@ def banner(played, wanted='', how=''):
 # ---- the Kodi window ---------------------------------------------------------------------------------------------------------------------------------
 
 class Sheet(object):
-    """The sheet while a play is prepared. `ask()` shows it and waits for a tap -> a quality key, 'auto' is not a return (the toggle only flips the setting), or
+    """The sheet while a play is prepared. `ask()` shows it and waits for a tap -> a quality key, or
     None when cancelled. The sheet stays open on the tapped card (spinner) until `close()`. xbmcgui, xbmc and wait are injected so the rig can drive it."""
-    def __init__(self, cards, title, sub, poster='', xbmcgui=None, xbmc=None, home=None, toggle=None):
+    def __init__(self, cards, title, sub, art=None, xbmcgui=None, xbmc=None, home=None, meta=''):
         if xbmcgui is None:
             import xbmcgui
         if xbmc is None:
             import xbmc
         self.xbmcgui, self.xbmc = xbmcgui, xbmc
-        self.cards, self.title, self.sub, self.poster = cards, title, sub, poster
+        self.cards, self.title, self.sub, self.art, self.meta = cards, title, sub, art or {}, meta
         self.home = home or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.state = {'answer': None, 'closed': False, 'tapped': None, 'auto': auto_on(xbmc.getCondVisibility)}
-        self.toggle = toggle or (lambda: xbmc.executebuiltin('Skin.ToggleSetting(%s)' % AUTO))
         self.window = None
 
     def props(self):
-        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.poster)
+        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta)
 
     def apply(self):
         if self.window is None:
@@ -219,27 +243,23 @@ class Sheet(object):
             def onInit(self):
                 me.apply()
                 try:
-                    self.setFocusId(next((ROW0 + n for n, c in enumerate(me.cards) if c['found']), CANCEL))
+                    self.setFocusId(next((ROW0 + n for n, c in enumerate(arrange(me.cards)) if c['found']), CANCEL))
                 except Exception:
                     pass
 
             def onClick(self, control):
-                if control == CANCEL:
+                if control in (CANCEL, BACK):
                     state['closed'] = True
                     self.close()
                     return
                 if state['tapped']:
                     return
                 if ROW0 <= control < ROW0 + len(me.cards):
-                    card = me.cards[control - ROW0]
+                    card = arrange(me.cards)[control - ROW0]
                     if not card['found']:
                         return
                     state['tapped'] = card['key']
                     state['answer'] = card['key']
-                    me.apply()
-                elif control == TOGGLE:
-                    me.toggle()
-                    state['auto'] = not state['auto']
                     me.apply()
 
             def onAction(self, action):

@@ -1508,3 +1508,7 @@ Log: AllDebrid check works (cached=10/12), own-route art recorded, retired add-o
 Owner picked direction C (best first) and asked for the show's picture across the top so the page fills the screen. Mocked as C3 (episode), C4 (after a tap) and C5 (film) in `docs/design/stream-quality-sheet-v2-mockups.html`; awaiting approval, no sheet code yet. Open for the code: the picture is the show's fanart (already saved with the Continue art), so a window with a top image and the content below, not a bottom sheet.
 
 Quality sheet mockups, round 3: owner asked for more modern; boards E (refined: taller picture, Play with a mark, three quality tiles, round close) and F (minimal: Play plus plain labels, no sizes, badges or footer) added to the v2 mockup file. Speed display was considered and dropped (owner: "no i dont like that"). Awaiting a pick; no sheet code yet.
+
+## 2026-12-06: quality page coded as mockup C3 (DEC-099)
+
+`pages.stream_quality_sheet` is now a full-screen page (fanart, logo, meta line, big Play, OTHER QUALITIES list, Cancel and back). `stream_quality.arrange` puts the Best match quality in slot 1 (Play) and the rest in order; `props` carries fanart, clearlogo and meta; `own_play.page_art` fetches them (TMDb by id, cached; the movie lookup now keeps rating and genres). The "Always pick for me" switch is gone from the page. Tests: `test_stream_quality` (22). Desktop Kodi rig: the sample page and the tapped state render as the mockup (stand-in picture); screenshots not in Git. Not proven on the phone.

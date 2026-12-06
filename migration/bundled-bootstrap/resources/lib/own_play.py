@@ -59,9 +59,9 @@ def _continue():
 ART_SECONDS = 4
 
 
-def art_for(values, profile=None, key=None, get=None):
-    """The poster, fanart and logo of the title (TMDb, by its id), named as ios_continue.record keeps them ('tvshow.' for an episode). Cached with the Library's art
-    (drive-library-art.json), so the next episode of a show costs nothing. {} when there is no id or key, or TMDb cannot be reached. Never raises."""
+def info_for(values, profile=None, key=None, get=None):
+    """What TMDb knows of the title by its id, cached with the Library's art (drive-library-art.json, so the next episode of a show costs nothing): {} when there is no id or
+    key, or TMDb cannot be reached. Never raises."""
     try:
         import os
         import drivelibrary
@@ -82,10 +82,20 @@ def art_for(values, profile=None, key=None, get=None):
         found = (drivelibrary.show_details if episode else drivelibrary.movie_details)(tmdb, key, cache, get) or {}
         if found and not had:
             drivelibrary.save_json(path, cache)
-        prefix = 'tvshow.' if episode else ''
-        return {prefix + name: found[name] for name in ('poster', 'fanart', 'clearlogo') if found.get(name)}
+        return found
     except Exception:
         return {}
+
+
+def art_of(found, episode):
+    """The poster, fanart and logo of `info_for`'s answer, named as ios_continue.record keeps them ('tvshow.' for an episode)."""
+    prefix = 'tvshow.' if episode else ''
+    return {prefix + name: found[name] for name in ('poster', 'fanart', 'clearlogo') if (found or {}).get(name)}
+
+
+def art_for(values, profile=None, key=None, get=None):
+    """The title's artwork for Continue Watching (see art_of)."""
+    return art_of(info_for(values, profile, key, get), values.get('type') == 'episode')
 
 
 def remember(values, log=None):
@@ -210,11 +220,13 @@ def profile_dir():
         return ''
 
 
-def poster_of(values, art=None):
-    """The poster for the quality sheet: the title's own (TMDb, by id; cached, so only a show's first sheet can wait, 4 s at most), never the Season sheet's leftover property (blank on the
-    phone, build 1051). '' when there is none: the sheet then shows no poster block."""
-    art = art_for(values) if art is None else art
-    return art.get('tvshow.poster') or art.get('poster') or ''
+def page_art(values, info=None):
+    """-> (art, meta) for the quality page: the title's own fanart and logo (TMDb, by id; cached, so only a show's first page can wait, 4 s at most) and the line under the logo
+    ('\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama'). Build 1051 showed a grey square because the sheet read a property only the Season sheet sets. ({}, '') when nothing is known:
+    the page then shows the title as text on a plain top."""
+    import stream_quality
+    info = info_for(values) if info is None else info
+    return {name: info.get(name, '') for name in ('fanart', 'clearlogo')}, stream_quality.meta_line(info)
 
 
 def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
@@ -236,7 +248,8 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             own_pipeline.line(log, 'quality kept for the season')
             return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
         state['how'] = 'picked'
-        sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), poster_of(values))
+        art, meta = page_art(values)
+        sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
         state['sheet'] = sheet
         answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))

@@ -376,6 +376,7 @@ def movie_details(tmdb_id,key,cache,get,cached_only=False):
  logos=(data.get('images') or {}).get('logos') or []
  logos=sorted((logo for logo in logos if logo.get('file_path')),key=lambda logo:(logo.get('iso_639_1')!='en',-float(logo.get('vote_average') or 0)))
  found={'name':data.get('title') or '','plot':data.get('overview') or '','year':str(data.get('release_date') or '')[:4],
+        'genres':[g['name'] for g in data.get('genres') or [] if g.get('name')],'rating':data.get('vote_average') or 0,
         'clearlogo':IMAGE+'original'+logos[0]['file_path'] if logos else ''}
  if data.get('poster_path'):found['poster']=IMAGE+'w500'+data['poster_path']
  if data.get('backdrop_path'):found['fanart']=IMAGE+'w1280'+data['backdrop_path']

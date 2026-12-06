@@ -49,10 +49,29 @@ def flip(index):
 if name.startswith('stream'):
     # The stream quality picker (DEC-096): sample cards; 'stream_busy' shows the state right after a tap. Sample numbers, not real sources.
     import stream_quality
-    cards = [{'key': '720p', 'label': '720p', 'found': True, 'size': '1.1 GB', 'tag': '', 'kind': '', 'line': 'Lighter'},
-             {'key': '1080p', 'label': '1080p', 'found': True, 'size': '2.1 GB', 'tag': 'BEST FIT', 'kind': 'best', 'line': 'Good fit'},
-             {'key': '4k', 'label': '4K', 'found': True, 'size': '9.8 GB', 'tag': 'MAY BUFFER', 'kind': 'warn', 'line': 'Fast connection'}][::-1] + [{'key': 'sd', 'label': 'SD', 'found': False}]
-    sheet = stream_quality.Sheet(cards, 'The Bear', 'S02 \u00b7 E03', xbmc=xbmc, home=here)
+    cards = [{'key': '720p', 'label': '720p', 'found': True, 'size': '1.1 GB', 'tag': '', 'kind': '', 'line': 'Lighter', 'top': False},
+             {'key': '1080p', 'label': '1080p', 'found': True, 'size': '2.1 GB', 'tag': 'BEST FIT', 'kind': 'best', 'line': 'Good fit', 'top': True},
+             {'key': '4k', 'label': '4K', 'found': True, 'size': '9.8 GB', 'tag': 'MAY BUFFER', 'kind': 'warn', 'line': 'Fast connection', 'top': False}][::-1] + [{'key': 'sd', 'label': 'SD', 'found': False}]
+    # A stand-in picture (no network in the rig): warm light with two soft shapes, written once to a temp file.
+    import portrait
+    import tempfile
+    picture = os.path.join(tempfile.gettempdir(), 'rig-stream-fanart.png')
+    if not os.path.exists(picture):
+        import math
+
+        def pixel(x, y):
+            glow = max(0.0, 1 - math.hypot((x - 380) / 760, (y - 140) / 520))
+            left = 1 if ((x - 330) / 150) ** 2 + ((y - 330) / 330) ** 2 < 1 else 0
+            right = 1 if ((x - 900) / 160) ** 2 + ((y - 320) / 330) ** 2 < 1 else 0
+            base = (int(24 + 90 * glow), int(18 + 70 * glow), int(12 + 40 * glow))
+            if left:
+                base = (34, 24, 18)
+            if right:
+                base = (150, 112, 86)
+            return base + (255,)
+        with open(picture, 'wb') as handle:
+            handle.write(portrait._draw_png(1280, 720, pixel))
+    sheet = stream_quality.Sheet(cards, 'The Bear', 'S02 \u00b7 E03', {'fanart': picture}, xbmc=xbmc, home=here, meta='\u2605 8.1 \u00b7 2018 \u00b7 Drama')
     if name == 'stream_busy':
         sheet.state['tapped'] = '1080p'
     import threading
