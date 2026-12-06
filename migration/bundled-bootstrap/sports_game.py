@@ -310,7 +310,7 @@ def run(game, provider=None, clock=time.time, search=False):
             except Exception:self.check_results = {}
 
         def checks_wanted(self):
-            """Only for a game that is on or about to start, when nothing plays, on Wi-Fi, and when the setting allows it (Settings > Activity > Check sources)."""
+            """Only for a game that is on or about to start, when nothing plays, and when the setting allows it (Settings > Activity > Check sources)."""
             try:
                 import xbmcaddon
                 if not xbmcaddon.Addon('service.kodi.ios.bootstrap').getSettingBool('source_check'):return False
@@ -320,10 +320,7 @@ def run(game, provider=None, clock=time.time, search=False):
             try:
                 if xbmc.Player().isPlaying():return False
             except Exception:return False
-            try:
-                import cache_tune
-                if cache_tune.link_kind() == 'cellular':return False
-            except Exception:pass
+            # Cellular too (owner, 2026-12-06: the page showed bare rows on 5G, nothing like the approved mockup): a check reads about 1 MB per stream, the Settings switch turns it off.
             return True
 
         def start_checks(self,only=None):

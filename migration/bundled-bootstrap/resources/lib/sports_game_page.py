@@ -58,11 +58,11 @@ def _row(p, n, ident, cond=''):
     b = u.tap(p, ident, p.SIDE, 0, 972, ROW_H)
     b += p.image(p.SIDE, 0, 972, 3, p.MEDIA + 'white.png', '1FEBEBF5', '<visible>String.IsEqual(Window().Property(%spos),mid) | String.IsEqual(Window().Property(%spos),last)</visible>' % (key, key))
     # the title (the picture) with the small HD after it; dim while the stream is being checked
-    for tint, cond in ((p.WHITE, ready), (p.GREY, checking)):
+    for tint, when in ((p.WHITE, ready), (p.GREY, checking)):   # (not `cond`: that is this function's own argument, used for the row's visibility at the end)
         b += ('<control type="grouplist"><left>%d</left><top>20</top><width>620</width><height>66</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
               '<visible>%s</visible><control type="label"><width max="440">auto</width><height>66</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
               '<control type="label"><width>60</width><height>66</height><font>p_foot_b</font><textcolor>%s</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
-              '<visible>!String.IsEmpty(Window().Property(%shd))</visible></control></control>') % (p.SIDE, cond, tint, u.P(key + 'title'), p.GREEN, key)
+              '<visible>!String.IsEmpty(Window().Property(%shd))</visible></control></control>') % (p.SIDE, when, tint, u.P(key + 'title'), p.GREEN, key)
     # under it: speed bars before the speed (only when a speed was measured), then "6.1 Mb/s · 214 watching"
     for level in (1, 2, 3):
         for i in range(3):

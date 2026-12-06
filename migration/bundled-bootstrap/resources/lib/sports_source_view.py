@@ -56,8 +56,18 @@ def _height(source, result):
     return int(m.group(1)) if m else rank_mod.claimed_height(source)
 
 
-def _meta(people):
-    return '{:,} watching'.format(people) if people else ''
+def speed_text(result):
+    """'6.1 Mb/s': how fast this stream really downloaded in the check (bytes over seconds on this phone's line). Nothing for a stream that was not measured by
+    downloading it (never checked, or played: no number is made up for those)."""
+    result = result or {}
+    if result.get('state') not in (check.WORKING, check.SLOW) or played(result):
+        return ''
+    mbps = float(result.get('mbps') or 0)
+    return '' if mbps <= 0 else ('%d Mb/s' % round(mbps) if mbps >= 20 else '%.1f Mb/s' % mbps)
+
+
+def _meta(people, result=None):
+    return ' · '.join(x for x in (speed_text(result), '{:,} watching'.format(people) if people else '') if x)
 
 
 def _line(row):
@@ -96,7 +106,7 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
             pill = 'waiting'
         height = _height(s, result)
         rows.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': bars_for(result),
-                     'meta': _meta(rank_mod.viewers(s)), 'pill': pill, 'measured': bool(bars_for(result)), 'good': is_good(result), 'slow': state == check.SLOW})
+                     'meta': _meta(rank_mod.viewers(s), result), 'pill': pill, 'measured': bool(bars_for(result)), 'good': is_good(result), 'slow': state == check.SLOW})
     out['rows'], out['order'] = rows, [r['source'] for r in rows]
     if not rows:
         return out

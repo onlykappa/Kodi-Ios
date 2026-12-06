@@ -900,7 +900,8 @@ def play_request(source, logger=log, window=None, launch=None):
     import sports_crew_context
     sports_crew_context.cancel_current(home)
     payload = {'play': source.get('play'), 'alts': source.get('alts') or [], 'id': source.get('id'),
-               'native_queue': source.get('native_queue') or [], 'native_owner': key, 'native_pinned': bool(source.get('native_pinned'))}
+               'native_queue': source.get('native_queue') or [], 'native_owner': key, 'native_pinned': bool(source.get('native_pinned')),
+               'game': source.get('game') if isinstance(source.get('game'), dict) else {}}   # the opening card names the teams and shows their crests and colours (ISSUE-631: it was dropped here, so the card said just "at")
     home.setProperty(PLAY + key, json.dumps(payload, separators=(',', ':')))
     logger('sports: play %s from %s (%s, %s)' % (source.get('id'), source.get('addon'), source.get('quality'), source.get('language')))
     (launch or _launch)('sports_jet_run', 'play', key)
