@@ -51,8 +51,42 @@ class Scan(unittest.TestCase):
         class Refusing:
             def __init__(self, *a): raise OSError(65, 'No route to host')
         lines = []
-        n.scan(lines.append, seconds=0.1, socket_factory=Refusing)
+        n.scan(lines.append, seconds=0.1, socket_factory=Refusing, phone_ip='192.168.1.10', sweep=lambda hosts: {})
         self.assertTrue(any('SSDP refused' in l for l in lines) and any('mDNS refused' in l for l in lines))
+
+
+    def test_every_address_on_the_phones_network_is_asked_and_nothing_else(self):
+        hosts = n.neighbours('192.168.1.10')
+        self.assertEqual((len(hosts), hosts[0], hosts[-1], '192.168.1.10' in hosts), (253, '192.168.1.1', '192.168.1.254', False))
+        self.assertEqual(n.neighbours('8.8.8.8'), [])
+
+    def test_a_listening_port_is_found_without_any_thread(self):
+        import socket, threading
+        server = socket.socket(); server.bind(('127.0.0.1', 0)); server.listen(1)
+        port = server.getsockname()[1]
+        before = threading.active_count()
+        found = n.tcp_sweep(['127.0.0.1'], ports=(port, 1), wait=0.5)
+        server.close()
+        self.assertEqual(found, {'127.0.0.1': [port]})
+        self.assertEqual(threading.active_count(), before)
+
+    def test_a_samsung_tv_is_asked_for_its_name_and_model(self):
+        body = b'{"device": {"name": "[TV] Living Room", "modelName": "QN65Q70"}}'
+        self.assertEqual(n.samsung_info('192.168.1.40', lambda url: body), ('[TV] Living Room', 'QN65Q70'))
+        self.assertEqual(n.samsung_info('192.168.1.40', lambda url: 1 / 0), ('', ''))
+
+    def test_the_whole_scan_logs_a_samsung_found_by_the_sweep(self):
+        class Quiet:
+            def __init__(self, *a): pass
+            def setsockopt(self, *a): pass
+            def sendto(self, *a): pass
+            def settimeout(self, *a): pass
+            def recvfrom(self, *a): raise OSError()
+            def close(self): pass
+        lines = []
+        n.scan(lines.append, seconds=0.1, socket_factory=Quiet, phone_ip='192.168.1.10', sweep=lambda hosts: {'192.168.1.40': [7000, 8001]},
+               fetch=lambda url: b'{"name": "[TV] Samsung", "modelName": "QN65Q70"}')
+        self.assertTrue(any('ip=192.168.1.40 ports=7000(airplay),8001(samsung-api) samsung_name=[TV] Samsung samsung_model=QN65Q70' in l for l in lines), lines)
 
 
 if __name__ == '__main__':
