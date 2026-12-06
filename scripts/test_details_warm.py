@@ -133,6 +133,26 @@ class Route(unittest.TestCase):
         out, changes = patch_helper(files, 'plugin.video.themoviedb.helper')
         self.assertNotIn('ios_warm', out[router].decode())      # no failure, just no warm-up
 
+    def test_the_build_removes_the_fixed_two_second_wait_before_every_play(self):
+        from build_import_review import patch_helper
+        import test_import_builder as builder
+        case = builder.BuilderTests()
+        p, files = case.fixture()
+        path = p + 'resources/tmdbhelper/lib/player/action/reupdate.py'
+        files[path] = (b"class R:\n    def run(self):\n        if not self.folder_path:\n            return\n"
+                       b"        self.xbmc_monitor.waitForAbort(2)  # Wait a moment for kodi to update container properly\n"
+                       b"        if self.is_current_folder_path:\n            return\n")
+        out, changes = patch_helper(files, 'plugin.video.themoviedb.helper')
+        text = out[path].decode()
+        self.assertNotIn('waitForAbort', text)
+        self.assertIn('if self.is_current_folder_path', text)
+        compile(text, 'reupdate.py', 'exec')
+        self.assertTrue(any('2 s wait' in c for c in changes))
+        p, files = case.fixture()
+        files[path] = b"class R:\n    def run(self):\n        self.xbmc_monitor.waitForAbort(3)\n"
+        out, changes = patch_helper(files, 'plugin.video.themoviedb.helper')
+        self.assertIn('waitForAbort(3)', out[path].decode())     # moved line: left alone, not a failure
+
 
 if __name__ == '__main__':
     unittest.main()

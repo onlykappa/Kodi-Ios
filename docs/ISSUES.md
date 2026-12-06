@@ -8569,3 +8569,11 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 
 - **Seen:** run 47696769905 passed every test but the job hit `timeout-minutes: 25` at 20:43, 37 s into "Build and validate full customized unsigned ARM64 IPA". Time went on fixtures 8.6 min, tests 10 min, review ZIP 5 min. The artifact it left is the review bundle, not an IPA.
 - **Fix:** limit raised to 50 minutes. Retest: new run; the IPA step needs about a minute after the 25-minute mark.
+
+## ISSUE-663: tap to picture took 10 to 11 s on the iPhone 16 (owner log 29e3b520, build 1072)
+
+- **Measured (three TV plays, Friends and one more):** tap to first picture 11.1 s and 10.0 s (`open record` lines). Friends: TMDb Helper wait **2.0 s** (13:12:55.14 to :57.16), source search **2.4 s** to its deadline (13 of 21 sites still pending, torrentio had 28 by then), cache check 0.6 s, debrid resolve 0.8 s, Kodi creating the input stream **1.9 s**, probe 1.8 s, first picture 1.1 s. A 4K cached source was picked each time; the playing stream was fine.
+- **Cause of the 2.0 s:** `PlayerReUpdateListing.run` in TMDb Helper 6.18.1 (`player/action/reupdate.py`) does `waitForAbort(2)` "for kodi to update container properly" before every play. Our own_play never rewrites the container, so it is dead time.
+- **Fix:** `build_import_review.patch_helper` removes that wait (skipped, not failed, if a later TMDb Helper moves the line). Test: `test_the_build_removes_the_fixed_two_second_wait_before_every_play`. Not proven on the phone: expect `Resolving...` to `own_play: plugin entered` to read about 0.1 s.
+- **Not changed (no safe win yet):** the 2.4 s search deadline (a faster answer needs fewer sites, which needs the owner's OK), Kodi's 1.9 s + 1.8 s stream open (server side; probe is already capped at 3 MB / 3 s).
+- **Also seen:** `GetDirectory - Error getting .../resources/players/` still appears twice per play (about 0.2 s); sports extractor `k` fails with `JSONDecodeError` on every search; Jeopardy had no source (expected).

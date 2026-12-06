@@ -126,6 +126,16 @@ def patch_helper(files,id):
    '        import threading\n        threading.Thread(target=confirm, daemon=True).start()\n        return stamp\n\n')
   files[token]=text.replace(hook,method+hook).replace(call,'winprop_traktisauth or self.ios_deferred_check()').encode()
   changes.append('Trakt token check runs in the background when a saved token is still valid (no 1.7 s wait at launch)')
+ # Owner log 29e3b520 (iPhone 16, build 1072): every play sat 2.0 s between TMDb Helper's "Resolving..." and our plugin
+ # starting. PlayerReUpdateListing.run waits a fixed 2 s "for kodi to update container properly" before it checks the
+ # folder path; our own_play never rewrites the container, so the wait is dead time. Skipped, not failed, if a later
+ # TMDb Helper changes the line.
+ reupdate=prefix+'resources/tmdbhelper/lib/player/action/reupdate.py'
+ if reupdate in files:
+  text=files[reupdate].decode();old='        self.xbmc_monitor.waitForAbort(2)  # Wait a moment for kodi to update container properly\n'
+  if text.count(old)==1:
+   files[reupdate]=text.replace(old,'        # KODI-IOS: the fixed 2 s wait removed; the folder path is compared at once.\n').encode()
+   changes.append('No fixed 2 s wait before every play (TMDb Helper re-update listing)')
  change=patch_listitem_tools(files,prefix)
  if change:changes.append(change)
  item=prefix+'resources/tmdbhelper/lib/items/listitem.py';text=files[item].decode();old='        return BuildURL(self.path, **self.params).url';assert text.count(old)==1
