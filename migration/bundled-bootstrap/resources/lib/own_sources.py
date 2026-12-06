@@ -1141,7 +1141,8 @@ def one_extractor(extractor, game, fetch, now, note, breaker=None):
         return out
     except Exception as error:
         breaker.fail(extractor.key, error)
-        note('%s: failed (%s)' % (extractor.key, type(error).__name__))
+        code = getattr(error, 'code', None)   # an HTTP answer's number (403 blocked, 429 asked too often, 5xx the site is down): the type name alone never said which
+        note('%s: failed (%s%s)' % (extractor.key, type(error).__name__, ' %d' % code if isinstance(code, int) else ''))
         return []
 
 

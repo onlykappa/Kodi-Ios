@@ -66,6 +66,9 @@ def run():
  # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
  # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
  window.setProperty(LOCK,'true')
+ try:   # Kodi's debug logging starts off once per phone; the owner switches it on in System > Logging when needed (debug_default.py)
+  import debug_default;debug_default.reset_once(debug_default.kodi_rpc(xbmc),profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log(text,xbmc.LOGINFO))
+ except Exception:pass
  home=Path(xbmcvfs.translatePath('special://home/')).resolve()
  # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
  try:

@@ -157,6 +157,15 @@ class MoreSites(unittest.TestCase):
         self.assertEqual(found[0]['viewers'], 0)                                 # but is not claimed as this one stream's (ISSUE-632)
         self.assertIn('tk%3Dabc', found[0]['play'].replace('=', '%3D') if 'tk=abc' in found[0]['play'] else found[0]['play'])
 
+    def test_a_failed_site_says_which_http_answer_it_gave(self):
+        import urllib.error
+        notes = []
+
+        def fetch(url, headers=None, timeout=None):
+            raise urllib.error.HTTPError(url, 403, 'no', {}, None)
+        self.assertEqual(o.one_extractor(o.OnDemand(), GAME, fetch, NOW, notes.append, breaker=o.Breaker()), [])
+        self.assertEqual(notes, ['h: failed (HTTPError 403)'])     # the number, never the address
+
     def test_extractors_follow_the_resolved_address(self):
         import own_domains
         pages = {'streamseast.dad': ('streamseast.dad', '<a href="/soccer/1/a-vs-b" aria-label="A vs B - L">x</a>' + 'x' * 2500)}

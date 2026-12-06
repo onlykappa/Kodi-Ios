@@ -20,8 +20,8 @@ MORE = 9012                         # "Show more sources" / "Show fewer" under t
 # A stream row (approved streams mockup, docs/design/sports-streams-mockups.html, 2026-12-05): no grey boxes, hairlines between rows, the picture as the title (a small green HD
 # from 720p), "214 watching" under it with speed bars before it (no Mb/s: sports_source_view), a slim round play button on the right. The filled one is the stream the big Play uses.
 # Rows being checked are dim with a small spinner; rows not reached yet are soft placeholders. A value that is not known is not drawn.
-BAR_W, BAR_GAP, BAR_HEIGHTS = 12, 6, (16, 26, 36)
-BAR_TONES = {3: 'FF30D158', 2: 'FFFFD60A', 1: 'FFFF453A'}
+BAR_W, BAR_GAP, BAR_HEIGHTS = 10, 5, (14, 23, 32)       # slim, fully rounded signal bars (owner, build 1046: the square green blocks looked cheap)
+BAR_TONES = {3: 'FF30D158', 2: 'FFFF9F0A', 1: 'FFFF453A'}   # the policy's GREEN, ORANGE and RED (no extra yellow)
 PLAY_D = 92                           # 34 pt
 PILL_W = 640                    # the action capsule is centred and narrower than the cards (mockup page 6)
 PILL_X = (1080 - PILL_W) // 2
@@ -50,6 +50,13 @@ def capsule(p, x, y, w, h, color, visible=''):
             p.image(x + w - h, y, h, h, p.MEDIA + 'dot.png', color, extra))
 
 
+def upright(p, x, y, w, h, color, visible=''):
+    """A rounded upright bar: a dot at the top and at the bottom with a flat piece between (the vertical twin of capsule)."""
+    extra = '<visible>%s</visible>' % visible if visible else ''
+    return (p.image(x, y, w, w, p.MEDIA + 'dot.png', color, extra) + p.image(x, y + w // 2, w, h - w, p.MEDIA + 'white.png', color, extra) +
+            p.image(x, y + h - w, w, w, p.MEDIA + 'dot.png', color, extra))
+
+
 def _row(p, n, ident, cond=''):
     """One stream row (slot n), tapped as control `ident`."""
     key = 'source.%d.' % n
@@ -67,8 +74,8 @@ def _row(p, n, ident, cond=''):
     for level in (1, 2, 3):
         for i in range(3):
             lit = BAR_TONES[level] if i < level else '33EBEBF5'
-            b += p.image(p.SIDE + i * (BAR_W + BAR_GAP), 92 + 38 - BAR_HEIGHTS[i], BAR_W, BAR_HEIGHTS[i], p.MEDIA + 'white.png', lit,
-                         '<visible>%s + String.IsEqual(Window().Property(%sbars),%d)</visible>' % (ready, key, level))
+            b += upright(p, p.SIDE + i * (BAR_W + BAR_GAP), 92 + 38 - BAR_HEIGHTS[i], BAR_W, BAR_HEIGHTS[i], lit,
+                         '%s + String.IsEqual(Window().Property(%sbars),%d)' % (ready, key, level))
     no_bars = 'String.IsEqual(Window().Property(%sbars),0)' % key
     b += u.text(p, p.SIDE, 86, 700, 51, u.P(key + 'meta'), 'p_sub', p.GREY).replace('</control>', '<visible>%s + %s</visible></control>' % (ready, no_bars))
     b += u.text(p, p.SIDE + 3 * (BAR_W + BAR_GAP) + 14, 86, 640, 51, u.P(key + 'meta'), 'p_sub', p.GREY).replace('</control>', '<visible>%s + !%s</visible></control>' % (ready, no_bars))
