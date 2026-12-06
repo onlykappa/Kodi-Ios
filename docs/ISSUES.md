@@ -8564,3 +8564,8 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Drive:** the `could not move it into <title> (HTTP 403...)` line now adds Google's reason and message (`debrid_drive.drive_reason`), so the next log says why the move is refused.
 - **Opening card (approved mockup screens 3 and 4):** three stage marks under the line (finding, opening, starting; property `step`) and, after 8 s, the slow-start notice. Tests: `test_sports_opening*`, `test_debrid_drive`.
 - **Not built:** the "Try another stream" button (needs a skip hook in `sports_loop_router`). Not proven on the phone.
+
+## ISSUE-662: IPA build cancelled at the 25-minute limit (2026-12-06)
+
+- **Seen:** run 47696769905 passed every test but the job hit `timeout-minutes: 25` at 20:43, 37 s into "Build and validate full customized unsigned ARM64 IPA". Time went on fixtures 8.6 min, tests 10 min, review ZIP 5 min. The artifact it left is the review bundle, not an IPA.
+- **Fix:** limit raised to 50 minutes. Retest: new run; the IPA step needs about a minute after the 25-minute mark.
