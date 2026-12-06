@@ -8414,3 +8414,7 @@ Log check of the same run (build 1051): `check services=1 asked=yes cached=10 un
 ## ISSUE-642: the compact quality card did not draw on the first rig run (2026-12-06)
 
 Root cause: a skin visibility condition written as `!(A + B)`; Kodi cannot parse a negated group ("Error parsing boolean expression"). Fix: `!A | !B`. Second find: the Cancel pill showed a line through it because `pill_150.png` was stretched with border 70 on a 130 tall control; border 60 fixed it. Retest: rig_smoke for the pick, busy, 4K, 720p, SD and MAY BUFFER cases all pass and were looked at. Protection: `test_stream_quality` builds the window and the rig smoke fails on a skin expression error.
+
+## ISSUE-643: the build review hung for 24 minutes and was cancelled (2026-12-06)
+
+Root cause: the Up Next countdown loop (`service._card_loop`) started early in `run()`. `test_onboarding` runs `run()` with a thread double that executes a target inline and a Monitor whose `waitForAbort` answers at once, so the loop never ended. Fix: the loop starts beside the other loops, after the part that test reads, and sleeps at least half a second per turn. Retest: `test_onboarding` now ends in under a second; every test the workflow runs passes locally (test_portrait needs about 4 minutes; test_source_offline_restore fails only on this host's Python, as before). Mistake to avoid: my local full run used a timeout and showed a killed test as a short line; read the exit code, not the last line.

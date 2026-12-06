@@ -84,12 +84,6 @@ def run():
     except Exception as error:xbmc.log('Kodi iOS binge: still-watching card failed (%s)'%type(error).__name__,xbmc.LOGWARNING)
    threading.Thread(target=ask,daemon=True).start()
   binger=binge.Binge(_rpc,xbmc.getCondVisibility,_auto,lambda text:xbmc.log(text,xbmc.LOGINFO),pause=_still,card=cards)
-  def _card_loop():
-   mon=xbmc.Monitor()
-   while not mon.waitForAbort(1):
-    try:binger.tick(xbmc.getCondVisibility('Window.IsActive(videoosd)'))
-    except Exception:pass
-  threading.Thread(target=_card_loop,daemon=True).start()
   class BingeWatcher(xbmc.Monitor):
    def onNotification(self,sender,method,data):
     if method=='Player.OnAVStart':binger.started()
@@ -538,6 +532,17 @@ def run():
    except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows',error)
    if monitor.waitForAbort(30):return
  threading.Thread(target=trakt_rows_loop,daemon=True).start()
+ try:
+  def _card_loop():
+   mon=xbmc.Monitor()
+   while True:
+    began=time.monotonic()
+    if mon.waitForAbort(1):break
+    try:binger.tick(xbmc.getCondVisibility('Window.IsActive(videoosd)'))
+    except Exception:pass
+    if time.monotonic()-began<0.5:time.sleep(0.5)      # a Monitor that answers at once (a test double) must not turn this into a busy loop
+  threading.Thread(target=_card_loop,daemon=True).start()
+ except Exception as error:xbmc.log('Kodi iOS binge: card loop not started (%s)'%type(error).__name__,xbmc.LOGWARNING)
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video
