@@ -316,8 +316,6 @@ jobs:
           python3 -B scripts/test_torbox.py
           python3 -B scripts/test_live_tv.py
           python3 -B scripts/test_debrid_backup.py
-          python3 -B scripts/test_umbrella_bundled.py
-          python3 -B scripts/test_fetch_umbrella.py
           python3 -B scripts/test_loop_addons_lock.py
           python3 -B scripts/test_preserve_addons.py
           python3 -B scripts/test_ipa_addon_lock.py
@@ -400,6 +398,8 @@ jobs:
           python3 -B scripts/test_airplay_range_fixture.py
           python3 -B scripts/test_transfer_efficiency.py
           python3 -B scripts/test_umbrella_recovery.py
+          python3 -B scripts/test_umbrella_not_bundled.py
+          python3 -B scripts/test_fetch_umbrella.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py
           python3 -B scripts/test_subtitle_test.py

@@ -1538,3 +1538,9 @@ The card opens first and fills in; the poster is saved as a file; a second tap i
 Wrote `docs/REMOVAL-AUDIT.md` and `docs/OWN-DOWNLOADS-PLAN.md`, DEC-103 (proposed). Findings from the build-1062 IPA and the repo: Umbrella (24.7 MB, 1,980 files) and `script.module.jetextractors` are still bundled
 (Umbrella is deleted at first start); The Crew and The Loop add-ons are not in the IPA, their Sports routes only run if the add-on folder exists; `provider_fallback_hooks`/`umbrella_picker` still serve Download and the peer
 offer; the `gifted-tesla` branch edits the same Sports files; Elementum is about 56 MB of the IPA. Desktop rig setup started in the background. Docs only; no build, no merge.
+
+## 2026-12-06: Umbrella dropped from the IPA build (owner-approved step 3; no build dispatched)
+
+Removed `plugin.video.umbrella` from `migration/provider-fallback/source-lock.json` (and `sports_roots`), `hook_umbrella` and its call from `build_customized_ipa.py`, `test_umbrella_bundled`. New `test_umbrella_not_bundled`
+(lock, no hook, start code reads no Umbrella path, startup modules import without it). Expected: about -24.7 MB and no first-start delete. `retired_addons` still cleans old phones; the preserved-archive set
+(`migration/umbrella`, `addon-preserve`) is untouched for now. Host tests pass; rig smoke NOT run (rig setup could not download ffmpeg through this container's network); not proven on the phone.
