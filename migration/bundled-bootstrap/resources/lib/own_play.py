@@ -397,6 +397,36 @@ def main(argv, deps=None):
         release()
 
 
+# ISSUE-649: OFF until a phone log shows a stall the cache would fix. Measured on the host with a local server at 0.7 MB/s per connection: one connection needs 18.3 s for the
+# first 12 MB, the cache 5.4 s with 6 connections but 12.6 s with the 2 serial connections debrid.it gets (remote_media.SERIAL_FAMILIES, build 653), and build 1069's own opens
+# read the link in 1.9-2.4 s, so there is little to win and the address Kodi would open is guessed as Matroska when the link has no ending.
+CACHE_ROUTE = False
+
+
+def cached(url, log=None, route=None):
+    """ISSUE-649: the address Kodi opens for a debrid link. Kodi reading one over a single connection took 20-29 s to start (ISSUE-300); the service's stream cache
+    reads the start with several connections at once (rig: 29 s -> 7.3 s). The raw link was handed over since Umbrella left; this asks the cache again, as Continue does,
+    and anything that goes wrong gives the link back untouched. `route(url, home, bare=True)` is for tests."""
+    import own_pipeline
+    if route is None and not CACHE_ROUTE:
+        return url
+    began = time.monotonic()
+    try:
+        if route is None:
+            import remote_media
+            import xbmcgui
+            route = remote_media.for_kodi
+            home = xbmcgui.Window(10000)
+        else:
+            home = None
+        local = route(url, home, bare=True)
+    except Exception as error:
+        own_pipeline.line(log, 'hand-over: direct (%s)' % type(error).__name__)
+        return url
+    own_pipeline.line(log, 'hand-over: %s in %.1f s' % ('cache' if local != url else 'direct', time.monotonic() - began))
+    return local
+
+
 def _main(argv, deps=None):
     """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
     import xbmc
@@ -415,6 +445,8 @@ def _main(argv, deps=None):
             return xbmcgui.ListItem(path=url)
 
     def done(url=None, offset=0):
+        if url:
+            url = cached(url, deps.get('log'))
         own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
         if url and handle < 0:
             xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve

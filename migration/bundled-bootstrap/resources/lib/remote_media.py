@@ -75,10 +75,13 @@ def cycling(now):
  return yes
 
 
-def eligible(source):
+def eligible(source,bare=False):
+ """bare=True (the app's own sources, ISSUE-649): a debrid link whose path has no file ending at all is taken too; a link that names another type (.mp4) is still not."""
  raw=source.partition('|')[0];p=urllib.parse.urlsplit(raw)
  if p.scheme not in ('http','https') or not p.hostname:return False
- if not p.path.lower().endswith(('.mkv','.avi','.webm')):return False
+ if not p.path.lower().endswith(('.mkv','.avi','.webm')):
+  import os
+  if not (bare and not os.path.splitext(p.path.rstrip('/'))[1]):return False
  if p.hostname.lower()=='localhost':return False
  try:return not ipaddress.ip_address(p.hostname).is_loopback
  except ValueError:return True
@@ -810,11 +813,11 @@ def preflight(source,home,limit=PREFLIGHT,check=None,renew=None,log=None):
  except Exception as error:log('Kodi iOS stream opening: preflight failed (%s)'%describe(error))
  return source
 
-def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None):
+def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
  """ISSUE-280: the address Kodi's own player should open for a link Umbrella just resolved: the service's cache when
  the link is a remote MKV / AVI / WebM and the service answers, else the link itself (nothing changes then)."""
  if not KODI_PLAYBACK:return source
- if not eligible(source):
+ if not eligible(source,bare):
   _note_route(home,source);return source   # the open record names why this open did not use the cache (an .mp4 link, for one)
  began=clock();sample={}
  try:
