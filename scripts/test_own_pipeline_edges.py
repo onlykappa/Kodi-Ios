@@ -235,5 +235,53 @@ class Main(unittest.TestCase):
         self.assertFalse(any('choose-source sheet opened' in t for t in lines))
 
 
+class ContinueStore(unittest.TestCase):
+    def test_the_entry_is_saved_even_when_the_add_on_folder_does_not_exist_yet(self):
+        # xbmcvfs.File(..., 'w') does not make folders: on a profile that never ran the watch add-on the first entry was lost and the log still said "recorded".
+        import importlib
+        files, folders = {}, set()
+        vfs = types.ModuleType('xbmcvfs')
+        vfs.translatePath = lambda path: path
+        vfs.exists = lambda path: path in files or path in folders
+
+        def mkdirs(path):
+            folders.add(path)
+            return True
+        vfs.mkdirs = mkdirs
+
+        class File(object):
+            def __init__(self, path, mode='r'):
+                self.path, self.mode = path, mode
+
+            def read(self):
+                return files.get(self.path, '')
+
+            def write(self, text):
+                folder = self.path.rsplit('/', 1)[0] + '/'
+                if self.mode == 'w' and folder in folders:
+                    files[self.path] = text
+
+            def close(self):
+                pass
+        vfs.File = File
+        kodi = types.ModuleType('xbmcaddon')
+        kodi.Addon = lambda ident='': types.SimpleNamespace(getAddonInfo=lambda key: str(ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch'))
+        saved = {k: sys.modules.get(k) for k in ('xbmcvfs', 'xbmcaddon')}
+        sys.modules.update(xbmcvfs=vfs, xbmcaddon=kodi)
+        try:
+            import own_play
+            importlib.reload(own_play)
+            lines = []
+            own_play.remember({'type': 'movie', 'title': 'Heat', 'year': '1995', 'tmdb': '949'}, lines.append)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+        self.assertTrue(any('continue: recorded' in t for t in lines), lines)
+        self.assertTrue(files)
+
+
 if __name__ == '__main__':
     unittest.main()

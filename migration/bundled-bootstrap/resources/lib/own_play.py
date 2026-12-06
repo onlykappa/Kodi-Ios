@@ -45,6 +45,9 @@ def _continue():
             source.close()
 
     def write(location, text):
+        folder = location.rsplit('/', 1)[0] + '/'
+        if not xbmcvfs.exists(folder):      # xbmcvfs.File(..., 'w') does not make the folder: on a profile that never ran the watch add-on the entry was lost without a sound
+            xbmcvfs.mkdirs(folder)
         target = xbmcvfs.File(location, 'w')
         try:
             target.write(text)
@@ -69,7 +72,11 @@ def remember(values, log=None):
         if not entry_key:
             own_pipeline.line(log, 'continue: skipped:no_tmdb_id')
             return 0
-        offset = own_pipeline.resume_offset(module.load(read)['items'].get(entry_key) or {})
+        saved = module.load(read)['items'].get(entry_key)
+        if not saved:      # written but not found again: say so, never "recorded"
+            own_pipeline.line(log, 'continue: not saved')
+            return 0
+        offset = own_pipeline.resume_offset(saved)
         own_pipeline.line(log, 'continue: recorded resume=%ds' % offset)
         return offset
     except Exception as error:
