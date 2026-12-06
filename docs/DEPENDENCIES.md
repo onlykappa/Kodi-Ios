@@ -39,7 +39,7 @@ Read from the code on branch `claude/own-tv-movies`. **Nothing in this file is p
 | "Getting ready to play" screen (`umbrella_ready`) | Own "Preparing" box (up to 120 s for an uncached torrent) | Done on rig |
 | Source-speed memory (`source_speed`), play tracing (`umbrella_trace`, `pick_trace`) | Own log lines per site, check, rank, attempt | Speed memory now used and written by the own ranking |
 | Continue Watching and resume | Own entry player `own`; resume offset (rig) | Done on rig |
-| Next Episode | Stays on the own route, crosses seasons | Binge auto-play not built |
+| Next Episode | Stays on the own route, crosses seasons | Auto-play at the end of an episode: `binge.py` (DEC-097); host-tested, not proven on the phone |
 | Backup providers (`provider_fallback` adapters Jacktook, POV, Otaku, Prism) | Our pipeline replaces the search; the adapters are other add-ons | Decide when Umbrella goes |
 | Settings pages that edit Umbrella's settings (`addon_settings`, defaults, "notices seen") | none | **Gap: those rows and defaults go or move** |
 | Subtitles, Trakt, watched | TMDb Helper's player monitor and our `auto_subtitles` act on any video; not exercised on an own play | Phone check needed |

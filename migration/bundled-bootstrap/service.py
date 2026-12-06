@@ -63,6 +63,18 @@ def run():
   retired_addons.remove_once(lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}))).get('result') or {},
    profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),_home/'addons',profile/'addon_data',lambda:xbmc.executebuiltin('UpdateLocalAddons'))
  except Exception as error:xbmc.log('Kodi iOS retired add-ons: not removed (%s)'%type(error).__name__,xbmc.LOGINFO)
+ # Auto-play the next episode (binge.py): the Next Episode button's work, started by the natural end of an episode. Its own guard: it never depends on the Drive proxy.
+ try:
+  import binge,next_episode
+  _rpc=lambda method,params:json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
+  def _auto(item):threading.Thread(target=next_episode.play_after,args=(item,),daemon=True).start()
+  binger=binge.Binge(_rpc,xbmc.getCondVisibility,_auto,lambda text:xbmc.log(text,xbmc.LOGINFO))
+  class BingeWatcher(xbmc.Monitor):
+   def onNotification(self,sender,method,data):
+    if method=='Player.OnAVStart':binger.started()
+    elif method=='Player.OnStop':binger.stopped(data)
+  watcher=BingeWatcher()   # kept referenced for the life of run()
+ except Exception as error:xbmc.log('Kodi iOS binge: not started (%s)'%type(error).__name__,xbmc.LOGWARNING)
  # The patched Fuse Home schedules ReloadSkin() on every load while Home.FirstRun is unset unless this lock is set: on a fresh install that reloaded the skin about once a second (iPhone 7 log,
  # build 925: 244 reloads in 19 minutes) for as long as the first-run page was waiting. Set it before anything can load Home.
  window.setProperty(LOCK,'true')

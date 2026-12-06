@@ -302,6 +302,59 @@ def _wait_stopped(xbmc, limit=6.0, step=0.1):
     return False
 
 
+def play_after(item):
+    """Auto-play (binge.py): the episode `item` (Player.GetItem's) ran to its end, so there is no player to stop. The same choice as the button: a downloaded copy's next
+    downloaded episode, else the same player the episode used (the own route), else TMDb Helper. Quiet when there is nothing next, except one short notice."""
+    import time
+    import xbmc
+    import xbmcgui
+    rpc = lambda method, params: json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
+    home = xbmcgui.Window(10000)
+    try:
+        if time.time() - float(home.getProperty(BUSY) or 0) < BUSY_SECONDS:
+            return
+    except ValueError:
+        pass
+    current = None
+    try:
+        import xbmcvfs
+        f = xbmcvfs.File(CONTINUE_STORE)
+        try:
+            current = current_entry(json.loads(f.read() or '{}'), item)
+        finally:
+            f.close()
+    except Exception:
+        current = None
+    target = None
+    mine = playing_download(home.getProperty(PLAYING), str(item.get('file') or ''))
+    if mine:
+        found = downloaded_plan(rpc, mine)
+        if found and found[0] == 'play':
+            target = found[1]
+        elif found:
+            xbmc.log('Kodi iOS Next Episode: %s' % found[1], xbmc.LOGINFO)
+            return
+    if target is None:
+        how, what = plan(item, -1, 0, current, show_seasons(item, current))
+        if how != 'play':
+            xbmc.log('Kodi iOS Next Episode (auto): %s' % what, xbmc.LOGINFO)
+            if what:
+                xbmcgui.Dialog().notification('Next Episode', what, xbmcgui.NOTIFICATION_INFO, 3000)
+            return
+        target = what
+    home.setProperty(BUSY, str(time.time()))
+    xbmc.log('Kodi iOS Next Episode: auto-play after the end', xbmc.LOGINFO)
+    try:
+        query = dict(urllib.parse.parse_qsl(target.split('?', 1)[1]))
+        xbmcgui.Dialog().notification('Next Episode', 'S%d, E%d' % (int(query['season']), int(query['episode'])), xbmcgui.NOTIFICATION_INFO, 2500)
+    except (TypeError, ValueError, KeyError, IndexError):
+        pass
+    spinner(xbmc, True)
+    tidy(xbmc)
+    xbmc.executebuiltin('PlayMedia(%s)' % target)
+    finish(xbmc)
+
+
 def run():
     import xbmc
     import xbmcgui
