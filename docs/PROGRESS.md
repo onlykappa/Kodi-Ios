@@ -1,5 +1,12 @@
 # Persistent progress
 
+## Own pipeline review and test — 2026-12-06 (branch claude/own-tv-movies; host tests, desktop rig with fixtures, one live search; nothing on a phone)
+
+Review of 44c23d88 by a second agent. **Nine bugs found and fixed** (ISSUE-634): a blind service made another's "not cached" final; hash-less rows called uncached; empty cache asks; a raising search or any exception left the plugin handle unanswered; an untaggable play item lost the link; a blank notice on cancel; a false "choose-source opened" log; the Continue Watching entry lost when the watch add-on's profile folder did not exist. `scripts/test_own_pipeline_edges.py` (18 tests; the folder test fails on the old code). Host: `test_own_pipeline` 28 OK, the other eight suites in the brief OK, `check_project.py` passed with 0 findings in this checkout (the 376 findings are unfetched Git LFS archives and `__pycache__`; they depend on the checkout).
+**Rig (desktop Kodi 21.3, fixtures):** one full run gave cached, preparing, failure, no_service, plugin_url pass and resume and episode_pack fail. Both failed on the original commit too (no watch add-on profile folder in this rig profile), and pass after the fix (rerun of those two: 2 of 2). A single 7-of-7 run on the final code was not made: Kodi segfaulted twice in a Python thread (ISSUE-628 reproduced). Screenshots looked at: cached ("cached row, 1080p"), episode_pack ("file 015 of a 24 file pack"), resume (clock 1:13). Not captured: the Preparing box on screen, the failure notice and choose-source sheet.
+**Live search (one movie, one episode, this sandbox; counts only; not a phone result):** movie 78 rows from 6 of 10 sites asked; episode 16 rows from 3; two sites refused, one empty on both.
+Phone steps are at the end of ISSUE-634's report in the review message.
+
 ## Own pipeline Phase 4 (parity tables) — 2026-12-05 (branch claude/own-tv-movies, docs only)
 
 [TV-MOVIES-PARITY.md](TV-MOVIES-PARITY.md): the Loop, Crew, Umbrella and Elementum against our own pipeline (sources, quality, speed, subtitles, resume, next episode, settings read), each cell marked host / rig / code / needs the phone. Verdict: not green, so no removal is proposed. Biggest gaps: no hosters, AllDebrid rows unchecked, ranking ignores connection speed and the owner's quality choice, no real peer-swarm test, nothing run on a phone. Next: the phone test list in that file. All four phases are written and pushed; nothing built into an IPA, no PR, nothing removed.

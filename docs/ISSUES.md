@@ -8289,7 +8289,9 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 **What happened.** Adding `xbmc.python.pluginsource` (own_play_entry.py) to `service.kodi.ios.bootstrap/addon.xml` for the own movie route made the rig's `Addons.ExecuteAddon` run the new entry instead of `default.py`; every rig case then timed out. The same add-on id is what the skin's `RunScript(service.kodi.ios.bootstrap, ...)` buttons use, so the phone would likely have been hit too (NOT checked on the phone).
 **Cause (confirmed on the rig):** the add-on had two runnable extensions and Kodi chose the plugin one. **Fix:** the entry moved into the watch plugin (DEC-092); the bootstrap manifest is unchanged. **Regression protection:** `test_own_pipeline.py` asserts no `pluginsource` in the bootstrap manifest. **Retest:** six rig cases pass (see PROGRESS).
 
-## ISSUE-628: Kodi segfault in a Python thread during the rig's resume case (cause NOT known)
+## ISSUE-628: Kodi segfault in a Python thread during the rig's resume case (cause NOT known; REPRODUCED twice in review 2026-12-06)
+
+Reproduced by the review agent: twice on 2026-12-06, `LanguageInvoker ... segfault ... libpython3.13` (dmesg), once at the end of the resume case as TMDb Helper started a `discover` row refresh, once right after the harness's `UpdateLocalAddons`. Same signature. Still NOT known; it is the rig's Kodi and Python 3.13, not seen on a phone. Letting the rig settle for 100 s after a restart before running avoided it for the last run.
 
 Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segfault in `libpython3.13` on a `LanguageInvoker` thread that was starting a TMDb Helper row refresh (`dmesg`). It did not repeat on a rerun of the same case. It may be a rig or Kodi-on-Linux fault, or ours; not known. No behaviour change. If it shows on the phone, the log will have the `Kodi iOS own:` lines just before.
 
