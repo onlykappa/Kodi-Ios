@@ -1479,3 +1479,4 @@ Owner's log (build 1047, two shows): our own route played both, `find` answered 
 **Mockup v4:** no Play button, one tap on a quality plays it (tapped card shows a spinner); same file. Awaiting approval; no code.
 **Mockup v5:** tags fixed (one size and position on every card, pills beside the quality name, equal card heights, shorter lines); spinner restored. Awaiting approval; no code.
 **Mockup v6:** quality names smaller (26 to 21 pt), cards 58 pt. Awaiting approval; no code.
+**Mockup v7:** movie boards added (every quality found, only some found, Auto select banner). Awaiting approval; no code.
