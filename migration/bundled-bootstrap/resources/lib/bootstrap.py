@@ -257,12 +257,13 @@ def phone_housekeeping(profile,elementum_setting=None,api=None):
   for key in ('disable_upnp','disable_natpmp','disable_lsd'):
    if get(key)!='true':put(key,'true')
   now.append('elementum_network')
- # Owner, 2026-11-23: downloads go through AllDebrid, so the phone never joins a swarm; Elementum's DHT would still announce this phone's address as a node at every
- # launch (124 starts in the logs, none with a torrent). Off, once; it takes effect at the next launch of the engine. A setting the owner turns back on stays on.
- if 'elementum_dht' not in done and elementum_setting:
+ # Owner, 2026-12-06 (build 1069, iPhone 7 log): with no debrid service Kodi streams the torrent itself, and Elementum waited 60 s for the magnet's metadata and gave up
+# ("Expired timeout for resolving magnet link"). The 2026-11-23 setting (DHT off, ISSUE-455) left a bare magnet with no way to find a single peer. DHT is switched back on, once;
+# a setting the owner turns off again stays off. (Upload announcing is the price of peer-to-peer; the P2P VPN prompt is the protection, and debrid plays never touch it.)
+ if 'elementum_dht_on' not in done and elementum_setting:
   get,put=elementum_setting
-  if get('disable_dht')!='true':put('disable_dht','true')
-  now.append('elementum_dht')
+  if get('disable_dht')!='false':put('disable_dht','false')
+  now.append('elementum_dht_on')
  # Owner (build-122): Download › episodes closed without the quality page. Elementum skips its version list when it
  # remembers an earlier pick for the title (use_cache_selection), when a torrent on the phone already holds the
  # episode (smart_episode_choose), and answers its own "use that one?" question Yes after 5 s (autoyes). Now it

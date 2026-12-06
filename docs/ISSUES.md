@@ -8516,3 +8516,11 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 
 - **Breakdown (log a6c8d42d):** tap 11:39:42.3; opening page 45.3; "playing our own source directly" 48.2; `OpenFile` 49.2; Kodi's open of the stream (`Creating Demuxer` to `probe limits`) 50.1 to 18.5 = **28 s**; first picture 19.5. Our check had read the same stream's playlist and segments in about 2.4 s earlier, ratio x1.0 (so the red speed bar is correct: it measures how fast the stream loads, not its quality).
 - **Not yet known:** whether the playlist or the first segment is the slow request for Kodi. Added a timed playlist read log: `sports: own playlist read in N s`. Read it in the next phone log before building the proxy hand-over.
+
+## ISSUE-655: peer-to-peer streaming found sources but never started (build 1069, iPhone 7, log 1299b6b1)
+
+- **Seen:** owner chose a torrent source with no debrid service; about 90 s later nothing played.
+- **Log:** the source search worked (`provider fallback: provider=local status=ready count=24` two seconds after the tap). The owner picked a 1.50 GB source and chose "stream directly" at the VPN prompt (a VPN was on). Elementum started in 0.7 s, added `magnet:?xt=urn:btih:2a6e19fe...` (no trackers in the link), then logged `WaitForMetadata` and 60 s later `Expired timeout for resolving magnet link for 60 seconds`. Its settings dump shows `DisableDHT: true` and `DisableLSD: true`.
+- **Root cause:** ISSUE-455 (2026-11-23) switched DHT off once because debrid did all the torrenting. A bare magnet found by the app's own search has no peers to ask except through the DHT, so no metadata ever arrived. Not proven on the phone that DHT alone fixes it.
+- **Fix:** `bootstrap.phone_housekeeping` now switches `disable_dht` back to false once (marker `elementum_dht_on`); the old `elementum_dht` marker is left as it was. Test: `test_phone_housekeeping_once`.
+- **Retest on the phone:** pick a torrent source with no debrid service; the log should show peers found and a picture, not the 60 s metadata timeout. If it still times out, the next step is adding trackers to the magnet (the link has none) and shortening the wait.
