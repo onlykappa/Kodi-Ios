@@ -156,7 +156,7 @@ def stream_detail_properties(row, now, state, key):
     """The same page for a movie and TV provider: the switch decides whether streaming asks it; downloads get their own switch when Elementum is replaced."""
     rec = row['record']
     props = {'name': row['name'], 'initial': initials(row['name']), 'tint': tint_of(row['key']), 'head.status': LABELS.get(row['state'], 'Needs a look'),
-             'head.tone': TONE.get(row['state'], 'warn'), 'covers': sp.COVERS.get(row['key'], row['group']), 'on': '' if row['off'] else '1',
+             'head.tone': TONE.get(row['state'], 'warn'), 'covers': sp.COVERS.get(row['key'], 'Movies and TV'), 'on': '' if row['off'] else '1',
              'switch.label': 'Use for streaming', 'busy': '1' if state['running'] in (key, 'all') else '',
              'when': ago(rec['at'], now).upper() if rec.get('at') else '', 'note': rec.get('reason', '') if row['check'] != 'working' else ''}
     facts = []

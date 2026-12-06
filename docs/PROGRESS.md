@@ -1462,3 +1462,8 @@ Replaced the plain list with two dedicated windows built from the approved mocku
 ## 2026-12-06: The Loop and the Crew cut (DEC-094)
 
 Add-ons retired once at start-up, hooks and modules deleted, Sports own-sources only, `docs/DEPENDENCIES.md` written (Umbrella gaps listed). Full suite: only the ten earlier failures remain (`test_portrait` needs about 220 s, over the loop's 120 s limit). `check_project` passes. Not proven on the phone; no build.
+
+## 2026-12-06: Providers page coded: Streaming & downloads and Sports tabs
+
+`stream_providers.py` (the 22 real adapters in three groups, manual check with one well-known title, a streaming switch that `independent_sites.search_all` honours), `providers_page.py` (tab state, group headings, 28 slots, per-provider page "Use for streaming"), `settings_page.py` (segmented tabs 9101/9102, heading rows, switch label from a property). Tests: `scripts/test_stream_providers.py` (11) and `test_providers_page.py`.
+**Reviewed on the desktop Kodi rig, not the phone:** both tabs and a provider page render; a live check of Torrentio from the rig gave 26 sources in 0.2 s (rig network, not the phone's). **Differences from the approved mockup, on purpose:** no "Add provider" row and no "Use for downloads" switch (both need the download engine that replaces Elementum, a later step); Check all runs the open tab only. Rig screenshots stay out of Git.
