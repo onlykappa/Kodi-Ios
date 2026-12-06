@@ -463,7 +463,7 @@ def fast_stream(handle,params,read=None,alive=None,play=None,now=None,route=None
   data=ios_continue.load(read);item_key=ios_continue.key({'kind':kind,'tmdb_id':tmdb_id,'season':season,'episode':episode})
   entry=data['items'].get(item_key) or {}
   stream=entry.get('stream') or {};url=str(stream.get('url') or '')
-  if entry.get('player')!='umbrella' or not url.startswith(('http://','https://')):return _declined('no remembered Umbrella link (player %s)'%(entry.get('player') or 'none'))
+  if entry.get('player') not in ('umbrella','own') or not url.startswith(('http://','https://')):return _declined('no remembered Umbrella link (player %s)'%(entry.get('player') or 'none'))   # 'own': our own sources (DEC-098)
   if now()-float(stream.get('at') or 0)>STREAM_FRESH:return _declined('the remembered link is older than %d h'%(STREAM_FRESH//3600))
   position,total=float(entry.get('position') or 0),float(entry.get('total') or 0)
   if total and position>=0.92*total:return _declined('finished (%d of %d s)'%(position,total))   # a finished title: the normal way finds a fresh link

@@ -91,7 +91,7 @@ def update(read,write,position,total,now=time.time,stream=None,plot=''):
  if not entry or total<=0:return None
  entry.update(position=round(position),total=round(total),played=now())
  if plot and not entry.get('plot'):entry['plot']=str(plot)[:2000]
- if stream and entry.get('player')=='umbrella' and str(stream).startswith(('http://','https://')) and not str(stream).startswith(('http://127.0.0.1','http://localhost')):
+ if stream and entry.get('player') in ('umbrella','own') and str(stream).startswith(('http://','https://')) and not str(stream).startswith(('http://127.0.0.1','http://localhost')):
   if (entry.get('stream') or {}).get('url')!=stream:entry['stream']={'url':str(stream),'at':now()}   # when this link was first seen: it is the link's age that matters
  save(data,write)
  return entry

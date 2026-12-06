@@ -30,6 +30,14 @@ def run(argv):
   import xbmcvfs
   boot=xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path'))+'/resources/lib'
   if boot not in sys.path:sys.path.append(boot)
+  # DEC-098: a title streamed through our own sources in the last 72 h (and not finished) reopens from the link it was playing, without searching again.
+  try:
+   if params.get('ios_choose')!='1':
+    import ios_watch_dialog
+    episode=params.get('type')=='episode'
+    mapped={'tmdb_type':'tv' if episode else 'movie','tmdb_id':params.get('tmdb') or '','season':params.get('season') or '','episode':params.get('episode') or ''}
+    if ios_watch_dialog.fast_stream(handle,mapped):return
+  except Exception:pass
   import own_play;own_play.main(argv);return
  if params.get('action')=='library_refresh':
   from ios_library import refresh_current,current_params,BOOT,STATE
