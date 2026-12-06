@@ -152,7 +152,13 @@ class Proxy:
                 self.end_headers()
                 self.wfile.write(body)
 
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        class Quiet(ThreadingHTTPServer):
+            def handle_error(self, request, client_address):   # a player or checker that hangs up mid-answer is normal; the default printed a six-line traceback each time (owner log 2a5e5f82)
+                import sys
+                if not isinstance(sys.exc_info()[1], (ConnectionError, BrokenPipeError, TimeoutError)):
+                    super().handle_error(request, client_address)
+
+        self.server = Quiet(('127.0.0.1', 0), Handler)
         self.server.daemon_threads = True
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .2}, daemon=True)

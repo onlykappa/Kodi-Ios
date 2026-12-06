@@ -8531,3 +8531,23 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 - **Now:** when no debrid service is usable, `provider_fallback_hooks._resolved` skips the version list and hands every ranked candidate to `p2p_rules.stream_best`, which tries the best and moves to the next if one fails. `torrent_prompt.ask` no longer asks for a stream when a VPN looks active (logged as `torrent prompt: not asked`); with no VPN, and for every download, the question stays (Cancel is still the safe default).
 - **Tests:** `AutomaticPeers` (2) and `test_a_stream_with_a_vpn_looking_active_is_not_asked_...`. A service-signed-in phone still gets the picker (existing tests patched with `direct_wanted` false).
 - **Not proven on the phone.** Retest after the DHT fix (ISSUE-655): no list, no question with the VPN on, a picture within about a minute.
+
+## ISSUE-657: a game showed "no sources" on one phone and 17 sites on another, same build 1069 (owner logs 5665c36d / b6d7dc5c vs 2a5e5f82, 2026-12-06)
+
+- **Seen:** Commanders vs Titans on the fresh iPhone 7 found nothing; the owner's phone found sources for the same kind of game.
+- **Log:** at 11:54:52 the fresh phone logged `sources for espn:NFL:401873102 (own): RuntimeError`, `Sports own: c: 0 streams` twice and `a: 1 streams` (two scrapers ran of 17), and `live crests (RuntimeError)` (11:54:54, again 11:56:20). The owner's phone ran all 17 (`a, c, d, e, g, h, i, j, k, l, m, n, o, p, q, r`) and checked 8 sources. The code is identical; the difference is the phone.
+- **Root cause (read from the logs, not proven):** `own_sources.find` started its scrapers with `ThreadPoolExecutor.submit`. The system refused a new thread (`RuntimeError`, "can't start new thread") at the second scraper, and `find`, documented as "never raises", raised, so the game ended with no sources. Two other unrelated threads (live crests) failed with the same error in the same minutes. The fresh phone had started Elementum's torrent engine at 11:46:15 (the peer-to-peer attempt, ISSUE-655) and it was still running; the engine is a Go runtime plus libtorrent with its own threads, and the iPhone 7 has little headroom. The owner's phone never started the engine. The exact thread count is not in the logs; this build now logs it.
+- **Fix:** a refused thread only means fewer scrapers at once: the rest run one after another inside the time left (`own_sources.find`). The log now says `search: N threads alive` at every search and `thread limit: X scrapers started, Y waiting` when it happens; the failure line in `sports_hybrid` also gives the count. Test: `test_a_refused_thread_means_fewer_at_once_never_a_lost_search`.
+- **Still open:** why the thread count is so high on that phone (read the new `threads alive` numbers); the engine has no idle stop, so after one peer-to-peer try it keeps running for the rest of the session.
+- **Retest on the phone:** after a peer-to-peer attempt, open a live game: sources appear (or the log shows `thread limit`, and still finds some).
+
+## ISSUE-658: a Drive move refused with HTTP 403 was tried again on every queue pass (owner log 2a5e5f82)
+
+- **Seen:** `[Erai-raws] Naruto - 001 ...: could not move it into Naruto (HTTP 403)` 16 times between 10:52 and 11:40, each a Drive request, each with its retry delay.
+- **Fix:** `debrid_drive.rehome` counts the tries per file and stops after three (`REHOME_TRIES`), logging `leaving it there`. Test: `test_a_refused_move_is_tried_three_times_then_left_alone`. Why Drive refuses the move is not known yet.
+
+## ISSUE-659: noise and a stale test
+
+- `own_proxy` printed a six-line traceback each time a player or checker hung up mid-answer (`ConnectionResetError`, seen twice); the server now ignores connection errors quietly.
+- `test_debrid_drive.test_service_runs_the_queue` still looked for the pre-ISSUE-648 call shape and failed; updated to the add-on folder call.
+- The same owner log (2a5e5f82) is on build 1069, which still has ISSUE-648: `Avengers Infinity War: try N, again in 30 s: Outcome: account-required`. Fixed on the branch, not in an IPA yet.

@@ -51,8 +51,8 @@ class Card(unittest.TestCase):
         t.update(fresh(), 0)
         states = dict(fresh(), alldebrid=si.DONE)
         props = t.update(states, 10)
-        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.Setup.1.kind'], props['KodiIOS.Setup.1.tag'], props['KodiIOS.SetupLeft']), ('4n', 'green', 'DONE ✓', '3 left'))
-        self.assertEqual(props['KodiIOS.Setup.1.action'], '')   # a done row opens nothing
+        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.Setup.2.kind'], props['KodiIOS.Setup.2.tag'], props['KodiIOS.SetupLeft']), ('4n', 'green', 'DONE ✓', '3 left'))
+        self.assertEqual(props['KodiIOS.Setup.2.action'], '')   # a done row opens nothing
         self.assertTrue(t.waiting())
         props = t.update(states, 14.9)
         self.assertEqual(props['KodiIOS.SetupV'], '4n')

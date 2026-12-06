@@ -318,6 +318,15 @@ class Duplicates(unittest.TestCase):
 
  """Owner screenshot (build 314): Build Season's episodes went into Drive folders named after the torrent hash
  ("3c90db2e052…"), so the Library had no title or poster for them."""
+ def test_a_refused_move_is_tried_three_times_then_left_alone(self):
+  job={'moved_from':'x'*40,'title':'Naruto','kind':'episode','season':'1','episode':'1','files':[{'path':'Naruto - 001.mp4','drive_name':'Naruto - 001.mp4','drive_id':'f1'}]}
+  calls=[];lines=[]
+  class Drive:
+   def folder(self,parts):return 'id:'+'/'.join(parts[1:])
+   def call(self,method,url,body=None,headers=None):
+    calls.append(method);return (403,{},b'{}')
+  for _ in range(6):debrid_drive.rehome(Drive(),job,lines.append)
+  self.assertEqual(calls.count('PATCH'),3);self.assertTrue(any('leaving it there' in l for l in lines))
  def test_jobs_take_the_show_title_and_copied_files_move_into_its_folder(self):
   h='3c90db2e05'+'a'*30
   state={'jobs':[{'hash':h,'name':h,'title':h,'kind':'episode','season':'1','episode':'2','show_tmdb':'31910','status':'done',
@@ -783,7 +792,7 @@ class Wiring(unittest.TestCase):
   self.assertIn('watch=mode == 1',hook)
  def test_service_runs_the_queue(self):
   src=(BOOT/'service.py').read_text()
-  self.assertIn('debrid_drive.step(profile,debrid_pick.drive_api(profile,',src);self.assertIn('threading.Thread(target=defer(30,debrid_loop),daemon=True).start()',src)
+  self.assertIn("debrid_pick.drive_api(profile/'addon_data'/'service.kodi.ios.bootstrap',",src);self.assertIn('threading.Thread(target=defer(30,debrid_loop),daemon=True).start()',src)
   self.assertIn('prepare_downloads.request_check(profile)',src[src.index('def debrid_loop'):])
 
 class PlayedVersions(unittest.TestCase):

@@ -169,7 +169,7 @@ class HybridProvider:
                 add(list(self.own_sources(game, emit=add) or []))
                 ok = True
             except Exception as error:   # a scan that never answered: the page says so (only when nothing found any)
-                log('sources for %s (own): %s' % (game_id, type(error).__name__))
+                log('sources for %s (own): %s (%d threads alive)' % (game_id, type(error).__name__, threading.active_count()))
             self._finish(token, game_id, ok)
         try:
             threading.Thread(target=work, daemon=True).start()
@@ -205,7 +205,7 @@ class HybridProvider:
             try:
                 merge(list(self.own_sources(game, emit=merge) or []))
             except Exception as error:
-                log('sources for %s (own): %s' % (game_id, type(error).__name__))
+                log('sources for %s (own): %s (%d threads alive)' % (game_id, type(error).__name__, threading.active_count()))
         try:
             threading.Thread(target=late, daemon=True).start()
         except RuntimeError:

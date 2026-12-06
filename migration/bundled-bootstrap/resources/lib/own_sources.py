@@ -1179,11 +1179,32 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
                 sources.append(source_of(game, s, e.key, len(sources)))
         return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
 
+    import threading
+    note('search: %d threads alive' % threading.active_count())
     pool = ThreadPoolExecutor(max_workers=max(1, len(extractors)))
     finished, ranked = {}, []
     try:
-        futures = {pool.submit(one_extractor, e, game, bound, now, note, breaker): e for e in extractors}
+        # Owner logs b6d7dc5c vs 2a5e5f82 (2026-12-06): on the iPhone 7, after Elementum's engine had been started, the system refused new threads ("can't start new thread", a RuntimeError)
+        # at the second submit, find() raised, and the game showed no sources, while the same build on the other phone found 17 sites. A refused thread now only means fewer scrapers
+        # run at once: the rest run one after another in this thread inside the time left.
+        futures, waiting = {}, []
+        for e in extractors:
+            try:
+                futures[pool.submit(one_extractor, e, game, bound, now, note, breaker)] = e
+            except RuntimeError:
+                waiting.append(e)
+        if waiting:
+            note('thread limit: %d scrapers started, %d waiting (%d threads alive)' % (len(futures), len(waiting), threading.active_count()))
         pending, end = set(futures), time.time() + timeout
+        while waiting and time.time() < end:
+            e = waiting.pop(0)
+            finished[e.key] = one_extractor(e, game, bound, now, note, breaker)
+            ranked = build(finished)
+            if emit is not None and ranked:
+                try:
+                    emit(ranked)
+                except Exception:
+                    pass
         while pending and time.time() < end:
             done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
             for f in done:

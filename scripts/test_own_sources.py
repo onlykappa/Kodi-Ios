@@ -1,4 +1,5 @@
 import json,sys,time,unittest
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/resources/lib'))
 import own_sources as o
@@ -44,6 +45,18 @@ def both(a,b):
 
 class Own(unittest.TestCase):
  def setUp(self): o.BREAKER.state.clear()
+ def test_a_refused_thread_means_fewer_at_once_never_a_lost_search(self):
+  # Owner logs b6d7dc5c / 2a5e5f82: "can't start new thread" at the second submit raised out of find() and the game showed no sources.
+  from concurrent.futures import ThreadPoolExecutor
+  real=ThreadPoolExecutor.submit;count=[0]
+  def stingy(self,fn,*a,**k):
+   count[0]+=1
+   if count[0]>1:raise RuntimeError("can't start new thread")
+   return real(self,fn,*a,**k)
+  notes=[]
+  with patch.object(ThreadPoolExecutor,'submit',stingy):
+   out=o.find(game(),sc_fetch(),[o.StreamsCenter,o.StreamsCenter],now=NOW,note=notes.append)
+  self.assertTrue(out);self.assertTrue(any('thread limit' in n for n in notes));self.assertTrue(any('threads alive' in n for n in notes))
  def test_on_by_default_and_switch_off(self):
   self.assertTrue(o.enabled({}));self.assertTrue(o.enabled({o.ENV:'1'}));self.assertTrue(o.enabled({},lambda k:'true'));self.assertFalse(o.enabled({o.ENV:'0'},lambda k:''));self.assertFalse(o.enabled({},lambda k:'off'))
   calls=[]
