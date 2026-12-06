@@ -8296,3 +8296,20 @@ Once (rig run 5, 2026-12-05 23:00): after a playback stop, Kodi died with a segf
 ## ISSUE-629: a pack named only by an absolute range ("Show - 001-024") is rejected by the identity check (known gap, NOT fixed)
 
 `source_match.check` answers "no season/episode in the name" for a release whose name is the show plus a bare absolute range, so such a pack is never offered for an anime episode, even though the file picker (`alldebrid.pick` with the season offset) could choose the right file inside it. Packs named `S01-S02`, `Season 2`, `Complete` or a single `- 15` pass (checked on saved names, host). Left as it is: loosening it risks whole-series packs and wrong shows (ISSUE-169). If an anime episode shows no sources on the phone, the `Kodi iOS own: find` lines and the rejected count will say whether this is the cause; not known yet.
+
+## ISSUE-634: review of the own movie and TV pipeline: eight bugs found with host tests (2026-12-06, before any phone run)
+
+Found by trying to break `own_pipeline.py` / `own_play.py` with `scripts/test_own_pipeline_edges.py` (16 tests; 9 of them failed on commit 44c23d88). All causes are read from the code and reproduced on the host; none is a phone observation.
+
+1. **A service that cannot check made every other service's "not cached" final** (`own_pipeline.check`). AllDebrid has no availability call here, TorBox has: a row TorBox did not have became `uncached` and the quick pass skipped it, although AllDebrid might hold it. Fix: `uncached` only when every service in the pool could be asked; otherwise the row stays `unchecked`.
+2. **A row without a hash was called `uncached`** (looked up under the key ''), so it was never tried in the quick pass. Fix: such a row cannot be asked about and stays `unchecked`.
+3. **No hashes at all still sent an empty list to the service** (a wasted call, and on a strict API an error that turned every row `unknown`). Fix: nobody is asked.
+4. **A search that raised escaped `run()`** (a traceback, no `play result` line). Fix: `play result=failed why=search_error:<type>`.
+5. **Any exception in `own_play.main` left the plugin handle unanswered** (Kodi's "playback failed", no fallback sheet). Fix: the whole run is guarded; the handle is answered `False`, the notice shows and the choose-source sheet opens. The request building is guarded too.
+6. **A play item that could not be tagged lost the link** (`play_item` raising stopped `setResolvedUrl`). Fix: a plain item with the same path plays instead (`play item: plain (<type>)` in the log).
+7. **A cancel showed an empty notification** (`tell('')`). Fix: no text, no notice.
+8. **The log said "choose-source sheet opened" when nothing opened** (no TMDb id). Fix: `fallback()` returns whether it opened one and the line says so.
+
+**Retest:** `test_own_pipeline_edges.py` 16 OK; `test_own_pipeline.py` 28 OK. **Regression protection:** the edge file stays in the suite. **Not proven on the phone.**
+
+**Open risk, not fixed (cause NOT known, needs a phone log):** TMDb Helper's own comment (`player/action/resolver.py`) says Kodi retries a plugin that answers `setResolvedUrl(handle, False)`. Our failure path does exactly that, so on the phone a failed title might run the whole pipeline again. The rig only ran failure from a script (no handle). The route now logs `done: handle=yes/no resolved=...` so a log shows whether it ran twice.

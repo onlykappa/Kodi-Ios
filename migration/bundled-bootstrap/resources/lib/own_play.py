@@ -11,12 +11,15 @@ def params(argv):
 def fallback(values):
     import xbmc
     if not values.get('tmdb'):
-        return
+        return False
     kind = 'tv&season=%s&episode=%s' % (values.get('season') or '', values.get('episode') or '') if values.get('type') == 'episode' else 'movie'
     xbmc.executebuiltin('PlayMedia(plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=%s&tmdb_id=%s&ios_choose=1)' % (kind, values['tmdb']))
+    return True
 
 
 def tell(text):
+    if not text:
+        return
     try:
         import xbmcgui
         xbmcgui.Dialog().notification('Kodi', text, xbmcgui.NOTIFICATION_INFO, 6000)
@@ -149,36 +152,52 @@ def main(argv, deps=None):
     handle = int(argv[1]) if len(argv) > 1 else -1
     values = params(argv)
 
+    def item_for(url, offset):
+        try:
+            return play_item(url, values, offset)
+        except Exception as error:      # tags are a nicety (TMDb Helper, Trakt): never lose a link that was found
+            own_pipeline.line(deps.get('log'), 'play item: plain (%s)' % type(error).__name__)
+            return xbmcgui.ListItem(path=url)
+
     def done(url=None, offset=0):
+        own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
         if url and handle < 0:
-            xbmc.Player().play(url, play_item(url, values, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
+            xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
         elif handle >= 0:
             if url:
-                xbmcplugin.setResolvedUrl(handle, True, play_item(url, values, offset))
+                xbmcplugin.setResolvedUrl(handle, True, item_for(url, offset))
             else:
                 xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
-    request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
-                                                offset=deps.get('offset', season_offset))
-               if values.get('action') in ('own_play', 'play') else None)
+    try:
+        request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
+                                                    offset=deps.get('offset', season_offset))
+                   if values.get('action') in ('own_play', 'play') else None)
+    except Exception as error:      # a title the matcher cannot read: the same "cannot be played this way" answer, never a traceback
+        own_pipeline.line(deps.get('log'), 'request: failed:%s' % type(error).__name__)
+        request = None
     if request is None:
         own_pipeline.line(None, 'play result=unsupported type=%s' % own_pipeline._word(values.get('type')))
         tell('This title cannot be played this way yet')
         done()
         return None
-    if 'search' not in deps:
-        import independent_sites
-        deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
-    if 'resolve' not in deps:
-        import integrated_stream
-        deps['resolve'] = integrated_stream.resolve
-    if 'pool' not in deps:
-        import debrid_pick
-        import debrid_token
-        deps['token'] = debrid_token.get()
-        deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
-    cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
-    result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                              log=deps.get('log'), preparing=deps.get('preparing') or Preparing())
+    try:
+        if 'search' not in deps:
+            import independent_sites
+            deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
+        if 'resolve' not in deps:
+            import integrated_stream
+            deps['resolve'] = integrated_stream.resolve
+        if 'pool' not in deps:
+            import debrid_pick
+            import debrid_token
+            deps['token'] = debrid_token.get()
+            deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
+        cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
+        result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
+                                  log=deps.get('log'), preparing=deps.get('preparing') or Preparing())
+    except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
+        own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
+        result = own_pipeline.Result(own_pipeline.FAILED, why='error')
     if result.kind == own_pipeline.PLAY:
         done(result.url, remember(values, deps.get('log')))
         return result
@@ -197,6 +216,6 @@ def main(argv, deps=None):
     done()
     if result.kind in (own_pipeline.NONE, own_pipeline.FAILED):
         # Never a dead end: the usual "choose how to watch" sheet opens for this title (the same link Choose source uses).
-        (deps.get('fallback') or fallback)(values)
-        own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet opened')
+        opened = (deps.get('fallback') or fallback)(values)
+        own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
     return result

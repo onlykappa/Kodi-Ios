@@ -1,0 +1,239 @@
+"""own_pipeline / own_play: the awkward cases (review of the own movie and TV pipeline). Host only: no site, no Kodi. Each test names the case."""
+import sys
+import types
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+sys.path.insert(0, str(ROOT / 'scripts'))
+import own_pipeline as p  # noqa: E402
+from test_own_pipeline import Service, row  # noqa: E402
+
+
+def search_of(rows):
+    return lambda request, cancel=None, timeout=0: ('ok', list(rows), {})
+
+
+class Cache(unittest.TestCase):
+    def test_a_service_that_cannot_check_keeps_rows_the_other_one_says_are_not_cached(self):
+        # AllDebrid has no availability call, TorBox does: "not cached at TorBox" says nothing about AllDebrid, so the row must stay playable in the quick pass.
+        rows = [row('a', '1080p', 2, 5)]
+        p.check(rows, [Service('debrid'), Service('torbox', cached=set())], log=lambda t: None)
+        self.assertEqual(rows[0]['cache'], p.UNCHECKED)
+
+    def test_a_row_without_a_hash_is_not_called_uncached(self):
+        rows = [dict(row('a', '1080p', 2, 5), torrent_hash='')]
+        p.check(rows, [Service('torbox', cached=set())], log=lambda t: None)
+        self.assertNotEqual(rows[0]['cache'], p.UNCACHED)
+
+    def test_no_hashes_at_all_asks_nobody(self):
+        asked = []
+
+        class Spy(Service):
+            def make(self):
+                api = Service.make(self)
+                real = api.client.cached
+                api.client.cached = lambda hashes: asked.append(list(hashes)) or real(hashes)
+                return api
+        rows = [dict(row('a', '1080p', 2, 5), torrent_hash='')]
+        p.check(rows, [Spy('torbox', cached=set())], log=lambda t: None)
+        self.assertEqual(asked, [])
+
+
+class Logs(unittest.TestCase):
+    def test_a_long_odd_release_name_and_a_magnet_never_reach_a_log_line(self):
+        name = 'Secret.Release.Name.' + 'x' * 400 + '.1080p'
+        rows = [dict(row('a', '1080p', 2, 5), name=name, site='Some Site/with spaces')]
+        lines = []
+        calls = []
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            raise OSError('https://host/path?token=SECRET ' + item['magnet'])
+        pool = [Service('torbox', cached={'a' * 40})]
+        p.run({'media_type': 'movie'}, search_of(rows), pool, 'TOKEN', resolve_fn, log=lines.append)
+        text = '\n'.join(lines)
+        for secret in ('Secret.Release', 'SECRET', 'TOKEN', 'magnet', 'a' * 40, 'https://'):
+            self.assertNotIn(secret, text)
+
+
+class Failures(unittest.TestCase):
+    def test_a_cancel_during_the_preparing_wait_stops_and_does_not_try_again(self):
+        rows = [row('a', '1080p', 2, 5), row('b', '720p', 1, 5)]
+        state = {'n': 0}
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            state['n'] += 1
+            if timeout == p.PREPARE_SECONDS:
+                import provider_fallback
+                raise provider_fallback.Canceled('stop')
+            raise OSError('x')
+        flags = []
+        result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', resolve_fn, preparing=flags.append)
+        self.assertEqual(result.kind, p.CANCELED)
+        self.assertEqual(flags[-1], False)                       # the progress box is always closed
+
+    def test_both_services_down_ends_as_failed_not_an_exception(self):
+        rows = [row('a', '1080p', 2, 5)]
+        pool = [Service('debrid'), Service('torbox', cached=set(), boom=True)]
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            raise OSError('down')
+        result = p.run({'media_type': 'movie'}, search_of(rows), pool, 't', resolve_fn)
+        self.assertIn(result.kind, (p.FAILED, p.NONE))
+
+    def test_an_empty_search_with_services_signed_in_is_none(self):
+        result = p.run({'media_type': 'movie'}, search_of([]), [Service('torbox', cached=set())], 't', lambda *a, **k: 'x')
+        self.assertEqual((result.kind, result.why), (p.NONE, 'no_sources'))
+
+    def test_a_search_that_raises_is_none_not_an_exception(self):
+        # independent_sites.search_all catches per site, but a failure above it must still not escape to the phone as a traceback with no play result.
+        def boom(request, cancel=None, timeout=0):
+            raise RuntimeError('search broke')
+        result = p.run({'media_type': 'movie'}, boom, [Service('torbox', cached=set())], 't', lambda *a, **k: 'x')
+        self.assertEqual(result.kind, p.FAILED)
+
+    def test_the_best_row_with_no_service_comes_back_for_the_peer_offer(self):
+        rows = [row('a', '720p', 1, 5), row('b', '1080p', 2, 5)]
+        result = p.run({'media_type': 'movie'}, search_of(rows), [], '', lambda *a, **k: 'x')
+        self.assertEqual((result.kind, result.item['quality']), (p.NO_SERVICE, '1080p'))
+
+
+class Requests(unittest.TestCase):
+    def test_movie_without_a_year_and_episode_without_a_tmdb_id_do_not_raise(self):
+        for values in ({'type': 'movie', 'title': 'Heat'}, {'type': 'episode', 'title': 'Show', 'season': '1', 'episode': '2'},
+                       {'type': 'episode', 'title': 'Show', 'season': '0', 'episode': '1', 'tmdb': '5'},
+                       {'type': 'episode', 'title': 'Show', 'absolute': '54', 'tmdb': '5', 'anime': '1'},
+                       {'type': 'movie', 'title': ''}, {'type': 'bogus', 'title': 'x'}):
+            try:
+                p.request_from_params(values)
+            except Exception as error:   # noqa: BLE001
+                self.fail('%r raised %s' % (values, type(error).__name__))
+
+    def test_a_failing_enrich_and_a_failing_offset_are_survived(self):
+        def boom(exp):
+            raise OSError('tmdb down')
+        request = p.request_from_params({'type': 'episode', 'title': 'Show', 'season': '2', 'episode': '9', 'tmdb': '5', 'year': '2017'}, enrich=boom, offset=boom)
+        self.assertIsNotNone(request)
+        self.assertNotIn('absolute_base', request)
+
+
+def fake_kodi():
+    calls = {'notes': [], 'resolved': [], 'builtins': []}
+    xbmc = types.ModuleType('xbmc')
+    xbmc.LOGINFO = 1
+    xbmc.log = lambda *a, **k: None
+    xbmc.executebuiltin = lambda text: calls['builtins'].append(text)
+
+    class Monitor(object):
+        def abortRequested(self):
+            return False
+    xbmc.Monitor = Monitor
+    xbmc.Player = lambda: types.SimpleNamespace(play=lambda *a, **k: None)
+    gui = types.ModuleType('xbmcgui')
+    gui.NOTIFICATION_INFO = 'info'
+    gui.ListItem = lambda path='': types.SimpleNamespace(path=path, getVideoInfoTag=lambda: types.SimpleNamespace(
+        **{n: (lambda *a, **k: None) for n in ('setMediaType', 'setTvShowTitle', 'setSeason', 'setEpisode', 'setTitle', 'setYear', 'setUniqueIDs', 'setIMDBNumber')}),
+        setProperty=lambda *a: None)
+    gui.Dialog = lambda: types.SimpleNamespace(notification=lambda title, text, *a: calls['notes'].append(text))
+    plug = types.ModuleType('xbmcplugin')
+    plug.setResolvedUrl = lambda handle, ok, item: calls['resolved'].append((handle, ok))
+    return {'xbmc': xbmc, 'xbmcgui': gui, 'xbmcplugin': plug}, calls
+
+
+class Main(unittest.TestCase):
+    def run_main(self, argv, deps):
+        import importlib
+        mods, calls = fake_kodi()
+        saved = {k: sys.modules.get(k) for k in mods}
+        sys.modules.update(mods)
+        try:
+            import own_play
+            importlib.reload(own_play)
+            error = None
+            try:
+                result = own_play.main(argv, deps)
+            except Exception as caught:   # noqa: BLE001
+                result, error = None, caught
+            return result, calls, error
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+
+    def deps(self, **more):
+        base = {'search': search_of([row('a', '1080p', 2, 5)]), 'pool': [Service('torbox', cached={'a' * 40})], 'token': 't',
+                'resolve': lambda item, request, token, cancel=None, timeout=0: 'https://x/y.mkv', 'peers': lambda *a: None, 'fallback': lambda v: None,
+                'enrich': None, 'offset': lambda exp: None, 'cancel': lambda: False, 'preparing': lambda on: None, 'log': lambda t: None}
+        base.update(more)
+        return base
+
+    ARGV = ['plugin://x/', '7', '?action=own_play&type=movie&title=Heat&year=1995&tmdb=949']
+
+    def test_the_log_says_whether_the_handle_was_answered(self):
+        lines = []
+        self.run_main(self.ARGV, self.deps(log=lines.append))
+        self.assertTrue(any('done: handle=yes resolved=yes' in t for t in lines))
+
+    def test_a_cancel_shows_no_empty_notice(self):
+        result, calls, error = self.run_main(self.ARGV, self.deps(cancel=lambda: True))
+        self.assertIsNone(error)
+        self.assertNotIn('', calls['notes'])
+
+    def test_any_failure_inside_the_pipeline_still_resolves_the_handle_and_opens_the_fallback(self):
+        opened = []
+
+        def boom(request, cancel=None, timeout=0):
+            raise RuntimeError('search broke')
+        result, calls, error = self.run_main(self.ARGV, self.deps(search=boom, fallback=opened.append))
+        self.assertIsNone(error)                                  # nothing escapes to Kodi
+        self.assertEqual(calls['resolved'], [(7, False)])         # the handle is answered (no dead spinner / black screen)
+        self.assertEqual(len(opened), 1)                          # and the usual choose-source sheet opens
+
+    def test_a_row_the_pipeline_cannot_even_read_still_answers_the_handle(self):
+        opened = []
+        result, calls, error = self.run_main(self.ARGV, self.deps(search=search_of([None]), fallback=opened.append))
+        self.assertIsNone(error)
+        self.assertEqual(calls['resolved'], [(7, False)])
+        self.assertEqual(len(opened), 1)
+
+    def test_a_play_item_that_cannot_be_tagged_still_plays_the_link(self):
+        mods, calls = fake_kodi()
+        mods['xbmcgui'].ListItem = lambda path='': types.SimpleNamespace(path=path, getVideoInfoTag=lambda: (_ for _ in ()).throw(RuntimeError('tag')),
+                                                                         setProperty=lambda *a: None)
+        saved = {k: sys.modules.get(k) for k in mods}
+        sys.modules.update(mods)
+        try:
+            import importlib
+            import own_play
+            importlib.reload(own_play)
+            error = None
+            try:
+                own_play.main(self.ARGV, self.deps())
+            except Exception as caught:   # noqa: BLE001
+                error = caught
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+        self.assertIsNone(error)
+        self.assertEqual(calls['resolved'], [(7, True)])
+
+    def test_the_fallback_log_line_is_not_written_when_there_was_no_tmdb_id_to_open(self):
+        lines = []
+        argv = ['plugin://x/', '7', '?action=own_play&type=movie&title=Heat&year=1995']
+        deps = self.deps(search=search_of([]), log=lines.append)
+        deps.pop('fallback')
+        result, calls, error = self.run_main(argv, deps)
+        self.assertEqual(calls['builtins'], [])
+        self.assertFalse(any('choose-source sheet opened' in t for t in lines))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -121,8 +121,20 @@ def check(items, pool, log=None):
     for item in items:
         item['cache'] = UNCHECKED if pool else UNKNOWN
         item['cache_service'] = ''
+    # A service with no availability call (AllDebrid in this app) may well have a row another service says it does not: "not cached" is only true when every
+    # service in the pool could be asked. A row with no hash cannot be asked about at all.
+    blind = False
+    for service in pool:
+        try:
+            client = getattr(service.make(), 'client', None)
+            if getattr(client, 'cached', None) is None:
+                blind = True
+        except Exception:
+            blind = True
     answered = False
     for service in pool:
+        if not hashes:
+            break
         try:
             client = getattr(service.make(), 'client', None)
             ask = getattr(client, 'cached', None)
@@ -138,9 +150,12 @@ def check(items, pool, log=None):
         answered = True
         for item in items:
             key = str(item.get('torrent_hash') or '').lower()
-            if item['cache'] == CACHED:
+            if item['cache'] == CACHED or not key:
                 continue
-            item['cache'], item['cache_service'] = (CACHED, service.name) if hit.get(key) else (UNCACHED, '')
+            if hit.get(key):
+                item['cache'], item['cache_service'] = CACHED, service.name
+            elif not blind:
+                item['cache'], item['cache_service'] = UNCACHED, ''
     counts = {}
     for item in items:
         counts[item['cache']] = counts.get(item['cache'], 0) + 1
@@ -216,7 +231,11 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
 def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream)."""
     started = clock()
-    found, _ = find(request, search_fn, cancel=cancel, log=log)
+    try:
+        found, _ = find(request, search_fn, cancel=cancel, log=log)
+    except Exception as error:
+        line(log, 'play result=failed why=search_error:%s took=%.1fs' % (type(error).__name__, clock() - started))
+        return Result(FAILED, why='search_error')
     if not found:
         line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
         return Result(NONE, why='no_sources')
