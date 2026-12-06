@@ -8330,3 +8330,11 @@ Root cause: rows were numbered "Source 1, 2" with a pill, and a long list had no
 - **Cause 3 (confirmed from code): opening card without teams or colours.** `sports_jet.play_request` built the payload for the script without the `game` the page attaches, so `sports_opening.details` found no teams. Fix: the payload carries `game`.
 - **Streams that did not open (NOT fixed, evidence only):** (1) OnDemand direct: the playlist opened but every segment answered HTTP 403 (messi.damitv.st live-hls proxy) and Kodi gave up; (2) through our local proxy: segment 1.ts took 22 s and the first segment 0.ts failed after 30 s (own_proxy handler logged a traceback at the end of the reply). Both are scraper / proxy problems, separate from the page.
 - **Retest:** rig (desktop Kodi, not a phone): the same state as the phone now shows "Show 3 more" under the third row; with measured results the rows show the title with HD, bars and "6.1 Mb/s · 214 watching". Host tests: test_sports_page_fixes (4), test_sports_game, test_sports_source_view, test_sports_jet, test_sports_own_play, test_sports_opening pass. Not proven on a phone.
+
+
+## ISSUE-632: "N watching" on OnDemand streams was the game's total, not the stream's (owner, 2026-12-06)
+
+- **Question:** where does "people watching" come from. **Answer:** only the scraper sites' own JSON, never measured here. Four report a number: Streamed (per stream), CdnLive (per channel), SportsBite (per stream) and OnDemand (per game). The figure is the site's claim and is unverified. Sites that report nothing show nothing.
+- **Cause:** `own_sources.OnDemand.streams` copied the game's total onto its one stream, so the row said "N watching" about the wrong thing and ranking favoured it.
+- **Fix:** OnDemand's stream carries `viewers: 0`; the game-level count stays on the event. Per-stream counts from the other three are kept.
+- **Not proven on a phone.**

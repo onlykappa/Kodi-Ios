@@ -458,7 +458,7 @@ class OnDemand:
         playlist_url, playlist = fetch(address, {'Referer': self.BASE + '/'})
         if not is_playlist(playlist):
             return []
-        return [{'address': playlist_url, 'referer': self.BASE + '/', 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': event.get('viewers') or 0, 'quality': '', 'language': ''}]
+        return [{'address': playlist_url, 'referer': self.BASE + '/', 'body': playlist, 'embed': '', 'embed_referer': '', 'viewers': 0, 'quality': '', 'language': ''}]  # the site counts people per game, not per stream: copying that onto its one stream said 'N watching' about the wrong thing (ISSUE-632)
 
 
 class StreamEastGa:
