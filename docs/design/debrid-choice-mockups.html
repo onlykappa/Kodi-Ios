@@ -24,7 +24,7 @@ h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-
 .row .t{flex:1;min-width:0}.row .t b{display:block;font-size:15px;font-weight:600;white-space:nowrap}.row .t span{display:block;color:var(--grey);font-size:12px;margin-top:1px}
 .ok{color:var(--green);font-size:13.5px;font-weight:500}.go{color:var(--grey);font-size:16px;margin-left:2px}
 .first{font-size:10px;font-weight:800;letter-spacing:.05em;color:#000;background:var(--green);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
-.note{color:var(--grey);font-size:12px;line-height:1.4;margin:6px 8px 0}.note.g{color:var(--green)}
+.note{white-space:nowrap;color:var(--grey);font-size:12px;line-height:1.4;margin:6px 8px 0}.note.g{color:var(--green)}
 .seg{display:flex;background:var(--s2);border-radius:10px;padding:2px}.seg div{flex:1;text-align:center;padding:9px 0;border-radius:8px;font-size:14px;font-weight:700;color:var(--grey)}.seg div.on{background:#636366;color:#fff}
 .pad{padding:12px}.lab{font-size:15px;font-weight:600;margin-bottom:2px}.help{color:var(--grey);font-size:12px;line-height:1.4;margin-bottom:10px}
 .toggle{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
@@ -42,20 +42,20 @@ There is no backup toggle: you choose one service, or none. Downloads need a ser
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
 <div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
-<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · in use</span></div><div class="pill on"></div></div><div class="row dim"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · turn AllDebrid off to use</span></div><div class="pill"></div></div></div>
-<div class="note g">AllDebrid is used for streams, the cached check and downloads. TorBox is greyed out.</div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · in use</span></div><div class="pill on"></div></div><div class="row dim"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Turn AllDebrid off to use</span></div><div class="pill"></div></div></div>
+<div class="note g">AllDebrid is in use. TorBox is greyed out.</div>
 </div></div><p class="cap"><b>1.</b> One switch on: the other greys out and cannot be tapped until this one is turned off.</p></div><div class="slot"><div class="n">2</div><h2>TorBox on (testing)</h2>
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
 <div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
-<div class="card"><div class="row dim"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · turn TorBox off to use</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · in use</span></div><div class="pill on"></div></div></div>
-<div class="note g">TorBox is used for streams, the cached check and downloads. AllDebrid is greyed out. A TorBox problem is never hidden by AllDebrid stepping in.</div>
+<div class="card"><div class="row dim"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Turn TorBox off to use</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · in use</span></div><div class="pill on"></div></div></div>
+<div class="note g">TorBox is in use. AllDebrid is greyed out.</div>
 </div></div><p class="cap"><b>2.</b> The testing setup: flip one pill and everything goes through that service.</p></div><div class="slot"><div class="n">3</div><h2>Both off: peer-to-peer</h2>
 <div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
 <div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
 <div class="sec">Streaming</div>
 <div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · off</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · off</span></div><div class="pill"></div></div></div>
-<div class="note">No service is used, so streams use peer-to-peer. Downloads to Drive do not work yet in this mode.</div>
+<div class="note">Peer-to-peer. Downloads need a service.</div>
 </div></div><p class="cap"><b>3.</b> Both pills off: peer-to-peer streams (the VPN route as today). A download shows "Turn on AllDebrid or TorBox to download" until peer downloads exist.</p></div></div></div>
 <div class="notes"><h3>Rules</h3><ul>
 <li>Only one pill can be on. Turning on the other first needs the current one turned off (it is greyed out, not swapped silently).</li>
