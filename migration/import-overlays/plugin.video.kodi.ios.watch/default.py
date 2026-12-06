@@ -27,6 +27,7 @@ def run(argv):
  import xbmc,xbmcaddon,xbmcgui,xbmcplugin
  handle=int(argv[1]);params={k:v[0] for k,v in parse_qs(argv[2].lstrip('?')).items()}
  if params.get('action')=='own_play':   # our own movie pipeline (bootstrap resources/lib/own_play.py); not a pluginsource of the bootstrap add-on, which would take over RunScript(service.kodi.ios.bootstrap,...)
+  import time as _t;_t0=_t.time();xbmc.log('Kodi iOS own_play: plugin entered',xbmc.LOGINFO)   # ISSUE-649: shows whether the start-up delay is before this line (Kodi / TMDb Helper) or after it
   import xbmcvfs
   boot=xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path'))+'/resources/lib'
   if boot not in sys.path:sys.path.append(boot)
@@ -38,6 +39,7 @@ def run(argv):
     mapped={'tmdb_type':'tv' if episode else 'movie','tmdb_id':params.get('tmdb') or '','season':params.get('season') or '','episode':params.get('episode') or ''}
     if ios_watch_dialog.fast_stream(handle,mapped):return
   except Exception:pass
+  xbmc.log('Kodi iOS own_play: remembered-link check done in %.2f s'%(_t.time()-_t0),xbmc.LOGINFO)
   import own_play;own_play.main(argv);return
  if params.get('action')=='library_refresh':
   from ios_library import refresh_current,current_params,BOOT,STATE

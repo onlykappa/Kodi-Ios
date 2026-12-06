@@ -8473,3 +8473,10 @@ What the code shows: `own_play.play_item` handed Kodi a plain `ListItem(path=url
 **Fix:** the queue is given the add-on's own folder. **Retest:** `scripts/test_debrid_choice.py` (11) passes, including a test that a key saved the way the app saves it is found by `drive_api`, and a test that `service.py` passes the add-on folder. Desktop rig and phone: not run; **not proven on the phone**.
 **Regression protection:** the two tests above.
 **Also seen in the same log (not changed):** Naruto upload job retries on a Drive HTTP 403 ("could not move it into Naruto"), a separate older job. NCIS S01E01 via the own route: 12.2 s to first picture (hand-off 7.2 s, open 4.4 s). Black Clover resume: 4.2 s.
+
+## ISSUE-649: slow opens in build 1069 (2026-12-06, owner log, NCIS S01E01 12.2 s, Black Clover 4.2 s and 6.5 s)
+
+**Measured (log, not a guess):** NCIS from the Stream tap: own-source plugin start about 2.1 s (cause not shown by the log), site search 3.6 s (first answers about 2.1 s, then the 1.5 s grace), cache check 0.3 s, link step 0.9 s, hand-off 0.3 s, Kodi opens the link 1.9 s, 1.8 s before the header read, then 1.3 s to the first picture. Black Clover resume: 0.8 s remembered-link check, 1.4 s link open, 0.25 s header, then 2.2 s (second open 3.4 s) to the first picture with a resume seek; the route is `not cached (.none)` because the debrid link has no file extension, so the opening-blocks cache is not used.
+**Changed:** the search grace after enough candidates 1.5 s -> 0.5 s (saves up to 1 s; fewer slow-site results are waited for). Two timing lines in the own_play plugin ("plugin entered", "remembered-link check done in N s") so the next log shows where the 2.1 s start-up goes.
+**Not changed (needs evidence or a decision):** the 2.1 s start-up cause, the resume seek, letting the opening-blocks cache take extension-less links (build 622 showed that route can make Kodi's own range request fail), site list trimming (15 of 20 sites gave nothing in this log).
+**Retest:** `test_independent_sites.py` (32) passes. Phone: **not proven on the phone**.

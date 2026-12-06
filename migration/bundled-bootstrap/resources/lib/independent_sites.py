@@ -21,7 +21,7 @@ import source_contract
 
 MAX_ROWS = 40
 EARLY_CANDIDATES = 5      # once this many verified candidates are in, ...
-GRACE = 1.5               # ... the rest get this many seconds more, then the search returns (a slow site no longer holds up the others)
+GRACE = 0.5               # (owner, 2026-12-06: build 1069 took 3.6 s, 1.5 s of it grace) ... the rest get this many seconds more, then the search returns (a slow site no longer holds up the others)
 MAX_WORKERS = 4
 HASH = re.compile(r'[0-9a-fA-F]{40}')
 
