@@ -620,6 +620,19 @@ COVERAGE = {
 }
 
 
+def _trail(adapter, host, error, text=''):
+    """One log line per domain that did not work (build 1062: Kick4ss said `unsupported` and the log could not tell which domain or what page came back). The domain and the answer's kind, and for a page
+    that was not the expected one its <title> (a site's own words; never a URL, a query or an account)."""
+    try:
+        import re
+        import source_contract
+        import xbmc
+        title = re.search(r'<title[^>]*>(.*?)</title>', text, re.S | re.I) if isinstance(text, str) else None
+        xbmc.log('Kodi iOS own: mirror %s %s %s' % (adapter.name, host.split('//')[-1], source_contract.classify(error)) + (' title=%r' % re.sub(r'\s+', ' ', title.group(1)).strip()[:50] if title else ''), xbmc.LOGINFO)
+    except Exception:
+        pass
+
+
 def _one(adapter, request, fetch, deadline, clock):
     """Rows for one adapter, or raises. Each adapter makes its own requests and nothing else. An adapter with `mirrors` (the same site on several domains) tries them in order until one
     answers; when none does, the last error is the answer (a refusal stays a refusal)."""
@@ -628,6 +641,7 @@ def _one(adapter, request, fetch, deadline, clock):
         for host in adapter.order():
             if deadline - clock() < .5 and failure is not None:
                 break
+            text = ''
             try:
                 rows = []
                 for url in adapter.plan(request, host)[:2]:
@@ -637,6 +651,7 @@ def _one(adapter, request, fetch, deadline, clock):
                 return rows
             except Exception as error:
                 failure = error
+                _trail(adapter, host, error, text)
         raise failure
     rows = []
     for url in adapter.plan(request)[:2]:

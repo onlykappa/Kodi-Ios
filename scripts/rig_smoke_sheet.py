@@ -69,12 +69,14 @@ if name.startswith('stream'):
     rows = [{'provider': 'local', 'torrent_hash': str(n) * 40, 'quality': k, 'size': int(sizes[k] * GB), 'seeders': 9, 'name': 'Sample.%s' % k, 'site': 'a', 'cache': own_pipeline.CACHED}
             for n, k in enumerate(('4k', '1080p', '720p', 'sd')) if not (k == '4k' and case == '')]
     rows.sort(key=lambda r: r['quality'] != best)       # the first row is what Best match plays: the best fit
-    cards = [] if case == 'finding' else stream_quality.model(rows)       # 'finding': the card as it opens, before anything is found
+    cards = [] if case in ('finding', 'none') else stream_quality.model(rows)       # 'finding': the card as it opens, before anything is found
     # A real poster from the rig's own thumbnail cache stands in for the TMDb poster (no network in the rig).
     import glob
     posters = sorted(glob.glob(os.path.join(xbmcvfs.translatePath('special://profile/Thumbnails'), '*', '*.jpg')))
     poster = next((f for f in posters if os.path.getsize(f) > 20000), '')
     sheet = stream_quality.Sheet(cards, 'Dune: Part Two', '2024 \u00b7 2 h 46 min', {'poster': poster}, xbmc=xbmc, home=here)
+    if case == 'none':       # the search found nothing: the same card says so
+        sheet.state['searching'], sheet.state['ended'] = False, 'none'
     if name == 'stream_busy':
         sheet.state['tapped'] = '1080p'
     import threading

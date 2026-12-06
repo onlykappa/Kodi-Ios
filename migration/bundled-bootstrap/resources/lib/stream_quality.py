@@ -28,6 +28,8 @@ HEAD = 'Tap a quality to play'
 HINT = 'Best fit is highlighted'
 FINDING = 'Finding sources…'          # the card opens at once, before anything is found (the boxes fill in when the search is done)
 FINDING_HINT = 'Checking for the best fit'
+ENDED = {'none': ('No sources found', 'Try another one, or check Providers'),
+         'failed': ('Could not start it', 'None would start. Try again soon')}
 NOTE = 'Always pick for me \u00b7 Settings \u203a Streaming'
 
 
@@ -105,7 +107,7 @@ def meta_line(info):
     return ' \u00b7 '.join(parts)
 
 
-def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False):
+def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False, ended=''):
     """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
     others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
@@ -119,6 +121,9 @@ def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searchi
         out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
         out[base + 'size'] = card.get('size', '') if card['found'] else ('Searching…' if searching else 'Not found')
         out[base + 'on'] = '1' if tapped == card['key'] else ''
+    if ended in ENDED:       # the search is over and nothing can be played: the card says so and stays until Close (never a hop back to the Stream/Download question)
+        out['head'], out['hint'] = ENDED[ended]
+        out['note'] = ''
     if tapped:
         out['busy'] = '1'
         out['hint'] = BUSY_NOTE % label(tapped)
@@ -225,7 +230,7 @@ class Sheet(object):
         self.window = None
 
     def props(self):
-        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'])
+        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'], self.state.get('ended', ''))
 
     def fill(self, cards, art=None, meta=''):
         """The search is done: the real boxes replace the greyed ones, focus goes to the best fit. The picture is kept when this has none yet."""
@@ -241,6 +246,19 @@ class Sheet(object):
                 self.window.setFocusId(next((ROW0 + n for n, c in enumerate(order) if c.get('top') and c['found']), next((ROW0 + n for n, c in enumerate(order) if c['found']), CANCEL)))
         except Exception:
             pass
+
+    def end(self, kind):
+        """Nothing could be played ('none': no sources, 'failed': none would start): the same card says so and waits for Close."""
+        self.state['searching'], self.state['ended'], self.state['tapped'] = False, kind, None
+        self.apply()
+
+    def wait_closed(self, seconds=15, wait=None, tick=0.2):
+        """Hold the play open while the person reads the card: until Close or Back, at most `seconds`."""
+        pause = wait or (lambda step: self.xbmc.sleep(int(step * 1000)))
+        waited = 0.0
+        while not self.state['closed'] and waited < seconds:
+            pause(tick)
+            waited += tick
 
     def set_art(self, art, meta=''):
         """The title's picture arrived after the card opened."""

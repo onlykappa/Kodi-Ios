@@ -1532,3 +1532,7 @@ The card opens first and fills in; the poster is saved as a file; a second tap i
 ## 2026-12-06: Kick4ss tries six domains; Apibay is shown as Pirate Bay (ISSUE-646)
 
 `Kick.mirrors` and `_one` fallback; Providers label. Tests pass; the phone has not tried it. Kick4ss stays off by default until the phone's Check shows an answer.
+
+## 2026-12-06: "No sources found" stays on the card (ISSUE-647)
+
+No more hop back to Stream/Download after an empty search; Kick4ss logs which domain answered what. Tests pass; rig looked at; not proven on the phone. The TMDb Helper hand-over (about 2 s per step) is the remaining delay and is not changed.
