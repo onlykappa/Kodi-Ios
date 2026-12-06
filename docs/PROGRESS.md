@@ -1575,3 +1575,8 @@ One service signed in: no pill, "In use". Nothing signed in: "Streams use peers.
 so streams, the cached check and new downloads follow it, and there is no automatic backup. A download already fetching keeps its own service (`Pooled(allowed=...)` limits only new adds). The app's own download route now also passes the
 cached service and the delete-after-upload flag to the queue. Tests: `test_debrid_choice.py` (9), `test_own_download.py` (30), `test_settings_page.py` updated for the new notes.
 Desktop Kodi rig (not the phone): all six Accounts states drawn, and taps on the pills changed the saved choice as designed (a greyed pill does nothing; AllDebrid off then TorBox on). Not proven on the phone or with real AllDebrid and TorBox accounts.
+
+## 2026-12-06: stream-open stall, Continue guard, range-failure recovery (ISSUE-647)
+
+The 24 s open on debrid links could not be reproduced here (no key, debrid.it not reachable), so its cause is unproven. Changes made and tested on the host: the played item turns off Kodi's content-type lookup; the Continue guard no longer cuts an open whose demuxer is running (ceiling 50 s) and keeps the resume point across the stop;
+`stream_recovery.py` holds the one-reopen / fresh-link / message rules (not yet wired). Not proven on the phone. Next phone log: "open timing ... open X s" should fall well under 24 s, no "remembered link did not open" on a normal Continue, and `resume=` should keep its value.

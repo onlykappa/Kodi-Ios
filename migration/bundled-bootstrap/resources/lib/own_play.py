@@ -151,6 +151,13 @@ def season_offset(exp):
 def play_item(url, values, offset=0):
     import xbmcgui
     item = xbmcgui.ListItem(path=url)
+    # A debrid link ('https://<id>.debrid.it/dl?file=...') has no file extension, so Kodi first asks the server what the file is (a content-type lookup before the
+    # real read). Owner log, build 1065: Creating Demuxer, then 21-24 s of nothing, on every debrid link and on no other host. The lookup is a suspect, not a proven cause
+    # (ISSUE-647): it is switched off for these links (ffmpeg probes the bytes itself) and the open timing line shows whether the gap closed.
+    try:
+        item.setContentLookup(False)
+    except Exception:
+        pass
     tag = item.getVideoInfoTag()
     episode = values.get('type') == 'episode'
     tag.setMediaType('episode' if episode else 'movie')

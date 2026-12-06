@@ -164,7 +164,7 @@ def run():
   playing=lambda:bool(player.isPlayingVideo()) and xbmc.getCondVisibility('Player.HasVideo') and player.getTime()>0.5
   circle=continue_guard.Circle(home,playing,box,lambda:xbmc.getCondVisibility('Window.IsVisible(busydialognocancel)'),
    lambda:xbmc.executebuiltin('ActivateWindow(busydialognocancel)'),lambda:xbmc.executebuiltin('Dialog.Close(busydialognocancel,true)'),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
-  def forget(item_key):
+  def continue_store():
    import importlib.util,xbmcaddon
    lib=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path'))+'/resources/lib/ios_continue.py'
    spec=importlib.util.spec_from_file_location('ios_continue',lib);ios_continue=importlib.util.module_from_spec(spec);spec.loader.exec_module(ios_continue)
@@ -176,10 +176,25 @@ def run():
     target=xbmcvfs.File(location,'w')
     try:target.write(text)
     finally:target.close()
-   return ios_continue.forget_choice(read,write,item_key)
+   return ios_continue,read,write
+  def forget(item_key):
+   ios_continue,read,write=continue_store();return ios_continue.forget_choice(read,write,item_key)
+  def log_tail():
+   # the end of kodi.log, only when the guard asks (once the plain 20 s have passed): is Kodi reading this link yet?
+   try:
+    handle=xbmcvfs.File(xbmcvfs.translatePath('special://logpath/kodi.log'))
+    try:text=handle.read()
+    finally:handle.close()
+    return text[-200000:] if isinstance(text,str) else ''
+   except Exception:return ''
+  def resume(item_key):
+   ios_continue,read,_=continue_store();return ios_continue.resume_of(read,item_key)
+  def restore(item_key,held):
+   ios_continue,read,write=continue_store();return ios_continue.keep_resume(read,write,item_key,held[0],held[1])
   continue_guard.watch(home,playing,box,
    lambda:player.stop(),close_boxes,lambda url:xbmc.executebuiltin('PlayMedia(%s)'%url),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),monitor.waitForAbort,
-   opened=lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),circle=circle,probe=continue_guard.Probe(__import__('link_warm').link_answers),forget=forget,has_media=lambda:bool(xbmc.getCondVisibility('Player.HasMedia')))
+   opened=lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),circle=circle,probe=continue_guard.Probe(__import__('link_warm').link_answers),forget=forget,has_media=lambda:bool(xbmc.getCondVisibility('Player.HasMedia')),
+   demuxing=lambda since:continue_guard.demuxer_started(log_tail(),since),resume=resume,restore=restore)
  threading.Thread(target=continue_guard_loop,daemon=True).start()
  def link_warm_loop():
   # Owner, 2026-11-23, log d78de521 (Wi-Fi): reading 1.3 MB of a link did nothing (the first Continue took 24.4 s to a picture); the kept opening (resume_cache)

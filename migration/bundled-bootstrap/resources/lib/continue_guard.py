@@ -14,7 +14,10 @@ LIMIT = 20.0      # seconds the remembered link gets to put a picture up (a good
 LIMIT_OPENED = 45.0   # when Kodi has opened the streams (a video stream is there) but no picture yet - it is seeking to the resume point - the open is not cut off (build 663 log 63e92ff2: cut 3 s after the streams opened)
 NOTHING = 10.0   # seconds before a Continue whose open Kodi never even began (no media at all: the play did not start) is given up on. Owner 2026-11-25 (build 698 log f12dfcdd): 30 s of nothing, then the second try
 EARLY = 8.0   # seconds before a link that the server itself refuses (gone, or no connection) is given up on; slow is not dead, so a link that still answers keeps its LIMIT
+DEMUXING = 50.0   # hard ceiling (seconds from the tap) for an open that is visibly progressing: Kodi has created its demuxer for this open and is reading the link. Build 1065 (owner log): debrid links took
+                  # 24.5 s there, three times, so a flat 20 s cut every Continue; the slowest good open seen is 24.5 s, Kodi's own give-up is 30 s, and a failure box still ends it at once.
 STEP = 0.5
+MARKER = 'Creating Demuxer'   # the kodi.log line that says Kodi began reading the link
 OPENING = 'KodiIOS.ContinueOpening'   # set when a Continue/Next Episode tap starts an open (skin play_now, fast_stream): the loading circle stays up while it is set
 CIRCLE_CAP = 60.0
 
@@ -35,7 +38,26 @@ def note(params, now=time.time, url='', key=''):
     return json.dumps({'at': now(), 'retry': retry_url(params), 'url': url or '', 'key': key or ''})
 
 
-def decide(mark, now, playing, failure_box, opened=False, refused=False, has_media=True):
+def demuxer_started(log_text, since, clock_offset=0.0):
+    """True when kodi.log text has a 'Creating Demuxer' line stamped at or after `since` (epoch seconds, the tap). Kodi stamps lines in the phone's local time 'YYYY-MM-DD HH:MM:SS.mmm';
+    `clock_offset` is local-minus-epoch in seconds (0 when the stamps are read with time.mktime, the default). Never raises, never returns text of the log."""
+    import re
+    stamp = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)')
+    for line in reversed(str(log_text or '').splitlines()):
+        if MARKER not in line:
+            continue
+        found = stamp.match(line)
+        if not found:
+            continue
+        try:
+            when = time.mktime(time.strptime(found.group(1), '%Y-%m-%d %H:%M:%S')) + clock_offset
+        except (ValueError, OverflowError):
+            continue
+        return when >= since - 1.0
+    return False
+
+
+def decide(mark, now, playing, failure_box, opened=False, refused=False, has_media=True, demuxing=False):
     """'none' (no note), 'ok' (a picture is up: note done), 'wait', or 'fallback' (failure box up, or LIMIT seconds with no picture)."""
     try:
         data = json.loads(mark or '')
@@ -47,7 +69,10 @@ def decide(mark, now, playing, failure_box, opened=False, refused=False, has_med
         return 'ok'
     if playing:
         return 'ok'
-    if failure_box or now - started >= (LIMIT_OPENED if opened else LIMIT):
+    if failure_box:
+        return 'fallback'
+    ceiling = DEMUXING if demuxing else LIMIT      # an open that is reading the link is progressing, not stuck
+    if now - started >= max(ceiling, LIMIT_OPENED if opened else 0):
         return 'fallback'
     if not has_media and not opened and now - started >= NOTHING:
         return 'fallback'   # Kodi has nothing at all (not even an opening): waiting longer cannot help
@@ -56,7 +81,7 @@ def decide(mark, now, playing, failure_box, opened=False, refused=False, has_med
     return 'wait'
 
 
-def step(home, playing, failure_box, stop, close_boxes, play, log, now=time.time, opened=lambda: False, probe=None, forget=None, has_media=lambda: True):
+def step(home, playing, failure_box, stop, close_boxes, play, log, now=time.time, opened=lambda: False, probe=None, forget=None, has_media=lambda: True, demuxing=None, resume=None, restore=None):
     """One look. Returns what was decided."""
     mark = home.getProperty(MARK)
     refused = False
@@ -65,14 +90,28 @@ def step(home, playing, failure_box, stop, close_boxes, play, log, now=time.time
             refused = bool(probe(json.loads(mark).get('url') or ''))
         except Exception:
             refused = False
-    verdict = decide(mark, now(), playing(), failure_box(), opened(), refused, bool(has_media()))
+    reading = False
+    if demuxing is not None:      # the log is read only once the plain limit has passed: most steps never touch it
+        try:
+            data = json.loads(mark)
+            if now() - float(data['at']) >= LIMIT:
+                reading = bool(demuxing(float(data['at'])))
+        except Exception:
+            reading = False
+    verdict = decide(mark, now(), playing(), failure_box(), opened(), refused, bool(has_media()), reading)
     if verdict == 'ok':
         home.clearProperty(MARK)
     elif verdict == 'fallback':
         data = json.loads(mark)
         home.clearProperty(MARK)
-        log('continue guard: the remembered link did not open (%d s%s); asking Umbrella for a fresh one' % (
+        log('continue guard: the remembered link did not open (%d s%s); looking for a fresh one' % (
             now() - float(data['at']), ', failure box up' if failure_box() else ''))
+        held = None      # the resume point, read before anything is stopped: stopping an open must never reset it (owner log: resume 1098 s before, 0 s after)
+        if resume is not None and data.get('key'):
+            try:
+                held = resume(str(data['key']))
+            except Exception:
+                held = None
         home.setProperty(OPENING, '1')   # the circle stays up through the second try (it is closed again when the version list opens: umbrella_picker.run)
         # The saved player and version are forgotten for this title, so the second try asks (the Download / Stream sheet, then the version list) and cannot replay the same
         # version, which is what did not open. The place to resume is kept (it lives in the Continue entry, not in the saved pick).
@@ -84,16 +123,22 @@ def step(home, playing, failure_box, stop, close_boxes, play, log, now=time.time
                 log('continue guard: could not forget the saved version (%s)' % type(error).__name__)
         stop()
         close_boxes()
+        if held and restore is not None:
+            try:
+                restore(str(data['key']), held)
+                log('continue guard: the resume point is kept (%d s)' % int(held[0]))
+            except Exception as error:
+                log('continue guard: could not keep the resume point (%s)' % type(error).__name__)
         play(data['retry'])
     return verdict
 
 
-def watch(home, playing, failure_box, stop, close_boxes, play, log, wait, now=time.time, opened=lambda: False, circle=None, probe=None, forget=None, has_media=lambda: True):
+def watch(home, playing, failure_box, stop, close_boxes, play, log, wait, now=time.time, opened=lambda: False, circle=None, probe=None, forget=None, has_media=lambda: True, demuxing=None, resume=None, restore=None):
     """The service's loop: wait(STEP) returns True when Kodi is closing."""
     while not wait(STEP):
         try:
             if home.getProperty(MARK):
-                step(home, playing, failure_box, stop, close_boxes, play, log, now, opened, probe, forget, has_media)
+                step(home, playing, failure_box, stop, close_boxes, play, log, now, opened, probe, forget, has_media, demuxing, resume, restore)
             if circle is not None:
                 circle.tick()
         except Exception as error:
