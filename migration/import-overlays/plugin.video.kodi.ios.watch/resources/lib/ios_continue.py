@@ -58,7 +58,7 @@ def record(player,read,write,now=time.time,choice=None,preserve_player=False):
  entry.update(position=old.get('position',0),total=old.get('total',0),played=now())
  # A downloaded copy is a playback location, not a new provider choice. Keep Umbrella/Elementum for when that
  # copy is moved or removed; an explicit player selection still replaces the old choice/version.
- entry['player']=old.get('player') if preserve_player and old.get('player') in ('umbrella','elementum') else choice or old.get('player')
+ entry['player']=old.get('player') if preserve_player and old.get('player') in ('umbrella','elementum','own') else choice or old.get('player')
  if choice:entry['playback_source']=choice
  if old.get('version') and entry['player']==old.get('player'):entry['version']=old['version']
  if old.get('stream') and entry['player']==old.get('player'):entry['stream']=old['stream']

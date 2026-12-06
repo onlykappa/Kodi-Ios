@@ -1,7 +1,7 @@
 """Deck-style "How would you like to watch?" chooser inside TMDb Helper's movie/episode resolver; no autoplay."""
 # Owner (build 224): "Download or Stream" in place of the add-on names. The second line says what each one does.
 ICON_DIR='special://skin/extras/icons/'
-ROW_TILE={'integrated':('FF7D3CFF','circle-play.png'),'elementum':('FF1F6FEB','cloud-arrow-down.png'),'umbrella':('FF7D3CFF','circle-play.png')}
+ROW_TILE={'integrated':('FF7D3CFF','circle-play.png'),'elementum':('FF1F6FEB','cloud-arrow-down.png'),'umbrella':('FF7D3CFF','circle-play.png'),'own':('FF7D3CFF','circle-play.png')}
 ROW_DETAIL={'play':{False:''},'elementum':{True:'Not available on this iPhone yet'},'umbrella':{True:'Coming soon'}}
 NOT_READY={'elementum':('Elementum not available','Elementum is not installed or is switched off in this build. Check Add-ons > Video add-ons > Elementum.'),
            'umbrella':('Umbrella not available yet','Umbrella has not been ported to this iPhone build yet. It will appear here once it is.')}
@@ -99,7 +99,7 @@ def drive_note():
 def choose_player(player):
  import xbmc,xbmcgui,xbmcaddon,xbmcvfs
  player.allow_playlist=False
- home=xbmcgui.Window(10000);home.clearProperty(RESUME_PROPERTY);home.clearProperty(NEXT_PROPERTY)
+ home=xbmcgui.Window(10000);home.clearProperty(RESUME_PROPERTY);home.clearProperty(NEXT_PROPERTY);home.clearProperty('KodiIOS.OwnPick')
  resume=continuing()
  if getattr(player,'_ios_copy_selected',False):
   xbmcgui.Dialog().ok('Downloaded copy','The completed copy could not be opened.'+(drive_note() or ' Check the file or Drive connection.')+' No replacement download was started.')
@@ -118,8 +118,12 @@ def choose_player(player):
  # Owner (build 224): the two ways are called what they do: Download (Elementum: a torrent that can save to Google Drive)
  # and Stream (Umbrella: a link from AllDebrid), not by their add-on names.
  # Any TMDb Helper player for Umbrella is offered once the add-on is installed, as on the Deck.
- umbrella=next((p for p in candidates if 'umbrella' in str(p.file).lower()),None)
- if umbrella and installed('plugin.video.umbrella'):rows.append(('Stream','play',umbrella))
+ # Owner, 2026-12-06: Stream is our own sources (ios.own.json, built into the app) so Umbrella can go. Umbrella is only the way back when the own player
+ # file is missing for some reason.
+ own=next((p for p in candidates if p.file=='ios.own.json'),None)
+ umbrella=None if own else next((p for p in candidates if 'umbrella' in str(p.file).lower()),None)
+ if own:rows.append(('Stream','play',own))
+ elif umbrella and installed('plugin.video.umbrella'):rows.append(('Stream','play',umbrella))
  else:rows.append(('Stream','integrated',None))
  # Google Drive is not offered here: Elementum plays Drive-backed sources itself.
  for p in candidates:
@@ -132,7 +136,7 @@ def choose_player(player):
   xbmcvfs.mkdirs(path.rsplit('/',1)[0]);f=xbmcvfs.File(path,'w')
   try:f.write(text)
   finally:f.close()
- kind_of=lambda item:'elementum' if item is engine else 'umbrella' if item is umbrella else 'local'
+ kind_of=lambda item:'elementum' if item is engine else 'own' if own is not None and item is own else 'umbrella' if item is umbrella else 'local'
  if choosing(player):
   # Asked to choose: offer the completed copy as one of the rows instead of playing it automatically.
   resume=False
@@ -177,7 +181,7 @@ def choose_player(player):
    from ios_continue import saved_choice
    saved=saved_choice(read,after)
   except Exception:saved={}
-  if saved.get('player') not in ('umbrella','elementum'):saved={}
+  if saved.get('player') not in ('umbrella','elementum','own'):saved={}
   version=saved.pop('version',None) or {}
   if saved and version.get('quality'):
    import json,time
@@ -185,6 +189,7 @@ def choose_player(player):
                                               'tmdb':str(getattr(player,'tmdb_id','') or ''),'season':str(getattr(player,'season','') or ''),
                                               'episode':str(getattr(player,'episode','') or '')}))
   xbmc.log('Kodi iOS watch: next episode with %s%s'%(saved.get('player') or 'a choice',' at '+version['quality'] if saved and version.get('quality') else ''),xbmc.LOGINFO)
+ if own is not None and saved.get('player')=='umbrella':saved={'player':'own'}   # an older choice of the Stream row: the same row, now our own sources
  selected=next((n for n,(_,action,item) in enumerate(rows) if action=='play' and saved.get('player')==kind_of(item)),None)
  if resume and selected is None and saved.get('player'):
   season,episode=getattr(player,'season','') or '',getattr(player,'episode','') or ''
@@ -234,6 +239,7 @@ def choose_player(player):
   record(player,read,write,choice=kind_of(item))
  except Exception as error:_quiet('ios_watch_dialog:169',error)
  if item is engine:share_details(player)
+ if kind_of(item)=='own' and choosing(player):home.setProperty('KodiIOS.OwnPick','1')   # Choose source + Stream: own_play shows the versions to pick from (once)
  log('playing with %s (%s)'%(kind_of(item),getattr(item,'file','')))
  try:
   import ios_library;ios_library.mark_open(kind_of(item))

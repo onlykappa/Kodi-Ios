@@ -138,6 +138,20 @@ class AllDebrid(object):
             raise Problem(ERRORS.get(code, 'AllDebrid: %s' % magnet['error'].get('message', code)), code)
         return str(magnet['id']), bool(magnet.get('ready'))
 
+    def cached(self, hashes):
+        """{info-hash: True} for the torrents AllDebrid already has (they unlock at once), asked in one batch (Umbrella asks the same way: POST magnet/instant).
+        Up to 100 hashes a call. A failed call raises, so the caller can say "not asked" and not "not cached"."""
+        found = {}
+        wanted = [str(h).lower() for h in hashes if h]
+        for start in range(0, len(wanted), 100):
+            data = self.call('/v4/magnet/instant', post={'magnets[]': wanted[start:start + 100]})
+            for entry in data.get('magnets') or []:
+                if isinstance(entry, dict) and entry.get('instant') and not entry.get('error'):
+                    key = str(entry.get('hash') or entry.get('magnet') or '').lower()
+                    if key:
+                        found[key] = True
+        return found
+
     def status(self, magnet_id):
         """(statusCode, fraction fetched 0..1, AllDebrid's words) for a torrent it is fetching."""
         data = self.call('/v4.1/magnet/status', {'id': magnet_id})

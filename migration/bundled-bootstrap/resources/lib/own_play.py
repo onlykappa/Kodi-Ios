@@ -149,6 +149,66 @@ class Preparing(object):
             self.box = None
 
 
+PICK = 'KodiIOS.OwnPick'     # set by the "How would you like to watch" sheet when Choose source was used and Stream was picked: show the versions once
+
+
+def connection_fit(request):
+    """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
+    import own_pipeline
+    limit, speed = 0.0, None
+    try:
+        import connection_speed
+        speeds = connection_speed.open_speeds()
+        key = connection_speed.current_key()
+        limit = connection_speed.allowed(speeds.estimate(connection_speed.stream_key(key)), speeds.estimate(key))
+    except Exception:
+        pass
+    try:
+        import source_speed
+        speed = source_speed.open_store()
+    except Exception:
+        pass
+    return own_pipeline.make_fit(request, limit, speed)
+
+
+def wants_pick():
+    """True once when the person asked to choose (and clears the flag)."""
+    try:
+        import xbmcgui
+        home = xbmcgui.Window(10000)
+        on = home.getProperty(PICK) == '1'
+        home.clearProperty(PICK)
+        return on
+    except Exception:
+        return False
+
+
+def version_rows(ranked, fit):
+    """The rows of the Choose a version sheet: what a person needs to pick (quality, size, where it came from, whether it plays at once, whether the connection copes)."""
+    import own_pipeline
+    import stream_providers
+    words = {own_pipeline.CACHED: 'Ready now', own_pipeline.UNCACHED: 'Needs fetching first'}
+    rows = []
+    for number, item in enumerate(ranked[:8]):
+        parts = [stream_providers.name_of(item.get('site') or item.get('provider') or ''), words.get(item.get('cache'), ''), own_pipeline.fit_text(item, fit)]
+        row = {'label': '%s \u00b7 %.1f GB' % (str(item.get('quality') or 'SD').upper(), own_pipeline.size_gb(item)), 'detail': ' \u00b7 '.join(x for x in parts if x)}
+        if number == 0:
+            row['tag'], row['tag_kind'] = 'BEST MATCH', 'best'
+        elif own_pipeline.heavy(item, fit):
+            row['tag'], row['tag_kind'] = 'MAY BUFFER', 'warn'
+        rows.append(row)
+    return rows
+
+
+def choose_version(ranked, fit, values):
+    """Show the versions and return the index picked, or -1. Cancel stops the play; the sheet is the same one Choose source uses."""
+    import choice_sheet
+    import xbmcgui
+    heading = str(values.get('title') or 'Choose a version')
+    return choice_sheet.choose({'heading': heading, 'sub': 'Pick a version \u00b7 %d found' % len(ranked), 'rows': version_rows(ranked, fit),
+                                'foot': 'Best match is what plays by itself.'}, xbmcgui=xbmcgui)
+
+
 def main(argv, deps=None):
     """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
     import xbmc
@@ -200,8 +260,12 @@ def main(argv, deps=None):
             deps['token'] = debrid_token.get()
             deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
         cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
+        if 'fit' not in deps:
+            deps['fit'] = connection_fit(request)
+        if 'choose' not in deps:
+            deps['choose'] = (lambda ranked: choose_version(ranked, deps['fit'], values)) if wants_pick() else None
         result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                  log=deps.get('log'), preparing=deps.get('preparing') or Preparing())
+                                  log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
         result = own_pipeline.Result(own_pipeline.FAILED, why='error')

@@ -73,6 +73,133 @@ class Check(unittest.TestCase):
         self.assertEqual((rows[0]['cache'], rows[0]['cache_service']), (p.CACHED, 'torbox'))
 
 
+class Fit(unittest.TestCase):
+    """The automatic ranking knows the connection and what opened fast on this phone (gap 3 of docs/DEPENDENCIES.md). With no fit nothing changes."""
+    def cached(self, *rows):
+        for r in rows:
+            r['cache'] = p.CACHED
+        return list(rows)
+
+    def test_without_a_fit_the_order_is_the_old_one(self):
+        big, small = self.cached(row('a', '4k', 30, 1), row('b', '1080p', 6, 9))
+        self.assertEqual(p.rank([small, big])[0]['torrent_hash'][0], 'a')
+
+    def test_a_version_too_heavy_for_the_connection_goes_after_a_lighter_one(self):
+        big, small = self.cached(row('a', '4k', 30, 1), row('b', '1080p', 6, 9))
+        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)               # a 30 GB film over 110 min averages about 39 Mbit/s
+        self.assertEqual(p.rank([big, small], fit=fit)[0]['torrent_hash'][0], 'b')
+        self.assertEqual(p.heavy(big, fit), 1)
+        self.assertEqual(p.heavy(small, fit), 0)
+
+    def test_an_unknown_limit_never_calls_a_version_heavy(self):
+        big, = self.cached(row('a', '4k', 30, 1))
+        self.assertEqual(p.heavy(big, p.make_fit({'media_type': 'movie'}, limit=0)), 0)
+
+    def test_a_disc_copy_is_always_heavy(self):
+        disc, = self.cached(row('a', '1080p', 2, 1, name='Movie.2020.COMPLETE.UHD.BLURAY.%s'))
+        self.assertEqual(p.heavy(disc, p.make_fit({'media_type': 'movie'})), 1)
+
+    def test_a_file_that_never_opened_goes_last_and_a_fast_source_wins_a_tie(self):
+        import source_speed
+        a, b = self.cached(row('a', '1080p', 3, 5, site='slow', name='Movie.A.%s'), row('b', '1080p', 3, 5, site='quick', name='Movie.B.%s'))
+        store = source_speed.Speed(None)
+        store.ok('|quick', 2.0)
+        store.ok('|slow', 20.0)
+        self.assertEqual(p.rank([a, b], fit=p.make_fit({'media_type': 'movie'}, speed=store))[0]['site'], 'quick')
+        store.bad(source_speed.fingerprint(b))
+        self.assertEqual(p.rank([a, b], fit=p.make_fit({'media_type': 'movie'}, speed=store))[0]['site'], 'slow')
+
+    def test_the_fit_line_says_whether_it_fits(self):
+        big, small = row('a', '4k', 30, 1), row('b', '1080p', 6, 9)
+        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)
+        self.assertTrue(p.fit_text(big, fit).startswith('Heavy, needs about 39'))
+        self.assertTrue(p.fit_text(small, fit).startswith('Fits your connection, needs about 8'))
+        self.assertEqual(p.fit_text(big, None), '')
+
+
+class HandPick(unittest.TestCase):
+    request = {'media_type': 'movie', 'title': 'Movie', 'year': 2020}
+
+    def run_with(self, choose, resolved):
+        rows = [row('a', '1080p', 3, 5), row('b', '720p', 1, 9)]
+        pool = [Service('torbox', cached={'a' * 40, 'b' * 40})]
+        tried = []
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            tried.append(item['torrent_hash'][0])
+            return 'https://x/' + item['torrent_hash'][0] if item['torrent_hash'][0] in resolved else ''
+        out = p.run(self.request, lambda request, cancel=None, timeout=0: ('ok', list(rows), {'a': 'ok'}), pool, 't', resolve_fn, log=lambda t: None, choose=choose)
+        return out, tried
+
+    def test_no_pick_plays_the_best_match_by_itself(self):
+        out, tried = self.run_with(None, {'a', 'b'})
+        self.assertEqual((out.kind, tried), (p.PLAY, ['a']))
+
+    def test_the_picked_version_is_tried_first(self):
+        out, tried = self.run_with(lambda ranked: 1, {'a', 'b'})
+        self.assertEqual((out.kind, tried[0]), (p.PLAY, 'b'))
+
+    def test_cancel_in_the_sheet_plays_nothing(self):
+        out, tried = self.run_with(lambda ranked: -1, {'a', 'b'})
+        self.assertEqual((out.kind, tried), (p.CANCELED, []))
+
+    def test_a_picked_version_that_fails_falls_back_to_the_automatic_order(self):
+        out, tried = self.run_with(lambda ranked: 1, {'a'})
+        self.assertEqual((out.kind, tried[:2]), (p.PLAY, ['b', 'a']))
+
+
+class VersionSheet(unittest.TestCase):
+    def test_rows_say_quality_size_source_readiness_and_fit(self):
+        import own_play
+        big, small = row('a', '4k', 30, 1, site='apibay'), row('b', '1080p', 6, 9, site='torrentio')
+        big['cache'], small['cache'] = p.UNCACHED, p.CACHED
+        fit = p.make_fit({'media_type': 'movie'}, limit=10.0)
+        rows = own_play.version_rows(p.rank([big, small], fit=fit), fit)
+        self.assertEqual(rows[0]['label'], '1080P \u00b7 6.0 GB')
+        self.assertEqual((rows[0]['tag'], rows[0]['tag_kind']), ('BEST MATCH', 'best'))
+        self.assertIn('Torrentio', rows[0]['detail'])
+        self.assertIn('Ready now', rows[0]['detail'])
+        self.assertIn('Fits your connection', rows[0]['detail'])
+        self.assertEqual(rows[1]['tag'], 'MAY BUFFER')
+        self.assertIn('Needs fetching first', rows[1]['detail'])
+
+    def test_no_more_than_eight_rows(self):
+        import own_play
+        many = [row(chr(97 + n), '1080p', 3, n) for n in range(12)]
+        self.assertEqual(len(own_play.version_rows(many, None)), 8)
+
+    def test_the_flag_is_in_the_dialog_and_read_once(self):
+        root = ROOT / 'migration'
+        self.assertIn("KodiIOS.OwnPick", (root / 'import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_watch_dialog.py').read_text())
+        self.assertIn("PICK = 'KodiIOS.OwnPick'", (root / 'bundled-bootstrap/resources/lib/own_play.py').read_text())
+
+
+class AllDebridCheck(unittest.TestCase):
+    """AllDebrid answers the cache check through magnet/instant (as Umbrella asks); its client is the api itself."""
+    def api(self, instant):
+        import json as _json
+        import alldebrid
+        asked = []
+
+        def request(method, url, data, headers):
+            asked.append((method, url, data))
+            return _json.dumps({'status': 'success', 'data': {'magnets': [{'magnet': h, 'hash': h, 'instant': h in instant} for h in data['magnets[]']]}}).encode()
+        return alldebrid.AllDebrid('token', request=request), asked
+
+    def test_cached_returns_only_the_instant_hashes_in_one_post(self):
+        api, asked = self.api({'a' * 40})
+        self.assertEqual(api.cached(['A' * 40, 'b' * 40]), {'a' * 40: True})
+        self.assertEqual((len(asked), asked[0][0], '/v4/magnet/instant' in asked[0][1]), (1, 'POST', True))
+
+    def test_the_pipeline_marks_alldebrid_rows_cached_and_uncached(self):
+        api, _ = self.api({'a' * 40})
+        service = type('S', (), {'name': 'debrid', 'label': 'AllDebrid', 'make': lambda self: api})()
+        rows = [row('a', '1080p', 2, 5), row('b', '1080p', 2, 5)]
+        p.check(rows, [service], log=lambda t: None)
+        self.assertEqual([r['cache'] for r in rows], [p.CACHED, p.UNCACHED])
+        self.assertEqual(rows[0]['cache_service'], 'debrid')
+
+
 class Run(unittest.TestCase):
     request = {'media_type': 'movie', 'title': 'Movie', 'year': 2020}
 

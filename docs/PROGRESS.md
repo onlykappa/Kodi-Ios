@@ -1467,3 +1467,7 @@ Add-ons retired once at start-up, hooks and modules deleted, Sports own-sources 
 
 `stream_providers.py` (the 22 real adapters in three groups, manual check with one well-known title, a streaming switch that `independent_sites.search_all` honours), `providers_page.py` (tab state, group headings, 28 slots, per-provider page "Use for streaming"), `settings_page.py` (segmented tabs 9101/9102, heading rows, switch label from a property). Tests: `scripts/test_stream_providers.py` (11) and `test_providers_page.py`.
 **Reviewed on the desktop Kodi rig, not the phone:** both tabs and a provider page render; a live check of Torrentio from the rig gave 26 sources in 0.2 s (rig network, not the phone's). **Differences from the approved mockup, on purpose:** no "Add provider" row and no "Use for downloads" switch (both need the download engine that replaces Elementum, a later step); Check all runs the open tab only. Rig screenshots stay out of Git.
+
+## 2026-12-06: Umbrella gaps 1 to 3 coded (DEC-095)
+
+Stream row = own sources; AllDebrid cache check (`AllDebrid.cached`, magnet/instant); ranking with connection limit, speed memory and a Choose-a-version sheet (`own_play.version_rows`). Tests: `test_own_pipeline` (43), `test_watch_dialog` (17). Not proven on the phone; no build; the AllDebrid endpoint is unverified on a live account.

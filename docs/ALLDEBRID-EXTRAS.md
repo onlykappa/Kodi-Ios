@@ -31,7 +31,7 @@ account quota. Direct-source downloads retain their existing bypass.
 - Automatic remote deletion: upload may return an existing/shared magnet. No reliable
   exclusive-ownership contract was established, so this change never calls delete.
 - Instant batch torrent cache lookup: current public documentation has no magnet/instant
-  endpoint. Existing upload-ready handling stays. Uncached does not mean dead.
+  endpoint, but Umbrella's own client still calls it (POST magnet/instant). 2026-12-06: `AllDebrid.cached` now asks it (own pipeline cache check); a refusal leaves rows `unknown`, never blocks a play. Not verified on a live account. Uncached does not mean dead.
 - Streaming quality picker: unlock documents alternate streams for some supported
   video links, not general transcoding of torrent files. A controlled eligible-link
   and Kodi playback experiment is needed before promising that feature.

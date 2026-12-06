@@ -24,6 +24,8 @@ RESOLUTION = {'4k': 4, '1440p': 3, '1080p': 2, '720p': 1, '480p': 0, 'sd': 0}
 SIZE_CAP_GB = 40.0                 # past this a file is a remux the phone struggles with (deck_picker.HEAVY_GB): bigger stops counting as better
 AUDIO = re.compile(r'(?i)atmos|truehd|dts[-. ]?(hd|x)|ddp|dd\+|eac3|e-ac-3|ac3|dd5')
 SINGLE = re.compile(r'(?i)\bS\d{1,2}[ ._-]?E\d{1,3}\b|\b\d{1,2}x\d{2,3}\b')
+DISC = re.compile(r'(?i)\b(m2ts|bdmv|iso|bd25|bd50|bd66|bd100|disc)\b|complete[ .]u?hd[ .]?blu[ .-]?ray|uhd[ .]bd')
+GUESS_SECONDS = {'movie': 110 * 60, 'episode': 45 * 60}      # a typical length when the title's own is not known (as the version page does)
 HDR = re.compile(r'(?i)\bhdr10\+?\b|\bhdr\b|\bdv\b|dolby[ .-]?vision')
 
 PLAY, NO_SERVICE, NONE, FAILED, CANCELED = 'play', 'no_service', 'none', 'failed', 'canceled'
@@ -116,7 +118,7 @@ def _word(value):
 
 def check(items, pool, log=None):
     """Mark each row cached / unchecked / uncached / unknown, in place. One batched call per service that can answer (TorBox's checkcached); a
-    service that cannot (AllDebrid: no availability call in this app's client) leaves its rows `unchecked`. A failed call leaves them `unknown`."""
+    service that cannot answer leaves its rows `unchecked` (AllDebrid answers through magnet/instant, as Umbrella does). A failed call leaves them `unknown`."""
     hashes = [str(i.get('torrent_hash') or '').lower() for i in items if i.get('torrent_hash')]
     for item in items:
         item['cache'] = UNCHECKED if pool else UNKNOWN
@@ -126,7 +128,8 @@ def check(items, pool, log=None):
     blind = False
     for service in pool:
         try:
-            client = getattr(service.make(), 'client', None)
+            api = service.make()
+            client = getattr(api, 'client', api)         # TorBox's api wraps its client; AllDebrid's client is the api itself
             if getattr(client, 'cached', None) is None:
                 blind = True
         except Exception:
@@ -136,7 +139,8 @@ def check(items, pool, log=None):
         if not hashes:
             break
         try:
-            client = getattr(service.make(), 'client', None)
+            api = service.make()
+            client = getattr(api, 'client', api)
             ask = getattr(client, 'cached', None)
             if ask is None:
                 continue
@@ -163,18 +167,64 @@ def check(items, pool, log=None):
     return items
 
 
-def rank_key(item, episode=False):
-    """Smaller sorts first: cached, then resolution, then size (a bitrate proxy, capped), then audio and HDR, then seeders."""
+def heavy(item, fit):
+    """A raw disc copy, a file bigger than SIZE_CAP_GB, or (once the connection's limit is known) one whose average bitrate (size over the title's length) is over it:
+    listed after the lighter ones, never dropped (the version page of Umbrella did the same, ISSUE-497)."""
+    name = str(item.get('name') or '')
+    if size_gb(item) > SIZE_CAP_GB or DISC.search(name):
+        return 1
+    limit, runtime = (fit or {}).get('limit') or 0, (fit or {}).get('runtime') or 0
+    return 1 if limit > 0 and runtime > 0 and size_gb(item) * 8590.0 / runtime > limit else 0
+
+
+def mbps(item, fit):
+    runtime = (fit or {}).get('runtime') or 0
+    return size_gb(item) * 8590.0 / runtime if runtime > 0 else 0.0
+
+
+def speed_key(item):
+    """'alldebrid|apibay' for the source-speed memory (the same key shape as Umbrella's sources): the service that has it and the site that found it."""
+    service = {'debrid': 'alldebrid'}.get(item.get('cache_service') or '', item.get('cache_service') or '')
+    return '%s|%s' % (service, str(item.get('site') or item.get('provider') or '').lower())
+
+
+def rank_key(item, episode=False, fit=None):
+    """Smaller sorts first: cached, then (with a `fit`: files that never opened on this phone last, then ones too heavy for the connection after the lighter ones),
+    resolution, then size (a bitrate proxy, capped), then audio and HDR, then the sources that opened fast before, then seeders."""
     name = str(item.get('name') or '')
     order = {CACHED: 0, UNCHECKED: 1, UNKNOWN: 2, UNCACHED: 3}
     # An episode that the service has to fetch first is quicker as its own torrent than as a whole season pack; a cached pack is instant either way.
     pack = 0 if item.get('cache') == CACHED or not episode else (0 if SINGLE.search(name) else 1)
-    return (order.get(item.get('cache'), 2), pack, -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
-            -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), -(item.get('seeders') or 0))
+    speed = (fit or {}).get('speed')
+    bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
+    learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
+    return (order.get(item.get('cache'), 2), pack, bad, heavy(item, fit) if fit else 0, -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+            -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), learned, -(item.get('seeders') or 0))
 
 
-def rank(items, episode=False):
-    return sorted(items, key=lambda item: rank_key(item, episode))
+def speed_fingerprint(item):
+    import source_speed
+    return source_speed.fingerprint(item)
+
+
+def rank(items, episode=False, fit=None):
+    return sorted(items, key=lambda item: rank_key(item, episode, fit))
+
+
+def make_fit(request, limit=0.0, speed=None, runtime=0):
+    """What the ranking knows about this phone and title: `limit` (Mbit/s a version may average, connection_speed.allowed; 0 = unknown), the title's length in
+    seconds (a typical one when `runtime` is 0) and the source-speed memory."""
+    kind = 'episode' if request.get('media_type') == 'episode' else 'movie'
+    return {'limit': float(limit or 0), 'runtime': float(runtime or GUESS_SECONDS[kind]), 'guessed': not runtime, 'speed': speed}
+
+
+def fit_text(item, fit):
+    """One short line for the version sheet: 'Fits your connection, needs 5 Mbit/s' / 'Heavy, needs 12 Mbit/s' / ''."""
+    need = mbps(item, fit)
+    if not fit or need <= 0 or not fit.get('limit'):
+        return ''
+    word = 'Heavy' if heavy(item, fit) else 'Fits your connection'
+    return '%s, needs %s%d Mbit/s' % (word, 'about ' if fit.get('guessed') else '', max(1, int(round(need))))
 
 
 def describe(item):
@@ -182,7 +232,7 @@ def describe(item):
             'debrid': item.get('cache_service'), 'source': (item.get('cache') or UNKNOWN).upper()}
 
 
-def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, skip=(), prepare=False, preparing=None):
+def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, skip=(), prepare=False, preparing=None, speed=None):
     """Try the best rows in order. Normal pass: cached then unchecked, at most MAX_TRIES, rows known uncached skipped. `prepare=True`: the best row not in
     `skip` that the service must fetch first, once, with the long wait; `preparing(True/False)` tells the caller to show or clear its progress. -> Result."""
     import pick_trace
@@ -216,6 +266,11 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
             if prepare and preparing:
                 preparing(False)
         took = clock() - started
+        if speed is not None:        # what opened, and how fast, is remembered against its service and site (labels only) for the next ranking
+            try:
+                speed.fail(speed_key(item)) if error else speed.ok(speed_key(item), took)
+            except Exception:
+                pass
         name = 'resolved' if not error else ('no_link' if str(error) == 'no link' else pick_trace.outcome_name(error))
         pick_trace.attempt(dict(describe(item), source='PREPARING' if prepare else describe(item)['source']), name, took, route='own',
                            log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
@@ -228,8 +283,10 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     return Result(FAILED, why='tries=%d' % count, tried=tried)
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None):
-    """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream)."""
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None):
+    """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
+    `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` is the hand-pick: it returns the index of the version
+    the person picked (or -1 for none); a picked version is tried first, the automatic order is the way on if it fails."""
     started = clock()
     try:
         found, _ = find(request, search_fn, cancel=cancel, log=log)
@@ -239,14 +296,35 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     if not found:
         line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
         return Result(NONE, why='no_sources')
-    ranked = rank(check(found, pool, log=log), episode=request.get('media_type') == 'episode')
+    ranked = rank(check(found, pool, log=log), episode=request.get('media_type') == 'episode', fit=fit)
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
+    if fit:
+        line(log, 'rank fit limit=%.1f length=%d min%s heavy=%d' % (fit.get('limit') or 0, (fit.get('runtime') or 0) // 60, ' (guess)' if fit.get('guessed') else '',
+                                                                      sum(heavy(i, fit) for i in ranked)))
+    speed = (fit or {}).get('speed')
     if not pool:
         line(log, 'play result=no_service rows=%d took=%.1fs' % (len(ranked), clock() - started))
         return Result(NO_SERVICE, item=ranked[0])
-    result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log)
+    if choose and pool:
+        try:
+            index = choose(ranked)
+        except Exception as error:
+            line(log, 'pick sheet failed:%s' % type(error).__name__)
+            index = None
+        if index is not None and index < 0:
+            line(log, 'play result=canceled at=pick took=%.1fs' % (clock() - started))
+            return Result(CANCELED)
+        if index is not None and 0 <= index < len(ranked):
+            picked = ranked[index]
+            line(log, 'pick index=%d %s' % (index + 1, describe(picked)['source']))
+            chosen = resolve([picked], request, token, resolve_fn, cancel=cancel, clock=clock, log=log, prepare=picked.get('cache') == UNCACHED, preparing=preparing, speed=speed)
+            if chosen.kind in (PLAY, CANCELED):
+                line(log, 'play result=%s took=%.1fs by=hand' % (chosen.kind, clock() - started))
+                return chosen
+            ranked = [i for i in ranked if i is not picked]     # the picked one did not start: the rest, in the automatic order
+    result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
     if result.kind in (NONE, FAILED) and result.why != 'no_sources':
-        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing)
+        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed)
         if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
             result = later
     line(log, 'play result=%s took=%.1fs%s' % (result.kind, clock() - started, ' why=' + result.why if result.why else ''))
