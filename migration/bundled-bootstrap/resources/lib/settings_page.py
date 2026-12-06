@@ -557,6 +557,7 @@ def account_row(p,n,y,first,moves,w):
 
 def icon_path(p,prop):return p.ICONS+prop
 
+PILL_BASE=9640      # a streaming service's pill switch is button 9640+n (debrid_choice)
 ADD_SERVICE_ID,ADD_PLAYLIST_ID,PLAYLIST_BASE=9620,9630,9630      # Add a service, Add a playlist, playlist n is button 9630+n (1-3)
 POS_TEXTURES=(('only','row_only.png'),('first','row_first.png'),('mid','white.png'),('last','row_last.png'))
 
@@ -586,17 +587,31 @@ def playlist_row(p,n,w,moves):
  return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,'!String.IsEmpty(Window().Property(src.%d.name))'%n,inner)
 
 def stream_row(p,n,w,moves):
- """One signed-in streaming service (AllDebrid, TorBox) as the mockup draws it: tile, name, "Signed in" (green) or "Sign in required" (yellow) on the right, chevron.
- Its background follows the group (pos.acct.N)."""
+ """One signed-in streaming service (AllDebrid, TorBox) as the owner-approved mockup docs/design/debrid-choice-mockups.html draws it. One service: tile, name, "In use",
+ "Signed in" (green) and a chevron. Two: a pill switch on the right (acct.N.pill = on | off | dim; a dim row is greyed out) with a line under the name (acct.N.sub).
+ "Sign in required" (yellow) keeps the old look. The row opens the service's settings; the pill (button 9640+n) is the switch. Its background follows the group (pos.acct.N)."""
  P=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
  sg='!String.IsEmpty(Window().Property(acct.%d.signed))'%n;at='!String.IsEmpty(Window().Property(acct.%d.attention))'%n
+ pill='!String.IsEmpty(Window().Property(acct.%d.pill))'%n;nopill='String.IsEmpty(Window().Property(acct.%d.pill))'%n
+ sub='!String.IsEmpty(Window().Property(acct.%d.sub))'%n;nosub='String.IsEmpty(Window().Property(acct.%d.sub))'%n
+ is_=lambda v:'String.IsEqual(Window().Property(acct.%d.pill),%s)'%(n,v)
  shown='[%s | %s]'%(sg,at);tile=100;x=PAD+tile+38
- content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+ dim='<animation effect="fade" start="100" end="38" time="0" condition="!String.IsEmpty(Window().Property(acct.%d.dim))">Conditional</animation>'%n
+ right=nav_xml(p,moves)+'<onright condition="%s">%d</onright>'%(pill,PILL_BASE+n)
+ content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),right)+
+          '<control type="group">'+dim+
           p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',P('tint'),28)+p.icon(PAD+15,(ROW2-70)//2,70,icon_path(p,P('icon')),p.WHITE)+
-          p.label(x,0,w-x-380,ROW2,P('name'),'p_body')+
-          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s</visible>'%sg)+
+          p.label(x,0,w-x-380,ROW2,P('name'),'p_body',p.WHITE,'left','<visible>%s</visible>'%nosub)+
+          p.label(x,24,w-x-260,64,P('name'),'p_body',p.WHITE,'left','<visible>%s</visible>'%sub)+
+          p.label(x,88,w-x-260,56,P('sub'),'p_foot',p.GREY,'left','<visible>%s</visible>'%sub)+
+          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s + %s</visible>'%(sg,nopill))+
           p.label(w-PAD-70-360,0,360,ROW2,'Sign in required','p_foot',YELLOW,'right','<visible>%s</visible>'%at)+
-          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM))
+          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%nopill)+
+          p.image(w-PAD-130,(ROW2-58)//2,130,58,p.MEDIA+'toggle_on.png',p.WHITE,'<visible>%s</visible>'%is_('on'))+
+          p.image(w-PAD-130,(ROW2-58)//2,130,58,p.MEDIA+'toggle_off.png',p.WHITE,'<visible>%s | %s</visible>'%(is_('off'),is_('dim')))+'</control>'+
+          '<control type="button" id="%d"><left>%d</left><top>0</top><width>240</width><height>%d</height><label></label><visible>%s</visible>%s'
+          '<texturefocus border="44" colordiffuse="1FFFFFFF">%shl.png</texturefocus><texturenofocus /><onleft>%d</onleft></control>'
+          %(PILL_BASE+n,w-240,ROW2,pill,nav_xml(p,moves),p.MEDIA,9600+n))
  inner=pos_back(p,w,'acct.%d'%n)+'<control type="group"><left>%d</left>%s</control>'%(p.SIDE,content)
  return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,shown,inner)
 

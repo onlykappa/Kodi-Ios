@@ -401,6 +401,7 @@ jobs:
           python3 -B scripts/test_umbrella_not_bundled.py
           python3 -B scripts/test_own_download.py
           python3 -B scripts/test_torbox_downloads.py
+          python3 -B scripts/test_debrid_choice.py
           python3 -B scripts/test_fetch_umbrella.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py

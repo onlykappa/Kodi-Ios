@@ -1567,3 +1567,11 @@ failed 0 of 32 only because the rig had two Kodi processes (rig error, not the a
 Downloads now try the service that reported the torrent as cached first (`Pooled.prefer_service`, `queue(prefer=)`). After a download from the app's own route is on Drive, the magnet the job itself added is deleted from AllDebrid or TorBox
 (`sweep_magnets`); it is kept when it was already in the account, when its age is unknown, or when another unfinished job shares the pack. A failed delete is retried later. `scripts/test_torbox_downloads.py` (12 tests) covers this.
 Not proven on the phone or against the live APIs: the creation-time field names (AllDebrid `uploadDate`, TorBox `created_at`) come from documentation, not a live reply. The "Use first" / backup setting is not built; its mockup awaits the owner.
+
+## 2026-12-06: pill switches for AllDebrid and TorBox (Accounts page)
+
+Owner-approved mockup `docs/design/debrid-choice-mockups.html` (boards 1-6). With both services signed in each row has a pill switch: one on greys the other out, both off means peer-to-peer streams (downloads need a service until peer downloads exist).
+One service signed in: no pill, "In use". Nothing signed in: "Streams use peers. Downloads need a service." The choice is one word in `debrid_use.json` in the app's profile (`debrid_choice.py`); `debrid_pick.services()` returns only the chosen service,
+so streams, the cached check and new downloads follow it, and there is no automatic backup. A download already fetching keeps its own service (`Pooled(allowed=...)` limits only new adds). The app's own download route now also passes the
+cached service and the delete-after-upload flag to the queue. Tests: `test_debrid_choice.py` (9), `test_own_download.py` (30), `test_settings_page.py` updated for the new notes.
+Desktop Kodi rig (not the phone): all six Accounts states drawn, and taps on the pills changed the saved choice as designed (a greyed pill does nothing; AllDebrid off then TorBox on). Not proven on the phone or with real AllDebrid and TorBox accounts.

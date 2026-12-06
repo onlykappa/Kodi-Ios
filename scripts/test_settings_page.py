@@ -26,9 +26,9 @@ class AccountStatus(unittest.TestCase):
   def lay(*signed):
    states=[{'signed':k in signed,'text':'','button':'' if k in signed else 'Sign In','action':''} for k in ('alldebrid','torbox','drive','trakt')];return accounts.layout(states,[])
   none,one,two=lay(),lay('alldebrid'),lay('alldebrid','torbox')
-  self.assertEqual((none['stream.add'],none['pos.add']),('true','only'));self.assertEqual(none['stream.note'],'Add a service to start streaming without VPN.')
-  self.assertEqual((one['pos.acct.1'],one['pos.add']),('first','last'));self.assertIn('second service',one['stream.note']);self.assertEqual(one['stream.note.ok'],'')
-  self.assertEqual((two['pos.acct.1'],two['pos.acct.2']),('first','last'));self.assertEqual(two['stream.add'],'');self.assertEqual(two['stream.note.ok'],'Backup ready. If one is down, Kodi uses the other.')
+  self.assertEqual((none['stream.add'],none['pos.add']),('true','only'));self.assertEqual(none['stream.note'],'Streams use peers. Downloads need a service.')
+  self.assertEqual((one['pos.acct.1'],one['pos.add']),('first','last'));self.assertEqual(one['stream.note.ok'],'\u2713 Streams and downloads use AllDebrid');self.assertEqual(one['stream.note'],'');self.assertEqual(one['acct.1.pill'],'')
+  self.assertEqual((two['pos.acct.1'],two['pos.acct.2']),('first','last'));self.assertEqual(two['stream.add'],'');self.assertEqual(two['stream.note.ok'],'\u2713 Streams and downloads use AllDebrid');self.assertEqual((two['acct.1.pill'],two['acct.2.pill']),('on','dim'))
  def test_playlists_are_listed_under_your_sources_with_add_a_playlist_last(self):
   states=[{'signed':False,'text':'','button':'','action':''}]*4
   one=accounts.layout(states,[{'name':'My IPTV','channels':1204}])

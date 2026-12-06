@@ -96,9 +96,17 @@ def _positions(keys):
  """'only' | 'first' | 'mid' | 'last' for each visible row of one rounded group."""
  n=len(keys);return {k:('only' if n==1 else 'first' if i==0 else 'last' if i==n-1 else 'mid') for i,k in enumerate(keys)}
 
-def layout(states,playlists):
+def stream_names(states):
+ """['debrid', 'torbox'] (debrid_choice's names) for the streaming services that are signed in, in row order."""
+ import debrid_choice
+ name={'alldebrid':debrid_choice.ALLDEBRID,'torbox':debrid_choice.TORBOX}
+ return [name[svc['key']] for svc,st in zip(SERVICES,states) if svc['section']==STREAM and st['signed'] and svc['key'] in name]
+
+def layout(states,playlists,choice=''):
  """Window properties for the Streaming and Your sources groups. Only the services someone is signed in to are listed (plus Add a service while one is
- left); with two signed in the green backup line shows, with one a grey line says what a second gives. Rows: pos.<key> is the rounded-group position."""
+ left). With two signed in each row has a pill switch (acct.N.pill: on | off | dim) and acct.N.sub says why; with one the row says "In use". The line under
+ the group comes from debrid_choice.note. Rows: pos.<key> is the rounded-group position."""
+ import debrid_choice
  props={};live=[]
  streams=[(n,st) for n,(svc,st) in enumerate(zip(SERVICES,states),1) if svc['section']==STREAM]
  for n,st in streams:
@@ -108,10 +116,15 @@ def layout(states,playlists):
  rows=live+(['add'] if can_add else [])
  props.update({'pos.'+k:v for k,v in _positions(rows).items()})
  props['stream.add']='true' if can_add else ''
- props['stream.note']='';props['stream.note.ok']=''
- if signed>=2:props['stream.note.ok']='Backup ready. If one is down, Kodi uses the other.'
- elif signed==1:props['stream.note']='Sign in to a second service and Kodi switches to it when the first is down.'
- else:props['stream.note']='Add a service to start streaming without VPN.'
+ on=stream_names(states);choice=choice or debrid_choice.DEFAULT
+ shown=debrid_choice.rows(on,choice)
+ for n,(svc,st) in enumerate(zip(SERVICES,states),1):
+  if svc['section']!=STREAM:continue
+  key={'alldebrid':debrid_choice.ALLDEBRID,'torbox':debrid_choice.TORBOX}.get(svc['key'])
+  row=shown.get(key,{'pill':'','sub':''})
+  props['acct.%d.pill'%n]=row['pill'];props['acct.%d.sub'%n]=row['sub'];props['acct.%d.dim'%n]='true' if row['pill']=='dim' else ''
+ text,kind=debrid_choice.note(on,choice)
+ props['stream.note.ok']=text if kind=='ok' else '';props['stream.note']=text if kind=='grey' else ''
  shown=list(playlists)[:PLAYLISTS]
  keys=['src.%d'%i for i in range(1,len(shown)+1)]+['srcadd']
  props.update({'pos.'+k:v for k,v in _positions(keys).items()})
@@ -121,7 +134,7 @@ def layout(states,playlists):
   props['src.%d.sub'%i]=('{:,} channels'.format(int(pl.get('channels') or 0)) if pl and pl.get('channels') else 'Playlist') if pl else ''
  return props
 
-def properties(states,profile_name,thumb='',playlists=()):
+def properties(states,profile_name,thumb='',playlists=(),choice=''):
  """Window properties for portrait/IOSAccounts.xml: acct.<n>.* for service n (1-based, SERVICES order)."""
  # Kodi's stock profile picture (DefaultUser.png) is not a picture of anyone: show the initials instead.
  thumb='' if not thumb or 'DefaultUser' in thumb else thumb
@@ -131,5 +144,5 @@ def properties(states,profile_name,thumb='',playlists=()):
   props.update({'acct.%d.name'%n:service['name'],'acct.%d.icon'%n:service['icon'],'acct.%d.tint'%n:service['tint'],
                 'acct.%d.text'%n:state['text'],'acct.%d.signed'%n:'true' if state['signed'] else '',
                 'acct.%d.button'%n:state['button'],'acct.%d.attention'%n:'true' if state.get('attention') else ''})
- props.update(layout(states,playlists))
+ props.update(layout(states,playlists,choice))
  return props

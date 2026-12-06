@@ -217,6 +217,18 @@ class RealQueue(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_the_job_carries_the_cached_service_and_the_delete_after_upload_flag(self):
+        import debrid_drive
+        queue = d.make_queue(self.p)
+        cached = dict(row('a', '1080p', 3), cache='cached', cache_service='torbox')
+        plain = dict(row('b', '720p', 1), cache='uncached', cache_service='')
+        a = queue(cached, movie(), '')
+        b = queue(plain, movie(), '')
+        self.assertEqual((a['prefer'], a['cleanup']), ('torbox', True))
+        self.assertEqual(b.get('prefer', ''), '')
+        self.assertTrue(b['cleanup'])
+        self.assertEqual(debrid_drive.load(self.p)['jobs'][0]['cleanup'], True)
+
     def test_a_movie_and_an_episode_are_filed_right_and_never_twice(self):
         import debrid_drive
         queue = d.make_queue(self.p, notice=lambda a, b: self.told.append((a, b)))
