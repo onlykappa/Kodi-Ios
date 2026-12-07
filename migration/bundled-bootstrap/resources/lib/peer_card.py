@@ -173,10 +173,16 @@ class Card:
     def tick(self, elapsed, limit):
         """Called on every poll of the running try (elapsed seconds, the seconds this try is allowed in all)."""
         try:
+            began = time.monotonic()
             box = self.read_box()
+            took = int((time.monotonic() - began) * 1000)
             if box and str(box[0] or '').strip().lower() == torrent_card.HEADING:
                 info = torrent_card.parse(box[1])
                 self.s['engine'] = {'pct': int(info['pct'] or 0), 'peers': info['peers'], 'seeds': info['seeds'], 'speed': info['speed']}
+            if int(elapsed) // 3 != getattr(self, 'seen', -1) or took > 300:      # every 3 s, and whenever reading the box was slow
+                self.seen = int(elapsed) // 3
+                import flow_trace as trace
+                trace.mark('p2p', 'tick', try_no=self.s.get('number'), elapsed_s=int(elapsed), limit_s=int(limit), box=repr(box)[:150] if box else 'none', read_ms=took, engine=self.s.get('engine') or '-')
             self.s.update(waited=int(elapsed), limit=int(limit), left=max(0, int(limit - elapsed)))
             self._publish()
         except Exception as error:

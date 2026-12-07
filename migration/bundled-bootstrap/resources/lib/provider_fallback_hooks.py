@@ -143,24 +143,33 @@ def direct_wanted():
 
 def direct(selected,request,cancel=None):
  """Step 18: stream the chosen torrent from peers with the bundled Elementum engine. True when playing; False when declined, canceled or no peers."""
- import xbmcgui,elementum_download,backup_playback,p2p_rules,debrid_account,source_contract
+ import xbmcgui,elementum_download,backup_playback,p2p_rules,debrid_account,source_contract,flow_trace as trace
  home=xbmcgui.Window(10000);bar=[]
+ trace.begin('p2p',home,candidates=len(selected.get('candidates') or [selected.get('candidate')]))
+ try:   # Kodi's own debug log (FFmpeg, video, A/V timing, curl) while the attempt runs; the service switches it off again (debug_window.py)
+  import debug_window,xbmcvfs,xbmc,json as _json
+  debug_window.want(lambda r:_json.loads(xbmc.executeJSONRPC(_json.dumps(r))),home,__import__('pathlib').Path(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap')),240,lambda text:xbmc.log(text,xbmc.LOGINFO))
+ except Exception as _e:__import__('quiet').note('debug window ask',_e)
  def show(text,percent=0):
   """Kodi's own progress dialog, in the skin's style, with its Cancel button: "Streaming from peers" / "Waiting for peers · 80 s". Closed when done."""
   try:
    home.setProperty(p2p_rules.STATUS,text) if text else home.clearProperty(p2p_rules.STATUS)
    if not text:
-    if bar:bar.pop().close()
+    if bar:trace.mark('p2p','progress dialog close',home);bar.pop().close();trace.mark('p2p','progress dialog closed',home)
     return
    if not bar:
-    dialog=xbmcgui.DialogProgress();dialog.create('Streaming from peers',text);bar.append(dialog)
+    trace.mark('p2p','progress dialog create',home);dialog=xbmcgui.DialogProgress();dialog.create('Streaming from peers',text);bar.append(dialog);trace.mark('p2p','progress dialog created',home)
    bar[0].update(percent or 0,text)
   except Exception as _e:__import__('quiet').note('peer progress dialog',_e)
- def stop():return bool((cancel and cancel()) or (bar and bar[0].iscanceled()))     # its Cancel button ends the wait and never moves on to another swarm
+ said=[]
+ def stop():
+  outside=bool(cancel and cancel());button=bool(bar and bar[0].iscanceled())
+  if (outside or button) and not said:said.append(1);trace.mark('p2p','stop requested',home,reason='outside cancel' if outside else 'the dialog Cancel button')
+  return outside or button     # its Cancel button ends the wait and never moves on to another swarm
  import p2p_engine_rest,xbmc
  note=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
  try:
-  p2p_engine_rest.wake(log=note)       # a paused engine (after an earlier video) starts again; the first start is Elementum's own
+  trace.mark('p2p','engine wake',home);p2p_engine_rest.wake(log=note);trace.mark('p2p','engine awake',home)       # a paused engine (after an earlier video) starts again; the first start is Elementum's own
   try:
    candidates=selected.get('candidates') or [selected['candidate']]
    shared=debrid_account.shared_health()
@@ -184,15 +193,22 @@ def direct(selected,request,cancel=None):
                        lambda:{'vpn':vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state'],'network':cache_tune.link_kind()},kicker=kicker)
    home.setProperty(peer_card.OWNER,'1')   # the service's torrent_card.Watcher stands down while this is set
   except Exception as _e:__import__('quiet').note('peer card start',_e)
-  done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
+  trace.mark('p2p','card ready',home,card=bool(card))
+  try:
+   done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card)
+  except source_contract.Outcome as _o:
+   trace.mark('p2p','stream_best raised',home,kind=getattr(_o,'kind','?'));raise
+  except BaseException as _e:   # nothing else may end the attempt unseen (log 38a03872: the driver stopped after try 3 with no word)
+   import traceback;trace.mark('p2p','stream_best crashed',home,error=type(_e).__name__,text=str(_e)[:100],where=' < '.join('%s:%d'%(f.name,f.lineno) for f in reversed(traceback.extract_tb(_e.__traceback__)[-4:])));raise
+  trace.mark('p2p','stream_best returned',home,playing=bool(done))
   if card:card.close()
   home.clearProperty('IOSTorrent.Owner')
   chosen=done[0] if isinstance(done,tuple) and done and isinstance(done[0],dict) else None
   p2p_engine_rest.watch(xbmc,note,done=(lambda:gone(chosen)) if chosen else None)     # the picture closing pauses the engine again and removes the streamed torrent: a stream is not a download
   return True
  except source_contract.Outcome as outcome:
-  p2p_engine_rest.rest(log=note)
+  trace.mark('p2p','engine rest',home);p2p_engine_rest.rest(log=note);trace.mark('p2p','engine rested',home)
   note('p2p: ended without playing (%s)'%getattr(outcome,'kind','?'))
   if getattr(outcome,'kind','') not in (source_contract.CANCELED,source_contract.REFUSED):
    # Every version failed: the card keeps what was tried and offers one action, Try another stream (owner, 2026-12-07; no "Try again", they already failed).
@@ -200,7 +216,10 @@ def direct(selected,request,cancel=None):
     if card and card.s['history']:
      note('p2p: none of the versions started (%s)'%', '.join('%s %d'%kv for kv in sorted(card.summary().items())))
      card.fail();show('')
-     if xbmcgui.Dialog().yesno('Streaming from peers','None of the versions started.',nolabel='Close',yeslabel='Try another stream'):
+     trace.mark('p2p','asking: try another stream?',home)
+     _another=xbmcgui.Dialog().yesno('Streaming from peers','None of the versions started.',nolabel='Close',yeslabel='Try another stream')
+     trace.mark('p2p','the person answered',home,another=bool(_another))
+     if _another:
       note('p2p: the person chose Try another stream');return 'another'
     else:
      xbmcgui.Dialog().notification('No stream started','Peers did not answer. Add a streaming service in Settings, or pick another version.',xbmcgui.NOTIFICATION_WARNING,6000)
@@ -212,6 +231,8 @@ def direct(selected,request,cancel=None):
    if card:card.close()
    home.clearProperty('IOSTorrent.Owner')
   except Exception as _e:__import__('quiet').note('peer card end',_e)
+  home.setProperty('KodiIOS.P2PEnded','%.3f'%__import__('time').time())   # ui_probe.py closes a progress dialog that is still up a few seconds after this
+  trace.mark('p2p','attempt over',home)
 
 
 def dispatch(selected,auto=None,cancel=None):

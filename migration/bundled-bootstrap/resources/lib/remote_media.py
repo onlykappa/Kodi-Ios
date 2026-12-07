@@ -360,6 +360,19 @@ class Foreground(drive_stream.DriveStream):
   except Exception:pass
 
  def _fetch_block(self,item,start,end):
+  # Every block read of an opening, in milliseconds (owner, 2026-12-07: "every ms"): which block, how long, how many bytes, or what went wrong.
+  began=time.monotonic()
+  try:body=self._fetch_block_timed(item,start,end)
+  except BaseException as error:
+   self._block_line(start,end,began,error=type(error).__name__);raise
+  self._block_line(start,end,began,got=len(body[0]));return body
+ def _block_line(self,start,end,began,**facts):
+  try:
+   import flow_trace
+   t0=flow_trace.started('open')
+   if t0 is not None and 0<=time.time()-t0<180:flow_trace.mark('open','cache block',at_mb=round(start/1048576,1),want_mb=round((end-start+1)/1048576,1),took_ms=int((time.monotonic()-began)*1000),**facts)
+  except Exception:pass
+ def _fetch_block_timed(self,item,start,end):
   if self.cancelled.is_set():raise _SourceClosed('Stream cache closed')
   total=self.blocks.sizes.get(item);stop=end if total is None else min(end,total-1)
   split=self.split
@@ -829,6 +842,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   # Build 639 log 9f7b4ab2: both Umbrella opens waited 2 s for the cache's opening blocks (ready=False, 0 of 3) and then went direct. A server that
   # was too slow a moment ago is not asked again for SLOW_SKIP seconds: the link is played directly at once (the cache is tried again afterwards).
   if slow_recently(home,source,window=OWN_SLOW_SKIP if bare else SLOW_SKIP) and not _kept(source):   # unless the opening of this very link is on the phone (resume_cache)
+   __import__('flow_trace').mark('open','route: direct (the cache was slow a moment ago)')
    opening_log('direct',0,{},reason='this server did not answer the cache in time a moment ago')
    return _direct(source,home)
   # ISSUE-306: the source handed over last time is still here and Kodi took nothing from it, a moment ago: Umbrella went on
@@ -853,9 +867,11 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
                   limit=max(0,first-(clock()-began)),sample=sample.update):
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception as _e:__import__('quiet').note('broker drop',_e)
+   __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
    opening_log('direct',clock()-began,sample)
    note_slow(home,source)
    return _direct(source,home)
+  __import__('flow_trace').mark('open','route: cache ready',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
   opening_log('cache',clock()-began,sample)
   _LAST[0]=clock()
   return answer['url']
@@ -878,7 +894,11 @@ def _direct(source,home):
  """The link for a direct open, checked first (preflight), with the failover logged."""
  try:import xbmc
  except ImportError:return source   # outside Kodi (tests, tools): nothing is asked of the network
- return preflight(source,home,log=lambda text:xbmc.log(text,xbmc.LOGINFO))
+ import flow_trace
+ flow_trace.mark('open','preflight start')
+ answer=preflight(source,home,log=lambda text:xbmc.log(text,xbmc.LOGINFO))
+ flow_trace.mark('open','preflight done',same_link=answer==source)
+ return answer
 
 def opening_log(route,elapsed,stats,reason=''):
  """One useful, credential-free line per handoff, including failed/stalled probes."""

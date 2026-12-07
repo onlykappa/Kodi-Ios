@@ -60,7 +60,10 @@ def plan(candidate, request, health=None, force=False):
 
 def stream(candidate, request, playback, home, gate, health=None, force=False, cancel=None, wait=WAIT, now=None, tick=None):
     """Ask, approve, hand Elementum's play URL to the player. Returns 'playing' / 'duplicate' or raises Outcome (refused if declined, canceled, timeout...)."""
+    import flow_trace as trace
+    trace.mark('p2p', 'plan')
     found = plan(candidate, request, health, force)
+    trace.mark('p2p', 'planned', hash=str(found)[:8])
     try:
         gate()                                    # the existing torrent prompt; raises when the person declines
     except Exception as error:
@@ -69,6 +72,7 @@ def stream(candidate, request, playback, home, gate, health=None, force=False, c
         raise
     if cancel and cancel():
         raise source_contract.Outcome(source_contract.CANCELED)
+    trace.mark('p2p', 'gate passed')
     grant(home, found, now)
     url = ELEMENTUM + urllib.parse.quote('magnet:?xt=urn:btih:' + found, safe='')
 

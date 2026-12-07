@@ -435,6 +435,7 @@ jobs:
           python3 -B scripts/test_torrent_card.py
           python3 -B scripts/test_peer_card.py
           python3 -B scripts/test_last_run.py
+          python3 -B scripts/test_flow_trace.py
           python3 -B scripts/test_sports_saved_first_frame.py
           python3 -B scripts/test_scan_fd_budget.py
           python3 -B scripts/test_skin_source_stamp.py

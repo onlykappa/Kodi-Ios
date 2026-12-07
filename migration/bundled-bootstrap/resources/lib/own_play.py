@@ -415,8 +415,19 @@ def main(argv, deps=None):
             xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
         return None
     try:
+        import flow_trace
+        flow_trace.begin('open', action=values.get('action'), type=values.get('type'), tmdb=values.get('tmdb'), season=values.get('season') or '-', episode=values.get('episode') or '-')
+        _debug_window(90)
+    except Exception:
+        pass
+    try:
         return _main(argv, deps)
     finally:
+        try:
+            import flow_trace
+            flow_trace.mark('open', 'own_play finished')
+        except Exception:
+            pass
         release()
         try:   # the loading circle held since the Stream pick (ios_watch_dialog) is let go: Kodi's own close or the watchdog takes it from here
             import busy_hold
@@ -431,6 +442,18 @@ def main(argv, deps=None):
 # first 12 MB, the cache 5.4 s with 6 connections but 12.6 s with the 2 serial connections debrid.it gets (remote_media.SERIAL_FAMILIES, build 653), and build 1069's own opens
 # read the link in 1.9-2.4 s, so there is little to win and the address Kodi would open is guessed as Matroska when the link has no ending.
 CACHE_ROUTE = True
+
+
+def _debug_window(seconds):
+    """Kodi's own debug log (FFmpeg, video, A/V timing, curl) while this play opens; the service switches it off again (debug_window.py)."""
+    import json
+    import xbmc
+    import xbmcgui
+    import xbmcvfs
+    from pathlib import Path
+    import debug_window
+    debug_window.want(lambda r: json.loads(xbmc.executeJSONRPC(json.dumps(r))), xbmcgui.Window(10000), Path(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap')), seconds,
+                      lambda text: xbmc.log(text, xbmc.LOGINFO))
 
 
 def cached(url, log=None, route=None):
@@ -497,9 +520,14 @@ def _main(argv, deps=None):
     def done(url=None, offset=0):
         if url:
             _trace('link')
+            import flow_trace
+            flow_trace.mark('open', 'link ready, asking the cache for the hand-over')
             url = cached(url, deps.get('log'))
+            flow_trace.mark('open', 'hand-over decided', via='cache' if str(url).startswith('http://127.0.0.1') else 'raw link')
             _trace('handover')
         own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
+        flow_trace_end = __import__('flow_trace')
+        flow_trace_end.mark('open', 'telling Kodi to open', resolved=bool(url), handle=handle)
         if url and handle < 0:
             xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
         elif handle >= 0:

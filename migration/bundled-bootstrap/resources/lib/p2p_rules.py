@@ -143,7 +143,9 @@ def status_text(elapsed, wait):
 
 def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
+    import flow_trace as trace
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
+    trace.mark('p2p', 'ranked', tries=len(ranked), of=len(candidates), wanted=wanted_quality or '-')
     if not ranked:
         raise source_contract.Outcome(source_contract.EMPTY)
     began, last, asked = clock(), None, False
@@ -151,9 +153,12 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         card.open(len(candidates), len(ranked))
     for number, candidate in enumerate(ranked):
         left = TOTAL_WAIT - (clock() - began)
+        trace.mark('p2p', 'loop top', number=number + 1, left_s=int(left))
         if left <= 5:
+            trace.mark('p2p', 'loop stops: total time used', number=number + 1)
             break
         if cancel and cancel():
+            trace.mark('p2p', 'loop stops: cancel is set', number=number + 1)
             raise source_contract.Outcome(source_contract.CANCELED)
         # Owner log e7fb2f19 (iPhone 16): one swarm sat on "Waiting for peers" with no metadata for 58 s of its 90 until Cancel. While other swarms are still to try, a swarm gets MORE_WAIT
         # seconds to show any metadata; the last one keeps the long wait.
@@ -176,11 +181,14 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
             started(candidate)           # its hash is noted before the engine adds it, so a stream that is cut short is still cleaned up
         if card:
             card.start_try(number + 1, candidate)
+        trace.mark('p2p', 'try start', number=number + 1, quality=candidate.get('quality') or '?', seeders=candidate.get('seeders') or '?', size_gb=round(float(candidate.get('size') or 0) / 1e9, 1),
+                   hash=str(candidate.get('torrent_hash') or '')[:8], wait_s=int(full))
         try:
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
                                           tick=tick_for(wait) if (show or card) else None)
             asked = True
         except source_contract.Outcome as outcome:
+            trace.mark('p2p', 'try ended', number=number + 1, kind=outcome.kind, why=wait.reason())
             if card and outcome.kind not in (source_contract.CANCELED, source_contract.REFUSED):
                 try:
                     import peer_card
@@ -193,19 +201,24 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
                 except Exception:
                     pass
             if dropped and outcome.kind != source_contract.REFUSED:
+                trace.mark('p2p', 'dropping the swarm', number=number + 1)
                 dropped(candidate)               # a swarm that did not play, or one the person cancelled, is not kept as a download
+                trace.mark('p2p', 'swarm dropped', number=number + 1)
             if outcome.kind in (source_contract.CANCELED, source_contract.REFUSED):
                 raise                               # the person said no: never advance on a cancel or a declined prompt
             asked = asked or outcome.kind == source_contract.TIMEOUT
             last = outcome
             if health is not None and outcome.kind != source_contract.UNSUPPORTED:
                 health.record(key(candidate), outcome.kind)
+            trace.mark('p2p', 'next version', after=number + 1, of=len(ranked))
             continue
         if health is not None:
             health.record(key(candidate), source_contract.OK)
+        trace.mark('p2p', 'playing', number=number + 1)
         if show:
             show('')
         return candidate, result
+    trace.mark('p2p', 'no version played', tried=len(ranked), last=getattr(last, 'kind', '-'))
     if show:
         show('')
     raise last or source_contract.Outcome(source_contract.TIMEOUT)
