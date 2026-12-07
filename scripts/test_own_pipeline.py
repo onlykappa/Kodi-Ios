@@ -281,6 +281,22 @@ class Run(unittest.TestCase):
         self.assertEqual(len(tried), 3)          # one pass, no fetch-first pass, no second quality pass
         self.assertTrue(any('code=AUTH_BLOCKED' in t for t in lines))
 
+    def test_a_found_list_is_kept_for_the_next_tap_and_an_answering_service_clears_its_refusal(self):
+        import tempfile
+        kept = []
+        refused = p.Refusals(tempfile.mkdtemp())
+        refused.note('torbox')
+        self.assertTrue(refused.active('torbox'))
+        rows = [row('b', '1080p', 2, 1)]
+        refused.clock = lambda: 0           # no time passes: still refused
+        p.check(list(rows), [Service('torbox', cached={'b' * 40})], refused=p.Refusals(refused.profile))
+        refused.clear('torbox')
+        self.assertFalse(refused.active('torbox'))
+        p.run(self.request, self.search(rows), [Service('torbox', cached={'b' * 40})], 't', lambda *a, **k: 'https://h/v.mkv', log=lambda t: None, refused=refused,
+              keep=kept.append)
+        self.assertEqual([len(k) for k in kept], [1])
+        self.assertTrue(p.REFUSED_SECONDS <= 900)
+
     def test_a_failed_row_moves_to_the_next_and_three_tries_is_the_limit(self):
         tried = []
 

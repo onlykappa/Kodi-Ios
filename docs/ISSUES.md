@@ -8720,3 +8720,8 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Root cause (partly known): the service answers its own error to the account at once; the log named only the class, so the code (auth blocked, too many active torrents, premium) is unknown until the next log. The pipeline then gave up instead of using the peers route.
 - Fix: the check and route lines now log `code=`; when every try is a service Problem/Busy answered in under 3 s the run goes to the peers route (NO_SERVICE, why=service_refused) instead of ending on the sheet.
 - Retest: `scripts/test_own_pipeline.py` (new refused-service test). Device proof needs the owner's log.
+
+## ISSUE-682: slow open, repeat play not instant, cache check skipped for six hours (build 1077, log 37a9abc0)
+- Findings: (1) `check service=debrid outcome=skipped (refused lately)` on every play although the VPN cause was fixed: the refusal memory lasted 6 h, so all rows stayed `unchecked`. (2) A play started from a Home hub Play button has no page time for the page-entry search (tap 3 s after the hub tap), so find ran in the play (2.3 s). (3) Most of the remaining time is Kodi opening the stream, not our code: `Creating InputStream` to `Creating Demuxer` 2.3-4.3 s, then probe ~2 s; the phone's round trip to Drive was 300-390 ms (VPN on).
+- Fix: refusal memory 15 min and cleared as soon as the service answers; every play now saves its found-and-checked list (Umbrella's source cache), so a second tap on the same title within 10 min skips the search.
+- Not fixed (needs design): warm connection / first-megabytes cache for debrid links like the Drive block cache.

@@ -221,6 +221,17 @@ def connection_fit(request):
     return own_pipeline.make_fit(request, limit, speed)
 
 
+def keeper(values):
+    """-> a function that saves a found-and-checked source list for this title (own_prefetch's store), so a repeat play or a second tap within minutes skips the search."""
+    def keep(rows):
+        import own_prefetch
+        key = own_prefetch.key_of(values)
+        if key and rows:
+            store = own_prefetch.Store(profile_dir())
+            store.merge(key, state='done', time=store.clock(), found=rows)
+    return keep
+
+
 def profile_dir():
     try:
         import own_providers
@@ -512,7 +523,7 @@ def _main(argv, deps=None):
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'))
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values))
         finally:
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player

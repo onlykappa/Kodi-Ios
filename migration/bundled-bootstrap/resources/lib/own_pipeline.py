@@ -126,7 +126,7 @@ def _word(value):
 
 QUICK_REFUSAL = 3.0              # a service answering with its own error in under this long is refusing the account, not failing to fetch a torrent
 REFUSED_FILE = 'check-refused.json'
-REFUSED_SECONDS = 6 * 3600       # a service that refused the cache check is not asked again for this long (the owner's phone log: AllDebrid answered error:Problem every play)
+REFUSED_SECONDS = 15 * 60        # a service that refused the cache check is not asked again for this long (the owner's phone log: AllDebrid answered error:Problem every play). Six hours kept the check off long after the owner had fixed the cause (VPN), so every source stayed 'unchecked'
 
 
 class Refusals(object):
@@ -152,6 +152,19 @@ class Refusals(object):
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError, TypeError):
             return {}
+
+    def clear(self, name):
+        import json
+        import os
+        target = self._path()
+        data = self._load()
+        if target and data.pop(name, None) is not None:
+            try:
+                with open(target + '.tmp', 'w', encoding='utf-8') as handle:
+                    json.dump(data, handle)
+                os.replace(target + '.tmp', target)
+            except OSError:
+                pass
 
     def active(self, name):
         try:
@@ -242,6 +255,8 @@ def check(items, pool, log=None, refused=None):
                     item['cache'] = UNKNOWN
             continue
         answered = True
+        if refused is not None:
+            refused.clear(service.name)       # it answered: a past refusal no longer holds
         for item in items:
             key = str(item.get('torrent_hash') or '').lower()
             if item['cache'] == CACHED or not key:
@@ -426,7 +441,7 @@ def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, 
     return result
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None):
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
     `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
     in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
@@ -446,6 +461,11 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
             line(log, 'play result=none why=no_sources took=%.1fs' % (clock() - started))
             return Result(NONE, why='no_sources')
         checked = early.finish(found) if early else check(found, pool, log=log, refused=refused)
+        if keep:
+            try:
+                keep(checked)       # a second tap on the same title within minutes reuses this list (own_prefetch), as Umbrella's source cache does
+            except Exception:
+                pass
     ranked = rank(checked, episode=request.get('media_type') == 'episode', fit=fit)
     line(log, 'rank top=%s' % ' | '.join('%s %s %.1fGB' % (i.get('cache'), i.get('quality'), size_gb(i)) for i in ranked[:3]))
     if fit:
