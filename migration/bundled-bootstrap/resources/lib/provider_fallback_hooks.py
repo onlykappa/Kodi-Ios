@@ -79,7 +79,7 @@ def _resolved(deck,exp,title,mode,auto=None,cancel=None,timeout=60):
  try:
   import pick_trace
   pick_trace.fallback_started(home,'umbrella gave no playable stream' if not auto else 'automatic search')
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('fallback pick trace',_e)
  while len(excluded)<len(pf.PROVIDERS) and time.monotonic()<deadline:
   if cancel():raise pf.Canceled('Source search canceled')
   candidates=pf.search(request,primary='umbrella' if mode=='stream' else 'elementum',cancel=cancel,
@@ -155,7 +155,7 @@ def direct(selected,request,cancel=None):
    if not bar:
     dialog=xbmcgui.DialogProgress();dialog.create('Streaming from peers',text);bar.append(dialog)
    bar[0].update(percent or 0,text)
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('peer progress dialog',_e)
  def stop():return bool((cancel and cancel()) or (bar and bar[0].iscanceled()))     # its Cancel button ends the wait and never moves on to another swarm
  import p2p_engine_rest,xbmc
  note=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
@@ -166,7 +166,7 @@ def direct(selected,request,cancel=None):
    shared=debrid_account.shared_health()
    note('p2p order: '+' | '.join('%s %s seeders %.1f GB'%(str(c.get('quality') or '?'),c.get('seeders') or '?',float(c.get('size') or 0)/1e9) for c in p2p_rules.rank(candidates,health=shared)[:p2p_rules.MAX_TRIES]))
    note('p2p: %d sources, %d worth trying (%s)'%(len(candidates),len(p2p_rules.rank(candidates,health=shared)),' '.join('%s=%d'%kv for kv in p2p_rules.explain(candidates,shared).items())))   # owner log 772eee7e: it ended at once with no word on why
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('p2p order line',_e)
   import p2p_streams
   try:
    import xbmcvfs;state_dir=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap')
@@ -186,7 +186,7 @@ def direct(selected,request,cancel=None):
   note('p2p: ended without playing (%s)'%getattr(outcome,'kind','?'))
   if getattr(outcome,'kind','') not in (source_contract.CANCELED,):
    try:xbmcgui.Dialog().notification('No stream started','Peers did not answer. Try again, or add a streaming service in Settings.',xbmcgui.NOTIFICATION_WARNING,6000)   # it used to end with nothing on screen
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('no-stream notification',_e)
   return False
  finally:show('')
 
@@ -217,7 +217,7 @@ def dispatch(selected,auto=None,cancel=None):
    try:
     import xbmcgui
     xbmcgui.Dialog().ok('Download','Could not confirm the torrent download. Check Transfers before trying again.')
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('download confirm dialog',_e)
   return True
  return bool(pf.queue_download(selected['candidate'],url,request,auto=auto,cancel=cancel))
 

@@ -8797,3 +8797,9 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Unproven: threads may help little on the phone's flash storage. A fresh-install log should show `skin files: ... copied in X s` below 16.7 s and the `skin_preferences` stage well below 17.4 s.
 - Not done: seeded Home rows. The first-open cache already fetches the hero and first row during the Getting Ready cover (ISSUE earlier, `KodiIOS.RowsReady`, 45 s cap); what it fetches is live TMDb data, so a bundled copy would need to be taken at build time with network and keys. Left for the owner to decide.
 - Tests: scripts/test_ios_navigation.py (values already held cost no call), scripts/test_bundled_bootstrap.py.
+
+## ISSUE-694: silent failures on the stream path hid their own diagnostics (roadmap reliability item 7)
+- Cause: `except Exception:pass` at 27 places that matter. Worst: the `p2p order:` line, the hand-over route and stats line (`KodiIOS.OpenRoute`, `hand-over:` detail), the broker's drop/cool/close calls, the cache block read and prefetch, the slow-host file save, the binge tick, netwatch start, and the sports import. When one failed, the log said nothing and the symptom (slow open, missing line) had no trail.
+- Fix: new `quiet.note(where, error)` logs `Kodi iOS quiet failure: <where>: <ErrorType> <text>` once per place and error type per session (bounded to 200), never raises. Applied to those 27 sites in `remote_media.py`, `provider_fallback_hooks.py` and `service.py`. Close-the-socket and similar harmless passes were left alone on purpose.
+- Behaviour is unchanged otherwise. Unproven on a phone until a log shows a `quiet failure` line (none is also a good result).
+- Test: scripts/test_quiet.py.

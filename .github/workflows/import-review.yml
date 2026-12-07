@@ -416,6 +416,7 @@ jobs:
           python3 -B scripts/test_p2p_streams.py
           python3 -B scripts/test_upload_policy.py
           python3 -B scripts/test_early_lock.py
+          python3 -B scripts/test_quiet.py
           python3 -B scripts/test_debrid_signin_sheet.py
           python3 -B scripts/test_alldebrid_busy.py
           python3 -B scripts/test_fetch_umbrella.py

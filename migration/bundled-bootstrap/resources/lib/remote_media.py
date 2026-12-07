@@ -348,7 +348,7 @@ class Foreground(drive_stream.DriveStream):
    try:
     import connection_speed
     meter=self.__dict__.setdefault('speed_meter',connection_speed.Meter());meter.add(size,began,now);connection_speed.record(meter,now)
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('speed meter',_e)
   self._log('Kodi iOS cache %s: index=%d at=+%.2fs took=%.2fs %s'%(kind,index,began-self.born,now-began,
             ('error=%s'%error) if error else 'bytes=%d'%size))
 
@@ -555,7 +555,7 @@ class Broker:
  def _reap(self):
   while not self.stopped.wait(30):
    try:self.reap()
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('cache reap',_e)
  def close(self):
   self.stopped.set();self.server.shutdown();self.server.server_close()
   with self.lock:
@@ -587,7 +587,7 @@ def prefetch(source,blocks=None,extra=0,resume=None):
   # ISSUE-302: together, not one after another (each is slow on its own on a debrid link)
   def one(index):
    try:cache.get('media',index)
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('cache block read',_e)
   threads=[threading.Thread(target=one,args=(i,),daemon=True) for i in sorted({i for i in range(1,blocks or WARM_BLOCKS) if i<=last}|{last}-{0})]
   # ISSUE-315: and the next blocks Kodi reads while it opens the file (an MKV's start: its tracks and attached fonts).
   # ISSUE-317: started with the opening ones, not after them: the request gate gives the opening blocks their places
@@ -607,7 +607,7 @@ def prefetch(source,blocks=None,extra=0,resume=None):
   while gate is not None and more and time.monotonic()<until and room-gate.free+len(gate.waiting)<want:time.sleep(.01)
   for t in more:t.start()
   for t in threads:t.join()
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('cache prefetch threads',_e)
 
 
 MKV_SEGMENT=0x18538067;MKV_CLUSTER=0x1F43B675
@@ -679,7 +679,7 @@ class Lease:
  def close(self):
   if not self.ident:return
   try:_call(self.endpoint,{'action':'close','id':self.ident})
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('broker close',_e)
   self.ident=''
 
 
@@ -733,7 +733,7 @@ def note_slow(home,source,now=time.time,path=None):
    data[host]=int(stamp)
    os.makedirs(os.path.dirname(path),exist_ok=True)
    with open(path,'w',encoding='utf-8') as out:json.dump({k:v for k,v in data.items() if now()-float(v)<SLOW_SKIP},out)
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('slow-host file save',_e)
 
 def slow_recently(home,source,now=time.time,path=None,window=SLOW_SKIP):
  try:
@@ -838,7 +838,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   except Exception:before={}
   if before.get('kodi') and not before.get('served') and _LAST[0] and 0<clock()-_LAST[0]<LOOP_WINDOW:
    try:_call(endpoint,{'action':'drop','id':'','any':True},timeout=1)
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('broker drop loop',_e)
    opening_log('direct',clock()-began,before,reason='previous source never read by Kodi')
    return source
   request={'action':'open','source':source,'renewal':umbrella_recovery.selected(source,home),'player':'kodi'}
@@ -852,7 +852,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   if not answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
                   limit=max(0,first-(clock()-began)),sample=sample.update):
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('broker drop',_e)
    opening_log('direct',clock()-began,sample)
    note_slow(home,source)
    return _direct(source,home)
@@ -861,7 +861,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   return answer['url']
  except Exception as error:
   try:home.setProperty('KodiIOS.OpenRoute','error:%s'%type(error).__name__)   # the hand-over line names it (build 1081 went direct in 0.0 s and said nothing)
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('hand-over route record',_e)
   return source
 
 
@@ -889,11 +889,11 @@ def opening_log(route,elapsed,stats,reason=''):
    int(stats.get('opening_blocks') or 0),int(stats.get('pending_blocks') or 0),int(stats.get('read_bytes') or 0),
    int(stats.get('http_requests') or 0),int(stats.get('http_errors') or 0),int(stats.get('last_status') or 0))
    +(' served=%d'%int(stats.get('served') or 0))+((' reason=%s'%reason) if reason else '')+(' origin_answered=%s'%('yes' if int(stats.get('size') or 0)>0 else 'no')),xbmc.LOGINFO)   # origin_answered=no: the debrid server had not even said the file size, so the wait was its slow start, not ours
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('hand-over stats line',_e)
  try:   # the one open record line (open_timing.record) names the route this open took
   import xbmcgui
   xbmcgui.Window(10000).setProperty('KodiIOS.OpenRoute','%s %d/%d wait %.1f s%s'%(route,int(stats.get('opening_complete') or 0),int(stats.get('opening_blocks') or 0),max(0.0,elapsed),(' ('+reason+')') if reason else ''))
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('hand-over route property',_e)
 
 
 def describe(error):
@@ -978,7 +978,7 @@ def watch(home,playing,steady,wifi,wait,clock=time.monotonic,log=None):
    if current!=key:
     if ident:
      try:_call(_endpoint(home),{'action':'cool','id':ident})
-     except Exception:pass
+     except Exception as _e:__import__('quiet').note('broker cool',_e)
     key,ident,since,tried=current,'',None,False
    if not key or tried or not eligible(key):continue
    if not steady():since=None;continue

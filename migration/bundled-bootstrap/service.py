@@ -100,7 +100,7 @@ def run():
  window.setProperty(LOCK,'true')
  try:   # Kodi's debug logging starts off once per phone; the owner switches it on in System > Logging when needed (debug_default.py)
   import debug_default;debug_default.reset_once(debug_default.kodi_rpc(xbmc),profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log(text,xbmc.LOGINFO))
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('debug logging reset',_e)
  home=Path(xbmcvfs.translatePath('special://home/')).resolve()
  # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
  try:
@@ -134,7 +134,7 @@ def run():
   # finds them ready, and asks ESPN at once (build 622 waited 0.5 s, and the thread itself only started at the end of set-up).
   try:
    import sports,sports_upcoming,sports_live,sports_leagues,sports_rows,sports_filter,sports_hybrid,sports_espn
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('sports modules import',_e)
   said=[False,False]
   while True:
    live=False
@@ -155,7 +155,7 @@ def run():
    try:
     if cache_tune.link_kind()=='cellular':wait*=3   # cellular: a third of the requests
     if xbmc.Player().isPlayingVideo():wait=max(wait,60)   # never competes with a video for the connection
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('upscale pacing',_e)
    if monitor.waitForAbort(wait):return
  threading.Thread(target=sports_data_loop,daemon=True).start()
  def continue_guard_loop():
@@ -304,7 +304,7 @@ def run():
  try:
   import picture,upscale_page,upscale_queue
   window.setProperty('KodiIOS.UpscaleSummary',upscale_page.summary(picture.load(profile),upscale_queue.load(profile).get('engine')))
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('upscale summary',_e)
  def diagnostic_settings():
   addon=xbmcaddon.Addon()
   return {key:addon.getSettingBool(key) for key in ('background_transfers','drive_upload','prepare_downloads','airplay_button')}
@@ -329,7 +329,7 @@ def run():
   try:
    xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
    xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)') if window.getProperty('Portrait.Tab')=='cover' else None   # the native tab bar was held back by this value (see getting_ready.COVER_TAB)
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('first cover clear',_e)
  def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
  def screen_ready():
   """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
@@ -656,7 +656,7 @@ def run():
     began=time.monotonic()
     if mon.waitForAbort(1):break
     try:binger.tick(xbmc.getCondVisibility('Window.IsActive(videoosd)'))
-    except Exception:pass
+    except Exception as _e:__import__('quiet').note('binge tick',_e)
     if time.monotonic()-began<0.5:time.sleep(0.5)      # a Monitor that answers at once (a test double) must not turn this into a busy loop
   threading.Thread(target=_card_loop,daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS binge: card loop not started (%s)'%type(error).__name__,xbmc.LOGWARNING)
@@ -803,7 +803,7 @@ def run():
    try:
     text=notify_test.status_text(native_notify.status())
     if text!=shown:home.setProperty(notify_test.PROP,text);shown=text
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('notify status',_e)
    if monitor.waitForAbort(30):return
  threading.Thread(target=notify_status_loop,daemon=True).start()
  # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
@@ -973,7 +973,7 @@ def keep_copying(monitor,home,profile,run=None,wait=None):
  import xbmc
  try:
   import netwatch;netwatch.start()   # ISSUE-271: Wi-Fi <-> cellular is seen within seconds, not at the next copy run
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('netwatch start',_e)
  run=run or drive_uploads;wait=wait or monitor.waitForAbort
  failures=0
  while True:
@@ -1118,7 +1118,7 @@ def drive_uploads(monitor,home,profile):
     if calm.waitForAbort(min(1,max(0.1,end-time.time()))):return True
     try:
      if transfer_control.cancelled_copies(profile):return False
-    except Exception:pass
+    except Exception as _e:__import__('quiet').note('cancelled copies check',_e)
    return False
   while not nap(delay):
    delay=20
@@ -1255,7 +1255,7 @@ def drive_uploads(monitor,home,profile):
   try:
    import own_sources
    xbmc.log('Kodi iOS threads: %d alive in the service%s'%(threading.active_count(),own_sources.thread_names(threading,top=40)),xbmc.LOGINFO)
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('thread count line',_e)
  threading.Thread(target=thread_census,daemon=True).start()
  # DEC-052 (PR #27): one Library index every screen reads, rebuilt when its inputs change; the counter property makes
  # open pages redraw at once.
