@@ -216,7 +216,8 @@ class Playback:
                     tick(self.clock() - begin)        # drives the visible "Waiting for peers" line
                 except Exception:
                     pass
-            if self.clock() - begin > (wait or START_SECONDS):
+            limit = wait() if callable(wait) else wait      # a swarm that is filling its buffer is given longer while it does (p2p_rules.stream_best)
+            if self.clock() - begin > (limit or START_SECONDS):
                 raise source_contract.Outcome(source_contract.TIMEOUT)
             self.sleep(POLL)
 

@@ -64,7 +64,16 @@ def explain(candidates, health=None):
     return counts
 
 
+def filling(home):
+    """True while Elementum's buffer for the swarm being tried has started to fill (the app's torrent card publishes its percentage as IOSTorrent.Pct)."""
+    try:
+        return int(home.getProperty('IOSTorrent.Pct') or 0) > 0
+    except Exception:
+        return False
+
+
 def status_text(elapsed, wait):
+    wait = wait() if callable(wait) else wait
     left = max(0, int(wait - elapsed))
     return 'Waiting for peers · %d s' % left
 
@@ -84,12 +93,15 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         # Owner log e7fb2f19 (iPhone 16): one swarm sat on "Waiting for peers" with no metadata for 58 s of its 90 until Cancel. While other swarms are still to try, a swarm gets MORE_WAIT
         # seconds to show any metadata; the last one keeps the long wait.
         more = number < len(ranked) - 1
-        wait = min(MORE_WAIT if more else (FIRST_WAIT if number == 0 else NEXT_WAIT), left)
+        full = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
+        # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
+        # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
+        wait = (lambda full=full: full if filling(home) else min(MORE_WAIT, full)) if more else full
         if show:
             show(status_text(0, wait), 0)
         try:
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
-                                          tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / wait)))) if show else None)
+                                          tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))) if show else None)
             asked = True
         except source_contract.Outcome as outcome:
             if outcome.kind in (source_contract.CANCELED, source_contract.REFUSED):

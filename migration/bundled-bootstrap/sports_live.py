@@ -293,6 +293,11 @@ def run(args=()):
             if hasattr(self, 'stop') and not self.stop.is_set():
                 return
             self.guard = live_window.Guard(self)
+            try:
+                import sports_warm
+                sports_warm.start(log)   # the first tap on a game no longer waits for the game page's imports
+            except Exception:
+                pass
             self.stop = threading.Event()
             home = xbmcgui.Window(10000)
             initial_owner = home.getProperty('KodiIOS.SportsNativeOwner')

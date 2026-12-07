@@ -196,6 +196,11 @@ def run(args=()):
             if hasattr(self, 'stop') and not self.stop.is_set():
                 return
             self.guard = live_window.Guard(self)   # controls only while this page is open
+            try:
+                import sports_warm
+                sports_warm.start(lambda text: xbmc.log('Kodi iOS Sports: ' + text, xbmc.LOGINFO))   # an Up next game opens without waiting for the game page's imports
+            except Exception:
+                pass
             try:   # DEC-082: the Live channels row shows only when a playlist has sports channels
                 import live_tv
                 prof = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')

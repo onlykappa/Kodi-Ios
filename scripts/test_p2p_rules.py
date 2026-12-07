@@ -60,7 +60,30 @@ class Chain(unittest.TestCase):
   a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);asked=[];shown=[];hl=sh.Health('',clk)
   got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:asked.append(1),health=hl,clock=clk,show=lambda text,pct=0:shown.append(text))
   self.assertEqual((got['torrent_hash'][-1],res,len(asked)),('2','playing',1));self.assertEqual(len(pl.calls),2);self.assertEqual(pl.stops,1,'the dead swarm was stopped')
-  self.assertEqual((hl.state(p2p.key(a)),hl.state(p2p.key(b))),('cooldown','recent'));self.assertEqual(shown[0],'Waiting for peers · %d s'%p2p.MORE_WAIT)   # another swarm is still to try, so the first one is not given the long wait;self.assertEqual(shown[-1],'')
+  self.assertEqual((hl.state(p2p.key(a)),hl.state(p2p.key(b))),('cooldown','recent'));self.assertEqual(shown[0],'Waiting for peers · %d s'%p2p.MORE_WAIT);self.assertEqual(shown[-1],'')   # another swarm is still to try, so the first one is not given the long wait
+ def test_a_swarm_that_is_filling_its_buffer_is_not_dropped_for_the_next_one(self):
+  # Owner log 092b390f: the first swarm was 25 % into its buffer at 30 s and started playing at 39 s; it had already been dropped for the next swarm
+  a,b=cand(1,60),cand(2,40);clk=Clock();pl=Multi([a['torrent_hash'],b['torrent_hash']],clk);pb=bp.Playback(pl,clock=clk,sleep=clk.sleep)
+  began=[]
+  real_play=pl.play
+  def play(url,headers,resume=0):real_play(url,headers,resume);began.append(clk.t)
+  pl.play=play
+  def time():
+   if not pl.running:return 0.0
+   if pl.current==pl.calls[0]:   # the first swarm starts moving only after 39 s
+    return 1.0 if clk.t-began[0]>=39 else 0.0
+   return 0.0
+  pl.time=time
+  home=self.home;home.setProperty('IOSTorrent.Pct','25')
+  got,res=p2p.stream_best([a,b],REQ,pb,home,lambda:None,clock=clk)
+  self.assertEqual((got['torrent_hash'][-1],res,len(pl.calls)),('1','playing',1))   # never moved on
+ def test_a_swarm_that_shows_nothing_is_left_after_the_short_wait(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']])
+  got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:None,clock=clk)
+  self.assertEqual(got['torrent_hash'][-1],'2');self.assertLess(clk.t,p2p.MORE_WAIT+20)
+ def test_filling_reads_the_cards_percentage_and_never_raises(self):
+  h=Home();self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','0');self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','7');self.assertTrue(p2p.filling(h))
+  self.assertFalse(p2p.filling(None))
  def test_nothing_viable_is_empty_and_all_dead_is_a_timeout_within_the_total_bound(self):
   clk,pl,pb=setup([])
   with self.assertRaises(c.Outcome) as cm:p2p.stream_best([cand(1,1)],REQ,pb,self.home,lambda:None,clock=clk)
