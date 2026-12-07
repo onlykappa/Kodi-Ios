@@ -12,6 +12,11 @@ _EARLY_UI_STARTED=False
 if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
  import xbmc,xbmcvfs
  if xbmc.getCondVisibility('System.Platform.IOS'):
+  # The reload lock goes up before the first import (iPhone 7 fresh install: imports and the retired add-on sweep ran for seconds with the lock still down, and the patched Home scheduled
+  # ReloadSkin() in that gap, so the skin reloaded while rows and the hero were still being built). run() sets it again and clears it when set-up ends.
+  try:
+   import xbmcgui;xbmcgui.Window(10000).setProperty('KodiIOS.Activating','true')
+  except Exception:pass
   # Fresh profiles already have Addons33.db here. Protect the patched copies before
   # the generator imports/copies take time and the repository updater can replace them.
   import pinned_addons
