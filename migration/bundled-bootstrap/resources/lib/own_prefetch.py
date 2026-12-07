@@ -17,6 +17,7 @@ KEEP = 48 * 3600     # a saved source list is used for this long (Umbrella's was
 RECHECK = 600        # older than this, the page-entry search runs again to refresh it, and a play that takes it treats every row's cache answer as unchecked
 COPY_FRESH = 600     # a Drive/phone copy answer is trusted this long (a copy can be deleted)
 MAX_TITLES = 60
+UNLOCK_WAIT = 2.5      # the longest a play waits for the unlock the page already started
 LINK_FRESH = 2 * 3600    # an unlocked link of a cached source is handed to the player for this long after it was unlocked
 RUNNING = 40         # a search marked running for longer than this died with its process; ignore the mark
 DWELL = 1.0          # one item focused this long before anything starts: scrolling a list does not search every row
@@ -157,15 +158,18 @@ def unlock_best(store, key, request, rows, token, resolve_fn, keep, cancel, log=
     if known and store.clock() - float(known.get('time') or 0) < LINK_FRESH:
         return known.get('url') or ''
     started = time.monotonic()
+    store.merge(key, unlocking=store.clock())     # a play that starts now waits for this link (take) instead of unlocking the same file a second time
     try:
         url = resolve_fn(best, request, token, cancel=cancel, timeout=15)
     except Exception as error:
+        store.merge(key, unlocking=None)
         own_pipeline.line(log, 'prefetch: link not unlocked (%s)' % type(error).__name__)
         return ''
     if not url or cancel():
+        store.merge(key, unlocking=None)
         return ''
     links = {name: {'url': url, 'time': store.clock()}}      # one link per title: the newest
-    store.merge(key, links=links)
+    store.merge(key, links=links, unlocking=None)
     own_pipeline.line(log, 'prefetch: link unlocked in %.1f s for the best cached source' % (time.monotonic() - started))
     try:
         kept = keep(url) if keep else None
@@ -261,6 +265,12 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
                 break
     if entry is None:
         return None
+    began = clock()
+    while (entry.get('unlocking') and not (entry.get('links') or {}) and 0 <= store.clock() - float(entry.get('unlocking') or 0) < UNLOCK_WAIT + 12
+           and clock() - began < UNLOCK_WAIT and not cancel()):
+        # Build 1087 log 73ca10a2: the play read the list 1.1 s before the page's own unlock finished, then unlocked the same file again (1.0 s). It waits for that link.
+        sleep(0.1)
+        entry = store.fresh(key) or entry
     age = max(0, int(store.clock() - float(entry['time'])))
     rows = entry['found']
     links = entry.get('links') if isinstance(entry.get('links'), dict) else {}

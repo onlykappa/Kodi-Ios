@@ -397,7 +397,7 @@ def run():
       kind=cache_tune.link_kind()
       if kind not in ('wifi','cellular'):return None
       # Wi-Fi keeps the whole opening plan; mobile data keeps only the 12 MiB the cache needs to hand Kodi the link at once (ee23c441: 25 s first open on cellular, nothing kept).
-      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=cancel,idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS,light=kind=='cellular')
+      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=lambda:cancel() or bool(xbmcgui.Window(10000).getProperty('KodiIOS.Open')),idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS,light=kind=='cellular')
      own_prefetch.unlock_best(store,key,request,rows,debrid_token.get(),integrated_stream.resolve,keep,cancel,log=lambda text:log(text),episode=values.get('type')=='episode')
     own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
                           lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text),
