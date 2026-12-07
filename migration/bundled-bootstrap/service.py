@@ -370,7 +370,8 @@ def run():
     threading.Thread(target=copy_job,daemon=True).start()
     pool=debrid_pick.services(alldebrid_token=debrid_token.get())
     own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
-                          lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text))
+                          lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text),
+                          lookup=lambda v:own_prefetch.tmdb_title(v,__import__('source_match').tmdb_key(),lambda url:__import__('urllib.request').request.urlopen(url,timeout=6).read()))
    own_prefetch.run(monitor.waitForAbort,lambda:bool(xbmc.getCondVisibility('Window.IsActive(videos) | Window.IsActive(movieinformation)')) and not window.getProperty(LOCK),
                     xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')))
   threading.Thread(target=title_watch,daemon=True).start()

@@ -53,6 +53,33 @@ class Saving(unittest.TestCase):
         self.assertEqual([r['cache'] for r in got], [p.CACHED, p.UNCACHED])
         self.assertTrue(any('used the search made when the page opened' in line for line in self.logs))
 
+    def test_a_page_with_no_show_title_gets_it_from_tmdb_and_is_still_searched(self):
+        # Breaking Bad, build 1075 log 193eb631: no show title on the list item, so no search was ever made and every Play started from scratch
+        seen = []
+        def request_for_title(values):
+            seen.append(values.get('title'))
+            return request_for(values) if values.get('title') else None
+        rows = [row('a', '1080p', 2, 5)]
+        blank = dict(EP, title='')
+        self.assertTrue(pf.prefetch(blank, self.store, request_for_title, self.search(rows), [], lambda: False, self.logs.append, lookup=lambda v: 'Breaking Bad'))
+        self.assertEqual(seen, ['Breaking Bad'])
+
+    def test_a_title_that_cannot_be_found_says_so_in_the_log(self):
+        self.assertFalse(pf.prefetch(dict(EP, title=''), self.store, lambda v: None, self.search([]), [], lambda: False, self.logs.append, lookup=lambda v: ''))
+        self.assertTrue(any('not searched' in line and 'no title' in line for line in self.logs))
+
+    def test_tmdb_title_reads_the_name_and_never_raises(self):
+        self.assertEqual(pf.tmdb_title({'type': 'episode', 'tmdb': '1396'}, 'k', lambda url: b'{"name": "Breaking Bad"}'), 'Breaking Bad')
+        self.assertEqual(pf.tmdb_title({'type': 'movie', 'tmdb': '603'}, 'k', lambda url: b'{"title": "The Matrix"}'), 'The Matrix')
+        self.assertEqual(pf.tmdb_title({'type': 'movie', 'tmdb': '603'}, '', lambda url: b'{}'), '')
+        def boom(url):raise OSError('x')
+        self.assertEqual(pf.tmdb_title({'type': 'movie', 'tmdb': '603'}, 'k', boom), '')
+
+    def test_a_focused_episode_with_a_blank_show_title_is_still_a_title_page(self):
+        labels = {'ListItem.FileNameAndPath': 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=tv&tmdb_id=1396&season=1&episode=3'}
+        got = pf.focused_values(lambda label: labels.get(label, ''))
+        self.assertEqual((got['type'], got['tmdb'], got['season'], got['episode'], got['title']), ('episode', '1396', '1', '3', ''))
+
     def test_a_list_older_than_ten_minutes_or_for_another_episode_is_not_used(self):
         pf.prefetch(EP, self.store, request_for, self.search([row('a', '1080p', 2, 5)]), [], lambda: False)
         self.assertIsNone(pf.take(dict(EP, episode='4'), self.store))

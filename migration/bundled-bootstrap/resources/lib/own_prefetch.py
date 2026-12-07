@@ -105,7 +105,22 @@ class Store(object):
         return entry.get('key') == key and entry.get('state') == 'running' and -60 < age < RUNNING
 
 
-def prefetch(values, store, request_for, search, pool, cancel, log=None, refused=None):
+def tmdb_title(values, key, fetch):
+    """The show's or movie's title from TMDb for a page that does not carry it (Breaking Bad, build 1075 log 193eb631: the episode page's list items gave no show title, so no
+    search was ever made and every Play searched from scratch). `fetch(url)` -> bytes. '' when it cannot be found."""
+    import json
+    tmdb = str(values.get('tmdb') or '')
+    if not tmdb or not key:
+        return ''
+    kind = 'movie' if values.get('type') == 'movie' else 'tv'
+    try:
+        data = json.loads(fetch('https://api.themoviedb.org/3/%s/%s?api_key=%s' % (kind, tmdb, key)))
+        return str(data.get('title' if kind == 'movie' else 'name') or '')
+    except Exception:
+        return ''
+
+
+def prefetch(values, store, request_for, search, pool, cancel, log=None, refused=None, lookup=None):
     """Find and check the sources for one title now and save them. True when a list was saved. `request_for(values)` is own_pipeline.request_from_params
     with the phone's TMDb helpers; `search(request, cancel=, timeout=)` and `pool` are the ones a play uses."""
     import own_pipeline
@@ -114,8 +129,11 @@ def prefetch(values, store, request_for, search, pool, cancel, log=None, refused
         return False
     store.merge(key, state='running', time=store.clock())
     try:
+        if not values.get('title') and lookup is not None:
+            values = dict(values, title=lookup(values) or '')
         request = request_for(values)
         if request is None:
+            own_pipeline.line(log, 'prefetch: %s not searched (the title could not be identified%s)' % (key, '' if values.get('title') else ': no title'))
             store.drop(key)
             return False
         found, _ = own_pipeline.find(request, search, cancel=cancel, log=log)
@@ -194,12 +212,12 @@ def focused_values(info):
     imdb = info('ListItem.IMDBNumber')
     imdb = imdb if str(imdb).startswith('tt') else ''
     if query.get('tmdb_type') == 'movie':
-        title = info('ListItem.Title')
-        return {'type': 'movie', 'tmdb': query['tmdb_id'], 'title': title, 'year': info('ListItem.Year'), 'imdb': imdb} if title else None
+        return {'type': 'movie', 'tmdb': query['tmdb_id'], 'title': info('ListItem.Title'), 'year': info('ListItem.Year'), 'imdb': imdb}
     if query.get('tmdb_type') == 'tv' and query.get('season') and query.get('episode'):
-        title = info('ListItem.TVShowTitle')
+        # a blank show title is filled in from TMDb by prefetch(lookup=): the page's own labels differ between list views
+        title = info('ListItem.TVShowTitle') or info('ListItem.Property(tvshow.title)') or ''
         return {'type': 'episode', 'tmdb': query['tmdb_id'], 'title': title, 'year': info('ListItem.Property(tvshow.year)'), 'imdb': imdb,
-                'season': query['season'], 'episode': query['episode']} if title else None
+                'season': query['season'], 'episode': query['episode']}
     return None
 
 
