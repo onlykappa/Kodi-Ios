@@ -35,6 +35,7 @@ KODI_CAP=30*60
 # cache gave up at about 2 s (`direct 0-2/3 wait 2.0 s`: hopeless() projected a finish just past the 5 s budget) the direct open then took 6-8 s more, 10-18 s to the first picture, and nothing was
 # kept for the next time. Giving the blocks up to 8 s is cheaper than that fallback; a server that is dead or really slow (0.2 MB/s needs 60 s) is still dropped after EARLY_LOOK by hopeless().
 FIRST_ANSWER=8.0
+OWN_FIRST_ANSWER=4.0   # the app's own sources (bare=True): the cache has this long to hold the opening blocks, else the link plays directly (owner 2026-12-07: opens under 5 s)
 _BROKER=[None]   # ISSUE-281: one cache per service run; a restarted Drive loop reuses it
 # ISSUE-302 (owner, build 470, log 2979ea67: an Umbrella episode sat at "Opening the video · 4 of 12 MB, 33 %", AllDebrid
 # "sending it slowly (0.2 MB/s)", no picture after 126 s, on Wi-Fi with nothing else copying): a 4 MiB block came over ONE
@@ -444,8 +445,9 @@ class Broker:
        broker.current.configure_renewal(request.get('renewal'),broker.renew_link)
        broker.kodi=request.get('player')=='kodi' or shared;broker.opened=time.monotonic()
        if broker.kodi and not warmed:
-        broker.current.connect_timeout=min(20,FIRST_ANSWER)
-        broker.current.opening_deadline=broker.opened+FIRST_ANSWER
+        first=OWN_FIRST_ANSWER if request.get('bare') else FIRST_ANSWER
+        broker.current.connect_timeout=min(20,first)
+        broker.current.opening_deadline=broker.opened+first
         broker.current.open_blocks=OPEN_BLOCKS
         resume=request.get('resume')
         resume=resume if isinstance(resume,(int,float)) and 0<resume<1 else None
@@ -841,12 +843,13 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   request={'action':'open','source':source,'renewal':umbrella_recovery.selected(source,home),'player':'kodi'}
   if bare:request['bare']=True
   if isinstance(resume,(int,float)) and 0<resume<1:request['resume']=resume   # Continue: where playback resumes, as a share of the file
-  answer=_call(endpoint,request,timeout=min(1,FIRST_ANSWER))
+  first=OWN_FIRST_ANSWER if bare else FIRST_ANSWER
+  answer=_call(endpoint,request,timeout=min(1,first))
   target=urllib.parse.urlsplit(answer['url'])
   if target.scheme!='http' or target.hostname!='127.0.0.1':return source
   # A Content-Range header is not video data. Admit only completed opening probes; otherwise preserve direct play.
   if not answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
-                  limit=max(0,FIRST_ANSWER-(clock()-began)),sample=sample.update):
+                  limit=max(0,first-(clock()-began)),sample=sample.update):
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception:pass
    opening_log('direct',clock()-began,sample)

@@ -14,6 +14,28 @@ MKV = 'https://abc123.debrid.example/dl/token/Show.S01E01.mkv'
 MP4 = 'https://abc123.debrid.example/dl/token/Show.S01E01.mp4'
 
 
+class Cap(unittest.TestCase):
+    def test_the_own_sources_wait_four_seconds_for_the_cache_and_the_others_eight(self):
+        self.assertEqual((rm.OWN_FIRST_ANSWER, rm.FIRST_ANSWER), (4.0, 8.0))
+        seen = []
+
+        def answered(endpoint, ident, wait=None, clock=None, limit=None, sample=None):
+            seen.append(limit)
+            return True
+        import types
+        home = types.SimpleNamespace(getProperty=lambda k: 'http://127.0.0.1:9/x', setProperty=lambda *a: None)
+        orig = (rm._call, rm.answered, rm.umbrella_recovery.selected)
+        rm._call = lambda endpoint, payload, timeout=5: {'url': 'http://127.0.0.1:9/m', 'id': 'i', 'stats': {}}
+        rm.answered = answered
+        rm.umbrella_recovery.selected = lambda source, home: None
+        try:
+            rm.for_kodi('https://cdn.example/dl/abc/video', home, bare=True)
+            rm.for_kodi('https://cdn.example/dl/abc/video.mkv', home)
+        finally:
+            rm._call, rm.answered, rm.umbrella_recovery.selected = orig
+        self.assertLessEqual(seen[0], 4.0)
+        self.assertGreater(seen[1], 4.0)
+
 class Eligible(unittest.TestCase):
     def test_a_link_with_no_ending_is_taken_only_for_the_own_sources(self):
         self.assertFalse(rm.eligible(BARE))
