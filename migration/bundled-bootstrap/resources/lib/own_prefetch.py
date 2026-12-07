@@ -17,6 +17,7 @@ KEEP = 48 * 3600     # a saved source list is used for this long (Umbrella's was
 RECHECK = 600        # older than this, the page-entry search runs again to refresh it, and a play that takes it treats every row's cache answer as unchecked
 COPY_FRESH = 600     # a Drive/phone copy answer is trusted this long (a copy can be deleted)
 MAX_TITLES = 60
+LINK_FRESH = 2 * 3600    # an unlocked link of a cached source is handed to the player for this long after it was unlocked
 RUNNING = 40         # a search marked running for longer than this died with its process; ignore the mark
 DWELL = 1.0          # one item focused this long before anything starts: scrolling a list does not search every row
 HELPER = 'plugin.video.themoviedb.helper'
@@ -128,6 +129,41 @@ class Store(object):
         return entry.get('state') == 'running' and -60 < age < RUNNING
 
 
+def unlock_best(store, key, request, rows, token, resolve_fn, keep, cancel, log=None, episode=False):
+    """While the page is open: the best source that the service already holds (cached) is unlocked now, its link saved for the play, and `keep(link)` (the service's
+    opening cache, Wi-Fi only) reads the start of the file. Nothing is unlocked for a source the service would have to fetch first: that would fill the account's
+    30 active slots by merely looking at a page. -> the link or ''."""
+    import own_pipeline
+    ranked = own_pipeline.rank([dict(r) for r in rows], episode=episode)
+    best = ranked[0] if ranked else None
+    if best is None or best.get('cache') != own_pipeline.CACHED:
+        own_pipeline.line(log, 'prefetch: link not unlocked (%s)' % ('no sources' if best is None else 'the best source is not cached'))
+        return ''
+    name = str(own_pipeline._key(best))
+    entry = store.entry(key)
+    known = (entry.get('links') or {}).get(name) if isinstance(entry.get('links'), dict) else None
+    if known and store.clock() - float(known.get('time') or 0) < LINK_FRESH:
+        return known.get('url') or ''
+    started = time.monotonic()
+    try:
+        url = resolve_fn(best, request, token, cancel=cancel, timeout=15)
+    except Exception as error:
+        own_pipeline.line(log, 'prefetch: link not unlocked (%s)' % type(error).__name__)
+        return ''
+    if not url or cancel():
+        return ''
+    links = {name: {'url': url, 'time': store.clock()}}      # one link per title: the newest
+    store.merge(key, links=links)
+    own_pipeline.line(log, 'prefetch: link unlocked in %.1f s for the best cached source' % (time.monotonic() - started))
+    try:
+        kept = keep(url) if keep else None
+        if kept is not None:
+            own_pipeline.line(log, 'prefetch: opening of the file kept (%s blocks)' % kept)
+    except Exception as error:
+        own_pipeline.line(log, 'prefetch: opening not kept (%s)' % type(error).__name__)
+    return url
+
+
 def tmdb_title(values, key, fetch):
     """The show's or movie's title from TMDb for a page that does not carry it (Breaking Bad, build 1075 log 193eb631: the episode page's list items gave no show title, so no
     search was ever made and every Play searched from scratch). `fetch(url)` -> bytes. '' when it cannot be found."""
@@ -143,7 +179,7 @@ def tmdb_title(values, key, fetch):
         return ''
 
 
-def prefetch(values, store, request_for, search, pool, cancel, log=None, refused=None, lookup=None):
+def prefetch(values, store, request_for, search, pool, cancel, log=None, refused=None, lookup=None, after=None):
     """Find and check the sources for one title now and save them. True when a list was saved. `request_for(values)` is own_pipeline.request_from_params
     with the phone's TMDb helpers; `search(request, cancel=, timeout=)` and `pool` are the ones a play uses."""
     import own_pipeline
@@ -169,6 +205,8 @@ def prefetch(values, store, request_for, search, pool, cancel, log=None, refused
             return False
         ok = store.merge(key, state='done', time=store.clock(), found=checked)
         own_pipeline.line(log, 'prefetch: %d sources %s' % (len(checked), 'saved' if ok else 'not saved'))
+        if ok and after is not None and not cancel():
+            after(request, checked, key)
         return ok
     except Exception as error:
         own_pipeline.line(log, 'prefetch: stopped (%s)' % type(error).__name__)
@@ -213,6 +251,10 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
         return None
     age = max(0, int(store.clock() - float(entry['time'])))
     rows = entry['found']
+    links = entry.get('links') if isinstance(entry.get('links'), dict) else {}
+    if links:            # a source unlocked while the page was open: its link is used, so the play does not ask the service again
+        rows = [dict(row, prelink=links[str(own_pipeline._key(row))]['url']) if str(own_pipeline._key(row)) in links
+                and store.clock() - float(links[str(own_pipeline._key(row))].get('time') or 0) < LINK_FRESH else row for row in rows]
     if age > RECHECK:        # a cache answer from long ago is not trusted: every row is `unchecked` (resolved and tried), none is skipped as uncached
         rows = [dict(row, cache=own_pipeline.UNCHECKED, cache_service='') for row in rows]
     own_pipeline.line(log, 'find: used the saved search (%d sources, %d s old)' % (len(rows), age))

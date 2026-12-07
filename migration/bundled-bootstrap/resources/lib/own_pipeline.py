@@ -398,7 +398,7 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
             if preparing:
                 preparing(True)
         try:
-            url = resolve_fn(item, request, token, cancel=cancel, timeout=limit)
+            url = item.get('prelink') or resolve_fn(item, request, token, cancel=cancel, timeout=limit)      # prelink: unlocked while the page was open
             error = None if url else RuntimeError('no link')
         except Exception as caught:
             url, error = '', caught

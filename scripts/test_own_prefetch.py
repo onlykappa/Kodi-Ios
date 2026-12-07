@@ -152,6 +152,55 @@ class TwoDays(unittest.TestCase):
         self.assertIsNone(store.fresh(K1))
 
 
+class Unlock(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.clock = type('C', (), {'now': 1000.0})()
+        self.store = pf.Store(tempfile.mkdtemp(), clock=lambda: self.clock.now)
+        self.key = pf.key_of(EP)
+        self.logs = []
+
+    def rows(self, state):
+        return [dict(row('a', '1080p', 2, 5), cache=state, cache_service='debrid' if state == 'cached' else '')]
+
+    def test_the_best_cached_source_is_unlocked_kept_and_used_by_the_play(self):
+        kept, asked = [], []
+
+        def resolve(item, request, token, cancel=None, timeout=0):
+            asked.append(item['torrent_hash'][0])
+            return 'https://cdn.example/v.mkv'
+        rows = self.rows('cached')
+        self.store.merge(self.key, state='done', time=self.clock.now, found=rows)
+        url = pf.unlock_best(self.store, self.key, {}, rows, 't', resolve, lambda link: kept.append(link) or 8, lambda: False, log=self.logs.append, episode=True)
+        self.assertEqual((url, asked, kept), ('https://cdn.example/v.mkv', ['a'], ['https://cdn.example/v.mkv']))
+        taken = pf.take(EP, self.store, log=lambda t: None)
+        self.assertEqual(taken[0]['prelink'], 'https://cdn.example/v.mkv')
+        self.assertEqual(self.store.entry(self.key)['links'][next(iter(self.store.entry(self.key)['links']))]['url'], url)
+        self.clock.now += pf.LINK_FRESH + 1
+        self.store.merge(self.key, time=self.clock.now)
+        self.assertNotIn('prelink', pf.take(EP, self.store, log=lambda t: None)[0])      # an old link is not handed over
+
+    def test_nothing_is_unlocked_for_a_source_the_service_would_have_to_fetch(self):
+        asked = []
+        url = pf.unlock_best(self.store, self.key, {}, self.rows('unchecked'), 't', lambda *a, **k: asked.append(1), None, lambda: False, log=self.logs.append)
+        self.assertEqual((url, asked), ('', []))
+        self.assertTrue(any('not cached' in t for t in self.logs))
+
+    def test_a_failed_unlock_is_only_logged(self):
+        def boom(*a, **k):
+            raise OSError('x')
+        self.assertEqual(pf.unlock_best(self.store, self.key, {}, self.rows('cached'), 't', boom, None, lambda: False, log=self.logs.append), '')
+
+    def test_the_play_uses_the_unlocked_link_without_asking_the_service(self):
+        import own_pipeline as op
+        item = dict(self.rows('cached')[0], prelink='https://cdn.example/p.mkv')
+
+        def resolve(*a, **k):
+            raise AssertionError('the service must not be asked')
+        r = op.resolve([item], {}, 't', resolve, log=lambda t: None)
+        self.assertEqual((r.kind, r.url), (op.PLAY, 'https://cdn.example/p.mkv'))
+
+
 class Reading(unittest.TestCase):
     def info(self, **labels):
         return lambda label: labels.get(label, '')

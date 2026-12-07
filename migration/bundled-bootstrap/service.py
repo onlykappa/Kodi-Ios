@@ -369,9 +369,17 @@ def run():
      except Exception as error:log('Kodi iOS own: prefetch: copy check not run (%s)'%type(error).__name__)
     threading.Thread(target=copy_job,daemon=True).start()
     pool=debrid_pick.services(alldebrid_token=debrid_token.get())
+    def unlock(request,rows,key,values,store,cancel,pool):
+     if not pool:return
+     import integrated_stream,resume_cache,remote_media,cache_tune
+     def keep(link):
+      if cache_tune.link_kind()!='wifi':return None
+      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=cancel,idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS)
+     own_prefetch.unlock_best(store,key,request,rows,debrid_token.get(),integrated_stream.resolve,keep,cancel,log=lambda text:log(text),episode=values.get('type')=='episode')
     own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
                           lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text),
-                          lookup=lambda v:own_prefetch.tmdb_title(v,__import__('source_match').tmdb_key(),lambda url:__import__('urllib.request').request.urlopen(url,timeout=6).read()))
+                          lookup=lambda v:own_prefetch.tmdb_title(v,__import__('source_match').tmdb_key(),lambda url:__import__('urllib.request').request.urlopen(url,timeout=6).read()),
+                          after=lambda request,rows,key:unlock(request,rows,key,values,store,cancel,pool))
    own_prefetch.run(monitor.waitForAbort,lambda:bool(xbmc.getCondVisibility('Window.IsActive(videos) | Window.IsActive(movieinformation)')) and not window.getProperty(LOCK),
                     xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')))
   threading.Thread(target=title_watch,daemon=True).start()
