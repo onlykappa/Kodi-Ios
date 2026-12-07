@@ -156,10 +156,12 @@ def seeding_pending(root,torrents):
  return found
 
 def remove_torrent(tid,get=None,engine=None):
- """Elementum drops the torrent and its files (it stops seeding a copy Drive now has)."""
+ """Elementum drops the torrent and its files (it stops seeding a copy Drive now has). No `confirmation` flag: with it Elementum put its "Delete torrent '...'?" Yes/No box on the
+ screen and waited for a tap (owner, 2026-12-07, iPhone 16 log 9a2ef94f: the box sat over Home, the request timed out after 15 s and the delete ran 23 s later). Drive has already verified the copy
+ by the time this is called, so nobody is asked."""
  engine=engine or 'http://127.0.0.1:%d'%__import__('elementum_engine').PORT
  get=get or (lambda url:urllib.request.urlopen(url,timeout=15).read())
- get('%s/torrents/delete/%s?torrent=true&files=true&confirmation=true'%(engine,urllib.parse.quote(tid,safe='')))
+ get('%s/torrents/delete/%s?torrent=true&files=true'%(engine,urllib.parse.quote(tid,safe='')))
 
 class Drive(object):
  def __init__(self,token,send):
