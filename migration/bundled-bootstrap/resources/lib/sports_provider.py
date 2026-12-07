@@ -63,6 +63,29 @@ def real():
     return _real[0]
 
 
+class saved_only:
+    """`with saved_only(provider):` the provider answers every read from what it already holds, never from ESPN (a page's first frame; ISSUE-702). Providers without
+    serve_saved are left alone."""
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def __enter__(self):
+        serving = getattr(self.provider, 'serve_saved', None)
+        if serving:
+            serving(True)
+        return self.provider
+
+    def __exit__(self, *exc):
+        serving = getattr(self.provider, 'serve_saved', None)
+        if serving:
+            try:
+                serving(False)
+            except Exception:
+                pass
+        return False
+
+
 def own_sources_on(env=None):
     """own_sources.enabled() without importing own_sources (same env switch, KODIIOS_OWN_SOURCES; the provider never passed the setting)."""
     env = os.environ if env is None else env

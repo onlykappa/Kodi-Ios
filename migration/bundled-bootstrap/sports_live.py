@@ -261,7 +261,9 @@ def first_frame(page, provider_module, chosen, profile, clock=None):
             clock.lap('provider')
         if not getattr(provider, 'has_answer', lambda: False)():
             return False
-        props, chosen_now, slots = load(provider, chosen)
+        import sports_provider
+        with sports_provider.saved_only(provider):   # ISSUE-702: never waits for ESPN here
+            props, chosen_now, slots = load(provider, chosen)
         if clock:
             clock.lap('saved answer')
         if props.get('state') not in ('ok', 'none'):

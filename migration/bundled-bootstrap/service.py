@@ -763,7 +763,11 @@ def run():
    if monitor.waitForAbort(wait):return
    try:
     if xbmc.Player().isPlayingVideo():continue
-    network_scan.scan(log_line)
+    try:   # a VPN is the default route: the phone's "own address" is the tunnel's, and sweeping its /24 finds no TV (build 1086 log bcaeff06: 10.2.0.2)
+     import vpn_hint,cache_tune
+     if vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state']=='tunnel':log_line('network scan: skipped, a VPN is the default route');continue
+    except Exception:pass
+    network_scan.scan(log_line,sweep=lambda hosts:network_scan.tcp_sweep(hosts,should_stop=lambda:monitor.abortRequested() or xbmc.Player().isPlayingVideo()))
    except Exception as error:log_line('network scan: failed (%s)'%type(error).__name__)
  threading.Thread(target=network_scan_loop,daemon=True).start()
  # Sources for live games are looked for ahead of time (owner, 2026-11-20), one search at a time, never while a video plays or a game page searches.

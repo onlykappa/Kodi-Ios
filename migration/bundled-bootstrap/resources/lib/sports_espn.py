@@ -299,6 +299,7 @@ class EspnProvider:
         self.fetch_lock = threading.Lock()   # one fetch at a time; the state lock above is never held while ESPN is asked
         self.snapshot = None   # {'at', 'live', 'upcoming', 'leagues', 'finished'}
         self.refreshing = False   # a background refresh is running (one at a time)
+        self.saved_only = False   # True while a page draws its first frame: every read is answered from what is already held, never from ESPN
 
     def _log(self, text):
         """One line in kodi.log; the pages only say "can't load", so the reason goes here."""
@@ -364,6 +365,11 @@ class EspnProvider:
         data = self._read_disk()
         return data is not None and self.clock() - data['at'] > FRESH_DISK   # younger than that, the service kept it current: nothing is on its way
 
+    def serve_saved(self, on=True):
+        """A page's first frame (sports.draw_first) reads several things in a row. With the saved answer 8-45 s old (older than the phone's 8 s reuse time, younger than the service's
+        45 s "kept current") the second read fetched from ESPN and the frame waited for it: 5-6 s on a poor connection (iPhone 7 log bcaeff06, four hub opens in a row)."""
+        self.saved_only = bool(on)
+
     def has_answer(self):
         """True when an answer (this run's or the one kept on the phone) can be drawn at once, without asking ESPN: a page may draw before it opens."""
         if self.snapshot is not None:
@@ -404,7 +410,7 @@ class EspnProvider:
                     return self.snapshot
             if not force and self.snapshot and not self.snapshot.get('remembered') and self.snapshot['at'] != now:
                 self._adopt_newer_disk()
-            if not force and self.snapshot and self.snapshot.get('remembered'):
+            if not force and self.snapshot and (self.snapshot.get('remembered') or self.saved_only):   # saved_only: the page's first frame never waits for ESPN (ISSUE-702)
                 return self.snapshot
             if not force and self.snapshot and now - self.snapshot['at'] < self.ttl:
                 return self.snapshot

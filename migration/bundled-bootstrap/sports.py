@@ -159,26 +159,28 @@ def draw_first(page, provider_module, laps=None):
         lap('provider')
         if not getattr(provider, 'has_answer', lambda: False)():
             return False
-        lap('saved answer')
-        now = time.time()
-        props = load(provider, now=now, lap=lap)
-        lap('load')
-        if props.get('state') != 'ok':
-            return False
-        props.update(sf.edit_state(provider))
-        lap('edit state')
-        games = provider.upcoming_games()
-        lap('upcoming')
-        props.update(next_props(games, now, sm.device_offset(now)))
-        if props.get('edit.summary'):
-            props['sub'] = '%s \u00b7 %s' % (props['edit.summary'], props.get('sub', ''))
-        lap('next game')
-        page.games = games
-        page.last = props
-        for key, value in props.items():
-            page.setProperty(key, value)
-        lap('properties')
-        return True
+        import sports_provider
+        with sports_provider.saved_only(provider):   # ISSUE-702: the first frame never waits for ESPN, whatever age the saved answer is
+            lap('saved answer')
+            now = time.time()
+            props = load(provider, now=now, lap=lap)
+            lap('load')
+            if props.get('state') != 'ok':
+                return False
+            props.update(sf.edit_state(provider))
+            lap('edit state')
+            games = provider.upcoming_games()
+            lap('upcoming')
+            props.update(next_props(games, now, sm.device_offset(now)))
+            if props.get('edit.summary'):
+                props['sub'] = '%s \u00b7 %s' % (props['edit.summary'], props.get('sub', ''))
+            lap('next game')
+            page.games = games
+            page.last = props
+            for key, value in props.items():
+                page.setProperty(key, value)
+            lap('properties')
+            return True
     except Exception:
         return False
 

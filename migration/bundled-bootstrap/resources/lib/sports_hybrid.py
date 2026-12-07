@@ -68,6 +68,9 @@ class HybridProvider:
         else:   # a provider without the block argument (tests, the sample)
             self.espn.refresh()
 
+    def serve_saved(self, on=True):
+        getattr(self.espn, 'serve_saved', lambda on: None)(on)
+
     def has_answer(self):
         return bool(getattr(self.espn, 'has_answer', lambda: False)())
 

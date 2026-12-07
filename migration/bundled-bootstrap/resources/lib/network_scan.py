@@ -152,12 +152,18 @@ def neighbours(phone_ip):
     return [prefix + str(i) for i in range(1, 255) if prefix + str(i) != phone_ip]
 
 
-def tcp_sweep(hosts, ports=PORTS, wait=1.0, clock=time.monotonic, chunk=240):
-    """{host: [open ports]}: every address tried on every port from one thread with non-blocking sockets, `chunk` connections at a time."""
+CHUNK = 32   # connections open at once. It was 240: iOS lets the whole app hold about 256 open files, so each sweep left nothing for the rest of the app ("Too many open files" in
+             # the library index, Elementum's settings and Python imports for 20 s, twice an hour; iPhone 7 log bcaeff06, ISSUE-702)
+
+
+def tcp_sweep(hosts, ports=PORTS, wait=0.5, clock=time.monotonic, chunk=CHUNK, should_stop=lambda: False):
+    """{host: [open ports]}: every address tried on every port from one thread with non-blocking sockets, `chunk` connections at a time; `should_stop()` ends it early (a video started)."""
     import select
     pairs = [(h, p) for h in hosts for p in ports]
     found = {}
     for i in range(0, len(pairs), chunk):
+        if should_stop():
+            break
         socks = {}
         for host, port in pairs[i:i + chunk]:
             try:
