@@ -338,5 +338,13 @@ class DownloadWords(unittest.TestCase):
         self.assertEqual(made, ['play'])
 
 
+class CancelPumpsKodi(unittest.TestCase):
+    def test_cancel_check_calls_xbmc_sleep(self):
+        """Kodi delivers a tap on the sheet only while the script thread is inside xbmc.sleep; the prepare wait polls cancel() with time.sleep (log 2361bd8d: Cancel did nothing)."""
+        import os
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'migration', 'bundled-bootstrap', 'resources', 'lib', 'own_play.py')).read()
+        self.assertIn('xbmc.sleep(1)', src)
+
+
 if __name__ == '__main__':
     unittest.main()

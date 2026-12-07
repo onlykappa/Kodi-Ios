@@ -580,6 +580,11 @@ def _main(argv, deps=None):
 
         def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
             sheet = how.get('sheet')
+            if sheet is not None:
+                try:
+                    xbmc.sleep(1)       # Kodi hands a tap on the sheet to this thread only inside xbmc.sleep; the waits here use time.sleep, so Cancel did nothing (log 2361bd8d)
+                except Exception:
+                    pass
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
