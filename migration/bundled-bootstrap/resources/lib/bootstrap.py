@@ -60,6 +60,21 @@ def brand_writable_skin(home):
   if temp.exists():temp.unlink()
  return True
 
+def _verified_stamp(home,source,item):
+ return home/'addons'/('.ios-verified-'+item['id']),'%s|%s'%(Path(source).resolve(),item['tree_sha256'])
+
+def source_verified(home,source,item):
+ """True when this exact packaged skin (its place inside the installed app and its expected digest) was already hashed on an earlier start. The app's files cannot change between starts
+ (a new install lands in a new folder, so the key changes and the skin is hashed once more); build 1086 on an iPhone 7 spent about 5 s of every start re-hashing 92 MB (log d47c2a7d, ISSUE-701)."""
+ try:
+  stamp,key=_verified_stamp(home,source,item);return stamp.read_text()==key
+ except OSError:return False
+
+def mark_source_verified(home,source,item):
+ try:
+  stamp,key=_verified_stamp(home,source,item);stamp.write_text(key)
+ except OSError:pass
+
 def stage_skins(seed,home,descriptors,refresh,log=None):
  import uuid,time
  report={}
@@ -67,7 +82,9 @@ def stage_skins(seed,home,descriptors,refresh,log=None):
   id=item['id']
   if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
   source=seed.parent.parent/id
-  if (home/'addons'/id).exists() and tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
+  if (home/'addons'/id).exists() and not source_verified(home,source,item):
+   if tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
+   mark_source_verified(home,source,item)
  for item in descriptors:
   id=item['id'];source=seed.parent.parent/id;destination=home/'addons'/id
   if destination.is_symlink() or any(x.is_symlink() for x in destination.parents):raise ValueError('Writable skin symlink refused')
@@ -82,6 +99,7 @@ def stage_skins(seed,home,descriptors,refresh,log=None):
    # hash the source, copy it, hash the copy; about 92 MB in 3,600 files, a large part of the 28 s first-open "initialize" step on the iPhone 7, build 933).
    if copy_verified(source,temporary)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
    os.replace(temporary,destination);report[id]='copied in %.1f s'%(time.monotonic()-began)
+   mark_source_verified(home,source,item)
   finally:
    if temporary.exists():shutil.rmtree(temporary)
 
