@@ -116,5 +116,14 @@ class Hook(unittest.TestCase):
         self.assertTrue(any('open timing' in line for line in logs))
 
 
+class FastLine(unittest.TestCase):
+    def test_a_measured_fast_wifi_line_pulls_harder_and_nothing_else_changes(self):
+        self.assertEqual(ct.factor_for('wifi', 407.0), 2000)
+        self.assertEqual(ct.factor_for('wifi', 120.0), 1500)
+        self.assertEqual(ct.factor_for('wifi', 40.0), 1000)
+        self.assertEqual(ct.factor_for('wifi', None), 1000)
+        self.assertEqual(ct.factor_for('cellular', 407.0), 400)
+
+
 if __name__ == '__main__':
     unittest.main()

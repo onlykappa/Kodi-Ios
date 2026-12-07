@@ -17,6 +17,7 @@ import sys
 READ_FACTOR = {'wifi': 1000, 'cellular': 400, 'other': 1000}   # filecache.readfactor: 1000 = 10x the bitrate
 SETTING = 'filecache.readfactor'
 MARKER = 'addon_data/service.kodi.ios.bootstrap/cache-link.json'
+FAST_LINE = ((250.0, 2000), (100.0, 1500))   # Wi-Fi measured at this many Mbit/s or more -> this read factor (owner, 407 Mbit/s line: no cap of ours; Kodi still pulls no faster than the file's server gives)
 DEFAULT_WRITTEN = 1000      # what portrait.tune_cache (build 206) wrote
 
 
@@ -88,10 +89,24 @@ def link_kind(address=None, table=None):
     return 'other'
 
 
-def apply(xbmc, profile, log, kind=None, read=None):
+def factor_for(kind, line=None):
+    """The read factor for a link; a measured fast Wi-Fi line pulls harder."""
+    base = READ_FACTOR.get(kind, READ_FACTOR['other'])
+    if kind == 'wifi' and line:
+        for mbit, value in FAST_LINE:
+            if line >= mbit:
+                return max(base, value)
+    return base
+
+
+def apply(xbmc, profile, log, kind=None, read=None, line=None):
     """Set filecache.readfactor for the current link unless the owner changed it. Returns the value set, or None."""
     kind = kind or link_kind()
-    want = READ_FACTOR.get(kind, READ_FACTOR['other'])
+    try:
+        line = line() if callable(line) else line
+    except Exception:
+        line = None
+    want = factor_for(kind, line)
     marker = os.path.join(profile, MARKER)
     try:
         with open(marker, encoding='utf-8') as f:
@@ -103,7 +118,7 @@ def apply(xbmc, profile, log, kind=None, read=None):
             {'jsonrpc': '2.0', 'id': 1, 'method': 'Settings.GetSettingValue', 'params': {'setting': SETTING}}))).get('result', {}).get('value'))
     except (ValueError, TypeError, AttributeError):
         return None
-    ours = {DEFAULT_WRITTEN, last}
+    ours = {DEFAULT_WRITTEN, last} | {v for _, v in FAST_LINE}
     if current not in ours:
         return None            # the owner chose this value in Kodi's settings
     if current != want:
