@@ -524,7 +524,7 @@ def _main(argv, deps=None):
         done(result.url, remember(values, deps.get('log')))
         return result
     if result.kind == own_pipeline.NO_SERVICE:
-        tell('A VPN is needed to stream without a streaming service')
+        tell('Your streaming service said no. A VPN is needed to stream from peers' if getattr(result, 'why', '') == 'service_refused' else 'A VPN is needed to stream without a streaming service')
         peers = deps.get('peers')
         if peers is None:
             import provider_fallback_hooks

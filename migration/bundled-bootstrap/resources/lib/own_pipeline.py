@@ -124,6 +124,7 @@ def _word(value):
     return ''.join(c for c in str(value or '') if c.isalnum() or c in '-_.')[:30] or '?'
 
 
+QUICK_REFUSAL = 3.0              # a service answering with its own error in under this long is refusing the account, not failing to fetch a torrent
 REFUSED_FILE = 'check-refused.json'
 REFUSED_SECONDS = 6 * 3600       # a service that refused the cache check is not asked again for this long (the owner's phone log: AllDebrid answered error:Problem every play)
 
@@ -232,7 +233,7 @@ def check(items, pool, log=None, refused=None):
             asked = set(pick_for_check(items, limit)) if limit else set(hashes)
             hit = ask([h for h in hashes if h in asked]) if limit else ask(hashes)
         except Exception as error:
-            line(log, 'check service=%s outcome=error:%s' % (_word(service.name), type(error).__name__))
+            line(log, 'check service=%s outcome=error:%s code=%s' % (_word(service.name), type(error).__name__, _word(getattr(error, 'code', ''))))
             blind = True        # a service that could not answer must not let another's "not cached" stand for it
             if refused is not None:
                 refused.note(service.name)
@@ -362,7 +363,7 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     import pick_trace
     import source_contract
     cancel = cancel or (lambda: False)
-    tried, skipped, count = [], 0, 0
+    tried, skipped, count, quick = [], 0, 0, 0
     for item in ranked:
         if cancel():
             return Result(CANCELED, tried=tried)
@@ -396,6 +397,10 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
             except Exception:
                 pass
         name = 'resolved' if not error else ('no_link' if str(error) == 'no link' else pick_trace.outcome_name(error))
+        if error and getattr(error, 'code', None):
+            name += ' code=%s' % _word(error.code)
+        if error and type(error).__name__ in ('Problem', 'Busy') and took < QUICK_REFUSAL:
+            quick += 1
         pick_trace.attempt(dict(describe(item), source='PREPARING' if prepare else describe(item)['source']), name, took, route='own',
                            log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
         if not error:
@@ -404,12 +409,16 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
             return Result(CANCELED, tried=tried)
     if count == 0 and skipped:
         return Result(NONE, why='only_uncached', tried=tried)
-    return Result(FAILED, why='tries=%d' % count, tried=tried)
+    result = Result(FAILED, why='tries=%d' % count, tried=tried)
+    result.refused = bool(count >= 2 and quick == count and not prepare)   # every source was answered "no" at once: the service itself is refusing, not these torrents
+    return result
 
 
 def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed):
     """The usual way through a ranked list: cached and unchecked rows first, then (only when none started) the best row the service must fetch first."""
     result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
+    if result.kind == FAILED and getattr(result, 'refused', False):
+        return result           # the account is refused: fetching a torrent first would only be refused again
     if result.kind in (NONE, FAILED) and result.why != 'no_sources':
         later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed)
         if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
@@ -449,6 +458,13 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         result.candidates = list(ranked)      # every ranked source goes to the peers route, so a swarm with no peers falls to the next one
         return result
     wanted = ''
+    everything = list(ranked)
+
+    def to_peers(why):
+        line(log, 'play result=service_refused: the sources go to the peers route (%s)' % why)
+        sent = Result(NO_SERVICE, item=everything[0], why='service_refused')
+        sent.candidates = everything
+        return sent
     if choose:
         try:
             answer = choose(ranked)
@@ -465,6 +481,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         line(log, 'quality wanted=%s rows=%d' % (wanted, len(mine)))
         if mine:
             result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed)
+            if getattr(result, 'refused', False):
+                return to_peers('chosen quality')
             if result.kind in (PLAY, CANCELED):
                 result.quality, result.wanted = (bucket_of(result.item.get('quality')) if result.item else ''), wanted
                 line(log, 'play result=%s took=%.1fs quality=%s' % (result.kind, clock() - started, result.quality or '-'))
@@ -473,6 +491,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         line(log, 'quality dropped=%s' % wanted)
     if ranked:
         result = _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed)
+        if getattr(result, 'refused', False):
+            return to_peers('all qualities')
     if result is None:
         result = Result(FAILED, why='tries=0')
     result.wanted = wanted

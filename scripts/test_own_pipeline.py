@@ -267,6 +267,20 @@ class Run(unittest.TestCase):
         r = p.run(self.request, self.search(rows), [Service('torbox', cached={'b' * 40})], 't', res, log=lambda t: None)
         self.assertEqual((r.kind, tried), (p.PLAY, ['b']))
 
+    def test_a_service_that_refuses_every_source_at_once_sends_them_to_the_peers_route(self):
+        class Problem(Exception):
+            code = 'AUTH_BLOCKED'
+        lines, tried = [], []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            tried.append(item['torrent_hash'][0])
+            raise Problem('no')
+        rows = [row('a', '1080p', 2, 9), row('b', '1080p', 3, 5), row('c', '720p', 1, 4)]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lines.append)
+        self.assertEqual((r.kind, r.why, len(r.candidates)), (p.NO_SERVICE, 'service_refused', 3))
+        self.assertEqual(len(tried), 3)          # one pass, no fetch-first pass, no second quality pass
+        self.assertTrue(any('code=AUTH_BLOCKED' in t for t in lines))
+
     def test_a_failed_row_moves_to_the_next_and_three_tries_is_the_limit(self):
         tried = []
 
