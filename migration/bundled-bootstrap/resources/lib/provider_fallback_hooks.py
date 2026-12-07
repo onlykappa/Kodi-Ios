@@ -146,10 +146,6 @@ def direct(selected,request,cancel=None):
  import xbmcgui,elementum_download,backup_playback,p2p_rules,debrid_account,source_contract,flow_trace as trace
  home=xbmcgui.Window(10000);bar=[]
  trace.begin('p2p',home,candidates=len(selected.get('candidates') or [selected.get('candidate')]))
- try:   # Kodi's own debug log (FFmpeg, video, A/V timing, curl) while the attempt runs; the service switches it off again (debug_window.py)
-  import debug_window,xbmcvfs,xbmc,json as _json
-  debug_window.want(lambda r:_json.loads(xbmc.executeJSONRPC(_json.dumps(r))),home,__import__('pathlib').Path(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap')),240,lambda text:xbmc.log(text,xbmc.LOGINFO))
- except Exception as _e:__import__('quiet').note('debug window ask',_e)
  def show(text,percent=0):
   """Kodi's own progress dialog, in the skin's style, with its Cancel button: "Streaming from peers" / "Waiting for peers · 80 s". Closed when done."""
   try:

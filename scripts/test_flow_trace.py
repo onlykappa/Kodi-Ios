@@ -1,4 +1,4 @@
-"""flow_trace, debug_window and ui_probe: the millisecond timeline, Kodi's debug log only while a play runs, and the screen watch (owner, 2026-12-07)."""
+"""flow_trace and ui_probe: the millisecond timeline and the screen watch (owner, 2026-12-07)."""
 import json
 import sys
 import tempfile
@@ -8,7 +8,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
-import debug_window  # noqa: E402
 import flow_trace  # noqa: E402
 import ui_probe  # noqa: E402
 
@@ -59,58 +58,6 @@ class Trace(unittest.TestCase):
             def getProperty(self, k):
                 raise RuntimeError('boom')
         flow_trace.mark('p2p', 'step', Bad())         # no exception
-
-
-class Debug(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.folder = Path(self.tmp.name)
-        self.settings = {'debug.showloginfo': False, 'debug.extralogging': False, 'debug.setextraloglevel': []}
-        self.home = Home()
-        self.logs = []
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def rpc(self, request):
-        setting = request['params']['setting']
-        if request['method'].endswith('GetSettingValue'):
-            return {'result': {'value': self.settings[setting]}}
-        self.settings[setting] = request['params']['value']
-        return {'result': 'OK'}
-
-    def test_on_for_a_play_then_back_to_what_the_person_had(self):
-        self.settings['debug.setextraloglevel'] = [2]
-        self.assertEqual(debug_window.want(self.rpc, self.home, self.folder, 90, self.logs.append, now=lambda: 1000.0), 'on')
-        self.assertTrue(self.settings['debug.showloginfo'])
-        self.assertEqual(self.settings['debug.setextraloglevel'], debug_window.COMPONENTS)
-        self.assertEqual(debug_window.step(self.rpc, self.home, self.folder, now=lambda: 1050.0), 3)
-        self.assertTrue(self.settings['debug.showloginfo'])                      # not yet
-        debug_window.step(self.rpc, self.home, self.folder, now=lambda: 1091.0)
-        self.assertFalse(self.settings['debug.showloginfo'])
-        self.assertEqual(self.settings['debug.setextraloglevel'], [2])
-        self.assertFalse((self.folder / debug_window.MARKER).exists())
-
-    def test_a_second_ask_only_extends(self):
-        debug_window.want(self.rpc, self.home, self.folder, 90, now=lambda: 1000.0)
-        self.assertEqual(debug_window.want(self.rpc, self.home, self.folder, 240, now=lambda: 1010.0), 'extended')
-        self.assertEqual(float(self.home.getProperty(debug_window.DEADLINE)), 1250.0)
-
-    def test_the_persons_own_debug_log_is_never_touched(self):
-        self.settings['debug.showloginfo'] = True
-        self.assertEqual(debug_window.want(self.rpc, self.home, self.folder, 90), 'user')
-        self.assertFalse(debug_window.restore(self.rpc, self.home, self.folder))
-        self.assertTrue(self.settings['debug.showloginfo'])
-
-    def test_a_run_cut_off_while_on_is_switched_off_at_the_next_start(self):
-        debug_window.want(self.rpc, self.home, self.folder, 90)
-        self.assertTrue(debug_window.restore(self.rpc, self.home, self.folder))
-        self.assertFalse(self.settings['debug.showloginfo'])
-
-    def test_it_waits_while_a_peer_attempt_is_running(self):
-        debug_window.want(self.rpc, self.home, self.folder, 10, now=lambda: 1000.0)
-        debug_window.step(self.rpc, self.home, self.folder, now=lambda: 2000.0, busy=lambda: True)
-        self.assertTrue(self.settings['debug.showloginfo'])
 
 
 class Probe(unittest.TestCase):

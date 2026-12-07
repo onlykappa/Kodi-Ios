@@ -933,16 +933,10 @@ def run():
   if window.getProperty('IOSTorrent.Active'):doing='peer card: '+(window.getProperty('IOSTorrent.Title') or 'open')+' / '+(window.getProperty('IOSTorrent.Kicker') or '')[:30]
   last_run.beat(run_folder,build=run_build,screen=xbmc.getInfoLabel('System.CurrentWindow'),doing=doing,threads=threading.active_count());return 10
  housekeeping.add('run breadcrumb',10,run_beat,first=5)
- # Owner, 2026-12-07 ("add everything ... every ms"): what the screen shows and whether it answers (ui_probe.py), and Kodi's own debug log only while a play or a peer attempt runs
- # (debug_window.py; the plugin script asks for it). A debug window left on by a cut-off run is switched off now.
- import ui_probe,debug_window
- _kodi_rpc=lambda request:json.loads(xbmc.executeJSONRPC(json.dumps(request)))
- _window_folder=profile/'addon_data'/'service.kodi.ios.bootstrap'
- try:debug_window.restore(_kodi_rpc,xbmcgui.Window(10000),_window_folder,lambda text:xbmc.log(text,xbmc.LOGINFO))
- except Exception as _e:__import__('quiet').note('debug window restore',_e)
+ # Owner, 2026-12-07 ("add everything ... every ms"): what the screen shows and whether it answers (ui_probe.py). Kodi's debug log is the owner's own switch (System > Logging).
+ import ui_probe
  _ui=ui_probe.Probe(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda:(xbmcgui.getCurrentWindowId(),xbmcgui.getCurrentWindowDialogId()),xbmc.executebuiltin,xbmcgui.Window(10000),lambda text:xbmc.log(text,xbmc.LOGINFO))
  housekeeping.add('ui probe',2,_ui.step,first=4)
- housekeeping.add('debug window',3,lambda:debug_window.step(_kodi_rpc,xbmcgui.Window(10000),_window_folder,lambda text:xbmc.log(text,xbmc.LOGINFO),busy=lambda:bool(xbmcgui.Window(10000).getProperty('IOSTorrent.Owner'))),first=6)
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():
