@@ -251,6 +251,15 @@ def choose_player(player):
  except Exception as error:_quiet('ios_watch_dialog:169',error)
  if item is engine:share_details(player)
  log('playing with %s (%s)'%(kind_of(item),getattr(item,'file','')))
+ if kind_of(item)=='own':
+  # Owner log 2f68d184 (iPhone 16): after Stream the circle was closed 0.3 s later ("busy: closed busydialog ... nothing to wait for") and the list stayed live for the 4-6 s
+  # the search took, so it scrolled and took taps. The circle is held until own_play ends (it lets go in its finally); the stamp is set back so a play that never starts
+  # lets go by itself after 30 s.
+  try:
+   import time
+   home.setProperty('KodiIOS.BusyHold',str(time.time()-60))   # busy_hold.KEY, set back by (MAX 90 - 30) s
+   if not xbmc.getCondVisibility('Window.IsVisible(busydialognocancel) | Window.IsVisible(busydialog)'):xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+  except Exception as error:_quiet('ios_watch_dialog:busy',error)
  try:
   import ios_library;ios_library.mark_open(kind_of(item))
  except Exception as error:_quiet('ios_watch_dialog:mark',error)

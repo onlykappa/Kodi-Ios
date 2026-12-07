@@ -395,6 +395,12 @@ def main(argv, deps=None):
         return _main(argv, deps)
     finally:
         release()
+        try:   # the loading circle held since the Stream pick (ios_watch_dialog) is let go: Kodi's own close or the watchdog takes it from here
+            import busy_hold
+            import xbmcgui
+            busy_hold.release(xbmcgui.Window(10000))
+        except Exception:
+            pass
 
 
 # ISSUE-650: ON (owner, 2026-12-06: "why doesn't our route use it, don't skip it"). Any failure hands Kodi the raw link as before. The first phone log should show `own: hand-over: cache` and `route=cache`.
