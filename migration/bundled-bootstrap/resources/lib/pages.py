@@ -80,31 +80,54 @@ def pill_button(p,id,x,y,w,text,actions='',extra='',selected=''):
 
 # --- iOS alert: yes/no, OK, progress ---------------------------------------------------------------------
 def torrent_card(p,x,y):
- """The app's card in place of Elementum's own buffering box (owner, 2026-12-03; docs/design/torrent-opening-mockups.html boards 1-3). torrent_card.py sets Window(home) IOSTorrent.*
- from the box's text; this draws it in the Searching card's style: kicker, title, three lines (tick, ring or dash), the hint, a bar and Cancel (the box's own Cancel, button 10)."""
- M=p.MEDIA;w=760;pad=44;inner=w-2*pad;top=170;lh=66;h=top+3*lh+62+11+30+124+40
+ """The app's card in place of Elementum's own buffering box (owner-approved mockup docs/design/torrent-peers-mockups.html, 2026-12-07; ISSUE-699). peer_card.py sets Window(home) IOSTorrent.*:
+ the film (kicker), title, a VPN chip, up to six rows (a tick, cross, ring or dash with a line and a smaller line under it; dropped versions stay), a thin bar (seg = still waiting, bar = filling)
+ with a note on each side or the hint, the Details link (always shown, with a gap above the buttons) and the buttons: Cancel while waiting (the box's own button 10), or Try another stream
+ (button 11) beside Close (button 10) once every version has failed."""
+ M=p.MEDIA;w=920;pad=48;inner=w-2*pad;top=214;rh=112;maxrows=6;ico=40;cnt=190
  P=lambda k:'$INFO[Window(home).Property(IOSTorrent.%s)]'%k
+ V=lambda k,v:'String.IsEqual(Window(home).Property(IOSTorrent.%s),%s)'%(k,v)
  live='!String.IsEmpty(Window(home).Property(IOSTorrent.Active))'
  rows=''
- for n in range(1,4):
-  yy=top+(n-1)*lh;st=lambda v:'String.IsEqual(Window(home).Property(IOSTorrent.Line.%d.State),%s)'%(n,v)
+ for n in range(1,maxrows+1):
+  yy=top+(n-1)*rh;st=lambda v:V('Line.%d.State'%n,v)
   rows+=('<control type="group"><visible>!String.IsEmpty(Window(home).Property(IOSTorrent.Line.%d.Text))</visible>'%n+
-   p.image(pad,yy+15,36,36,M+'dot.png','2E30D158','<visible>%s</visible>'%st('ok'))+p.icon(pad+7,yy+22,22,'check.png','FF30D158','<visible>%s</visible>'%st('ok'))+
-   p.image(pad,yy+15,36,36,M+'ring.png','FF0A84FF','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%st('wait'))+
-   p.image(pad,yy+15,36,36,M+'dot.png','1FEBEBF5','<visible>%s</visible>'%st('none'))+p.image(pad+11,yy+31,14,4,M+'white.png',p.GREY,'<visible>%s</visible>'%st('none'))+
-   p.label(pad+56,yy,inner-56-150,lh,P('Line.%d.Text'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
-   p.label(pad+inner-150,yy,150,lh,P('Line.%d.Count'%n),'p_foot',p.GREY,'right','<scroll>false</scroll>')+'</control>')
+   p.image(pad,yy+5,ico,ico,M+'dot.png','2E30D158','<visible>%s</visible>'%st('ok'))+p.icon(pad+9,yy+14,22,'check.png','FF30D158','<visible>%s</visible>'%st('ok'))+
+   p.image(pad,yy+5,ico,ico,M+'dot.png','33FF453A','<visible>%s</visible>'%st('er'))+p.image(pad+12,yy+17,16,16,M+'close_cross.png','FFFF453A','<visible>%s</visible>'%st('er'))+
+   p.image(pad,yy+5,ico,ico,M+'ring.png','FF0A84FF','<visible>%s</visible><animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'%st('wait'))+
+   p.image(pad,yy+5,ico,ico,M+'dot.png','1FEBEBF5','<visible>%s</visible>'%st('none'))+p.image(pad+12,yy+23,16,4,M+'white.png',p.GREY,'<visible>%s</visible>'%st('none'))+
+   p.label(pad+64,yy,inner-64-cnt,50,P('Line.%d.Text'%n),'p_body',p.WHITE,'left','<scroll>false</scroll>')+
+   p.label(pad+inner-cnt,yy,cnt,50,P('Line.%d.Count'%n),'p_foot',p.GREY,'right','<scroll>false</scroll>')+
+   p.label(pad+64,yy+46,inner-64,70,P('Line.%d.Sub'%n),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+'</control>')
+ tail=top+maxrows*rh+6   # where the bar starts with six rows; fewer rows slide everything under them up (and shorten the card)
  pct='Window(home).Property(IOSTorrent.Pct)'
- bar=(p.image(pad,top+3*lh+62,inner,11,M+'dot.png','33FFFFFF',border=6)+
-  ''.join(p.image(pad,top+3*lh+62,max(11,inner*k//20),11,M+'dot.png','FF0A84FF','<visible>Integer.IsGreaterOrEqual(%s,%d)</visible>'%(pct,k*5),border=6) for k in range(1,21)))
- cancel=('<control type="button" id="9104"><left>%d</left><top>%d</top><width>%d</width><height>124</height><font>p_btn</font><label>Cancel</label>'
-  '<textcolor>FFFF453A</textcolor><focusedcolor>FFFF453A</focusedcolor><align>center</align><aligny>center</aligny>'
-  '<texturefocus border="62" colordiffuse="FF5A5A5E">%spill_124.png</texturefocus><texturenofocus border="62" colordiffuse="FF3A3A3C">%spill_124.png</texturenofocus>'
-  '<onclick>SendClick(10)</onclick></control>')%(pad,top+3*lh+62+11+30,inner,M,M)
- return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><visible>%s</visible>'%(x+(800-w)//2,y,w,h,live)+
-  p.image(0,0,w,h,M+'alert.png',p.WHITE,'',border=40)+
-  p.label(pad,36,inner,52,P('Kicker'),'p_foot',p.GREY,'center','<scroll>false</scroll>')+p.label(pad,92,inner,70,P('Title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+rows+
-  p.label(pad,top+2*lh+8,inner,100,P('Hint'),'p_foot',p.GREY,'center','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')+bar+cancel+'</control>')
+ by=tail+16;barw=inner
+ bar=(p.image(pad,by,barw,8,M+'dot.png','33FFFFFF',border=4)+
+  ''.join(p.image(pad,by,max(8,barw*k//20),8,M+'dot.png','FF0A84FF','<visible>%s + Integer.IsGreaterOrEqual(%s,%d)</visible>'%(V('Bar.Mode','bar'),pct,k*5),border=4) for k in range(1,21))+
+  p.image(pad,by,barw//4,8,M+'dot.png','FF0A84FF','<visible>%s</visible><animation effect="slide" start="0" end="%d" time="1600" tween="sine" easing="inout" loop="true" reversible="true" condition="true">Conditional</animation>'%(V('Bar.Mode','seg'),barw-barw//4),border=4))
+ notes=(p.label(pad,by+16,inner,40,P('Bar.Left'),'p_cap',p.GREY,'left','<scroll>false</scroll>')+p.label(pad,by+16,inner,40,P('Bar.Right'),'p_cap',p.GREY,'right','<scroll>false</scroll>'))
+ hint=p.label(pad,tail,inner,120,P('Hint'),'p_foot',p.GREY,'center','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+ dy=tail+130   # Details: always shown, with a clear gap before the buttons
+ details=('<control type="button" id="9105"><left>%d</left><top>%d</top><width>%d</width><height>72</height><font>p_body</font><label>Details</label>'
+  '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
+  '<onclick>RunScript(service.kodi.ios.bootstrap,peer_details)</onclick></control>')%(pad,dy,inner,p.ACCENT,p.ACCENT)
+ btop=dy+72+44;bh=124;gap=24;half=(inner-gap)//2
+ def capsule(id,label,color,fill,click,left,width,visible):
+  return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>p_btn</font><label>%s</label>'
+   '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+   '<texturefocus border="62" colordiffuse="%s">%spill_124.png</texturefocus><texturenofocus border="62" colordiffuse="%s">%spill_124.png</texturenofocus>'
+   '<onclick>%s</onclick><visible>%s</visible></control>')%(id,left,btop,width,bh,label,color,color,fill,M,fill,M,click,visible)
+ failed=V('Mode','failed')
+ buttons=(capsule(9104,'Cancel',RED,'FF3A3A3C','SendClick(10)',pad,inner,'!'+failed)+
+  capsule(9106,'Try another[CR]stream','FFFFFFFF',BLUE,'SendClick(11)',pad,half,failed)+
+  capsule(9107,'Close','FFFFFFFF','FF3A3A3C','SendClick(10)',pad+half+gap,half,failed))
+ h=btop+bh+48
+ slides=''.join('<animation effect="slide" end="0,-%d" time="0" condition="%s">Conditional</animation>'%((maxrows-n)*rh,V('Rows',n)) for n in range(1,maxrows))
+ below='<control type="group"><left>0</left><top>0</top><width>%d</width><height>%d</height>%s'%(w,h,slides)+hint+'<control type="group"><visible>!%s</visible>'%V('Bar.Mode','none')+bar+notes+'</control>'+details+buttons+'</control>'
+ bg=''.join(p.image(0,0,w,h-(maxrows-n)*rh,M+'alert.png',p.WHITE,'<visible>%s</visible>'%V('Rows',n),border=40) for n in range(1,maxrows+1))
+ chip=''.join(p.image(w//2-150,148,300,46,M+'pill_56.png',fill,'<visible>%s</visible>'%V('Chip.Kind',k),border=23)+p.label(w//2-150,148,300,46,P('Chip'),'p_cap',col,'center','<visible>%s</visible><scroll>false</scroll>'%V('Chip.Kind',k)) for k,fill,col in (('ok','2630D158','FF30D158'),('warn','26FF9F0A','FFFF9F0A')))
+ return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><visible>%s</visible>'%(x+(800-w)//2,y,w,h,live)+bg+
+  p.label(pad,26,inner,44,P('Kicker'),'p_foot',p.GREY,'center','<scroll>false</scroll>')+p.label(pad,72,inner,64,P('Title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+chip+rows+below+'</control>')
 
 def confirm_dialog(p,original):
  """portrait/DialogConfirm.xml (owner-approved board 03, docs/design/fuse-windows-mockups.html): a short bold title,

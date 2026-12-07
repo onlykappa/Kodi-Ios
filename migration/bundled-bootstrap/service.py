@@ -825,7 +825,7 @@ def run():
    import time,torrent_card
    home=xbmcgui.Window(10000)
    watcher=torrent_card.Watcher(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
-                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),owned=lambda:bool(home.getProperty('IOSTorrent.Owner')))
    torrent_card.watch(watcher,monitor.waitForAbort)
  threading.Thread(target=torrent_card_loop,daemon=True).start()
  # Trakt's sign-in dialog as the app's sign-in page (trakt_patch.py): script.trakt arrives after install, so check now and every 10 minutes.

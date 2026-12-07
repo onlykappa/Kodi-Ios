@@ -176,19 +176,42 @@ def direct(selected,request,cancel=None):
   def gone(c):
    p2p_engine_rest.forget(c.get('torrent_hash'),log=note)
    if state_dir:p2p_streams.discard(state_dir,c.get('torrent_hash'))
+  card=None
+  try:   # the fuller card (ISSUE-699): which version, why earlier ones were dropped, peers, the start buffer; Details; and Try another stream when none starts
+   import peer_card,vpn_hint,cache_tune
+   kicker=' '.join(x for x in (str(request.get('title') or ''),('(%s)'%request['year']) if request.get('year') else '') if x)
+   card=peer_card.Card(home.setProperty,home.clearProperty,lambda:(xbmc.getInfoLabel('Control.GetLabel(1)'),xbmc.getInfoLabel('Control.GetLabel(9)')),
+                       lambda:{'vpn':vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state'],'network':cache_tune.link_kind()},kicker=kicker)
+   home.setProperty(peer_card.OWNER,'1')   # the service's torrent_card.Watcher stands down while this is set
+  except Exception as _e:__import__('quiet').note('peer card start',_e)
   done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
-                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note)
+                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card)
+  if card:card.close()
+  home.clearProperty('IOSTorrent.Owner')
   chosen=done[0] if isinstance(done,tuple) and done and isinstance(done[0],dict) else None
   p2p_engine_rest.watch(xbmc,note,done=(lambda:gone(chosen)) if chosen else None)     # the picture closing pauses the engine again and removes the streamed torrent: a stream is not a download
   return True
  except source_contract.Outcome as outcome:
   p2p_engine_rest.rest(log=note)
   note('p2p: ended without playing (%s)'%getattr(outcome,'kind','?'))
-  if getattr(outcome,'kind','') not in (source_contract.CANCELED,):
-   try:xbmcgui.Dialog().notification('No stream started','Peers did not answer. Try again, or add a streaming service in Settings.',xbmcgui.NOTIFICATION_WARNING,6000)   # it used to end with nothing on screen
-   except Exception as _e:__import__('quiet').note('no-stream notification',_e)
+  if getattr(outcome,'kind','') not in (source_contract.CANCELED,source_contract.REFUSED):
+   # Every version failed: the card keeps what was tried and offers one action, Try another stream (owner, 2026-12-07; no "Try again", they already failed).
+   try:
+    if card and card.s['history']:
+     note('p2p: none of the versions started (%s)'%', '.join('%s %d'%kv for kv in sorted(card.summary().items())))
+     card.fail();show('')
+     if xbmcgui.Dialog().yesno('Streaming from peers','None of the versions started.',nolabel='Close',yeslabel='Try another stream'):
+      note('p2p: the person chose Try another stream');return 'another'
+    else:
+     xbmcgui.Dialog().notification('No stream started','Peers did not answer. Add a streaming service in Settings, or pick another version.',xbmcgui.NOTIFICATION_WARNING,6000)
+   except Exception as _e:__import__('quiet').note('no-stream card',_e)
   return False
- finally:show('')
+ finally:
+  show('')
+  try:
+   if card:card.close()
+   home.clearProperty('IOSTorrent.Owner')
+  except Exception as _e:__import__('quiet').note('peer card end',_e)
 
 
 def dispatch(selected,auto=None,cancel=None):

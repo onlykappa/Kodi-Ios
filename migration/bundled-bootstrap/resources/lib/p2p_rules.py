@@ -139,12 +139,14 @@ def status_text(elapsed, wait):
     return 'Waiting for peers · %d s' % left
 
 
-def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None):
+def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
     if not ranked:
         raise source_contract.Outcome(source_contract.EMPTY)
     began, last, asked = clock(), None, False
+    if card:
+        card.open(len(candidates), len(ranked))
     for number, candidate in enumerate(ranked):
         left = TOTAL_WAIT - (clock() - began)
         if left <= 5:
@@ -158,15 +160,31 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
         wait = Patience(home, full, clock)
+
+        def tick_for(wait):
+            def tick(elapsed):
+                if show:
+                    show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))
+                if card:
+                    card.tick(elapsed, wait() if callable(wait) else wait)
+            return tick
         if show:
             show(status_text(0, wait), 0)
         if started:
             started(candidate)           # its hash is noted before the engine adds it, so a stream that is cut short is still cleaned up
+        if card:
+            card.start_try(number + 1, candidate)
         try:
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
-                                          tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))) if show else None)
+                                          tick=tick_for(wait) if (show or card) else None)
             asked = True
         except source_contract.Outcome as outcome:
+            if card and outcome.kind not in (source_contract.CANCELED, source_contract.REFUSED):
+                try:
+                    import peer_card
+                    card.end_try(*peer_card.classify(wait.reason()))
+                except Exception:
+                    pass
             if note:
                 try:
                     note('p2p: try %d of %d (%s %s seeders) ended: %s, %s' % (number + 1, len(ranked), candidate.get('quality') or '?', candidate.get('seeders') or '?', outcome.kind, wait.reason()))

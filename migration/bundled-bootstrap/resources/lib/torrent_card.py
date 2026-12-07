@@ -69,14 +69,18 @@ def props(info, waited):
 
 
 class Watcher:
-    def __init__(self, visible, heading, text, set_prop, clear_prop, now, log=lambda text: None):
+    def __init__(self, visible, heading, text, set_prop, clear_prop, now, log=lambda text: None, owned=lambda: False):
         self.visible, self.heading, self.text, self.set, self.clear, self.now, self.log = visible, heading, text, set_prop, clear_prop, now, log
+        self.owned = owned      # True while peer_card.Card (the plugin script that runs stream_best) drives the properties: this stands down
         self.began = None
         self.shown = {}
 
     def tick(self):
         """One look; True while a torrent box is up. Never raises."""
         try:
+            if self.owned():
+                self.began, self.shown = None, {}
+                return True
             if self.visible() and str(self.heading() or '').strip().lower() == HEADING:
                 if self.began is None:
                     self.began = self.now()

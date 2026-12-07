@@ -581,8 +581,11 @@ def _main(argv, deps=None):
             import provider_fallback_hooks
             peers = provider_fallback_hooks.direct
         own_pipeline.line(deps.get('log'), 'peers: offered (behind the torrent prompt)')
-        peers({'candidate': result.item, 'candidates': list(getattr(result, 'candidates', None) or [result.item]), 'request': request}, request, cancel)
+        answer = peers({'candidate': result.item, 'candidates': list(getattr(result, 'candidates', None) or [result.item]), 'request': request}, request, cancel)
         done()
+        if answer == 'another':      # every swarm failed and the person chose Try another stream on the card (ISSUE-699): the usual choose-how-to-watch sheet opens for this title
+            opened = (deps.get('fallback') or fallback)(values)
+            own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
         return result
     tell({own_pipeline.NONE: 'No source found for this title',
           own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
