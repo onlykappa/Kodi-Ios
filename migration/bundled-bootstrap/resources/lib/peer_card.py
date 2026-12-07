@@ -17,7 +17,7 @@ OWNER = 'IOSTorrent.Owner'            # set while this card drives the propertie
 START_MB = 12                          # the Elementum start buffer (bootstrap.STREAM_BUFFER_MB)
 MAX_LINES = 6
 MAX_HISTORY = 3                        # older dropped versions fold into one line so the card keeps its size
-KEYS = (['Active', 'Owner', 'Mode', 'Rows', 'Kicker', 'Title', 'Hint', 'Pct', 'Bar.Mode', 'Bar.Left', 'Bar.Right', 'DetailRows', 'Chip', 'Chip.Kind']
+KEYS = (['Active', 'Owner', 'Mode', 'Rows', 'Kicker', 'Title', 'Hint', 'Pct', 'Bar.Mode', 'Bar.Left', 'Bar.Right', 'DetailRows', 'Chip', 'Chip.Kind', 'Connected']
         + ['Line.%d.%s' % (n, k) for n in range(1, MAX_LINES + 1) for k in ('Text', 'Sub', 'Count', 'State')])
 
 WORDS = {'nopeers': 'No peers answered in %(a)d s', 'silent': 'Peers answered but sent nothing in %(a)d s',
@@ -126,6 +126,7 @@ def compose(s):
         for key, value in line.items():
             out['Line.%d.%s' % (n, key)] = value
     out['DetailRows'] = json.dumps(details(s))
+    out['Connected'] = '1' if (s.get('mode') != 'failed' and (bool(seeds and seeds[0] > 0) or speed > 0 or pct > 0)) else ''   # what Patience reads: peers really answered
     chip = {'Looks active': ('VPN looks active', 'ok'), 'Not active': ('VPN not active', 'warn')}.get(s.get('vpn_text'), ('', ''))
     out['Chip'], out['Chip.Kind'] = chip
     return out

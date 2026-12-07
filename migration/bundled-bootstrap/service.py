@@ -925,8 +925,18 @@ def run():
  housekeeping.add('install progress',3,install_progress.stepper(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty))
  def thread_line():   # the before/after for ISSUE-696: logged a minute after start and every 5 minutes, same words as the search-start line
   import own_sources
-  xbmc.log('Kodi iOS threads: %d alive in the service%s'%(threading.active_count(),own_sources.thread_names(threading,top=40)),xbmc.LOGINFO);return 300
+  import last_run as _lr;xbmc.log('Kodi iOS threads: %d alive in the service%s; peak memory %d MB'%(threading.active_count(),own_sources.thread_names(threading,top=40),_lr.peak_mb()),xbmc.LOGINFO);return 300
  housekeeping.add('thread count',300,thread_line,first=60)
+ import last_run   # a run cut off by iOS or a crash leaves no log line: this says so at the next start (iPhone 7 log 69da5afd)
+ run_folder=str(profile/'addon_data/service.kodi.ios.bootstrap')
+ told=last_run.report(last_run.read(run_folder))
+ if told:xbmc.log('Kodi iOS '+told,xbmc.LOGINFO)
+ run_build=diagnostics.build_info(root).get('build','')
+ def run_beat():
+  doing='playing' if xbmc.Player().isPlayingVideo() else ''
+  if window.getProperty('IOSTorrent.Active'):doing='peer card: '+(window.getProperty('IOSTorrent.Title') or 'open')+' / '+(window.getProperty('IOSTorrent.Kicker') or '')[:30]
+  last_run.beat(run_folder,build=run_build,screen=xbmc.getInfoLabel('System.CurrentWindow'),doing=doing,threads=threading.active_count());return 10
+ housekeeping.add('run breadcrumb',10,run_beat,first=5)
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():
@@ -1507,4 +1517,5 @@ def drive_uploads(monitor,home,profile):
    work_state.need('drive_signin',False);work_state.network('drive')
   # A check or a Library status choice (prepare next, try again, keep) is picked up within seconds.
   if prepare_downloads.check_requested(profile) or prepare_downloads.pending_requests(profile):delay=5
+ last_run.stop(run_folder)   # the loop above ends when Kodi quits
 if __name__=='__main__':run()

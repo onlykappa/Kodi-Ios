@@ -56,6 +56,15 @@ class Card(unittest.TestCase):
         self.assertTrue(all(len(r) == 2 and all(isinstance(x, str) for x in r) for r in rows))
         self.assertIn('VPN', [r[0] for r in rows])
 
+    def test_connected_means_peers_really_answered(self):
+        card, p = make(box=None)
+        card.open(5, 5)
+        card.start_try(1, {'quality': '1080p'})
+        self.assertEqual(p['IOSTorrent.Connected'], '')
+        card.s['engine'] = {'seeds': (2, 6), 'peers': (3, 9), 'speed': 0, 'pct': 0}
+        card._publish()
+        self.assertEqual(p['IOSTorrent.Connected'], '1')
+
     def test_classify_words(self):
         self.assertEqual(pc.why_words('nopeers', 30), 'No peers answered in 30 s')
         self.assertEqual(pc.version_label({'quality': '2160p', 'size': 14.2e9}), '2160p · 14.2 GB')

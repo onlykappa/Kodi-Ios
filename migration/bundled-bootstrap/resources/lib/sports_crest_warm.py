@@ -76,7 +76,12 @@ def games_now():
         provider.refresh(block=True)
     except TypeError:
         provider.refresh()
-    return list(provider.upcoming_games())
+    live = []
+    try:
+        live = list(provider.live_games())   # ISSUE-703: the live games' teams are not in upcoming_games(), so Live Now opened with empty rings on a fresh install (iPhone 7 log 69da5afd)
+    except Exception:
+        pass
+    return live + list(provider.upcoming_games())
 
 
 def run(calm, profile, log, every=EVERY, games=games_now, warm_it=warm):

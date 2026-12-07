@@ -30,6 +30,11 @@ class Waiting(unittest.TestCase):
   self.assertEqual(w(),30)
   clk.t=12;h.setProperty('IOSTorrent.Line.2.State','ok');self.assertEqual(w(),42,'connected at 12 s: 30 s more')
   clk.t=40;self.assertEqual(w(),42);self.assertIn('connected to peers 12 s in but no data after 40 s',w.reason())
+ def test_the_peer_card_line_two_is_not_a_connection(self):
+  # ISSUE-703 (log 69da5afd): "connected to peers 0 s in" on every try. The peer card's line 2 is "Picked a version", ticked from the first second.
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk);h.setProperty('IOSTorrent.Owner','1');h.setProperty('IOSTorrent.Line.2.State','ok');w()
+  clk.t=31;self.assertEqual(w(),30);self.assertEqual(w.reason(),'no peers or metadata after 31 s')
+  clk.t=35;h.setProperty('IOSTorrent.Connected','1');w();clk.t=50;self.assertEqual(w(),65,'connected at 35 s: 30 s more')
  def test_never_connected_keeps_30_and_says_why(self):
   h=Home();clk=Clock();w=p2p.Patience(h,90,clk);w();clk.t=31
   self.assertEqual(w(),30);self.assertEqual(w.reason(),'no peers or metadata after 31 s')

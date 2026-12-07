@@ -93,7 +93,9 @@ class Patience:
 
     def _connected(self):
         try:
-            return self.home.getProperty('IOSTorrent.Line.2.State') == 'ok'    # the card's "Connected to peers" tick
+            if self.home.getProperty('IOSTorrent.Owner'):   # the peer card (peer_card.py) says so itself; its line 2 is "Picked a version", ticked from the first second (log 69da5afd: "connected 0 s in")
+                return self.home.getProperty('IOSTorrent.Connected') == '1'
+            return self.home.getProperty('IOSTorrent.Line.2.State') == 'ok'    # the older card's "Connected to peers" tick (torrent_card.py)
         except Exception:
             return False
 

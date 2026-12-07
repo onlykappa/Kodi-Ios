@@ -207,6 +207,18 @@ def export(root,profile,log_folder,destination,clock=time.time):
   for name in ('airplay-recent.json','airplay-stop-2.json','airplay-stop-1.json','airplay-stop-latest.json'):
    report=_read(Path(profile)/'addon_data/service.kodi.ios.bootstrap'/name)
    if report:out.write('\n=== '+name+' ===\n'+json.dumps(safe(report),sort_keys=True)+'\n')
+  # The torrent engine runs inside the app and writes its own stderr (a Go panic or a libtorrent abort) to this file, which the next P2P start truncates: the app's own log never has it
+  # (iPhone 7, 2026-12-07: the app ended during a peer-to-peer try and kodi.log just stopped). The last lines of it, and the run breadcrumb, go in every export.
+  try:
+   engine=Path(profile)/'addon_data/plugin.video.elementum/elementum.log'
+   if engine.is_file():
+    import collections
+    with engine.open('r',encoding='utf-8',errors='replace') as source:tail=collections.deque(source,maxlen=300)
+    out.write('\n=== elementum.log (last %d lines; %s) ===\n'%(len(tail),datetime.datetime.fromtimestamp(engine.stat().st_mtime,datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%SZ')))
+    for line in tail:out.write(redact(line,limit=0))
+  except Exception as error:out.write('\n=== elementum.log: not included (%s) ===\n'%type(error).__name__)
+  crumb=_read(Path(profile)/'addon_data/service.kodi.ios.bootstrap/last-run.json')
+  if crumb:out.write('\n=== last-run.json (the previous run; clean=false means it was cut off) ===\n'+json.dumps(safe(crumb),sort_keys=True)+'\n')
   out.write('\n=== Current queue summary (no credentials or source URLs) ===\n')
   out.write(json.dumps(snapshot(profile,clock),sort_keys=True)+'\n')
  return dest
