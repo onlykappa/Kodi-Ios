@@ -4,6 +4,7 @@ rank() orders verified torrent candidates for direct streaming (seeders first, a
 for); stream_best() tries them one at a time, each with a bounded wait and a visible "Waiting for peers" state, records each swarm in the shared
 source health so a dead one is not retried until its cooldown ends, stops on cancel, and gives a typed outcome when nothing starts.
 """
+import re
 import time
 
 import direct_stream
@@ -14,7 +15,12 @@ MAX_STREAM_BYTES = 30 << 30
 FIRST_WAIT = 90
 NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
-MAX_TRIES = 3
+MAX_TRIES = 5              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
+NO_DATA_WAIT = 30          # a swarm that has delivered nothing is dropped after this, even when it is the only one (owner, 2026-12-07: "what happened to 30")
+STALL_WAIT = 20            # a swarm whose buffer stopped growing this long ago is dropped (owner log de77f70f: 52 % then no peers for 40 s)
+HEALTHY_SEEDERS = 5
+HEAVY = re.compile(r'remux|hevc|x265|h\.?265|10[ ._-]?bit|2160p|\b4k\b|\buhd\b', re.I)   # costly for a phone and a VPN without inbound ports
+BIG_BYTES = 8 << 30
 MORE_WAIT = 30             # seconds a swarm may take while another one is waiting its turn
 QUALITY_ORDER = {'4k': 0, '2160p': 0, '1080p': 1, '720p': 2, '480p': 3, 'sd': 4}
 STATUS = 'KodiIOS.DirectStream.Status'
@@ -44,7 +50,11 @@ def rank(candidates, wanted_quality='', health=None):
     if not out:
         out = sorted((c for c in candidates if c.get('torrent_hash') and not _lonely(c) and not cooling(c)), key=lambda c: float(c.get('size') or 0))
     return sorted(out, key=lambda c: (str(c.get('quality') or '').lower() != str(wanted_quality or '').lower() if wanted_quality else 0,
-                                      QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5), -min(int(c.get('seeders') or 0), 200), float(c.get('size') or 0)))
+                                      QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5),
+                                      int(c.get('seeders') or 0) < HEALTHY_SEEDERS,                       # a swarm with a known healthy count first, then the small and the unknown
+                                      bool(HEAVY.search(str(c.get('name') or ''))),                       # x264 before remux / HEVC / 10-bit at the same quality
+                                      float(c.get('size') or 0) > BIG_BYTES,
+                                      -min(int(c.get('seeders') or 0), 200), float(c.get('size') or 0)))
 
 
 def explain(candidates, health=None):
@@ -72,6 +82,35 @@ def filling(home):
         return False
 
 
+class Patience:
+    """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
+    Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
+    def __init__(self, home, full, clock=time.monotonic):
+        self.home, self.full, self.clock = home, full, clock
+        self.began = self.last_pct = self.moved_at = None
+        self.pct = 0
+
+    def _pct(self):
+        try:
+            return int(self.home.getProperty('IOSTorrent.Pct') or 0)
+        except Exception:
+            return 0
+
+    def __call__(self):
+        now = self.clock()
+        if self.began is None:
+            self.began = self.moved_at = now
+        pct = self._pct()
+        if pct > self.pct:
+            self.pct, self.moved_at = pct, now
+        elapsed = now - self.began
+        if self.pct <= 0:
+            return min(NO_DATA_WAIT, self.full)
+        if now - self.moved_at >= STALL_WAIT:
+            return 0.001                      # stalled: any elapsed time is past it
+        return self.full
+
+
 def status_text(elapsed, wait):
     wait = wait() if callable(wait) else wait
     left = max(0, int(wait - elapsed))
@@ -96,7 +135,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         full = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
-        wait = (lambda full=full: full if filling(home) else min(MORE_WAIT, full)) if more else full
+        wait = Patience(home, full, clock)
         if show:
             show(status_text(0, wait), 0)
         try:

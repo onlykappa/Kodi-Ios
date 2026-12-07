@@ -164,6 +164,7 @@ def direct(selected,request,cancel=None):
   try:
    candidates=selected.get('candidates') or [selected['candidate']]
    shared=debrid_account.shared_health()
+   note('p2p order: '+' | '.join('%s %s seeders %.1f GB'%(str(c.get('quality') or '?'),c.get('seeders') or '?',float(c.get('size') or 0)/1e9) for c in p2p_rules.rank(candidates,health=shared)[:p2p_rules.MAX_TRIES]))
    note('p2p: %d sources, %d worth trying (%s)'%(len(candidates),len(p2p_rules.rank(candidates,health=shared)),' '.join('%s=%d'%kv for kv in p2p_rules.explain(candidates,shared).items())))   # owner log 772eee7e: it ended at once with no word on why
   except Exception:pass
   p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),

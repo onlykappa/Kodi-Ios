@@ -74,13 +74,27 @@ class Chain(unittest.TestCase):
     return 1.0 if clk.t-began[0]>=39 else 0.0
    return 0.0
   pl.time=time
-  home=self.home;home.setProperty('IOSTorrent.Pct','25')
+  home=self.home;reads=[0]
+  def growing(name):reads[0]+=1;return str(min(90,25+reads[0]//4))   # a buffer that keeps filling
+  home.getProperty=growing
   got,res=p2p.stream_best([a,b],REQ,pb,home,lambda:None,clock=clk)
   self.assertEqual((got['torrent_hash'][-1],res,len(pl.calls)),('1','playing',1))   # never moved on
  def test_a_swarm_that_shows_nothing_is_left_after_the_short_wait(self):
   a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']])
   got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:None,clock=clk)
   self.assertEqual(got['torrent_hash'][-1],'2');self.assertLess(clk.t,p2p.MORE_WAIT+20)
+ def test_a_buffer_that_stopped_growing_is_dropped_for_the_next_swarm(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);home=self.home
+  home.getProperty=lambda name:'52'      # the owner's log de77f70f: stuck at 52 % with no peers
+  got,res=p2p.stream_best([a,b],REQ,pb,home,lambda:None,clock=clk)
+  self.assertEqual(got['torrent_hash'][-1],'2');self.assertLess(clk.t,p2p.STALL_WAIT+20)
+ def test_a_lone_swarm_with_no_data_is_dropped_after_30_s_not_90(self):
+  clk,pl,pb=setup([])
+  with self.assertRaises(c.Outcome):p2p.stream_best([cand(1,30)],REQ,pb,self.home,lambda:None,clock=clk)
+  self.assertLess(clk.t,p2p.NO_DATA_WAIT+10)
+ def test_ranking_prefers_a_healthy_x264_over_a_remux_at_the_same_quality(self):
+  remux=cand(1,80,size=9e9,name='Film.2007.1080p.BluRay.REMUX.x265.10bit');lean=cand(2,12,size=1.5e9,name='Film.2007.1080p.BluRay.x264-YTS');thin=cand(3,2,size=1e9,name='Film.2007.1080p.x264')
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([remux,thin,lean])],['2','1','3'])
  def test_filling_reads_the_cards_percentage_and_never_raises(self):
   h=Home();self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','0');self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','7');self.assertTrue(p2p.filling(h))
   self.assertFalse(p2p.filling(None))
