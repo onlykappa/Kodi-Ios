@@ -457,7 +457,7 @@ def run():
    import trakt_rows,setup_state
    trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
   except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows_early',error)
-  generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage)
+  generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage,rebuild_stamp=xbmc.getInfoLabel('Skin.String(Shortcuts.RebuildDateTime)'))
   generated=True
   # Build 987 log 9022b4bf (iPhone 7, fresh install): the portrait service rebuilt about 300 pages 66 s later (5 files differed: Home, Font, Includes ...) and reloaded the skin while the
   # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so

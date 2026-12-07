@@ -4,7 +4,7 @@ from pathlib import Path
 LOCK='KodiIOS.Activating'
 FUSE='skin.arctic.fuse.3'
 
-def generate(skin,current_skin,invoke,wait,skinuser='',stage=lambda value:None,timeout=45):
+def generate(skin,current_skin,invoke,wait,skinuser='',stage=lambda value:None,timeout=45,rebuild_stamp=''):
  skin=Path(skin)
  for name in ['skinvariables-splash.json','skinvariables-build-templates.json','skinvariables-generator.json','skinviewtypes.json']:
   json.loads((skin/'shortcuts'/name).read_text())
@@ -38,7 +38,11 @@ def generate(skin,current_skin,invoke,wait,skinuser='',stage=lambda value:None,t
  folder=meta.get('folder','1080i')
  if folder!='1080i':raise ValueError('Unexpected generated folder')
  target=skin/folder/output;before=stamp(target)
- invoke('RunScript(script.skinvariables,action=buildtemplate,force=true,no_reload=true,background=true,lastbuildtime=ios-touch-navigation-r2)')
+ # script.skinvariables hashes every parameter it is given. Fuse's Home asks for this same build with lastbuildtime=<Skin.String(Shortcuts.RebuildDateTime)>; this call used to say a fixed
+ # 'ios-touch-navigation-r2', so the hashes never matched and the first Home load rebuilt everything again (7 to 13 s on the iPhone 7, twice at once) and reloaded the skin (ISSUE-697).
+ import re
+ stamp_arg=(',lastbuildtime='+rebuild_stamp) if re.fullmatch(r'[A-Za-z0-9._-]+',rebuild_stamp or '') else ''
+ invoke('RunScript(script.skinvariables,action=buildtemplate,force=true,no_reload=true,background=true%s)'%stamp_arg)
  poll(target,before,['skinvariables-homewidgets-standard','skinvariables-homewidgets-standard-onunload','skinvariables-homewidgets-combined-info'])
  stage('generation_verified')
  return {'views_verified':True,'shortcuts_verified':True,'phone_navigation_verified':False}

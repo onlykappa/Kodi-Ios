@@ -21,6 +21,20 @@ class Startup(unittest.TestCase):
   result=generate(self.skin,lambda:FUSE,self.invoke,lambda _:False)
   self.assertTrue(result['shortcuts_verified']);self.assertFalse(result['phone_navigation_verified'])
   self.assertIn('buildviews',self.calls[0]);self.assertIn('buildtemplate',self.calls[1]);self.assertTrue(all('no_reload=true' in c for c in self.calls))
+ def test_set_up_build_hashes_the_same_as_the_one_fuse_home_asks_for(self):
+  # ISSUE-697: script.skinvariables hashes the parameters it is not told to ignore. The set-up build said lastbuildtime=ios-touch-navigation-r2 while Fuse's Home asks with the skin string
+  # (r11), so every first Home load rebuilt the shortcuts (7-13 s on the iPhone 7) and reloaded the skin.
+  from urllib.parse import parse_qsl
+  stamp='ios-touch-navigation-r11'
+  generate(self.skin,lambda:FUSE,self.invoke,lambda _:False,rebuild_stamp=stamp)
+  ours=[c for c in self.calls if 'buildtemplate' in c][0]
+  params=[tuple(x.split('=',1)) for x in ours[ours.index('script.skinvariables,')+len('script.skinvariables,'):-1].split(',')]
+  fuse=parse_qsl('action=buildtemplate&background=true&lastbuildtime='+stamp)
+  ignored={'force','no_reload','genxml','background'}
+  self.assertEqual([p for p in params if p[0] not in ignored],[p for p in fuse if p[0] not in ignored])
+ def test_odd_stamp_is_left_out_not_passed(self):
+  generate(self.skin,lambda:FUSE,self.invoke,lambda _:False,rebuild_stamp='a b,c)')
+  self.assertNotIn('lastbuildtime',[c for c in self.calls if 'buildtemplate' in c][0])
  def test_wrong_skin_refused(self):
   with self.assertRaises(RuntimeError):generate(self.skin,lambda:'skin.estuary',self.invoke,lambda _:False)
   self.assertEqual([],self.calls)
