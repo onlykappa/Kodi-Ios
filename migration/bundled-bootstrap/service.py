@@ -1287,7 +1287,7 @@ def drive_uploads(monitor,home,profile):
     download_file=lambda *args:prepare_downloads.download(*args,context=tls_context()),
     notify=lambda kind,title,text:notices.add(profile,kind,title,text),stream=stream,log=log)
  # Start automatically after 5 s; discover new idle work within 20 s without opening Library status.
- delay=5;last_schedule=None
+ delay=5;last_schedule=None;upload_note=['']
  import scan_calm   # a new scan waits for a calm phone (owner log 3d2571b0: it delayed a stream's opening to 17 s and the Sports hub's first frame to 4 s)
  scan_gate=scan_calm.Calm(lambda:xbmc.getCondVisibility('Player.HasMedia'),xbmc.getGlobalIdleTime,time.time)
  def scan_gate_poll():
@@ -1320,8 +1320,21 @@ def drive_uploads(monitor,home,profile):
    with driveupload.transfer_lock(state_dir):
     count=0
     if (waiting or seeding) and xbmcaddon.Addon().getSettingBool('drive_upload'):
-     uploading=lambda:idle() and not transfer_control.paused(profile,'up')   # long press › Pause uploads
-     count=driveupload.run_once(root,drive,state,log,uploading,xbmcaddon.Addon().getSettingBool('drive_upload_delete'),
+     import upload_policy,cache_tune,slowdown as _sd
+     win=xbmcgui.Window(10000);link=[0.0,'other']
+     def upload_wait():
+      """'' when an upload may go on; the link kind is looked up at most every 5 s."""
+      now=time.time()
+      if now-link[0]>5:link[0]=now;link[1]=cache_tune.link_kind()
+      return upload_policy.wait_reason(link[1],_sd.reason(),win.getProperty('KodiIOS.Open'),win.getProperty('KodiIOS.TitleHint'),_sd.forced_until(win.getProperty(_sd.FORCE_PROPERTY)),now)
+     held=upload_wait()
+     if held!=upload_note[0]:
+      upload_note[0]=held
+      if held:log(upload_policy.WORDS[held])
+      else:log('Drive uploads go on')
+     if held:waiting=seeding=[]
+     uploading=lambda:idle() and not transfer_control.paused(profile,'up') and not upload_wait()   # long press › Pause uploads; and never on cellular or while a stream opens or plays (ee23c441)
+     if (waiting or seeding):count=driveupload.run_once(root,drive,state,log,uploading,xbmcaddon.Addon().getSettingBool('drive_upload_delete'),
                               lambda:driveupload.invalidate_library(state_dir),seeding,driveupload.remove_torrent,
                               remote=lambda:library_scan.remote_files(drive,idle),pace=1,
                               notify=lambda title,text:notices.add(profile,'drive',title,text))
