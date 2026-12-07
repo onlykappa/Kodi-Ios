@@ -177,6 +177,9 @@ class DownloadFolders(unittest.TestCase):
    self.assertEqual((e['download_storage'],e['completed_move'],e['completed_movies_path']),('0','true',folders['movies']))
    self.assertEqual((e['keep_downloading'],e['keep_files_playing'],e['keep_files_finished']),('1','1','1'))
    e2={'completed_shows_path':'/mine/'};self.assertFalse(bootstrap.elementum_library(folders,lambda k:e2.get(k,''),e2.__setitem__));self.assertEqual(e2,{'completed_shows_path':'/mine/'})
+   q={};self.assertTrue(bootstrap.elementum_prompts(True,lambda k:q.get(k,''),q.__setitem__));self.assertEqual((q['keep_downloading'],q['keep_files_playing'],q['keep_files_finished']),('2','0','0'))
+   self.assertFalse(bootstrap.elementum_prompts(True,lambda k:q.get(k,''),q.__setitem__))
+   self.assertTrue(bootstrap.elementum_prompts(False,lambda k:q.get(k,''),q.__setitem__));self.assertEqual((q['keep_downloading'],q['keep_files_playing'],q['keep_files_finished']),('1','1','1'))
    u={};self.assertFalse(bootstrap.umbrella_streaming_only(folders,lambda k:u.get(k,''),u.__setitem__));self.assertEqual(u,{})
    u={'downloads':'true','movie.download.path':folders['movies'],'tv.download.path':folders['shows']}
    self.assertTrue(bootstrap.umbrella_streaming_only(folders,lambda k:u.get(k,''),u.__setitem__))

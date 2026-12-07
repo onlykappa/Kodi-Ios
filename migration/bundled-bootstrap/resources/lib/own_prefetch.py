@@ -265,12 +265,6 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
                 break
     if entry is None:
         return None
-    began = clock()
-    while (entry.get('unlocking') and not (entry.get('links') or {}) and 0 <= store.clock() - float(entry.get('unlocking') or 0) < UNLOCK_WAIT + 12
-           and clock() - began < UNLOCK_WAIT and not cancel()):
-        # Build 1087 log 73ca10a2: the play read the list 1.1 s before the page's own unlock finished, then unlocked the same file again (1.0 s). It waits for that link.
-        sleep(0.1)
-        entry = store.fresh(key) or entry
     age = max(0, int(store.clock() - float(entry['time'])))
     rows = entry['found']
     links = entry.get('links') if isinstance(entry.get('links'), dict) else {}
@@ -281,6 +275,31 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
         rows = [dict(row, cache=own_pipeline.UNCHECKED, cache_service='') for row in rows]
     own_pipeline.line(log, 'find: used the saved search (%d sources, %d s old)' % (len(rows), age))
     return rows
+
+
+def wait_link(values, store, item, cancel=lambda: False, sleep=time.sleep, clock=time.monotonic, limit=UNLOCK_WAIT):
+    """The link the title's page already unlocked for this source, or '' (then the play unlocks it itself). When that unlock is still running, up to `limit` s are waited for it: it is
+    already under way, and asking the service for the same file twice costs a second (build 1087 logs 73ca10a2 and 6eb3f37a: the play resolved 1.0 s after the page's own unlock finished).
+    Asked at the resolve step, after the quality sheet, so the sheet itself is never held back."""
+    import own_pipeline
+    key = key_of(values)
+    if not key:
+        return ''
+    name = str(own_pipeline._key(item))
+    began = clock()
+    while True:
+        entry = store.entry(key)
+        links = entry.get('links') if isinstance(entry.get('links'), dict) else {}
+        known = links.get(name)
+        if known and 0 <= store.clock() - float(known.get('time') or 0) < LINK_FRESH:
+            return known.get('url') or ''
+        try:
+            running = 0 <= store.clock() - float(entry.get('unlocking') or 0) < limit + 12
+        except (TypeError, ValueError):
+            running = False
+        if not running or clock() - began >= limit or cancel():
+            return ''
+        sleep(0.1)
 
 
 def saved_copy(store, tmdb_type, tmdb, season='', episode=''):

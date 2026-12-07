@@ -170,6 +170,16 @@ def elementum_library(folders,get_setting,set_setting):
  set_setting('completed_movies_path',folders['movies']);set_setting('completed_shows_path',folders['shows'])
  return True
 
+def elementum_prompts(debrid_signed_in,get_setting,set_setting):
+ """Elementum's own questions after a play stops ("Delete torrent '...'?", "keep downloading?"). With a debrid service signed in
+ the app streams from it and answers them itself: stop downloading, keep (never delete) the files. Only without one (P2P is then
+ the way to watch) does Elementum ask. Returns True when a setting changed. P2P *downloads* are a later feature: this is where
+ their questions will come back on purpose."""
+ want=('2','0','0') if debrid_signed_in else ('1','1','1');changed=False
+ for name,value in zip(('keep_downloading','keep_files_playing','keep_files_finished'),want):
+  if str(get_setting(name))!=value:set_setting(name,value);changed=True
+ return changed
+
 def umbrella_streaming_only(folders,get_setting,set_setting):
  """Umbrella only streams. Undo the download folders an earlier test build pointed it at; owner settings stay."""
  if get_setting('movie.download.path')!=folders['movies'] or get_setting('tv.download.path')!=folders['shows']:return False

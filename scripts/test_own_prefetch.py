@@ -53,31 +53,42 @@ class Saving(unittest.TestCase):
         self.assertEqual([r['cache'] for r in got], [p.CACHED, p.UNCACHED])
         self.assertTrue(any('used the saved search' in line for line in self.logs))
 
-    def test_a_play_waits_for_the_unlock_the_page_already_started(self):
-        # Build 1087 log 73ca10a2: the play read the list 1.1 s before the page's own unlock finished and unlocked the same file again
+    def test_the_play_uses_the_link_the_page_unlocked_and_waits_for_one_under_way(self):
+        # Build 1087 logs 73ca10a2 and 6eb3f37a: the play resolved the same file 1.0 s after the page's own unlock finished
         rows = [row('a', '1080p', 2, 5)]
-        self.assertTrue(pf.prefetch(EP, self.store, request_for, self.search(rows), [Service('torbox', cached={'a' * 40})], lambda: False, self.logs.append))
+        pf.prefetch(EP, self.store, request_for, self.search(rows), [Service('torbox', cached={'a' * 40})], lambda: False, self.logs.append)
         key = pf.key_of(EP)
-        self.store.merge(key, unlocking=self.clock())
         name = str(p._key(rows[0]))
+        self.assertEqual(pf.wait_link(EP, self.store, rows[0], sleep=lambda s: None), '')          # nothing unlocked, nothing under way: the play unlocks it itself
+        self.store.merge(key, unlocking=self.clock())
         naps = []
 
         def nap(seconds):
             naps.append(seconds)
             if len(naps) == 3:
                 self.store.merge(key, links={name: {'url': 'https://x/y.mkv', 'time': self.clock()}}, unlocking=None)
-        got = pf.take(EP, self.store, sleep=nap, log=self.logs.append)
+        self.assertEqual(pf.wait_link(EP, self.store, rows[0], sleep=nap), 'https://x/y.mkv')
         self.assertEqual(len(naps), 3)
-        self.assertEqual(got[0].get('prelink'), 'https://x/y.mkv')
+
+    def test_an_unlock_that_never_finishes_is_waited_for_only_so_long(self):
+        rows = [row('a', '1080p', 2, 5)]
+        pf.prefetch(EP, self.store, request_for, self.search(rows), [Service('torbox', cached={'a' * 40})], lambda: False, self.logs.append)
+        self.store.merge(pf.key_of(EP), unlocking=self.clock())
+        ticks = [0.0]
+
+        def clock():
+            ticks[0] += 0.5
+            return ticks[0]
+        self.assertEqual(pf.wait_link(EP, self.store, rows[0], sleep=lambda s: None, clock=clock), '')
+        self.assertLessEqual(ticks[0], pf.UNLOCK_WAIT + 1.0)
 
     def test_a_stale_unlock_mark_is_not_waited_for(self):
         rows = [row('a', '1080p', 2, 5)]
         pf.prefetch(EP, self.store, request_for, self.search(rows), [Service('torbox', cached={'a' * 40})], lambda: False, self.logs.append)
         self.store.merge(pf.key_of(EP), unlocking=self.clock() - 300)
         naps = []
-        got = pf.take(EP, self.store, sleep=naps.append, log=self.logs.append)
+        self.assertEqual(pf.wait_link(EP, self.store, rows[0], sleep=naps.append), '')
         self.assertEqual(naps, [])
-        self.assertTrue(got)
 
     def test_a_page_with_no_show_title_gets_it_from_tmdb_and_is_still_searched(self):
         # Breaking Bad, build 1075 log 193eb631: no show title on the list item, so no search was ever made and every Play started from scratch

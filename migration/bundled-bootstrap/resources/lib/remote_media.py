@@ -864,7 +864,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   if target.scheme!='http' or target.hostname!='127.0.0.1':return source
   # A Content-Range header is not video data. Admit only completed opening probes; otherwise preserve direct play.
   if not answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
-                  limit=max(0,first-(clock()-began)),sample=sample.update):
+                  limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK):
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception as _e:__import__('quiet').note('broker drop',_e)
    __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
@@ -935,16 +935,18 @@ def fingerprint(ident):
 # opened the link directly anyway. After EARLY_LOOK seconds the wait stops when, at the speed so far, the opening
 # blocks cannot be complete within the budget (or nothing has arrived).
 EARLY_LOOK=1.5
+OWN_EARLY_LOOK=3.0   # the app's own opens read their blocks side by side: before one block's time has passed the bytes so far say little (build 1087 log 6eb3f37a: given up at 2.5 s with 1 of 3 blocks, the others
+                     # arrived 0.1-0.4 s later, and the direct open then took 5 s more than the cache's 1.3 s)
 
-def hopeless(st,elapsed,limit):
- if elapsed<EARLY_LOOK:return False
+def hopeless(st,elapsed,limit,early=EARLY_LOOK):
+ if elapsed<early:return False
  need=int(st.get('opening_blocks') or 0)*BLOCK-int(st.get('read_bytes') or 0)
  if need<=0:return False
  rate=int(st.get('read_bytes') or 0)/max(elapsed,.001)
  return rate<=0 or need/rate>(limit-elapsed)*1.2
 
 
-def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None):
+def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None,early=EARLY_LOOK):
  """True only when this source's first/second/tail probes contain validated bytes within the opening budget."""
  wait=wait or time.sleep;limit=FIRST_ANSWER if limit is None else limit
  began=clock()
@@ -957,7 +959,7 @@ def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=Non
    if clock()-began>=limit:return False
    if st.get('source_id')==fingerprint(ident) and st.get('opening_ready'):return True
    if st.get('source_id')!=fingerprint(ident):return False
-   if hopeless(st,clock()-began,limit):return False
+   if hopeless(st,clock()-began,limit,early):return False
   except Exception:return False
   if clock()-began>=limit:return False
   if wait(min(.05,max(0,limit-(clock()-began)))):return False

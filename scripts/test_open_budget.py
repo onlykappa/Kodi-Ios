@@ -63,5 +63,13 @@ class Budget(unittest.TestCase):
         self.assertNotIn('cycling(', body)   # for_kodi, used by Continue, is untouched
 
 
+    def test_the_apps_own_opens_are_not_given_up_before_one_block_time(self):
+        # Build 1087 log 6eb3f37a: 1 of 3 blocks at 2.5 s (the other two 0.1-0.4 s later) was "hopeless", and the direct open then took 5 s more than the cache's 1.3 s
+        st = {'opening_blocks': 3, 'read_bytes': 4194304}
+        self.assertTrue(rm.hopeless(st, 2.5, rm.OWN_FIRST_ANSWER))
+        self.assertFalse(rm.hopeless(st, 2.5, rm.OWN_FIRST_ANSWER, rm.OWN_EARLY_LOOK))
+        self.assertTrue(rm.hopeless({'opening_blocks': 3, 'read_bytes': 0}, 3.1, rm.OWN_FIRST_ANSWER, rm.OWN_EARLY_LOOK))   # nothing arrived: still dropped
+
+
 if __name__ == '__main__':
     unittest.main()

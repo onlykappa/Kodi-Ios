@@ -556,7 +556,18 @@ def _main(argv, deps=None):
                     own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
         if 'resolve' not in deps:
             import integrated_stream
-            deps['resolve'] = integrated_stream.resolve
+
+            def resolve_once(item, request_, token_, cancel=None, timeout=0, _base=integrated_stream.resolve):
+                try:       # the page's own unlock of this very source, when it is done or nearly done (own_prefetch.wait_link): no second unlock
+                    import own_prefetch
+                    link = own_prefetch.wait_link(values, own_prefetch.Store(profile_dir()), item, cancel=cancel or (lambda: False))
+                    if link:
+                        own_pipeline.line(deps.get('log'), 'resolve: used the link the page already unlocked')
+                        return link
+                except Exception as error:
+                    own_pipeline.line(deps.get('log'), 'resolve: saved link not read (%s)' % type(error).__name__)
+                return _base(item, request_, token_, cancel=cancel, timeout=timeout)
+            deps['resolve'] = resolve_once
         if 'pool' not in deps:
             import debrid_pick
             import debrid_token
