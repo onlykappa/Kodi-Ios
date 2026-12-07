@@ -321,18 +321,17 @@ def run():
  housekeeping.add('diagnostics snapshot',60,diagnostics_step,first=0)
  threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
  # A hint whether a VPN carries the phone's traffic (vpn_hint.py), logged whenever it changes, for the torrent popup and for comparing logs: names only, no addresses.
- def vpn_look_loop():
+ def vpn_look_step(last=[None]):   # a step of the shared housekeeping thread (one thread fewer)
   import cache_tune,vpn_hint
-  last=None
-  while not monitor.waitForAbort(3):
-   try:
-    found=vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)
-    key=(found['state'],found['route'],tuple(found['tunnels']))
-    if key!=last:
-     last=key;xbmc.log('Kodi iOS '+vpn_hint.line(found),xbmc.LOGINFO)
-    window.setProperty('KodiIOS.VPNLook',found['state'])
-   except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
- threading.Thread(target=vpn_look_loop,daemon=True).start()
+  try:
+   found=vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)
+   key=(found['state'],found['route'],tuple(found['tunnels']))
+   if key!=last[0]:
+    last[0]=key;xbmc.log('Kodi iOS '+vpn_hint.line(found),xbmc.LOGINFO)
+   window.setProperty('KodiIOS.VPNLook',found['state'])
+  except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
+  return 3
+ housekeeping.add('vpn look',3,vpn_look_step,first=3)
  ready_screen=None   # the first-open Getting ready screen, set below
  def uncover():
   # Takes the first-launch cover (portrait.startup_xml / getting_ready.cover) off Startup and Home; Startup.xml sets the skin setting on a fresh install only.
@@ -814,16 +813,14 @@ def run():
   import setup_state;setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
  threading.Thread(target=setup_card_loop,daemon=True).start()
  # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes
- def notify_status_loop():
+ def notify_status_step(shown=[None]):
   import native_notify,notify_test
-  home=xbmcgui.Window(10000);shown=None
-  while True:
-   try:
-    text=notify_test.status_text(native_notify.status())
-    if text!=shown:home.setProperty(notify_test.PROP,text);shown=text
-   except Exception as _e:__import__('quiet').note('notify status',_e)
-   if monitor.waitForAbort(30):return
- threading.Thread(target=notify_status_loop,daemon=True).start()
+  try:
+   text=notify_test.status_text(native_notify.status())
+   if text!=shown[0]:xbmcgui.Window(10000).setProperty(notify_test.PROP,text);shown[0]=text
+  except Exception as _e:__import__('quiet').note('notify status',_e)
+  return 30
+ housekeeping.add('notify status',30,notify_status_step,first=0)
  # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
  def torrent_card_loop():
    import time,torrent_card
@@ -833,14 +830,13 @@ def run():
    torrent_card.watch(watcher,monitor.waitForAbort)
  threading.Thread(target=torrent_card_loop,daemon=True).start()
  # Trakt's sign-in dialog as the app's sign-in page (trakt_patch.py): script.trakt arrives after install, so check now and every 10 minutes.
- def trakt_page_loop():
+ def trakt_page_step():
   import trakt_patch
   def folder():
    return xbmcvfs.translatePath(xbmcaddon.Addon('script.trakt').getAddonInfo('path')) if xbmc.getCondVisibility('System.HasAddon(script.trakt)') else ''
-  while True:
-   trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
-   if monitor.waitForAbort(600):return
- threading.Thread(target=trakt_page_loop,daemon=True).start()
+  trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+  return 600
+ housekeeping.add('trakt page',600,trakt_page_step,first=0)
  # Roadmap 1C.1: "open timing" log line per video (tap to picture).
  import open_timing
  import cache_tune   # roadmap 1B.3: Kodi's cache read factor follows Wi-Fi / cellular, set as a video is about to open
@@ -849,16 +845,16 @@ def run():
                   kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'alive':lambda:xbmc.getCondVisibility('Player.HasVideo'),'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO)),
                           'probe':lambda:{'media':xbmc.getCondVisibility('Player.HasMedia'),'video':xbmc.getCondVisibility('Player.HasVideo')}},daemon=True).start()
  # DEC-039 V2: each video starts with its own Saturation (Picture menu: this video, its show, or the default).
- def saturation_loop():
-  import picture,picture_page
-  sync=picture.SaturationSync()
-  while not monitor.waitForAbort(2):
-   try:
-    playing=xbmc.getCondVisibility('Player.HasVideo')
-    command=sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},picture.load(str(profile)) if playing else {})
-    if command:xbmc.executebuiltin(command)
-   except Exception as error:xbmc.log('Kodi iOS picture: saturation not set (%s)'%type(error).__name__,xbmc.LOGWARNING)
- threading.Thread(target=saturation_loop,daemon=True).start()
+ import picture,picture_page
+ _sync=picture.SaturationSync()
+ def saturation_step():
+  try:
+   playing=xbmc.getCondVisibility('Player.HasVideo')
+   command=_sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},picture.load(str(profile)) if playing else {})
+   if command:xbmc.executebuiltin(command)
+  except Exception as error:xbmc.log('Kodi iOS picture: saturation not set (%s)'%type(error).__name__,xbmc.LOGWARNING)
+  return 2
+ housekeeping.add('saturation',2,saturation_step,first=2)
  # Check subtitle identity when each video starts, without opening the Subtitles menu.
  import subtitle_match
  threading.Thread(target=subtitle_match.run,args=(xbmc,xbmcgui,monitor),daemon=True).start()

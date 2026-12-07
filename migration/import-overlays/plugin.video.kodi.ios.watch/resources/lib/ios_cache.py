@@ -217,6 +217,31 @@ def check(lists,store,flags,now=time.time):
   on+=bool(good)
  return on,cleared
 
+SEED_FOLDER='resources/seeds/'
+SEED_FRESH=900          # a seeded copy counts as fresh for this long, then the normal refresh makes the live one
+
+def load_seeds(addon_path):
+ """{unpaged list url: items} from the lists shipped inside the app (scripts/make_row_seeds.py), or {}."""
+ try:
+  with open(os.path.join(addon_path,SEED_FOLDER,'listings.json'),encoding='utf-8') as f:data=json.load(f)
+ except (OSError,ValueError):return {}
+ lists=data.get('lists') if isinstance(data,dict) and data.get('format')==FORMAT else None
+ return {unpaged(u):i for u,i in lists.items() if isinstance(i,list)} if isinstance(lists,dict) else {}
+
+def seed(lists,store,flags,seeds,now=time.time):
+ """First open (owner, 2026-12-07, iPhone 7 log 69da5afd: TV and Movies showed skeletons for a minute after a fresh install): a list that has no copy yet is
+ given the one shipped in the app, so its row (and the hero) opens at once; the normal refresh replaces it with the live list SEED_FRESH seconds later.
+ A copy that already exists is never touched. Returns the keys that were seeded."""
+ done=[]
+ for key,url in lists:
+  if not cacheable(url) or store.load(key,now()) is not None:continue
+  items=seeds.get(unpaged(url))
+  if not items:continue
+  try:
+   if store.write(key,url,items[:LIMIT],now()-MAX_AGE+SEED_FRESH) and (flags.on(key,url) or flags.set(key,url)):done.append(key)
+  except Exception:continue
+ return done
+
 def stale(entry,now):
  age=now-float(entry['time'])
  return age>MAX_AGE or age<-600

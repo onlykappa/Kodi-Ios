@@ -2393,7 +2393,7 @@ def tab_lists(profile,tab):
   return keys,ids
  return [],[]
 
-def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None,quick=None,first=None):
+def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None,quick=None,first=None,seed=None):
  """Background thread (run_service). At once: flags whose copy is gone go off, so those rows load TMDb Helper again.
  After REFRESH_AFTER: missing and stale copies are made one at a time (Files.GetDirectory from this service, never
  from never the plugin), each row's flag going on once its copy reads back; never during video or outside Fuse.
@@ -2416,6 +2416,13 @@ def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=N
    try:first()
    except Exception as error:log('first-open signal failed: %r'%error)
  try:
+  if seed:   # the lists shipped in the app fill the rows that have no copy yet (first open), before anything is fetched
+   try:
+    seeded=seed(lists())
+    if seeded:log('%d rows and heroes filled from the lists shipped in the app'%len(seeded))
+    wanted_first=[k for k,_ in lists() if k.startswith('hero.')][:1]+[k for k,_ in lists() if not k.startswith('hero.')][:1]
+    if wanted_first and set(wanted_first)<=set(seeded):signal()   # set-up need not wait for a fetch: Home's hero and first row are there
+   except Exception as error:log('shipped lists not used: %r'%error)
   on,cleared=cache.check(lists(),store,flags,clock)
   log('%d rows and heroes served from copies, %d flags turned off (copy missing or unusable)'%(on,cleared))
   if pace(0 if fast() else REFRESH_AFTER):return
@@ -2716,9 +2723,10 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
    except Exception:pass
    details_warm.run(details_warm.collect(hero,entries),str(profile),lambda url:xbmc.executebuiltin('RunPlugin(%s)'%url),monitor.waitForAbort,
                     lambda:xbmc.getSkinDir()!=fuse or xbmc.getCondVisibility('Player.HasVideo'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+  cache_flags=cache.Flags(xbmc.getCondVisibility,xbmc.getInfoLabel,xbmc.executebuiltin)
   threading.Thread(target=listing_cache,daemon=True,kwargs=dict(
-   after=warm_details_after,cache=cache,store=copies,
-   flags=cache.Flags(xbmc.getCondVisibility,xbmc.getInfoLabel,xbmc.executebuiltin),
+   after=warm_details_after,cache=cache,store=copies,flags=cache_flags,
+   seed=lambda current:cache.seed(current,copies,cache_flags,cache.load_seeds(str(lib.parents[2]))),
    lists=lambda:cache.targets(*cache_lists(profile,lambda s:xbmc.getInfoLabel(spotlight_path(s)),lambda tab:xbmc.getInfoLabel(page_of(tab)))),fetch=bounded(fetch),
    wait=monitor.waitForAbort,busy=lambda:xbmc.getSkinDir()!=fuse or xbmc.getCondVisibility('Player.HasVideo'),
    quick=lambda:xbmcgui.Window(10000).getProperty('KodiIOS.FirstRun')=='1',first=lambda:xbmcgui.Window(10000).setProperty('KodiIOS.RowsReady','1'),

@@ -82,7 +82,7 @@ def pill_button(p,id,x,y,w,text,actions='',extra='',selected=''):
 def torrent_card(p,x,y):
  """The app's card in place of Elementum's own buffering box (owner-approved mockup docs/design/torrent-peers-mockups.html, 2026-12-07; ISSUE-699). peer_card.py sets Window(home) IOSTorrent.*:
  the film (kicker), title, a VPN chip, up to six rows (a tick, cross, ring or dash with a line and a smaller line under it; dropped versions stay), a thin bar (seg = still waiting, bar = filling)
- with a note on each side or the hint, the Details link (always shown, with a gap above the buttons) and the buttons: Cancel while waiting (the box's own button 10), or Try another stream
+ with a note on each side or the hint, the Details link (always shown, with a gap above the buttons) and the buttons: Close (hides the card, the try goes on) beside Cancel (the box's own button 10) while waiting, or Try another stream
  (button 11) beside Close (button 10) once every version has failed."""
  M=p.MEDIA;w=920;pad=48;inner=w-2*pad;top=214;rh=112;maxrows=6;ico=40;cnt=190
  P=lambda k:'$INFO[Window(home).Property(IOSTorrent.%s)]'%k
@@ -118,7 +118,8 @@ def torrent_card(p,x,y):
    '<texturefocus border="62" colordiffuse="%s">%spill_124.png</texturefocus><texturenofocus border="62" colordiffuse="%s">%spill_124.png</texturenofocus>'
    '<onclick>%s</onclick><visible>%s</visible></control>')%(id,left,btop,width,bh,label,color,color,fill,M,fill,M,click,visible)
  failed=V('Mode','failed')
- buttons=(capsule(9104,'Cancel',RED,'FF3A3A3C','SendClick(10)',pad,inner,'!'+failed)+
+ buttons=(capsule(9108,'Close','FFFFFFFF','FF3A3A3C','Dialog.Close(progressdialog,true)',pad,half,'!'+failed)+   # waiting: Close hides the card and the try carries on; Cancel stops it
+  capsule(9104,'Cancel',RED,'FF3A3A3C','SendClick(10)',pad+half+gap,half,'!'+failed)+
   capsule(9106,'Try another[CR]stream','FFFFFFFF',BLUE,'SendClick(11)',pad,half,failed)+
   capsule(9107,'Close','FFFFFFFF','FF3A3A3C','SendClick(10)',pad+half+gap,half,failed))
  h=btop+bh+48
