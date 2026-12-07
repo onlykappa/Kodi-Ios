@@ -864,7 +864,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   if target.scheme!='http' or target.hostname!='127.0.0.1':return source
   # A Content-Range header is not video data. Admit only completed opening probes; otherwise preserve direct play.
   if not answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
-                  limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK):
+                  limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK,grace=OWN_GRACE if bare else 0.0):
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception as _e:__import__('quiet').note('broker drop',_e)
    __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
@@ -946,20 +946,26 @@ def hopeless(st,elapsed,limit,early=EARLY_LOOK):
  return rate<=0 or need/rate>(limit-elapsed)*1.2
 
 
-def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None,early=EARLY_LOOK):
- """True only when this source's first/second/tail probes contain validated bytes within the opening budget."""
+OWN_GRACE=2.0   # the app's own opens: when the budget runs out with over half the opening bytes in, the blocks get this much longer (build 1090 log b47118c8: the budget ended 70 ms before the last of three blocks arrived, the link was handed over directly and Kodi then needed 5.1 s instead of the cache's 1.3 s)
+
+
+def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None,early=EARLY_LOOK,grace=0.0):
+ """True only when this source's first/second/tail probes contain validated bytes within the opening budget (plus `grace` when most of the bytes are already in)."""
  wait=wait or time.sleep;limit=FIRST_ANSWER if limit is None else limit
- began=clock()
+ began=clock();extended=False
  while True:
   remaining=limit-(clock()-began)
-  if remaining<=0:return False
+  if remaining<=-1:return False
   try:
-   st=_call(endpoint,{'action':'stats','id':ident},timeout=min(1,remaining)).get('stats') or {}
+   st=_call(endpoint,{'action':'stats','id':ident},timeout=min(1,max(.2,remaining))).get('stats') or {}
    if sample:sample(st)
-   if clock()-began>=limit:return False
-   if st.get('source_id')==fingerprint(ident) and st.get('opening_ready'):return True
+   if st.get('source_id')==fingerprint(ident) and st.get('opening_ready'):return True   # ready is checked before the budget: blocks that arrive on the last poll count
    if st.get('source_id')!=fingerprint(ident):return False
-   if hopeless(st,clock()-began,limit,early):return False
+   if clock()-began>=limit:
+    need=int(st.get('opening_blocks') or 0)*BLOCK
+    if grace and not extended and need and int(st.get('read_bytes') or 0)*2>=need:limit+=grace;extended=True
+    else:return False
+   elif hopeless(st,clock()-began,limit,early):return False
   except Exception:return False
   if clock()-began>=limit:return False
   if wait(min(.05,max(0,limit-(clock()-began)))):return False

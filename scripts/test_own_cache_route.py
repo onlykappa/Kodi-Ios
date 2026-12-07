@@ -19,7 +19,7 @@ class Cap(unittest.TestCase):
         self.assertEqual((rm.OWN_FIRST_ANSWER, rm.FIRST_ANSWER), (4.0, 8.0))
         seen = []
 
-        def answered(endpoint, ident, wait=None, clock=None, limit=None, sample=None, early=None):
+        def answered(endpoint, ident, wait=None, clock=None, limit=None, sample=None, early=None, grace=0.0):
             seen.append(limit)
             return True
         import types

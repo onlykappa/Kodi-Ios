@@ -19,6 +19,6 @@ class EarlyExit(unittest.TestCase):
  def test_never_before_the_first_look(self):
   self.assertFalse(rm.hopeless({'opening_blocks':3,'read_bytes':0},1.0,5.0))
  def test_wired_into_the_wait(self):
-  self.assertIn('if hopeless(st,clock()-began,limit,early):return False',(ROOT/'migration/bundled-bootstrap/resources/lib/remote_media.py').read_text())
+  self.assertIn('elif hopeless(st,clock()-began,limit,early):return False',(ROOT/'migration/bundled-bootstrap/resources/lib/remote_media.py').read_text())
 
 if __name__=='__main__':unittest.main()
