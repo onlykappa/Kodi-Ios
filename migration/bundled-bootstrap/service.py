@@ -845,12 +845,12 @@ def run():
                   kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'alive':lambda:xbmc.getCondVisibility('Player.HasVideo'),'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO)),
                           'probe':lambda:{'media':xbmc.getCondVisibility('Player.HasMedia'),'video':xbmc.getCondVisibility('Player.HasVideo')}},daemon=True).start()
  # DEC-039 V2: each video starts with its own Saturation (Picture menu: this video, its show, or the default).
- import picture,picture_page
- _sync=picture.SaturationSync()
+ import picture as _picture,picture_page
+ _sync=_picture.SaturationSync()
  def saturation_step():
   try:
    playing=xbmc.getCondVisibility('Player.HasVideo')
-   command=_sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},picture.load(str(profile)) if playing else {})
+   command=_sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},_picture.load(str(profile)) if playing else {})
    if command:xbmc.executebuiltin(command)
   except Exception as error:xbmc.log('Kodi iOS picture: saturation not set (%s)'%type(error).__name__,xbmc.LOGWARNING)
   return 2
@@ -992,6 +992,7 @@ def run():
    airplay.watch(airplay.cached_load(path),lambda:xbmc.getCondVisibility(airplay.PLAYING),monitor.waitForAbort)
  except Exception as error:xbmc.log('Kodi iOS AirPlay button unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  while not monitor.waitForAbort(60):pass
+ last_run.stop(run_folder)   # Kodi is quitting: the next start reads this as a clean stop
 
 def keep_copying(monitor,home,profile,run=None,wait=None):
  """ISSUE-269 (owner log b98d5fc2, build 421: the copy thread died at start and every download sat at "new" with no word):
@@ -1513,5 +1514,4 @@ def drive_uploads(monitor,home,profile):
    work_state.need('drive_signin',False);work_state.network('drive')
   # A check or a Library status choice (prepare next, try again, keep) is picked up within seconds.
   if prepare_downloads.check_requested(profile) or prepare_downloads.pending_requests(profile):delay=5
- last_run.stop(run_folder)   # the loop above ends when Kodi quits
 if __name__=='__main__':run()
