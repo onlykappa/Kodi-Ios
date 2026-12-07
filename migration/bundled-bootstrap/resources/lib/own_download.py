@@ -375,8 +375,18 @@ def start_season(values, numbers, owned=(), deps=None):
             sheet = how.get('sheet')
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         notice = _notice(deps)
+        def progress(done, total):
+            if deps.get('progress'):
+                deps['progress'](done, total)
+            sheet = how.get('sheet')
+            if sheet is not None and getattr(sheet, 'set_sub', None):
+                try:       # the card's line under the title says where the search is: ten episodes take a while
+                    sheet.set_sub('Season %s \u00b7 Searching %d of %d' % (values.get('season'), done, total))
+                except Exception:
+                    pass
+        progress(0, len(requests))
         outcome = run_season(requests, _search(deps), _services(deps), make_queue(_profile(deps), notice=None), choose=choose, cancel=cancel, log=log,
-                             fit=deps.get('fit'), note=notice, progress=deps.get('progress'))
+                             fit=deps.get('fit'), note=notice, progress=progress)
         if outcome.kind == QUEUED:
             heading, text = season_summary(values.get('title') or 'Season', values.get('season'), outcome)
             notice(heading, text)       # one notice for the whole season, not one per episode

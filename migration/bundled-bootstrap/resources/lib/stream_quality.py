@@ -246,6 +246,11 @@ class Sheet(object):
         except Exception:
             pass
 
+    def set_sub(self, text):
+        """The line under the title (a season download says how many episodes are searched). Best effort."""
+        self.sub = str(text or '')
+        self.apply()
+
     def set_art(self, art, meta=''):
         """The title's picture arrived after the card opened."""
         if art and art.get('poster'):

@@ -159,11 +159,16 @@ class AllDebrid(object):
                 found[key] = True
             elif entry.get('id') is not None:
                 stale.append(entry['id'])
-        for magnet_id in stale:
-            try:
-                self.call('/v4/magnet/delete', post={'id': magnet_id})
-            except Exception:
-                pass          # a leftover is only a tidy-up; the account's own list shows it
+        if stale:        # the tidy-up runs behind the answer: up to twelve serial calls were 1.2 s the play waited for (build 1081 log 5c6fd790)
+            import threading
+
+            def tidy():
+                for magnet_id in stale:
+                    try:
+                        self.call('/v4/magnet/delete', post={'id': magnet_id})
+                    except Exception:
+                        pass          # a leftover is only a tidy-up; the account's own list shows it
+            threading.Thread(target=tidy, daemon=True).start()
         return found
 
     def status(self, magnet_id):

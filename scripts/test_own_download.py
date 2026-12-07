@@ -18,6 +18,22 @@ def row(h, quality, gb, seeders=9, site='a', name='Release.%s'):
 
 
 
+class CardLine(unittest.TestCase):
+    def test_the_season_card_says_how_far_the_search_is(self):
+        subs = []
+
+        class Sheet(object):
+            def set_sub(self, text):
+                subs.append(text)
+        how = {'sheet': Sheet()}
+        requests = {n: {'media_type': 'episode', 'title': 'S', 'season': 1, 'episode': n} for n in (1, 2)}
+        d.start_season({'type': 'episode', 'title': 'S', 'tmdb': '1', 'season': '1'}, [1, 2], deps={
+            'chooser': (None, lambda: None, how), 'request_for': lambda n: requests[n], 'search': lambda r, cancel=None, timeout=0, on_early=None: ('ok', [], {}),
+            'pool': [], 'cancel': lambda: False})
+        self.assertEqual(subs[0], 'Season 1 \u00b7 Searching 0 of 2')
+        self.assertIn('Season 1 \u00b7 Searching 2 of 2', subs)
+
+
 class SurveyOrder(unittest.TestCase):
     def test_episodes_are_searched_together_and_read_back_in_order(self):
         import threading
