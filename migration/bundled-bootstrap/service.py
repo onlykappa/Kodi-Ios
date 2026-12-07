@@ -60,7 +60,7 @@ def run():
  diagnostics.configure(root,profile)
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
- window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False;stage_times=[]
  # The Loop, The Crew and Umbrella are retired (owner, 2026-12-06: "we can uninstall them", "lets get umbrella gone"): the IPA does not carry them, and a phone that still has them gets them removed once
  # (retired_addons.remove_once: switched off, folder and saved data deleted, Kodi asked to rescan). Nothing else of theirs is read, installed or hidden.
  try:
@@ -220,6 +220,11 @@ def run():
     def onNotification(self,sender,method,data):
      try:
       if method=='Player.OnAVStart':
+       try:   # ISSUE-695: one line for where the seconds of this open went
+        import open_trace,cache_tune
+        _home=xbmcgui.Window(10000)
+        open_trace.finish(_home,lambda:{'route':_home.getProperty('KodiIOS.OpenRoute'),'link':cache_tune.link_kind(),'uploads':bool(_home.getProperty('KodiIOS.UploadsHeld')),'p2p':bool(_home.getProperty('IOSTorrent.Pct'))},lambda text:xbmc.log(text,xbmc.LOGINFO))
+       except Exception as _e:__import__('quiet').note('open summary',_e)
        playing=xbmc.Player().getPlayingFile()
        try:state['item']=xbmc.Player().getPlayingItem()
        except Exception:state['item']=None
@@ -335,7 +340,7 @@ def run():
   """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
   return xbmc.getSkinDir()==FUSE and bool(xbmc.getInfoLabel('System.CurrentWindow')) and not xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)')
  def stage(value):
-  state['stage']=value
+  state['stage']=value;stage_times.append((value,time.monotonic()-begun))
   xbmc.log('Kodi iOS startup: %s +%.3fs'%(value,time.monotonic()-begun),xbmc.LOGINFO)
   if ready_screen:ready_screen.set_stage(value)
  def api(method,params):return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
@@ -585,6 +590,10 @@ def run():
  finally:
   # On a first open that finished, the lock stays until the approved checklist page below has been shown and closed (never reload the skin under a person signing in).
   welcome_next=bool(first_open and state['stage']=='complete')
+  try:
+   import startup_timeline
+   xbmc.log(startup_timeline.line(stage_times,time.monotonic()-begun,_IMPORT_SECONDS,bool(first_open),state['stage'] if state['stage']!='complete' else ''),xbmc.LOGINFO)
+  except Exception as _e:__import__('quiet').note('startup timeline',_e)
   if not welcome_next:window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')
   else:xbmc.log('Kodi iOS startup: keymaps unchanged, not reloaded',xbmc.LOGINFO)
@@ -1335,7 +1344,7 @@ def drive_uploads(monitor,home,profile):
       now=time.time()
       if now-link[0]>5:link[0]=now;link[1]=cache_tune.link_kind()
       return upload_policy.wait_reason(link[1],_sd.reason(),win.getProperty('KodiIOS.Open'),win.getProperty('KodiIOS.TitleHint'),_sd.forced_until(win.getProperty(_sd.FORCE_PROPERTY)),now)
-     held=upload_wait()
+     held=upload_wait();win.setProperty('KodiIOS.UploadsHeld',held or '')   # read by the open summary (open_trace)
      if held!=upload_note[0]:
       upload_note[0]=held
       if held:log(upload_policy.WORDS[held])

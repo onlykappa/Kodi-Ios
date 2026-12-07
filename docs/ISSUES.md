@@ -8803,3 +8803,11 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Fix: new `quiet.note(where, error)` logs `Kodi iOS quiet failure: <where>: <ErrorType> <text>` once per place and error type per session (bounded to 200), never raises. Applied to those 27 sites in `remote_media.py`, `provider_fallback_hooks.py` and `service.py`. Close-the-socket and similar harmless passes were left alone on purpose.
 - Behaviour is unchanged otherwise. Unproven on a phone until a log shows a `quiet failure` line (none is also a good result).
 - Test: scripts/test_quiet.py.
+
+## ISSUE-695: logs took manual work to read - one line per open, one per start-up, and an analyzer
+- Owner asked for logging upgrades 1, 2 and 3. Before: an open was five or six lines to stitch together, a start-up was eleven "+N s since start" lines to subtract by hand.
+- (1) `open_trace.py`: `own_play` marks the tap, the link and the hand-over in Home property `KodiIOS.OpenTrace` (plugin and service are separate interpreters); the service finishes it at `Player.OnAVStart` and logs `Kodi iOS open summary: N s to first frame | finding the link | handing over | Kodi starting | route | link wifi/cellular | uploads held/not held | p2p yes/no`. A trace older than 10 min is dropped. The Drive loop now publishes `KodiIOS.UploadsHeld`.
+- (2) `startup_timeline.py`: `stage()` records each stage; one `Kodi iOS startup timeline: N s set-up (first open) | slowest <stage> | imports | <stage> N s ...` line is logged when set-up ends, including when it fails.
+- (3) `scripts/analyze_log.py <log>`: prints skin loads, timeline, open summaries and flags: a skin reload before the service started, 4+ skin loads, opens over 5 s, upload pieces finishing during an open, hand-over fallbacks to the raw link, `quiet failure` lines, AllDebrid errors, 40+ service threads, top errors. Run on the rig log it finds nothing wrong (1 skin load), as it should.
+- Unproven on a phone: the two new log lines appear only after a build. Marks are best effort and never raise into playback.
+- Tests: scripts/test_log_summaries.py.

@@ -466,6 +466,15 @@ def _main(argv, deps=None):
     handle = int(argv[1]) if len(argv) > 1 else -1
     values = params(argv)
 
+    def _trace(name):       # ISSUE-695: the open summary the service logs at the first frame
+        try:
+            import open_trace
+            home = xbmcgui.Window(10000)
+            open_trace.begin(home) if name == 'tap' else open_trace.mark(home, name)
+        except Exception:
+            pass
+    _trace('tap')
+
     def item_for(url, offset):
         try:
             return play_item(url, values, offset)
@@ -475,7 +484,9 @@ def _main(argv, deps=None):
 
     def done(url=None, offset=0):
         if url:
+            _trace('link')
             url = cached(url, deps.get('log'))
+            _trace('handover')
         own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
         if url and handle < 0:
             xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
