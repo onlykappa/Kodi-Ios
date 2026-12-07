@@ -18,6 +18,18 @@ def fallback(values):
     return True
 
 
+def no_service_text(why, vpn, has_key):
+    """The notification when no streaming service can play the title and peers are offered. Owner log 3666521a: "a VPN is needed" showed with a VPN on, because the text ignored the VPN check
+    the torrent prompt uses (ISSUE-698). `vpn` is vpn_hint's state: tunnel, direct or unknown."""
+    head = ('Your streaming service said no' if why == 'service_refused' else
+            ('No streaming service is signed in' if not has_key else 'No streaming service could play this'))
+    if vpn == 'tunnel':
+        return head + '. Trying peers'
+    if vpn == 'direct':
+        return head + '. A VPN is needed to stream from peers'
+    return head + '. Use a VPN to stream from peers'
+
+
 def tell(text):
     if not text:
         return
@@ -557,7 +569,13 @@ def _main(argv, deps=None):
         done(result.url, remember(values, deps.get('log')))
         return result
     if result.kind == own_pipeline.NO_SERVICE:
-        tell('Your streaming service said no. A VPN is needed to stream from peers' if getattr(result, 'why', '') == 'service_refused' else 'A VPN is needed to stream without a streaming service')
+        try:
+            import cache_tune
+            import vpn_hint
+            state = vpn_hint.current(cache_tune.local_address, cache_tune.interfaces)['state']
+        except Exception:
+            state = 'unknown'
+        tell(no_service_text(getattr(result, 'why', ''), state, bool(deps.get('token'))))
         peers = deps.get('peers')
         if peers is None:
             import provider_fallback_hooks

@@ -177,7 +177,7 @@ def direct(selected,request,cancel=None):
    p2p_engine_rest.forget(c.get('torrent_hash'),log=note)
    if state_dir:p2p_streams.discard(state_dir,c.get('torrent_hash'))
   done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
-                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone)
+                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note)
   chosen=done[0] if isinstance(done,tuple) and done and isinstance(done[0],dict) else None
   p2p_engine_rest.watch(xbmc,note,done=(lambda:gone(chosen)) if chosen else None)     # the picture closing pauses the engine again and removes the streamed torrent: a stream is not a download
   return True

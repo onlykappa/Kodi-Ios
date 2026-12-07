@@ -23,6 +23,22 @@ class Multi:
 def setup(alive):
  clk=Clock();player=Multi(alive,clk);pb=bp.Playback(player,clock=clk,sleep=clk.sleep);return clk,player,pb
 
+class Waiting(unittest.TestCase):
+ def test_peers_connected_but_no_data_get_30_s_after_connecting_not_after_the_start(self):
+  # ISSUE-698 (log 3666521a): a swarm with metadata was dropped 26 s after metadata at the plain 30 s no-data limit.
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk)
+  self.assertEqual(w(),30)
+  clk.t=12;h.setProperty('IOSTorrent.Line.2.State','ok');self.assertEqual(w(),42,'connected at 12 s: 30 s more')
+  clk.t=40;self.assertEqual(w(),42);self.assertIn('connected to peers 12 s in but no data after 40 s',w.reason())
+ def test_never_connected_keeps_30_and_says_why(self):
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk);w();clk.t=31
+  self.assertEqual(w(),30);self.assertEqual(w.reason(),'no peers or metadata after 31 s')
+ def test_late_connection_is_capped_by_the_full_wait(self):
+  h=Home();clk=Clock();w=p2p.Patience(h,40,clk);w();clk.t=25;h.setProperty('IOSTorrent.Line.2.State','ok');self.assertEqual(w(),40)
+ def test_each_try_that_ends_is_logged_with_its_reason(self):
+  clk,player,pb=setup([]);out=[]
+  with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk,note=out.append)
+  self.assertTrue(any(x.startswith('p2p: try 1 of 1 (1080p 10 seeders) ended: ') and 'no peers or metadata after' in x for x in out),out)
 class Rank(unittest.TestCase):
  def test_viable_and_ordering(self):
   a,b,c_,d,e=cand(1,3),cand(2,50),cand(3,1),cand(4,200,'720p'),cand(5,40,size=40e9)

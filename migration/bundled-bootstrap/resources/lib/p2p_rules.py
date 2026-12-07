@@ -17,6 +17,7 @@ NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
 MAX_TRIES = 5              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
 NO_DATA_WAIT = 30          # a swarm that has delivered nothing is dropped after this, even when it is the only one (owner, 2026-12-07: "what happened to 30")
+CONNECTED_WAIT = 30       # peers are connected but no data yet (a VPN without inbound ports is slow to the first piece): this long after the first connection, not after the start
 STALL_WAIT = 20            # a swarm whose buffer stopped growing this long ago is dropped (owner log de77f70f: 52 % then no peers for 40 s)
 HEALTHY_SEEDERS = 5
 HEAVY = re.compile(r'remux|hevc|x265|h\.?265|10[ ._-]?bit|2160p|\b4k\b|\buhd\b', re.I)   # costly for a phone and a VPN without inbound ports
@@ -87,8 +88,25 @@ class Patience:
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
     def __init__(self, home, full, clock=time.monotonic):
         self.home, self.full, self.clock = home, full, clock
-        self.began = self.last_pct = self.moved_at = None
+        self.began = self.last_pct = self.moved_at = self.connected_at = None
         self.pct = 0
+
+    def _connected(self):
+        try:
+            return self.home.getProperty('IOSTorrent.Line.2.State') == 'ok'    # the card's "Connected to peers" tick
+        except Exception:
+            return False
+
+    def reason(self):
+        """Why the last answer ended the wait, for one log line."""
+        if self.began is None:
+            return 'not started'
+        now = self.clock()
+        if self.pct > 0:
+            return 'buffer stalled at %d %% for %d s' % (self.pct, now - self.moved_at) if now - self.moved_at >= STALL_WAIT else 'time ran out at %d %%' % self.pct
+        if self.connected_at is not None:
+            return 'connected to peers %d s in but no data after %d s' % (self.connected_at - self.began, now - self.began)
+        return 'no peers or metadata after %d s' % (now - self.began)
 
     def _pct(self):
         try:
@@ -105,6 +123,10 @@ class Patience:
             self.pct, self.moved_at = pct, now
         elapsed = now - self.began
         if self.pct <= 0:
+            if self.connected_at is None and self._connected():
+                self.connected_at = now
+            if self.connected_at is not None:
+                return min(self.full, max(NO_DATA_WAIT, self.connected_at - self.began + CONNECTED_WAIT))
             return min(NO_DATA_WAIT, self.full)
         if now - self.moved_at >= STALL_WAIT:
             return 0.001                      # stalled: any elapsed time is past it
@@ -117,7 +139,7 @@ def status_text(elapsed, wait):
     return 'Waiting for peers · %d s' % left
 
 
-def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None):
+def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
     if not ranked:
@@ -145,6 +167,11 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
                                           tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))) if show else None)
             asked = True
         except source_contract.Outcome as outcome:
+            if note:
+                try:
+                    note('p2p: try %d of %d (%s %s seeders) ended: %s, %s' % (number + 1, len(ranked), candidate.get('quality') or '?', candidate.get('seeders') or '?', outcome.kind, wait.reason()))
+                except Exception:
+                    pass
             if dropped and outcome.kind != source_contract.REFUSED:
                 dropped(candidate)               # a swarm that did not play, or one the person cancelled, is not kept as a download
             if outcome.kind in (source_contract.CANCELED, source_contract.REFUSED):
