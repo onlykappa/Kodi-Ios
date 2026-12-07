@@ -24,31 +24,44 @@ def wake(open_url=urllib.request.urlopen, log=lambda text: None):
     return call('resume', open_url, log)
 
 
+def forget(info_hash, open_url=urllib.request.urlopen, log=lambda text: None):
+    """Remove one streamed torrent and its files (the same route the app's Cancel uses). True when the engine answered."""
+    return call('delete/%s?files=true&torrent=true' % str(info_hash).lower(), open_url, log) if info_hash else False
+
+
 def rest(open_url=urllib.request.urlopen, log=lambda text: None):
     return call('pause', open_url, log)
 
 
-def rest_when_done(is_playing, aborted, open_url=urllib.request.urlopen, log=lambda text: None, wait_start=90, tick=1.0, sleep=None):
+def rest_when_done(is_playing, aborted, open_url=urllib.request.urlopen, log=lambda text: None, wait_start=90, tick=1.0, sleep=None, done=None):
     """Blocks: waits for the video to start (up to wait_start seconds), then for it to end, then pauses the engine. Returns True when it paused it."""
     import time
     sleep = sleep or (lambda seconds: aborted(seconds))      # aborted(seconds) waits and returns True when Kodi is closing
     waited = 0.0
     while not is_playing():
         if sleep(tick) or waited >= wait_start:
-            return rest(open_url, log) if waited >= wait_start else False
+            if waited >= wait_start:
+                paused = rest(open_url, log)
+                if done:
+                    done()
+                return paused
+            return False
         waited += tick
     while is_playing():
         if sleep(tick):
             return False
-    return rest(open_url, log)
+    paused = rest(open_url, log)
+    if done:
+        done()          # the stream is over: its torrent is not a download
+    return paused
 
 
-def watch(xbmc, log=lambda text: None):
+def watch(xbmc, log=lambda text: None, done=None):
     """Starts the waiting above on its own thread inside Kodi."""
     monitor = xbmc.Monitor()
 
     def work():
-        rest_when_done(lambda: xbmc.Player().isPlaying(), monitor.waitForAbort, log=log)
+        rest_when_done(lambda: xbmc.Player().isPlaying(), monitor.waitForAbort, log=log, done=done)
     try:
         threading.Thread(target=work, daemon=True).start()
     except RuntimeError:

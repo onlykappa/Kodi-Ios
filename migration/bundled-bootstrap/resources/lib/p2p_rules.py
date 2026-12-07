@@ -117,7 +117,7 @@ def status_text(elapsed, wait):
     return 'Waiting for peers · %d s' % left
 
 
-def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None):
+def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
     if not ranked:
@@ -138,11 +138,15 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         wait = Patience(home, full, clock)
         if show:
             show(status_text(0, wait), 0)
+        if started:
+            started(candidate)           # its hash is noted before the engine adds it, so a stream that is cut short is still cleaned up
         try:
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
                                           tick=(lambda elapsed, wait=wait: show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))) if show else None)
             asked = True
         except source_contract.Outcome as outcome:
+            if dropped and outcome.kind != source_contract.REFUSED:
+                dropped(candidate)               # a swarm that did not play, or one the person cancelled, is not kept as a download
             if outcome.kind in (source_contract.CANCELED, source_contract.REFUSED):
                 raise                               # the person said no: never advance on a cancel or a declined prompt
             asked = asked or outcome.kind == source_contract.TIMEOUT

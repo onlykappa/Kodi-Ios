@@ -95,6 +95,10 @@ class Chain(unittest.TestCase):
  def test_ranking_prefers_a_healthy_x264_over_a_remux_at_the_same_quality(self):
   remux=cand(1,80,size=9e9,name='Film.2007.1080p.BluRay.REMUX.x265.10bit');lean=cand(2,12,size=1.5e9,name='Film.2007.1080p.BluRay.x264-YTS');thin=cand(3,2,size=1e9,name='Film.2007.1080p.x264')
   self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([remux,thin,lean])],['2','1','3'])
+ def test_a_swarm_that_did_not_play_is_dropped_and_noted(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);noted=[];gone=[]
+  got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:None,clock=clk,started=lambda x:noted.append(x['torrent_hash'][-1]),dropped=lambda x:gone.append(x['torrent_hash'][-1]))
+  self.assertEqual((noted,gone),(['1','2'][:len(noted)],['1']))
  def test_filling_reads_the_cards_percentage_and_never_raises(self):
   h=Home();self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','0');self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','7');self.assertTrue(p2p.filling(h))
   self.assertFalse(p2p.filling(None))

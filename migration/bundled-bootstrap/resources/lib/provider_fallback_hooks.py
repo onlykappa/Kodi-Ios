@@ -167,9 +167,19 @@ def direct(selected,request,cancel=None):
    note('p2p order: '+' | '.join('%s %s seeders %.1f GB'%(str(c.get('quality') or '?'),c.get('seeders') or '?',float(c.get('size') or 0)/1e9) for c in p2p_rules.rank(candidates,health=shared)[:p2p_rules.MAX_TRIES]))
    note('p2p: %d sources, %d worth trying (%s)'%(len(candidates),len(p2p_rules.rank(candidates,health=shared)),' '.join('%s=%d'%kv for kv in p2p_rules.explain(candidates,shared).items())))   # owner log 772eee7e: it ended at once with no word on why
   except Exception:pass
-  p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
-                        health=debrid_account.shared_health(),cancel=stop,show=show)
-  p2p_engine_rest.watch(xbmc,note)     # the picture closing pauses the engine again
+  import p2p_streams
+  try:
+   import xbmcvfs;state_dir=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap')
+  except Exception:state_dir=''
+  def noted(c):
+   if state_dir:p2p_streams.note(state_dir,c.get('torrent_hash'))
+  def gone(c):
+   p2p_engine_rest.forget(c.get('torrent_hash'),log=note)
+   if state_dir:p2p_streams.discard(state_dir,c.get('torrent_hash'))
+  done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
+                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone)
+  chosen=done[0] if isinstance(done,tuple) and done and isinstance(done[0],dict) else None
+  p2p_engine_rest.watch(xbmc,note,done=(lambda:gone(chosen)) if chosen else None)     # the picture closing pauses the engine again and removes the streamed torrent: a stream is not a download
   return True
  except source_contract.Outcome as outcome:
   p2p_engine_rest.rest(log=note)

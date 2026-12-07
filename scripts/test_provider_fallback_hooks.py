@@ -209,7 +209,7 @@ class AutomaticPeers(unittest.TestCase):
   seen={}
   p2p=T.SimpleNamespace(STATUS='s',stream_best=lambda cands,*a,**k:seen.update(cands=cands))
   mods={'xbmcgui':T.SimpleNamespace(Window=lambda i:T.SimpleNamespace(setProperty=lambda *a:0,clearProperty=lambda *a:0)),'elementum_download':T.SimpleNamespace(_torrent_gate=lambda stream=False:None),
-        'backup_playback':T.SimpleNamespace(Playback=lambda p:0,KodiPlayer=lambda:0),'p2p_rules':p2p,'xbmc':T.SimpleNamespace(log=lambda *a:0,LOGINFO=1),'p2p_engine_rest':T.SimpleNamespace(wake=lambda **k:True,watch=lambda *a:0,rest=lambda **k:True),'debrid_account':T.SimpleNamespace(shared_health=lambda:None),'source_contract':T.SimpleNamespace(Outcome=Exception)}
+        'backup_playback':T.SimpleNamespace(Playback=lambda p:0,KodiPlayer=lambda:0),'p2p_rules':p2p,'xbmc':T.SimpleNamespace(log=lambda *a:0,LOGINFO=1),'p2p_engine_rest':T.SimpleNamespace(wake=lambda **k:True,watch=lambda *a,**k:0,rest=lambda **k:True),'debrid_account':T.SimpleNamespace(shared_health=lambda:None),'source_contract':T.SimpleNamespace(Outcome=Exception)}
   with patch.dict(S.modules,mods):
    self.assertTrue(hooks.direct({'candidates':[{'id':1},{'id':2}],'candidate':{'id':1}},{}))
   self.assertEqual(seen['cands'],[{'id':1},{'id':2}])

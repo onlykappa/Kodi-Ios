@@ -1306,6 +1306,11 @@ def drive_uploads(monitor,home,profile):
   try:
    torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:%d/torrents/list'%__import__('elementum_engine').PORT,timeout=5).read())
    download=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.elementum').getSetting('download_path') or '')
+   import p2p_streams,p2p_engine_rest
+   state_dir0=str(profile/'addon_data/service.kodi.ios.bootstrap')
+   streamed,torrents=p2p_streams.split(torrents,state_dir0)
+   for row in streamed:   # left by a peer-to-peer stream (the app was closed before the picture ended): removed, never uploaded as a download
+    if p2p_engine_rest.forget(row.get('id'),log=log):p2p_streams.discard(state_dir0,row.get('id'));log('Removed a streamed torrent that was left on the phone (it was a stream, not a download)')
    if download:seeding=driveupload.seeding_pending(download,torrents)
   except Exception:seeding=[]
   waiting=driveupload.pending(root)
