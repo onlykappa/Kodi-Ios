@@ -8790,3 +8790,10 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Fix: `service.py` raises `KodiIOS.Activating` at the very top (in the early iOS block, before `pinned_addons`, `native_ui` and the heavy imports). `run()` still sets it and clears it at the end of set-up as before.
 - Not fixed yet: the 16.7 s writable skin copy and 17.4 s `skin_preferences` on the iPhone 7 still run; seeded first-open listing cache not built. Unproven on a phone until a fresh-install log shows no skin load before `bootstrap entered`.
 - Test: scripts/test_early_lock.py.
+
+## ISSUE-693: first-open set-up cost on the iPhone 7 (skin copy 16.7 s, skin_preferences 17.4 s)
+- Cause: the writable skin (about 92 MB, 3,600 files) was copied one file at a time; `sync_skin_preferences` made two JSON calls for each of 318 settings (about 27 ms each on the phone) even when the skin already held the value.
+- Fix: `bootstrap.copy_verified` copies with 4 threads (digest still in sorted order, same verification); `navigation.sync_skin_preferences` reads the value in-process first and makes no call when it already matches (a fresh skin reads unset as false / empty, so most settings cost nothing).
+- Unproven: threads may help little on the phone's flash storage. A fresh-install log should show `skin files: ... copied in X s` below 16.7 s and the `skin_preferences` stage well below 17.4 s.
+- Not done: seeded Home rows. The first-open cache already fetches the hero and first row during the Getting Ready cover (ISSUE earlier, `KodiIOS.RowsReady`, 45 s cap); what it fetches is live TMDb data, so a bundled copy would need to be taken at build time with network and keys. Left for the owner to decide.
+- Tests: scripts/test_ios_navigation.py (values already held cost no call), scripts/test_bundled_bootstrap.py.

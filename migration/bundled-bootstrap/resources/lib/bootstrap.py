@@ -17,16 +17,22 @@ def tree_digest(root):
   if path.is_file():parts.append(path.relative_to(root).as_posix()+' '+sha(path.read_bytes()))
  return sha(('\n'.join(parts)).encode())
 
-def copy_verified(source,destination):
-  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file)."""
-  source=Path(source);destination=Path(destination);parts=[]
+def copy_verified(source,destination,workers=4):
+  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file).
+  Files are copied by a few threads (reads, hashing and writes release the GIL) so the iPhone 7's 3,600-file copy is not one file at a time; the digest keeps the sorted order."""
+  from concurrent.futures import ThreadPoolExecutor
+  source=Path(source);destination=Path(destination);files=[]
   destination.mkdir(parents=True)
   for path in sorted(source.rglob('*')):
    if path.is_symlink():raise ValueError('Skin source symlink refused')
    target=destination/path.relative_to(source)
    if path.is_dir():target.mkdir(parents=True,exist_ok=True)
    elif path.is_file():
-    data=path.read_bytes();parts.append(path.relative_to(source).as_posix()+' '+sha(data));target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);shutil.copystat(path,target)
+    target.parent.mkdir(parents=True,exist_ok=True);files.append((path,target))
+  def one(item):
+   path,target=item;data=path.read_bytes();target.write_bytes(data);shutil.copystat(path,target)
+   return path.relative_to(source).as_posix()+' '+sha(data)
+  with ThreadPoolExecutor(max_workers=workers) as pool:parts=list(pool.map(one,files))
   return sha(('\n'.join(parts)).encode())
 
 def brand_writable_skin(home):
