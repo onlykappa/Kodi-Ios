@@ -75,5 +75,17 @@ class Calm(unittest.TestCase):
             self.assertIn(page, g.SPORTS_WINDOWS)
 
 
+class SportsNow(unittest.TestCase):
+    def test_open_or_just_opened_counts(self):
+        class W:
+            def __init__(self, seen):self.seen = seen
+            def getProperty(self, key):return self.seen
+        self.assertTrue(g.sports_now(lambda: True, W(''), lambda: 100))
+        self.assertTrue(g.sports_now(lambda: False, W('97'), lambda: 100))      # asked 3 s ago, skin still loading
+        self.assertFalse(g.sports_now(lambda: False, W('80'), lambda: 100))     # long ago
+        self.assertFalse(g.sports_now(lambda: False, W(''), lambda: 100))
+        self.assertFalse(g.sports_now(lambda: False, W('x'), lambda: 100))      # never raises
+
+
 if __name__ == '__main__':
     unittest.main()

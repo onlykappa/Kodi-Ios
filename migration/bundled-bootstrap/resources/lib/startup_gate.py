@@ -78,3 +78,17 @@ def build(xbmc, monitor, window, ready, now):
         except ValueError:
             return None
     return focus, Calm(monitor, focus), lambda delay, target: after(monitor.waitForAbort, ready, age, delay, target)
+
+
+SPORTS_GRACE = 8   # seconds after a Sports page is asked for during which it counts as open (its window is not active until its skin has loaded)
+
+
+def sports_now(focus, window, now, grace=SPORTS_GRACE):
+    """True while a Sports page is on screen or was opened a moment ago: the CPU is the page's (slowdown.play_reason 'sports')."""
+    try:
+        if focus():
+            return True
+        seen = window.getProperty('KodiIOS.SportsSeen')
+        return bool(seen) and 0 <= now() - float(seen) < grace
+    except Exception:
+        return False

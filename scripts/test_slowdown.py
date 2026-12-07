@@ -29,6 +29,15 @@ class Rule(Reset):
   self.assertEqual(slowdown.share(''),1.0)
   self.assertEqual(slowdown.share('video'),0.35);self.assertEqual(slowdown.share('airplay'),0.25)
   self.assertGreater(slowdown.share('airplay'),0)    # slowed, never stopped
+ def test_a_sports_page_slows_background_work_but_never_beats_a_video(self):
+  # owner log 31acf32c (iPhone 16): a Drive preparation began one second before the Sports tap and the hub's first frame took 4.9 s
+  slowdown._play.update(video_since=None,asked=0.0)
+  self.assertEqual(slowdown.play_reason(False,False,False,'',now=100,sports=True),'sports')
+  self.assertEqual(slowdown.play_reason(False,False,False,'',now=100),'')
+  self.assertEqual(slowdown.play_reason(False,False,True,'',now=100,sports=True),'video')
+  self.assertEqual(slowdown.play_reason(True,False,False,'',now=100,sports=True),'airplay')
+  self.assertEqual(slowdown.share('sports'),0.10);self.assertGreater(slowdown.share('sports'),0)
+  self.assertNotIn('sports',slowdown.HOLD)   # slowed, never held
  def test_rest_keeps_the_share(self):
   self.assertEqual(slowdown.rest_for(2.0,1.0),0.0)
   self.assertAlmostEqual(slowdown.rest_for(1.0,0.25),3.0)        # busy 1 s of every 4
