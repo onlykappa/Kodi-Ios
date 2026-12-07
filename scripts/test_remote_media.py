@@ -412,4 +412,14 @@ class Preflight(unittest.TestCase):
   self.assertEqual(text.count('return _direct(source,home)'),2)         # the slow-server shortcut and the cache that did not answer
   self.assertIn('except ImportError:return source',text)                  # outside Kodi nothing is asked of the network
 
+class OwnSlow(unittest.TestCase):
+    def test_an_own_link_is_skipped_for_two_minutes_not_thirty(self):
+        import tempfile,os
+        d=tempfile.mkdtemp();path=os.path.join(d,'s.json');src='https://a.debrid.it/f/x'
+        home=type('H',(),{'p':{},'setProperty':lambda s,k,v:s.p.__setitem__(k,v),'getProperty':lambda s,k:s.p.get(k,'')})()
+        remote.note_slow(home,src,now=lambda:1000.0,path=path)
+        self.assertTrue(remote.slow_recently(home,src,now=lambda:1100.0,path=path,window=remote.OWN_SLOW_SKIP))
+        self.assertFalse(remote.slow_recently(home,src,now=lambda:1000.0+remote.OWN_SLOW_SKIP+5,path=path,window=remote.OWN_SLOW_SKIP))
+        self.assertTrue(remote.slow_recently(home,src,now=lambda:1000.0+remote.OWN_SLOW_SKIP+5,path=path))
+
 if __name__=='__main__':unittest.main()

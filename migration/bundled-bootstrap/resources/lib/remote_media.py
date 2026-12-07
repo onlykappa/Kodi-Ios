@@ -701,6 +701,7 @@ def acquire(source,home):
 SLOW_SKIP=30*60   # seconds a server family that did not answer the cache's opening in time is played directly without asking again (build 639 log aec66fce: the
                    # first open after each launch still paid 2 s and, with 28 requests in flight, left the debrid server refusing Kodi's own range read: "Requested range was not delivered")
 SLOW_PROPERTY='KodiIOS.CacheSlowHost'
+OWN_SLOW_SKIP=120   # the app's own links are unlocked fresh each time (another server node, a warm connection after the first miss): one slow answer skips the cache for 2 minutes, not 30 (owner log ee23c441: the second open went straight to Kodi's own 6 s open)
 
 def _host(source):
  """The server family of a link: 'debrid.it' for 8sio2e.debrid.it (every link of one debrid service has its own sub-domain)."""
@@ -734,19 +735,19 @@ def note_slow(home,source,now=time.time,path=None):
    with open(path,'w',encoding='utf-8') as out:json.dump({k:v for k,v in data.items() if now()-float(v)<SLOW_SKIP},out)
  except Exception:pass
 
-def slow_recently(home,source,now=time.time,path=None):
+def slow_recently(home,source,now=time.time,path=None,window=SLOW_SKIP):
  try:
   host=_host(source)
   if not host:return False
   mine,_,at=(home.getProperty(SLOW_PROPERTY) or '').partition('|')
-  if mine==host and 0<=now()-float(at)<SLOW_SKIP:return True
+  if mine==host and 0<=now()-float(at)<window:return True
  except Exception:pass
  try:
   path=path or _memory_path()
   if not path:return False
   import json
   at=json.load(open(path,encoding='utf-8')).get(_host(source))
-  return at is not None and 0<=now()-float(at)<SLOW_SKIP
+  return at is not None and 0<=now()-float(at)<window
  except Exception:return False
 
 def serial_host(source):
@@ -827,7 +828,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   if not endpoint:return source
   # Build 639 log 9f7b4ab2: both Umbrella opens waited 2 s for the cache's opening blocks (ready=False, 0 of 3) and then went direct. A server that
   # was too slow a moment ago is not asked again for SLOW_SKIP seconds: the link is played directly at once (the cache is tried again afterwards).
-  if slow_recently(home,source) and not _kept(source):   # unless the opening of this very link is on the phone (resume_cache)
+  if slow_recently(home,source,window=OWN_SLOW_SKIP if bare else SLOW_SKIP) and not _kept(source):   # unless the opening of this very link is on the phone (resume_cache)
    opening_log('direct',0,{},reason='this server did not answer the cache in time a moment ago')
    return _direct(source,home)
   # ISSUE-306: the source handed over last time is still here and Kodi took nothing from it, a moment ago: Umbrella went on

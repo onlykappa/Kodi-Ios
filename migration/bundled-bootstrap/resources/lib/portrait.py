@@ -2553,7 +2553,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
   def keep_opening(entry):
    import resume_cache,remote_media,cache_tune,xbmcgui
    home=xbmcgui.Window(10000);began=home.getProperty('KodiIOS.OpenWanted')   # ios_watch_dialog.fast_copy sets it when a title is asked for: the capture then lets go of the debrid server
-   resume_cache.capture_later(entry,lambda link:remote_media.Foreground(link),wifi=lambda:cache_tune.link_kind()=='wifi',log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),
+   resume_cache.capture_later(entry,lambda link:remote_media.Foreground(link),wifi=lambda:cache_tune.link_kind()=='wifi',kind=cache_tune.link_kind,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),
                               stop=lambda:home.getProperty('KodiIOS.OpenWanted')!=began or xbmc.Player().isPlayingVideo(),idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS)
   def strip_started():
    # The seek bar's card reads the playing title's preview strip (thumb_strip.py). The card is cleared the moment a video begins (the last video's builder ends), the source is
