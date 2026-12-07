@@ -40,4 +40,13 @@ class Steppers(unittest.TestCase):
    def setProperty(s,k,v):s.p[k]=v
   out=[];step=perf_summary.stepper(W(),lambda:[],lambda:{},out.append,every=60,clock=Clock())
   self.assertEqual(step(),60);self.assertEqual(out,[])
+class Stuck(unittest.TestCase):
+ def test_a_step_that_never_returns_is_named_and_a_slow_one_is_logged(self):
+  c=Clock();out=[];k=ticker.Ticker(lambda s:False,c,out.append)
+  def slow():c.t+=2.5
+  k.add('slow',1,slow);c.t=1.0;k.run_once();self.assertTrue(any('step slow took 2500 ms' in x for x in out),out)
+  k.running=('hung',c.t-12.0);said=[];ticks=iter([False,True])
+  k.wait=lambda s:next(ticks);k.watch()
+  self.assertTrue(any('step hung has not returned for 12 s' in x for x in out),out)
+
 if __name__=='__main__':unittest.main()

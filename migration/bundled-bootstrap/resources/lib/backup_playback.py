@@ -97,6 +97,9 @@ def route_of(candidate):
     return None
 
 
+STOP_WAIT = 4.0     # seconds the caller waits for the player to stop
+
+
 class Playback:
     def __init__(self, player, torrent_route=None, clock=time.monotonic, sleep=time.sleep):
         self.player, self.torrent_route, self.clock, self.sleep = player, torrent_route, clock, sleep
@@ -119,7 +122,16 @@ class Playback:
         session['stop'].set()
         if session['started'] and not session.get('closed'):
             session['closed'] = True
-            self.player.stop()
+            # Owner iPhone 7 log 18efd33f: this call did not return and the person was left on the progress box. Stopping runs beside the caller; it is waited for STOP_WAIT seconds at most.
+            stopper = threading.Thread(target=self.player.stop, daemon=True)
+            stopper.start()
+            stopper.join(STOP_WAIT)
+            if stopper.is_alive():
+                try:
+                    import flow_trace
+                    flow_trace.mark('p2p', 'player.stop has not returned', waited_s=STOP_WAIT)
+                except Exception:
+                    pass
         for closer in session.pop('closers', []):
             try:
                 closer()

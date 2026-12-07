@@ -44,6 +44,21 @@ class Waiting(unittest.TestCase):
   clk,player,pb=setup([]);out=[]
   with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk,note=out.append)
   self.assertTrue(any(x.startswith('p2p: try 1 of 1 (1080p 10 seeders) ended: ') and 'no peers or metadata after' in x for x in out),out)
+ def test_the_next_swarm_is_not_added_while_the_engine_does_not_answer(self):
+  clk,player,pb=setup([]);out=[];state=[True]
+  def dropped(candidate):state[0]=False        # the engine went silent after this drop (owner iPhone 7 log 18efd33f)
+  with self.assertRaises(c.Outcome) as caught:p2p.stream_best([cand(1),cand(2)],REQ,pb,Home(),lambda:None,clock=clk,note=out.append,dropped=dropped,engine_ok=lambda:state[0])
+  self.assertEqual(caught.exception.kind,c.OFFLINE);self.assertEqual(len(player.calls),1,'only the first swarm was ever started')
+  self.assertTrue(any('stopped answering' in x for x in out),out)
+ def test_a_player_that_will_not_stop_does_not_hold_the_caller(self):
+  import threading,time as _t
+  class Stuck(Multi):
+   def stop(s):_t.sleep(3)
+  clk=Clock();player=Stuck([], clk);pb=bp.Playback(player,clock=clk,sleep=clk.sleep)
+  with patch.object(bp,'STOP_WAIT',0.05):
+   began=_t.monotonic()
+   with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk)
+   self.assertLess(_t.monotonic()-began,1.5)
 class Rank(unittest.TestCase):
  def test_viable_and_ordering(self):
   a,b,c_,d,e=cand(1,3),cand(2,50),cand(3,1),cand(4,200,'720p'),cand(5,40,size=40e9)

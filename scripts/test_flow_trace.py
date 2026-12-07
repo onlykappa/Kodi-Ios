@@ -108,6 +108,19 @@ class Probe(unittest.TestCase):
             probe.step()
             self.assertEqual(self.runs, [], (owner, video, wall))
 
+class Guard(unittest.TestCase):
+    def test_a_silent_driver_has_its_progress_dialog_closed_once(self):
+        home = {'KodiIOS.P2PActive': '100.000', 'KodiIOS.P2PBeat': '100.000'}
+        class H:
+            def getProperty(self, k): return home.get(k, '')
+            def setProperty(self, k, v): home[k] = v
+        ran, log, now = [], [], [110.0]
+        probe = ui_probe.Probe(lambda x: '', lambda c: True, lambda: (1, 2), ran.append, H(), log.append, now=lambda: now[0])
+        probe.guard(); self.assertEqual(ran, [])                       # 10 s of silence: still fine
+        now[0] = 130.0; probe.guard()
+        self.assertEqual(ran, ['Dialog.Close(progressdialog,true)']); self.assertEqual(home['KodiIOS.P2PActive'], '')
+        probe.guard(); self.assertEqual(len(ran), 1); self.assertTrue(any('silent for 30 s' in x for x in log), log)
+
 
 if __name__ == '__main__':
     unittest.main()

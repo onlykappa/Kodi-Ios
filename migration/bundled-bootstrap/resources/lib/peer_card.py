@@ -153,8 +153,9 @@ class Card:
     """Publishes the card from the plugin script that runs stream_best. `set_prop(key, value)` and `clear_prop(key)` write Window(home) properties; `read_box()` returns (heading, text) of
     Elementum's buffering box or None; `facts()` returns {'vpn': 'tunnel'|'direct'|'unknown', 'network': 'wifi'|'cellular'|'other'}."""
 
-    def __init__(self, set_prop, clear_prop, read_box=lambda: None, facts=lambda: {}, kicker='', now=time.monotonic):
+    def __init__(self, set_prop, clear_prop, read_box=lambda: None, facts=lambda: {}, kicker='', now=time.monotonic, engine_read=None):
         self.set, self.clear, self.read_box, self.facts, self.now = set_prop, clear_prop, read_box, facts, now
+        self.engine_read = engine_read       # engine_progress.Reader: the engine's own buffer line, for when the box says nothing
         self.shown = {}
         self.s = {'history': [], 'found': 0, 'total': 0, 'number': 0, 'label': '', 'kicker': kicker, 'mode': 'wait', 'engine': {}, 'waited': 0, 'limit': 0}
         self.try_began = None
@@ -165,6 +166,8 @@ class Card:
 
     def start_try(self, number, candidate):
         self.try_began = self.now()
+        if self.engine_read is not None:
+            self.engine_read.mark()
         e = self.s
         e.update(number=number, label=version_label(candidate), sharing=sharing(candidate), sharing_n=int(candidate.get('seeders') or 0), name=str(candidate.get('name') or ''),
                  size_text=('%.1f GB' % (float(candidate.get('size') or 0) / 1e9)) if candidate.get('size') else '', engine={}, left=None, waited=0, limit=0, mode='wait')
@@ -173,12 +176,17 @@ class Card:
     def tick(self, elapsed, limit):
         """Called on every poll of the running try (elapsed seconds, the seconds this try is allowed in all)."""
         try:
+            self.set('KodiIOS.P2PBeat', '%.3f' % time.time())     # ui_probe.guard: the driver is still alive
             began = time.monotonic()
             box = self.read_box()
             took = int((time.monotonic() - began) * 1000)
             if box and str(box[0] or '').strip().lower() == torrent_card.HEADING:
                 info = torrent_card.parse(box[1])
                 self.s['engine'] = {'pct': int(info['pct'] or 0), 'peers': info['peers'], 'seeds': info['seeds'], 'speed': info['speed']}
+            if self.engine_read is not None and not (self.s.get('engine') or {}).get('pct'):
+                own = self.engine_read.read()
+                if own:
+                    self.s['engine'] = own
             if int(elapsed) // 3 != getattr(self, 'seen', -1) or took > 300:      # every 3 s, and whenever reading the box was slow
                 self.seen = int(elapsed) // 3
                 import flow_trace as trace

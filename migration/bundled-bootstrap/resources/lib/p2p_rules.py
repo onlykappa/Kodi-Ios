@@ -141,7 +141,7 @@ def status_text(elapsed, wait):
     return 'Waiting for peers · %d s' % left
 
 
-def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None):
+def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None, engine_ok=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     import flow_trace as trace
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
@@ -160,6 +160,14 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         if cancel and cancel():
             trace.mark('p2p', 'loop stops: cancel is set', number=number + 1)
             raise source_contract.Outcome(source_contract.CANCELED)
+        if engine_ok is not None and not engine_ok():
+            trace.mark('p2p', 'loop stops: the engine does not answer', number=number + 1)
+            if note:
+                try:
+                    note('p2p: the torrent engine stopped answering; no more tries')
+                except Exception:
+                    pass
+            raise source_contract.Outcome(source_contract.OFFLINE)
         # Owner log e7fb2f19 (iPhone 16): one swarm sat on "Waiting for peers" with no metadata for 58 s of its 90 until Cancel. While other swarms are still to try, a swarm gets MORE_WAIT
         # seconds to show any metadata; the last one keeps the long wait.
         more = number < len(ranked) - 1

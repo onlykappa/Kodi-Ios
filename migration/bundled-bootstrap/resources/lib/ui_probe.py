@@ -11,6 +11,7 @@ import time
 SLOW_MS = 300
 WAIT = 6.0
 GRACE = 60.0
+SILENT = 25.0     # seconds a running peer attempt may go without its heartbeat (KodiIOS.P2PBeat) before its progress dialog is closed for the person
 DIALOGS = ('progressdialog', 'busydialog', 'busydialognocancel', 'yesnodialog', 'okdialog', 'selectdialog', 'contextmenu', 'textviewer')
 
 
@@ -58,3 +59,20 @@ class Probe:
             self.closed_for = ended
             self.run('Dialog.Close(progressdialog,true)')
             self.log('Kodi iOS ui probe: a peer attempt ended %d s ago and its progress dialog was still open: closed it' % int(age))
+
+    def guard(self):
+        """For a thread that does not share the housekeeping one (owner iPhone 7 log 18efd33f: the peer driver stopped mid-attempt, the housekeeping thread stopped with it and the progress dialog stayed
+        up, swallowing every tap). While `KodiIOS.P2PActive` is set and its heartbeat `KodiIOS.P2PBeat` is older than SILENT seconds, the progress dialog is closed, once per attempt."""
+        try:
+            active = self.home.getProperty('KodiIOS.P2PActive')
+            beat = float(self.home.getProperty('KodiIOS.P2PBeat') or active or 0)
+        except ValueError:
+            return
+        if not active or getattr(self, 'guarded', None) == active:
+            return
+        silent = self.now() - beat
+        if silent >= SILENT and self.cond('Window.IsActive(progressdialog)'):
+            self.guarded = active
+            self.run('Dialog.Close(progressdialog,true)')
+            self.home.setProperty('KodiIOS.P2PActive', '')
+            self.log('Kodi iOS ui probe: the peer attempt has been silent for %d s and its progress dialog was still open: closed it' % int(silent))

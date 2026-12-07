@@ -921,7 +921,11 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   # Owner (2026-11-12, Watch Options): any other wait is the white spinning circle again, no card and no Cancel
   # (Back still leaves); the card stays for opening a video, where its stages and Cancel help.
   only(no,'<control type="image"><left>%d</left><top>%d</top><width>96</width><height>96</height><texture colordiffuse="FFFFFFFF">%sring.png</texture>'
-          '<animation effect="fade" start="0" end="100" time="200" delay="400">WindowOpen</animation>'
+          # Owner, 2026-12-07 (iPhone 16 log b47118c8, "the loading circle goes away then comes back"): Kodi closes the plugin's busy window and opens the player's 0.14 s later, and this
+          # ring waited 0.4 s + faded for 0.2 s each time it opened, so the circle was missing for about 0.75 s in between. While a play is opening (KodiIOS.Open, set at the tap
+          # and cleared at the first picture) the ring is there at once (0.12 s fade, no wait); any other wait keeps the quiet 0.4 s start.
+          '<animation effect="fade" start="0" end="100" time="120" condition="!String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation>'
+          '<animation effect="fade" start="0" end="100" time="200" delay="400" condition="String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation>'
           '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation></control>'%((w-96)//2,(long_h-96)//2,media)))
  # One Cancel for both cards: secondary (a glass-styled capsule, 124 units), at the foot of whichever card shows.
  cancel=('<control type="button" id="9850"><left>%d</left><top>%d</top><width>%d</width><height>124</height><font>%s</font>'
@@ -931,7 +935,8 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   pad,long_h-124-40,inner,font,media,media,has)
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: Kodi busy dialog as the opening card -->\n<window><zorder>1000</zorder><controls>'
   '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'
-  '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
+  '<animation effect="fade" start="0" end="100" time="120" condition="!String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation>'
+  '<animation effect="fade" start="0" end="100" time="200" condition="String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
   '%s%s</control>'
   '<control type="group"><left>-4000</left><top>-4000</top><width>10</width><height>10</height><visible>false</visible>'
   '<control type="progress" id="10"><width>10</width><height>10</height><texturebg /><lefttexture /><midtexture /><righttexture /></control></control>'

@@ -178,21 +178,31 @@ def direct(selected,request,cancel=None):
   except Exception:state_dir=''
   def noted(c):
    if state_dir:p2p_streams.note(state_dir,c.get('torrent_hash'))
+  engine_down=[False]
   def gone(c):
    p2p_engine_rest.forget(c.get('torrent_hash'),log=note)
    if state_dir:p2p_streams.discard(state_dir,c.get('torrent_hash'))
+   # Owner iPhone 7 log 18efd33f: the engine went silent right after one swarm was dropped and the next was added within 10 ms (its log stops, the plugin's request to it timed out after 30 s).
+   # A short pause, then the engine has to answer before the next swarm is added; if it does not the attempt ends with a plain message instead of waiting on it.
+   time.sleep(0.5)
+   for _n in range(3):
+    if p2p_engine_rest.call('resume',log=note):engine_down[0]=False;break
+    engine_down[0]=True
+   trace.mark('p2p','engine after drop',home,answers=not engine_down[0])
   card=None
   try:   # the fuller card (ISSUE-699): which version, why earlier ones were dropped, peers, the start buffer; Details; and Try another stream when none starts
    import peer_card,vpn_hint,cache_tune
    kicker=' '.join(x for x in (str(request.get('title') or ''),('(%s)'%request['year']) if request.get('year') else '') if x)
    card=peer_card.Card(home.setProperty,home.clearProperty,lambda:(xbmc.getInfoLabel('Control.GetLabel(1)'),xbmc.getInfoLabel('Control.GetLabel(9)')),
-                       lambda:{'vpn':vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state'],'network':cache_tune.link_kind()},kicker=kicker)
+                       lambda:{'vpn':vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state'],'network':cache_tune.link_kind()},kicker=kicker,
+                       engine_read=__import__('engine_progress').Reader(lambda:[__import__('elementum_engine').log_path(),__import__('xbmcvfs').translatePath('special://logpath/kodi.log')]))
    home.setProperty(peer_card.OWNER,'1')   # the service's torrent_card.Watcher stands down while this is set
   except Exception as _e:__import__('quiet').note('peer card start',_e)
+  home.setProperty('KodiIOS.P2PActive','%.3f'%time.time());home.setProperty('KodiIOS.P2PBeat','%.3f'%time.time())
   trace.mark('p2p','card ready',home,card=bool(card))
   try:
    done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
-                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card)
+                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card,engine_ok=lambda:not engine_down[0])
   except source_contract.Outcome as _o:
    trace.mark('p2p','stream_best raised',home,kind=getattr(_o,'kind','?'));raise
   except BaseException as _e:   # nothing else may end the attempt unseen (log 38a03872: the driver stopped after try 3 with no word)
@@ -227,6 +237,7 @@ def direct(selected,request,cancel=None):
    if card:card.close()
    home.clearProperty('IOSTorrent.Owner')
   except Exception as _e:__import__('quiet').note('peer card end',_e)
+  home.setProperty('KodiIOS.P2PActive','')
   home.setProperty('KodiIOS.P2PEnded','%.3f'%__import__('time').time())   # ui_probe.py closes a progress dialog that is still up a few seconds after this
   trace.mark('p2p','attempt over',home)
 

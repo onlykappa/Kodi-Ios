@@ -319,7 +319,8 @@ def run():
   except Exception as error:diagnostics.exception(lambda message:xbmc.log(message,xbmc.LOGINFO),'diagnostics',error)
   return 60
  housekeeping.add('diagnostics snapshot',60,diagnostics_step,first=0)
- threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
+ threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()
+ threading.Thread(target=housekeeping.watch,name='housekeeping watch',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
  # A hint whether a VPN carries the phone's traffic (vpn_hint.py), logged whenever it changes, for the torrent popup and for comparing logs: names only, no addresses.
  def vpn_look_step(last=[None]):   # a step of the shared housekeeping thread (one thread fewer)
   import cache_tune,vpn_hint
@@ -941,6 +942,11 @@ def run():
  import ui_probe
  _ui=ui_probe.Probe(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda:(xbmcgui.getCurrentWindowId(),xbmcgui.getCurrentWindowDialogId()),xbmc.executebuiltin,xbmcgui.Window(10000),lambda text:xbmc.log(text,xbmc.LOGINFO))
  housekeeping.add('ui probe',2,_ui.step,first=4)
+ def _ui_guard():   # its own thread: the housekeeping thread can be the one that is stuck (ui_probe.guard)
+  while not monitor.waitForAbort(3):
+   try:_ui.guard()
+   except Exception as _e:__import__('quiet').note('ui guard',_e)
+ threading.Thread(target=_ui_guard,name='ui guard',daemon=True).start()
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():
