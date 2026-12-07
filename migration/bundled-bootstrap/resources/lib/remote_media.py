@@ -424,7 +424,7 @@ class Broker:
       action=request.get('action')
       if action=='open':
        source=request.get('source','')
-       if not eligible(source):raise ValueError('Not a remote file source')
+       if not eligible(source,bool(request.get('bare'))):raise ValueError('Not a remote file source')   # bare: a debrid link with no file ending (build 1082 log 9554172b: for_kodi let it through, this refused it with a 400 and every own play went direct)
        # ISSUE-280: the source Kodi's player already reads is shared too (Play on TV asks for the same link).
        warmed=bool(broker.current and (broker.warm or broker.kodi) and broker.source==source)
        shared=warmed and broker.kodi
@@ -839,6 +839,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
    opening_log('direct',clock()-began,before,reason='previous source never read by Kodi')
    return source
   request={'action':'open','source':source,'renewal':umbrella_recovery.selected(source,home),'player':'kodi'}
+  if bare:request['bare']=True
   if isinstance(resume,(int,float)) and 0<resume<1:request['resume']=resume   # Continue: where playback resumes, as a share of the file
   answer=_call(endpoint,request,timeout=min(1,FIRST_ANSWER))
   target=urllib.parse.urlsplit(answer['url'])

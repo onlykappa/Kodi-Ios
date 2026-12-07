@@ -23,6 +23,18 @@ DWELL = 1.0          # one item focused this long before anything starts: scroll
 HELPER = 'plugin.video.themoviedb.helper'
 
 
+def hint_values(read, now=time.time, fresh=30):
+    """The title the choice sheet is about to play (ios_watch_dialog sets Window(10000).Property(KodiIOS.TitleHint) as it opens): a touch list has no focused row for
+    focused_values() to read. `read()` -> the property's text. None when absent, old or unreadable."""
+    try:
+        data = json.loads(read() or 'null')
+        if isinstance(data, dict) and 0 <= now() - float(data.get('time') or 0) < fresh and data.get('tmdb'):
+            return dict(data, _hint=True)
+    except (TypeError, ValueError):
+        pass
+    return None
+
+
 def key_of(values):
     """'episode:1396:1:3' / 'movie:603' from the play URL's values, or '' when the title is not identified."""
     tmdb = str(values.get('tmdb') or '')
@@ -319,17 +331,18 @@ class Watcher(object):
             self.stop()
             self.item, self.since = key, self.clock()
             return
-        if key not in self.started and self.clock() - self.since >= self.dwell:
+        if key not in self.started and self.clock() - self.since >= (0 if values.get('_hint') else self.dwell):
             self.started.add(key)
             self.stop_event = self.start(values)
 
 
-def run(monitor_wait, visible, info, make_job, playing, every=0.5):
+def run(monitor_wait, visible, info, make_job, playing, every=0.5, hint=None):
     """The service thread: while a title page is open and nothing plays, keep a Watcher ticking. `make_job(values, stop_event)` runs one prefetch (blocking)."""
     def read():
-        if playing() or not visible():
+        if playing():
             return None
-        return focused_values(info)
+        values = focused_values(info) if visible() else None
+        return values or (hint() if hint else None)
 
     def start(values):
         event = threading.Event()

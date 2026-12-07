@@ -120,6 +120,11 @@ class Broker(unittest.TestCase):
   finally:
    stopped.set();self.assertTrue(closed.wait(3))
   self.assertNotIn(remote.PROPERTY,properties);self.assertIsNone(self.broker.current)
+ def test_a_bare_debrid_link_is_taken_by_the_broker_when_the_caller_says_bare(self):
+  bare='https://cdn.example.net/dl/abc123/video'
+  with self.assertRaises(urllib.error.HTTPError):remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi'})       # build 1082: this 400 sent every own play direct
+  answer=remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi','bare':True})
+  self.assertTrue(answer['url'].startswith('http://127.0.0.1:'))
  def test_registration_failure_closes_the_started_server(self):
   window=types.SimpleNamespace(setProperty=lambda *args:(_ for _ in ()).throw(RuntimeError('window unavailable')))
   with patch.object(remote,'Broker',return_value=self.broker),patch.object(self.broker,'close') as close:

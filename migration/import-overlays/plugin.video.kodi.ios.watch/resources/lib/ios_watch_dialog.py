@@ -216,6 +216,13 @@ def choose_player(player):
    if tile:li.setProperty('tint',tile[0]);li.setProperty('glyph',ICON_DIR+tile[1])
    items.append(li)
   name=str(info.get('title') or info.get('tvshowtitle') or '')
+  try:     # build 1082 log 9554172b: no page-entry search ever ran (a touch list has no focused row). The sheet knows exactly which title is about to be played, so the
+   import json,time          # service starts looking for its sources now, while the sheet is read (own_prefetch.hint)
+   season,episode=str(getattr(player,'season','') or ''),str(getattr(player,'episode','') or '')
+   if getattr(player,'tmdb_id',None):
+    home.setProperty('KodiIOS.TitleHint',json.dumps({'type':'episode' if season and episode else 'movie','tmdb':str(player.tmdb_id),'title':str(info.get('tvshowtitle') or info.get('title') or ''),
+                                                        'year':str(info.get('year') or '') if not (season and episode) else '','imdb':str(info.get('imdbnumber') or ''),'season':season,'episode':episode,'time':time.time()}))
+  except Exception as error:_quiet('ios_watch_dialog:hint',error)
   selected=sheet_choice(rows,kind_of,art,info,name)
   if selected is None:selected=xbmcgui.Dialog().select('How would you like to watch'+(' '+name if name else '')+'?',items)
  # Owner logs (build-124): TMDb Helper reported "lib.player - Failure!" right after a row was tapped, i.e. this

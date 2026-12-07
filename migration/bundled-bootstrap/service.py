@@ -370,7 +370,7 @@ def run():
     threading.Thread(target=copy_job,daemon=True).start()
     # Build 1081 log 5c6fd790: the episode page scrolled at 16-24 fps while its sources were being searched. The search waits for a finger-free moment (1.5 s since the last touch, at most 10 s).
     waited=0.0
-    while not cancel() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
+    while not values.get('_hint') and not cancel() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
      if monitor.waitForAbort(0.25):return
      waited+=0.25
     if cancel():return
@@ -387,7 +387,8 @@ def run():
                           lookup=lambda v:own_prefetch.tmdb_title(v,__import__('source_match').tmdb_key(),lambda url:__import__('urllib.request').request.urlopen(url,timeout=6).read()),
                           after=lambda request,rows,key:unlock(request,rows,key,values,store,cancel,pool))
    own_prefetch.run(monitor.waitForAbort,lambda:bool(xbmc.getCondVisibility('Window.IsActive(videos) | Window.IsActive(movieinformation)')) and not window.getProperty(LOCK),
-                    xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')))
+                    xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),
+                    hint=lambda:own_prefetch.hint_values(lambda:window.getProperty('KodiIOS.TitleHint')))
   threading.Thread(target=title_watch,daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state

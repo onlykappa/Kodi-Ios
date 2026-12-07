@@ -183,8 +183,10 @@ def run():
   owned={n for n in numbers if check('episode',season,n)}
   question=dl.season_question(season,len(owned),len(numbers)) if numbers else None
   if question and not dialog.yesno(question[0],question[1],nolabel='Cancel',yeslabel='Download'):return
+  again=bool(question)      # build 1082 log 9554172b: "Download the season again?" was answered yes, then "already downloaded or queued" ended it with no picker
   import season_sources,xbmcvfs
   profile=xbmcvfs.translatePath('special://profile/')
+  if again:owned=set()
   if numbers and set(numbers)<=owned|season_sources.pending_episodes(profile,tmdb,season,numbers):
    dialog.ok('Download season','Every aired episode is already downloaded or queued.');return
   home=xbmcgui.Window(10000);home.clearProperty(SEASON_PICK)

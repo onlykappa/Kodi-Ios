@@ -201,6 +201,28 @@ class Unlock(unittest.TestCase):
         self.assertEqual((r.kind, r.url), (op.PLAY, 'https://cdn.example/p.mkv'))
 
 
+class Hint(unittest.TestCase):
+    def test_the_sheet_hint_names_the_title_and_goes_stale(self):
+        import json
+        now = [500.0]
+        text = json.dumps({'type': 'episode', 'tmdb': '2691', 'title': 'Two and a Half Men', 'season': '1', 'episode': '1', 'time': 490.0})
+        got = pf.hint_values(lambda: text, now=lambda: now[0])
+        self.assertEqual((got['tmdb'], got['_hint'], pf.key_of(got)), ('2691', True, 'episode:2691:1:1'))
+        now[0] = 530.1
+        self.assertIsNone(pf.hint_values(lambda: text, now=lambda: now[0]))
+        self.assertIsNone(pf.hint_values(lambda: 'not json'))
+        self.assertIsNone(pf.hint_values(lambda: ''))
+
+    def test_a_hint_starts_the_search_at_once_without_the_scroll_wait(self):
+        clock = [0.0]
+        started = []
+        w = pf.Watcher(lambda: {'type': 'episode', 'tmdb': '1', 'season': '1', 'episode': '2', '_hint': True}, lambda v: started.append(v) or object(), clock=lambda: clock[0])
+        w.tick()                    # first sight of the title
+        clock[0] += 0.5
+        w.tick()
+        self.assertEqual(len(started), 1)
+
+
 class Reading(unittest.TestCase):
     def info(self, **labels):
         return lambda label: labels.get(label, '')
