@@ -38,7 +38,7 @@ class Patch(unittest.TestCase):
    self.assertIn(needle,PATCH)
  def test_the_add_on_sends_it(self):
   self.assertIn("xbmc.executebuiltin(picture.builtin(picture.resolve(settings, media)[1]['saturation']))",(BOOT/'picture_page.py').read_text())
-  self.assertIn('sync=picture.SaturationSync()',(BOOT/'service.py').read_text())
+  self.assertIn('_sync=_picture.SaturationSync()',(BOOT/'service.py').read_text())
 
 class Matrix(unittest.TestCase):
  """The C++ arithmetic, in Python: grey stays grey and keeps its luma; colour moves away from (or toward) grey."""
