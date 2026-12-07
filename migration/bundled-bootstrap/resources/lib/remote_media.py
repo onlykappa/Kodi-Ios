@@ -946,6 +946,7 @@ def hopeless(st,elapsed,limit,early=EARLY_LOOK):
  return rate<=0 or need/rate>(limit-elapsed)*1.2
 
 
+LATE_READY=0.08   # seconds past the budget that a ready reply is still taken (the last poll)
 OWN_GRACE=2.0   # the app's own opens: when the budget runs out with over half the opening bytes in, the blocks get this much longer (build 1090 log b47118c8: the budget ended 70 ms before the last of three blocks arrived, the link was handed over directly and Kodi then needed 5.1 s instead of the cache's 1.3 s)
 
 
@@ -959,7 +960,7 @@ def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=Non
   try:
    st=_call(endpoint,{'action':'stats','id':ident},timeout=min(1,max(.2,remaining))).get('stats') or {}
    if sample:sample(st)
-   if st.get('source_id')==fingerprint(ident) and st.get('opening_ready'):return True   # ready is checked before the budget: blocks that arrive on the last poll count
+   if st.get('source_id')==fingerprint(ident) and st.get('opening_ready') and clock()-began<=limit+LATE_READY:return True   # ready is checked before the budget: blocks that arrive on the last poll count, a reply that took longer than the budget does not
    if st.get('source_id')!=fingerprint(ident):return False
    if clock()-began>=limit:
     need=int(st.get('opening_blocks') or 0)*BLOCK
