@@ -19,29 +19,36 @@ def art_titles(params,local,cloud):
    identity=(kind,title,year)
    if title and identity not in seen:seen.add(identity);yield identity
 
-def hydrate_artwork(params,local,cloud,drive,state_dir,key,get,active,clock=time.monotonic,budget=4,max_titles=6):
- """Fill a small missing-art batch while the Library is idle and visible; never run inside its listing."""
+def hydrate_artwork(params,local,cloud,drive,state_dir,key,get,active,clock=time.monotonic,budget=4,max_titles=6,log=lambda text:None):
+ """Fill a small missing-art batch while the Library is idle and visible; never run inside its listing.
+ A show page asks for its episode names, plots and stills FIRST, with a longer budget and request wait (owner log 7447d6e3, iPhone 16:
+ Crime in Progress showed 'Episode 1/2/3' with no plots or stills; the 4 s batch spent itself on artwork and its 2 s requests timed out silently)."""
  if not key or not active():return False
  path=os.path.join(state_dir,'drive-library-art.json');cache=drive.load_json(path,{})
- before=dict(cache);deadline=clock()+budget;attempted=0
+ show=params.get('show');show_page=params.get('type')=='tv' and show and (params.get('folder') or params.get('local')=='1' or params.get('merge')=='1')
+ if show_page:budget=max(budget,12)
+ cap=5 if show_page else 2
+ before=dict(cache);deadline=clock()+budget;attempted=0;failed=[]
  def request(url):
   remaining=deadline-clock()
   if remaining<=0 or not active():raise TimeoutError('Library artwork yielded')
-  return get(url,min(2,remaining))
+  try:return get(url,min(cap,remaining))
+  except Exception as error:failed.append(type(error).__name__);raise
+ if show_page:
+  tmdb=(cache.get('tv:%s:'%show.lower()) or {}).get('tmdb_id')
+  if not tmdb:
+   attempted+=1;drive.artwork('tv',show,'',key,cache,request);tmdb=(cache.get('tv:%s:'%show.lower()) or {}).get('tmdb_id')
+  if tmdb and 'show:%s'%tmdb not in cache and clock()<deadline and active():
+   attempted+=1;drive.show_details(tmdb,key,cache,request)
+  for number in sorted({int(e.get('season') or 0) for e in list(local)+list(cloud) if e.get('season')}):
+   if not tmdb or clock()>=deadline or not active():break
+   if 'season:%s:%s'%(tmdb,number) in cache:continue
+   attempted+=1;drive.season(tmdb,number,key,cache,request)
  for kind,title,year in art_titles(params,local,cloud):
   if attempted>=max_titles or clock()>=deadline or not active():break
   if '%s:%s:%s'%(kind,title.lower(),year) in cache:continue
   attempted+=1;drive.artwork(kind,title,year,key,cache,request)
- # Episode names, plots and stills for the seasons on a show page.
- show=params.get('show')
- if params.get('type')=='tv' and show and (params.get('folder') or params.get('local')=='1' or params.get('merge')=='1'):
-  tmdb=(cache.get('tv:%s:'%show.lower()) or {}).get('tmdb_id')
-  if tmdb and 'show:%s'%tmdb not in cache and attempted<max_titles and clock()<deadline and active():
-   attempted+=1;drive.show_details(tmdb,key,cache,request)
-  for number in sorted({int(e.get('season') or 0) for e in list(local)+list(cloud) if e.get('season')}):
-   if not tmdb or attempted>=max_titles or clock()>=deadline or not active():break
-   if 'season:%s:%s'%(tmdb,number) in cache:continue
-   attempted+=1;drive.season(tmdb,number,key,cache,request)
+ if attempted:log('Library details: %d asked, %d failed (%s), %.1f s'%(attempted,len(failed),','.join(sorted(set(failed))) or 'none',budget-(deadline-clock())))
  updates={k:v for k,v in cache.items() if k not in before or before[k]!=v}
  if not updates:return False
  # Preserve any results written while these requests were in flight.
@@ -110,7 +117,7 @@ def run(xbmc,xbmcaddon,xbmcvfs,monitor,profile):
    with urllib.request.urlopen(url,timeout=timeout) as response:return response.read(1024*1024)
   def hydrate(params,local,cloud):
    active=lambda:not monitor.abortRequested() and not busy() and not art_busy() and ios_library.current_params(info())==params
-   return hydrate_artwork(params,local,cloud,drivelibrary,state_dir,key,get,active)
+   return hydrate_artwork(params,local,cloud,drivelibrary,state_dir,key,get,active,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
   progress_path=xbmcvfs.translatePath('special://profile/addon_data/plugin.video.kodi.ios.watch/continue.json')
   watch(info,busy,
         xbmc.executebuiltin,monitor.waitForAbort,ios_library,drivelibrary,

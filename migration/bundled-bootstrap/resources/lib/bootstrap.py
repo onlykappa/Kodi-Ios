@@ -54,8 +54,9 @@ def brand_writable_skin(home):
   if temp.exists():temp.unlink()
  return True
 
-def stage_skins(seed,home,descriptors,refresh):
- import uuid
+def stage_skins(seed,home,descriptors,refresh,log=None):
+ import uuid,time
+ report={}
  for item in descriptors:
   id=item['id']
   if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
@@ -67,15 +68,22 @@ def stage_skins(seed,home,descriptors,refresh):
   if destination.exists():
    xml=ET.parse(destination/'addon.xml').getroot()
    if xml.get('id')!=id or xml.get('version')!=item['version']:raise ValueError('Existing writable skin version conflicts')
-   continue # Preserve owner edits/generated files; no overwrite of an existing skin.
+   report[id]='reused';continue # Preserve owner edits/generated files; no overwrite of an existing skin.
   destination.parent.mkdir(parents=True,exist_ok=True);temporary=destination.parent/('.ios-skin-'+uuid.uuid4().hex)
+  began=time.monotonic()
   try:
    # One pass: each source file is read once, hashed and written from the same bytes, so the copy is exactly what was verified (the old way read the whole skin three times:
    # hash the source, copy it, hash the copy; about 92 MB in 3,600 files, a large part of the 28 s first-open "initialize" step on the iPhone 7, build 933).
    if copy_verified(source,temporary)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
-   os.replace(temporary,destination)
+   os.replace(temporary,destination);report[id]='copied in %.1f s'%(time.monotonic()-began)
   finally:
    if temporary.exists():shutil.rmtree(temporary)
+
+
+ if log is None:
+  try:import xbmc;log=lambda text:xbmc.log(text,xbmc.LOGINFO)
+  except ImportError:log=None
+ if log and report:log('Kodi iOS startup: skin files: '+', '.join('%s %s'%(k,v) for k,v in report.items()))   # 'copied and verified' below is logged on every start, even when nothing was copied (owner log 7447d6e3)
  if descriptors:
   if refresh is None:raise ValueError('Kodi rescan callback required for writable skins')
   refresh([home/'addons'/item['id'] for item in descriptors])
