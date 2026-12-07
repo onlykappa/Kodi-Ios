@@ -55,7 +55,7 @@ class BurstErrors(unittest.TestCase):
 
  def test_service_wires_it(self):
   src=(BOOT/'service.py').read_text()
-  self.assertIn('target=background_box.watch',src);self.assertIn("'Elementum Burst'",src)
+  self.assertIn('background_box.stepper',src);self.assertIn("'Elementum Burst'",src)
 
 
 class TextureCacheMatchesTheShippedFolder(unittest.TestCase):

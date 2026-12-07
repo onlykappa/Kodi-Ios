@@ -1166,6 +1166,10 @@ def thread_names(threading, top=8):
         for t in threading.enumerate():
             named = re.search(r'\((.+)\)', t.name or '')      # Python 3.10+ names a thread 'Thread-12 (target)'
             key = named.group(1) if named else (re.sub(r'[-_ ]?\d+.*$', '', t.name or '') or 'thread')
+            target = getattr(t, '_target', None)             # 'run x11, watch x10' said nothing: the module makes them tell apart (ISSUE-696)
+            module = str(getattr(target, '__module__', '') or '').rsplit('.', 1)[-1]
+            if module and module not in ('threading', '__main__', 'service') and key in ('run', 'watch', 'publish', 'serve_forever', 'loop', 'worker'):
+                key = module + '.' + key
             names[key] = names.get(key, 0) + 1
         return ' (' + ', '.join('%s x%d' % item for item in sorted(names.items(), key=lambda item: -item[1])[:top]) + ')'
     except Exception:

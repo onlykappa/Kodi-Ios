@@ -30,7 +30,7 @@ class Order(unittest.TestCase):
     def test_every_independent_loop_starts_before_the_first_open_screen(self):
         wait = at('onboarding_state.pending')
         for loop in ('threading.Thread(target=sports_data_loop', 'threading.Thread(target=continue_guard_loop',
-                     'threading.Thread(target=diagnostics.watch', 'threading.Thread(target=vpn_look_loop', 'portrait_thread=threading.Thread(target=portrait.run_service'):
+                     'threading.Thread(target=housekeeping.run', 'threading.Thread(target=vpn_look_loop', 'portrait_thread=threading.Thread(target=portrait.run_service'):
             self.assertLess(at(loop), wait, loop)
 
     def test_first_open_is_decided_and_recorded_before_set_up_runs(self):

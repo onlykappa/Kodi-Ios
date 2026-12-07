@@ -1,5 +1,5 @@
 """Execute the service's real scheduling loop against isolated queue/control files."""
-import ast,io,json,sys,tempfile,types,unittest
+import time,ast,io,json,sys,tempfile,types,unittest
 from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1];LIB=ROOT/'migration/bundled-bootstrap/resources/lib'
@@ -27,6 +27,7 @@ class Scheduling(unittest.TestCase):
   env=dict(profile=self.profile,root=str(self.profile/'phone'),state=str(self.profile/'uploads.json'),
            delay=5,last_schedule=None,preparation=q,monitor=types.SimpleNamespace(waitForAbort=wait,abortRequested=lambda:False),
            accounts=types.SimpleNamespace(get_accounts=lambda:{'test':{}} if signed_in else {}),idle=lambda:True,scan_gate=types.SimpleNamespace(ok=lambda:True),log=logs.append,drive=object(),
+           xbmcgui=types.SimpleNamespace(Window=lambda n:types.SimpleNamespace(getProperty=lambda k:'',setProperty=lambda k,v:None)),xbmc=types.SimpleNamespace(getCondVisibility=lambda c:False,Player=lambda:types.SimpleNamespace(isPlaying=lambda:False)),upload_note=[''],time=time,
            xbmcaddon=mods['xbmcaddon'],xbmcvfs=types.SimpleNamespace(translatePath=lambda p:''),
            urllib=__import__('urllib'),json=json,driveupload=driveupload,prepare_downloads=prep,transfer_control=control,
            diagnostics=diagnostics,work_state=work_state,drive_uploads=types.SimpleNamespace(told_signed_out=False),notices=types.SimpleNamespace(add=lambda *a:None))

@@ -52,6 +52,7 @@ def run():
  xbmc.log('Kodi iOS startup: TLS roots %s'%('set from certifi for every add-on' if _TLS_ROOTS else 'left as they were (SSL_CERT_FILE %s)'%('is a file' if os.path.isfile(os.environ.get('SSL_CERT_FILE','')) else 'is not set; certifi not found')),xbmc.LOGINFO)
  xbmc.log('Kodi iOS startup: bootstrap entered (imports %.3fs: %s)'%(_IMPORT_SECONDS,', '.join('%s %.2f'%(b[0],b[1]-a[1]) for a,b in zip(_PARTS,_PARTS[1:]))),xbmc.LOGINFO)
  monitor=xbmc.Monitor()
+ import ticker;housekeeping=ticker.Ticker(monitor.waitForAbort,log=lambda text:xbmc.log(text,xbmc.LOGINFO))   # ISSUE-696: the slow pollers share this one thread, started below
  try:
   import subtitle_fonts;subtitle_fonts.run(xbmc,xbmcvfs)   # Kodi lists subtitle fonts only from special://home/media/Fonts, read at its start
  except Exception as error:
@@ -313,8 +314,12 @@ def run():
  def diagnostic_settings():
   addon=xbmcaddon.Addon()
   return {key:addon.getSettingBool(key) for key in ('background_transfers','drive_upload','prepare_downloads','airplay_button')}
- threading.Thread(target=diagnostics.watch,args=(profile,lambda message:xbmc.log(message,xbmc.LOGINFO),monitor.waitForAbort),
-  kwargs={'settings':diagnostic_settings},daemon=True).start()
+ def diagnostics_step():
+  try:diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'runtime','snapshot',queues=diagnostics.snapshot(profile),settings=diagnostic_settings())
+  except Exception as error:diagnostics.exception(lambda message:xbmc.log(message,xbmc.LOGINFO),'diagnostics',error)
+  return 60
+ housekeeping.add('diagnostics snapshot',60,diagnostics_step,first=0)
+ threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
  # A hint whether a VPN carries the phone's traffic (vpn_hint.py), logged whenever it changes, for the torrent popup and for comparing logs: names only, no addresses.
  def vpn_look_loop():
   import cache_tune,vpn_hint
@@ -407,7 +412,7 @@ def run():
   threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,
                    lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
-  import anticipated,source_match,xbmcgui
+  import anticipated,source_match
   threading.Thread(target=defer(45,anticipated.bell_service),args=(calm,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
@@ -855,9 +860,9 @@ def run():
  threading.Thread(target=subtitle_match.run,args=(xbmc,xbmcgui,monitor),daemon=True).start()
  # Roadmap 3.5: one performance line a minute (list runs, opens, Drive proxy requests and seeks), only when something happened.
  import perf_summary,drive_proxy
- threading.Thread(target=perf_summary.watch,args=(xbmcgui.Window(10000),open_timing.take,
+ housekeeping.add('perf summary',60,perf_summary.stepper(xbmcgui.Window(10000),open_timing.take,
                   lambda:drive_proxy.CURRENT[0].stats.take() if drive_proxy.CURRENT else {},
-                  lambda text:xbmc.log(text,xbmc.LOGINFO),monitor.waitForAbort),daemon=True).start()
+                  lambda text:xbmc.log(text,xbmc.LOGINFO)))
  # Owner, 2026-11-20 (Sports Upcoming and Favourites flick choppily): the frame rate while a finger is on the screen, per window, one line a minute.
  import scroll_probe
  _probe=scroll_probe.Probe(lambda:xbmc.getInfoLabel('System.FPS'),lambda:not xbmc.getCondVisibility('System.IdleTime(1)'),
@@ -868,10 +873,10 @@ def run():
  def cover_tidy():
   import page_cover
   home=xbmcgui.Window(10000)
-  while not monitor.waitForAbort(2):
-   try:page_cover.tidy(home,xbmc.getCondVisibility('System.HasActiveModalDialog'))
-   except Exception:pass
- threading.Thread(target=cover_tidy,daemon=True).start()
+  try:page_cover.tidy(home,xbmc.getCondVisibility('System.HasActiveModalDialog'))
+  except Exception:pass
+  return 2
+ housekeeping.add('page cover tidy',2,cover_tidy)
  # Build 193: one status model for every page and the bell (work_state.py), every 2 s, with the reason stored.
  import work_state,slowdown
  # ISSUE-228 (owner: "cancel all upscaling isn't working"): the page's cancel / cancel all / order requests were applied only
@@ -909,12 +914,15 @@ def run():
  threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,profile),daemon=True).start()
  # ISSUE-287: no activity pill. Elementum Burst's error lines in Kodi's (invisible) background box still reach Notifications.
  import background_box
- threading.Thread(target=background_box.watch,args=(lambda:background_box.read_box(xbmc,xbmcgui),
-  lambda text:notices.add(profile,'problem','Elementum Burst',text),monitor.waitForAbort),daemon=True).start()
+ housekeeping.add('burst errors',2,background_box.stepper(lambda:background_box.read_box(xbmc,xbmcgui),
+  lambda text:notices.add(profile,'problem','Elementum Burst',text)))
  # Add-on install progress for the add-on page (install_progress.py): Kodi's background box copied into Window(Home) properties.
  import install_progress
- threading.Thread(target=install_progress.watch,args=(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty,
-  monitor.waitForAbort),daemon=True).start()
+ housekeeping.add('install progress',3,install_progress.stepper(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty))
+ def thread_line():   # the before/after for ISSUE-696: logged a minute after start and every 5 minutes, same words as the search-start line
+  import own_sources
+  xbmc.log('Kodi iOS threads: %d alive in the service%s'%(threading.active_count(),own_sources.thread_names(threading,top=40)),xbmc.LOGINFO);return 300
+ housekeeping.add('thread count',300,thread_line,first=60)
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():

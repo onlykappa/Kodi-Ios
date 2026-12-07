@@ -54,6 +54,25 @@ def line(seconds, rows, opens, proxy):
     return ('Kodi iOS perf %d s: ' % round(seconds) + ' | '.join(parts)) if parts else ''
 
 
+def stepper(window, take_opens, take_proxy, log, every=60.0, clock=None):
+    """One round of watch() as a step for ticker.Ticker; returns the seconds until the next round."""
+    import time
+    clock = clock or time.monotonic
+    state = {'before': read(window), 'last': clock()}
+
+    def step():
+        now, at = read(window), clock()
+        try:
+            text = line(at - state['last'], {k: max(0, now[k] - state['before'][k]) for k in COUNTERS}, take_opens(), take_proxy())
+        except Exception:
+            text = ''
+        state['before'], state['last'] = now, at
+        if text:
+            log(text)
+        return every
+    return step
+
+
 def watch(window, take_opens, take_proxy, log, wait, every=60.0, clock=None):
     """Service thread: once a minute log the deltas since the last line (rows) and what open_timing / the proxy took."""
     import time

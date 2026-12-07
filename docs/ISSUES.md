@@ -8811,3 +8811,12 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - (3) `scripts/analyze_log.py <log>`: prints skin loads, timeline, open summaries and flags: a skin reload before the service started, 4+ skin loads, opens over 5 s, upload pieces finishing during an open, hand-over fallbacks to the raw link, `quiet failure` lines, AllDebrid errors, 40+ service threads, top errors. Run on the rig log it finds nothing wrong (1 skin load), as it should.
 - Unproven on a phone: the two new log lines appear only after a build. Marks are best effort and never raise into playback.
 - Tests: scripts/test_log_summaries.py.
+
+## ISSUE-696: about 60 service threads (roadmap reliability item 8)
+- Evidence (earlier phone logs): `Kodi iOS threads: 60 alive in the service (run x11, watch x10, publish x3, ...)`. The names said nothing; 21 of them were `run`/`watch` loops, most small pollers that sleep in `waitForAbort(n)` and wake to read one thing. No log shows that the count itself slowed a phone, so this is a conservative first step, not a proven fix.
+- Fix: `ticker.Ticker` runs slow housekeeping tasks in ONE thread (a step returns its next interval; a failing step is logged once by `quiet.note` and never stops the others). Moved onto it: Burst error box (2 s), add-on install progress (0.7/3 s), page cover tidy (2 s), performance summary (60 s), diagnostics snapshot (60 s). That is five threads fewer. The thread starts with the diagnostics task, before the first-open screen (test_service_start_order).
+- Left on their own threads on purpose: anything that waits on the network or Kodi for long, plus fast loops (open_timing 0.2 s, scroll probe, slowdown 1 s) that a shared thread would delay. Moving them needs the before/after log below first.
+- Readable names: `own_sources.thread_names` now says `perf_summary.watch` style instead of `watch x10` for run/watch/publish/serve_forever/loop/worker threads. A `Kodi iOS threads: N alive` line is also logged one minute after start and every 5 minutes (the analyzer flags 40+).
+- Also fixed on the way: `test_no_shadowed_imports` (a redundant local `import xbmcgui` in run()), and `test_background_queue` (my upload-policy change in ISSUE-689 used `xbmcgui`/`xbmc` the test harness did not provide). Tests for the old wiring were updated.
+- Unproven: needs a phone log with the new `threads:` lines. Expect about 55 and named; the next step depends on which names dominate.
+- Tests: scripts/test_ticker.py.
