@@ -854,7 +854,10 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   opening_log('cache',clock()-began,sample)
   _LAST[0]=clock()
   return answer['url']
- except Exception:return source
+ except Exception as error:
+  try:home.setProperty('KodiIOS.OpenRoute','error:%s'%type(error).__name__)   # the hand-over line names it (build 1081 went direct in 0.0 s and said nothing)
+  except Exception:pass
+  return source
 
 
 def _note_route(home,source):

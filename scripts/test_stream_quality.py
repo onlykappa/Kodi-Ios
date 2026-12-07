@@ -157,7 +157,7 @@ class Chooser(unittest.TestCase):
         def close(self):
             self.closed = True
 
-    def make(self, auto=False, no_keep=False, remembered=''):
+    def make(self, auto=False, no_keep=False, remembered='', keep=True):
         import own_play
         import unittest.mock as mock
         flags = {q.AUTO: auto, q.NO_KEEP: no_keep}
@@ -167,7 +167,7 @@ class Chooser(unittest.TestCase):
             if remembered:
                 q.remember(d, self.values, remembered)
             with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
-                return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible)
+                return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible, keep=keep)
 
     def test_auto_select_asks_nothing(self):
         choose, _, state = self.make(auto=True)
@@ -180,6 +180,11 @@ class Chooser(unittest.TestCase):
         self.assertEqual((len(self.FakeSheet.shown), state['how']), (1, 'picked'))
         closer()
         self.assertTrue(self.FakeSheet.shown[0].closed)
+
+    def test_a_season_download_ignores_the_quality_kept_from_streaming_an_episode(self):
+        choose, _, state = self.make(remembered='1080p', keep=False)
+        self.assertEqual(choose(ranked([row('a', '1080p', 4), row('b', '720p', 1)])), '720p')      # the sheet answered, not the memory
+        self.assertEqual(state['how'], 'picked')
 
     def test_a_remembered_season_quality_plays_without_a_sheet(self):
         choose, _, state = self.make(remembered='1080p')

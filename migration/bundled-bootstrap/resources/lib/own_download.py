@@ -159,6 +159,9 @@ def season_cards(per_episode):
     return own_pipeline.rank(out)
 
 
+SURVEY_WORKERS = 3          # episodes searched at the same time for a season download
+
+
 def run_season(requests, search_fn, pool, queue_fn, choose=None, skip=(), cancel=None, clock=time.monotonic, log=None, fit=None, refused=None, note=None, progress=None):
     """A whole season, one quality for all (owner: "ensure the season picker is the same"). `requests` {episode number: request}; `skip` episodes already on Drive or
     queued. The search runs once per wanted episode, the card is asked ONCE with the season's totals, then each episode gets the best row of that quality (or the best
@@ -168,16 +171,28 @@ def run_season(requests, search_fn, pool, queue_fn, choose=None, skip=(), cancel
     if not wanted_eps:
         return Outcome(NONE, why='nothing_to_do')
     per_episode, missing = {}, []
-    for done, number in enumerate(wanted_eps):
+    from concurrent.futures import ThreadPoolExecutor
+    state = {'done': 0}
+
+    def look(number):
         if cancel and cancel():
-            return Outcome(CANCELED)
+            return number, None
         ranked, why = survey(requests[number], search_fn, pool, cancel=cancel, log=log, fit=fit, refused=refused)
+        state['done'] += 1
+        if progress:
+            progress(state['done'], len(wanted_eps))
+        return number, ranked
+    # Build 1081: ten episodes searched one after another took 60 s before the card could ask. SURVEY_WORKERS at a time (the scraper pool already sizes itself to the
+    # threads the phone can still start), the answers read back in episode order.
+    with ThreadPoolExecutor(max_workers=max(1, min(SURVEY_WORKERS, len(wanted_eps)))) as workers:
+        found = list(workers.map(look, wanted_eps))
+    if cancel and cancel():
+        return Outcome(CANCELED)
+    for number, ranked in found:
         if ranked and downloadable(ranked):
             per_episode[number] = ranked
         else:
             missing.append(number)
-        if progress:
-            progress(done + 1, len(wanted_eps))
     if not per_episode:
         own_pipeline.line(log, 'download season result=none episodes=%d' % len(wanted_eps))
         return Outcome(NONE, why='no_sources', missing=missing)
@@ -269,12 +284,12 @@ def _notice(deps):
     return lambda status, text: notices.note('download', status, text)
 
 
-def _chooser(values, deps):
+def _chooser(values, deps, keep=True):
     """The one card, opened at once (the tap is answered before anything is searched): (choose, closer, state)."""
     if 'chooser' in deps:
         return deps['chooser']
     import own_play
-    chooser = own_play.make_chooser(values, lambda: deps.get('fit'), None, deps.get('log'), verb='download')
+    chooser = own_play.make_chooser(values, lambda: deps.get('fit'), None, deps.get('log'), verb='download', keep=keep)
     chooser[2]['begin']()
     return chooser
 
@@ -347,7 +362,7 @@ def start_season(values, numbers, owned=(), deps=None):
     deps = dict(deps or {})
     log = deps.get('log')
     try:
-        choose, close, how = _chooser(values, deps)
+        choose, close, how = _chooser(values, deps, keep=False)      # a season is always asked: the quality kept from streaming one episode must not queue ten
     except Exception as error:
         own_pipeline.line(log, 'download card: not opened (%s)' % type(error).__name__)
         choose, close, how = None, (lambda: None), {'sheet': None}

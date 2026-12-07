@@ -17,6 +17,25 @@ def row(h, quality, gb, seeders=9, site='a', name='Release.%s'):
     return {'provider': 'local', 'site': site, 'torrent_hash': h * 40, 'quality': quality, 'size': int(gb * GB), 'seeders': seeders, 'name': name % quality}
 
 
+
+class SurveyOrder(unittest.TestCase):
+    def test_episodes_are_searched_together_and_read_back_in_order(self):
+        import threading
+        import time as _t
+        seen, lock = [], threading.Lock()
+
+        def search(request, cancel=None, timeout=0, on_early=None):
+            with lock:
+                seen.append(threading.current_thread().name)
+            _t.sleep(0.05)
+            return 'ok', [], {}
+        requests = {n: {'media_type': 'episode', 'title': 'S', 'season': 1, 'episode': n} for n in range(1, 7)}
+        started = _t.monotonic()
+        out = d.run_season(requests, search, [], lambda *a, **k: None)
+        self.assertLess(_t.monotonic() - started, 0.25)       # six 50 ms searches, three at a time
+        self.assertGreater(len(set(seen)), 1)
+        self.assertEqual(out.kind, d.NONE)
+
 class Service(object):
     def __init__(self, cached=()):
         self.name, self.label, self._cached = 'debrid', 'AllDebrid', set(cached)

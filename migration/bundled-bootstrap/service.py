@@ -368,6 +368,12 @@ def run():
       own_prefetch.warm_copy(values,store,lambda *a:module.completed_copy(*a,cloud='cached'),cancel,log)
      except Exception as error:log('Kodi iOS own: prefetch: copy check not run (%s)'%type(error).__name__)
     threading.Thread(target=copy_job,daemon=True).start()
+    # Build 1081 log 5c6fd790: the episode page scrolled at 16-24 fps while its sources were being searched. The search waits for a finger-free moment (1.5 s since the last touch, at most 10 s).
+    waited=0.0
+    while not cancel() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
+     if monitor.waitForAbort(0.25):return
+     waited+=0.25
+    if cancel():return
     pool=debrid_pick.services(alldebrid_token=debrid_token.get())
     def unlock(request,rows,key,values,store,cancel,pool):
      if not pool:return

@@ -292,7 +292,7 @@ def page_art(values, info=None, cached_only=False):
     return art, stream_quality.meta_line(info)
 
 
-def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play'):
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True):
     """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
     has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
     `closer()` closes the sheet once the play has started or failed."""
@@ -303,7 +303,7 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     if stream_quality.auto_on(visible):
         return None, (lambda: None), state
     profile = profile_dir()
-    earlier = stream_quality.recall(profile, values) if stream_quality.keep_on(visible) else ''
+    earlier = stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
 
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
@@ -448,7 +448,8 @@ def cached(url, log=None, route=None):
             import urllib.parse
             import xbmcgui
             ext = os.path.splitext(urllib.parse.urlsplit(url.partition('|')[0]).path.lower())[1].lstrip('.')[:6] or 'none'
-            why = ' (file .%s, cache service %s)' % (ext, 'up' if xbmcgui.Window(10000).getProperty('KodiIOS.RemoteMedia') else 'not running')
+            home = xbmcgui.Window(10000)
+            why = ' (file .%s, cache service %s, route says %s)' % (ext, 'up' if home.getProperty('KodiIOS.RemoteMedia') else 'not running', home.getProperty('KodiIOS.OpenRoute') or 'nothing')
         except Exception:
             why = ''
     own_pipeline.line(log, 'hand-over: %s in %.1f s%s' % ('cache' if local != url else 'direct', time.monotonic() - began, why))
