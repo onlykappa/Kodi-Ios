@@ -313,6 +313,13 @@ class Run(unittest.TestCase):
         r = p.run(self.request, self.search(rows), [], '', lambda *a, **k: 'x', log=lambda t: None)
         self.assertEqual((r.kind, r.item['torrent_hash'][0]), (p.NO_SERVICE, 'b'))
 
+    def test_with_no_service_every_ranked_row_goes_to_the_peers_route(self):
+        # Owner log e7fb2f19: 5 sources found, only the top one was offered to the peers engine, and it never found a peer
+        rows = [row('a', '720p', 4, 50), row('b', '1080p', 2, 5), row('c', '1080p', 2, 9)]
+        r = p.run(self.request, self.search(rows), [], '', lambda *a, **k: 'x', log=lambda t: None)
+        self.assertEqual(len(r.candidates), 3)
+        self.assertIs(r.candidates[0], r.item)
+
     def test_a_cancel_stops_before_any_try(self):
         r = p.run(self.request, self.search([row('a', '1080p', 2, 5)]), [Service('debrid')], 't', lambda *a, **k: 'x', cancel=lambda: True, log=lambda t: None)
         self.assertEqual(r.kind, p.CANCELED)

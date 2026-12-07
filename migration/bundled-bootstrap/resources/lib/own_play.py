@@ -530,7 +530,7 @@ def _main(argv, deps=None):
             import provider_fallback_hooks
             peers = provider_fallback_hooks.direct
         own_pipeline.line(deps.get('log'), 'peers: offered (behind the torrent prompt)')
-        peers({'candidate': result.item, 'request': request}, request, cancel)
+        peers({'candidate': result.item, 'candidates': list(getattr(result, 'candidates', None) or [result.item]), 'request': request}, request, cancel)
         done()
         return result
     tell({own_pipeline.NONE: 'No source found for this title',

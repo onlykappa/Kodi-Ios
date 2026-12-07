@@ -445,7 +445,9 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     speed = (fit or {}).get('speed')
     if not pool:
         line(log, 'play result=no_service rows=%d took=%.1fs' % (len(ranked), clock() - started))
-        return Result(NO_SERVICE, item=ranked[0])
+        result = Result(NO_SERVICE, item=ranked[0])
+        result.candidates = list(ranked)      # every ranked source goes to the peers route, so a swarm with no peers falls to the next one
+        return result
     wanted = ''
     if choose:
         try:

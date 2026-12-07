@@ -179,6 +179,14 @@ class Main(unittest.TestCase):
         self.run_main(self.ARGV, self.deps(log=lines.append))
         self.assertTrue(any('done: handle=yes resolved=yes' in t for t in lines))
 
+    def test_the_peers_route_gets_every_ranked_row_not_only_the_top_one(self):
+        got = []
+        rows = [row('a', '1080p', 2, 5), row('b', '1080p', 2, 9)]
+        self.run_main(self.ARGV, self.deps(pool=[], search=search_of(rows), peers=lambda selected, request, cancel: got.append(selected)))
+        self.assertEqual(len(got), 1)
+        self.assertEqual(len(got[0]['candidates']), 2)
+        self.assertIs(got[0]['candidate'], got[0]['candidates'][0])
+
     def test_a_cancel_shows_no_empty_notice(self):
         result, calls, error = self.run_main(self.ARGV, self.deps(cancel=lambda: True))
         self.assertIsNone(error)

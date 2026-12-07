@@ -15,6 +15,7 @@ FIRST_WAIT = 90
 NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
 MAX_TRIES = 3
+MORE_WAIT = 30             # seconds a swarm may take while another one is waiting its turn
 QUALITY_ORDER = {'4k': 0, '2160p': 0, '1080p': 1, '720p': 2, '480p': 3, 'sd': 4}
 STATUS = 'KodiIOS.DirectStream.Status'
 
@@ -80,7 +81,10 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
             break
         if cancel and cancel():
             raise source_contract.Outcome(source_contract.CANCELED)
-        wait = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
+        # Owner log e7fb2f19 (iPhone 16): one swarm sat on "Waiting for peers" with no metadata for 58 s of its 90 until Cancel. While other swarms are still to try, a swarm gets MORE_WAIT
+        # seconds to show any metadata; the last one keeps the long wait.
+        more = number < len(ranked) - 1
+        wait = min(MORE_WAIT if more else (FIRST_WAIT if number == 0 else NEXT_WAIT), left)
         if show:
             show(status_text(0, wait), 0)
         try:
