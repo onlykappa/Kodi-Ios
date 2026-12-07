@@ -179,7 +179,7 @@ def seed(source, link, root=None):
     return len(blocks)
 
 
-def capture(link, fraction, make_source, root=None, log=lambda text: None, clock=time.monotonic, stop=lambda: False, poll=0.2, idle=lambda: True, seconds=None):
+def capture(link, fraction, make_source, root=None, log=lambda text: None, clock=time.monotonic, stop=lambda: False, poll=0.2, idle=lambda: True, seconds=None, light=False):
     """Read the plan's blocks of `link` through a cache source (`make_source(link)` -> remote_media.Foreground, several connections at once) and keep
     them. One capture at a time; returns how many blocks were kept (0: busy, nothing to keep, or it failed). `stop()` true (a new video is opening: owner, build
     639 log 9f7b4ab2, the capture's six connections were still reading the debrid server when Continue's own check of the same link timed out, and the title
@@ -209,6 +209,11 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
             except Exception:
                 cue = None
         wanted = plan(size, fraction, cue_offset=cue)
+        if light and size > 0:
+            # Mobile data (owner, 2026-12-07, log ee23c441: on cellular nothing was kept, the cache missed its 4 s and the open took 25 s): only what the cache needs before it hands Kodi the link,
+            # the two leading blocks and the last one (remote_media.OPEN_BLOCKS), 12 MiB, not the 32 MiB of a Wi-Fi capture.
+            last_block = (size - 1) // BLOCK
+            wanted = sorted({i for i in (0, 1, last_block) if i <= last_block})
         base = root or folder()
         meta = _meta(_dir(base, link)) if base else None
         if meta and meta.get('key') == key(link) and meta.get('size') == size and set(wanted) <= set(meta.get('blocks') or ()):
@@ -253,7 +258,7 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
         with cache.lock:
             have = {i: cache.data.get(('media', i), b'') for i in wanted}
         saved = store(link, size, have, fraction, root)
-        log('resume cache: kept %d of %d blocks (%d MiB) in %.1f s%s' % (saved, len(wanted), saved * BLOCK // (1024 * 1024), clock() - began, ' (stopped early: a video is opening)' if yielded else ''))
+        log('resume cache: kept %d of %d blocks (%d MiB) in %.1f s%s%s' % (saved, len(wanted), saved * BLOCK // (1024 * 1024), clock() - began, ' (opening only, mobile data)' if light else '', ' (stopped early: a video is opening)' if yielded else ''))
         return saved
     except Exception as error:
         log('resume cache: not kept (%s)' % type(error).__name__)

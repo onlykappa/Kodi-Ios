@@ -19,4 +19,11 @@ class Streams(unittest.TestCase):
   state=iter([False,True,True,False]);done=[]
   eng.rest_when_done(lambda:next(state),lambda s:False,open_url=op,sleep=lambda s:False,done=lambda:done.append(1))
   self.assertEqual(done,[1])
+class Buffer(unittest.TestCase):
+ def test_default_buffer_is_lowered_once_and_an_owner_value_stays(self):
+  import bootstrap
+  seen={}
+  for current,changed in (('',True),('20',True),('40',False),('8',False)):
+   seen.clear();self.assertEqual(bootstrap.elementum_stream_buffer(lambda k:current,lambda k,v:seen.update({k:v})),changed)
+   self.assertEqual(seen,{'buffer_size':'12'} if changed else {})
 if __name__=='__main__':unittest.main()

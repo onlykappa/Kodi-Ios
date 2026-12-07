@@ -21,7 +21,7 @@ if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
 _PARTS=[('start',time.monotonic())]   # build 623 log f5848994: imports took 2.06 s on the phone (0.08 s on a computer) and a Sports tap in that time waited for them; this says which line
-from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
+from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,elementum_stream_buffer,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
 _PARTS.append(('bootstrap',time.monotonic()))
 from navigation import upgrade,sync_skin_preferences,update_nodes,phone_defaults,REVISION
 _PARTS.append(('navigation',time.monotonic()))
@@ -379,8 +379,10 @@ def run():
      if not pool:return
      import integrated_stream,resume_cache,remote_media,cache_tune
      def keep(link):
-      if cache_tune.link_kind()!='wifi':return None
-      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=cancel,idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS)
+      kind=cache_tune.link_kind()
+      if kind not in ('wifi','cellular'):return None
+      # Wi-Fi keeps the whole opening plan; mobile data keeps only the 12 MiB the cache needs to hand Kodi the link at once (ee23c441: 25 s first open on cellular, nothing kept).
+      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=cancel,idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS,light=kind=='cellular')
      own_prefetch.unlock_best(store,key,request,rows,debrid_token.get(),integrated_stream.resolve,keep,cancel,log=lambda text:log(text),episode=values.get('type')=='episode')
     own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
                           lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text),
@@ -522,6 +524,7 @@ def run():
     moved=elementum_ports(engine.getSetting,engine.setSetting)
     if moved:xbmc.log('Kodi iOS setup moved the Elementum engine ports below the range iOS uses for outgoing connections (%s)'%', '.join(moved),xbmc.LOGINFO)
     if elementum_upload_cap(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup capped Elementum torrent upload at 1 MB/s',xbmc.LOGINFO)
+    if elementum_stream_buffer(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup set Elementum start buffer to 12 MB (was 20)',xbmc.LOGINFO)
    except Exception as error:xbmc.log('Kodi iOS Elementum defaults skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   try:
    if xbmc.getCondVisibility('System.HasAddon(script.elementum.burst)'):

@@ -205,6 +205,15 @@ def elementum_upload_cap(get_setting,set_setting):
  if current not in ('','0'):return False
  set_setting('max_upload_rate',str(UPLOAD_CAP_KB));return True
 
+STREAM_BUFFER_MB='12'
+def elementum_stream_buffer(get_setting,set_setting):
+ """Owner log 092b390f (iPhone 16, no VPN): a streamed swarm with two peers ramped 46 kB/s -> 2.5 MB/s and the picture waited 36 s for Elementum's 20 MB start buffer plus 4 MB end buffer
+ (`BufferSize: 20971520`). At 1080p that is about 20 s of video, more than a start needs; 12 MB starts sooner and the engine keeps filling ahead while it plays. Only the untouched default (20 or unset)
+ is changed; a value the owner chose stays. Returns True when it was set."""
+ current=str(get_setting('buffer_size') or '').strip()
+ if current not in ('','20'):return False
+ set_setting('buffer_size',STREAM_BUFFER_MB);return True
+
 def embuary_service_off(profile):
  """Roadmap 1E.3: set script.embuary.helper's own `service` switch to false in the profile (Kodi reads it at the next
  start). Other settings in the file are kept. True once the file says false."""
