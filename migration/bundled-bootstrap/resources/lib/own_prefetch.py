@@ -13,7 +13,10 @@ import time
 from urllib.parse import parse_qsl, urlparse
 
 FILE = 'own-prefetch.json'
-FRESH = 600          # a saved list is used for this long (a cache answer rarely changes in ten minutes; a failed link falls to the next source anyway)
+KEEP = 48 * 3600     # a saved source list is used for this long (Umbrella's was two days); a failed link falls to the next source anyway
+RECHECK = 600        # older than this, the page-entry search runs again to refresh it, and a play that takes it treats every row's cache answer as unchecked
+COPY_FRESH = 600     # a Drive/phone copy answer is trusted this long (a copy can be deleted)
+MAX_TITLES = 60
 RUNNING = 40         # a search marked running for longer than this died with its process; ignore the mark
 DWELL = 1.0          # one item focused this long before anything starts: scrolling a list does not search every row
 HELPER = 'plugin.video.themoviedb.helper'
@@ -29,29 +32,37 @@ def key_of(values):
 
 
 class Store(object):
-    """One entry: {'key', 'state': 'running'|'done', 'time', 'found': [...]}. The newest search replaces the one before."""
+    """One entry per title, {'state': 'running'|'done', 'time', 'found': [...], 'copy', 'copy_time'}, newest MAX_TITLES kept, each for KEEP seconds
+    (Umbrella kept its source list for two days; the owner asked for the same). The file holds {'entries': {key: entry}}; the old one-entry file is still read."""
     def __init__(self, profile, clock=time.time):
         self.profile, self.clock = profile, clock
 
     def path(self):
         return os.path.join(str(self.profile), 'addon_data', 'service.kodi.ios.bootstrap', FILE) if self.profile else ''
 
-    def load(self):
+    def _all(self):
         try:
             with open(self.path(), encoding='utf-8') as handle:
                 data = json.load(handle)
-            return data if isinstance(data, dict) else {}
         except (OSError, ValueError, TypeError):
             return {}
+        if not isinstance(data, dict):
+            return {}
+        if isinstance(data.get('entries'), dict):
+            return {k: v for k, v in data['entries'].items() if isinstance(v, dict)}
+        return {data['key']: data} if data.get('key') else {}
 
-    def save(self, entry):
+    def entry(self, key):
+        return self._all().get(key) or {}
+
+    def _write(self, entries):
         target = self.path()
         if not target:
             return False
         try:
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target + '.tmp', 'w', encoding='utf-8') as handle:
-                json.dump(entry, handle, default=str)
+                json.dump({'entries': entries}, handle, default=str)
             os.replace(target + '.tmp', target)
             return True
         except (OSError, TypeError, ValueError):
@@ -60,17 +71,29 @@ class Store(object):
     _lock = threading.Lock()
 
     def merge(self, key, **fields):
-        """Set fields on the entry for `key` (a field given as None is removed); another title's entry is replaced. Only the service writes, from two threads."""
+        """Set fields on the entry for `key` (a field given as None is removed). Old titles fall away past KEEP seconds or MAX_TITLES. Only the service writes, from two threads."""
         with self._lock:
-            entry = self.load()
-            if entry.get('key') != key:
-                entry = {'key': key}
+            entries = self._all()
+            entry = entries.get(key) or {}
             for name, value in fields.items():
                 if value is None:
                     entry.pop(name, None)
                 else:
                     entry[name] = value
-            return self.save(entry)
+            if entry:
+                entries[key] = entry
+            else:
+                entries.pop(key, None)
+            now = self.clock()
+
+            def stamp(item):
+                try:
+                    return max(float(item.get('time') or 0), float(item.get('copy_time') or 0))
+                except (TypeError, ValueError):
+                    return 0.0
+            live = [(k, v) for k, v in entries.items() if k == key or now - stamp(v) < KEEP]
+            live.sort(key=lambda kv: -stamp(kv[1]))
+            return self._write(dict(live[:MAX_TITLES]))
 
     def drop(self, key):
         """Forget a search that was stopped or found nothing (a saved Drive/phone copy answer stays)."""
@@ -78,31 +101,31 @@ class Store(object):
 
     def copy(self, key):
         """The saved completed-copy answer for this title: {} for 'no copy', {'path', 'source'} for one, None when nothing fresh is saved."""
-        entry = self.load()
+        entry = self.entry(key)
         try:
             age = self.clock() - float(entry.get('copy_time') or 0)
         except (TypeError, ValueError):
             return None
-        return entry.get('copy') if entry.get('key') == key and isinstance(entry.get('copy'), dict) and -60 < age < FRESH else None
+        return entry.get('copy') if isinstance(entry.get('copy'), dict) and -60 < age < COPY_FRESH else None
 
-    def fresh(self, key):
-        """The saved checked list for `key`, or None."""
-        entry = self.load()
+    def fresh(self, key, within=None):
+        """The saved checked list for `key` (not older than `within` seconds, default KEEP), or None."""
+        entry = self.entry(key)
         try:
             age = self.clock() - float(entry.get('time') or 0)
         except (TypeError, ValueError):
             return None
-        if entry.get('key') == key and entry.get('state') == 'done' and entry.get('found') and -60 < age < FRESH:
+        if entry.get('state') == 'done' and entry.get('found') and -60 < age < (KEEP if within is None else within):
             return entry
         return None
 
     def running(self, key):
-        entry = self.load()
+        entry = self.entry(key)
         try:
             age = self.clock() - float(entry.get('time') or 0)
         except (TypeError, ValueError):
             return False
-        return entry.get('key') == key and entry.get('state') == 'running' and -60 < age < RUNNING
+        return entry.get('state') == 'running' and -60 < age < RUNNING
 
 
 def tmdb_title(values, key, fetch):
@@ -125,7 +148,7 @@ def prefetch(values, store, request_for, search, pool, cancel, log=None, refused
     with the phone's TMDb helpers; `search(request, cancel=, timeout=)` and `pool` are the ones a play uses."""
     import own_pipeline
     key = key_of(values)
-    if not key or store.fresh(key) or store.running(key):
+    if not key or store.fresh(key, RECHECK) or store.running(key):
         return False
     store.merge(key, state='running', time=store.clock())
     try:
@@ -177,6 +200,8 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
     if not key:
         return None
     entry = store.fresh(key)
+    if entry is not None and entry.get('state') == 'done' and store.clock() - float(entry.get('time') or 0) > RECHECK and store.running(key):
+        entry = None          # a refresh is already on its way: wait for it below
     if entry is None and store.running(key):
         began = clock()
         while clock() - began < limit and not cancel():
@@ -186,8 +211,12 @@ def take(values, store, cancel=lambda: False, sleep=time.sleep, log=None, limit=
                 break
     if entry is None:
         return None
-    own_pipeline.line(log, 'find: used the search made when the page opened (%d sources, %d s old)' % (len(entry['found']), max(0, int(store.clock() - float(entry['time'])))))
-    return entry['found']
+    age = max(0, int(store.clock() - float(entry['time'])))
+    rows = entry['found']
+    if age > RECHECK:        # a cache answer from long ago is not trusted: every row is `unchecked` (resolved and tried), none is skipped as uncached
+        rows = [dict(row, cache=own_pipeline.UNCHECKED, cache_service='') for row in rows]
+    own_pipeline.line(log, 'find: used the saved search (%d sources, %d s old)' % (len(rows), age))
+    return rows
 
 
 def saved_copy(store, tmdb_type, tmdb, season='', episode=''):

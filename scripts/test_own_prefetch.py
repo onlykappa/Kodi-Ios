@@ -51,7 +51,7 @@ class Saving(unittest.TestCase):
         self.assertTrue(pf.prefetch(EP, self.store, request_for, self.search(rows), [Service('torbox', cached={'a' * 40})], lambda: False, self.logs.append))
         got = pf.take(EP, self.store, log=self.logs.append)
         self.assertEqual([r['cache'] for r in got], [p.CACHED, p.UNCACHED])
-        self.assertTrue(any('used the search made when the page opened' in line for line in self.logs))
+        self.assertTrue(any('used the saved search' in line for line in self.logs))
 
     def test_a_page_with_no_show_title_gets_it_from_tmdb_and_is_still_searched(self):
         # Breaking Bad, build 1075 log 193eb631: no show title on the list item, so no search was ever made and every Play started from scratch
@@ -83,7 +83,7 @@ class Saving(unittest.TestCase):
     def test_a_list_older_than_ten_minutes_or_for_another_episode_is_not_used(self):
         pf.prefetch(EP, self.store, request_for, self.search([row('a', '1080p', 2, 5)]), [], lambda: False)
         self.assertIsNone(pf.take(dict(EP, episode='4'), self.store))
-        self.clock.now += pf.FRESH + 1
+        self.clock.now += pf.KEEP + 1
         self.assertIsNone(pf.take(EP, self.store))
 
     def test_a_stopped_search_leaves_nothing_and_a_search_for_nothing_is_dropped(self):
@@ -119,7 +119,8 @@ class Saving(unittest.TestCase):
     def test_nothing_that_looks_like_a_secret_is_asked_for_and_the_file_is_json(self):
         pf.prefetch(EP, self.store, request_for, self.search([row('a', '1080p', 2, 5)]), [], lambda: False)
         data = json.loads(Path(self.store.path()).read_text())
-        self.assertEqual(sorted(data), ['found', 'key', 'state', 'time'])
+        self.assertEqual(sorted(data), ['entries'])
+        self.assertEqual(sorted(list(data['entries'].values())[0]), ['found', 'state', 'time'])
 
     def test_the_copy_answer_is_kept_beside_the_sources_and_survives_a_dropped_search(self):
         pf.warm_copy(EP, self.store, lambda *a: {'path': '/x.mkv', 'source': 'local'}, lambda: False)
@@ -128,9 +129,27 @@ class Saving(unittest.TestCase):
         self.assertEqual(pf.saved_copy(self.store, 'tv', '1396', '1', '3'), {'path': '/x.mkv', 'source': 'local'})
         pf.warm_copy(dict(EP, episode='4'), self.store, lambda *a: None, lambda: False)
         self.assertEqual(pf.saved_copy(self.store, 'tv', '1396', '1', '4'), {})            # {} means "looked, no copy"
-        self.assertIsNone(pf.saved_copy(self.store, 'tv', '1396', '1', '3'))              # a different title replaced the entry
-        self.clock.now += pf.FRESH + 1
+        self.assertEqual(pf.saved_copy(self.store, 'tv', '1396', '1', '3'), {'path': '/x.mkv', 'source': 'local'})   # each title keeps its own entry
+        self.clock.now += pf.COPY_FRESH + 1
         self.assertIsNone(pf.saved_copy(self.store, 'tv', '1396', '1', '4'))
+
+
+class TwoDays(unittest.TestCase):
+    def test_a_list_lives_two_days_per_title_and_an_old_one_is_unchecked(self):
+        import tempfile
+        clock = type('C', (), {'now': 1000.0})()
+        store = pf.Store(tempfile.mkdtemp(), clock=lambda: clock.now)
+        K1, K2 = pf.key_of({'type': 'movie', 'tmdb': '1'}), pf.key_of({'type': 'movie', 'tmdb': '2'})
+        rows = [dict(row('a', '1080p', 2, 5), cache='cached', cache_service='debrid')]
+        store.merge(K1, state='done', time=clock.now, found=rows)
+        store.merge(K2, state='done', time=clock.now, found=rows)
+        self.assertIsNotNone(store.fresh(K1))              # a second title no longer pushes the first out
+        clock.now += pf.RECHECK + 5
+        self.assertIsNone(store.fresh(K1, pf.RECHECK))     # the page-entry search would run again
+        taken = pf.take({'type': 'movie', 'tmdb': '1'}, store, log=lambda t: None)
+        self.assertEqual(taken[0]['cache'], 'unchecked')          # but a play may still use it, with the cache answer not trusted
+        clock.now += pf.KEEP
+        self.assertIsNone(store.fresh(K1))
 
 
 class Reading(unittest.TestCase):

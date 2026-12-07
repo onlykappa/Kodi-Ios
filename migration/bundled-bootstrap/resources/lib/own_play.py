@@ -441,7 +441,17 @@ def cached(url, log=None, route=None):
     except Exception as error:
         own_pipeline.line(log, 'hand-over: direct (%s)' % type(error).__name__)
         return url
-    own_pipeline.line(log, 'hand-over: %s in %.1f s' % ('cache' if local != url else 'direct', time.monotonic() - began))
+    why = ''
+    if local == url:        # the open record says nothing about why the cache was not used: name the file type and whether the cache service answers
+        try:
+            import os
+            import urllib.parse
+            import xbmcgui
+            ext = os.path.splitext(urllib.parse.urlsplit(url.partition('|')[0]).path.lower())[1].lstrip('.')[:6] or 'none'
+            why = ' (file .%s, cache service %s)' % (ext, 'up' if xbmcgui.Window(10000).getProperty('KodiIOS.RemoteMedia') else 'not running')
+        except Exception:
+            why = ''
+    own_pipeline.line(log, 'hand-over: %s in %.1f s%s' % ('cache' if local != url else 'direct', time.monotonic() - began, why))
     return local
 
 
