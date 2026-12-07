@@ -15,6 +15,7 @@ MB = 1048576
 SUB = 4 * MB          # one burst
 DUTY = 0.75           # share of the time the line is busy
 FLOOR = 1.0 * MB      # bytes/s: slower than this is not paced
+FAST = 12.0 * MB      # bytes/s (about 100 Mbit/s): a burst this quick is not followed by a rest (owner, 407/262 Mbit/s line: no cap of ours on a fast line); a collapse afterwards still drains
 DRAIN = 5.0           # extra rest when a burst ran at under a quarter of the best recent one (the queue is full)
 REST_MAX = 4.0
 RANGE = re.compile(r'^bytes (\d+)-(\d+)/(\d+|\*)$')
@@ -33,7 +34,7 @@ class Pace(object):
         self.best = max(rate, self.best * 0.98)
         if rate < FLOOR:
             return 0.0
-        rest = min(REST_MAX, elapsed * (1.0 / DUTY - 1.0))
+        rest = 0.0 if rate >= FAST else min(REST_MAX, elapsed * (1.0 / DUTY - 1.0))
         if elapsed >= 3 and rate < 0.25 * self.best:
             rest += DRAIN
         return rest

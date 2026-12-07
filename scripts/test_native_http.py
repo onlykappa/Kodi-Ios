@@ -45,7 +45,7 @@ class Native(unittest.TestCase):
   chunks=driveupload.StreamChunks(big,cap=big);chunks.current=chunks.minimum
   for _ in range(15):chunks.observe(chunks.current,2.0,0)   # three fast pieces per doubling: 1 to 32 MB
   self.assertEqual(chunks.current,big)                         # fast pieces grow to 32 MB
-  self.assertEqual(driveupload.StreamChunks(big).limit,8*1024*1024)   # without the cap: 8 MB as before
+  self.assertEqual(driveupload.StreamChunks(big).limit,driveupload.STREAM_MAX)   # without the cap: STREAM_MAX
  def test_native_copy_exposes_source_expiry_for_existing_link_renewal(self):
   def fn(*args):args[-1]._obj.value=403;return -1
   copy=native_http.copier(types.SimpleNamespace(kodi_http_copy=fn))
