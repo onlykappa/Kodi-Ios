@@ -64,11 +64,7 @@ def fetch(profile, code, get=download):
         return ''
     target = os.path.join(folder(profile), str(code).upper() + '.png')
     os.makedirs(folder(profile), exist_ok=True)
-    tmp = target + '.tmp'
-    with open(tmp, 'wb') as handle:
-        handle.write(data)
-    os.replace(tmp, target)
-    return target
+    return _keep(data, target)
 
 
 def dark_url(code):
@@ -92,11 +88,7 @@ def fetch_dark(profile, code, get=download):
     if not data or len(data) > MAX_BYTES or not data.startswith(b'\x89PNG'):
         return ''
     os.makedirs(folder(profile), exist_ok=True)
-    tmp = target + '.tmp'
-    with open(tmp, 'wb') as handle:
-        handle.write(data)
-    os.replace(tmp, target)
-    return target
+    return _keep(data, target)
 
 
 def paths(profile, codes, get=download):
@@ -129,10 +121,25 @@ def crest(profile, url, get=download):
     if not data or len(data) > MAX_BYTES or not data.startswith(b'\x89PNG'):
         return ''
     os.makedirs(os.path.dirname(target), exist_ok=True)
-    tmp = target + '.tmp'
-    with open(tmp, 'wb') as handle:
-        handle.write(data)
-    os.replace(tmp, target)
+    return _keep(data, target)
+
+
+def _keep(data, target):
+    """Write `data` to `target` through a temporary file of its own: the page and the service's picture fetch (sports_data_loop) can fetch the same crest at the same time, and
+    with one shared ".tmp" name the second os.replace raised FileNotFoundError ("Sports: crests (FileNotFoundError)", iPhone 7 log 834ed595; ISSUE-700)."""
+    import threading
+    tmp = '%s.%d.%d.tmp' % (target, os.getpid(), threading.get_ident())
+    try:
+        with open(tmp, 'wb') as handle:
+            handle.write(data)
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        if not (os.path.isfile(target) and os.path.getsize(target) > 100):
+            return ''
     return target
 
 
