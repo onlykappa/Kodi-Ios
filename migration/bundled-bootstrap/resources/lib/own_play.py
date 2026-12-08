@@ -366,8 +366,8 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         state['how'] = 'auto' if auto else 'picked'
         art, meta = page_art(values, cached_only=True)
         sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
-        state['sheet'] = sheet
         sheet.open()
+        state['sheet'] = sheet      # only a card that really opened counts as open
 
         def fetch():
             try:
@@ -718,6 +718,7 @@ def _main(argv, deps=None):
                 except Exception:
                     pass
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
+        result = None
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
                                       log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values),
@@ -725,8 +726,8 @@ def _main(argv, deps=None):
         except BaseException:
             close_sheet()
             raise
-        if result.kind != own_pipeline.PLAY:
-            close_sheet()
+        if result.kind != own_pipeline.PLAY and not (result.kind in (own_pipeline.NONE, own_pipeline.FAILED) and how.get('sheet') is not None):
+            close_sheet()       # a card that has to say "No sources found" stays open until the end below; a played one lingers (see below)
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
         close_sheet()
@@ -755,6 +756,19 @@ def _main(argv, deps=None):
             opened = (deps.get('fallback') or fallback)(values)
             own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
         return result
+    sheet = how.get('sheet')
+    if sheet is not None and result.kind in (own_pipeline.NONE, own_pipeline.FAILED):
+        # The card is open: it says what happened and stays until Close (build 1062's phone log: after "no sources" the app hopped back to the Stream/Download question, which led here again).
+        own_pipeline.line(deps.get('log'), 'card: %s' % ('no sources' if result.kind == own_pipeline.NONE else 'none would start'))
+        try:
+            if not getattr(sheet, 'cancelled', lambda: False)():
+                sheet.end('none' if result.kind == own_pipeline.NONE else 'failed')
+                sheet.wait_closed()
+        finally:
+            close_sheet()
+        done()
+        return result
+    close_sheet()
     tell({own_pipeline.NONE: 'Nobody is sharing this title right now' if result.why == 'no_peers' else 'No source found for this title',
           own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
     done()

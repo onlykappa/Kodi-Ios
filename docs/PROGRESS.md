@@ -1585,3 +1585,7 @@ The 24 s open on debrid links could not be reproduced here (no key, debrid.it no
 
 CocoScrapers was Umbrella's scraper pack; Umbrella is gone from the build and our own search has its own site readers, so nothing calls it. Removed from `migration/elementum-ios/source-lock.json` (the module and its repository), the dead `umbrella_defaults` / `umbrella_notices_seen` code and their tests deleted, and the two add-on ids added to `retired_addons.LEFTOVERS` so a phone that already has them loses them on its next start.
 Everything else from jurialmunkey stays (Arctic Fuse 3, Skin Variables, TMDb Helper, script.module.jurialmunkey, Texture Maker, his repository entry). ResolveURL stays for Sports. Host tests only; first appears in the next build (not in build 1069).
+
+## 2026-12-06: "No sources found" stays on the card (ISSUE-647)
+
+No more hop back to Stream/Download after an empty search; Kick4ss logs which domain answered what. Tests pass; rig looked at; not proven on the phone. The TMDb Helper hand-over (about 2 s per step) is the remaining delay and is not changed.
