@@ -16,7 +16,9 @@ MAX_STREAM_BYTES = 30 << 30
 FIRST_WAIT = 90
 NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
-MAX_TRIES = 5              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
+NO_CONNECT_WAIT = 15        # nobody connected this long after the start and another swarm is waiting: move on (owner iPhone 7 log b491724e: metadata in 4 s, then 0 of 11 peers connected for 30 s, three times)
+STRONG_PEERS = 30          # a swarm this big has enough people who accept a connection even when the phone cannot take incoming ones (a VPN without a forwarded port)
+MAX_TRIES = 7              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
 SLOW_START = 15            # seconds of data before the speed is judged (swarm too slow to fill the start buffer soon: dropped when another swarm waits)
 SLOW_PROJECTED = 90        # a buffer that would need more than this many more seconds at its pace so far is too slow
 DEAD_WAIT = 12             # a swarm no tracker saw a single peer in (swarm_scan) gets this long to show metadata: the DHT can still find it, but rarely does
@@ -47,9 +49,10 @@ def _lonely(candidate):
     return not (int(candidate.get('seeders') or 0) >= MIN_SEEDERS or int(candidate.get('seeders') or 0) == 0)
 
 
-def _people_live(candidate):
+def _swarm_tier(candidate):
     live = candidate.get('live')
-    return bool(live) and int(live[0]) >= HEALTHY_SEEDERS and not candidate.get('dead')
+    people = int(live[0]) if live and not candidate.get('dead') else 0
+    return 0 if people >= STRONG_PEERS else 1 if people >= HEALTHY_SEEDERS else 2
 
 
 def rank(candidates, wanted_quality='', health=None):
@@ -64,7 +67,7 @@ def rank(candidates, wanted_quality='', health=None):
     return sorted(out, key=lambda c: (bool(c.get('dead')),                                         # swarms the trackers saw nobody in go last (swarm_scan), whatever their quality
                                       str(c.get('quality') or '').lower() != asked if wanted_quality else 0,
                                       str(c.get('quality') or '').lower() in ('4k', '2160p') and asked not in ('4k', '2160p'),   # 4K over peers only when asked for (iPhone 7 log 9457e17e: a 12 GB file went first)
-                                      not _people_live(c),                                                # a swarm with people seen right now (tracker scan, DHT) before one nobody confirmed
+                                      _swarm_tier(c),                                                     # a big swarm seen right now first, then a healthy one, then the rest (small ones rarely have anyone reachable)
                                       QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5),
                                       int(c.get('seeders') or 0) < HEALTHY_SEEDERS,                       # a swarm with a known healthy count first, then the small and the unknown
                                       bool(HEAVY.search(str(c.get('name') or ''))),                       # x264 before remux / HEVC / 10-bit at the same quality
@@ -174,6 +177,8 @@ class Patience:
             return 'no data after %d s while another swarm now has peers' % (now - self.began)
         if self.connected_at is not None:
             return 'connected to peers %d s in but no data after %d s' % (self.connected_at - self.began, now - self.began)
+        if self.spare and now - self.began >= NO_CONNECT_WAIT:
+            return 'no peers connected after %d s' % (now - self.began)
         return 'no peers or metadata after %d s' % (now - self.began)
 
     def _pct(self):
@@ -197,6 +202,8 @@ class Patience:
                 return 0.001                  # another swarm still to try now shows healthy peers and this one shows no data: move on
             if self.connected_at is None and self._connected():
                 self.connected_at = now
+            if self.spare and self.connected_at is None and elapsed >= NO_CONNECT_WAIT:
+                return 0.001                  # nobody connected and another swarm is waiting
             if self.connected_at is not None:
                 return min(self.full, max(NO_DATA_WAIT, self.connected_at - self.began + CONNECTED_WAIT))
             return min(DEAD_WAIT if self.dead else NO_DATA_WAIT, self.full)

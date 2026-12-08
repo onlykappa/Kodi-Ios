@@ -166,6 +166,11 @@ class Order2(unittest.TestCase):
         got = p2p_rules.rank([self.c('1080p', None, seeders=40), self.c('720p', (30, 4), seeders=3)])
         self.assertEqual(got[0]['quality'], '720p')
 
+    def test_a_big_swarm_goes_before_a_small_one_of_better_quality(self):
+        # owner iPhone 7 log b491724e: 1080p swarms of 10 seeders never connected anyone through the VPN
+        got = p2p_rules.rank([self.c('1080p', (11, 5)), self.c('720p', (80, 10), size=1e9)])
+        self.assertEqual([x['quality'] for x in got], ['720p', '1080p'])
+
     def test_without_live_counts_the_order_is_unchanged(self):
         got = p2p_rules.rank([self.c('720p', None, seeders=40), self.c('1080p', None, seeders=40)])
         self.assertEqual([x['quality'] for x in got], ['1080p', '720p'])
@@ -174,6 +179,35 @@ class Order2(unittest.TestCase):
         cur, other = self.c('1080p', (43, 18)), self.c('1080p', (7, 2))
         self.assertFalse(p2p_rules.Recheck(None, cur, [other]).much_better())
         self.assertTrue(p2p_rules.Recheck(None, self.c('1080p', (3, 1)), [self.c('1080p', (9, 2))]).much_better())
+
+
+class NoConnect(unittest.TestCase):
+    class Home:
+        connected = ''
+
+        def getProperty(self, name):
+            return self.connected if name == 'IOSTorrent.Connected' else ('1' if name == 'IOSTorrent.Owner' else '')
+
+    def run_at(self, spare, seconds, connected=''):
+        home, now = self.Home(), [0.0]
+        home.connected = connected
+        wait = p2p_rules.Patience(home, 60, lambda: now[0], spare=spare)
+        wait()
+        now[0] = float(seconds)
+        return wait, wait()
+
+    def test_nobody_connected_and_another_swarm_waits_moves_on(self):
+        wait, got = self.run_at(True, 16)
+        self.assertEqual(got, 0.001)
+        self.assertTrue(wait.reason().startswith('no peers connected after'))
+
+    def test_the_last_swarm_keeps_its_full_wait(self):
+        _, got = self.run_at(False, 16)
+        self.assertEqual(got, p2p_rules.NO_DATA_WAIT)
+
+    def test_a_connected_swarm_is_not_moved_on_early(self):
+        _, got = self.run_at(True, 16, connected='1')
+        self.assertGreaterEqual(got, p2p_rules.NO_DATA_WAIT)
 
 
 class Stuck(unittest.TestCase):
