@@ -10,7 +10,7 @@ List items: label = channel, label2 = category and picture size, art thumb = log
 import status_ui as u
 
 WINDOW = 'IOSLiveEdit.xml'
-BACK, RESET, SEARCH, CLEAR, SUMBTN, DEAD = 9001, 9002, 9010, 9011, 9012, 9013
+BACK, RESET, SEARCH, CLEAR, SUMBTN, DEAD, FRAMES = 9001, 9002, 9010, 9011, 9012, 9013, 9014
 TAB0 = 9200                    # 9200..9202
 PACK0, PACKSW0 = 9310, 9320    # six packs: text 9310.., switch 9320..
 CAT0, CATSW0 = 9330, 9340      # nine categories: text (unused), switch 9340..
@@ -102,6 +102,13 @@ def cat_rows(p):
                    '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
     out += switch(p, S + SIDE_W - 160, y + 112, is_('dead.on', 'on'))
     out += hit(DEAD, S, y, SIDE_W, 300)
+    y += 340
+    out += p.surface(S, y, SIDE_W, 300, 'row_only.png', p.SURFACE, 43)
+    out += u.text(p, S + 40, y + 24, SIDE_W - 250, 56, 'Show what’s on', 'p_pill', p.WHITE)
+    out += p.label(S + 40, y + 86, SIDE_W - 250, 190, 'Use a still from the stream as the picture. It downloads a little video for each channel you scroll past, so it uses data. Off, you see the logo.', 'p_cap', p.GREY, 'left',
+                   '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
+    out += switch(p, S + SIDE_W - 160, y + 112, is_('frames.on', 'on'))
+    out += hit(FRAMES, S, y, SIDE_W, 300)
     return out
 
 
@@ -135,7 +142,7 @@ def page(p):
     fixed = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><usecontrolcoords>true</usecontrolcoords>'
              '<visible>%s</visible><control type="group"><width>%d</width><height>%d</height>%s</control></control>')
     picks = fixed % (9304, TOP, W, p.HEIGHT - TOP, is_('etab', 0) + ' + ' + both, W, 130 + PACKS * PACK_H + 360, pack_rows(p))
-    cats = fixed % (9305, TOP, W, p.HEIGHT - TOP, is_('etab', 1) + ' + ' + both, W, 90 + CATS * CAT_H + 40 + 300 + 360, cat_rows(p))
+    cats = fixed % (9305, TOP, W, p.HEIGHT - TOP, is_('etab', 1) + ' + ' + both, W, 90 + CATS * CAT_H + 40 + 300 + 340 + 300 + 360, cat_rows(p))
     chans_cond = '[%s | %s | %s]' % (is_('etab', 2), prop('search.has'), prop('drill'))
     top = 580 + 40
     chans = ('<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><scrolltime>200</scrolltime>'

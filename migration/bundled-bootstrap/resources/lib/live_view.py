@@ -185,7 +185,11 @@ def set_chosen(profile, keys):
 
 def settings(profile):
     data = lt.load(profile)
-    return {'area': data.get('area', ''), 'hide_dead': data.get('hide_dead', True), 'last': data.get('last', '')}
+    return {'area': data.get('area', ''), 'hide_dead': data.get('hide_dead', True), 'last': data.get('last', ''), 'frames': bool(data.get('frames', False))}
+
+
+def get_setting(profile, key, default=None):
+    return lt.load(profile).get(key, default)
 
 
 def set_setting(profile, key, value):
@@ -261,6 +265,7 @@ def _card(c, guide, now, tz, favs, details):
                  'next': (nxt or {}).get('title', ''), 'next_at': lt.clock(nxt['start'], tz) if nxt else '', 'group': c.get('group', ''), 'hint': lp.match_hint(show)})
     card['line'] = card['show']
     card['frame'] = (show or {}).get('icon', '')     # the guide's picture of what is on: shown on the card instead of a plain tile
+    card['stream'] = c.get('url', '')
     return card
 
 
@@ -283,6 +288,12 @@ def build(profile, request=lt.default_request, now=None, tz_offset=0, details=No
     for pl in answered:
         guide.update(lt.guide_for(profile, pl, [c for c in live if c.get('id')], request, now, network))
     cards = [_card(c, guide, now, tz_offset, favs, details) for c in live]
+    if st['frames']:
+        import live_still
+        for k in cards:
+            still = live_still.cached(profile, k['stream'], now)
+            if still:
+                k['frame'] = live_still.art_url(still)       # a still of the stream wins over the guide's programme picture; the logo shows until it arrives
     area = st['area']
     for c, k in zip(live, cards):
         k['local'] = local_match(c, area)

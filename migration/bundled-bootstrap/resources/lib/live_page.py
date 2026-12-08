@@ -61,9 +61,9 @@ def art(p, x, y, w, h, initial_font='p_h2'):
     has_frame, has_logo = '!String.IsEmpty(ListItem.Art(fanart))', '!String.IsEmpty(ListItem.Art(thumb))'
     pad = max(18, h // 7)
     out = p.surface(x, y, w, h, 'round_s.png', p.SURFACE2, 26)
+    out += p.image(x + pad, y + pad, w - 2 * pad, h - 2 * pad, '$INFO[ListItem.Art(thumb)]', p.WHITE, '<visible>%s</visible>' % has_logo, '>keep')
+    out += p.label(x, y, w, h, '$INFO[ListItem.Property(initials)]', initial_font, p.WHITE, 'center', '<scroll>false</scroll><visible>!%s</visible>' % has_logo)
     out += p.image(x, y, w, h, '$INFO[ListItem.Art(fanart)]', p.WHITE, '<visible>%s</visible>' % has_frame, '>scale', p.MEDIA + 'thumb_mask.png', background=True)
-    out += p.image(x + pad, y + pad, w - 2 * pad, h - 2 * pad, '$INFO[ListItem.Art(thumb)]', p.WHITE, '<visible>!%s + %s</visible>' % (has_frame, has_logo), '>keep')
-    out += p.label(x, y, w, h, '$INFO[ListItem.Property(initials)]', initial_font, p.WHITE, 'center', '<scroll>false</scroll><visible>!%s + !%s</visible>' % (has_frame, has_logo))
     return out
 
 
@@ -72,7 +72,7 @@ def live_badge(p, x, y):
             p.label(x + 44, y, 100, 56, 'LIVE', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>'))
 
 
-META = '$INFO[ListItem.Label2][CR]$INFO[ListItem.Property(meta2)]'      # the show (with its year), then when it is on and the picture size
+META = '$INFO[ListItem.Property(sub)]'      # the show (with its year), then when it is on and the picture size
 
 
 def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font='p_cap', dead=False):
@@ -199,10 +199,10 @@ def foryou(p):
     for n in range(1, 4):
         out += block(p, n * ROW_H + 20, is_('sec.local', 'rows') + ' + ' + is_('n.local', n),
                      '<control type="group"><left>%d</left>%s</control>' % (S, lst(LOC0 + n - 1, 0, 0, SIDE_W, n * ROW_H, 'vertical', [(SIDE_W, ROW_H, row_item(p), '')])))
-    note = (p.surface(S, 0, SIDE_W, 330, 'round_s.png', p.SURFACE, 43) + u.text(p, S + 40, 28, SIDE_W - 80, 70, u.P('local.note.title'), 'p_h3', p.WHITE) +
+    note = (p.surface(S, 0, SIDE_W, 380, 'round_s.png', p.SURFACE, 43) + u.text(p, S + 40, 28, SIDE_W - 80, 70, u.P('local.note.title'), 'p_h3', p.WHITE) +
             p.label(S + 40, 100, SIDE_W - 80, 110, u.P('local.note.text'), 'p_sub', p.GREY, 'left', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>') +
-            p.pill_button(AREA2, S + 40, 200, 440, 118, u.P('local.note.button'), [('', 'noop')], 'glass'))
-    out += block(p, 360, is_('sec.local', 'note'), note)
+            p.pill_button(AREA2, S + 40, 238, 440, 118, u.P('local.note.button'), [('', 'noop')], 'glass'))
+    out += block(p, 410, is_('sec.local', 'note'), note)
     # Sports on now: one or two grid rows
     out += block(p, 150, prop('sec.sports'), head(p, 'sports.title', SEE_SPORTS))
     for n in (1, 2):

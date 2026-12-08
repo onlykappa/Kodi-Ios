@@ -110,4 +110,35 @@ class Fallback(unittest.TestCase):
   self.assertFalse(lv.local_match({'name':'Boston Legal','group':'Series'},'Boston'))
   self.assertFalse(lv.local_match({'name':'ABC 7 Chicago','group':'US Locals'},'New York'))
 
+class Stills(unittest.TestCase):
+ def test_a_master_playlist_gives_the_smallest_variant_and_a_media_playlist_its_second_to_last_segment(self):
+  import live_still as ls
+  master='#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhi.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlo/lo.m3u8\n'
+  self.assertEqual(ls.pick_segment(master,'http://h/x/a.m3u8'),('http://h/x/lo/lo.m3u8','playlist'))
+  media='#EXTM3U\n#EXTINF:4,\ns1.ts\n#EXTINF:4,\ns2.ts\n#EXTINF:4,\ns3.ts\n'
+  self.assertEqual(ls.pick_segment(media,'http://h/x/lo.m3u8'),('http://h/x/s2.ts','segment'))
+ def test_fetch_saves_one_piece_reuses_it_and_never_raises(self):
+  import tempfile,live_still as ls,io
+  calls=[]
+  class R(io.BytesIO):
+   def __enter__(s):return s
+   def __exit__(s,*a):return False
+  def opener(url,headers,timeout):
+   calls.append(url)
+   if url.endswith('a.m3u8'):return R(b'#EXTM3U\n#EXTINF:4,\nx1.ts\n#EXTINF:4,\nx2.ts\n')
+   if url.endswith('x1.ts'):return R(b'0'*30000)
+   raise OSError('no')
+  with tempfile.TemporaryDirectory() as d:
+   got=ls.fetch(d,'http://h/a.m3u8',opener,now=1000.0)
+   self.assertTrue(got.endswith('.ts'));self.assertEqual(len(open(got,'rb').read()),30000)
+   import os;os.utime(got,(1000.0,1000.0))
+   n=len(calls);self.assertEqual(ls.fetch(d,'http://h/a.m3u8',opener,now=1001.0),got);self.assertEqual(len(calls),n)   # young: not fetched again
+   self.assertEqual(ls.cached(d,'http://h/a.m3u8',now=1000.0+ls.LIFE+5),'')                                          # old: gone from view
+   self.assertEqual(ls.fetch(d,'http://h/dead.m3u8',opener,now=1000.0),'')
+ def test_the_picture_is_only_asked_for_with_the_setting_and_the_logo_stays_under_it(self):
+  import live_view as lv
+  self.assertFalse(lv.settings('/nonexistent/')['frames'])
+  x=xml_of(lp);a=x.index('Art(fanart)');b=x.index('Art(thumb)')
+  self.assertLess(b,a)                                  # the logo is drawn first, the still over it: a still that does not load leaves the logo
+
 if __name__=='__main__':unittest.main()

@@ -9,6 +9,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
+import live_still  # noqa: E402
+import notifications_skin  # noqa: E402
 import live_tv as lt  # noqa: E402
 import live_view as lv  # noqa: E402
 
@@ -17,6 +19,8 @@ ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': '
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
 LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.SPORT0, lp.SPORT0 + 2)) | set(range(lp.CAT0, lp.CAT0 + 7)) |
          set(range(lp.SP_ALL0, lp.SP_ALL0 + 3)) | set(range(lp.UP0, lp.UP0 + 4)))
+STILL_MAX = 12     # most pictures fetched for one screen
+STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
@@ -34,11 +38,13 @@ def items(cards, xbmcgui):
             item.setProperty(key, str(c.get(key, '')))
         item.setProperty('header', '1' if c.get('kind') == 'header' else '')
         item.setProperty('alts', '\n'.join(c.get('alts') or []))
+        item.setProperty('sub', '\n'.join(x for x in (sub_line(c), ' · '.join(y for y in (c.get('times'), c.get('quality')) if y)) if x))   # no blank first line when there is no show
         item.setProperty('meta2', ' · '.join(x for x in (c.get('times'), c.get('quality')) if x))
         item.setProperty('nextat', c.get('next_at', ''))
-        item.setProperty('one', 'true' if len(c.get('label', '')) <= 19 else '')            # a name that surely fits one line: what is on sits right under it
-        item.setProperty('long', 'true' if len(c.get('label', '')) > 38 else '')               # a very long name: smaller type, up to three lines, still whole
-        item.setProperty('rone', 'true' if len(c.get('label', '')) <= 26 else '')               # the same for a list row, which is wider
+        name = c.get('label', '')
+        item.setProperty('one', 'true' if notifications_skin.lines_in(name, 40, lp.CARD_W - 12, 4, True) <= 1 else '')   # measured (conservative), not a guess from the length            # a name that surely fits one line: what is on sits right under it
+        item.setProperty('long', 'true' if notifications_skin.lines_in(name, 40, lp.CARD_W - 12, 4, True) > 2 else '')               # a very long name: smaller type, up to three lines, still whole
+        item.setProperty('rone', 'true' if notifications_skin.lines_in(name, 40, 560, 4, True) <= 1 else '')               # the same for a list row, which is wider
         item.setProperty('one2', 'true' if len(c.get('next', '')) <= 22 else '')
         out.append(item)
     return out
@@ -87,6 +93,24 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
     notify('This channel isn’t working right now.')
 
 
+def drop_old_stills(profile, xbmc, now=None):
+    """The still of a live channel is only true for a few minutes. Kodi keeps a thumbnail until it is removed, so the stills this page asked for (image://video@ a file in live_stills)
+    are removed when they are older than STILL_LIFE and the page opens again. Returns how many were removed."""
+    import json
+    now = time.time() if now is None else now
+    last = lv.get_setting(profile, 'frames_at', 0)
+    if now - float(last or 0) < STILL_LIFE:
+        return 0
+    lv.set_setting(profile, 'frames_at', now)
+    reply = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Textures.GetTextures', 'params': {'properties': ['url']},
+                                                       'filter': {'field': 'url', 'operator': 'contains', 'value': 'live_stills'}})))
+    removed = 0
+    for tex in (reply.get('result') or {}).get('textures', []):
+        xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Textures.RemoveTexture', 'params': {'textureid': tex['textureid']}}))
+        removed += 1
+    return removed
+
+
 def run(args):
     import xbmc
     import xbmcgui
@@ -105,6 +129,10 @@ def run(args):
             self.setProperty('title', 'Live channels' if mode == 'sports' else 'Live')
             self.setProperty('sub', 'Loading')
             self.setProperty('tab', 'foryou')
+            try:
+                drop_old_stills(profile, xbmc)
+            except Exception as error:
+                xbmc.log('Kodi iOS live: old stills (%s)' % type(error).__name__, xbmc.LOGWARNING)
             self.setProperty('tabi', '0')
             self.load()
 
@@ -137,6 +165,7 @@ def run(args):
                     self.draw(data)
                     if data.get('state') == 'error':
                         return
+                    self.ask_stills()
             threading.Thread(target=work, daemon=True).start()
 
         def draw(self, data):
@@ -269,6 +298,43 @@ def run(args):
             props['n.up'] = self.fill_variant(lp.UP0, 4, up) if up else '1'
             self.show(props)
 
+        def visible_cards(self):
+            """The cards the person can see without scrolling (about): what the pictures are fetched for."""
+            d, tab = self.data, self.tab
+            if tab == 'foryou':
+                first = [d.get('continue')] + list(d.get('favs', []))[:4] + list(d.get('local_news', []))[:3] + list(d.get('sports', []))[:4]
+                for key, _n in lv.CATS:
+                    first += list(d.get('cats', {}).get(key, []))[:2]
+                return [c for c in first if c][:STILL_MAX]
+            if tab == 'local':
+                return (list(d.get('local_news', [])) + list(d.get('local_other', [])))[:STILL_MAX]
+            if tab == 'sports':
+                return list(d.get('sports', []))[:STILL_MAX]
+            return list(d.get('cats', {}).get(self.cat, []))[:STILL_MAX]
+
+        def ask_stills(self):
+            """Only with "Show what's on" on: a piece of each on-screen stream, two at a time, then the page is drawn once more with the pictures."""
+            if not self.data.get('settings', {}).get('frames') or getattr(self, 'stilling', False):
+                return
+            todo = [c for c in self.visible_cards() if c.get('stream') and not live_still.cached(profile, c['stream'])]
+            if not todo:
+                return
+            self.stilling = True
+
+            def work():
+                import urllib.request
+                from concurrent.futures import ThreadPoolExecutor
+
+                def opener(url, headers, timeout):
+                    return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    got = list(pool.map(lambda c: live_still.fetch(profile, c['stream'], opener), todo))
+                self.stilling = False
+                xbmc.log('Kodi iOS live: stills %d of %d' % (sum(1 for g in got if g), len(todo)), xbmc.LOGINFO)
+                if any(got) and not self.stop.is_set():
+                    self.load()
+            threading.Thread(target=work, daemon=True).start()
+
         def ask_tmdb(self, hints):
             """Details for the films and episodes now on: asked from a thread (TMDb Helper), kept, and the page redrawn once when there is something new."""
             if not hints or getattr(self, 'asking', False):
@@ -351,6 +417,7 @@ def run(args):
             if tab != 'sports':
                 self.sport = 'All'
             self.paint()
+            self.ask_stills()
 
         def ask_area(self):
             area = self.data.get('area', '')

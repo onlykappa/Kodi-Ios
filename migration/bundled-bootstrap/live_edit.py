@@ -9,7 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_edit_page as ep  # noqa: E402
 import live_tv as lt  # noqa: E402
-import live_view as lv  # noqa: E402
+import live_view as lv
+import notifications_skin  # noqa: E402
 
 BACK_KEYS = (9, 10, 92, 110)
 SHOWN_AT_ONCE = 400      # the "All channels" list: a long list is built in one go, so keep it to what a person scrolls; search narrows it
@@ -88,7 +89,7 @@ def run(args):
             cat = self.cat
             shown = len(cat['on'])
             props = {'sub': '{:,} of {:,} shown on the Live page'.format(shown, len(cat['channels'])), 'etab': str(self.etab), 'search.has': '1' if self.query else '',
-                     'drill': self.pack, 'search.text': self.query or 'Search {:,} channels'.format(len(cat['channels'])), 'dead.on': 'on' if cat['settings'].get('hide_dead', True) else ''}
+                     'drill': self.pack, 'search.text': self.query or 'Search {:,} channels'.format(len(cat['channels'])), 'dead.on': 'on' if cat['settings'].get('hide_dead', True) else '', 'frames.on': 'on' if cat['settings'].get('frames') else ''}
             for i, (title, sub, meta, state) in enumerate(pack_rows(cat)):
                 props.update({'pack.%d.title' % i: title, 'pack.%d.sub' % i: sub, 'pack.%d.meta' % i: meta, 'pack.%d.on' % i: state})
             for i, (title, sub, state) in enumerate(cat_rows(cat)):
@@ -116,7 +117,7 @@ def run(args):
                 item.setProperty('on', 'true' if c['key'] in self.cat['on'] else '')
                 item.setProperty('dead', 'true' if c.get('dead') else '')
                 item.setProperty('key', c['key'])
-                item.setProperty('one', 'true' if len(c['display']) <= 24 else '')
+                item.setProperty('one', 'true' if notifications_skin.lines_in(c['display'], 40, 480, 4, True) <= 1 else '')
                 out.append(item)
             ctl.addItems(out)
 
@@ -175,6 +176,10 @@ def run(args):
                 self.paint()
             elif control == ep.DEAD:
                 lv.set_setting(profile, 'hide_dead', not cat['settings'].get('hide_dead', True))
+                cat['settings'] = lv.settings(profile)
+                self.paint()
+            elif control == ep.FRAMES:
+                lv.set_setting(profile, 'frames', not cat['settings'].get('frames', False))
                 cat['settings'] = lv.settings(profile)
                 self.paint()
             elif control == ep.SUMBTN:
