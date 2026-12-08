@@ -146,3 +146,12 @@ def apply(candidates, found):
             dead += 1
             candidate['dead'] = True
     return answered, dead, alive
+
+
+def rescue(candidates):
+    """The sources the trackers saw nobody in are asked of the DHT too (dht_peers): a torrent shared only there is not dead. -> (asked, back). Never raises."""
+    try:
+        import dht_peers
+        return dht_peers.rescue(candidates)
+    except Exception:
+        return 0, 0

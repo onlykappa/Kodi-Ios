@@ -205,6 +205,9 @@ def direct(selected,request,cancel=None):
    import swarm_scan
    _got=swarm_scan.scan(_everyone);_a,_d,_l=swarm_scan.apply(_everyone,_got)
    note('p2p scan: %d of %d swarms answered, %d with peers, %d with nobody seen%s'%(_a,len(_everyone),_l,_d,(' (best %s)'%str(max((c['live'] for c in _everyone if c.get('live')),default=(0,0)))) if _a else ''))
+   if _d:
+    _looked,_back=swarm_scan.rescue(_everyone);_d-=_back;_l+=_back
+    note('p2p dht: %d tracker-dead swarms asked of the DHT, %d have people'%(_looked,_back))
    trace.mark('p2p','swarms scanned',home,answered=_a,alive=_l,dead=_d)
   except Exception as _e:__import__('quiet').note('p2p scan',_e)
   try:

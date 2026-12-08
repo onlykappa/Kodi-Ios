@@ -173,6 +173,19 @@ class PeerCheck(unittest.TestCase):
               scan=self.Scan({'a'}), log=lambda t: None)
         self.assertEqual(offered, [['720p']])
 
+    def test_a_swarm_only_the_dht_knows_is_offered(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        offered, rescued = [], []
+
+        class WithDht(self.Scan):
+            def rescue(self, items):
+                rescued.append([i['torrent_hash'][0] for i in items if i.get('dead')])
+                import dht_peers
+                return dht_peers.rescue(items, find=lambda h, t: {1, 2, 3} if h[0] == 'a' else set())
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda ranked: offered.append([i['quality'] for i in ranked]) or p.CANCEL,
+              scan=WithDht({'a', 'b'}), log=lambda t: None)
+        self.assertEqual((rescued, offered), ([['a', 'b']], [['1080p']]))
+
     def test_nobody_anywhere_is_no_peers_and_never_reaches_the_sheet(self):
         rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
         asked = []

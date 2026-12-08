@@ -9029,3 +9029,10 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Change 2 (host-tested only): `p2p_rules.Recheck`: while a swarm is being waited for, the trackers are asked again every 5 s (`swarm_scan.scan(fresh=True)`) about the swarms still to try; the rest are put in order again before each next try; and a swarm that shows no data after 8 s while a waiting swarm now has 5+ seeders is dropped for it at once (`Patience`, log reason "another swarm now has peers").
 - Not changed: stored (cached) rows still win whatever their peers; the 90/60/240 s limits.
 - Retest on the phone: choose a title with nothing stored; the log's `p2p order`/`try ... ended: ... another swarm now has peers` lines show the new behaviour.
+
+## ISSUE-726: a torrent shared only through the DHT looked dead to the tracker check (owner request, 2026-12-08)
+- Before: `swarm_scan` asks UDP trackers only; a swarm no tracker knows was marked `dead`, went last and got a short wait, even when the DHT had people (its own docstring: "the DHT still finds it, but rarely does").
+- Change (host-tested only, against a fake DHT of real UDP nodes; never run against the real DHT here): `dht_peers.py`, a small BEP 5 client in plain Python (bootstrap routers, iterative `get_peers`, 2.5 s, at most six torrents at once, stops at 8 peers). `swarm_scan.rescue` asks it about the tracker-dead sources; any with people come back (`dead` False, `live` = (peers, 0)). Used before the quality sheet (`own_pipeline.without_dead`, log "peer check: N tracker-dead swarms asked of the DHT, M have people") and at the start of the peers route (`p2p dht:` line). A count of 0 still means "nobody found in time", never "gone".
+- Cost: up to 2.5 s more before the card when nothing is stored and some swarms look dead; none otherwise.
+- Not changed: it only counts people, the engine finds and connects to them itself.
+- Retest on the phone: a title with nothing stored and an obscure source: the log's `peer check:` DHT line should show how many came back; send the log if the DHT stage is slow or finds nothing (the iPhone's network may block UDP to the routers).

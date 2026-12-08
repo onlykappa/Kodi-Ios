@@ -565,6 +565,10 @@ def without_dead(ranked, scan, log=None):
     try:
         asked = [i for i in ranked if i.get('cache') != CACHED and i.get('torrent_hash')]
         answered, dead, alive = scan.apply(asked, scan.scan(asked))
+        if dead and getattr(scan, 'rescue', None):      # nobody on the trackers: the DHT may still know people (dht_peers, a few seconds at most)
+            looked, back = scan.rescue(asked)
+            line(log, 'peer check: %d tracker-dead swarms asked of the DHT, %d have people' % (looked, back))
+            dead, alive = dead - back, alive + back
         line(log, 'peer check: %d of %d swarms answered, %d with peers, %d with nobody seen' % (answered, len(asked), alive, dead))
         return [i for i in ranked if not i.get('dead')]
     except Exception as error:
