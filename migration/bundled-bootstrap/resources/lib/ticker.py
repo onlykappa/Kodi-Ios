@@ -8,6 +8,20 @@ Steps run one after another, so a slow step delays the rest: keep only quick che
 anything that waits on the network)."""
 import time
 
+def stacks(limit=14,depth=5,frames=None):
+ """One line per Python thread: its name and the innermost `depth` calls (file:line function), so a log of a frozen screen says where each thread is waiting (owner iPhone 7 log 8b99f0e2:
+ the driver thread stopped inside a step and nothing said which)."""
+ import sys,threading,os
+ names={t.ident:t.name for t in threading.enumerate()}
+ out=[]
+ for ident,frame in (frames if frames is not None else sys._current_frames()).items():
+  if ident==threading.get_ident():continue
+  trail=[]
+  while frame is not None and len(trail)<depth:
+   trail.append('%s:%d %s'%(os.path.basename(frame.f_code.co_filename),frame.f_lineno,frame.f_code.co_name));frame=frame.f_back
+  out.append('%s < %s'%(names.get(ident,str(ident)),' < '.join(trail)))
+ return out[:limit]
+
 class Ticker:
  def __init__(self,wait,clock=time.monotonic,log=None):
   self.wait=wait;self.clock=clock;self.log=log;self.tasks=[]   # [due, every, name, step]
@@ -53,3 +67,7 @@ class Ticker:
     if self.log:
      try:self.log('Kodi iOS ticker: step %s has not returned for %d s'%(name,int(age)))
      except Exception:pass
+     if True:
+      try:
+       for line in stacks():self.log('Kodi iOS stuck: '+line)
+      except Exception:pass

@@ -171,6 +171,14 @@ class Stream(unittest.TestCase):
   said=[];ticks=iter(range(0,1000))
   with self.assertRaises(TimeoutError):self.resolve(None,api=Stuck(),log=said.append,clock=lambda:next(ticks),timeout=5)
   self.assertIn('stopped: TimeoutError',said[-1])
+ def test_a_kick_only_adds_and_never_waits(self):
+  import backup_playback,provider_fallback
+  class Fetching(FakeAllDebrid):
+   def add(s,h):s.calls.append(('add',h));return '7',False
+  api=Fetching();said=[]
+  with patch.object(provider_fallback,'verified',return_value=[1]),patch.object(backup_playback,'verify_torrent',return_value='b'*40):
+   self.assertTrue(integrated_stream.kick({'provider':'p','site':'knaben','quality':'1080p','seeders':9},self.request,'',pool=[alldebrid_service(api)],log=said.append))
+  self.assertEqual(api.calls,[('add','b'*40)]);self.assertIn('not stored',said[0])
  def test_the_old_single_api_call_still_works(self):
   self.assertEqual(self.resolve(None,api=FakeAllDebrid()),'https://ad.cdn/f.mkv')
 

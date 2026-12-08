@@ -49,9 +49,12 @@ def plan(candidate, request, health=None, force=False):
     """-> the info hash to stream. Raises Outcome: unsupported (not a torrent, wrong match, debrid is fine and the person did not ask)."""
     if backup_playback.route_of(candidate) != 'torrent':
         raise source_contract.Outcome(source_contract.UNSUPPORTED)
+    import flow_trace as trace
     found = backup_playback.verify_torrent(candidate)
+    trace.mark('p2p', 'plan: hash verified')
     source_contract.check_usable(dict(candidate, capabilities=candidate.get('capabilities') or source_contract.capabilities(candidate),
                                       expires_at=candidate.get('expires_at') or source_contract.expiry(candidate)), dict(request, purpose='download'))
+    trace.mark('p2p', 'plan: usable')
     import debrid_pick
     if not (force or not debrid_pick.usable(health=health)):
         raise source_contract.Outcome(source_contract.UNSUPPORTED)      # debrid works: use it, not peers

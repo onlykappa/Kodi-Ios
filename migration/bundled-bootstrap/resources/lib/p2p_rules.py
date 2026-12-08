@@ -16,6 +16,7 @@ FIRST_WAIT = 90
 NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
 MAX_TRIES = 5              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
+DEAD_WAIT = 12             # a swarm no tracker saw a single peer in (swarm_scan) gets this long to show metadata: the DHT can still find it, but rarely does
 NO_DATA_WAIT = 30          # a swarm that has delivered nothing is dropped after this, even when it is the only one (owner, 2026-12-07: "what happened to 30")
 CONNECTED_WAIT = 30       # peers are connected but no data yet (a VPN without inbound ports is slow to the first piece): this long after the first connection, not after the start
 STALL_WAIT = 20            # a swarm whose buffer stopped growing this long ago is dropped (owner log de77f70f: 52 % then no peers for 40 s)
@@ -50,7 +51,8 @@ def rank(candidates, wanted_quality='', health=None):
     out = [c for c in candidates if viable(c) and not cooling(c)]
     if not out:
         out = sorted((c for c in candidates if c.get('torrent_hash') and not _lonely(c) and not cooling(c)), key=lambda c: float(c.get('size') or 0))
-    return sorted(out, key=lambda c: (str(c.get('quality') or '').lower() != str(wanted_quality or '').lower() if wanted_quality else 0,
+    return sorted(out, key=lambda c: (bool(c.get('dead')),                                         # swarms the trackers saw nobody in go last (swarm_scan), whatever their quality
+                                      str(c.get('quality') or '').lower() != str(wanted_quality or '').lower() if wanted_quality else 0,
                                       QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5),
                                       int(c.get('seeders') or 0) < HEALTHY_SEEDERS,                       # a swarm with a known healthy count first, then the small and the unknown
                                       bool(HEAVY.search(str(c.get('name') or ''))),                       # x264 before remux / HEVC / 10-bit at the same quality
@@ -86,8 +88,8 @@ def filling(home):
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
-    def __init__(self, home, full, clock=time.monotonic):
-        self.home, self.full, self.clock = home, full, clock
+    def __init__(self, home, full, clock=time.monotonic, dead=False):
+        self.home, self.full, self.clock, self.dead = home, full, clock, dead
         self.began = self.last_pct = self.moved_at = self.connected_at = None
         self.pct = 0
 
@@ -129,7 +131,7 @@ class Patience:
                 self.connected_at = now
             if self.connected_at is not None:
                 return min(self.full, max(NO_DATA_WAIT, self.connected_at - self.began + CONNECTED_WAIT))
-            return min(NO_DATA_WAIT, self.full)
+            return min(DEAD_WAIT if self.dead else NO_DATA_WAIT, self.full)
         if now - self.moved_at >= STALL_WAIT:
             return 0.001                      # stalled: any elapsed time is past it
         return self.full
@@ -174,7 +176,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         full = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
-        wait = Patience(home, full, clock)
+        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')))
 
         def tick_for(wait):
             def tick(elapsed):
@@ -190,7 +192,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         if card:
             card.start_try(number + 1, candidate)
         trace.mark('p2p', 'try start', number=number + 1, quality=candidate.get('quality') or '?', seeders=candidate.get('seeders') or '?', size_gb=round(float(candidate.get('size') or 0) / 1e9, 1),
-                   hash=str(candidate.get('torrent_hash') or '')[:8], wait_s=int(full))
+                   hash=str(candidate.get('torrent_hash') or '')[:8], wait_s=int(full), live=candidate.get('live') or '-', dead=int(bool(candidate.get('dead'))))
         try:
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
                                           tick=tick_for(wait) if (show or card) else None)

@@ -14,4 +14,6 @@ class Text(unittest.TestCase):
  def test_no_key_and_refused_are_named(self):
   self.assertTrue(own_play.no_service_text('','tunnel',False).startswith('No streaming service is signed in'))
   self.assertTrue(own_play.no_service_text('service_refused','tunnel',True).startswith('Your streaming service said no'))
+ def test_a_slow_fetch_is_named(self):
+  self.assertEqual(own_play.no_service_text('slow_fetch','tunnel',True),'Your streaming service is still fetching this. Trying peers')
 if __name__=='__main__':unittest.main()

@@ -200,8 +200,15 @@ def direct(selected,request,cancel=None):
   except Exception as _e:__import__('quiet').note('peer card start',_e)
   home.setProperty('KodiIOS.P2PActive','%.3f'%time.time());home.setProperty('KodiIOS.P2PBeat','%.3f'%time.time())
   trace.mark('p2p','card ready',home,card=bool(card))
+  _everyone=selected.get('candidates') or [selected['candidate']]
+  try:    # a quick look at who is really in each swarm (UDP tracker scrape, about a second): the sources nobody was seen in go last and get a short wait (owner log 8b99f0e2)
+   import swarm_scan
+   _got=swarm_scan.scan(_everyone);_a,_d,_l=swarm_scan.apply(_everyone,_got)
+   note('p2p scan: %d of %d swarms answered, %d with peers, %d with nobody seen%s'%(_a,len(_everyone),_l,_d,(' (best %s)'%max((c['live'] for c in _everyone if c.get('live')),default=(0,0))) if _a else ''))
+   trace.mark('p2p','swarms scanned',home,answered=_a,alive=_l,dead=_d)
+  except Exception as _e:__import__('quiet').note('p2p scan',_e)
   try:
-   done=p2p_rules.stream_best(selected.get('candidates') or [selected['candidate']],request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
+   done=p2p_rules.stream_best(_everyone,request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
                         health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card,engine_ok=lambda:not engine_down[0])
   except source_contract.Outcome as _o:
    trace.mark('p2p','stream_best raised',home,kind=getattr(_o,'kind','?'));raise

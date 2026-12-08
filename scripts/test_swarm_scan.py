@@ -1,0 +1,121 @@
+"""swarm_scan: the quick tracker look before peers are tried (owner log 8b99f0e2): a real UDP tracker on localhost, the ranking and the short wait for a swarm nobody was seen in."""
+import socket
+import struct
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+import p2p_rules  # noqa: E402
+import swarm_scan  # noqa: E402
+import ticker  # noqa: E402
+
+A, B, C = 'a' * 40, 'b' * 40, 'c' * 40
+
+
+def tracker(counts, silent=False):
+    """A tiny UDP tracker on 127.0.0.1: answers connect and scrape from `counts` {hash: (seeders, leechers)}. -> (port, stop)."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(('127.0.0.1', 0))
+    sock.settimeout(0.1)
+    done = threading.Event()
+
+    def serve():
+        while not done.is_set():
+            try:
+                data, who = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            if silent:
+                continue
+            if len(data) == 16 and struct.unpack('>QI', data[:12]) == (swarm_scan.PROTOCOL, 0):
+                sock.sendto(struct.pack('>II', 0, struct.unpack('>I', data[12:16])[0]) + b'CONNECT1', who)
+            elif len(data) >= 36 and struct.unpack('>I', data[8:12])[0] == 2:
+                out = struct.pack('>II', 2, struct.unpack('>I', data[12:16])[0])
+                for n in range((len(data) - 16) // 20):
+                    seeders, leechers = counts.get(data[16 + 20 * n:36 + 20 * n].hex(), (0, 0))
+                    out += struct.pack('>III', seeders, 0, leechers)
+                sock.sendto(out, who)
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    return sock.getsockname()[1], lambda: (done.set(), thread.join(1), sock.close())
+
+
+class Scan(unittest.TestCase):
+    def test_live_counts_come_back_from_a_real_udp_tracker(self):
+        port, stop = tracker({A: (40, 7), B: (0, 0)})
+        try:
+            got = swarm_scan.scan([{'torrent_hash': A}, {'torrent_hash': B}], timeout=2, trackers=['udp://127.0.0.1:%d/announce' % port])
+        finally:
+            stop()
+        self.assertEqual(got, {A: (40, 7), B: (0, 0)})
+
+    def test_the_best_answer_over_trackers_wins_and_a_silent_one_costs_only_the_timeout(self):
+        p1, s1 = tracker({A: (3, 1)})
+        p2, s2 = tracker({A: (90, 4)})
+        p3, s3 = tracker({A: (500, 500)}, silent=True)
+        try:
+            got = swarm_scan.scan([{'torrent_hash': A}], timeout=0.6, trackers=['udp://127.0.0.1:%d/a' % p for p in (p1, p2, p3)])
+        finally:
+            for s in (s1, s2, s3):
+                s()
+        self.assertEqual(got, {A: (90, 4)})
+
+    def test_nothing_answering_is_an_empty_answer_not_an_error(self):
+        port, stop = tracker({}, silent=True)
+        try:
+            self.assertEqual(swarm_scan.scan([{'torrent_hash': A}], timeout=0.3, trackers=['udp://127.0.0.1:%d/a' % port]), {})
+        finally:
+            stop()
+        self.assertEqual(swarm_scan.scan([{'torrent_hash': ''}], timeout=0.1), {})
+
+    def test_trackers_of_puts_the_known_ones_first_and_adds_the_magnets_udp_ones(self):
+        got = swarm_scan.trackers_of([{'magnet': 'magnet:?xt=urn:btih:x&tr=udp%3A%2F%2Fmine.example%3A80%2Fannounce&tr=http%3A%2F%2Fno.example'}])
+        self.assertEqual(got[0], swarm_scan.TRACKERS[0])
+        self.assertIn('udp://mine.example:80/announce', got)
+        self.assertFalse(any(u.startswith('http') for u in got))
+        self.assertLessEqual(len(got), swarm_scan.MAX_TRACKERS)
+
+    def test_apply_marks_live_and_dead(self):
+        rows = [{'torrent_hash': A, 'seeders': 9}, {'torrent_hash': B, 'seeders': 8}, {'torrent_hash': C, 'seeders': 3}]
+        self.assertEqual(swarm_scan.apply(rows, {A: (40, 7), B: (0, 0)}), (2, 1, 1))
+        self.assertEqual((rows[0]['seeders'], rows[0]['dead']), (40, False))
+        self.assertTrue(rows[1]['dead'])
+        self.assertNotIn('dead', rows[2])                       # no tracker answered: unknown, unchanged
+
+
+class Order(unittest.TestCase):
+    def row(self, h, quality, seeders, dead=False):
+        return {'torrent_hash': h, 'quality': quality, 'seeders': seeders, 'size': 3 << 30, 'name': 'Movie', 'dead': dead}
+
+    def test_a_swarm_nobody_was_seen_in_goes_last_even_at_a_better_quality(self):
+        rows = [self.row(A, '1080p', 9, dead=True), self.row(B, '720p', 6), self.row(C, '1080p', 5)]
+        self.assertEqual([c['torrent_hash'][0] for c in p2p_rules.rank(rows)], ['c', 'b', 'a'])
+
+    def test_a_dead_swarm_gets_the_short_wait_and_a_live_one_the_usual(self):
+        class Home:
+            def getProperty(self, name):
+                return ''
+        now = [0.0]
+        dead, live = p2p_rules.Patience(Home(), 60, lambda: now[0], dead=True), p2p_rules.Patience(Home(), 60, lambda: now[0])
+        self.assertEqual((dead(), live()), (p2p_rules.DEAD_WAIT, p2p_rules.NO_DATA_WAIT))
+
+
+class Stuck(unittest.TestCase):
+    def test_the_stuck_log_names_where_each_thread_waits(self):
+        gate = threading.Event()
+        thread = threading.Thread(target=lambda: gate.wait(5), name='driver', daemon=True)
+        thread.start()
+        try:
+            lines = ticker.stacks()
+        finally:
+            gate.set()
+        mine = [x for x in lines if x.startswith('driver')]
+        self.assertTrue(mine and 'wait' in mine[0] and 'threading.py' in mine[0], lines)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,135 @@
+"""A quick look at who is really in each swarm, before the engine is asked to start one (owner, iPhone 7 log 8b99f0e2, 2026-12-08: "it should scan the sources, find peers quickly
+and if none are found move on" - three of five tries waited 30 s for nothing and the sites' counts (9, 8, 3 seeders) were stale).
+
+UDP tracker scrape (BEP 15): one small packet per tracker asks for the seeders and peers of up to 70 torrents at once, and answers come back in well under a second. A tracker only
+knows the peers that announced to it, so a zero is "nobody seen" (the source goes to the back of the line and gets a short wait), never "gone"; a torrent found only through
+the DHT still starts. Plain Python (socket, select, struct), no Kodi."""
+import re
+import select
+import socket
+import struct
+import threading
+import time
+import urllib.parse
+
+PROTOCOL = 0x41727101980
+TRACKERS = ('udp://tracker.opentrackr.org:1337/announce', 'udp://open.stealth.si:80/announce', 'udp://tracker.torrent.eu.org:451/announce',
+            'udp://exodus.desync.com:6969/announce', 'udp://explodie.org:6969/announce', 'udp://open.demonii.com:1337/announce')
+MAX_TRACKERS = 8
+MAX_HASHES = 60
+TIMEOUT = 3.0
+
+
+def trackers_of(candidates, defaults=TRACKERS):
+    """The UDP trackers named in the sources' own magnets first, then the well-known ones; at most MAX_TRACKERS, each once."""
+    found = []
+    for candidate in candidates:
+        for text in re.findall(r'[?&]tr=([^&]+)', str(candidate.get('magnet') or '')):
+            url = urllib.parse.unquote(text)
+            if url.startswith('udp://') and url not in found:
+                found.append(url)
+    # the well-known ones lead: a source's own tracker list is long and mostly dead
+    out = list(defaults) + [u for u in found if u not in defaults]
+    return out[:MAX_TRACKERS]
+
+
+def _address(url):
+    parts = urllib.parse.urlsplit(url)
+    return parts.hostname, parts.port or 80
+
+
+def scrape_one(url, hashes, timeout, make_socket=None, clock=time.monotonic):
+    """{hash: (seeders, leechers)} from one UDP tracker, {} when it does not answer in time."""
+    deadline = clock() + timeout
+    sock = (make_socket or (lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM)))()
+    try:
+        host, port = _address(url)
+        target = (socket.gethostbyname(host), port) if make_socket is None else (host, port)
+        number = int.from_bytes(__import__('os').urandom(4), 'big')
+        sock.sendto(struct.pack('>QII', PROTOCOL, 0, number), target)
+        reply = _read(sock, deadline, clock)
+        if len(reply) < 16 or struct.unpack('>II', reply[:8]) != (0, number):
+            return {}
+        connection = reply[8:16]
+        number2 = (number + 1) & 0xFFFFFFFF
+        raw = [bytes.fromhex(h) for h in hashes]
+        sock.sendto(connection + struct.pack('>II', 2, number2) + b''.join(raw), target)
+        reply = _read(sock, deadline, clock)
+        if len(reply) < 8 or struct.unpack('>II', reply[:8]) != (2, number2):
+            return {}
+        out = {}
+        for n, h in enumerate(hashes):
+            chunk = reply[8 + 12 * n:20 + 12 * n]
+            if len(chunk) == 12:
+                seeders, _done, leechers = struct.unpack('>III', chunk)
+                out[h] = (seeders, leechers)
+        return out
+    except Exception:
+        return {}
+    finally:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+
+def _read(sock, deadline, clock):
+    left = deadline - clock()
+    if left <= 0:
+        return b''
+    ready, _, _ = select.select([sock], [], [], left)
+    return sock.recv(4096) if ready else b''
+
+
+def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, trackers=None):
+    """{hash: (seeders, leechers)}: the best answer over every tracker, asked all at once. Hashes no tracker answered for are missing."""
+    hashes = []
+    for candidate in candidates:
+        h = str(candidate.get('torrent_hash') or '').lower()
+        if re.fullmatch(r'[0-9a-f]{40}', h) and h not in hashes:
+            hashes.append(h)
+    hashes = hashes[:MAX_HASHES]
+    if not hashes:
+        return {}
+    answers, lock = [], threading.Lock()
+
+    def ask(url):
+        got = scrape(url, hashes, timeout)
+        with lock:
+            answers.append(got)
+    threads = [threading.Thread(target=ask, args=(u,), daemon=True) for u in (trackers or trackers_of(candidates))]
+    for t in threads:
+        t.start()
+    end = clock() + timeout + 0.5
+    for t in threads:
+        t.join(max(0.0, end - clock()))
+    best = {}
+    with lock:
+        taken = list(answers)
+    for got in taken:
+        for h, (seeders, leechers) in got.items():
+            old = best.get(h, (0, 0))
+            best[h] = (max(old[0], seeders), max(old[1], leechers))
+    return best
+
+
+def apply(candidates, found):
+    """Write what the trackers said onto the sources: `live` (seeders, leechers); `seeders` becomes the live count when a tracker saw any; `dead` when trackers answered
+    for the torrent and nobody was seen. Returns (answered, dead, with_peers) for one log line."""
+    answered = dead = alive = 0
+    for candidate in candidates:
+        h = str(candidate.get('torrent_hash') or '').lower()
+        if h not in found:
+            continue
+        seeders, leechers = found[h]
+        answered += 1
+        candidate['live'] = (seeders, leechers)
+        if seeders or leechers:
+            alive += 1
+            candidate['dead'] = False
+            if seeders:
+                candidate['seeders'] = seeders
+        else:
+            dead += 1
+            candidate['dead'] = True
+    return answered, dead, alive

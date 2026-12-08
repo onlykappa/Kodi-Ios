@@ -16,7 +16,9 @@ import time
 
 CACHED, UNCHECKED, UNCACHED, UNKNOWN = 'cached', 'unchecked', 'uncached', 'unknown'
 MAX_TRIES = 3                      # resolve attempts before giving up on the list
-PREPARE_SECONDS = 120              # the preparing state: how long a service may take to fetch a torrent it does not have yet
+PREPARE_SECONDS = 120              # how long a service may keep fetching a torrent it does not have yet (a fetch the race hands over goes on this long in the background)
+RACE_WIDTH = 3                     # sources the service fetches at the same time when none is stored; the first one ready plays
+RACE_SECONDS = 30                  # then the play moves on to a peer stream while the fetches go on (owner, 2026-12-08: "I want all sources to be fast")
 CACHED_SECONDS = 20                # a cached row resolves in a moment
 UNCHECKED_SECONDS = 25             # an unchecked row may need the service to fetch it first
 SEARCH_SECONDS = 25                # total search budget (the per-site timeouts live in independent_sites)
@@ -378,6 +380,8 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     import pick_trace
     import source_contract
     cancel = cancel or (lambda: False)
+    if prepare:
+        return _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed)
     tried, skipped, count, quick = [], 0, 0, 0
     for item in ranked:
         if cancel():
@@ -429,6 +433,99 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     return result
 
 
+def swarm_tier(item):
+    """0 many peers, 1 some, 2 not reported (a site that sends no count gives 0), 3 only a few: the service fetches a well-seeded torrent in seconds and a bare one may never finish."""
+    peers = item.get('seeders') or 0
+    return 0 if peers >= 20 else 1 if peers >= 5 else 3 if peers >= 1 else 2
+
+
+def race_group(ranked, skip=(), width=RACE_WIDTH):
+    """The sources to fetch together: the ones in the best row's quality, best-seeded first (ties keep the ranking), topped up from the rest when that quality has fewer."""
+    rows = [i for i in ranked if _key(i) not in skip]
+    if not rows:
+        return []
+    same = [i for i in rows if bucket_of(i.get('quality')) == bucket_of(rows[0].get('quality'))]
+    order = sorted(range(len(same)), key=lambda n: (swarm_tier(same[n]), n))
+    group = [same[n] for n in order][:width]
+    return group + [i for i in rows if i not in group][:max(0, width - len(group))]
+
+
+def _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed, sleep=time.sleep):
+    """The fetch-first pass: up to RACE_WIDTH sources go to the service at once. The first link wins and the others stop; when RACE_SECONDS pass with none ready the result
+    is FAILED why=slow_fetch (the caller hands over to peers; the fetches keep going on the service's side). A person's cancel stops everything."""
+    import threading
+    import pick_trace
+    group = race_group(ranked, skip)
+    if not group:
+        return Result(FAILED, why='tries=0')
+    stop, lock, done, won, asked, began = threading.Event(), threading.Lock(), [], [], [], clock()
+    line(log, 'prepare state=preparing race=%d limit=%ds first=%ds peers=%s' % (len(group), PREPARE_SECONDS, RACE_SECONDS, ','.join(str(i.get('seeders') or 0) for i in group)))
+    if preparing:
+        preparing(True)
+
+    def work(item):
+        started = clock()
+        try:
+            url = item.get('prelink') or resolve_fn(item, request, token, cancel=lambda: stop.is_set() and not lingering, timeout=PREPARE_SECONDS)
+            error = None if url else RuntimeError('no link')
+        except Exception as caught:
+            url, error = '', caught
+            import source_contract
+            if source_contract.classify(caught) == source_contract.CANCELED and not stop.is_set():
+                asked.append(item)         # the wait itself was cancelled (not by a winner): the person is done
+        with lock:
+            done.append((item, url, error, clock() - started))
+            if url and not error and not won:
+                won.append(item)
+                stop.set()
+    lingering = False
+    workers = [threading.Thread(target=work, args=(i,), daemon=True) for i in group]
+    for w in workers:
+        w.start()
+    outcome = None
+    try:
+        while outcome is None:
+            if cancel() or (asked and not won):
+                stop.set()
+                outcome = 'canceled'
+            elif won:
+                outcome = 'won'
+            elif len(done) >= len(group):
+                outcome = 'failed'
+            elif clock() - began >= RACE_SECONDS:
+                outcome = 'slow'
+            else:
+                sleep(0.1)
+    finally:
+        if preparing:
+            preparing(False)
+    if outcome == 'slow':
+        lingering = True          # the fetches go on for the rest of their 120 s: a title that finishes now opens at once next time
+    with lock:
+        finished = list(done)
+    for item, url, error, took in finished:
+        if speed is not None:
+            try:
+                speed.fail(speed_key(item)) if error else speed.ok(speed_key(item), took)
+            except Exception:
+                pass
+        name = 'resolved' if not error else ('no_link' if str(error) == 'no link' else pick_trace.outcome_name(error))
+        if error and getattr(error, 'code', None):
+            name += ' code=%s' % _word(error.code)
+        pick_trace.attempt(dict(describe(item), source='PREPARING'), name, took, route='own', log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
+    tried = [_key(i) for i in group]
+    if outcome == 'canceled':
+        return Result(CANCELED, tried=tried)
+    if outcome == 'won':
+        item, url = next((i, u) for i, u, e, t in finished if i is won[0])[:2]
+        line(log, 'prepare race won by %s %s %.1fGB after %.1fs (%d of %d finished)' % (item.get('site') or item.get('provider'), item.get('quality'), size_gb(item), clock() - began, len(finished), len(group)))
+        return Result(PLAY, url=url, item=item, tried=tried)
+    if outcome == 'slow':
+        line(log, 'prepare race: nothing ready after %ds, the fetches go on and the play moves to peers' % RACE_SECONDS)
+        return Result(FAILED, why='slow_fetch', tried=tried)
+    return Result(FAILED, why='tries=%d' % len(group), tried=tried)
+
+
 def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed):
     """The usual way through a ranked list: cached and unchecked rows first, then (only when none started) the best row the service must fetch first."""
     result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
@@ -441,7 +538,7 @@ def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, 
     return result
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None):
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None, kick=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
     `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
     in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
@@ -479,10 +576,22 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         return result
     wanted = ''
     everything = list(ranked)
+    if kick and ranked[0].get('cache') == UNCACHED:       # nothing is stored: the service starts fetching the best few now, while the quality is chosen (the race finds them under way)
+        import threading
+        group = race_group(ranked)
+        line(log, 'prefetch: nothing is stored, the service starts fetching %d source(s) while the quality is chosen' % len(group))
 
-    def to_peers(why):
-        line(log, 'play result=service_refused: the sources go to the peers route (%s)' % why)
-        sent = Result(NO_SERVICE, item=everything[0], why='service_refused')
+        def start(items=group):
+            for item in items:
+                try:
+                    kick(item, request, token)
+                except Exception as error:
+                    line(log, 'prefetch: fetch not started (%s)' % type(error).__name__)
+        threading.Thread(target=start, daemon=True).start()
+
+    def to_peers(why, reason='service_refused'):
+        line(log, 'play result=%s: the sources go to the peers route (%s)' % (reason, why))
+        sent = Result(NO_SERVICE, item=everything[0], why=reason)
         sent.candidates = everything
         return sent
     if choose:
@@ -503,6 +612,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
             result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed)
             if getattr(result, 'refused', False):
                 return to_peers('chosen quality')
+            if result.why == 'slow_fetch':
+                return to_peers('chosen quality, still fetching', 'slow_fetch')
             if result.kind in (PLAY, CANCELED):
                 result.quality, result.wanted = (bucket_of(result.item.get('quality')) if result.item else ''), wanted
                 line(log, 'play result=%s took=%.1fs quality=%s' % (result.kind, clock() - started, result.quality or '-'))
@@ -513,6 +624,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         result = _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed)
         if getattr(result, 'refused', False):
             return to_peers('all qualities')
+        if result.why == 'slow_fetch':
+            return to_peers('still fetching', 'slow_fetch')
     if result is None:
         result = Result(FAILED, why='tries=0')
     result.wanted = wanted

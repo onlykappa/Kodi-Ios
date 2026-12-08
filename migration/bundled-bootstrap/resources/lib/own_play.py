@@ -21,13 +21,23 @@ def fallback(values):
 def no_service_text(why, vpn, has_key):
     """The notification when no streaming service can play the title and peers are offered. Owner log 3666521a: "a VPN is needed" showed with a VPN on, because the text ignored the VPN check
     the torrent prompt uses (ISSUE-698). `vpn` is vpn_hint's state: tunnel, direct or unknown."""
-    head = ('Your streaming service said no' if why == 'service_refused' else
+    head = ('Your streaming service is still fetching this' if why == 'slow_fetch' else
+            'Your streaming service said no' if why == 'service_refused' else
             ('No streaming service is signed in' if not has_key else 'No streaming service could play this'))
     if vpn == 'tunnel':
         return head + '. Trying peers'
     if vpn == 'direct':
         return head + '. A VPN is needed to stream from peers'
     return head + '. Use a VPN to stream from peers'
+
+
+def default_kick(deps):
+    """The fetch-ahead for an unstored title (own_pipeline.run kick): off when a test supplies its own resolve, since that has no service behind it."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import integrated_stream
+    import own_pipeline
+    return lambda item, request, token: integrated_stream.kick(item, request, token, log=lambda text: own_pipeline.line(deps.get('log'), text))
 
 
 def tell(text):
@@ -554,6 +564,8 @@ def _main(argv, deps=None):
                     deps['saved'] = own_prefetch.take(values, own_prefetch.Store(profile_dir()), cancel=xbmc.Monitor().abortRequested, log=deps.get('log'))
                 except Exception as error:
                     own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
+        if 'kick' not in deps:
+            deps['kick'] = default_kick(deps)
         if 'resolve' not in deps:
             import integrated_stream
 
@@ -588,7 +600,8 @@ def _main(argv, deps=None):
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values))
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values),
+                                      kick=deps.get('kick'))
         finally:
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player

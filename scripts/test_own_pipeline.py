@@ -305,8 +305,8 @@ class Run(unittest.TestCase):
             raise TimeoutError('slow')
         rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abcde')]
         r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None)
-        # three quick tries, then one preparing try with the long wait; never a fifth
-        self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS]))
+        # three quick tries, then the rest go to the service together with the long wait (the race), never more than RACE_WIDTH at once
+        self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS] * 2))
 
     def test_an_uncached_row_is_only_prepared_when_nothing_else_started(self):
         calls, shown = [], []

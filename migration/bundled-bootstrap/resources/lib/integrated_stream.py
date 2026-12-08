@@ -23,6 +23,21 @@ def _look(api,code,fraction,words):
     return ' '.join(parts)
 
 
+def kick(candidate,request,token,pool=None,log=lambda text:None):
+    """Only start the service fetching a torrent it does not hold (add, no waiting): called for the best few sources the moment a play starts, so the fetch runs while the person
+    picks a quality and the race that follows finds it under way. The same torrent added twice is one torrent on the service."""
+    import provider_fallback
+    if not provider_fallback.verified([candidate],request,candidate.get('provider')):return False
+    digest=backup_playback.verify_torrent(candidate)
+    import debrid_pick
+    pool=pool if pool is not None else debrid_pick.services(alldebrid_token=token)
+    if not pool:return False
+    began=time.monotonic()
+    ident,ready=pool[0].make().add(digest)
+    _note(log,'fetch %s [%s %s %s peers]: started before the quality was chosen, %s (+%.1fs)'%(pool[0].label,candidate.get('site') or candidate.get('provider') or '?',candidate.get('quality') or '?',candidate.get('seeders') or 0,'stored already' if ready else 'not stored',time.monotonic()-began))
+    return True
+
+
 def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time.monotonic,
             sleep=time.sleep, timeout=90, pool=None, log=lambda text:None):
     import provider_fallback
@@ -37,7 +52,8 @@ def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time
     def through(api,label):
         began=clock()
         ident,ready=api.add(digest)
-        note=lambda text:_note(log,'fetch %s: %s (+%.1fs)'%(label,text,clock()-began))
+        who='%s %s %s peers'%(candidate.get('site') or candidate.get('provider') or '?',candidate.get('quality') or '?',candidate.get('seeders') or 0)
+        note=lambda text:_note(log,'fetch %s [%s]: %s (+%.1fs)'%(label,who,text,clock()-began))
         note('added, %s'%('stored already' if ready else 'not stored, the service has to fetch it'))
         shown,last=None,began
         try:
