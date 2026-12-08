@@ -205,7 +205,13 @@ def direct(selected,request,cancel=None):
    import swarm_scan
    _got=swarm_scan.scan(_everyone);_a,_d,_l=swarm_scan.apply(_everyone,_got)
    note('p2p scan: %d of %d swarms answered, %d with peers, %d with nobody seen%s'%(_a,len(_everyone),_l,_d,(' (best %s)'%str(max((c['live'] for c in _everyone if c.get('live')),default=(0,0)))) if _a else ''))
-   if _d:
+   if _d and _l:   # somebody is alive on the trackers: the first try starts now and the DHT is asked meanwhile (the queue is ranked again before each try); about 3 s sooner (iPhone 7 log 9457e17e)
+    def _dht_later():
+     try:
+      _looked,_back=swarm_scan.rescue(_everyone);note('p2p dht: %d tracker-dead swarms asked of the DHT, %d have people (while the first try ran)'%(_looked,_back))
+     except Exception as _e2:__import__('quiet').note('p2p dht',_e2)
+    __import__('threading').Thread(target=_dht_later,daemon=True).start()
+   elif _d:
     _looked,_back=swarm_scan.rescue(_everyone);_d-=_back;_l+=_back
     note('p2p dht: %d tracker-dead swarms asked of the DHT, %d have people'%(_looked,_back))
    trace.mark('p2p','swarms scanned',home,answered=_a,alive=_l,dead=_d)

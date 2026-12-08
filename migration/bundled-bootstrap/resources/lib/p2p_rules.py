@@ -26,6 +26,7 @@ STALL_WAIT = 20            # a swarm whose buffer stopped growing this long ago 
 HEALTHY_SEEDERS = 5
 HEAVY = re.compile(r'remux|hevc|x265|h\.?265|10[ ._-]?bit|2160p|\b4k\b|\buhd\b', re.I)   # costly for a phone and a VPN without inbound ports
 BIG_BYTES = 8 << 30
+MOVING_WAIT = 150          # a swarm whose buffer is filling keeps going this long (never past the total time left): owner iPhone 7 log 9457e17e dropped the one swarm with data
 MORE_WAIT = 30             # seconds a swarm may take while another one is waiting its turn
 QUALITY_ORDER = {'4k': 0, '2160p': 0, '1080p': 1, '720p': 2, '480p': 3, 'sd': 4}
 STATUS = 'KodiIOS.DirectStream.Status'
@@ -46,6 +47,11 @@ def _lonely(candidate):
     return not (int(candidate.get('seeders') or 0) >= MIN_SEEDERS or int(candidate.get('seeders') or 0) == 0)
 
 
+def _people_live(candidate):
+    live = candidate.get('live')
+    return bool(live) and int(live[0]) >= HEALTHY_SEEDERS and not candidate.get('dead')
+
+
 def rank(candidates, wanted_quality='', health=None):
     """Viable candidates, swarms in cooldown left out, best first: asked-for quality, then seeders (capped so a huge count does not beat a sane size), then smaller.
     When every row is only too big (season and series packs, the usual answer for an anime episode) the smallest of those are tried rather than nothing: the engine
@@ -54,8 +60,11 @@ def rank(candidates, wanted_quality='', health=None):
     out = [c for c in candidates if viable(c) and not cooling(c)]
     if not out:
         out = sorted((c for c in candidates if c.get('torrent_hash') and not _lonely(c) and not cooling(c)), key=lambda c: float(c.get('size') or 0))
+    asked = str(wanted_quality or '').lower()
     return sorted(out, key=lambda c: (bool(c.get('dead')),                                         # swarms the trackers saw nobody in go last (swarm_scan), whatever their quality
-                                      str(c.get('quality') or '').lower() != str(wanted_quality or '').lower() if wanted_quality else 0,
+                                      str(c.get('quality') or '').lower() != asked if wanted_quality else 0,
+                                      str(c.get('quality') or '').lower() in ('4k', '2160p') and asked not in ('4k', '2160p'),   # 4K over peers only when asked for (iPhone 7 log 9457e17e: a 12 GB file went first)
+                                      not _people_live(c),                                                # a swarm with people seen right now (tracker scan, DHT) before one nobody confirmed
                                       QUALITY_ORDER.get(str(c.get('quality') or '').lower(), 5),
                                       int(c.get('seeders') or 0) < HEALTHY_SEEDERS,                       # a swarm with a known healthy count first, then the small and the unknown
                                       bool(HEAVY.search(str(c.get('name') or ''))),                       # x264 before remux / HEVC / 10-bit at the same quality
@@ -126,6 +135,11 @@ class Recheck:
     def better(self):
         return self._people(self.current) < HEALTHY_SEEDERS and self.best_waiting() is not None
 
+    def much_better(self):
+        """A waiting swarm has at least twice this one's live peers (and is healthy): the only reason to leave a swarm that is still receiving data."""
+        other = self.best_waiting()
+        return other is not None and self._people(other) >= 2 * max(1, self._people(self.current))
+
     def close(self):
         self.stop.set()
 
@@ -133,8 +147,9 @@ class Recheck:
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
-    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False, better=None):
+    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False, better=None, faster=None, ceiling=None):
         self.home, self.full, self.clock, self.dead, self.spare, self.better = home, full, clock, dead, spare, better
+        self.faster, self.ceiling = faster, ceiling
         self.began = self.last_pct = self.moved_at = self.connected_at = self.data_at = None
         self.pct = 0
 
@@ -154,7 +169,7 @@ class Patience:
         if self.pct > 0:
             if now - self.moved_at >= STALL_WAIT:
                 return 'buffer stalled at %d %% for %d s' % (self.pct, now - self.moved_at)
-            return 'too slow: %d %% in %d s' % (self.pct, now - self.data_at) if self.spare and self.slow(now) else 'time ran out at %d %%' % self.pct
+            return 'too slow: %d %% in %d s' % (self.pct, now - self.data_at) if self._leave_slow(now) else 'time ran out at %d %%' % self.pct
         if self.better is not None and self.pct <= 0 and now - self.began >= SWITCH_AFTER and self.better():
             return 'no data after %d s while another swarm now has peers' % (now - self.began)
         if self.connected_at is not None:
@@ -187,9 +202,13 @@ class Patience:
             return min(DEAD_WAIT if self.dead else NO_DATA_WAIT, self.full)
         if now - self.moved_at >= STALL_WAIT:
             return 0.001                      # stalled: any elapsed time is past it
-        if self.spare and self.slow(now):
+        if self._leave_slow(now):
             return 0.001
-        return self.full
+        return max(self.full, min(self.ceiling if self.ceiling is not None else self.full, MOVING_WAIT))     # data is arriving: it keeps its turn
+
+    def _leave_slow(self, now):
+        """A slow swarm is left only for one with clearly more people; data that is arriving is never thrown away for a guess (owner, 2026-12-08: "don't have it drop if it's working")."""
+        return bool(self.spare and self.faster is not None and self.slow(now) and self.faster())
 
     def slow(self, now):
         """True when the buffer fills so slowly (one weak peer: owner log 8b99f0e2 reached 20 % in 60 s) that it would need more than SLOW_PROJECTED more seconds."""
@@ -246,7 +265,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
         recheck = Recheck(scan, candidate, queue).start() if scan is not None and queue else None
-        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')), spare=more, better=recheck.better if recheck else None)
+        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')), spare=more, better=recheck.better if recheck else None, faster=recheck.much_better if recheck else None, ceiling=left)
 
         def tick_for(wait):
             def tick(elapsed):

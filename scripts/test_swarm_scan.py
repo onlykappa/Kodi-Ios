@@ -114,9 +114,9 @@ class Slow(unittest.TestCase):
         def getProperty(self, name):
             return str(self.pct) if name == 'IOSTorrent.Pct' else ''
 
-    def climb(self, spare, steps):
+    def climb(self, spare, steps, faster=None, ceiling=None):
         home, now = self.Home(), [0.0]
-        wait = p2p_rules.Patience(home, 60, lambda: now[0], spare=spare)
+        wait = p2p_rules.Patience(home, 60, lambda: now[0], spare=spare, faster=faster, ceiling=ceiling)
         wait()
         out = []
         for t, pct in steps:
@@ -124,11 +124,23 @@ class Slow(unittest.TestCase):
             out.append(wait())
         return wait, out
 
-    def test_a_weak_peer_is_dropped_when_another_swarm_waits(self):
+    def test_a_weak_peer_is_dropped_only_for_a_clearly_better_swarm(self):
         # owner log 8b99f0e2 try 2: 1 % at 18 s, 5 % at 27 s, 12 % at 42 s: more than 90 s still to go
-        wait, got = self.climb(True, [(18, 1), (27, 5), (33, 8)])
+        wait, got = self.climb(True, [(18, 1), (27, 5), (33, 8)], faster=lambda: True)
         self.assertEqual(got[-1], 0.001)
         self.assertIn('too slow', wait.reason())
+
+    def test_a_slow_swarm_that_is_receiving_data_is_kept_when_nothing_is_clearly_better(self):
+        # owner iPhone 7 log 9457e17e try 3: 12 % at 24 s was dropped for a swarm with 7 peers against its 43
+        wait, got = self.climb(True, [(12, 1), (18, 5), (24, 12)], faster=lambda: False)
+        self.assertGreaterEqual(got[-1], 60)
+        self.assertNotIn('too slow', wait.reason())
+
+    def test_a_moving_swarm_gets_more_than_its_first_wait_but_not_past_the_time_left(self):
+        _, got = self.climb(False, [(30, 20), (50, 40)], ceiling=200)
+        self.assertEqual(got[-1], p2p_rules.MOVING_WAIT)
+        _, got = self.climb(False, [(30, 20), (50, 40)], ceiling=70)
+        self.assertEqual(got[-1], 70)
 
     def test_the_same_pace_keeps_going_when_it_is_the_last_swarm(self):
         _, got = self.climb(False, [(18, 1), (27, 5), (33, 8)])
@@ -137,6 +149,31 @@ class Slow(unittest.TestCase):
     def test_a_good_pace_is_never_dropped(self):
         _, got = self.climb(True, [(3, 4), (10, 30), (20, 60), (26, 85)])
         self.assertEqual(got[-1], 60)
+
+
+class Order2(unittest.TestCase):
+    def c(self, quality, live=None, seeders=10, size=3e9, dead=False):
+        return {'torrent_hash': quality + str(live) + 'x' * 30, 'quality': quality, 'live': live, 'seeders': seeders, 'size': size, 'dead': dead, 'name': 'x'}
+
+    def test_4k_is_not_first_unless_asked_for(self):
+        # owner iPhone 7 log 9457e17e: 4K 12.6 GB (17 peers) went before 1080p 2.9 GB (43 peers)
+        got = p2p_rules.rank([self.c('4k', (17, 7), size=12.6e9), self.c('1080p', (43, 18)), self.c('720p', (9, 1), size=1e9)])
+        self.assertEqual([x['quality'] for x in got], ['1080p', '720p', '4k'])
+        asked = p2p_rules.rank([self.c('4k', (17, 7), size=12.6e9), self.c('1080p', (43, 18))], '4k')
+        self.assertEqual(asked[0]['quality'], '4k')
+
+    def test_a_swarm_with_people_seen_now_goes_before_one_nobody_confirmed(self):
+        got = p2p_rules.rank([self.c('1080p', None, seeders=40), self.c('720p', (30, 4), seeders=3)])
+        self.assertEqual(got[0]['quality'], '720p')
+
+    def test_without_live_counts_the_order_is_unchanged(self):
+        got = p2p_rules.rank([self.c('720p', None, seeders=40), self.c('1080p', None, seeders=40)])
+        self.assertEqual([x['quality'] for x in got], ['1080p', '720p'])
+
+    def test_much_better_needs_double_the_people(self):
+        cur, other = self.c('1080p', (43, 18)), self.c('1080p', (7, 2))
+        self.assertFalse(p2p_rules.Recheck(None, cur, [other]).much_better())
+        self.assertTrue(p2p_rules.Recheck(None, self.c('1080p', (3, 1)), [self.c('1080p', (9, 2))]).much_better())
 
 
 class Stuck(unittest.TestCase):
