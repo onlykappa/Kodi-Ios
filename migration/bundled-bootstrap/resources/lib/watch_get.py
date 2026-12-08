@@ -10,6 +10,7 @@ choose(spec) -> the index in spec['labels'] of the label tapped, or -1 for Cance
 """
 import os
 import threading
+import time
 
 WINDOW = 'IOSWatchGet.xml'
 STREAM, DOWNLOAD, CANCEL, OUTSIDE = 9821, 9822, 9811, 9812
@@ -64,6 +65,26 @@ def keep_page(spec, window):
     window.setProperty('KodiIOS.WatchHold', '1')
 
 
+HAND_OVER_SECONDS = 1.5
+VISIBLE = 'Window.IsVisible(busydialognocancel) | Window.IsVisible(busydialog)'
+
+
+def hand_over(spec, window, visible, activate, sleep, clock=time.time, seconds=HAND_OVER_SECONDS, settle=0.12):
+    """Stream was pressed: raise the loading dialog (it draws this very page, held) while this page is still on screen, and only then let this page go. Before, this page closed first and
+    the next window needed ~0.3 s to appear, so the show page showed through (owner, build 1098). Returns True when the loading dialog came up in time."""
+    keep_page(spec, window)
+    window.setProperty('KodiIOS.BusyHold', str(clock() - 60))      # busy_hold.KEY, set back like ios_watch_dialog does
+    if not visible(VISIBLE):
+        activate('ActivateWindow(busydialognocancel)')
+    end = clock() + seconds
+    while clock() < end:
+        if visible(VISIBLE):
+            sleep(settle)      # one more moment for its first frame
+            return True
+        sleep(0.03)
+    return False
+
+
 def choose(spec, xbmcgui=None, path=None, every=EVERY):
     if xbmcgui is None:
         import xbmcgui
@@ -101,9 +122,23 @@ def choose(spec, xbmcgui=None, path=None, every=EVERY):
                     self.setProperty('foot_state', now[1])
 
         def onClick(self, control):
+            if getattr(self, 'handing', False):
+                return      # a second tap while the loading dialog is being raised
             if control in (STREAM, DOWNLOAD):
                 self.answer = result(control, labels)
                 self.setProperty('instant', '1')      # no fade-out: the loading dialog draws the same page at once
+            if control == STREAM and self.answer >= 0:
+                self.handing = True
+                threading.Thread(target=self.hand_over, daemon=True).start()
+                return
+            self.close()
+
+        def hand_over(self):
+            try:
+                import xbmc
+                hand_over(spec, xbmcgui.Window(10000), xbmc.getCondVisibility, xbmc.executebuiltin, time.sleep)
+            except Exception:
+                pass
             self.close()
 
         def onAction(self, action):

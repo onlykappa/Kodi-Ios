@@ -9017,3 +9017,8 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Fix (host-checked only, not proven on the phone): (1) `service.title_watch` releases that idle wait the moment Play is tapped (`KodiIOS.OpenWanted`, stamped by `ios_watch_dialog.fast_copy`): the page is no longer scrolling then. (2) The same job asks TMDb Helper to build this title's details (`info=ios_warm`, once per title) as soon as the page's job starts, so its player step at Play answers from its cache. Expected: get-it page about 0.5 s sooner, boxes ready by the time Stream is tapped.
 - Not changed: TMDb Helper's own library lookup (0.25 s) and the fixed cost of loading the dialog skin (0.3 s).
 - Retest on the phone: open an episode page, wait a moment, tap Play: the log should show the get-it page loading well under 1 s after the tap and `find: used the saved search` before the Stream tap.
+
+## ISSUE-724: show page visible for ~0.3 s between the get-it page and the quality card (owner, build 1098, 2026-12-08)
+- Cause: after Stream the get-it page closed first; the loading dialog (the held copy of the same page) was only raised afterwards, and a Kodi window needs ~0.3 s to load, so the page underneath showed.
+- Fix (host-tested only, not proven on the phone): `watch_get.hand_over` raises the loading dialog while the get-it page is still up, waits (1.5 s at most) until it is visible plus 0.12 s for its first frame, and only then closes the get-it page (a second Stream tap meanwhile is ignored). The quality card then opens over the held page with no fade (ISSUE-721).
+- Retest on the phone: tap Stream: the page should look unchanged until the quality card (or, with Auto quality, the playing video) replaces it; send a log if the show page still shows.

@@ -153,6 +153,43 @@ class Choose(unittest.TestCase):
         self.assertEqual(self.run_it([w.STREAM], status=boom) if False else self.run_it([w.STREAM]), 1)
 
 
+class HandOver(unittest.TestCase):
+    """Stream pressed: the loading dialog is raised while the page is still up, so no show page shows between them (owner, build 1098)."""
+    class Window:
+        def __init__(self):
+            self.p = {}
+
+        def setProperty(self, k, v):
+            self.p[k] = v
+
+    def run_it(self, shows_after):
+        window, events, now = self.Window(), [], [0.0]
+        state = {'up': False}
+
+        def activate(cmd):
+            events.append(cmd)
+            now_at = now[0]
+            state['at'] = now_at + shows_after
+
+        def visible(cond):
+            return 'at' in state and now[0] >= state['at']
+
+        def sleep(seconds):
+            now[0] += seconds
+        ok = w.hand_over({'title': 'T', 'sub': 's', 'poster': 'p'}, window, visible, activate, sleep, clock=lambda: now[0])
+        return ok, window.p, events
+
+    def test_the_loading_dialog_is_raised_and_waited_for(self):
+        ok, props, events = self.run_it(0.3)
+        self.assertEqual((ok, events), (True, ['ActivateWindow(busydialognocancel)']))
+        self.assertEqual((props['KodiIOS.WatchHold'], props['KodiIOS.WatchHold.Title']), ('1', 'T'))
+        self.assertIn('KodiIOS.BusyHold', props)
+
+    def test_it_gives_up_after_a_moment_and_lets_the_page_go(self):
+        ok, _, _ = self.run_it(99)
+        self.assertFalse(ok)
+
+
 class WatchAddon(unittest.TestCase):
     def test_the_watch_addon_opens_it_before_the_older_sheet(self):
         text = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_watch_dialog.py').read_text()
