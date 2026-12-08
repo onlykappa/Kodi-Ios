@@ -1536,3 +1536,7 @@ The card opens first and fills in; the poster is saved as a file; a second tap i
 ## 2026-12-06: "No sources found" stays on the card (ISSUE-647)
 
 No more hop back to Stream/Download after an empty search; Kick4ss logs which domain answered what. Tests pass; rig looked at; not proven on the phone. The TMDb Helper hand-over (about 2 s per step) is the remaining delay and is not changed.
+
+## 2026-12-08: Live page redesign coded and looked at in the desktop Kodi rig (DEC-103)
+
+`live_view.py` (data), `live_page.py` (text tabs, For you, Local, Sports, category grid), `live_edit_page.py` + `live_edit.py` (Edit: Quick picks, Categories, All channels, search). Rig defects found and fixed: auto-height textboxes in list items drew no text (now fixed-height boxes with a one-line/two-line variant); `condition` on `itemlayout` is ignored by this Kodi (Local headers now use one layout with per-part visibility). Evidence class: desktop Kodi rig only (layout and text fit on a 704-channel test playlist); nothing seen on the iPhone. Not built: fallback to another source when a channel won't open; freeze frame from the live stream (spike not done, guide programme art is used). Tests: live_view, live_page, live_tv, portrait pass.

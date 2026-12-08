@@ -116,6 +116,7 @@ def run(args):
                 item.setProperty('on', 'true' if c['key'] in self.cat['on'] else '')
                 item.setProperty('dead', 'true' if c.get('dead') else '')
                 item.setProperty('key', c['key'])
+                item.setProperty('one', 'true' if len(c['display']) <= 24 else '')
                 out.append(item)
             ctl.addItems(out)
 

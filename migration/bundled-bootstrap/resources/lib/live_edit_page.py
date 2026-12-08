@@ -59,12 +59,8 @@ def channel_item(p):
     art = p.surface(0, (ROW_H - ah) // 2, aw, ah, 'round_s.png', p.SURFACE2, 20)
     art += p.image(18, (ROW_H - ah) // 2 + 14, aw - 36, ah - 28, '$INFO[ListItem.Art(thumb)]', p.WHITE, '<visible>!String.IsEmpty(ListItem.Art(thumb))</visible>', '>keep')
     art += p.label(0, (ROW_H - ah) // 2, aw, ah, '$INFO[ListItem.Property(initials)]', 'p_h3', p.WHITE, 'center', '<scroll>false</scroll><visible>String.IsEmpty(ListItem.Art(thumb))</visible>')
-    text = ('<control type="grouplist"><left>%d</left><top>20</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>2</itemgap><usecontrolcoords>true</usecontrolcoords>'
-            '<control type="textbox"><width>%d</width><height min="48" max="96">auto</height><font>p_pill</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label]</label><autoscroll>false</autoscroll></control>'
-            '<control type="textbox"><width>%d</width><height min="40" max="80">auto</height><font>p_cap</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label2]</label><autoscroll>false</autoscroll>'
-            '<visible>String.IsEmpty(ListItem.Property(dead))</visible></control>'
-            '<control type="textbox"><width>%d</width><height min="40" max="80">auto</height><font>p_cap</font><textcolor>FFFF9F0A</textcolor><label>Not working · $INFO[ListItem.Label2]</label><autoscroll>false</autoscroll>'
-            '<visible>!String.IsEmpty(ListItem.Property(dead))</visible></control></control>') % (tx, tw, ROW_H - 40, tw, p.WHITE, tw, p.GREY, tw)
+    import live_page
+    text = live_page.stack(p, tx, 20, tw, '$INFO[ListItem.Label]', '$INFO[ListItem.Label2]', 'one', dead=True)
     return art + text + tick(p, SIDE_W - 64, (ROW_H - 64) // 2, '!String.IsEmpty(ListItem.Property(on))') + p.surface(tx, ROW_H - 2, SIDE_W - tx, 2, 'white.png', '1FEBEBF5')
 
 

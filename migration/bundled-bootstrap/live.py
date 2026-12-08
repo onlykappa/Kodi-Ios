@@ -31,7 +31,10 @@ def items(cards, xbmcgui):
         item.setArt({'thumb': c.get('logo', ''), 'icon': c.get('logo', ''), 'fanart': c.get('frame', '')})
         for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
             item.setProperty(key, str(c.get(key, '')))
+        item.setProperty('header', '1' if c.get('kind') == 'header' else '')
         item.setProperty('nextat', c.get('next_at', ''))
+        item.setProperty('one', 'true' if len(c.get('label', '')) <= 16 else '')            # a name that surely fits one line: what is on sits right under it
+        item.setProperty('one2', 'true' if len(c.get('next', '')) <= 22 else '')
         out.append(item)
     return out
 

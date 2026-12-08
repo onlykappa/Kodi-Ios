@@ -68,18 +68,36 @@ def art(p, x, y, w, h, initial_font='p_h2'):
 
 
 def live_badge(p, x, y):
-    return (p.surface(x, y, 142, 46, 'pill_96.png', 'E6000000', 23) + p.surface(x + 18, y + 16, 14, 14, 'dot.png', 'FFFF453A') +
-            p.label(x + 40, y, 94, 46, 'LIVE', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>'))
+    return (p.surface(x, y, 150, 56, 'pill_56.png', 'E6000000', 28) + p.surface(x + 20, y + 21, 14, 14, 'dot.png', 'FFFF453A') +
+            p.label(x + 44, y, 100, 56, 'LIVE', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>'))
+
+
+def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font='p_cap', dead=False):
+    """A name (two lines at most, whole) and what is on under it. A grouplist cannot sit in a list item, so the second text sits at one of two heights: right under a
+    one-line name (item property `one_key` set by live.py for names that surely fit one line) or under two lines. The progress bar is drawn under the picture, not here."""
+    line, two = 52, 104
+    one = 'String.IsEqual(ListItem.Property(%s),true)' % one_key
+    box = '<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor><label>%s</label><autoscroll>false</autoscroll>%s</control>'
+    ok = '<visible>%s</visible>'
+    def sub(top, vis, colour, label):
+        return box % (x, top, w, 84, sub_font, colour, label, '<visible>%s</visible>' % vis)
+    gone = 'String.IsEmpty(ListItem.Property(dead))'
+    out = box % (x, y, w, two, name_font, p.WHITE, name_prop, '')
+    for top, vis in ((y + line + 2, one), (y + two + 2, '!' + one)):
+        if dead:
+            out += sub(top, '%s + %s' % (vis, gone), p.GREY, sub_prop)
+            out += sub(top, '%s + !%s' % (vis, gone), 'FFFF9F0A', 'Not working · ' + sub_prop)
+        else:
+            out += sub(top, vis, p.GREY, sub_prop)
+    return out
 
 
 def grid_item(p):
     """A 16:9 card: picture with LIVE, the name (two lines at most, whole), what is on, the progress bar when the guide knows it."""
     body = art(p, 0, 0, CARD_W, ART_H, 'p_h2') + live_badge(p, 16, 16)
     body += p.image(CARD_W - 60, 14, 40, 40, p.ICONS + 'star.png', 'FFFFD60A', '<visible>!String.IsEmpty(ListItem.Property(fav))</visible>', '>keep')
-    body += ('<control type="grouplist"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>6</itemgap><usecontrolcoords>true</usecontrolcoords>' % (ART_H + 14, CARD_W, CARD_H - ART_H - 14) +
-             '<control type="textbox"><width>%d</width><height min="52" max="104">auto</height><font>p_pill</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label]</label><autoscroll>false</autoscroll></control>' % (CARD_W, p.WHITE) +
-             '<control type="textbox"><width>%d</width><height min="40" max="80">auto</height><font>p_cap</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label2]</label><autoscroll>false</autoscroll></control>' % (CARD_W, p.GREY) +
-             '<control type="group"><width>%d</width><height>8</height><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control></control>' % (CARD_W, _bar(p, CARD_W, 0)))
+    body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % (ART_H + 14, _bar(p, CARD_W, 0))
+    body += stack(p, 0, ART_H + 34, CARD_W, '$INFO[ListItem.Label]', '$INFO[ListItem.Label2]', 'one')
     return body
 
 
@@ -104,10 +122,8 @@ def row_item(p, w=SIDE_W):
     aw, ah = 258, 145
     tx = aw + 30
     body = art(p, 0, (ROW_H - ah) // 2 - 8, aw, ah, 'p_h3')
-    body += ('<control type="grouplist"><left>%d</left><top>22</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>4</itemgap><usecontrolcoords>true</usecontrolcoords>' % (tx, w - tx - 70, ROW_H - 44) +
-             '<control type="textbox"><width>%d</width><height min="48" max="96">auto</height><font>p_pill</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label]</label><autoscroll>false</autoscroll></control>' % (w - tx - 70, p.WHITE) +
-             '<control type="textbox"><width>%d</width><height min="40" max="80">auto</height><font>p_cap</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label2]</label><autoscroll>false</autoscroll></control>' % (w - tx - 70, p.GREY) +
-             '<control type="group"><width>%d</width><height>8</height><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control></control>' % (w - tx - 70, _bar(p, w - tx - 70, 0)))
+    body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % ((ROW_H - ah) // 2 - 8 + ah + 12, _bar(p, aw, 0))
+    body += stack(p, tx, 22, w - tx - 70, '$INFO[ListItem.Label]', '$INFO[ListItem.Label2]', 'one')
     body += p.icon(w - 44, ROW_H // 2 - 22, 40, 'chevron-right.png', p.GREY)
     return body + p.surface(0, ROW_H - 2, w, 2, 'white.png', '1FEBEBF5')
 
@@ -115,9 +131,7 @@ def row_item(p, w=SIDE_W):
 def up_item(p):
     """Up next: the start time, the show, the channel."""
     return (p.label(0, 28, 190, 60, '$INFO[ListItem.Property(nextat)]', 'p_pill', p.ACCENT, 'left', '<scroll>false</scroll>') +
-            '<control type="grouplist"><left>200</left><top>20</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>2</itemgap><usecontrolcoords>true</usecontrolcoords>' % (SIDE_W - 260, UP_H - 30) +
-            '<control type="textbox"><width>%d</width><height min="48" max="96">auto</height><font>p_pill</font><textcolor>%s</textcolor><label>$INFO[ListItem.Property(next)]</label><autoscroll>false</autoscroll></control>' % (SIDE_W - 260, p.WHITE) +
-            '<control type="textbox"><width>%d</width><height min="40" max="40">auto</height><font>p_cap</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label]</label><autoscroll>false</autoscroll></control></control>' % (SIDE_W - 260, p.GREY) +
+            stack(p, 200, 20, SIDE_W - 260, '$INFO[ListItem.Property(next)]', '$INFO[ListItem.Label]', 'one2') +
             p.icon(SIDE_W - 44, UP_H // 2 - 22, 40, 'chevron-right.png', p.GREY) + p.surface(0, UP_H - 2, SIDE_W, 2, 'white.png', '1FEBEBF5'))
 
 
@@ -201,7 +215,10 @@ def local_page(p):
     top = (u.text(p, S, TOP, SIDE_W - 320, 110, u.P('area.line'), 'p_sub', p.GREY) +
            '<control type="button" id="%d"><left>%d</left><top>%d</top><width>300</width><height>110</height><label>$INFO[Window().Property(area.button)]</label><font>p_sub</font><textcolor>%s</textcolor>'
            '<focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><scroll>false</scroll><texturefocus /><texturenofocus /></control>' % (AREA, W - S - 300, TOP, p.ACCENT, p.ACCENT)).replace('<height>110</height>', '<height>118</height>')
-    header = [(SIDE_W, 120, local_header(p), 'String.IsEqual(ListItem.Property(kind),header)'), (SIDE_W, ROW_H, row_item(p), '!String.IsEqual(ListItem.Property(kind),header)')]
+    # One layout for both: this Kodi ignores `condition` on itemlayout, so each part carries its own visibility.
+    both = '<control type="group"><visible>!String.IsEmpty(ListItem.Property(header))</visible>%s</control><control type="group"><visible>String.IsEmpty(ListItem.Property(header))</visible>%s</control>' % (
+        p.label(0, ROW_H - 110, SIDE_W, 70, '$INFO[ListItem.Label]', 'p_h3', p.WHITE, 'left', '<scroll>false</scroll>'), row_item(p))
+    header = [(SIDE_W, ROW_H, both, '')]
     body = lst(LOCAL_ALL, S, TOP + 110, SIDE_W, 1480, 'vertical', header, prop('sec.localpage'))
     msg = ('<control type="group"><visible>%s</visible>%s%s%s</control>' % (
         is_('local.empty', 'true'), p.image((W - 161) // 2, TOP + 230, 161, 161, p.MEDIA + 'pill_150.png', '24EBEBF5') + p.icon((W - 80) // 2, TOP + 270, 80, 'tower-broadcast.png', p.GREY),
