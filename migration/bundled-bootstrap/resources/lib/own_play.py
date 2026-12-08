@@ -330,7 +330,7 @@ def page_art(values, info=None, cached_only=False):
     return art, stream_quality.meta_line(info)
 
 
-def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True, seeds=None):
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True, seeds=None, dht=None):
     """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
     has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
     `closer()` closes the sheet once the play has started or failed."""
@@ -412,21 +412,39 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
 
     def seeders_later(sheet, ranked, cards_fn):
         """The boxes of sources the service must fetch show their live seeders (owner mockup 2026-12-08). The counts come from the page's own scan when it has finished; else they are
-        asked now in the background and the card is redrawn when they arrive (a few seconds at most). Never blocks the card; any trouble: no lines."""
+        asked now in the background and the card is redrawn when they arrive (a few seconds at most). A box the trackers know nothing about is asked of the DHT, which names real peers
+        ("12 peers"; owner iPhone 16 log fb1bd16c: the trackers answered nobody and the card said "0 seeders"). Never blocks the card; any trouble: no lines."""
         import threading
         if not getattr(sheet, 'refresh', None):
             return
         pending = [i for i in ranked if i.get('cache') != own_pipeline.CACHED and i.get('torrent_hash') and not i.get('live')]
-        if not pending:
+        shown = {}
+        for item in ranked:
+            if item.get('cache') != own_pipeline.CACHED and item.get('torrent_hash'):
+                shown.setdefault(own_pipeline.bucket_of(item.get('quality')), item)       # the box's own source: the best of its quality, as stream_quality.model picks it
+        if not pending and not shown:
             return
 
         def work():
             try:
-                scan = seeds or __import__('swarm_scan')
-                if not scan.known(pending):
-                    scan.scan(pending)
-                    scan.known(pending)
-                if any(i.get('live') for i in pending) and not state.get('closed'):
+                changed = False
+                if pending:
+                    scan = seeds or __import__('swarm_scan')
+                    if not scan.known(pending):
+                        scan.scan(pending)
+                        scan.known(pending)
+                    changed = any(i.get('live') for i in pending)
+                need = [i for i in shown.values() if not (i.get('live') and int(i['live'][0]) > 0) and not i.get('dht')]
+                if need and not state.get('closed'):
+                    look = dht or __import__('dht_peers').look
+                    found = look([str(i['torrent_hash']).lower() for i in need])
+                    for i in need:
+                        n = int(found.get(str(i['torrent_hash']).lower(), 0) or 0)
+                        if n:
+                            i['dht'] = n
+                            changed = True
+                    own_pipeline.line(log, 'seeders: %d boxes had no tracker count, the DHT named people for %d' % (len(need), sum(1 for i in need if i.get('dht'))))
+                if changed and not state.get('closed'):
                     sheet.refresh(cards_fn())
             except Exception as error:
                 own_pipeline.line(log, 'seeders: not shown (%s)' % type(error).__name__)

@@ -48,16 +48,18 @@ HIGH_SEEDERS, MEDIUM_SEEDERS = 50, 10      # green from 50, amber from 10, red b
 
 
 def seeders_text(item):
-    """-> (text, tone) for a source that is not stored on the service: the trackers' live seeder count ("350 seeders", tone hi / mid / lo). ('', '') for a stored source, and when no
-    tracker answered (the sites' own numbers are often stale, so they are never shown)."""
+    """-> (text, tone) for a source that is not stored on the service. The trackers' live seeder count ("350 seeders", tone hi / mid / lo), or the people the DHT named ("12 peers") when
+    the trackers saw nobody. ('', '') for a stored source, when nothing answered (the sites' own numbers are often stale, so they are never shown), and for a zero: a tracker that
+    saw nobody does not know the torrent is empty (owner iPhone 16 log fb1bd16c showed a red "0 seeders" on sources that played), so no number is better than a wrong one."""
     if item.get('cache') == own_pipeline.CACHED:
         return '', ''
+    people = int(item.get('dht') or 0)
     live = item.get('live')
-    if not live:
+    count = people or (int(live[0]) if live else 0)
+    if count <= 0:
         return '', ''
-    count = int(live[0])
     tone = 'hi' if count >= HIGH_SEEDERS else 'mid' if count >= MEDIUM_SEEDERS else 'lo'
-    return '{:,} seeder{}'.format(count, '' if count == 1 else 's'), tone
+    return '{:,} {}{}'.format(count, 'peer' if people else 'seeder', '' if count == 1 else 's'), tone
 
 
 def model(ranked, fit=None):

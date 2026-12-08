@@ -18,8 +18,13 @@ TRACKERS = ('udp://tracker.opentrackr.org:1337/announce', 'udp://open.stealth.si
 MAX_TRACKERS = 8
 MAX_HASHES = 60
 TIMEOUT = 3.0
+DNS_BUDGET = 2.5          # extra seconds a scan waits for slow name lookups; the reply window starts after the lookup (owner iPhone 16 logs c2d9ed2c, fb1bd16c: nobody answered)
+DNS_KEEP = 900.0          # seconds a tracker's address is reused
+_DNS = {}                 # host -> (when, address)
 REMEMBER = 120.0          # seconds an answer is reused
 _REMEMBERED = {}          # hash -> (when, (seeders, leechers))
+_WHY = {}                 # tracker url -> what its last scrape came to: ok / dns / no reply / bad reply / error:<Type> (the peer-check log line says why nobody answered)
+LAST = {}                 # the same, for the trackers the latest scan asked
 
 
 def trackers_of(candidates, defaults=TRACKERS):
@@ -40,17 +45,33 @@ def _address(url):
     return parts.hostname, parts.port or 80
 
 
+def _resolve(host):
+    """The tracker's address, kept for DNS_KEEP seconds: a slow name lookup is paid once, not on every scan."""
+    got = _DNS.get(host)
+    if got and time.monotonic() - got[0] < DNS_KEEP:
+        return got[1]
+    address = socket.gethostbyname(host)
+    _DNS[host] = (time.monotonic(), address)
+    return address
+
+
 def scrape_one(url, hashes, timeout, make_socket=None, clock=time.monotonic):
     """{hash: (seeders, leechers)} from one UDP tracker, {} when it does not answer in time."""
-    deadline = clock() + timeout
     sock = (make_socket or (lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM)))()
+    _WHY[url] = 'no reply'
     try:
         host, port = _address(url)
-        target = (socket.gethostbyname(host), port) if make_socket is None else (host, port)
+        try:
+            target = (_resolve(host), port) if make_socket is None else (host, port)
+        except OSError:
+            _WHY[url] = 'dns'
+            return {}
+        deadline = clock() + timeout          # the reply window starts once the address is known
         number = int.from_bytes(__import__('os').urandom(4), 'big')
         sock.sendto(struct.pack('>QII', PROTOCOL, 0, number), target)
         reply = _read(sock, deadline, clock)
         if len(reply) < 16 or struct.unpack('>II', reply[:8]) != (0, number):
+            _WHY[url] = 'bad reply' if reply else 'no reply'
             return {}
         connection = reply[8:16]
         number2 = (number + 1) & 0xFFFFFFFF
@@ -58,6 +79,7 @@ def scrape_one(url, hashes, timeout, make_socket=None, clock=time.monotonic):
         sock.sendto(connection + struct.pack('>II', 2, number2) + b''.join(raw), target)
         reply = _read(sock, deadline, clock)
         if len(reply) < 8 or struct.unpack('>II', reply[:8]) != (2, number2):
+            _WHY[url] = 'no scrape reply' if not reply else 'bad reply'
             return {}
         out = {}
         for n, h in enumerate(hashes):
@@ -65,8 +87,10 @@ def scrape_one(url, hashes, timeout, make_socket=None, clock=time.monotonic):
             if len(chunk) == 12:
                 seeders, _done, leechers = struct.unpack('>III', chunk)
                 out[h] = (seeders, leechers)
+        _WHY[url] = 'ok'
         return out
-    except Exception:
+    except Exception as error:
+        _WHY[url] = 'error:' + type(error).__name__
         return {}
     finally:
         try:
@@ -117,12 +141,15 @@ def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, t
         got = scrape(url, hashes, timeout)
         with lock:
             answers.append(got)
-    threads = [threading.Thread(target=ask, args=(u,), daemon=True) for u in (trackers or trackers_of(candidates))]
+    asked_urls = list(trackers or trackers_of(candidates))
+    threads = [threading.Thread(target=ask, args=(u,), daemon=True) for u in asked_urls]
     for t in threads:
         t.start()
-    end = clock() + timeout + 0.5
+    end = clock() + timeout + DNS_BUDGET + 0.5      # a thread that is done returns at once; only a slow name lookup uses the extra
     for t in threads:
         t.join(max(0.0, end - clock()))
+    LAST.clear()
+    LAST.update({u: _WHY.get(u, 'late') for u in asked_urls})
     best = {}
     with lock:
         taken = list(answers)
@@ -134,6 +161,14 @@ def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, t
         _REMEMBERED[h] = (now, value)
     best.update(kept)
     return best
+
+
+def report():
+    """'ok 2, no reply 4' for the trackers the latest scan asked: why nobody answered, for the log."""
+    counts = {}
+    for why in LAST.values():
+        counts[why] = counts.get(why, 0) + 1
+    return ', '.join('%s %d' % (k, counts[k]) for k in sorted(counts))
 
 
 def apply(candidates, found):

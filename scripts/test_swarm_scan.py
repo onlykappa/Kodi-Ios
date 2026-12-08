@@ -250,5 +250,38 @@ class ManyOpenSockets(unittest.TestCase):
                 f.close()
 
 
+class WhyNobodyAnswered(unittest.TestCase):
+    def test_the_report_says_why(self):
+        port, stop = tracker({A: (5, 1)}, silent=True)
+        try:
+            swarm_scan.scan([{'torrent_hash': A}], timeout=0.3, trackers=['udp://127.0.0.1:%d/a' % port, 'udp://nonexistent.invalid:1/a'], fresh=True)
+        finally:
+            stop()
+        self.assertEqual(swarm_scan.report(), 'dns 1, no reply 1')
+
+    def test_a_slow_name_lookup_does_not_use_up_the_reply_window(self):
+        import time
+        import unittest.mock as mock
+        port, stop = tracker({A: (7, 2)})
+
+        def slow(host):
+            time.sleep(1.2)
+            return '127.0.0.1'
+        try:
+            with mock.patch.object(swarm_scan, '_resolve', slow):
+                got = swarm_scan.scan([{'torrent_hash': A}], timeout=1.0, trackers=['udp://slow.example:%d/a' % port], fresh=True)
+        finally:
+            stop()
+        self.assertEqual(got, {A: (7, 2)})
+
+    def test_an_answer_is_ok(self):
+        port, stop = tracker({B: (5, 1)})
+        try:
+            swarm_scan.scan([{'torrent_hash': B}], timeout=2, trackers=['udp://127.0.0.1:%d/a' % port], fresh=True)
+        finally:
+            stop()
+        self.assertEqual(swarm_scan.report(), 'ok 1')
+
+
 if __name__ == '__main__':
     unittest.main()

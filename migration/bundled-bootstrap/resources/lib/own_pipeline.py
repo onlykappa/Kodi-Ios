@@ -569,7 +569,7 @@ def without_dead(ranked, scan, log=None):
             looked, back = scan.rescue(asked)
             line(log, 'peer check: %d tracker-dead swarms asked of the DHT, %d have people' % (looked, back))
             dead, alive = dead - back, alive + back
-        line(log, 'peer check: %d of %d swarms answered, %d with peers, %d with nobody seen' % (answered, len(asked), alive, dead))
+        line(log, 'peer check: %d of %d swarms answered, %d with peers, %d with nobody seen%s' % (answered, len(asked), alive, dead, (' (trackers: %s)' % scan.report()) if getattr(scan, 'report', None) and scan.report() and not answered else ''))
         return [i for i in ranked if not i.get('dead')]
     except Exception as error:
         line(log, 'peer check failed:%s' % type(error).__name__)

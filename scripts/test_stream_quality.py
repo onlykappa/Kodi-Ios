@@ -471,6 +471,15 @@ class Seeders(unittest.TestCase):
         self.assertEqual(q.seeders_text(dict(a, live=(1250, 0))), ('1,250 seeders', 'hi'))
         self.assertEqual(q.seeders_text(dict(a, live=(1, 0))), ('1 seeder', 'lo'))
 
+    def test_a_zero_is_never_shown_and_dht_people_are_called_peers(self):
+        # owner iPhone 16 log fb1bd16c: a red "0 seeders" on sources that played
+        a = row('a', '1080p', 3, p.UNCACHED)
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 0))), ('', ''))
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 4))), ('', ''))
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 0), dht=12)), ('12 peers', 'mid'))
+        self.assertEqual(q.seeders_text(dict(a, dht=1)), ('1 peer', 'lo'))
+        self.assertEqual(q.seeders_text(dict(row('a', '1080p', 3), dht=12)), ('', ''))      # a stored source still shows nothing
+
     def test_a_stored_source_and_an_unanswered_one_show_nothing(self):
         stored, unknown = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
         stored['live'] = (500, 0)
@@ -534,6 +543,34 @@ class SeedersLater(unittest.TestCase):
         self.assertEqual(scan.asked, [1])      # only the unstored row was asked
         cards = {c['key']: c for c in sheets[0].refreshed[0]}
         self.assertEqual((cards['720p']['seeders'], cards['720p']['tone'], cards['1080p']['seeders']), ('30 seeders', 'mid', ''))
+
+    def test_when_the_trackers_know_nothing_the_dht_names_people(self):
+        import time
+        import unittest.mock as mock
+        import own_play
+        only = row('b', '720p', 1, p.UNCACHED)
+        sheets = []
+        factory = lambda *a, **k: sheets.append(self.Sheet(*a, **k)) or sheets[-1]
+
+        class Silent(self.Scan):
+            def scan(self, items):
+                self.asked.append(len(items))      # nobody answered: no counts at all
+                return {}
+        asked = []
+
+        def dht(hashes):
+            asked.append(list(hashes))
+            return {h: 12 for h in hashes}
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=factory, visible=lambda c: False, seeds=Silent(), dht=dht)
+            choose(ranked([only]))
+            for _ in range(50):
+                if sheets and sheets[0].refreshed:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(asked, [['b' * 40]])
+        cards = {c['key']: c for c in sheets[0].refreshed[0]}
+        self.assertEqual((cards['720p']['seeders'], cards['720p']['tone']), ('12 peers', 'mid'))
 
     def test_everything_stored_asks_nobody(self):
         import unittest.mock as mock

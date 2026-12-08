@@ -204,7 +204,7 @@ def direct(selected,request,cancel=None):
   try:    # a quick look at who is really in each swarm (UDP tracker scrape, about a second): the sources nobody was seen in go last and get a short wait (owner log 8b99f0e2)
    import swarm_scan
    _got=swarm_scan.scan(_everyone);_a,_d,_l=swarm_scan.apply(_everyone,_got)
-   note('p2p scan: %d of %d swarms answered, %d with peers, %d with nobody seen%s'%(_a,len(_everyone),_l,_d,(' (best %s)'%str(max((c['live'] for c in _everyone if c.get('live')),default=(0,0)))) if _a else ''))
+   note('p2p scan: %d of %d swarms answered, %d with peers, %d with nobody seen%s'%(_a,len(_everyone),_l,_d,(' (best %s)'%str(max((c['live'] for c in _everyone if c.get('live')),default=(0,0)))) if _a else (' (trackers: %s)'%swarm_scan.report())))
    if _d and _l:   # somebody is alive on the trackers: the first try starts now and the DHT is asked meanwhile (the queue is ranked again before each try); about 3 s sooner (iPhone 7 log 9457e17e)
     def _dht_later():
      try:
