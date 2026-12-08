@@ -80,7 +80,9 @@ def _show(el, start, stop):
     def text(tag):
         e = el.find(tag)
         return (e.text or '').strip() if e is not None else ''
+    icon = el.find('icon')
     return {'title': text('title'), 'sub': text('sub-title'), 'desc': text('desc'), 'start': start, 'stop': stop, 'date': text('date')[:4],
+            'icon': (icon.get('src') or '') if icon is not None and (icon.get('src') or '').lower().startswith(('http://', 'https://')) else '',
             'category': [(c.text or '').strip() for c in el.findall('category')], 'episode': text('episode-num')}
 
 

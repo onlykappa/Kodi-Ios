@@ -919,3 +919,15 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 - **The peer engine is kept.** Elementum's engine stays for peer-to-peer streaming, and peer downloads will be built on it later. Until then, with both pills off, streams use peers and downloads need a service. Replacing or trimming the engine's wrapper is a separate later decision.
 - **Umbrella:** dropped from the IPA build, proven by a host test and the desktop rig. The Crew and The Loop outside Sports go next. Their Sports route modules wait until `claude/gifted-tesla-2t10ow` is merged.
 - **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`, `docs/TORBOX-AUDIT.md`, `docs/PHONE-TEST-OWN-DOWNLOADS.md`. Not proven on the phone.
+
+## DEC-104: Live page redesign: text tabs, Local, Sports, a channel chooser (owner, 2026-12-08)
+
+- **Owner:** approved `docs/design/live-page-redesign-mockups.html` ("i approve the mockups") and chose the **text tabs with the white line under them** ("i like the tabs with the white line"), not pills and not the tile variant.
+- **What it is:** the Live page has tabs For you · Local · Sports · News · More; a two-across card grid (no sideways rows, no half-visible cards); Continue watching, Your channels, Local news, Sports on now and a block per category on For you; a progress bar only when the guide knows the show;
+  and **Edit**, a channel chooser: search over every channel, Quick picks (ABC, CBS, NBC, Fox, PBS, The CW; CNN, Fox News and the other news networks; Discovery, Animal Planet and the other documentary channels; the sports networks; Kids; movie channels), a switch per category, "hide channels that don't work", and an A–Z list with a tick on each channel.
+- **Reverses DEC-082 on one point:** sports channels in the playlist show again on the Live tab (a Sports tab). Library › Sports › "Live channels" stays.
+- **Local news** uses one setting, "Your area", typed on the phone, and matches whole words in channel names and groups. Playlists carry no location, so this is a guess: how often it is right is not measured.
+- **Which channels show:** until the person chooses on Edit, a playlist of 250 channels or fewer shows everything; a bigger one shows the main channels, the local ones and the favourites. A choice is saved and kept.
+- **Duplicates** (the same channel in several qualities) merge into the best source ("best of N sources"). Falling back to the other sources when one does not open is **not built**.
+- **Channel pictures:** the guide's picture of what is on, else the logo centred on a neutral tile, else initials: never a flat coloured box. A frame grabbed from the live stream is **not built**; it needs a spike (can a still be made from a live HLS stream on the phone without playing it?).
+- **Not decided / not proven:** the native glass bar still has five tabs (Live is reached from Library there, DEC-082); the tile variant was dropped; everything above was rendered only in the desktop Kodi rig, not on an iPhone.
