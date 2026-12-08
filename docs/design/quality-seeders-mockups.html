@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quality card: seeders line for peer streams</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Tokens from portrait.py / pages.py. Poster is a gradient stand-in, no artwork. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--green:#30d158;--amber:#ff9f0a;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board,.notes{max-width:1180px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p,.board>p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px;margin-bottom:8px}
+.board{margin-top:30px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:#4fa8ff;font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+.slot{width:340px}.cap{color:var(--grey);font-size:13px;line-height:1.4;margin-top:10px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000}
+.glow{position:absolute;left:50%;top:140px;width:640px;height:640px;margin:-320px 0 0 -320px;background:radial-gradient(circle,rgba(190,70,40,.85),rgba(190,70,40,0) 62%)}
+.poster{position:absolute;left:50%;top:44px;width:132px;height:198px;margin-left:-66px;border-radius:12px;background:linear-gradient(160deg,#3b6b5a,#c58a2e 55%,#2a3a4a)}
+.title{position:absolute;top:252px;left:0;right:0;text-align:center}.title b{display:block;font-size:22px;font-weight:800}.title span{color:var(--grey);font-size:13px}
+.card{position:absolute;left:14px;right:14px;bottom:62px;background:rgba(44,44,46,.96);border-radius:30px;padding:16px 14px 14px;text-align:center}
+.card h4{font-size:17px;font-weight:700}.card .hint{color:var(--grey);font-size:13px;margin:2px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.q{position:relative;background:#1c1c1e;border-radius:20px;padding:12px 4px 10px;min-height:64px}
+.q.best{background:#1d3a2a;box-shadow:inset 0 0 0 2px var(--green)}
+.q .badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.q b{display:block;font-size:20px;font-weight:700}.q .gb{display:block;color:var(--grey);font-size:13px;margin-top:1px}
+.q .sd{display:block;font-size:12px;font-weight:600;margin-top:2px;white-space:nowrap}
+.hi{color:var(--green)}.mid{color:var(--amber)}.lo{color:var(--red)}
+.cancel{margin-top:12px;height:42px;border-radius:21px;background:#1c1c1e;display:grid;place-items:center;font-weight:600;font-size:15px}
+.foot{color:var(--grey);font-size:11.5px;margin-top:10px}
+table{border-collapse:collapse;margin-top:12px;font-size:14px}td,th{padding:7px 16px 7px 0;text-align:left;border-bottom:1px solid #26272b}th{color:var(--grey);font-weight:600}
+.notes{margin-top:30px;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP, not the app</span><h1>Seeders line on the quality card (peer streams only)</h1>
+<p>Owner request, 2026-12-08: under the size, say how many people are sharing it, in green for many, amber for some and red for few. Only for peer (P2P) streams: stored sources play from the service, so their cards stay exactly as they are. The numbers below are examples, not measured data.</p></div>
+
+<div class="board"><div class="n">BOARD 1</div><h2>Nothing stored: every card is a peer stream</h2>
+<p>The count is the trackers' live count (swarm_scan, checked just before the card opens), not the sites' stale number. 4K has only a thin swarm, so the best fit is 1080p with a healthy one.</p>
+<div class="shots"><div class="slot"><div class="pframe"><div class="ps"><div class="glow"></div><div class="poster"></div>
+<div class="title"><b>Extrapolations</b><span>S01 · E01</span></div>
+<div class="card"><h4>Tap a quality to play</h4><div class="hint">Best fit is highlighted</div>
+<div class="grid">
+<div class="q"><b>4K</b><span class="gb">9.0 GB</span><span class="sd lo">4 seeders</span></div>
+<div class="q best"><span class="badge">BEST FIT</span><b>1080p</b><span class="gb">3.7 GB</span><span class="sd hi">350 seeders</span></div>
+<div class="q"><b>720p</b><span class="gb">0.3 GB</span><span class="sd mid">24 seeders</span></div>
+<div class="q"><b>SD</b><span class="gb">1.9 GB</span><span class="sd hi">120 seeders</span></div></div>
+<div class="cancel">Cancel</div><div class="foot">Always pick for me · Settings › Streaming</div></div></div></div>
+<div class="cap"><b>All peer streams.</b> Same card, one extra short line in each box.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="glow"></div><div class="poster"></div>
+<div class="title"><b>Extrapolations</b><span>S01 · E01</span></div>
+<div class="card"><h4>Tap a quality to play</h4><div class="hint">Best fit is highlighted</div>
+<div class="grid">
+<div class="q"><b>4K</b><span class="gb">9.0 GB</span></div>
+<div class="q best"><span class="badge">BEST FIT</span><b>1080p</b><span class="gb">3.7 GB</span></div>
+<div class="q"><b>720p</b><span class="gb">0.3 GB</span><span class="sd mid">24 seeders</span></div>
+<div class="q"><b>SD</b><span class="gb">1.9 GB</span></div></div>
+<div class="cancel">Cancel</div><div class="foot">Always pick for me · Settings › Streaming</div></div></div></div>
+<div class="cap"><b>Mixed.</b> 4K, 1080p and SD are stored on the service (no line, as today); only 720p would be a peer stream, so only it shows seeders.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="glow"></div><div class="poster"></div>
+<div class="title"><b>Extrapolations</b><span>S01 · E01</span></div>
+<div class="card"><h4>Tap a quality to play</h4><div class="hint">Best fit is highlighted</div>
+<div class="grid">
+<div class="q"><b>4K</b><span class="gb">9.0 GB</span></div>
+<div class="q best"><span class="badge">BEST FIT</span><b>1080p</b><span class="gb">3.7 GB</span></div>
+<div class="q"><b>720p</b><span class="gb">0.3 GB</span></div>
+<div class="q"><b>SD</b><span class="gb">1.9 GB</span></div></div>
+<div class="cancel">Cancel</div><div class="foot">Always pick for me · Settings › Streaming</div></div></div></div>
+<div class="cap"><b>All stored (today's card, unchanged).</b> Nothing to add: they play at once.</div></div></div></div>
+
+<div class="board"><div class="n">BOARD 2</div><h2>The colours (proposal)</h2>
+<p>Colours follow the app's status colours (GREEN 30D158, ORANGE FF9F0A as the amber, RED FF453A). The word stays "seeders" with the number; colour is never the only signal because the number is there too. The cut-offs are my proposal from how the peer route already treats swarms (5+ is healthy, 1 is out), tuned for a single episode: tell me if they feel wrong.</p>
+<table><tr><th>Seeders</th><th>Colour</th><th>What it means</th></tr>
+<tr><td>50 or more</td><td class="hi">green, "350 seeders"</td><td>starts fast and holds a steady picture</td></tr>
+<tr><td>10 to 49</td><td class="mid">amber, "24 seeders"</td><td>usually fine, may take longer to start</td></tr>
+<tr><td>1 to 9</td><td class="lo">red, "4 seeders"</td><td>may crawl or stall; ranked after healthier ones</td></tr></table></div>
+
+<div class="notes"><h3>Notes</h3><ul>
+<li>Only shown when the best source for that quality is a peer stream; a quality that is stored on the service shows no line.</li>
+<li>The number is the live count from the trackers (and the DHT when the trackers know nothing); when none answered, no line is shown rather than a stale site number.</li>
+<li>Text is short and never wider than the box ("1,250 seeders" fits); no clipping or ellipsis.</li>
+<li>Built in the Kodi skin's quality card (stream_quality.py slot lines), tint through three Kodi colours; no new layout.</li></ul></div>
+</body></html>
