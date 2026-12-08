@@ -107,14 +107,18 @@ def size_gb(candidate):
 def find(request, search_fn, cancel=None, timeout=SEARCH_SECONDS, log=None, on_early=None):
     """-> (candidates, report). `search_fn(request, cancel=, timeout=)` returns (outcome, candidates, {site: outcome}), like independent_sites.search_all.
     One line per site: how many rows it gave (or its typed outcome)."""
+    began = time.monotonic()
     outcome, found, report = search_fn(request, cancel=cancel, timeout=timeout, **({'on_early': on_early} if on_early else {}))
+    waited = time.monotonic() - began
     per = {}
     for item in found:
         per[item.get('site') or '?'] = per.get(item.get('site') or '?', 0) + 1
     for site in sorted(set(report) | set(per)):
         count = per.get(site, 0)
         line(log, 'find site=%s %s' % (_word(site), 'found=%d' % count if count else 'outcome=%s' % _word(report.get(site, 'empty'))))
-    line(log, 'find total=%d outcome=%s' % (len(found), _word(outcome)))
+    late = sorted(site for site, state in report.items() if state in ('pending', 'timeout'))
+    line(log, 'find total=%d outcome=%s took=%.1fs healthy=%d (5+ peers)%s' % (len(found), _word(outcome), waited, sum(1 for i in found if int(i.get('seeders') or 0) >= 5),
+                                                                          ' late=' + ','.join(_word(x) for x in late) if late else ''))
     return list(found), report
 
 

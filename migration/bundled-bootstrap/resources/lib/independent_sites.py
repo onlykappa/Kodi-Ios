@@ -22,7 +22,9 @@ import source_contract
 MAX_ROWS = 40
 EARLY_CANDIDATES = 5      # once this many verified candidates are in, ...
 GRACE = 0.5               # (owner, 2026-12-06: build 1069 took 3.6 s, 1.5 s of it grace) ... the rest get this many seconds more, then the search returns (a slow site no longer holds up the others)
-MAX_WORKERS = 4
+MAX_WORKERS = 24          # every site is asked at once (owner, log 1fecf60d: with 4 workers 17 of 22 sites were still queued, never asked, when the search stopped; each call is one small request)
+HEALTHY_PEERS, GOOD_COUNT = 5, 3   # the search stops early only once this many sources have this many peers ...
+PATIENT = 6.0             # ... otherwise it keeps asking the slower sites until this many seconds have passed (a title with nobody sharing it gets a real search, not the first five rows)
 HASH = re.compile(r'[0-9a-fA-F]{40}')
 
 
@@ -670,6 +672,11 @@ def absorb(job, adapter, request, report, found, waits):
         found.append(source_contract.stamp(item))
 
 
+def good_enough(found):
+    """True when GOOD_COUNT sources have HEALTHY_PEERS or more peers each: a swarm that can really stream. Five rows with one peer each are not enough to stop asking."""
+    return sum(1 for item in found if int(item.get('seeders') or 0) >= HEALTHY_PEERS) >= GOOD_COUNT
+
+
 def search_all(request, fetch=independent_search.default_fetch, cancel=None, timeout=independent_search.TOTAL_SECONDS,
                clock=time.monotonic, disabled=(), health=None, on_early=None):
     """-> (outcome, candidates, {site: outcome}). `disabled` skips a site entirely (used by tests and a future setting). `on_early(found)` is called once, with the
@@ -691,14 +698,14 @@ def search_all(request, fetch=independent_search.default_fetch, cancel=None, tim
         jobs = {pool.submit(_one, a, request, fetch, deadline, clock): a for a in adapters}
         if '1337x' not in disabled:
             jobs[pool.submit(lambda: independent_search.search(request, fetch=fetch, cancel=cancel, timeout=max(.5, deadline - clock())))] = Leet()
-        waiting, first_at = set(jobs), None
+        waiting, first_at, began = set(jobs), None, clock()
         while waiting:
             left = deadline - clock()
             if left <= 0:
                 break
-            if first_at is not None and clock() - first_at >= GRACE:
-                break                                         # enough candidates and the grace has passed: the slow ones are not waited for
-            step = min(left, GRACE if first_at is None else max(.05, GRACE - (clock() - first_at)))
+            if first_at is not None and clock() - first_at >= GRACE and (good_enough(found) or clock() - began >= PATIENT):
+                break                                         # enough candidates, the grace has passed and they are healthy (or the patience is spent): the slow ones are not waited for
+            step = min(left, GRACE if first_at is None else .25)
             done, waiting = wait(waiting, timeout=step, return_when=FIRST_COMPLETED)
             for job in done:
                 absorb(job, jobs[job], request, report, found, waits)
