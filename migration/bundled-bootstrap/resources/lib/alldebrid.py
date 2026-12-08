@@ -177,6 +177,7 @@ class AllDebrid(object):
         magnet = data.get('magnets') or {}
         if isinstance(magnet, list):
             magnet = magnet[0] if magnet else {}
+        self.last_magnet = magnet        # the raw reply (seeders, speed...), read only by the fetch log in integrated_stream
         code = int(magnet.get('statusCode', 0))
         size = float(magnet.get('size') or 0)
         done = float(magnet.get('downloaded') or 0)

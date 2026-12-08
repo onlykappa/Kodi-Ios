@@ -154,6 +154,23 @@ class Stream(unittest.TestCase):
   other=FakeAllDebrid()
   with self.assertRaises(RuntimeError):self.resolve([alldebrid_service(Failed()),torbox_service(other)])
   self.assertEqual(other.calls,[])
+ def test_an_uncached_fetch_is_logged_with_its_progress(self):
+  class Slow(FakeAllDebrid):
+   n=0
+   last_magnet={'seeders':7,'downloadSpeed':2*1048576}
+   def add(s,h):return '5',False
+   def status(s,i):
+    s.n+=1;return (ad.READY,1.0,'Ready') if s.n>3 else (1,s.n*.2,'Downloading')
+  said=[];self.resolve(None,api=Slow(),log=said.append)
+  text='\n'.join(said)
+  self.assertIn('not stored',text);self.assertIn('status=Downloading 20%',text);self.assertIn('seeders=7',text);self.assertIn('speed=2.0 MB/s',text);self.assertIn('ready',said[-1])
+ def test_a_fetch_that_stops_says_why(self):
+  class Stuck(FakeAllDebrid):
+   def add(s,h):return '5',False
+   def status(s,i):return 1,0.0,'Downloading'
+  said=[];ticks=iter(range(0,1000))
+  with self.assertRaises(TimeoutError):self.resolve(None,api=Stuck(),log=said.append,clock=lambda:next(ticks),timeout=5)
+  self.assertIn('stopped: TimeoutError',said[-1])
  def test_the_old_single_api_call_still_works(self):
   self.assertEqual(self.resolve(None,api=FakeAllDebrid()),'https://ad.cdn/f.mkv')
 

@@ -7,6 +7,22 @@ import alldebrid
 import backup_playback
 
 
+def _note(log,text):
+    try:log(text)
+    except Exception:pass
+
+
+def _look(api,code,fraction,words):
+    """One line on what the service says: its words, percent, peers and speed (fields it does not send are left out)."""
+    magnet=getattr(api,'last_magnet',None) or {}
+    parts=['status=%s'%(words or code),'%d%%'%int(fraction*100)]
+    for key,name in (('seeders','seeders'),('peers','peers')):
+        if magnet.get(key) not in (None,''):parts.append('%s=%s'%(name,magnet.get(key)))
+    speed=magnet.get('downloadSpeed')
+    if isinstance(speed,(int,float)):parts.append('speed=%.1f MB/s'%(speed/1048576.0))
+    return ' '.join(parts)
+
+
 def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time.monotonic,
             sleep=time.sleep, timeout=90, pool=None, log=lambda text:None):
     import provider_fallback
@@ -19,13 +35,26 @@ def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time
         if clock()>=end:raise TimeoutError('%s is still fetching this version. Try again later.'%label)
     check()
     def through(api,label):
+        began=clock()
         ident,ready=api.add(digest)
-        while not ready:
-            check(label)
-            code,_,_=api.status(ident)
-            if code>=alldebrid.FAILED:raise RuntimeError('%s could not fetch this version. Choose another source.'%label)
-            ready=code==alldebrid.READY
-            if not ready:sleep(.5)
+        note=lambda text:_note(log,'fetch %s: %s (+%.1fs)'%(label,text,clock()-began))
+        note('added, %s'%('stored already' if ready else 'not stored, the service has to fetch it'))
+        shown,last=None,began
+        try:
+            while not ready:
+                check(label)
+                code,fraction,words=api.status(ident)
+                mark=(code,words,int(fraction*100)//5)
+                if mark!=shown or clock()-last>=5:     # every change, and at least every 5 s: a stall shows as the same line repeating
+                    shown,last=mark,clock()
+                    note(_look(api,code,fraction,words))
+                if code>=alldebrid.FAILED:raise RuntimeError('%s could not fetch this version. Choose another source.'%label)
+                ready=code==alldebrid.READY
+                if not ready:sleep(.5)
+        except BaseException as error:
+            note('stopped: %s'%type(error).__name__)
+            raise
+        note('ready')
         check(label)
         kind='episode' if request.get('media_type')=='episode' else 'movie'
         picked=alldebrid.pick(api.files(ident),kind,request.get('season'),request.get('episode'),offset=request.get('absolute_base'))

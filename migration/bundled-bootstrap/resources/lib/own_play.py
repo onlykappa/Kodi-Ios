@@ -566,7 +566,7 @@ def _main(argv, deps=None):
                         return link
                 except Exception as error:
                     own_pipeline.line(deps.get('log'), 'resolve: saved link not read (%s)' % type(error).__name__)
-                return _base(item, request_, token_, cancel=cancel, timeout=timeout)
+                return _base(item, request_, token_, cancel=cancel, timeout=timeout, log=lambda text: own_pipeline.line(deps.get('log'), text))
             deps['resolve'] = resolve_once
         if 'pool' not in deps:
             import debrid_pick
