@@ -1,6 +1,6 @@
-"""RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved mockup boards 5, 7, 9 and 10; DEC-082).
-`live` is the whole Live tab (sports channels left out); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
-The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide."""
+"""RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved redesign mockup docs/design/live-page-redesign-mockups.html, 2026-12-08; DEC-082).
+`live` is the Live tab: For you, Local, Sports, News and More (live_view.py makes the data); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
+The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide. Edit opens the channel chooser (live_edit.py)."""
 import os
 import sys
 import threading
@@ -10,10 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
 import live_tv as lt  # noqa: E402
+import live_view as lv  # noqa: E402
 
 BACK_KEYS = (9, 10, 92, 110)
-ERROR = {'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
+ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
+LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.SPORT0, lp.SPORT0 + 2)) | set(range(lp.CAT0, lp.CAT0 + 7)) |
+         set(range(lp.SP_ALL0, lp.SP_ALL0 + 3)) | set(range(lp.UP0, lp.UP0 + 4)))
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
@@ -24,12 +27,21 @@ def tz_offset():
 def items(cards, xbmcgui):
     out = []
     for c in cards:
-        item = xbmcgui.ListItem(c['label'], c['show'])
-        item.setArt({'thumb': c['logo'], 'icon': c['logo']})
-        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta'):
-            item.setProperty(key, c.get(key, ''))
+        item = xbmcgui.ListItem(c.get('label', ''), sub_line(c))
+        item.setArt({'thumb': c.get('logo', ''), 'icon': c.get('logo', ''), 'fanart': c.get('frame', '')})
+        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
+            item.setProperty(key, str(c.get(key, '')))
+        item.setProperty('nextat', c.get('next_at', ''))
         out.append(item)
     return out
+
+
+def sub_line(c):
+    """What is on, then the picture size: "Newsroom · 1080p". No guide: just the size. Never empty text beside a bar."""
+    line, quality = c.get('show') or '', c.get('quality') or ''
+    if line and quality and line != quality:
+        return '%s · %s' % (line, quality)
+    return line or quality
 
 
 def play(card, profile, xbmc, xbmcgui, notify, note):
@@ -51,6 +63,7 @@ def watch(card, profile, xbmc, notify):
             return
         if xbmc.Player().isPlayingVideo():
             lt.mark_played(profile, {'id': card['key'], 'url': card['url']})
+            lv.set_setting(profile, 'last', card['key'])
             return
     xbmc.Player().stop()
     lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
@@ -71,8 +84,11 @@ def run(args):
         def onInit(self):
             self.data = {}
             self.stop = threading.Event()
+            self.tab, self.cat, self.sport = 'foryou', '', 'All'
             self.setProperty('title', 'Live channels' if mode == 'sports' else 'Live')
             self.setProperty('sub', 'Loading')
+            self.setProperty('tab', 'foryou')
+            self.setProperty('tabi', '0')
             self.load()
 
         def show(self, props):
@@ -91,11 +107,11 @@ def run(args):
                         if mode == 'sports':
                             data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset(), network=network)
                         else:
-                            data = lt.page(profile, now=time.time(), tz_offset=tz_offset(), details=lt.tmdb_details(profile), network=network)
+                            data = lv.build(profile, now=time.time(), tz_offset=tz_offset(), details=lt.tmdb_details(profile), network=network)
                             self.ask_tmdb(data.get('hints', []))
                     except Exception as error:
                         xbmc.log('Kodi iOS live: could not load (%s)' % type(error).__name__, xbmc.LOGWARNING)
-                        data = {'state': 'error', 'rows': [], 'chips': [], 'name': 'your playlist'}
+                        data = {'state': 'error', 'name': 'your playlist'}
                     if self.stop.is_set():
                         return
                     if network and before is not None and data == before:
@@ -118,21 +134,122 @@ def run(args):
             if state == 'none' and mode != 'sports':
                 return self.show(NONE)
             if mode == 'sports':
-                self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'all': '1', 'solo': 'true', 'all.title': 'Sports channels',
-                           'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
-                self.fill_all(data['cards'])
+                self.show({'state': 'ok' if data['cards'] else 'none', 'sub': '%s · {:,} sports channels'.format(data['count']) % data['name'], 'tab': 'cat', 'solo': 'true',
+                           'solo.title': 'Sports channels', 'none.title': 'No sports channels', 'none.text': 'Your playlist has no sports channels right now.'})
+                self.fill(lp.CAT_ALL, data['cards'])
                 return
-            props = {'state': 'ok', 'sub': '%s · {:,} channels'.format(data['count']) % data['name'], 'chip': '', 'all': ''}
-            for n in range(5):
-                props['chip.%d' % n] = data['chips'][n] if n < len(data['chips']) else ''
-                props['chip.%d.on' % n] = 'true' if n == 0 else ''
-            for r in range(1, lp.ROWS + 1):
-                if r <= len(data['rows']):
-                    title, cards, total, _full = data['rows'][r - 1]
-                    props['row.%d.title' % r] = title
-                    self.fill(lp.LIST0 + r, cards)
-                else:
-                    props['row.%d.title' % r] = ''
+            if state == 'empty':
+                return self.show({'state': 'empty', 'sub': '%s · 0 of {:,} channels'.format(data['total']) % data['name'], 'empty.title': 'No channels selected',
+                                  'empty.text': 'Your playlist has {:,} channels. Pick the ones you want to see.'.format(data['total'])})
+            self.show({'state': 'ok', 'sub': '%s · {:,} of {:,} channels'.format(data['shown'], data['total']) % data['name']})
+            self.paint()
+
+        def paint(self):
+            """The page for the chosen tab, from the data already read."""
+            data = self.data
+            if not data or data.get('state') != 'ok':
+                return
+            tab = self.tab
+            self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1', 'sports': '2'}.get(tab, '3' if self.cat == 'news' else '4')})
+            if tab == 'foryou':
+                self.paint_foryou(data)
+            elif tab == 'local':
+                self.paint_local(data)
+            elif tab == 'sports':
+                self.paint_sports(data)
+            else:
+                cards = data['cats'].get(self.cat, [])
+                name = lv.CAT_NAME.get(self.cat, '')
+                self.show({'sub': '%s · %s · %d channel%s' % (data['name'], name, len(cards), '' if len(cards) == 1 else 's')})
+                self.fill(lp.CAT_ALL, cards)
+
+        def rows_of(self, n, per, cap):
+            return str(max(1, min(cap, -(-n // per))))
+
+        def fill_variant(self, first, cap, cards, per=1):
+            """A block drawn in 1..cap rows: fill the one control that fits, empty the others."""
+            n = int(self.rows_of(len(cards), per, cap))
+            for k in range(1, cap + 1):
+                self.fill(first + k - 1, cards[:n * per] if k == n else [])
+            return str(n)
+
+        def paint_foryou(self, data):
+            props = {}
+            cont = data.get('continue')
+            props['sec.cont'] = '1' if cont else ''
+            props['cont.title'] = 'Continue watching'
+            self.fill(lp.CONT, [cont] if cont else [])
+            favs = data['favs'][:4]
+            props['sec.favs'] = '1' if favs else ''
+            props['favs.title'] = 'Your channels'
+            self.fill(lp.FAVS, favs)
+            area = data['area']
+            props['local.title'] = 'Local news'
+            props['local.sub'] = 'Near %s' % area if area else ''
+            news = data['local_news'] + data['local_other']
+            if area and news:
+                props['sec.local'] = 'rows'
+                props['n.local'] = self.fill_variant(lp.LOC0, 3, news[:3])
+            else:
+                props['sec.local'] = 'note'
+                props.update(self.local_note(area))
+            sp = data['sports'][:4]
+            props['sec.sports'] = '1' if sp else ''
+            props['sports.title'] = 'Sports on now'
+            if sp:
+                props['n.sports'] = self.fill_variant(lp.SPORT0, 2, sp, per=2)
+            for k, key in enumerate(lp.CATS):
+                cards = data['cats'].get(key, [])
+                props['sec.cat.' + key] = '1' if cards else ''
+                props['cat.%s.title' % key] = lv.CAT_NAME[key]
+                self.fill(lp.CAT0 + k, cards[:2])
+            self.show(props)
+
+        def local_note(self, area):
+            if not area:
+                return {'local.note.title': 'See your local stations', 'local.note.text': 'Choose your area and local news, weather and community channels show here.',
+                        'local.note.button': 'Choose your area'}
+            return {'local.note.title': 'No local channels found for %s' % area,
+                    'local.note.text': 'Your playlist has none we can match to this area. Change the area, or browse News.', 'local.note.button': 'Change area'}
+
+        def paint_local(self, data):
+            area = data['area']
+            news, other = data['local_news'], data['local_other']
+            props = {'area.line': ('Near %s' % area) if area else 'Your area is not set', 'area.button': 'Change' if area else 'Choose'}
+            items_ = []
+            if news:
+                items_.append({'label': 'Local news', 'kind': 'header'})
+                items_ += news
+            if other:
+                items_.append({'label': 'Weather and community', 'kind': 'header'})
+                items_ += other
+            real = [c for c in items_ if c.get('kind') != 'header']
+            props['sec.localpage'] = '1' if real else ''
+            props['local.empty'] = '' if real else 'true'
+            if not real:
+                props['local.empty.title'] = 'Pick your area' if not area else 'No local channels for %s' % area
+                props['local.empty.text'] = ('Local news, weather and community channels from your playlist show here.' if not area else
+                                             'None of the channels you show match this area. Edit the channels, or change the area.')
+                props['local.empty.button'] = 'Choose your area' if not area else 'Change area'
+            self.show(props)
+            self.fill(lp.LOCAL_ALL, [dict(c, label=c.get('label'), show=c.get('show', ''), logo=c.get('logo', '')) for c in items_])
+
+        def paint_sports(self, data):
+            allc = data['sports']
+            filters = data['sport_filters'][:lp.FILTERS]
+            if self.sport not in filters:
+                self.sport = 'All'
+            props = {'filter.on': str(filters.index(self.sport))}
+            for n in range(lp.FILTERS):
+                props['filter.%d' % n] = filters[n] if n < len(filters) else ''
+            cards = [c for c in allc if self.sport == 'All' or c['sport'] == self.sport]
+            props.update({'games.title': 'Live games', 'games.sub': 'Scores, leagues and streams in Library › Sports', 'spall.title': 'On now',
+                          'spall.sub': 'From your playlist’s sports channels' if cards else 'No sports channels shown. Add some in Edit.', 'sec.spall': '1'})
+            props['n.spall'] = self.fill_variant(lp.SP_ALL0, 3, cards[:6], per=2)
+            up = [dict(c, label=c['label']) for c in cards if c.get('next')][:4]
+            props['sec.up'] = '1' if up else ''
+            props['up.title'] = 'Up next'
+            props['n.up'] = self.fill_variant(lp.UP0, 4, up) if up else '1'
             self.show(props)
 
         def ask_tmdb(self, hints):
@@ -160,30 +277,33 @@ def run(args):
             threading.Thread(target=work, daemon=True).start()
 
         def fill(self, control_id, cards):
-            ctl = self.getControl(control_id)
+            try:
+                ctl = self.getControl(control_id)
+            except Exception:
+                return
             ctl.reset()
             ctl.addItems(items(cards, xbmcgui))
 
-        def fill_all(self, cards):
-            self.fill(lp.ALL, cards)
-
         def card_at(self, control_id):
             item = self.getControl(control_id).getSelectedItem()
-            if item is None:
+            if item is None or item.getProperty('kind') == 'header':
                 return None
             return {'label': item.getLabel(), 'show': item.getLabel2(), 'logo': item.getArt('thumb'), 'url': item.getProperty('url'), 'key': item.getProperty('key'),
-                    'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta')}
+                    'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta'),
+                    'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
         def sheet(self, card):
             import choice_sheet
             fav = bool(card['fav'])
-            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card['times']) if x) or 'Live',
+            facts = ' · '.join(x for x in (lv.CAT_NAME.get(card.get('cat'), ''), 'best of %s sources' % card['ver'] if card.get('ver', '1') not in ('', '1') else '') if x)
+            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card['times']) if x) or facts or 'Live',
                     'chip': 'LIVE', 'chip_kind': 'live', 'tile_art': card.get('logo') or '',
                     'rows': [{'label': 'Watch live', 'primary': True},
                              {'label': 'Remove from favourites' if fav else 'Add to favourites', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
                              {'label': 'Hide this channel', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'eye-slash.png'}]}
-            if card.get('plot'):
-                spec['foot'] = card['plot'] + '\nDetails from TMDb'
+            foot = ' '.join(x for x in ((('Next: %s.' % card['next']) if card.get('next') else ''), card.get('plot') and card['plot'] + '\nDetails from TMDb') if x)
+            if foot:
+                spec['foot'] = foot
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
             if choice == 0:
@@ -197,41 +317,83 @@ def run(args):
                 lt.toggle(profile, 'hidden', channel)
                 self.load()
 
+        def more_sheet(self):
+            import choice_sheet
+            more = self.data.get('more', [])
+            if not more:
+                notify('Nothing else is shown. Add categories in Edit.')
+                return
+            spec = {'heading': 'Categories', 'sub': 'Only categories with channels you show.',
+                    'rows': [{'label': '%s · %d' % (name, n), 'plain': True, 'tint': 'FF3A3A3C'} for _k, name, n in more]}
+            choice = choice_sheet.choose(spec)
+            if choice is not None and 0 <= choice < len(more):
+                self.go('cat', more[choice][0])
+
+        def go(self, tab, cat=''):
+            self.tab, self.cat = tab, cat
+            if tab != 'sports':
+                self.sport = 'All'
+            self.paint()
+
+        def ask_area(self):
+            area = self.data.get('area', '')
+            text = xbmcgui.Dialog().input('Your area: a city, town or state', defaultt=area, type=xbmcgui.INPUT_ALPHANUM)
+            if text is None or text.strip() == area:
+                return
+            lv.set_setting(profile, 'area', text.strip())
+            self.load()
+
+        def edit(self):
+            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,live_edit)')
+            self.finish()
+
+        def back(self):
+            if self.tab != 'foryou' and mode != 'sports':
+                self.go('foryou')
+            else:
+                self.finish()
+
         def onAction(self, action):
             if action.getId() in BACK_KEYS:
-                if self.getProperty('all') and mode != 'sports':
-                    self.setProperty('all', '')
-                else:
-                    self.finish()
+                self.back()
 
         def onClick(self, control):
             if control == lp.BACK:
-                if self.getProperty('all') and mode != 'sports':
-                    self.setProperty('all', '')
-                else:
-                    self.finish()
+                self.back()
+            elif control == lp.REFRESH:
+                self.setProperty('sub', 'Updating…')
+                self.load()
+            elif control == lp.EDIT or control == lp.CHOOSE:
+                self.edit()
             elif control == lp.RETRY:
                 self.setProperty('sub', 'Loading')
                 self.load()
-            elif control == lp.CHECK:
+            elif control in (lp.CHECK, lp.ADD):
                 xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
-            elif control == lp.ADD:
-                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
-            elif control == lp.MORE0:
-                self.setProperty('all', '')
-            elif lp.MORE0 < control <= lp.MORE0 + lp.ROWS:
-                r = control - lp.MORE0
-                if r <= len(self.data.get('rows', [])):
-                    title, _cards, _total, full = self.data['rows'][r - 1]
-                    self.setProperty('all.title', title)
-                    self.fill_all(full)
-                    self.setProperty('all', str(r))
-            elif 9200 <= control < 9205:
-                n = control - 9200
-                for k in range(5):
-                    self.setProperty('chip.%d.on' % k, 'true' if k == n else '')
-                self.setProperty('chip', '' if n == 0 else str(n))
-            elif lp.LIST0 < control <= lp.LIST0 + lp.ROWS or control == lp.ALL:
+            elif control in (lp.AREA, lp.AREA2, 9125):
+                self.ask_area()
+            elif control == lp.GAMES:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,sports)')
+                self.finish()
+            elif lp.TAB0 <= control < lp.TAB0 + 5:
+                n = control - lp.TAB0
+                if n == 4:
+                    self.more_sheet()
+                else:
+                    self.go(('foryou', 'local', 'sports', 'cat')[n], 'news' if n == 3 else '')
+            elif control == lp.SEE_LOCAL:
+                self.go('local')
+            elif control == lp.SEE_SPORTS:
+                self.go('sports')
+            elif lp.SEE_CAT0 <= control < lp.SEE_CAT0 + len(lp.CATS):
+                self.go('cat', lp.CATS[control - lp.SEE_CAT0])
+            elif lp.FILTER0 <= control < lp.FILTER0 + lp.FILTERS:
+                names = self.data.get('sport_filters', [])
+                n = control - lp.FILTER0
+                if n < len(names):
+                    self.sport = names[n]
+                    self.paint()
+            elif control in LISTS:
                 card = self.card_at(control)
                 if card:
                     self.sheet(card)

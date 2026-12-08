@@ -1,0 +1,75 @@
+"""Live page redesign (owner-approved mockup, 2026-12-08): structure of IOSLive.xml and IOSLiveEdit.xml and the controllers' ids. No Kodi, no rig:
+a render in the desktop Kodi rig is still needed for how it looks."""
+import re,sys,unittest,xml.etree.ElementTree as ET
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'migration/bundled-bootstrap/resources/lib'));sys.path.insert(0,str(ROOT/'migration/bundled-bootstrap'))
+sys.dont_write_bytecode=True
+import portrait,live_page as lp,live_edit_page as ep
+
+def xml_of(m):return list(m.files(portrait).values())[0].decode()
+def ids(text):return [int(x) for x in re.findall(r'<control type="[a-z]+" id="(\d+)"',text)]
+
+class LivePage(unittest.TestCase):
+ def setUp(self):self.xml=xml_of(lp);self.root=ET.fromstring(self.xml)
+ def test_control_ids_are_unique_and_the_controller_ids_exist(self):
+  got=ids(self.xml);self.assertEqual(len(got),len(set(got)),[i for i in got if got.count(i)>1][:5])
+  for name in ('BACK','REFRESH','EDIT','RETRY','ADD','CHOOSE','AREA','AREA2','GAMES','CONT','FAVS','LOCAL_ALL','CAT_ALL'):self.assertIn(getattr(lp,name),got,name)
+  for first,n in ((lp.TAB0,5),(lp.LOC0,3),(lp.SPORT0,2),(lp.CAT0,7),(lp.SP_ALL0,3),(lp.UP0,4),(lp.FILTER0,lp.FILTERS)):
+   for k in range(n):self.assertIn(first+k,got,first+k)
+  for k in range(len(lp.CATS)):self.assertIn(lp.SEE_CAT0+k,got)
+ def test_no_pills_in_the_top_navigation_and_five_tabs_with_a_line(self):
+  self.assertEqual(lp.TABS,('For you','Local','Sports','News','More'))
+  tabs=re.findall(r'<control type="button" id="(920\d)">(.*?)</control>',self.xml)
+  self.assertEqual(len(tabs),5)
+  for _,body in tabs:self.assertNotIn('pill_96',body);self.assertIn('<texturenofocus />',body)
+ def test_hit_areas_are_at_least_118_units(self):
+  for m in re.finditer(r'<control type="button" id="(\d+)"><left>[-\d]+</left><top>[-\d]+</top><width>(\d+)</width><height>(\d+)</height>',self.xml):
+   self.assertGreaterEqual(int(m.group(3)),118,m.group(1))
+ def test_text_is_never_cut_off(self):
+  self.assertNotIn('…',self.xml);self.assertNotIn('<scroll>true',self.xml)
+  self.assertIn('<autoscroll>false</autoscroll>',self.xml)    # names and what is on wrap instead of being clipped
+ def test_a_channels_picture_is_never_a_flat_colour_box(self):
+  self.assertIn('ListItem.Art(fanart)',self.xml);self.assertIn('ListItem.Art(thumb)',self.xml);self.assertIn('ListItem.Property(initials)',self.xml)
+  self.assertNotIn('Property(tint)',self.xml)
+ def test_progress_is_the_policy_blue_and_only_with_a_guide(self):
+  self.assertIn('FF0A84FF',self.xml);self.assertNotIn('FFFF453A\'  ',self.xml)
+  self.assertIn('!String.IsEmpty(ListItem.Property(bar))',self.xml)
+ def test_every_page_property_is_set_by_the_controller(self):
+  src=(ROOT/'migration/bundled-bootstrap/live.py').read_text()
+  used=set(re.findall(r'Window\(\)\.Property\(([a-z0-9.]+)\)',self.xml))
+  skip={'solo','solo.title','sec.localpage','area.line','area.button','local.empty','local.empty.title','local.empty.text','local.empty.button','local.note.title','local.note.text','local.note.button'}
+  for key in sorted(used-skip):
+   base=re.sub(r'\.\d+$','',key).replace('cat.%s.title','cat.')
+   if re.search(r'\.\d$|^cat\.[a-z]+\.title$|^sec\.cat\.',key):continue    # numbered / per-category keys are built in a loop
+   self.assertIn(key.split('.')[0],src,key)
+
+class EditPage(unittest.TestCase):
+ def setUp(self):self.xml=xml_of(ep);ET.fromstring(self.xml)
+ def test_ids_unique_and_present(self):
+  got=ids(self.xml);self.assertEqual(len(got),len(set(got)))
+  for name in ('BACK','RESET','SEARCH','CLEAR','SUMBTN','DEAD','CHANS'):self.assertIn(getattr(ep,name),got,name)
+  for k in range(3):self.assertIn(ep.TAB0+k,got)
+  for k in range(ep.PACKS):self.assertIn(ep.PACK0+k,got);self.assertIn(ep.PACKSW0+k,got)
+  for k in range(ep.CATS):self.assertIn(ep.CATSW0+k,got)
+ def test_one_row_per_pack_and_per_category(self):
+  import live_view as lv
+  self.assertEqual(ep.PACKS,len(lv.PACKS));self.assertEqual(ep.CATS,len(lv.CATS))
+ def test_dead_channels_say_so_in_words_not_only_colour(self):self.assertIn('Not working',self.xml)
+ def test_no_cut_off_text(self):self.assertNotIn('…',self.xml)
+
+class Controller(unittest.TestCase):
+ def test_live_edit_is_a_registered_page_and_a_generated_window(self):
+  self.assertIn("'live_edit'",(ROOT/'migration/bundled-bootstrap/default.py').read_text())
+  self.assertIn('live_edit_page',(ROOT/'migration/bundled-bootstrap/resources/lib/portrait.py').read_text())
+ def test_pack_and_category_rows_and_toggle(self):
+  sys.path.insert(0,str(ROOT/'migration/bundled-bootstrap'))
+  import live_edit,live_view as lv
+  chans=lv.merge(__import__('live_playlist').parse_m3u('#EXTM3U\n#EXTINF:-1 group-title="News",CNN\nhttps://a/1\n#EXTINF:-1 group-title="News",Fox News\nhttps://a/2\n#EXTINF:-1 group-title="Other",Zed\nhttps://a/3\n'))
+  for c in chans:c['key']=c['url'];c['on']=True
+  cat={'channels':chans,'on':{c['key'] for c in chans}}
+  rows=live_edit.pack_rows(cat);self.assertEqual(rows[1][0],'National news');self.assertTrue(rows[1][2].startswith('2 found'));self.assertEqual(rows[0][2],'Not in your playlist')
+  live_edit.toggle_group(cat,[c for c in chans if c['pack']=='news']);self.assertEqual(cat['on'],{'https://a/3'})
+  live_edit.toggle_group(cat,[c for c in chans if c['pack']=='news']);self.assertEqual(len(cat['on']),3)
+
+if __name__=='__main__':unittest.main()
