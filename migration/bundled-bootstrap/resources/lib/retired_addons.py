@@ -1,4 +1,4 @@
-"""The Loop, The Crew and Umbrella are retired (owner, 2026-12-06: "we can uninstall them", "lets get umbrella gone"): nothing in the app reads, installs, patches or hides them any more.
+"""The Loop, The Crew, Umbrella and YouTube are retired (owner, 2026-12-06: "we can uninstall them", "lets get umbrella gone"): nothing in the app reads, installs, patches or hides them any more.
 Umbrella was never in the IPA (a phone had it installed on its own); our own pipeline plays everything now. Before it goes, the AllDebrid and TorBox keys it holds are saved in the
 app's own profile (`safe` below), and its TMDb Helper player entries are removed so "How would you like to watch?" no longer offers it.
 A phone that still has them installed gets them removed once (owner, 2026-12-06: "we can uninstall them"): each is switched off, its folder in the add-ons
@@ -10,8 +10,9 @@ import os
 import shutil
 
 MARKER = 'retired_addons.done'
-RETIRED = ('plugin.video.the-loop', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.jetproxy', 'plugin.video.thecrew', 'plugin.video.umbrella')
-REMOVED_MARKER = 'retired_addons.removed2'      # the first step (Loop, Crew) used '.removed'; Umbrella joined it, so the step runs once more
+RETIRED = ('plugin.video.the-loop', 'plugin.video.looptv', 'plugin.video.loopguide', 'plugin.video.jetproxy', 'plugin.video.thecrew', 'plugin.video.umbrella',
+           'plugin.video.youtube', 'plugin.video.youtube.fusion')      # YouTube (owner, 2026-12-08: "remove youtube"): not in the IPA; a phone that still has it ran its service at every start and logged a connect error on iOS
+REMOVED_MARKER = 'retired_addons.removed3'      # the first step (Loop, Crew) used '.removed'; Umbrella, then YouTube joined it, so the step runs once more
 # TMDb Helper's player files for Umbrella (profile addon_data/plugin.video.themoviedb.helper/<folder>/<file>).
 PLAYER_FILES = (('players', 'ios.umbrella.json'), ('players', 'deck.umbrella.json'), ('reconfigured_players', 'autogen.plugin.video.umbrella.json'))
 # Their helpers and repositories go with them. NOT listed: script.module.jetextractors (Sports code still imports its link model), elementum.
