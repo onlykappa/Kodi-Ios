@@ -49,8 +49,17 @@ th{color:#fff;font-weight:600}td{color:var(--grey)}td b{color:#fff}
 .cp{height:40px;padding:0 12px;border-radius:20px;background:var(--s1);font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px;color:#fff;border:0;white-space:nowrap}
 .cp.on{background:#fff;color:#000}
 .cp.sm{height:34px;font-size:14px;padding:0 13px}
-.wrapchips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
-.seg{display:flex;gap:6px;margin:0 0 6px}.seg .cp{flex:1;justify-content:center;padding:0 6px;font-size:14px}
+.tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--sep);margin:0 -20px 4px;padding:0 20px}
+.tb{position:relative;height:44px;padding:0 2px;background:none;border:0;color:var(--grey);font-size:17px;font-weight:600;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.tb.on{color:#fff}.tb.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:2px;background:#fff}
+.tb small{font-size:11px}
+.tabs.sm{margin:0 0 4px;padding:0;gap:18px;justify-content:flex-start;flex-wrap:wrap;border-bottom:0}
+.tabs.sm .tb{font-size:15px}.tabs.sm .tb.on::after{bottom:3px}
+.tabs.seg{margin:0 -20px 6px}.tabs.seg .tb{flex:1;justify-content:center}
+.hub{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:2px 0 4px}
+.hb{background:var(--s1);border:0;border-radius:16px;min-height:92px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;color:#fff;text-align:left;position:relative}
+.hb svg{color:#fff}.hb b{font-size:17px;font-weight:600;display:block}.hb em{font-style:normal;font-size:13px;color:var(--grey);line-height:1.3;display:block;margin-top:1px}
+.hb .ch{position:absolute;right:12px;top:14px;color:rgba(235,235,245,.5)}
 
 .sh{display:flex;justify-content:space-between;align-items:center;margin:22px 0 8px;min-height:44px}
 .sh h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}.sh small{display:block;font-size:13px;font-weight:400;color:var(--grey);letter-spacing:0;margin-top:1px}
@@ -180,7 +189,7 @@ mark{background:none;color:var(--blue-t);font-weight:700}
 <header class="top">
 <span class="mk">MOCKUP: evidence class "mockup" (policy §9). Not Kodi, not the app.</span>
 <h1 class="main">Live page redesign: interactive mockup</h1>
-<p><b>Try it:</b> tap the chips, a channel, a star, <b>See all</b>, <b>Change</b> (area) and <b>Edit</b> in the top right. In <b>Edit</b> search the whole playlist, tick the <b>Quick picks</b> (ABC, CNN, Fox, Discovery, Animal Planet and the other main channels) and switch whole categories on or off. The panel on the right jumps to the loading, error and empty states.</p>
+<p><b>Try it:</b> tap the top tabs, a channel, a star, <b>See all</b>, <b>Change</b> (area) and <b>Edit</b> in the top right. In <b>Edit</b> search the whole playlist, tick the <b>Quick picks</b> (ABC, CNN, Fox, Discovery, Animal Planet and the other main channels) and switch whole categories on or off. The panel on the right jumps to the loading, error and empty states.</p>
 <p>All channel names, guide lines and counts are sample text. Tiles are monogram stand-ins; the real page shows the playlist's own pictures.</p>
 </header>
 
@@ -197,10 +206,11 @@ mark{background:none;color:var(--blue-t);font-weight:700}
  </div></div>
 
  <div class="side">
+  <div class="panel"><h3>Top navigation (no pills)</h3><div class="st" id="navsw"></div><p style="margin-top:8px">Text tabs are the lighter option. Tiles reuse the Sports landing look and show a live count. Pick one.</p></div>
   <div class="panel"><h3>Jump to a state</h3>
    <div class="st" id="states"></div></div>
   <div class="panel"><h3>What changed</h3><ul>
-   <li><b>Chips never clip.</b> Five fit: For you, Local, Sports, News and <b>More</b> (every other category, with counts, in a sheet).</li>
+   <li><b>No pills.</b> Two options for the top navigation, switch above: plain text tabs with an underline, or four tiles with live counts. Both: For you, Local, Sports, News and <b>More</b> (every other category in a sheet). Nothing clips.</li>
    <li><b>No sideways rows.</b> Rows were cut off at the edge and the grey bar under every card was empty. Cards now sit in a two-across grid; the progress bar appears only when the guide knows the show.</li>
    <li><b>Local</b> is a page of its own, driven by one "Your area" setting.</li>
    <li><b>Sports</b> shows what is on now and what starts next, with sport filters, and links to Library › Sports for live games.</li>
@@ -218,8 +228,8 @@ mark{background:none;color:var(--blue-t);font-weight:700}
 <p>Read before drawing: docs/design/APPLE-UI-POLICY.md, HIG collections, lists-and-tables, tab-bars, sheets, searching, toggles, layout, images, writing, loading, feedback.</p>
 <table>
 <tr><th>Rule</th><th>How this mockup meets it</th></tr>
-<tr><td><b>§4.2 no cut-off text</b></td><td>Chips fit with no overflow; every name wraps to a second line; no "…" anywhere; no half-visible cards. A rig render with the longest real channel name is still needed.</td></tr>
-<tr><td><b>§4.1/§4.5 hit area</b></td><td>Every tappable thing is 44 pt or more (118+ Kodi units): chips 40 pt tall with 8 pt gaps and 44 pt row hit areas, tick boxes and switches in 44 pt zones, text buttons 44 pt tall.</td></tr>
+<tr><td><b>§4.2 no cut-off text</b></td><td>Tabs fit with no overflow; every name wraps to a second line; no "…" anywhere; no half-visible cards. A rig render with the longest real channel name is still needed.</td></tr>
+<tr><td><b>§4.1/§4.5 hit area</b></td><td>Every tappable thing is 44 pt or more (118+ Kodi units): tabs 44 pt tall, tiles 92 pt, 44 pt row hit areas, tick boxes and switches in 44 pt zones, text buttons 44 pt tall.</td></tr>
 <tr><td><b>§4.3 colour</b></td><td>Only existing tokens: BG, SURFACE, SURFACE2, GREY, SEP, blue fill for progress and ticks, blue text <code>4FA8FF</code> for links, green for switches (as the Settings pages), orange for "not working". Tile tints are stand-ins for channel artwork, small and not behind text other than the monogram.</td></tr>
 <tr><td><b>§4.4/§4.5 shape</b></td><td>Cards and rows use the 10 pt card radius and capsules for chips and buttons. One white capsule primary action per view (Watch). Glass-styled badge is 90 % opaque.</td></tr>
 <tr><td><b>§4.6 motion</b></td><td>Edit page slides in from the right (300 ms), sheets rise (300 ms), toast slides up. No looping decoration except the indeterminate opening bar.</td></tr>
@@ -269,7 +279,7 @@ const AREAS=['Springfield','Riverton','Lakeside'];
 
 /* ======== state ======== */
 const st={tab:'foryou',more:null,area:'Springfield',favs:new Set([byId[CH.find(c=>c.name==='CNN').id].id,CH.find(c=>c.name==='Discovery Channel').id,CH.find(c=>c.name==='ESPN').id,CH.find(c=>c.name==='Springfield 4 News').id]),
- on:new Set(CH.filter(c=>c.pack||c.local).map(c=>c.id)),last:CH.find(c=>c.name==='Discovery Channel').id,sport:'All',edit:false,seg:'picks',q:'',open:{},mode:'ok',hideDead:true,sheet:null,sheetData:null,upd:'just now',hidden:null};
+ on:new Set(CH.filter(c=>c.pack||c.local).map(c=>c.id)),last:CH.find(c=>c.name==='Discovery Channel').id,sport:'All',edit:false,seg:'picks',q:'',open:{},mode:'ok',hideDead:true,nav:'tabs',sheet:null,sheetData:null,upd:'just now',hidden:null};
 const $=s=>document.querySelector(s);
 const esc=s=>s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
 const chev='<svg class="chev" width="10" height="14" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -289,10 +299,19 @@ const listOf=a=>'<div class="list">'+a.map(row).join('')+'</div>';
 const shownCount=()=>{let n=0;Object.keys(CATS).forEach(k=>{const all=CH.filter(c=>c.cat===k&&!c.local);const on=all.filter(c=>st.on.has(c.id));n+=on.length===all.length&&all.length?CAT_TOTAL[k]:on.length});n+=CH.filter(c=>c.local&&st.on.has(c.id)).length;return n};
 
 /* ======== Live page ======== */
-function chips(){const m=st.more;const mk=(k,l)=>'<button class="cp'+(st.tab===k?' on':'')+'" data-a="tab" data-k="'+k+'">'+l+'</button>';
- return '<div class="chips">'+mk('foryou','For you')+mk('local','Local')+mk('sports','Sports')+mk('news','News')+'<button class="cp'+(st.tab==='more'?' on':'')+'" data-a="more">More<span style="font-size:11px">&#9662;</span></button></div>'}
+const IC={local:'<svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+ sports:'<svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5v17M3.5 12h17M6 6c3 3 3 9 0 12M18 6c-3 3-3 9 0 12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+ news:'<svg width="26" height="26" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 9h8M8 13h8M8 16.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ more:'<svg width="26" height="26" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>'};
+function chips(){
+ if(st.nav==='tiles'){if(st.tab!=='foryou')return '';
+  const loc=vis().filter(c=>c.local===st.area).length,sp=vis().filter(c=>c.cat==='sports').length,nw=inCat('news').length;
+  const t=(a,k,l,d)=>'<button class="hb" data-a="'+a+'" data-k="'+k+'"><span>'+IC[k]+'</span><span><b>'+l+'</b><em>'+d+'</em></span><svg class="ch" width="9" height="13" viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+  return '<div class="hub">'+t('tab','local','Local',st.area==='Not set'?'Choose your area':loc+' near '+st.area)+t('tab','sports','Sports',sp+' channels on now')+t('tab','news','News',nw+' channels')+t('more','more','More','Movies, Series, Kids and more')+'</div>'}
+ const mk=(k,l)=>'<button class="tb'+(st.tab===k?' on':'')+'" data-a="tab" data-k="'+k+'">'+l+'</button>';
+ return '<div class="tabs">'+mk('foryou','For you')+mk('local','Local')+mk('sports','Sports')+mk('news','News')+'<button class="tb'+(st.tab==='more'?' on':'')+'" data-a="more">More<small>&#9662;</small></button></div>'}
 function header(sub){return '<div class="nav"><button class="ib" data-a="back" aria-label="Back"><svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div style="display:flex"><button class="ib" data-a="refresh" aria-label="Refresh"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ib t" data-a="edit">Edit</button></div></div>'+
- '<div class="ttl"><h1>Live</h1><p>My IPTV &middot; '+sub+'</p></div>'+chips()}
+ '<div class="ttl"><h1>'+((st.nav==='tiles'&&st.tab!=='foryou')?({local:'Local',sports:'Sports',news:'News'}[st.tab]||CATS[st.more]):'Live')+'</h1><p>My IPTV &middot; '+sub+'</p></div>'+chips()}
 function liveHTML(){
  const n=vis().length;
  if(st.mode==='error')return '<div class="page">'+header('Updated 2 days ago')+'<div class="center"><div class="ei">!</div><div class="et">Can’t load your channels</div><div class="ed">The playlist didn’t answer. Check your connection and try again.</div><button class="cta" data-a="retry">Try again</button></div></div>';
@@ -325,7 +344,7 @@ function localPage(){let h='<div class="area"><span>'+(st.area==='Not set'?'Your
  h+=sh('Local news',null)+listOf(news);if(oth.length)h+=sh('Weather and community',null)+listOf(oth);
  return h+'<p class="gl">Matched from channel names and groups in your playlist. Something missing? Search for it in Edit.</p>'}
 function sportsPage(){const all=vis().filter(c=>c.cat==='sports');const sports=['All',...new Set(all.map(c=>c.sport).filter(Boolean))];
- let h='<div class="wrapchips">'+sports.map(s=>'<button class="cp sm'+(st.sport===s?' on':'')+'" data-a="sport" data-k="'+s+'">'+s+'</button>').join('')+'</div>';
+ let h='<div class="tabs sm">'+sports.map(s=>'<button class="tb'+(st.sport===s?' on':'')+'" data-a="sport" data-k="'+s+'">'+s+'</button>').join('')+'</div>';
  const a=all.filter(c=>st.sport==='All'||c.sport===st.sport);
  h+='<button class="row" style="background:var(--s1);border-radius:16px;margin-top:12px;min-height:64px" data-a="toast" data-m="Library › Sports opens here in the app"><div class="m"><b>4 live games</b><em>Scores, leagues and streams in Library › Sports</em></div>'+chev+'</button>';
  if(!a.length)return h+'<div class="center" style="margin-top:50px"><div class="et">No '+st.sport+' channels</div><div class="ed">Add sports channels in Edit.</div><button class="cta" data-a="edit">Edit channels</button></div>';
@@ -370,7 +389,7 @@ function editHTML(){
   if(!r.length)return h+'<div class="center" style="margin-top:50px"><div class="et">No channels match “'+esc(st.q)+'”</div><div class="ed">Check the spelling, or try a shorter word.</div></div></div>';
   r.sort((a,b)=>(b.pack?1:0)-(a.pack?1:0));
   return h+'<div class="sumbar"><span>'+r.length+' result'+(r.length>1?'s':'')+'</span><button data-a="allres">'+(r.every(c=>st.on.has(c.id))?'Hide all':'Show all')+'</button></div><div class="list">'+r.slice(0,40).map(c=>crow(c,st.q.trim())).join('')+'</div>'+(r.length>40?'<p class="gl">Showing the first 40. Type more to narrow it down.</p>':'')+'</div>'}
- h+='<div class="seg">'+[['picks','Quick picks'],['cats','Categories'],['all','All channels']].map(a=>'<button class="cp'+(st.seg===a[0]?' on':'')+'" data-a="seg" data-k="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>';
+ h+='<div class="tabs seg">'+[['picks','Quick picks'],['cats','Categories'],['all','All channels']].map(a=>'<button class="tb'+(st.seg===a[0]?' on':'')+'" data-a="seg" data-k="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>';
  if(st.seg==='picks'){h+='<p class="gl" style="margin-top:12px">Add the main channels in one tap. If your playlist has several versions of a channel, the best working one is used.</p><div class="list">';
   PACKS.forEach(p=>{const m=CH.filter(c=>c.pack===p.id),s=state(m);h+='<div class="pk"><div class="head"><button class="t" data-a="pkopen" data-k="'+p.id+'"><b>'+p.name+'</b><em>'+p.sub+'</em><em style="color:var(--blue-t);margin-top:2px">'+m.length+' found &middot; '+(st.open[p.id]?'Hide list':'Choose individually')+'</em></button><button class="swh" data-a="pkall" data-k="'+p.id+'" aria-label="'+p.name+'"><span class="sw'+(s?' on':'')+'"></span></button></div>'+(st.open[p.id]?'<div class="body">'+m.map(c=>crow(c)).join('')+'</div>':'')+'</div>'});
   h+='</div><p class="gl">'+(s=>s)('Names come from your playlist, so a channel your playlist does not carry is not listed.')+'</p>'}
@@ -386,6 +405,7 @@ function renderEdit(keepFocus){const e=$('#edit'),y=e.scrollTop,had=document.act
  q&&q.addEventListener('input',()=>{st.q=q.value;renderEdit(true);renderLive()})}
 function renderTabs(){const t=(n,l,svg,on)=>'<button class="tab'+(on?' on':'')+'">'+svg+'<span>'+l+'</span></button>';const i=p=>'<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
  $('#tabbar').innerHTML=t(0,'Home',i('<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'))+t(1,'Movies',i('<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" stroke="currentColor" stroke-width="2"/>'))+t(2,'Live',i('<circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),true)+t(3,'TV',i('<rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'))+t(4,'Library',i('<path d="M12 4 3 9l9 5 9-5-9-5zM3 14l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'))+t(5,'Search',i('<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'))}
+function renderNav(){$('#navsw').innerHTML=[['tabs','Text tabs'],['tiles','Tiles']].map(a=>'<button data-a="nav" data-k="'+a[0]+'" class="'+(st.nav===a[0]?'on':'')+'">'+a[1]+'</button>').join('')}
 function renderStates(){const S=[['ok','Normal'],['load','Loading'],['error','Can’t load'],['none','Nothing selected'],['noarea','Area not set'],['noloc','No local channels'],['dead','Channel not working']];
  $('#states').innerHTML=S.map(s=>'<button data-a="state" data-k="'+s[0]+'" class="'+(st.mode===s[0]||(s[0]==='noarea'&&st.area==='Not set'&&st.mode==='ok')?'on':'')+'">'+s[1]+'</button>').join('')}
 const resetAll=()=>{st.on=new Set(CH.filter(c=>c.pack||c.local).map(c=>c.id));st.hideDead=true};
@@ -397,7 +417,7 @@ function go(k){st.mode='ok';if(k==='ok'){resetAll();st.area='Springfield';st.tab
  if(k==='dead'){resetAll();st.tab='foryou';const c=CH.find(c=>c.name==='A&E');st.on.add(c.id);st.hideDead=false;closeEdit();setTimeout(()=>{chSheet(c)},50)}
  if(k!=='dead')closeSheet();renderAll()}
 function closeEdit(){$('#edit').classList.remove('show');st.edit=false}
-function renderAll(){renderLive();renderEdit();renderStates()}
+function renderAll(){renderLive();renderEdit();renderStates();renderNav()}
 
 /* ======== events ======== */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b){return}
@@ -435,6 +455,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  case 'tog':st.on.has(i)?st.on.delete(i):st.on.add(i);renderAll();break;
  case 'allres':{const q=st.q.trim().toLowerCase(),r=CH.filter(c=>c.name.toLowerCase().includes(q)||CATS[c.cat].toLowerCase().includes(q)),on=r.every(c=>st.on.has(c.id));r.forEach(c=>on?st.on.delete(c.id):st.on.add(c.id));renderAll();break}
  case 'state':go(k);break;
+ case 'nav':st.nav=k;st.tab='foryou';$('#live').scrollTop=0;renderAll();break;
  }});
 $('#dim').addEventListener('click',()=>{if(!/^opening/.test(st.sheet||''))closeSheet()});
 renderTabs();renderAll();
