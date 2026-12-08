@@ -29,6 +29,8 @@ HEAD = 'Tap a quality to play'
 WORDS = {'play': {'head': HEAD, 'busy': BUSY_NOTE, 'box': 'Opening\u2026'},
          'download': {'head': 'Tap a quality to download', 'busy': 'Adding %s to Drive…', 'box': 'Adding\u2026'}}
 HINT = 'Best fit is highlighted'
+AUTO_HEAD = 'Picking for you'                 # Auto select on (board 1, 2026-12-08): the same card, already opening the best fit
+AUTO_BUSY = 'Opening the best fit, %s\u2026'
 FINDING = 'Finding sources…'          # the card opens at once, before anything is found (the boxes fill in when the search is done)
 FINDING_HINT = 'Checking for the best fit'
 NOTE = 'Always pick for me \u00b7 Settings \u203a Streaming'
@@ -123,9 +125,12 @@ def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searchi
         out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
         out[base + 'size'] = card.get('size', '') if card['found'] else ('Searching…' if searching else 'Not found')
         out[base + 'on'] = '1' if tapped == card['key'] else ''
+    if auto:
+        out['head'] = AUTO_HEAD
+        out['note'] = ''
     if tapped:
         out['busy'] = '1'
-        out['hint'] = words['busy'] % label(tapped)
+        out['hint'] = (AUTO_BUSY if auto else words['busy']) % label(tapped)
         out['note'] = ''
     return out
 
@@ -245,6 +250,11 @@ class Sheet(object):
                 self.window.setFocusId(next((ROW0 + n for n, c in enumerate(order) if c.get('top') and c['found']), next((ROW0 + n for n, c in enumerate(order) if c['found']), CANCEL)))
         except Exception:
             pass
+
+    def pick(self, key):
+        """Auto select: the best fit is chosen for the person, so its box shows the spinner and the card says what is opening (the Cancel button stays)."""
+        self.state['tapped'] = key
+        self.apply()
 
     def set_sub(self, text):
         """The line under the title (a season download says how many episodes are searched). Best effort."""

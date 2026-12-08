@@ -1,0 +1,117 @@
+"""How would you like to get it? (owner-approved board 1 of docs/design/watch-and-live-now-redesign-mockups.html, 2026-12-08).
+
+One page for Stream and Download in the quality picker's own layout: the title's poster, name and year in the same places, and a card holding Stream (the one primary
+action), Download and Cancel. The foot line says whether the sources are still being found ("Finding sources..." with a spinner, then "12 sources ready" with a tick), so
+by the time Stream is pressed the picker usually opens at once. The card then swaps for the quality picker's (IOSStreamQuality.xml, same page), and nothing else moves.
+
+spec = {'title', 'sub' (year, or 'S01 · E01'), 'poster', 'labels': ['Download', 'Stream', ...] (the rows the watch add-on offers), 'status': callable -> (count or None)}
+choose(spec) -> the index in spec['labels'] of the label tapped, or -1 for Cancel / Back. A label that is neither Stream nor Download makes the page unsuitable (None from
+`usable`): the watch add-on keeps its older sheet for those.
+"""
+import os
+import threading
+
+WINDOW = 'IOSWatchGet.xml'
+STREAM, DOWNLOAD, CANCEL, OUTSIDE = 9821, 9822, 9811, 9812
+BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
+HEAD = 'How would you like to get it?'
+HINT = 'Stream it now, or keep it to watch any time'
+FINDING = 'Finding sources…'
+EVERY = 0.5      # seconds between looks at the search
+
+
+def usable(labels):
+    """True when every offered row is Stream or Download (a downloaded copy, a local file or a not-available row needs the older sheet)."""
+    names = [str(label).split(' — ')[0] for label in labels]
+    return bool(names) and all(name in ('Stream', 'Download') for name in names) and 'Stream' in names
+
+
+def foot(count):
+    """(text, state): "Finding sources..." while nothing is known, "12 sources ready" / "1 source ready" once the search has results."""
+    if count:
+        return '%d source%s ready' % (count, '' if count == 1 else 's'), 'ready'
+    return FINDING, 'busy'
+
+
+def props(spec, count=None):
+    text, state = foot(count)
+    return {'title': str(spec.get('title') or ''), 'sub': str(spec.get('sub') or ''), 'poster': str(spec.get('poster') or ''), 'head': HEAD, 'hint': HINT,
+            'foot': text, 'foot_state': state}
+
+
+def result(control, labels):
+    """The index of the tapped row in `labels`, or -1 (Cancel, outside the card, anything else)."""
+    names = [str(label).split(' — ')[0] for label in labels]
+    want = {STREAM: 'Stream', DOWNLOAD: 'Download'}.get(control)
+    return names.index(want) if want in names else -1
+
+
+def choose(spec, xbmcgui=None, path=None, every=EVERY):
+    if xbmcgui is None:
+        import xbmcgui
+    labels = list(spec.get('labels') or [])
+    status = spec.get('status')
+    start = props(spec, status() if status else None)
+
+    class Page(xbmcgui.WindowXMLDialog):
+        def onInit(self):
+            self.answer, self.stop = -1, threading.Event()
+            for key, value in start.items():
+                self.setProperty(key, value)
+            if status:
+                threading.Thread(target=self.watch, daemon=True).start()
+
+        def watch(self):
+            last = None
+            while not self.stop.wait(every):
+                try:
+                    now = foot(status())
+                except Exception:
+                    continue
+                if now != last:
+                    last = now
+                    self.setProperty('foot', now[0])
+                    self.setProperty('foot_state', now[1])
+
+        def onClick(self, control):
+            if control in (STREAM, DOWNLOAD):
+                self.answer = result(control, labels)
+            self.close()
+
+        def onAction(self, action):
+            if action.getId() in BACK_KEYS:
+                self.answer = -1
+                self.close()
+
+    home = path or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    try:
+        page = Page(WINDOW, home, 'Default', '1080i')
+    except RuntimeError:     # written while Kodi was running: its directory cache may not list it yet (as sports_live does)
+        import xbmcvfs
+        xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'), 'portrait') + '/')
+        page = Page(WINDOW, home, 'Default', '1080i')
+    try:
+        page.doModal()
+        return getattr(page, 'answer', -1)
+    finally:
+        if hasattr(page, 'stop'):
+            page.stop.set()
+        del page
+
+
+def load():
+    """This module from another add-on (None when the bootstrap add-on or the page is not there)."""
+    try:
+        import importlib.util
+        import xbmcaddon
+        here = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
+        source = os.path.join(here, 'resources', 'lib', 'watch_get.py')
+        if not os.path.isfile(source):
+            return None
+        spec = importlib.util.spec_from_file_location('kodi_ios_watch_get', source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.HOME = here
+        return module
+    except Exception:
+        return None

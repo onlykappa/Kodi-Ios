@@ -951,7 +951,7 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
 # BURST_PATCHES: _kios_card) and keeps Window(home).Property(IOSSearch.*) up to date: Title, Answered, Total, Found, Pct.
 # Stop (9801) ends the search and goes on with what was found; Cancel (9802) drops the search.
 SEARCHING='IOSSearching.xml'
-SEASON_QUALITY='IOSSeasonQuality.xml';STREAM_QUALITY='IOSStreamQuality.xml';SEASON_READY='IOSSeasonReady.xml'
+SEASON_QUALITY='IOSSeasonQuality.xml';STREAM_QUALITY='IOSStreamQuality.xml';WATCH_GET_XML='IOSWatchGet.xml';SEASON_READY='IOSSeasonReady.xml'
 def searching_card(p):
  """IOSSearching.xml (season-pack-mockups boards A and C, owner 2026-11-12): one card for every wait on sources. Burst's
  site search (build_customized_ipa BURST_CARD) and Build Season (season_sheet.Card) fill Window(home).Property(IOSSearch.*):
@@ -1111,6 +1111,54 @@ def season_quality_sheet(p):
  return _sheet(p,SEASON_QUALITY,'Build Season quality sheet (board B3)',9720,h,body.replace('!!String.IsEmpty','String.IsEmpty'),
                shift.replace('!!String.IsEmpty','String.IsEmpty'))
 
+def quality_backdrop(p):
+ """The page behind the quality picker's card and behind the Stream / Download card (IOSWatchGet.xml): the same poster, title and year in the same places, so only the card changes."""
+ M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT;cx=48;cw=W-2*cx;pw_=328;ph_=480
+ P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
+ return (p.image(0,0,W,H,M+'white.png','FF060608')+p.image(0,0,W,1300,M+'fade_down.png','FF2A1E3D')+
+  p.image((W-pw_)//2,70,pw_,ph_,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
+  p.image((W-pw_)//2,70,pw_,ph_,'$INFO[Window().Property(poster)]','FFFFFFFF','<visible>%s</visible>'%has('poster'),'>scale',M+'poster_mask.png',background=True)+
+  p.label(cx,570,cw,89,'[B]%s[/B]'%P('title'),'p_title','FFFFFFFF','center','<scroll>false</scroll>')+
+  p.label(cx,659,cw,55,P('sub'),'p_body',p.GREY,'center','<scroll>false</scroll>'))
+
+WATCH_GET='IOSWatchGet.xml';WATCH_STREAM,WATCH_DOWNLOAD,WATCH_CANCEL=9821,9822,9811
+def watch_get_sheet(p):
+ """IOSWatchGet.xml: "How would you like to get it?" (owner-approved board 1, 2026-12-08). The quality picker's own page and card position; the card holds Stream (the white
+ primary capsule), Download (dark) and Cancel, and a foot line that says whether the sources are still being found ("Finding sources..." with a spinner, then "12 sources ready" with
+ a tick). watch_get.props fills Window().Property(...): title, sub, poster, head, hint, foot, foot_state (busy | ready)."""
+ M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT
+ P=lambda k:'$INFO[Window().Property(%s)]'%k;is_=lambda k,v:'String.IsEqual(Window().Property(%s),%s)'%(k,v)
+ vis=lambda live:'<visible>%s</visible>'%live
+ cx=48;cw=W-2*cx;pad=62;gap=34;bh=280;bottom=103;cap=246
+ top_pad=62;sub_y=top_pad+70+14;grid_y=sub_y+54+48;btn_y=grid_y+2*bh+gap+41;end=btn_y+150;foot_y=end+41;ch=foot_y+53+pad      # the picker's own numbers: the card is the same size
+ def capsule(ident,row,fill,ink,label,glyph,nav):
+  y=grid_y+row*(bh+gap)+(bh-cap)//2;w=cw-2*pad
+  return (p.image(pad,y,w,cap,M+'pill_246.png',fill,border=cap//2)+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus border="%d" colordiffuse="33808080">%spill_246.png</texturefocus><texturenofocus />%s</control>'%(ident,pad,y,w,cap,cap//2,M,nav)+
+   '<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>horizontal</orientation><align>center</align><itemgap>30</itemgap><usecontrolcoords>true</usecontrolcoords>'%(pad,y,w,cap)+
+   p.icon(0,(cap-70)//2,70,glyph,ink)+
+   '<control type="label"><width>auto</width><height>%d</height><font>p_h2</font><textcolor>%s</textcolor><aligny>center</aligny><scroll>false</scroll><label>[B]%s[/B]</label></control></control>'%(cap,ink,label))
+ foot=('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>53</height><orientation>horizontal</orientation><align>center</align><itemgap>18</itemgap><usecontrolcoords>true</usecontrolcoords>'%(pad,foot_y,cw-2*pad)+
+  '<control type="group"><width>44</width><height>53</height>%s'%vis(is_('foot_state','busy'))+
+  '<control type="image"><left>2</left><top>5</top><width>40</width><height>40</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'%M+
+  '<control type="image"><left>2</left><top>5</top><width>40</width><height>40</height><texture colordiffuse="FFFFFFFF">%sqc_arc.png</texture><animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>'%M+
+  '<control type="group"><width>44</width><height>53</height>%s%s</control>'%(vis(is_('foot_state','ready')),p.icon(-4,-3,56,'check.png','FF30D158'))+
+  '<control type="label"><width>auto</width><height>53</height><font>p_body</font><textcolor>FF8E8E93</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control>'%(vis(is_('foot_state','busy')),P('foot'))+
+  '<control type="label"><width>auto</width><height>53</height><font>p_foot_b</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control></control>'%(vis(is_('foot_state','ready')),P('foot')))
+ body=(p.image(0,0,cw,ch,M+'qc_card.png','F52C2C2E',border=96)+
+  p.label(pad,top_pad,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+
+  p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_sub',p.GREY,'center','<scroll>false</scroll>')+
+  capsule(WATCH_STREAM,0,'FFFFFFFF','FF000000','Stream',M+'play.png','<ondown>%d</ondown>'%WATCH_DOWNLOAD)+
+  capsule(WATCH_DOWNLOAD,1,p.SURFACE,'FFFFFFFF','Download',p.ICONS+'download.png','<onup>%d</onup><ondown>%d</ondown>'%(WATCH_STREAM,WATCH_CANCEL))+
+  p.image(pad,btn_y,cw-2*pad,150,M+'qc_btn.png',p.SURFACE,border=75)+
+  p.label(pad,btn_y,cw-2*pad,150,'[B]Cancel[/B]','p_h2',p.WHITE,'center','<scroll>false</scroll>')+
+  '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>150</height><texturefocus border="75" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>%d</onup></control>'%(WATCH_CANCEL,pad,btn_y,cw-2*pad,M,WATCH_DOWNLOAD)+foot)
+ anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)
+ card='<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s</control>'%(cx,H-bottom-ch,cw,ch,body)
+ return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: How would you like to get it? (board 1, 2026-12-08) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
+  '<control type="group">%s%s%s%s</control></controls></window>\n')%(WATCH_STREAM,anim,quality_backdrop(p),outside,card)
+
 def stream_quality_sheet(p):
  """IOSStreamQuality.xml: the quality card of the approved mockup (docs/design/quality-picker-v2-mockups.html boards G, J, K; DEC-102), measured from its CSS at 3.42 units per mockup px
  (the mockup phone is 316 px wide, this window 1080 units). The title's own poster, name, year and length sit dimmed behind a card at the foot: "Tap a quality to play", "Best fit is
@@ -1159,8 +1207,8 @@ def stream_quality_sheet(p):
           %(9800+n,x,y,bw,bh,M,nav))
    return out
   body=(p.image(0,0,cw,ch,M+'qc_card.png','F52C2C2E',border=96)+
-   p.label(pad,h4_y,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h2',p.WHITE,'center','<scroll>false</scroll>')+
-   p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_body',p.GREY,'center','<scroll>false</scroll>')+
+   p.label(pad,h4_y,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+
+   p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_sub',p.GREY,'center','<scroll>false</scroll>')+
    ''.join(box(n) for n in (1,2,3,4))+
    p.image(pad,btn_y,cw-2*pad,150,M+'qc_btn.png','24FF453A' if busy else p.SURFACE,border=75)+
    p.label(pad,btn_y,cw-2*pad,150,'[B]Cancel[/B]','p_h2','FFFF453A' if busy else p.WHITE,'center','<scroll>false</scroll>')+
@@ -1169,13 +1217,8 @@ def stream_quality_sheet(p):
    body+=p.label(pad,foot_y,cw-2*pad,53,P('note'),'p_body',p.GREY,'center','<scroll>false</scroll>')
   return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'%(cx,H-bottom-ch,cw,ch,vis(has('busy') if busy else no('busy')),body))
  anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
- # The page behind the card, dimmed as the mockup's .dim (45% black): the title's own poster, its name, the year and length.
- pw_=328;ph_=480
- page=(p.image(0,0,W,H,M+'white.png','FF060608')+p.image(0,0,W,1300,M+'fade_down.png','FF2A1E3D')+
-  p.image((W-pw_)//2,70,pw_,ph_,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
-  p.image((W-pw_)//2,70,pw_,ph_,'$INFO[Window().Property(poster)]','FF8C8C8C',vis(has('poster')),'>scale',M+'poster_mask.png',background=True)+
-  p.label(cx,570,cw,89,'[B]%s[/B]'%P('title'),'p_title','FF8C8C8C','center','<scroll>false</scroll>')+
-  p.label(cx,659,cw,55,P('sub'),'p_body','FF545456','center','<scroll>false</scroll>'))
+ # The page behind the card (watch-and-live-now-redesign mockups, 2026-12-08: the dimming is gone, so Stream and the picker share one page): the title's own poster, its name and the year, at full brightness.
+ page=quality_backdrop(p)
  outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: quality picker card (boards G, J, K; DEC-102) -->\n<window type="dialog"><defaultcontrol always="true">9801</defaultcontrol><controls>'
   '<control type="group">%s%s%s%s%s</control></controls></window>\n')%(anim,page,outside,card(False),card(True))
@@ -1465,7 +1508,7 @@ def info_card():
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: info card (board 08) -->\n'
          '<window type="dialog" id="1193"><zorder>3</zorder><defaultcontrol always="true">9500</defaultcontrol><controls>%s</controls></window>\n')%body
 
-HANDMADE={SEARCHING,SEASON_QUALITY,STREAM_QUALITY,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,*(n for n,_,_,_ in BELL_VARIANTS),NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
+HANDMADE={SEARCHING,SEASON_QUALITY,STREAM_QUALITY,WATCH_GET_XML,SEASON_READY,SEASON_EPISODES,SEASON_MENU,BELL_SHEET,BELL_WAITING,*(n for n,_,_,_ in BELL_VARIANTS),NOTIFY,VOLUME,'DialogConfirm.xml','DialogTextViewer.xml','DialogSettings.xml','AddonBrowser.xml','DialogAddonInfo.xml','FileBrowser.xml','EventLog.xml','SettingsSystemInfo.xml','FileManager.xml',BUSY}
 
 SLIDER='DialogSlider.xml';TRACK_MENU_OPEN='KodiIOS.TrackMenu'
 def slider_quiet(original):
@@ -1503,7 +1546,7 @@ def files(p,read):
       '1080i/IOSTVBanner.xml':_airplay_flow().banner_page(),   # ISSUE-345: Play on TV's progress banner (mockup C)
       p.FOLDER+'/'+BUSY:busy_dialog(p.MARKER,'p_pill'),
       p.FOLDER+'/'+SEARCHING:searching_card(p),   # boards 09 / season A, C
-      p.FOLDER+'/'+STREAM_QUALITY:stream_quality_sheet(p),p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
+      p.FOLDER+'/'+STREAM_QUALITY:stream_quality_sheet(p),p.FOLDER+'/'+WATCH_GET_XML:watch_get_sheet(p),p.FOLDER+'/'+SEASON_QUALITY:season_quality_sheet(p),p.FOLDER+'/'+SEASON_READY:season_ready_sheet(p),   # Build Season B, D
       p.FOLDER+'/'+SEASON_EPISODES:season_episodes_sheet(p),   # Build Season F: every episode
       p.FOLDER+'/'+SEASON_MENU:season_menu_sheet(p),   # the season selector's menu
       **{p.FOLDER+'/'+n:bell_sheet(p,mode=m,out=o,rows=r) for n,m,o,r in BELL_VARIANTS},   # the bell: upcoming episodes and the two switches

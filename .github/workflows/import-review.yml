@@ -421,6 +421,7 @@ jobs:
           python3 -B scripts/test_ticker.py
           python3 -B scripts/test_engine_progress.py
           python3 -B scripts/test_swarm_scan.py
+          python3 -B scripts/test_watch_get.py
           python3 -B scripts/test_no_service_text.py
           python3 -B scripts/test_debrid_signin_sheet.py
           python3 -B scripts/test_alldebrid_busy.py

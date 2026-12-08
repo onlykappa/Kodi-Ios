@@ -223,7 +223,8 @@ def choose_player(player):
     home.setProperty('KodiIOS.TitleHint',json.dumps({'type':'episode' if season and episode else 'movie','tmdb':str(player.tmdb_id),'title':str(info.get('tvshowtitle') or info.get('title') or ''),
                                                         'year':str(info.get('year') or '') if not (season and episode) else '','imdb':str(info.get('imdbnumber') or ''),'season':season,'episode':episode,'time':time.time()}))
   except Exception as error:_quiet('ios_watch_dialog:hint',error)
-  selected=sheet_choice(rows,kind_of,art,info,name)
+  selected=watch_get_choice(rows,art,info,name,player)
+  if selected is None:selected=sheet_choice(rows,kind_of,art,info,name)
   if selected is None:selected=xbmcgui.Dialog().select('How would you like to watch'+(' '+name if name else '')+'?',items)
  # Owner logs (build-124): TMDb Helper reported "lib.player - Failure!" right after a row was tapped, i.e. this
  # returned nothing. Say what was offered and what came back, so the next log shows which way it went.
@@ -274,6 +275,37 @@ def choose_player(player):
 
 SHEET_DETAIL={'elementum':'Saved to Google Drive \u00b7 watch any time','umbrella':'Plays now from your AllDebrid account',
               'drive':'Already on your Google Drive','local':'Already on this iPhone'}
+def watch_get_choice(rows,art,info,name,player):
+ """The owner-approved "How would you like to get it?" page (board 1, 2026-12-08): Stream, Download and Cancel in the quality picker's own layout, with a foot line that says
+ whether the sources are found yet (the search is already running: ios_watch_dialog sets KodiIOS.TitleHint just before). None when the page is not available or the rows are
+ not just Stream and Download (the older sheet then opens)."""
+ try:
+  import os,sys,xbmcvfs,xbmcaddon
+  here=xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
+  lib=os.path.join(here,'resources','lib')
+  if lib not in sys.path:sys.path.insert(0,lib)
+  import watch_get
+  labels=[label for label,_,_ in rows]
+  if not watch_get.usable(labels):return None
+  tv=getattr(player,'tmdb_type','')=='tv'
+  season,episode=str(getattr(player,'season','') or ''),str(getattr(player,'episode','') or '')
+  if tv and season and episode:
+   try:sub='S%02d \u00b7 E%02d'%(int(season),int(episode))
+   except ValueError:sub=str(info.get('year') or '')
+  else:sub=str(info.get('year') or '')
+  title=(info.get('tvshowtitle') if tv else None) or info.get('title') or name
+  poster=(art.get('tvshow.poster') if tv else None) or art.get('poster') or ''
+  count=lambda:None
+  try:
+   import own_prefetch
+   key=own_prefetch.key_of({'type':'episode' if tv and season and episode else 'movie','tmdb':str(getattr(player,'tmdb_id','') or ''),'season':season,'episode':episode})
+   store=own_prefetch.Store(xbmcvfs.translatePath('special://profile/'))
+   count=lambda:len((store.fresh(key) or {}).get('found') or []) if key else None
+  except Exception as error:_quiet('ios_watch_dialog:watch_get status',error)
+  return watch_get.choose({'title':title,'sub':sub,'poster':poster,'labels':labels,'status':count},path=here)
+ except Exception as error:
+  _quiet('ios_watch_dialog:watch_get',error);return None
+
 def sheet_choice(rows,kind_of,art,info,name):
  """Owner-approved choice sheet (mockup board 13): the title's art with its kind and name, then Download and Stream
  as rows with their tiles and what each does. None when the sheet is not available (Kodi's box is used)."""

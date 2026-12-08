@@ -330,10 +330,11 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     import stream_quality
     state = {'sheet': None, 'how': 'auto', 'begin': (lambda: None)}
     extra = {} if verb == 'play' else {'verb': verb}       # only the Download card asks for other words
-    if stream_quality.auto_on(visible):
+    auto = stream_quality.auto_on(visible)
+    if auto and verb != 'play':
         return None, (lambda: None), state
     profile = profile_dir()
-    earlier = stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
+    earlier = '' if auto else stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
 
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
@@ -341,7 +342,7 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         if earlier or state['sheet'] is not None:
             return
         import threading
-        state['how'] = 'picked'
+        state['how'] = 'auto' if auto else 'picked'
         art, meta = page_art(values, cached_only=True)
         sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
         state['sheet'] = sheet
@@ -358,6 +359,19 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
 
     def choose(ranked):
         cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
+        if auto:       # board 1: the same card opens at once and says it is picking; Best match plays (no tap needed) and the best fit's box shows the spinner
+            sheet = state['sheet']
+            if sheet is None:
+                art, meta = page_art(values, cached_only=True)
+                sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
+                state['sheet'] = sheet
+                sheet.open()
+            else:
+                sheet.fill(cards, *page_art(values, cached_only=True))
+            top = next((c['key'] for c in cards if c.get('top') and c['found']), '')
+            if top and getattr(sheet, 'pick', None):
+                sheet.pick(top)
+            return None
         if earlier:
             state['how'] = 'kept'
             own_pipeline.line(log, 'quality kept for the season')

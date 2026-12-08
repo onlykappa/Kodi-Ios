@@ -142,8 +142,13 @@ class Chooser(unittest.TestCase):
         def ask(self):
             return '720p'
 
+        picked = None
+
         def open(self):
             self.opened = True
+
+        def pick(self, key):
+            self.picked = key
 
         def fill(self, cards, art=None, meta=''):
             self.cards = cards
@@ -169,10 +174,30 @@ class Chooser(unittest.TestCase):
             with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
                 return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible, keep=keep)
 
-    def test_auto_select_asks_nothing(self):
-        choose, _, state = self.make(auto=True)
+    def test_auto_select_asks_nothing_but_shows_the_card_picking(self):      # board 1 (2026-12-08): the card opens at once and says it is picking for you
+        choose, closer, state = self.make(auto=True)
+        state['begin']()
+        self.assertEqual(len(self.FakeSheet.shown), 1)
+        self.assertIsNone(choose(ranked([row('a', '1080p', 4), row('b', '720p', 1)])))      # Best match: no tap, no answer to wait for
+        sheet = self.FakeSheet.shown[0]
+        self.assertEqual((len(self.FakeSheet.shown), state['how'], sheet.picked), (1, 'auto', '1080p'))
+        closer()
+        self.assertTrue(sheet.closed)
+
+    def test_a_download_with_auto_select_still_shows_no_card(self):
+        import own_play
+        import unittest.mock as mock
+        flags = {q.AUTO: True}
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, _, state = own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=lambda cond: flags.get(cond[len('Skin.HasSetting('):-1], False), verb='download')
         self.assertIsNone(choose)
-        self.assertEqual((self.FakeSheet.shown, state['how']), ([], 'auto'))
+
+    def test_the_auto_card_says_picking_for_you(self):
+        out = q.props(q.model([]), 'Show', 'S01', auto=True, searching=True)
+        self.assertEqual((out['head'], out['hint'], out['note']), ('Picking for you', q.FINDING_HINT, ''))
+        cards = q.model(ranked([row('a', '4k', 5), row('b', '1080p', 4)]))
+        out = q.props(cards, 'Show', 'S01', auto=True, tapped='4k')
+        self.assertEqual((out['head'], out['hint'], out['busy']), ('Picking for you', 'Opening the best fit, 4K\u2026', '1'))
 
     def test_the_sheet_opens_and_its_answer_is_the_quality(self):
         choose, closer, state = self.make()
@@ -217,7 +242,7 @@ class EarlyCard(Chooser):
         self.assertTrue(sheet.closed)
 
     def test_no_early_card_for_auto_select_or_a_kept_season(self):
-        for kwargs in ({'auto': True}, {'remembered': '1080p'}):
+        for kwargs in ({'remembered': '1080p'},):
             choose, _, state = self.make(**kwargs)
             state['begin']()
             self.assertEqual(self.FakeSheet.shown, [])

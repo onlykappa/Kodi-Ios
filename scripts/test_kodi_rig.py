@@ -90,7 +90,7 @@ class Rig(unittest.TestCase):
         dest = Path(self.tmp.name) / 'boot'
         self.rig.bootstrap_copy(dest)
         self.assertNotIn('xbmc.service', (dest / 'addon.xml').read_text())
-        self.assertIn("'rig_builtin','rig_generate','transfers','recover')", (dest / 'default.py').read_text())
+        self.assertIn("'rig_builtin','rig_generate','rig_live','rig_watch','transfers','recover')", (dest / 'default.py').read_text())
         self.assertIn(str(self.rig.BUILTINS), (dest / 'rig_builtin.py').read_text())
         self.assertIn('from startup import generate', (dest / 'rig_generate.py').read_text())
         self.assertFalse(list(dest.rglob('__pycache__')))

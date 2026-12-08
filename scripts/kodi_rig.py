@@ -242,10 +242,12 @@ def bootstrap_copy(dest):
         'path=%r\n'
         'open(path+".tmp","w").write(json.dumps(result));os.replace(path+".tmp",path)\n' % str(RIG / 'generation.json'))
     shutil.copy2(REPO / 'scripts/kodi_rig_live.py', dest / 'rig_live.py')
+    shutil.copy2(REPO / 'scripts/kodi_rig_watch.py', dest / 'rig_watch.py')
+    watch_poster(dest)
     live_fixture(dest)
     default = (dest / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.bootstrap_copy'
-    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','transfers','recover')", 1))
+    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','rig_watch','transfers','recover')", 1))
 
 
 def portrait_rig():
@@ -306,6 +308,13 @@ LIVE_TEAMS = {   # code: (colour, text colour): stand-in crests for the rig (the
     'LAL': ('6e2b8f', 'fff'), 'PHX': ('e56020', 'fff'), 'DUK': ('14213d', 'fff'), 'KEN': ('0033a0', 'fff')}
 
 
+def watch_poster(dest):
+    """watch_poster.png: a drawn stand-in poster (a red-to-gold gradient, as the mockup's), never film artwork."""
+    out = dest / 'watch_poster.png'
+    if not out.exists():
+        subprocess.call(['convert', '-size', '328x480', 'gradient:#8a2424-#c9a24a', str(out)])
+
+
 def live_fixture(dest=None):
     """live_fixture.json in the rig's bootstrap add-on: the approved Live Now mockup's games (four, hard) with drawn stand-in crests."""
     folder = RIG / 'crests'
@@ -350,8 +359,10 @@ def sync(_args):
     # checkout's plus its own entries, so pages added since setup open in the rig too.
     default = (BOOT / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.sync'
-    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','transfers','recover')", 1))
+    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','rig_watch','transfers','recover')", 1))
     shutil.copy2(REPO / 'scripts/kodi_rig_live.py', boot / 'rig_live.py')
+    shutil.copy2(REPO / 'scripts/kodi_rig_watch.py', boot / 'rig_watch.py')
+    watch_poster(boot)
     live_fixture()
     spec = importlib.util.spec_from_file_location('portrait_sync', BOOT / 'resources/lib/portrait.py')
     module = importlib.util.module_from_spec(spec)
