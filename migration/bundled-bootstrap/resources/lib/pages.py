@@ -1112,17 +1112,18 @@ def season_quality_sheet(p):
                shift.replace('!!String.IsEmpty','String.IsEmpty'))
 
 # Round 6 (owner-approved 2026-12-08, docs/design/watch-and-live-now-redesign-mockups.html board 1B): one set of numbers for the picture and the card on both pages.
-POSTER_W,POSTER_H,POSTER_Y=479,718,26
-CARD_BOTTOM=168
+POSTER_W,POSTER_H,POSTER_Y=479,718,40
+CARD_BOTTOM=103
 def quality_backdrop(p):
  """The page behind the quality picker's card and behind the Stream / Download card (IOSWatchGet.xml): the same poster, title and year in the same places, so only the card changes.
  The colour comes from the poster itself: the picture, drawn far larger and faint, is the wash behind everything (no colour is computed, so it follows any poster)."""
  M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT;cx=48;cw=W-2*cx
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
  px=(W-POSTER_W)//2
- wash=(p.image(-W//2,-300,2*W,1900,'$INFO[Window().Property(poster)]','73FFFFFF','<visible>%s</visible>'%has('poster'),'>scale',background=True)+
-  p.image(0,0,W,H,M+'fade_down.png','FF060608')+p.image(0,0,W,1500,M+'fade_down.png','33000000'))
- return (p.image(0,0,W,H,M+'white.png','FF060608')+wash+
+ wash=(p.image(-W//2,-250,2*W,1950,'$INFO[Window().Property(poster)]','A6FFFFFF','<visible>%s</visible>'%has('poster'),'>scale',background=True)+
+  ('<control type="image"><left>0</left><top>450</top><width>%d</width><height>1250</height><texture flipy="true" colordiffuse="FF000000">%sfade_down.png</texture></control>'%(W,M))*2+
+  p.image(0,1700,W,max(H-1700,0),M+'white.png','FF000000')+p.image(0,0,W,700,M+'fade_down.png','59000000'))
+ return (p.image(0,0,W,H,M+'white.png','FF000000')+wash+
   p.image(px,POSTER_Y,POSTER_W,POSTER_H,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
   p.image(px,POSTER_Y,POSTER_W,POSTER_H,'$INFO[Window().Property(poster)]','FFFFFFFF','<visible>%s</visible>'%has('poster'),'>scale',M+'poster_mask.png',background=True)+
   p.label(cx,POSTER_Y+POSTER_H+30,cw,70,'[B]%s[/B]'%P('title'),'p_h2','FFFFFFFF','center','<scroll>false</scroll>')+
