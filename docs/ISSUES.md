@@ -9086,3 +9086,6 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Also corrects ISSUE-732: `probe: ... 0 unanswered after 13.5s` is the time from the sheet opening to the owner's tap, not how long the probe took.
 - Tests: scripts/test_swarm_scan.py (Slow, Order2); the other P2P suites pass. Five older suites (build193_pages, checks, conversion_speed, header_buttons, library_tools) fail the same way without these changes.
 - Retest on the phone: a log with `p2p order:` starting with 1080p; the first `try start` within about 3 s of `swarms scanned`; no `too slow` while the buffer percentage keeps rising.
+
+## ISSUE-735: CI build 1103 failed on a racing test, scripts/test_stream_loop.py (not the app)
+- `test_kodi_gets_the_files_own_name_and_a_video_type` read the reply and checked `served == 100` before the server thread had counted it (`0 != 100`); it failed about 1 run in 40 locally. The test now waits up to 2 s for the count. 0 failures in 120 local runs. No app code changed.

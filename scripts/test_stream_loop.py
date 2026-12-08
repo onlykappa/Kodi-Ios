@@ -42,6 +42,11 @@ class Address(unittest.TestCase):
         with urllib.request.urlopen(urllib.request.Request(s.media_url, headers={'Range': 'bytes=0-99'}), timeout=5) as r:
             self.assertEqual(r.headers['Content-Type'], 'video/x-matroska')
             self.assertEqual(r.read(), DATA[:100])
+        import time
+        for _ in range(100):                                  # the server thread counts just after the reply is sent: wait for it instead of racing it (CI run 1103 failed 0 != 100)
+            if s.served == 100:
+                break
+            time.sleep(0.02)
         self.assertEqual(s.served, 100)                       # what a reader really took is counted
 
     def test_other_containers_have_their_types(self):
