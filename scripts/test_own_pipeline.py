@@ -549,5 +549,31 @@ class Entry(unittest.TestCase):
         self.assertIn("action')=='own_play'", (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/default.py').read_text())
 
 
+class SwarmRank(unittest.TestCase):
+    """Peers count, not only quality: a source with a thin swarm waits behind one with a healthy swarm (owner, 2026-12-08)."""
+    def test_a_thin_1080p_waits_behind_a_healthy_720p(self):
+        thin, healthy = row('a', '1080p', 3, 2), row('b', '720p', 1, 40)
+        thin['live'], healthy['live'] = (1, 1), (35, 5)
+        for r in (thin, healthy):
+            r['cache'] = p.UNCACHED
+        self.assertEqual([i['quality'] for i in p.rank([thin, healthy])], ['720p', '1080p'])
+
+    def test_the_live_count_beats_the_sites_stale_one(self):
+        stale, real = row('a', '1080p', 3, 90), row('b', '1080p', 3, 4)
+        stale['live'], real['live'] = (0, 1), (30, 5)
+        for r in (stale, real):
+            r['cache'] = p.UNCACHED
+        self.assertEqual(p.rank([stale, real])[0]['torrent_hash'], real['torrent_hash'])
+
+    def test_stored_sources_ignore_peers_and_quality_still_leads_among_healthy(self):
+        stored, other = row('a', '1080p', 3, 0), row('b', '4k', 8, 50)
+        stored['cache'], other['cache'] = p.CACHED, p.UNCACHED
+        self.assertEqual(p.rank([other, stored])[0]['torrent_hash'], stored['torrent_hash'])
+        a, b = row('c', '1080p', 3, 10), row('d', '4k', 8, 10)
+        a['live'], b['live'] = (9, 1), (8, 2)
+        a['cache'] = b['cache'] = p.UNCACHED
+        self.assertEqual(p.rank([a, b])[0]['quality'], '4k')
+
+
 if __name__ == '__main__':
     unittest.main()

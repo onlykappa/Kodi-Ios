@@ -346,8 +346,23 @@ def rank_key(item, episode=False, fit=None):
     speed = (fit or {}).get('speed')
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
-    return (order.get(item.get('cache'), 2), pack, bad, heavy(item, fit) if fit else 0, -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+    return (order.get(item.get('cache'), 2), pack, bad, heavy(item, fit) if fit else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), learned, -(item.get('seeders') or 0))
+
+
+HEALTHY_PEERS = 5
+
+
+def live_tier(item):
+    """For a source the service must still fetch: 0 when the trackers' live count (swarm_scan, set as `live`) shows enough people, 1 when no live count is known (the sites' own
+    numbers are often stale, so they only break ties), 2 when only a few are there (1-4: the fetch may crawl or never finish). Stored sources are 0, they come from the service.
+    Sits before resolution: a 1080p with two peers waits behind a 720p with forty (owner: "not just looking for quality, also for a seeder available")."""
+    live = item.get('live')
+    if item.get('cache') == CACHED:
+        return 0
+    if not live:
+        return 1
+    return 0 if live[0] + live[1] >= HEALTHY_PEERS else 2
 
 
 def speed_fingerprint(item):
@@ -653,6 +668,7 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         return result
     if scan and not any(i.get('cache') == CACHED for i in ranked):
         ranked = without_dead(ranked, scan, log)      # nothing is stored anywhere: sources nobody shares are not offered (owner, log 1fecf60d: it listed 1080p, then found no peers)
+        ranked = rank(ranked, episode=request.get('media_type') == 'episode', fit=fit)      # the live peer counts now order the rest (live_tier)
         if not ranked:
             line(log, 'play result=none why=no_peers took=%.1fs' % (clock() - started))
             return Result(NONE, why='no_peers')

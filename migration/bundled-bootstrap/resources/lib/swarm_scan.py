@@ -83,8 +83,9 @@ def _read(sock, deadline, clock):
     return sock.recv(4096) if ready else b''
 
 
-def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, trackers=None):
-    """{hash: (seeders, leechers)}: the best answer over every tracker, asked all at once. Hashes no tracker answered for are missing."""
+def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, trackers=None, fresh=False):
+    """{hash: (seeders, leechers)}: the best answer over every tracker, asked all at once. Hashes no tracker answered for are missing. `fresh`: ask again even for hashes answered in the
+    last REMEMBER seconds (the re-check while a swarm is being waited for)."""
     hashes = []
     for candidate in candidates:
         h = str(candidate.get('torrent_hash') or '').lower()
@@ -96,7 +97,7 @@ def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, t
     # What a scan already learned in the last REMEMBER seconds is reused (the prefetch scans while the "How would you like to get it?" card is open, so the check before the
     # quality sheet answers at once instead of taking 3 s of its own).
     now = clock()
-    kept = {h: _REMEMBERED[h][1] for h in hashes if h in _REMEMBERED and now - _REMEMBERED[h][0] < REMEMBER}
+    kept = {} if fresh else {h: _REMEMBERED[h][1] for h in hashes if h in _REMEMBERED and now - _REMEMBERED[h][0] < REMEMBER}
     hashes = [h for h in hashes if h not in kept]
     if not hashes:
         return kept

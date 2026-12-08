@@ -172,6 +172,16 @@ class Remembered(unittest.TestCase):
         self.assertEqual(second, first)
         self.assertEqual(len(calls), 1)
 
+    def test_a_fresh_scan_asks_again_inside_the_window(self):
+        calls = []
+
+        def scrape(url, hashes, timeout):
+            calls.append(url)
+            return {A: (len(calls), 0)}
+        swarm_scan.scan([{'torrent_hash': A}], trackers=['udp://t/a'], scrape=scrape, clock=lambda: 10.0)
+        again = swarm_scan.scan([{'torrent_hash': A}], trackers=['udp://t/a'], scrape=scrape, clock=lambda: 11.0, fresh=True)
+        self.assertEqual((len(calls), again), (2, {A: (2, 0)}))
+
     def test_after_the_window_it_asks_again(self):
         _, _, calls = self.run_two(10.0 + swarm_scan.REMEMBER + 1)
         self.assertEqual(len(calls), 2)

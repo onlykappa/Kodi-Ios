@@ -209,7 +209,7 @@ def direct(selected,request,cancel=None):
   except Exception as _e:__import__('quiet').note('p2p scan',_e)
   try:
    done=p2p_rules.stream_best(_everyone,request,backup_playback.Playback(backup_playback.KodiPlayer()),home,lambda:elementum_download._torrent_gate(stream=True),
-                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card,engine_ok=lambda:not engine_down[0])
+                        health=debrid_account.shared_health(),cancel=stop,show=show,started=noted,dropped=gone,note=note,card=card,engine_ok=lambda:not engine_down[0],scan=__import__('swarm_scan'))
   except source_contract.Outcome as _o:
    trace.mark('p2p','stream_best raised',home,kind=getattr(_o,'kind','?'));raise
   except BaseException as _e:   # nothing else may end the attempt unseen (log 38a03872: the driver stopped after try 3 with no word)

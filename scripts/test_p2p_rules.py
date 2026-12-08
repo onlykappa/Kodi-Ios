@@ -59,6 +59,34 @@ class Waiting(unittest.TestCase):
    began=_t.monotonic()
    with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk)
    self.assertLess(_t.monotonic()-began,1.5)
+class Recheck(unittest.TestCase):
+ """Owner, 2026-12-08: not just quality, also a seeder available: the trackers are asked again while a swarm is waited for."""
+ class Scan:
+  def __init__(s,counts):s.counts=counts;s.asked=[]
+  def scan(s,cands,fresh=False):
+   s.asked.append(fresh);return {x['torrent_hash']:s.counts.get(x['torrent_hash'][-1],(0,0)) for x in cands if x['torrent_hash'][-1] in s.counts}
+  def apply(s,cands,found):
+   for x in cands:
+    if x['torrent_hash'] in found:x['live']=found[x['torrent_hash']]
+ def test_a_waiting_swarm_with_peers_beats_a_silent_current_one_after_a_few_seconds(self):
+  a,b=cand(1,10,'4k'),cand(2,10,'1080p');b['live']=(40,5);a['live']=(0,0)
+  r=p2p.Recheck(None,a,[b]);h=Home();clk=Clock();w=p2p.Patience(h,90,clk,spare=True,better=r.better)
+  self.assertEqual(w(),30,'too soon to give up');clk.t=p2p.SWITCH_AFTER+1
+  self.assertEqual(w(),0.001);self.assertIn('another swarm now has peers',w.reason())
+ def test_data_arriving_or_a_healthy_current_swarm_is_never_dropped(self):
+  a,b=cand(1),cand(2);b['live']=(40,5);a['live']=(12,2)
+  r=p2p.Recheck(None,a,[b]);self.assertFalse(r.better())
+  a['live']=(0,0);h=Home();clk=Clock();w=p2p.Patience(h,90,clk,spare=True,better=r.better);w();clk.t=20;h.setProperty('IOSTorrent.Pct','5');self.assertEqual(w(),90)
+ def test_the_scan_asks_again_in_the_background_with_fresh_answers(self):
+  import time as t
+  a,b=cand(1),cand(2);sc=self.Scan({'2':(30,3)});r=p2p.Recheck(sc,a,[b],every=0.01).start();t.sleep(0.15);r.close()
+  self.assertTrue(sc.asked and all(sc.asked));self.assertEqual(b['live'],(30,3));self.assertTrue(r.better())
+ def test_stream_best_puts_the_rest_in_order_again_before_each_try(self):
+  a,b,c3=cand(1,10,'4k'),cand(2,10,'1080p'),cand(3,10,'1080p');clk,player,pb=setup([c3['torrent_hash']])
+  b['live'],c3['live']=(0,0),(60,5);b['dead']=True
+  got,_=p2p.stream_best([a,b,c3],REQ,pb,Home(),lambda:None,clock=clk,scan=None)
+  self.assertEqual(got['torrent_hash'][-1],'3')
+
 class Rank(unittest.TestCase):
  def test_viable_and_ordering(self):
   a,b,c_,d,e=cand(1,3),cand(2,50),cand(3,1),cand(4,200,'720p'),cand(5,40,size=40e9)

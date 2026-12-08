@@ -5,6 +5,7 @@ for); stream_best() tries them one at a time, each with a bounded wait and a vis
 source health so a dead one is not retried until its cooldown ends, stops on cancel, and gives a typed outcome when nothing starts.
 """
 import re
+import threading
 import time
 
 import direct_stream
@@ -87,11 +88,53 @@ def filling(home):
         return False
 
 
+SWITCH_AFTER = 8           # seconds a swarm may show no data before a clearly healthier waiting swarm is taken instead (the re-check below)
+RECHECK_EVERY = 5          # seconds between tracker re-scrapes while a swarm is waited for
+
+
+class Recheck:
+    """While one swarm is waited for, ask the trackers again every few seconds about the swarms still to try (swarm_scan, fresh), so a swarm that has gained people is noticed live
+    (owner, 2026-12-08: "not just looking for quality, also for a seeder available"). `better()` is True when the swarm being tried has no healthy count and one still waiting has."""
+    def __init__(self, scan, current, waiting, every=RECHECK_EVERY):
+        self.scan, self.current, self.waiting, self.every = scan, current, list(waiting), every
+        self.stop = threading.Event()
+        self.rounds = 0
+
+    def start(self):
+        if self.waiting and self.scan is not None:
+            threading.Thread(target=self._run, daemon=True).start()
+        return self
+
+    def _run(self):
+        while not self.stop.wait(self.every):
+            try:
+                found = self.scan.scan([self.current] + self.waiting, fresh=True)
+                self.scan.apply([self.current] + self.waiting, found)
+                self.rounds += 1
+            except Exception:
+                pass
+
+    @staticmethod
+    def _people(candidate):
+        live = candidate.get('live')
+        return live[0] if live else 0
+
+    def best_waiting(self):
+        healthy = [c for c in self.waiting if not c.get('dead') and self._people(c) >= HEALTHY_SEEDERS]
+        return max(healthy, key=self._people) if healthy else None
+
+    def better(self):
+        return self._people(self.current) < HEALTHY_SEEDERS and self.best_waiting() is not None
+
+    def close(self):
+        self.stop.set()
+
+
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
-    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False):
-        self.home, self.full, self.clock, self.dead, self.spare = home, full, clock, dead, spare
+    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False, better=None):
+        self.home, self.full, self.clock, self.dead, self.spare, self.better = home, full, clock, dead, spare, better
         self.began = self.last_pct = self.moved_at = self.connected_at = self.data_at = None
         self.pct = 0
 
@@ -112,6 +155,8 @@ class Patience:
             if now - self.moved_at >= STALL_WAIT:
                 return 'buffer stalled at %d %% for %d s' % (self.pct, now - self.moved_at)
             return 'too slow: %d %% in %d s' % (self.pct, now - self.data_at) if self.spare and self.slow(now) else 'time ran out at %d %%' % self.pct
+        if self.better is not None and self.pct <= 0 and now - self.began >= SWITCH_AFTER and self.better():
+            return 'no data after %d s while another swarm now has peers' % (now - self.began)
         if self.connected_at is not None:
             return 'connected to peers %d s in but no data after %d s' % (self.connected_at - self.began, now - self.began)
         return 'no peers or metadata after %d s' % (now - self.began)
@@ -133,6 +178,8 @@ class Patience:
                 self.data_at = now
         elapsed = now - self.began
         if self.pct <= 0:
+            if self.better is not None and elapsed >= SWITCH_AFTER and self.better():
+                return 0.001                  # another swarm still to try now shows healthy peers and this one shows no data: move on
             if self.connected_at is None and self._connected():
                 self.connected_at = now
             if self.connected_at is not None:
@@ -158,7 +205,7 @@ def status_text(elapsed, wait):
     return 'Waiting for peers · %d s' % left
 
 
-def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None, engine_ok=None):
+def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None, engine_ok=None, scan=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     import flow_trace as trace
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
@@ -168,7 +215,14 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
     began, last, asked = clock(), None, False
     if card:
         card.open(len(candidates), len(ranked))
-    for number, candidate in enumerate(ranked):
+    queue, number = list(ranked), -1
+    while queue:
+        number += 1
+        if number:
+            # The swarms still to try are asked about again (the live counts moved while the last one was waited for) and put in order again before the next is taken.
+            again = rank(queue, wanted_quality, health)
+            queue = again or queue
+        candidate = queue.pop(0)
         left = TOTAL_WAIT - (clock() - began)
         trace.mark('p2p', 'loop top', number=number + 1, left_s=int(left))
         if left <= 5:
@@ -187,11 +241,12 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
             raise source_contract.Outcome(source_contract.OFFLINE)
         # Owner log e7fb2f19 (iPhone 16): one swarm sat on "Waiting for peers" with no metadata for 58 s of its 90 until Cancel. While other swarms are still to try, a swarm gets MORE_WAIT
         # seconds to show any metadata; the last one keeps the long wait.
-        more = number < len(ranked) - 1
+        more = bool(queue)
         full = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
-        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')), spare=more)
+        recheck = Recheck(scan, candidate, queue).start() if scan is not None and queue else None
+        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')), spare=more, better=recheck.better if recheck else None)
 
         def tick_for(wait):
             def tick(elapsed):
@@ -212,7 +267,11 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
             result = direct_stream.stream(candidate, request, playback, home, (lambda: None) if asked else gate, health=health, force=force, cancel=cancel, wait=wait,
                                           tick=tick_for(wait) if (show or card) else None)
             asked = True
+            if recheck:
+                recheck.close()
         except source_contract.Outcome as outcome:
+            if recheck:
+                recheck.close()
             trace.mark('p2p', 'try ended', number=number + 1, kind=outcome.kind, why=wait.reason())
             if card and outcome.kind not in (source_contract.CANCELED, source_contract.REFUSED):
                 try:
