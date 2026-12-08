@@ -19,7 +19,7 @@ ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': '
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
 LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.SPORT0, lp.SPORT0 + 2)) | set(range(lp.CAT0, lp.CAT0 + 7)) |
          set(range(lp.SP_ALL0, lp.SP_ALL0 + 3)) | set(range(lp.UP0, lp.UP0 + 4)))
-STILL_MAX = 12     # most pictures fetched for one screen
+STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
@@ -125,6 +125,7 @@ def run(args):
         def onInit(self):
             self.data = {}
             self.stop = threading.Event()
+            self.filled = {}
             self.tab, self.cat, self.sport = 'foryou', '', 'All'
             self.setProperty('title', 'Live channels' if mode == 'sports' else 'Live')
             self.setProperty('sub', 'Loading')
@@ -135,6 +136,7 @@ def run(args):
                 xbmc.log('Kodi iOS live: old stills (%s)' % type(error).__name__, xbmc.LOGWARNING)
             self.setProperty('tabi', '0')
             self.load()
+            self.watch_stills()
 
         def show(self, props):
             for key, value in props.items():
@@ -165,7 +167,6 @@ def run(args):
                     self.draw(data)
                     if data.get('state') == 'error':
                         return
-                    self.ask_stills()
             threading.Thread(target=work, daemon=True).start()
 
         def draw(self, data):
@@ -298,28 +299,25 @@ def run(args):
             props['n.up'] = self.fill_variant(lp.UP0, 4, up) if up else '1'
             self.show(props)
 
-        def visible_cards(self):
-            """The cards the person can see without scrolling (about): what the pictures are fetched for."""
-            d, tab = self.data, self.tab
-            if tab == 'foryou':
-                first = [d.get('continue')] + list(d.get('favs', []))[:4] + list(d.get('local_news', []))[:3] + list(d.get('sports', []))[:4]
-                for key, _n in lv.CATS:
-                    first += list(d.get('cats', {}).get(key, []))[:2]
-                return [c for c in first if c][:STILL_MAX]
-            if tab == 'local':
-                return (list(d.get('local_news', [])) + list(d.get('local_other', [])))[:STILL_MAX]
-            if tab == 'sports':
-                return list(d.get('sports', []))[:STILL_MAX]
-            return list(d.get('cats', {}).get(self.cat, []))[:STILL_MAX]
+        def wanted(self):
+            """The cards whose pictures are fetched, in page order (top to bottom) across the lists the current tab shows, at most STILL_MAX. A touch scroll does not move
+            Kodi's focus, so the page cannot tell which cards are on screen at this moment: it fetches down the tab in order, two at a time, and the pictures
+            appear as they arrive. What it does not do is fetch the whole playlist."""
+            out = []
+            for ident in sorted(i for i, (cards, _items) in self.filled.items() if cards):
+                if not xbmc.getCondVisibility('Control.IsVisible(%d)' % ident):
+                    continue
+                out += [(ident, n, c) for n, c in enumerate(self.filled[ident][0]) if c.get('stream')]
+                if len(out) >= STILL_MAX:
+                    break
+            return out[:STILL_MAX]
 
-        def ask_stills(self):
-            """Only with "Show what's on" on: a piece of each on-screen stream, two at a time, then the page is drawn once more with the pictures."""
-            if not self.data.get('settings', {}).get('frames') or getattr(self, 'stilling', False):
+        def watch_stills(self):
+            """With "Show what's on" on: while the page is open, fetch a piece of the streams of the cards at and below the focus (two at a time, each at most once per
+            STILL_LIFE) and put the picture on the card where it is: nothing is redrawn, so the scroll position stays."""
+            if getattr(self, 'watching', False):
                 return
-            todo = [c for c in self.visible_cards() if c.get('stream') and not live_still.cached(profile, c['stream'])]
-            if not todo:
-                return
-            self.stilling = True
+            self.watching, tried = True, {}
 
             def work():
                 import urllib.request
@@ -327,13 +325,37 @@ def run(args):
 
                 def opener(url, headers, timeout):
                     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
+                monitor = xbmc.Monitor()
                 with ThreadPoolExecutor(max_workers=2) as pool:
-                    got = list(pool.map(lambda c: live_still.fetch(profile, c['stream'], opener), todo))
-                self.stilling = False
-                xbmc.log('Kodi iOS live: stills %d of %d' % (sum(1 for g in got if g), len(todo)), xbmc.LOGINFO)
-                if any(got) and not self.stop.is_set():
-                    self.load()
+                    while not self.stop.is_set() and not monitor.waitForAbort(0.8):
+                        if not self.data.get('settings', {}).get('frames'):
+                            continue
+                        now = time.time()
+                        todo = []
+                        for ident, n, c in self.wanted():
+                            have = live_still.cached(profile, c['stream'], now)
+                            if have:
+                                self.put_still(ident, n, have)
+                            elif now - tried.get(c['stream'], 0) > live_still.LIFE:
+                                tried[c['stream']] = now
+                                todo.append((ident, n, c))
+                        if todo:
+                            done = 0
+                            for (ident, n, c), got in zip(todo, pool.map(lambda x: live_still.fetch(profile, x[2]['stream'], opener), todo)):
+                                if got and not self.stop.is_set():
+                                    self.put_still(ident, n, got)
+                                    done += 1
+                            xbmc.log('Kodi iOS live: stills %d of %d' % (done, len(todo)), xbmc.LOGINFO)
             threading.Thread(target=work, daemon=True).start()
+
+        def put_still(self, ident, n, path):
+            entry = self.filled.get(ident)
+            if not entry or n >= len(entry[1]):
+                return
+            item = entry[1][n]
+            art = live_still.art_url(path)
+            if item.getArt('fanart') != art:
+                item.setArt({'thumb': item.getArt('thumb'), 'icon': item.getArt('icon'), 'fanart': art})
 
         def ask_tmdb(self, hints):
             """Details for the films and episodes now on: asked from a thread (TMDb Helper), kept, and the page redrawn once when there is something new."""
@@ -365,7 +387,9 @@ def run(args):
             except Exception:
                 return
             ctl.reset()
-            ctl.addItems(items(cards, xbmcgui))
+            built = items(cards, xbmcgui)
+            self.filled[control_id] = (cards, built)
+            ctl.addItems(built)
 
         def card_at(self, control_id):
             item = self.getControl(control_id).getSelectedItem()
@@ -417,7 +441,6 @@ def run(args):
             if tab != 'sports':
                 self.sport = 'All'
             self.paint()
-            self.ask_stills()
 
         def ask_area(self):
             area = self.data.get('area', '')

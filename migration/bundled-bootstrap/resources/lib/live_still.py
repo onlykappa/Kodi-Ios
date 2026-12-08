@@ -1,13 +1,13 @@
 """A picture of what a live channel is showing, without playing it. Kodi's own image://video@ thumbnail does not open http streams (rig, 2026-12-08: it sends a HEAD request and
 stops), so the page downloads one short piece of the stream to a file in the profile and Kodi makes the thumbnail from that LOCAL file. No extra program is added.
-Data per picture: one HLS segment of the lowest-quality variant (usually 0.3-1.5 MB), at most MAX_BYTES. Only for the channels on screen, a few at a time, kept LIFE seconds."""
+Data per picture: the first MAX_BYTES of one HLS segment of the lowest-quality variant. Only for the channels on screen, a few at a time, kept LIFE seconds."""
 import hashlib
 import os
 import re
 import time
 from urllib.parse import quote, urljoin
 
-MAX_BYTES = 1500000
+MAX_BYTES = 700000       # the start of one segment: its first keyframe is inside it, and Kodi decodes a cut-off piece
 LIFE = 600
 KEEP_FILES = 60
 TIMEOUT = 8
@@ -74,7 +74,7 @@ def fetch(profile, stream, opener, now=None):
                     break
             if kind != 'segment':
                 return ''
-            data = _read(opener, url, MAX_BYTES)
+            data = _read(opener, url, MAX_BYTES, rng=True)
         else:
             data = _read(opener, url, MAX_BYTES, rng=True)
         if len(data) < 20000:
