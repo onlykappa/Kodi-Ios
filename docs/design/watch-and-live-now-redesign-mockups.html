@@ -67,22 +67,22 @@ svg{display:block;flex:none}
 .lv{position:absolute;inset:0;padding:96px 14px 0}
 .lv h3{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
 .lv .sub{color:var(--grey);font-size:14px;margin:6px 0 4px}
-.crest{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.02em;flex:none}
+.crest{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.02em;flex:none}
 .sc{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
-.live{color:var(--red);font-size:11px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
+.live{color:var(--red);font-size:9.5px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
 .eye{color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.04em}
 .sh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 7px}.sh b{font-size:17px;font-weight:700}.sh span{color:var(--grey);font-size:12.5px}
 .grp{background:var(--s1);border-radius:18px;overflow:hidden}
-.g{position:relative;display:grid;grid-template-columns:1fr 104px 1fr;align-items:center;height:84px;padding:0 4px}
+.g{position:relative;display:grid;grid-template-columns:1fr 92px 1fr;align-items:center;height:76px;padding:0 4px}
 .g+.g::before{content:"";position:absolute;top:0;left:14px;right:14px;height:1px;background:var(--sep)}
 .sd{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:0;align-self:stretch}
-.sd b{font-size:13px;font-weight:700;line-height:1.15;display:block;white-space:nowrap}
-.sd span{color:var(--grey);font-size:12px;display:block;line-height:1}
+.sd b{font-size:11.5px;font-weight:700;line-height:1.15;display:block;white-space:nowrap}
+.sd span{color:var(--grey);font-size:10.5px;display:block;line-height:1}
 .md{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-.md .sc{font-size:25px;line-height:1}
-.md .clk{color:var(--grey);font-size:12px;line-height:1;white-space:nowrap}
-.md .pg{width:60px;height:3px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:4px}.md .pg i{display:block;height:100%;background:var(--blue)}
+.md .sc{font-size:21px;line-height:1}
+.md .clk{color:var(--grey);font-size:10.5px;line-height:1;white-space:nowrap}
+.md .pg{width:52px;height:3px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:4px}.md .pg i{display:block;height:100%;background:var(--blue)}
 .empty{position:absolute;left:24px;right:24px;top:190px;text-align:center}
 .empty .ic{width:68px;height:68px;border-radius:20px;background:var(--s1);margin:0 auto 14px;display:grid;place-items:center}
 .empty b{display:block;font-size:20px;font-weight:700;margin-bottom:6px}.empty span{color:var(--grey);font-size:14px;line-height:1.45;display:block}
@@ -149,7 +149,7 @@ svg{display:block;flex:none}
 </defs></svg>
 
 <div class="intro">
-<span class="mk">MOCKUP · evidence class: mockup (not Kodi) · round 4</span>
+<span class="mk">MOCKUP · evidence class: mockup (not Kodi) · round 5</span>
 <h1>How to watch, and Live Now</h1>
 <p>Round 3: the whole tap-to-play path is one layout (the quality picker's), so only the card at the foot changes; the picker gets the page's colour wash. Live Now is unchanged from round 2 (option L2).
 Artwork and team crests are placeholders: the app draws the title's own artwork and the provider's crests at runtime. Every tap target is at least 44 pt, there is one white primary action per page, and no text is cut off (DEC-050).</p>
@@ -181,7 +181,7 @@ Artwork and team crests are placeholders: the app draws the title's own artwork 
 <div class="board">
 <div class="n">BOARD 2</div>
 <h2>Live Now, option L2 made clean</h2>
-<p>Round 4, from the owner's answer (less grey space; team names on one line under the logo): rows are about a quarter shorter (84 instead of 116 in the mockup), so there is no empty grey above and below the content and about seven games fit on one screen instead of four. Every team name is <b style="color:#fff">one line</b> under its crest. To make that always true the page uses the provider's short name ("Michigan St", "NC State", "Maple Leafs"), and a name longer than 12 characters falls back to the team's 3 to 4 letter code ("North Carolina" becomes "UNC"), so no name is ever cut off or wrapped. Everything else is as approved in round 2: no filter pills, one grouped card per league, one score size aligned from row to row, closest to the end first (DEC-055), a tap anywhere on a row plays it.</p>
+<p>Round 5, from the owner's answer (text and score were too big): the names, records, clock and score are all smaller (name 14.6 pt, record and clock 13 pt, score 27 pt, no text under 12 pt) and the rows are 76 instead of 84, so a game takes less room and about eight fit on one screen. Every team name is still <b style="color:#fff">one line</b> under its crest. The page uses the provider's short name ("NC State", "Maple Leafs"); anything that still would not fit in 14 characters falls back to the team's 3 to 4 letter code, so no name is ever cut off or wrapped. Everything else is as approved: no filter pills, one grouped card per league, one score size aligned from row to row, closest to the end first (DEC-055), a tap anywhere on a row plays it.</p>
 <div class="shots">
 
 <div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
@@ -227,12 +227,12 @@ Artwork and team crests are placeholders: the app draws the title's own artwork 
    <div class="g">
     <div class="sd"><div class="crest" style="background:#9d2235">WAKE</div><b>Wake Forest</b><span>6-2</span></div>
     <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">102 – 98</div><div class="clk">OT · 1:12</div><div class="pg"><i style="width:96%"></i></div></div>
-    <div class="sd"><div class="crest" style="background:#18453b">MSU</div><b>Michigan St</b><span>5-3</span></div>
+    <div class="sd"><div class="crest" style="background:#18453b">MSU</div><b>Michigan State</b><span>5-3</span></div>
    </div>
    <div class="g">
     <div class="sd"><div class="crest" style="background:#cc0000">NCST</div><b>NC State</b><span>4-4</span></div>
     <div class="md"><span class="live" style="color:var(--grey)">HALFTIME</span><div class="sc">31 – 29</div><div class="clk">H1 · 0:00</div><div class="pg"><i style="width:50%"></i></div></div>
-    <div class="sd"><div class="crest" style="background:#7bafd4;color:#000">UNC</div><b>UNC</b><span>7-1</span></div>
+    <div class="sd"><div class="crest" style="background:#7bafd4;color:#000">UNC</div><b>North Carolina</b><span>7-1</span></div>
    </div>
   </div>
   <div class="sh"><b>NHL</b><span>1 game</span></div>
@@ -245,7 +245,7 @@ Artwork and team crests are placeholders: the app draws the title's own artwork 
   </div>
  </div>
 </div></div>
-<div class="cap"><b>L2 · The hard cases.</b> A three-digit score in overtime, halftime, and the long names ("Michigan St" and "NC State" are the short names; "North Carolina" is over 12 characters, so the page shows "UNC"). One line each, the row never grows and the scores do not move. A hockey record (wins-losses-overtime losses) fits the same slot.</div></div>
+<div class="cap"><b>L2 · The hard cases.</b> A three-digit score in overtime, halftime, and long names ("Michigan State" and "North Carolina" are 14 characters and still fit on one line; "North Carolina State" arrives as the short name "NC State"). The row never grows and the scores do not move. A hockey record (wins-losses-overtime losses) fits the same slot.</div></div>
 
 <div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
  <div class="lv">
