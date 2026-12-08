@@ -112,6 +112,37 @@ class Cushion(unittest.TestCase):
     def test_the_wait_is_bounded_and_the_tv_starts_anyway(self):
         outcome,calls,lines=self.run_wait([{'ahead':0,'state':'filler on 1 file(s), 0 MB ahead'}])
         self.assertEqual(outcome,'timeout');self.assertLessEqual(len(calls),cc.CUSHION_LIMIT+3);self.assertIn('cushion: timeout',lines[0])
+    def test_a_cushion_that_is_clearly_arriving_is_waited_for_past_the_first_limit(self):
+        # owner logs bf405ebe / 6bc33738: a slow source filled the cushion just after 20 s and the TV had started on a thin one
+        need=cc.cushion_bytes(3000*1024**2,3000.0);step=need//30                       # 30 s of filling in all
+        answers=[{'ahead':0,'state':'x'},{'ahead':0,'state':'x'}]+[{'ahead':min(need,step*n),'state':'x'} for n in range(1,60)]
+        outcome,calls,lines=self.run_wait(answers)
+        self.assertEqual(outcome,'ready');self.assertGreater(len(calls),cc.CUSHION_LIMIT);self.assertLess(len(calls),cc.CUSHION_HARD+3)
+    def test_a_cushion_arriving_too_slowly_is_not_waited_for_past_the_limit(self):
+        need=cc.cushion_bytes(3000*1024**2,3000.0);step=need//200                      # 200 s of filling: it will not be there in time
+        answers=[{'ahead':0,'state':'x'},{'ahead':0,'state':'x'}]+[{'ahead':step*n,'state':'x'} for n in range(1,80)]
+        outcome,calls,lines=self.run_wait(answers)
+        self.assertEqual(outcome,'timeout');self.assertLessEqual(len(calls),cc.CUSHION_LIMIT+3)
+    def test_the_first_call_only_asks_for_the_size(self):
+        outcome,calls,lines=self.run_wait([{'ahead':0,'state':'x'}])
+        self.assertIn('probe=1',calls[0]);self.assertTrue(all('probe' not in c for c in calls[1:]))
+    def test_the_fill_starts_at_the_tap(self):
+        import threading
+        calls=[];done=threading.Event();lines=[]
+        def get_json(url):
+            calls.append(url)
+            if len(calls)==2:done.set()
+            return {'size':3000*1024**2,'ahead':0,'state':'x'}
+        self.assertTrue(cc.warm('http://127.0.0.1:9/drive/ID/x.mkv',848.0,3000.0,get_json,lines.append));self.assertTrue(done.wait(3))
+        self.assertIn('probe=1',calls[0]);want=int(3000*1024**2*(848/3000-cc.BACK_OFF));self.assertIn('?at=%d&need='%want,calls[1])
+        self.assertFalse(cc.warm('http://192.168.1.2/x.m3u8',0,100,get_json))          # not a Drive file: nothing
+    def test_a_cast_that_ends_says_how_it_went(self):
+        out=[];d=cc.CastDiag(out.append)
+        d.feed(['copy: video segment 1 in 26000 ms, source I/O 9000 ms, result 0','copy: video segment 2 in 3000 ms, source I/O 10 ms, result 0','copy: video segment 3 in 9000 ms, source I/O 10 ms, result 0'],0.0)
+        d.feed(['player: closed at 10.0 s'],120.0)
+        self.assertEqual(len(out),1);self.assertIn('cast ended after 120 s: 3 video segments made, 2 slower than real time (67%), the first took 26.0 s, the slowest 26.0 s',out[0])
+        for bad in ('http','token','192.168'):self.assertNotIn(bad,out[0])
+        d.feed(['player: closed'],130.0);self.assertEqual(len(out),1)                   # nothing made since: nothing said
     def test_it_does_not_wait_when_nothing_is_filling(self):
         outcome,calls,lines=self.run_wait([{'ahead':0,'state':'filler idle'}])
         self.assertEqual(outcome,'not filling');self.assertLess(len(calls),8)
@@ -135,6 +166,10 @@ class ThroughTheProxy(Handoff):
         first=self.cushion(5*B);self.assertEqual(first['size'],len(DATA))
         self.assertTrue(wait(lambda:self.cushion(5*B)['ahead']>=len(DATA)-5*B),'the cushion never grew')
         answer=self.cushion(5*B);self.assertGreaterEqual(answer['ahead'],len(DATA)-5*B);self.assertIn('MB ahead',answer['state'])
+    def test_a_probe_learns_the_size_and_starts_no_fill(self):
+        with self.fetch('/cushion/F1/Movie.mp4?at=0&probe=1') as r:answer=json.loads(r.read())
+        self.assertEqual(answer['size'],len(DATA));time.sleep(0.4)
+        self.assertEqual(self.handler.filler.jobs,{});self.assertFalse(self.handler.blocks.has('F1',len(DATA),0))   # the probe itself fetched nothing
     def test_wait_for_cushion_against_the_real_proxy(self):
         lines=[];source='http://127.0.0.1:%d/drive/F1/Movie.mp4'%self.port
         def get_json(url):

@@ -92,6 +92,14 @@ def run_owned():
  url,needs_phone=cast.stream_url(playing,phone)
  if not url:dialog.ok('Play on TV','This video is not a web stream, so a TV cannot open it by itself.');return
  title=xbmc.getInfoLabel('VideoPlayer.TVShowTitle') or xbmc.getInfoLabel('VideoPlayer.Title')
+ # Owner log bf405ebe (a start at 848 s took 38 s of cold reads): a Drive file starts filling at the place Kodi is the moment the button is tapped, not when the
+ # start sequence gets to the cushion wait seconds later (cast_cache.warm; no effect for any other source).
+ try:
+  import cast_cache,json,urllib.request
+  def warm_json(link):
+   with urllib.request.urlopen(link,timeout=4) as answer:return json.loads(answer.read().decode('utf-8','replace'))
+  cast_cache.warm(playing,float(player.getTime()),float(player.getTotalTime()),warm_json,lambda text:xbmc.log(text,xbmc.LOGINFO))
+ except Exception:pass
  library=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
  # Roadmap 1G.8: a download that preparation has not finished is offered Prepare first instead of a live conversion.
  try:

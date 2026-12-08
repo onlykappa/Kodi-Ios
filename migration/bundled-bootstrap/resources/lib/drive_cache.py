@@ -23,8 +23,8 @@ HEAD_BLOCKS = 24                     # a prefetched video: its first 24 MB ...
 TAIL_BLOCKS = 4                      # ... and its last 4 MB (an MP4's fragment index sits there)
 PIN_SECONDS = 3600                   # a prefetched video survives the current video's stop for this long
 CHUNK_BLOCKS = 32                    # blocks asked of Drive in one request (each request costs 0.3-0.7 s before its first byte)
-PARALLEL = 3                         # requests the filler keeps in flight at once for one file (owner log 6bc33738: one at a time left the cast 0 MB ahead for minutes while
-                                     # each Drive read took 0.7-2 s to its first byte; with three the same cast needs a third of the waits)
+PARALLEL = 4                         # requests the filler keeps in flight at once for one file (owner log 6bc33738: one at a time left the cast 0 MB ahead for minutes while
+                                     # each Drive read took 0.7-2 s to its first byte; with four the same cast needs a quarter of the waits)
 PARALLEL_CHUNK = 8                   # blocks per request when several run at once, so the nearest stretch is fetched first and every request is short
 CURSORS = 4                          # read positions the filler follows at once (see Filler._follow)
 NEAR_BLOCKS = 2 * CHUNK_BLOCKS       # two reads this close are the same stretch of the file

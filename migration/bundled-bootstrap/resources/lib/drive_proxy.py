@@ -667,7 +667,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if info:
                     size = info[0]
                     position = max(0, min(size - 1, int(at))) if at.isdigit() else 0
-                    self.filler.want(file_id, size, position)
+                    if 'probe' not in urllib.parse.parse_qs(split.query):   # probe=1: only the size is wanted (the filler must not start at byte 0 for it)
+                        self.filler.want(file_id, size, position)
                     need = urllib.parse.parse_qs(split.query).get('need', [''])[0]
                     body, code = {'ahead': self.filler.ahead_bytes(file_id), 'state': self.filler.state(), 'size': size}, 200
                     if need.isdigit():
