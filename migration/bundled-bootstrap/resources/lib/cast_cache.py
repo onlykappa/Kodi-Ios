@@ -154,8 +154,8 @@ def wait_for_cushion(source, position, duration, get_json, wait, log=lambda text
 # running). Once the cushion is comfortably full the filler rests, and it goes on when the cushion has shrunk to about one and a half times the minimum:
 # bursts of Drive reading with the TV link free in between. Production is never starved: below LOW the filler always runs.
 CUSHION_PROPERTY = 'KodiIOS.CastCushion'   # Home window property: the bytes that make the cushion of the file being cast (set by cast.py)
-HIGH = 3.0                                  # the filler rests when this many cushions are ahead
-LOW = 1.5                                   # ... and goes on when fewer than this many are ahead
+HIGH = 4.0                                  # the filler rests when this many cushions are ahead
+LOW = 2.0                                   # ... and goes on when fewer than this many are ahead
 REST = 0.5                                  # seconds it sleeps between looks while resting
 
 

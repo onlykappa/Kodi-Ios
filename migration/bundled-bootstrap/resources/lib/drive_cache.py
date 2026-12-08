@@ -23,6 +23,9 @@ HEAD_BLOCKS = 24                     # a prefetched video: its first 24 MB ...
 TAIL_BLOCKS = 4                      # ... and its last 4 MB (an MP4's fragment index sits there)
 PIN_SECONDS = 3600                   # a prefetched video survives the current video's stop for this long
 CHUNK_BLOCKS = 32                    # blocks asked of Drive in one request (each request costs 0.3-0.7 s before its first byte)
+PARALLEL = 3                         # requests the filler keeps in flight at once for one file (owner log 6bc33738: one at a time left the cast 0 MB ahead for minutes while
+                                     # each Drive read took 0.7-2 s to its first byte; with three the same cast needs a third of the waits)
+PARALLEL_CHUNK = 8                   # blocks per request when several run at once, so the nearest stretch is fetched first and every request is short
 CURSORS = 4                          # read positions the filler follows at once (see Filler._follow)
 NEAR_BLOCKS = 2 * CHUNK_BLOCKS       # two reads this close are the same stretch of the file
 WINDOW_DIVISOR = 3                   # a file bigger than the cap is cached this fraction of the cap ahead of the position
@@ -229,7 +232,12 @@ class Filler(object):
             if job and job['size'] == size:
                 self._follow(job, at)   # a seek (or another track's stretch): the worker follows this position too
                 self._remember(file_id, size, job['cursors'])
-                return
+                topup = job
+            else:
+                topup = None
+        if topup is not None:
+            self._top_up(file_id, topup)
+            return
         try:
             free = self.free()
         except OSError:
@@ -248,7 +256,8 @@ class Filler(object):
             if job and job['size'] == size:
                 self._follow(job, at)
                 return
-            job = {'size': size, 'at': at, 'cursors': [at], 'turn': 0, 'stop': False, 'generation': self.store.generation, 'usable': usable}
+            job = {'size': size, 'at': at, 'cursors': [at], 'turn': 0, 'stop': False, 'generation': self.store.generation, 'usable': usable,
+                   'busy': set(), 'workers': 0, 'mine': threading.Lock()}
             self.jobs[file_id] = job
             self._remember(file_id, size, job['cursors'])
             self.declined = {k for k in self.declined if k[0] != file_id}   # a later decline is news again
@@ -256,7 +265,17 @@ class Filler(object):
         window = self.window_blocks(size, total, usable)
         self.log('Kodi iOS Drive cache: filling %s from %d MB, %s' % (str(file_id)[:8], at * self.block // 1048576,
                  'the whole file' if window >= total else 'a window of %d MB ahead' % (window * self.block // 1048576)))
-        threading.Thread(target=self._run, args=(file_id, job), daemon=True).start()
+        self._top_up(file_id, job)
+
+    def _top_up(self, file_id, job):
+        """Keep PARALLEL workers on a job (one that ran out of work has gone; a seek gives the rest new work)."""
+        with job['mine']:
+            if job['stop']:
+                return
+            more = PARALLEL - job['workers']
+            job['workers'] += max(0, more)
+        for _ in range(max(0, more)):
+            threading.Thread(target=self._run, args=(file_id, job), daemon=True).start()
 
     def window_blocks(self, size, total, usable=None):
         """How many blocks ahead of a position are kept: the whole file when it fits the room, else a window (a third of the room)."""
@@ -402,32 +421,45 @@ class Filler(object):
         size, block = job['size'], self.block
         total = (size + block - 1) // block
         window = self.window_blocks(size, total, job.get('usable'))
+        claimed = None
         try:
             while not job['stop'] and job['generation'] == self.store.generation and self.allowed():
-                cursors = list(job['cursors'])
-                run = start = None
-                for step in range(len(cursors)):   # the positions take turns; one with nothing left to fill is skipped
-                    start = cursors[(job['turn'] + step) % len(cursors)]
-                    run = self._next_run(file_id, size, start, total, window)
-                    if run is not None:
-                        job['turn'] = (job['turn'] + step + 1) % len(cursors)
+                with job['mine']:   # each worker claims its own stretch, so no two ask Drive for the same blocks
+                    cursors = list(job['cursors'])
+                    run = start = None
+                    for step in range(len(cursors)):   # the positions take turns; one with nothing left to fill is skipped
+                        start = cursors[(job['turn'] + step) % len(cursors)]
+                        run = self._next_run(file_id, size, start, total, window, job['busy'])
+                        if run is not None:
+                            job['turn'] = (job['turn'] + step + 1) % len(cursors)
+                            break
+                    if run is None:
                         break
-                if run is None:
-                    break
-                first, count = run
+                    first, count = run
+                    claimed = set(range(first, first + count))
+                    job['busy'] |= claimed
                 self._rest(file_id, job)
                 if job['stop'] or job['generation'] != self.store.generation:
                     break
                 self._fetch(file_id, size, first, count, job, start)
+                with job['mine']:
+                    job['busy'] -= claimed
+                    claimed = None
                 if not self.store.has(file_id, size, first) and not job['stop']:
                     break   # the fetch stored nothing (or the block was evicted at once): never spin on it
         except Exception as error:
             self.log('Kodi iOS Drive cache: filler stopped (%s)' % type(error).__name__)
         finally:
-            with self.lock:
-                if self.jobs.get(file_id) is job:
-                    del self.jobs[file_id]
-            self.done.set()
+            with job['mine']:
+                if claimed:
+                    job['busy'] -= claimed
+                job['workers'] -= 1
+                last = job['workers'] <= 0
+            if last:
+                with self.lock:
+                    if self.jobs.get(file_id) is job:
+                        del self.jobs[file_id]
+                self.done.set()
 
     def _rest(self, file_id, job):
         """While a TV is fed and the cushion is full, wait here (the job stays) so the phone's radio is free for the TV; see cast_cache.Pacing."""
@@ -440,14 +472,16 @@ class Filler(object):
                 return
             time.sleep(delay)
 
-    def _next_run(self, file_id, size, start, total, window):
-        """The first missing block from `start` (wrapping to the start of the file once), and how many missing blocks follow it, up to CHUNK_BLOCKS."""
+    def _next_run(self, file_id, size, start, total, window, busy=()):
+        """The first missing block from `start` (wrapping to the start of the file once) that no other worker is fetching, and how many missing blocks follow it,
+        up to PARALLEL_CHUNK (several workers) or CHUNK_BLOCKS (one)."""
+        most = PARALLEL_CHUNK if PARALLEL > 1 else CHUNK_BLOCKS
         limit = total if total <= window else min(total, start + window)
         order = list(range(start, limit)) + (list(range(0, start)) if total <= window else [])
         for n, index in enumerate(order):
-            if not self.store.has(file_id, size, index):
+            if index not in busy and not self.store.has(file_id, size, index):
                 count = 1
-                while count < CHUNK_BLOCKS and n + count < len(order) and order[n + count] == index + count and not self.store.has(file_id, size, index + count) and index + count < total:
+                while count < most and n + count < len(order) and order[n + count] == index + count and index + count not in busy and not self.store.has(file_id, size, index + count) and index + count < total:
                     count += 1
                 return index, count
         return None

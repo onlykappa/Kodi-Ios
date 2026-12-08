@@ -709,14 +709,18 @@ def run():
       else:home_window.clearProperty(drive_proxy.PROPERTY)
      # Playback cache (owner, 2026-11-20): Drive video blocks on the phone's temporary folder while it plays, filled in the background on Wi-Fi only,
      # wiped the moment playback stops (and at every start, so a crash leaves nothing).
-     link=[0.0,'other']
+     link=[0.0,'other',0.0]
      def wifi_ok():
-      if time.time()-link[0]>15:
+      # owner log 6bc33738: the default route flipped to cellular for a moment (21:28:10) and every Drive fill stopped with the TV still on Wi-Fi.
+      # A short flip is ridden out: cellular counts only after 30 s without having seen anything else.
+      now=time.time()
+      if now-link[0]>15:
        try:
         import cache_tune
-        link[:]=[time.time(),cache_tune.link_kind()]
-       except Exception:link[:]=[time.time(),'other']
-      return link[1]!='cellular'
+        kind=cache_tune.link_kind()
+       except Exception:kind='other'
+       link[:]=[now,kind,now if kind!='cellular' else link[2]]
+      return link[1]!='cellular' or now-link[2]<30
      # owner log f93a3233 (build 657): Play on TV stops Kodi's player, and this wiped the cache and the filler exactly when the converter began reading the
      # same Drive file. cast_cache.Keep keeps them while a TV is being fed and clears them once when it is over.
      import cast_cache
