@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
 import live_still  # noqa: E402
+import page_wait  # noqa: E402
 import notifications_skin  # noqa: E402
 import live_tv as lt  # noqa: E402
 import live_view as lv  # noqa: E402
@@ -327,7 +328,7 @@ def run(args):
                     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout)
                 monitor = xbmc.Monitor()
                 with ThreadPoolExecutor(max_workers=2) as pool:
-                    while not self.stop.is_set() and not monitor.waitForAbort(0.8):
+                    while not page_wait.idle(self.stop, monitor, 0.8):
                         if not self.data.get('settings', {}).get('frames'):
                             continue
                         now = time.time()
