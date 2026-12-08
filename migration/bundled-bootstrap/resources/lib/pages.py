@@ -965,18 +965,18 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   spin(360,896+4,34,'FFFFFFFF')+L(412,896,520,46,'Finding sources…','p_foot','FF8E8E93','left')+
   '</control></control>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: Kodi busy dialog as the opening card -->\n<window><zorder>1000</zorder><controls>'
-  '%s'
   '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'
   '<animation effect="fade" start="0" end="100" time="120" condition="!String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation>'
   '<animation effect="fade" start="0" end="100" time="200" condition="String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
   '%s%s</control>'
+  '%s'
   '<control type="group"><left>-4000</left><top>-4000</top><width>10</width><height>10</height><visible>false</visible>'
   '<control type="progress" id="10"><width>10</width><height>10</height><texturebg /><lefttexture /><midtexture /><righttexture /></control></control>'
   # A background wait (no opening card) swallowed every tap meant for the page behind it (owner, 2026-11-29, log b279369a: Play pressed three times while Crew's source search showed
   # this circle: "DialogBusy.xml control 0 (not handled)"). A tap anywhere on that circle now closes it, so the next tap reaches the page.
   '<control type="button" id="9851"><left>-2000</left><top>-2000</top><width>6000</width><height>6000</height><label></label><texturefocus /><texturenofocus />'
   '<onclick>Dialog.Close(busydialognocancel,true)</onclick><onclick>Dialog.Close(busydialog,true)</onclick><visible>%s</visible></control>'
-  '</controls></window>\n')%(marker,held,w,long_h,card,cancel,no)
+  '</controls></window>\n')%(marker,w,long_h,card,cancel,held,no)
 
 # Board 09, option A (owner, 2026-11-12): while Elementum's Burst asks the torrent sites, a card in the style of the
 # opening card (board 04) says what is happening, instead of only the pill. Burst opens it (build_customized_ipa

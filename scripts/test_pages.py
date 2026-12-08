@@ -175,7 +175,7 @@ class Pages(unittest.TestCase):
    taps=[c for c in root.iter('control') if c.get('type') in ('button','list')]
    self.assertEqual([(c.get('id'),c.findtext('label'),c.findtext('onclick')) for c in taps],[('9850','Cancel','Action(Back)'),('9851','','Dialog.Close(busydialognocancel,true)')],rel)   # 9851: a tap on a background wait's circle closes it (owner, 2026-11-29)
    # DEC-037 (owner, 2026-11-12): Cancel only on the opening card; any other wait is the white spinning circle.
-   self.assertIn('<visible>!String.IsEmpty(Window(home).Property(IOSOpen.Title))</visible></control>',xml,rel)
+   self.assertIn('<visible>!String.IsEmpty(Window(home).Property(IOSOpen.Title)) + [String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]</visible></control>'.replace('&','&amp;'),xml,rel)   # the opening card is not drawn while the get-it page is held (pages.busy_dialog)
    # Boards 04/05 (DEC-036): the opening card with a sliding bar replaces the ring; the only ring is the bell's.
    card=root.find('controls/control[@type="group"]')
    self.assertEqual((card.findtext('centerleft'),card.findtext('centertop')),('50%','50%'),rel);self.assertIsNone(card.find('left'),rel)
