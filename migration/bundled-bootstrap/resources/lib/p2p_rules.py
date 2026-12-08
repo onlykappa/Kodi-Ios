@@ -16,6 +16,8 @@ FIRST_WAIT = 90
 NEXT_WAIT = 60
 TOTAL_WAIT = 240           # the whole direct attempt, however many swarms
 MAX_TRIES = 5              # stalled swarms now give up quickly (see Patience), so more of them fit in TOTAL_WAIT
+SLOW_START = 15            # seconds of data before the speed is judged (swarm too slow to fill the start buffer soon: dropped when another swarm waits)
+SLOW_PROJECTED = 90        # a buffer that would need more than this many more seconds at its pace so far is too slow
 DEAD_WAIT = 12             # a swarm no tracker saw a single peer in (swarm_scan) gets this long to show metadata: the DHT can still find it, but rarely does
 NO_DATA_WAIT = 30          # a swarm that has delivered nothing is dropped after this, even when it is the only one (owner, 2026-12-07: "what happened to 30")
 CONNECTED_WAIT = 30       # peers are connected but no data yet (a VPN without inbound ports is slow to the first piece): this long after the first connection, not after the start
@@ -88,9 +90,9 @@ def filling(home):
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
-    def __init__(self, home, full, clock=time.monotonic, dead=False):
-        self.home, self.full, self.clock, self.dead = home, full, clock, dead
-        self.began = self.last_pct = self.moved_at = self.connected_at = None
+    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False):
+        self.home, self.full, self.clock, self.dead, self.spare = home, full, clock, dead, spare
+        self.began = self.last_pct = self.moved_at = self.connected_at = self.data_at = None
         self.pct = 0
 
     def _connected(self):
@@ -107,7 +109,9 @@ class Patience:
             return 'not started'
         now = self.clock()
         if self.pct > 0:
-            return 'buffer stalled at %d %% for %d s' % (self.pct, now - self.moved_at) if now - self.moved_at >= STALL_WAIT else 'time ran out at %d %%' % self.pct
+            if now - self.moved_at >= STALL_WAIT:
+                return 'buffer stalled at %d %% for %d s' % (self.pct, now - self.moved_at)
+            return 'too slow: %d %% in %d s' % (self.pct, now - self.data_at) if self.spare and self.slow(now) else 'time ran out at %d %%' % self.pct
         if self.connected_at is not None:
             return 'connected to peers %d s in but no data after %d s' % (self.connected_at - self.began, now - self.began)
         return 'no peers or metadata after %d s' % (now - self.began)
@@ -125,6 +129,8 @@ class Patience:
         pct = self._pct()
         if pct > self.pct:
             self.pct, self.moved_at = pct, now
+            if self.data_at is None:
+                self.data_at = now
         elapsed = now - self.began
         if self.pct <= 0:
             if self.connected_at is None and self._connected():
@@ -134,7 +140,16 @@ class Patience:
             return min(DEAD_WAIT if self.dead else NO_DATA_WAIT, self.full)
         if now - self.moved_at >= STALL_WAIT:
             return 0.001                      # stalled: any elapsed time is past it
+        if self.spare and self.slow(now):
+            return 0.001
         return self.full
+
+    def slow(self, now):
+        """True when the buffer fills so slowly (one weak peer: owner log 8b99f0e2 reached 20 % in 60 s) that it would need more than SLOW_PROJECTED more seconds."""
+        if self.data_at is None or now - self.data_at < SLOW_START or self.pct <= 0:
+            return False
+        rate = self.pct / max(1.0, now - self.data_at)
+        return (100 - self.pct) / rate > SLOW_PROJECTED
 
 
 def status_text(elapsed, wait):
@@ -176,7 +191,7 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
         full = min(FIRST_WAIT if number == 0 else NEXT_WAIT, left)
         # Owner log 092b390f (build 1077, iPhone 16): at 30 s the first swarm was 25 % into its buffer; it was dropped for the next one and finished 9 s later with nobody to play it, and the
         # screen froze on "Connecting to peers". A swarm that is filling its buffer keeps the long wait; only one that shows nothing is left after MORE_WAIT.
-        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')))
+        wait = Patience(home, full, clock, dead=bool(candidate.get('dead')), spare=more)
 
         def tick_for(wait):
             def tick(elapsed):

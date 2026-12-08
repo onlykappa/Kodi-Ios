@@ -104,6 +104,38 @@ class Order(unittest.TestCase):
         self.assertEqual((dead(), live()), (p2p_rules.DEAD_WAIT, p2p_rules.NO_DATA_WAIT))
 
 
+class Slow(unittest.TestCase):
+    class Home:
+        pct = 0
+
+        def getProperty(self, name):
+            return str(self.pct) if name == 'IOSTorrent.Pct' else ''
+
+    def climb(self, spare, steps):
+        home, now = self.Home(), [0.0]
+        wait = p2p_rules.Patience(home, 60, lambda: now[0], spare=spare)
+        wait()
+        out = []
+        for t, pct in steps:
+            now[0], home.pct = float(t), pct
+            out.append(wait())
+        return wait, out
+
+    def test_a_weak_peer_is_dropped_when_another_swarm_waits(self):
+        # owner log 8b99f0e2 try 2: 1 % at 18 s, 5 % at 27 s, 12 % at 42 s: more than 90 s still to go
+        wait, got = self.climb(True, [(18, 1), (27, 5), (33, 8)])
+        self.assertEqual(got[-1], 0.001)
+        self.assertIn('too slow', wait.reason())
+
+    def test_the_same_pace_keeps_going_when_it_is_the_last_swarm(self):
+        _, got = self.climb(False, [(18, 1), (27, 5), (33, 8)])
+        self.assertEqual(got[-1], 60)
+
+    def test_a_good_pace_is_never_dropped(self):
+        _, got = self.climb(True, [(3, 4), (10, 30), (20, 60), (26, 85)])
+        self.assertEqual(got[-1], 60)
+
+
 class Stuck(unittest.TestCase):
     def test_the_stuck_log_names_where_each_thread_waits(self):
         gate = threading.Event()
