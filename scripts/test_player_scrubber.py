@@ -23,6 +23,12 @@ class Scrubber(unittest.TestCase):
         self.assertEqual(heights['![Player.Seeking + Control.HasFocus(7131)]'], 16); self.assertEqual(heights['Player.Seeking + Control.HasFocus(7131)'], 32)   # Player.Seeking: Kodi iOS patch (IOSScrub), true under the finger
         for c in bars:
             h = int(c.findtext('height')); self.assertEqual(int(c.find('texturebg').get('border')), h // 2)   # fully rounded ends
+    def test_play_skip_and_seek_are_off_while_play_on_tv_starts(self):
+        # owner log bf405ebe: a tap on Play and one on Skip +10 during the start moved the phone player onto the converter's link
+        for ident in ('7111', '7112', '7113', '7131'):
+            c = next(c for c in controls() if c.get('id') == ident)
+            self.assertEqual(c.findtext('enable'), 'String.IsEmpty(Window(home).Property(KodiIOS.TV.Starting))', ident)
+        self.assertIn('KodiIOS.TV.Starting', Path(ROOT / 'migration/bundled-bootstrap/cast.py').read_text())   # the property the start sets
     def test_there_is_no_knob_at_rest_or_while_dragging(self):
         slider = next(c for c in controls('slider') if c.get('id') == '7131')
         for tag in ('textureslidernib', 'textureslidernibfocus'):

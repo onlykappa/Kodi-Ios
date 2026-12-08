@@ -64,6 +64,11 @@ def circle(id,x,y,size,name,action,glyph_size=None,extra='',over=''):
  g=glyph_size or size*44//100
  return button(id,x,y,size,size,[action],extra=extra)+glyph(x+size//2,y+size//2,g,name)+over
 
+# While Play on TV starts the phone's own player stays still: the play, skip and seek controls do nothing (owner log bf405ebe: a tap on Play and one on
+# Skip +10 during the start unpaused Kodi and moved its read position, so it competed with the converter for the same link and the TV never got its second
+# video segment). cast.py sets this property for the whole start.
+LOCK='<enable>String.IsEmpty(Window(home).Property(KodiIOS.TV.Starting))</enable>'
+
 def tap(id,cx,cy,size,name,action,nav='',glyph_size=None,extra='',flipx=False):
  """A plain white glyph with an invisible touch area around it (the Apple TV player has no button shapes);
  the glyph dims slightly when the control has focus, so a tap still shows."""
@@ -156,12 +161,12 @@ def window():
  cw=1200;cx=cw//2;cy=520;gap=420
  ten=lambda x,side=1:label(x-70+side*TEN_DX,cy-36+TEN_DY,140,72,'$NUMBER[10]','font_main_bold','FFFFFFFF','center')   # the 10 in the middle of the circle (TEN_DX/DY nudge it)
  centre=group('centre',cw,
-  tap(7111,cx-gap,cy,SKIP_TAP,MEDIA+'skip_arrow.png','Seek(-10)','<onright>7112</onright><onup>7101</onup><ondown>7131</ondown>',SKIP_GLYPH)+ten(cx-gap)+
-  '<control type="button" id="7112"><left>%d</left><top>%d</top><width>260</width><height>260</height><texturefocus /><texturenofocus />'
-  '<onclick>PlayerControl(Play)</onclick><onleft>7111</onleft><onright>7113</onright><onup>7101</onup><ondown>7131</ondown></control>'%(cx-130,cy-130)+
+  tap(7111,cx-gap,cy,SKIP_TAP,MEDIA+'skip_arrow.png','Seek(-10)','<onright>7112</onright><onup>7101</onup><ondown>7131</ondown>'+LOCK,SKIP_GLYPH)+ten(cx-gap)+
+  ('<control type="button" id="7112"><left>%d</left><top>%d</top><width>260</width><height>260</height><texturefocus /><texturenofocus />'
+   '<onclick>PlayerControl(Play)</onclick>'%(cx-130,cy-130))+LOCK+'<onleft>7111</onleft><onright>7113</onright><onup>7101</onup><ondown>7131</ondown></control>'+
   glyph(cx+10,cy,150,'play.png','<visible>Player.Paused | Player.Forwarding | Player.Rewinding</visible>')+
   glyph(cx,cy,140,'pause.png','<visible>!Player.Paused + !Player.Forwarding + !Player.Rewinding</visible>')+
-  tap(7113,cx+gap,cy,SKIP_TAP,MEDIA+'skip_arrow.png','Seek(10)','<onleft>7112</onleft><onup>7102</onup><ondown>7131</ondown>',SKIP_GLYPH,flipx=True)+ten(cx+gap,-1)+
+  tap(7113,cx+gap,cy,SKIP_TAP,MEDIA+'skip_arrow.png','Seek(10)','<onleft>7112</onleft><onup>7102</onup><ondown>7131</ondown>'+LOCK,SKIP_GLYPH,flipx=True)+ten(cx+gap,-1)+
   # Build 210: the buffer percentage lives here, in the controls already on screen while seeking. Its own dialog
   # (Custom_1156) froze Kodi's main thread each time it opened (logs 34cd7aac 15:07:09, 3efdc5ca 15:53:08).
   # Owner, 2026-11-23: the bar sat at 0 and jumped to 100 when the buffer filled (the cache level arrives in bursts). The Kodi patch eases the bar up to the level;
@@ -216,7 +221,7 @@ def window():
   fill(22,16,8,NOTDRAG)+fill(14,32,16,DRAG)+
   '<control type="slider" id="7131"><left>0</left><right>0</right><top>6</top><height>48</height><action>seek</action><texturesliderbar>%sclear48.png</texturesliderbar>'%MEDIA+
   '<textureslidernib>%sclear48.png</textureslidernib><textureslidernibfocus>%sclear48.png</textureslidernibfocus>'
-  '<onup>7112</onup><ondown>7141</ondown>'%(MEDIA,MEDIA)+
+  '<onup>7112</onup><ondown>7141</ondown>'%(MEDIA,MEDIA)+LOCK+
   # Dragging must not let the 3 s timer close the controls under the finger (build 669: taps right after a drag hit the closing animation and were ignored).
   ('<onfocus condition="%s">CancelAlarm(osd_timeout,true)</onfocus><onfocus condition="%s">AlarmClock(osd_timeout,Dialog.Close(videoosd),00:15,silent)</onfocus>'
    '<onunfocus condition="%s">CancelAlarm(osd_timeout,true)</onunfocus><onunfocus condition="%s">AlarmClock(osd_timeout,Dialog.Close(videoosd),$INFO[%s,00:,],silent)</onunfocus></control>')%(

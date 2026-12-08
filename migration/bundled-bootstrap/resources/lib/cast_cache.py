@@ -193,14 +193,19 @@ class Pacing(object):
 # --- one line every 30 s while a TV is fed (so the next owner log says which cause is still true) ------------------------------------------
 SEG_MADE = re.compile(r'^copy: video segment (\d+) in (\d+) ms')
 SEG_SENT = re.compile(r'^GET /video/seg(\d+)\.m4s 200 (\d+) B (\d+) ms')
+SEG_WAIT = re.compile(r'^request: video segment (\d+) waited (\d+) ms, production (\d+) ms')
 SEGMENT_SECONDS = 6
 INTERVAL = 30.0
+STALL_MS = 8000        # a video segment that the TV waited this long for is said at once, with who is reading the source (owner log bf405ebe: video stopped, nothing said why)
+STALL_EVERY = 20.0     # seconds between two such lines
 
 
 class CastDiag(object):
     """Counts the AirPlay server's own lines (segments made, segments sent) and says it once per INTERVAL seconds: no URLs, no ids, no tokens."""
     def __init__(self, log=lambda text: None, state=lambda: '', clock=time.monotonic):
         self.log, self.state, self.clock = log, state, clock
+        self.who = lambda: ''   # the service says what else reads the source: the phone's own player, the source cache (no URL, id or token)
+        self.stalled_at = None
         self.reset()
 
     def reset(self):
@@ -225,6 +230,11 @@ class CastDiag(object):
                 self.top_sent = max(self.top_sent, int(sent.group(1)))
             elif text.startswith(('player: closed', 'player: stopped')):
                 self.reset()
+            else:
+                late = SEG_WAIT.match(text)
+                if late and int(late.group(2)) >= STALL_MS and (self.stalled_at is None or now - self.stalled_at >= STALL_EVERY):
+                    self.stalled_at = now
+                    self.stall(int(late.group(1)), int(late.group(2)), int(late.group(3)))
         if self.began is None:
             return None
         if self.last is None:
@@ -233,6 +243,16 @@ class CastDiag(object):
             return None
         self.last = now
         return self.emit()
+
+    def stall(self, segment, waited, production):
+        try:
+            who = self.who() or ''
+        except Exception:
+            who = ''
+        text = 'Kodi iOS Play on TV: stalled: video segment %d waited %.1f s, the phone spent %.1f s making it%s%s' % (
+            segment, waited / 1000.0, production / 1000.0, ('; ' + who) if who else '', '; nothing was being read' if production == 0 else '')
+        self.log(text)
+        return text
 
     def emit(self):
         made, sent = self.made, self.sent_to

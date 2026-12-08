@@ -365,9 +365,11 @@ def send_airplay(xbmc,dialog,player,library,url,title,playing):
  lib=airplay.load(library);lease=None;source=None;retained=False
  import remote_media
  raw=cast.airplay_source(playing,url,airplay.converts(lib))
- if airplay.converts(lib) and remote_media.eligible(raw):
+ # Owner log bf405ebe: the app's own links have no file ending, so this check said no, the converter read the link directly with no cache and no lead, and a
+ # stalled read stopped the video for good. bare=True takes them; the cache keeps a lead of CAST_AHEAD blocks.
+ if airplay.converts(lib) and remote_media.eligible(raw,True):
   import xbmcgui
-  source,lease=remote_media.acquire(raw,xbmcgui.Window(10000))
+  source,lease=remote_media.acquire(raw,xbmcgui.Window(10000),True,remote_media.CAST_AHEAD)
   diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','source_cache',enabled=bool(lease),warmed=bool(getattr(lease,'warmed',False)))
  import time as _time,xbmcgui as _gui
  _home=_gui.Window(10000)
@@ -495,8 +497,16 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
    endpoint=(net['host'],net['port'])
    diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','endpoint',host=endpoint[0],port=endpoint[1])
   return net
+ held=[0]
  def wait(seconds):
   started[0]+=seconds;airplay.mark_busy(home,time.time())
+  # Owner log bf405ebe: Kodi's own player was started again during the start (a tap on Play and a skip), so it read the same link as the converter. The
+  # controls are off while the start runs (player_osd.LOCK); this is the belt to those braces for a remote or an outside action.
+  try:
+   if player.isPlayingVideo() and not xbmc.getCondVisibility('Player.Paused'):
+    player.pause();held[0]+=1
+    if held[0]<=3:xbmc.log('Kodi iOS Play on TV: the phone player was started during the start; paused again (%d)'%held[0],xbmc.LOGINFO)
+  except Exception:pass
   return ui.canceled() or monitor.waitForAbort(seconds)
  def stage(phase,words):
   ui.stage(phase)

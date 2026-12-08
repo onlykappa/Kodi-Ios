@@ -8,6 +8,7 @@ import http.server,ipaddress,json,secrets,socket,threading,time,urllib.error,url
 import drive_stream,umbrella_recovery
 PROPERTY='KodiIOS.RemoteMedia'
 BLOCK=4*1024*1024;KEEP=24;AHEAD=4
+CAST_AHEAD=10   # blocks read ahead for a TV (40 MB, about a minute of a 5 Mbit/s picture; Kodi's own player keeps AHEAD): owner log bf405ebe, the cast had no lead at all
 # ISSUE-259: a video playing in Kodi has its first two blocks and its last block read once it has played steadily for
 # WARM_AFTER seconds on Wi-Fi (12 MiB; Matroska usually keeps its index at the end), so Play on TV skips opening the source.
 WARM_BLOCKS=2;WARM_AFTER=8
@@ -456,6 +457,8 @@ class Broker:
         broker.current=broker.factory(source)
        broker.ident=secrets.token_urlsafe(18);broker.warm=False;broker.source=source
        broker.current.configure_renewal(request.get('renewal'),broker.renew_link)
+       ahead=request.get('ahead')
+       if isinstance(ahead,int) and 0<ahead<=16:broker.current.ahead_blocks=ahead   # a TV's reader: a longer lead than Kodi's own (serial hosts still read none ahead)
        broker.kodi=request.get('player')=='kodi' or shared;broker.opened=time.monotonic()
        if broker.kodi and not warmed:
         first=OWN_FIRST_ANSWER if request.get('bare') else FIRST_ANSWER
@@ -696,14 +699,18 @@ class Lease:
   self.ident=''
 
 
-def acquire(source,home):
- """Leave working Drive/Elementum loopback and HLS sources alone. Older services retain their direct route."""
- if not eligible(source):return source,None
+def acquire(source,home,bare=False,ahead=None):
+ """Leave working Drive/Elementum loopback and HLS sources alone. Older services retain their direct route.
+ bare: the app's own links (no file ending) are taken too. ahead: blocks to read ahead of the TV's reader (a host that takes one request at a time reads none ahead)."""
+ if not eligible(source,bare):return source,None
  try:
   endpoint=home.getProperty(PROPERTY)
   p=urllib.parse.urlsplit(endpoint)
   if p.scheme!='http' or p.hostname!='127.0.0.1' or not p.port:return source,None
-  answer=_call(endpoint,{'action':'open','source':source,'renewal':umbrella_recovery.selected(source,home)})
+  request={'action':'open','source':source,'renewal':umbrella_recovery.selected(source,home)}
+  if bare:request['bare']=True
+  if ahead:request['ahead']=int(ahead)
+  answer=_call(endpoint,request)
   target=urllib.parse.urlsplit(answer['url'])
   if target.scheme!='http' or target.hostname!='127.0.0.1':return source,None
   lease=Lease(endpoint,answer['id']);lease.warmed=bool(answer.get('warmed'))

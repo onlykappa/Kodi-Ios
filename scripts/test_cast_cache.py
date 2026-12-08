@@ -189,6 +189,16 @@ class PacingAndDiagnostics(unittest.TestCase):
         out=[];d=cc.CastDiag(out.append,lambda:'filler idle');d.feed(['copy: video segment 5 in 100 ms, x','GET /video/seg5.m4s 200 1000 B 50 ms'],0.0)
         text=d.feed([],31.0)
         for bad in ('http','/video','token','master','192.168'):self.assertNotIn(bad,text)
+    def test_a_video_segment_the_tv_waited_long_for_is_said_at_once_with_who_reads(self):
+        # owner log bf405ebe: video segment 142 waited 15.5 s with nothing being read, and nothing said why
+        out=[];d=cc.CastDiag(out.append);d.who=lambda:'phone player PLAYING at 850 s; no source cache (direct link)'
+        d.feed(['request: video segment 142 waited 15504 ms, production 0 ms, result -1'],100.0)
+        self.assertEqual(len(out),1);self.assertIn('video segment 142 waited 15.5 s',out[0]);self.assertIn('PLAYING at 850 s',out[0]);self.assertIn('nothing was being read',out[0])
+        d.feed(['request: video segment 143 waited 20000 ms, production 0 ms, result -1'],105.0);self.assertEqual(len(out),1)   # not again within 20 s
+        d.feed(['request: video segment 144 waited 20000 ms, production 0 ms, result -1'],130.0);self.assertEqual(len(out),2)
+        d.feed(['request: video segment 145 waited 500 ms, production 400 ms, result 0'],200.0);self.assertEqual(len(out),2)  # a short wait says nothing
+        for bad in ('http','token','192.168'):self.assertNotIn(bad,out[0])
+        broken=cc.CastDiag(out.append);broken.who=lambda:1/0;broken.feed(['request: video segment 1 waited 9000 ms, production 10 ms, result 0'],0.0)   # a failing helper never breaks the line
     def test_a_closed_player_restarts_the_count(self):
         d=cc.CastDiag();d.feed(['copy: video segment 7 in 100 ms, x'],0.0);d.feed(['player: closed'],1.0);self.assertIsNone(d.began)
     def test_the_wiring(self):

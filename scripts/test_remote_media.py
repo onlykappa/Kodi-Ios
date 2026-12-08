@@ -125,6 +125,16 @@ class Broker(unittest.TestCase):
   with self.assertRaises(urllib.error.HTTPError):remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi'})       # build 1082: this 400 sent every own play direct
   answer=remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi','bare':True})
   self.assertTrue(answer['url'].startswith('http://127.0.0.1:'))
+ def test_a_cast_takes_the_apps_own_link_and_asks_for_a_longer_lead(self):
+  # owner log bf405ebe: Play on TV did not take a link without a file ending, so the converter read it directly with no cache and no lead
+  own='https://cdn.example.net/dl/abc123/video'
+  self.assertFalse(remote.eligible(own));self.assertTrue(remote.eligible(own,True))
+  self.assertEqual(remote.acquire(own,self.home)[1],None)                       # without bare it stays direct, as before
+  url,lease=remote.acquire(own,self.home,True,remote.CAST_AHEAD)
+  self.assertIsNotNone(lease);self.assertTrue(url.startswith('http://127.0.0.1:'))
+  self.assertEqual(self.broker.current.ahead_blocks,remote.CAST_AHEAD)
+  _,other=remote.acquire('https://media.example/two.mkv',self.home,False,99)    # an absurd lead is ignored
+  self.assertEqual(self.broker.current.ahead_blocks,remote.AHEAD)
  def test_registration_failure_closes_the_started_server(self):
   window=types.SimpleNamespace(setProperty=lambda *args:(_ for _ in ()).throw(RuntimeError('window unavailable')))
   with patch.object(remote,'Broker',return_value=self.broker),patch.object(self.broker,'close') as close:

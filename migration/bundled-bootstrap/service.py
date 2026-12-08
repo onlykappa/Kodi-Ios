@@ -737,7 +737,22 @@ def run():
      def cast_cache_loop():
       while not monitor.waitForAbort(cast_cache.RECHECK):keep.tick()
      threading.Thread(target=cast_cache_loop,daemon=True).start()
-     cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state   # one line every 30 s while a TV is fed
+     cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state
+     def stall_who():
+      # what else is reading the source while a segment is late: the phone's own player and the source cache (counters only)
+      parts=[]
+      try:
+       player=xbmc.Player()
+       parts.append('phone player %s'%('not playing' if not player.isPlaying() else 'paused at %.0f s'%player.getTime() if xbmc.getCondVisibility('Player.Paused') else 'PLAYING at %.0f s'%player.getTime()))
+      except Exception:pass
+      try:
+       import remote_media
+       stats=remote_media.stats(home_window)
+       if stats:parts.append('source cache '+', '.join('%s %s'%(k,stats[k]) for k in sorted(stats)[:8] if isinstance(stats[k],(int,float))))
+       else:parts.append('no source cache (direct link)')
+      except Exception:pass
+      return '; '.join(parts)
+     cast_cache.DIAG.who=stall_who   # one line every 30 s while a TV is fed
      pacing=cast_cache.Pacing(casting,lambda:int(home_window.getProperty(cast_cache.CUSHION_PROPERTY) or 0),lambda text:xbmc.log(text,xbmc.LOGINFO))
      drive_proxy.supervise(lambda port:drive_proxy.start(drive.token,port=port,hold=lambda:airplay.starting(home_window),   # roadmap 1G.3
                                    state_dir=profile/'addon_data/service.kodi.ios.bootstrap',log=lambda text:xbmc.log(text,xbmc.LOGINFO),   # 1A.3
