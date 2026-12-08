@@ -110,12 +110,21 @@ def meta_line(info):
     return ' \u00b7 '.join(parts)
 
 
+def _glow(poster):
+    """The poster's colour glow file (poster_glow) when known, else ''; the work starts in the background and the next apply() picks it up."""
+    try:
+        import poster_glow
+        return poster_glow.cached_path(str(poster or ''))
+    except Exception:
+        return ''
+
+
 def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False, verb='play'):
     """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
     others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
     words = WORDS.get(verb) or WORDS['play']
-    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'busy_word': words['box'], 'head': FINDING if searching else words['head'], 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
+    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'glow': _glow(art.get('poster', '')), 'busy_word': words['box'], 'head': FINDING if searching else words['head'], 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
            'auto': 'on' if auto else '', 'busy': ''}
     for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
@@ -271,6 +280,12 @@ class Sheet(object):
     def apply(self):
         if self.window is None:
             return
+        try:
+            import poster_glow
+            if self.art.get('poster') and not poster_glow.cached_path(str(self.art['poster'])):
+                poster_glow.warm(str(self.art['poster']), lambda path: self.apply())
+        except Exception:
+            pass
         for key, value in self.props().items():
             try:
                 self.window.setProperty(key, value)

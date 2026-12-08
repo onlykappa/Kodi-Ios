@@ -948,10 +948,8 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
    '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control>')%(x,y,sz,sz,media,x,y,sz,sz,color,media)
  held=('<control type="group"><visible>%s</visible>'%hold+
   '<control type="image"><left>0</left><top>0</top><right>0</right><bottom>0</bottom><texture colordiffuse="FF000000">%swhite.png</texture></control>'%media+
-  '<control type="image"><left>-540</left><top>-250</top><width>2160</width><height>1950</height><aspectratio>scale</aspectratio><texture background="true" colordiffuse="A6FFFFFF">$INFO[Window(home).Property(KodiIOS.WatchHold.Poster)]</texture></control>'+
-  ('<control type="image"><left>0</left><top>450</top><width>1080</width><height>1250</height><texture flipy="true" colordiffuse="FF000000">%sfade_down.png</texture></control>'%media)*2+
+  ('<control type="image"><left>-460</left><top>%d</top><width>2000</width><height>2000</height><aspectratio>stretch</aspectratio><texture>$INFO[Window(home).Property(KodiIOS.WatchHold.Glow)]</texture><visible>!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold.Glow))</visible></control>'%(40+359-1000))+
   '<control type="image"><left>0</left><top>1700</top><right>0</right><bottom>0</bottom><texture colordiffuse="FF000000">%swhite.png</texture></control>'%media+
-  '<control type="image"><left>0</left><top>0</top><width>1080</width><height>700</height><texture colordiffuse="59000000">%sfade_down.png</texture></control>'%media+
   '<control type="image"><left>300</left><top>40</top><width>479</width><height>718</height><texture diffuse="%sposter_mask.png" colordiffuse="FF2C2C2E">%swhite.png</texture></control>'%(media,media)+
   '<control type="image"><left>300</left><top>40</top><width>479</width><height>718</height><aspectratio>scale</aspectratio><texture background="true" diffuse="%sposter_mask.png">%s</texture></control>'%(media,P('Poster'))+
   L(48,788,984,70,'[B]%s[/B]'%P('Title'),'p_h2','FFFFFFFF','center')+L(48,858,984,50,P('Sub'),'p_foot','FF8E8E93','center')+
@@ -1152,9 +1150,9 @@ def quality_backdrop(p):
  M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT;cx=48;cw=W-2*cx
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
  px=(W-POSTER_W)//2
- wash=(p.image(-W//2,-250,2*W,1950,'$INFO[Window().Property(poster)]','A6FFFFFF','<visible>%s</visible>'%has('poster'),'>scale',background=True)+
-  ('<control type="image"><left>0</left><top>450</top><width>%d</width><height>1250</height><texture flipy="true" colordiffuse="FF000000">%sfade_down.png</texture></control>'%(W,M))*2+
-  p.image(0,1700,W,max(H-1700,0),M+'white.png','FF000000')+p.image(0,0,W,700,M+'fade_down.png','59000000'))
+ gy=POSTER_Y+POSTER_H//2-1000
+ wash=(p.image(-460,gy,2000,2000,P('glow'),'FFFFFFFF','<visible>%s</visible>'%has('glow'),'>stretch')+
+  p.image(0,1700,W,max(H-1700,0),M+'white.png','FF000000'))      # the poster's own colour as a soft glow behind it (poster_glow), not the picture enlarged (owner, build 1098)
  return (p.image(0,0,W,H,M+'white.png','FF000000')+wash+
   p.image(px,POSTER_Y,POSTER_W,POSTER_H,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
   p.image(px,POSTER_Y,POSTER_W,POSTER_H,'$INFO[Window().Property(poster)]','FFFFFFFF','<visible>%s</visible>'%has('poster'),'>scale',M+'poster_mask.png',background=True)+

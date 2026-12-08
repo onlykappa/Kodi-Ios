@@ -33,10 +33,19 @@ def foot(count):
     return FINDING, 'busy'
 
 
+def glow_of(poster, warm=None):
+    """The poster's colour glow file when it is known (poster_glow); else '' and it is worked out in the background (the page sets it when ready)."""
+    try:
+        import poster_glow
+        return poster_glow.cached_path(str(poster or ''))
+    except Exception:
+        return ''
+
+
 def props(spec, count=None):
     text, state = foot(count)
     return {'title': str(spec.get('title') or ''), 'sub': str(spec.get('sub') or ''), 'poster': str(spec.get('poster') or ''), 'head': HEAD, 'hint': HINT,
-            'foot': text, 'foot_state': state}
+            'foot': text, 'foot_state': state, 'glow': glow_of(spec.get('poster'))}
 
 
 def result(control, labels):
@@ -51,6 +60,7 @@ def keep_page(spec, window):
     no other page. The flag goes last; busy_hold.release takes all of it away."""
     for key, value in (('Title', spec.get('title')), ('Sub', spec.get('sub')), ('Poster', spec.get('poster'))):
         window.setProperty('KodiIOS.WatchHold.' + key, str(value or ''))
+    window.setProperty('KodiIOS.WatchHold.Glow', glow_of(spec.get('poster')))
     window.setProperty('KodiIOS.WatchHold', '1')
 
 
@@ -70,6 +80,11 @@ def choose(spec, xbmcgui=None, path=None, every=EVERY):
             self.answer, self.stop = -1, threading.Event()
             for key, value in start.items():
                 self.setProperty(key, value)
+            try:
+                import poster_glow
+                poster_glow.warm(str(spec.get('poster') or ''), lambda path: self.setProperty('glow', path))
+            except Exception:
+                pass
             if status:
                 threading.Thread(target=self.watch, daemon=True).start()
 
