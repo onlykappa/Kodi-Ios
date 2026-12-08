@@ -153,6 +153,48 @@ class Kick(unittest.TestCase):
         self.assertEqual(started, [])
 
 
+class PeerCheck(unittest.TestCase):
+    """Owner, log 1fecf60d: every source was uncached with no peers, yet the sheet offered 1080p and the play then found nobody. Sources nobody shares are not offered."""
+    class Scan:
+        def __init__(self, nobody):
+            self.nobody = nobody
+
+        def scan(self, items):
+            return {i['torrent_hash']: ((0, 0) if i['torrent_hash'][0] in self.nobody else (4, 2)) for i in items}
+
+        def apply(self, items, found):
+            import swarm_scan
+            return swarm_scan.apply(items, found)
+
+    def test_a_quality_nobody_shares_is_not_offered(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        offered = []
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda ranked: offered.append([i['quality'] for i in ranked]) or p.CANCEL,
+              scan=self.Scan({'a'}), log=lambda t: None)
+        self.assertEqual(offered, [['720p']])
+
+    def test_nobody_anywhere_is_no_peers_and_never_reaches_the_sheet(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        asked = []
+        result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda r: asked.append(1),
+                       scan=self.Scan({'a', 'b'}), log=lambda t: None)
+        self.assertEqual((result.kind, result.why, asked), (p.NONE, 'no_peers', []))
+
+    def test_a_stored_source_means_no_check_and_a_failing_check_keeps_everything(self):
+        rows = [row('a', '1080p', 2, 1)]
+        called = []
+
+        class Spy(self.Scan):
+            def scan(self, items):
+                called.append(1)
+                raise OSError('x')
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached={'a' * 40})], 't', lambda *a, **k: 'https://h/v.mkv', scan=Spy(set()), log=lambda t: None)
+        self.assertEqual(called, [])
+        offered = []
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda r: offered.append(len(r)) or p.CANCEL, scan=Spy(set()), log=lambda t: None)
+        self.assertEqual(offered, [1])
+
+
 class Failures(unittest.TestCase):
     def test_a_cancel_during_the_preparing_wait_stops_and_does_not_try_again(self):
         rows = [row('a', '1080p', 2, 5), row('b', '720p', 1, 5)]

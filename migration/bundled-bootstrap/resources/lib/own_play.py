@@ -40,6 +40,14 @@ def default_kick(deps):
     return lambda item, request, token: integrated_stream.kick(item, request, token, log=lambda text: own_pipeline.line(deps.get('log'), text))
 
 
+def default_scan(deps):
+    """The peer check made before the quality sheet when nothing is stored (own_pipeline.run scan): off when a test supplies its own resolve, as with default_kick."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import swarm_scan
+    return swarm_scan
+
+
 def tell(text):
     if not text:
         return
@@ -566,6 +574,7 @@ def _main(argv, deps=None):
                     own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
         if 'kick' not in deps:
             deps['kick'] = default_kick(deps)
+            deps['scan'] = default_scan(deps)
         if 'resolve' not in deps:
             import integrated_stream
 
@@ -601,7 +610,7 @@ def _main(argv, deps=None):
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
                                       log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values),
-                                      kick=deps.get('kick'))
+                                      kick=deps.get('kick'), scan=deps.get('scan'))
         finally:
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
@@ -631,7 +640,7 @@ def _main(argv, deps=None):
             opened = (deps.get('fallback') or fallback)(values)
             own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
         return result
-    tell({own_pipeline.NONE: 'No source found for this title',
+    tell({own_pipeline.NONE: 'Nobody is sharing this title right now' if result.why == 'no_peers' else 'No source found for this title',
           own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
     done()
     if result.kind in (own_pipeline.NONE, own_pipeline.FAILED):

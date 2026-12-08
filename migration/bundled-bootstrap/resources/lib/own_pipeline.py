@@ -538,7 +538,20 @@ def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, 
     return result
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None, kick=None):
+def without_dead(ranked, scan, log=None):
+    """`ranked` without the sources the trackers say nobody is sharing (swarm_scan, about 3 s, the stored sources are not asked: they play at once). A source no tracker
+    answered for stays, since silence is not proof. Never raises: on any trouble every source stays."""
+    try:
+        asked = [i for i in ranked if i.get('cache') != CACHED and i.get('torrent_hash')]
+        answered, dead, alive = scan.apply(asked, scan.scan(asked))
+        line(log, 'peer check: %d of %d swarms answered, %d with peers, %d with nobody seen' % (answered, len(asked), alive, dead))
+        return [i for i in ranked if not i.get('dead')]
+    except Exception as error:
+        line(log, 'peer check failed:%s' % type(error).__name__)
+        return ranked
+
+
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None, kick=None, scan=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
     `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
     in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
@@ -574,6 +587,11 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         result = Result(NO_SERVICE, item=ranked[0])
         result.candidates = list(ranked)      # every ranked source goes to the peers route, so a swarm with no peers falls to the next one
         return result
+    if scan and not any(i.get('cache') == CACHED for i in ranked):
+        ranked = without_dead(ranked, scan, log)      # nothing is stored anywhere: sources nobody shares are not offered (owner, log 1fecf60d: it listed 1080p, then found no peers)
+        if not ranked:
+            line(log, 'play result=none why=no_peers took=%.1fs' % (clock() - started))
+            return Result(NONE, why='no_peers')
     wanted = ''
     everything = list(ranked)
     if kick and ranked[0].get('cache') == UNCACHED:       # nothing is stored: the service starts fetching the best few now, while the quality is chosen (the race finds them under way)

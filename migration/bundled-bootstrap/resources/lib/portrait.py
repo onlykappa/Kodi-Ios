@@ -186,6 +186,9 @@ FONTS.append(('p_state_title','Inter-Bold.ttf',54))
 # the digits only, 7 KB. It keeps its own file even where every other style uses the phone's San Francisco. 107 units = a 28 pt digit height.
 SCORE_FONT='BarlowCondensed-ExtraBold.ttf'
 FONTS.append(('p_score',SCORE_FONT,107))
+# Live Now's rows (owner-approved mockup, 2026-12-08, round 5): the score at 21 px of a 340 px phone (25 pt), a three-digit score at 18 px (21 pt) so it takes the same width.
+FONTS.append(('p_score_m',SCORE_FONT,67))
+FONTS.append(('p_score_s',SCORE_FONT,57))
 SIDE=54                      # 20 pt margins
 POSTER=(300,450);CARD=(640,360);GAP=26;RADIUS=26
 HERO=1420

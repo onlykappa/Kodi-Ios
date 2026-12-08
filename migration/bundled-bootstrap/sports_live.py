@@ -41,7 +41,7 @@ def also_text(names):
 LEAGUE_ORDER = ('NFL', 'NBA', 'NHL', 'MLB', 'WNBA', 'NCAAF', 'NCAAB', 'MLS', 'EPL', 'UCL', 'LIGA', 'BUN', 'SERA', 'LIG1')   # the big leagues first, the rest after
 FOOTBALL_ICON = 'special://skin/extras/icons/football-american.png'
 BASKETBALL_ICON = 'special://skin/extras/icons/basketball.png'
-SHORT_NAME = 10   # a team name longer than this is drawn as its code ("UNC", "WVU"), as the ESPN app does
+SHORT_NAME = 12   # a team name longer than this is drawn as its code ("MSU", "UNC"); owner, 2026-12-08: the rows show one line under the crest, never shrunk
 
 
 def team_label(team):
@@ -66,20 +66,20 @@ def league_title(game):
 
 
 def grouped(games):
-    """The games with each league's games together: the big leagues first, then the rest in the order they came; order inside a league is kept."""
+    """The games with each league's games together, the leagues in the order their first game appears (the provider lists the games closest to the end first, DEC-055,
+    so the league with the nearest finish leads, as in the owner-approved mockup of 2026-12-08); the order inside a league is kept."""
     order = {}
     for game in games:
         order.setdefault(game.get('league'), len(order))
-    rank = lambda code: (LEAGUE_ORDER.index(code), 0) if code in LEAGUE_ORDER else (len(LEAGUE_ORDER), order[code])
-    return sorted(games, key=lambda game: rank(game.get('league')))
+    return sorted(games, key=lambda game: order[game.get('league')])
 
 
 def _empty_game(g):
     props = {}
-    for k in ('id', 'clock', 'et', 'el', 'pos', 'score'):
+    for k in ('id', 'clock', 'et', 'el', 'pos', 'pg', 'wide', 'gn', 'gc', 'half'):
         props['g.%d.%s' % (g, k)] = ''
     for t in 'ah':
-        for k in ('name', 'short', 'crest', 'rec'):
+        for k in ('name', 'short', 'crest', 'rec', 'score'):
             props['g.%d.%s.%s' % (g, t, k)] = ''
     return props
 
@@ -92,7 +92,8 @@ def game_props(g, game, first=False):
     props['g.%d.id' % g] = game.get('id') or ''
     for t, team in (('a', away), ('h', home)):
         props.update({'g.%d.%s.name' % (g, t): team.get('name') or '', 'g.%d.%s.crest' % (g, t): team.get('crest') or '',
-                      'g.%d.%s.short' % (g, t): team_label(team), 'g.%d.%s.rec' % (g, t): str(team.get('record') or '')})
+                      'g.%d.%s.short' % (g, t): team_label(team), 'g.%d.%s.rec' % (g, t): str(team.get('record') or ''),
+                      'g.%d.%s.score' % (g, t): '' if team.get('score') is None or not home.get('name') else str(team.get('score'))})
     if not home.get('name'):   # a race weekend, a tournament: one title, no two teams (Formula 1, golf): the row draws the title and the session
         props['g.%d.et' % g] = game.get('title') or away.get('name') or ''
         try:
@@ -101,7 +102,11 @@ def game_props(g, game, first=False):
         except Exception:
             pass
     scores = [away.get('score'), home.get('score')]
-    props['g.%d.score' % g] = ' \u2013 '.join(str(x) for x in scores) if None not in scores and home.get('name') else ''   # "88 – 91"
+    props['g.%d.half' % g] = 'true' if str(props['g.%d.clock' % g]).lower() in ('halftime', 'half') else ''   # the tag says HALFTIME, in grey, in place of LIVE
+    left = game.get('left')
+    props['g.%d.pg' % g] = '%d' % round(100 * (1 - left)) if isinstance(left, (int, float)) else ''   # share of the game played, for the bar under the clock
+    scores = [away.get('score'), home.get('score')]
+    props['g.%d.wide' % g] = 'true' if home.get('name') and None not in scores and max(len(str(x)) for x in scores) >= 3 else ''   # a three-digit score is drawn smaller, to the same width
     return props
 
 
@@ -112,6 +117,7 @@ def with_crests(props, profile, get=None):
     import sports_logos
     urls = [props.get('g.%d.%s.crest' % (g, t)) or '' for g in range(1, lp.GAMES + 1) for t in 'ah']
     urls += [props.get('g.%d.el' % g) or '' for g in range(1, lp.GAMES + 1)]   # an event's league logo
+    urls += [props.get('u.%d.crest' % n) or '' for n in range(1, lp.SOON + 1)]   # the nothing-live page's "starting soon" rows
     download = lambda wanted: sports_logos.crests(profile, wanted, get) if get is not None else sports_logos.crests(profile, wanted)
     # The page is black: a logo that is near black (Iowa's) is fetched from ESPN's dark-page folder instead; every other team keeps its coloured logo.
     probe = (lambda url: sports_logos.needs_dark(profile, url, get)) if get is not None else (lambda url: sports_logos.needs_dark(profile, url))
@@ -128,6 +134,9 @@ def with_crests(props, profile, get=None):
                 props[key] = found.get(props[key], '')
         if props.get('g.%d.el' % g):
             props['g.%d.el' % g] = found.get(props['g.%d.el' % g], '')
+    for n in range(1, lp.SOON + 1):
+        if props.get('u.%d.crest' % n):
+            props['u.%d.crest' % n] = found.get(props['u.%d.crest' % n], '')
     return props
 
 
@@ -152,30 +161,43 @@ def props_for(games, chosen, upcoming, now, offset, updated):
     codes = sm.league_codes(games)
     if chosen not in codes:
         chosen = 'All'
-    shown = sorted(sm.filter_league(games, None if chosen == 'All' else chosen), key=lambda game: game.get('start') or 0)   # one card, in the order the games started (owner mockup, 2026-11-28)
+    shown = grouped(sm.filter_league(games, None if chosen == 'All' else chosen))   # one card per league, the games in the provider's order (closest to the end first) inside it
     props = {'state': 'ok', 'none.title': '', 'none.text': '', 'none.button': '', 'more': ''}
     if not games:
         props['state'] = 'none'
-        props['sub'] = sm.updated_text(updated, now, offset)
-        props.update({'none.title': 'No games live right now', 'none.button': 'See Upcoming'})
-        nxt = min((g['start'] for g in upcoming or [] if g['start'] >= now), default=None)
-        if nxt is not None:
-            day = sm.day_label(nxt, now, offset)
-            when = '' if day == 'Today' else ' tomorrow' if day == 'Tomorrow' else ' ' + day
-            props['none.text'] = 'The next game starts%s at %s.' % (when, sm.clock_text(nxt, offset))
-        else:
-            props['none.text'] = 'Nothing is scheduled yet.'
+        props['sub'] = 'Nothing on right now · ' + sm.updated_text(updated, now, offset)[0].lower() + sm.updated_text(updated, now, offset)[1:]
+        coming = sorted((g for g in upcoming or [] if g.get('start', 0) >= now), key=lambda game: game['start'])[:lp.SOON]
+        props.update({'none.title': 'No live games right now', 'none.button': '',
+                      'none.text': 'Games appear here as soon as they start. What starts next is below.' if coming else 'Nothing is scheduled yet.'})
+        for n in range(1, lp.SOON + 1):
+            game = coming[n - 1] if n <= len(coming) else None
+            away, home = (game['away'], game['home']) if game else ({}, {})
+            name = lambda team: team.get('short') or team.get('name') or ''
+            props.update({'u.%d.title' % n: ('%s at %s' % (name(away), name(home)) if home.get('name') else game.get('title') or name(away)) if game else '',
+                          'u.%d.sub' % n: (game.get('league_name') or game.get('league') or '') if game else '',
+                          'u.%d.time' % n: sm.clock_text(game['start'], offset).lower() if game else '',
+                          'u.%d.crest' % n: (away.get('crest') or '') if game else '',
+                          'u.%d.pos' % n: ('only' if len(coming) == 1 else 'first' if n == 1 else 'last' if n == len(coming) else 'mid') if game else ''})
         props.update(_chips([], 'All'))
         for g in range(1, lp.GAMES + 1):
             props.update(_empty_game(g))
         return props, chosen
     props['sub'] = sub_text(len(shown), sm.updated_text(updated, now, offset))
     props.update(_chips(codes, chosen))
+    visible = shown[:lp.GAMES]
+    leagues = [game.get('league') for game in visible]
     for g in range(1, lp.GAMES + 1):
-        props.update(game_props(g, shown[g - 1], g == 1 or shown[g - 2].get('league') != shown[g - 1].get('league')) if g <= len(shown) else _empty_game(g))
-        if g <= len(shown):
-            last = min(len(shown), lp.GAMES)
-            props['g.%d.pos' % g] = 'only' if last == 1 else 'first' if g == 1 else 'last' if g == last else 'mid'
+        if g > len(visible):
+            props.update(_empty_game(g))
+            continue
+        game = visible[g - 1]
+        props.update(game_props(g, game, g == 1 or leagues[g - 2] != leagues[g - 1]))
+        before, after = g > 1 and leagues[g - 2] == leagues[g - 1], g < len(visible) and leagues[g] == leagues[g - 1]
+        props['g.%d.pos' % g] = 'mid' if before and after else 'last' if before else 'first' if after else 'only'   # the card's corners: one card per league
+        if not before:
+            title = league_title(game)
+            props['g.%d.gn' % g] = title[1] or title[0]   # 'College basketball', 'NBA'
+            props['g.%d.gc' % g] = sm.count_text(leagues.count(game.get('league')), 'game')
     extra = len(shown) - lp.GAMES
     if extra > 0:
         props['more'] = '%s not shown.' % sm.count_text(extra, 'more game')
@@ -273,6 +295,7 @@ def first_frame(page, provider_module, chosen, profile, clock=None):
             clock.lap('crests on the phone')
         for key, value in props.items():
             page.setProperty(key, value)
+        lp.fill_bars(page, props)
         page.chosen, page.slots, page.drawn = chosen_now, slots, True
         return True
     except Exception:
@@ -344,6 +367,7 @@ def run(args=()):
             for key, value in props.items():
                 if self.getProperty(key) != value:
                     self.setProperty(key, value)
+            lp.fill_bars(self, props)
 
         def fetch(self, refresh, quiet=False):
             def work():
