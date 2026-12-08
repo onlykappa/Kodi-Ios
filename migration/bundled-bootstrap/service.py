@@ -373,6 +373,7 @@ def run():
    while not setup_done.is_set():
     if monitor.waitForAbort(2):return
    log=lambda text:xbmc.log(text,xbmc.LOGINFO)
+   warmed=set()
    def job(values,stop):
     store=own_prefetch.Store(str(profile))
     cancel=lambda:stop.is_set() or monitor.abortRequested() or xbmc.getCondVisibility('Player.HasVideo')
@@ -384,8 +385,20 @@ def run():
      except Exception as error:log('Kodi iOS own: prefetch: copy check not run (%s)'%type(error).__name__)
     threading.Thread(target=copy_job,daemon=True).start()
     # Build 1081 log 5c6fd790: the episode page scrolled at 16-24 fps while its sources were being searched. The search waits for a finger-free moment (1.5 s since the last touch, at most 10 s).
+    try:      # TMDb Helper's details for this very title, fetched now so its player step at Play answers from its cache (owner log e2978f57: 0.7 s of "Retrieving item details" after the tap)
+     import details_warm
+     if values.get('tmdb') and values.get('type') in ('movie','episode') and not cancel() and (str(values.get('tmdb'))+':'+str(values.get('season') or '')+':'+str(values.get('episode') or '')) not in warmed:
+      warmed.add(values.get('tmdb')+':'+str(values.get('season') or '')+':'+str(values.get('episode') or ''))
+      target={'tmdb_type':'tv' if values.get('type')=='episode' else 'movie','tmdb_id':str(values.get('tmdb'))}
+      if values.get('type')=='episode':target.update(season=str(values.get('season') or ''),episode=str(values.get('episode') or ''))
+      xbmc.executebuiltin('RunPlugin(%s)'%details_warm.url(target))
+    except Exception as error:log('Kodi iOS own: prefetch: details not warmed (%s)'%type(error).__name__)
     waited=0.0
-    while not values.get('_hint') and not cancel() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
+    began=time.time()
+    def play_tapped():       # Play was pressed (ios_watch_dialog.fast_copy stamps it): the page is not scrolling any more, so the search starts now (owner log e2978f57: it waited for a finger-free moment and ran during the Stream card, 2 s late)
+     try:return float(window.getProperty('KodiIOS.OpenWanted') or 0)>=began
+     except ValueError:return False
+    while not values.get('_hint') and not cancel() and not play_tapped() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
      if monitor.waitForAbort(0.25):return
      waited+=0.25
     if cancel():return
