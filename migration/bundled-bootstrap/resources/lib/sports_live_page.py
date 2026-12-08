@@ -198,10 +198,10 @@ def empty_state(p):
     """Nothing live (owner-approved mockup, 2026-12-08, third phone): a tile with the ball, what is empty and what happens next, then the next games under "STARTING SOON"."""
     S, W, P = p.SIDE, p.WIDTH, u.P
     w = W - 2 * S
-    out = u.card(p, (W - 216) // 2, 600, 216, 216)
-    out += p.icon((W - 100) // 2, 658, 100, 'tower-broadcast.png', p.GREY)
-    out += u.text(p, S, 850, w, 90, P('none.title'), 'p_h2', p.WHITE, 'center')
-    out += p.label(S + 60, 950, w - 120, 150, P('none.text'), 'p_sub', p.GREY, 'center', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
+    out = u.card(p, (W - 216) // 2, 432, 216, 216)
+    out += p.icon((W - 100) // 2, 490, 100, 'basketball.png', p.GREY)
+    out += u.text(p, S, 682, w, 90, P('none.title'), 'p_h2', p.WHITE, 'center')
+    out += p.label(S + 60, 782, w - 120, 150, P('none.text'), 'p_sub', p.GREY, 'center', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
     out += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('u.1.title'), soon(p))
     return out
 
@@ -209,9 +209,9 @@ def empty_state(p):
 def soon(p):
     """"STARTING SOON" and a card of the next games: crest, "Lakers at Suns", the league, and the time at the right."""
     P, width = u.P, p.WIDTH - 2 * PAD2
-    rows = u.text(p, PAD2 + 13, 1105, 600, 60, 'STARTING SOON', 'p_foot_b', p.GREY, 'left')
+    rows = u.text(p, PAD2 + 13, 1075, 600, 60, 'STARTING SOON', 'p_foot_b', p.GREY, 'left')
     for n in range(1, SOON + 1):
-        key, top = 'u.%d.' % n, 1190 + (n - 1) * 203
+        key, top = 'u.%d.' % n, 1160 + (n - 1) * 203
         row = u.row_back(p, key, width, 203, PAD2).replace('<top>0</top>', '<top>%d</top>' % top)
         crest = p.image(PAD2 + 44, top + 50, 102, 102, P(key + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'crest'))
         crest += p.image(PAD2 + 44 + 31, top + 81, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'crest')))
