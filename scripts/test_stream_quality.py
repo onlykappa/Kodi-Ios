@@ -492,5 +492,58 @@ class Seeders(unittest.TestCase):
         ET.fromstring(xml.split('\n', 2)[2])      # still well-formed
 
 
+class SeedersLater(unittest.TestCase):
+    """Owner log 0aebe8f1: a stored row meant no scan, so the other boxes had no seeders. They are asked in the background and the card is redrawn."""
+    class Sheet:
+        def __init__(self, cards, *a, **k):
+            self.refreshed = []
+
+        def open(self): pass
+        def fill(self, *a): pass
+        def wait(self): return "cancel"
+        def ask(self): return "cancel"
+        def refresh(self, cards): self.refreshed.append(cards)
+        def close(self): pass
+
+    class Scan:
+        def __init__(self): self.asked = []
+        def known(self, items):
+            return sum(1 for i in items if i.get('live'))
+
+        def scan(self, items):
+            self.asked.append(len(items))
+            for i in items:
+                i['live'] = (30, 2)
+            return {}
+
+    def test_the_unstored_boxes_get_their_counts_after_the_card_opened(self):
+        import time
+        import unittest.mock as mock
+        import own_play
+        stored, other = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        sheets = []
+        factory = lambda *a, **k: sheets.append(self.Sheet(*a, **k)) or sheets[-1]
+        scan = self.Scan()
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=factory, visible=lambda c: False, seeds=scan)
+            choose(ranked([stored, other]))
+            for _ in range(50):
+                if sheets and sheets[0].refreshed:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(scan.asked, [1])      # only the unstored row was asked
+        cards = {c['key']: c for c in sheets[0].refreshed[0]}
+        self.assertEqual((cards['720p']['seeders'], cards['720p']['tone'], cards['1080p']['seeders']), ('30 seeders', 'mid', ''))
+
+    def test_everything_stored_asks_nobody(self):
+        import unittest.mock as mock
+        import own_play
+        scan = self.Scan()
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=lambda *a, **k: self.Sheet(*a, **k), visible=lambda c: False, seeds=scan)
+            choose(ranked([row('a', '1080p', 4)]))
+        self.assertEqual(scan.asked, [])
+
+
 if __name__ == '__main__':
     unittest.main()

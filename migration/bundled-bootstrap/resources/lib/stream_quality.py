@@ -279,6 +279,11 @@ class Sheet(object):
         except Exception:
             pass
 
+    def refresh(self, cards):
+        """New box lines (the seeders arrived after the card opened): redraw them without moving focus."""
+        self.cards = cards
+        self.apply()
+
     def pick(self, key):
         """Auto select: the best fit is chosen for the person, so its box shows the spinner and the card says what is opening (the Cancel button stays)."""
         self.state['tapped'] = key

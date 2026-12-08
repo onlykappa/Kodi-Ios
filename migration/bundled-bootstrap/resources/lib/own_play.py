@@ -330,7 +330,7 @@ def page_art(values, info=None, cached_only=False):
     return art, stream_quality.meta_line(info)
 
 
-def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True):
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True, seeds=None):
     """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
     has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
     `closer()` closes the sheet once the play has started or failed."""
@@ -399,16 +399,41 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         if sheet is not None:       # opened early: the real boxes replace the greyed ones
             art, meta = page_art(values, cached_only=True)
             sheet.fill(cards, art, meta)
+            seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.wait()
         else:
             art, meta = page_art(values)
             sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
             state['sheet'] = sheet
+            seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
         return answer if answer else own_pipeline.CANCEL
 
+    def seeders_later(sheet, ranked, cards_fn):
+        """The boxes of sources the service must fetch show their live seeders (owner mockup 2026-12-08). The counts come from the page's own scan when it has finished; else they are
+        asked now in the background and the card is redrawn when they arrive (a few seconds at most). Never blocks the card; any trouble: no lines."""
+        import threading
+        if not getattr(sheet, 'refresh', None):
+            return
+        pending = [i for i in ranked if i.get('cache') != own_pipeline.CACHED and i.get('torrent_hash') and not i.get('live')]
+        if not pending:
+            return
+
+        def work():
+            try:
+                scan = seeds or __import__('swarm_scan')
+                if not scan.known(pending):
+                    scan.scan(pending)
+                    scan.known(pending)
+                if any(i.get('live') for i in pending) and not state.get('closed'):
+                    sheet.refresh(cards_fn())
+            except Exception as error:
+                own_pipeline.line(log, 'seeders: not shown (%s)' % type(error).__name__)
+        threading.Thread(target=work, daemon=True).start()
+
     def closer():
+        state['closed'] = True
         if state['sheet'] is not None:
             state['sheet'].close()
     state['begin'] = begin
