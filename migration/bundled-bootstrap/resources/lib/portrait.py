@@ -2227,13 +2227,19 @@ def first_feed_publisher(info,log,clock,timeout=60,started=None):
  """Two startup-only milestones, measured from portrait-service entry. Counts mean list data is available, not
  that poster textures have been decoded/drawn. Stop polling once both arrive or after a minute; no titles/URLs."""
  started=clock() if started is None else started
- pending={'hero':4000,'first-row':5002};finished=False
+ pending={'hero':4000,'first-row':5002};finished=False;seen={'next':3}
  def tick():
   nonlocal finished
   if finished:return
   elapsed=clock()-started
   if elapsed>=timeout:
    log('Kodi iOS startup feed: pending %s after %.3fs (service clock)'%(','.join(pending),elapsed));finished=True;return
+  # Owner log 2e189ecf (iPhone 7, first open): the first row came from its copy 1.3 s after Home opened, the hero 13 s later. While the hero has nothing, say every 4 s
+  # which route its list is on (the flag that turns the cached copy on, the path the skin holds for it) so the next log shows why.
+  if 'hero' in pending and elapsed>=seen['next']:
+   seen['next']=elapsed+4
+   try:log('Kodi iOS startup feed: hero waiting +%.1fs flag=%r path=%r'%(elapsed,info('Skin.String(%shero.home)'%CACHE_FLAG)[:60],info(spotlight_path('Home'))[:80]))
+   except Exception:pass
   for name,container in list(pending.items()):
    try:count=int(info('Container(%d).NumItems'%container) or 0)
    except (TypeError,ValueError,RuntimeError):continue
