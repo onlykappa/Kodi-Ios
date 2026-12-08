@@ -91,6 +91,53 @@ svg{display:block;flex:none}
 .rw .tt{flex:1;min-width:0}.rw .tt b{display:block;font-size:15px;font-weight:700;line-height:1.2}.rw .tt span{display:block;color:var(--grey);font-size:12px;margin-top:2px}
 .rw .t2{color:var(--grey);font-size:13px;white-space:nowrap}
 .notes{margin-top:34px;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+
+/* ---------- round 3: one layout for every step (the quality picker's own placement: poster, title, year, card) ---------- */
+.sc2 .wash{height:62%}
+.sc2 .poster{position:absolute;left:50%;top:71px;width:96px;height:146px;margin-left:-48px;border-radius:10px;background:linear-gradient(170deg,#8a2424,#2a1410 58%,#c9a24a);box-shadow:0 18px 44px rgba(0,0,0,.6);z-index:1}
+.sc2 .tt{position:absolute;left:0;right:0;top:225px;text-align:center;z-index:1}
+.sc2 .tt b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.sc2 .tt span{display:block;color:var(--grey);font-size:12.5px;margin-top:3px}
+.sc2 .card{position:absolute;left:14px;right:14px;top:294px;height:361px;border-radius:26px;background:rgba(44,44,46,.97);box-shadow:0 20px 60px rgba(0,0,0,.6);padding:0;z-index:2}
+.sc2 .h{position:absolute;left:0;right:0;top:20px;text-align:center;font-size:17px;font-weight:700}
+.sc2 .s{position:absolute;left:0;right:0;top:46px;text-align:center;color:var(--grey);font-size:12.5px}
+.sc2 .zone{position:absolute;left:18px;right:18px;top:75px;height:174px}
+.sc2 .xc{position:absolute;left:18px;right:18px;top:262px;height:44px;border-radius:22px;background:var(--s1);display:grid;place-items:center;font-weight:700;font-size:16px}
+.sc2 .xc.r{background:rgba(255,69,58,.15);color:var(--red)}
+.sc2 .ft{position:absolute;left:0;right:0;top:322px;display:flex;justify-content:center;align-items:center;gap:7px;color:var(--grey);font-size:12.5px;font-weight:600}
+.sc2 .ft.ok{color:#fff}
+.sc2 .ring{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff}
+.go2{position:absolute;left:0;right:0;height:82px;border-radius:41px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:18px}
+.go2.p{top:0;background:#fff;color:#000}
+.go2.d{top:92px;background:var(--s1);color:#fff;flex-direction:row;padding:0 18px}
+.go2.d .two{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.go2.d .two small{color:var(--grey);font-size:11.5px;font-weight:500;margin-top:2px}
+.sc2 .q4{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:82px 82px;gap:10px}
+.sc2 .qc{position:relative;background:var(--s1);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;padding:0}
+.sc2 .qc b{font-size:20px;font-weight:800}.sc2 .qc span{color:var(--grey);font-size:12.5px}
+.sc2 .qc.best{border-color:var(--green);background:rgba(48,209,88,.14)}
+.sc2 .qc .bf{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:.04em;font-style:normal;white-space:nowrap}
+.sc2 .qc.dm{opacity:.3}
+.sc2 .qc .row{display:flex;align-items:center;gap:7px}.sc2 .qc .sp{width:15px;height:15px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff}
+.mv{position:absolute;inset:0}
+.mv .hero{position:absolute;left:0;right:0;top:0;height:330px;background:linear-gradient(180deg,#5a2a1a,#1b0f0a 70%,#000)}
+.mv .poster2{position:absolute;left:50%;margin-left:-60px;top:80px;width:120px;height:180px;border-radius:10px;background:linear-gradient(170deg,#8a2424,#2a1410 58%,#c9a24a);box-shadow:0 18px 44px rgba(0,0,0,.6)}
+.mv .t1{position:absolute;left:0;right:0;top:282px;text-align:center;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.mv .t2{position:absolute;left:0;right:0;top:318px;text-align:center;color:var(--grey);font-size:13px}
+.mv .bt{position:absolute;left:18px;right:18px;top:362px;display:flex;gap:10px}
+.mv .bt div{flex:1;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px}
+.mv .pp{background:#fff;color:#000}.mv .ii{background:var(--s2);color:#fff}
+.mv .pl3{position:absolute;left:18px;right:18px;top:432px;color:var(--grey);font-size:13px;line-height:1.45}
+.tap{position:absolute;width:54px;height:54px;border-radius:50%;background:transparent;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 6px rgba(255,255,255,.12);z-index:5}
+.vid{position:absolute;inset:0;background:#000}
+.vid .pic{position:absolute;left:0;right:0;top:50%;margin-top:-89px;height:178px;background:linear-gradient(120deg,#2b3a67,#8a4b2a 55%,#c9a24a)}
+.vid .top{position:absolute;left:14px;right:14px;top:46px;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.vid .mid{position:absolute;left:0;right:0;top:50%;margin-top:-30px;display:flex;justify-content:center}
+.vid .mid i{width:60px;height:60px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.vid .bot{position:absolute;left:16px;right:16px;bottom:48px}
+.vid .tr{height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.vid .tr i{display:block;height:100%;width:2%;background:#fff}
+.vid .tm{display:flex;justify-content:space-between;color:var(--grey);font-size:12px;margin-top:8px}
+.flow{display:flex;align-items:center;justify-content:center;width:28px;color:var(--dim);font-size:22px;margin-top:340px}
+.rowlab{color:#fff;font-size:15px;font-weight:700;margin:6px 0 14px}
 </style></head><body>
 
 <!-- the two glyphs, drawn once as symbols (white, 2 px round strokes) -->
@@ -102,90 +149,33 @@ svg{display:block;flex:none}
 </defs></svg>
 
 <div class="intro">
-<span class="mk">MOCKUP · evidence class: mockup (not Kodi) · round 2</span>
+<span class="mk">MOCKUP · evidence class: mockup (not Kodi) · round 3</span>
 <h1>How to watch, and Live Now</h1>
-<p>Round 2, from the owner's answers: the download glyph is white, sources are looked for before Stream is tapped so the quality picker opens at once, and Live Now is option L2 only (no filter pills), with every box and every score the same size.
+<p>Round 3: the whole tap-to-play path is one layout (the quality picker's), so only the card at the foot changes; the picker gets the page's colour wash. Live Now is unchanged from round 2 (option L2).
 Artwork and team crests are placeholders: the app draws the title's own artwork and the provider's crests at runtime. Every tap target is at least 44 pt, there is one white primary action per page, and no text is cut off (DEC-050).</p>
 </div>
 
-<!-- ======================= BOARD 1 ======================= -->
+<!-- ======================= BOARD 1 (round 3) ======================= -->
 <div class="board">
 <div class="n">BOARD 1</div>
-<h2>"How would you like to get it?" as a full page that is already looking</h2>
-<p>The moment a show or movie is tapped, the search starts: sources are found and checked while this page is on screen, so by the time <b style="color:#fff">Stream</b> is pressed there is nothing left to wait for. With automatic picks off, Stream opens the quality picker at once with its boxes already filled. With automatic picks on, it goes straight to opening the best one. <b style="color:#fff">Download</b> keeps its Google Drive line; its glyph is now white, drawn as a clean arrow into a tray.</p>
+<h2>From tapping a title to playing it: one layout, only the card changes</h2>
+<p>Every step after the title page uses the quality picker's own layout: the poster, the title and the year stay exactly where they are (same position, size and brightness), and only the card at the foot changes its contents. The picker now has the same colour wash as the "how to get it" page (taken from the poster), and the dimming is gone, so nothing flickers when Stream is pressed. The search starts the moment Play is tapped, so by the time Stream is pressed the sources are usually ready. Artwork is a placeholder (the app draws the real poster); the sizes are taken from the owner's screenshot of the picker.</p>
+<div class="rowlab">Automatic picks OFF</div>
 <div class="shots">
-
-<div class="slot"><div class="pframe"><div class="ps">
- <div class="wash" style="background:linear-gradient(180deg,#6b5a14 0%,#2a2408 55%,#000 100%)"></div>
- <div class="back">‹</div>
- <div class="w">
-  <div class="still" style="background:linear-gradient(120deg,#f5c93a 0 38%,#3aa0ff 38% 70%,#f5c93a 70%)"><span class="tag">EPISODE · S1 E10</span></div>
-  <div class="ti">The Simpsons</div>
-  <div class="ep">Homer's Night Out</div>
-  <div class="mt">24m · 03/25/1990</div>
-  <div class="pl">Bart pulls a stunt that shocks the entire town, including the new friends he was trying to impress.</div>
-  <div class="sp"></div>
-  <div class="src ok"><svg width="16" height="16" style="color:var(--green)"><use href="#ck"/></svg>12 sources ready</div>
-  <div class="cta p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div>
-  <div class="cta s"><svg width="22" height="22"><use href="#dl"/></svg>Download</div>
-  <div class="note">Saved to Google Drive · watch any time</div>
-  <div class="cx">Cancel</div>
- </div>
-</div></div>
-<div class="cap"><b>A · A few seconds after opening.</b> The line above the buttons says the search is done ("12 sources ready"). Stream is the white primary button, Download is the dark one with a white glyph, Cancel is the plain text button. The page takes its colour wash from the picture and fades to black so the buttons sit on plain black.</div></div>
-
-<div class="slot"><div class="pframe"><div class="ps">
- <div class="wash" style="background:linear-gradient(180deg,#27406b 0%,#0f1a2e 55%,#000 100%)"></div>
- <div class="back">‹</div>
- <div class="w" style="padding-top:92px">
-  <div class="posterw" style="background:linear-gradient(160deg,#2f6bd1,#101a38 60%,#c98a2b)"></div>
-  <div class="ti" style="font-size:23px">The Lord of the Rings: The Fellowship of the Ring</div>
-  <div class="mt" style="margin-top:8px">2001 · 2 h 58 m · PG-13</div>
-  <div class="sp"></div>
-  <div class="src"><span class="ring"></span>Finding sources</div>
-  <div class="cta p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div>
-  <div class="cta s"><svg width="22" height="22"><use href="#dl"/></svg>Download</div>
-  <div class="note">Saved to Google Drive · watch any time</div>
-  <div class="cx">Cancel</div>
- </div>
-</div></div>
-<div class="cap"><b>B · The first moment, a movie with a long title.</b> The search has just started ("Finding sources" with a small spinner), and Stream is already enabled: if it is pressed now it simply joins the search that is running, never starts a second one. The long title wraps to two lines (no "…") and the buttons stay in the same place.</div></div>
-
-<div class="slot"><div class="pframe"><div class="ps">
- <div class="bk"><div class="pz"></div><div class="tt"><b>The Simpsons</b><span>S1 · E10 · Homer's Night Out</span></div></div><div class="dim"></div>
- <div class="card">
-  <h4>Tap a quality to play</h4><div class="sub">Best fit is highlighted</div>
-  <div class="q4">
-   <div class="qc off"><b>4K</b><span>Not found</span></div>
-   <div class="qc best"><i class="bf">BEST FIT</i><b>1080p</b><span>1.1 GB</span></div>
-   <div class="qc"><b>720p</b><span>0.5 GB</span></div>
-   <div class="qc"><b>SD</b><span>0.2 GB</span></div>
-  </div>
-  <div class="qbtn">Cancel</div>
-  <div class="qfoot">Always pick for me</div>
- </div>
-</div></div>
-<div class="cap"><b>C · Stream pressed, automatic picks off.</b> The quality picker (the card we already have) opens at once, because the sources were found while page A was showing. Its four boxes are already filled and the best fit is highlighted: no "Searching…" state in the usual case. If the search is somehow still running, the boxes show it as today.</div></div>
-
-<div class="slot"><div class="pframe"><div class="ps">
- <div class="wash" style="background:linear-gradient(180deg,#6b5a14 0%,#2a2408 55%,#000 100%)"></div>
- <div class="back">‹</div>
- <div class="w">
-  <div class="still" style="background:linear-gradient(120deg,#f5c93a 0 38%,#3aa0ff 38% 70%,#f5c93a 70%)"><span class="tag">EPISODE · S1 E10</span></div>
-  <div class="ti">The Simpsons</div>
-  <div class="ep">Homer's Night Out</div>
-  <div class="mt">24m · 03/25/1990</div>
-  <div class="pl">Bart pulls a stunt that shocks the entire town, including the new friends he was trying to impress.</div>
-  <div class="sp"></div>
-  <div class="cta busy"><span>Stream</span><div class="bar"><i></i></div><small>Opening 1080p</small></div>
-  <div class="cta s off"><svg width="22" height="22"><use href="#dl"/></svg>Download</div>
-  <div class="note" style="opacity:.3">Saved to Google Drive · watch any time</div>
-  <div class="cx r">Cancel</div>
- </div>
-</div></div>
-<div class="cap"><b>D · Stream pressed, automatic picks on.</b> No picker: the page stays and the Stream button turns into the progress bar with what is being opened ("Opening 1080p"). Download dims and Cancel turns red, as on the quality card. Cancel works at every moment, including while a title that is not stored yet is being fetched.</div></div>
-
-</div></div>
+<div class="slot"><div class="pframe"><div class="ps"><div class="mv"><div class="hero"></div><div class="poster2"></div><div class="t1">The Man with the Bag</div><div class="t2">2026 · Comedy · 1 h 38 m</div>
+<div class="bt"><div class="pp"><svg width="22" height="22"><use href="#pl"/></svg>Play</div><div class="ii">Info</div></div><div class="pl3">A grumpy man inherits a very old job on Christmas Eve, and a long list of people who are not on it.</div></div><div class="tap" style="left:96px;top:388px"></div></div></div><div class="cap"><b>1 · The title page.</b> Tap <b>Play</b>. The search for sources starts right now, before anything else is shown.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">How would you like to get it?</div><div class="s">Stream it now, or keep it to watch any time</div><div class="zone"><div class="go2 p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div><div class="go2 d"><svg width="22" height="22"><use href="#dl"/></svg><div class="two">Download<small>Saved to Google Drive</small></div></div></div><div class="xc">Cancel</div><div class="ft"><span class="ring"></span>Finding sources</div></div></div></div><div class="cap"><b>2 · How would you like to get it?.</b> Same layout as the picker. The card offers <b>Stream</b> (white, the one primary action) and <b>Download</b> (dark, white glyph, with what it does under it), and <b>Cancel</b>. The foot says the search is running; Stream already works and simply joins it.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">How would you like to get it?</div><div class="s">Stream it now, or keep it to watch any time</div><div class="zone"><div class="go2 p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div><div class="go2 d"><svg width="22" height="22"><use href="#dl"/></svg><div class="two">Download<small>Saved to Google Drive</small></div></div></div><div class="xc">Cancel</div><div class="ft ok"><svg width="14" height="14" style="color:var(--green)"><use href="#ck"/></svg>12 sources ready</div></div></div></div><div class="cap"><b>3 · A moment later.</b> Nothing moves. Only the foot line changes to "12 sources ready". Press <b>Stream</b>.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">Tap a quality to play</div><div class="s">Best fit is highlighted</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><b>4K</b><span>5.1 GB</span></div><div class="qc"><b>1080p</b><span>3.7 GB</span></div><div class="qc"><b>720p</b><span>4.0 GB</span></div><div class="qc"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc">Cancel</div><div class="ft">Always pick for me · Settings › Streaming</div></div></div></div><div class="cap"><b>4 · Quality picker.</b> The card swaps its contents: the four quality boxes appear exactly where the buttons were, already filled, with the best fit highlighted. Picture, title and year do not change.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card" style="height:322px"><div class="h">Tap a quality to play</div><div class="s">Opening 4K…</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><div class="row"><span class="sp"></span><b>4K</b></div><span>Opening…</span></div><div class="qc dm"><b>1080p</b><span>3.7 GB</span></div><div class="qc dm"><b>720p</b><span>4.0 GB</span></div><div class="qc dm"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc r">Cancel</div><div class="ft"></div></div></div></div><div class="cap"><b>5 · A quality is tapped.</b> Only the card changes again: the tapped box shows a spinner and "Opening…", the others dim, Cancel turns red (still in the same place under your thumb), the footer goes so the card is a little shorter, and the line under the heading says what is opening. Cancel works at every moment.</div></div>
+<div class="slot"><div class="pframe"><div class="ps"><div class="vid"><div class="pic"></div><div class="top"><span style="font-size:26px;font-weight:600">‹</span>The Man with the Bag</div><div class="mid"><i><svg width="26" height="26" style="color:#fff"><use href="#pl"/></svg></i></div><div class="bot"><div class="tr"><i></i></div><div class="tm"><span>0:03</span><span>1:38:12</span></div></div></div></div></div><div class="cap"><b>6 · Playing.</b> The first picture arrives and the player takes over (controls shown here only so the page is readable).</div></div>
+</div>
+<div class="rowlab" style="margin-top:34px">Automatic picks ON</div>
+<div class="shots">
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card" style="height:322px"><div class="h">Picking for you</div><div class="s">Opening the best fit, 4K…</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><div class="row"><span class="sp"></span><b>4K</b></div><span>Opening…</span></div><div class="qc dm"><b>1080p</b><span>3.7 GB</span></div><div class="qc dm"><b>720p</b><span>4.0 GB</span></div><div class="qc dm"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc r">Cancel</div><div class="ft"></div></div></div></div><div class="cap"><b>2→4 · Stream pressed.</b> No picker: the card goes straight to its opening state for the best fit ("Picking for you" · "Opening the best fit, 4K…"). Same layout, same red Cancel. Then step 6, playing.</div></div>
+</div>
+<p style="margin-top:18px">Download is not shown past its button: it hands over to the existing download flow, which this round does not change.</p>
+</div>
 
 <!-- ======================= BOARD 2 ======================= -->
 <div class="board">
