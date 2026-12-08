@@ -38,6 +38,20 @@ def kick(candidate,request,token,pool=None,log=lambda text:None):
     return True
 
 
+def probe(candidate,request,token,pool=None):
+    """Whether the service already holds this torrent: it is added (no waiting) and the service's own `ready` answer is read, which is how it says "stored already" (owner log
+    588ec98e: a stored 1080p came back ready in 0.3 s while three unstored ones were waited for 25 s each). True stored, False not stored (the service has started fetching it,
+    as kick does), None when it cannot be asked."""
+    import provider_fallback
+    if not provider_fallback.verified([candidate],request,candidate.get('provider')):return None
+    digest=backup_playback.verify_torrent(candidate)
+    import debrid_pick
+    pool=pool if pool is not None else debrid_pick.services(alldebrid_token=token)
+    if not pool:return None
+    ident,ready=pool[0].make().add(digest)
+    return bool(ready)
+
+
 def resolve(candidate, request, token, cancel=lambda:False, api=None, clock=time.monotonic,
             sleep=time.sleep, timeout=90, pool=None, log=lambda text:None):
     import provider_fallback

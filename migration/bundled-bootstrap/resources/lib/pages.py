@@ -1256,7 +1256,7 @@ def stream_quality_sheet(p):
   if not busy:
    body+=p.label(pad,foot_y,cw-2*pad,46,P('note'),'p_foot',p.GREY,'center','<scroll>false</scroll>')
   return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'%(cx,H-bottom-ch,cw,ch,vis(has('busy') if busy else no('busy')),body))
- anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ anim='<animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'      # no fade-in: the page behind (the show page, or the held get-it page) must not show through while the card arrives (owner, build 1098)
  # The page behind the card (watch-and-live-now-redesign mockups, 2026-12-08: the dimming is gone, so Stream and the picker share one page): the title's own poster, its name and the year, at full brightness.
  page=quality_backdrop(p)
  outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)

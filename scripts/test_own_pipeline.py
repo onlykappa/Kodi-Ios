@@ -308,6 +308,53 @@ class Run(unittest.TestCase):
         # three quick tries, then the rest go to the service together with the long wait (the race), never more than RACE_WIDTH at once
         self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS] * 2))
 
+    def test_a_row_the_service_already_holds_is_found_by_asking_and_played_first(self):
+        # owner log 588ec98e (The Mist S1E2): AllDebrid cannot check a hash, three unstored rows were waited for 25 s each, then a stored one came back in 0.3 s
+        calls, asked = [], []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append((item['torrent_hash'][0], timeout))
+            return 'https://host.example/v.mkv'
+
+        def probe(item, request, token):
+            asked.append(item['torrent_hash'][0])
+            return item['torrent_hash'][0] == 'e'
+        rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abcde')]
+        lines = []
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lines.append, probe=probe)
+        self.assertEqual(sorted(asked), list('abcde'))
+        self.assertEqual((r.kind, calls[0]), (p.PLAY, ('e', p.CACHED_SECONDS)))
+        self.assertTrue(any('probe: 5 rows asked, 1 stored on the service, 4 not stored' in l for l in lines), lines)
+
+    def test_rows_the_one_service_does_not_hold_go_straight_to_the_fetch_race(self):
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abc')]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None, probe=lambda item, request, token: False)
+        self.assertEqual((r.kind, set(calls)), (p.PLAY, {p.PREPARE_SECONDS}))        # the three go to the service together; no 25 s waits one after the other first
+
+    def test_with_two_services_a_row_one_did_not_hold_stays_unchecked(self):
+        rows = [row('a', '1080p', 2, 9), row('b', '1080p', 2, 5)]
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        r = p.run(self.request, self.search(rows), [Service('debrid'), Service('torbox')], 't', res, log=lambda t: None, probe=lambda item, request, token: False)
+        self.assertEqual((r.kind, calls), (p.PLAY, [p.UNCHECKED_SECONDS]))
+
+    def test_a_probe_that_fails_changes_nothing(self):
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        rows = [row('a', '1080p', 2, 9)]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None, probe=lambda item, request, token: 1 / 0)
+        self.assertEqual((r.kind, calls), (p.PLAY, [p.UNCHECKED_SECONDS]))
     def test_an_uncached_row_is_only_prepared_when_nothing_else_started(self):
         calls, shown = [], []
 

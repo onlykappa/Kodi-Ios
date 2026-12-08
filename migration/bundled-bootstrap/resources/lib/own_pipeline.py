@@ -17,6 +17,8 @@ import time
 CACHED, UNCHECKED, UNCACHED, UNKNOWN = 'cached', 'unchecked', 'uncached', 'unknown'
 MAX_TRIES = 3                      # resolve attempts before giving up on the list
 PREPARE_SECONDS = 120              # how long a service may keep fetching a torrent it does not have yet (a fetch the race hands over goes on this long in the background)
+PROBE_ROWS = 8                     # rows the service is asked about at once (add, no waiting) while the quality is chosen
+PROBE_WAIT = 4.0                   # seconds the play waits for those answers after the quality is known (a chosen quality has usually taken longer than that)
 RACE_WIDTH = 3                     # sources the service fetches at the same time when none is stored; the first one ready plays
 RACE_SECONDS = 30                  # then the play moves on to a peer stream while the fetches go on (owner, 2026-12-08: "I want all sources to be fast")
 CACHED_SECONDS = 20                # a cached row resolves in a moment
@@ -555,7 +557,65 @@ def without_dead(ranked, scan, log=None):
         return ranked
 
 
-def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None, kick=None, scan=None):
+class _Probe(object):
+    def __init__(self):
+        self.rows, self.answers, self.threads, self.began = [], {}, [], 0.0
+
+
+def _start_probe(ranked, request, token, probe, pool, log, clock=time.monotonic):
+    """Ask the signed-in service, for the best rows of every quality, whether it already holds them: a service that cannot check a hash first (AllDebrid in this app)
+    answers `stored already` to the add itself. Runs in the background so the quality sheet is not held; _finish_probe reads the answers."""
+    import threading
+    groups = {}
+    for item in ranked:
+        if item.get('torrent_hash'):
+            groups.setdefault(bucket_of(item.get('quality')), []).append(item)
+    chosen = []
+    for depth in range(PROBE_ROWS):
+        for key in BUCKETS:
+            rows = groups.get(key, [])
+            if depth < len(rows) and len(chosen) < PROBE_ROWS:
+                chosen.append(rows[depth])
+    if not chosen:
+        return None
+    state = _Probe()
+    state.rows, state.began = chosen, clock()
+
+    def ask(item):
+        try:
+            state.answers[id(item)] = probe(item, request, token)
+        except Exception as error:
+            state.answers[id(item)] = None
+            line(log, 'probe: %s %s not asked (%s)' % (item.get('site') or item.get('provider') or '?', item.get('quality') or '?', type(error).__name__))
+    for item in chosen:
+        thread = threading.Thread(target=ask, args=(item,), daemon=True)
+        state.threads.append(thread)
+        thread.start()
+    return state
+
+
+def _finish_probe(state, ranked, pool, log, request, fit, clock=time.monotonic):
+    """Wait (at most PROBE_WAIT s from the start) for the answers, mark the rows and rank again: rows the service holds go first; with one service in the pool a row it did not
+    hold is known uncached (the first pass skips it and the fetch race takes it), with more the other services may still hold it and it stays unchecked."""
+    for thread in state.threads:
+        thread.join(max(0.0, PROBE_WAIT - (clock() - state.began)))
+    service = pool[0] if pool else None
+    stored = fresh = unanswered = 0
+    for item in state.rows:
+        answer = state.answers.get(id(item), None)
+        if answer is True:
+            item['cache'], item['cache_service'] = CACHED, getattr(service, 'name', '')
+            stored += 1
+        elif answer is False and len(pool) == 1 and item.get('cache') != CACHED:
+            item['cache'], item['cache_service'] = UNCACHED, ''
+            fresh += 1
+        else:
+            unanswered += 1
+    line(log, 'probe: %d rows asked, %d stored on the service, %d not stored, %d unanswered after %.1fs' % (len(state.rows), stored, fresh, unanswered, clock() - state.began))
+    return rank(ranked, episode=request.get('media_type') == 'episode', fit=fit) if (stored or fresh) else ranked
+
+
+def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, preparing=None, fit=None, choose=None, refused=None, saved=None, keep=None, kick=None, scan=None, probe=None):
     """The whole movie pipeline. `pool` is debrid_pick.services(...): empty means nobody is signed in (the result then carries the best row for a peer stream).
     `fit` is make_fit(...): the connection's limit and the source-speed memory the ranking uses. `choose(ranked)` answers the quality question (DEC-096): a quality
     in BUCKETS, CANCEL, or None for Best match. A chosen quality is tried first, source by source in the automatic order, with the same cached-first and fetch-first
@@ -598,7 +658,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
             return Result(NONE, why='no_peers')
     wanted = ''
     everything = list(ranked)
-    if kick and ranked[0].get('cache') == UNCACHED:       # nothing is stored: the service starts fetching the best few now, while the quality is chosen (the race finds them under way)
+    probing = _start_probe(ranked, request, token, probe, pool, log) if probe and not any(i.get('cache') == CACHED for i in ranked) else None
+    if kick and not probing and ranked[0].get('cache') == UNCACHED:       # nothing is stored: the service starts fetching the best few now, while the quality is chosen (the race finds them under way)
         import threading
         group = race_group(ranked)
         line(log, 'prefetch: nothing is stored, the service starts fetching %d source(s) while the quality is chosen' % len(group))
@@ -626,6 +687,8 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
             line(log, 'play result=canceled at=quality took=%.1fs' % (clock() - started))
             return Result(CANCELED)
         wanted = answer if answer in BUCKETS else ''
+    if probing:
+        ranked = _finish_probe(probing, ranked, pool, log, request, fit, clock)
     result = None
     if wanted:
         mine = [i for i in ranked if bucket_of(i.get('quality')) == wanted]

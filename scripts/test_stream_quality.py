@@ -371,5 +371,80 @@ class CancelPumpsKodi(unittest.TestCase):
         self.assertIn('xbmc.sleep(1)', src)
 
 
+class HeldPage(unittest.TestCase):
+    """Owner, build 1098: Stream -> quality page must not flash the show page, and a tapped quality stays on its page saying Opening until the picture is up."""
+    values = {'title': 'Show', 'type': 'episode'}
+
+    class Sheet:
+        shown = []
+
+        def __init__(self, cards, title, sub, art, meta=None, **kw):
+            self.closed = False
+            self.picked = None
+            self.shown.append(self)
+
+        def open(self): pass
+        def fill(self, *a): pass
+        def pick(self, key): self.picked = key
+        def close(self): self.closed = True
+
+    def chooser(self, held, auto):
+        import sys
+        import types
+        import unittest.mock as mock
+        import own_play
+        window = types.SimpleNamespace(getProperty=lambda k: '1' if held and k == 'KodiIOS.WatchHold' else '')
+        fake = types.SimpleNamespace(Window=lambda i: window)
+        self.Sheet.shown = []
+        with mock.patch.dict(sys.modules, {'xbmcgui': fake}), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            result = own_play.make_chooser(self.values, None, {}, sheet_factory=self.Sheet, visible=lambda c: auto and q.AUTO in c)
+            result[2]['begin']()
+            answer = result[0](ranked([row('a', '1080p', 4)])) if auto else None
+        return result, answer
+
+    def test_auto_on_the_held_page_opens_no_second_page(self):
+        (choose, closer, state), answer = self.chooser(held=True, auto=True)
+        self.assertEqual((self.Sheet.shown, answer), ([], None))
+
+    def test_auto_without_the_held_page_still_shows_the_card(self):
+        self.chooser(held=False, auto=True)
+        self.assertEqual(len(self.Sheet.shown), 1)
+
+    def test_the_card_waits_for_the_picture_then_closes(self):
+        import own_play
+        ticks = iter(range(100))
+        events = []
+        sheet = self.Sheet([], '', '', {})
+        flags = iter([False, False, False, False, True])
+        import sys
+        import types
+        import unittest.mock as mock
+        with mock.patch.dict(sys.modules, {'xbmc': types.SimpleNamespace()}):
+            own_play.linger({'sheet': sheet}, sheet.close, None, seconds=50, sleep=lambda ms: events.append('wait'), visible=lambda c: next(flags), clock=lambda: next(ticks))
+        self.assertEqual(events, ['wait', 'wait'])
+        self.assertTrue(sheet.closed)
+
+    def test_back_on_the_card_stops_the_start(self):
+        import sys
+        import types
+        import unittest.mock as mock
+        import own_play
+        stopped = []
+        fake = types.SimpleNamespace(Player=lambda: types.SimpleNamespace(stop=lambda: stopped.append(1)), sleep=lambda ms: None, getCondVisibility=lambda c: False)
+        sheet = self.Sheet([], '', '', {})
+        sheet.cancelled = lambda: True
+        with mock.patch.dict(sys.modules, {'xbmc': fake}):
+            own_play.linger({'sheet': sheet}, sheet.close, None, seconds=5)
+        self.assertEqual(stopped, [1])
+        self.assertTrue(sheet.closed)
+
+    def test_the_card_has_no_fade_in(self):
+        import pages
+        import unittest.mock as mock
+        src = open(ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read()
+        block = src[src.index('def stream_quality_sheet'):src.index('def season_ready_sheet')]
+        self.assertNotIn('WindowOpen', block.split("anim=")[1].split('\n')[0])
+
+
 if __name__ == '__main__':
     unittest.main()

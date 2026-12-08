@@ -179,6 +179,18 @@ class Stream(unittest.TestCase):
   with patch.object(provider_fallback,'verified',return_value=[1]),patch.object(backup_playback,'verify_torrent',return_value='b'*40):
    self.assertTrue(integrated_stream.kick({'provider':'p','site':'knaben','quality':'1080p','seeders':9},self.request,'',pool=[alldebrid_service(api)],log=said.append))
   self.assertEqual(api.calls,[('add','b'*40)]);self.assertIn('not stored',said[0])
+ def test_a_probe_reads_the_services_own_stored_answer(self):
+  import backup_playback,provider_fallback
+  class Fetching(FakeAllDebrid):
+   def add(s,h):s.calls.append(('add',h));return '7',False
+  with patch.object(provider_fallback,'verified',return_value=[1]),patch.object(backup_playback,'verify_torrent',return_value='b'*40):
+   row={'provider':'p','site':'zilean','quality':'1080p','seeders':2}
+   stored,fetching=FakeAllDebrid(),Fetching()
+   self.assertIs(integrated_stream.probe(row,self.request,'',pool=[alldebrid_service(stored)]),True)
+   self.assertIs(integrated_stream.probe(row,self.request,'',pool=[alldebrid_service(fetching)]),False)
+   self.assertIsNone(integrated_stream.probe(row,self.request,'',pool=[]))
+  self.assertEqual(stored.calls,[('add','b'*40)])     # only an add: no waiting, no status, no unlock
+  with patch.object(provider_fallback,'verified',return_value=[]):self.assertIsNone(integrated_stream.probe({'provider':'p'},self.request,'',pool=[alldebrid_service(FakeAllDebrid())]))
  def test_the_old_single_api_call_still_works(self):
   self.assertEqual(self.resolve(None,api=FakeAllDebrid()),'https://ad.cdn/f.mkv')
 

@@ -40,6 +40,14 @@ def default_kick(deps):
     return lambda item, request, token: integrated_stream.kick(item, request, token, log=lambda text: own_pipeline.line(deps.get('log'), text))
 
 
+def default_probe(deps):
+    """Asks the service which of the best rows it already holds (own_pipeline.run probe): off when a test supplies its own resolve, as with default_kick."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import integrated_stream
+    return lambda item, request, token: integrated_stream.probe(item, request, token)
+
+
 def default_scan(deps):
     """The peer check made before the quality sheet when nothing is stored (own_pipeline.run scan): off when a test supplies its own resolve, as with default_kick."""
     if 'resolve' in deps or 'pool' in deps:
@@ -336,10 +344,18 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     profile = profile_dir()
     earlier = '' if auto else stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
 
+    def held():
+        """True while the get-it page's held copy is on screen (watch_get.keep_page sets the property): the Stream capsule is the progress."""
+        try:
+            import xbmcgui
+            return bool(xbmcgui.Window(10000).getProperty('KodiIOS.WatchHold'))
+        except Exception:
+            return False
+
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
         picture comes from the cache now, or from a thread that may wait for the network and fills it in."""
-        if earlier or state['sheet'] is not None:
+        if earlier or state['sheet'] is not None or (auto and held()):
             return
         import threading
         state['how'] = 'auto' if auto else 'picked'
@@ -359,6 +375,8 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
 
     def choose(ranked):
         cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
+        if auto and state['sheet'] is None and held():       # the held get-it page (Stream capsule turning) already says it is working: no second page; Best match plays
+            return None
         if auto:       # board 1: the same card opens at once and says it is picking; Best match plays (no tap needed) and the best fit's box shows the spinner
             sheet = state['sheet']
             if sheet is None:
@@ -510,6 +528,36 @@ def cached(url, log=None, route=None):
     return local
 
 
+LINGER_SECONDS = 20
+
+
+def linger(how, close_sheet, log=None, seconds=LINGER_SECONDS, sleep=None, visible=None, clock=time.time):
+    """After setResolvedUrl: hold the quality card (Opening…) until the video has a picture, so the page behind never shows. Back on the card stops the start. Always closes the card at the end."""
+    try:
+        import xbmc
+        sleep = sleep or xbmc.sleep
+        visible = visible or xbmc.getCondVisibility
+        sheet = how.get('sheet')
+        if sheet is None:
+            return
+        end = clock() + seconds
+        while clock() < end:
+            if getattr(sheet, 'cancelled', lambda: False)():
+                xbmc.Player().stop()
+                break
+            if visible('Player.HasVideo + !Player.Caching + !Player.Paused') or visible('Window.IsActive(fullscreenvideo)'):
+                break
+            sleep(150)
+    except Exception as error:
+        own_line = __import__('own_pipeline').line
+        own_line(log, 'linger: ended early (%s)' % type(error).__name__)
+    finally:
+        try:
+            close_sheet()
+        except Exception:
+            pass
+
+
 def _main(argv, deps=None):
     """-> the pipeline Result (None when the URL is not one this handles). `deps`: search, pool, token, resolve, peers, monitor_abort, preparing."""
     import xbmc
@@ -588,6 +636,7 @@ def _main(argv, deps=None):
                     own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
         if 'kick' not in deps:
             deps['kick'] = default_kick(deps)
+            deps['probe'] = default_probe(deps)
             deps['scan'] = default_scan(deps)
         if 'resolve' not in deps:
             import integrated_stream
@@ -624,8 +673,11 @@ def _main(argv, deps=None):
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
                                       log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values),
-                                      kick=deps.get('kick'), scan=deps.get('scan'))
-        finally:
+                                      kick=deps.get('kick'), scan=deps.get('scan'), probe=deps.get('probe'))
+        except BaseException:
+            close_sheet()
+            raise
+        if result.kind != own_pipeline.PLAY:
             close_sheet()
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
@@ -634,6 +686,7 @@ def _main(argv, deps=None):
     if result.kind == own_pipeline.PLAY:
         announce(values, result, how)
         done(result.url, remember(values, deps.get('log')))
+        (deps.get('linger') or linger)(how, close_sheet, deps.get('log'))      # the card keeps saying Opening… until the picture is up (owner, build 1098: it jumped back to the show page)
         return result
     if result.kind == own_pipeline.NO_SERVICE:
         try:
