@@ -78,7 +78,6 @@ svg{display:block;flex:none}
 .g+.g::before{content:"";position:absolute;top:0;left:14px;right:14px;height:1px;background:var(--sep)}
 .sd{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:0;align-self:stretch}
 .sd b{font-size:11.5px;font-weight:700;line-height:1.15;display:block;white-space:nowrap}
-.sd b.long{font-size:10px}
 .sd span{color:var(--grey);font-size:10.5px;display:block;line-height:1}
 .md{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .md .sc{font-size:21px;line-height:1}
@@ -229,12 +228,12 @@ Artwork and team crests are placeholders: the app draws the title's own artwork 
    <div class="g">
     <div class="sd"><div class="crest" style="background:#9d2235">WAKE</div><b>Wake Forest</b><span>6-2</span></div>
     <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc wide">102 – 98</div><div class="clk">OT · 1:12</div><div class="pg"><i style="width:96%"></i></div></div>
-    <div class="sd"><div class="crest" style="background:#18453b">MSU</div><b class="long">Michigan State</b><span>5-3</span></div>
+    <div class="sd"><div class="crest" style="background:#18453b">MSU</div><b>MSU</b><span>5-3</span></div>
    </div>
    <div class="g">
     <div class="sd"><div class="crest" style="background:#cc0000">NCST</div><b>NC State</b><span>4-4</span></div>
     <div class="md"><span class="live" style="color:var(--grey)">HALFTIME</span><div class="sc">31 – 29</div><div class="clk">H1 · 0:00</div><div class="pg"><i style="width:50%"></i></div></div>
-    <div class="sd"><div class="crest" style="background:#7bafd4;color:#000">UNC</div><b class="long">North Carolina</b><span>7-1</span></div>
+    <div class="sd"><div class="crest" style="background:#7bafd4;color:#000">UNC</div><b>UNC</b><span>7-1</span></div>
    </div>
   </div>
   <div class="sh"><b>NHL</b><span>1 game</span></div>
@@ -247,7 +246,7 @@ Artwork and team crests are placeholders: the app draws the title's own artwork 
   </div>
  </div>
 </div></div>
-<div class="cap"><b>L2 · The hard cases.</b> A three-digit score (drawn at 18 px instead of 21 so it takes the same width as a two-digit score) in overtime, halftime, and long names ("Michigan State" and "North Carolina" are 14 characters, so they are drawn at 10 px instead of 11.5 and stay clearly smaller than the crest row; they still fit on one line; "North Carolina State" arrives as the short name "NC State"). The row never grows and the scores do not move. A hockey record (wins-losses-overtime losses) fits the same slot.</div></div>
+<div class="cap"><b>L2 · The hard cases.</b> A three-digit score (drawn at 18 px instead of 21 so it takes the same width as a two-digit score) in overtime, halftime, and long names. A name longer than 12 characters ("Michigan State", "North Carolina") is shown as the team's code (MSU, UNC) in the same name size, never shrunk or wrapped. The row never grows and the scores do not move. A hockey record (wins-losses-overtime losses) fits the same slot.</div></div>
 
 <div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
  <div class="lv">
