@@ -189,6 +189,11 @@ def season_offset(exp):
 def play_item(url, values, offset=0):
     import xbmcgui
     item = xbmcgui.ListItem(path=url)
+    if str(url).startswith('http://127.0.0.1'):
+        try:        # our own cache/engine: Kodi must not send it a HEAD "what type are you" first, which waits as long as the engine is busy
+            item.setContentLookup(False)
+        except Exception:
+            pass
     tag = item.getVideoInfoTag()
     episode = values.get('type') == 'episode'
     tag.setMediaType('episode' if episode else 'movie')

@@ -9103,3 +9103,10 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Unchanged and not proven: a freeze again, at 11:52:46 during try 3 with no drop in progress (`ticker: step saturation has not returned for 9 s`, the progress box went blank, the log ends 15 s later); the previous run on that phone also `ended without a clean stop` while Stranger Things was on the peer card. Kodi's screen lock is held; the cause is not found.
 - Tests: scripts/test_swarm_scan.py (Order2, NoConnect).
 - Retest: a log with `p2p order:` starting with the largest swarm and tries ending `no peers connected after 15 s` where nobody connects.
+
+## ISSUE-738 — iPhone 7 freeze during P2P tries: cause not proven (Kodi source review)
+
+- **Evidence:** logs 9457e17e and b491724e: Python GUI calls block 9–50 s, the Elementum engine HTTP is unresponsive ~30 s after a swarm drop.
+- **Reviewed (Kodi 21.3 source):** `GuiLock` and window properties take the main thread's locks, so a stalled main thread stalls every Python GUI call. A candidate for the stall was Kodi's synchronous HTTP HEAD ("mime type lookup", `CFileItem::SetMimeTypeForInternetFile`) to the engine. In 21.3 it runs on the main thread only when a video is already playing (`VideoPlayer::OpenFile`, line 676); otherwise on the player thread (line 1367). So it explains some, not all, stalls. **Root cause not confirmed.**
+- **Mitigation:** items for our own local cache/engine (`http://127.0.0.1`) now set `setContentLookup(False)`, so Kodi never sends that HEAD.
+- **Still needed:** a device log with the build containing this, plus the `(trackers: …)` lines. No device evidence yet.
