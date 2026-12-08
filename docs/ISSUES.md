@@ -9036,3 +9036,8 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - Cost: up to 2.5 s more before the card when nothing is stored and some swarms look dead; none otherwise.
 - Not changed: it only counts people, the engine finds and connects to them itself.
 - Retest on the phone: a title with nothing stored and an obscure source: the log's `peer check:` DHT line should show how many came back; send the log if the DHT stage is slow or finds nothing (the iPhone's network may block UDP to the routers).
+
+## ISSUE-727: build 1099 failed on a flaky Sports test (CI, 2026-12-08)
+- What happened: the review job failed in `test_sports_saved_first_frame.test_saved_only_never_asks_espn` (an NFL scoreboard fetch seen at age 60). Not related to the day's changes: it failed 4 of 40 local runs before the fix.
+- Root cause: `EspnProvider` starts its by-design background refresh (`_refresh_later`) when the saved answer is old; that thread's fetch landed in the test's `calls` before the assertion, depending on timing.
+- Fix: the test switches the background refresh off, since it checks the reads (60 of 60 local runs pass). No product code changed.

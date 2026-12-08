@@ -47,6 +47,7 @@ class SavedFirstFrame(unittest.TestCase):
         for age in (3, 20, 44, 60, 400):
             calls = []
             p = provider(age, calls)
+            p._refresh_later = lambda: None      # the by-design background refresh runs on its own thread and raced this assertion (flaky on CI, build 1099): the reads themselves are what is checked
             with sp.saved_only(p):
                 p.overview()
                 self.assertEqual(len(p.upcoming_games()), 1)
