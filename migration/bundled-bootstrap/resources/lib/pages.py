@@ -1111,15 +1111,22 @@ def season_quality_sheet(p):
  return _sheet(p,SEASON_QUALITY,'Build Season quality sheet (board B3)',9720,h,body.replace('!!String.IsEmpty','String.IsEmpty'),
                shift.replace('!!String.IsEmpty','String.IsEmpty'))
 
+# Round 6 (owner-approved 2026-12-08, docs/design/watch-and-live-now-redesign-mockups.html board 1B): one set of numbers for the picture and the card on both pages.
+POSTER_W,POSTER_H,POSTER_Y=479,718,26
+CARD_BOTTOM=168
 def quality_backdrop(p):
- """The page behind the quality picker's card and behind the Stream / Download card (IOSWatchGet.xml): the same poster, title and year in the same places, so only the card changes."""
- M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT;cx=48;cw=W-2*cx;pw_=328;ph_=480
+ """The page behind the quality picker's card and behind the Stream / Download card (IOSWatchGet.xml): the same poster, title and year in the same places, so only the card changes.
+ The colour comes from the poster itself: the picture, drawn far larger and faint, is the wash behind everything (no colour is computed, so it follows any poster)."""
+ M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT;cx=48;cw=W-2*cx
  P=lambda k:'$INFO[Window().Property(%s)]'%k;has=lambda k:'!String.IsEmpty(Window().Property(%s))'%k
- return (p.image(0,0,W,H,M+'white.png','FF060608')+p.image(0,0,W,1300,M+'fade_down.png','FF2A1E3D')+
-  p.image((W-pw_)//2,70,pw_,ph_,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
-  p.image((W-pw_)//2,70,pw_,ph_,'$INFO[Window().Property(poster)]','FFFFFFFF','<visible>%s</visible>'%has('poster'),'>scale',M+'poster_mask.png',background=True)+
-  p.label(cx,570,cw,89,'[B]%s[/B]'%P('title'),'p_title','FFFFFFFF','center','<scroll>false</scroll>')+
-  p.label(cx,659,cw,55,P('sub'),'p_body',p.GREY,'center','<scroll>false</scroll>'))
+ px=(W-POSTER_W)//2
+ wash=(p.image(-W//2,-300,2*W,1900,'$INFO[Window().Property(poster)]','73FFFFFF','<visible>%s</visible>'%has('poster'),'>scale',background=True)+
+  p.image(0,0,W,H,M+'fade_down.png','FF060608')+p.image(0,0,W,1500,M+'fade_down.png','33000000'))
+ return (p.image(0,0,W,H,M+'white.png','FF060608')+wash+
+  p.image(px,POSTER_Y,POSTER_W,POSTER_H,M+'white.png',p.SURFACE2,diffuse=M+'poster_mask.png')+
+  p.image(px,POSTER_Y,POSTER_W,POSTER_H,'$INFO[Window().Property(poster)]','FFFFFFFF','<visible>%s</visible>'%has('poster'),'>scale',M+'poster_mask.png',background=True)+
+  p.label(cx,POSTER_Y+POSTER_H+30,cw,70,'[B]%s[/B]'%P('title'),'p_h2','FFFFFFFF','center','<scroll>false</scroll>')+
+  p.label(cx,POSTER_Y+POSTER_H+100,cw,50,P('sub'),'p_foot',p.GREY,'center','<scroll>false</scroll>'))
 
 WATCH_GET='IOSWatchGet.xml';WATCH_STREAM,WATCH_DOWNLOAD,WATCH_CANCEL=9821,9822,9811
 def watch_get_sheet(p):
@@ -1129,30 +1136,30 @@ def watch_get_sheet(p):
  M=p.MEDIA;W=p.WIDTH;H=p.HEIGHT
  P=lambda k:'$INFO[Window().Property(%s)]'%k;is_=lambda k,v:'String.IsEqual(Window().Property(%s),%s)'%(k,v)
  vis=lambda live:'<visible>%s</visible>'%live
- cx=48;cw=W-2*cx;pad=62;gap=34;bh=280;bottom=103;cap=246
- top_pad=62;sub_y=top_pad+70+14;grid_y=sub_y+54+48;btn_y=grid_y+2*bh+gap+41;end=btn_y+150;foot_y=end+41;ch=foot_y+53+pad      # the picker's own numbers: the card is the same size
+ cx=48;cw=W-2*cx;pad=55;gap=34;bh=219;bottom=CARD_BOTTOM;cap=219;bt=137
+ top_pad=51;sub_y=top_pad+62;grid_y=sub_y+36+52;btn_y=grid_y+2*bh+gap+41;end=btn_y+bt;foot_y=end+45;ch=foot_y+46+pad      # the picker's own numbers: the card is the same size
  def capsule(ident,row,fill,ink,label,glyph,nav):
-  y=grid_y+row*(bh+gap)+(bh-cap)//2;w=cw-2*pad
+  y=grid_y+row*(bh+gap);w=cw-2*pad
   return (p.image(pad,y,w,cap,M+'pill_246.png',fill,border=cap//2)+
    '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus border="%d" colordiffuse="33808080">%spill_246.png</texturefocus><texturenofocus />%s</control>'%(ident,pad,y,w,cap,cap//2,M,nav)+
    '<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>horizontal</orientation><align>center</align><itemgap>30</itemgap><usecontrolcoords>true</usecontrolcoords>'%(pad,y,w,cap)+
-   p.icon(0,(cap-70)//2,70,glyph,ink)+
+   p.icon(0,(cap-60)//2,60,glyph,ink)+
    '<control type="label"><width>auto</width><height>%d</height><font>p_h2</font><textcolor>%s</textcolor><aligny>center</aligny><scroll>false</scroll><label>[B]%s[/B]</label></control></control>'%(cap,ink,label))
- foot=('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>53</height><orientation>horizontal</orientation><align>center</align><itemgap>18</itemgap><usecontrolcoords>true</usecontrolcoords>'%(pad,foot_y,cw-2*pad)+
-  '<control type="group"><width>44</width><height>53</height>%s'%vis(is_('foot_state','busy'))+
-  '<control type="image"><left>2</left><top>5</top><width>40</width><height>40</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'%M+
-  '<control type="image"><left>2</left><top>5</top><width>40</width><height>40</height><texture colordiffuse="FFFFFFFF">%sqc_arc.png</texture><animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>'%M+
-  '<control type="group"><width>44</width><height>53</height>%s%s</control>'%(vis(is_('foot_state','ready')),p.icon(-4,-3,56,'check.png','FF30D158'))+
-  '<control type="label"><width>auto</width><height>53</height><font>p_body</font><textcolor>FF8E8E93</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control>'%(vis(is_('foot_state','busy')),P('foot'))+
-  '<control type="label"><width>auto</width><height>53</height><font>p_foot_b</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control></control>'%(vis(is_('foot_state','ready')),P('foot')))
+ foot=('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>46</height><orientation>horizontal</orientation><align>center</align><itemgap>16</itemgap><usecontrolcoords>true</usecontrolcoords>'%(pad,foot_y,cw-2*pad)+
+  '<control type="group"><width>40</width><height>46</height>%s'%vis(is_('foot_state','busy'))+
+  '<control type="image"><left>2</left><top>5</top><width>34</width><height>34</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'%M+
+  '<control type="image"><left>2</left><top>5</top><width>34</width><height>34</height><texture colordiffuse="FFFFFFFF">%sqc_arc.png</texture><animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>'%M+
+  '<control type="group"><width>40</width><height>46</height>%s%s</control>'%(vis(is_('foot_state','ready')),p.icon(-2,-2,46,'check.png','FF30D158'))+
+  '<control type="label"><width>auto</width><height>46</height><font>p_foot</font><textcolor>FF8E8E93</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control>'%(vis(is_('foot_state','busy')),P('foot'))+
+  '<control type="label"><width>auto</width><height>46</height><font>p_foot_b</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control></control>'%(vis(is_('foot_state','ready')),P('foot')))
  body=(p.image(0,0,cw,ch,M+'qc_card.png','F52C2C2E',border=96)+
-  p.label(pad,top_pad,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+
-  p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_sub',p.GREY,'center','<scroll>false</scroll>')+
+  p.label(pad,top_pad,cw-2*pad,62,'[B]%s[/B]'%P('head'),'p_sub',p.WHITE,'center','<scroll>false</scroll>')+
+  p.label(pad,sub_y,cw-2*pad,40,P('hint'),'p_foot',p.GREY,'center','<scroll>false</scroll>')+
   capsule(WATCH_STREAM,0,'FFFFFFFF','FF000000','Stream',M+'play.png','<ondown>%d</ondown>'%WATCH_DOWNLOAD)+
   capsule(WATCH_DOWNLOAD,1,p.SURFACE,'FFFFFFFF','Download',p.ICONS+'download.png','<onup>%d</onup><ondown>%d</ondown>'%(WATCH_STREAM,WATCH_CANCEL))+
-  p.image(pad,btn_y,cw-2*pad,150,M+'qc_btn.png',p.SURFACE,border=75)+
-  p.label(pad,btn_y,cw-2*pad,150,'[B]Cancel[/B]','p_h2',p.WHITE,'center','<scroll>false</scroll>')+
-  '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>150</height><texturefocus border="75" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>%d</onup></control>'%(WATCH_CANCEL,pad,btn_y,cw-2*pad,M,WATCH_DOWNLOAD)+foot)
+  p.image(pad,btn_y,cw-2*pad,bt,M+'qc_btn.png',p.SURFACE,border=bt//2)+
+  p.label(pad,btn_y,cw-2*pad,bt,'[B]Cancel[/B]','p_h3',p.WHITE,'center','<scroll>false</scroll>')+
+  '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>137</height><texturefocus border="68" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>%d</onup></control>'%(WATCH_CANCEL,pad,btn_y,cw-2*pad,M,WATCH_DOWNLOAD)+foot)
  anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
  outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)
  card='<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s</control>'%(cx,H-bottom-ch,cw,ch,body)
@@ -1171,35 +1178,35 @@ def stream_quality_sheet(p):
  vis=lambda live:'<visible>%s</visible>'%live
  LOADER_DELAY=1500      # ms before the loader appears
  GREEN='FF30D158';DIM_OFF='A62C2C2E';DIM_BUSY='B32C2C2E'      # opacity .35 and .30 of a box over the card, as the mockup's .gt.off / .gt.dm
- cx=48;cw=W-2*cx;pad=62;gap=34;bw=(cw-2*pad-gap)//2;bh=280;bottom=103
+ cx=48;cw=W-2*cx;pad=55;gap=34;bw=(cw-2*pad-gap)//2;bh=219;bottom=CARD_BOTTOM;bt=137
  def card(busy):
-  top_pad=75 if busy else 62;h4_y=top_pad;sub_y=h4_y+70+14;grid_y=sub_y+54+(55 if busy else 48);btn_y=grid_y+2*bh+gap+41;end=btn_y+150
-  foot_y=end+41;ch=(end if busy else foot_y+53)+pad
+  top_pad=62 if busy else 51;h4_y=top_pad;sub_y=h4_y+62;grid_y=sub_y+36+(60 if busy else 52);btn_y=grid_y+2*bh+gap+41;end=btn_y+bt
+  foot_y=end+45;ch=(end if busy else foot_y+46)+pad
   def box(n):
    x=pad+(n-1)%2*(bw+gap);y=grid_y+(n-1)//2*(bh+gap);q='q.%d.'%n;best=is_(q+'kind','best');on=has(q+'on');off=has(q+'off')
    out=p.image(x,y,bw,bh,M+'qc_box.png',p.SURFACE,border=62)
    out+=p.image(x,y,bw,bh,M+'qc_box.png','2930D158',vis(best),border=62)+p.image(x,y,bw,bh,M+'qc_box_line.png',GREEN,vis(best),border=62)
    if busy:
-    tw=(130,255,230,120)[n-1];sx=x+(bw-(62+31+tw))//2        # the spinner, a gap of 9 px and the name, centred as one (name widths are the quality names at this font)
-    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(no(q+'on')))
+    tw=(97,190,170,90)[n-1];sx=x+(bw-(50+25+tw))//2        # the spinner, a gap of 9 px and the name, centred as one (name widths are the quality names at this font)
+    out+=p.label(x,y+40,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>'+vis(no(q+'on')))
     # The loader only appears when opening takes a moment (owner: "depending on speed we may not need a loader circle"): after LOADER_DELAY ms it fades in and the name slides over to make room.
-    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>'+vis(on)+
-                 '<animation type="Visible" effect="slide" start="0,0" end="46,0" delay="%d" time="250" tween="cubic" easing="out">Visible</animation>'%LOADER_DELAY)
-    out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'on')))
-    out+=p.label(x,y+166,bw,55,P('busy_word'),'p_body','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
+    out+=p.label(x,y+40,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>'+vis(on)+
+                 '<animation type="Visible" effect="slide" start="0,0" end="37,0" delay="%d" time="250" tween="cubic" easing="out">Visible</animation>'%LOADER_DELAY)
+    out+=p.label(x,y+120,bw,46,P(q+'size'),'p_foot',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'on')))
+    out+=p.label(x,y+120,bw,46,P('busy_word'),'p_foot','FFFFFFFF','center','<scroll>false</scroll>'+vis(on))
     out+=('<control type="group"><left>0</left><top>0</top>%s<animation type="Visible" effect="fade" start="0" end="100" delay="%d" time="250">Visible</animation>'
-          '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'
-          '<control type="image"><left>%d</left><top>%d</top><width>62</width><height>62</height><texture colordiffuse="FF0A84FF">%sqc_arc.png</texture>'
-          '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>')%(vis(on),LOADER_DELAY,sx,y+58+18,M,sx,y+58+18,M)   # a thick blue arc turning on a faint ring
+          '<control type="image"><left>%d</left><top>%d</top><width>50</width><height>50</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'
+          '<control type="image"><left>%d</left><top>%d</top><width>50</width><height>50</height><texture colordiffuse="FF0A84FF">%sqc_arc.png</texture>'
+          '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>')%(vis(on),LOADER_DELAY,sx,y+40+10,M,sx,y+40+10,M)   # a thick blue arc turning on a faint ring
     out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_BUSY,vis(no(q+'on')),border=62)
    else:
-    out+=p.label(x,y+58,bw,98,'[B]%s[/B]'%P(q+'label'),'p_title',p.WHITE,'center','<scroll>false</scroll>')
-    out+=p.label(x,y+166,bw,55,P(q+'size'),'p_body',p.GREY,'center','<scroll>false</scroll>')
+    out+=p.label(x,y+40,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>')
+    out+=p.label(x,y+120,bw,46,P(q+'size'),'p_foot',p.GREY,'center','<scroll>false</scroll>')
     out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_OFF,vis(off),border=62)
    if True:
     pill=has(q+'tag')+' + '+best
-    out+=(p.image(x+(bw-232)//2,y-31,232,62,M+'qc_tag.png',GREEN,vis(pill),border=31)+
-          p.label(x+(bw-232)//2,y-31,232,62,'[B]%s[/B]'%P(q+'tag'),'p_foot_b','FF000000','center','<scroll>false</scroll>'+vis(pill)))
+    out+=(p.image(x+(bw-200)//2,y-27,200,54,M+'qc_tag.png',GREEN,vis(pill),border=27)+
+          p.label(x+(bw-200)//2,y-27,200,54,'[B]%s[/B]'%P(q+'tag'),'p_foot_b','FF000000','center','<scroll>false</scroll>'+vis(pill)))
    if not busy:
     nav={1:'<onright>9802</onright><ondown>9803</ondown><onup>9811</onup>',2:'<onleft>9801</onleft><ondown>9804</ondown><onup>9811</onup>',
          3:'<onright>9804</onright><onup>9801</onup><ondown>9811</ondown>',4:'<onleft>9803</onleft><onup>9802</onup><ondown>9811</ondown>'}[n]
@@ -1207,14 +1214,14 @@ def stream_quality_sheet(p):
           %(9800+n,x,y,bw,bh,M,nav))
    return out
   body=(p.image(0,0,cw,ch,M+'qc_card.png','F52C2C2E',border=96)+
-   p.label(pad,h4_y,cw-2*pad,70,'[B]%s[/B]'%P('head'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')+
-   p.label(pad,sub_y,cw-2*pad,54,P('hint'),'p_sub',p.GREY,'center','<scroll>false</scroll>')+
+   p.label(pad,h4_y,cw-2*pad,62,'[B]%s[/B]'%P('head'),'p_sub',p.WHITE,'center','<scroll>false</scroll>')+
+   p.label(pad,sub_y,cw-2*pad,40,P('hint'),'p_foot',p.GREY,'center','<scroll>false</scroll>')+
    ''.join(box(n) for n in (1,2,3,4))+
-   p.image(pad,btn_y,cw-2*pad,150,M+'qc_btn.png','24FF453A' if busy else p.SURFACE,border=75)+
-   p.label(pad,btn_y,cw-2*pad,150,'[B]Cancel[/B]','p_h2','FFFF453A' if busy else p.WHITE,'center','<scroll>false</scroll>')+
-   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>150</height><texturefocus border="75" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>9803</onup></control>'%(9813 if busy else 9811,pad,btn_y,cw-2*pad,M))   # one Cancel per state: ids stay unique (9813 while opening)
+   p.image(pad,btn_y,cw-2*pad,bt,M+'qc_btn.png','24FF453A' if busy else p.SURFACE,border=bt//2)+
+   p.label(pad,btn_y,cw-2*pad,bt,'[B]Cancel[/B]','p_h3','FFFF453A' if busy else p.WHITE,'center','<scroll>false</scroll>')+
+   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>137</height><texturefocus border="68" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>9803</onup></control>'%(9813 if busy else 9811,pad,btn_y,cw-2*pad,M))   # one Cancel per state: ids stay unique (9813 while opening)
   if not busy:
-   body+=p.label(pad,foot_y,cw-2*pad,53,P('note'),'p_body',p.GREY,'center','<scroll>false</scroll>')
+   body+=p.label(pad,foot_y,cw-2*pad,46,P('note'),'p_foot',p.GREY,'center','<scroll>false</scroll>')
   return ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>'%(cx,H-bottom-ch,cw,ch,vis(has('busy') if busy else no('busy')),body))
  anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
  # The page behind the card (watch-and-live-now-redesign mockups, 2026-12-08: the dimming is gone, so Stream and the picker share one page): the title's own poster, its name and the year, at full brightness.
