@@ -33,8 +33,8 @@ SIDE_W = 972                   # W - 2 * SIDE
 TOP = 480                      # where the scrolling part starts (below the tab row)
 CARD_W, GRID_W = 458, 486      # a grid card and the cell it sits in (two across 972)
 ART_H = 258                    # 16:9
-CARD_H = 478
-ROW_H = 240
+CARD_H = 520
+ROW_H = 276
 UP_H = 190
 FAV_W, FAV = 243, 222
 WIDE_H = 547
@@ -72,6 +72,9 @@ def live_badge(p, x, y):
             p.label(x + 44, y, 100, 56, 'LIVE', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>'))
 
 
+META = '$INFO[ListItem.Label2][CR]$INFO[ListItem.Property(meta2)]'      # the show (with its year), then when it is on and the picture size
+
+
 def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font='p_cap', dead=False):
     """A name (two lines at most, whole) and what is on under it. A grouplist cannot sit in a list item, so the second text sits at one of two heights: right under a
     one-line name (item property `one_key` set by live.py for names that surely fit one line) or under two lines. The progress bar is drawn under the picture, not here."""
@@ -80,10 +83,11 @@ def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font
     box = '<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor><label>%s</label><autoscroll>false</autoscroll>%s</control>'
     ok = '<visible>%s</visible>'
     def sub(top, vis, colour, label):
-        return box % (x, top, w, 84, sub_font, colour, label, '<visible>%s</visible>' % vis)
+        return box % (x, top, w, 136, sub_font, colour, label, '<visible>%s</visible>' % vis)
     gone = 'String.IsEmpty(ListItem.Property(dead))'
-    out = box % (x, y, w, two, name_font, p.WHITE, name_prop, '')
-    for top, vis in ((y + line + 2, one), (y + two + 2, '!' + one)):
+    out = box % (x, y, w, two, name_font, p.WHITE, name_prop, '<visible>String.IsEmpty(ListItem.Property(long))</visible>')
+    out += box % (x, y, w, 128, sub_font, p.WHITE, name_prop, '<visible>!String.IsEmpty(ListItem.Property(long))</visible>')       # a very long name: smaller type, three lines, whole
+    for top, vis in ((y + line + 2, one + ' + String.IsEmpty(ListItem.Property(long))'), (y + two + 2, '!' + one + ' + String.IsEmpty(ListItem.Property(long))'), (y + 132, '!String.IsEmpty(ListItem.Property(long))')):
         if dead:
             out += sub(top, '%s + %s' % (vis, gone), p.GREY, sub_prop)
             out += sub(top, '%s + !%s' % (vis, gone), 'FFFF9F0A', 'Not working · ' + sub_prop)
@@ -97,7 +101,7 @@ def grid_item(p):
     body = art(p, 0, 0, CARD_W, ART_H, 'p_h2') + live_badge(p, 16, 16)
     body += p.image(CARD_W - 60, 14, 40, 40, p.ICONS + 'star.png', 'FFFFD60A', '<visible>!String.IsEmpty(ListItem.Property(fav))</visible>', '>keep')
     body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % (ART_H + 14, _bar(p, CARD_W, 0))
-    body += stack(p, 0, ART_H + 34, CARD_W, '$INFO[ListItem.Label]', '$INFO[ListItem.Label2]', 'one')
+    body += stack(p, 0, ART_H + 34, CARD_W, '$INFO[ListItem.Label]', META, 'one')
     return body
 
 
@@ -110,7 +114,7 @@ def wide_item(p):
     over = p.image(0, WIDE_H - 230, SIDE_W, 230, p.MEDIA + 'fade_up.png', 'E6000000', diffuse=p.MEDIA + 'thumb_mask.png')
     body = art(p, 0, 0, SIDE_W, WIDE_H, 'p_title') + over
     body += p.label(36, WIDE_H - 170, SIDE_W - 72, 64, '$INFO[ListItem.Label]', 'p_h3', p.WHITE, 'left', '<scroll>false</scroll>')
-    body += p.label(36, WIDE_H - 108, SIDE_W - 72, 46, '$INFO[ListItem.Label2]', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>')
+    body += p.label(36, WIDE_H - 108, SIDE_W - 72, 46, '$INFO[ListItem.Label2,, · ]$INFO[ListItem.Property(meta2)]', 'p_cap', p.WHITE, 'left', '<scroll>false</scroll>')
     body += '<control type="group"><left>36</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % (WIDE_H - 40, _bar(p, SIDE_W - 72, 0))
     body += p.surface(SIDE_W - 226, 24, 190, 96, 'pill_96.png', p.WHITE, 48) + p.label(SIDE_W - 226, 24, 190, 96, 'Watch', 'p_pill', 'FF000000', 'center', '<scroll>false</scroll>')
     body += live_badge(p, 24, 24)
@@ -123,7 +127,7 @@ def row_item(p, w=SIDE_W):
     tx = aw + 30
     body = art(p, 0, (ROW_H - ah) // 2 - 8, aw, ah, 'p_h3')
     body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % ((ROW_H - ah) // 2 - 8 + ah + 12, _bar(p, aw, 0))
-    body += stack(p, tx, 22, w - tx - 70, '$INFO[ListItem.Label]', '$INFO[ListItem.Label2]', 'one')
+    body += stack(p, tx, 22, w - tx - 70, '$INFO[ListItem.Label]', META, 'rone')
     body += p.icon(w - 44, ROW_H // 2 - 22, 40, 'chevron-right.png', p.GREY)
     return body + p.surface(0, ROW_H - 2, w, 2, 'white.png', '1FEBEBF5')
 
@@ -244,7 +248,8 @@ def sports_page(p):
              '<texturenofocus colordiffuse="%s" border="43">%srow_only.png</texturenofocus></control>' % (GAMES, S, SIDE_W, p.MEDIA, p.SURFACE, p.MEDIA) +
              u.text(p, S + 40, 38, SIDE_W - 140, 60, u.P('games.title'), 'p_h3', p.WHITE) + u.text(p, S + 40, 100, SIDE_W - 140, 50, u.P('games.sub'), 'p_cap', p.GREY) +
              p.icon(S + SIDE_W - 90, 72, 40, 'chevron-right.png', p.GREY))
-    out = block(p, 250, 'true', filters)
+    out = block(p, 132, 'true', filters)
+    out += block(p, 118, prop('filter.4'), '')                     # a second row of filters only when there are more than four
     out += block(p, 210, 'true', games)
     out += block(p, 150, prop('sec.spall'), head(p, 'spall.title', 0, 'spall.sub'))
     for n in range(1, 4):

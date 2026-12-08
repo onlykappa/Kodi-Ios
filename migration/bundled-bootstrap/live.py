@@ -17,6 +17,7 @@ ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': '
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
 LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.SPORT0, lp.SPORT0 + 2)) | set(range(lp.CAT0, lp.CAT0 + 7)) |
          set(range(lp.SP_ALL0, lp.SP_ALL0 + 3)) | set(range(lp.UP0, lp.UP0 + 4)))
+WAIT_ALT = 15    # seconds each other source of the same channel gets
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
@@ -32,19 +33,21 @@ def items(cards, xbmcgui):
         for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
             item.setProperty(key, str(c.get(key, '')))
         item.setProperty('header', '1' if c.get('kind') == 'header' else '')
+        item.setProperty('alts', '\n'.join(c.get('alts') or []))
+        item.setProperty('meta2', ' · '.join(x for x in (c.get('times'), c.get('quality')) if x))
         item.setProperty('nextat', c.get('next_at', ''))
-        item.setProperty('one', 'true' if len(c.get('label', '')) <= 16 else '')            # a name that surely fits one line: what is on sits right under it
+        item.setProperty('one', 'true' if len(c.get('label', '')) <= 19 else '')            # a name that surely fits one line: what is on sits right under it
+        item.setProperty('long', 'true' if len(c.get('label', '')) > 38 else '')               # a very long name: smaller type, up to three lines, still whole
+        item.setProperty('rone', 'true' if len(c.get('label', '')) <= 26 else '')               # the same for a list row, which is wider
         item.setProperty('one2', 'true' if len(c.get('next', '')) <= 22 else '')
         out.append(item)
     return out
 
 
 def sub_line(c):
-    """What is on, then the picture size: "Newsroom · 1080p". No guide: just the size. Never empty text beside a bar."""
-    line, quality = c.get('show') or '', c.get('quality') or ''
-    if line and quality and line != quality:
-        return '%s · %s' % (line, quality)
-    return line or quality
+    """What is on (with its year). The time and picture size go on the next line (property meta2). With no guide the card's "show" is only the picture size: nothing."""
+    line = c.get('show') or ''
+    return '' if line == (c.get('quality') or '') else line
 
 
 def play(card, profile, xbmc, xbmcgui, notify, note):
@@ -57,17 +60,28 @@ def play(card, profile, xbmc, xbmcgui, notify, note):
     return card
 
 
-def watch(card, profile, xbmc, notify):
-    """When the channel has not started after WAIT_PLAY seconds it counts as failed (a few failures hide it) and the person is told."""
+def watch(card, profile, xbmc, notify, xbmcgui=None):
+    """When the channel has not started after WAIT_PLAY seconds the other sources of the same channel are tried in turn (WAIT_ALT seconds each); when none starts
+    it counts as failed (a few failures hide it) and the person is told."""
     monitor = xbmc.Monitor()
-    start = time.time()
-    while time.time() - start < WAIT_PLAY:
-        if monitor.waitForAbort(1):
-            return
-        if xbmc.Player().isPlayingVideo():
-            lt.mark_played(profile, {'id': card['key'], 'url': card['url']})
-            lv.set_setting(profile, 'last', card['key'])
-            return
+    urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
+    for n, url in enumerate(urls):
+        if n:
+            xbmc.log('Kodi iOS live: %s did not open, trying another source (%d of %d)' % (card.get('label', ''), n + 1, len(urls)), xbmc.LOGINFO)
+            if xbmcgui is None:
+                import xbmcgui
+            item = xbmcgui.ListItem(card['label'], path=url)
+            item.setArt({'thumb': card.get('logo', '')})
+            item.setInfo('video', {'title': card['label']})
+            xbmc.Player().play(url, item)
+        start = time.time()
+        while time.time() - start < (WAIT_PLAY if not n else WAIT_ALT):
+            if monitor.waitForAbort(1):
+                return
+            if xbmc.Player().isPlayingVideo():
+                lt.mark_played(profile, {'id': card['key'], 'url': url})
+                lv.set_setting(profile, 'last', card['key'])
+                return
     xbmc.Player().stop()
     lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
     notify('This channel isn’t working right now.')
@@ -292,14 +306,14 @@ def run(args):
             if item is None or item.getProperty('kind') == 'header':
                 return None
             return {'label': item.getLabel(), 'show': item.getLabel2(), 'logo': item.getArt('thumb'), 'url': item.getProperty('url'), 'key': item.getProperty('key'),
-                    'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta'),
+                    'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'meta2': item.getProperty('meta2'), 'alts': [u for u in item.getProperty('alts').split('\n') if u], 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta'),
                     'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
         def sheet(self, card):
             import choice_sheet
             fav = bool(card['fav'])
             facts = ' · '.join(x for x in (lv.CAT_NAME.get(card.get('cat'), ''), 'best of %s sources' % card['ver'] if card.get('ver', '1') not in ('', '1') else '') if x)
-            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card['times']) if x) or facts or 'Live',
+            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card.get('meta2') or card['times']) if x) or facts or 'Live',
                     'chip': 'LIVE', 'chip_kind': 'live', 'tile_art': card.get('logo') or '',
                     'rows': [{'label': 'Watch live', 'primary': True},
                              {'label': 'Remove from favourites' if fav else 'Add to favourites', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
@@ -327,7 +341,7 @@ def run(args):
                 notify('Nothing else is shown. Add categories in Edit.')
                 return
             spec = {'heading': 'Categories', 'sub': 'Only categories with channels you show.',
-                    'rows': [{'label': '%s · %d' % (name, n), 'plain': True, 'tint': 'FF3A3A3C'} for _k, name, n in more]}
+                    'rows': [{'label': '%s · %d' % (name, n), 'plain': True} for _k, name, n in more]}
             choice = choice_sheet.choose(spec)
             if choice is not None and 0 <= choice < len(more):
                 self.go('cat', more[choice][0])

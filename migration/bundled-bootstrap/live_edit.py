@@ -110,7 +110,7 @@ def run(args):
             ctl.reset()
             out = []
             for c in chans:
-                item = xbmcgui.ListItem(c['display'], '%s · %s%s' % (lv.CAT_NAME[c['cat']], c.get('quality') or 'size unknown', ' · %d sources' % c['ver'] if c['ver'] > 1 else ''))
+                item = xbmcgui.ListItem(c['display'], ' · '.join(x for x in (lv.CAT_NAME[c['cat']], c.get('quality') or '', '%d sources' % c['ver'] if c['ver'] > 1 else '') if x))
                 item.setArt({'thumb': c.get('logo', '')})
                 item.setProperty('initials', lt.initials(c['display']))
                 item.setProperty('on', 'true' if c['key'] in self.cat['on'] else '')

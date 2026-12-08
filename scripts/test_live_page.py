@@ -72,4 +72,42 @@ class Controller(unittest.TestCase):
   live_edit.toggle_group(cat,[c for c in chans if c['pack']=='news']);self.assertEqual(cat['on'],{'https://a/3'})
   live_edit.toggle_group(cat,[c for c in chans if c['pack']=='news']);self.assertEqual(len(cat['on']),3)
 
+class Fallback(unittest.TestCase):
+ def test_a_channel_that_does_not_open_tries_its_other_sources_then_fails(self):
+  import live,live_view as lv
+  played=[];marks=[];notes=[];calls=[]
+  class Mon:
+   def waitForAbort(self,t):return False
+  class Pl:
+   def isPlayingVideo(s):calls.append(1);return bool(played) and played[-1].endswith('/b') and len(calls)>2
+   def play(s,u,i=None):played.append(u)
+   def stop(s):played.append('stop')
+  class X:
+   LOGINFO=1;Monitor=Mon;Player=Pl
+   def log(s,*a):pass
+  class G:
+   class ListItem:
+    def __init__(s,*a,**k):pass
+    def setArt(s,*a):pass
+    def setInfo(s,*a):pass
+  live.WAIT_PLAY=2;live.WAIT_ALT=2
+  import types
+  x=X();x.Monitor=Mon;x.Player=Pl;x.LOGINFO=1;x.log=lambda *a:None
+  lv_set=live.lv.set_setting;live.lv.set_setting=lambda *a:None
+  tm,tf=live.lt.mark_played,live.lt.mark_failed
+  live.lt.mark_played=lambda p,c:marks.append(('ok',c['url']));live.lt.mark_failed=lambda p,c:marks.append(('fail',c['url']))
+  try:
+   live.watch({'url':'http://x/a','alts':['http://x/b'],'label':'N','key':'k','logo':''},'/tmp',x,notes.append,G)
+   self.assertEqual(marks,[('ok','http://x/b')]);self.assertEqual(played,['http://x/b'])
+   played.clear();marks.clear()
+   live.watch({'url':'http://x/a','alts':['http://x/c'],'label':'N','key':'k','logo':''},'/tmp',x,notes.append,G)
+   self.assertEqual(marks,[('fail','http://x/a')]);self.assertEqual(played,['http://x/c','stop']);self.assertTrue(notes)
+  finally:
+   live.lv.set_setting=lv_set;live.lt.mark_played,live.lt.mark_failed=tm,tf
+ def test_local_matching_uses_market_names_and_skips_sports_and_series(self):
+  import live_view as lv
+  self.assertTrue(lv.local_match({'name':'WABC 7 NYC','group':'US Locals'},'New York'))
+  self.assertFalse(lv.local_match({'name':'Boston Legal','group':'Series'},'Boston'))
+  self.assertFalse(lv.local_match({'name':'ABC 7 Chicago','group':'US Locals'},'New York'))
+
 if __name__=='__main__':unittest.main()

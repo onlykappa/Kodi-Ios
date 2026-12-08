@@ -32,7 +32,8 @@ PACKS = (('broadcast', 'Broadcast networks', 'ABC, CBS, NBC, Fox, PBS, The CW', 
 PACK_NAME = {p[0]: p[1] for p in PACKS}
 _NOISE = {'hd', 'fhd', 'uhd', 'sd', '4k', 'hevc', 'east', 'west', 'us', 'usa', 'live', 'channel', 'network', 'tv', 'hdtv', 'eastern', 'pacific'}
 _PREFIX = re.compile(r'^\s*[A-Za-z]{2,3}\s*[:|]\s*')
-_TRAIL = re.compile(r'\s+(?:HD|FHD|UHD|SD|4K|HEVC|HDTV)\s*$', re.I)
+_TRAIL = re.compile(r'\s+(?:HD|FHD|UHD|SD|4K|HEVC|HDTV|\d{3,4}[pi]|[\d.]+\s?fps|raw|backup|vip)\s*$', re.I)
+_TAG = re.compile(r'\s*[\[\(][^\]\)]*(?:hd|sd|4k|\d{3,4}[pi]|fps|sub|dub|vip|backup|hevc|raw|low|multi)[^\]\)]*[\]\)]\s*', re.I)
 _QNUM = re.compile(r'(\d{3,4})p')
 _WEATHER = re.compile(r'weather|forecast|radar|council|community|public access|city hall|government|town|county', re.I)
 GROUP_CAT = (('news', r'news|noticias|weather'), ('movies', r'movie|film|cinema'), ('series', r'series|drama|sitcom|serie'), ('kids', r'kid|child|cartoon|junior|animation'),
@@ -46,7 +47,12 @@ NAME_CAT = (('sports', r'\bsports?\b|espn|\bnfl\b|\bnba\b|\bmlb\b|\bnhl\b|\bufc\
 def clean_name(name):
     """The name as the page shows it: no country prefix ("US| ABC"), no trailing HD tag. The raw name stays in the playlist and the log."""
     name = _PREFIX.sub('', str(name or '')).strip()
-    name = _TRAIL.sub('', name).strip()
+    name = _TAG.sub(' ', name).strip()
+    while True:
+        shorter = _TRAIL.sub('', name).strip()
+        if shorter == name:
+            break
+        name = shorter
     return re.sub(r'\s{2,}', ' ', name) or str(name or '')
 
 
@@ -94,13 +100,33 @@ def category_of(channel):
     return 'other'
 
 
+# Other names a market goes by in playlists: abbreviations and the call signs of its main stations. Short list for the biggest markets; any other area still
+# matches by its own name. Measured with scripts/measure_local_match.py.
+MARKETS = {
+    'new york': ('nyc', 'ny1', 'wabc', 'wnbc', 'wcbs', 'wnyw', 'wpix'), 'los angeles': ('la', 'kabc', 'kcbs', 'knbc', 'ktla', 'kttv'),
+    'chicago': ('wls', 'wgn', 'wmaq', 'wbbm', 'wfld'), 'houston': ('khou', 'ktrk', 'kprc', 'kriv'), 'dallas': ('wfaa', 'kdfw', 'kxas', 'dfw'),
+    'miami': ('south florida', 'wsvn', 'wplg', 'wtvj'), 'atlanta': ('wsb', 'wxia', '11alive', 'wgcl'), 'boston': ('wcvb', 'wbz', 'whdh'),
+    'seattle': ('king', 'komo', 'kiro'), 'denver': ('denver7', 'kusa', 'kmgh', 'kdvr'), 'philadelphia': ('philly', 'wpvi', 'kyw', 'wcau'),
+    'san francisco': ('kgo', 'ktvu', 'kpix', 'bay area'), 'washington': ('wusa', 'wjla', 'wrc', 'dc'), 'phoenix': ('kpnx', 'knxv', 'kttv'),
+    'detroit': ('wxyz', 'wdiv', 'wjbk'), 'minneapolis': ('kstp', 'kare', 'wcco', 'twin cities'), 'tampa': ('wfla', 'wtsp', 'wfts'),
+}
+_NOT_LOCAL = ('sports', 'series', 'movies', 'kids', 'music')
+
+
+def _word(term, text):
+    return re.search(r'(?<![a-z0-9])%s(?![a-z0-9])' % re.escape(term), text) is not None
+
+
 def local_match(channel, area):
-    """True when the channel's name or group names the person's area (whole words, so 'Springfield' does not match 'Springfieldia')."""
+    """True when the channel's name or group names the person's area (whole words, so 'Springfield' does not match 'Springfieldia'), or one of that market's
+    usual short names or call signs. A sports, series, film, kids or music channel is never "local news" even if it names the city."""
     area = (area or '').strip().lower()
     if len(area) < 3:
         return False
     text = ('%s %s' % (channel.get('name', ''), channel.get('group', ''))).lower()
-    return re.search(r'(?<![a-z0-9])%s(?![a-z0-9])' % re.escape(area), text) is not None
+    if category_of(channel) in _NOT_LOCAL:
+        return False
+    return _word(area, text) or any(_word(t, text) for t in MARKETS.get(area, ()))
 
 
 def quality_rank(channel):
