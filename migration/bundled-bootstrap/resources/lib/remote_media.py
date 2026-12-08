@@ -877,7 +877,7 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
    __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
    opening_log('direct',clock()-began,sample)
    note_slow(home,source)
-   return _direct(source,home)
+   return _direct(source,home,proven=origin_proven(sample))
   __import__('flow_trace').mark('open','route: cache ready',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
   opening_log('cache',clock()-began,sample)
   _LAST[0]=clock()
@@ -897,10 +897,19 @@ def _note_route(home,source):
  except Exception:pass
 
 
-def _direct(source,home):
- """The link for a direct open, checked first (preflight), with the failover logged."""
+def origin_proven(stats):
+ """True when the cache's own reads from this server just succeeded (bytes came back, no errors, a 200/206 answer): the server is answering, so a preflight would only add its own wait
+ (owner log 0aebe8f1: 1.5 s of preflight after the cache had read 8 MB from the same server 2 s earlier)."""
+ try:return int(stats.get('read_bytes') or 0)>0 and int(stats.get('http_errors') or 0)==0 and int(stats.get('last_status') or 0) in (200,206)
+ except (TypeError,ValueError,AttributeError):return False
+
+def _direct(source,home,proven=False):
+ """The link for a direct open, checked first (preflight), with the failover logged. `proven`: the server just answered the cache, so it is not asked again."""
  try:import xbmc
  except ImportError:return source   # outside Kodi (tests, tools): nothing is asked of the network
+ if proven:
+  xbmc.log('Kodi iOS stream opening: preflight skipped: the cache has just read from this server',xbmc.LOGINFO)
+  return source
  import flow_trace
  flow_trace.mark('open','preflight start')
  answer=preflight(source,home,log=lambda text:xbmc.log(text,xbmc.LOGINFO))

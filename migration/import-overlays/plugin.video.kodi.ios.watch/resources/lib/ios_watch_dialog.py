@@ -397,11 +397,25 @@ def continue_position(kind,tmdb_id,season,episode,read=None):
  except Exception:
   return 0,0
 
+def title_hint(params,window,now):
+ """The tap itself names the title (TMDb Helper's route: tmdb_type, tmdb_id, season, episode), so the service starts looking for its sources now instead of after TMDb Helper has built
+ its player list (owner log 0aebe8f1: the search began 1.3 s after the tap; a touch list has no focused row to read). The title and year are left blank: the search fills them in from TMDb,
+ and the fuller hint set when the get-it page opens replaces this one. Episodes only: a film's search wants its year, which only the details have."""
+ import json
+ kind=str(params.get('tmdb_type') or '');tmdb=str(params.get('tmdb_id') or '')
+ season,episode=str(params.get('season') or ''),str(params.get('episode') or '')
+ if not tmdb.isdigit():return False
+ if kind=='tv' and season.isdigit() and episode.isdigit():
+  window.setProperty('KodiIOS.TitleHint',json.dumps({'type':'episode','tmdb':tmdb,'title':'','year':'','imdb':'','season':season,'episode':episode,'time':now}))
+  return True
+ return False
+
 def fast_copy(handle,params,read_art=None,find=None,play=None,resume=None):
  """A copy on the phone or Drive plays first (_fast_local); failing that, an Umbrella title being continued resumes from the link it was playing (fast_stream)."""
  try:   # a title is being asked for: the service's background reading of the last stream's opening (resume_cache) lets go of the debrid server
   import time,xbmcgui
   xbmcgui.Window(10000).setProperty('KodiIOS.OpenWanted',str(time.time()))
+  title_hint(params,xbmcgui.Window(10000),time.time())
  except Exception:pass
  if _fast_local(handle,params,read_art,find,play,resume):return True
  return fast_stream(handle,params)

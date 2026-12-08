@@ -396,7 +396,7 @@ def run():
     waited=0.0
     began=time.time()
     def play_tapped():       # Play was pressed (ios_watch_dialog.fast_copy stamps it): the page is not scrolling any more, so the search starts now (owner log e2978f57: it waited for a finger-free moment and ran during the Stream card, 2 s late)
-     try:return float(window.getProperty('KodiIOS.OpenWanted') or 0)>=began
+     try:return 0<=time.time()-float(window.getProperty('KodiIOS.OpenWanted') or 0)<10      # the tap came just before this job started (the title hint is set at the tap), or after it
      except ValueError:return False
     while not values.get('_hint') and not cancel() and not play_tapped() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
      if monitor.waitForAbort(0.25):return

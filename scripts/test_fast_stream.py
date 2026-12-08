@@ -123,5 +123,21 @@ class Fast(unittest.TestCase):
         text=(Path(self.load().__file__)).read_text()
         for reason in ('no remembered Umbrella link','older than','finished','was refused'):self.assertIn(reason,text)
         self.assertIn("setProperty('KodiIOS.OpenWanted'",text)
+    def test_the_tap_names_the_title_so_the_search_starts_at_once(self):
+        m=self.load()
+        class Win:
+            def __init__(self):self.p={}
+            def setProperty(self,k,v):self.p[k]=v
+        w=Win()
+        self.assertTrue(m.title_hint({'tmdb_type':'tv','tmdb_id':'68315','season':'1','episode':'9'},w,100.0))
+        hint=json.loads(w.p['KodiIOS.TitleHint'])
+        self.assertEqual((hint['type'],hint['tmdb'],hint['season'],hint['episode'],hint['time']),('episode','68315','1','9',100.0))
+        w2=Win()
+        for bad in ({'tmdb_type':'tv','tmdb_id':'1'},{'tmdb_type':'tv','tmdb_id':'x','season':'1','episode':'1'},{'tmdb_type':'person','tmdb_id':'5'},{'tmdb_type':'movie','tmdb_id':'603'},{}):
+            self.assertFalse(m.title_hint(bad,w2,1.0),bad)
+        self.assertEqual(w2.p,{})
+        import own_prefetch
+        self.assertEqual(own_prefetch.key_of(own_prefetch.hint_values(lambda:w.p['KodiIOS.TitleHint'],now=lambda:100.5)),'episode:68315:1:9')
+
 
 if __name__=='__main__':unittest.main()
