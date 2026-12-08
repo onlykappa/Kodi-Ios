@@ -89,6 +89,7 @@ def serve(handle,key,xbmc,xbmcgui,xbmcplugin,read,now=time.time):
  """List the copy for key; with no usable copy, list nothing and turn the row's flag off (the skin then loads the
  real TMDb Helper path). Never runs TMDb Helper or JSON-RPC, so it cannot hang a row."""
  started=time.monotonic();items=[];kind=''
+ xbmc.log('Kodi iOS listing cache: asked for %s'%str(key)[:40],xbmc.LOGINFO)      # says when the skin first wanted a row (owner log, iPhone 7: the hero came 12 s after the first row)
  try:
   entry=parse(read(key),key,now()) if valid_key(key) else None
   # The skin's spotlight path never has the page; a copy made after the refresh button does ('&page=2'). Builds

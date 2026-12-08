@@ -46,9 +46,21 @@ def result(control, labels):
     return names.index(want) if want in names else -1
 
 
+def keep_page(spec, window):
+    """Stream or Download was pressed: leave the page's picture, title and year where the loading dialog can draw them (pages.busy_dialog), so the hand-over to the quality card shows
+    no other page. The flag goes last; busy_hold.release takes all of it away."""
+    for key, value in (('Title', spec.get('title')), ('Sub', spec.get('sub')), ('Poster', spec.get('poster'))):
+        window.setProperty('KodiIOS.WatchHold.' + key, str(value or ''))
+    window.setProperty('KodiIOS.WatchHold', '1')
+
+
 def choose(spec, xbmcgui=None, path=None, every=EVERY):
     if xbmcgui is None:
         import xbmcgui
+    try:
+        xbmcgui.Window(10000).clearProperty('KodiIOS.WatchHold')
+    except Exception:
+        pass
     labels = list(spec.get('labels') or [])
     status = spec.get('status')
     start = props(spec, status() if status else None)
@@ -76,6 +88,7 @@ def choose(spec, xbmcgui=None, path=None, every=EVERY):
         def onClick(self, control):
             if control in (STREAM, DOWNLOAD):
                 self.answer = result(control, labels)
+                self.setProperty('instant', '1')      # no fade-out: the loading dialog draws the same page at once
             self.close()
 
         def onAction(self, action):
@@ -92,7 +105,13 @@ def choose(spec, xbmcgui=None, path=None, every=EVERY):
         page = Page(WINDOW, home, 'Default', '1080i')
     try:
         page.doModal()
-        return getattr(page, 'answer', -1)
+        answer = getattr(page, 'answer', -1)
+        if answer >= 0:
+            try:
+                keep_page(spec, xbmcgui.Window(10000))
+            except Exception:
+                pass
+        return answer
     finally:
         if hasattr(page, 'stop'):
             page.stop.set()

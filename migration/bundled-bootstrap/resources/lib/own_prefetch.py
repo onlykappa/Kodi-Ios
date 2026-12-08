@@ -223,6 +223,16 @@ def prefetch(values, store, request_for, search, pool, cancel, log=None, refused
         own_pipeline.line(log, 'prefetch: %d sources %s' % (len(checked), 'saved' if ok else 'not saved'))
         if ok and after is not None and not cancel():
             after(request, checked, key)
+        if ok and not cancel() and not any(i.get('cache') == own_pipeline.CACHED for i in checked):
+            # Nothing is stored in a debrid service, so a play will ask the trackers who is sharing what. Ask now, while the person is still on the "how would you like to
+            # get it?" card; the answers are remembered (swarm_scan) and the check before the quality sheet then takes no time.
+            try:
+                import swarm_scan
+                asked = [i for i in checked if i.get('torrent_hash')]
+                swarm_scan.scan(asked)
+                own_pipeline.line(log, 'prefetch: peers checked for %d sources' % len(asked))
+            except Exception as error:
+                own_pipeline.line(log, 'prefetch: peer check stopped (%s)' % type(error).__name__)
         return ok
     except Exception as error:
         own_pipeline.line(log, 'prefetch: stopped (%s)' % type(error).__name__)

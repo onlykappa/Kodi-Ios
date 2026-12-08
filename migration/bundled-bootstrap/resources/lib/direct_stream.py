@@ -45,6 +45,17 @@ def consume(home, info_hash, now=None):
     return bool(record) and record.get('hash') == str(info_hash).lower() and record.get('until', 0) >= now
 
 
+def magnet_with_trackers(found, candidate=None):
+    """The magnet Elementum is given. A bare hash makes the engine look the swarm up through DHT alone, which a freshly started engine needs 30 s or more to do (owner log, iPhone 7: 10 peers known,
+    none connected, four tries timed out although the tracker scan had found peers). The same trackers the peer check asks (and any the source named) go in as `tr=`, so peers arrive at once."""
+    try:
+        import swarm_scan
+        trackers = swarm_scan.trackers_of([candidate or {}])
+    except Exception:
+        trackers = ()
+    return 'magnet:?xt=urn:btih:' + found + ''.join('&tr=' + urllib.parse.quote(t, safe='') for t in trackers)
+
+
 def plan(candidate, request, health=None, force=False):
     """-> the info hash to stream. Raises Outcome: unsupported (not a torrent, wrong match, debrid is fine and the person did not ask)."""
     if backup_playback.route_of(candidate) != 'torrent':
@@ -77,7 +88,7 @@ def stream(candidate, request, playback, home, gate, health=None, force=False, c
         raise source_contract.Outcome(source_contract.CANCELED)
     trace.mark('p2p', 'gate passed')
     grant(home, found, now)
-    url = ELEMENTUM + urllib.parse.quote('magnet:?xt=urn:btih:' + found, safe='')
+    url = ELEMENTUM + urllib.parse.quote(magnet_with_trackers(found, candidate), safe='')
 
     def resolve():
         import fresh_resolve

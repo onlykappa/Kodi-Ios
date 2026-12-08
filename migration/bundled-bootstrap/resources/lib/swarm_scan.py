@@ -18,6 +18,8 @@ TRACKERS = ('udp://tracker.opentrackr.org:1337/announce', 'udp://open.stealth.si
 MAX_TRACKERS = 8
 MAX_HASHES = 60
 TIMEOUT = 3.0
+REMEMBER = 120.0          # seconds an answer is reused
+_REMEMBERED = {}          # hash -> (when, (seeders, leechers))
 
 
 def trackers_of(candidates, defaults=TRACKERS):
@@ -91,6 +93,13 @@ def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, t
     hashes = hashes[:MAX_HASHES]
     if not hashes:
         return {}
+    # What a scan already learned in the last REMEMBER seconds is reused (the prefetch scans while the "How would you like to get it?" card is open, so the check before the
+    # quality sheet answers at once instead of taking 3 s of its own).
+    now = clock()
+    kept = {h: _REMEMBERED[h][1] for h in hashes if h in _REMEMBERED and now - _REMEMBERED[h][0] < REMEMBER}
+    hashes = [h for h in hashes if h not in kept]
+    if not hashes:
+        return kept
     answers, lock = [], threading.Lock()
 
     def ask(url):
@@ -110,6 +119,9 @@ def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, t
         for h, (seeders, leechers) in got.items():
             old = best.get(h, (0, 0))
             best[h] = (max(old[0], seeders), max(old[1], leechers))
+    for h, value in best.items():
+        _REMEMBERED[h] = (now, value)
+    best.update(kept)
     return best
 
 

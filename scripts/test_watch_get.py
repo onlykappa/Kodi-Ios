@@ -160,5 +160,48 @@ class WatchAddon(unittest.TestCase):
         self.assertLess(text.index('selected=watch_get_choice('), text.index('selected=sheet_choice('))
 
 
+class Hold(unittest.TestCase):
+    """Stream / Download pressed: the loading dialog keeps drawing the same page until the quality card is up (owner, 2026-12-08: "it showed the picture of the season then jumped")."""
+    class Window:
+        def __init__(self):
+            self.p = {}
+        def setProperty(self, k, v):
+            self.p[k] = v
+        def clearProperty(self, k):
+            self.p.pop(k, None)
+        def getProperty(self, k):
+            return self.p.get(k, '')
+
+    def test_the_page_is_left_for_the_loading_dialog(self):
+        window = self.Window()
+        w.keep_page({'title': 'Doraemon', 'sub': 'S01 · E01', 'poster': 'p.jpg'}, window)
+        self.assertEqual((window.p['KodiIOS.WatchHold.Title'], window.p['KodiIOS.WatchHold.Sub'], window.p['KodiIOS.WatchHold.Poster'], window.p['KodiIOS.WatchHold']),
+                         ('Doraemon', 'S01 · E01', 'p.jpg', '1'))
+
+    def test_releasing_the_loading_hold_takes_the_page_away(self):
+        import busy_hold
+        window = self.Window()
+        w.keep_page({'title': 'x'}, window)
+        busy_hold.hold(window)
+        self.assertNotIn('KodiIOS.WatchHold', window.p)       # a later hold (a download) never draws an old page
+        w.keep_page({'title': 'x'}, window)
+        busy_hold.release(window)
+        self.assertNotIn('KodiIOS.WatchHold', window.p)
+        self.assertNotIn('KodiIOS.BusyHold', window.p)
+
+    def test_the_loading_dialog_draws_the_held_page_only_while_both_flags_are_up(self):
+        xml = pages.busy_dialog('t', 'p_btn')
+        ET.fromstring(xml)
+        self.assertIn('KodiIOS.WatchHold.Poster', xml)
+        self.assertIn('How would you like to get it?', xml)
+        self.assertIn('Finding sources', xml)
+        # the plain circle and the opening card are hidden while the page is held, so they never draw over it
+        self.assertEqual(xml.count('String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'), xml.count('+ [String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]'))
+
+    def test_the_page_closes_without_a_fade_when_an_answer_was_given(self):
+        xml = pages.watch_get_sheet(portrait())
+        self.assertIn('condition="String.IsEmpty(Window.Property(instant))">WindowClose', xml)
+
+
 if __name__ == '__main__':
     unittest.main()

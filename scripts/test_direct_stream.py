@@ -59,7 +59,8 @@ class Stream(unittest.TestCase):
  def test_approved_stream_hands_elementums_play_url_to_the_player_with_a_one_time_grant(self):
   asked=[];r=ds.stream(CAND,REQ,pb(self.p),self.home,lambda:asked.append(1))
   self.assertEqual((r,asked),('playing',[1]));url=self.p.calls[0][0]
-  self.assertTrue(url.startswith('plugin://plugin.video.elementum/play?uri='));self.assertEqual(urllib.parse.unquote(url.split('uri=')[1]),'magnet:?xt=urn:btih:'+HASH)
+  self.assertTrue(url.startswith('plugin://plugin.video.elementum/play?uri='));magnet=urllib.parse.unquote(url.split('uri=')[1]);self.assertTrue(magnet.startswith('magnet:?xt=urn:btih:'+HASH+'&tr='),magnet)       # trackers go with the hash: a bare hash left a cold engine on DHT alone (owner log, iPhone 7)
+  self.assertIn('udp://tracker.opentrackr.org:1337/announce',[urllib.parse.unquote(p[3:]) for p in magnet.split('&') if p.startswith('tr=')])
   self.assertEqual(json.loads(self.p.seen_grant)['hash'],HASH,'the grant exists when the player starts');self.assertTrue(ds.consume(self.home,HASH),'and is still unspent')
   self.assertFalse(ds.consume(self.home,HASH))
  def test_declined_prompt_starts_nothing(self):

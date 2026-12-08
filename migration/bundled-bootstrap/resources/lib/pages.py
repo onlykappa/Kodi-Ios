@@ -888,7 +888,10 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
  Cancel (9850) is Kodi's Back, which the busy dialog honours (roadmap 2.18). Any other wait is the white spinning
  circle in the middle of the screen, no card and no Cancel (owner, 2026-11-12, DEC-037: "I miss my white loading circle")."""
  w=720;pad=48;inner=w-2*pad;icons='special://skin/extras/icons/'
- title='Window(home).Property(IOSOpen.Title)';has='!String.IsEmpty(%s)'%title;no='String.IsEmpty(%s)'%title
+ title='Window(home).Property(IOSOpen.Title)'
+ hold='!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'
+ not_hold='[String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]'
+ has='!String.IsEmpty(%s) + %s'%(title,not_hold);no='String.IsEmpty(%s) + %s'%(title,not_hold)
  stage=lambda n:'Window(home).Property(IOSOpen.Stage)'
  def only(cond,body):return '<control type="group"><visible>%s</visible>%s</control>'%(cond,body)
  L=lambda x,y,wd,h,text,f,color,align='left',extra='':('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font>'
@@ -933,7 +936,36 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   '<texturefocus border="62" colordiffuse="FF5A5A5E">%spill_124.png</texturefocus><texturenofocus border="62" colordiffuse="FF3A3A3C">%spill_124.png</texturenofocus>'
   '<onclick>Action(Back)</onclick><visible>%s</visible></control>')%(
   pad,long_h-124-40,inner,font,media,media,has)
+ # The page held between "Stream" on the get-it card and the quality card (owner, 2026-12-08: "it showed the picture of the season then jumped to the quality page"): the same
+ # backdrop, poster, title and card as IOSWatchGet.xml, with the Stream capsule turning, so the hand-over shows no other page. ios_watch_dialog sets KodiIOS.WatchHold (and
+ # the three KodiIOS.WatchHold.* lines) with the loading circle's hold; busy_hold.release clears both.
+ P=lambda k:'$INFO[Window(home).Property(KodiIOS.WatchHold.%s)]'%k
+ img=lambda x,y,wd,h,tex,color,extra='':('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture%s colordiffuse="%s">%s%s</texture>%s</control>'
+   %(x,y,wd,h,'' ,color,media,tex,extra))
+ pill=lambda y,fill,_unused:('<control type="image"><left>55</left><top>%d</top><width>874</width><height>219</height><texture border="109" colordiffuse="%s">%spill_246.png</texture></control>'%(y,fill,media))
+ spin=lambda x,y,sz,color:('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>'
+   '<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texture colordiffuse="%s">%sqc_arc.png</texture>'
+   '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control>')%(x,y,sz,sz,media,x,y,sz,sz,color,media)
+ held=('<control type="group"><visible>%s</visible>'%hold+
+  '<control type="image"><left>0</left><top>0</top><right>0</right><bottom>0</bottom><texture colordiffuse="FF000000">%swhite.png</texture></control>'%media+
+  '<control type="image"><left>-540</left><top>-250</top><width>2160</width><height>1950</height><aspectratio>scale</aspectratio><texture background="true" colordiffuse="A6FFFFFF">$INFO[Window(home).Property(KodiIOS.WatchHold.Poster)]</texture></control>'+
+  ('<control type="image"><left>0</left><top>450</top><width>1080</width><height>1250</height><texture flipy="true" colordiffuse="FF000000">%sfade_down.png</texture></control>'%media)*2+
+  '<control type="image"><left>0</left><top>1700</top><right>0</right><bottom>0</bottom><texture colordiffuse="FF000000">%swhite.png</texture></control>'%media+
+  '<control type="image"><left>0</left><top>0</top><width>1080</width><height>700</height><texture colordiffuse="59000000">%sfade_down.png</texture></control>'%media+
+  '<control type="image"><left>300</left><top>40</top><width>479</width><height>718</height><texture diffuse="%sposter_mask.png" colordiffuse="FF2C2C2E">%swhite.png</texture></control>'%(media,media)+
+  '<control type="image"><left>300</left><top>40</top><width>479</width><height>718</height><aspectratio>scale</aspectratio><texture background="true" diffuse="%sposter_mask.png">%s</texture></control>'%(media,P('Poster'))+
+  L(48,788,984,70,'[B]%s[/B]'%P('Title'),'p_h2','FFFFFFFF','center')+L(48,858,984,50,P('Sub'),'p_foot','FF8E8E93','center')+
+  '<control type="group"><left>48</left><bottom>103</bottom><width>984</width><height>997</height>'+
+  '<control type="image"><left>0</left><top>0</top><width>984</width><height>997</height><texture border="96" colordiffuse="F52C2C2E">%sqc_card.png</texture></control>'%media+
+  L(55,51,874,62,'[B]How would you like to get it?[/B]','p_sub','FFFFFFFF','center')+L(55,113,874,40,'Stream it now, or keep it to watch any time','p_foot','FF8E8E93','center')+
+  pill(201,'FFFFFFFF',0)+spin(330,201+80,60,'FF000000')+L(430,201,400,219,'[B]Stream[/B]','p_h2','FF000000','left')+
+  pill(454,'4D1C1C1E',0)+L(430,454,400,219,'[B]Download[/B]','p_h2','4DFFFFFF','left')+
+  '<control type="image"><left>55</left><top>714</top><width>874</width><height>137</height><texture border="68" colordiffuse="FF1C1C1E">%sqc_btn.png</texture></control>'%media+
+  L(55,714,874,137,'[B]Cancel[/B]','p_h3','FFFFFFFF','center')+
+  spin(360,896+4,34,'FFFFFFFF')+L(412,896,520,46,'Finding sources…','p_foot','FF8E8E93','left')+
+  '</control></control>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: Kodi busy dialog as the opening card -->\n<window><zorder>1000</zorder><controls>'
+  '%s'
   '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'
   '<animation effect="fade" start="0" end="100" time="120" condition="!String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation>'
   '<animation effect="fade" start="0" end="100" time="200" condition="String.IsEmpty(Window(home).Property(KodiIOS.Open))">WindowOpen</animation><animation effect="fade" start="100" end="0" time="150">WindowClose</animation>'
@@ -944,7 +976,7 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   # this circle: "DialogBusy.xml control 0 (not handled)"). A tap anywhere on that circle now closes it, so the next tap reaches the page.
   '<control type="button" id="9851"><left>-2000</left><top>-2000</top><width>6000</width><height>6000</height><label></label><texturefocus /><texturenofocus />'
   '<onclick>Dialog.Close(busydialognocancel,true)</onclick><onclick>Dialog.Close(busydialog,true)</onclick><visible>%s</visible></control>'
-  '</controls></window>\n')%(marker,w,long_h,card,cancel,no)
+  '</controls></window>\n')%(marker,held,w,long_h,card,cancel,no)
 
 # Board 09, option A (owner, 2026-11-12): while Elementum's Burst asks the torrent sites, a card in the style of the
 # opening card (board 04) says what is happening, instead of only the pill. Burst opens it (build_customized_ipa
@@ -1161,7 +1193,7 @@ def watch_get_sheet(p):
   p.image(pad,btn_y,cw-2*pad,bt,M+'qc_btn.png',p.SURFACE,border=bt//2)+
   p.label(pad,btn_y,cw-2*pad,bt,'[B]Cancel[/B]','p_h3',p.WHITE,'center','<scroll>false</scroll>')+
   '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>137</height><texturefocus border="68" colordiffuse="1AFFFFFF">%sqc_btn.png</texturefocus><texturenofocus /><onup>%d</onup></control>'%(WATCH_CANCEL,pad,btn_y,cw-2*pad,M,WATCH_DOWNLOAD)+foot)
- anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>'
+ anim='<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160" condition="String.IsEmpty(Window.Property(instant))">WindowClose</animation>'
  outside='<control type="button" id="9812"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>'%(W,H)
  card='<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s</control>'%(cx,H-bottom-ch,cw,ch,body)
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS: How would you like to get it? (board 1, 2026-12-08) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'

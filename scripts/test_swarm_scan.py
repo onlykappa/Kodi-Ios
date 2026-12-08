@@ -45,6 +45,9 @@ def tracker(counts, silent=False):
 
 
 class Scan(unittest.TestCase):
+    def setUp(self):
+        swarm_scan._REMEMBERED.clear()
+
     def test_live_counts_come_back_from_a_real_udp_tracker(self):
         port, stop = tracker({A: (40, 7), B: (0, 0)})
         try:
@@ -147,6 +150,31 @@ class Stuck(unittest.TestCase):
             gate.set()
         mine = [x for x in lines if x.startswith('driver')]
         self.assertTrue(mine and 'wait' in mine[0] and 'threading.py' in mine[0], lines)
+
+
+class Remembered(unittest.TestCase):
+    def setUp(self):
+        swarm_scan._REMEMBERED.clear()
+
+    def run_two(self, second_at):
+        calls = []
+
+        def scrape(url, hashes, timeout):
+            calls.append(url)
+            return {A: (5, 2)}
+        first = swarm_scan.scan([{'torrent_hash': A}], trackers=['udp://t/a'], scrape=scrape, clock=lambda: 10.0)
+        second = swarm_scan.scan([{'torrent_hash': A}], trackers=['udp://t/a'], scrape=scrape, clock=lambda: second_at)
+        return first, second, calls
+
+    def test_a_second_scan_inside_the_window_asks_nobody(self):
+        first, second, calls = self.run_two(60.0)
+        self.assertEqual(first, {A: (5, 2)})
+        self.assertEqual(second, first)
+        self.assertEqual(len(calls), 1)
+
+    def test_after_the_window_it_asks_again(self):
+        _, _, calls = self.run_two(10.0 + swarm_scan.REMEMBER + 1)
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == '__main__':
