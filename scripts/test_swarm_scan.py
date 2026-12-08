@@ -197,16 +197,16 @@ class NoConnect(unittest.TestCase):
         return wait, wait()
 
     def test_nobody_connected_and_another_swarm_waits_moves_on(self):
-        wait, got = self.run_at(True, 16)
+        wait, got = self.run_at(True, 31)
         self.assertEqual(got, 0.001)
         self.assertTrue(wait.reason().startswith('no peers connected after'))
 
     def test_the_last_swarm_keeps_its_full_wait(self):
-        _, got = self.run_at(False, 16)
+        _, got = self.run_at(False, 31)
         self.assertEqual(got, p2p_rules.NO_DATA_WAIT)
 
     def test_a_connected_swarm_is_not_moved_on_early(self):
-        _, got = self.run_at(True, 16, connected='1')
+        _, got = self.run_at(True, 31, connected='1')
         self.assertGreaterEqual(got, p2p_rules.NO_DATA_WAIT)
 
 

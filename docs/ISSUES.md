@@ -9110,3 +9110,10 @@ ISSUE-678 follow-up (owner log 2f68d184, another show, build 1075): the same scr
 - **Reviewed (Kodi 21.3 source):** `GuiLock` and window properties take the main thread's locks, so a stalled main thread stalls every Python GUI call. A candidate for the stall was Kodi's synchronous HTTP HEAD ("mime type lookup", `CFileItem::SetMimeTypeForInternetFile`) to the engine. In 21.3 it runs on the main thread only when a video is already playing (`VideoPlayer::OpenFile`, line 676); otherwise on the player thread (line 1367). So it explains some, not all, stalls. **Root cause not confirmed.**
 - **Mitigation:** items for our own local cache/engine (`http://127.0.0.1`) now set `setContentLookup(False)`, so Kodi never sends that HEAD.
 - **Still needed:** a device log with the build containing this, plus the `(trackers: …)` lines. No device evidence yet.
+
+## ISSUE-739 — P2P tries dropped after 15 s, before the engine had listed any peers (iPhone 7, VPN)
+
+- **Evidence:** owner logs 9d43f6bd and 8e13bdcd (build 1107, Proton VPN, signed out of debrid). The engine needs ~9 s after the start to list peers (box "Files:" then "Elementum", `peers (0, 6)` at 12 s). Tries 1 and 2 ended "no peers connected after 15 s"; try 3 connected one peer at 12 s and reached 51 % in 84 s, so P2P does work when given time. In 8e13bdcd tries 4–7 ended after 12 s ("no peers or metadata", tracker-dead swarms) and the one that held took 122 s to reach 6 %.
+- **Cause:** my 15 s no-connect rule (ISSUE-737) counted from the start of the try, not from when the engine could first connect.
+- **Fix:** `NO_CONNECT_WAIT` 15 → 30 (the same as the no-data wait). A swarm that connects keeps its turn.
+- **Not fixed:** slow first connections and the lag on the phone during P2P; no device evidence for this change.
