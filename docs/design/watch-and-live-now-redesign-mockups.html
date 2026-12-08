@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to watch and Live Now: redesign mockups</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md §9). Not a render of Kodi. Portrait 402 x 874 pt at 340 px wide.
+     Tokens from portrait.py / pages.py (BG, SURFACE, SURFACE2, GREY, 4FA8FF text blue, 0A84FF fill blue, GREEN, RED). Artwork and crests are placeholders: the app draws the title's own artwork
+     and the provider's crests at runtime; no film artwork or team marks are committed. Round 1, 2026-12-08. -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--blue-text:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board,.notes{max-width:1240px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:8px}
+.board{margin-top:34px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:22px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:900px;margin-bottom:18px}
+.shots{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:12px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;font-size:14px}
+.back{position:absolute;left:14px;top:46px;width:44px;height:44px;display:grid;place-items:center;font-size:26px;font-weight:600;color:#fff;z-index:3}
+.wash{position:absolute;left:0;right:0;top:0;height:60%;z-index:0}
+/* ---------- how to watch ---------- */
+.w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:96px 18px 26px;z-index:1}
+.still{width:100%;aspect-ratio:16/9;border-radius:14px;position:relative;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.still .tag{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 9px}
+.posterw{width:150px;aspect-ratio:2/3;border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.6);margin-top:2px}
+.w .ti{margin-top:18px;text-align:center;font-size:25px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.w .ep{margin-top:6px;text-align:center;font-size:15px;font-weight:600}
+.w .mt{margin-top:4px;text-align:center;color:var(--grey);font-size:13px}
+.w .pl{margin-top:10px;text-align:center;color:var(--grey);font-size:13px;line-height:1.4}
+.w .sp{flex:1}
+.cta{width:100%;height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:17px}
+.cta.p{background:#fff;color:#000}
+.cta.s{background:var(--s2);color:#fff;margin-top:12px}
+.cta .gl{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:13px}
+.cta.s .gl{background:var(--blue)}
+.note{color:var(--grey);font-size:12px;text-align:center;margin-top:7px}
+.cx{margin-top:16px;color:var(--blue-text);font-size:17px;font-weight:600;text-align:center;height:44px;display:grid;place-items:center}
+.cx.r{color:var(--red)}
+.cta.off{opacity:.3}
+.cta.busy{background:#fff;color:#000;flex-direction:column;gap:5px;height:62px}
+.bar{width:70%;height:4px;border-radius:2px;background:rgba(0,0,0,.2);overflow:hidden;position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--blue);border-radius:2px}
+.cta.busy small{font-size:12px;font-weight:600;color:rgba(0,0,0,.6)}
+/* ---------- live now ---------- */
+.lv{position:absolute;inset:0;padding:96px 14px 0}
+.lv h3{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.lv .sub{color:var(--grey);font-size:14px;margin:6px 0 14px}
+.crest{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;letter-spacing:.02em;flex:none}
+.sc{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
+.live{color:var(--red);font-size:11px;font-weight:700;letter-spacing:.06em}
+.prog{height:4px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden}.prog i{display:block;height:100%;background:var(--blue);border-radius:2px}
+.eye{color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.04em}
+.chips{display:flex;gap:8px;margin:0 0 12px;overflow:hidden}
+.ch{flex:none;height:34px;border-radius:17px;padding:0 14px;display:grid;place-items:center;background:var(--s2);color:var(--grey);font-size:13px;font-weight:600}
+.ch.on{background:#fff;color:#000}
+.go{height:40px;border-radius:20px;padding:0 16px;display:inline-flex;align-items:center;gap:7px;background:#fff;color:#000;font-weight:700;font-size:14px}
+/* L1 spotlight */
+.spot{background:var(--s1);border-radius:22px;padding:16px;position:relative}
+.spot .tp{display:flex;justify-content:space-between;align-items:center}
+.spot .tm{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:14px 0 12px;gap:6px}
+.spot .side{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.spot .side b{font-size:15px;font-weight:700;line-height:1.15}.spot .side span{color:var(--grey);font-size:12px}
+.spot .mid{text-align:center}.spot .mid .sc{font-size:38px;line-height:1}.spot .mid span{display:block;color:var(--grey);font-size:12.5px;margin-top:4px}
+.spot .ft{display:flex;align-items:center;gap:12px;margin-top:6px}.spot .ft .prog{flex:1}
+.lst{margin-top:14px;background:var(--s1);border-radius:16px;overflow:hidden}
+.rw{position:relative;display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:64px}
+.rw+.rw::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.rw .tt{flex:1;min-width:0}.rw .tt b{display:block;font-size:15px;font-weight:700;line-height:1.2}.rw .tt span{display:block;color:var(--grey);font-size:12px;margin-top:2px}
+.rw .sc{font-size:24px;text-align:right;line-height:1}.rw .sc+span{display:block;color:var(--grey);font-size:11.5px;text-align:right;margin-top:3px}
+.rw .pl{width:34px;height:34px;border-radius:50%;background:var(--s2);display:grid;place-items:center;font-size:12px;flex:none}
+/* L2 sections */
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 8px}.sh b{font-size:17px;font-weight:700}.sh span{color:var(--grey);font-size:12.5px}
+.gc{background:var(--s1);border-radius:16px;padding:11px 12px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.gc .t{display:flex;align-items:center;gap:8px}.gc .t.r{flex-direction:row-reverse;text-align:right}
+.gc .t b{font-size:13.5px;font-weight:700;line-height:1.15;display:block}.gc .t span{color:var(--grey);font-size:11.5px;display:block}
+.gc .m{text-align:center}.gc .m .sc{font-size:25px;line-height:1}.gc .m span{display:block;color:var(--grey);font-size:11.5px;margin-top:3px}
+.gc .crest{width:28px;height:28px;font-size:9px}
+/* L3 tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border-radius:20px;padding:12px;position:relative;min-height:176px;display:flex;flex-direction:column;overflow:hidden}
+.tile .lg{display:flex;justify-content:space-between;align-items:center}
+.tile .lg .eye{color:rgba(255,255,255,.78)}
+.tile .r2{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.tile .r2 .sc{font-size:34px;line-height:1}
+.tile .r2 .nm{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.15;padding-left:8px}
+.tile .r2 .nm small{display:block;color:rgba(255,255,255,.72);font-size:11.5px;font-weight:500;margin-top:1px}
+.tile .ft{margin-top:auto;padding-top:10px}
+.tile .ft .st{font-size:12.5px;font-weight:700;margin-bottom:6px}
+.tile .prog{background:rgba(255,255,255,.25)}.tile .prog i{background:#fff}
+.empty{position:absolute;left:24px;right:24px;top:300px;text-align:center}
+.empty .ic{width:68px;height:68px;border-radius:20px;background:var(--s1);margin:0 auto 14px;display:grid;place-items:center;font-size:30px}
+.empty b{display:block;font-size:20px;font-weight:700;margin-bottom:6px}.empty span{color:var(--grey);font-size:14px;line-height:1.45;display:block}
+.nx{margin-top:16px;background:var(--s1);border-radius:16px;text-align:left}
+.notes{margin-top:34px;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+</style></head><body>
+
+<div class="intro">
+<span class="mk">MOCKUP · evidence class: mockup (not Kodi)</span>
+<h1>How to watch, and Live Now</h1>
+<p>Round 1 of two pages the owner asked to redesign (2026-12-08). Artwork and team crests are placeholders: the app draws the title's own artwork and the provider's crests at runtime, so nothing here is film artwork or a team mark.
+Every tap target is at least 44 pt, there is one white primary action per page, and no text is cut off (DEC-050). The behaviour stays as decided: Live Now keeps DEC-055 (closest to the end first, a tap plays at once).</p>
+</div>
+
+<!-- ======================= BOARD 1 ======================= -->
+<div class="board">
+<div class="n">BOARD 1</div>
+<h2>"How would you like to get it?" becomes a full page</h2>
+<p>Today a small sheet slides over the show's list. Here it is its own page: the title's picture in the middle, what it is in three short lines, then three clear choices. <b style="color:#fff">Stream</b> is the white primary button, <b style="color:#fff">Download</b> is the dark one with what it does under it, and <b style="color:#fff">Cancel</b> is a plain text button at the foot. Back (the chevron) does the same as Cancel.</p>
+<div class="shots">
+
+<div class="slot"><div class="pframe"><div class="ps">
+ <div class="wash" style="background:linear-gradient(180deg,#6b5a14 0%,#2a2408 55%,#000 100%)"></div>
+ <div class="back">‹</div>
+ <div class="w">
+  <div class="still" style="background:linear-gradient(120deg,#f5c93a 0 38%,#3aa0ff 38% 70%,#f5c93a 70%)"><span class="tag">EPISODE · S1 E10</span></div>
+  <div class="ti">The Simpsons</div>
+  <div class="ep">Homer's Night Out</div>
+  <div class="mt">24m · 03/25/1990</div>
+  <div class="pl">Bart pulls a stunt that shocks the entire town, including the new friends he was trying to impress.</div>
+  <div class="sp"></div>
+  <div class="cta p"><span style="font-size:18px">▶</span> Stream</div>
+  <div class="cta s"><span class="gl">⬇</span> Download</div>
+  <div class="note">Saved to Google Drive · watch any time</div>
+  <div class="cx">Cancel</div>
+ </div>
+</div></div>
+<div class="cap"><b>A · A show's episode.</b> The episode's still is the centre picture, with an "EPISODE · S1 E10" tag on it (the tag the sheet already has). The page takes its colour wash from the picture and fades to black, so the buttons sit on plain black and stay readable. The "Saved to Google Drive · watch any time" line moves under Download, where it explains the button.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps">
+ <div class="wash" style="background:linear-gradient(180deg,#27406b 0%,#0f1a2e 55%,#000 100%)"></div>
+ <div class="back">‹</div>
+ <div class="w" style="padding-top:92px">
+  <div class="posterw" style="background:linear-gradient(160deg,#2f6bd1,#101a38 60%,#c98a2b)"></div>
+  <div class="ti" style="font-size:23px">The Lord of the Rings: The Fellowship of the Ring</div>
+  <div class="mt" style="margin-top:8px">2001 · 2 h 58 m · PG-13</div>
+  <div class="sp"></div>
+  <div class="cta p"><span style="font-size:18px">▶</span> Stream</div>
+  <div class="cta s"><span class="gl">⬇</span> Download</div>
+  <div class="note">Saved to Google Drive · watch any time</div>
+  <div class="cx">Cancel</div>
+ </div>
+</div></div>
+<div class="cap"><b>B · A movie with a long title.</b> A movie shows its poster. The long title wraps to two lines and the page keeps its shape (no "…"). With no plot line the poster is a little taller and the buttons stay in the same place, so thumbs find them without looking.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps">
+ <div class="wash" style="background:linear-gradient(180deg,#6b5a14 0%,#2a2408 55%,#000 100%)"></div>
+ <div class="back">‹</div>
+ <div class="w">
+  <div class="still" style="background:linear-gradient(120deg,#f5c93a 0 38%,#3aa0ff 38% 70%,#f5c93a 70%)"><span class="tag">EPISODE · S1 E10</span></div>
+  <div class="ti">The Simpsons</div>
+  <div class="ep">Homer's Night Out</div>
+  <div class="mt">24m · 03/25/1990</div>
+  <div class="pl">Bart pulls a stunt that shocks the entire town, including the new friends he was trying to impress.</div>
+  <div class="sp"></div>
+  <div class="cta busy"><span>Stream</span><div class="bar"><i></i></div><small>Looking for the best source</small></div>
+  <div class="cta s off"><span class="gl">⬇</span> Download</div>
+  <div class="note" style="opacity:.3">Saved to Google Drive · watch any time</div>
+  <div class="cx r">Cancel</div>
+ </div>
+</div></div>
+<div class="cap"><b>C · After a tap on Stream.</b> The same page stays (no flash to another screen): the Stream button shows a progress bar and a plain line on what is happening, Download dims, and Cancel turns red, the same pattern as the quality card. Cancel works at any point, including while a title that is not stored yet is being fetched.</div></div>
+
+</div></div>
+
+<!-- ======================= BOARD 2 ======================= -->
+<div class="board">
+<div class="n">BOARD 2</div>
+<h2>Live Now: from a plain list to something you want to tap</h2>
+<p>The current page is one grey box of four rows. These three keep the data it already has (league, teams, records, score, period and clock) and the order DEC-055 decided, <b style="color:#fff">closest to the end first</b>. Each adds a bar for how far through the game is, so you can see at a glance which game is worth joining. The whole card plays at once. Scores keep the condensed score font the page already uses. Sample games are the four in the owner's screenshot.</p>
+<div class="shots">
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">4 games on now · updated just now</div>
+  <div class="spot">
+   <div class="tp"><span class="eye">CLOSEST TO THE END</span></div>
+   <div class="tm">
+    <div class="side"><div class="crest" style="background:#8c1d2b">IND</div><b>Indiana</b><span>10-0</span></div>
+    <div class="mid"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">49 – 33</div><span>H2 · 18:58</span></div>
+    <div class="side"><div class="crest" style="background:#f2c230;color:#000">IOW</div><b>Iowa</b><span>6-2</span></div>
+   </div>
+   <div class="ft"><div class="prog"><i style="width:53%"></i></div><div class="go"><span>▶</span> Watch</div></div>
+  </div>
+  <div class="eye" style="margin:16px 4px 8px">ALSO ON NOW</div>
+  <div class="lst">
+   <div class="rw"><div class="crest" style="background:#b6202e;width:32px;height:32px">MIA</div><div class="tt"><b>Heat at Pacers</b><span>NBA · 14-7 · 8-14</span></div><div><div class="sc">70 – 74</div><span>Q2 · 0.9</span></div></div>
+   <div class="rw"><div class="crest" style="background:#1d6a8f;width:32px;height:32px">CHA</div><div class="tt"><b>Hornets at Raptors</b><span>NBA · 5-15 · 8-13</span></div><div><div class="sc">18 – 21</div><span>Q1 · 1:16</span></div></div>
+   <div class="rw"><div class="crest" style="background:#3b5b3a;width:32px;height:32px">W&amp;M</div><div class="tt"><b>W&amp;M at Ole Miss</b><span>College · 7-3 · 7-1</span></div><div><div class="sc">2 – 4</div><span>H1 · 17:30</span></div></div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>L1 · Spotlight.</b> The game nearest its end gets a big card with both crests, the score and a Watch button (the white primary action). The rest sit below as compact rows, still ordered by how far along they are, and a tap anywhere on a row plays it. Good when there are only a few games.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">4 games on now · updated just now</div>
+  <div class="chips"><div class="ch on">All</div><div class="ch">NBA</div><div class="ch">College</div><div class="ch">NHL</div></div>
+  <div class="sh" style="margin-top:6px"><b>College basketball</b><span>2 games</span></div>
+  <div class="gc">
+   <div class="t"><div class="crest" style="background:#8c1d2b">IND</div><div><b>Indiana</b><span>10-0</span></div></div>
+   <div class="m"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">49 – 33</div><span>H2 · 18:58</span></div>
+   <div class="t r"><div class="crest" style="background:#f2c230;color:#000">IOW</div><div><b>Iowa</b><span>6-2</span></div></div>
+  </div>
+  <div class="gc">
+   <div class="t"><div class="crest" style="background:#3b5b3a">W&amp;M</div><div><b>W&amp;M</b><span>7-3</span></div></div>
+   <div class="m"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">2 – 4</div><span>H1 · 17:30</span></div>
+   <div class="t r"><div class="crest" style="background:#14213d">MISS</div><div><b>Ole Miss</b><span>7-1</span></div></div>
+  </div>
+  <div class="sh"><b>NBA</b><span>2 games</span></div>
+  <div class="gc">
+   <div class="t"><div class="crest" style="background:#b6202e">MIA</div><div><b>Heat</b><span>14-7</span></div></div>
+   <div class="m"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">70 – 74</div><span>Q2 · 0.9</span></div>
+   <div class="t r"><div class="crest" style="background:#f2b705;color:#000">IND</div><div><b>Pacers</b><span>8-14</span></div></div>
+  </div>
+  <div class="gc">
+   <div class="t"><div class="crest" style="background:#1d6a8f">CHA</div><div><b>Hornets</b><span>5-15</span></div></div>
+   <div class="m"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">18 – 21</div><span>Q1 · 1:16</span></div>
+   <div class="t r"><div class="crest" style="background:#c8102e">TOR</div><div><b>Raptors</b><span>8-13</span></div></div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>L2 · By league.</b> A filter row (All, then only the leagues that have a game on) and a heading per league with its count. Inside a league the games still go closest to the end first. Best on a busy evening with many games: you can jump to the sport you care about. A tap on a card plays it.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">4 games on now · updated just now</div>
+  <div class="tiles">
+   <div class="tile" style="background:linear-gradient(150deg,#8c1d2b,#3a0d14)">
+    <div class="lg"><span class="eye">COLLEGE</span><span class="live" style="color:#fff"><i class="dot"></i>LIVE</span></div>
+    <div class="r2"><div class="sc">49</div><div class="nm">Indiana<small>10-0</small></div></div>
+    <div class="r2"><div class="sc">33</div><div class="nm">Iowa<small>6-2</small></div></div>
+    <div class="ft"><div class="st">H2 · 18:58</div><div class="prog"><i style="width:53%"></i></div></div>
+   </div>
+   <div class="tile" style="background:linear-gradient(150deg,#b6202e,#2a0e12)">
+    <div class="lg"><span class="eye">NBA</span><span class="live" style="color:#fff"><i class="dot"></i>LIVE</span></div>
+    <div class="r2"><div class="sc">70</div><div class="nm">Heat<small>14-7</small></div></div>
+    <div class="r2"><div class="sc">74</div><div class="nm">Pacers<small>8-14</small></div></div>
+    <div class="ft"><div class="st">Q2 · 0.9</div><div class="prog"><i style="width:50%"></i></div></div>
+   </div>
+   <div class="tile" style="background:linear-gradient(150deg,#1d6a8f,#0b2431)">
+    <div class="lg"><span class="eye">NBA</span><span class="live" style="color:#fff"><i class="dot"></i>LIVE</span></div>
+    <div class="r2"><div class="sc">18</div><div class="nm">Hornets<small>5-15</small></div></div>
+    <div class="r2"><div class="sc">21</div><div class="nm">Raptors<small>8-13</small></div></div>
+    <div class="ft"><div class="st">Q1 · 1:16</div><div class="prog"><i style="width:22%"></i></div></div>
+   </div>
+   <div class="tile" style="background:linear-gradient(150deg,#3b5b3a,#14210f)">
+    <div class="lg"><span class="eye">COLLEGE</span><span class="live" style="color:#fff"><i class="dot"></i>LIVE</span></div>
+    <div class="r2"><div class="sc">2</div><div class="nm">W&amp;M<small>7-3</small></div></div>
+    <div class="r2"><div class="sc">4</div><div class="nm">Ole Miss<small>7-1</small></div></div>
+    <div class="ft"><div class="st">H1 · 17:30</div><div class="prog"><i style="width:6%"></i></div></div>
+   </div>
+  </div>
+  <div class="cap" style="margin:12px 4px 0;font-size:12px">Tiles are coloured from each home team's colour (a small identifier, never behind small text without the dark fade).</div>
+ </div>
+</div></div>
+<div class="cap"><b>L3 · Scoreboard tiles.</b> Two tiles across, each washed with the home team's colour like a scoreboard. Big condensed scores, names and records in two lines, and the progress bar at the foot. The most visual of the three, and it shows four games at once with no scrolling. A tap on a tile plays it.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">Nothing on right now · updated just now</div>
+ </div>
+ <div class="empty" style="top:190px"><div class="ic">◔</div><b>No live games right now</b><span>Games appear here as soon as they start. Next up is below.</span></div>
+ <div class="lv" style="padding-top:400px">
+  <div class="eye" style="margin:0 4px 8px">STARTING SOON</div>
+  <div class="lst">
+   <div class="rw"><div class="crest" style="background:#6e2b8f;width:32px;height:32px">LAL</div><div class="tt"><b>Lakers at Suns</b><span>NBA · 7:30 pm</span></div><div class="go" style="background:var(--s2);color:#fff;height:36px;padding:0 12px;font-size:13px">Remind me</div></div>
+   <div class="rw"><div class="crest" style="background:#14213d;width:32px;height:32px">DUK</div><div class="tt"><b>Duke at Kentucky</b><span>College · 9:00 pm</span></div><div class="go" style="background:var(--s2);color:#fff;height:36px;padding:0 12px;font-size:13px">Remind me</div></div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>Empty state (any option).</b> Says what is empty and what happens next (the page's rule for empty states), and shows what starts soon instead of a blank page. "Remind me" is only a sketch of an idea: it is not part of this round and would be a separate decision.</div></div>
+
+</div></div>
+
+<div class="notes">
+<h3>What I would do with each answer</h3>
+<ul>
+<li><b>Board 1</b> replaces the small sheet with one full page. It is a change to the existing sheet's window and its pieces (the picture, title lines and the three buttons), so no new colour, size or button style is added: the white capsule, the dark capsule and the blue text button are the ones the skin already has.</li>
+<li><b>Board 2</b> changes only how the Live Now rows are drawn. The data, the order and the tap-to-play behaviour are untouched.</li>
+<li>Tell me which of A/B/C and L1/L2/L3 you like (or a mix, for example L1's spotlight card with L2's league headings) and I will refine it, then build it in the skin and look at it in the desktop Kodi rig before it goes to your phone.</li>
+</ul>
+<h3>Not verified</h3>
+<ul>
+<li>These are mockups only. They show the intended look in a browser, not how Kodi will render it. Kodi-drawn surfaces are static textures (no live blur), and the colour washes and tiles would be pre-rendered gradients.</li>
+<li>Contrast is by design from the tokens (white and 60 % grey on black or SURFACE). The white-on-team-colour tiles (L3) need a measured check against the real team colours before they are built.</li>
+</ul>
+</div>
+</body></html>
