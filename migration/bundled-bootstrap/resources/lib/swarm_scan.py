@@ -5,7 +5,7 @@ UDP tracker scrape (BEP 15): one small packet per tracker asks for the seeders a
 knows the peers that announced to it, so a zero is "nobody seen" (the source goes to the back of the line and gets a short wait), never "gone"; a torrent found only through
 the DHT still starts. Plain Python (socket, select, struct), no Kodi."""
 import re
-import select
+import selectors
 import socket
 import struct
 import threading
@@ -75,12 +75,22 @@ def scrape_one(url, hashes, timeout, make_socket=None, clock=time.monotonic):
             pass
 
 
+def readable(sock, timeout):
+    """True when `sock` has something to read within `timeout` seconds. Not select.select: that refuses any socket numbered 1024 or more (ValueError), and the service on a phone
+    has well over a hundred threads with their own sockets (owner iPhone 16 log c2d9ed2c: every tracker "answered" nothing, 0 of 22). The selectors module uses kqueue/poll, no such limit."""
+    selector = selectors.DefaultSelector()
+    try:
+        selector.register(sock, selectors.EVENT_READ)
+        return bool(selector.select(max(0.0, timeout)))
+    finally:
+        selector.close()
+
+
 def _read(sock, deadline, clock):
     left = deadline - clock()
     if left <= 0:
         return b''
-    ready, _, _ = select.select([sock], [], [], left)
-    return sock.recv(4096) if ready else b''
+    return sock.recv(4096) if readable(sock, left) else b''
 
 
 def scan(candidates, timeout=TIMEOUT, clock=time.monotonic, scrape=scrape_one, trackers=None, fresh=False):

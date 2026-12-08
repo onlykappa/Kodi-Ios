@@ -3,9 +3,8 @@
 swarm_scan asks UDP trackers; a torrent that is only shared through the DHT looks "dead" there and went last. This walks the DHT the way any client does: start at the public
 routers, ask the nodes closest to the info-hash, follow the closer nodes they name, and collect the peers they return. A few seconds at most, one UDP socket per torrent, no
 library. It only counts people (the engine finds and connects to them itself); a count of 0 is "nobody found in time", never "gone".
-Plain Python (socket, select, struct, os), no Kodi."""
+Plain Python (socket, selectors, struct, os), no Kodi."""
 import os
-import select
 import socket
 import struct
 import threading
@@ -121,7 +120,7 @@ def lookup(info_hash, timeout=TIMEOUT, routers=ROUTERS, make_socket=None, clock=
                 continue
         end = clock() + timeout
         while clock() < end and len(peers) < enough:
-            ready, _, _ = select.select([sock], [], [], min(0.2, max(0.0, end - clock())))
+            ready = __import__('swarm_scan').readable(sock, min(0.2, max(0.0, end - clock())))
             if ready:
                 try:
                     data, _addr = sock.recvfrom(4096)

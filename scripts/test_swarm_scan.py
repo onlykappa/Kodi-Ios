@@ -187,5 +187,31 @@ class Remembered(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
 
+class ManyOpenSockets(unittest.TestCase):
+    """The phone's service has over a hundred threads with their own sockets: a tracker socket numbered 1024 or more must still be read (select.select raises ValueError there, and the
+    scan silently found nobody: owner iPhone 16 log c2d9ed2c, 0 of 22 answered)."""
+
+    def test_a_high_numbered_socket_still_gets_its_answer(self):
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft < 1300:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (min(hard, 1300) if hard > 0 else 1300, hard))
+        filler = []
+        try:
+            while True:
+                filler.append(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+                if filler[-1].fileno() > 1030:
+                    break
+            port, stop = tracker({A: (9, 3)})
+            try:
+                got = swarm_scan.scan([{'torrent_hash': A}], timeout=2, trackers=['udp://127.0.0.1:%d/announce' % port])
+            finally:
+                stop()
+            self.assertEqual(got, {A: (9, 3)})
+        finally:
+            for f in filler:
+                f.close()
+
+
 if __name__ == '__main__':
     unittest.main()
