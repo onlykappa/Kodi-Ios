@@ -676,6 +676,11 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         if not ranked:
             line(log, 'play result=none why=no_peers took=%.1fs' % (clock() - started))
             return Result(NONE, why='no_peers')
+    elif scan and getattr(scan, 'known', None):
+        try:
+            scan.known([i for i in ranked if i.get('cache') != CACHED])      # a mixed list: the seeders line of the peer-stream boxes, from what the page's own scan already learned
+        except Exception:
+            pass
     wanted = ''
     everything = list(ranked)
     probing = _start_probe(ranked, request, token, probe, pool, log) if probe and not any(i.get('cache') == CACHED for i in ranked) else None

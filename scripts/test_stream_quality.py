@@ -446,5 +446,51 @@ class HeldPage(unittest.TestCase):
         self.assertNotIn('WindowOpen', block.split("anim=")[1].split('\n')[0])
 
 
+class SeedersKnown(unittest.TestCase):
+    def test_a_mixed_list_gets_the_counts_a_scan_already_learned_and_nothing_more(self):
+        import swarm_scan
+        swarm_scan._REMEMBERED.clear()
+        swarm_scan._REMEMBERED['b' * 40] = (100.0, (33, 2))
+        stored, peer = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        self.assertEqual(swarm_scan.known([stored, peer], clock=lambda: 110.0), 1)
+        self.assertEqual((peer['live'], 'live' in stored, peer.get('dead')), ((33, 2), False, None))
+        self.assertEqual(swarm_scan.known([dict(peer)], clock=lambda: 9999.0), 0)      # an old answer is not used
+        swarm_scan._REMEMBERED.clear()
+
+
+class Seeders(unittest.TestCase):
+    """Owner mockup 2026-12-08 (docs/design/quality-seeders-mockups.html): the live seeder count under the size, for sources that are not stored."""
+    def cards(self, *rows):
+        return {c['key']: c for c in q.model(ranked(list(rows)))}
+
+    def test_green_amber_red_by_count(self):
+        a, b, c = row('a', '4k', 9, p.UNCACHED), row('b', '1080p', 4, p.UNCACHED), row('c', '720p', 1, p.UNCACHED)
+        a['live'], b['live'], c['live'] = (350, 20), (24, 5), (4, 1)
+        got = self.cards(a, b, c)
+        self.assertEqual([(got[k]['seeders'], got[k]['tone']) for k in ('4k', '1080p', '720p')], [('350 seeders', 'hi'), ('24 seeders', 'mid'), ('4 seeders', 'lo')])
+        self.assertEqual(q.seeders_text(dict(a, live=(1250, 0))), ('1,250 seeders', 'hi'))
+        self.assertEqual(q.seeders_text(dict(a, live=(1, 0))), ('1 seeder', 'lo'))
+
+    def test_a_stored_source_and_an_unanswered_one_show_nothing(self):
+        stored, unknown = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        stored['live'] = (500, 0)
+        unknown['seeders'] = 90      # the sites' own number is never shown
+        got = self.cards(stored, unknown)
+        self.assertEqual((got['1080p']['seeders'], got['720p']['seeders'], got['720p']['tone']), ('', '', ''))
+
+    def test_the_window_gets_the_lines_and_the_skin_draws_them(self):
+        a = row('a', '1080p', 4, p.UNCACHED)
+        a['live'] = (24, 3)
+        out = q.props(q.model(ranked([a])), 'T', 'S')
+        self.assertEqual((out['q.2.seeders'], out['q.2.tone'], out['q.1.seeders']), ('24 seeders', 'mid', ''))
+        import pages
+        import portrait
+        xml = pages.stream_quality_sheet(portrait)
+        for needle in ('q.1.seeders', 'q.4.tone', 'FFFF9F0A', 'FFFF453A'):
+            self.assertIn(needle, xml)
+        import xml.etree.ElementTree as ET
+        ET.fromstring(xml.split('\n', 2)[2])      # still well-formed
+
+
 if __name__ == '__main__':
     unittest.main()

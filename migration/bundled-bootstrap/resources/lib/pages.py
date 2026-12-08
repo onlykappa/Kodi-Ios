@@ -1231,8 +1231,13 @@ def stream_quality_sheet(p):
           '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>')%(vis(on),LOADER_DELAY,sx,y+40+10,M,sx,y+40+10,M)   # a thick blue arc turning on a faint ring
     out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_BUSY,vis(no(q+'on')),border=62)
    else:
-    out+=p.label(x,y+40,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>')
-    out+=p.label(x,y+120,bw,46,P(q+'size'),'p_foot',p.GREY,'center','<scroll>false</scroll>')
+    seeds=has(q+'seeders')      # a source that is not stored: its live seeder count under the size, green / amber / red (docs/design/quality-seeders-mockups.html); the other lines move up to make room
+    out+=p.label(x,y+40,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>'+vis(no(q+'seeders')))
+    out+=p.label(x,y+120,bw,46,P(q+'size'),'p_foot',p.GREY,'center','<scroll>false</scroll>'+vis(no(q+'seeders')))
+    out+=p.label(x,y+22,bw,70,'[B]%s[/B]'%P(q+'label'),'p_h2',p.WHITE,'center','<scroll>false</scroll>'+vis(seeds))
+    out+=p.label(x,y+96,bw,46,P(q+'size'),'p_foot',p.GREY,'center','<scroll>false</scroll>'+vis(seeds))
+    for tone,color in (('hi',GREEN),('mid','FFFF9F0A'),('lo','FFFF453A')):
+     out+=p.label(x,y+148,bw,46,P(q+'seeders'),'p_foot_b',color,'center','<scroll>false</scroll>'+vis(is_(q+'tone',tone)+' + '+seeds))
     out+=p.image(x,y,bw,bh,M+'qc_box.png',DIM_OFF,vis(off),border=62)
    if True:
     pill=has(q+'tag')+' + '+best

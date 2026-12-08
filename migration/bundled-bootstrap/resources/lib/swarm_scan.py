@@ -155,3 +155,17 @@ def rescue(candidates):
         return dht_peers.rescue(candidates)
     except Exception:
         return 0, 0
+
+
+def known(candidates, clock=time.monotonic):
+    """Put the counts a scan already learned (the last REMEMBER seconds) on the sources, without asking anyone: the quality card's seeders line for a mixed list, where a stored source
+    plays at once and no check is made. Never marks anything dead. -> how many got a count."""
+    now = clock()
+    n = 0
+    for candidate in candidates:
+        h = str(candidate.get('torrent_hash') or '').lower()
+        got = _REMEMBERED.get(h)
+        if got and now - got[0] < REMEMBER:
+            candidate['live'] = got[1]
+            n += 1
+    return n

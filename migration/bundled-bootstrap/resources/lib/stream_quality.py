@@ -44,6 +44,22 @@ def gb_text(gb):
     return ('%.1f GB' % gb) if gb >= 0.1 else ''
 
 
+HIGH_SEEDERS, MEDIUM_SEEDERS = 50, 10      # green from 50, amber from 10, red below (owner mockup 2026-12-08)
+
+
+def seeders_text(item):
+    """-> (text, tone) for a source that is not stored on the service: the trackers' live seeder count ("350 seeders", tone hi / mid / lo). ('', '') for a stored source, and when no
+    tracker answered (the sites' own numbers are often stale, so they are never shown)."""
+    if item.get('cache') == own_pipeline.CACHED:
+        return '', ''
+    live = item.get('live')
+    if not live:
+        return '', ''
+    count = int(live[0])
+    tone = 'hi' if count >= HIGH_SEEDERS else 'mid' if count >= MEDIUM_SEEDERS else 'lo'
+    return '{:,} seeder{}'.format(count, '' if count == 1 else 's'), tone
+
+
 def model(ranked, fit=None):
     """-> [{key, label, found, size, tag, kind, line}] for the four qualities, in order. `ranked` is the pipeline's automatic order, so the first row is what Best match
     would play: its quality carries BEST FIT. A quality with nothing found stays in
@@ -57,9 +73,10 @@ def model(ranked, fit=None):
     cards = []
     for key in BUCKETS:
         item = best.get(key)
-        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top}
+        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top, 'seeders': '', 'tone': ''}
         if item is not None:
             card['size'] = gb_text(own_pipeline.size_gb(item))
+            card['seeders'], card['tone'] = seeders_text(item)
             if key == top:        # no MAY BUFFER pill (owner, DEC-102: not in the mockup); the ranking already keeps a too-heavy quality from leading
                 card['tag'], card['kind'], card['line'] = 'BEST FIT', 'best', 'Good fit'
             elif key == smallest and len(found) > 1:
@@ -134,6 +151,8 @@ def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searchi
         out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
         out[base + 'size'] = card.get('size', '') if card['found'] else ('Searching…' if searching else 'Not found')
         out[base + 'on'] = '1' if tapped == card['key'] else ''
+        out[base + 'seeders'] = card.get('seeders', '') if card['found'] else ''
+        out[base + 'tone'] = card.get('tone', '') if card['found'] else ''
     if auto:
         out['head'] = AUTO_HEAD
         out['note'] = ''
