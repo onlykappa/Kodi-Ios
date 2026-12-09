@@ -71,7 +71,7 @@ attribution, and it must still pass this policy. It is a 10-foot, remote-first s
 
 | Agent | Discovery | What it gets |
 |---|---|---|
-| **Claude Code** | Reads `CLAUDE.md` (which imports `AGENTS.md`) automatically, and discovers project skills in `.claude/skills/<name>/SKILL.md` ([docs](https://code.claude.com/docs/en/skills)). | `kodi-ios-ui`, `apple-hig`, `apple-liquid-glass`. The `.claude/skills` files are short pointers to the canonical copies in `.agents/skills/` (one copy of each upstream file, no symlinks). |
+| **Claude Code** | Reads `.claude/CLAUDE.md` (which imports `AGENTS.md`) automatically, and discovers project skills in `.claude/skills/<name>/SKILL.md` ([docs](https://code.claude.com/docs/en/skills)). | `kodi-ios-ui`, `apple-hig`, `apple-liquid-glass`. The `.claude/skills` files are short pointers to the canonical copies in `.agents/skills/` (one copy of each upstream file, no symlinks). |
 | **Codex** (CLI/IDE/app) | Reads `AGENTS.md` automatically and scans `.agents/skills` from the working directory up to the repository root ([docs](https://learn.chatgpt.com/docs/build-skills)). | The same three skills, directly. |
 | **Other agents** (Cursor, Copilot, Gemini, Aider, …) | Many read `AGENTS.md`, but skill discovery varies and is **not assumed**. | `AGENTS.md` lists the mandatory files by path: read `docs/design/APPLE-UI-POLICY.md`, then the routed files under `.agents/skills/`. |
 
