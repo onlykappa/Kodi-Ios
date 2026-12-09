@@ -1,0 +1,119 @@
+"""Windows lifetime owner for unchanged shared application workers.
+
+Does not execute the iOS launch function, portrait service or Apple native APIs.
+Workers have independent retries; shutdown follows Kodi's monitor. Receipts contain
+only worker names, state and exception classes, never account or media data.
+"""
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+
+
+class Supervisor:
+    def __init__(self, monitor, report, log):
+        self.monitor,self.report,self.log=monitor,report,log
+        self.states={};self.threads=[];self.lock=threading.Lock()
+
+    def mark(self,name,state,**fields):
+        with self.lock:self.states[name]=dict(state=state,**fields)
+
+    def start(self,name,work):
+        if name in self.states:raise ValueError('Duplicate worker')
+        self.mark(name,'starting')
+        def loop():
+            failures=0
+            while not self.monitor.abortRequested():
+                self.mark(name,'running',retries=failures)
+                try:
+                    work()
+                    if self.monitor.abortRequested():break
+                    # An unexpectedly returned worker must not silently vanish.
+                    raise RuntimeError('Worker returned before shutdown')
+                except Exception as error:
+                    failures+=1
+                    self.mark(name,'retrying',retries=failures,error_type=type(error).__name__)
+                    self.log('Windows worker %s failed: %s'%(name,type(error).__name__))
+                    if self.monitor.waitForAbort(min(300,2**min(failures,8))):break
+            self.mark(name,'stopped')
+        thread=threading.Thread(target=loop,name='Windows '+name,daemon=True)
+        self.threads.append(thread);thread.start()
+
+    def run(self):
+        try:
+            while not self.monitor.waitForAbort(1):
+                with self.lock:snapshot={k:dict(v) for k,v in self.states.items()}
+                self.report(snapshot)
+        finally:
+            for thread in self.threads:thread.join(timeout=2)
+            with self.lock:snapshot={k:dict(v) for k,v in self.states.items()}
+            self.report(snapshot)
+
+
+def load(name,path):
+    spec=importlib.util.spec_from_file_location(name,str(path));module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module);return module
+
+
+def run(root,profile,monitor,report):
+    import xbmc,xbmcaddon,xbmcgui,xbmcvfs
+    shared=Path(root)/'addons/service.kodi.ios.bootstrap'
+    sys.path.insert(0,str(shared/'resources/lib'))
+    sys.path.insert(0,str(shared))
+    import diagnostics,slowdown,notices
+    log=lambda message:xbmc.log(message,xbmc.LOGINFO)
+    diagnostics.configure(shared,profile)
+    window=xbmcgui.Window(10000)
+    # Module import defines the shared transfer workers; it does not call run().
+    transfers=load('windows_shared_transfer_workers',shared/'service.py')
+    workers=Supervisor(monitor,report,log)
+    def uploads():
+        transfers.keep_copying(monitor,Path(xbmcvfs.translatePath('special://home/')),Path(profile))
+    def proxy():
+        import drivelibrary,drive_proxy
+        while not monitor.abortRequested():
+            drive,_=drivelibrary.client()
+            if not drive:
+                if monitor.waitForAbort(10):return
+                continue
+            def publish(port):
+                if port:window.setProperty(drive_proxy.PROPERTY,str(port))
+                else:window.clearProperty(drive_proxy.PROPERTY)
+            try:
+                drive_proxy.supervise(lambda port:drive_proxy.start(drive.token,port=port,
+                    state_dir=Path(profile)/'addon_data/service.kodi.ios.bootstrap',log=log),
+                    monitor.waitForAbort,publish,log)
+            finally:publish(None)
+            return
+    def history():
+        import portrait
+        module=load('windows_continue',Path(root)/'addons/plugin.video.kodi.ios.watch/resources/lib/ios_continue.py')
+        def read(path):
+            handle=xbmcvfs.File(path)
+            try:return handle.read()
+            finally:handle.close()
+        def write(path,text):
+            xbmcvfs.mkdirs(path.rsplit('/',1)[0])
+            handle=xbmcvfs.File(path,'w')
+            try:handle.write(text)
+            finally:handle.close()
+        tick=portrait.progress_tracker(xbmc.Player(),module,read,write,time.monotonic,log=log)
+        while not monitor.waitForAbort(1):tick()
+        tick()
+    def episodes():
+        import episode_watch_runtime
+        episode_watch_runtime.run(monitor,Path(profile),lambda:True)
+    def setup():
+        import setup_state
+        setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
+    def notifications():
+        notices.publish(window,Path(profile),monitor.waitForAbort,lambda:xbmc.Player().isPlayingVideo())
+    slowdown.configure(lambda:slowdown.play_reason(False,xbmc.getCondVisibility('Player.Caching'),
+        xbmc.getCondVisibility('Player.HasVideo'),window.getProperty('KodiIOS.Open')))
+    for name,work in [('transfers',uploads),('drive_proxy',proxy),('continue_watching',history),
+                      ('episode_watch',episodes),('setup_status',setup),
+                      ('notifications',notifications),('playback_pacing',lambda:slowdown.watch(monitor.waitForAbort,log=log))]:
+        workers.start(name,work)
+    workers.run()

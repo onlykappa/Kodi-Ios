@@ -59,6 +59,16 @@ def _stage(install, source):
             if extension.get('point') == 'xbmc.service':descriptor.getroot().remove(extension)
         descriptor.write(shared, encoding='utf-8', xml_declaration=True)
     shutil.copytree(ROOT / 'migration/windows' / ID, addons / ID)
+    application_runtime=(addons/'service.kodi.ios.bootstrap/addon.xml').is_file()
+    if application_runtime:
+        descriptor=addons/ID/'addon.xml';tree=ET.parse(descriptor)
+        required_node=tree.getroot().find('requires')
+        for name in ('service.kodi.ios.bootstrap','plugin.googledrive','script.module.clouddrive.common','plugin.video.kodi.ios.watch'):
+            ET.SubElement(required_node,'import',addon=name)
+        tree.write(descriptor,encoding='utf-8',xml_declaration=True)
+        # Shared transfer functions use Addon() for these existing preferences.
+        settings=addons/ID/'resources/settings.xml';settings.parent.mkdir(exist_ok=True)
+        settings.write_text('<settings><setting id="drive_upload" type="bool" default="true"/><setting id="prepare_downloads" type="bool" default="false"/><setting id="follow_episodes" type="bool" default="true"/></settings>',encoding='utf-8')
     required = closure(addons, [SKIN, ID] + [p.name for p in source.iterdir() if (p / 'addon.xml').is_file() and p.name != 'service.kodi.ios.bootstrap'])
     if not (addons / SKIN / '1080i/Home.xml').is_file():raise ValueError('Generated landscape Home required')
     # Register before Kodi scans add-ons or constructs its first interface.
@@ -81,7 +91,7 @@ def _stage(install, source):
             if item.is_file() and '__pycache__' not in item.parts:
                 files[item.relative_to(install).as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
     manifest = {'schema': 1, 'revision': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
-                'addons': required, 'files': files}
+                'addons': required, 'files': files, 'application_runtime': application_runtime}
     (install / 'windows-manifest.json').write_text(json.dumps(manifest, sort_keys=True), encoding='utf-8')
     # -p prevents Kodi from opening the owner's roaming Kodi profile.
     (install / 'Start Reimagined.cmd').write_text('@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0kodi.exe" -p\r\n', encoding='utf-8')

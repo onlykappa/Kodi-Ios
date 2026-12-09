@@ -59,6 +59,15 @@ def run():
             initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
+            manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
+            if manifest.get('application_runtime'):
+                import sys
+                sys.path.insert(0,str(root/'addons/service.kodi.ios.bootstrap/resources/lib'))
+                import file_lock
+                import runtime
+                with file_lock.exclusive(str(profile/'addon_data'/ID/'runtime.lock'),blocking=False):
+                    runtime.run(root,profile,monitor,lambda workers:atomic(profile/'addon_data'/ID/'workers.json',
+                        {'schema':1,'workers':workers}))
             return
         except Exception as error:
             xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)

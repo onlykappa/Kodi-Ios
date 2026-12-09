@@ -1,0 +1,111 @@
+"""Acquire the application's pinned public sources and assemble a Windows payload.
+
+No personal profile, IPA binary, synthetic metadata or runtime credentials are
+input. Outputs and downloaded sources belong outside the repository.
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import sys
+import zipfile
+import xml.etree.ElementTree as ET
+import build_import_review as review
+from windows_initialize import ROOT, SKIN
+
+
+def extract(data, output):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for item in archive.infolist():
+            name = PurePosixPath(item.filename)
+            if name.is_absolute() or '..' in name.parts or '\\' in item.filename or ':' in item.filename:
+                raise ValueError('Unsafe payload path')
+            if item.is_dir():continue
+            if (item.external_attr >> 16) & 0o170000 == 0o120000:raise ValueError('Source symlink')
+            target = output / str(name);target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(archive.read(item))
+
+
+def build(output):
+    output = Path(output).resolve()
+    if ROOT == output or ROOT in output.parents or output.exists():raise ValueError('New outside-checkout output required')
+    output.mkdir(parents=True)
+    addons = output / 'addons';addons.mkdir()
+    locks = {s['id']:s for s in json.loads((ROOT / 'migration/import-inputs/jurial-sources.json').read_text())}
+    plan = json.loads((ROOT / 'migration/ios/addon-plan.json').read_text())
+    sources=[]
+    overlays=ROOT / 'migration/import-overlays'
+    skip={'script.module.pil','inputstream.adaptive','plugin.googledrive','script.module.clouddrive.common','skin.arctic.zephyr.mod','script.kodi.ios.first_run'}
+    for addon in plan['addons']:
+        name=addon['id']
+        if name.startswith(('xbmc.','kodi.')) or name in skip or (overlays / name).exists():continue
+        version=addon['source_version_candidate']
+        sources.append(locks.get(name) or {'id':name,'version':version,'url':'https://mirrors.kodi.tv/addons/omega/%s/%s-%s.zip'%(name,name,version),'kind':'zip'})
+    receipts=[]
+    def acquire(spec):
+        try:data=review.acquire(spec)
+        except Exception as error:raise RuntimeError('Source acquisition failed: '+spec['id']) from error
+        archive,_,receipt=review.clean_addon(data,spec)
+        return archive,receipt
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        for archive,receipt in pool.map(acquire,sources):
+            extract(archive,addons);receipts.append(receipt)
+    for _,_,archive,receipt in review.drive_archives(output):
+        extract(archive,addons);receipts.append(receipt)
+    shutil.copytree(overlays / 'plugin.video.kodi.ios.watch',addons / 'plugin.video.kodi.ios.watch',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+    boot=addons / 'service.kodi.ios.bootstrap'
+    shutil.copytree(ROOT / 'migration/bundled-bootstrap',boot,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+    # Existing auth/presentation integrations remain the same application code.
+    from build_customized_ipa import patch_drive, add_drive_direct, patch_trakt, brand_skin
+    patch_drive(addons)
+    add_drive_direct(addons,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
+    patch_trakt(addons)
+    shutil.copy2(ROOT/'migration/windows/native_open.py',boot/'resources/lib/native_open.py')
+    # The complete upstream Windows client owns its callback and native daemon.
+    spec=json.loads((ROOT / 'migration/windows/elementum.json').read_text())
+    data=review.fetch(spec['url'])
+    if hashlib.sha256(data).hexdigest()!=spec['sha256']:raise ValueError('Elementum checksum mismatch')
+    extract(data,addons)
+    settings=addons/'plugin.video.elementum/resources/settings.xml'
+    tree=ET.parse(settings)
+    for node in tree.getroot().iter('setting'):
+        if node.get('id')=='remote_port':node.set('default','18220')
+        if node.get('id')=='local_port':node.set('default','18221')
+    tree.write(settings,encoding='utf-8',xml_declaration=True)
+    receipts.append({'id':'plugin.video.elementum',**spec})
+    from fetch_elementum_inputs import git_modules
+    native_lock=json.loads((ROOT / 'migration/elementum-ios/source-lock.json').read_text())
+    git_modules(native_lock['modules'],addons)
+    import provider_addons
+    inputs=output / 'provider-inputs';provider_addons.run(inputs)
+    provider_receipt=provider_addons.install(inputs,addons,boot)
+    # Only generator configuration from the sanitized checked-in seed is consumed.
+    seed=output / 'generator-seed'
+    for name in (SKIN,'script.skinvariables'):
+        shutil.copytree(ROOT / 'migration/ios/userdata/addon_data' / name, seed / 'addon_data' / name)
+    sys.path.insert(0,str(boot / 'resources/lib'))
+    import portrait,navigation
+    skin=addons / SKIN
+    navigation.patch_skin(skin);portrait.build(skin,seed);brand_skin(skin)
+    import importlib.util
+    ui_spec=importlib.util.spec_from_file_location('windows_home',ROOT / 'migration/windows/ui/home.py')
+    ui=importlib.util.module_from_spec(ui_spec);ui_spec.loader.exec_module(ui);ui.install(skin)
+    tree=ET.parse(skin / 'addon.xml')
+    extension=tree.getroot().find("extension[@point='xbmc.gui.skin']")
+    for resolution in list(extension.findall('res')):
+        if resolution.get('folder')!='1080i':extension.remove(resolution)
+    tree.write(skin / 'addon.xml',encoding='utf-8',xml_declaration=True)
+    receipt={'schema':1,'sources':receipts,'providers':provider_receipt,
+             'fixture_metadata':False,'ios_native_libraries':False,'accounts_included':False}
+    (output / 'payload-provenance.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
+    return addons
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',type=Path,required=True)
+    args=parser.parse_args();print(build(args.output))

@@ -112,3 +112,13 @@ in_progress receipt to completed/upgrade on restart. Synthetic library sentinel
 was preserved. Both Windows/Linux host jobs passed326 checks each (322 existing
 plus4 startup scenarios); Linux scanner passed. This is the synthetic upstream
 skin startup probe only; full application dependency/worker acceptance stays open.
+
+## Real Windows payload and workers — implementation in progress
+
+Added windows_payload.py pinned source assembly and a Windows-only runtime owner.
+Details: WINDOWS-PAYLOAD.md. Local attempt1 incorrectly removed version suffixes
+from official addon archive names and failed acquisition; preserve complete pins.
+Attempt2 found a reference to an absent helper patch from an older feature branch;
+removed that unrelated dependency (Windows Home owns its layout). Retests continue.
+Artifact download from prior CI was denied by storage, so source assembly uses the
+reviewed source locks directly. No personal profile or iOS executable is consumed.

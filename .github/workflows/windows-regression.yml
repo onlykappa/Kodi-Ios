@@ -8,6 +8,8 @@ on:
       - 'scripts/test_file_lock.py'
       - 'scripts/windows_initialize.py'
       - 'scripts/windows_initializer_probe.py'
+      - 'scripts/windows_payload.py'
+      - 'scripts/windows_application_probe.py'
       - 'scripts/test_*.py'
       - '.github/workflows/windows-regression.yml'
   workflow_dispatch:
@@ -28,6 +30,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -B scripts/test_windows_payload.py
+      - run: python -B scripts/test_windows_runtime.py
       - run: python -B scripts/test_windows_initialize.py
       - run: python -B scripts/test_windows_ui.py
       - run: python -B scripts/test_private_file.py
@@ -79,4 +83,25 @@ jobs:
         with:
           name: windows-initializer-smoke
           path: windows-initializer-evidence/
+          retention-days: 7
+
+  application-native:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+      GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B scripts/windows_application_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-application-evidence
+          path: windows-application-evidence/
           retention-days: 7
