@@ -55,9 +55,12 @@ def category(channel):
     return SPORTS if group.lower() == 'sports' else (OTHER if group.lower() in ('', 'undefined') else group)
 
 
+SPORT_NAME = (r'\bsports?\b|espn|\bnfl\b|\bnba\b|\bmlb\b|\bnhl\b|\bufc\b|\bwwe\b|golf|racing|soccer|football|basketball|baseball|hockey|tennis|cricket|rugby|fight')
+
+
 def sports(channels):
-    """The channels the playlist files under Sports. Empty when there are none: the Live row under Library > Sports is then not shown."""
-    return [c for c in channels if category(c) == SPORTS]
+    """The sports channels: filed under Sports by the playlist, or named like a sports channel (the free providers have no Sports group). Empty when there are none: the Live row under Library > Sports is then not shown."""
+    return [c for c in channels if category(c) == SPORTS or re.search(SPORT_NAME, (c.get('name') or '').lower())]
 
 
 def groups(channels):

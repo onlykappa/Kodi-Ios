@@ -9231,3 +9231,9 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Retest: test_live_view/page/providers/speed/tv, test_tabs_live pass on the host. Desktop Kodi rig check only; no phone evidence yet.
 - Regression protection: test_live_page asserts four tabs and the removed control ids are gone; test_live_view asserts no `sports` key and ESPN2 has no pack.
 - Note: docs/design/live-page-redesign-mockups.html still shows the old Sports tab (historical).
+
+## ISSUE-754: Library › Sports › Live channels missed the free-provider sports channels
+- Symptom: after ISSUE-753 the owner pointed out that CBS Sports HQ, NFL Channel and NBC Sports (seen on the old Live Sports tab) were not found under Library › Sports; the Live channels row only appeared for playlists with a group literally named "Sports".
+- Root cause: `live_playlist.sports()` matched the group only, and `live_tv.sports_page` read the owner's own playlists only, not the free providers.
+- Fix: `sports()` also matches sports names (`SPORT_NAME`, shared with `live_view`); `sports_page` reads every source; the row count comes from the saved copies (`live_tv.sports_count`).
+- Retest: host unit tests pass (test_live_providers new case). Not yet seen on the rig or phone.

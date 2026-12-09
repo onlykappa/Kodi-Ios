@@ -17,6 +17,10 @@ def req_for(pages):
  return req
 
 class Catalog(unittest.TestCase):
+ def test_sports_list_includes_provider_channels_by_name(self):
+  import live_playlist as lp
+  chans=[{'name':'CBS Sports HQ','group':'Sports'},{'name':'NFL Channel','group':'Undefined'},{'name':'NBC Sports','group':''},{'name':'CNN','group':'News'}]
+  self.assertEqual([c['name'] for c in lp.sports(chans)],['CBS Sports HQ','NFL Channel','NBC Sports'])
  def test_every_provider_is_on_until_switched_off(self):
   d={};self.assertEqual({p['provider'] for p in pv.entries(d)},set(pv.IDS))
   self.assertNotIn('pluto',{p['provider'] for p in pv.entries({'providers_off':['pluto']})});self.assertEqual(pv.entries({'providers_all_off':True}),[])

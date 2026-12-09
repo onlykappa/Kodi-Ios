@@ -35,7 +35,7 @@ _QNUM = re.compile(r'(\d{3,4})p')
 _WEATHER = re.compile(r'weather|forecast|radar|council|community|public access|city hall|government|town|county', re.I)
 GROUP_CAT = (('news', r'news|noticias|weather'), ('movies', r'movie|film|cinema'), ('series', r'series|drama|sitcom|serie'), ('kids', r'kid|child|cartoon|junior|animation'),
              ('docs', r'document|science|nature|history|education|lifestyle|travel|cooking|outdoor'), ('music', r'music|radio|musica'), ('ent', r'entertain|general|comedy|classic|culture|family|variety|relax'))
-NAME_CAT = (('sports', r'\bsports?\b|espn|\bnfl\b|\bnba\b|\bmlb\b|\bnhl\b|\bufc\b|\bwwe\b|golf|racing|soccer|football|basketball|baseball|hockey|tennis|cricket|rugby|fight'),
+NAME_CAT = (('sports', lp.SPORT_NAME),
             ('news', r'\bnews\b|cnn|msnbc|cnbc|bbc world|al jazeera|weather'), ('kids', r'nickelodeon|cartoon|disney|kids|junior|toons'),
             ('movies', r'\bhbo\b|\bamc\b|\btcm\b|movies?|cinema|film'), ('docs', r'discovery|animal planet|national geographic|\bhistory\b|hgtv|\btlc\b|documentary'),
             ('music', r'\bmtv\b|music|\bradio\b|hits'))
