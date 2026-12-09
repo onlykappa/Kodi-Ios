@@ -141,11 +141,14 @@ def _keep(profile, name, raw):
 _LOCK = threading.Lock()
 
 
-def fetch(profile, playlist, request=default_request, now=None):
+def fetch(profile, playlist, request=default_request, now=None, saved_ok=False):
     """The playlist's channels (from the cache while fresh, else fetched; the old copy is used when the fetch fails). Every channel carries `src`: the provider id, or ''
     for the person's own playlists. Raises OSError when there is neither a fresh nor an old copy."""
     now = time.time() if now is None else now
     src = playlist.get('provider', '')
+    if saved_ok:
+        def request(url, *a, **k):          # noqa: F811 - the first draw never waits for a download: the saved copy (any age) is used, the stations fall back to their last address
+            raise OSError('saved copies only')
     if playlist.get('kind') == 'stations':
         import live_providers
         chans = live_providers.station_channels(profile, request, now)
@@ -174,11 +177,13 @@ def fetch(profile, playlist, request=default_request, now=None):
 
 
 def guides_fresh(profile, now=None):
-    """True when every guide of every source is saved and still fresh: a second read with the network would change nothing."""
+    """True when every playlist and guide of every source is saved and still fresh: a second read with the network would change nothing."""
     now = time.time() if now is None else now
     for pl in sources(profile):
         url = pl.get('guide') or ''
         if url and _cached(profile, hashlib.sha1(url.encode()).hexdigest()[:16] + '.xml', GUIDE_FRESH, now) is None:
+            return False
+        if pl.get('url') and pl.get('kind') != 'stations' and _cached(profile, hashlib.sha1(pl['url'].encode()).hexdigest()[:16] + '.m3u', PLAYLIST_FRESH, now) is None:
             return False
     return True
 

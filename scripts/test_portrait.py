@@ -614,6 +614,13 @@ class QuietReload(unittest.TestCase):
   states={'Window.IsActive(home)':True,'Player.HasMedia':True};waits=[]
   def wait(seconds):waits.append(seconds);return False
   self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait,limit=10,every=2));self.assertEqual(len(waits),5)
+ def test_an_open_page_of_ours_holds_it(self):   # owner, build 1116: the Live page was open over Home when the update's reload threw him back
+  states={'Window.IsActive(home)':True,'Player.HasMedia':False,'System.HasActiveModalDialog':True};waits=[]
+  def wait(seconds):
+   waits.append(seconds)
+   if len(waits)==2:states['System.HasActiveModalDialog']=False
+   return False
+  self.assertTrue(portrait.quiet_before_reload(self.xbmc(states),wait));self.assertEqual(len(waits),2)
  def test_closing_the_app_cancels_it(self):
   self.assertFalse(portrait.quiet_before_reload(self.xbmc({}),lambda seconds:True))
 

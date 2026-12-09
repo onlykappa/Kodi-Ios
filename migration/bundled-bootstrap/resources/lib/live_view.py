@@ -73,9 +73,26 @@ _ALIAS['a and e'] = 'docs'
 _ALIAS['ae'] = 'docs'
 
 
+# Owner (2026-12-09, twice: "broadcasts, documentary and movie channels dont work, the pills wont switch on"): the free lists carry no national ABC, CBS, NBC, Fox, PBS, Discovery, History, A&E,
+# AMC or HBO feed, only stations and brand-named channels, so an exact-name match left three of the six switches with nothing to switch. These patterns put the brand's own stations
+# ("ABC 7 New York", "FOX 25 Boston", "PBS KET2") and brand-named channels ("History Hit", "AMC Thrillers") under their switch. A pack's exact names still win, and "CBS News Boston",
+# "Foxtel" and "CNN Turk" stay out.
+_LOOSE = (('broadcast', re.compile(r'(?<![a-z0-9])(?:abc|cbs|nbc|fox|cw)\s+\d{1,2}(?![a-z0-9])|^(?:abc|cbs|nbc|fox)\s*\(|^pbs(?![a-z0-9])')),
+          ('docs', re.compile(r'^(?:discovery|animal planet|tlc|hgtv|history|a and e|national geographic|nat geo)(?![a-z0-9])')),
+          ('movies', re.compile(r'^(?:hbo|amc|tcm|turner classic movies)(?![a-z0-9])')))
+
+
 def pack_of(channel):
-    """The quick-pick pack a channel belongs to, or ''. Exact match on the reduced name, so 'ABC 7 New York' (a local station) is not 'ABC'."""
-    return _ALIAS.get(norm(channel.get('name')), '')
+    """The quick-pick pack a channel belongs to, or ''. The reduced name matches a pack's names exactly (CNN, ESPN2, ...); failing that, a station or channel named after a broadcast, documentary
+    or movie brand belongs to that switch (_LOOSE)."""
+    name = norm(channel.get('name'))
+    if name in _ALIAS:
+        return _ALIAS[name]
+    shown = clean_name(channel.get('name')).lower()        # brackets are kept here: "ABC (WPLG-DT1) Miami FL"
+    for pid, pattern in _LOOSE:
+        if pattern.search(name) or pattern.search(shown):
+            return pid
+    return ''
 
 
 def sport_of(channel):
@@ -123,7 +140,7 @@ def _word(term, text):
 def local_match(channel, area):
     """True when the channel's name or group names the person's area (whole words, so 'Springfield' does not match 'Springfieldia'), or one of that market's
     usual short names or call signs. A sports, series, film, kids or music channel is never "local news" even if it names the city."""
-    area = (area or '').strip().lower()
+    area = (area or '').split(',')[0].strip().lower()     # "Spokane, WA" is the city Spokane
     if len(area) < 3:
         return False
     text = ('%s %s' % (channel.get('name', ''), channel.get('group', ''))).lower()
@@ -203,14 +220,20 @@ def reset_choice(profile):
     lt.save(profile, data)
 
 
-def _channels(profile, request, now):
-    """(playlist name, channels of every source, the sources that answered, how many failed). Sources: the person's playlists, then the built-in providers."""
+def _channels(profile, request, now, saved_ok=False):
+    """(playlist name, channels of every source, the sources that answered, how many failed). Sources: the person's playlists, then the built-in providers.
+    saved_ok: use the saved copy of each list whatever its age and download nothing (the page's first draw; a source with no copy at all is fetched as usual)."""
     lists = lt.sources(profile)
     raw, answered = [], []
     name = (lt.playlists(profile) or [{}])[0].get('name') or 'Live channels'
 
     def one(pl):
         try:
+            if saved_ok:
+                try:
+                    return lt.fetch(profile, pl, request, now, saved_ok=True)
+                except OSError:
+                    pass                      # nothing saved for this source yet: the normal fetch below
             return lt.fetch(profile, pl, request, now)
         except OSError:
             return None
@@ -284,7 +307,7 @@ def build(profile, request=lt.default_request, now=None, tz_offset=0, details=No
     now = time.time() if now is None else now
     if not lt.sources(profile):
         return {'state': 'none'}
-    name, raw, answered, failed = _channels(profile, request, now)
+    name, raw, answered, failed = _channels(profile, request, now, saved_ok=not network)
     if not raw:
         return {'state': 'error', 'name': name}
     data = lt.load(profile)
@@ -299,6 +322,12 @@ def build(profile, request=lt.default_request, now=None, tz_offset=0, details=No
         if mine:
             guide.update(lt.guide_for(profile, pl, mine, request, now, network))
     cards = [_card(c, guide, now, tz_offset, favs, details) for c in live]
+    # Owner (2026-12-09, "the search isn't finding spokane"): Local looks at every channel of the playlist, not only the ones ticked on Edit; the three Spokane stations were
+    # not ticked, so the Local tab said there were none.
+    shown_keys = {lt.key_of(c) for c in live}
+    extra = [c for c in chans if lt.key_of(c) not in shown_keys and lt.key_of(c) not in hidden and local_match(c, st['area'])
+             and not (st['hide_dead'] and int(fails.get(lt.key_of(c), 0)) >= lt.DEAD_AFTER)]
+    extra_cards = [_card(c, guide, now, tz_offset, favs, details) for c in extra]
     if st['frames']:
         import live_still
         for k in cards:
@@ -308,12 +337,14 @@ def build(profile, request=lt.default_request, now=None, tz_offset=0, details=No
     area = st['area']
     for c, k in zip(live, cards):
         k['local'] = local_match(c, area)
+    for k in extra_cards:
+        k['local'] = True
     out = {'state': 'ok' if cards else 'empty', 'name': name, 'count': len(cards), 'shown': len(on & {lt.key_of(c) for c in chans}), 'total': len(chans), 'area': area, 'cards': cards,
            'settings': st, 'hints': [k['hint'] for k in cards if k.get('hint')][:40]}
     by_key = {k['key']: k for k in cards}
     out['continue'] = by_key.get(st['last'])
     out['favs'] = [k for k in cards if k['fav']]
-    local = [k for k in cards if k['local']]
+    local = [k for k in cards if k['local']] + extra_cards
     out['local_news'] = [k for k in local if not _WEATHER.search(k['label'])]
     out['local_other'] = [k for k in local if _WEATHER.search(k['label'])]
     out['sports'] = _by_guide([k for k in cards if k['cat'] == 'sports'])

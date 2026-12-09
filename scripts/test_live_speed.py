@@ -72,8 +72,51 @@ class Fresh(unittest.TestCase):
             path = os.path.join(profile, lt.CACHE, name)
             Path(path).write_bytes(b'x')
             os.utime(path, (NOW, NOW))
+            self.assertFalse(lt.guides_fresh(profile, NOW + 60))              # the playlist itself is not saved yet
+            plist = os.path.join(profile, lt.CACHE, hashlib.sha1(b'https://p/x.m3u').hexdigest()[:16] + '.m3u')
+            Path(plist).write_bytes(b'#EXTM3U')
+            os.utime(plist, (NOW, NOW))
             self.assertTrue(lt.guides_fresh(profile, NOW + 60))
             self.assertFalse(lt.guides_fresh(profile, NOW + lt.GUIDE_FRESH + 60))
+
+
+class Area(unittest.TestCase):
+    def test_a_city_with_a_state_still_matches(self):
+        import live_view as lv
+        ch = {'name': 'KREM 2 Spokane (CBS)', 'group': 'Local news'}
+        for area in ('spokane', 'Spokane', 'Spokane, WA', ' Spokane ,Washington'):
+            self.assertTrue(lv.local_match(ch, area), area)
+        self.assertFalse(lv.local_match(ch, 'Seattle, WA'))
+
+
+class FirstDraw(unittest.TestCase):
+    M3U = '#EXTM3U\n#EXTINF:-1 tvg-id="k" group-title="Local news",KREM 2 Spokane (CBS)\nhttps://a/krem.m3u8\n#EXTINF:-1 tvg-id="c",CNN\nhttps://a/cnn.m3u8\n'
+
+    def setup(self, profile):
+        import hashlib
+        lt.save(profile, {'providers_all_off': True, 'playlists': [{'name': 'P', 'url': 'https://p/x.m3u'}], 'chosen': ['c'], 'area': 'spokane'})
+        os.makedirs(os.path.join(profile, lt.CACHE))
+        path = os.path.join(profile, lt.CACHE, hashlib.sha1(b'https://p/x.m3u').hexdigest()[:16] + '.m3u')
+        Path(path).write_text(self.M3U)
+        os.utime(path, (NOW - 10 * 86400, NOW - 10 * 86400))     # ten days old: past PLAYLIST_FRESH
+
+    def test_the_first_draw_uses_the_saved_playlist_and_downloads_nothing(self):
+        import live_view as lv
+        with tempfile.TemporaryDirectory() as profile:
+            self.setup(profile)
+            asked = []
+            lv.build(profile, request=lambda url, *a: asked.append(url) or b'', now=NOW, network=False)
+            self.assertEqual(asked, [])
+            lv.build(profile, request=lambda url, *a: asked.append(url) or self.M3U.encode(), now=NOW, network=True)
+            self.assertEqual(asked, ['https://p/x.m3u'])             # the second pass refreshes it
+
+    def test_local_finds_stations_that_are_not_ticked_on_edit(self):
+        import live_view as lv
+        with tempfile.TemporaryDirectory() as profile:
+            self.setup(profile)
+            data = lv.build(profile, request=lambda *a: b'', now=NOW, network=False)
+            self.assertEqual([k['label'] for k in data['local_news']], ['KREM 2 Spokane (CBS)'])
+            self.assertEqual([k['label'] for k in data['cards']], ['CNN'])      # the page itself still shows only what is ticked
 
 
 if __name__ == '__main__':
