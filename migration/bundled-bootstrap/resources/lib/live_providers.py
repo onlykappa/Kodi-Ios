@@ -69,7 +69,7 @@ import live_stations as ls
 
 STATIONS = tuple(
     {'key': c, 'name': '%s %s (%s)' % (name, city.title(), net), 'page': ls.PAGES.get(c, 'https://www.%s/' % site), 'must': (c, site.split('.')[0].split('/')[0]),
-     'logo': '', 'seed': ls.SEEDS.get(c, ''), 'market': city}
+     'logo': '', 'seed': ls.SEEDS.get(c, ''), 'market': city, 'net': net}
     for city, (_alias, stations) in ls.MARKETS.items() for c, name, net, site in stations)
 
 
@@ -108,6 +108,25 @@ def find_stream(html, station):
     return (bare or sorted(found, key=len))[0]
 
 
+_ICON = re.compile(r'<link[^>]+rel=["\'](?:apple-touch-icon(?:-precomposed)?|icon|shortcut icon)["\'][^>]*>', re.I)
+
+
+def find_logo(html, page_url=''):
+    """The station's own logo: the largest touch icon (else the icon) its page names, as an absolute address. '' when the page names none."""
+    from urllib.parse import urljoin
+    best, best_size = '', -1
+    for tag in _ICON.findall(html or ''):
+        href = re.search(r'href=["\']([^"\']+)["\']', tag, re.I)
+        if not href or href.group(1).startswith('data:'):
+            continue
+        rel = re.search(r'rel=["\']([^"\']+)["\']', tag, re.I).group(1).lower()
+        size = re.search(r'sizes=["\'](\d+)x\d+["\']', tag, re.I)
+        rank = (1000 if 'apple' in rel else 0) + (int(size.group(1)) if size else 0)
+        if rank > best_size and not href.group(1).lower().split('?')[0].endswith('.svg'):
+            best, best_size = urljoin(page_url, href.group(1).replace('&amp;', '&')), rank
+    return best
+
+
 def _read(profile):
     try:
         with open(os.path.join(profile, STORE), encoding='utf-8') as f:
@@ -136,20 +155,21 @@ def station_urls(profile, request, now=None, force=False, stations=None):
 
     def scan(s):
         try:
-            return find_stream(request(s['page']).decode('utf-8', 'replace'), s)
+            html = request(s['page']).decode('utf-8', 'replace')
+            return find_stream(html, s), find_logo(html, s['page'])
         except Exception:
-            return ''
+            return '', ''
     found = {}
     if todo:
         with ThreadPoolExecutor(max_workers=min(8, len(todo))) as pool:
-            for s, url in zip(todo, pool.map(scan, todo)):
-                found[s['key']] = url
+            for s, got in zip(todo, pool.map(scan, todo)):
+                found[s['key']] = got
     out, changed = {}, False
     for s in (STATIONS if stations is None else stations):
         rec = saved.get(s['key'], {})
         if s['key'] in found:
-            url = found[s['key']]
-            saved[s['key']] = {'url': url or rec.get('url', ''), 'at': now}
+            url, logo = found[s['key']]
+            saved[s['key']] = {'url': url or rec.get('url', ''), 'at': now, 'logo': logo or rec.get('logo', '')}
             changed = True
             url = url or rec.get('url') or s['seed']
         else:
@@ -170,7 +190,9 @@ def station_channels(profile, request, now=None, force=False, area=None):
         area = live_tv.load(profile).get('area', '')
     mine = stations_for(area)
     urls = station_urls(profile, request, now, force, mine)
-    return [{'name': s['name'], 'group': 'Local news', 'id': 'station-' + s['key'], 'logo': s['logo'], 'url': urls[s['key']], 'quality': ''} for s in mine if urls.get(s['key'])]
+    saved = _read(profile)
+    return [{'name': s['name'], 'group': 'Local news', 'id': 'station-' + s['key'], 'logo': saved.get(s['key'], {}).get('logo', ''), 'url': urls[s['key']],
+             'quality': '%s · Local news' % s['net']} for s in mine if urls.get(s['key'])]
 
 
 def refresh_station(profile, request, url, now=None):

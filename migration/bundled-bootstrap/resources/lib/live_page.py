@@ -122,7 +122,7 @@ def row_item(p, w=SIDE_W):
     tx = aw + 30
     body = art(p, 0, (ROW_H - ah) // 2 - 8, aw, ah, 'p_h3')
     body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % ((ROW_H - ah) // 2 - 8 + ah + 12, _bar(p, aw, 0))
-    body += stack(p, tx, 22, w - tx - 70, '$INFO[ListItem.Label]', META, 'rone')
+    body += stack(p, tx, (ROW_H - ah) // 2 - 8, w - tx - 70, '$INFO[ListItem.Label]', META, 'rone')
     body += p.icon(w - 44, ROW_H // 2 - 22, 40, 'chevron-right.png', p.GREY)
     return body + p.surface(0, ROW_H - 2, w, 2, 'white.png', '1FEBEBF5')
 
@@ -214,13 +214,14 @@ def local_page(p):
     both = '<control type="group"><visible>!String.IsEmpty(ListItem.Property(header))</visible>%s</control><control type="group"><visible>String.IsEmpty(ListItem.Property(header))</visible>%s</control>' % (
         p.label(0, ROW_H - 110, SIDE_W, 70, '$INFO[ListItem.Label]', 'p_h3', p.WHITE, 'left', '<scroll>false</scroll>'), row_item(p))
     header = [(SIDE_W, ROW_H, both, '')]
-    body = lst(LOCAL_ALL, S, TOP + 110, SIDE_W, 1480, 'vertical', header, prop('sec.localpage'))
+    # The list starts at the top of the page, under the area line: the first section title sits at the bottom of its first (row-high) item, so starting lower left a black gap above it.
+    body = lst(LOCAL_ALL, S, TOP, SIDE_W, 1590, 'vertical', header, prop('sec.localpage'))
     msg = ('<control type="group"><visible>%s</visible>%s%s%s</control>' % (
         is_('local.empty', 'true'), p.image((W - 161) // 2, TOP + 230, 161, 161, p.MEDIA + 'pill_150.png', '24EBEBF5') + p.icon((W - 80) // 2, TOP + 270, 80, 'tower-broadcast.png', p.GREY),
         u.text(p, S, TOP + 430, SIDE_W, 80, u.P('local.empty.title'), 'p_h3', p.WHITE, 'center'),
         p.label(S + 60, TOP + 520, SIDE_W - 120, 150, u.P('local.empty.text'), 'p_sub', p.GREY, 'center', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>') +
         p.pill_button(9125, (W - 440) // 2, TOP + 700, 440, 134, u.P('local.empty.button'), [('', 'noop')], 'primary')))
-    return top + body + msg
+    return body + top + msg        # the area line is drawn last so the list never takes its taps
 
 
 def page(p):

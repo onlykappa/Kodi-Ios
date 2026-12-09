@@ -291,12 +291,17 @@ def _card(c, guide, now, tz, favs, details):
     return card
 
 
+TIMING = {}     # seconds the last build spent reading and parsing the channel lists (live.py logs it: where a slow first opening goes)
+
+
 def build(profile, request=lt.default_request, now=None, tz_offset=0, details=None, network=True):
     """Everything the Live page shows. state 'none' (no playlist), 'error' (no playlist answered), 'empty' (a playlist, but nothing chosen), else 'ok'."""
     now = time.time() if now is None else now
     if not lt.sources(profile):
         return {'state': 'none'}
+    began = time.time()
     name, raw, answered, failed = _channels(profile, request, now, saved_ok=not network)
+    TIMING['read'] = time.time() - began
     if not raw:
         return {'state': 'error', 'name': name}
     data = lt.load(profile)

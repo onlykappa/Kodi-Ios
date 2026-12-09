@@ -186,8 +186,8 @@ def run(args):
                         return               # the guide changed nothing: the page is already right
                     before = data
                     self.draw(data)
-                    xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
-                                                                                                    data.get('count', 0), data.get('total', '?')), xbmc.LOGINFO)
+                    xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s; lists read in %.1f s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
+                                                                                                    data.get('count', 0), data.get('total', '?'), lv.TIMING.get('read', 0)), xbmc.LOGINFO)
                     if data.get('state') == 'error':
                         return
             threading.Thread(target=work, daemon=True).start()

@@ -48,6 +48,15 @@ class Stations(unittest.TestCase):
   names=[c['name'] for c in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0,area='Spokane, WA')];self.assertEqual(len(names),3);self.assertTrue(all(c in ' '.join(names) for c in ('KREM','KXLY','KHQ')))
   self.assertTrue(all(n['group']=='Local news' for n in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0,area='Spokane, WA')))
 
+class Logos(unittest.TestCase):
+ def test_the_station_logo_is_its_largest_touch_icon_as_a_full_address(self):
+  html='<link rel="icon" href="/f.ico"><link rel="apple-touch-icon" sizes="120x120" href="/a120.png"><link rel="apple-touch-icon" sizes="180x180" href="/a180.png?x=1&amp;y=2"><link rel="icon" href="/m.svg">'
+  self.assertEqual(pv.find_logo(html,'https://www.king5.com/'),'https://www.king5.com/a180.png?x=1&y=2');self.assertEqual(pv.find_logo('<p>x</p>','https://a/'),'')
+ def test_station_rows_carry_the_logo_the_page_named_and_the_network(self):
+  d=tempfile.mkdtemp();page=PAGE+'<link rel="apple-touch-icon" href="/logo.png">'
+  got=pv.station_channels(d,req_for({'https://www.krem.com/':page}),now=1.0,area='Spokane')
+  krem=next(c for c in got if 'KREM' in c['name']);self.assertEqual(krem['logo'],'https://www.krem.com/logo.png');self.assertEqual(krem['quality'],'CBS · Local news')
+
 class Spokane(unittest.TestCase):
  def test_the_station_pages_fill_the_local_tab_for_spokane_without_a_new_tab(self):
   d=tempfile.mkdtemp();lt.save(d,{'providers_off':[p for p in pv.IDS if p!='stations']});lv.set_setting(d,'area','Spokane')
