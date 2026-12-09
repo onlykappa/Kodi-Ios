@@ -6,7 +6,7 @@ import json,re,hashlib,shutil,xml.etree.ElementTree as ET
 from urllib.parse import unquote as urllib_decode
 ROOT=Path(__file__).resolve().parents[1]
 DEST=ROOT/'migration/ios'
-BAD=['umbrella','plugin.video.elementum','script.elementum','service.deck.keeper','context.kannon.delete','plugin.video.the-loop','plugin.video.loop','script.loop.sportshub','repository.loop','repository.gsports','script.module.jetextractors']
+BAD=['umbrella','plugin.video.elementum','script.elementum','service.deck.keeper','context.delete.item','plugin.video.the-loop','plugin.video.loop','script.loop.sportshub','repository.loop','repository.gsports','script.module.jetextractors']
 YOUTUBE=('plugin.video.youtube','plugin.video.youtube.fusion')
 def build():
  assert not (ROOT/'migration').is_symlink() and not DEST.is_symlink()
