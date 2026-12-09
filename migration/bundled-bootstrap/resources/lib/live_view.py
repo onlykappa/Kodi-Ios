@@ -73,9 +73,26 @@ _ALIAS['a and e'] = 'docs'
 _ALIAS['ae'] = 'docs'
 
 
+# Owner (2026-12-09, twice: "broadcasts, documentary and movie channels dont work, the pills wont switch on"): the free lists carry no national ABC, CBS, NBC, Fox, PBS, Discovery, History, A&E,
+# AMC or HBO feed, only stations and brand-named channels, so an exact-name match left three of the six switches with nothing to switch. These patterns put the brand's own stations
+# ("ABC 7 New York", "FOX 25 Boston", "PBS KET2") and brand-named channels ("History Hit", "AMC Thrillers") under their switch. A pack's exact names still win, and "CBS News Boston",
+# "Foxtel" and "CNN Turk" stay out.
+_LOOSE = (('broadcast', re.compile(r'(?<![a-z0-9])(?:abc|cbs|nbc|fox|cw)\s+\d{1,2}(?![a-z0-9])|^(?:abc|cbs|nbc|fox)\s*\(|^pbs(?![a-z0-9])')),
+          ('docs', re.compile(r'^(?:discovery|animal planet|tlc|hgtv|history|a and e|national geographic|nat geo)(?![a-z0-9])')),
+          ('movies', re.compile(r'^(?:hbo|amc|tcm|turner classic movies)(?![a-z0-9])')))
+
+
 def pack_of(channel):
-    """The quick-pick pack a channel belongs to, or ''. Exact match on the reduced name, so 'ABC 7 New York' (a local station) is not 'ABC'."""
-    return _ALIAS.get(norm(channel.get('name')), '')
+    """The quick-pick pack a channel belongs to, or ''. The reduced name matches a pack's names exactly (CNN, ESPN2, ...); failing that, a station or channel named after a broadcast, documentary
+    or movie brand belongs to that switch (_LOOSE)."""
+    name = norm(channel.get('name'))
+    if name in _ALIAS:
+        return _ALIAS[name]
+    shown = clean_name(channel.get('name')).lower()        # brackets are kept here: "ABC (WPLG-DT1) Miami FL"
+    for pid, pattern in _LOOSE:
+        if pattern.search(name) or pattern.search(shown):
+            return pid
+    return ''
 
 
 def sport_of(channel):

@@ -18,9 +18,14 @@ class Names(unittest.TestCase):
   for name,pack in (('ABC','broadcast'),('ABC HD','broadcast'),('Fox','broadcast'),('Fox News','news'),('CNN (720p)','news'),('Discovery Channel','docs'),('Animal Planet','docs'),
                     ('A&E','docs'),('ESPN2','sports'),('Cartoon Network','kids'),('HBO East','movies'),('The CW','broadcast')):
    self.assertEqual(lv.pack_of({'name':name}),pack,name)
- def test_local_stations_and_lookalikes_are_not_main_channels(self):
-  for name in ('ABC 7 New York','Fox 5 Atlanta','CNN Turk','Discovery Science','History 2','Foxtel'):
+ def test_lookalikes_are_not_main_channels(self):
+  for name in ('CNN Turk','Foxtel','CBS News Boston','Newsmax','Abcdef','Hbomax Fan Channel'):
    self.assertEqual(lv.pack_of({'name':name}),'',name)
+ def test_a_stations_and_brand_named_channels_go_under_their_switch(self):   # owner, 2026-12-09: the pills would not switch on because nothing matched exactly
+  for name,pack in (('ABC 7 New York','broadcast'),('Fox 5 Atlanta','broadcast'),('NBC 10 Providence MA','broadcast'),('CBS 9 Oklahoma City OK (KWTV-DT1)','broadcast'),
+                    ('ABC (WPLG-DT1) Miami FL','broadcast'),('PBS KET2','broadcast'),('Discovery Science','docs'),('History 2','docs'),('A&E Crime 360','docs'),
+                    ('AMC Thrillers','movies'),('HBO Boxing','movies')):
+   self.assertEqual(lv.pack_of({'name':name}),pack,name)
 
 class Category(unittest.TestCase):
  def test_group_and_name_give_the_category(self):
