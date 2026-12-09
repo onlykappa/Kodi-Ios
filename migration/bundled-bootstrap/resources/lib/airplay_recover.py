@@ -16,11 +16,18 @@ PRODUCING = 15.0   # a segment (video or audio) finished this recently: the phon
 PATIENCE = 90.0    # then the stall limit is this long (owner log 474232a6: a restart at 25 s threw away the segment being made and the cast took 54 s to start again)
 MADE = re.compile(r'copy: video segment \d+ in \d+ ms.*result 0|audio: copy segment=\d+ .*result=0')
 MOVED = 0.25     # seconds of position that count as movement
+PLAYED = 20.0    # the cast must have been moving this long before a dropped route counts as a drop (not a start that never worked)
+RECONNECTS = 2   # tries per cast after the TV route drops by itself (owner log 68132f41: the route ended at 24:12 and the movie fell back to the phone, the TV showing nothing)
+RECONNECT_GAP = 45.0   # seconds between two tries
+RECONNECT_TEXT = 'The TV connection dropped. Starting the movie on the TV again where it stopped.'
+RECONNECT_FAILED = 'The TV connection dropped and did not come back. The movie is playing on this iPhone; try Play on TV again.'
 
 
 class Recover:
-    def __init__(self, restart, tell, log=lambda text: None, now=time.monotonic):
+    def __init__(self, restart, tell, log=lambda text: None, now=time.monotonic, reconnecting=None, dropped=None):
         self.restart, self.tell, self.log, self.now = restart, tell, log, now
+        self.dropped = dropped   # the message for a route that dropped and would not come back (default: tell)
+        self.reconnecting = reconnecting   # called with (position, try number) when a dropped route is started again
         self.reset()
 
     def reset(self):
@@ -33,6 +40,11 @@ class Recover:
         self.restarts = 0
         self.made_at = None
         self.waited = False
+        self.external = False
+        # The native player closes and opens again during a reconnect, which looks like an idle moment: the count of tries survives it for a few minutes.
+        recent = getattr(self, 'reconnected_at', None) is not None and self.now() - self.reconnected_at < 180
+        if not recent:
+            self.reconnects, self.reconnected_at = 0, None
 
     def made(self, lines):
         """The framework's log lines: a finished video or audio segment means the phone is still producing."""
@@ -47,6 +59,11 @@ class Recover:
         now = self.now()
         if not player or not player.get('generation'):
             return None
+        dropped = self.external and not player.get('external') and player.get('active') and not player.get('stop_reason') \
+            and self.moving_since is not None and now - self.moving_since >= PLAYED
+        self.external = bool(player.get('external'))
+        if dropped:
+            return self._reconnect(float(player.get('position') or 0), now)
         if not player.get('active') or not player.get('external'):
             # not connected to a TV (or not casting): nothing to watch; a fresh cast starts clean
             self.still_since = None
@@ -63,6 +80,7 @@ class Recover:
             self.waited = False
             if self.restarts and self.moving_since is not None and now - self.moving_since >= HEALTHY:
                 self.restarts, self.told, self.restarted_at = 0, False, None   # it works: the next stall may be restarted again
+                self.reconnects, self.reconnected_at = 0, None
             return None
         self.moving_since = None
         waiting = player.get('time_control') == 2 or player.get('buffer_empty')
@@ -88,6 +106,27 @@ class Recover:
             self.log('airplay recover: the TV has not moved for %d s at %.1f s; starting the stream again' % (stuck, position))
             return 'restart' if self.restart(position) else self._tell(position, stuck, restart_failed=True)
         return self._tell(position, stuck)
+
+    def _reconnect(self, position, now):
+        """The TV route ended while the cast was healthy: start the same stream on the TV again where it stopped, twice at most. 'stop_reason' (the person closed it) never gets here.
+        Turning AirPlay off in Control Center looks the same as a drop, so the person is told at once and can stay on the phone."""
+        if self.reconnects >= RECONNECTS or (self.reconnected_at is not None and now - self.reconnected_at < RECONNECT_GAP):
+            if self.reconnects >= RECONNECTS and not self.told:
+                self.told = True
+                self.log('airplay recover: the TV route dropped again at %.1f s; not starting it a third time' % position)
+                (self.dropped or self.tell)(position)
+                return 'tell'
+            return None
+        self.reconnects += 1
+        self.reconnected_at = now
+        self.moving_since = None
+        self.log('airplay recover: the TV route ended at %.1f s while playing; starting the stream on the TV again (try %d of %d)' % (position, self.reconnects, RECONNECTS))
+        if self.reconnecting:
+            try:
+                self.reconnecting(position, self.reconnects)
+            except Exception:
+                pass
+        return 'reconnect' if self.restart(position) else self._tell(position, 0, restart_failed=True)
 
     def _tell(self, position, stuck, restart_failed=False):
         if self.told:

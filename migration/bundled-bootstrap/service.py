@@ -1032,7 +1032,12 @@ def run():
    def cast_stuck(position):
     notices.note('problem','AirPlay: the TV is not receiving',airplay_recover.TEXT)
     xbmcgui.Dialog().notification('AirPlay',airplay_recover.TEXT,xbmcgui.NOTIFICATION_WARNING,10000)
-   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO))
+   def cast_dropped(position):
+    notices.note('problem','AirPlay: the TV connection dropped',airplay_recover.RECONNECT_FAILED)
+    xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_FAILED,xbmcgui.NOTIFICATION_WARNING,10000)
+   def cast_reconnecting(position,number):
+    xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_TEXT,xbmcgui.NOTIFICATION_INFO,6000)
+   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO),reconnecting=cast_reconnecting,dropped=cast_dropped)
    threading.Thread(target=airplay_diagnostics.watch,args=(lib,profile,xbmcgui.Window(10000),lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),kwargs={'recover':recover},daemon=True).start()
    threading.Thread(target=airplay.relay,args=(lib,lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),
                     kwargs={'keep':lambda lines:(recover.made(lines),library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
