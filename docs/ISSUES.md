@@ -9430,3 +9430,15 @@ bindings also corrected. Details: docs/WINDOWS-HOME-UI.md; DEC-WIN-001.
 
 Shared/iOS source files unchanged. Remaining pages, live content integration,
 long-label/localization/DPI acceptance, and actual Windows rendering remain open.
+
+### Windows first-launch initializer implementation — 2026-12-09
+
+Confirmed iOS-only service guard and absent Windows profile assembly prevented
+first-launch configuration. Added Windows-only transactional staging, dependency
+closure checks, portable launcher and automatically registered initialization
+service; initialization/onboarding states remain independent. Four host scenarios
+pass including failed dependency rollback and interrupted initialization recovery.
+Native Windows initializer smoke added with an explicitly synthetic upstream skin;
+CI execution pending. This does not close full application packaging, native
+worker integration, Elementum or UI acceptance. Initial project scan failed on
+unhydrated LFS archives in the new checkout; hydration/retest follows.

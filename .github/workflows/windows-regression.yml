@@ -6,6 +6,8 @@ on:
       - 'migration/bundled-bootstrap/**'
       - 'migration/windows/**'
       - 'scripts/test_file_lock.py'
+      - 'scripts/windows_initialize.py'
+      - 'scripts/windows_initializer_probe.py'
       - 'scripts/test_*.py'
       - '.github/workflows/windows-regression.yml'
   workflow_dispatch:
@@ -26,6 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -B scripts/test_windows_initialize.py
       - run: python -B scripts/test_windows_ui.py
       - run: python -B scripts/test_private_file.py
       - run: python -B scripts/test_file_lock.py
@@ -60,4 +63,20 @@ jobs:
         with:
           name: windows-native-runtime-evidence
           path: windows-runtime-evidence/
+          retention-days: 7
+
+  initializer-native:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B scripts/windows_initializer_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-initializer-smoke
+          path: windows-initializer-evidence/
           retention-days: 7

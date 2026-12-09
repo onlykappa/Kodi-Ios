@@ -167,3 +167,8 @@ bindings also corrected. Details: docs/WINDOWS-HOME-UI.md; DEC-WIN-001.
 
 Shared/iOS source files unchanged. Remaining pages, live content integration,
 long-label/localization/DPI acceptance, and actual Windows rendering remain open.
+
+Windows item1 implementation: standalone staging and initialization adapter added.
+Host recovery/preservation tests pass; native automatic-start/restart smoke added.
+Complete application dependency assembly and background worker startup still
+required before checking off production first-launch acceptance.

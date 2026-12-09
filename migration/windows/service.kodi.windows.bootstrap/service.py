@@ -1,0 +1,70 @@
+"""Windows-only initialization; compatible with Kodi's embedded Python 3.8."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+ID = 'service.kodi.windows.bootstrap'
+
+
+def atomic(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps(value, sort_keys=True), encoding='utf-8')
+    os.replace(str(temp), str(path))
+
+
+def initialize(root, profile, enabled):
+    """Validate installed assets every launch, independently of onboarding/accounts."""
+    root, profile = Path(root), Path(profile)
+    receipt = profile / 'addon_data' / ID / 'startup.json'
+    try:old = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {}
+    except ValueError:old = {}
+    state = {'schema': 1, 'initialization': 'in_progress',
+             'installation': 'upgrade' if old else 'fresh'}
+    atomic(receipt, state)
+    try:
+        manifest = json.loads((root / 'windows-manifest.json').read_text(encoding='utf-8'))
+        for name, expected in manifest['files'].items():
+            relative = Path(name)
+            if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:
+                raise ValueError('Unsafe package path')
+            path = root / relative
+            if path.is_symlink() or not path.is_file():raise ValueError('Missing package file')
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError('Package integrity failure')
+        missing = [addon for addon in manifest['addons'] if not enabled(addon)]
+        if missing:raise RuntimeError('Required add-on unavailable')
+        state.update(initialization='completed', revision=manifest['revision'])
+        # Onboarding has a separate owner; initialization never marks it complete.
+        state['onboarding'] = old.get('onboarding', 'pending')
+        atomic(receipt, state)
+        return state
+    except Exception as error:
+        state.update(initialization='failed', error_type=type(error).__name__,
+                     onboarding=old.get('onboarding', 'pending'))
+        atomic(receipt, state)
+        raise
+
+
+def run():
+    import xbmc, xbmcgui, xbmcvfs
+    if not xbmc.getCondVisibility('System.Platform.Windows'):return
+    root = Path(xbmcvfs.translatePath('special://xbmc/'))
+    profile = Path(xbmcvfs.translatePath('special://profile/'))
+    monitor = xbmc.Monitor()
+    while not monitor.abortRequested():
+        try:
+            initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
+            xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
+            xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
+            return
+        except Exception as error:
+            xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)
+            if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
+                return
+            if monitor.waitForAbort(.25):return
+
+
+if __name__ == '__main__':run()

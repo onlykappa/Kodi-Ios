@@ -1,0 +1,115 @@
+"""Assemble a Windows startup payload in a new, isolated native Kodi installation.
+
+Consumes an explicitly supplied generated application add-on directory. Never
+reads a personal profile or imports iOS native libraries. No account seed allowed.
+"""
+import argparse
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+import shutil
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+ID = 'service.kodi.windows.bootstrap'
+SKIN = 'skin.arctic.fuse.3'
+
+
+def closure(addons, roots):
+    found = {}
+    def visit(name):
+        if name in found:return
+        descriptor = addons / name / 'addon.xml'
+        if not descriptor.is_file():raise ValueError('Missing dependency: ' + name)
+        node = ET.parse(descriptor).getroot()
+        if node.get('id') != name:raise ValueError('Add-on identity mismatch')
+        found[name] = node.get('version', '')
+        for dependency in node.findall('./requires/import'):
+            if dependency.get('optional') == 'true':continue
+            key = dependency.get('addon', '')
+            visit(key)
+            required = dependency.get('version', '0')
+            def version(v):return tuple(int(x) for x in v.split('+')[0].split('.') if x.isdigit())
+            if version(found[key]) < version(required):raise ValueError('Dependency too old: ' + key)
+    for name in roots:visit(name)
+    return found
+
+
+def _stage(install, source):
+    install, source = Path(install).resolve(), Path(source).resolve()
+    if install == ROOT or ROOT in install.parents:raise ValueError('Stage outside checkout')
+    if not (install / 'kodi.exe').is_file():raise ValueError('Native Kodi installation required')
+    if (install / 'portable_data').exists():raise ValueError('Use a new installation; existing profiles are never overwritten')
+    if (install / 'windows-manifest.json').exists():raise ValueError('Already staged')
+    addons = install / 'addons'
+    # Native/core dependencies come from the native Windows installation only.
+    for folder in sorted(source.iterdir()):
+        if not folder.is_dir() or folder.name == ID:continue
+        if (addons / folder.name).exists():continue
+        if any(p.is_symlink() for p in folder.rglob('*')):raise ValueError('Symlink in input')
+        if any(p.suffix.lower() in ('.dylib', '.so') or p.name.endswith('.framework') for p in folder.rglob('*')):
+            raise ValueError('Non-Windows native dependency: ' + folder.name)
+        shutil.copytree(folder, addons / folder.name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    shared = addons / 'service.kodi.ios.bootstrap/addon.xml'
+    if shared.exists():
+        descriptor = ET.parse(shared)
+        for extension in list(descriptor.getroot().findall('extension')):
+            if extension.get('point') == 'xbmc.service':descriptor.getroot().remove(extension)
+        descriptor.write(shared, encoding='utf-8', xml_declaration=True)
+    shutil.copytree(ROOT / 'migration/windows' / ID, addons / ID)
+    required = closure(addons, [SKIN, ID] + [p.name for p in source.iterdir() if (p / 'addon.xml').is_file() and p.name != 'service.kodi.ios.bootstrap'])
+    if not (addons / SKIN / '1080i/Home.xml').is_file():raise ValueError('Generated landscape Home required')
+    # Register before Kodi scans add-ons or constructs its first interface.
+    path = install / 'system/addon-manifest.xml'
+    tree = ET.parse(path)
+    for node in list(tree.getroot()):
+        if node.text in required:tree.getroot().remove(node)
+    for name in sorted(required):ET.SubElement(tree.getroot(), 'addon').text = name
+    tree.write(path, encoding='utf-8', xml_declaration=True)
+    profile = install / 'portable_data/userdata'
+    profile.mkdir(parents=True)
+    settings = ET.Element('settings', version='2')
+    ET.SubElement(settings, 'setting', id='lookandfeel.skin').text = SKIN
+    ET.ElementTree(settings).write(profile / 'guisettings.xml', encoding='utf-8', xml_declaration=True)
+    keys = profile / 'keymaps';keys.mkdir()
+    shutil.copy2(ROOT / 'migration/windows/keymaps/desktop.xml', keys / 'windows-desktop.xml')
+    files = {}
+    for name in required:
+        for item in sorted((addons / name).rglob('*')):
+            if item.is_file() and '__pycache__' not in item.parts:
+                files[item.relative_to(install).as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
+    manifest = {'schema': 1, 'revision': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
+                'addons': required, 'files': files}
+    (install / 'windows-manifest.json').write_text(json.dumps(manifest, sort_keys=True), encoding='utf-8')
+    # -p prevents Kodi from opening the owner's roaming Kodi profile.
+    (install / 'Start Reimagined.cmd').write_text('@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0kodi.exe" -p\r\n', encoding='utf-8')
+    return manifest
+
+
+def stage(install, source):
+    install, source = Path(install).resolve(), Path(source).resolve()
+    if ROOT == install or ROOT in install.parents:raise ValueError('Stage outside checkout')
+    if (install / 'portable_data').exists():raise ValueError('Existing profile refused')
+    if source == install or install in source.parents:raise ValueError('Input must be outside installation')
+    # Build/validate in a sibling first. Failed dependency or asset checks leave
+    # the native installation byte-for-byte unchanged.
+    with tempfile.TemporaryDirectory(prefix='windows-stage-', dir=install.parent) as temporary:
+        staged, backup = Path(temporary) / 'Kodi', Path(temporary) / 'foundation'
+        shutil.copytree(install, staged)
+        manifest = _stage(staged, source)
+        os.replace(str(install), str(backup))
+        try:os.replace(str(staged), str(install))
+        except BaseException:
+            os.replace(str(backup), str(install))
+            raise
+    return manifest
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--install', type=Path, required=True)
+    parser.add_argument('--addons', type=Path, required=True)
+    args = parser.parse_args()
+    stage(args.install, args.addons)

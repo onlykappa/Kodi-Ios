@@ -1748,3 +1748,9 @@ Windows Home final CI: run 48412731219 passes 322 checks on each OS plus Linux
 scanner. Real 720p rig empty-data render also verified: hero count 0, Play/Info
 controls invisible, browse prompt shown; fixture data restored. Native Windows
 Home rendering is still pending, and the full legacy portrait suite is not claimed.
+
+Windows item 1: added Windows-only startup staging/service and isolated portable
+launcher, with four passing host regressions. Native initializer smoke is now a
+separate Windows CI gate; full application payload assembly is still outstanding.
+See WINDOWS-NATIVE-RUNTIME.md. Latest prior-head import-review48413116242 passed
+all67 portrait tests, superseding the earlier local timeout limitation.

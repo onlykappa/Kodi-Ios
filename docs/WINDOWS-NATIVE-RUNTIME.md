@@ -69,3 +69,27 @@ Acceptance is FAILED/BLOCKED, with native loading verified and precise integrati
 prerequisites recorded. Further implementation requires a Windows-only launcher,
 profile/seed assembly and add-on callback/service setup, followed by a rerun.
 No iOS source or iOS build file was edited during this investigation.
+
+## Windows initializer implementation — 2026-12-09
+
+`scripts/windows_initialize.py` consumes an explicitly generated application add-on
+folder and a new native installation. It validates mandatory dependency closure,
+versions and native boundaries in a temporary copy before committing staging.
+It refuses existing portable profiles, registers required add-ons before startup,
+seeds the skin selection and desktop keymap, and supplies a portable-only launcher.
+The shared bootstrap script remains available to pages; its iOS service extension
+is disabled only in the staged Windows descriptor. Source iOS files are unchanged.
+
+The Windows service hashes staged assets, checks available add-ons, and atomically
+records initialization separately from onboarding. Failed/interrupted setup retries
+without resetting account/library files. It does not start the iOS service or claim
+to supply its background workers. Full application dependency assembly and Windows
+runtime worker adapters remain open; do not equate its completed initialization
+receipt with feature parity or completed onboarding.
+
+Four host scenarios pass: fresh/restart preservation, failure/interruption/retry,
+missing-dependency rollback and rejection of foreign native libraries. New native
+CI probe uses actual official Windows Kodi and its embedded Python, with an
+explicit synthetic upstream skin payload. It verifies automatic registration and
+restart recovery only. Full custom payload/native Windows UI acceptance remains
+blocked until dependency assembly and runtime adapters are complete.

@@ -1,0 +1,70 @@
+"""First boot, restart, interruption, failed dependencies and data preservation."""
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import windows_initialize as win
+
+spec = importlib.util.spec_from_file_location('win_service', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/service.py')
+service = importlib.util.module_from_spec(spec);spec.loader.exec_module(service)
+
+
+class Startup(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name);self.install = self.base / 'Kodi';self.source = self.base / 'input'
+        self.install.mkdir();self.source.mkdir()
+        (self.install / 'kodi.exe').write_bytes(b'native fixture')
+        (self.install / 'system').mkdir()
+        (self.install / 'system/addon-manifest.xml').write_text('<addons/>')
+        def addon(base, name, requires=''):
+            folder = base / name;folder.mkdir(parents=True)
+            (folder / 'addon.xml').write_text('<addon id="%s" version="3.0.0"><requires>%s</requires></addon>' % (name, requires))
+        addon(self.install / 'addons', 'xbmc.python')
+        addon(self.source, win.SKIN, '<import addon="xbmc.python" version="3.0.0"/>')
+        (self.source / win.SKIN / '1080i').mkdir()
+        (self.source / win.SKIN / '1080i/Home.xml').write_text('<window/>')
+
+    def test_fresh_restart_and_upgrade_preserve_accounts(self):
+        manifest = win.stage(self.install, self.source)
+        profile = self.install / 'portable_data/userdata'
+        token = profile / 'account-fixture';token.write_text('synthetic owner data')
+        state = service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual(state['initialization'], 'completed')
+        self.assertEqual(state['onboarding'], 'pending')
+        receipt = profile / 'addon_data' / win.ID / 'startup.json'
+        state['onboarding'] = 'completed';service.atomic(receipt, state)
+        state = service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual(state['installation'], 'upgrade')
+        self.assertEqual(state['onboarding'], 'completed')
+        self.assertEqual(token.read_text(), 'synthetic owner data')
+        self.assertIn('-p', (self.install / 'Start Reimagined.cmd').read_text())
+        self.assertIn(win.ID, manifest['addons'])
+        with self.assertRaises(ValueError):win.stage(self.install, self.source)
+
+    def test_failure_and_interruption_retry(self):
+        win.stage(self.install, self.source);profile=self.install / 'portable_data/userdata'
+        with self.assertRaises(RuntimeError):service.initialize(self.install, profile, lambda _:False)
+        receipt=profile / 'addon_data' / win.ID / 'startup.json'
+        self.assertEqual(json.loads(receipt.read_text())['initialization'], 'failed')
+        service.atomic(receipt, {'initialization':'in_progress','onboarding':'deferred'})
+        state=service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual(state['initialization'], 'completed');self.assertEqual(state['onboarding'], 'deferred')
+        (self.install / 'addons' / win.SKIN / '1080i/Home.xml').write_text('damaged')
+        with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)
+
+    def test_missing_dependency_rolls_back_staging(self):
+        (self.source / win.SKIN / 'addon.xml').write_text('<addon id="%s"><requires><import addon="missing"/></requires></addon>' % win.SKIN)
+        with self.assertRaises(ValueError):win.stage(self.install, self.source)
+        self.assertFalse((self.install / 'portable_data').exists())
+        self.assertEqual((self.install / 'system/addon-manifest.xml').read_text(), '<addons/>')
+        self.assertFalse((self.install / 'addons' / win.SKIN).exists())
+
+    def test_foreign_native_library_rejected(self):
+        (self.source / win.SKIN / 'foreign.dylib').touch()
+        with self.assertRaises(ValueError):win.stage(self.install, self.source)
+        self.assertFalse((self.install / 'windows-manifest.json').exists())
+
+
+if __name__ == '__main__':unittest.main()
