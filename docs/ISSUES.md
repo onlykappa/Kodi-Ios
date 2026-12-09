@@ -9194,3 +9194,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Root cause: each plugin call is its own script with its own module state, so the 90 s memory of a yes (`_approved`) never reached the second script (ISSUE for log 3fcddd6f only fixed it inside one script).
 - Fix: the yes is also kept on Home window property `KodiIOS.TorrentYes.<stream>` (`torrent_prompt._shared`); test `AnotherScript` in `scripts/test_torrent_prompt.py`. Host-tested only.
 - Separate finding in the same log (not fixed): with Proton VPN on (utun3, came up 20:21:41, the engine started 20:21:52), metadata arrived in 5 s and 26 peers connected, then all dropped to 0 within 17 s with 0 bytes; tries 2 to 4 found no peers or metadata at all, and the debrid/token HTTPS reads hung 60 s+. Unproven cause: a Proton server that does not allow BitTorrent (only servers marked P2P do). Retest: connect a P2P-marked Proton server, or turn the VPN off once, and look at `Con:` in the log.
+
+## ISSUE-749: peers "failed" when the engine was really asleep (iPhone 7 log 79cee8fb)
+
+- Log: after about 7 minutes in the background (20:31 to 20:38) the engine's sockets were dead: "jsonrpc service stopped ([Errno 9] Bad file descriptor)", then `connection refused` on 127.0.0.1:18221, and every engine call `URLError`. The next stream waited 30 s, then "the torrent engine stopped answering" (kind offline) and showed the generic "Peers did not answer".
+- Fix (message only): kind offline now says "The download engine went to sleep while the app was in the background. Close the app completely and open it again, then try again." The engine cannot be restarted inside the running app (Go runtime starts once per process), so a real recovery is not built.
+- Not fixed, unproven: the first part of the same log (VPN on, 26 peers connected then 0, no data) fits a Proton server that blocks BitTorrent; see ISSUE-748.
+- Retest: owner phone only.

@@ -232,6 +232,16 @@ def direct(selected,request,cancel=None):
  except source_contract.Outcome as outcome:
   trace.mark('p2p','engine rest',home);p2p_engine_rest.rest(log=note);trace.mark('p2p','engine rested',home)
   note('p2p: ended without playing (%s)'%getattr(outcome,'kind','?'))
+  if getattr(outcome,'kind','')==source_contract.OFFLINE:
+   # ISSUE-749 (owner log 79cee8fb, iPhone 7): after the app sat in the background the engine's own ports were dead ("Bad file descriptor", connection refused) and every try
+   # said "no peers". The engine cannot be restarted inside the running app, so say what to do instead of "Peers did not answer".
+   try:
+    try:card.close()
+    except Exception:pass
+    show('')
+    xbmcgui.Dialog().ok('Streaming from peers','The download engine went to sleep while the app was in the background. Close the app completely and open it again, then try again.')
+   except Exception as _e:__import__('quiet').note('engine asleep card',_e)
+   return False
   if getattr(outcome,'kind','') not in (source_contract.CANCELED,source_contract.REFUSED):
    # Every version failed: the card keeps what was tried and offers one action, Try another stream (owner, 2026-12-07; no "Try again", they already failed).
    try:
