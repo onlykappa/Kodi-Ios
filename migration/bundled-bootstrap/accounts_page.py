@@ -55,7 +55,7 @@ def run():
   for s in accounts.SERVICES:
    ok=True if s.get('own') else installed(s['addon'])
    if sample == 'attention' and s.get('drive'):
-    out.append(accounts.status(s,True,lambda key:'',[{'name':'Kannon Bryan'}],drive_signed_out=True));continue
+    out.append(accounts.status(s,True,lambda key:'',[{'name':'Jane Doe'}],drive_signed_out=True));continue
    out.append(accounts.status(s,ok,reader(s['addon']) if ok else (lambda key:''),drive_accounts() if ok and s.get('drive') else (),own=own_signed,
                               drive_signed_out=signed_out(),own_refused=bool(s.get('own')) and bool(refused(s['key']))))
   return out

@@ -76,7 +76,7 @@ Build-398 (8781cdc) went to the owner. After it: ISSUE-250 (Download problems an
 tested. The owner then asked for three things about Play on TV:
 
 1. **Remove the "Play on TV" progress card everywhere and open Apple's AirPlay list at once** (owner screenshots: the card
-   "Opening the episode · reading its index", and the system "iPhone Speaker / Bedroom / Kannon basement tv / Kannons bedroom
+   "Opening the episode · reading its index", and the system "iPhone Speaker / Bedroom / Basement TV / Bedroom
    roku tv / Living room" list).
    - WIP in this commit (ISSUE-251):
      - `cast.py`: `QUIET_PROGRESS=True`, so `FlowUI.show` shows nothing.
@@ -112,7 +112,7 @@ tested. The owner then asked for three things about Play on TV:
 3. **Roku: drop Media Assistant and use AirPlay** (owner log 9c11baa7: "Roku took the link via media-assistant", 10 s from
    Play on TV; Roku/DVP-16.0 fetched the phone's master.m3u8).
    - Findings: there is no Roku API that starts its AirPlay receiver with a link. AirPlay to a Roku goes only through
-     Apple's AirPlay (the system list, where "Kannons bedroom roku tv" already appears).
+     Apple's AirPlay (the system list, where "Bedroom Roku TV" already appears).
    - Removing Media Assistant therefore means:
      - every TV, Roku included, goes through the system list (item 1);
      - delete the ECP / Media Assistant route (`cast.roku_play`, `assistant_url`, `roku_copy*`, the Roku branches in

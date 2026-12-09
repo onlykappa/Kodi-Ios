@@ -173,15 +173,15 @@ class DriveSignIn(unittest.TestCase):
     """The Accounts page's yellow "Sign in required", its sheet, and the Open link button of the Drive sign-in dialog (owner, 2026-11-29)."""
     def test_the_drive_row_needs_attention_only_for_the_refused_sign_in(self):
         import accounts
-        saved = [{'name': 'Kannon', 'access_tokens': {'refresh_token': 'old'}}]
+        saved = [{'name': 'Sample', 'access_tokens': {'refresh_token': 'old'}}]
         mark = accounts.token_mark('old')
-        self.assertTrue(accounts.refused(mark, saved)); self.assertFalse(accounts.refused(mark, [{'name': 'Kannon', 'access_tokens': {'refresh_token': 'new'}}]))   # signing in again ends it
+        self.assertTrue(accounts.refused(mark, saved)); self.assertFalse(accounts.refused(mark, [{'name': 'Sample', 'access_tokens': {'refresh_token': 'new'}}]))   # signing in again ends it
         self.assertFalse(accounts.refused('', saved)); self.assertTrue(accounts.refused('1', saved)); self.assertFalse(accounts.refused('1', []))
         service = next(x for x in accounts.SERVICES if x.get('drive'))
         got = accounts.status(service, True, lambda k: '', saved, drive_signed_out=True)
         self.assertEqual((got['signed'], got.get('attention'), got['text'], got['action']), (False, True, 'Sign in required', accounts.ATTENTION))
         fine = accounts.status(service, True, lambda k: '', saved)
-        self.assertEqual((fine['signed'], fine.get('attention'), fine['text']), (True, None, 'Kannon'))
+        self.assertEqual((fine['signed'], fine.get('attention'), fine['text']), (True, None, 'Sample'))
         props = accounts.properties([got if x is service else accounts.status(x, False, lambda k: '') for x in accounts.SERVICES], 'Me')
         n = accounts.SERVICES.index(service) + 1
         self.assertEqual((props['acct.%d.attention' % n], props['acct.%d.signed' % n]), ('true', ''))
