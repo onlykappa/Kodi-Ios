@@ -177,3 +177,13 @@ validation. Actual account-backed uploads/downloads/playback, remaining landscap
 screens, Windows audio and owner PC acceptance remain pending. No installable
 artifact was published and PR102 stays draft. Apple conversion/AirPlay and closed-app
 notification equivalents remain platform limitations, documented in WINDOWS-PAYLOAD.md.
+
+## Latest validation update — ed86126c
+
+Run48430316840: real application-native and initializer smoke PASS; Linux host
+job PASS. Windows host job FAILS test_debrid_drive.TwoLanes season concurrency
+case: expected3 folders, observed4. Cause is not diagnosed; retain as a blocking
+regression, not a claimed flaky fixture. No runtime code changed between the prior
+passing47bb6558 and this documentation-only commit. Full import-review48430316882
+PASSES, superseding the cancelled48429200823. Current next action is in
+WINDOWS-ROADMAP.md. No release or full acceptance.

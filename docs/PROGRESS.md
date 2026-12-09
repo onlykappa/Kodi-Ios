@@ -1770,3 +1770,9 @@ Windows service bring the registered closure to72. Full import-review remains
 running at this checkpoint. Owner accounts, playback/audio and remaining UI are
 not accepted by this signed-out startup test. See WINDOWS-PAYLOAD.md and
 WINDOWS-NATIVE-RUNTIME.md. No merge, installable artifact or release.
+
+Windows roadmap reconciled with latest CI: full import-review48430316882 passes;
+native startup/initializer and Linux checks pass in48430316840, but Windows season
+upload concurrency fixture observes4 folders instead of3. Root cause unresolved;
+this is now first in the ordered Windows backlog. Historical passing results are
+retained, not used to hide the newer failure. See WINDOWS-ROADMAP.md.

@@ -6,6 +6,48 @@ Owner authorization: 2026-12-09. Dedicated draft PR from main at 6d4c7a001644096
 
 A downloadable Windows x64 edition of our Kodi 21.3 application, with the existing app's workflows and visual identity adapted to a landscape desktop, not a separate rewritten media backend. Use the existing desktop Kodi rig and upstream Windows Kodi foundation. Preserve iOS behavior and build paths.
 
+## Current status and execution order — 2026-12-09
+
+Completed: pinned native Windows foundation, isolated first-launch initialization,
+real application payload/dependency closure, seven supervised background workers,
+Elementum callback/API integration, and the first landscape Home adapter. Native
+fresh/restart tests pass with the real payload; this is signed-out startup evidence.
+No downloadable customized portable ZIP or installer exists. PR102 remains draft.
+
+Latest validation supersedes earlier checkpoint notes:
+- Native startup, initializer smoke and Linux regression job pass in run48430316840
+  at ed86126c. Windows host job fails one of75 debrid checks:
+  TwoLanes.test_a_season_uploads_three_episodes_at_once expected3 folders, observed4.
+  Root cause and correction are not established; do not dismiss it as a flaky test.
+- Full import-review run48430316882 PASSED. Prior run48429200823 was cancelled;
+  its earlier "running" notes are historical, not the current status.
+- Previous run48429200837 passed334 checks per OS and real native startup. It
+  remains valid evidence for that run, not a replacement for the newer failure.
+
+Remaining work, in order:
+1. Diagnose the season-upload folder regression, correct it within the Windows
+   platform boundary, and pass the affected Windows/Linux checks again.
+2. Finish Windows platform capability decisions: native preparation/conversion,
+   AirPlay alternatives, notifications and remaining filesystem/browser boundaries.
+   Record supported behavior and explicit limitations; preserve iOS source/builds.
+3. Adapt and validate the remaining desktop screens and onboarding/account flows.
+   Include the known missing Library Status XML, Search, Movies/TV, Live/Sports,
+   title details, Settings, dialogs and player. Check mouse/keyboard/back, empty
+   states, long labels,720p/1080p, resizing and DPI. Home alone is not UI completion.
+4. Exercise account-backed Drive/debrid/Trakt, authorized playback/download/upload,
+   library/history preservation and recovery in native Windows. Fixtures and
+   signed-out worker startup do not prove these flows.
+5. Build and audit a reproducible portable test ZIP with launcher, manifests,
+   checksums and licenses; owner tests on a Windows PC with working audio. Keep
+   test distribution separate from an official release and obtain owner approval
+   for publication. No existing Kodi profile may be overwritten.
+6. Complete installer, upgrade/data-preservation and uninstall testing on Windows
+   10/11x64; finish performance/stability/parity review and owner acceptance.
+7. Owner approves merge and release separately.
+
+The phase checklists below track scope; historical checkpoints retain the failure
+history. This current section governs the next action when old notes conflict.
+
 ## Phase 1 — Inventory and foundation
 - [x] Identify existing Linux desktop rig (scripts/kodi_rig.py), bootstrap add-on, generated skin and native iOS boundaries from repository documentation.
 - [ ] Audit full runtime and build code for platform dependencies, including native HTTP, notifications, account browser, AirPlay, Elementum, filesystem and preparation tools.
@@ -17,10 +59,11 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 - [ ] Separate platform adapters from shared behavior; preserve existing add-on IDs and source contracts where feasible.
 - [x] First-launch initialization, independent Windows profile, no account tokens or private data in package.
 - [ ] Exercise Drive, authorized playback, library, Trakt, debrid, free Live TV and sports schedules against fixtures and permitted sources.
-- [ ] Evaluate native Windows Elementum integration and explicit network/privacy controls for authorized content; no DRM or access-control bypass.
+- [x] Integrate the upstream native Windows Elementum callback/daemon and verify its JSON API on fresh/restart.
+- [ ] Validate Elementum playback/download behavior and explicit network/privacy controls for authorized content; no DRM or access-control bypass.
 
 ## Phase 3 — Desktop UI
-- [ ] Review canonical UI policy and record Windows-specific design decisions before layout edits.
+- [x] Review canonical UI policy and record Windows-specific design decisions before layout edits (DEC-WIN-001).
 - [ ] Preserve approved rig pages and workflow; adapt shared generators for 1920x1080 and 1280x720, windowed and fullscreen, DPI scaling.
 - [ ] Replace UIKit-only bar/search with Kodi-rendered desktop controls.
 - [ ] Single left click selects/plays via existing watch-choice flow; right click opens existing context menu; keyboard navigation, Escape/back, scroll wheel and hover/focus states.
@@ -30,7 +73,7 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 ## Phase 4 — Downloadable artifact
 - [ ] Build reproducible portable ZIP containing native Windows Kodi plus approved dependencies and isolated profile initialization.
 - [ ] Add Windows installer with uninstall behavior and safe upgrade/data preservation; no administrator requirement for portable edition.
-- [ ] Windows CI with project scanner, targeted host tests, package manifest, checksums, upstream licenses and artifact upload (not release).
+- [ ] Complete distribution CI with portable ZIP audit, package manifest/checksums/licenses and artifact upload. Windows/Linux regression, native startup CI and diagnostic artifacts already exist.
 - [ ] Validate clean-machine install, startup, click navigation, playback and uninstall on Windows 10/11 x64.
 
 ## Phase 5 — Acceptance and release readiness
@@ -39,7 +82,10 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 - [ ] Review all unresolved incompatibilities, including AirPlay alternatives; no claims of feature parity before evidence.
 - [ ] Owner approves merge and release separately.
 
-## Current checkpoint — 2026-12-09
+## Historical checkpoints — 2026-12-09
+
+These notes retain earlier failures and their resolutions. See the current status
+and execution order above for the latest acceptance state.
 
 Dedicated draft PR [#102](https://github.com/onlykappa/Kodi-Ios/pull/102) created after confirming none existed.
 Full checkout and LFS archives recovered; project scanner passes. Audit and feature
