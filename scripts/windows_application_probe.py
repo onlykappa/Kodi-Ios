@@ -26,7 +26,9 @@ def main():
         spec=json.loads((ROOT/'migration/windows/foundation.json').read_text(encoding='utf-8'))
         installer=work/'kodi.exe';download(spec,installer)
         subprocess.run([str(installer),'/S','/D='+str(install)],check=True,timeout=180)
+        print('Windows application: acquiring pinned sources',flush=True)
         source=build(work/'payload')
+        print('Windows application: staging real payload',flush=True)
         manifest=stage(install,source)
         result['registered_addons']=sorted(manifest['addons'])
         result['payload_revision']=manifest['revision']
@@ -46,16 +48,20 @@ def main():
         for name in ('fresh','restart'):
             receipt=profile/'addon_data'/ID/'workers.json'
             if receipt.exists():receipt.unlink()
+            print('Windows application: launching '+name,flush=True)
             process=subprocess.Popen([str(install/'kodi.exe'),'-p'],cwd=install)
             result[name+'_application']=wait_for(lambda:rpc('Application.GetProperties',{'properties':['version']}),process)
             result[name+'_workers']=wait_for(workers_ready,process,120)
+            print('Windows application: workers ready for '+name,flush=True)
             # Keep services running long enough to expose deferred import/worker failures.
             time.sleep(35)
             result[name+'_settled_workers']=workers_ready()
             state=json.loads((profile/'addon_data'/ID/'startup.json').read_text(encoding='utf-8'))
             if state['initialization']!='completed':raise RuntimeError('Initialization failed')
             def engine_http():
-                with urllib.request.urlopen('http://127.0.0.1:18220/',timeout=5) as response:return response.status
+                with urllib.request.urlopen('http://127.0.0.1:18220/torrents/list',timeout=5) as response:
+                    json.load(response)  # Real engine API, not an optional web UI.
+                    return response.status
             result[name+'_engine_http']=wait_for(engine_http,process,45)
             rpc('Application.Quit');process.wait(timeout=45)
             result[name+'_exit']=process.returncode
@@ -67,6 +73,8 @@ def main():
             process.terminate();process.wait(timeout=30)
         # Never publish a payload or account configuration from this diagnostic job.
         for path in (install/'portable_data').glob('kodi*.log'):shutil.copy2(path,evidence/path.name)
+        for path in (install/'portable_data').rglob('elementum.log'):
+            shutil.copy2(path,evidence/'elementum.log')
         for name in ('startup.json','workers.json'):
             path=install/'portable_data/userdata/addon_data'/ID/name
             if path.exists():shutil.copy2(path,evidence/name)

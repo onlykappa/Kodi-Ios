@@ -100,6 +100,8 @@ def _stage(install, source):
                 files[item.relative_to(install).as_posix()] = hashlib.sha256(item.read_bytes()).hexdigest()
     manifest = {'schema': 1, 'revision': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
                 'addons': required, 'files': files, 'application_runtime': application_runtime}
+    provenance=source.parent/'payload-provenance.json'
+    if provenance.is_file():shutil.copy2(provenance,install/'windows-provenance.json')
     (install / 'windows-manifest.json').write_text(json.dumps(manifest, sort_keys=True), encoding='utf-8')
     # -p prevents Kodi from opening the owner's roaming Kodi profile.
     (install / 'Start Reimagined.cmd').write_text('@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0kodi.exe" -p\r\n', encoding='utf-8')

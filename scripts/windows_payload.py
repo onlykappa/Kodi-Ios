@@ -121,7 +121,9 @@ def build(output):
         if resolution.get('folder')!='1080i':extension.remove(resolution)
     tree.write(skin / 'addon.xml',encoding='utf-8',xml_declaration=True)
     receipt={'schema':1,'sources':receipts,'providers':provider_receipt,
-             'fixture_metadata':False,'ios_native_libraries':False,'accounts_included':False}
+             'fixture_metadata':False,'ios_native_libraries':False,'accounts_included':False,
+             'native_python_module_sources':native_lock['modules'],
+             'google_client_configured':bool(os.environ.get('GOOGLE_DESKTOP_CLIENT_ID') and os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET'))}
     (output / 'payload-provenance.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
     return addons
 

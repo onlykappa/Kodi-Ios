@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import threading
 import time
+import traceback
 
 
 class WorkerMonitor:
@@ -48,9 +49,11 @@ class Supervisor:
                     raise RuntimeError('Worker returned before shutdown')
                 except Exception as error:
                     failures+=1
-                    self.mark(name,'retrying',retries=failures,error_type=type(error).__name__)
+                    self.mark(name,'retrying',retries=failures,error_type=type(error).__name__,
+                        frames=[{'file':Path(f.filename).name,'line':f.lineno,'function':f.name}
+                                for f in traceback.extract_tb(error.__traceback__)[-4:]])
                     self.log('Windows worker %s failed: %s'%(name,type(error).__name__))
-                    if self.monitor.waitForAbort(min(300,2**min(failures,8))):break
+                    if self.monitor.waitForAbort(min(300,30*2**min(failures-1,4))):break
             self.mark(name,'stopped')
         thread=threading.Thread(target=loop,name='Windows '+name,daemon=True)
         try:thread.start()
@@ -91,7 +94,9 @@ def run(root,profile,monitor,report):
     transfers=load('windows_shared_transfer_workers',shared/'service.py')
     workers=Supervisor(monitor,report,log)
     def uploads():
-        transfers.keep_copying(monitor,Path(xbmcvfs.translatePath('special://home/')),Path(profile))
+        attempt=WorkerMonitor(monitor)
+        try:transfers.drive_uploads(attempt,Path(xbmcvfs.translatePath('special://home/')),Path(profile))
+        finally:attempt.cancel()  # shared child loops stop before the next attempt
     def proxy():
         import drivelibrary,drive_proxy
         while not monitor.abortRequested():
