@@ -42,7 +42,7 @@ class Merge(unittest.TestCase):
   self.assertEqual(len(out),1);self.assertEqual(out[0]['url'],'https://a/2.m3u8');self.assertEqual(out[0]['ver'],3);self.assertEqual(sorted(out[0]['alts']),['https://a/1.m3u8','https://a/3.m3u8'])
 
 def profile_with(text,name='My IPTV'):
- d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':name,'url':'https://p.test/l.m3u','guide':''}]})
+ d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':name,'url':'https://p.test/l.m3u','guide':''}],'providers_all_off':True})
  return d,lambda url,*a:text.encode()
 
 class Choice(unittest.TestCase):
@@ -70,8 +70,8 @@ class Choice(unittest.TestCase):
   self.assertEqual([k['label'] for k in lv.build(d,req,now=1000.0)['cards']],['CNN'])
   lv.set_setting(d,'hide_dead',False);self.assertEqual(len(lv.build(d,req,now=1000.0)['cards']),2)
  def test_no_playlist_and_unreachable_playlist(self):
-  self.assertEqual(lv.build(tempfile.mkdtemp(),now=1000.0),{'state':'none'})
-  d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':'X','url':'https://p.test/l.m3u'}]})
+  e=tempfile.mkdtemp();lt.save(e,{'providers_all_off':True});self.assertEqual(lv.build(e,now=1000.0),{'state':'none'})
+  d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':'X','url':'https://p.test/l.m3u'}],'providers_all_off':True})
   def bad(url,*a):raise OSError('down')
   self.assertEqual(lv.build(d,bad,now=1000.0)['state'],'error')
 
@@ -84,7 +84,7 @@ class Sections(unittest.TestCase):
   self.assertEqual(v['sport_filters'],['All','Basketball']);self.assertEqual([k['label'] for k in v['favs']],['CNN'])
   self.assertEqual([m[0] for m in v['more']],['movies','kids']);self.assertNotIn('Channel 9 Springfield',[k['label'] for k in v['cats']['news']])
  def test_guide_gives_now_next_and_progress(self):
-  text=m3u(('CNN','News',0));d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':'P','url':'https://p.test/l.m3u','guide':'https://g.test/g.xml'}]})
+  text=m3u(('CNN','News',0));d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':'P','url':'https://p.test/l.m3u','guide':'https://g.test/g.xml'}],'providers_all_off':True})
   xml=('<tv><programme start="20261204190000 +0000" stop="20261204200000 +0000" channel="id0"><title>Newsroom</title></programme>'
        '<programme start="20261204200000 +0000" stop="20261204210000 +0000" channel="id0"><title>Politics</title></programme></tv>').encode()
   now=lp._stamp('20261204193000 +0000')

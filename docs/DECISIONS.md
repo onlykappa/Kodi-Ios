@@ -920,7 +920,7 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 - **Umbrella:** dropped from the IPA build, proven by a host test and the desktop rig. The Crew and The Loop outside Sports go next. Their Sports route modules wait until `claude/gifted-tesla-2t10ow` is merged.
 - **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`, `docs/TORBOX-AUDIT.md`, `docs/PHONE-TEST-OWN-DOWNLOADS.md`. Not proven on the phone.
 
-## DEC-104: Live page redesign: text tabs, Local, Sports, a channel chooser (owner, 2026-12-08)
+## DEC-105: Live page redesign: text tabs, Local, Sports, a channel chooser (owner, 2026-12-08)
 
 - **Owner:** approved `docs/design/live-page-redesign-mockups.html` ("i approve the mockups") and chose the **text tabs with the white line under them** ("i like the tabs with the white line"), not pills and not the tile variant.
 - **What it is:** the Live page has tabs For you · Local · Sports · News · More; a two-across card grid (no sideways rows, no half-visible cards); Continue watching, Your channels, Local news, Sports on now and a block per category on For you; a progress bar only when the guide knows the show;
@@ -931,3 +931,12 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 - **Duplicates** (the same channel in several qualities) merge into the best source ("best of N sources"). Falling back to the other sources when one does not open is **not built**.
 - **Channel pictures:** the guide's picture of what is on, else the logo centred on a neutral tile, else initials: never a flat coloured box. A frame grabbed from the live stream is **not built**; it needs a spike (can a still be made from a live HLS stream on the phone without playing it?).
 - **Not decided / not proven:** the native glass bar still has five tabs (Live is reached from Library there, DEC-082); the tile variant was dropped; everything above was rendered only in the desktop Kodi rig, not on an iPhone.
+
+## DEC-104: Built-in free Live TV providers, station pages and stream health (owner request, 2026-12-09)
+
+- **What:** `live_providers.py` is the catalog. On by default, read in parallel, merged with the person's own playlists (theirs rank first): Pluto TV, Plex Live TV, Samsung TV Plus, Roku Channel, Tubi (BuddyChewChew/app-m3u-generator playlists, guide from i.mjh.nz) and Xumo, ABC News, CBS News, PBS, local stations, Stirr (iptv-org per-service lists, Unlicense). Plus **station websites** for Spokane (KREM, KXLY, KHQ): the page is read for its live address (kept 6 h, last good address, then a verified seed). They fill the existing Local tab for area "Spokane"; there is no new tab and no UI change.
+- **Health:** `live_health.py` records each address's play result; `merge` puts the healthy source first and keeps the rest as fallbacks; `watch()` tries them, and refreshes a rotated station address once before giving up. A dead address is retried after a day.
+- **Not used, and why:** iptv-org's general `us.m3u` (pay-TV re-streams: CNN, ESPN, HBO ... without permission); Local Now (shut down); Sling Freestream (DRM); LG Channels (no public list; needs a server); Zeam (no source); TV-Everywhere (cable login); KAYU (no stream), KSPS (partner player), SWX (single games). Nothing circumvents login, DRM or region limits; geo-blocked entries are dropped.
+- **Honest labelling:** ABC, CBS, NBC, Fox, CNN, ESPN, Discovery, HBO ... as their own channels are not freely available outside their apps, so those Quick Picks stay empty. What is free appears under its own name (ABC News Live, CBS News 24/7, NBC News Now, BBC News, NFL Channel, CBS Sports HQ, PBS Kids) and is grouped in the same Quick Pick as an alternative, never renamed. The KREM/KXLY/KHQ streams are local news streams, not the full network broadcast.
+- **Dependency risk:** the BuddyChewChew lists resolve through the third-party redirector jmp2.uk (fresh URL on each play). If it goes away, those five providers stop until another source is found.
+- **Evidence:** streams were decoded (picture and sound) with ffmpeg from the cloud container only (`scripts/verify_stream.py`). That is not proof on the iPhone.

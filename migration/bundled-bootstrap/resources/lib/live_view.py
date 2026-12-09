@@ -22,12 +22,14 @@ SPORT_NAMES = (('Football', r'football|nfl|gridiron'), ('Basketball', r'basketba
                ('Hockey', r'hockey|nhl'), ('Baseball', r'baseball|mlb'), ('Tennis', r'tennis'), ('Golf', r'golf'), ('Racing', r'racing|motorsport|f1\b|formula|nascar'),
                ('Fighting', r'boxing|ufc|wwe|mma|fight'), ('Cricket', r'cricket'), ('Rugby', r'rugby'))
 PACKS = (('broadcast', 'Broadcast networks', 'ABC, CBS, NBC, Fox, PBS, The CW', ('abc', 'cbs', 'nbc', 'fox', 'pbs', 'cw', 'the cw')),
-         ('news', 'National news', 'CNN, Fox News, MSNBC, CNBC, BBC News, Al Jazeera', ('cnn', 'fox news', 'msnbc', 'cnbc', 'bbc news', 'bbc world news', 'al jazeera', 'al jazeera english')),
+         ('news', 'National news', 'CNN, Fox News, MSNBC, CNBC, BBC News, Al Jazeera', ('cnn', 'fox news', 'msnbc', 'cnbc', 'bbc news', 'bbc world news', 'al jazeera', 'al jazeera english',
+                                                                                                     # free channels the networks run themselves (alternatives, shown under their own names)
+                                                                                                     'abc news live', 'cbs news 24 7', 'nbc news now', 'bbc news north america', 'bloomberg', 'fox weather', 'cnn headlines')),
          ('docs', 'Documentary and lifestyle', 'Discovery, Animal Planet, TLC, HGTV, History, National Geographic, A&E',
           ('discovery', 'animal planet', 'tlc', 'hgtv', 'history', 'national geographic', 'nat geo', 'ae', 'a and e')),
          ('sports', 'Sports networks', 'ESPN, ESPN2, Fox Sports 1, NBC Sports, CBS Sports, NFL Network',
-          ('espn', 'espn2', 'espn 2', 'fox sports 1', 'fs1', 'nbc sports', 'cbs sports network', 'cbs sports', 'nfl network')),
-         ('kids', 'Kids', 'Nickelodeon, Cartoon Network, Disney Channel', ('nickelodeon', 'nick', 'cartoon network', 'disney', 'disney channel')),
+          ('espn', 'espn2', 'espn 2', 'fox sports 1', 'fs1', 'nbc sports', 'cbs sports network', 'cbs sports', 'nfl network', 'nfl channel', 'cbs sports hq')),
+         ('kids', 'Kids', 'Nickelodeon, Cartoon Network, Disney Channel', ('nickelodeon', 'nick', 'cartoon network', 'disney', 'disney channel', 'nickelodeon pluto', 'pbs kids')),
          ('movies', 'Movie channels', 'HBO, AMC, TCM', ('hbo', 'amc', 'tcm', 'turner classic movies')))
 PACK_NAME = {p[0]: p[1] for p in PACKS}
 _NOISE = {'hd', 'fhd', 'uhd', 'sd', '4k', 'hevc', 'east', 'west', 'us', 'usa', 'live', 'channel', 'network', 'tv', 'hdtv', 'eastern', 'pacific'}
@@ -109,6 +111,7 @@ MARKETS = {
     'seattle': ('king', 'komo', 'kiro'), 'denver': ('denver7', 'kusa', 'kmgh', 'kdvr'), 'philadelphia': ('philly', 'wpvi', 'kyw', 'wcau'),
     'san francisco': ('kgo', 'ktvu', 'kpix', 'bay area'), 'washington': ('wusa', 'wjla', 'wrc', 'dc'), 'phoenix': ('kpnx', 'knxv', 'kttv'),
     'detroit': ('wxyz', 'wdiv', 'wjbk'), 'minneapolis': ('kstp', 'kare', 'wcco', 'twin cities'), 'tampa': ('wfla', 'wtsp', 'wfts'),
+    'spokane': ('krem', 'kxly', 'khq', 'kayu', 'ksps', 'swx', 'inland northwest'),
 }
 _NOT_LOCAL = ('sports', 'series', 'movies', 'kids', 'music')
 
@@ -134,27 +137,23 @@ def quality_rank(channel):
     return int(m.group(1)) if m else 0
 
 
-def merge(channels):
-    """One entry per channel: duplicates (same reduced name) become the best source: highest quality, then first in the playlist. 'ver' counts the sources
-    and 'alts' keeps the other addresses (a channel that does not open can try them)."""
-    best, order = {}, []
-    for c in channels:
+def merge(channels, health=None, now=None):
+    """One entry per channel: duplicates (same reduced name) become the best source. Order of preference: not dead, then the highest picture quality, then not
+    recently failed, then playlist order (the person's own playlists come first). 'ver' counts the sources, 'alts' keeps the other addresses in the order a failed
+    channel should try them, 'srcs' says which provider each address is from."""
+    import live_health
+    groups, order = {}, []
+    for n, c in enumerate(channels):
         k = norm(c.get('name')) or c.get('url')
-        if k not in best:
-            best[k] = dict(c, ver=1, alts=[])
+        if k not in groups:
+            groups[k] = []
             order.append(k)
-        else:
-            cur = best[k]
-            if quality_rank(c) > quality_rank(cur):
-                alts = cur['alts'] + [cur['url']]
-                ver = cur['ver'] + 1
-                best[k] = dict(c, ver=ver, alts=alts)
-            else:
-                cur['ver'] += 1
-                cur['alts'].append(c['url'])
+        groups[k].append((n, c))
     out = []
     for k in order:
-        c = best[k]
+        ranked = sorted(groups[k], key=lambda x: (live_health.state(health, x[1]['url'], now) == 2, -quality_rank(x[1]), live_health.state(health, x[1]['url'], now), x[0]))
+        c = dict(ranked[0][1], ver=len(ranked), alts=[x[1]['url'] for x in ranked[1:] if x[1]['url'] != ranked[0][1]['url']])
+        c['srcs'] = {x[1]['url']: x[1].get('src', '') for x in ranked}
         c['display'] = clean_name(c['name'])
         c['cat'] = category_of(c)
         c['pack'] = pack_of(c)
@@ -205,15 +204,26 @@ def reset_choice(profile):
 
 
 def _channels(profile, request, now):
-    """(playlist name, merged channels of every playlist, the playlists that answered, how many failed)."""
-    lists = lt.playlists(profile)
-    raw, answered, name = [], [], (lt.playlists(profile) or [{}])[0].get('name') or 'My IPTV'
-    for pl in lists:
+    """(playlist name, channels of every source, the sources that answered, how many failed). Sources: the person's playlists, then the built-in providers."""
+    lists = lt.sources(profile)
+    raw, answered = [], []
+    name = (lt.playlists(profile) or [{}])[0].get('name') or 'Live channels'
+
+    def one(pl):
         try:
-            raw += lt.fetch(profile, pl, request, now)
-            answered.append(pl)
+            return lt.fetch(profile, pl, request, now)
         except OSError:
-            pass
+            return None
+    if len(lists) > 1:                             # a dozen providers: read them side by side, never one after the other (each can take seconds)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            got = list(pool.map(one, lists))
+    else:
+        got = [one(pl) for pl in lists]
+    for pl, chans in zip(lists, got):               # in list order, so the person's playlists still rank first
+        if chans is not None:
+            raw += chans
+            answered.append(pl)
     return name, raw, answered, len(lists) - len(answered)
 
 
@@ -221,7 +231,7 @@ def catalog(profile, request=lt.default_request, now=None):
     """For the Edit page: every channel (merged), each with `on`, plus the totals. No guide, no network beyond the playlist (cached while fresh)."""
     now = time.time() if now is None else now
     name, raw, _answered, failed = _channels(profile, request, now)
-    chans = merge(raw)
+    chans = merge(raw, lt.load(profile).get('health'), now)
     st = settings(profile)
     on = chosen(profile, chans, st['area'])
     fails = lt.load(profile).get('fails', {})
@@ -272,21 +282,22 @@ def _card(c, guide, now, tz, favs, details):
 def build(profile, request=lt.default_request, now=None, tz_offset=0, details=None, network=True):
     """Everything the Live page shows. state 'none' (no playlist), 'error' (no playlist answered), 'empty' (a playlist, but nothing chosen), else 'ok'."""
     now = time.time() if now is None else now
-    lists = lt.playlists(profile)
-    if not lists:
+    if not lt.sources(profile):
         return {'state': 'none'}
     name, raw, answered, failed = _channels(profile, request, now)
     if not raw:
         return {'state': 'error', 'name': name}
-    chans = merge(raw)
     data = lt.load(profile)
+    chans = merge(raw, data.get('health'), now)
     st = settings(profile)
     favs, hidden, fails = set(data.get('fav', [])), set(data.get('hidden', [])), data.get('fails', {})
     on = chosen(profile, chans, st['area'])
     live = [c for c in chans if lt.key_of(c) in on and lt.key_of(c) not in hidden and not (st['hide_dead'] and int(fails.get(lt.key_of(c), 0)) >= lt.DEAD_AFTER)]
     guide = {}
     for pl in answered:
-        guide.update(lt.guide_for(profile, pl, [c for c in live if c.get('id')], request, now, network))
+        mine = [c for c in live if c.get('id') and c.get('src', '') == pl.get('provider', '')]
+        if mine:
+            guide.update(lt.guide_for(profile, pl, mine, request, now, network))
     cards = [_card(c, guide, now, tz_offset, favs, details) for c in live]
     if st['frames']:
         import live_still
