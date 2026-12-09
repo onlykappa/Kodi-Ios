@@ -9404,3 +9404,8 @@ Full desktop acceptance stays OPEN: custom Library Status fails in landscape wit
 resolution folder. Needs a Windows-only layout adapter. First-run/generation and
 window-ID/mode-check setup failures and diagnoses are retained in the evidence doc.
 No Windows, DPI, playback or full application UI parity is claimed by these captures.
+
+Desktop rig final scanner initially found an ignored generated
+scripts/__pycache__/kodi_rig.cpython-312.pyc from an exploratory import. Removed
+that generated cache and reran python3 -B scripts/check_project.py: passed, 1991
+files scanned. Keep rig commands on -B; no binary cache or screenshot was staged.
