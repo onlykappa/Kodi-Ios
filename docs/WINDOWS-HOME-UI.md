@@ -76,3 +76,15 @@ Other navigation destinations still use their existing routes and layouts. Live,
 Library status, Search, title details and account dialogs have not been adapted
 or accepted for Windows by this change. This is the first Home visual iteration,
 not a complete Windows skin distribution. All source changes stay Windows-only.
+
+## Final checkpoint
+
+CI run 48412731219 passes on Windows and Linux: 322 checks per OS (the existing
+319 plus three Windows UI staging tests), and Linux project scanner. This is host
+staging/fixture evidence, not Windows Kodi rendering. The native-runtime job is
+not run by this pull-request event and its earlier integration blockers remain.
+
+Additional real rig empty-data check at 720p: hero count is zero; Kodi reports
+both Play (4001) and Info (4002) invisible. Screenshot inspected: browse prompt
+shown with the same navigation/header. Metadata restored afterwards. This verifies
+rendering and hidden actions, not empty-state focus or remote-provider failure.

@@ -1743,3 +1743,8 @@ bindings also corrected. Details: docs/WINDOWS-HOME-UI.md; DEC-WIN-001.
 
 Shared/iOS source files unchanged. Remaining pages, live content integration,
 long-label/localization/DPI acceptance, and actual Windows rendering remain open.
+
+Windows Home final CI: run 48412731219 passes 322 checks on each OS plus Linux
+scanner. Real 720p rig empty-data render also verified: hero count 0, Play/Info
+controls invisible, browse prompt shown; fixture data restored. Native Windows
+Home rendering is still pending, and the full legacy portrait suite is not claimed.
