@@ -581,8 +581,8 @@ jobs:
           ipa=$(ls "$RUNNER_TEMP"/customized-ipa/*.ipa)
           name=$(basename "$ipa" .ipa)
           # ISSUE-332: if the tag cannot be made on this commit (HTTP 403), it is made on the default branch; the pin is the asset's sha256.
-          gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$SHA" --prerelease --title "$name (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update." ||
-          gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$DEFAULT" --prerelease --title "$name (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update."
+          gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$SHA" --prerelease --title "Kodi iOS Reimagined (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update." ||
+          gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$DEFAULT" --prerelease --title "Kodi iOS Reimagined (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update."
           # Preserve existing test releases; publishing a build must not delete earlier test artifacts.
       # 2026-11-24 (ISSUE-470): POV's upstream repository began answering 404 and stopped a build. Every pinned third-party source, as this run downloaded and verified it, is
       # kept as a release of this repository; provider_addons.py falls back to it (digest checked) when an upstream address fails.
