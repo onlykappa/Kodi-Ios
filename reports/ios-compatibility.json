@@ -6151,7 +6151,7 @@
       "ios_runtime_verified": false
     },
     {
-      "id": "context.kannon.delete",
+      "id": "context.delete.item",
       "location": "user",
       "enabled_in_database": true,
       "manifest_valid": true,

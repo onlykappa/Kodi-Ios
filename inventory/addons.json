@@ -5199,7 +5199,7 @@
       "ios_status": "not_tested_on_ios"
     },
     {
-      "id": "context.kannon.delete",
+      "id": "context.delete.item",
       "location": "user",
       "enabled_in_database": true,
       "manifest_valid": true,

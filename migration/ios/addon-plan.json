@@ -803,7 +803,7 @@
     }
   ],
   "excluded_or_deferred": [
-    "context.kannon.delete",
+    "context.delete.item",
     "plugin.video.elementum",
     "plugin.video.loopguide",
     "plugin.video.looptv",
