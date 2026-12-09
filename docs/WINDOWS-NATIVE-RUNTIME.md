@@ -148,3 +148,32 @@ hash check. The runtime now cancels already-started workers if a later worker
 cannot start, before releasing its profile lock. Abrupt integrity-check interruption
 also preserves completed onboarding in the in_progress receipt. Focused regressions
 cover both failures; native rerun pending.
+
+First real payload native pass: run48428283089/b799265d. Official Windows
+Kodi21.3 registered72 required add-ons including its native/core providers and the
+Windows bootstrap, launched without post-launch add-on enabling, and reported all
+seven supervised workers running with zero retries after35seconds on both fresh
+start and restart. Elementum HTTP200 on both launches; Kodi exited0 twice. This
+uses the real65-addon source payload, no fixture metadata/accounts/torrents.
+The final transfer supervisor now calls the underlying shared transfer function
+directly so its older inner watchdog cannot hide failures; final-head rerun is
+tracked separately. Owner account-backed transfers/playback remain untested.
+
+## Final real-payload validation
+
+[Run48429200837](https://github.com/onlykappa/Kodi-Ios/actions/runs/48429200837)
+on47bb6558 PASSED both Windows/Linux host jobs (334 checks per OS), isolated
+initializer smoke, and real application-native acceptance. Official Windows
+Kodi21.3 started the72-add-on mandatory closure automatically on fresh start and
+restart. All7 top-level workers were running with zero retries after35seconds on
+each launch, including direct supervision of the shared transfer function.
+Elementum's /torrents/list API returned HTTP200/JSON on both launches. Kodi exited0
+twice. No fixture metadata, accounts or torrents were supplied. Project/UI scanners
+pass locally. The separate full import-review workflow is still running at this
+checkpoint; no full-suite result is claimed until it completes.
+
+This completes source payload assembly and signed-out background-service startup
+validation. Actual account-backed uploads/downloads/playback, remaining landscape
+screens, Windows audio and owner PC acceptance remain pending. No installable
+artifact was published and PR102 stays draft. Apple conversion/AirPlay and closed-app
+notification equivalents remain platform limitations, documented in WINDOWS-PAYLOAD.md.

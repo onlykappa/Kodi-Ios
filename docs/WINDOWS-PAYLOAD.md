@@ -45,3 +45,9 @@ Preparation defaults off; this does not claim conversion or full feature parity.
 Remaining landscape destinations and actual account-backed transfer/playback
 acceptance still require their own validation. Home uses real shared metadata
 routes; a failed external provider remains a separate integration failure.
+
+Build Windows sources with core.autocrlf=false before checkout: licence/Git-tree
+pins cover original bytes, including line endings. CI enforces this before both
+application and nested module checkouts. Upstream provider SQLite validation uses
+a scoped Windows build connection adapter to close each temporary DB explicitly;
+all original integrity and schema checks are retained.

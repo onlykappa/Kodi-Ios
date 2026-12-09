@@ -1759,3 +1759,14 @@ Windows initializer native run48425114865/e9962193 passed automatic first start,
 interrupted-state restart and synthetic-data preservation in real Windows Kodi21.3.
 Both326-check host matrix jobs and Linux scanner passed. Fixture payload only;
 complete application payload/background-service integration still open.
+
+## Windows real payload and background services — 2026-12-09
+
+Implemented pinned-source payload assembly and Windows-only service supervision on
+PR102. Native run48429200837/47bb6558 passes real Windows Kodi21.3 fresh/restart,
+7 healthy workers, Elementum JSON API200 and clean exits0. Both334-check host matrix
+jobs and initializer smoke pass. Source payload has65 add-ons; native/core plus
+Windows service bring the registered closure to72. Full import-review remains
+running at this checkpoint. Owner accounts, playback/audio and remaining UI are
+not accepted by this signed-out startup test. See WINDOWS-PAYLOAD.md and
+WINDOWS-NATIVE-RUNTIME.md. No merge, installable artifact or release.

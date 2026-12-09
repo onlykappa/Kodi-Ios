@@ -10,12 +10,12 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 - [x] Identify existing Linux desktop rig (scripts/kodi_rig.py), bootstrap add-on, generated skin and native iOS boundaries from repository documentation.
 - [ ] Audit full runtime and build code for platform dependencies, including native HTTP, notifications, account browser, AirPlay, Elementum, filesystem and preparation tools.
 - [x] Establish pinned official Windows x64 Kodi 21.3 distribution, verified provenance and SHA-256; no iOS binary reuse. See migration/windows/foundation.json (download and official checksum matched 2026-12-09).
-- [ ] Validate an isolated portable Windows profile and first boot; no existing Kodi installation touched.
+- [x] Validate an isolated portable Windows profile and first boot; no existing Kodi installation touched.
 
 ## Phase 2 — Shared application packaging
-- [ ] Reuse rig's approved add-on set, sanitized configuration, bootstrap and generator; resolve dependencies with Windows-compatible binaries only.
+- [x] Reuse rig's approved add-on set, sanitized configuration, bootstrap and generator; resolve dependencies with Windows-compatible binaries only.
 - [ ] Separate platform adapters from shared behavior; preserve existing add-on IDs and source contracts where feasible.
-- [ ] First-launch initialization, independent Windows profile, no account tokens or private data in package.
+- [x] First-launch initialization, independent Windows profile, no account tokens or private data in package.
 - [ ] Exercise Drive, authorized playback, library, Trakt, debrid, free Live TV and sports schedules against fixtures and permitted sources.
 - [ ] Evaluate native Windows Elementum integration and explicit network/privacy controls for authorized content; no DRM or access-control bypass.
 
@@ -172,3 +172,11 @@ Windows item1 implementation: standalone staging and initialization adapter adde
 Host recovery/preservation tests pass; native automatic-start/restart smoke added.
 Complete application dependency assembly and background worker startup still
 required before checking off production first-launch acceptance.
+
+
+Real payload/background checkpoint: native run48429200837/47bb6558 passes actual
+Windows Kodi21.3 fresh/restart,7 supervised workers, complete Elementum callback
+and JSON API, and clean exits. Both334-check matrix jobs pass. Payload includes65
+source add-ons and72 registered dependencies including native/core providers and
+the Windows service. Full import-review remains running; account-backed feature,
+audio, UI and installer acceptance remain open. Details: WINDOWS-PAYLOAD.md.
