@@ -1,0 +1,44 @@
+# Windows desktop roadmap
+
+Owner authorization: 2026-12-09. Dedicated draft PR from main at 6d4c7a0016440966733797c5ceed44137d290c49. No merge or release approved.
+
+## Goal
+
+A downloadable Windows x64 edition of our Kodi 21.3 application, with the existing app's workflows and visual identity adapted to a landscape desktop, not a separate rewritten media backend. Use the existing desktop Kodi rig and upstream Windows Kodi foundation. Preserve iOS behavior and build paths.
+
+## Phase 1 — Inventory and foundation
+- [x] Identify existing Linux desktop rig (scripts/kodi_rig.py), bootstrap add-on, generated skin and native iOS boundaries from repository documentation.
+- [ ] Audit full runtime and build code for platform dependencies, including native HTTP, notifications, account browser, AirPlay, Elementum, filesystem and preparation tools.
+- [ ] Establish pinned official Windows x64 Kodi 21.3 distribution, verified provenance and SHA-256; no iOS binary reuse.
+- [ ] Validate an isolated portable Windows profile and first boot; no existing Kodi installation touched.
+
+## Phase 2 — Shared application packaging
+- [ ] Reuse rig's approved add-on set, sanitized configuration, bootstrap and generator; resolve dependencies with Windows-compatible binaries only.
+- [ ] Separate platform adapters from shared behavior; preserve existing add-on IDs and source contracts where feasible.
+- [ ] First-launch initialization, independent Windows profile, no account tokens or private data in package.
+- [ ] Exercise Drive, authorized playback, library, Trakt, debrid, free Live TV and sports schedules against fixtures and permitted sources.
+- [ ] Evaluate native Windows Elementum integration and explicit network/privacy controls for authorized content; no DRM or access-control bypass.
+
+## Phase 3 — Desktop UI
+- [ ] Review canonical UI policy and record Windows-specific design decisions before layout edits.
+- [ ] Preserve approved rig pages and workflow; adapt shared generators for 1920x1080 and 1280x720, windowed and fullscreen, DPI scaling.
+- [ ] Replace UIKit-only bar/search with Kodi-rendered desktop controls.
+- [ ] Single left click selects/plays via existing watch-choice flow; right click opens existing context menu; keyboard navigation, Escape/back, scroll wheel and hover/focus states.
+- [ ] Validate Home, Movies, TV, Live, Sports, Library, Settings, search, dialogs, player and account onboarding in landscape rig; compare with approved UI, not screenshots as proof of Windows.
+- [ ] Preserve iOS portrait and touch behavior; regression tests for shared changes.
+
+## Phase 4 — Downloadable artifact
+- [ ] Build reproducible portable ZIP containing native Windows Kodi plus approved dependencies and isolated profile initialization.
+- [ ] Add Windows installer with uninstall behavior and safe upgrade/data preservation; no administrator requirement for portable edition.
+- [ ] Windows CI with project scanner, targeted host tests, package manifest, checksums, upstream licenses and artifact upload (not release).
+- [ ] Validate clean-machine install, startup, click navigation, playback and uninstall on Windows 10/11 x64.
+
+## Phase 5 — Acceptance and release readiness
+- [ ] Compare feature parity and performance with iOS/rig baseline; log every failure, cause, fix and retest in issue/progress records.
+- [ ] Owner tests actual Windows PC; label fixture, Linux rig, Windows CI and device results separately.
+- [ ] Review all unresolved incompatibilities, including AirPlay alternatives; no claims of feature parity before evidence.
+- [ ] Owner approves merge and release separately.
+
+## Initial status
+
+Phase 1 in progress. Repository access is via GitHub API; local git clone failed DNS resolution, so the mandatory full checkout project scanner cannot run in this session. This draft is not ready for merge. Before further implementation commits, obtain a full checkout with LFS dependencies and run python3 -B scripts/check_project.py. No runtime, Windows build, or release is claimed. Keep all Windows work on this PR; sync main deliberately without altering existing iOS defaults.
