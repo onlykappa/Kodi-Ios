@@ -17,6 +17,25 @@ class Fresh(unittest.TestCase):
         torrent_prompt._approved.clear()      # a yes is remembered for a while (REMEMBER); every test starts with none
 
 
+class AnotherScript(Fresh):
+    def test_a_yes_is_kept_on_the_home_window_for_the_next_script(self):   # owner log e2fe20d4: asked twice 0.5 s apart
+        import types
+        props = {}
+        win = types.SimpleNamespace(setProperty=props.__setitem__, getProperty=lambda k: props.get(k, ''))
+        sys.modules['xbmcgui'] = types.SimpleNamespace(Window=lambda i: win)
+        try:
+            found = vpn_hint.look('10.2.0.2', VPN_ON_WIFI)
+            asked = []
+            class D:
+                def yesno(self, *a, **k): asked.append(1); return True
+            self.assertTrue(torrent_prompt.ask(found, D()))
+            torrent_prompt._approved.clear()          # the next script has its own module state
+            self.assertTrue(torrent_prompt.ask(found, D()))
+            self.assertEqual(len(asked), 1)
+        finally:
+            del sys.modules['xbmcgui']
+
+
 class Hint(Fresh):
     def test_a_vpn_carrying_the_traffic_is_the_route_through_a_tunnel(self):
         found = vpn_hint.look('10.2.0.2', VPN_ON_WIFI)

@@ -9187,3 +9187,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Fix: `cast.ConnectCard` (replaces `Banner` in `send_airplay`) is created at once but draws nothing during 'opening' and 'waiting_tv'. It opens on the first 'connecting' report. `airplay_flow.card_page/card_view/card_done/make_card` build `IOSTVCard.xml` (registered in `pages.py`). The ring is an indeterminate spinner (the native side gives no percentage), with three step dots, a slow-start line after 20 s, Stop, and a green "Playing on your TV / From m:ss" for 2 s.
 - Limits: the TV's name is not available on this path, so it says "your TV". Host-tested only (`scripts/test_connect_card.py`); the Roku/DLNA path still uses the old `Banner`, which stays switched off.
 - Retest: needs the owner's iPhone log (look for "connecting card shown (a TV was chosen)").
+
+## ISSUE-748: "Not downloaded" after tapping Download (iPhone 7 log e2fe20d4)
+
+- Log: 20:25:26 the question "Download this torrent directly?" was asked, the person chose Download (20:25:29.6), and 0.5 s later the next plugin script asked it again; the second answer was Cancel, which posts "Not downloaded / Nothing was started". So the notice was the app's own Cancel notice, not an engine failure.
+- Root cause: each plugin call is its own script with its own module state, so the 90 s memory of a yes (`_approved`) never reached the second script (ISSUE for log 3fcddd6f only fixed it inside one script).
+- Fix: the yes is also kept on Home window property `KodiIOS.TorrentYes.<stream>` (`torrent_prompt._shared`); test `AnotherScript` in `scripts/test_torrent_prompt.py`. Host-tested only.
+- Separate finding in the same log (not fixed): with Proton VPN on (utun3, came up 20:21:41, the engine started 20:21:52), metadata arrived in 5 s and 26 peers connected, then all dropped to 0 within 17 s with 0 bytes; tries 2 to 4 found no peers or metadata at all, and the debrid/token HTTPS reads hung 60 s+. Unproven cause: a Proton server that does not allow BitTorrent (only servers marked P2P do). Retest: connect a P2P-marked Proton server, or turn the VPN off once, and look at `Con:` in the log.
