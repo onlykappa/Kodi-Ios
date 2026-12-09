@@ -18,7 +18,7 @@ POLICY = 'docs/design/APPLE-UI-POLICY.md'
 RESOURCES = 'docs/design/apple-ui-resources.md'
 LOCK = 'docs/design/apple-ui-resources.lock.json'
 SKILLS = ('kodi-ios-ui', 'apple-hig', 'apple-liquid-glass')
-AUTHORED = ['AGENTS.md', 'CLAUDE.md', POLICY, RESOURCES, '.agents/skills/kodi-ios-ui/SKILL.md'] + \
+AUTHORED = ['AGENTS.md', '.claude/CLAUDE.md', POLICY, RESOURCES, '.agents/skills/kodi-ios-ui/SKILL.md'] + \
            ['.claude/skills/%s/SKILL.md' % s for s in SKILLS]
 PATH_PREFIXES = ('.agents/', '.claude/', 'docs/', 'scripts/', 'migration/')
 TOPIC_DIRS = ('.agents/skills/apple-hig/references/hig', '.agents/skills/apple-liquid-glass/references',
@@ -80,12 +80,14 @@ def check():
                     problem(entry['imported_to'], 'vendored-skill-lacks-' + required.lower())
 
     # Both instruction files must name the canonical policy; CLAUDE.md must import AGENTS.md.
-    for rel in ('AGENTS.md', 'CLAUDE.md'):
+    for rel in ('AGENTS.md', '.claude/CLAUDE.md'):
         p = ROOT / rel
-        if p.is_file() and '](%s)' % POLICY not in p.read_text(encoding='utf-8'):
+        link = POLICY if rel == 'AGENTS.md' else '../' + POLICY
+        if p.is_file() and '](%s)' % link not in p.read_text(encoding='utf-8'):
             problem(rel, 'does-not-link-canonical-policy')
-    if (ROOT / 'CLAUDE.md').is_file() and not re.search(r'^@AGENTS\.md\s*$', (ROOT / 'CLAUDE.md').read_text(encoding='utf-8'), re.M):
-        problem('CLAUDE.md', 'does-not-import-AGENTS.md')
+    claude = ROOT / '.claude/CLAUDE.md'
+    if claude.is_file() and not re.search(r'^@\.\./AGENTS\.md\s*$', claude.read_text(encoding='utf-8'), re.M):
+        problem('.claude/CLAUDE.md', 'does-not-import-AGENTS.md')
 
     # Links and repository paths in project-authored guidance.
     for rel in AUTHORED:

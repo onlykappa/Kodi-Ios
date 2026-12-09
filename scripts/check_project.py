@@ -34,7 +34,7 @@ PATTERNS = {
 }
 FORBIDDEN_EXTENSIONS = {'.ipa','.deb','.mobileprovision','.p12','.pfx','.zip','.zst','.tgz','.tar','.db','.sqlite','.sqlite3','.log','.mp4','.mkv','.mov','.avi','.mp3','.flac','.jpg','.jpeg','.png','.webp','.pem','.key','.so','.dll','.dylib','.exe','.strm'}
 ALLOWED_TOP_LEVEL = {'README.md','ROADMAP.md','.gitignore','migration','docs','scripts','inventory','snapshot','reports',
-                     'AGENTS.md','CLAUDE.md','.agents','.claude'}   # agent instructions and project skills (DEC-026)
+                     'AGENTS.md','.agents','.claude'}   # agent instructions and project skills (DEC-026)
 # DEC-075 (owner, 2026-11-30): images are allowed in docs/images/ only, so the README and docs can show what the app does.
 # Mock screens and diagrams only: never film artwork, posters, logos, Apple fonts or marks (APPLE-UI-POLICY 5.4). 1.5 MB each.
 DOC_IMAGE_DIR = 'docs/images/'

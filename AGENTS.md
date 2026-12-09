@@ -1,6 +1,6 @@
 # Agent instructions: Kodi iOS
 
-Instructions for every coding agent working in this repository (Codex, Claude Code and others). `CLAUDE.md`
+Instructions for every coding agent working in this repository (Codex, Claude Code and others). `.claude/CLAUDE.md`
 imports this file. The rules here summarise and point to existing project documents. Where a summary is shorter
 than its source, the source governs.
 

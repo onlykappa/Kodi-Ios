@@ -231,6 +231,10 @@ Please attach the app's log: it is the fastest way to find what went wrong.
 | `docs/` | Decisions, progress, issues, design mockups, guides |
 | `snapshot/`, `inventory/`, `reports/` | The sanitized configuration baseline, add-on inventory and validation reports |
 
+## For AI agents and auditors
+
+This project is built with AI coding agents. The rules they follow, the skills they use and the logs they keep are all in the open: start at [docs/ai](docs/ai/README.md), or point your own agent at it and ask what it would be told to do.
+
 ## Your content, your responsibility
 
 - **Kodi iOS is a player.** It ships no movies, shows, sports or subscriptions of its own.
