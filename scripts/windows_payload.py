@@ -70,6 +70,12 @@ def build(output):
     data=review.fetch(spec['url'])
     if hashlib.sha256(data).hexdigest()!=spec['sha256']:raise ValueError('Elementum checksum mismatch')
     extract(data,addons)
+    # Upstream's Windows archive also contains platform-detection test libraries
+    # for Android/Linux/macOS. Keep only the Windows x64 detector in this copy.
+    detectors=addons/'plugin.video.elementum/resources/site-packages/platform_detect/libraries'
+    if detectors.exists():
+        for folder in detectors.iterdir():
+            if folder.is_dir() and folder.name!='windows_x64':shutil.rmtree(folder)
     settings=addons/'plugin.video.elementum/resources/settings.xml'
     tree=ET.parse(settings)
     for node in tree.getroot().iter('setting'):
