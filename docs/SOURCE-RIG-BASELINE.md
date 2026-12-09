@@ -25,7 +25,7 @@ Current bootstrap and picker code were copied from this checkout. Startup servic
 are disabled in the private rig, including Crew's service, so fixture tests own their
 state. This differs from normal iPhone packaging and does not test Sports' proxy.
 
-Arctic Fuse 3 is active, generated portrait files refreshed by kodi_rig.sync,
+Arctic Fuse is active, generated portrait files refreshed by kodi_rig.sync,
 iOS skin conditions forced only in this profile, reference resolution 1080x2090,
 Xvfb :17 at 603x1167. These are rig configuration facts, not visual acceptance.
 The existing helper attempted screenshots on :5 and failed; no screenshots from

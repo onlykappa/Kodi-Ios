@@ -1,6 +1,6 @@
 # UI session progress: library tools, header buttons, Customisation (updated 2026-11-06, second session)
 
-This session's own progress file, so it does not touch `HANDOFF-PROGRESS.md` (the build session's). Commits use
+This session's own progress file, so it does not touch `archive/HANDOFF-PROGRESS.md` (the build session's). Commits use
 `[skip ci]`. No builds are started here: the other session is building 174 with converter r21.
 
 ## Branches

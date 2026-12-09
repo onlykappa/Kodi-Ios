@@ -1,4 +1,4 @@
-> Current deployment: download/sign/install the [fully bundled IPA](customized-ipa.md). The app initializes its own configuration and writable skins; manual export/import and Files access are no longer prerequisites. Keep all functional/visual/rollback tests below; earlier manual-import notes are historical.
+> Current deployment: download/sign/install the [fully bundled IPA](archive/customized-ipa.md). The app initializes its own configuration and writable skins; manual export/import and Files access are no longer prerequisites. Keep all functional/visual/rollback tests below; earlier manual-import notes are historical.
 
 # Owner device testing — pending evidence
 

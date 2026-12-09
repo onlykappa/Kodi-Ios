@@ -1,6 +1,6 @@
 # Sports stream sources: what the repository records (2026-12-04)
 
-Built from docs/ISSUES.md (to ISSUE-515, 2026-11-29), docs/SPORTS-HANDOFF.md, docs/PROGRESS.md and reports/*.json by a read-only review. "Phone" = an owner iPhone log; "rig" = the desktop
+Built from docs/ISSUES.md (to ISSUE-515, 2026-11-29), docs/archive/SPORTS-HANDOFF.md, docs/PROGRESS.md and reports/*.json by a read-only review. "Phone" = an owner iPhone log; "rig" = the desktop
 Kodi rig; "host" = unit tests only. Only a few log lines back the phone entries; the raw logs are not in the repository. Newer phone logs may change this table.
 
 | Source | Via | Played a picture | Failed | Status |

@@ -16,7 +16,7 @@ The owner requested a backup and review baseline before deciding how to dial in 
 ## Decisions for the owner
 
 - Which iPhone and iOS version will be used, and what Kodi build/install method is available?
-- Retain Arctic Fuse 3, use Zephyr, or start with a simpler touch layout?
+- Retain Arctic Fuse, use Zephyr, or start with a simpler touch layout?
 - Which menu categories and widgets should stay?
 - Which playback integrations are essential besides personal Google Drive videos?
 - Should library metadata/watch state be rebuilt or migrated separately and privately?

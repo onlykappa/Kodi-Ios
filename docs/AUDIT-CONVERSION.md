@@ -46,7 +46,7 @@ movie as a straight run where the picture is copied.
 - Python: every scripts/test_*.py and check_project.py.
 
 ## Still open
-- Screen off / background networking: docs/PROMPT-ALWAYS-RUNNING.md (needs measuring on the phone).
+- Screen off / background networking: docs/archive/PROMPT-ALWAYS-RUNNING.md (needs measuring on the phone).
 - Not yet run on the phone: everything above is tested here with the real converter and a Drive stand-in.
 - Kodi's own player opens a prepared movie with its own FFmpeg, which does not use the index either: playing a
   prepared movie from Drive in Kodi may start slowly. To check on the phone next.

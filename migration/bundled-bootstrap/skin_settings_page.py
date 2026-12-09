@@ -72,7 +72,7 @@ def run(section=None):
             # Fuse shows more settings at Advanced and Expert; this row cycles Standard > Advanced > Expert.
             rows.append({'id': 'level', 'name': 'Settings Level', 'sub': '%s · tap to show %s' % (ss.LEVEL_NAMES[lvl], 'more' if lvl < 3 else 'fewer'),
                          'icon': 'sliders.png', 'tint': sr.SILVER})
-            props = {'title': 'Skin Settings', 'foot': 'Arctic Fuse 3. Settings Level decides how many settings each section shows.',
+            props = {'title': 'Skin Settings', 'foot': 'Kodi iOS Reimagined. Settings Level decides how many settings each section shows.',
                      'rows': str(max(1, min(len(rows), sr.MAX_ROWS)))}
             for n in range(1, sr.MAX_ROWS + 1):
                 r = rows[n - 1] if n <= len(rows) else {}

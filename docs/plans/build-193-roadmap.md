@@ -8,7 +8,7 @@ AAA game, not a buggy prototype." The owner then approved nine mockups ("Awesome
 - Branch: `claude/trusting-euler-kgug98`. Draft PR: **#16** (base `main`). Old PRs #3, #11, #12 and #13 are merged.
 - Mockups (approved, evidence class: mockup): [docs/design/library-status-mockups-r1.html](../design/library-status-mockups-r1.html).
   The interactive canvas is at https://claude.ai/artifact/LxhcCEKeHMD7JW2Gh57YwV (the owner's link).
-- Build process, `[skip ci]` commits and the hand-started builds are in [docs/HANDOFF-R28.md](../HANDOFF-R28.md).
+- Build process, `[skip ci]` commits and the hand-started builds are in [docs/archive/HANDOFF-R28.md](../HANDOFF-R28.md).
   **Do not build or publish an IPA until the owner says so.** Python-only work needs no converter (KodiAirPlay)
   release; r33 stays pinned.
 - UI rules: read [docs/design/APPLE-UI-POLICY.md](../design/APPLE-UI-POLICY.md) first (AGENTS.md/CLAUDE.md). Load
@@ -119,7 +119,7 @@ tap target ≥ 118 units; text never below 30 units (`p_cap`); one line per text
   `python3 -B scripts/check_project.py` and `python3 -B scripts/check_ui_guidance.py`.
 - Visual check (policy §7): render with `scripts/portrait_rig.py` if a desktop Kodi build is available. Otherwise
   report visual verification as pending, and say which evidence class each screenshot is.
-- Update `docs/HANDOFF-R28.md` ("Next build (193)"), commit with `[skip ci]`, push to the branch, update PR #16's
+- Update `docs/archive/HANDOFF-R28.md` ("Next build (193)"), commit with `[skip ci]`, push to the branch, update PR #16's
   description. Do not build until the owner asks.
 
 

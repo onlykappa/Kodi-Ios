@@ -224,7 +224,7 @@ change up the layouts")
 - All ten Phase 4 source items are implemented: the nine approved boards now compose shared model-owned cards,
   three-step sheets, summary counts, per-job chips, graph labels, bell states, Queue and unfinished-first History.
   Full item matrix, files/architecture, validation changes, known mockup differences and iPhone checks:
-  [BUILD-193-UI-HANDOVER.md](BUILD-193-UI-HANDOVER.md).
+  [BUILD-193-UI-HANDOVER.md](../BUILD-193-UI-HANDOVER.md).
 - Only `claude/trusting-euler-kgug98` was used. Draft PR #16 remains based on `main`. Every new commit uses `[skip ci]`.
   No converter or native pin changes (KodiAirPlay r33), no app/IPA build, release or merge.
 - Visual verification is **PENDING** on the owner's iPhone; the later desktop rig experiment was stopped at the
@@ -242,7 +242,7 @@ change up the layouts")
   Transfers retain first-seen starts while history catches up. History hides retry for blocked + repack_failed jobs
   instead of bypassing the deliberate REPACK_STOPS block.
 - Ten added regression tests in `test_build193_pages.ReviewFindings`; item-by-item rationale and test names are in
-  [BUILD-193-UI-HANDOVER.md](BUILD-193-UI-HANDOVER.md). The owner prefers the iPhone for the next visual review;
+  [BUILD-193-UI-HANDOVER.md](../BUILD-193-UI-HANDOVER.md). The owner prefers the iPhone for the next visual review;
   desktop rig work was stopped and no uncommitted rig layout changes are included.
 - Follow-up validation: **80/80 test scripts passed**, excluding only `test_drive_runtime.py`.
   `test_build193_pages.py` passes **24 tests**; `check_project.py` and `check_ui_guidance.py` pass with zero issues.
@@ -263,7 +263,7 @@ Phases 1-3 (status model, slow-down instead of holds, docs/LOG-REVIEW-192.md), P
 ## Build-194 log follow-up — Play on TV, source only (2026-11-08)
 
 - Owner's ready movies repeatedly fail with AVPlayer -1004 and no server request evidence. Analysis, exact log
-  references, delivery boundary and iPhone steps: [LOG-REVIEW-194.md](LOG-REVIEW-194.md), ISSUE-120.
+  references, delivery boundary and iPhone steps: [LOG-REVIEW-194.md](../LOG-REVIEW-194.md), ISSUE-120.
 - Python/plist: Local Network purpose string, lock acquired before discovery/picker, 15-second first-TV-request
   deadline, no unreachable retry, Kodi resume, and a persistent `work_state` needs-you card with Settings action.
   r33 falls back to shared native log evidence and manual Settings instructions.
@@ -286,7 +286,7 @@ Phases 1-3 (status model, slow-down instead of holds, docs/LOG-REVIEW-192.md), P
   iPhoneOS framework compilation, **3,107 host checks / zero failures**, end-to-end conversion / zero failures.
 - Downloaded the candidate, verified GitHub's artifact digest, ZIP integrity, ARM64, all 25 ABI exports and no
   exported FFmpeg/libass internals. Real framework ZIP SHA256 `1831b9ea…`, binary `c4d4e932…`; detailed evidence:
-  [airplay-r34-delivery.json](../reports/airplay-r34-delivery.json). Pin updated to this candidate; publish it via
+  [airplay-r34-delivery.json](../../reports/airplay-r34-delivery.json). Pin updated to this candidate; publish it via
   `airplay-ios.yml` with `publish_verified_candidate=true`, then verify the release equals the candidate before
   starting the IPA workflow. r33 is preserved as previous. No merge authorized.
 - Preflight also corrected the existing r24 pin from ZIP checksum to the verified executable checksum (ISSUE-121).
@@ -303,7 +303,7 @@ Phases 1-3 (status model, slow-down instead of holds, docs/LOG-REVIEW-192.md), P
 - Downloaded the actual IPA and checked ZIP integrity, GitHub's asset digest, source/build identity, r34/r24/r6
   pins, the Local Network purpose string and Settings script. AirPlay r34 and the corrected Kodi r24 executable
   match their verified release binaries after signature removal. Full checksums/evidence:
-  [airplay-r34-delivery.json](../reports/airplay-r34-delivery.json).
+  [airplay-r34-delivery.json](../../reports/airplay-r34-delivery.json).
 - Final repeat of **82/82** test scripts passes (only `test_drive_runtime.py` excluded). One unchanged upload timing
   test measured 1.2217 s against a 1 s threshold under host load; all 26 tests passed on the unchanged focused rerun.
   No worker/test threshold was changed. Project/UI guidance checks pass. Native: 3,107 checks and 199 end-to-end
@@ -314,7 +314,7 @@ Phases 1-3 (status model, slow-down instead of holds, docs/LOG-REVIEW-192.md), P
 
 ## Build 196 device follow-up — r35 candidate (owner-approved new IPA)
 
-- [Device log analysis](LOG-REVIEW-196.md), ISSUE-122: the old watchdog reported a LAN failure at 15 seconds;
+- [Device log analysis](../LOG-REVIEW-196.md), ISSUE-122: the old watchdog reported a LAN failure at 15 seconds;
   the listener appeared about 129 seconds after first startup. Local Network was enabled. No TV request occurred.
 - Fix the actual startup path: indexed fragmented-MP4 opening, cancellable initial HTTP headers, bounded native
   startup, pre-reserved tickets and stale-work/cleanup protection. TV selection and its connection have separate
@@ -340,7 +340,7 @@ Phases 1-3 (status model, slow-down instead of holds, docs/LOG-REVIEW-192.md), P
 - Python sweep finished: **82/82 scripts pass after the corrected ABI assertion**, only `test_drive_runtime.py`
   excluded. Both guidance/project checks pass. Downloaded candidate matches GitHub's artifact digest; ZIP, ARM64
   iPhoneOS binary and all 26 exports verified. Candidate/provisional delivery evidence is preserved in
-  [airplay-r35-delivery.json](../reports/airplay-r35-delivery.json). Compiled host/E2E verification is still pending;
+  [airplay-r35-delivery.json](../../reports/airplay-r35-delivery.json). Compiled host/E2E verification is still pending;
   the report explicitly records that pending state and does not claim publication or device success.
 
 ## Build 199 — verified (run 42450976942, release build-199, IPA sha256 6794810f…, commit 2a95041; AirPlay r35). Owner testing

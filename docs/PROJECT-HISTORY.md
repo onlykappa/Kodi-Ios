@@ -1,6 +1,6 @@
 # Project history and migration baseline
 
-Moved here from the front page of the README (2026-11-30) so the README can be a clean introduction. The text below is the original, unchanged; some of it describes earlier phases and is superseded by [docs/customized-ipa.md](customized-ipa.md), [ROADMAP.md](../ROADMAP.md) and [docs/PROGRESS.md](PROGRESS.md).
+Moved here from the front page of the README (2026-11-30) so the README can be a clean introduction. The text below is the original, unchanged; some of it describes earlier phases and is superseded by [docs/archive/customized-ipa.md](archive/customized-ipa.md), [ROADMAP.md](../ROADMAP.md) and [docs/PROGRESS.md](PROGRESS.md).
 
 ## Kodi iOS Migration (original README)
 
@@ -55,11 +55,11 @@ Phase 3: [Drive comparison and approved architecture](google-drive.md). Approved
 
 Phase 4 partial host evidence: [unsigned diagnostic foundation](../reports/unsigned-ipa-candidate.json), [source/skin and simulator findings](phase4-source-findings.md), [owner installation/test procedure](phase4-device-testing.md), and [184-entry capture checklist](../reports/device-capture-roster.json). The candidate contains no migrated configuration or added Fuse/Drive add-ons; separate prepared files remain preserved. Device results and screenshots are pending; Phase 5 is unauthorized.
 
-Historical manual-import procedure (superseded): [iPhone import, integrity and rollback](iphone-import.md). Use [automatic IPA instructions](customized-ipa.md) for the current build. Keep the working diagnostic app. The kit is built from reviewed public sources; all private profiles and account transfers stay outside GitHub. [Host evidence](../reports/phase4-import-validation.json) and [unchanged Deck verification](../reports/phase4-source-immutability.json) are recorded separately from phone acceptance. All 184 screenshot requirements remain. No Phase 5, merge or release authorized.
+Historical manual-import procedure (superseded): [iPhone import, integrity and rollback](iphone-import.md). Use [automatic IPA instructions](archive/customized-ipa.md) for the current build. Keep the working diagnostic app. The kit is built from reviewed public sources; all private profiles and account transfers stay outside GitHub. [Host evidence](../reports/phase4-import-validation.json) and [unchanged Deck verification](../reports/phase4-source-immutability.json) are recorded separately from phone acceptance. All 184 screenshot requirements remain. No Phase 5, merge or release authorized.
 
 ## Customized IPA ready for device testing
 
-[Download Kodi-iOS-Customized.ipa artifact](https://github.com/onlykappa/Kodi-Ios/actions/runs/41058684326/artifacts/12978745226) and follow [signing, automatic setup and recovery instructions](customized-ipa.md). No manual Kodi ZIP import, file copying or profile transfer is required. This supersedes earlier separate-import instructions. 149 host tests and the actual Linux IPA build pass; no customized iPhone runtime result is claimed. Original diagnostic build remains fallback.
+[Download Kodi-iOS-Customized.ipa artifact](https://github.com/onlykappa/Kodi-Ios/actions/runs/41058684326/artifacts/12978745226) and follow [signing, automatic setup and recovery instructions](archive/customized-ipa.md). No manual Kodi ZIP import, file copying or profile transfer is required. This supersedes earlier separate-import instructions. 149 host tests and the actual Linux IPA build pass; no customized iPhone runtime result is claimed. Original diagnostic build remains fallback.
 
 ## Current iPhone usability retest
 

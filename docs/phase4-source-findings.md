@@ -21,7 +21,7 @@ Sources: [tagged settings initialization](https://github.com/xbmc/xbmc/blob/a3a4
 
 Engineering conclusion: a separate reviewed first-run import is the conservative initial option. Merely embedding arbitrary userdata in an IPA is not evidence that Kodi loads it. No complete recursive/import-idempotency path has been established by this bounded source review; that is not a claim that every possible source hook was exhaustively disproved. Automatic initialization would require a proven bootstrap and safe no-overwrite behavior, then device tests. The owner deployment choice is pending. No unreviewed executable/bootstrap or entitlement changes are injected.
 
-## Real Arctic Fuse 3 file comparison
+## Real Arctic Fuse file comparison
 
 Official `v3.4.8` resolves to `aa54dca0fbc01c4b5574fb2819007611a0db6040`. Compared **all 3,344** upstream blob identities against the verified private recovery copy (3,338 installed files). **3,336 match exactly**. Seven upstream-only missing files are repository administration/ignore files, not skin rendering assets. One source file differs and one extra generated file exists:
 

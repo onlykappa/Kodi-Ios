@@ -65,7 +65,7 @@ No IPA, release or merge.
 
 ## TV handoff step1 reproduction candidate — 2026-11-20
 
-Step1 complete: native run44664113987 on5ccd958 passed19 observation checks. Prepared and long-GOP MP4 fixtures both reproduce copied target ready / converted target cold, followed by obsolete converted0; desired contract fails exactly four named assertions and no others. Long-GOP fixture confirms different copy/conversion grids. Details and step2 regression gate transition: [TV handoff reproduction](AIRPLAY-TV-HANDOFF-REPRO.md). This is native HTTP/cache/converter evidence, not AVPlayer/TV or full-suite validation. No runtime fix or release.
+Step1 complete: native run44664113987 on5ccd958 passed19 observation checks. Prepared and long-GOP MP4 fixtures both reproduce copied target ready / converted target cold, followed by obsolete converted0; desired contract fails exactly four named assertions and no others. Long-GOP fixture confirms different copy/conversion grids. Details and step2 regression gate transition: [TV handoff reproduction](archive/AIRPLAY-TV-HANDOFF-REPRO.md). This is native HTTP/cache/converter evidence, not AVPlayer/TV or full-suite validation. No runtime fix or release.
 
 Added real native HTTP/cache/converter host reproduction for copy→MFi converted handoff at20s in prepared and long-GOP MP4 fixtures, including different copy/conversion segment grids. Read-only test observers are excluded from shipped frameworks. Focused CI must pass observation checks and demonstrate exactly four expected RED desired-contract failures (cold converted target and obsolete segment0, two fixtures). Execution pending. No runtime behavior/release changes; actual iPhone/TV remains untested.
 
@@ -186,7 +186,7 @@ Preparing one new test build from claude/sports-jet so the owner can open The Lo
 
 ## Sports automatic routing candidate — 2026-11-17
 
-Play best available, native failure skipping, AV-start cleanup, request ownership and playlist timer default are implemented. All 178 workflow commands passed plus final affected retests. Controlled native routing skipped a failed route and played video; actual seven-source Loop queue from a game card currently stalls. This is an unresolved candidate, not a live-provider/device fix. Continuing diagnosis; no IPA. [Current checkpoint](SPORTS-HANDOFF.md).
+Play best available, native failure skipping, AV-start cleanup, request ownership and playlist timer default are implemented. All 178 workflow commands passed plus final affected retests. Controlled native routing skipped a failed route and played video; actual seven-source Loop queue from a game card currently stalls. This is an unresolved candidate, not a live-provider/device fix. Continuing diagnosis; no IPA. [Current checkpoint](archive/SPORTS-HANDOFF.md).
 
 ## Sports native Loop cards checkpoint — 2026-11-17
 
@@ -411,7 +411,7 @@ banner, problem sheet and Roku banner checked in the desktop Kodi rig. Phone res
 [Testing IPA 513](https://github.com/onlykappa/Kodi-Ios/releases/download/build-513/Kodi-iOS-Customized-Touch-r10.ipa)
 (commit e9634c2, PR #31 unmerged; IPA sha256 7993d7b0…5f01). AirPlay r61 (ISSUE-335, 336, 337; host tests green),
 ISSUE-333, 334, 338, 339, 340. 136 Python suites passed; season row and Favourites picker checked in the desktop
-Kodi rig. Phone results pending. Next steps and rules: [HANDOFF-PR31.md](HANDOFF-PR31.md).
+Kodi rig. Phone results pending. Next steps and rules: [archive/HANDOFF-PR31.md](archive/HANDOFF-PR31.md).
 
 ## Subtitles drawer + hold menu coded, not pushed — 2026-11-16
 
@@ -543,7 +543,7 @@ and final paging/action smoke tests remain pending.
 Left out: unfinished Phony empty-show UI. The downloaded grid lists folders, so a poster does not prove completed
 episodes; source queue/status repairs are included, but the separate empty-page redesign was excluded. A local WIP
 patch is saved outside Git. AirPlay captions and the five-second Media Assistant/Umbrella stall need matching TV
-session logs; no repair claimed. See docs/REVIEW-HANDOFF-PR16.md for included/remaining work and test limitations.
+session logs; no repair claimed. See docs/archive/REVIEW-HANDOFF-PR16.md for included/remaining work and test limitations.
 
 
 ## In progress: season quality availability and missing paused queues — 2026-11-11 UTC
@@ -1291,7 +1291,7 @@ Build 622 flicks and captions (ISSUE-424/425, branch claude/library-playback-fix
 
 - 2026-11-21 (build 653 logs 5ee55982, d63069c3): ISSUE-442: background source look at 25 s and only while the screen is idle, failed Sports sources retried and no longer taken for a cancel, debrid links read serially through the cache, Continue's subtitle search knows its show. Host tests only; not built.
 
-- 2026-11-26 (PR #56, branch codex/source-resilience-roadmap): source-resilience steps 3 to 14 and 17 to 20 built with host tests (contract, first-party searches of ten sites, fresh resolution, backup playback, picker policy, Sports matching, health, packaging from preserved inputs, own AllDebrid sign-in, direct peer-to-peer route, peer rules, metadata outages), the step 13 matrix (25 scenarios) and the step 14 desktop-rig run (real Kodi opened guarded file/HLS, an internet HLS stream and a loopback torrent stand-in with the clock advancing). ISSUE-488 to ISSUE-495. Not done: the phone, real AllDebrid, real swarms, the iOS Elementum engine, any on-screen control for the new routes, an IPA. See docs/SOURCE-RESILIENCE-HANDOFF.md.
+- 2026-11-26 (PR #56, branch codex/source-resilience-roadmap): source-resilience steps 3 to 14 and 17 to 20 built with host tests (contract, first-party searches of ten sites, fresh resolution, backup playback, picker policy, Sports matching, health, packaging from preserved inputs, own AllDebrid sign-in, direct peer-to-peer route, peer rules, metadata outages), the step 13 matrix (25 scenarios) and the step 14 desktop-rig run (real Kodi opened guarded file/HLS, an internet HLS stream and a loopback torrent stand-in with the clock advancing). ISSUE-488 to ISSUE-495. Not done: the phone, real AllDebrid, real swarms, the iOS Elementum engine, any on-screen control for the new routes, an IPA. See docs/archive/SOURCE-RESILIENCE-HANDOFF.md.
 
 - 2026-11-26 (branch claude/quirky-goodall-7dgyfu): add-on page redesign, mockup step only. `docs/design/addon-info-mockups.html` proposes one portrait page for every add-on (replacing Arctic Fuse's `DialogAddonInfo` on the phone): hero, one primary capsule (Open/Install/Update), grouped rows for Enabled, Versions, Dependencies, Changelog, About and full description, and a Versions sheet. Mockup evidence only; nothing implemented, no rig render, no device check. Awaiting owner approval of the mockup. Also seen in the supplied log: `GetDirectory - Error getting addons://search/` when the My add-ons "Search" pill is used (not yet investigated).
 - 2026-11-26 (same branch, build 766 log a23034c0): install-from-repository mockups added (frames 6 to 8 of `addon-info-mockups.html`): repository list, the dependency prompt, install progress. The log does not name the white "OK" box: the skin file is logged only on first load and no click is recorded in it. Its timing fits Kodi's pre-install dependency prompt (tap Install 14:20:43, box until 14:20:51, then tzdata, pytz, jetextractors, loopguide and the-loop install). Which Kodi window it is must be confirmed in the rig before restyling. Mockup evidence only.
