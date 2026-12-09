@@ -1754,3 +1754,8 @@ launcher, with four passing host regressions. Native initializer smoke is now a
 separate Windows CI gate; full application payload assembly is still outstanding.
 See WINDOWS-NATIVE-RUNTIME.md. Latest prior-head import-review48413116242 passed
 all67 portrait tests, superseding the earlier local timeout limitation.
+
+Windows initializer native run48425114865/e9962193 passed automatic first start,
+interrupted-state restart and synthetic-data preservation in real Windows Kodi21.3.
+Both326-check host matrix jobs and Linux scanner passed. Fixture payload only;
+complete application payload/background-service integration still open.

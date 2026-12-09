@@ -104,3 +104,11 @@ Estuary fixture uses xml/, whereas the application stager requires1080i/.
 Normalize the fixture directory and resolution descriptor; retain the production
 validation. The same run's Linux scanner caught the documented issue-register
 size error, corrected in90ef4448. Native rerun pending.
+
+Native initializer validation: run48425114865 on e9962193 PASSED. Actual Windows
+Kodi21.3 automatically executed the mandatory service (no post-launch enable
+command), produced completed/fresh with onboarding pending, then recovered an
+in_progress receipt to completed/upgrade on restart. Synthetic library sentinel
+was preserved. Both Windows/Linux host jobs passed326 checks each (322 existing
+plus4 startup scenarios); Linux scanner passed. This is the synthetic upstream
+skin startup probe only; full application dependency/worker acceptance stays open.
