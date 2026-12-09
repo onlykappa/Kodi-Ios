@@ -93,3 +93,8 @@ CI probe uses actual official Windows Kodi and its embedded Python, with an
 explicit synthetic upstream skin payload. It verifies automatic registration and
 restart recovery only. Full custom payload/native Windows UI acceptance remains
 blocked until dependency assembly and runtime adapters are complete.
+
+Validation history: fresh checkout scanner failed on LFS pointer archives, fixed
+by local LFS hydration. Appending the initializer record exceeded the issue
+register size limit; retained every existing failure and linked this record from
+the register. Project scan rerun after that documentation correction.
