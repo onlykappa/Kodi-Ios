@@ -9409,3 +9409,24 @@ Desktop rig final scanner initially found an ignored generated
 scripts/__pycache__/kodi_rig.cpython-312.pyc from an exploratory import. Removed
 that generated cache and reran python3 -B scripts/check_project.py: passed, 1991
 files scanned. Keep rig commands on -B; no binary cache or screenshot was staged.
+
+
+### Windows Home visual iteration — 2026-12-09
+
+Applied the application's visual system to a Windows-only Home generator using
+shared helpers unchanged: hero artwork, title metadata, white Play/dark Info
+capsules, Continue Watching progress cards, Popular Movies posters and a compact
+top tab capsule. Real Linux Kodi 21.3 captures inspected at 1080p and 720p, with
+explicit fixture metadata and runtime TMDb artwork outside Git. Arrow navigation
+scrolls into the poster row. This is a Home visual candidate, not Windows parity.
+
+New Windows staging tests: 3 pass. Original portrait XML-generation smoke: 1 pass.
+Existing pages 37, settings 25, notices 23, glassbar 31 and native UI 7 pass (127
+focused UI checks total). UI guidance check passes. Full legacy portrait suite
+was interrupted by the wrapper's 120s limit; do not claim it passed. First-render
+legacy-header overlap was traced to Fuse's auto-visible overlay and corrected
+only in the Windows skin copy; rerender confirmed one header. Fixture backdrop
+bindings also corrected. Details: docs/WINDOWS-HOME-UI.md; DEC-WIN-001.
+
+Shared/iOS source files unchanged. Remaining pages, live content integration,
+long-label/localization/DPI acceptance, and actual Windows rendering remain open.

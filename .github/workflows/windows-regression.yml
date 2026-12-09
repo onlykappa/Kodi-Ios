@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: python -B scripts/test_windows_ui.py
       - run: python -B scripts/test_private_file.py
       - run: python -B scripts/test_file_lock.py
       - run: python -B scripts/test_prepare_downloads.py

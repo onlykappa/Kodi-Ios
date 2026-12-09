@@ -944,3 +944,14 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 ## DEC-106: Peer downloads when signed out are built (2026-12-09)
 
 Supersedes the "later" in DEC-103: with no debrid service signed in, Download starts a peer download through the engine (`peer_download.wanted()`), shown in Library status. Signed-in behaviour is unchanged. Season downloads signed out still use the old route.
+
+## DEC-WIN-001: Separate landscape Home adapter (2026-12-09)
+
+Owner asked to apply the current app UI to Windows, preserving iOS sources. Start
+with an independently generated Windows Home on the existing Fuse skin/backend.
+Reuse the approved palette, Inter fonts, glyphs, capsule/image/texture helpers and
+shared tab/content contracts. Desktop uses a fixed top navigation capsule and a
+scrolling landscape hero/rows canvas; it does not stretch the phone layout. Stage
+only into an outside-checkout skin copy. Explicit metadata fixtures are for rig
+review only. No remaining page adaptation, native Windows visual acceptance,
+merge or release is implied. See docs/WINDOWS-HOME-UI.md.

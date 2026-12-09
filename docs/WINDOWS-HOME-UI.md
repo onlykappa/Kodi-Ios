@@ -1,0 +1,78 @@
+# Windows Home UI — first landscape iteration
+
+Owner request: apply the current application UI, not the generic Fuse file browser.
+This checkpoint adapts Home only. It is a real Kodi skin render, not a browser
+mockup, installer, or feature-parity claim. Windows runtime rendering remains pending.
+
+## Design and implementation
+
+Windows-only generator: migration/windows/ui/home.py. Installer/stager:
+scripts/windows_apply_ui.py. Existing portrait.py is imported unchanged for palette,
+image/label/glyph helpers, capsule buttons, surface masks, and texture generation.
+Existing Inter fonts and the approved black/surface/white/grey/two-blue palette
+are retained. There is no native Liquid Glass claim; surfaces are Kodi textures.
+
+Home keeps the artwork-led hero, title/genre/year/rating, Play and Info capsules,
+Continue Watching cards with progress, Popular Movies posters, notification/account
+buttons and shared tab identities/order. The compact floating tab treatment is
+moved to a single top capsule for desktop. Font names are Windows-specific: a
+1920x1080 desktop canvas needs smaller sizes than the 1080x2090 phone safe-area
+canvas. This preserves Inter and text hierarchy without shrinking the entire
+portrait screen. Cards, hero and rows are laid out independently for landscape.
+The page scrolls vertically while the header remains visible.
+
+The default generator emits shared watch and TMDb Helper routes. Fixture routes
+require explicit --fixture; no account, streaming, provider or download backend
+is reimplemented. The small preview add-on only publishes supplied test metadata
+and forwards item selection to the existing title-details route. Preview progress
+and metadata are fixtures. Runtime artwork and screenshots stay outside Git.
+
+The stager refuses a destination inside the checkout, backs up the staged Home,
+and writes only the isolated skin's 1080i Home/font definitions and Windows fade.
+Its portrait folder is unchanged. Fuse's existing separate top-menu overlay is
+excluded on Home in this copy to prevent two simultaneous navigation headers.
+
+## Render findings and fixes
+
+- First render showed Fuse's old date/navigation overlay on top of Windows Home.
+  Root cause: the overlay is a separate auto-visible dialog, not part of Home.xml.
+  Exclude it on Home in the Windows skin copy; rerender confirms one header.
+- Initial rig metadata reused one backdrop for all Continue Watching entries.
+  Fixed the external fixture bindings; titles now have separate backdrops.
+- No-content hero actions are hidden until metadata exists; the page offers a
+  browse prompt. Native focus and remote-error behavior for this state need a
+  further acceptance pass with the real backend.
+
+Inspected actual Linux Kodi 21.3 captures at 1920x1080 and 1280x720 using supplied
+movie metadata and downloaded TMDb artwork. Embedded Kodi reports hero Interstellar,
+three Continue Watching entries and five Popular Movies entries. Arrow navigation
+reaches the poster row and scrolls the page. The captured fixture titles and labels
+fit at both sizes. Maximum-length labels, localized layouts, DPI, actual Windows
+rendering and live account-backed data remain pending before acceptance.
+
+## Test scope
+
+New Windows tests cover explicit fixture isolation/default real routes, unique
+control IDs and valid focus destinations, idempotent staging, preserving the
+portrait file and preserving the original staged Home. Existing UI guidance and
+project scanner are required. A first attempt to run the entire legacy portrait
+suite was interrupted by the test wrapper's 120-second limit; this is not a
+passing full portrait regression result. The selected original XML-generation
+smoke and the other relevant UI suites are recorded in the progress checkpoint.
+
+## Try it in the existing rig
+
+Use an already prepared generated application skin outside this checkout:
+
+`python3 -B scripts/windows_apply_ui.py --skin /path/to/rig/home/.kodi/addons/skin.arctic.fuse.3`
+
+Optional rig-only metadata: `--fixture /outside/repo/fixtures.json`. Each item
+contains title, year, tmdb, poster and optionally genre, mpaa, plot, backdrop.
+Paths point to runtime artwork outside Git. Enable the generated preview add-on
+in the isolated profile, reload the skin and open Home. Omit --fixture to use the
+shared real content routes.
+
+Other navigation destinations still use their existing routes and layouts. Live,
+Library status, Search, title details and account dialogs have not been adapted
+or accepted for Windows by this change. This is the first Home visual iteration,
+not a complete Windows skin distribution. All source changes stay Windows-only.

@@ -1,0 +1,33 @@
+"""Stage Windows Home into an isolated Kodi skin copy; iOS sources stay read-only."""
+import argparse
+import importlib.util
+from pathlib import Path
+import shutil
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--skin', type=Path, required=True)
+    parser.add_argument('--fixture', type=Path, help='Explicit rig-only metadata JSON; omit for shared real content routes')
+    args = parser.parse_args()
+    skin = args.skin.resolve()
+    if skin.is_relative_to(ROOT):
+        parser.error('Skin staging must be outside the source checkout')
+    spec = importlib.util.spec_from_file_location('windows_home', ROOT / 'migration/windows/ui/home.py')
+    module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    if args.fixture:
+        addons = skin.parent
+        preview = addons / 'plugin.video.kodi.windows.preview'
+        preview.mkdir(exist_ok=True)
+        shutil.copy2(ROOT / 'migration/windows/ui/preview.py', preview / 'default.py')
+        shutil.copy2(args.fixture, preview / 'fixtures.json')
+        (preview / 'addon.xml').write_text('<addon id="plugin.video.kodi.windows.preview" name="Windows rig metadata" version="1.0.0" provider-name="Kodi rig"><requires><import addon="xbmc.python" version="3.0.1"/></requires><extension point="xbmc.python.pluginsource" library="default.py"><provides>video</provides></extension></addon>')
+    module.install(skin, bool(args.fixture))
+    print('Staged Windows Home; fixture metadata:', bool(args.fixture))
+
+
+if __name__ == '__main__':
+    main()
