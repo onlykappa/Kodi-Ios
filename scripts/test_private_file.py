@@ -1,5 +1,4 @@
 """Account persistence on real Windows/POSIX; only synthetic keys are used."""
-import json
 import os
 from pathlib import Path
 import stat
@@ -50,21 +49,22 @@ class PrivateAccounts(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
                 else:
                     # Independently inspect the actual Windows ACL through .NET.
-                    script = '''$acl = Get-Acl -LiteralPath $env:ACCOUNT_TEST_PATH
+                    script = '''$ErrorActionPreference = 'Stop'
+$acl = [System.IO.File]::GetAccessControl($env:ACCOUNT_TEST_PATH)
 $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $rules = @($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))
-@{protected=$acl.AreAccessRulesProtected; count=$rules.Count; sid=$rules[0].IdentityReference.Value; current=$sid; inherited=$rules[0].IsInherited; type=[string]$rules[0].AccessControlType; rights=[string]$rules[0].FileSystemRights} | ConvertTo-Json -Compress'''
+[string]::Join('|', @($acl.AreAccessRulesProtected,$rules.Count,$rules[0].IdentityReference.Value,$sid,$rules[0].IsInherited,[string]$rules[0].AccessControlType,[string]$rules[0].FileSystemRights))'''
                     env = dict(os.environ, ACCOUNT_TEST_PATH=str(path))
                     # PowerShell 7 CI exports a module path incompatible with 5.1.
                     env.pop('PSModulePath', None)
                     result = subprocess.check_output(['powershell.exe', '-NoProfile', '-Command', script], env=env, text=True)
-                    acl = json.loads(result)
-                    self.assertTrue(acl['protected'])
-                    self.assertEqual(acl['count'], 1)
-                    self.assertEqual(acl['sid'], acl['current'])
-                    self.assertFalse(acl['inherited'])
-                    self.assertEqual(acl['type'], 'Allow')
-                    self.assertIn('FullControl', acl['rights'])
+                    protected, count, sid, current, inherited, kind, rights = result.strip().split('|')
+                    self.assertEqual(protected, 'True')
+                    self.assertEqual(count, '1')
+                    self.assertEqual(sid, current)
+                    self.assertEqual(inherited, 'False')
+                    self.assertEqual(kind, 'Allow')
+                    self.assertIn('FullControl', rights)
 
 
 if __name__ == '__main__':
