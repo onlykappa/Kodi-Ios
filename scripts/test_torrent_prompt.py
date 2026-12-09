@@ -12,7 +12,12 @@ CELL = [('lo0', '127.0.0.1'), ('pdp_ip0', '10.20.30.40')]
 VPN_ON_WIFI = WIFI + [('utun4', '10.2.0.2')]
 
 
-class Hint(unittest.TestCase):
+class Fresh(unittest.TestCase):
+    def setUp(self):
+        torrent_prompt._approved.clear()      # a yes is remembered for a while (REMEMBER); every test starts with none
+
+
+class Hint(Fresh):
     def test_a_vpn_carrying_the_traffic_is_the_route_through_a_tunnel(self):
         found = vpn_hint.look('10.2.0.2', VPN_ON_WIFI)
         self.assertEqual((found['state'], found['route'], found['tunnels']), ('tunnel', 'utun4', ['utun4']))
@@ -32,7 +37,7 @@ class Hint(unittest.TestCase):
         self.assertEqual(vpn_hint.current(lambda: 1 / 0, lambda: [])['state'], 'unknown')
 
 
-class Prompt(unittest.TestCase):
+class Prompt(Fresh):
     class Dialog:
         def __init__(self, answer): self.answer, self.shown = answer, []
         def yesno(self, heading, message, nolabel='', yeslabel=''): self.shown.append((heading, message, nolabel, yeslabel)); return self.answer
@@ -60,11 +65,12 @@ class Prompt(unittest.TestCase):
         self.assertEqual(len(dialog.shown), 1)
     def test_the_answer_is_returned_and_logged_without_addresses(self):
         lines = []; self.assertTrue(torrent_prompt.ask({'state': 'direct', 'route': 'en0', 'tunnels': []}, self.Dialog(True), lines.append))
+        torrent_prompt._approved.clear()      # the yes above is remembered for a moment; the no is a separate ask
         self.assertFalse(torrent_prompt.ask({'state': 'direct', 'route': 'en0', 'tunnels': []}, self.Dialog(False), lines.append))
         self.assertTrue(any('cancelled; nothing started' in l for l in lines))
 
 
-class Gate(unittest.TestCase):
+class Gate(Fresh):
     PLAY = 'plugin://plugin.video.elementum/play?uri=magnet%3A%3Fxt%3Durn%3Abtih%3Aabc'
     SEARCH = 'plugin://plugin.video.elementum/show/1/season/1/episode/1/download'
 
@@ -119,7 +125,40 @@ class Gate(unittest.TestCase):
         self.assertLess(src.index('(gate or _torrent_gate)()'), src.index('if engine is not None:engine()'))
 
 
-class Background(unittest.TestCase):
+class Remembered(Fresh):
+    class Dialog:
+        def __init__(self, answers):
+            self.answers = list(answers)
+            self.asked = 0
+
+        def yesno(self, *args, **kwargs):
+            self.asked += 1
+            return self.answers.pop(0)
+
+    FOUND = {'state': 'direct', 'route': 'en0', 'tunnels': []}
+
+    def test_a_yes_is_not_asked_again_for_a_moment(self):
+        now, dialog = [100.0], self.Dialog([True, True])
+        self.assertTrue(torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0]))
+        now[0] += 2
+        self.assertTrue(torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0]))      # owner log 3fcddd6f: the same tap asked twice, two seconds apart
+        self.assertEqual(dialog.asked, 1)
+
+    def test_it_is_asked_again_after_a_while(self):
+        now, dialog = [100.0], self.Dialog([True, True])
+        torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0])
+        now[0] += torrent_prompt.REMEMBER + 1
+        torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0])
+        self.assertEqual(dialog.asked, 2)
+
+    def test_a_no_is_never_remembered(self):
+        now, dialog = [100.0], self.Dialog([False, False])
+        self.assertFalse(torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0]))
+        self.assertFalse(torrent_prompt.ask(self.FOUND, dialog, clock=lambda: now[0]))
+        self.assertEqual(dialog.asked, 2)
+
+
+class Background(Fresh):
     """Owner, build 677 log 94a6a00c: Filters -> Done on the Leagues page, and the torrent dialog came up over it: a followed show's automatic download. Only a download the
     person started may ask; the automatic one is skipped without a word."""
     def test_the_background_gate_never_asks_and_never_goes_on(self):
@@ -137,7 +176,7 @@ class Background(unittest.TestCase):
         self.assertIn('return dl.follow(url)', dl)   # no gate argument: the person's own download keeps the question
 
 
-class Picker(unittest.TestCase):
+class Picker(Fresh):
     def test_the_episode_list_marks_owned_episodes_without_asking_drive_for_each_one(self):
         # Owner, 2026-11-30 (build 856): Download > Choose episodes took a strict copy check, with its own busy ring, for every episode of a 52-episode season.
         text = (ROOT / 'migration/bundled-bootstrap/download.py').read_text()

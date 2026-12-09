@@ -2,7 +2,11 @@
 
 Almost everything goes through AllDebrid (elementum_cloud.route consumes every selected torrent), so this is a safety net at the one place this app's code hands a request
 to the engine itself. It says what would happen, says whether a VPN looks active (a hint from vpn_hint, never a guarantee), and makes Cancel the default."""
+import time
 import vpn_hint
+
+REMEMBER = 90      # seconds a yes holds: one tap on Download reached this question twice, two seconds apart (owner log 3fcddd6f, iPhone 7)
+_approved = {}
 
 HEADING = 'Download this torrent directly?'
 HEAD = 'Not via AllDebrid. Downloads from other people over BitTorrent; they can see '
@@ -29,13 +33,19 @@ def message(found, stream=False):
     return '%s%s\n\n[B]%s[/B]' % (HEAD, tail, status), yes
 
 
-def ask(found, dialog, log=lambda text: None, stream=False):
+def ask(found, dialog, log=lambda text: None, stream=False, clock=None):
     """True when the person chose to go on. `dialog` is xbmcgui.Dialog(): yesno(heading, message, nolabel, yeslabel). Cancel is the first, safe choice."""
     if stream and found.get('state') == 'tunnel':      # owner, 2026-12-06: a stream from peers with a VPN looking active just starts; the question stays for no VPN and for downloads
         log('torrent prompt: not asked; %s' % vpn_hint.line(found))
         return True
+    now = (clock or time.monotonic)()
+    if now - _approved.get(bool(stream), -1e9) < REMEMBER:
+        log('torrent prompt: not asked again; the person said yes %d s ago' % (now - _approved[bool(stream)]))
+        return True
     text, yes = message(found, stream)
     log('torrent prompt: asked (%s)%s' % (vpn_hint.line(found), ' to stream' if stream else ''))
     answer = bool(dialog.yesno(STREAM_HEADING if stream else HEADING, text, nolabel='Cancel', yeslabel=yes))
+    if answer:
+        _approved[bool(stream)] = (clock or time.monotonic)()
     log('torrent prompt: %s' % (('the person chose to %s directly' % ('stream' if stream else 'download')) if answer else 'cancelled; nothing started'))
     return answer
