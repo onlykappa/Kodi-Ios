@@ -1652,3 +1652,22 @@ fixtures pass. Installer/portable ZIP and full Windows build remain unavailable.
 Next work: Windows private token-file adapter and regression, then native
 preparation/Elementum adapters and production profile assembly. Complete existing
 Windows regression workflow before broadening to packaging. No merge or release.
+
+
+### Windows account persistence resolved — 2026-12-09
+
+Supersedes the account persistence blocker above. Shared private_file now writes
+POSIX 0600 files or Windows files with a protected DACL granting only the current
+user SID full control. Permissions are set before secret bytes are written, and
+atomic replacement retains them. Failures preserve the previous file and clean up.
+
+[CI run 48394455619](https://github.com/onlykappa/Kodi-Ios/actions/runs/48394455619)
+passed on Windows and Linux at f46f5a25: private-file 4, process-lock 4,
+preparation 62, debrid 75, episode-watch 37 and upload-piece 2 (184 checks per OS).
+Windows independently inspected ACL protection, principal, rights and lack of
+inherited ACEs after both initial write and replacement. All three prior episode
+failures are resolved. Linux project scanner passes. Additional Linux account
+suites: debrid-token 13, TorBox 39, debrid-account 20, account-switch 3 passing.
+Only synthetic credentials were used. This is Windows Python runner evidence;
+interactive sign-in in Kodi, Google Drive account storage, application packaging,
+native playback and owner device acceptance remain pending.
