@@ -21,7 +21,7 @@ class LivePage(unittest.TestCase):
  def test_no_pills_in_the_top_navigation_and_four_tabs_with_a_line(self):
   self.assertEqual(lp.TABS,('For you','Local','News','More'))
   tabs=re.findall(r'<control type="button" id="(920\d)">(.*?)</control>',self.xml)
-  self.assertEqual(len(tabs),5)
+  self.assertEqual(len(tabs),4)
   for _,body in tabs:self.assertNotIn('pill_96',body);self.assertIn('<texturenofocus />',body)
  def test_hit_areas_are_at_least_118_units(self):
   for m in re.finditer(r'<control type="button" id="(\d+)"><left>[-\d]+</left><top>[-\d]+</top><width>(\d+)</width><height>(\d+)</height>',self.xml):
