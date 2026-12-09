@@ -6,7 +6,7 @@ Task ownership: P4-007 real Kodi/Arctic Fuse source comparison; P4-008 simulator
 
 ## Real code, not settings-only comparison
 
-Pin official Kodi source revision, build recipe/toolchain, upstream patches and matching Arctic Fuse 3 revision. Compare actual source and assets against verified private copied source/skin files, with hashes and a diff manifest. Identify source-local modifications and the target replacement for each. Do not certify parity from matching version labels, Python manifest declarations or exported preferences alone. Licenses/provenance and unavailable revisions are recorded; failed retrievals stay in the issue register.
+Pin official Kodi source revision, build recipe/toolchain, upstream patches and matching Arctic Fuse revision. Compare actual source and assets against verified private copied source/skin files, with hashes and a diff manifest. Identify source-local modifications and the target replacement for each. Do not certify parity from matching version labels, Python manifest declarations or exported preferences alone. Licenses/provenance and unavailable revisions are recorded; failed retrievals stay in the issue register.
 
 ## Simulator feasibility
 

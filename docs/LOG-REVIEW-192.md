@@ -46,7 +46,7 @@ converting, and Transfers said "Nothing is moving", all at once.
 
 ## Still open after 193
 - A hung upload piece is noticed only after its timeout (45 s + 1 s per 128 KiB: 301 s for 32 MB). A progress-based
-  stall check is the next step (docs/PROMPT-ALWAYS-RUNNING.md).
+  stall check is the next step (docs/archive/PROMPT-ALWAYS-RUNNING.md).
 - Whether a re-encode's checkpoint was dropped at 13:09:56 cannot be told from the log (the held offset is not logged).
 
 ## Second log (same session, 13:49 to 14:16)

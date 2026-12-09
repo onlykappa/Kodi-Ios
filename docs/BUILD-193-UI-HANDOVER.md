@@ -28,7 +28,7 @@ Phases 1–3 remain the completed work in ab5ce91 and ecfbecc.
   `library_page.py`, `library_rows.py`, `library_tools_page.py`, `library_tools.py`, `portrait.py`,
   `notifications_skin.py`, `status_ui.py`, `tool_windows.py`, `transfer_history.py`, `work_state.py`.
 - Tests: the new `scripts/test_build193_pages.py` and the nine existing suites named under Validation.
-- Docs: this report, `docs/HANDOFF-R28.md`, `docs/ISSUES.md`, `docs/plans/build-193-roadmap.md`.
+- Docs: this report, `docs/archive/HANDOFF-R28.md`, `docs/ISSUES.md`, `docs/plans/build-193-roadmap.md`.
 
 ## Model and controls
 

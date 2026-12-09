@@ -33,7 +33,7 @@ to this checkout's migration seed only for older fixtures without one.
 2. clones Kodi `21.3-Omega` and builds the x11 binary. Two workarounds for sandboxes that block downloads:
    Groovy and Apache Commons come from archive.apache.org through `-DKODI_MIRROR=file://…` (Kodi checks their hashes),
    and libdvdread/nav/css tarballs are made from their git tags with the rig's own Kodi copy pointed at their hashes;
-3. downloads the release IPA and takes its pure-Python add-ons and the patched Arctic Fuse 3 skin
+3. downloads the release IPA and takes its pure-Python add-ons and the patched Arctic Fuse skin
    (native libraries are left out);
 4. prepares a Kodi profile: this checkout's `service.kodi.ios.bootstrap` (its service turned off, so the scenarios
    own the status files), the generated portrait folder, iOS-only conditions forced on (`scripts/portrait_rig.py`).

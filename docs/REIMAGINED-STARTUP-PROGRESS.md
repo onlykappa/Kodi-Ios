@@ -204,7 +204,7 @@ Handoff update: workflow46961794620 (build922) passed the full CI regression ste
 Packaging failed at the final stale plain-cache filename assertion, not at the
 precompiler or unit suite. No922 IPA was published. Updated that audit to use the
 shared optimization-aware cache tag and added an actual-output regression. See
-HANDOFF-PR78.md for continuation; a replacement IPA still needs building/auditing.
+archive/HANDOFF-PR78.md for continuation; a replacement IPA still needs building/auditing.
 
 
 ## Build925 — final replacement published and downloaded audit passed

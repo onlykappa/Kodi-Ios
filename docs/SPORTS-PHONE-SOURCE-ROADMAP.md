@@ -128,7 +128,7 @@ real Crew flows, and the owner's eventual phone test.
 Clone `onlykappa/Kodi-Ios` using the fresh agent's own authorized GitHub access,
 then check out `codex/sports-phone-source-roadmap`. Read this document first,
 then `AGENTS.md`, `ROADMAP.md`, `docs/PROGRESS.md`, `docs/ISSUES.md` (367–371),
-`docs/DECISIONS.md` (062–063), `docs/SPORTS-HANDOFF.md`,
+`docs/DECISIONS.md` (062–063), `docs/archive/SPORTS-HANDOFF.md`,
 `docs/SPORTS-PLAYBACK-PROGRESS.md` and `docs/design/KODI-RIG.md`.
 Older handoff text predating build 575 is historical; use this phone checkpoint.
 Inspect remote heads before editing/pushing and preserve concurrent work.

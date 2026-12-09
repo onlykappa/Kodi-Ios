@@ -27,7 +27,7 @@ def run():
  result=activate(api,manifests)
  if result['status']!='API ENABLE REQUESTS ACCEPTED':
   dialog.ok('Activation failed','Stop and record the failed add-on: '+str(result.get('failed_addon'))+'. Newly enabled components were requested disabled again; actual rollback still needs verification.');return
- if dialog.yesno('Enable requests accepted','Inspect add-on errors before proceeding. Select Arctic Fuse 3 now? Kodi may ask you to confirm the skin change.'):
+ if dialog.yesno('Enable requests accepted','Inspect add-on errors before proceeding. Select the Kodi iOS skin now? Kodi may ask you to confirm the skin change.'):
   response=api('Settings.SetSettingValue',{'setting':'lookandfeel.skin','value':'skin.arctic.fuse.3'})
   if 'error' in response or response.get('result') is not True:dialog.ok('Skin change failed','Record the error and keep Estuary available. No runtime success is claimed.')
 if __name__=='__main__':run()

@@ -4,7 +4,7 @@ This is a source inspection report, not an assertion of iOS support. No add-on h
 
 | Component | Evidence from this installation | Next review |
 | --- | --- | --- |
-| Arctic Fuse 3 3.4.8 | Selected skin; depends on Skin Variables, Texture Maker, TMDb Helper and resource packs | Verify versions, touch navigation and performance on the intended iPhone |
+| Arctic Fuse 3.4.8 | Selected skin; depends on Skin Variables, Texture Maker, TMDb Helper and resource packs | Verify versions, touch navigation and performance on the intended iPhone |
 | Arctic Zephyr Mod 3.0.3 | Alternate skin; depends on Skin Shortcuts and Embuary helpers | Decide whether to retain as an alternative; test touch input |
 | TMDb Helper 6.18.1 | Custom Elementum and Umbrella player definitions | Remove Umbrella from the future build; choose supported playback routes |
 | Elementum 0.1.114 and Burst | Native executable payloads and process-launch code | Review iOS support and platform execution requirements before including |

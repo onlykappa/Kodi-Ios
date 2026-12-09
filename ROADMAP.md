@@ -14,18 +14,18 @@ Direct Google authentication cleanup (2026-12-01): code and host checks complete
 
 Source resilience planning (2026-11-23): [16-step bundled backup source roadmap](docs/SOURCE-RESILIENCE-ROADMAP.md). Steps 1–2 available-source inventory and controlled rig baseline complete (2/16 roadmap steps); phone parity/production-engine gaps explicit. Owner can authorize each numbered step. No build, release or merge.
 
-AirPlay TV handoff step1 complete (2026-11-20): [native reproduction](docs/AIRPLAY-TV-HANDOFF-REPRO.md) passes19 observation checks and rejects current behavior in exactly four desired-contract assertions. Step2 (source, 2026-11-20): the master handler now prepares the receiver's converted init and resume window through the converted plan's grid instead of segment0, and the contract is a normal passing gate; native run result pending (see docs/AIRPLAY-TV-HANDOFF-REPRO.md). Native host evidence does not prove receiver playback. No new IPA/merge is authorized by the step1 request.
+AirPlay TV handoff step1 complete (2026-11-20): [native reproduction](docs/archive/AIRPLAY-TV-HANDOFF-REPRO.md) passes19 observation checks and rejects current behavior in exactly four desired-contract assertions. Step2 (source, 2026-11-20): the master handler now prepares the receiver's converted init and resume window through the converted plan's grid instead of segment0, and the contract is a normal passing gate; native run result pending (see docs/archive/AIRPLAY-TV-HANDOFF-REPRO.md). Native host evidence does not prove receiver playback. No new IPA/merge is authorized by the step1 request.
 
 Current AirPlay follow-up (2026-11-19): PR49 merged with owner approval. Build600 still fails owner seeking tests. [Build600 roadmap](docs/AIRPLAY-BUILD600-ROADMAP.md) separates slow MKV delivery from repeated empty MP4 audio at a successful video target. Prioritize audio-reader/seek reproduction, then latency; phone acceptance remains open. No new release authorized.
 
 Current phone checkpoint (2026-11-18): build575 shows ESPN cards but no Sports source choices in owner testing; manual Crew eventually plays. Documentation-only next task: [Sports source discovery, game-button and fallback roadmap](docs/SPORTS-PHONE-SOURCE-ROADMAP.md), branch `codex/sports-phone-source-roadmap`, stacked on PR #43. No new implementation/build/merge authorized by this roadmap request.
 
-Sports testing-build follow-up (2026-11-17): ambiguous native startup stops/timeouts cancel rather than launch another source; definite errors can advance. Timing diagnostics added. Slow-opening Kodi 21.2 fixture did not open another source but took about 21 seconds to unwind; phone behavior and live acceptance remain pending. Owner authorized one testing IPA. Preserve prior releases. See docs/SPORTS-HANDOFF.md.
+Sports testing-build follow-up (2026-11-17): ambiguous native startup stops/timeouts cancel rather than launch another source; definite errors can advance. Timing diagnostics added. Slow-opening Kodi 21.2 fixture did not open another source but took about 21 seconds to unwind; phone behavior and live acceptance remain pending. Owner authorized one testing IPA. Preserve prior releases. See docs/archive/SPORTS-HANDOFF.md.
 
-Current Sports follow-up (2026-11-17): ESPN supplies live and upcoming games; Crew discovery is limited to ESPN-live games and their leagues, with fresh snapshot reuse. Owner reports Crew works, but the latest phone logs show menu navigation and repeated scans, not live video; iPhone acceptance and stop-during-opening behavior remain pending. See docs/SPORTS-HANDOFF.md. No IPA/merge.
+Current Sports follow-up (2026-11-17): ESPN supplies live and upcoming games; Crew discovery is limited to ESPN-live games and their leagues, with fresh snapshot reuse. Owner reports Crew works, but the latest phone logs show menu navigation and repeated scans, not live video; iPhone acceptance and stop-during-opening behavior remain pending. See docs/archive/SPORTS-HANDOFF.md. No IPA/merge.
 
 
-Current Sports candidate (2026-11-17): ESPN American schedule + Crew native sources, existing UI. Controlled card-to-Crew-player rig test passes; real live broadcast matching/phone acceptance and host Python3.14 cleanup failure remain pending. See docs/SPORTS-HANDOFF.md and reports/sports-crew-validation.json. No new IPA/merge.
+Current Sports candidate (2026-11-17): ESPN American schedule + Crew native sources, existing UI. Controlled card-to-Crew-player rig test passes; real live broadcast matching/phone acceptance and host Python3.14 cleanup failure remain pending. See docs/archive/SPORTS-HANDOFF.md and reports/sports-crew-validation.json. No new IPA/merge.
 
 Sports follow-up (2026-11-16): build 563 stream-candidate handoff and repeated snapshot merging repaired in the sports draft; 189 sports tests and synthetic desktop Kodi rig pass. Live-provider and phone acceptance pending; see [progress](docs/SPORTS-PLAYBACK-PROGRESS.md).
 
@@ -474,7 +474,7 @@ Source handoff requested by owner (2026-11-11 UTC): commit completed ISSUE-152/1
 HTTP Browse guard to PR #16 on claude/trusting-euler-kgug98; keep IPA held. Real desktop quality/queue-save and
 Browse guard evidence plus passing related checks recorded in reports/season-source-queue-checks.json. Unfinished
 empty-show UI excluded (ISSUE-155). Remaining TV-session evidence, final UI smoke tests and required new iOS
-engine build/pin are listed in docs/REVIEW-HANDOFF-PR16.md. No main merge or phase acceptance-count changes.
+engine build/pin are listed in docs/archive/REVIEW-HANDOFF-PR16.md. No main merge or phase acceptance-count changes.
 
 ## Mockup roadmap — 2026-11-12 (DEC-039, DEC-042, DEC-043)
 

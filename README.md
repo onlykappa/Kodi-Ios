@@ -132,8 +132,6 @@ Live playback is still being tested on the phone and is not confirmed for every 
 2. Install it with **SideStore**: tap **+**, choose the downloaded file and wait for it to sign and install. With another sideloader, sign and install it there and trust the profile in Settings if your tool asks.
 3. Open the app and let the first-launch setup finish. It installs the bundled add-ons and turns on the skin. No file copying or profile import is needed.
 
-Full steps, checksums and recovery: [docs/customized-ipa.md](docs/customized-ipa.md).
-
 ## First things to do
 
 After the app opens, a short **Set up Kodi** checklist lets you sign in to what you want. Live TV and Sports work without signing in to anything. Streaming and downloading need a debrid account; the rest can be finished later from Home.
@@ -241,4 +239,6 @@ This project is built with AI coding agents. The rules they follow, the skills t
 
 ## Credits and licenses
 
-Built on [Kodi](https://kodi.tv) (GPL-2.0-or-later) and a skin originally based on Arctic Fuse. Sports data from ESPN. Channel lists from [BuddyChewChew/app-m3u-generator](https://github.com/BuddyChewChew/app-m3u-generator) and [iptv-org](https://github.com/iptv-org/iptv), guides from [i.mjh.nz](https://i.mjh.nz). Bundled add-ons keep their own licenses. This repository has no single license file; check each component before reusing it.
+Built on [Kodi](https://kodi.tv) (GPL-2.0-or-later) and a skin originally based on Arctic Fuse. Sports data from ESPN. Channel lists from [BuddyChewChew/app-m3u-generator](https://github.com/BuddyChewChew/app-m3u-generator) and [iptv-org](https://github.com/iptv-org/iptv), guides from [i.mjh.nz](https://i.mjh.nz). Bundled add-ons keep their own licenses.
+
+**License:** the project's own code is released under the [GNU GPL v2](LICENSE), matching Kodi. Bundled third-party add-ons and libraries stay under their own licenses; check each one before reusing it.

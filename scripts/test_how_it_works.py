@@ -61,7 +61,7 @@ class Words(unittest.TestCase):
         # Umbrella is optional and live-only; alerts never download (docs/HOW-IT-WORKS.md, anticipated.py, episode_watch.py)
         self.assertIn('no AI Upscale', text)
         self.assertIn('never downloads anything', text)
-        self.assertIn('still being tested on the phone', hw.PAGES['sports']['lead'])   # Sports is not device-confirmed (docs/SPORTS-HANDOFF.md)
+        self.assertIn('still being tested on the phone', hw.PAGES['sports']['lead'])   # Sports is not device-confirmed (docs/archive/SPORTS-HANDOFF.md)
 
 
 class Skin(unittest.TestCase):

@@ -1,4 +1,4 @@
-> Superseded deployment instructions: the owner now requires a fully bundled IPA. Use [customized-ipa.md](customized-ipa.md); no owner ZIP import is required. Historical import test evidence follows.
+> Superseded deployment instructions: the owner now requires a fully bundled IPA. Use [customized-ipa.md](archive/customized-ipa.md); no owner ZIP import is required. Historical import test evidence follows.
 
 # Phase 4 customized test package
 
@@ -12,7 +12,7 @@ Inner file: `Kodi-iOS-Customized-Import.zip`, 366643141 bytes. SHA-256:
 cc5d7eb7efa62f1f389f67451b3b94ab8d6a0deda15b94d6e66b48f3ea06669e
 ```
 
-The wrapper digest is different (recorded in reports/phase4-import-artifact.json). The kit contains 38 reviewed add-on packages, 30 configuration files, watch-choice and iOS-only activation helpers, and offline private staging tools. Arctic Fuse 3 3.4.8, helper 6.18.1+ios.1, skinvariables 2.2.10 and approved Drive 1.6.8/common 1.5.11 are included. Other dependencies/versions and upstream provenance are recorded in its import-review-report.json. Foundation-supplied native APIs/Pillow are audited separately; no Linux executables/native engine, owner credentials or personal media are included.
+The wrapper digest is different (recorded in reports/phase4-import-artifact.json). The kit contains 38 reviewed add-on packages, 30 configuration files, watch-choice and iOS-only activation helpers, and offline private staging tools. Arctic Fuse 3.4.8, helper 6.18.1+ios.1, skinvariables 2.2.10 and approved Drive 1.6.8/common 1.5.11 are included. Other dependencies/versions and upstream provenance are recorded in its import-review-report.json. Foundation-supplied native APIs/Pillow are audited separately; no Linux executables/native engine, owner credentials or personal media are included.
 
 Keep the existing owner-tested Kodi 21.3 app. No new IPA, app overwrite, signing entitlement or native component is required by this profile kit. The previous diagnostic IPA SHA-256 remains 8d20fcc260aebcd11dee8e5c7f2807ec7c0ef24f528fd58ab43e58ba7ea8f212.
 

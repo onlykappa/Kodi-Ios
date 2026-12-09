@@ -1,5 +1,7 @@
 # Fully bundled Kodi iOS build
 
+> **Archived.** This describes an early build. Its download link has expired and some details (for example the add-on list) are out of date. See the [README](../../README.md) and [HOW-IT-WORKS](../HOW-IT-WORKS.md) for the current app.
+
 Owner approves one unsigned Kodi-iOS-Customized.ipa; manual ZIP import is superseded. **Built and host-validated.** [Download Kodi-iOS-Customized.ipa artifact](https://github.com/onlykappa/Kodi-Ios/actions/runs/41058684326/artifacts/12978745226) (expires November 6 UTC). Extract the outer GitHub ZIP and use its IPA, not the previous configuration ZIP.
 
 Inner IPA: 577498519 bytes. SHA-256:

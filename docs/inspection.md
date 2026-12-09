@@ -14,7 +14,7 @@ Kodi was stopped for inspection and the complete backup. No source files were ed
 | Bundled manifests | 161; includes API interfaces and bundled copies overridden by some user add-ons |
 | Add-on database | 230 registered entries: 201 enabled, 29 disabled |
 | User repositories | Six; `repository.gsports` is disabled |
-| Selected skin | Arctic Fuse 3, version 3.4.8 |
+| Selected skin | Arctic Fuse, version 3.4.8 |
 | Other skins | Arctic Zephyr Mod 3.0.3 and bundled Estuary |
 | Skin preferences | 320 Fuse settings and 325 Zephyr settings in the source |
 | Custom keymaps | Two Steam Deck navigation/D-pad XML files |

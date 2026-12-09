@@ -1,4 +1,4 @@
-"""r11 portrait layout for Arctic Fuse 3 on iPhone: Netflix rows with an Apple TV app look.
+"""r11 portrait layout for the Kodi iOS skin on iPhone: Netflix rows with an Apple TV app look.
 
 Kodi picks the skin folder whose aspect is closest to the screen, so Fuse gets a `portrait` folder next to
 `1080i`. Home, the TV/Movies/Downloads hubs, the show page (MyVideoNav), the info page, the select dialog

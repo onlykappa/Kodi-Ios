@@ -20,7 +20,7 @@ Pure data skins/resources may be candidates for bundling before signing, but wri
 
 ## Compatibility sources and limits
 
-- [Arctic Fuse 3 upstream](https://github.com/jurialmunkey/skin.arctic.fuse.3): preserve source skin preference/configuration and helper dependencies; no iPhone support promise found.
+- [Arctic Fuse upstream](https://github.com/jurialmunkey/skin.arctic.fuse.3): preserve source skin preference/configuration and helper dependencies; no iPhone support promise found.
 - [Touchscreen feature requests](https://github.com/jurialmunkey/skin.arctic.fuse.3/discussions/categories/feature-requests): October 2026 report of unusable touchscreen. A user report is risk evidence, not a reproduced failure or a maintainer compatibility verdict.
 - [Kodi 21.3 touch keymap](https://github.com/xbmc/xbmc/blob/21.3-Omega/system/keymaps/touchscreen.xml): authoritative gesture syntax; coordinate tap and pan do not establish that every Fuse control supports touch.
 - [Elementum upstream](https://github.com/elgatito/plugin.video.elementum): published native platform table omits iOS, distinguishes macOS ARM64, and suggests a remote client/server mode for unsupported systems. Native executable payload is not suitable to copy; remote-server compatibility/hosting is unverified and requires later owner choice. No source Deck server is enabled.

@@ -17,31 +17,28 @@ HTML files in a browser to see them. (Rendered pictures of them are not in the r
 
 ## 1. Watching something
 
-Tapping a movie or episode asks **How would you like to watch?** and lists what is available for that title. Umbrella is
-optional: it appears only if you installed it yourself.
+Tapping a movie or episode asks **How would you like to watch?** and lists what is available for that title. Streaming and
+downloading need a debrid account (AllDebrid or TorBox), because peer-to-peer playback is still in development.
 
 ```mermaid
 flowchart TD
     A([Tap a movie or episode]) --> B{How would you like to watch?}
-    B --> U[Umbrella<br/>only if you installed it]
-    B --> E[Elementum<br/>download, then watch]
+    B --> S[Stream<br/>through your debrid account]
+    B --> D[Download<br/>then watch]
     B --> G[Google Drive<br/>a copy you already have]
     B --> L[Files on this phone]
-    U --> U1[Finds a live stream<br/>through its scrapers]
-    U1 --> U2[Plays live<br/>no prepared copy, no AI Upscale]
-    E --> E1[Pick a source] --> E2[Downloads and prepares it<br/>see section 2]
-    E2 --> G
+    S --> S1[Plays live<br/>no prepared copy, no AI Upscale]
+    D --> D1[Pick a source] --> D2[Downloads and prepares it<br/>see section 2]
+    D2 --> G
     G --> G1[Plays the prepared copy from Drive]
     L --> L1[Plays from phone storage]
-    classDef opt fill:#2c2c2e,stroke:#0a84ff,color:#fff
-    class U,U1,U2 opt
 ```
 
-**With Umbrella:** a stream plays live from the sources Umbrella finds. Nothing is kept afterwards, so there is no prepared
-copy for AirPlay and no AI Upscale (the upscaler works on prepared copies of downloads).
+**Streaming** plays live from your debrid account. Nothing is kept afterwards, so there is no prepared copy for AirPlay and
+no AI Upscale (the upscaler works on prepared copies of downloads).
 
-**Without Umbrella:** you still have Elementum downloads, your Google Drive library and files on the phone. A title you
-downloaded once opens straight from its copy, and Continue Watching checks completed copies before it looks for a provider.
+**Downloads, Google Drive and phone files** work as before. A title you downloaded once opens straight from its copy, and
+Continue Watching checks completed copies before it looks for a stream.
 
 Sources: [ISSUES.md](ISSUES.md) (ISSUE-046, 047, 055, 091), [DECISIONS.md](DECISIONS.md) (DEC-039).
 
@@ -91,7 +88,7 @@ flowchart TD
 Preparing pauses while you play something, pauses when phone space is short, and carries on after a restart. It never deletes
 the Drive movie before the new one is verified.
 
-Sources: [DOWNLOAD-PREPARATION.md](DOWNLOAD-PREPARATION.md), [HANDOFF-R28.md](HANDOFF-R28.md).
+Sources: [DOWNLOAD-PREPARATION.md](DOWNLOAD-PREPARATION.md), [archive/HANDOFF-R28.md](archive/HANDOFF-R28.md).
 
 ## 4. Watching on a TV
 
@@ -150,7 +147,7 @@ Sources: [FAVOURITES-IMPORT-BELL-RIG.md](FAVOURITES-IMPORT-BELL-RIG.md), [DECISI
 
 ## 7. Sports
 
-Library, then Sports (DEC-054). Evidence: drawn from `docs/SOURCE-SPORTS.md`, `docs/SPORTS-HANDOFF.md` and the code; **live playback is
+Library, then Sports (DEC-054). Evidence: drawn from `docs/SOURCE-SPORTS.md`, `docs/archive/SPORTS-HANDOFF.md` and the code; **live playback is
 still being tested on the phone and is not confirmed for every game**.
 
 ```mermaid
@@ -168,4 +165,4 @@ flowchart LR
     B --> K[Remind me<br/>before a game starts]
 ```
 
-Sources: [SOURCE-SPORTS.md](SOURCE-SPORTS.md), [SPORTS-HANDOFF.md](SPORTS-HANDOFF.md).
+Sources: [SOURCE-SPORTS.md](SOURCE-SPORTS.md), [archive/SPORTS-HANDOFF.md](archive/SPORTS-HANDOFF.md).

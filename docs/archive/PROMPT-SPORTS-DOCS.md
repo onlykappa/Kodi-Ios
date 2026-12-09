@@ -4,7 +4,7 @@ Copy everything under the line into a new agent session on this repository.
 
 ---
 
-You are working in the Kodi iOS repository (a customised Kodi 21.3 / Arctic Fuse 3 for an unsigned iPhone IPA). Your job is to find
+You are working in the Kodi iOS repository (a customised Kodi 21.3 / Arctic Fuse for an unsigned iPhone IPA). Your job is to find
 out, **from the repository and the owner's answers only**, how Sports works in this app, and to document it. The owner says Sports
 is "with The Loop and The Crew". Do not assume what those are or how they work: establish it.
 

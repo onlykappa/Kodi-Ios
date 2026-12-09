@@ -10,7 +10,7 @@ Copy everything under the line into a new agent session on this repository. Star
 
 ---
 
-You are working in the Kodi iOS repository: the owner's customised Kodi 21.3 (Arctic Fuse 3) for an unsigned iPhone IPA, which they call
+You are working in the Kodi iOS repository: the owner's customised Kodi 21.3 (Arctic Fuse) for an unsigned iPhone IPA, which they call
 **Kodi iOS Reimagined**. Your job is to **add Sports**. The owner says Sports is "with The Loop and The Crew". Sports was deferred
 earlier (docs/CHANGELOG.md, phase 2). Work in this order and stop at each gate.
 
