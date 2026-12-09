@@ -6,7 +6,10 @@ on:
     inputs:
       keep:
         description: Newest builds to keep
-        default: '3'
+        default: '1'
+      components:
+        description: Also prune old airplay, portrait, glassbar and engine releases (yes or no). Tags named in the repo are always kept.
+        default: 'no'
       delete:
         description: Type yes to really delete. Anything else only previews.
         default: 'no'
@@ -22,9 +25,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEEP: ${{ inputs.keep }}
           DELETE: ${{ inputs.delete }}
+          COMPONENTS: ${{ inputs.components }}
         run: |
+          flags=""
+          if [ "$(printf %s "$COMPONENTS" | tr A-Z a-z | tr -d " ")" = "yes" ]; then flags="--components"; fi
           if [ "$(printf %s "$DELETE" | tr A-Z a-z | tr -d " ")" = "yes" ]; then
-            python3 -B scripts/prune_releases.py --keep "$KEEP" --delete --yes
+            python3 -B scripts/prune_releases.py --keep "$KEEP" $flags --delete --yes
           else
-            python3 -B scripts/prune_releases.py --keep "$KEEP"
+            python3 -B scripts/prune_releases.py --keep "$KEEP" $flags
           fi
