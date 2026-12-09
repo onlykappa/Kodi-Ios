@@ -122,3 +122,12 @@ Attempt2 found a reference to an absent helper patch from an older feature branc
 removed that unrelated dependency (Windows Home owns its layout). Retests continue.
 Artifact download from prior CI was denied by storage, so source assembly uses the
 reviewed source locks directly. No personal profile or iOS executable is consumed.
+
+Payload validation follow-up: local assembly produced65 real add-ons. The upstream
+Windows Elementum ZIP also carries foreign platform-detection test libraries;
+prune detector directories except windows_x64 before staging. Windows host archive
+safety fixture exposed ZipInfo's platform-dependent backslash normalization:
+validate orig_filename and construct a raw ZIP name in the cross-platform test.
+Linux checks passed before the Windows fixture caught that gap. Retest pending.
+Writable provider payload copies are staged into the isolated portable home before
+Kodi starts; automatic repository updates default to notification-only.

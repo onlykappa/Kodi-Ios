@@ -15,9 +15,11 @@ class PackageSafety(unittest.TestCase):
     def test_archive_cannot_escape_staging(self):
         for name in ('../outside','/absolute','addon/../../outside','C:/absolute','addon\\outside'):
             data=io.BytesIO()
-            with zipfile.ZipFile(data,'w') as z:z.writestr(name,b'fixture')
-            with tempfile.TemporaryDirectory() as folder:
-                with self.assertRaises(ValueError):extract(data.getvalue(),Path(folder))
+            safe=name.replace('\\','/')
+            with zipfile.ZipFile(data,'w') as z:z.writestr(safe,b'fixture')
+            raw=data.getvalue().replace(safe.encode(),name.encode())
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as folder:
+                with self.assertRaises(ValueError):extract(raw,Path(folder))
 
     def test_source_symlink_is_rejected(self):
         data=io.BytesIO()

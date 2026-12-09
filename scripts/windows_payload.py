@@ -21,8 +21,9 @@ from windows_initialize import ROOT, SKIN
 def extract(data, output):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for item in archive.infolist():
-            name = PurePosixPath(item.filename)
-            if name.is_absolute() or '..' in name.parts or '\\' in item.filename or ':' in item.filename:
+            raw=item.orig_filename  # ZipInfo normalizes backslashes on Windows
+            name = PurePosixPath(raw)
+            if name.is_absolute() or '..' in name.parts or '\\' in raw or ':' in raw:
                 raise ValueError('Unsafe payload path')
             if item.is_dir():continue
             if (item.external_attr >> 16) & 0o170000 == 0o120000:raise ValueError('Source symlink')

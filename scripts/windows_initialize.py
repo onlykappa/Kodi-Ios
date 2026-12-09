@@ -82,7 +82,15 @@ def _stage(install, source):
     profile.mkdir(parents=True)
     settings = ET.Element('settings', version='2')
     ET.SubElement(settings, 'setting', id='lookandfeel.skin').text = SKIN
+    ET.SubElement(settings, 'setting', id='general.addonupdates').text = '1'
     ET.ElementTree(settings).write(profile / 'guisettings.xml', encoding='utf-8', xml_declaration=True)
+    # Some existing providers require a writable module at special://home/addons.
+    # Copy only the build's explicit source payload, never a personal profile.
+    writable=addons/'service.kodi.ios.bootstrap/payload'
+    if writable.is_dir():
+        for folder in writable.iterdir():
+            if folder.is_dir() and (folder/'addon.xml').is_file():
+                shutil.copytree(folder,profile.parent/'addons'/folder.name)
     keys = profile / 'keymaps';keys.mkdir()
     shutil.copy2(ROOT / 'migration/windows/keymaps/desktop.xml', keys / 'windows-desktop.xml')
     files = {}
