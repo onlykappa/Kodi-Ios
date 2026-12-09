@@ -6,6 +6,7 @@ import debrid_token as d
 
 class Token(unittest.TestCase):
  def setUp(self):
+  d._CACHE.update(at=-1e9,value=None)
   self.dir=tempfile.TemporaryDirectory();self.addCleanup(self.dir.cleanup);self.p=self.dir.name
  def file(self):return Path(self.p)/d.NAME
  def test_umbrella_value_is_returned_and_mirrored_owner_only(self):
