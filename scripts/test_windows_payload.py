@@ -3,9 +3,10 @@ import importlib.util
 import io
 from pathlib import Path
 import tempfile
+import sqlite3
 import unittest
 import zipfile
-from windows_payload import extract, ROOT
+from windows_payload import extract, ROOT, provider_adapter
 
 spec=importlib.util.spec_from_file_location('windows_browser',ROOT/'migration/windows/native_open.py')
 browser=importlib.util.module_from_spec(spec);spec.loader.exec_module(browser)
@@ -28,6 +29,19 @@ class PackageSafety(unittest.TestCase):
             z.writestr(entry,'../../outside')
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):extract(data.getvalue(),Path(folder))
+
+    def test_provider_database_keeps_integrity_checks_and_closes_before_cleanup(self):
+        import provider_addons
+        provider_adapter(provider_addons)
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'source.db'
+            db=sqlite3.connect(path)
+            db.execute('CREATE TABLE mappings(id INTEGER)');db.commit();db.close()
+            data=path.read_bytes()
+            provider_addons.validate_asset(data,{'format':'sqlite','tables':{'mappings':['id']},'bytes':len(data)})
+            with self.assertRaises(ValueError):
+                provider_addons.validate_asset(data,{'format':'sqlite','tables':{'other':['id']}})
+        # Both success and failure paths must leave no locked temporary file.
 
     def test_only_web_urls_are_opened(self):
         for value in ('file:///C:/test','cmd:calc','https://example.com/\ncommand','https:///missing'):

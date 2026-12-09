@@ -5,6 +5,9 @@ input. Outputs and downloaded sources belong outside the repository.
 """
 import argparse
 import concurrent.futures
+import contextlib
+import sqlite3
+import types
 import hashlib
 import io
 import json
@@ -29,6 +32,16 @@ def extract(data, output):
             if (item.external_attr >> 16) & 0o170000 == 0o120000:raise ValueError('Source symlink')
             target = output / str(name);target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.read(item))
+
+
+def provider_adapter(module):
+    # sqlite3.Connection's context manager commits/rolls back but does not close.
+    # The shared validator's temporary DB cannot be deleted on Windows while its
+    # handle is open. Scope a closing connection to this build module only;
+    # retain every shared integrity/schema assertion and global sqlite3 behavior.
+    module.sqlite3=types.SimpleNamespace(connect=lambda *args,**kwargs:
+        contextlib.closing(sqlite3.connect(*args,**kwargs)))
+    return module
 
 
 def build(output):
@@ -88,6 +101,7 @@ def build(output):
     native_lock=json.loads((ROOT / 'migration/elementum-ios/source-lock.json').read_text())
     git_modules(native_lock['modules'],addons)
     import provider_addons
+    provider_adapter(provider_addons)
     inputs=output / 'provider-inputs';provider_addons.run(inputs)
     provider_receipt=provider_addons.install(inputs,addons,boot)
     # Only generator configuration from the sanitized checked-in seed is consumed.

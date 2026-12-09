@@ -131,3 +131,11 @@ validate orig_filename and construct a raw ZIP name in the cross-platform test.
 Linux checks passed before the Windows fixture caught that gap. Retest pending.
 Writable provider payload copies are staged into the isolated portable home before
 Kodi starts; automatic repository updates default to notification-only.
+
+Native application run48427114110 failed during provider data validation before
+Kodi launched: SQLite context-manager exit does not close its handle, so Windows
+could not remove temporary mappings.db (WinError32). Windows builder now injects
+closing connections only into that validator module, preserving all integrity and
+schema checks. Host valid/wrong-schema cases pass; native retest pending. Google
+client ID now uses the repository variable, matching the existing build contract;
+its client secret remains a secret. Values are never printed by application code.
