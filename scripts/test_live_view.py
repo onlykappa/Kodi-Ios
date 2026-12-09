@@ -16,7 +16,7 @@ class Names(unittest.TestCase):
   self.assertEqual(lv.clean_name('US| ABC HD'),'ABC');self.assertEqual(lv.clean_name('CNN'),'CNN');self.assertEqual(lv.clean_name('Fox News  FHD'),'Fox News')
  def test_main_channels_match_by_exact_reduced_name(self):
   for name,pack in (('ABC','broadcast'),('ABC HD','broadcast'),('Fox','broadcast'),('Fox News','news'),('CNN (720p)','news'),('Discovery Channel','docs'),('Animal Planet','docs'),
-                    ('A&E','docs'),('ESPN2','sports'),('Cartoon Network','kids'),('HBO East','movies'),('The CW','broadcast')):
+                    ('A&E','docs'),('ESPN2',''),('Cartoon Network','kids'),('HBO East','movies'),('The CW','broadcast')):
    self.assertEqual(lv.pack_of({'name':name}),pack,name)
  def test_lookalikes_are_not_main_channels(self):
   for name in ('CNN Turk','Foxtel','CBS News Boston','Newsmax','Abcdef','Hbomax Fan Channel'):
@@ -32,8 +32,6 @@ class Category(unittest.TestCase):
   c=lambda name,group='':lv.category_of({'name':name,'group':group})
   self.assertEqual(c('Match Day','Sports'),'sports');self.assertEqual(c('CNN'),'news');self.assertEqual(c('Cinema One','Movies'),'movies');self.assertEqual(c('Pony Club','Kids'),'kids')
   self.assertEqual(c('Mystery','Undefined'),'other');self.assertEqual(c('ABC'),'ent');self.assertEqual(c('Fox Sports 1'),'sports')
- def test_sport_tags(self):
-  self.assertEqual(lv.sport_of({'name':'NBA TV'}),'Basketball');self.assertEqual(lv.sport_of({'name':'Premier League Live'}),'Soccer');self.assertEqual(lv.sport_of({'name':'Arena 1'}),'')
 
 class Local(unittest.TestCase):
  def test_area_is_a_whole_word_in_the_name_or_group(self):
@@ -86,7 +84,7 @@ class Sections(unittest.TestCase):
   d,req=profile_with(text);lv.set_setting(d,'area','Springfield');lt.toggle(d,'fav',{'id':'id2','url':'https://s.test/2.m3u8'})
   v=lv.build(d,req,now=1000.0)
   self.assertEqual([k['label'] for k in v['local_news']],['Channel 9 Springfield']);self.assertEqual([k['label'] for k in v['local_other']],['Springfield Weather Now'])
-  self.assertEqual(v['sport_filters'],['All','Basketball']);self.assertEqual([k['label'] for k in v['favs']],['CNN'])
+  self.assertNotIn('sports',v);self.assertEqual([k['label'] for k in v['favs']],['CNN'])
   self.assertEqual([m[0] for m in v['more']],['movies','kids']);self.assertNotIn('Channel 9 Springfield',[k['label'] for k in v['cats']['news']])
  def test_guide_gives_now_next_and_progress(self):
   text=m3u(('CNN','News',0));d=tempfile.mkdtemp();lt.save(d,{'playlists':[{'name':'P','url':'https://p.test/l.m3u','guide':'https://g.test/g.xml'}],'providers_all_off':True})

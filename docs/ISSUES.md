@@ -9223,3 +9223,11 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Fix: `live_view.pack_of` still takes exact names first; failing that, a station or channel named after the brand goes under its switch (`_LOOSE`): "ABC 7 New York", "FOX 25 Boston", "NBC 10 Providence", "PBS KET2" (Broadcast), "History Hit", "A&E Crime 360", "Discovery Science" (Documentary), "AMC Thrillers", "HBO Boxing" (Movies). "CBS News Boston", "Foxtel", "CNN Turk" stay out. This replaces the earlier rule that local stations are never main channels. On the real free lists: Broadcast 29, Documentary 10, Movies 6 channels found (they are local stations and brand-named channels, not the national networks, which no free list carries).
 - Desktop rig run (evidence class: desktop Kodi rig, real Kodi 21.3, real free playlists seeded into the rig profile, no network guide): Live For you / Local / Sports render, Local shows KREM 2, KXLY 4 and KHQ for "spokane", Edit › Quick picks shows every switch on with its count, and tapping Broadcast, Documentary and Movie switches turns each off and on again (the shown count went 57 → 18 → 54). Screenshots stay out of Git.
 - Tests: `scripts/test_live_view.py`. The phone still has to confirm it.
+
+## ISSUE-753: Sports removed from the IPTV Live page (owner request)
+- Request: "remove the sports category from live and delete the whole section", meaning the Live (IPTV) page only, not Library › Sports.
+- Change: Live now has four tabs (For you, Local, News, More). Removed the Sports tab, the For-you "Sports on now" block, the "Live games" row, the sport filters, Edit's "Sports networks" quick pick and the Sports category. Sports-looking channels are dropped from every Live list.
+- Kept: Library › Sports (ESPN scores, NCAAB) and its "Live channels" row (`live sports` mode).
+- Retest: test_live_view/page/providers/speed/tv, test_tabs_live pass on the host. Desktop Kodi rig check only; no phone evidence yet.
+- Regression protection: test_live_page asserts four tabs and the removed control ids are gone; test_live_view asserts no `sports` key and ESPN2 has no pack.
+- Note: docs/design/live-page-redesign-mockups.html still shows the old Sports tab (historical).

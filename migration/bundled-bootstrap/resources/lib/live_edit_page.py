@@ -12,10 +12,10 @@ import status_ui as u
 WINDOW = 'IOSLiveEdit.xml'
 BACK, RESET, SEARCH, CLEAR, SUMBTN, DEAD, FRAMES = 9001, 9002, 9010, 9011, 9012, 9013, 9014
 TAB0 = 9200                    # 9200..9202
-PACK0, PACKSW0 = 9310, 9320    # six packs: text 9310.., switch 9320..
-CAT0, CATSW0 = 9330, 9340      # nine categories: text (unused), switch 9340..
+PACK0, PACKSW0 = 9310, 9320    # five packs: text 9310.., switch 9320..
+CAT0, CATSW0 = 9330, 9340      # eight categories: text (unused), switch 9340..
 CHANS = 9303
-PACKS, CATS = 6, 9
+PACKS, CATS = 5, 8
 SIDE_W = 972
 TOP = 610
 PACK_H, CAT_H, ROW_H = 250, 170, 170

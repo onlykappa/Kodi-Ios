@@ -78,7 +78,7 @@ class Providers(unittest.TestCase):
   ch=[dict(c,src=s) for c,s in zip(lp.parse_m3u('#EXTM3U\n#EXTINF:-1 group-title="News",BBC News (North America)\nhttps://a/1.m3u8\n#EXTINF:-1 group-title="News",BBC News (North America) HD\nhttps://b/2.m3u8\n'),('pluto','roku'))]
   m=lv.merge(ch);self.assertEqual(len(m),1);self.assertEqual(m[0]['ver'],2)
  def test_free_network_owned_channels_are_quick_picks_under_their_own_names(self):
-  for n,p in (('ABC News Live','news'),('CBS News 24/7','news'),('NBC News NOW','news'),('NFL Channel','sports'),('CBS Sports HQ','sports'),('PBS Kids','kids')):self.assertEqual(lv.pack_of({'name':n}),p,n)
+  for n,p in (('ABC News Live','news'),('CBS News 24/7','news'),('NBC News NOW','news'),('NFL Channel',''),('CBS Sports HQ',''),('PBS Kids','kids')):self.assertEqual(lv.pack_of({'name':n}),p,n)
   for n in ('CBS News Boston','Newsmax'):self.assertEqual(lv.pack_of({'name':n}),'',n)
 
 if __name__=='__main__':unittest.main()

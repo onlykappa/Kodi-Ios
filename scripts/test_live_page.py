@@ -14,12 +14,12 @@ class LivePage(unittest.TestCase):
  def setUp(self):self.xml=xml_of(lp);self.root=ET.fromstring(self.xml)
  def test_control_ids_are_unique_and_the_controller_ids_exist(self):
   got=ids(self.xml);self.assertEqual(len(got),len(set(got)),[i for i in got if got.count(i)>1][:5])
-  for name in ('BACK','REFRESH','EDIT','RETRY','ADD','CHOOSE','AREA','AREA2','GAMES','CONT','FAVS','LOCAL_ALL','CAT_ALL'):self.assertIn(getattr(lp,name),got,name)
-  for first,n in ((lp.TAB0,5),(lp.LOC0,3),(lp.SPORT0,2),(lp.CAT0,7),(lp.SP_ALL0,3),(lp.UP0,4),(lp.FILTER0,lp.FILTERS)):
+  for name in ('BACK','REFRESH','EDIT','RETRY','ADD','CHOOSE','AREA','AREA2','CONT','FAVS','LOCAL_ALL','CAT_ALL'):self.assertIn(getattr(lp,name),got,name)
+  for first,n in ((lp.TAB0,4),(lp.LOC0,3),(lp.CAT0,7)):
    for k in range(n):self.assertIn(first+k,got,first+k)
   for k in range(len(lp.CATS)):self.assertIn(lp.SEE_CAT0+k,got)
- def test_no_pills_in_the_top_navigation_and_five_tabs_with_a_line(self):
-  self.assertEqual(lp.TABS,('For you','Local','Sports','News','More'))
+ def test_no_pills_in_the_top_navigation_and_four_tabs_with_a_line(self):
+  self.assertEqual(lp.TABS,('For you','Local','News','More'))
   tabs=re.findall(r'<control type="button" id="(920\d)">(.*?)</control>',self.xml)
   self.assertEqual(len(tabs),5)
   for _,body in tabs:self.assertNotIn('pill_96',body);self.assertIn('<texturenofocus />',body)
