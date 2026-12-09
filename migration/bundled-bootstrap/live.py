@@ -169,6 +169,17 @@ def run(args):
                 before = None
                 if guided and lt.guides_fresh(profile):
                     guided = False      # every guide is saved and fresh: one pass, nothing to fetch (the second pass used to read every guide file again for the same answer)
+                if mode != 'sports':
+                    try:   # the last answer, drawn at once: the first opening after a launch no longer waits for the lists to be read
+                        import live_snapshot
+                        kept = live_snapshot.load(profile, lt.load(profile))
+                        if kept:
+                            began = time.time()
+                            before = kept
+                            self.draw(kept)
+                            xbmc.log('Kodi iOS live: drawn from the saved answer in %.2f s (%d channels shown)' % (time.time() - began, kept.get('count', 0)), xbmc.LOGINFO)
+                    except Exception as error:
+                        xbmc.log('Kodi iOS live: saved answer not used (%s)' % type(error).__name__, xbmc.LOGWARNING)
                 for network in ((False, True) if guided else (True,)):
                     began = time.time()
                     try:
@@ -182,12 +193,17 @@ def run(args):
                         data = {'state': 'error', 'name': 'your playlist'}
                     if self.stop.is_set():
                         return
-                    if network and before is not None and data == before:
-                        return               # the guide changed nothing: the page is already right
+                    if before is not None and data == before:
+                        if network:
+                            return           # nothing changed: the page is already right
+                        continue
                     before = data
                     self.draw(data)
                     xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s; lists read in %.1f s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
                                                                                                     data.get('count', 0), data.get('total', '?'), lv.TIMING.get('read', 0)), xbmc.LOGINFO)
+                    if mode != 'sports':
+                        import live_snapshot
+                        live_snapshot.save(profile, lt.load(profile), data)
                     if data.get('state') == 'error':
                         return
             threading.Thread(target=work, daemon=True).start()

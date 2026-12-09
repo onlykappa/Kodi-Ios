@@ -372,6 +372,17 @@ def run():
   threading.Thread(target=defer(8,lambda:xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')),daemon=True).start()   # Live in the tab bar and in Settings > Tabs follows the free channels from the first start
   import tmdb_probe   # one line naming why TMDb Helper rows fail on a phone where the website opens (owner logs 13e6cf75, 3fcddd6f)
   threading.Thread(target=defer(12,tmdb_probe.run),args=(lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),),daemon=True).start()
+  # Owner, 2026-12-09 (logs 54138604, 582b66e6): the first Live opening after a launch took 12-13 s, later ones 0.1-0.7 s. Like Sports, Live is ready ahead: its modules are loaded and its last
+  # answer saved a few seconds after launch (live_snapshot.py), so the first opening draws at once.
+  def live_ahead():
+   try:
+    import live_view,live_tv,live_snapshot
+    tvp=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+    if not live_tv.sources(tvp):return
+    began=time.time();data=live_view.build(tvp,now=time.time(),tz_offset=(-time.timezone if not time.localtime().tm_isdst else -time.altzone),details=live_tv.tmdb_details(tvp),network=False)   # the same answer the page itself would build
+    if live_snapshot.save(tvp,live_tv.load(tvp),data):xbmc.log('Kodi iOS live: saved answer ready in %.1f s'%(time.time()-began),xbmc.LOGINFO)
+   except Exception as error:xbmc.log('Kodi iOS live: saved answer not made (%s)'%type(error).__name__,xbmc.LOGWARNING)
+  threading.Thread(target=defer(10,live_ahead),daemon=True).start()
   import sports_crest_warm
   threading.Thread(target=defer(15,sports_crest_warm.run),args=(calm,profile,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # Owner, 2026-12-06: sources are looked for while a movie or episode page is open, so Play only has to rank and resolve (own_prefetch.py). It stops when the page closes.
