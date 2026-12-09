@@ -17,6 +17,10 @@ def req_for(pages):
  return req
 
 class Catalog(unittest.TestCase):
+ def test_sports_list_includes_provider_channels_by_name(self):
+  import live_playlist as lp
+  chans=[{'name':'CBS Sports HQ','group':'Sports'},{'name':'NFL Channel','group':'Undefined'},{'name':'NBC Sports','group':''},{'name':'CNN','group':'News'}]
+  self.assertEqual([c['name'] for c in lp.sports(chans)],['CBS Sports HQ','NFL Channel','NBC Sports'])
  def test_every_provider_is_on_until_switched_off(self):
   d={};self.assertEqual({p['provider'] for p in pv.entries(d)},set(pv.IDS))
   self.assertNotIn('pluto',{p['provider'] for p in pv.entries({'providers_off':['pluto']})});self.assertEqual(pv.entries({'providers_all_off':True}),[])
@@ -78,7 +82,7 @@ class Providers(unittest.TestCase):
   ch=[dict(c,src=s) for c,s in zip(lp.parse_m3u('#EXTM3U\n#EXTINF:-1 group-title="News",BBC News (North America)\nhttps://a/1.m3u8\n#EXTINF:-1 group-title="News",BBC News (North America) HD\nhttps://b/2.m3u8\n'),('pluto','roku'))]
   m=lv.merge(ch);self.assertEqual(len(m),1);self.assertEqual(m[0]['ver'],2)
  def test_free_network_owned_channels_are_quick_picks_under_their_own_names(self):
-  for n,p in (('ABC News Live','news'),('CBS News 24/7','news'),('NBC News NOW','news'),('NFL Channel','sports'),('CBS Sports HQ','sports'),('PBS Kids','kids')):self.assertEqual(lv.pack_of({'name':n}),p,n)
+  for n,p in (('ABC News Live','news'),('CBS News 24/7','news'),('NBC News NOW','news'),('NFL Channel',''),('CBS Sports HQ',''),('PBS Kids','kids')):self.assertEqual(lv.pack_of({'name':n}),p,n)
   for n in ('CBS News Boston','Newsmax'):self.assertEqual(lv.pack_of({'name':n}),'',n)
 
 if __name__=='__main__':unittest.main()

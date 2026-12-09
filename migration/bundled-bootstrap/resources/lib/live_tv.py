@@ -104,9 +104,19 @@ def remove(profile, url):
     save(profile, data)
 
 
+def sports_count(profile):
+    """How many sports channels the saved copies of every source hold (no download). The Live channels row under Library > Sports shows only when it is above 0."""
+    n = 0
+    for pl in sources(profile):
+        try:
+            n += len(lp.sports(fetch(profile, pl, saved_ok=True)))
+        except OSError:
+            n += int(pl.get('sports') or 0)
+    return n
+
+
 def sports_available(profile):
-    """True when any saved playlist has sports channels: the Live channels row under Library > Sports shows only then."""
-    return any(int(p.get('sports') or 0) > 0 for p in playlists(profile))
+    return sports_count(profile) > 0
 
 
 def key_of(channel):
@@ -366,9 +376,9 @@ def sports_page(profile, request=default_request, now=None, tz_offset=0, network
     out, guide, name = [], {}, 'My IPTV'
     data = load(profile)
     fav, hidden, fails = set(data.get('fav', [])), set(data.get('hidden', [])), data.get('fails', {})
-    lists = playlists(profile)
-    if lists:
-        name = lists[0].get('name') or name
+    lists = sources(profile)
+    if playlists(profile):
+        name = playlists(profile)[0].get('name') or name
     for pl in lists:
         try:
             got = fetch(profile, pl, request, now)

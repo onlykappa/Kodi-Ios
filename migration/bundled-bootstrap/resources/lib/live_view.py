@@ -1,7 +1,7 @@
 """Live page redesign, data side (owner-approved mockup docs/design/live-page-redesign-mockups.html, 2026-12-08; DEC-082 follow-up). No Kodi imports.
 
 Turns the playlist's channels into what the new Live page shows: clean names, duplicates merged to the best source, a category for every channel, Local (matched
-to one area the person types), sport tags, the main-channel quick picks (ABC, CNN, Fox, Discovery, ...), and the person's own choice of which channels show.
+to one area the person types), the main-channel quick picks (ABC, CNN, Fox, Discovery, ...), and the person's own choice of which channels show.
 `build()` is the one call the page makes; `catalog()` is what the Edit page lists (every channel, no guide). Files stay in live_tv.json (the profile, never Git).
 
 Which channels show: `chosen` in live_tv.json is the list of keys the person picked on the Edit page. Until they pick, a small playlist (<= SMALL) shows everything
@@ -14,21 +14,16 @@ import live_playlist as lp
 import live_tv as lt
 
 SMALL = 250
-CATS = (('news', 'News'), ('sports', 'Sports'), ('movies', 'Movies'), ('series', 'Series'), ('kids', 'Kids'), ('docs', 'Documentary'),
+CATS = (('news', 'News'), ('movies', 'Movies'), ('series', 'Series'), ('kids', 'Kids'), ('docs', 'Documentary'),
         ('music', 'Music'), ('ent', 'Entertainment'), ('other', 'Everything else'))
 CAT_NAME = dict(CATS)
 SHOWN_CATS = ('news', 'movies', 'series', 'kids', 'docs', 'music', 'ent')   # the For you blocks after Local and Sports, in this order
-SPORT_NAMES = (('Football', r'football|nfl|gridiron'), ('Basketball', r'basketball|nba|hoops'), ('Soccer', r'soccer|futbol|football club|premier league|laliga|uefa|mls'),
-               ('Hockey', r'hockey|nhl'), ('Baseball', r'baseball|mlb'), ('Tennis', r'tennis'), ('Golf', r'golf'), ('Racing', r'racing|motorsport|f1\b|formula|nascar'),
-               ('Fighting', r'boxing|ufc|wwe|mma|fight'), ('Cricket', r'cricket'), ('Rugby', r'rugby'))
 PACKS = (('broadcast', 'Broadcast networks', 'ABC, CBS, NBC, Fox, PBS, The CW', ('abc', 'cbs', 'nbc', 'fox', 'pbs', 'cw', 'the cw')),
          ('news', 'National news', 'CNN, Fox News, MSNBC, CNBC, BBC News, Al Jazeera', ('cnn', 'fox news', 'msnbc', 'cnbc', 'bbc news', 'bbc world news', 'al jazeera', 'al jazeera english',
                                                                                                      # free channels the networks run themselves (alternatives, shown under their own names)
                                                                                                      'abc news live', 'cbs news 24 7', 'nbc news now', 'bbc news north america', 'bloomberg', 'fox weather', 'cnn headlines')),
          ('docs', 'Documentary and lifestyle', 'Discovery, Animal Planet, TLC, HGTV, History, National Geographic, A&E',
           ('discovery', 'animal planet', 'tlc', 'hgtv', 'history', 'national geographic', 'nat geo', 'ae', 'a and e')),
-         ('sports', 'Sports networks', 'ESPN, ESPN2, Fox Sports 1, NBC Sports, CBS Sports, NFL Network',
-          ('espn', 'espn2', 'espn 2', 'fox sports 1', 'fs1', 'nbc sports', 'cbs sports network', 'cbs sports', 'nfl network', 'nfl channel', 'cbs sports hq')),
          ('kids', 'Kids', 'Nickelodeon, Cartoon Network, Disney Channel', ('nickelodeon', 'nick', 'cartoon network', 'disney', 'disney channel', 'nickelodeon pluto', 'pbs kids')),
          ('movies', 'Movie channels', 'HBO, AMC, TCM', ('hbo', 'amc', 'tcm', 'turner classic movies')))
 PACK_NAME = {p[0]: p[1] for p in PACKS}
@@ -40,7 +35,7 @@ _QNUM = re.compile(r'(\d{3,4})p')
 _WEATHER = re.compile(r'weather|forecast|radar|council|community|public access|city hall|government|town|county', re.I)
 GROUP_CAT = (('news', r'news|noticias|weather'), ('movies', r'movie|film|cinema'), ('series', r'series|drama|sitcom|serie'), ('kids', r'kid|child|cartoon|junior|animation'),
              ('docs', r'document|science|nature|history|education|lifestyle|travel|cooking|outdoor'), ('music', r'music|radio|musica'), ('ent', r'entertain|general|comedy|classic|culture|family|variety|relax'))
-NAME_CAT = (('sports', r'\bsports?\b|espn|\bnfl\b|\bnba\b|\bmlb\b|\bnhl\b|\bufc\b|\bwwe\b|golf|racing|soccer|football|basketball|baseball|hockey|tennis|cricket|rugby|fight'),
+NAME_CAT = (('sports', lp.SPORT_NAME),
             ('news', r'\bnews\b|cnn|msnbc|cnbc|bbc world|al jazeera|weather'), ('kids', r'nickelodeon|cartoon|disney|kids|junior|toons'),
             ('movies', r'\bhbo\b|\bamc\b|\btcm\b|movies?|cinema|film'), ('docs', r'discovery|animal planet|national geographic|\bhistory\b|hgtv|\btlc\b|documentary'),
             ('music', r'\bmtv\b|music|\bradio\b|hits'))
@@ -92,14 +87,6 @@ def pack_of(channel):
     for pid, pattern in _LOOSE:
         if pattern.search(name) or pattern.search(shown):
             return pid
-    return ''
-
-
-def sport_of(channel):
-    text = ('%s %s' % (channel.get('name', ''), channel.get('group', ''))).lower()
-    for name, pattern in SPORT_NAMES:
-        if re.search(pattern, text):
-            return name
     return ''
 
 
@@ -174,7 +161,8 @@ def merge(channels, health=None, now=None):
         c['display'] = clean_name(c['name'])
         c['cat'] = category_of(c)
         c['pack'] = pack_of(c)
-        c['sport'] = sport_of(c) if c['cat'] == 'sports' else ''
+        if c['cat'] == 'sports':
+            continue      # owner, 2026-12-09: sports channels are not part of Live (Library › Sports has them); not shown, not counted, not on Edit
         out.append(c)
     return out
 
@@ -294,7 +282,7 @@ def _card(c, guide, now, tz, favs, details):
     info = details(show) if details and show else None
     card = lt.card(dict(c, name=c['display']), show, now, tz, lt.key_of(c) in favs, (info or {}).get('line', ''), info)
     nxt = entry.get('next')
-    card.update({'cat': c['cat'], 'pack': c['pack'], 'sport': c['sport'], 'quality': c.get('quality') or '', 'ver': c['ver'], 'alts': list(c.get('alts', [])),
+    card.update({'cat': c['cat'], 'pack': c['pack'], 'quality': c.get('quality') or '', 'ver': c['ver'], 'alts': list(c.get('alts', [])),
                  'next': (nxt or {}).get('title', ''), 'next_at': lt.clock(nxt['start'], tz) if nxt else '', 'group': c.get('group', ''), 'hint': lp.match_hint(show)})
     card['line'] = card['show']
     card['frame'] = (show or {}).get('icon', '')     # the guide's picture of what is on: shown on the card instead of a plain tile
@@ -347,8 +335,6 @@ def build(profile, request=lt.default_request, now=None, tz_offset=0, details=No
     local = [k for k in cards if k['local']] + extra_cards
     out['local_news'] = [k for k in local if not _WEATHER.search(k['label'])]
     out['local_other'] = [k for k in local if _WEATHER.search(k['label'])]
-    out['sports'] = _by_guide([k for k in cards if k['cat'] == 'sports'])
-    out['sport_filters'] = ['All'] + sorted({k['sport'] for k in out['sports'] if k['sport']})
     out['cats'] = {key: _by_guide([k for k in cards if k['cat'] == key and not k['local']]) for key, _ in CATS}
     out['more'] = [(key, CAT_NAME[key], len(out['cats'][key])) for key in ('movies', 'series', 'kids', 'docs', 'music', 'ent', 'other') if out['cats'][key]]
     return out

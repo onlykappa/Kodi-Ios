@@ -1,5 +1,5 @@
 """RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved redesign mockup docs/design/live-page-redesign-mockups.html, 2026-12-08; DEC-082).
-`live` is the Live tab: For you, Local, Sports, News and More (live_view.py makes the data); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
+`live` is the Live tab: For you, Local, News and More (live_view.py makes the data); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
 The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide. Edit opens the channel chooser (live_edit.py)."""
 import os
 import sys
@@ -20,8 +20,7 @@ import live_view as lv  # noqa: E402
 BACK_KEYS = (9, 10, 92, 110)
 ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
-LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.SPORT0, lp.SPORT0 + 2)) | set(range(lp.CAT0, lp.CAT0 + 7)) |
-         set(range(lp.SP_ALL0, lp.SP_ALL0 + 3)) | set(range(lp.UP0, lp.UP0 + 4)))
+LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
 STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
@@ -145,7 +144,7 @@ def run(args):
             self.data = {}
             self.stop = threading.Event()
             self.filled = {}
-            self.tab, self.cat, self.sport = 'foryou', '', 'All'
+            self.tab, self.cat = 'foryou', ''
             self.setProperty('title', 'Live channels' if mode == 'sports' else 'Live')
             self.setProperty('sub', 'Loading')
             self.setProperty('tab', 'foryou')
@@ -221,13 +220,11 @@ def run(args):
             if not data or data.get('state') != 'ok':
                 return
             tab = self.tab
-            self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1', 'sports': '2'}.get(tab, '3' if self.cat == 'news' else '4')})
+            self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1'}.get(tab, '2' if self.cat == 'news' else '3')})
             if tab == 'foryou':
                 self.paint_foryou(data)
             elif tab == 'local':
                 self.paint_local(data)
-            elif tab == 'sports':
-                self.paint_sports(data)
             else:
                 cards = data['cats'].get(self.cat, [])
                 name = lv.CAT_NAME.get(self.cat, '')
@@ -264,11 +261,6 @@ def run(args):
             else:
                 props['sec.local'] = 'note'
                 props.update(self.local_note(area))
-            sp = data['sports'][:4]
-            props['sec.sports'] = '1' if sp else ''
-            props['sports.title'] = 'Sports on now'
-            if sp:
-                props['n.sports'] = self.fill_variant(lp.SPORT0, 2, sp, per=2)
             for k, key in enumerate(lp.CATS):
                 cards = data['cats'].get(key, [])
                 props['sec.cat.' + key] = '1' if cards else ''
@@ -304,24 +296,6 @@ def run(args):
                 props['local.empty.button'] = 'Choose your area' if not area else 'Change area'
             self.show(props)
             self.fill(lp.LOCAL_ALL, [dict(c, label=c.get('label'), show=c.get('show', ''), logo=c.get('logo', '')) for c in items_])
-
-        def paint_sports(self, data):
-            allc = data['sports']
-            filters = data['sport_filters'][:lp.FILTERS]
-            if self.sport not in filters:
-                self.sport = 'All'
-            props = {'filter.on': str(filters.index(self.sport))}
-            for n in range(lp.FILTERS):
-                props['filter.%d' % n] = filters[n] if n < len(filters) else ''
-            cards = [c for c in allc if self.sport == 'All' or c['sport'] == self.sport]
-            props.update({'games.title': 'Live games', 'games.sub': 'Scores, leagues and streams in Library › Sports', 'spall.title': 'On now',
-                          'spall.sub': 'From your playlist’s sports channels' if cards else 'No sports channels shown. Add some in Edit.', 'sec.spall': '1'})
-            props['n.spall'] = self.fill_variant(lp.SP_ALL0, 3, cards[:6], per=2)
-            up = [dict(c, label=c['label']) for c in cards if c.get('next')][:4]
-            props['sec.up'] = '1' if up else ''
-            props['up.title'] = 'Up next'
-            props['n.up'] = self.fill_variant(lp.UP0, 4, up) if up else '1'
-            self.show(props)
 
         def wanted(self):
             """The cards whose pictures are fetched, in page order (top to bottom) across the lists the current tab shows, at most STILL_MAX. A touch scroll does not move
@@ -462,8 +436,6 @@ def run(args):
 
         def go(self, tab, cat=''):
             self.tab, self.cat = tab, cat
-            if tab != 'sports':
-                self.sport = 'All'
             self.paint()
 
         def ask_area(self):
@@ -503,27 +475,16 @@ def run(args):
                 xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
             elif control in (lp.AREA, lp.AREA2, 9125):
                 self.ask_area()
-            elif control == lp.GAMES:
-                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,sports)')
-                self.finish()
-            elif lp.TAB0 <= control < lp.TAB0 + 5:
+            elif lp.TAB0 <= control < lp.TAB0 + len(lp.TABS):
                 n = control - lp.TAB0
-                if n == 4:
+                if n == len(lp.TABS) - 1:
                     self.more_sheet()
                 else:
-                    self.go(('foryou', 'local', 'sports', 'cat')[n], 'news' if n == 3 else '')
+                    self.go(('foryou', 'local', 'cat')[n], 'news' if n == 2 else '')
             elif control == lp.SEE_LOCAL:
                 self.go('local')
-            elif control == lp.SEE_SPORTS:
-                self.go('sports')
             elif lp.SEE_CAT0 <= control < lp.SEE_CAT0 + len(lp.CATS):
                 self.go('cat', lp.CATS[control - lp.SEE_CAT0])
-            elif lp.FILTER0 <= control < lp.FILTER0 + lp.FILTERS:
-                names = self.data.get('sport_filters', [])
-                n = control - lp.FILTER0
-                if n < len(names):
-                    self.sport = names[n]
-                    self.paint()
             elif control in LISTS:
                 card = self.card_at(control)
                 if card:

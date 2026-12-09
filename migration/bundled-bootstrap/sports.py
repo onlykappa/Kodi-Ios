@@ -206,7 +206,7 @@ def run(args=()):
             try:   # DEC-082: the Live channels row shows only when a playlist has sports channels
                 import live_tv
                 prof = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
-                n = sum(int(p.get('sports') or 0) for p in live_tv.playlists(prof))
+                n = live_tv.sports_count(prof)
                 self.setProperty('live.channels', '{:,} channels'.format(n) if n else '')
             except Exception as error:
                 log('live channels row (%s)' % type(error).__name__)
