@@ -202,7 +202,7 @@ class Runtime(unittest.TestCase):
   fixture.mods['xbmcgui'].Window=lambda ident:home;fixture.mods['xbmcgui'].ListItem=lambda label='',label2='':label+'\x1f'+label2
   return fixture,home,props
  def test_startup_wiring_never_runs_an_episode_check_on_the_main_thread(self):
-  source=(ROOT/'migration/bundled-bootstrap/service.py').read_text()
+  source=(ROOT/'migration/bundled-bootstrap/service.py').read_text(encoding='utf-8')
   self.assertIn('target=defer(30,episode_watch_runtime.run)',source);self.assertIn('setup_done.is_set',source)
  def test_queue_requires_request_result_not_just_a_source_pick(self):
   from test_elementum_cloud import Route

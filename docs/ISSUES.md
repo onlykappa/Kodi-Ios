@@ -9274,3 +9274,5 @@ POSIX flock / Windows msvcrt byte locking. Preserved nonblocking transfer owners
 Linux spawned-process contention, cancellation release and affected fixtures pass;
 Windows CI pending. Initial scanner failure from LFS pointers resolved by local LFS
 checkout; scanner passes. Details and outstanding native boundaries in WINDOWS-PORT-AUDIT.md.
+
+Windows CI run 48392580931: lock tests and 62 preparation fixtures passed; two of 75 debrid tests failed reading UTF-8 source as Windows CP1252. Fixed source-inspection tests to request UTF-8 explicitly; retained all assertions. Linux CI passed. Windows retest pending.
