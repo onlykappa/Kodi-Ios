@@ -115,7 +115,6 @@ MARKETS = {
     'seattle': ('king', 'komo', 'kiro'), 'denver': ('denver7', 'kusa', 'kmgh', 'kdvr'), 'philadelphia': ('philly', 'wpvi', 'kyw', 'wcau'),
     'san francisco': ('kgo', 'ktvu', 'kpix', 'bay area'), 'washington': ('wusa', 'wjla', 'wrc', 'dc'), 'phoenix': ('kpnx', 'knxv', 'kttv'),
     'detroit': ('wxyz', 'wdiv', 'wjbk'), 'minneapolis': ('kstp', 'kare', 'wcco', 'twin cities'), 'tampa': ('wfla', 'wtsp', 'wfts'),
-    'spokane': ('krem', 'kxly', 'khq', 'kayu', 'ksps', 'swx', 'inland northwest'),
 }
 _NOT_LOCAL = ('sports', 'series', 'movies', 'kids', 'music')
 
@@ -133,7 +132,9 @@ def local_match(channel, area):
     text = ('%s %s' % (channel.get('name', ''), channel.get('group', ''))).lower()
     if category_of(channel) in _NOT_LOCAL:
         return False
-    return _word(area, text) or any(_word(t, text) for t in MARKETS.get(area, ()))
+    import live_providers as pv
+    terms = tuple(MARKETS.get(area, ())) + tuple(c for c, *_ in dict(pv.ls.MARKETS).get(pv.market_of(area), ((), ()))[1])    # plus the call signs of the market's stations
+    return _word(area, text) or any(_word(t, text) for t in terms)
 
 
 def quality_rank(channel):
@@ -290,12 +291,17 @@ def _card(c, guide, now, tz, favs, details):
     return card
 
 
+TIMING = {}     # seconds the last build spent reading and parsing the channel lists (live.py logs it: where a slow first opening goes)
+
+
 def build(profile, request=lt.default_request, now=None, tz_offset=0, details=None, network=True):
     """Everything the Live page shows. state 'none' (no playlist), 'error' (no playlist answered), 'empty' (a playlist, but nothing chosen), else 'ok'."""
     now = time.time() if now is None else now
     if not lt.sources(profile):
         return {'state': 'none'}
+    began = time.time()
     name, raw, answered, failed = _channels(profile, request, now, saved_ok=not network)
+    TIMING['read'] = time.time() - began
     if not raw:
         return {'state': 'error', 'name': name}
     data = lt.load(profile)

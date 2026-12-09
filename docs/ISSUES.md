@@ -9237,3 +9237,30 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Root cause: `live_playlist.sports()` matched the group only, and `live_tv.sports_page` read the owner's own playlists only, not the free providers.
 - Fix: `sports()` also matches sports names (`SPORT_NAME`, shared with `live_view`); `sports_page` reads every source; the row count comes from the saved copies (`live_tv.sports_count`).
 - Retest: host unit tests pass (test_live_providers new case). Not yet seen on the rig or phone.
+
+## ISSUE-755: Local station streams were hardcoded to Spokane (owner request)
+- Request: the app must not name Spokane in code; the person enters a city and the app finds that city's public local news sources.
+- Change: new data module `resources/lib/live_stations.py` (45 markets, about 175 ABC/CBS/NBC/Fox/CW station websites, nicknames such as "nyc", "bay area"). `live_providers.stations_for(area)` picks the stations of the typed area; their web pages are read together at run time for the live stream address (kept 6 h, a page with no stream is not asked again for 6 h, a station with no known stream is not listed). `live_view.local_match` now uses the market's call signs from the same table. The provider is `stations://area`.
+- Limits (honest): only Spokane's three streams were verified by hand (seeds). Every other station is unverified: this build container can reach no other station website, so whether each page exposes a plain .m3u8 is decided on the phone. Cities outside the 45 still get whatever the free lists carry (name match).
+- Retest: test_live_providers (new Seattle and nickname cases), test_live_view/tv/speed pass on the host. No rig or phone evidence yet.
+- Regression protection: `test_any_known_city_finds_its_own_stations_by_reading_their_pages`, `test_market_names_nicknames_and_unknown_areas`.
+
+## ISSUE-756: Live Local tab: black gap, rows not lined up with their pictures, station rows had no picture or detail (build 1122 screenshots)
+- Symptoms (owner, build 1122): a black gap between the "Near <area>" line and the "Local news" title; row names sat at the top while the picture sat lower; station rows showed only initials (K2, K4) and nothing under the name.
+- Fixes: the Local list now starts at the top of the page (the first section title sits at the bottom of its row-high item, so starting lower left the gap) and the area line is drawn above it so its Change button still gets taps; row text now starts at the picture's top edge; station rows carry the logo the station's own page names (largest touch icon) and a detail line ("CBS · Local news").
+- Slow first opening (log 54138604, 582b66e6): the first page build after the app starts took 12-13 s ("from what is saved") while every later opening took 0.1-0.7 s; on the host the same 2,584-channel build takes 0.5 s, so the cold cost is the phone starting up (library scan, Elementum, Drive work run at the same time). The log line now also says how long reading the lists took ("lists read in N s") so the next log shows whether it is reading or the rest. Not fixed yet.
+- Slow start after pressing a channel (KHQ, 09:21:06): the app opened the stream at 06.6 s but the stream was ready only at 14.6 s while a library preparation, an AirPlay prepare and Drive uploads ran in the same seconds. Cause not proven; not fixed.
+- Retest: host tests pass (new find_logo and station row tests). No rig screenshot (rig was not running) and no phone evidence yet.
+
+## ISSUE-757: First Live opening after a launch took 12-13 s (logs 54138604, 582b66e6)
+- Owner: Live should open like Sports does on first launch.
+- Cause: Sports keeps its data saved ahead (the service fetches it right after launch). Live rebuilt the whole page from the channel lists each time the app was new; on the phone, while it was also starting the library scan, Elementum and Drive work, that took 12-13 s ("from what is saved"), against 0.1-0.7 s later.
+- Fix: `live_snapshot.py` keeps the Live page's last finished answer on the phone. The service builds it 10 s after launch (once the screen is quiet, like the other start-up jobs) and the page saves it after every build. The page draws it at once when nothing it depends on has changed (playlists, switches, area, chosen channels, favourites, hidden; not the per-play failure counts), then builds as before and redraws only if the answer differs.
+- Retest: `scripts/test_live_snapshot.py` (3) and the Live tests pass on the host. Not measured on a phone: the new log lines "drawn from the saved answer in N s" and "saved answer ready in N s" will show it.
+- Known limit: the very first launch after installing (nothing saved yet) still builds once; and a launch where the service had not finished its 10 s job yet falls back to the old path.
+
+## ISSUE-758: A Live channel took 4-8 s to start while background work ran (log 54138604)
+- Log: KREM opened 09:17:03.6, ready 09:17:08.1 (4.5 s); KHQ opened 09:21:06.6, ready 09:21:14.6 (8 s). In both windows a Drive video preparation (the Naruto movie, "opening Drive file" 0.8 s after the tap), an AirPlay preparation and Drive upload pieces were running. Kodi spends its first 3 s probing the stream (`Open - probe limits 3 MB / 3 s`), so a few seconds are normal; the rest was shared with the background work.
+- Cause: movie and episode plays set the "a play is opening" mark (`KodiIOS.Open`), and the service makes background downloads and uploads wait on it (slowdown.py 'buffering', until the picture has played 15 s). A Live play set no mark, so the work saw an idle phone and ran at full speed.
+- Fix: `live.mark_opening` sets the same mark before every channel start (first source and each alternative); it is cleared when no source opens. The log now says "<channel> opened in N s" so the next log shows the real figure.
+- Retest: `test_live_speed.OpeningMark` (the mark is read as 'buffering' by slowdown) and the Live tests pass on the host. Not measured on a phone: the stream's own start (the 3 s probe, the station's playlist) is outside the app's control.
