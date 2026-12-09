@@ -12,6 +12,20 @@ import threading
 import time
 
 
+class WorkerMonitor:
+    """Cancel this service instance without changing Kodi's global abort state."""
+    def __init__(self, kodi):self.kodi,self.stopping=kodi,threading.Event()
+    def abortRequested(self):return self.stopping.is_set() or self.kodi.abortRequested()
+    def cancel(self):self.stopping.set()
+    def waitForAbort(self, seconds):
+        end=time.monotonic()+seconds
+        while not self.abortRequested():
+            remaining=end-time.monotonic()
+            if remaining<=0:return False
+            if self.kodi.waitForAbort(min(.25,remaining)):return True
+        return True
+
+
 class Supervisor:
     def __init__(self, monitor, report, log):
         self.monitor,self.report,self.log=monitor,report,log
@@ -39,17 +53,23 @@ class Supervisor:
                     if self.monitor.waitForAbort(min(300,2**min(failures,8))):break
             self.mark(name,'stopped')
         thread=threading.Thread(target=loop,name='Windows '+name,daemon=True)
-        self.threads.append(thread);thread.start()
+        try:thread.start()
+        except RuntimeError:
+            self.mark(name,'failed_to_start');raise
+        self.threads.append(thread)
 
     def run(self):
         try:
             while not self.monitor.waitForAbort(1):
                 with self.lock:snapshot={k:dict(v) for k,v in self.states.items()}
                 self.report(snapshot)
-        finally:
-            for thread in self.threads:thread.join(timeout=2)
-            with self.lock:snapshot={k:dict(v) for k,v in self.states.items()}
-            self.report(snapshot)
+        finally:self.close()
+
+    def close(self):
+        if hasattr(self.monitor,'cancel'):self.monitor.cancel()
+        for thread in self.threads:thread.join(timeout=2)
+        with self.lock:snapshot={k:dict(v) for k,v in self.states.items()}
+        self.report(snapshot)
 
 
 def load(name,path):
@@ -59,6 +79,7 @@ def load(name,path):
 
 def run(root,profile,monitor,report):
     import xbmc,xbmcaddon,xbmcgui,xbmcvfs
+    monitor=WorkerMonitor(monitor)
     shared=Path(root)/'addons/service.kodi.ios.bootstrap'
     sys.path.insert(0,str(shared/'resources/lib'))
     sys.path.insert(0,str(shared))
@@ -112,8 +133,10 @@ def run(root,profile,monitor,report):
         notices.publish(window,Path(profile),monitor.waitForAbort,lambda:xbmc.Player().isPlayingVideo())
     slowdown.configure(lambda:slowdown.play_reason(False,xbmc.getCondVisibility('Player.Caching'),
         xbmc.getCondVisibility('Player.HasVideo'),window.getProperty('KodiIOS.Open')))
-    for name,work in [('transfers',uploads),('drive_proxy',proxy),('continue_watching',history),
-                      ('episode_watch',episodes),('setup_status',setup),
-                      ('notifications',notifications),('playback_pacing',lambda:slowdown.watch(monitor.waitForAbort,log=log))]:
-        workers.start(name,work)
-    workers.run()
+    try:
+        for name,work in [('transfers',uploads),('drive_proxy',proxy),('continue_watching',history),
+                          ('episode_watch',episodes),('setup_status',setup),
+                          ('notifications',notifications),('playback_pacing',lambda:slowdown.watch(monitor.waitForAbort,log=log))]:
+            workers.start(name,work)
+        workers.run()
+    finally:workers.close()

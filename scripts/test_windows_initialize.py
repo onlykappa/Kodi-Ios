@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import windows_initialize as win
 
 spec = importlib.util.spec_from_file_location('win_service', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/service.py')
@@ -53,6 +54,15 @@ class Startup(unittest.TestCase):
         self.assertEqual(state['initialization'], 'completed');self.assertEqual(state['onboarding'], 'deferred')
         (self.install / 'addons' / win.SKIN / '1080i/Home.xml').write_text('damaged')
         with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)
+
+    def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
+        win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
+        receipt=profile/'addon_data'/win.ID/'startup.json'
+        service.atomic(receipt,{'initialization':'completed','onboarding':'completed'})
+        with patch.object(service.hashlib,'sha256',side_effect=KeyboardInterrupt),self.assertRaises(KeyboardInterrupt):
+            service.initialize(self.install,profile,lambda _:True)
+        self.assertEqual(json.loads(receipt.read_text())['onboarding'],'completed')
+        self.assertEqual(service.initialize(self.install,profile,lambda _:True)['onboarding'],'completed')
 
     def test_missing_dependency_rolls_back_staging(self):
         (self.source / win.SKIN / 'addon.xml').write_text('<addon id="%s"><requires><import addon="missing"/></requires></addon>' % win.SKIN)

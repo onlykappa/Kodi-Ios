@@ -22,7 +22,8 @@ def initialize(root, profile, enabled):
     try:old = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {}
     except ValueError:old = {}
     state = {'schema': 1, 'initialization': 'in_progress',
-             'installation': 'upgrade' if old else 'fresh'}
+             'installation': 'upgrade' if old else 'fresh',
+             'onboarding': old.get('onboarding', 'pending')}
     atomic(receipt, state)
     try:
         manifest = json.loads((root / 'windows-manifest.json').read_text(encoding='utf-8'))

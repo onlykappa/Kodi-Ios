@@ -139,3 +139,12 @@ closing connections only into that validator module, preserving all integrity an
 schema checks. Host valid/wrong-schema cases pass; native retest pending. Google
 client ID now uses the repository variable, matching the existing build contract;
 its client secret remains a secret. Values are never printed by application code.
+
+Run48427725457 passed both332-check host jobs and initializer smoke, but real
+payload assembly stopped at the pinned provider licence digest: Windows checkout
+converted LF to CRLF. Preserve source bytes with core.autocrlf=false before native
+job checkout (also applies to nested source checkouts); retain the exact licence
+hash check. The runtime now cancels already-started workers if a later worker
+cannot start, before releasing its profile lock. Abrupt integrity-check interruption
+also preserves completed onboarding in the in_progress receipt. Focused regressions
+cover both failures; native rerun pending.

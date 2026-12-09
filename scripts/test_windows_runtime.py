@@ -4,6 +4,7 @@ from pathlib import Path
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('windows_runtime',ROOT/'migration/windows/service.kodi.windows.bootstrap/runtime.py')
@@ -34,6 +35,20 @@ class Workers(unittest.TestCase):
         self.assertEqual(set(reports[-1]),{'bad','good'})
         self.assertTrue(all(s['state']=='stopped' for s in reports[-1].values()))
         self.assertNotIn('private',str(reports))
+
+    def test_partial_startup_failure_cancels_started_workers(self):
+        monitor=runtime.WorkerMonitor(Monitor())
+        started=threading.Event()
+        supervisor=runtime.Supervisor(monitor,lambda state:None,lambda message:None)
+        def running():
+            started.set()
+            while not monitor.waitForAbort(.05):pass
+        supervisor.start('first',running);self.assertTrue(started.wait(2))
+        with patch.object(runtime.threading.Thread,'start',side_effect=RuntimeError),self.assertRaises(RuntimeError):
+            supervisor.start('second',running)
+        supervisor.close()
+        self.assertTrue(monitor.abortRequested())
+        self.assertTrue(all(not thread.is_alive() for thread in supervisor.threads))
 
     def test_unexpected_return_is_retried(self):
         monitor=Monitor();calls=[]
