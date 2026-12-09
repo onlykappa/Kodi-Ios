@@ -1,0 +1,7 @@
+<keymap>
+  <global>
+    <mouse>
+      <rightclick>ContextMenu</rightclick>
+    </mouse>
+  </global>
+</keymap>

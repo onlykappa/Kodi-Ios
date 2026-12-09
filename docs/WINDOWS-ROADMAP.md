@@ -130,3 +130,19 @@ shared code unchanged. No iOS source changes during native investigation.
 Next: stage complete native upstream Elementum add-on dependencies/callback,
 implement Windows-only initializer/profile seed, retest actual startup, then use
 a Windows PC with audio for playback acceptance. No merge or release.
+
+
+### Desktop interaction rig — 2026-12-09
+
+Six bounded native input/mode checks pass in Linux Kodi 21.3 with the packaged
+Fuse landscape file browser: right-click context menu (Windows-only keymap),
+left-click dismissal, keyboard focus, mouse-wheel movement, native 1280x720 windowed
+and 1920x1080 fullscreen. Reproducer: scripts/windows_desktop_rig.py. Evidence:
+reports/windows-desktop-rig.json and docs/WINDOWS-DESKTOP-RIG.md. Actual screenshots
+stay outside Git and were inspected. No iOS source changed.
+
+Full desktop acceptance stays OPEN: custom Library Status fails in landscape with
+"XML File for Window is missing" because its generated XML lives in the portrait
+resolution folder. Needs a Windows-only layout adapter. First-run/generation and
+window-ID/mode-check setup failures and diagnoses are retained in the evidence doc.
+No Windows, DPI, playback or full application UI parity is claimed by these captures.
