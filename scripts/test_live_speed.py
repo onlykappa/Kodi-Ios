@@ -119,5 +119,25 @@ class FirstDraw(unittest.TestCase):
             self.assertEqual([k['label'] for k in data['cards']], ['CNN'])      # the page itself still shows only what is ticked
 
 
+class OpeningMark(unittest.TestCase):
+    """ISSUE-758: a channel took 7.5 s to open while a preparation and Drive uploads ran; a Live play now says a play is opening, like a movie play does."""
+    def test_a_live_play_sets_the_opening_mark_the_background_work_reads(self):
+        import importlib.util, json
+        spec = importlib.util.spec_from_file_location('live_page_script', ROOT / 'migration/bundled-bootstrap/live.py')
+        live = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(live)
+        props = {}
+
+        class Win:
+            def setProperty(self, k, v): props[k] = v
+        class Gui:
+            @staticmethod
+            def Window(_id): return Win()
+        live.mark_opening(Gui, now=1234.5)
+        self.assertEqual(json.loads(props['KodiIOS.Open']), {'t': 1234.5, 'via': 'live'})
+        import slowdown
+        self.assertEqual(slowdown.play_reason(False, False, False, props['KodiIOS.Open'], now=1236.0), 'buffering')     # background downloads wait while it opens
+
+
 if __name__ == '__main__':
     unittest.main()

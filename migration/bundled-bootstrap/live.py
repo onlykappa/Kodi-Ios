@@ -58,12 +58,24 @@ def sub_line(c):
     return '' if line == (c.get('quality') or '') else line
 
 
+def mark_opening(xbmcgui, now=None):
+    """Say a play is opening (the mark a movie or episode play sets): the app's own background work (a Drive video preparation, an AirPlay preparation, uploads) then waits until the
+    picture has played a few seconds (slowdown.py 'buffering'). Owner log 54138604: a channel took 7.5 s to open while a preparation and Drive uploads ran in the same seconds, because
+    a Live play set no mark and the work saw an idle phone."""
+    import json
+    try:
+        xbmcgui.Window(10000).setProperty('KodiIOS.Open', json.dumps({'t': time.time() if now is None else now, 'via': 'live'}))
+    except Exception:    # noqa: BLE001 - the mark is only a courtesy to the background work
+        pass
+
+
 def play(card, profile, xbmc, xbmcgui, notify, note):
     """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
     while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
     item = xbmcgui.ListItem(card['label'], path=card['url'])
     item.setArt({'thumb': card['logo']})
     item.setInfo('video', {'title': card['label']})
+    mark_opening(xbmcgui)
     xbmc.Player().play(card['url'], item)
     return card
 
@@ -75,6 +87,7 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
     urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
     refreshed = set()
     n = 0
+    opened = time.time()
     while n < len(urls):
         url = urls[n]
         if n:
@@ -84,12 +97,14 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
             item = xbmcgui.ListItem(card['label'], path=url)
             item.setArt({'thumb': card.get('logo', '')})
             item.setInfo('video', {'title': card['label']})
+            mark_opening(xbmcgui)
             xbmc.Player().play(url, item)
         start = time.time()
         while time.time() - start < (WAIT_PLAY if not n else WAIT_ALT):
             if monitor.waitForAbort(1):
                 return
             if xbmc.Player().isPlayingVideo():
+                xbmc.log('Kodi iOS live: %s opened in %.1f s' % (card.get('label', ''), time.time() - (opened if not n else start)), xbmc.LOGINFO)
                 lt.mark_played(profile, {'id': card['key'], 'url': url})
                 live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
@@ -106,6 +121,10 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
             if new and new not in urls:
                 urls.insert(n + 1, new)
         n += 1
+    try:
+        (xbmcgui or __import__('xbmcgui')).Window(10000).clearProperty('KodiIOS.Open')    # nothing opened: the background work is not kept waiting
+    except Exception:    # noqa: BLE001
+        pass
     xbmc.Player().stop()
     lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
     notify('This channel isn’t working right now.')
