@@ -2347,7 +2347,8 @@ def quiet_before_reload(xbmc,wait,limit=RELOAD_WAIT,every=2):
  page away and rebuilds Home). Wait for Home with no video, up to `limit` s (then reload anyway). wait(seconds) is Kodi's waitForAbort: True means the app is closing."""
  waited=0
  while waited<limit:
-  if xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('Player.HasMedia'):return True
+  # Owner (build 1116): the first launch of an update reloaded the skin 14 s in while the Live page (a dialog over Home) was open, and it threw him back to Home. A page of ours open = not quiet.
+  if xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('Player.HasMedia') and not xbmc.getCondVisibility('System.HasActiveModalDialog'):return True
   if wait(every):return False
   waited+=every
  xbmc.log('Kodi iOS portrait: the skin reload waited %d s for Home and went ahead'%limit,xbmc.LOGINFO)
