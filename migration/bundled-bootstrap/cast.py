@@ -282,6 +282,46 @@ class Banner:
    self.win=None
 
 
+class ConnectCard(Banner):
+ """ISSUE-747 (owner, mockup board 2): the connecting card, drawn only once a TV has been chosen in Apple's AirPlay list
+ (group 'connecting'); never while the list is open. Same calls as Banner (stage/progress/done/close)."""
+ def __init__(self,xbmc,xbmcgui,tv=''):
+  self.xbmc,self.xbmcgui,self.win,self.tv=xbmc,xbmcgui,None,tv
+  import airplay_flow;self.flow=airplay_flow;self.shown_at=None;self.phase=''
+ def _open(self):
+  xbmc,xbmcgui,airplay_flow=self.xbmc,self.xbmcgui,self.flow
+  if not video_on_screen(xbmc):return
+  home=xbmcgui.Window(10000)
+  def stop():
+   home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','stop':'','dot1':'','dot2':'','dot3':''})
+   xbmc.log('Kodi iOS Play on TV: Stop tapped on the connecting card',xbmc.LOGINFO)
+  try:
+   Win=airplay_flow.make_card(xbmc,xbmcgui,stop);here=os.path.dirname(os.path.abspath(__file__))
+   try:self.win=Win(airplay_flow.CARD,here,'Default','1080i')
+   except RuntimeError:
+    import xbmcvfs
+    xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'),'1080i')+'/')
+    self.win=Win(airplay_flow.CARD,here,'Default','1080i')
+   import time;self.shown_at=time.monotonic()
+   self.win.props=airplay_flow.card_view(self.phase,tv=self.tv);self.win.show()
+   xbmc.log('Kodi iOS Play on TV: connecting card shown (a TV was chosen)',xbmc.LOGINFO)
+  except Exception as error:
+   self.win=None;xbmc.log('Kodi iOS Play on TV: connecting card unavailable (%s)'%type(error).__name__,getattr(xbmc,'LOGWARNING',2))
+ def stage(self,stage,converting=False):
+  if stage=='connecting' and self.win is None and self.shown_at is None:self._open()
+ def progress(self,group,seconds,phase=''):
+  self.phase=phase or self.phase
+  if group=='connecting' and self.win is None and self.shown_at is None:self._open()
+  if self.win is None:return
+  import time
+  slow=time.monotonic()-self.shown_at>=self.flow.SLOW_AFTER
+  view=self.flow.card_view(self.phase,tv=self.tv,slow=slow)
+  self.apply({k:v for k,v in view.items() if k in ('sub','dot1','dot2','dot3') and view[k]!=getattr(self.win,'props',{}).get(k)})
+ def done(self,at=None):
+  if self.win is None:return   # no TV was ever chosen here: nothing to turn green
+  self.apply(self.flow.card_done(at,tv=self.tv));self.xbmc.sleep(2000);self.close()
+
+
 class FlowUI:
  """Play on TV's card over the video (owner-approved boards, airplay_flow.py); Kodi's own progress box and alerts
  only if that window cannot load."""
@@ -369,7 +409,7 @@ def send_airplay(xbmc,dialog,player,library,url,title,playing):
  if QUIET_PROGRESS:
   import xbmcgui as _g
   if _BANNER[0]:_BANNER[0].close()   # a Roku that refused hands over to AirPlay: one banner, not two
-  _BANNER[0]=Banner(xbmc,_g)   # ISSUE-345: progress at once, before the source is opened
+  _BANNER[0]=ConnectCard(xbmc,_g)   # ISSUE-747: object made at once, drawn only after a TV is chosen (was ISSUE-345's Banner)
  lib=airplay.load(library);lease=None;source=None;retained=False
  import remote_media
  raw=cast.airplay_source(playing,url,airplay.converts(lib))

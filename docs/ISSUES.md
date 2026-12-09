@@ -9180,3 +9180,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - **Slow connect:** source opened in 4.7 s, first seconds buffered in up to 24 s, first TV request 6.5 s after start; nothing is drawn on the phone meanwhile (the banner was switched off in ISSUE-670).
 - **Change (host-tested only):** `airplay_recover.Recover` starts the same stream on the TV again at the same second when the route drops after at least 20 s of healthy play, twice at most per cast, 45 s apart, never after the person closed it (`stop_reason`); a notice says so, one message if it will not come back. The count of tries survives the native player's idle moment. Turning AirPlay off in Control Center looks the same as a drop, so one reconnect is attempted: the mockup has a "Stay here" button, not built yet. `test_airplay_recover.py` (Reconnect).
 - **Loader:** mockup `docs/design/play-on-tv-loader-mockups.html` (three options, the steps, the reconnect states); nothing built until the owner picks one.
+
+## ISSUE-747: Play on TV connecting card, shown only after a TV is chosen
+
+- Owner (2026-12-09, mockup board 2): wants the ring card, but only once a TV has been picked in Apple's AirPlay list, because Apple's list already shows by itself and a card before that would clash.
+- Fix: `cast.ConnectCard` (replaces `Banner` in `send_airplay`) is created at once but draws nothing during 'opening' and 'waiting_tv'. It opens on the first 'connecting' report. `airplay_flow.card_page/card_view/card_done/make_card` build `IOSTVCard.xml` (registered in `pages.py`). The ring is an indeterminate spinner (the native side gives no percentage), with three step dots, a slow-start line after 20 s, Stop, and a green "Playing on your TV / From m:ss" for 2 s.
+- Limits: the TV's name is not available on this path, so it says "your TV". Host-tested only (`scripts/test_connect_card.py`); the Roku/DLNA path still uses the old `Banner`, which stays switched off.
+- Retest: needs the owner's iPhone log (look for "connecting card shown (a TV was chosen)").

@@ -12,6 +12,10 @@ boards 1, 2, 3, 5 and 6). It replaces Kodi's generic progress box and OK alerts 
 WINDOW = 'IOSAirPlayFlow.xml'
 BANNER = 'IOSTVBanner.xml'      # ISSUE-345: the slim progress banner at the top (owner-approved mockup C)
 BANNER_BAR, BANNER_STOP = 9810, 9811
+CARD = 'IOSTVCard.xml'          # ISSUE-747: the card shown once a TV has been chosen (mockup play-on-tv-loader-mockups.html, board 2)
+CARD_STOP = 9812
+SLOW_AFTER = 20.0               # seconds on the card before the line says the movie is slow to reach the phone (the same words as airplay.SLOW_TEXT's start)
+SLOW_WORDS = 'The movie is slow to reach this iPhone'
 CLOSE, B1, B2, B3, LINK, BAR = 9500, 9701, 9702, 9703, 9705, 9710
 STAGES = ('opening', 'waiting_tv', 'connecting')
 STEPS = (('Opening the movie', 'reading its index'), ('Choose your TV', 'in the AirPlay list'),
@@ -411,6 +415,92 @@ def banner_page():
             '</control></control>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV progress banner (mockup C, ISSUE-345) -->\n'
             '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>\n' % (BANNER_STOP, body))
+
+
+# ISSUE-747 (owner, 2026-12-09, mockup board 2: "make it only show once a tv has been chosen on apple tv, bc it already loads when i press airplay"): a ring card over the
+# video from the moment a TV is picked in Apple's list until it plays. Never while the list is open. The ring spins (the native side reports no percentage), three dots
+# say which of the three steps runs, one plain line says what is happening. Stop is a neutral capsule.
+CARD_STEPS = {'opening': ('Getting the movie ready', 1), 'inspecting': ('Getting the movie ready', 1), 'ready': ('Getting the first seconds ready', 2),
+              'connecting': ('Waiting for the TV to start playing', 3)}
+
+
+def card_view(phase='', tv='', slow=False):
+    """Properties of the card for the native phase ('' before the native side says one). `slow`: the card has been up for SLOW_AFTER seconds."""
+    words, step = CARD_STEPS.get(phase, CARD_STEPS['opening'])
+    if slow:
+        words = SLOW_WORDS
+    return {'title': 'Connecting to %s' % (tv or 'your TV'), 'sub': words, 'dot1': '1' if step >= 1 else '', 'dot2': '1' if step >= 2 else '', 'dot3': '1' if step >= 3 else '',
+            'stop': 'Stop', 'done': ''}
+
+
+def card_done(at=None, tv=''):
+    """'Playing on your TV' with the ring closed and green; no dots, no Stop."""
+    sub = ''
+    if at:
+        at = int(at)
+        sub = 'From %d:%02d:%02d' % (at // 3600, at // 60 % 60, at % 60) if at >= 3600 else 'From %d:%02d' % (at // 60, at % 60)
+    return {'title': 'Playing on %s' % (tv or 'your TV'), 'sub': sub, 'dot1': '', 'dot2': '', 'dot3': '', 'stop': '', 'done': '1'}
+
+
+def card_page():
+    """1080i/IOSTVCard.xml: a centred card on Fuse's 1920 canvas (the mockup's 940 wide), modeless over the landscape video."""
+    CW, CH = 940, 700
+    ring = 200
+    rx = (CW - ring) // 2
+    spin = ('<control type="image"><left>%d</left><top>72</top><width>%d</width><height>%d</height><visible>%s</visible><texture colordiffuse="%s">%sqc_arc.png</texture>'
+            '<animation effect="rotate" end="-360" center="auto" time="1100" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control>'
+            % (rx, ring, ring, '!' + _has('done')[1:], BLUE, MEDIA))
+    track = _img(rx, 72, ring, ring, MEDIA + 'qc_track.png', '40FFFFFF').replace('<visible>', '<visible>')
+    done_ring = ('<control type="image"><left>%d</left><top>72</top><width>%d</width><height>%d</height><visible>%s</visible><texture colordiffuse="%s">%sqc_track.png</texture></control>'
+                 % (rx, ring, ring, _has('done'), GREEN, MEDIA))
+    glyph_tv = '<control type="group"><visible>%s</visible>%s</control>' % ('!' + _has('done')[1:], _img(rx + 58, 130, 84, 84, ICONS + 'tv.png', WHITE, '<aspectratio>keep</aspectratio>'))
+    glyph_ok = '<control type="group"><visible>%s</visible>%s</control>' % (_has('done'), _img(rx + 52, 124, 96, 96, ICONS + 'check.png', GREEN, '<aspectratio>keep</aspectratio>'))
+    dots = ''
+    for i in range(3):
+        x = CW // 2 - 40 + i * 40
+        dots += ('<control type="group"><visible>%s</visible>' % _has('dot1') +
+                 _img(x, 520, 14, 14, MEDIA + 'pill11.png', '40FFFFFF', border='5') +
+                 '<control type="group"><visible>%s</visible>%s</control></control>' % (_has('dot%d' % (i + 1)), _img(x, 520, 14, 14, MEDIA + 'pill11.png', WHITE, border='5')))
+    body = ('<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>' % (CW, CH) +
+            '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>' +
+            _img(0, 0, CW, CH, MEDIA + 'qc_card.png', 'F51C1C1E', border='96') + track + spin + done_ring + glyph_tv + glyph_ok +
+            _lab(40, 300, CW - 80, 70, _p('title'), 'font_main_bold', WHITE, 'center') +
+            _lab(40, 376, CW - 80, 56, _p('sub'), 'font_mini', GREY, 'center') + dots +
+            '<control type="group"><left>%d</left><top>%d</top>' % ((CW - 220) // 2, 566) +
+            _capsule(CARD_STOP, 220, _p('stop'), False, _has('stop'), h=96) + '</control></control>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV connecting card (ISSUE-747, mockup board 2) -->\n'
+            '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>\n' % (CARD_STOP, body))
+
+
+def make_card(xbmc, xbmcgui, on_stop):
+    """The card's window class (modeless: show() never blocks the start). on_stop() runs when Stop is tapped."""
+    import live_window
+
+    class Card(xbmcgui.WindowXMLDialog):
+        def onInit(self):
+            self.guard = live_window.Guard(self)
+            for k, v in getattr(self, 'props', {}).items():
+                self.setProperty(k, v)
+
+        def apply(self, props):
+            self.props = dict(getattr(self, 'props', {}), **props)
+            for k, v in props.items():
+                self.setProperty(k, v)
+
+        def onClick(self, control):
+            if control == CARD_STOP and getattr(self, 'props', {}).get('stop'):
+                on_stop()
+
+        def onAction(self, action):
+            pass   # Back and other keys go to the video under it; only Stop stops
+
+        def finish(self):
+            if hasattr(self, 'guard'):
+                self.guard.close()
+            else:
+                self.close()
+
+    return Card
 
 
 def make_banner(xbmc, xbmcgui, on_stop):
