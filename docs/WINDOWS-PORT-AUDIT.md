@@ -1,0 +1,48 @@
+# Windows port audit — 2026-12-09
+
+Draft PR: https://github.com/onlykappa/Kodi-Ios/pull/102. Foundation is main
+6d4c7a0016440966733797c5ceed44137d290c49. No release or merge authorized.
+
+## Reuse and adaptation
+
+| Component | Finding and next action | Evidence |
+| --- | --- | --- |
+| Kodi | Official 21.3 Omega x64 installer available; downloaded bytes match official SHA-256. Installation not tested. | migration/windows/foundation.json |
+| Rig | Reuse Kodi 21.3 build, scenarios and screenshot infrastructure. Do not ship its bootstrap_copy: it removes the production service and adds synthetic scenarios. | scripts/kodi_rig.py: fetch_addons, bootstrap_copy |
+| Providers | Preserve source contracts and provider locks; rig extracts Python dependencies from the existing IPA. Native add-ons must come from Windows builds, never IPA libraries. Full dependency closure pending. | scripts/kodi_rig.py: fetch_addons; migration/ipa-addons |
+| Drive / downloads / episodes | Four shared modules unconditionally imported fcntl, preventing Windows imports. Replace with one POSIX/Windows locking adapter, preserving blocking queue updates and nonblocking transfer ownership. | file_lock.py and test_file_lock.py |
+| HTTP | Native acceleration binds kodi_http_send/copy in KodiAirPlay.framework. Python transport exists; throughput and cancellation need Windows measurement. | native_http.py |
+| Preparation | Native codec probing/conversion uses kodi_airplay_* exports. Import portability does not supply a Windows conversion engine. Need Windows native Kodi/FFmpeg capability assessment before preserving prepared-file semantics. | prepare_downloads.py |
+| Elementum | Shared wrapper expects custom port 18220 and a Home-window property consumed by patched iOS service. Upstream default 65220 is already documented. A native Windows service adapter and configurable endpoint are needed; copying iOS framework or merely changing the port is insufficient. | elementum_engine.py |
+| Notifications | iOS notification functions are optional framework exports. Windows scheduled notifications while app is closed remain missing. | native_notify.py |
+| Storage / app state | Objective-C probes have fallbacks; Windows fallback behavior requires tests. | phone_space.py, app_state.py |
+| UI / sign-in | UIKit glassbar and native URL opening need desktop counterparts. Portrait generator cannot be shipped as landscape parity. No UI changes in this checkpoint. | glassbar.py, native_open.py |
+| Live / Sports / Trakt / library | Shared Python logic is reusable; inputstream binaries, account flows and actual playback remain untested on Windows. | bundled-bootstrap resources/lib |
+
+## Validation and failures
+
+Linux host: four locking tests pass, including four spawned processes making 120
+serialized updates, nonblocking contention and exception release. Existing preparation
+62, debrid 75, episode tracking 37 and upload-piece 2 tests pass. These are Python
+fixtures, not Kodi rig, Windows playback or feature-parity evidence.
+
+Initial project scan failed because 21 preserved ZIPs were Git LFS pointers.
+`git lfs install --local` and `git lfs checkout` restored downloaded objects; scanner
+then passed. An attempted test_driveupload.py command failed because that file does
+not exist; corrected to existing test_drive_upload_pieces.py (2 passing checks).
+CI uses the corrected name. No baseline archives were modified.
+
+Windows/Linux CI now runs the shared lock and affected backend fixtures. It is a
+regression workflow, not yet a complete Windows packaging workflow. No customized
+installer, portable ZIP, performance baseline or stability acceptance is claimed.
+
+## Owner testing once a candidate exists
+
+Use a clean Windows 10/11 x64 VM or PC and a separate writable portable directory.
+Do not install into an existing Kodi profile. First verify artifact checksums and
+version 21.3; launch without accounts, then sign in using your own accounts. Test
+mouse selection/context menu/scroll, keyboard/back, windowed/fullscreen at 720p and
+1080p, then authorized playback, downloads, Drive, Live/Sports, library and Trakt.
+Record startup time, working set, playback errors and restart recovery. Test upgrade
+and uninstall with existing data. Redact tokens and account details before sharing
+logs. These steps remain pending until the customized candidate is assembled.

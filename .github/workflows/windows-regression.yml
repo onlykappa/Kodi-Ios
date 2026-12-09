@@ -1,0 +1,32 @@
+name: Windows shared backend regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'migration/bundled-bootstrap/**'
+      - 'migration/windows/**'
+      - 'scripts/test_file_lock.py'
+      - '.github/workflows/windows-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile-locks:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B scripts/test_file_lock.py
+      - run: python -B scripts/test_prepare_downloads.py
+      - run: python -B scripts/test_debrid_drive.py
+      - run: python -B scripts/test_episode_watch.py
+      - run: python -B scripts/test_drive_upload_pieces.py
+      - if: runner.os == 'Linux'
+        run: python -B scripts/check_project.py

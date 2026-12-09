@@ -1620,3 +1620,13 @@ Added `live_providers.py`, `live_health.py`, parallel provider reading, health-o
 ## 2026-12-09: signed-out peer downloads in Library status (ISSUE-742)
 
 Added `peer_download.py`, Library status "finding peers" row, cancel, failure dialog, peer-count fix in `engine_progress`/`peer_card`, mockup. Host tests only; not built; needs the owner's phone evidence.
+
+## Windows checkpoint — 2026-12-09
+
+Created dedicated draft PR #102. Verified official Kodi 21.3 x64 bytes against
+upstream SHA-256 and pinned metadata. Implemented shared Windows/POSIX profile
+locking across four backend modules; added real multiprocess tests and Windows/Linux
+CI. Linux fixtures: locking 4, preparation 62, debrid 75, episodes 37, upload pieces 2
+passing. Project scanner passes after LFS hydration. No Windows Kodi runtime,
+installer, portable package, rig screenshots or parity/performance claim. See
+WINDOWS-ROADMAP.md and WINDOWS-PORT-AUDIT.md for next work and native dependency gaps.

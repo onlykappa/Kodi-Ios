@@ -4,7 +4,7 @@ The service scans app-managed Movies/TV Shows at startup and after uploads. Work
 the uploader/scanner, paused during playback, and checkpointed. Source bytes stay on Drive until a
 validated result is uploaded in place. Native r16 streams both input and output; no media working files. No permanent AirPlay variant, source-ID switch or extra folder.
 """
-import contextlib,ctypes,fcntl,hashlib,json,os,re,shutil,threading,time,urllib.error,urllib.parse,urllib.request
+import contextlib,ctypes,hashlib,json,os,re,shutil,threading,time,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
 import app_state,driveupload,drivelibrary,library_scan,phone_space,fast_open
 
@@ -757,10 +757,9 @@ RESCAN='airplay-preparation-rescan'
 @contextlib.contextmanager
 def check_request(profile):
  marker=location(profile).parent/RESCAN;marker.parent.mkdir(parents=True,exist_ok=True)
- with open(str(marker)+'.lock','a') as guard:
-  fcntl.flock(guard,fcntl.LOCK_EX)
-  try:yield marker
-  finally:fcntl.flock(guard,fcntl.LOCK_UN)
+ from file_lock import exclusive
+ with exclusive(str(marker)+'.lock'):
+  yield marker
 
 INSPECT_VERSION=1   # ISSUE-247: raise it when the checks change, so every video is read once more by the next Refresh
 

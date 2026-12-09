@@ -9,7 +9,7 @@ Drive copy. A restart resumes acknowledged Drive ranges. Legacy local torrents s
 State: addon_data/service.kodi.ios.bootstrap/debrid-drive.json {'jobs': [...], 'current': {...}}.
 """
 import json
-import fcntl
+from file_lock import exclusive
 import os
 import threading
 import time
@@ -411,8 +411,7 @@ def save(profile, state, enqueue=False):
     # jobs and watch requests under a short cross-process lock; never lose that enqueue.
     path = location(profile)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(str(path)+'.lock','a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+    with exclusive(str(path)+'.lock'):
         current=load(profile)
         attempts=list(dict.fromkeys((current.get('magnet_restart_attempts') or []) + (state.get('magnet_restart_attempts') or [])))
         if attempts:state['magnet_restart_attempts']=attempts
@@ -450,8 +449,7 @@ def info_hash(torrent):
 def queue(profile, torrent, kind, title='', season='', episode='', now=None, episodes=(), watch=False,show_tmdb=None,quality='',prefer='',cleanup=False):
     # Serialize the read/deduplicate/save transaction across the foreground picker and opening watcher.
     target=location(profile);target.parent.mkdir(parents=True,exist_ok=True)
-    with open(str(target)+'.enqueue.lock','a') as guard:
-        fcntl.flock(guard,fcntl.LOCK_EX)
+    with exclusive(str(target)+'.enqueue.lock'):
         return _queue(profile,torrent,kind,title,season,episode,now,episodes,watch,show_tmdb,quality,prefer=prefer,cleanup=cleanup)
 
 
@@ -526,8 +524,7 @@ def queue_direct(profile, url, candidate, request, watch=False, open_url=None, c
     kind='movie' if request.get('media_type')=='movie' else 'episode'
     name=str(candidate.get('name') or request.get('title') or 'Video')
     if not name.lower().endswith(('.mkv','.mp4','.avi','.webm','.mov','.m4v','.ts')): name+='.mkv'
-    with open(str(target)+'.enqueue.lock','a') as guard:
-        fcntl.flock(guard,fcntl.LOCK_EX)
+    with exclusive(str(target)+'.enqueue.lock'):
         check()
         if kind=='movie' and request.get('tmdb'):
             for queued in load(profile).get('jobs',[]):
@@ -599,8 +596,7 @@ def order_season(profile, show_tmdb, season):
     """Build Season adds three episodes at once (owner, 2026-11-12: "fix the speed for shows"), so they can land out of
     order; the season's jobs not started yet go back into episode order, in the same places of the queue."""
     target=location(profile)
-    with open(str(target)+'.enqueue.lock','a') as guard:
-        fcntl.flock(guard,fcntl.LOCK_EX)
+    with exclusive(str(target)+'.enqueue.lock'):
         state=load(profile)
         jobs=state.get('jobs',[])
         mine=[i for i,j in enumerate(jobs) if j.get('status')=='new' and str(j.get('show_tmdb') or '')==str(show_tmdb)
@@ -1214,8 +1210,7 @@ def claim_magnet_restart(profile, key):
     """Atomically reserve a restart across interpreters, without overwriting jobs."""
     path=location(profile)
     path.parent.mkdir(parents=True,exist_ok=True)
-    with open(str(path)+'.lock','a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+    with exclusive(str(path)+'.lock'):
         current=load(profile)
         attempts=current.setdefault('magnet_restart_attempts',[])
         if key in attempts:return False

@@ -9,7 +9,7 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 ## Phase 1 — Inventory and foundation
 - [x] Identify existing Linux desktop rig (scripts/kodi_rig.py), bootstrap add-on, generated skin and native iOS boundaries from repository documentation.
 - [ ] Audit full runtime and build code for platform dependencies, including native HTTP, notifications, account browser, AirPlay, Elementum, filesystem and preparation tools.
-- [ ] Establish pinned official Windows x64 Kodi 21.3 distribution, verified provenance and SHA-256; no iOS binary reuse.
+- [x] Establish pinned official Windows x64 Kodi 21.3 distribution, verified provenance and SHA-256; no iOS binary reuse. See migration/windows/foundation.json (download and official checksum matched 2026-12-09).
 - [ ] Validate an isolated portable Windows profile and first boot; no existing Kodi installation touched.
 
 ## Phase 2 — Shared application packaging
@@ -39,6 +39,18 @@ A downloadable Windows x64 edition of our Kodi 21.3 application, with the existi
 - [ ] Review all unresolved incompatibilities, including AirPlay alternatives; no claims of feature parity before evidence.
 - [ ] Owner approves merge and release separately.
 
-## Initial status
+## Current checkpoint — 2026-12-09
 
-Phase 1 in progress. Repository access is via GitHub API; local git clone failed DNS resolution, so the mandatory full checkout project scanner cannot run in this session. This draft is not ready for merge. Before further implementation commits, obtain a full checkout with LFS dependencies and run python3 -B scripts/check_project.py. No runtime, Windows build, or release is claimed. Keep all Windows work on this PR; sync main deliberately without altering existing iOS defaults.
+Dedicated draft PR [#102](https://github.com/onlykappa/Kodi-Ios/pull/102) created after confirming none existed.
+Full checkout and LFS archives recovered; project scanner passes. Audit and feature
+parity gaps: [WINDOWS-PORT-AUDIT.md](WINDOWS-PORT-AUDIT.md). Phase 1 remains in progress.
+
+Implemented the first shared backend adaptation: POSIX/Windows process locks for
+Drive transfer ownership, download queue updates, preparation rescans and episode
+tracking. Linux fixture regressions pass; Windows CI added, results pending.
+No iOS UI or native code changed. No Windows runtime or Linux Kodi rig result claimed.
+
+Next: collect Windows regression results; resolve native preparation and Elementum
+service boundaries; assemble a sanitized production profile with Windows dependency
+closure; adapt landscape UI through the existing generators and rig. Installer and
+portable artifacts, actual feature parity, performance and stability are still pending.

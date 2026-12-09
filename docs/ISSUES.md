@@ -9264,3 +9264,13 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Cause: movie and episode plays set the "a play is opening" mark (`KodiIOS.Open`), and the service makes background downloads and uploads wait on it (slowdown.py 'buffering', until the picture has played 15 s). A Live play set no mark, so the work saw an idle phone and ran at full speed.
 - Fix: `live.mark_opening` sets the same mark before every channel start (first source and each alternative); it is cleared when no source opens. The log now says "<channel> opened in N s" so the next log shows the real figure.
 - Retest: `test_live_speed.OpeningMark` (the mark is read as 'buffering' by slowdown) and the Live tests pass on the host. Not measured on a phone: the stream's own start (the 3 s probe, the station's playlist) is outside the app's control.
+
+## Windows checkpoint — 2026-12-09: POSIX import blocker
+
+Audit found unconditional fcntl imports in driveupload, debrid_drive,
+episode_watch and prepare_downloads. Windows has no fcntl, preventing these shared
+features from importing. Replaced profile locks with file_lock.exclusive using
+POSIX flock / Windows msvcrt byte locking. Preserved nonblocking transfer ownership.
+Linux spawned-process contention, cancellation release and affected fixtures pass;
+Windows CI pending. Initial scanner failure from LFS pointers resolved by local LFS
+checkout; scanner passes. Details and outstanding native boundaries in WINDOWS-PORT-AUDIT.md.
