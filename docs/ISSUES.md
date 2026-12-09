@@ -9276,3 +9276,25 @@ Windows CI pending. Initial scanner failure from LFS pointers resolved by local 
 checkout; scanner passes. Details and outstanding native boundaries in WINDOWS-PORT-AUDIT.md.
 
 Windows CI run 48392580931: lock tests and 62 preparation fixtures passed; two of 75 debrid tests failed reading UTF-8 source as Windows CP1252. Fixed source-inspection tests to request UTF-8 explicitly; retained all assertions. Linux CI passed. Windows retest pending.
+
+
+### Windows CI follow-up — 2026-12-09
+
+Runs 48392580931 / 48392819089 / 48393107439 provide actual Windows Python
+runner evidence, not Windows Kodi runtime evidence. Windows passes four lock
+checks, 62 preparation fixtures and (after explicit UTF-8 source reads) all 75
+debrid fixtures. Linux matrix passes. Windows episode suite fails three of 37
+checks: fixture dialogs show the unsigned-account path instead of queuing.
+Root cause found in debrid_token._write and torbox_token._write: unconditional
+os.fchmod is unavailable on Windows; service discovery catches the resulting
+exception and treats the account as unavailable. This also affects real account
+persistence. Secure Windows token persistence/ACL semantics remain BLOCKED and
+must be implemented and tested before account parity or packaging acceptance.
+Do not bypass file permissions to make fixtures green. Diagnostic assertions now
+include only synthetic fixture dialog calls. No account data was used.
+
+Windows upload-piece step was skipped after episode failure; its two Linux
+fixtures pass. Installer/portable ZIP and full Windows build remain unavailable.
+Next work: Windows private token-file adapter and regression, then native
+preparation/Elementum adapters and production profile assembly. Complete existing
+Windows regression workflow before broadening to packaging. No merge or release.
