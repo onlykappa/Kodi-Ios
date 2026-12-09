@@ -180,12 +180,14 @@ class PreservedBuild(unittest.TestCase):
     def test_a_build_that_is_not_the_pinned_one_is_refused(self):
         ipa=self.fake_ipa();spec=self.spec(ipa);providers._IPA.clear()
         with self.assertRaises(ValueError):providers.from_ipa(spec,'plugin.video.pov',lambda url:ipa+b'x')
-    def test_the_lock_names_the_preserved_build_for_pov_and_its_helper_and_run_uses_it(self):
-        lock=json.loads(providers.LOCK.read_text());named={p['id']:p for p in lock['packages'] if p.get('from_ipa')}
-        self.assertEqual(sorted(named),['plugin.video.pov','script.module.magneto'])
-        for package in named.values():
-            self.assertTrue(package['from_ipa']['url'].startswith('https://github.com/onlykappa/Kodi-Ios/releases/download/build-'))
+    def test_pov_and_its_helper_come_from_the_projects_own_copy_not_from_an_old_build(self):
+        lock=json.loads(providers.LOCK.read_text());rebuilt={p['id']:p for p in lock['packages'] if p['id'] in ('plugin.video.pov','script.module.magneto')}
+        self.assertEqual(sorted(rebuilt),['plugin.video.pov','script.module.magneto'])
+        for package in rebuilt.values():
+            self.assertNotIn('from_ipa',package)
             self.assertNotEqual(package['sha256'],package['upstream_sha256'])
+            self.assertTrue(providers.mirror_url(lock,package).startswith('https://github.com/onlykappa/Kodi-Ios/releases/download/provider-sources-1/'))
+    def test_a_build_pin_still_works_when_a_lock_names_one(self):
         calls=[]
         ipa=self.fake_ipa();providers._IPA.clear()
         spec={'id':'plugin.video.pov','sha256':'0'*64,'from_ipa':self.spec(ipa)}
