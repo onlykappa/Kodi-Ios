@@ -12,7 +12,7 @@ A customized Kodi 21.3 for iPhone with its own portrait skin and a native tab ba
 ![Kodi](https://img.shields.io/badge/Kodi-21.3_Omega-1f9ce0)
 ![Platform](https://img.shields.io/badge/platform-iPhone_(iOS)-111827)
 ![IPA](https://img.shields.io/badge/IPA-unsigned,_sideload-6b7280)
-[![Release](https://img.shields.io/github/v/release/onlykappa/Kodi-Ios?label=release)](https://github.com/onlykappa/Kodi-Ios/releases)
+[![Release](https://img.shields.io/github/v/release/onlykappa/Kodi-Ios?include_prereleases&sort=semver&label=release)](https://github.com/onlykappa/Kodi-Ios/releases)
 ![Status](https://img.shields.io/badge/status-beta-bf8700)
 
 [**Download**](https://github.com/onlykappa/Kodi-Ios/releases) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
