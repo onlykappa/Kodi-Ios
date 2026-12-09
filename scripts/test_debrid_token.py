@@ -36,4 +36,23 @@ class Token(unittest.TestCase):
  def test_stored_key_is_not_in_the_module_or_repo_text(self):
   src=Path(d.__file__).read_text();self.assertNotIn('KEY1',src)
 
+class Slow(unittest.TestCase):
+ def setUp(self):d._CACHE.update(at=-1e9,value=None)
+ def test_a_blocked_settings_read_does_not_hold_the_caller(self):
+  import threading, time
+  gate=threading.Event()
+  start=time.monotonic();got=d._umbrella(wait=0.2,read=lambda:(gate.wait(5),'KEY')[1])
+  self.assertEqual(got,'');self.assertLess(time.monotonic()-start,1.5);gate.set()
+ def test_the_last_good_key_answers_while_a_read_is_blocked(self):
+  import threading
+  self.assertEqual(d._umbrella(wait=1,read=lambda:'KEY',clock=lambda:100.0),'KEY')
+  gate=threading.Event()
+  self.assertEqual(d._umbrella(wait=0.1,read=lambda:(gate.wait(5),'X')[1],clock=lambda:130.0),'KEY');gate.set()
+ def test_a_good_key_is_reused_for_a_short_while(self):
+  calls=[]
+  d._umbrella(wait=1,read=lambda:(calls.append(1),'KEY')[1],clock=lambda:10.0);d._umbrella(wait=1,read=lambda:(calls.append(1),'KEY')[1],clock=lambda:12.0)
+  self.assertEqual(len(calls),1)
+ def test_an_empty_answer_is_never_kept(self):
+  d._umbrella(wait=1,read=lambda:'',clock=lambda:10.0);self.assertEqual(d._umbrella(wait=1,read=lambda:'NEW',clock=lambda:11.0),'NEW')
+
 if __name__=='__main__':unittest.main()

@@ -24,7 +24,12 @@ def _path(profile=None):
     return os.path.join(str(profile), NAME)
 
 
-def _umbrella():
+_CACHE = {'at': -1e9, 'value': None}
+WAIT = 2.0               # seconds a read of Umbrella's setting may take before the mirrored copy is used instead
+FRESH = 20.0             # seconds a good read is reused
+
+
+def _read_umbrella():
     try:
         import xbmc, xbmcaddon
         # Kodi logs an error while constructing a missing add-on even when the exception is caught.
@@ -33,6 +38,26 @@ def _umbrella():
         return (xbmcaddon.Addon(UMBRELLA).getSetting(SETTING) or '').strip()
     except Exception:
         return ''
+
+
+def _umbrella(wait=None, clock=None, read=None):
+    """Umbrella's key, or '' (then the mirrored copy is used). Kodi's add-on settings call can block for many seconds while Kodi is busy (owner log, iPhone 7: the peer
+    tries froze 9 s+ here, "stuck: debrid_token.py:31 _umbrella"), so it runs on a helper thread, is waited for at most WAIT seconds, and a good answer is reused for FRESH seconds."""
+    import threading, time
+    now = (clock or time.monotonic)()
+    if _CACHE['value'] and now - _CACHE['at'] < FRESH:
+        return _CACHE['value']
+    box = {}
+    def run():
+        box['v'] = (read or _read_umbrella)()
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(WAIT if wait is None else wait)
+    if 'v' in box:
+        if box['v']:
+            _CACHE['value'], _CACHE['at'] = box['v'], now      # only a real key is kept: a sign-out or a new key shows within FRESH seconds
+        return box['v']
+    return _CACHE['value'] or ''            # no answer in time: the last good one, else nothing (the mirrored copy then answers)
 
 
 def _read(path):

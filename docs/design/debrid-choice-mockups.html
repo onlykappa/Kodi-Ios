@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accounts: pill switches for AllDebrid and TorBox</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md section 9). Not a render of Kodi. Owner, 2026-12-06: with AllDebrid and TorBox both signed in there should be a way to
+choose which one is used, for testing TorBox on the phone. Built on the Accounts page the owner sent (Streaming card, rounded groups, footnote). Same tokens as the app: black, SURFACE 1C1C1E,
+GREY 60 %, blue 4FA8FF text / 0A84FF fills, green 30D158. Every string is the one the app would use. Nothing is built yet. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.16);--blue:#4fa8ff;--fill:#0a84ff;--s1:#1c1c1e;--s2:#2c2c2e;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;padding:32px 16px 64px}
+.intro,.board{max-width:1100px;margin:0 auto}.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:880px;margin-bottom:6px}
+.shots{display:flex;gap:26px;flex-wrap:wrap;margin-top:24px}.slot{width:320px}.n{color:var(--blue);font-size:12px;font-weight:700;letter-spacing:.06em}.slot h2{font-size:17px;margin:2px 0 4px}
+.cap{color:var(--grey);font-size:12.5px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.pf{width:320px;height:700px;border-radius:44px;padding:10px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:inset 0 0 0 1.5px #4a4a4f;margin-top:8px}
+.ps{position:relative;width:100%;height:100%;border-radius:35px;overflow:hidden;background:#000;padding:22px 14px 0}
+.nav{display:flex;align-items:center;justify-content:center;position:relative;height:30px;font-size:15px;font-weight:700}.nav i{position:absolute;left:4px;font-style:normal;font-size:22px;font-weight:400}
+.ah{text-align:center;margin:10px 0 12px}.av{width:64px;height:64px;border-radius:50%;background:#7b85c4;margin:0 auto 8px;display:grid;place-items:center;font-size:23px;font-weight:800}
+.ah b{display:block;font-size:22px;font-weight:800}.ah span{color:var(--grey);font-size:12.5px}
+.sec{color:var(--grey);font-size:15px;font-weight:700;margin:12px 6px 6px}
+.card{background:var(--s1);border-radius:16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;position:relative}.row+.row::before{content:"";position:absolute;top:0;left:56px;right:0;height:1px;background:var(--sep)}
+.ti{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex:none;font-weight:800;font-size:14px;color:#000}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-size:15px;font-weight:600;white-space:nowrap}.row .t span{display:block;color:var(--grey);font-size:12px;margin-top:1px}
+.ok{color:var(--green);font-size:13.5px;font-weight:500}.go{color:var(--grey);font-size:16px;margin-left:2px}
+.first{font-size:10px;font-weight:800;letter-spacing:.05em;color:#000;background:var(--green);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
+.note{white-space:nowrap;color:var(--grey);font-size:12px;line-height:1.4;margin:6px 8px 0}.note.g{color:var(--green)}
+.seg{display:flex;background:var(--s2);border-radius:10px;padding:2px}.seg div{flex:1;text-align:center;padding:9px 0;border-radius:8px;font-size:14px;font-weight:700;color:var(--grey)}.seg div.on{background:#636366;color:#fff}
+.pad{padding:12px}.lab{font-size:15px;font-weight:600;margin-bottom:2px}.help{color:var(--grey);font-size:12px;line-height:1.4;margin-bottom:10px}
+.toggle{flex:none;width:46px;height:28px;border-radius:14px;background:#39393d;position:relative}.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff}
+.toggle.on{background:var(--green)}.toggle.on::after{left:20px}
+.add .ti{background:var(--s2);color:var(--blue);font-size:20px;font-weight:500}.add b{color:var(--blue)!important}
+.notes{max-width:1100px;margin:34px auto 0;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:14px 0 6px}.notes li{margin:3px 0 3px 18px}
+.row.dim{opacity:.38}.row.dim .t b,.row.dim .t span{color:var(--grey)}
+.pill{flex:none;width:51px;height:31px;border-radius:16px;background:#39393d;position:relative}.pill::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.pill.on{background:var(--green)}.pill.on::after{left:22px}
+</style></head><body>
+<div class="intro"><span class="mk">MOCKUP (not Kodi)</span><h1>Accounts: pill switches for AllDebrid and TorBox</h1>
+<p>Replaces the earlier "Use first" idea. Each signed-in service gets a pill switch in the Streaming card. Turning one on greys out the other (and the reverse); both off means peer-to-peer streams.
+There is no backup toggle: you choose one service, or none. Downloads need a service until peer-to-peer downloads are built.</p></div>
+<div class="board"><div class="shots"><div class="slot"><div class="n">1</div><h2>AllDebrid on</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · in use</span></div><div class="pill on"></div></div><div class="row dim"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Turn AllDebrid off to use</span></div><div class="pill"></div></div></div>
+<div class="note g">&#10003; Streams and downloads use AllDebrid</div>
+</div></div><p class="cap"><b>1.</b> One switch on: the other greys out and cannot be tapped until this one is turned off.</p></div><div class="slot"><div class="n">2</div><h2>TorBox on (testing)</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row dim"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Turn TorBox off to use</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · in use</span></div><div class="pill on"></div></div></div>
+<div class="note g">&#10003; Streams and downloads use TorBox</div>
+</div></div><p class="cap"><b>2.</b> The testing setup: flip one pill and everything goes through that service.</p></div><div class="slot"><div class="n">3</div><h2>Both off: peer-to-peer</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>4 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>Signed in · off</span></div><div class="pill"></div></div><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>Signed in · off</span></div><div class="pill"></div></div></div>
+<div class="note">Streams use peers. Downloads need a service.</div>
+</div></div><p class="cap"><b>3.</b> Both pills off: peer-to-peer streams (the VPN route as today). A download shows "Turn on AllDebrid or TorBox to download" until peer downloads exist.</p></div><div class="slot"><div class="n">4</div><h2>Only AllDebrid</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>3 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#e0a63c">&#9729;</div><div class="t"><b>AllDebrid</b><span>In use</span></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
+<div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
+<div class="note g">&#10003; Streams and downloads use AllDebrid</div>
+</div></div><p class="cap"><b>4.</b> One service: no pill, because there is nothing to switch. It is simply in use. Tap the row to sign out or manage it.</p></div><div class="slot"><div class="n">5</div><h2>Only TorBox</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>3 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row"><div class="ti" style="background:#5ac8c8">T</div><div class="t"><b>TorBox</b><span>In use</span></div><span class="ok">Signed in</span><span class="go">&#8250;</span></div>
+<div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
+<div class="note g">&#10003; Streams and downloads use TorBox</div>
+</div></div><p class="cap"><b>5.</b> Same layout for TorBox. "Add a service" is how a second one gets signed in; the pills then appear.</p></div><div class="slot"><div class="n">6</div><h2>No service signed in</h2>
+<div class="pf"><div class="ps"><div class="nav"><i>&#8249;</i>Accounts</div>
+<div class="ah"><div class="av">MU</div><b>Master user</b><span>2 of 4 services signed in</span></div>
+<div class="sec">Streaming</div>
+<div class="card"><div class="row add"><div class="ti">+</div><div class="t"><b>Add a service</b></div><span class="go">&#8250;</span></div></div>
+<div class="note">Streams use peers. Downloads need a service.</div>
+</div></div><p class="cap"><b>6.</b> Nothing signed in: only "Add a service" is shown, and the grey line says what that means. Same words as board 3, so both cases read the same.</p></div></div></div>
+<div class="notes"><h3>Rules</h3><ul>
+<li>Only one pill can be on. Turning on the other first needs the current one turned off (it is greyed out, not swapped silently).</li>
+<li>Both off: peer-to-peer. Downloads are refused with a short message for now.</li>
+<li>Signing in to a service turns its pill on if the other is off; signing out removes its row.</li>
+<li>A download already fetching keeps polling its own service; the pill applies to new streams and downloads.</li>
+<li>Nothing signed in: only Add a service, with the grey line "Streams use peers. Downloads need a service."</li>
+<li>One service signed in: no pill and no greyed row; the service is always in use. A second sign-in brings the pills.</li>
+<li>Open question: today, with both signed in, AllDebrid leads and TorBox is the automatic backup. With this design there is no automatic backup; confirm that is what you want.</li></ul></div>
+</body></html>

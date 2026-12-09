@@ -51,8 +51,8 @@ class Card(unittest.TestCase):
         t.update(fresh(), 0)
         states = dict(fresh(), alldebrid=si.DONE)
         props = t.update(states, 10)
-        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.Setup.1.kind'], props['KodiIOS.Setup.1.tag'], props['KodiIOS.SetupLeft']), ('4n', 'green', 'DONE ✓', '3 left'))
-        self.assertEqual(props['KodiIOS.Setup.1.action'], '')   # a done row opens nothing
+        self.assertEqual((props['KodiIOS.SetupV'], props['KodiIOS.Setup.2.kind'], props['KodiIOS.Setup.2.tag'], props['KodiIOS.SetupLeft']), ('4n', 'green', 'DONE ✓', '3 left'))
+        self.assertEqual(props['KodiIOS.Setup.2.action'], '')   # a done row opens nothing
         self.assertTrue(t.waiting())
         props = t.update(states, 14.9)
         self.assertEqual(props['KodiIOS.SetupV'], '4n')
@@ -232,7 +232,7 @@ class SignInPages(unittest.TestCase):
         self.assertEqual(sd.minutes(112), 'Expires in 1:52')
 
     def test_pages_are_written_with_the_portrait_files(self):
-        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml', 'portrait/IOSSignInTMDb.xml'})
+        self.assertEqual(set(sd.files(portrait)), {'portrait/IOSSignInDrive.xml', 'portrait/IOSSignInTrakt.xml', 'portrait/IOSSignInTMDb.xml', 'portrait/IOSSignInAllDebrid.xml', 'portrait/IOSSignInTorBox.xml'})
 
     def test_drive_dialog_patches_exist(self):
         text = (ROOT / 'scripts/build_customized_ipa.py').read_text()

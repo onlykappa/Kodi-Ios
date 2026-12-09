@@ -28,7 +28,7 @@ class Skip(unittest.TestCase):
         rm.note_slow(None,LINK);self.assertFalse(rm.slow_recently(None,LINK))
     def test_for_kodi_asks_and_records(self):
         text=(LIB/'remote_media.py').read_text()
-        self.assertIn('if slow_recently(home,source) and not _kept(source):',text);self.assertIn('note_slow(home,source)',text)
+        self.assertIn('if slow_recently(home,source,window=OWN_SLOW_SKIP if bare else SLOW_SKIP) and not _kept(source):',text);self.assertIn('note_slow(home,source)',text)
 class Serial(unittest.TestCase):   # build 653 log d63069c3: Continue played through the cache, every block after the opening was refused, Kodi waited up to 28 s
     def test_a_debrid_link_is_read_one_request_at_a_time(self):
         s=rm.Foreground('https://8sio2e.debrid.it/dl/x/f.mkv|User-Agent=Kodi');self.addCleanup(s.close)

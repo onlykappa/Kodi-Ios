@@ -63,5 +63,40 @@ class Budget(unittest.TestCase):
         self.assertNotIn('cycling(', body)   # for_kodi, used by Continue, is untouched
 
 
+    def test_the_apps_own_opens_are_not_given_up_before_one_block_time(self):
+        # Build 1087 log 6eb3f37a: 1 of 3 blocks at 2.5 s (the other two 0.1-0.4 s later) was "hopeless", and the direct open then took 5 s more than the cache's 1.3 s
+        st = {'opening_blocks': 3, 'read_bytes': 4194304}
+        self.assertTrue(rm.hopeless(st, 2.5, rm.OWN_FIRST_ANSWER))
+        self.assertFalse(rm.hopeless(st, 2.5, rm.OWN_FIRST_ANSWER, rm.OWN_EARLY_LOOK))
+        self.assertTrue(rm.hopeless({'opening_blocks': 3, 'read_bytes': 0}, 3.1, rm.OWN_FIRST_ANSWER, rm.OWN_EARLY_LOOK))   # nothing arrived: still dropped
+
+class Answered(unittest.TestCase):
+    """Build 1090 log b47118c8: all three opening blocks were in 70 ms after the 4 s budget ended and the link was still handed over directly."""
+    def run_answered(self, states, **kw):
+        now = [0.0]
+        ident = 'i'
+        replies = iter(states)
+        def call(endpoint, payload, timeout=5):
+            return {'stats': next(replies, states[-1])}
+        def clock(): return now[0]
+        def wait(seconds): now[0] += seconds; return False
+        with mock.patch.object(rm, '_call', call):
+            return rm.answered('http://127.0.0.1:9', ident, wait=wait, clock=clock, limit=1.0, **kw)
+
+    def stats(self, ready, read=0, blocks=3):
+        return {'source_id': rm.fingerprint('i'), 'opening_ready': ready, 'opening_blocks': blocks, 'read_bytes': read}
+
+    def test_blocks_that_arrive_on_the_last_poll_count(self):
+        waiting = [self.stats(False, 2 * rm.BLOCK)] * 20
+        self.assertTrue(self.run_answered(waiting + [self.stats(True, 3 * rm.BLOCK)] * 50, early=99.0))
+
+    def test_a_grace_is_given_only_when_over_half_the_bytes_are_in(self):
+        slow = [self.stats(False, 2 * rm.BLOCK)] * 24 + [self.stats(True, 3 * rm.BLOCK)]
+        self.assertFalse(self.run_answered(list(slow), early=99.0))
+        self.assertTrue(self.run_answered(list(slow), early=99.0, grace=rm.OWN_GRACE))
+        nothing = [self.stats(False, 0)] * 24 + [self.stats(True, 3 * rm.BLOCK)]
+        self.assertFalse(self.run_answered(nothing, early=99.0, grace=rm.OWN_GRACE))
+
+
 if __name__ == '__main__':
     unittest.main()

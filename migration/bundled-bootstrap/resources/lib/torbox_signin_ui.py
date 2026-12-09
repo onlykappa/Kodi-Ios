@@ -27,7 +27,8 @@ def pin_spec(code, short='', can_open=False):
     rows = [{'label': ' '.join(str(code)), 'detail': 'Enter it at %s on any device. It works for 10 minutes.' % (short or PAGE), 'inert': True}]
     if can_open:
         rows.append({'label': 'Open link', 'detail': 'Opens TorBox in Safari. Come back to Kodi afterwards.'})
-    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel'}
+    return {'heading': HEADING, 'sub': 'Waiting for you to enter the code', 'rows': rows, 'button': 'Cancel',
+            'signin': {'window': 'IOSSignInTorBox.xml', 'code': str(code), 'expires': 'Works for 10 minutes', 'can_open': can_open}}   # the sign-in sheet (signin_sheet.py); the rows stay for the plain choice sheet
 
 
 def subscription_spec():

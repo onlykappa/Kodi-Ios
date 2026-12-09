@@ -28,7 +28,7 @@ class Retired(unittest.TestCase):
     def test_never_lists_elementum_or_our_own_add_ons(self):
         for keep in ('elementum','bootstrap','themoviedb','watch'):self.assertFalse(any(keep in a for a in r.RETIRED))
     def test_umbrella_is_retired_with_its_repository(self):
-        self.assertIn('plugin.video.umbrella',r.RETIRED);self.assertIn('repository.umbrella',r.LEFTOVERS)
+        self.assertIn('plugin.video.umbrella',r.RETIRED);self.assertIn('plugin.video.youtube',r.RETIRED);self.assertIn('plugin.video.youtube.fusion',r.RETIRED);self.assertIn('repository.umbrella',r.LEFTOVERS)
 
 class Removed(unittest.TestCase):
     def test_removes_only_the_named_add_ons_once_and_asks_for_a_rescan(self):

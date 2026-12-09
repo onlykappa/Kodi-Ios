@@ -328,6 +328,8 @@ def sync_skin_preferences(seed,api,builtin,read_skin=None):
  path=Path(seed)/'addon_data/skin.arctic.fuse.3/settings.xml'
  if not path.exists():return 0
  def set_value(id,value):
+  # Owner log (iPhone 7 fresh install): 318 settings x two JSON calls took 17.4 s. A value the skin already holds (unset reads as false / empty, the same as a stored false / empty) needs no call at all.
+  if read_skin is not None and read_skin(id,isinstance(value,bool))==value:return
   response=api('Settings.SetSkinSettingValue',{'setting':id,'value':value})
   if 'error' in response:
    # Kodi's API cannot create an unknown skin setting; the standard builtin can.

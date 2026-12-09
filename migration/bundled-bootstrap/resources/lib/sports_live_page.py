@@ -19,13 +19,14 @@ import sports_upcoming_page as up
 
 WINDOW = 'IOSSportsLive.xml'
 BACK, REFRESH, RETRY, SEE_UPCOMING = sp.BACK, sp.REFRESH, sp.RETRY, 9106
+SOON = 3                               # the "starting soon" rows on the nothing-live page
 GAMES = 30                             # rows on a page; the rest is behind the note
 CHIPS, CHIPS_PER_ROW = 15, 5
 CHIP0, LIST = 9200, 9099
 SEARCH0 = 9700
 CARD0 = 9740                              # the tap area of each row: a tap opens that game's page (owner, 2026-11-20)
 CHIP_IDS = 20                             # the ids one chip-row variant spans
-TOP = 370
+TOP = 340
 CHIP_W, CHIP_H, CHIP_GAP, CHIP_ROW = 160, 91, 21, 118
 PAD = 43                               # 16 pt: the rows run a little wider than the page's 20 pt margin, as the reference does
 GAP = 27
@@ -92,32 +93,79 @@ def _live_tag(p, key, x, y, w, extra=''):
             '<itemgap>8</itemgap><usecontrolcoords>true</usecontrolcoords>%s%s%s</control>') % (x, y, w, dot, label('LIVE', RED), (label(extra, p.GREY) if extra else ''))
 
 
+# Round-5 mockup of 2026-12-08 (docs/design/watch-and-live-now-redesign-mockups.html), px of its 340 px phone x 3.176 = skin units.
+PAD2 = 44                                  # 14 px: the cards' side margin
+MID_W = 292                                # 92 px: the score column
+CREST, CREST_Y = 89, 29                    # 28 px
+NAME_Y2, NAME_H2, REC_Y2, REC_H2 = 128, 42, 173, 36
+LIVE_Y, SCORE_Y2, SCORE_H2, CLOCK_Y, BAR_Y, BAR_W, BAR_H = 22, 56, 80, 138, 188, 165, 10
+PG0 = 9800                                 # the progress bars (setPercent from the page's script: Kodi's bar cannot read a property)
+HEADER_H = 132
+
+
+def row_back(p, key, w, h, x):
+    """status_ui.row_back with the mockup's hairline: it starts 14 px in from each side of the card instead of running edge to edge."""
+    out = ''.join(p.image(x, 0, w, h, p.MEDIA + tex, p.SURFACE, '<visible>String.IsEqual(Window().Property(%spos),%s)</visible>' % (key, pos), border=43 if pos != 'mid' else '')
+                  for pos, tex in (('only', 'row_only.png'), ('first', 'row_first.png'), ('mid', 'white.png'), ('last', 'row_last.png')))
+    return out + p.image(x + PAD2, 0, w - 2 * PAD2, 3, p.MEDIA + 'white.png', '29EBEBF5',
+                         '<visible>String.IsEqual(Window().Property(%spos),mid) | String.IsEqual(Window().Property(%spos),last)</visible>' % (key, key))
+
+
+def league_header(p, g):
+    """The league's name and its game count above its card, drawn on the first game of each league."""
+    key = 'g.%d.' % g
+    body = u.text(p, PAD2 + 13, 52, 700, 60, u.P(key + 'gn'), 'p_state_title', p.WHITE, 'left')
+    body += u.text(p, p.WIDTH - PAD2 - 13 - 400, 58, 400, 50, u.P(key + 'gc'), 'p_sub', p.GREY, 'right')
+    return u.group(p, HEADER_H, body, u.has(key + 'gn'))
+
+
 def head_row(p, g):
-    """One live game in the Upcoming row (owner mockup, 2026-11-28; sports_upcoming_page.game_row): each team's logo with its name and record, in the middle a red
-    LIVE tag, the score and the clock; a race or tournament is one centred stack (its logo, name and "LIVE · Qualifying")."""
+    """One live game (owner-approved mockup, 2026-12-08, round 5): each team's crest, one-line name and record, stacked and centred; in the middle a red LIVE tag, the
+    score (one size down for three digits), the clock and a thin bar of how much of the game is played. A race or tournament is one centred stack (its logo, name
+    and "LIVE · Qualifying"). The league's header sits above its first game."""
     P, key = u.P, 'g.%d.' % g
-    width, h, colw = p.WIDTH - 2 * p.SIDE, up.ROW_H, (p.WIDTH - 2 * p.SIDE - up.TIME_W) // 2
-    mid = p.SIDE + colw
+    width, h = p.WIDTH - 2 * PAD2, ROW_H
+    colw = (width - MID_W) // 2
+    mid = PAD2 + colw
     both = u.has(key + 'h.name')
-    team = u.row_back(p, key, width, h)
-    for side, t, x in (('away', 'a', p.SIDE), ('home', 'h', mid + up.TIME_W)):
+    team = row_back(p, key, width, h, PAD2)
+    for t, x in (('a', PAD2), ('h', mid + MID_W)):
         k = key + t + '.'
-        lx = x + (colw - up.LOGO) // 2
-        team += p.image(lx, 28, up.LOGO, up.LOGO, P(k + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(k + 'crest'))
-        team += p.image(lx + 23, 51, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(k + 'crest')))
-        team += u.text(p, x, 120, colw, 46, P(k + 'short'), 'p_foot_b', p.WHITE, 'center')
-        team += u.text(p, x, 166, colw, 40, P(k + 'rec'), 'p_cap', p.GREY, 'center')
-    team += _live_tag(p, key, mid, 42, up.TIME_W)
-    team += u.text(p, mid, 84, up.TIME_W, 56, P(key + 'score'), 'p_pill', p.WHITE, 'center')
-    team += u.text(p, mid, 142, up.TIME_W, 40, P(key + 'clock'), 'p_cap', p.GREY, 'center')
-    event = u.row_back(p, key, width, h)
-    lx = p.SIDE + (width - up.LOGO) // 2
-    event += p.image(lx, 28, up.LOGO, up.LOGO, P(key + 'el'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'el'))
-    event += p.image(lx + 23, 51, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'el')))
-    event += u.text(p, p.SIDE + 20, 120, width - 40, 46, P(key + 'et'), 'p_foot_b', p.WHITE, 'center')
-    event += _live_tag(p, key, p.SIDE, 166, width, '\u00b7 ' + '$INFO[Window().Property(%sclock)]' % key)
-    body = u.group(p, h, team, both) + u.group(p, h, event, u.neg(both)) + u.tap(p, CARD0 + g - 1, p.SIDE, 0, width, h)
-    return u.group(p, h, body, u.has(key + 'a.name'))
+        lx = x + (colw - CREST) // 2
+        team += p.image(lx, CREST_Y, CREST, CREST, P(k + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(k + 'crest'))
+        team += p.image(lx + 22, CREST_Y + 22, CREST - 44, CREST - 44, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(k + 'crest')))
+        team += u.text(p, x, NAME_Y2, colw, NAME_H2, P(k + 'short'), 'p_foot_b', p.WHITE, 'center')
+        team += u.text(p, x, REC_Y2, colw, REC_H2, P(k + 'rec'), 'p_cap', p.GREY, 'center')
+    half = 'String.IsEqual(Window().Property(%shalf),true)' % key
+    team += '<control type="group"><visible>%s</visible>%s</control>' % (u.neg(half), _live_tag(p, key, mid, LIVE_Y, MID_W))
+    team += u.text(p, mid, LIVE_Y, MID_W, 40, 'HALFTIME', 'p_cap', p.GREY, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % half, 1)
+    wide = 'String.IsEqual(Window().Property(%swide),true)' % key
+    cx, gap = mid + MID_W // 2, 28                      # the score is drawn as two numbers round a short bar: the condensed font has digits only (no dash)
+    team += p.image(cx - 11, SCORE_Y2 + SCORE_H2 // 2 - 2, 22, 6, p.MEDIA + 'white.png', p.WHITE)
+    for font, cond in (('p_score_m', u.neg(wide)), ('p_score_s', wide)):
+        extra = '<scroll>false</scroll><visible>%s</visible>' % cond
+        team += u.text(p, mid, SCORE_Y2, MID_W // 2 - gap, SCORE_H2, P(key + 'a.score'), font, p.WHITE, 'right').replace('<scroll>false</scroll>', extra, 1)
+        team += u.text(p, cx + gap, SCORE_Y2, MID_W // 2 - gap, SCORE_H2, P(key + 'h.score'), font, p.WHITE, 'left').replace('<scroll>false</scroll>', extra, 1)
+    team += u.text(p, mid, CLOCK_Y, MID_W, 40, P(key + 'clock'), 'p_cap', p.GREY, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % u.neg(half), 1)
+    team += ('<control type="group"><visible>%s</visible>%s</control>' % (u.has(key + 'pg'), u.id_bar(p, PG0 + g, mid + (MID_W - BAR_W) // 2, BAR_Y, BAR_W, BAR_H, 'FF0A84FF', '33EBEBF5', 'white.png')))
+    event = row_back(p, key, width, h, PAD2)
+    lx = PAD2 + (width - CREST) // 2
+    event += p.image(lx, CREST_Y, CREST, CREST, P(key + 'el'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'el'))
+    event += p.image(lx + 22, CREST_Y + 22, CREST - 44, CREST - 44, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'el')))
+    event += u.text(p, PAD2 + 20, NAME_Y2, width - 40, NAME_H2, P(key + 'et'), 'p_foot_b', p.WHITE, 'center')
+    event += _live_tag(p, key, PAD2, REC_Y2, width, '\u00b7 ' + '$INFO[Window().Property(%sclock)]' % key)
+    body = u.group(p, h, team, both) + u.group(p, h, event, u.neg(both)) + u.tap(p, CARD0 + g - 1, PAD2, 0, width, h)
+    return league_header(p, g) + u.group(p, h, body, u.has(key + 'a.name'))
+
+
+def fill_bars(page, props):
+    """Set each row's progress bar to the share of its game played (the window's script calls this after it sets the properties). Never raises."""
+    for g in range(1, GAMES + 1):
+        try:
+            value = props.get('g.%d.pg' % g)
+            page.getControl(PG0 + g).setPercent(float(value) if value else 0.0)
+        except Exception:
+            pass
 
 
 def chip_id(rows, n):
@@ -146,6 +194,34 @@ def chips_block(p, rows):
     return out
 
 
+def empty_state(p):
+    """Nothing live (owner-approved mockup, 2026-12-08, third phone): a tile with the ball, what is empty and what happens next, then the next games under "STARTING SOON"."""
+    S, W, P = p.SIDE, p.WIDTH, u.P
+    w = W - 2 * S
+    out = u.card(p, (W - 216) // 2, 432, 216, 216)
+    out += p.icon((W - 100) // 2, 490, 100, 'basketball.png', p.GREY)
+    out += u.text(p, S, 682, w, 90, P('none.title'), 'p_h2', p.WHITE, 'center')
+    out += p.label(S + 60, 782, w - 120, 150, P('none.text'), 'p_sub', p.GREY, 'center', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
+    out += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('u.1.title'), soon(p))
+    return out
+
+
+def soon(p):
+    """"STARTING SOON" and a card of the next games: crest, "Lakers at Suns", the league, and the time at the right."""
+    P, width = u.P, p.WIDTH - 2 * PAD2
+    rows = u.text(p, PAD2 + 13, 1075, 600, 60, 'STARTING SOON', 'p_foot_b', p.GREY, 'left')
+    for n in range(1, SOON + 1):
+        key, top = 'u.%d.' % n, 1160 + (n - 1) * 203
+        row = u.row_back(p, key, width, 203, PAD2).replace('<top>0</top>', '<top>%d</top>' % top)
+        crest = p.image(PAD2 + 44, top + 50, 102, 102, P(key + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'crest'))
+        crest += p.image(PAD2 + 44 + 31, top + 81, 40, 40, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(key + 'crest')))
+        crest += u.text(p, PAD2 + 174, top + 34, width - 174 - 330, 78, P(key + 'title'), 'p_h3', p.WHITE, 'left')
+        crest += u.text(p, PAD2 + 174, top + 112, width - 174 - 330, 50, P(key + 'sub'), 'p_foot', p.GREY, 'left')
+        crest += u.text(p, p.WIDTH - PAD2 - 44 - 300, top, 300, 203, P(key + 'time'), 'p_sub', p.GREY, 'right')
+        rows += '<control type="group"><visible>%s</visible>%s%s</control>' % (u.has(key + 'title'), row, crest)
+    return rows
+
+
 def page(p):
     S, W = p.SIDE, p.WIDTH
     w = W - 2 * S
@@ -153,7 +229,7 @@ def page(p):
     ok, none, bad = ('String.IsEqual(Window().Property(state),%s)' % s for s in ('ok', 'none', 'error'))
     head = p.backdrop() + p.nav_button(BACK, S, 36, 'chevron-left.png', 'Close')
     # No refresh button: ESPN's answer is kept fresh by the service (sports_data loop), so nothing needs refreshing by hand (owner, build 619)
-    head += u.text(p, S, 160, w, 110, 'Live Now', 'p_large') + u.text(p, S, 268, w, 56, P('sub'), 'p_sub', p.GREY)
+    head += u.text(p, PAD2, 160, w, 110, 'Live Now', 'p_large') + u.text(p, PAD2, 268, w, 56, P('sub'), 'p_sub', p.GREY)
     items = ''   # no league chips on Live Now (owner, 2026-11-20): the cards start under the subtitle
     for g in range(1, GAMES + 1):
         items += head_row(p, g)
@@ -169,7 +245,7 @@ def page(p):
         out += p.label(S + 60, 930, w - 120, 130, P(key + '.text'), 'p_sub', p.GREY, 'center', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
         out += p.pill_button(button_id, (W - button_w) // 2, 1090, button_w, 134, P(key + '.button'), [('', 'noop')], 'primary')
         return '<control type="group"><visible>%s</visible>%s</control>' % (cond, out)
-    nothing = message(none, 'none', 'tower-broadcast.png', p.GREY, '24EBEBF5', SEE_UPCOMING, 440)   # "See Upcoming" needs the room
+    nothing = '<control type="group"><visible>%s</visible>%s</control>' % (none, empty_state(p))
     failed = message(bad, 'err', 'triangle-exclamation.png', 'FFFF9F0A', '2EFF9F0A', RETRY)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Sports Live Now: approved boards 6-9, option B (DEC-055) -->\n'
             '<window><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>' % (BACK, head + listing + nothing + failed))

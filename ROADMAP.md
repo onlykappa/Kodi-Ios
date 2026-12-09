@@ -637,3 +637,7 @@ Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapte
   early update protection/default and recoverable Sports worker refusal (ISSUE-580).
   Desktop render/host checks documented; candidate CI and iPhone retest remain
   tracked in docs/REIMAGINED-STARTUP-PROGRESS.md. Keep original skin ID/r36; no merge.
+
+## Reliability backlog and P2P downloads — 2026-12-07 (owner: "eventually we will work on p2p downloads after streams work")
+- Order: streams first (debrid, then peers as the fallback when AllDebrid/TorBox are down), P2P downloads after. A P2P stream must never become a download (ISSUE-688). When P2P downloads are built they are a separate, explicit action with their own Drive upload path.
+- Open reliability items found in the owner's logs, none proven on a phone yet: pause Drive uploads from the tap until the picture moves and never upload on cellular (ISSUE-689); small opening kept on cellular; first-launch setup cost on the iPhone 7 (skin copy/`skin_preferences` ~55 s); a "no AllDebrid key" message; leftover Elementum torrents from builds before 1085 are not cleaned automatically.

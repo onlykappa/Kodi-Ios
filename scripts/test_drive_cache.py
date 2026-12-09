@@ -89,6 +89,27 @@ class FillerForTheTv(unittest.TestCase):
         store=dc.DiskBlocks(os.path.join(self.tmp.name,'c'),B,cap_bytes=cap or dc.CAP_BYTES)
         up=dp.Upstream(lambda force:'old',base.FakeConn)
         return store,dc.Filler(store,up,B,dp.Tee,allowed=allowed,cap_bytes=cap or dc.CAP_BYTES,free=free or (lambda:10**12),log=self.lines.append)
+    def test_several_requests_run_at_once_and_none_asks_for_the_same_blocks(self):
+        # owner log 6bc33738: one request at a time kept the cast 0 MB ahead while each Drive read took 0.7-2 s to its first byte
+        import threading
+        live=[0];peak=[0];lock=threading.Lock();asked=[]
+        class Slow(base.FakeConn):
+            def getresponse(self):
+                with lock:live[0]+=1;peak[0]=max(peak[0],live[0])
+                time.sleep(0.15)
+                try:return base.FakeConn.getresponse(self)
+                finally:
+                    with lock:live[0]-=1
+            def request(self,method,path,headers):
+                asked.append(headers.get('Range'));base.FakeConn.request(self,method,path,headers)
+        store=dc.DiskBlocks(os.path.join(self.tmp.name,'p'),B,cap_bytes=dc.CAP_BYTES)
+        filler=dc.Filler(store,dp.Upstream(lambda force:'old',Slow),B,dp.Tee,cap_bytes=dc.CAP_BYTES,free=lambda:10**12,log=self.lines.append)
+        filler.want('FILEPAR1',len(DATA),0);self.assertTrue(wait(filler.done.is_set,20))
+        self.assertGreaterEqual(peak[0],2);self.assertLessEqual(peak[0],dc.PARALLEL)
+        self.assertTrue(all(store.has('FILEPAR1',len(DATA),n) for n in range(len(DATA)//B)))
+        ranges=[tuple(int(x) for x in r.split('=')[1].split('-')) for r in asked if r]
+        for n,(a1,b1) in enumerate(ranges):
+            for a2,b2 in ranges[n+1:]:self.assertTrue(b1<a2 or b2<a1,(a1,b1,a2,b2))
     def test_a_decline_is_said_once_with_its_reason(self):
         store,filler=self.make(allowed=lambda:False)
         for _ in range(5):filler.want('FILE0001',len(DATA),0)

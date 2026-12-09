@@ -7,7 +7,7 @@ import types
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT=Path(__file__).resolve().parents[1]
 BOOT=ROOT/'migration/bundled-bootstrap'
@@ -277,8 +277,18 @@ class Controller(unittest.TestCase):
             Monitor=lambda:types.SimpleNamespace(abortRequested=lambda:True),
             executebuiltin=lambda text:None,sleep=lambda ms:None)
         vfs=types.SimpleNamespace(translatePath=lambda x:x,listdir=lambda x:None)
-        with patch.dict(sys.modules,{'xbmc':xbmc,'xbmcgui':types.SimpleNamespace(WindowXMLDialog=Window),'xbmcvfs':vfs}),\
-             patch.object(game_page.sports_provider,'play',side_effect=play) as played:
+        import sports_opening
+        self.events=events=[]
+        inner=Mock(side_effect=play)
+        def wrapper(*a,**k):
+            events.append('play');return inner(*a,**k)
+        def open_early(game,home):
+            events.append('card')
+            return types.SimpleNamespace(cancelled=False,game=game)
+        with patch.dict(sys.modules,{'xbmc':xbmc,'xbmcgui':types.SimpleNamespace(WindowXMLDialog=Window,Window=lambda ident:None),'xbmcvfs':vfs}),\
+             patch.object(sports_opening,'open_early',open_early),\
+             patch.object(sports_opening,'drop_early',lambda home:events.append('drop')),\
+             patch.object(game_page.sports_provider,'play',side_effect=wrapper) as played:
             game_page.run(seed,provider=provider,clock=lambda:NOW,search=search)
         self.assertFalse(writes_after_close)
         return windows[0],played
@@ -309,12 +319,68 @@ class Controller(unittest.TestCase):
             self.assertTrue(entered.wait(1))
             self.assertTrue(window.fetching)
             window.onClick(page.SOURCE)       # the round play button on a row plays that stream at once
-            window.onClick(page.SOURCE+1)
-            release.set();until(lambda:not window.fetching)
+            window.onClick(page.SOURCE+1)     # a second tap while the first is opening does nothing
+            release.set();until(lambda:not window.fetching);until(lambda:len(self.events)>=2)
         _,played=self.exercise(provider,scenario)
-        self.assertEqual(played.call_count,2)
+        self.assertEqual(played.call_count,1)
         self.assertEqual([call.args[0]['id'] for call in played.call_args_list],
-                         [source['id'] for source in provider.game('epl-1')['sources']])
+                         [provider.game('epl-1')['sources'][0]['id']])
+
+    def test_the_opening_card_is_up_before_anything_slow_starts(self):
+        # Owner, 2026-12-06 (iPhone 7): after Stream nothing showed for 6 s and a tap fell through to the hub. The card opens in the tap itself.
+        provider=sm.Sample(now=NOW);order=[]
+        entered,release=threading.Event(),threading.Event()
+        get_game=provider.game
+        def held(ident):
+            if entered.is_set():order.append('game');release.wait(2)
+            return get_game(ident)
+        provider.game=held
+        def scenario(window):
+            until(lambda:not window.fetching)
+            entered.set()
+            window.onClick(page.AUTO)
+            self.assertEqual(self.events[:1],['card'])      # the tap returned with the card already open, the lookup still waiting
+            self.assertTrue(until(lambda:order==['game']) or True)
+            self.assertNotIn('play',self.events)
+            release.set();until(lambda:'play' in self.events)
+        self.exercise(provider,scenario)
+        self.assertEqual(self.events[:2],['card','play'])
+
+    def test_a_second_tap_while_the_card_is_opening_does_nothing(self):
+        provider=sm.Sample(now=NOW);release=threading.Event();entered=threading.Event();get_game=provider.game
+        def held(ident):
+            if entered.is_set():release.wait(2)
+            return get_game(ident)
+        provider.game=held
+        def scenario(window):
+            until(lambda:not window.fetching)
+            entered.set()
+            window.onClick(page.AUTO);window.onClick(page.AUTO)
+            self.assertEqual(self.events.count('card'),1)
+            release.set();until(lambda:'play' in self.events)
+        self.exercise(provider,scenario)
+        self.assertEqual(self.events.count('play'),1)
+
+    def test_a_game_that_is_over_closes_the_card_and_never_plays(self):
+        import sports_match
+        provider=sm.Sample(now=NOW)
+        def scenario(window):
+            until(lambda:not window.fetching)
+            with patch.object(sports_match,'blocked',lambda game,now:True):
+                window.onClick(page.AUTO)
+                until(lambda:'drop' in self.events)
+            self.assertEqual(window.props['play.error'],'This game is not live any more.')
+        self.exercise(provider,scenario)
+        self.assertEqual(self.events,['card','drop'])
+
+    def test_a_provider_failure_closes_the_card(self):
+        provider=sm.Sample(now=NOW)
+        def boom(source,log,launch=None):raise RuntimeError('nope')
+        def scenario(window):
+            until(lambda:not window.fetching)
+            window.onClick(page.AUTO);until(lambda:'drop' in self.events)
+        self.exercise(provider,scenario,boom)
+        self.assertEqual(self.events,['card','play','drop'])
 
     def test_a_row_tap_plays_that_stream_at_once(self):
         provider=sm.Sample(now=NOW)

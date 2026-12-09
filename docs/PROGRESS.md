@@ -1533,6 +1533,90 @@ The card opens first and fills in; the poster is saved as a file; a second tap i
 
 `Kick.mirrors` and `_one` fallback; Providers label. Tests pass; the phone has not tried it. Kick4ss stays off by default until the phone's Check shows an answer.
 
+## 2026-12-06: audit and plan for own downloads and the removals (no code changed)
+
+Wrote `docs/REMOVAL-AUDIT.md` and `docs/OWN-DOWNLOADS-PLAN.md`, DEC-103 (proposed). Findings from the build-1062 IPA and the repo: Umbrella (24.7 MB, 1,980 files) and `script.module.jetextractors` are still bundled
+(Umbrella is deleted at first start); The Crew and The Loop add-ons are not in the IPA, their Sports routes only run if the add-on folder exists; `provider_fallback_hooks`/`umbrella_picker` still serve Download and the peer
+offer; the `gifted-tesla` branch edits the same Sports files; Elementum is about 56 MB of the IPA. Desktop rig setup started in the background. Docs only; no build, no merge.
+
+## 2026-12-06: Umbrella dropped from the IPA build (owner-approved step 3; no build dispatched)
+
+Removed `plugin.video.umbrella` from `migration/provider-fallback/source-lock.json` (and `sports_roots`), `hook_umbrella` and its call from `build_customized_ipa.py`, `test_umbrella_bundled`. New `test_umbrella_not_bundled`
+(lock, no hook, start code reads no Umbrella path, startup modules import without it). Expected: about -24.7 MB and no first-start delete. `retired_addons` still cleans old phones; the preserved-archive set
+(`migration/umbrella`, `addon-preserve`) is untouched for now. Host tests pass; rig smoke NOT run (rig setup could not download ffmpeg through this container's network); not proven on the phone.
+
+## 2026-12-06: AllDebrid-down wait (DEC-103 order a) and TorBox audit (order c)
+
+`debrid_drive.step` turns a service that does not answer into "Waiting for AllDebrid/TorBox" with automatic retry that never counts toward giving up (`test_debrid_drive.ServiceDown`, 74 tests pass). `docs/TORBOX-AUDIT.md`: TorBox support exists
+(client, sign-in, failover, cache check, queue ids) but has gaps (no mid-job handover, no season-pack test, no magnet cleanup). Host tests only; not proven on the phone. DEC-103 wording sent to the owner in chat; not yet committed.
+
+## 2026-12-06: own downloads, back end and card wording (DEC-103 order b; default off)
+
+New `own_download.py` (Kodi-free core + phone glue): find -> check -> rank (own_pipeline) -> the same quality card (verb "download": "Tap a quality to download", "Adding 1080p to Drive…", "Adding…" in the tapped box) -> `debrid_drive.queue`. Movie, episode and whole season (the card is
+asked once with the season's totals; each episode gets that quality or the best it has; one notification for the season). Download only, no "download and watch" question; Auto select skips the card. No service / nothing found / any error returns False and Elementum's route runs as before.
+Hooked into `download.py` (`own_route`, season branch) behind the skin setting `Stream.OwnDownloads` (Settings > Streaming > "Download with the app itself", default off). `elementum_cloud` is untouched (deviation from plan step 1: the shared function was not extracted; the new path calls
+`debrid_drive.queue` itself and the old route is deleted later, so there is no regression risk now). Tests: `test_own_download.py` (29), `test_stream_quality.py` (38). Host tests and desktop Kodi rig only; not proven on the phone; no build dispatched.
+
+## 2026-12-06: rig smoke with and without Umbrella
+
+Desktop Kodi rig (build-1062 add-ons, this checkout's skin and bootstrap): full smoke 32 of 32 with Umbrella present; after deleting Umbrella's add-on folders and its data from the rig, 32 of 32 again, including the Download card checks. A first no-Umbrella attempt
+failed 0 of 32 only because the rig had two Kodi processes (rig error, not the app). The Elementum engine thread traceback in the rig log is the known rig noise. Not proven on the phone: the rig does not show a real first start from a fresh IPA without Umbrella.
+
+## 2026-12-06: TorBox gaps (host tests only)
+
+Downloads now try the service that reported the torrent as cached first (`Pooled.prefer_service`, `queue(prefer=)`). After a download from the app's own route is on Drive, the magnet the job itself added is deleted from AllDebrid or TorBox
+(`sweep_magnets`); it is kept when it was already in the account, when its age is unknown, or when another unfinished job shares the pack. A failed delete is retried later. `scripts/test_torbox_downloads.py` (12 tests) covers this.
+Not proven on the phone or against the live APIs: the creation-time field names (AllDebrid `uploadDate`, TorBox `created_at`) come from documentation, not a live reply. The "Use first" / backup setting is not built; its mockup awaits the owner.
+
+## 2026-12-06: pill switches for AllDebrid and TorBox (Accounts page)
+
+Owner-approved mockup `docs/design/debrid-choice-mockups.html` (boards 1-6). With both services signed in each row has a pill switch: one on greys the other out, both off means peer-to-peer streams (downloads need a service until peer downloads exist).
+One service signed in: no pill, "In use". Nothing signed in: "Streams use peers. Downloads need a service." The choice is one word in `debrid_use.json` in the app's profile (`debrid_choice.py`); `debrid_pick.services()` returns only the chosen service,
+so streams, the cached check and new downloads follow it, and there is no automatic backup. A download already fetching keeps its own service (`Pooled(allowed=...)` limits only new adds). The app's own download route now also passes the
+cached service and the delete-after-upload flag to the queue. Tests: `test_debrid_choice.py` (9), `test_own_download.py` (30), `test_settings_page.py` updated for the new notes.
+Desktop Kodi rig (not the phone): all six Accounts states drawn, and taps on the pills changed the saved choice as designed (a greyed pill does nothing; AllDebrid off then TorBox on). Not proven on the phone or with real AllDebrid and TorBox accounts.
+
+## 2026-12-06: stream-open stall, Continue guard, range-failure recovery (ISSUE-647)
+
+The 24 s open on debrid links could not be reproduced here (no key, debrid.it not reachable), so its cause is unproven. Changes made and tested on the host: the Continue guard no longer cuts an open whose demuxer is running (ceiling 50 s) and keeps the resume point across the stop;
+`stream_recovery.py` holds the one-reopen / fresh-link / message rules, wired to Kodi's play events in `service.py` (remote links only). No stall fix was made: AllDebrid refuses add/unlock from this container (NO_SERVER), so the cause stays not found. Not proven on the phone. Next phone log: "open timing ... open X s" should fall well under 24 s, no "remembered link did not open" on a normal Continue, and `resume=` should keep its value.
+
+## 2026-12-06: CocoScrapers removed from the build (owner: "no longer needed")
+
+CocoScrapers was Umbrella's scraper pack; Umbrella is gone from the build and our own search has its own site readers, so nothing calls it. Removed from `migration/elementum-ios/source-lock.json` (the module and its repository), the dead `umbrella_defaults` / `umbrella_notices_seen` code and their tests deleted, and the two add-on ids added to `retired_addons.LEFTOVERS` so a phone that already has them loses them on its next start.
+Everything else from jurialmunkey stays (Arctic Fuse 3, Skin Variables, TMDb Helper, script.module.jurialmunkey, Texture Maker, his repository entry). ResolveURL stays for Sports. Host tests only; first appears in the next build (not in build 1069).
+
 ## 2026-12-06: "No sources found" stays on the card (ISSUE-647)
 
 No more hop back to Stream/Download after an empty search; Kick4ss logs which domain answered what. Tests pass; rig looked at; not proven on the phone. The TMDb Helper hand-over (about 2 s per step) is the remaining delay and is not changed.
+
+## 2026-12-08: Live page redesign coded and looked at in the desktop Kodi rig (DEC-105)
+
+`live_view.py` (data), `live_page.py` (text tabs, For you, Local, Sports, category grid), `live_edit_page.py` + `live_edit.py` (Edit: Quick picks, Categories, All channels, search). Rig defects found and fixed: auto-height textboxes in list items drew no text (now fixed-height boxes with a one-line/two-line variant); `condition` on `itemlayout` is ignored by this Kodi (Local headers now use one layout with per-part visibility). Evidence class: desktop Kodi rig only (layout and text fit on a 704-channel test playlist); nothing seen on the iPhone. Not built: fallback to another source when a channel won't open; freeze frame from the live stream (spike not done, guide programme art is used). Tests: live_view, live_page, live_tv, portrait pass.
+
+## 2026-12-08: Live redesign gaps closed (DEC-105), desktop Kodi rig
+
+Every card, row and the channel sheet now show the guide's metadata as text: show (with year), when it is on, picture size (`meta2`), next. A very long name (74 characters) is shown whole in smaller type over three lines. `clean_name` strips bracketed and trailing quality/language tags. Sports grid row gap and the empty filter row removed. Channels that do not open now try the channel's other sources (`watch`, 15 s each) before "isn't working"; unit-tested with fakes, never run against a real stream. Local matching: market names and call signs for 16 big markets, and sports/series/film channels are never "local news"; `scripts/measure_local_match.py` gives 29/29 found and 1 wrong match on a 41-name sample **that I wrote alongside the alias table, so it is not an independent accuracy**. Rig (desktop Kodi rig only): For you, Local, Sports, News grid, More sheet, channel sheet, Edit (Quick picks, All channels with 3,005 channels), empty/error/no-playlist states, all seen. Not seen: Local with no area set, the Edit search results. Freeze frame from the live stream: not built (needs the spike on a phone); guide programme art is used when the guide has one. Nothing seen on the iPhone.
+
+## 2026-12-08: Live "Show what's on" stills built and proven in the desktop Kodi rig (DEC-105); last Live gaps closed
+
+**Spike finding (rig):** Kodi's own `image://video@<http url>/` thumbnail does **not** work for http streams (HLS or plain mp4): Kodi sends a HEAD request and never reads the stream. So the page downloads one piece of the stream itself (`live_still.py`: lowest-bandwidth variant, second-to-last HLS segment or the first 1.5 MB, one file in `live_stills/`, at most 60 files, 10-minute life, 2 at a time, only for the cards on the current tab's first screen, at most 12) and Kodi makes the thumbnail from that LOCAL file (`image://video@<path>/`), which the rig showed working with an HLS test stream (a real decoded frame on the card). Off by default: Edit › Categories › "Show what's on" (says it uses data). The logo is drawn under the still, so a stream that cannot be read keeps its logo. Old stills are removed from Kodi's texture cache when the page opens after 10 minutes. **Not proven on the iPhone:** that iOS Kodi decodes the same local file, real provider streams (tokens, encrypted HLS, DASH, RTMP are skipped or fail quietly), data per picture, how the thumbnail cache behaves when the file is replaced.
+Also: name spacing now measured with `notifications_skin.lines_in` (no more blank line before the show); the metadata line is one property so a card with no guide has no blank first line; Local "no channels found" card no longer touches its button. Rig looked at: Local with no area set, Edit search with results and with none.
+
+## 2026-12-08: stills follow the page, not the focus (DEC-105)
+
+The first version fetched stills only for the first screen and on tab change, so a touch scroll showed logos. A touch scroll does not move Kodi's focus, so the page cannot know what is on screen. Now `watch_stills` runs while the page is open and fetches down the current tab in page order (visible lists only, at most 24 per tab, two at a time, each stream once per 10 minutes) and puts each picture onto its card in place, so nothing is redrawn and the scroll position stays. Each picture is the first 700 KB of one segment (Range request); the rig decoded such cut-off pieces. Worst case about 17 MB per tab visit; only with "Show what's on" on. Rig (desktop Kodi rig): For you and News tab filled with frames without any focus or redraw. Not proven on the iPhone.
+
+## 2026-12-08: P2P fixes, Live redesign merged, build prepared (owner approved the build: "build it")
+
+Branch `claude/new-session-4tnirp` now holds: P2P order/patience/speed, seeder/peer numbers on the quality card (ISSUE-734, 736), the no-connect wait raised to 30 s (ISSUE-739), the local-engine mime-lookup change (ISSUE-738), `origin/main` merged (ISSUE-740), and the Live page redesign from `claude/adoring-bohr-6c99l1` (commit 6e2d34a, decision renumbered DEC-104 because DEC-103 is own downloads). One merge fix: the Live stills loop in `live.py` used `waitForAbort`, which `test_speed_fixes` forbids; it now uses `page_wait.idle`.
+Checks: `check_project` passes; `check_ui_guidance` passes; no images in the diff; the build copies the whole add-on folder, so `live_still.py` and `live_edit*` are packed. Full suite: 10 suites fail identically before and after the merge (test_build193_pages, conversion_speed, drive_runtime, header_buttons, library_tools, repack_label, checks, search_updates, source_offline_restore, transfers); the one new failure (speed_fixes) is fixed.
+Not proven on the phone: all of it. Live: layout, stills (whether iOS decodes the downloaded piece, data use), other-sources fallback, Local accuracy, speed in big playlists. P2P: signed-out peer finding over the VPN, the iPhone 7 freeze, DHT counts.
+
+## 2026-12-09: free Live TV providers, Spokane stations, stream health (DEC-104)
+
+Added `live_providers.py`, `live_health.py`, parallel provider reading, health-ordered fallbacks in `watch()` with a station-address refresh, Spokane market aliases, Quick Picks aliases for free network-owned channels, `scripts/verify_stream.py` and `scripts/test_live_providers.py`. Snapshot of all providers: 2,538 channels read, 1,700 after merging (838 duplicates removed), 0.08 s to build from the cache, about 10 MB extra memory. Container decode sample (8 random channels per provider): Pluto 8, Plex 7, Samsung 7 (1 DRM), Roku 8, Tubi 5, Xumo 8, ABC News 4, CBS News 2, PBS 4, local 6, Stirr 7. Named channels and the 3 Spokane stations: 15 of 15 decoded. Not tested on a phone, not rig-tested on the Local tab with real data, IPA not built.
+
+## 2026-12-09: signed-out peer downloads in Library status (ISSUE-742)
+
+Added `peer_download.py`, Library status "finding peers" row, cancel, failure dialog, peer-count fix in `engine_progress`/`peer_card`, mockup. Host tests only; not built; needs the owner's phone evidence.

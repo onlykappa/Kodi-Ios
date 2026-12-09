@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play on TV: banner and problem cards, round 2</title>
+<!-- MOCKUP (evidence class: mockup, APPLE-UI-POLICY §9). Not a Kodi render. Fuse's 1920 x 1080 canvas at 0.4x; fonts estimated.
+     Tokens from portrait.py §4.3: SURFACE 1C1C1E, SURFACE2 2C2C2E, blue fill 0A84FF, blue text 4FA8FF, orange FF9F0A, green 30D158,
+     white primary capsule, grey capsule 48484A, close disc. Progress is a thin bar (DEC-036). No new colour or radius. -->
+<style>
+:root{--grey:rgba(235,235,245,.6);--blue-text:#4fa8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board{max-width:1700px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:8px}
+.board{margin-top:30px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:900px;margin-bottom:16px}
+.shots{display:flex;gap:22px;flex-wrap:wrap}
+.slot{width:768px}.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:8px}.cap b{color:#fff}
+.wrap{width:768px;height:432px;overflow:hidden;border-radius:14px;border:1px solid #2a2a2d}
+.stage{position:relative;width:1920px;height:1080px;transform:scale(.4);transform-origin:0 0;background:linear-gradient(120deg,#3b2a1a,#16314a 60%,#0d1b2a);overflow:hidden}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+svg{display:block}
+/* banner */
+.pill{position:absolute;left:50%;top:36px;transform:translateX(-50%);display:flex;align-items:center;gap:28px;background:rgba(28,28,30,.96);
+ border-radius:80px;box-shadow:0 20px 60px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.07)}
+.pill.a{width:960px;height:176px;padding:0 30px 14px 36px}
+.tile{width:88px;height:88px;border-radius:24px;background:#0a84ff;display:grid;place-items:center;flex:none}
+.tile.g{background:#30d158}
+.tx{flex:1;min-width:0}.tx b{display:block;font-size:42px;line-height:1.15;font-weight:700}.tx span{display:block;font-size:30px;color:var(--grey);line-height:1.25;margin-top:2px}
+.bar{position:absolute;left:150px;right:150px;bottom:20px;height:8px;border-radius:4px;background:rgba(235,235,245,.2);overflow:hidden}.bar i{display:block;height:100%;background:#0a84ff;border-radius:4px}
+.x{width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.pill.b{width:760px;height:128px;padding:0 24px 10px 44px;gap:22px}
+.pill.b .tx b{font-size:38px;font-weight:700}.pill.b .tx span{display:inline;font-size:34px;color:var(--grey);font-weight:500}
+.pill.b .bar{left:44px;right:150px;bottom:18px;height:6px}
+.pill.b .x{width:80px;height:80px}
+/* cards */
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:1300px;background:#2c2c2e;border-radius:43px;
+ box-shadow:0 30px 80px rgba(0,0,0,.55);padding:52px 64px 30px;text-align:center}
+.card .cx{position:absolute;right:28px;top:28px;width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center}
+.ico{width:120px;height:120px;border-radius:50%;background:rgba(255,159,10,.16);display:grid;place-items:center;margin:0 auto 26px}.ico svg{width:68px;height:68px}
+.card h3{font-size:54px;font-weight:700;line-height:1.12;margin:0 40px}
+.card p{font-size:36px;line-height:1.35;color:var(--grey);margin:16px 60px 0}
+.chk{margin:40px 0 0;background:#1c1c1e;border-radius:34px;text-align:left;padding:8px 34px}
+.chk div{display:flex;align-items:center;gap:26px;padding:26px 0}.chk div+div{border-top:3px solid rgba(235,235,245,.12)}
+.chk .d{width:56px;height:56px;border-radius:50%;border:4px solid rgba(235,235,245,.4);flex:none;display:grid;place-items:center}
+.chk b{display:block;font-size:38px;font-weight:600;line-height:1.2}.chk span{display:block;font-size:32px;color:var(--grey);margin-top:2px}
+.btns{margin-top:34px;display:grid;gap:20px}
+.c{height:116px;border-radius:58px;background:#48484a;font-size:42px;font-weight:700;display:grid;place-items:center}
+.c.w{background:#fff;color:#000}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.lnk{margin-top:8px;height:118px;display:grid;place-items:center;color:#4fa8ff;font-size:42px;font-weight:700}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="ap" viewBox="0 0 24 24"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14l5 7H7z" fill="currentColor"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.5" r="1.4" fill="currentColor"/></symbol>
+</defs></svg>
+
+<div class="intro"><span class="mk">MOCKUP · ROUND 2</span><h1>Play on TV: the banner and the problem cards, remade</h1>
+<p>Owner (2026-12-06): the banner at the top needs a cleaner look, or to go; the three problem cards need to be much prettier.</p>
+<p>Both use the same tokens, radius and capsule buttons as the rest of the app, and the thin blue bar. Cards are now centred with a soft round icon, a title,
+a short line and full-width capsules, so the one main action is obvious. Text is never cut off. Evidence class: mockup, not a Kodi render; the bar values are examples (the real bar is an estimate that climbs).</p></div>
+
+<div class="board"><div class="n">1 · THE BANNER</div><h2>Three ways: cleaner (A), smallest (B), or none (C)</h2>
+<p>A is today’s strip made calmer: one rounded pill, an AirPlay tile, a plain title, “1 of 3” and a thin bar along the bottom, and a round ✕ in place of the red Stop. B is the same four moments in the smallest form: one line, a thin bar and a ✕, no tile and no step count. A and B are alternatives, never both. C removes it: the sheet closes, Apple’s AirPlay list comes up, and nothing shows during the wait. Before the banner existed, the owner pressed Play on TV again and again because nothing showed (ISSUE-345), so C needs a real-phone test.</p>
+<div class="shots">
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill a"><div class="tile"><svg width="52" height="52" style="color:#fff"><use href="#ap"/></svg></div>
+<div class="tx"><b>Getting your video ready</b><span>1 of 3 · a few seconds</span></div><div class="x"><svg width="40" height="40"><use href="#x"/></svg></div><div class="bar"><i style="width:22%"></i></div></div></div></div>
+<p class="cap"><b>A1 · Step 1.</b> “Reading the video” and “Getting the first seconds ready” still replace “a few seconds” as it works.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill a"><div class="tile"><svg width="52" height="52" style="color:#fff"><use href="#ap"/></svg></div>
+<div class="tx"><b>Choose your TV</b><span>2 of 3 · in the AirPlay list</span></div><div class="x"><svg width="40" height="40"><use href="#x"/></svg></div><div class="bar"><i style="width:48%"></i></div></div></div></div>
+<p class="cap"><b>A2 · Step 2.</b> Apple’s list is open; the pill stays above it.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill a"><div class="tile"><svg width="52" height="52" style="color:#fff"><use href="#ap"/></svg></div>
+<div class="tx"><b>Connecting to your TV</b><span>3 of 3 · up to 15 s</span></div><div class="x"><svg width="40" height="40"><use href="#x"/></svg></div><div class="bar"><i style="width:74%"></i></div></div></div></div>
+<p class="cap"><b>A3 · Step 3.</b> A video that must be converted says “Converting the picture” in step 1.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill a"><div class="tile g"><svg width="48" height="48"><use href="#ok"/></svg></div>
+<div class="tx"><b>Playing on your TV</b><span>From 27:03</span></div></div></div></div>
+<p class="cap"><b>A4 · Done.</b> Green tile, no bar, no ✕. Two seconds, then it goes.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill b"><div class="tx"><b>Getting ready for your TV</b></div><div class="x"><svg width="34" height="34"><use href="#x"/></svg></div><div class="bar"><i style="width:22%"></i></div></div></div></div><p class="cap"><b>B1 · Step 1</b> (the same moment as A1).</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill b"><div class="tx"><b>Choose your TV</b></div><div class="x"><svg width="34" height="34"><use href="#x"/></svg></div><div class="bar"><i style="width:48%"></i></div></div></div></div><p class="cap"><b>B2 · Step 2</b> (A2).</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill b"><div class="tx"><b>Connecting to your TV</b></div><div class="x"><svg width="34" height="34"><use href="#x"/></svg></div><div class="bar"><i style="width:74%"></i></div></div></div></div><p class="cap"><b>B3 · Step 3</b> (A3).</p></div>
+<div class="slot"><div class="wrap"><div class="stage"><div class="pill b"><div class="tx"><b>Playing on your TV</b></div></div></div></div><p class="cap"><b>B4 · Done</b> (A4): the bar and ✕ go, two seconds, then it goes.</p></div>
+<div class="slot"><div class="wrap"><div class="stage"></div></div>
+<p class="cap"><b>C · None</b> (instead of A or B). Only the video. If something goes wrong, the problem card (board 2) still appears.</p></div>
+</div></div>
+
+<div class="board"><div class="n">2 · THE PROBLEM CARDS (was 3a, 3b, 3c)</div><h2>One centred card, one clear main button</h2>
+<p>Same words as today, shortened only where they repeated. The orange round icon says “needs your attention”; the white capsule is the one thing to tap; the grey capsules and the blue link are the ways out. The other three problems (slow source, can’t play, too slow to cast) use this same layout.</p>
+<div class="shots">
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card"><div class="cx"><svg width="40" height="40"><use href="#x"/></svg></div>
+<div class="ico"><svg style="color:#ff9f0a"><use href="#clock"/></svg></div>
+<h3>The movie took too long to open</h3>
+<p>Your internet is busy: Interstellar is uploading to Google Drive at 0.3 MB/s. The TV was never asked to connect, so your Wi‑Fi and settings are fine.</p>
+<div class="btns"><div class="c w">Pause uploads and try again</div><div class="c">Try again</div></div><div class="lnk">Keep watching here</div></div></div></div>
+<p class="cap"><b>Card 1 · Took too long to open</b>, with the “internet is busy” line when uploads run.</p></div>
+
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card"><div class="cx"><svg width="40" height="40"><use href="#x"/></svg></div>
+<div class="ico"><svg style="color:#ff9f0a"><use href="#wifi"/></svg></div>
+<h3>Your TV can't reach this iPhone</h3>
+<p style="margin-top:16px">The movie was ready, but the TV couldn't connect to it.</p>
+<div class="chk" style="margin-top:26px"><div><span class="d"></span><span style="margin:0"><b>Local Network is on for Kodi</b><span>Settings › Kodi</span></span></div><div><span class="d"></span><b>The TV and this iPhone are on the same Wi‑Fi</b></div></div>
+<div class="btns" style="margin-top:28px"><div class="c w">Open Settings</div><div class="two"><div class="c">Try again</div><div class="c">Cancel</div></div></div></div></div></div>
+<p class="cap"><b>Card 2 · The TV can’t reach the iPhone.</b> The two checks are one tidy panel; the second line says where to look.</p></div>
+
+<div class="slot"><div class="wrap"><div class="stage"><div class="dim"></div><div class="card"><div class="cx"><svg width="40" height="40"><use href="#x"/></svg></div>
+<div class="ico"><svg style="color:#ff9f0a"><use href="#ap"/></svg></div>
+<h3>No TV was chosen</h3>
+<p>Choose a TV in the AirPlay list to play there.</p>
+<div class="btns"><div class="c w">Try again</div></div><div class="lnk">Keep watching here</div></div></div></div>
+<p class="cap"><b>Card 3 · No TV chosen</b> in Apple’s list.</p></div>
+</div></div>
+</body></html>

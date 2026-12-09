@@ -7,7 +7,7 @@ import re
 
 HEADING = 'elementum'
 PREFIX = 'IOSTorrent.'
-SLOW_AFTER = 60   # seconds at 0 % before "Taking longer than usual"
+SLOW_AFTER = 30   # seconds at 0 % before "Taking longer than usual"
 KEYS = ('Active', 'Kicker', 'Title', 'Line.1.Text', 'Line.1.Count', 'Line.1.State', 'Line.2.Text', 'Line.2.Count', 'Line.2.State',
         'Line.3.Text', 'Line.3.Count', 'Line.3.State', 'Pct', 'Hint')
 TAGS = re.compile(r'\[/?(?:COLOR|B|I|UPPERCASE|LOWERCASE|CAPITALIZE)[^\]]*\]', re.I)
@@ -15,6 +15,7 @@ EPISODE = re.compile(r'^(?P<name>.+?)[. _-]+S(?P<s>\d{1,2})E(?P<e>\d{1,3})', re.
 YEAR = re.compile(r'^(?P<name>.+?)[. _(-]+(?P<y>(?:19|20)\d\d)\b')
 QUALITY = re.compile(r'(2160p|4k|1080p|720p|480p)', re.I)
 HINT = 'Torrents start slower than AllDebrid. A P2P VPN helps, or pick another version.'
+NO_PEERS_HINT = 'Few people are sharing this one. The app moves to the next version on its own.'
 
 
 def parse(text):
@@ -55,9 +56,12 @@ def props(info, waited):
         out.update({'Line.2.Text': 'Connected to peers', 'Line.2.Count': '%d of %d' % peers if peers else '', 'Line.2.State': 'ok'})
     elif slow:
         seeds = info['seeds']
-        out.update({'Line.2.Text': 'Looking for peers', 'Line.2.Count': '%d of %d' % seeds if seeds else '', 'Line.2.State': 'wait', 'Hint': HINT})
+        none = bool(seeds) and seeds[0] == 0   # the engine knows N swarm members and none of them answers
+        out.update({'Line.2.Text': 'No peers answering' if none else 'Looking for peers', 'Line.2.Count': '%d of %d' % seeds if seeds else '', 'Line.2.State': 'wait', 'Hint': NO_PEERS_HINT if none else HINT})
     else:
         out.update({'Line.2.Text': 'Connecting to peers', 'Line.2.Count': '%d of %d' % peers if peers else '', 'Line.2.State': 'wait'})
+    if moving and (pct or 0) > 0 and info['speed'] <= 0 and peers and peers[0] == 0:   # the buffer started and the peers left (owner log de77f70f: 52 % then nothing)
+        out.update({'Line.2.Text': 'Peers went quiet', 'Line.2.Count': '%d known' % peers[1], 'Line.2.State': 'wait'})
     if not slow:
         out.update({'Line.3.Text': 'Filling the buffer', 'Line.3.Count': '%d%%' % int(pct) if pct else '', 'Line.3.State': 'wait' if moving else 'none'})
     out['Pct'] = str(int(pct or 0))
@@ -65,14 +69,18 @@ def props(info, waited):
 
 
 class Watcher:
-    def __init__(self, visible, heading, text, set_prop, clear_prop, now, log=lambda text: None):
+    def __init__(self, visible, heading, text, set_prop, clear_prop, now, log=lambda text: None, owned=lambda: False):
         self.visible, self.heading, self.text, self.set, self.clear, self.now, self.log = visible, heading, text, set_prop, clear_prop, now, log
+        self.owned = owned      # True while peer_card.Card (the plugin script that runs stream_best) drives the properties: this stands down
         self.began = None
         self.shown = {}
 
     def tick(self):
         """One look; True while a torrent box is up. Never raises."""
         try:
+            if self.owned():
+                self.began, self.shown = None, {}
+                return True
             if self.visible() and str(self.heading() or '').strip().lower() == HEADING:
                 if self.began is None:
                     self.began = self.now()

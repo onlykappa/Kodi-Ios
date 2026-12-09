@@ -30,7 +30,7 @@ class Order(unittest.TestCase):
     def test_every_independent_loop_starts_before_the_first_open_screen(self):
         wait = at('onboarding_state.pending')
         for loop in ('threading.Thread(target=sports_data_loop', 'threading.Thread(target=continue_guard_loop',
-                     'threading.Thread(target=diagnostics.watch', 'threading.Thread(target=vpn_look_loop', 'portrait_thread=threading.Thread(target=portrait.run_service'):
+                     'threading.Thread(target=housekeeping.run', "housekeeping.add('vpn look'", 'portrait_thread=threading.Thread(target=portrait.run_service'):
             self.assertLess(at(loop), wait, loop)
 
     def test_first_open_is_decided_and_recorded_before_set_up_runs(self):
@@ -109,6 +109,17 @@ class Order(unittest.TestCase):
         self.assertIn('retired_addons.remove_once(', SERVICE)
         self.assertLess(SERVICE.index('retired_addons.remove_once('), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
         self.assertLess(at("stage('sources')"), at("stage('complete')"))
+
+    def test_fuse_first_run_flag_is_set_before_the_lock_clears_and_the_reload(self):
+        # Owner log 62675475: Fuse's own first-run work (10.5 s update_xml + a reload) ran when the lock cleared, so Home showed nothing for 10 to 15 s.
+        flag = SERVICE.index("invoke('Skin.SetBool(Home.FirstRun)')")
+        self.assertLess(flag, SERVICE.index("invoke('ReloadSkin()')", flag))
+        self.assertIn("state['stage']=='complete'", SERVICE[flag - 400:flag])
+
+    def test_tmdb_helper_player_files_are_installed_on_every_start(self):
+        # Owner log 65351c47: a fresh iPhone 7 profile had no ios.own.json / ios.elementum.json (commit dbb3e58 removed the calls), so Download said Elementum was not installed.
+        self.assertIn('install_players(root,profile,', SERVICE)
+        self.assertLess(SERVICE.index('install_players(root,profile,'), SERVICE.index("stage('prepare')") if "stage('prepare')" in SERVICE else len(SERVICE))
 
 
 if __name__ == '__main__':

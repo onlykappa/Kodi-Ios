@@ -112,3 +112,60 @@ class Wiring(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Reconnect(unittest.TestCase):
+    """Owner log 68132f41: the TV route ended at 24:12 (external 1 -> 0 while playing) and the movie fell back to the phone, the TV showing nothing."""
+    def setUp(self):
+        self.clock, self.actions, self.told, self.said = Clock(), [], [], []
+        self.guard = r.Recover(lambda position: self.actions.append(position) or True, self.told.append, lambda text: None, self.clock,
+                               reconnecting=lambda position, number: self.said.append((position, number)))
+
+    def play(self, seconds, start=1000.0):
+        for i in range(int(seconds / 5)):
+            self.clock.t += 5
+            self.guard.observe(sample(start + (i + 1) * 5.0))
+
+    def test_a_healthy_cast_whose_route_drops_starts_again_where_it_stopped(self):
+        self.play(60)
+        self.clock.t += 5
+        self.assertEqual(self.guard.observe(sample(1062.0, external=0)), 'reconnect')
+        self.assertEqual(self.actions, [1062.0]); self.assertEqual(self.said, [(1062.0, 1)])
+
+    def test_a_start_that_never_played_is_not_reconnected(self):
+        self.play(10)
+        self.clock.t += 5
+        self.assertIsNone(self.guard.observe(sample(1020.0, external=0)))
+
+    def test_the_person_closing_it_is_never_reconnected(self):
+        self.play(60)
+        self.clock.t += 5
+        self.assertIsNone(self.guard.observe(sample(1062.0, external=0, stop_reason=3)))
+        self.assertEqual(self.actions, [])
+
+    def test_two_tries_then_one_message(self):
+        out = []
+        for _ in range(3):
+            self.play(60)
+            self.clock.t += 5
+            out.append(self.guard.observe(sample(1062.0, external=0)))
+            self.clock.t += 60
+        self.assertEqual(out, ['reconnect', 'reconnect', 'tell'])
+        self.assertEqual(len(self.actions), 2); self.assertEqual(len(self.told), 1)
+
+    def test_the_count_survives_the_player_closing_during_a_reconnect(self):
+        self.play(60)
+        self.clock.t += 5
+        self.guard.observe(sample(1062.0, external=0))
+        self.clock.t += 5
+        self.guard.observe({})                                         # the native player is between two casts
+        self.guard.observe(sample(1062.0, active=0, generation=1))      # idle: reset() runs
+        self.assertEqual(self.guard.reconnects, 1)
+
+    def test_a_failed_start_says_so(self):
+        guard = r.Recover(lambda position: False, self.told.append, lambda text: None, self.clock)
+        for i in range(12):
+            self.clock.t += 5
+            guard.observe(sample(1000.0 + i * 5))
+        self.clock.t += 5
+        self.assertEqual(guard.observe(sample(1060.0, external=0)), 'tell')

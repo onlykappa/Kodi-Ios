@@ -139,7 +139,9 @@ class BundleTests(unittest.TestCase):
   self.assertEqual(info['NSLocalNetworkUsageDescription'],'Kodi streams the video from this iPhone to your TV over Wi-Fi.')
   self.assertIn('subtitles match',info['NSSpeechRecognitionUsageDescription'])   # ISSUE-347
   self.assertEqual(info['CFBundleIdentifier'],original['CFBundleIdentifier'])
-  self.assertEqual(info['NSBonjourServices'],original['NSBonjourServices'])
+  self.assertEqual(info['NSBonjourServices'][:1],original['NSBonjourServices'])   # the upstream type first, ours added after
+  for name in ('_airplay._tcp','_googlecast._tcp'):self.assertIn(name,info['NSBonjourServices'])
+  self.assertEqual(len(info['NSBonjourServices']),len(set(info['NSBonjourServices'])))
   self.assertEqual(info['UIBackgroundModes'],['fetch','audio'])
   self.assertEqual(plistlib.loads((self.app/'Info.plist').read_bytes()),original)
  def test_drive_requests_get_timeout_and_certifi_context(self):

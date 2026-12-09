@@ -23,16 +23,100 @@ class Multi:
 def setup(alive):
  clk=Clock();player=Multi(alive,clk);pb=bp.Playback(player,clock=clk,sleep=clk.sleep);return clk,player,pb
 
+class Waiting(unittest.TestCase):
+ def test_peers_connected_but_no_data_get_30_s_after_connecting_not_after_the_start(self):
+  # ISSUE-698 (log 3666521a): a swarm with metadata was dropped 26 s after metadata at the plain 30 s no-data limit.
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk)
+  self.assertEqual(w(),30)
+  clk.t=12;h.setProperty('IOSTorrent.Line.2.State','ok');self.assertEqual(w(),42,'connected at 12 s: 30 s more')
+  clk.t=40;self.assertEqual(w(),42);self.assertIn('connected to peers 12 s in but no data after 40 s',w.reason())
+ def test_the_peer_card_line_two_is_not_a_connection(self):
+  # ISSUE-703 (log 69da5afd): "connected to peers 0 s in" on every try. The peer card's line 2 is "Picked a version", ticked from the first second.
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk);h.setProperty('IOSTorrent.Owner','1');h.setProperty('IOSTorrent.Line.2.State','ok');w()
+  clk.t=31;self.assertEqual(w(),30);self.assertEqual(w.reason(),'no peers or metadata after 31 s')
+  clk.t=35;h.setProperty('IOSTorrent.Connected','1');w();clk.t=50;self.assertEqual(w(),65,'connected at 35 s: 30 s more')
+ def test_never_connected_keeps_30_and_says_why(self):
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk);w();clk.t=31
+  self.assertEqual(w(),30);self.assertEqual(w.reason(),'no peers or metadata after 31 s')
+ def test_late_connection_is_capped_by_the_full_wait(self):
+  h=Home();clk=Clock();w=p2p.Patience(h,40,clk);w();clk.t=25;h.setProperty('IOSTorrent.Line.2.State','ok');self.assertEqual(w(),40)
+ def test_each_try_that_ends_is_logged_with_its_reason(self):
+  clk,player,pb=setup([]);out=[]
+  with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk,note=out.append)
+  self.assertTrue(any(x.startswith('p2p: try 1 of 1 (1080p 10 seeders) ended: ') and 'no peers or metadata after' in x for x in out),out)
+ def test_the_next_swarm_is_not_added_while_the_engine_does_not_answer(self):
+  clk,player,pb=setup([]);out=[];state=[True]
+  def dropped(candidate):state[0]=False        # the engine went silent after this drop (owner iPhone 7 log 18efd33f)
+  with self.assertRaises(c.Outcome) as caught:p2p.stream_best([cand(1),cand(2)],REQ,pb,Home(),lambda:None,clock=clk,note=out.append,dropped=dropped,engine_ok=lambda:state[0])
+  self.assertEqual(caught.exception.kind,c.OFFLINE);self.assertEqual(len(player.calls),1,'only the first swarm was ever started')
+  self.assertTrue(any('stopped answering' in x for x in out),out)
+ def test_a_player_that_will_not_stop_does_not_hold_the_caller(self):
+  import threading,time as _t
+  class Stuck(Multi):
+   def stop(s):_t.sleep(3)
+  clk=Clock();player=Stuck([], clk);pb=bp.Playback(player,clock=clk,sleep=clk.sleep)
+  with patch.object(bp,'STOP_WAIT',0.05):
+   began=_t.monotonic()
+   with self.assertRaises(c.Outcome):p2p.stream_best([cand(1)],REQ,pb,Home(),lambda:None,clock=clk)
+   self.assertLess(_t.monotonic()-began,1.5)
+class Recheck(unittest.TestCase):
+ """Owner, 2026-12-08: not just quality, also a seeder available: the trackers are asked again while a swarm is waited for."""
+ class Scan:
+  def __init__(s,counts):s.counts=counts;s.asked=[]
+  def scan(s,cands,fresh=False):
+   s.asked.append(fresh);return {x['torrent_hash']:s.counts.get(x['torrent_hash'][-1],(0,0)) for x in cands if x['torrent_hash'][-1] in s.counts}
+  def apply(s,cands,found):
+   for x in cands:
+    if x['torrent_hash'] in found:x['live']=found[x['torrent_hash']]
+ def test_a_waiting_swarm_with_peers_beats_a_silent_current_one_after_a_few_seconds(self):
+  a,b=cand(1,10,'4k'),cand(2,10,'1080p');b['live']=(40,5);a['live']=(0,0)
+  r=p2p.Recheck(None,a,[b]);h=Home();clk=Clock();w=p2p.Patience(h,90,clk,spare=True,better=r.better)
+  self.assertEqual(w(),30,'too soon to give up');clk.t=p2p.SWITCH_AFTER+1
+  self.assertEqual(w(),0.001);self.assertIn('another swarm now has peers',w.reason())
+ def test_data_arriving_or_a_healthy_current_swarm_is_never_dropped(self):
+  a,b=cand(1),cand(2);b['live']=(40,5);a['live']=(12,2)
+  r=p2p.Recheck(None,a,[b]);self.assertFalse(r.better())
+  a['live']=(0,0);h=Home();clk=Clock();w=p2p.Patience(h,90,clk,spare=True,better=r.better);w();clk.t=20;h.setProperty('IOSTorrent.Pct','5');self.assertEqual(w(),90)
+ def test_the_scan_asks_again_in_the_background_with_fresh_answers(self):
+  import time as t
+  a,b=cand(1),cand(2);sc=self.Scan({'2':(30,3)});r=p2p.Recheck(sc,a,[b],every=0.01).start();t.sleep(0.15);r.close()
+  self.assertTrue(sc.asked and all(sc.asked));self.assertEqual(b['live'],(30,3));self.assertTrue(r.better())
+ def test_stream_best_puts_the_rest_in_order_again_before_each_try(self):
+  a,b,c3=cand(1,10,'4k'),cand(2,10,'1080p'),cand(3,10,'1080p');clk,player,pb=setup([c3['torrent_hash']])
+  b['live'],c3['live']=(0,0),(60,5);b['dead']=True
+  got,_=p2p.stream_best([a,b,c3],REQ,pb,Home(),lambda:None,clock=clk,scan=None)
+  self.assertEqual(got['torrent_hash'][-1],'3')
+
 class Rank(unittest.TestCase):
  def test_viable_and_ordering(self):
   a,b,c_,d,e=cand(1,3),cand(2,50),cand(3,1),cand(4,200,'720p'),cand(5,40,size=40e9)
   self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([a,b,c_,d,e])],['2','1','4'],'1 seeder and a 40 GB file are out; the better quality leads over more seeders')
   self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([a,d],wanted_quality='720p')],['4','1'])
+ def test_a_source_with_no_seeder_count_is_tried_after_the_ones_that_have_one(self):
+  unknown,known=cand(1,0),cand(2,5)
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([unknown,known])],['2','1'])
+  self.assertEqual(len(p2p.rank([unknown])),1)
+  self.assertEqual(p2p.rank([cand(3,1)]),[])        # one seeder is a known lonely swarm, still out
  def test_a_cooling_swarm_is_left_out_and_unknown_is_kept(self):
   clk=Clock();h=sh.Health('',clk);a,b=cand(1),cand(2);h.record(p2p.key(a),c.TIMEOUT)
   self.assertEqual(p2p.rank([a,b],health=h),[b]);clk.t+=3600;self.assertEqual(len(p2p.rank([a,b],health=h)),2)
  def test_status_text_is_plain(self):
   self.assertEqual(p2p.status_text(10,90),'Waiting for peers · 80 s');self.assertNotIn('…',p2p.status_text(0,90))
+
+class Packs(unittest.TestCase):
+ """Owner log 62675475 (Naruto, iPhone 7): 11 sources, 0 worth trying. Packs over the size cap are the usual answer for an anime episode."""
+ def test_when_every_row_is_only_too_big_the_smallest_are_tried_instead_of_nothing(self):
+  big=[cand(1,5,size=80<<30),cand(2,9,size=45<<30),cand(3,7,size=31<<30)]
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank(big)][0],'2')   # then the usual order: most seeders first
+  self.assertEqual(len(p2p.rank(big)),3)
+ def test_a_normal_row_still_beats_the_oversized_ones_and_they_are_not_added(self):
+  rows=[cand(1,5,size=80<<30),cand(2,3,size=2<<30)]
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank(rows)],['2'])
+ def test_lonely_and_hashless_rows_stay_out_even_as_a_last_resort(self):
+  self.assertEqual(p2p.rank([cand(1,1,size=80<<30),dict(cand(2,9,size=80<<30),torrent_hash='')]),[])
+ def test_explain_counts_the_reasons(self):
+  rows=[cand(1,1),dict(cand(2,9),torrent_hash=''),cand(3,9,size=80<<30),cand(4,9)]
+  self.assertEqual(p2p.explain(rows),{'no_hash':1,'lonely':1,'cooling':0,'big':1,'ok':1})
 
 class Chain(unittest.TestCase):
  def setUp(self):self.home=Home();self.patch=patch('debrid_token.has',return_value=False);self.patch.start();self.addCleanup(self.patch.stop)
@@ -40,7 +124,48 @@ class Chain(unittest.TestCase):
   a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);asked=[];shown=[];hl=sh.Health('',clk)
   got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:asked.append(1),health=hl,clock=clk,show=lambda text,pct=0:shown.append(text))
   self.assertEqual((got['torrent_hash'][-1],res,len(asked)),('2','playing',1));self.assertEqual(len(pl.calls),2);self.assertEqual(pl.stops,1,'the dead swarm was stopped')
-  self.assertEqual((hl.state(p2p.key(a)),hl.state(p2p.key(b))),('cooldown','recent'));self.assertEqual(shown[0],'Waiting for peers · 90 s');self.assertEqual(shown[-1],'')
+  self.assertEqual((hl.state(p2p.key(a)),hl.state(p2p.key(b))),('cooldown','recent'));self.assertEqual(shown[0],'Waiting for peers · %d s'%p2p.MORE_WAIT);self.assertEqual(shown[-1],'')   # another swarm is still to try, so the first one is not given the long wait
+ def test_a_swarm_that_is_filling_its_buffer_is_not_dropped_for_the_next_one(self):
+  # Owner log 092b390f: the first swarm was 25 % into its buffer at 30 s and started playing at 39 s; it had already been dropped for the next swarm
+  a,b=cand(1,60),cand(2,40);clk=Clock();pl=Multi([a['torrent_hash'],b['torrent_hash']],clk);pb=bp.Playback(pl,clock=clk,sleep=clk.sleep)
+  began=[]
+  real_play=pl.play
+  def play(url,headers,resume=0):real_play(url,headers,resume);began.append(clk.t)
+  pl.play=play
+  def time():
+   if not pl.running:return 0.0
+   if pl.current==pl.calls[0]:   # the first swarm starts moving only after 39 s
+    return 1.0 if clk.t-began[0]>=39 else 0.0
+   return 0.0
+  pl.time=time
+  home=self.home;reads=[0]
+  def growing(name):reads[0]+=1;return str(min(90,25+reads[0]//4))   # a buffer that keeps filling
+  home.getProperty=growing
+  got,res=p2p.stream_best([a,b],REQ,pb,home,lambda:None,clock=clk)
+  self.assertEqual((got['torrent_hash'][-1],res,len(pl.calls)),('1','playing',1))   # never moved on
+ def test_a_swarm_that_shows_nothing_is_left_after_the_short_wait(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']])
+  got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:None,clock=clk)
+  self.assertEqual(got['torrent_hash'][-1],'2');self.assertLess(clk.t,p2p.MORE_WAIT+20)
+ def test_a_buffer_that_stopped_growing_is_dropped_for_the_next_swarm(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);home=self.home
+  home.getProperty=lambda name:'52'      # the owner's log de77f70f: stuck at 52 % with no peers
+  got,res=p2p.stream_best([a,b],REQ,pb,home,lambda:None,clock=clk)
+  self.assertEqual(got['torrent_hash'][-1],'2');self.assertLess(clk.t,p2p.STALL_WAIT+20)
+ def test_a_lone_swarm_with_no_data_is_dropped_after_30_s_not_90(self):
+  clk,pl,pb=setup([])
+  with self.assertRaises(c.Outcome):p2p.stream_best([cand(1,30)],REQ,pb,self.home,lambda:None,clock=clk)
+  self.assertLess(clk.t,p2p.NO_DATA_WAIT+10)
+ def test_ranking_prefers_a_healthy_x264_over_a_remux_at_the_same_quality(self):
+  remux=cand(1,80,size=9e9,name='Film.2007.1080p.BluRay.REMUX.x265.10bit');lean=cand(2,12,size=1.5e9,name='Film.2007.1080p.BluRay.x264-YTS');thin=cand(3,2,size=1e9,name='Film.2007.1080p.x264')
+  self.assertEqual([x['torrent_hash'][-1] for x in p2p.rank([remux,thin,lean])],['2','1','3'])
+ def test_a_swarm_that_did_not_play_is_dropped_and_noted(self):
+  a,b=cand(1,60),cand(2,40);clk,pl,pb=setup([b['torrent_hash']]);noted=[];gone=[]
+  got,res=p2p.stream_best([a,b],REQ,pb,self.home,lambda:None,clock=clk,started=lambda x:noted.append(x['torrent_hash'][-1]),dropped=lambda x:gone.append(x['torrent_hash'][-1]))
+  self.assertEqual((noted,gone),(['1','2'][:len(noted)],['1']))
+ def test_filling_reads_the_cards_percentage_and_never_raises(self):
+  h=Home();self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','0');self.assertFalse(p2p.filling(h));h.setProperty('IOSTorrent.Pct','7');self.assertTrue(p2p.filling(h))
+  self.assertFalse(p2p.filling(None))
  def test_nothing_viable_is_empty_and_all_dead_is_a_timeout_within_the_total_bound(self):
   clk,pl,pb=setup([])
   with self.assertRaises(c.Outcome) as cm:p2p.stream_best([cand(1,1)],REQ,pb,self.home,lambda:None,clock=clk)

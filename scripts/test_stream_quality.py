@@ -142,8 +142,13 @@ class Chooser(unittest.TestCase):
         def ask(self):
             return '720p'
 
+        picked = None
+
         def open(self):
             self.opened = True
+
+        def pick(self, key):
+            self.picked = key
 
         def fill(self, cards, art=None, meta=''):
             self.cards = cards
@@ -157,7 +162,7 @@ class Chooser(unittest.TestCase):
         def close(self):
             self.closed = True
 
-    def make(self, auto=False, no_keep=False, remembered=''):
+    def make(self, auto=False, no_keep=False, remembered='', keep=True):
         import own_play
         import unittest.mock as mock
         flags = {q.AUTO: auto, q.NO_KEEP: no_keep}
@@ -167,12 +172,32 @@ class Chooser(unittest.TestCase):
             if remembered:
                 q.remember(d, self.values, remembered)
             with mock.patch.object(own_play, 'profile_dir', lambda: d), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
-                return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible)
+                return own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=visible, keep=keep)
 
-    def test_auto_select_asks_nothing(self):
-        choose, _, state = self.make(auto=True)
+    def test_auto_select_asks_nothing_but_shows_the_card_picking(self):      # board 1 (2026-12-08): the card opens at once and says it is picking for you
+        choose, closer, state = self.make(auto=True)
+        state['begin']()
+        self.assertEqual(len(self.FakeSheet.shown), 1)
+        self.assertIsNone(choose(ranked([row('a', '1080p', 4), row('b', '720p', 1)])))      # Best match: no tap, no answer to wait for
+        sheet = self.FakeSheet.shown[0]
+        self.assertEqual((len(self.FakeSheet.shown), state['how'], sheet.picked), (1, 'auto', '1080p'))
+        closer()
+        self.assertTrue(sheet.closed)
+
+    def test_a_download_with_auto_select_still_shows_no_card(self):
+        import own_play
+        import unittest.mock as mock
+        flags = {q.AUTO: True}
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, _, state = own_play.make_chooser(self.values, None, {}, sheet_factory=self.FakeSheet, visible=lambda cond: flags.get(cond[len('Skin.HasSetting('):-1], False), verb='download')
         self.assertIsNone(choose)
-        self.assertEqual((self.FakeSheet.shown, state['how']), ([], 'auto'))
+
+    def test_the_auto_card_says_picking_for_you(self):
+        out = q.props(q.model([]), 'Show', 'S01', auto=True, searching=True)
+        self.assertEqual((out['head'], out['hint'], out['note']), ('Picking for you', q.FINDING_HINT, ''))
+        cards = q.model(ranked([row('a', '4k', 5), row('b', '1080p', 4)]))
+        out = q.props(cards, 'Show', 'S01', auto=True, tapped='4k')
+        self.assertEqual((out['head'], out['hint'], out['busy']), ('Picking for you', 'Opening the best fit, 4K\u2026', '1'))
 
     def test_the_sheet_opens_and_its_answer_is_the_quality(self):
         choose, closer, state = self.make()
@@ -180,6 +205,11 @@ class Chooser(unittest.TestCase):
         self.assertEqual((len(self.FakeSheet.shown), state['how']), (1, 'picked'))
         closer()
         self.assertTrue(self.FakeSheet.shown[0].closed)
+
+    def test_a_season_download_ignores_the_quality_kept_from_streaming_an_episode(self):
+        choose, _, state = self.make(remembered='1080p', keep=False)
+        self.assertEqual(choose(ranked([row('a', '1080p', 4), row('b', '720p', 1)])), '720p')      # the sheet answered, not the memory
+        self.assertEqual(state['how'], 'picked')
 
     def test_a_remembered_season_quality_plays_without_a_sheet(self):
         choose, _, state = self.make(remembered='1080p')
@@ -212,7 +242,7 @@ class EarlyCard(Chooser):
         self.assertTrue(sheet.closed)
 
     def test_no_early_card_for_auto_select_or_a_kept_season(self):
-        for kwargs in ({'auto': True}, {'remembered': '1080p'}):
+        for kwargs in ({'remembered': '1080p'},):
             choose, _, state = self.make(**kwargs)
             state['begin']()
             self.assertEqual(self.FakeSheet.shown, [])
@@ -304,6 +334,261 @@ class PageArt(unittest.TestCase):
         self.assertEqual(art, {'poster': 'p.jpg', 'fanart': 'f.jpg', 'clearlogo': 'l.png'})
         self.assertEqual(meta, '\u2605 8.1 \u00b7 2018 \u00b7 Crime / Drama')
         self.assertEqual(own_play.page_art({}, {}), ({'poster': '', 'fanart': '', 'clearlogo': ''}, ''))
+
+
+class DownloadWords(unittest.TestCase):
+    """DEC-103: the Download card is the same card with its own words: the heading, the line after a tap, and the word inside the tapped box."""
+    def cards(self):
+        return q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.9)]))
+
+    def test_streaming_words_are_unchanged(self):
+        out = q.props(self.cards(), 'T', 's', tapped='1080p')
+        self.assertEqual((out['head'], out['hint'], out['busy_word']), ('Tap a quality to play', 'Opening 1080p\u2026', 'Opening\u2026'))
+
+    def test_download_words(self):
+        out = q.props(self.cards(), 'T', 's', verb='download')
+        self.assertEqual((out['head'], out['hint']), ('Tap a quality to download', 'Best fit is highlighted'))
+        out = q.props(self.cards(), 'T', 's', tapped='1080p', verb='download')
+        self.assertEqual((out['hint'], out['busy_word'], out['note']), ('Adding 1080p to Drive\u2026', 'Adding\u2026', ''))
+
+    def test_the_searching_card_keeps_its_words_and_an_unknown_verb_falls_back(self):
+        self.assertEqual(q.props([], 'T', 's', searching=True, verb='download')['head'], q.FINDING)
+        self.assertEqual(q.props(self.cards(), 'T', 's', verb='x')['head'], q.HEAD)
+
+    def test_the_sheet_and_the_chooser_carry_the_verb(self):
+        import own_play
+        made = []
+
+        class Sheet(object):
+            def __init__(self, cards, title, sub, art=None, meta='', verb='play'):
+                made.append(verb)
+
+            def open(self):
+                pass
+        own_play.make_chooser({'title': 'T'}, None, None, sheet_factory=Sheet, visible=lambda c: False, verb='download')[2]['begin']()
+        self.assertEqual(made, ['download'])
+        made[:] = []
+        own_play.make_chooser({'title': 'T'}, None, None, sheet_factory=Sheet, visible=lambda c: False)[2]['begin']()
+        self.assertEqual(made, ['play'])
+
+
+class CancelPumpsKodi(unittest.TestCase):
+    def test_cancel_check_calls_xbmc_sleep(self):
+        """Kodi delivers a tap on the sheet only while the script thread is inside xbmc.sleep; the prepare wait polls cancel() with time.sleep (log 2361bd8d: Cancel did nothing)."""
+        import os
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'migration', 'bundled-bootstrap', 'resources', 'lib', 'own_play.py')).read()
+        self.assertIn('xbmc.sleep(1)', src)
+
+
+class HeldPage(unittest.TestCase):
+    """Owner, build 1098: Stream -> quality page must not flash the show page, and a tapped quality stays on its page saying Opening until the picture is up."""
+    values = {'title': 'Show', 'type': 'episode'}
+
+    class Sheet:
+        shown = []
+
+        def __init__(self, cards, title, sub, art, meta=None, **kw):
+            self.closed = False
+            self.picked = None
+            self.shown.append(self)
+
+        def open(self): pass
+        def fill(self, *a): pass
+        def pick(self, key): self.picked = key
+        def close(self): self.closed = True
+
+    def chooser(self, held, auto):
+        import sys
+        import types
+        import unittest.mock as mock
+        import own_play
+        window = types.SimpleNamespace(getProperty=lambda k: '1' if held and k == 'KodiIOS.WatchHold' else '')
+        fake = types.SimpleNamespace(Window=lambda i: window)
+        self.Sheet.shown = []
+        with mock.patch.dict(sys.modules, {'xbmcgui': fake}), mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            result = own_play.make_chooser(self.values, None, {}, sheet_factory=self.Sheet, visible=lambda c: auto and q.AUTO in c)
+            result[2]['begin']()
+            answer = result[0](ranked([row('a', '1080p', 4)])) if auto else None
+        return result, answer
+
+    def test_auto_on_the_held_page_opens_no_second_page(self):
+        (choose, closer, state), answer = self.chooser(held=True, auto=True)
+        self.assertEqual((self.Sheet.shown, answer), ([], None))
+
+    def test_auto_without_the_held_page_still_shows_the_card(self):
+        self.chooser(held=False, auto=True)
+        self.assertEqual(len(self.Sheet.shown), 1)
+
+    def test_the_card_waits_for_the_picture_then_closes(self):
+        import own_play
+        ticks = iter(range(100))
+        events = []
+        sheet = self.Sheet([], '', '', {})
+        flags = iter([False, False, False, False, True])
+        import sys
+        import types
+        import unittest.mock as mock
+        with mock.patch.dict(sys.modules, {'xbmc': types.SimpleNamespace()}):
+            own_play.linger({'sheet': sheet}, sheet.close, None, seconds=50, sleep=lambda ms: events.append('wait'), visible=lambda c: next(flags), clock=lambda: next(ticks))
+        self.assertEqual(events, ['wait', 'wait'])
+        self.assertTrue(sheet.closed)
+
+    def test_back_on_the_card_stops_the_start(self):
+        import sys
+        import types
+        import unittest.mock as mock
+        import own_play
+        stopped = []
+        fake = types.SimpleNamespace(Player=lambda: types.SimpleNamespace(stop=lambda: stopped.append(1)), sleep=lambda ms: None, getCondVisibility=lambda c: False)
+        sheet = self.Sheet([], '', '', {})
+        sheet.cancelled = lambda: True
+        with mock.patch.dict(sys.modules, {'xbmc': fake}):
+            own_play.linger({'sheet': sheet}, sheet.close, None, seconds=5)
+        self.assertEqual(stopped, [1])
+        self.assertTrue(sheet.closed)
+
+    def test_the_card_has_no_fade_in(self):
+        import pages
+        import unittest.mock as mock
+        src = open(ROOT / 'migration/bundled-bootstrap/resources/lib/pages.py').read()
+        block = src[src.index('def stream_quality_sheet'):src.index('def season_ready_sheet')]
+        self.assertNotIn('WindowOpen', block.split("anim=")[1].split('\n')[0])
+
+
+class SeedersKnown(unittest.TestCase):
+    def test_a_mixed_list_gets_the_counts_a_scan_already_learned_and_nothing_more(self):
+        import swarm_scan
+        swarm_scan._REMEMBERED.clear()
+        swarm_scan._REMEMBERED['b' * 40] = (100.0, (33, 2))
+        stored, peer = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        self.assertEqual(swarm_scan.known([stored, peer], clock=lambda: 110.0), 1)
+        self.assertEqual((peer['live'], 'live' in stored, peer.get('dead')), ((33, 2), False, None))
+        self.assertEqual(swarm_scan.known([dict(peer)], clock=lambda: 9999.0), 0)      # an old answer is not used
+        swarm_scan._REMEMBERED.clear()
+
+
+class Seeders(unittest.TestCase):
+    """Owner mockup 2026-12-08 (docs/design/quality-seeders-mockups.html): the live seeder count under the size, for sources that are not stored."""
+    def cards(self, *rows):
+        return {c['key']: c for c in q.model(ranked(list(rows)))}
+
+    def test_green_amber_red_by_count(self):
+        a, b, c = row('a', '4k', 9, p.UNCACHED), row('b', '1080p', 4, p.UNCACHED), row('c', '720p', 1, p.UNCACHED)
+        a['live'], b['live'], c['live'] = (350, 20), (24, 5), (4, 1)
+        got = self.cards(a, b, c)
+        self.assertEqual([(got[k]['seeders'], got[k]['tone']) for k in ('4k', '1080p', '720p')], [('350 seeders', 'hi'), ('24 seeders', 'mid'), ('4 seeders', 'lo')])
+        self.assertEqual(q.seeders_text(dict(a, live=(1250, 0))), ('1,250 seeders', 'hi'))
+        self.assertEqual(q.seeders_text(dict(a, live=(1, 0))), ('1 seeder', 'lo'))
+
+    def test_a_zero_is_never_shown_and_dht_people_are_called_peers(self):
+        # owner iPhone 16 log fb1bd16c: a red "0 seeders" on sources that played
+        a = row('a', '1080p', 3, p.UNCACHED)
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 0))), ('', ''))
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 4))), ('', ''))
+        self.assertEqual(q.seeders_text(dict(a, live=(0, 0), dht=12)), ('12 peers', 'mid'))
+        self.assertEqual(q.seeders_text(dict(a, dht=1)), ('1 peer', 'lo'))
+        self.assertEqual(q.seeders_text(dict(row('a', '1080p', 3), dht=12)), ('', ''))      # a stored source still shows nothing
+
+    def test_a_stored_source_and_an_unanswered_one_show_nothing(self):
+        stored, unknown = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        stored['live'] = (500, 0)
+        unknown['seeders'] = 90      # the sites' own number is never shown
+        got = self.cards(stored, unknown)
+        self.assertEqual((got['1080p']['seeders'], got['720p']['seeders'], got['720p']['tone']), ('', '', ''))
+
+    def test_the_window_gets_the_lines_and_the_skin_draws_them(self):
+        a = row('a', '1080p', 4, p.UNCACHED)
+        a['live'] = (24, 3)
+        out = q.props(q.model(ranked([a])), 'T', 'S')
+        self.assertEqual((out['q.2.seeders'], out['q.2.tone'], out['q.1.seeders']), ('24 seeders', 'mid', ''))
+        import pages
+        import portrait
+        xml = pages.stream_quality_sheet(portrait)
+        for needle in ('q.1.seeders', 'q.4.tone', 'FFFF9F0A', 'FFFF453A'):
+            self.assertIn(needle, xml)
+        import xml.etree.ElementTree as ET
+        ET.fromstring(xml.split('\n', 2)[2])      # still well-formed
+
+
+class SeedersLater(unittest.TestCase):
+    """Owner log 0aebe8f1: a stored row meant no scan, so the other boxes had no seeders. They are asked in the background and the card is redrawn."""
+    class Sheet:
+        def __init__(self, cards, *a, **k):
+            self.refreshed = []
+
+        def open(self): pass
+        def fill(self, *a): pass
+        def wait(self): return "cancel"
+        def ask(self): return "cancel"
+        def refresh(self, cards): self.refreshed.append(cards)
+        def close(self): pass
+
+    class Scan:
+        def __init__(self): self.asked = []
+        def known(self, items):
+            return sum(1 for i in items if i.get('live'))
+
+        def scan(self, items):
+            self.asked.append(len(items))
+            for i in items:
+                i['live'] = (30, 2)
+            return {}
+
+    def test_the_unstored_boxes_get_their_counts_after_the_card_opened(self):
+        import time
+        import unittest.mock as mock
+        import own_play
+        stored, other = row('a', '1080p', 4), row('b', '720p', 1, p.UNCACHED)
+        sheets = []
+        factory = lambda *a, **k: sheets.append(self.Sheet(*a, **k)) or sheets[-1]
+        scan = self.Scan()
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=factory, visible=lambda c: False, seeds=scan)
+            choose(ranked([stored, other]))
+            for _ in range(50):
+                if sheets and sheets[0].refreshed:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(scan.asked, [1])      # only the unstored row was asked
+        cards = {c['key']: c for c in sheets[0].refreshed[0]}
+        self.assertEqual((cards['720p']['seeders'], cards['720p']['tone'], cards['1080p']['seeders']), ('30 seeders', 'mid', ''))
+
+    def test_when_the_trackers_know_nothing_the_dht_names_people(self):
+        import time
+        import unittest.mock as mock
+        import own_play
+        only = row('b', '720p', 1, p.UNCACHED)
+        sheets = []
+        factory = lambda *a, **k: sheets.append(self.Sheet(*a, **k)) or sheets[-1]
+
+        class Silent(self.Scan):
+            def scan(self, items):
+                self.asked.append(len(items))      # nobody answered: no counts at all
+                return {}
+        asked = []
+
+        def dht(hashes):
+            asked.append(list(hashes))
+            return {h: 12 for h in hashes}
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=factory, visible=lambda c: False, seeds=Silent(), dht=dht)
+            choose(ranked([only]))
+            for _ in range(50):
+                if sheets and sheets[0].refreshed:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(asked, [['b' * 40]])
+        cards = {c['key']: c for c in sheets[0].refreshed[0]}
+        self.assertEqual((cards['720p']['seeders'], cards['720p']['tone']), ('12 peers', 'mid'))
+
+    def test_everything_stored_asks_nobody(self):
+        import unittest.mock as mock
+        import own_play
+        scan = self.Scan()
+        with mock.patch.object(own_play, 'page_art', lambda v, cached_only=False: ({}, '')):
+            choose, closer, state = own_play.make_chooser({'title': 'T'}, None, {}, sheet_factory=lambda *a, **k: self.Sheet(*a, **k), visible=lambda c: False, seeds=scan)
+            choose(ranked([row('a', '1080p', 4)]))
+        self.assertEqual(scan.asked, [])
 
 
 if __name__ == '__main__':

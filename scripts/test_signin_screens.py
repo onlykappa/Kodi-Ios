@@ -105,7 +105,8 @@ class Wording(unittest.TestCase):
   for state in ('direct','unknown','tunnel'):
    body=tp.message({'state':state},stream=True)[0].split('\n\n')[0];self.assertLessEqual(len(body),100,'Kodi\'s question box shows about three lines of body; longer text is clipped (seen on the rig)')
   d=MagicMock();d.yesno.return_value=True;self.assertTrue(tp.ask(found,d,stream=True));self.assertEqual(d.yesno.call_args.args[0],tp.STREAM_HEADING);self.assertEqual(d.yesno.call_args.kwargs['nolabel'],'Cancel')
-  d.yesno.return_value=False;self.assertFalse(tp.ask({'state':'tunnel','route':'utun3','tunnels':['utun3']},d,stream=True))
+  tp._approved.clear()   # a yes is remembered for 90 s (torrent_prompt.REMEMBER): this check needs a fresh answer
+  d.yesno.return_value=False;self.assertFalse(tp.ask({'state':'direct','route':'en0','tunnels':[]},d,stream=True))   # no VPN: still asked (a VPN looking active starts a stream without asking, 2026-12-06)
  def test_peers_line_counts_down_each_second_of_the_wait(self):
   class P:
    def __init__(s):s.t=0;s.running=False

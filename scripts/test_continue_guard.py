@@ -133,4 +133,58 @@ class SmarterLimits(unittest.TestCase):
         verdict=g.step(home,lambda:False,lambda:False,lambda:None,lambda:None,played.append,lambda t:None,now=lambda:1000+g.NOTHING,opened=lambda:False,has_media=lambda:False)
         self.assertEqual(verdict,'fallback');self.assertEqual(len(played),1)
 
+
+class ProgressAwareGuard(unittest.TestCase):
+    """Owner log, build 1065: every debrid open sat about 24 s after "Creating Demuxer", so a flat 20 s cut every Continue and the second try stalled again."""
+    def stamp(self,when):
+        import time
+        return time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(when))+'.123'
+    def test_a_slow_open_that_is_reading_the_link_is_not_cut_at_twenty_seconds(self):
+        mark=g.note(PARAMS,lambda:1000.0,'u','k')
+        self.assertEqual(g.decide(mark,1000+24.5,False,False,opened=False,has_media=True,demuxing=True),'wait')
+        self.assertEqual(g.decide(mark,1000+g.DEMUXING,False,False,opened=False,has_media=True,demuxing=True),'fallback')    # the hard ceiling
+        self.assertEqual(g.decide(mark,1000+24.5,False,False,opened=False,has_media=True,demuxing=False),'fallback')        # nothing is reading: stuck
+        self.assertEqual(g.decide(mark,1000+24.5,False,True,opened=False,has_media=True,demuxing=True),'fallback')          # a failure box always ends it
+        self.assertGreater(g.DEMUXING,30.0)      # longer than Kodi's own give-up, and than the slowest good open seen (24.5 s)
+    def test_the_log_is_read_only_after_the_plain_limit_and_decides_progress(self):
+        asked=[];home=Home();home.p[g.MARK]=g.note(PARAMS,lambda:1000.0,'u','k');played=[]
+        def demuxing(since):asked.append(since);return True
+        for t in (1005,1015):
+            g.step(home,lambda:False,lambda:False,lambda:None,lambda:None,played.append,lambda x:None,now=lambda t=t:t,demuxing=demuxing)
+        self.assertEqual(asked,[]);self.assertEqual(played,[])
+        g.step(home,lambda:False,lambda:False,lambda:None,lambda:None,played.append,lambda x:None,now=lambda:1024.5,demuxing=demuxing)
+        self.assertEqual((len(asked),played),(1,[]))      # asked once the plain limit had passed, and the open was left alone
+    def test_a_truly_dead_open_still_falls_back_at_twenty_seconds(self):
+        home=Home();home.p[g.MARK]=g.note(PARAMS,lambda:1000.0,'u','k');played=[]
+        g.step(home,lambda:False,lambda:False,lambda:None,lambda:None,played.append,lambda x:None,now=lambda:1000+g.LIMIT,demuxing=lambda since:False)
+        self.assertEqual(len(played),1)
+    def test_the_log_reader(self):
+        text='\n'.join(['%s T:1 info <general>: x'%self.stamp(990),'%s T:2 debug <general>: Creating Demuxer'%self.stamp(1003)])
+        self.assertTrue(g.demuxer_started(text,1000.0))
+        self.assertFalse(g.demuxer_started(text,1010.0))                       # that demuxer belongs to an older open
+        self.assertFalse(g.demuxer_started('no such line\nCreating Demuxer without a stamp',0.0))
+        self.assertFalse(g.demuxer_started(None,0.0))
+    def test_the_guard_keeps_the_resume_point_across_the_stop(self):
+        home=Home();home.p[g.MARK]=g.note(PARAMS,lambda:1000.0,'u','episode:1:2:8');order=[];logs=[]
+        g.step(home,lambda:False,lambda:False,lambda:order.append('stop'),lambda:order.append('close'),lambda url:order.append('play'),logs.append,now=lambda:1000+g.LIMIT,
+               resume=lambda key:(order.append('read'),(1098.0,2400.0))[1],restore=lambda key,held:order.append(('restore',key,held[0])))
+        self.assertEqual(order,['read','stop','close',('restore','episode:1:2:8',1098.0),'play'])
+        self.assertTrue(any('resume point is kept (1098 s)' in l for l in logs));self.assertFalse(any('Umbrella' in l for l in logs))
+    def test_a_resume_that_cannot_be_read_or_put_back_never_blocks_the_second_try(self):
+        def broken(*a):raise OSError('disk')
+        home=Home();home.p[g.MARK]=g.note(PARAMS,lambda:1000.0,'u','k');played=[]
+        g.step(home,lambda:False,lambda:False,lambda:None,lambda:None,played.append,lambda x:None,now=lambda:1000+g.LIMIT,resume=broken,restore=broken)
+        self.assertEqual(len(played),1)
+    def test_ios_continue_never_lowers_a_resume_point(self):
+        import importlib.util,json
+        spec=importlib.util.spec_from_file_location('ios_continue',WATCH/'ios_continue.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+        store={m.STORE:json.dumps({'items':{'k':{'position':0,'total':2400}}})}
+        read=lambda loc:store.get(loc,'');write=lambda loc,text:store.__setitem__(loc,text)
+        self.assertTrue(m.keep_resume(read,write,'k',1098,2400));self.assertEqual(m.resume_of(read,'k'),(1098.0,2400.0))
+        self.assertFalse(m.keep_resume(read,write,'k',500,2400));self.assertEqual(m.resume_of(read,'k')[0],1098.0)      # a later, higher point stays
+        self.assertFalse(m.keep_resume(read,write,'missing',500,2400));self.assertIsNone(m.resume_of(read,'missing'))
+    def test_the_service_wires_the_log_reader_and_the_resume_helpers(self):
+        svc=(ROOT/'migration/bundled-bootstrap/service.py').read_text()
+        for text in ('demuxing=lambda since:continue_guard.demuxer_started(log_tail(),since)','resume=resume,restore=restore','ios_continue.keep_resume'):self.assertIn(text,svc)
+
 if __name__=='__main__':unittest.main()

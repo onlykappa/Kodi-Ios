@@ -166,6 +166,31 @@ class Early(unittest.TestCase):
    if url.startswith('https://bitsearch.eu'):_time.sleep(.8);done.append(1);return CAPTURES['bitsearch']
    return base(url,timeout)
   out,found,rep=s.search_all(MOVIE,fetch=fetch);self.assertTrue(done);self.assertNotEqual(rep['bitsearch'],'pending')
+ def test_on_early_gets_the_candidates_in_hand_once_when_the_grace_starts(self):
+  old=(s.GRACE,s.EARLY_CANDIDATES);s.GRACE=.2;s.EARLY_CANDIDATES=2;self.addCleanup(lambda:(setattr(s,'GRACE',old[0]),setattr(s,'EARLY_CANDIDATES',old[1])))
+  seen=[];out,found,rep=s.search_all(MOVIE,fetch=Fetch(pages()),on_early=seen.append)
+  self.assertEqual(len(seen),1);self.assertGreaterEqual(len(seen[0]),2)
+  def boom(items):raise RuntimeError('x')
+  self.assertEqual(s.search_all(MOVIE,fetch=Fetch(pages()),on_early=boom)[0],c.OK)   # a failing callback never breaks the search
+ def weak(self):
+  p=pages();p['https://apibay.org']=apibay(*[('Example.Film.2024.1080p.WEB-DL.x264',H(n),1,2e9) for n in (1,2,3)])
+  p['https://api.knaben.org']=knaben(*[('Example.Film.2024.1080p.BluRay',H(n),1,3e9) for n in (4,5,6)]);p['https://movies-api.accel.li']=yts();return p
+ def test_five_weak_rows_do_not_end_the_search_while_slower_sites_may_still_answer(self):   # owner, log 1fecf60d: the search stopped on knaben's five one-peer rows with 17 sites unasked
+  old=(s.GRACE,s.EARLY_CANDIDATES,s.PATIENT);s.GRACE=.2;s.EARLY_CANDIDATES=2;s.PATIENT=3.0;self.addCleanup(lambda:(setattr(s,'GRACE',old[0]),setattr(s,'EARLY_CANDIDATES',old[1]),setattr(s,'PATIENT',old[2])))
+  base=Fetch(self.weak());done=[]
+  def fetch(url,timeout):
+   if url.startswith('https://bitsearch.eu'):_time.sleep(.9);done.append(1);return CAPTURES['bitsearch']
+   return base(url,timeout)
+  out,found,rep=s.search_all(MOVIE,fetch=fetch);self.assertTrue(done);self.assertNotEqual(rep['bitsearch'],'pending')
+ def test_the_patience_ends_the_wait_for_slow_sites(self):
+  old=(s.GRACE,s.EARLY_CANDIDATES,s.PATIENT);s.GRACE=.2;s.EARLY_CANDIDATES=2;s.PATIENT=.6;self.addCleanup(lambda:(setattr(s,'GRACE',old[0]),setattr(s,'EARLY_CANDIDATES',old[1]),setattr(s,'PATIENT',old[2])))
+  base=Fetch(self.weak())
+  def fetch(url,timeout):
+   if url.startswith('https://bitsearch.eu'):_time.sleep(3.0);return '<x/>'
+   return base(url,timeout)
+  t0=_time.time();out,found,rep=s.search_all(MOVIE,fetch=fetch);self.assertLess(_time.time()-t0,2.0);self.assertEqual(rep['bitsearch'],'pending')
+ def test_every_site_is_asked_at_once(self):
+  self.assertGreaterEqual(s.MAX_WORKERS,len(s.SIMPLE)+1)
  def test_nothing_pending_when_everything_answers_fast(self):
   out,found,rep=s.search_all(MOVIE,fetch=Fetch(pages()));self.assertNotIn('pending',rep.values())
 

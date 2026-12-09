@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to watch and Live Now: redesign mockups (round 2)</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md §9). Not a render of Kodi. Portrait 402 x 874 pt at 340 px wide.
+     Tokens from portrait.py / pages.py (BG, SURFACE, SURFACE2, GREY, 4FA8FF text blue, 0A84FF fill blue, GREEN, RED). Artwork and crests are placeholders: the app draws the title's own artwork
+     and the provider's crests at runtime; no film artwork or team marks are committed. Round 1 2026-12-08; round 2 2026-12-08 (owner: white download glyph, sources found before the tap,
+     quality picker at once; Live Now: option L2 only, no filter pills, every score and box the same size). -->
+<style>
+:root{--bg:#000;--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);
+ --blue:#0a84ff;--blue-text:#4fa8ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board,.notes{max-width:1500px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:8px}
+.board{margin-top:34px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:22px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:900px;margin-bottom:18px}
+.shots{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.slot{width:340px}
+.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:12px}.cap b{color:#fff}
+.pframe{width:340px;aspect-ratio:402/874;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1.5px #4a4a4f}
+.ps{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000;font-size:14px}
+.back{position:absolute;left:14px;top:46px;width:44px;height:44px;display:grid;place-items:center;font-size:26px;font-weight:600;color:#fff;z-index:3}
+.wash{position:absolute;left:0;right:0;top:0;height:60%;z-index:0}
+svg{display:block;flex:none}
+/* ---------- how to watch ---------- */
+.w{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:96px 18px 26px;z-index:1}
+.still{width:100%;aspect-ratio:16/9;border-radius:14px;position:relative;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.still .tag{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 9px}
+.posterw{width:150px;aspect-ratio:2/3;border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.6);margin-top:2px}
+.w .ti{margin-top:18px;text-align:center;font-size:25px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.w .ep{margin-top:6px;text-align:center;font-size:15px;font-weight:600}
+.w .mt{margin-top:4px;text-align:center;color:var(--grey);font-size:13px}
+.w .pl{margin-top:10px;text-align:center;color:var(--grey);font-size:13px;line-height:1.4}
+.w .sp{flex:1}
+.src{display:flex;align-items:center;gap:8px;color:var(--grey);font-size:13px;font-weight:600;height:30px;margin-bottom:10px}
+.src.ok{color:#fff}
+.src .ring{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff}
+.cta{width:100%;height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:17px}
+.cta.p{background:#fff;color:#000}
+.cta.s{background:var(--s2);color:#fff;margin-top:12px}
+.note{color:var(--grey);font-size:12px;text-align:center;margin-top:7px}
+.cx{margin-top:16px;color:var(--blue-text);font-size:17px;font-weight:600;text-align:center;height:44px;display:grid;place-items:center}
+.cx.r{color:var(--red)}
+.cta.off{opacity:.3}
+.cta.busy{background:#fff;color:#000;flex-direction:column;gap:5px;height:62px}
+.bar{width:70%;height:4px;border-radius:2px;background:rgba(0,0,0,.2);overflow:hidden;position:relative}.bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--blue);border-radius:2px}
+.cta.busy small{font-size:12px;font-weight:600;color:rgba(0,0,0,.6)}
+/* quality card (the existing one, boards G/J/K) */
+.bk{position:absolute;inset:0;background:linear-gradient(170deg,#6b5a14 0%,#2a2408 45%,#0b0b0e 100%)}
+.bk .pz{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:130px;height:190px;border-radius:12px;background:linear-gradient(120deg,#f5c93a 0 38%,#3aa0ff 38% 70%,#f5c93a 70%);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.bk .tt{position:absolute;left:0;right:0;top:276px;text-align:center}.bk .tt b{font-size:22px;font-weight:800;display:block}.bk .tt span{color:var(--grey);font-size:13px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.card{position:absolute;left:14px;right:14px;bottom:30px;background:rgba(44,44,46,.96);border-radius:28px;padding:22px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h4{font-size:17px;font-weight:700;text-align:center}.card .sub{text-align:center;color:var(--grey);font-size:13px;margin:4px 0 16px}
+.q4{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.qc{position:relative;background:var(--s1);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;white-space:nowrap;text-align:center;border:1.5px solid transparent}
+.qc b{font-size:19px;font-weight:800}.qc span{color:var(--grey);font-size:13px;display:block}
+.qc.best{border-color:var(--green);background:rgba(48,209,88,.14)}.qc.off{opacity:.4}
+.qc .bf{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:.04em;font-style:normal}
+.qbtn{margin-top:12px;height:50px;border-radius:25px;background:var(--s1);display:grid;place-items:center;font-weight:700;font-size:16px}
+.qfoot{text-align:center;color:var(--grey);font-size:12.5px;margin-top:12px}
+/* ---------- live now ---------- */
+.lv{position:absolute;inset:0;padding:96px 14px 0}
+.lv h3{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.lv .sub{color:var(--grey);font-size:14px;margin:6px 0 4px}
+.crest{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.02em;flex:none}
+.sc{font-family:"Barlow Condensed","Arial Narrow",Inter,sans-serif;font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-right:5px;vertical-align:1px}
+.live{color:var(--red);font-size:9.5px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+.eye{color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.04em}
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 7px}.sh b{font-size:17px;font-weight:700}.sh span{color:var(--grey);font-size:12.5px}
+.grp{background:var(--s1);border-radius:18px;overflow:hidden}
+.g{position:relative;display:grid;grid-template-columns:1fr 92px 1fr;align-items:center;height:76px;padding:0 4px}
+.g+.g::before{content:"";position:absolute;top:0;left:14px;right:14px;height:1px;background:var(--sep)}
+.sd{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:0;align-self:stretch}
+.sd b{font-size:11.5px;font-weight:700;line-height:1.15;display:block;white-space:nowrap}
+.sd span{color:var(--grey);font-size:10.5px;display:block;line-height:1}
+.md{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.md .sc{font-size:21px;line-height:1}
+.md .sc.wide{font-size:18px}
+.md .clk{color:var(--grey);font-size:10.5px;line-height:1;white-space:nowrap}
+.md .pg{width:52px;height:3px;border-radius:2px;background:rgba(235,235,245,.2);overflow:hidden;margin-top:4px}.md .pg i{display:block;height:100%;background:var(--blue)}
+.empty{position:absolute;left:24px;right:24px;top:190px;text-align:center}
+.empty .ic{width:68px;height:68px;border-radius:20px;background:var(--s1);margin:0 auto 14px;display:grid;place-items:center}
+.empty b{display:block;font-size:20px;font-weight:700;margin-bottom:6px}.empty span{color:var(--grey);font-size:14px;line-height:1.45;display:block}
+.rw{position:relative;display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:64px}
+.rw+.rw::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.rw .tt{flex:1;min-width:0}.rw .tt b{display:block;font-size:15px;font-weight:700;line-height:1.2}.rw .tt span{display:block;color:var(--grey);font-size:12px;margin-top:2px}
+.rw .t2{color:var(--grey);font-size:13px;white-space:nowrap}
+.notes{margin-top:34px;color:#b4b4ba;font-size:14px;line-height:1.55}.notes h3{color:#fff;font-size:16px;margin:16px 0 6px}.notes li{margin:3px 0 3px 18px}
+
+/* ---------- round 3: one layout for every step (the quality picker's own placement: poster, title, year, card) ---------- */
+.sc2 .wash{height:62%}
+.sc2 .poster{position:absolute;left:50%;top:71px;width:96px;height:146px;margin-left:-48px;border-radius:10px;background:linear-gradient(170deg,#8a2424,#2a1410 58%,#c9a24a);box-shadow:0 18px 44px rgba(0,0,0,.6);z-index:1}
+.sc2 .tt{position:absolute;left:0;right:0;top:225px;text-align:center;z-index:1}
+.sc2 .tt b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.sc2 .tt span{display:block;color:var(--grey);font-size:12.5px;margin-top:3px}
+.sc2 .card{position:absolute;left:14px;right:14px;top:294px;height:361px;border-radius:26px;background:rgba(44,44,46,.97);box-shadow:0 20px 60px rgba(0,0,0,.6);padding:0;z-index:2}
+.sc2 .h{position:absolute;left:0;right:0;top:20px;text-align:center;font-size:17px;font-weight:700}
+.sc2 .s{position:absolute;left:0;right:0;top:46px;text-align:center;color:var(--grey);font-size:12.5px}
+.sc2 .zone{position:absolute;left:18px;right:18px;top:75px;height:174px}
+.sc2 .xc{position:absolute;left:18px;right:18px;top:262px;height:44px;border-radius:22px;background:var(--s1);display:grid;place-items:center;font-weight:700;font-size:16px}
+.sc2 .xc.r{background:rgba(255,69,58,.15);color:var(--red)}
+.sc2 .ft{position:absolute;left:0;right:0;top:322px;display:flex;justify-content:center;align-items:center;gap:7px;color:var(--grey);font-size:12.5px;font-weight:600}
+.sc2 .ft.ok{color:#fff}
+.sc2 .ring{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff}
+.go2{position:absolute;left:0;right:0;height:82px;border-radius:41px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:18px}
+.go2.p{top:0;background:#fff;color:#000}
+.go2.d{top:92px;background:var(--s1);color:#fff}
+.go2.d .two{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.go2.d .two small{color:var(--grey);font-size:11.5px;font-weight:500;margin-top:2px}
+.sc2 .q4{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:82px 82px;gap:10px}
+.sc2 .qc{position:relative;background:var(--s1);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px solid transparent;padding:0}
+.sc2 .qc b{font-size:20px;font-weight:800}.sc2 .qc span{color:var(--grey);font-size:12.5px}
+.sc2 .qc.best{border-color:var(--green);background:rgba(48,209,88,.14)}
+.sc2 .qc .bf{position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:.04em;font-style:normal;white-space:nowrap}
+.sc2 .qc.dm{opacity:.3}
+.sc2 .qc .row{display:flex;align-items:center;gap:7px}.sc2 .qc .sp{width:15px;height:15px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff}
+/* ---------- round 6: bigger picture, smaller card, real colour ---------- */
+.sc3 .wash{height:100%;background:radial-gradient(ellipse 120% 52% at 50% 24%,rgba(214,92,48,.62),rgba(120,44,24,.34) 48%,rgba(0,0,0,0) 78%),linear-gradient(180deg,#4a2014 0%,#1b0f0a 48%,#000 80%)}
+.sc3 .glow{position:absolute;left:50%;top:70px;width:170px;height:230px;margin-left:-85px;border-radius:30px;background:rgba(230,100,50,.55);filter:blur(42px);z-index:0}
+.sc3 .poster{top:58px;width:140px;height:210px;margin-left:-70px;border-radius:12px}
+.sc3 .tt{top:278px}.sc3 .tt b{font-size:17px}.sc3 .tt span{font-size:12px;margin-top:2px}
+.sc3 .card{top:338px;height:300px;border-radius:24px;background:rgba(40,40,42,.9)}
+.sc3 .h{top:15px;font-size:15px}.sc3 .s{top:38px;font-size:11.5px}
+.sc3 .zone{left:16px;right:16px;top:64px;height:138px}
+.sc3 .go2{height:64px;border-radius:32px;font-size:16px}.sc3 .go2.d{top:74px}
+.sc3 .q4{grid-template-rows:64px 64px;gap:10px}
+.sc3 .qc b{font-size:18px}.sc3 .qc span{font-size:11.5px}
+.sc3 .xc{left:16px;right:16px;top:214px;height:40px;border-radius:20px;font-size:15px}
+.sc3 .ft{top:268px;font-size:11.5px}
+.mv{position:absolute;inset:0}
+.mv .hero{position:absolute;left:0;right:0;top:0;height:330px;background:linear-gradient(180deg,#5a2a1a,#1b0f0a 70%,#000)}
+.mv .poster2{position:absolute;left:50%;margin-left:-60px;top:80px;width:120px;height:180px;border-radius:10px;background:linear-gradient(170deg,#8a2424,#2a1410 58%,#c9a24a);box-shadow:0 18px 44px rgba(0,0,0,.6)}
+.mv .t1{position:absolute;left:0;right:0;top:282px;text-align:center;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.mv .t2{position:absolute;left:0;right:0;top:318px;text-align:center;color:var(--grey);font-size:13px}
+.mv .bt{position:absolute;left:18px;right:18px;top:362px;display:flex;gap:10px}
+.mv .bt div{flex:1;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px}
+.mv .pp{background:#fff;color:#000}.mv .ii{background:var(--s2);color:#fff}
+.mv .pl3{position:absolute;left:18px;right:18px;top:432px;color:var(--grey);font-size:13px;line-height:1.45}
+.tap{position:absolute;width:54px;height:54px;border-radius:50%;background:transparent;border:2px solid rgba(255,255,255,.8);box-shadow:0 0 0 6px rgba(255,255,255,.12);z-index:5}
+.vid{position:absolute;inset:0;background:#000}
+.vid .pic{position:absolute;left:0;right:0;top:50%;margin-top:-89px;height:178px;background:linear-gradient(120deg,#2b3a67,#8a4b2a 55%,#c9a24a)}
+.vid .top{position:absolute;left:14px;right:14px;top:46px;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.vid .mid{position:absolute;left:0;right:0;top:50%;margin-top:-30px;display:flex;justify-content:center}
+.vid .mid i{width:60px;height:60px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.vid .bot{position:absolute;left:16px;right:16px;bottom:48px}
+.vid .tr{height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.vid .tr i{display:block;height:100%;width:2%;background:#fff}
+.vid .tm{display:flex;justify-content:space-between;color:var(--grey);font-size:12px;margin-top:8px}
+.flow{display:flex;align-items:center;justify-content:center;width:28px;color:var(--dim);font-size:22px;margin-top:340px}
+.rowlab{color:#fff;font-size:15px;font-weight:700;margin:6px 0 14px}
+</style></head><body>
+
+<!-- the two glyphs, drawn once as symbols (white, 2 px round strokes) -->
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="dl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M7.5 10.5l4.5 4.5 4.5-4.5"/><path d="M4.5 19.5h15"/></g></symbol>
+ <symbol id="pl" viewBox="0 0 24 24"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z" fill="currentColor"/></symbol>
+ <symbol id="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="ball" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/></g></symbol>
+</defs></svg>
+
+<div class="intro">
+<span class="mk">MOCKUP · evidence class: mockup (not Kodi) · round 5</span>
+<h1>How to watch, and Live Now</h1>
+<p>Round 3: the whole tap-to-play path is one layout (the quality picker's), so only the card at the foot changes; the picker gets the page's colour wash. Live Now is unchanged from round 2 (option L2).
+Artwork and team crests are placeholders: the app draws the title's own artwork and the provider's crests at runtime. Every tap target is at least 44 pt, there is one white primary action per page, and no text is cut off (DEC-050).</p>
+</div>
+
+<!-- ======================= BOARD 1 (round 3) ======================= -->
+<div class="board">
+<div class="n">BOARD 1</div>
+<h2>From tapping a title to playing it: one layout, only the card changes</h2>
+<p>Every step after the title page uses the quality picker's own layout: the poster, the title and the year stay exactly where they are (same position, size and brightness), and only the card at the foot changes its contents. The picker now has the same colour wash as the "how to get it" page (taken from the poster), and the dimming is gone, so nothing flickers when Stream is pressed. The search starts the moment Play is tapped, so by the time Stream is pressed the sources are usually ready. Artwork is a placeholder (the app draws the real poster); the sizes are taken from the owner's screenshot of the picker.</p>
+<div class="rowlab">Automatic picks OFF</div>
+<div class="shots">
+<div class="slot"><div class="pframe"><div class="ps"><div class="mv"><div class="hero"></div><div class="poster2"></div><div class="t1">The Man with the Bag</div><div class="t2">2026 · Comedy · 1 h 38 m</div>
+<div class="bt"><div class="pp"><svg width="22" height="22"><use href="#pl"/></svg>Play</div><div class="ii">Info</div></div><div class="pl3">A grumpy man inherits a very old job on Christmas Eve, and a long list of people who are not on it.</div></div><div class="tap" style="left:96px;top:388px"></div></div></div><div class="cap"><b>1 · The title page.</b> Tap <b>Play</b>. The search for sources starts right now, before anything else is shown.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">How would you like to get it?</div><div class="s">Stream it now, or keep it to watch any time</div><div class="zone"><div class="go2 p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div><div class="go2 d"><svg width="22" height="22"><use href="#dl"/></svg>Download</div></div><div class="xc">Cancel</div><div class="ft"><span class="ring"></span>Finding sources</div></div></div></div><div class="cap"><b>2 · How would you like to get it?.</b> Same layout as the picker. The card offers <b>Stream</b> (white, the one primary action) and <b>Download</b> (dark, white glyph, the same size as Stream), and <b>Cancel</b>. The foot says the search is running; Stream already works and simply joins it.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">How would you like to get it?</div><div class="s">Stream it now, or keep it to watch any time</div><div class="zone"><div class="go2 p"><svg width="22" height="22"><use href="#pl"/></svg>Stream</div><div class="go2 d"><svg width="22" height="22"><use href="#dl"/></svg>Download</div></div><div class="xc">Cancel</div><div class="ft ok"><svg width="14" height="14" style="color:var(--green)"><use href="#ck"/></svg>12 sources ready</div></div></div></div><div class="cap"><b>3 · A moment later.</b> Nothing moves. Only the foot line changes to "12 sources ready". Press <b>Stream</b>.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">Tap a quality to play</div><div class="s">Best fit is highlighted</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><b>4K</b><span>5.1 GB</span></div><div class="qc"><b>1080p</b><span>3.7 GB</span></div><div class="qc"><b>720p</b><span>4.0 GB</span></div><div class="qc"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc">Cancel</div><div class="ft">Always pick for me · Settings › Streaming</div></div></div></div><div class="cap"><b>4 · Quality picker.</b> The card swaps its contents: the four quality boxes appear exactly where the buttons were, already filled, with the best fit highlighted. Picture, title and year do not change.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card" style="height:322px"><div class="h">Tap a quality to play</div><div class="s">Opening 4K…</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><div class="row"><span class="sp"></span><b>4K</b></div><span>Opening…</span></div><div class="qc dm"><b>1080p</b><span>3.7 GB</span></div><div class="qc dm"><b>720p</b><span>4.0 GB</span></div><div class="qc dm"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc r">Cancel</div><div class="ft"></div></div></div></div><div class="cap"><b>5 · A quality is tapped.</b> Only the card changes again: the tapped box shows a spinner and "Opening…", the others dim, Cancel turns red (still in the same place under your thumb), the footer goes so the card is a little shorter, and the line under the heading says what is opening. Cancel works at every moment.</div></div>
+<div class="slot"><div class="pframe"><div class="ps"><div class="vid"><div class="pic"></div><div class="top"><span style="font-size:26px;font-weight:600">‹</span>The Man with the Bag</div><div class="mid"><i><svg width="26" height="26" style="color:#fff"><use href="#pl"/></svg></i></div><div class="bot"><div class="tr"><i></i></div><div class="tm"><span>0:03</span><span>1:38:12</span></div></div></div></div></div><div class="cap"><b>6 · Playing.</b> The first picture arrives and the player takes over (controls shown here only so the page is readable).</div></div>
+</div>
+<div class="rowlab" style="margin-top:34px">Automatic picks ON</div>
+<div class="shots">
+<div class="slot"><div class="pframe"><div class="ps sc2"><div class="wash" style="background:linear-gradient(180deg,#5a2a1a 0%,#1b0f0a 55%,#000 100%)"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card" style="height:322px"><div class="h">Picking for you</div><div class="s">Opening the best fit, 4K…</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><div class="row"><span class="sp"></span><b>4K</b></div><span>Opening…</span></div><div class="qc dm"><b>1080p</b><span>3.7 GB</span></div><div class="qc dm"><b>720p</b><span>4.0 GB</span></div><div class="qc dm"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc r">Cancel</div><div class="ft"></div></div></div></div><div class="cap"><b>2→4 · Stream pressed.</b> No picker: the card goes straight to its opening state for the best fit ("Picking for you" · "Opening the best fit, 4K…"). Same layout, same red Cancel. Then step 6, playing.</div></div>
+</div>
+<p style="margin-top:18px">Download is not shown past its button: it hands over to the existing download flow, which this round does not change. The "Saved to Google Drive" line is gone.</p>
+</div>
+
+<!-- ======================= BOARD 1B (round 6) ======================= -->
+<div class="board">
+<div class="n">BOARD 1B · ROUND 6</div>
+<h2>Bigger picture, smaller card, real colour</h2>
+<p>Changes from the phone test (build 1096): the poster grows from 96 to 140 pt wide (about 46 % bigger), the title, card text, buttons and boxes shrink a little so the card is 300 pt tall instead of 361, and the colour is stronger: a glow behind the poster plus a wash that reaches down behind the card, both taken from the poster. Same layout on both pages and on every step, so nothing moves between them. Mockup only (evidence class: mockup); the colours here are a stand-in for the poster's own.</p>
+<div class="shots">
+<div class="slot"><div class="pframe"><div class="ps sc2 sc3"><div class="wash"></div><div class="glow"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">How would you like to get it?</div><div class="s">Stream it now, or keep it to watch any time</div><div class="zone"><div class="go2 p"><svg width="20" height="20"><use href="#pl"/></svg>Stream</div><div class="go2 d"><svg width="20" height="20"><use href="#dl"/></svg>Download</div></div><div class="xc">Cancel</div><div class="ft ok"><svg width="13" height="13" style="color:var(--green)"><use href="#ck"/></svg>12 sources ready</div></div></div></div><div class="cap"><b>A · How would you like to get it?</b> Bigger poster, glow and wash. Stream and Download are 64 pt tall, still easy to hit.</div></div>
+<div class="slot"><div class="pframe"><div class="ps sc2 sc3"><div class="wash"></div><div class="glow"></div><div class="poster"></div><div class="tt"><b>The Man with the Bag</b><span>2026</span></div><div class="card"><div class="h">Tap a quality to play</div><div class="s">Best fit is highlighted</div><div class="zone"><div class="q4"><div class="qc best"><i class="bf">BEST FIT</i><b>4K</b><span>5.1 GB</span></div><div class="qc"><b>1080p</b><span>3.7 GB</span></div><div class="qc"><b>720p</b><span>4.0 GB</span></div><div class="qc"><b>SD</b><span>7.4 GB</span></div></div></div><div class="xc">Cancel</div><div class="ft">Always pick for me · Settings › Streaming</div></div></div></div><div class="cap"><b>B · Quality picker.</b> Same poster, title and card position as A. Only the card contents change.</div></div>
+</div>
+</div>
+
+<!-- ======================= BOARD 2 ======================= -->
+<div class="board">
+<div class="n">BOARD 2</div>
+<h2>Live Now, option L2 made clean</h2>
+<p>Round 5, from the owner's answer (text and score were too big): the names, records, clock and score are all smaller (name 14.6 pt, record and clock 13 pt, score 27 pt, no text under 12 pt) and the rows are 76 instead of 84, so a game takes less room and about eight fit on one screen. Every team name is still <b style="color:#fff">one line</b> under its crest. The page uses the provider's short name ("NC State", "Maple Leafs"); anything that still would not fit in 14 characters falls back to the team's 3 to 4 letter code, so no name is ever cut off or wrapped. Everything else is as approved: no filter pills, one grouped card per league, one score size aligned from row to row, closest to the end first (DEC-055), a tap anywhere on a row plays it.</p>
+<div class="shots">
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">4 games on now · updated just now</div>
+  <div class="sh"><b>College basketball</b><span>2 games</span></div>
+  <div class="grp">
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#8c1d2b">IND</div><b>Indiana</b><span>10-0</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">49 – 33</div><div class="clk">H2 · 18:58</div><div class="pg"><i style="width:53%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#f2c230;color:#000">IOW</div><b>Iowa</b><span>6-2</span></div>
+   </div>
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#3b5b3a">W&amp;M</div><b>W&amp;M</b><span>7-3</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">2 – 4</div><div class="clk">H1 · 17:30</div><div class="pg"><i style="width:6%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#14213d">MISS</div><b>Ole Miss</b><span>7-1</span></div>
+   </div>
+  </div>
+  <div class="sh"><b>NBA</b><span>2 games</span></div>
+  <div class="grp">
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#b6202e">MIA</div><b>Heat</b><span>14-7</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">70 – 74</div><div class="clk">Q2 · 0.9</div><div class="pg"><i style="width:50%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#f2b705;color:#000">IND</div><b>Pacers</b><span>8-14</span></div>
+   </div>
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#1d6a8f">CHA</div><b>Hornets</b><span>5-15</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">18 – 21</div><div class="clk">Q1 · 1:16</div><div class="pg"><i style="width:22%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#c8102e">TOR</div><b>Raptors</b><span>8-13</span></div>
+   </div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>L2 · The four games from the owner's screenshot.</b> Same row height and same score size everywhere; the scores line up in one column down the page. Each team is crest, one-line name, record, stacked and centred, so nothing wraps and the rows can be much shorter.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">3 games on now · updated just now</div>
+  <div class="sh"><b>College basketball</b><span>2 games</span></div>
+  <div class="grp">
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#9d2235">WAKE</div><b>Wake Forest</b><span>6-2</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc wide">102 – 98</div><div class="clk">OT · 1:12</div><div class="pg"><i style="width:96%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#18453b">MSU</div><b>MSU</b><span>5-3</span></div>
+   </div>
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#cc0000">NCST</div><b>NC State</b><span>4-4</span></div>
+    <div class="md"><span class="live" style="color:var(--grey)">HALFTIME</span><div class="sc">31 – 29</div><div class="clk">H1 · 0:00</div><div class="pg"><i style="width:50%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#7bafd4;color:#000">UNC</div><b>UNC</b><span>7-1</span></div>
+   </div>
+  </div>
+  <div class="sh"><b>NHL</b><span>1 game</span></div>
+  <div class="grp">
+   <div class="g">
+    <div class="sd"><div class="crest" style="background:#0a3d91">TOR</div><b>Maple Leafs</b><span>14-9-3</span></div>
+    <div class="md"><span class="live"><i class="dot"></i>LIVE</span><div class="sc">3 – 3</div><div class="clk">P3 · 8:40</div><div class="pg"><i style="width:72%"></i></div></div>
+    <div class="sd"><div class="crest" style="background:#b9975b;color:#000">BOS</div><b>Bruins</b><span>16-6-4</span></div>
+   </div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>L2 · The hard cases.</b> A three-digit score (drawn at 18 px instead of 21 so it takes the same width as a two-digit score) in overtime, halftime, and long names. A name longer than 12 characters ("Michigan State", "North Carolina") is shown as the team's code (MSU, UNC) in the same name size, never shrunk or wrapped. The row never grows and the scores do not move. A hockey record (wins-losses-overtime losses) fits the same slot.</div></div>
+
+<div class="slot"><div class="pframe"><div class="ps"><div class="back">‹</div>
+ <div class="lv">
+  <h3>Live Now</h3>
+  <div class="sub">Nothing on right now · updated just now</div>
+ </div>
+ <div class="empty"><div class="ic"><svg width="32" height="32" style="color:var(--grey)"><use href="#ball"/></svg></div><b>No live games right now</b><span>Games appear here as soon as they start. What starts next is below.</span></div>
+ <div class="lv" style="padding-top:400px">
+  <div class="eye" style="margin:0 4px 8px">STARTING SOON</div>
+  <div class="grp">
+   <div class="rw"><div class="crest" style="background:#6e2b8f;width:32px;height:32px">LAL</div><div class="tt"><b>Lakers at Suns</b><span>NBA</span></div><div class="t2">7:30 pm</div></div>
+   <div class="rw"><div class="crest" style="background:#14213d;width:32px;height:32px">DUK</div><div class="tt"><b>Duke at Kentucky</b><span>College basketball</span></div><div class="t2">9:00 pm</div></div>
+  </div>
+ </div>
+</div></div>
+<div class="cap"><b>Empty state.</b> Says what is empty and what happens next, and shows what starts soon instead of a blank page. No buttons that do not exist yet.</div></div>
+
+</div></div>
+
+<div class="notes">
+<h3>What I would build from each</h3>
+<ul>
+<li><b>Board 1</b> is the existing Download/Stream sheet turned into one page. New pieces: the sources line (searching, then "N sources ready"), the two white glyphs (drawn as code-made textures like the other icons) and the start-the-search-on-tap behaviour. The quality picker and the opening bar are the ones we already have; no new colour, size or button style is added.</li>
+<li><b>Board 2</b> changes only how the Live Now rows are drawn. Data, order and tap-to-play stay as decided (DEC-055).</li>
+</ul>
+<h3>Not verified</h3>
+<ul>
+<li>Mockups only: they show the intended look in a browser, not how Kodi renders it. The wash behind the picture is a pre-rendered gradient, not a live blur.</li>
+<li>Whether the search can really finish before most taps on Stream (and so the picker opens at once) is a speed question for the phone, not something a mockup shows: the log timings (about 1.6 s to search and check when it is not saved) say yes for most titles.</li>
+</ul>
+</div>
+</body></html>

@@ -85,7 +85,24 @@ def run():
  if kind=='episode':
   copy=check('episode',season,episode)
   if copy and not again('%s · S%s E%s'%(title,season,episode),copy):return
+ def own_route(k,e=None):
+  """DEC-103: with Settings > Streaming > "Download with the app itself" on, the app's own search and quality card queue it (own_download). True when it was handled; False carries on
+  with Elementum's route below, exactly as before (no service signed in, nothing found, any error)."""
+  try:
+   import peer_download
+   if peer_download.wanted():      # ISSUE-742: nothing signed in: peers, with the app's own rows in Library status (the old Elementum /play route showed nothing and ended silently)
+    values={'type':'movie' if k=='movie' else 'episode','title':title,'year':year,'tmdb':tmdb,'season':season if k!='movie' else '','episode':str(e) if e else ''}
+    if peer_download.start_one(values):return True
+  except Exception as error:
+   xbmc.log('Kodi iOS download: peer route not used (%s)'%type(error).__name__,xbmc.LOGWARNING)
+  try:
+   import own_download
+   if not own_download.enabled():return False
+   return own_download.start_one({'type':'movie' if k=='movie' else 'episode','title':title,'year':year,'tmdb':tmdb,'season':season if k!='movie' else '','episode':str(e) if e else ''})
+  except Exception as error:
+   xbmc.log('Kodi iOS download: own route not used (%s)'%type(error).__name__,xbmc.LOGWARNING);return False
  def start(k,e=None):
+  if own_route(k,e):return
   # Every entry point shares the post-selection cloud prompt. Do not wait for a local torrent:
   # the /play or /download URI is intercepted before Elementum can add one.
   url=dl.plugin_url(k,tmdb,season,e)
@@ -173,8 +190,10 @@ def run():
   owned={n for n in numbers if check('episode',season,n)}
   question=dl.season_question(season,len(owned),len(numbers)) if numbers else None
   if question and not dialog.yesno(question[0],question[1],nolabel='Cancel',yeslabel='Download'):return
+  again=bool(question)      # build 1082 log 9554172b: "Download the season again?" was answered yes, then "already downloaded or queued" ended it with no picker
   import season_sources,xbmcvfs
   profile=xbmcvfs.translatePath('special://profile/')
+  if again:owned=set()
   if numbers and set(numbers)<=owned|season_sources.pending_episodes(profile,tmdb,season,numbers):
    dialog.ok('Download season','Every aired episode is already downloaded or queued.');return
   home=xbmcgui.Window(10000);home.clearProperty(SEASON_PICK)
@@ -183,6 +202,10 @@ def run():
   # Owner (2026-11-12): a season is always built from single episodes at the quality picked, never a ready-made pack
   # (season-pack-mockups boards B, C, D; season_sources.build).
   home.setProperty('IOSSeason.Poster',xbmc.getInfoLabel('ListItem.Art(tvshow.poster)') or xbmc.getInfoLabel('ListItem.Art(poster)'))
+  try:
+   import own_download
+   if own_download.enabled() and own_download.start_season({'type':'episode','title':title,'year':year,'tmdb':tmdb,'season':season},numbers,owned):return
+  except Exception as error:xbmc.log('Kodi iOS download: own season route not used (%s)'%type(error).__name__,xbmc.LOGWARNING)
   season_sources.build(xbmc,xbmcgui,dialog,home,profile,tmdb,title,season,numbers,owned,names)
   return
  start(kind,episode)

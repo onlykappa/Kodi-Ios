@@ -292,3 +292,5 @@ class SeedingTorrents(unittest.TestCase):
   source=(ROOT/'migration/bundled-bootstrap/service.py').read_text()
   self.assertIn('driveupload.seeding_pending(download,torrents)',source)
   self.assertIn('seeding,driveupload.remove_torrent',source)
+  urls=[];driveupload.remove_torrent('AB12',get=urls.append,engine='http://e')
+  self.assertEqual(urls,['http://e/torrents/delete/AB12?torrent=true&files=true'],'no confirmation flag: Elementum would ask on screen')

@@ -13,7 +13,7 @@ MB = up.MB
 
 class Wire:
     """A Drive that keeps what it is sent, in order, and answers like a resumable upload."""
-    def __init__(self, total, fail_at=None, keep_short=None, speed=20 * MB):
+    def __init__(self, total, fail_at=None, keep_short=None, speed=8 * MB):
         self.total, self.held, self.calls, self.fail_at, self.keep_short, self.speed, self.time = total, 0, [], fail_at, keep_short, speed, [0.0]
 
     def clock(self):
@@ -88,6 +88,8 @@ class Pacing(unittest.TestCase):
             pace.rest_for(4 * MB, 0.2)                        # 20 MB/s
         self.assertGreaterEqual(pace.rest_for(4 * MB, 3.5), up.DRAIN)   # 1.14 MB/s against 20: the queue is full, let it empty
         self.assertEqual(pace.rest_for(4 * MB, 0), 0.0)
+        self.assertEqual(up.Pace().rest_for(4 * MB, 0.2), 0.0)   # 20 MB/s: a fast line is not rested
+        self.assertGreater(up.Pace().rest_for(4 * MB, 0.8), 0.0)   # 5 MB/s: still paced
 
 
 if __name__ == '__main__':

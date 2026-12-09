@@ -58,7 +58,18 @@ def downloaded_item(player,candidates,find=None,folders=None,cloud=False):
   movie=getattr(player,'tmdb_type','')=='movie'
   title=info.get('title') if movie else (info.get('tvshowtitle') or info.get('title'))
   args=('movie' if movie else 'episode',title,info.get('year') or '',getattr(player,'season','') or '',getattr(player,'episode','') or '')
-  copy_info={'path':find((folders or d.folders)(),*args),'source':'local'} if find else d.completed_copy(*args,cloud=cloud)
+  # Looked up while the title's page was open (own_prefetch, owner 2026-12-06): the player step no longer waits for it. {} = no copy, None = not known.
+  saved=None
+  if not find and cloud=='cached':
+   try:
+    import os,sys,xbmcvfs
+    boot=xbmcvfs.translatePath('special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib')
+    if boot not in sys.path:sys.path.insert(0,boot)
+    import own_prefetch
+    saved=own_prefetch.saved_copy(own_prefetch.Store(xbmcvfs.translatePath('special://profile/')),getattr(player,'tmdb_type',''),getattr(player,'tmdb_id',''),getattr(player,'season','') or '',getattr(player,'episode','') or '')
+    if saved and saved.get('source')=='local' and not os.path.exists(saved.get('path') or ''):saved=None
+   except Exception:saved=None
+  copy_info=({'path':find((folders or d.folders)(),*args),'source':'local'} if find else (saved or None) if saved is not None else d.completed_copy(*args,cloud=cloud))
   path=(copy_info or {}).get('path')
   try:
    import xbmc;xbmc.log('Kodi iOS watch: completed-copy check (%s): %s'%(args[0],copy_info['source'] if path else 'none'),xbmc.LOGINFO)
@@ -205,7 +216,15 @@ def choose_player(player):
    if tile:li.setProperty('tint',tile[0]);li.setProperty('glyph',ICON_DIR+tile[1])
    items.append(li)
   name=str(info.get('title') or info.get('tvshowtitle') or '')
-  selected=sheet_choice(rows,kind_of,art,info,name)
+  try:     # build 1082 log 9554172b: no page-entry search ever ran (a touch list has no focused row). The sheet knows exactly which title is about to be played, so the
+   import json,time          # service starts looking for its sources now, while the sheet is read (own_prefetch.hint)
+   season,episode=str(getattr(player,'season','') or ''),str(getattr(player,'episode','') or '')
+   if getattr(player,'tmdb_id',None):
+    home.setProperty('KodiIOS.TitleHint',json.dumps({'type':'episode' if season and episode else 'movie','tmdb':str(player.tmdb_id),'title':str(info.get('tvshowtitle') or info.get('title') or ''),
+                                                        'year':str(info.get('year') or '') if not (season and episode) else '','imdb':str(info.get('imdbnumber') or ''),'season':season,'episode':episode,'time':time.time()}))
+  except Exception as error:_quiet('ios_watch_dialog:hint',error)
+  selected=watch_get_choice(rows,art,info,name,player)
+  if selected is None:selected=sheet_choice(rows,kind_of,art,info,name)
   if selected is None:selected=xbmcgui.Dialog().select('How would you like to watch'+(' '+name if name else '')+'?',items)
  # Owner logs (build-124): TMDb Helper reported "lib.player - Failure!" right after a row was tapped, i.e. this
  # returned nothing. Say what was offered and what came back, so the next log shows which way it went.
@@ -240,6 +259,15 @@ def choose_player(player):
  except Exception as error:_quiet('ios_watch_dialog:169',error)
  if item is engine:share_details(player)
  log('playing with %s (%s)'%(kind_of(item),getattr(item,'file','')))
+ if kind_of(item)=='own':
+  # Owner log 2f68d184 (iPhone 16): after Stream the circle was closed 0.3 s later ("busy: closed busydialog ... nothing to wait for") and the list stayed live for the 4-6 s
+  # the search took, so it scrolled and took taps. The circle is held until own_play ends (it lets go in its finally); the stamp is set back so a play that never starts
+  # lets go by itself after 30 s.
+  try:
+   import time
+   home.setProperty('KodiIOS.BusyHold',str(time.time()-60))   # busy_hold.KEY, set back by (MAX 90 - 30) s
+   if not xbmc.getCondVisibility('Window.IsVisible(busydialognocancel) | Window.IsVisible(busydialog)'):xbmc.executebuiltin('ActivateWindow(busydialognocancel)')
+  except Exception as error:_quiet('ios_watch_dialog:busy',error)
  try:
   import ios_library;ios_library.mark_open(kind_of(item))
  except Exception as error:_quiet('ios_watch_dialog:mark',error)
@@ -247,6 +275,37 @@ def choose_player(player):
 
 SHEET_DETAIL={'elementum':'Saved to Google Drive \u00b7 watch any time','umbrella':'Plays now from your AllDebrid account',
               'drive':'Already on your Google Drive','local':'Already on this iPhone'}
+def watch_get_choice(rows,art,info,name,player):
+ """The owner-approved "How would you like to get it?" page (board 1, 2026-12-08): Stream, Download and Cancel in the quality picker's own layout, with a foot line that says
+ whether the sources are found yet (the search is already running: ios_watch_dialog sets KodiIOS.TitleHint just before). None when the page is not available or the rows are
+ not just Stream and Download (the older sheet then opens)."""
+ try:
+  import os,sys,xbmcvfs,xbmcaddon
+  here=xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
+  lib=os.path.join(here,'resources','lib')
+  if lib not in sys.path:sys.path.insert(0,lib)
+  import watch_get
+  labels=[label for label,_,_ in rows]
+  if not watch_get.usable(labels):return None
+  tv=getattr(player,'tmdb_type','')=='tv'
+  season,episode=str(getattr(player,'season','') or ''),str(getattr(player,'episode','') or '')
+  if tv and season and episode:
+   try:sub='S%02d \u00b7 E%02d'%(int(season),int(episode))
+   except ValueError:sub=str(info.get('year') or '')
+  else:sub=str(info.get('year') or '')
+  title=(info.get('tvshowtitle') if tv else None) or info.get('title') or name
+  poster=(art.get('tvshow.poster') if tv else None) or art.get('poster') or ''
+  count=lambda:None
+  try:
+   import own_prefetch
+   key=own_prefetch.key_of({'type':'episode' if tv and season and episode else 'movie','tmdb':str(getattr(player,'tmdb_id','') or ''),'season':season,'episode':episode})
+   store=own_prefetch.Store(xbmcvfs.translatePath('special://profile/'))
+   count=lambda:len((store.fresh(key) or {}).get('found') or []) if key else None
+  except Exception as error:_quiet('ios_watch_dialog:watch_get status',error)
+  return watch_get.choose({'title':title,'sub':sub,'poster':poster,'labels':labels,'status':count},path=here)
+ except Exception as error:
+  _quiet('ios_watch_dialog:watch_get',error);return None
+
 def sheet_choice(rows,kind_of,art,info,name):
  """Owner-approved choice sheet (mockup board 13): the title's art with its kind and name, then Download and Stream
  as rows with their tiles and what each does. None when the sheet is not available (Kodi's box is used)."""
@@ -338,11 +397,25 @@ def continue_position(kind,tmdb_id,season,episode,read=None):
  except Exception:
   return 0,0
 
+def title_hint(params,window,now):
+ """The tap itself names the title (TMDb Helper's route: tmdb_type, tmdb_id, season, episode), so the service starts looking for its sources now instead of after TMDb Helper has built
+ its player list (owner log 0aebe8f1: the search began 1.3 s after the tap; a touch list has no focused row to read). The title and year are left blank: the search fills them in from TMDb,
+ and the fuller hint set when the get-it page opens replaces this one. Episodes only: a film's search wants its year, which only the details have."""
+ import json
+ kind=str(params.get('tmdb_type') or '');tmdb=str(params.get('tmdb_id') or '')
+ season,episode=str(params.get('season') or ''),str(params.get('episode') or '')
+ if not tmdb.isdigit():return False
+ if kind=='tv' and season.isdigit() and episode.isdigit():
+  window.setProperty('KodiIOS.TitleHint',json.dumps({'type':'episode','tmdb':tmdb,'title':'','year':'','imdb':'','season':season,'episode':episode,'time':now}))
+  return True
+ return False
+
 def fast_copy(handle,params,read_art=None,find=None,play=None,resume=None):
  """A copy on the phone or Drive plays first (_fast_local); failing that, an Umbrella title being continued resumes from the link it was playing (fast_stream)."""
  try:   # a title is being asked for: the service's background reading of the last stream's opening (resume_cache) lets go of the debrid server
   import time,xbmcgui
   xbmcgui.Window(10000).setProperty('KodiIOS.OpenWanted',str(time.time()))
+  title_hint(params,xbmcgui.Window(10000),time.time())
  except Exception:pass
  if _fast_local(handle,params,read_art,find,play,resume):return True
  return fast_stream(handle,params)
@@ -425,7 +498,7 @@ def _cache_route(url,resume=None):
   import xbmcgui,xbmcvfs,ios_library
   ios_library.boot_path(xbmcvfs)
   import remote_media
-  return remote_media.for_kodi(url,xbmcgui.Window(10000),resume=resume)
+  return remote_media.for_kodi(url,xbmcgui.Window(10000),resume=resume,bare=True)   # ISSUE-652: our own sources' debrid links have no file ending
  except Exception as error:
   _quiet('ios_watch_dialog:cache_route',error)
   return url

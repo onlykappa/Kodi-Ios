@@ -67,16 +67,17 @@ class CleanCard(unittest.TestCase):
 
     def test_a_row_has_a_live_tag_the_score_and_the_clock_between_the_teams(self):
         self.assertIn('<label>LIVE</label>', self.xml)
-        for name in ('score', 'clock', 'a.short', 'h.short', 'a.rec', 'h.rec', 'a.crest', 'h.crest', 'pos'):
+        for name in ('a.score', 'h.score', 'clock', 'a.short', 'h.short', 'a.rec', 'h.rec', 'a.crest', 'h.crest', 'pos'):
             self.assertIn('Window().Property(g.1.%s)' % name, self.xml)
-        self.assertNotIn('p_score', self.xml)
+        self.assertIn('p_score_m', self.xml); self.assertIn('p_score_s', self.xml)   # round-5 mockup: 21 px, three digits 18 px
+        self.assertIn('Window().Property(g.1.pg)', self.xml)   # the progress bar under the clock
 
     def test_rows_are_the_upcoming_size_and_the_card_rounds_its_ends(self):
         self.assertEqual(lp.up.ROW_H, 228)
         self.assertIn('row_first.png', self.xml); self.assertIn('row_last.png', self.xml); self.assertIn('row_only.png', self.xml)
 
-    def test_no_league_headers_any_more(self):
-        self.assertFalse(hasattr(lp, 'header')); self.assertNotIn('Window().Property(g.1.gn)', self.xml)
+    def test_each_league_has_a_header_with_its_game_count(self):   # the owner-approved round-5 mockup (2026-12-08): one card per league under its name
+        self.assertIn('Window().Property(g.1.gn)', self.xml); self.assertIn('Window().Property(g.1.gc)', self.xml)
 
     def test_an_event_row_has_its_league_logo_title_and_live_tag(self):
         for name in ('el', 'et'):
@@ -91,19 +92,26 @@ class Grouping(unittest.TestCase):
         g.update(kw)
         return g
 
-    def test_one_card_in_the_order_the_games_started(self):
+    def test_one_card_per_league_in_the_providers_order(self):
         games = [self.game('NBA', 1, start=300), self.game('NFL', 1, start=100), self.game('NBA', 2, start=200)]
         p, _ = props(games, 'All')
-        self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NFL-1', 'NBA-2', 'NBA-1'])
-        self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['first', 'mid', 'last'])
+        self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NBA-1', 'NBA-2', 'NFL-1'])   # the league of the first game leads; the order inside a league is kept
+        self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['first', 'last', 'only'])
+        self.assertEqual((p['g.1.gn'], p['g.1.gc'], p['g.2.gn'], p['g.3.gn'], p['g.3.gc']), ('NBA', '2 games', '', 'NFL', '1 game'))
         p, _ = props(games[:1], 'All'); self.assertEqual(p['g.1.pos'], 'only')
+
+    def test_progress_and_three_digit_scores(self):
+        g = self.game('NBA', 1, left=0.25); g['home']['score'] = 112
+        p, _ = props([g], 'All')
+        self.assertEqual((p['g.1.pg'], p['g.1.wide']), ('75', 'true'))
+        p, _ = props([self.game('NBA', 2)], 'All'); self.assertEqual((p['g.1.pg'], p['g.1.wide']), ('', ''))
 
     def test_score_record_and_an_events_logo(self):
         p, _ = props([self.game('NBA', 1)], 'All')
-        self.assertEqual((p['g.1.score'], p['g.1.a.rec'], p['g.1.h.rec']), ('1 \u2013 2', '7-3', ''))
+        self.assertEqual((p['g.1.a.score'], p['g.1.h.score'], p['g.1.a.rec'], p['g.1.h.rec']), ('1', '2', '7-3', ''))
         event = self.game('F1', 1, away={'name': 'Qatar Grand Prix', 'short': '', 'code': 'F1'}, home={}, title='Qatar Grand Prix', clock='Qualifying')
         p, _ = props([event], 'All')
-        self.assertEqual((p['g.1.et'], p['g.1.score'], p['g.1.clock']), ('Qatar Grand Prix', '', 'Qualifying'))
+        self.assertEqual((p['g.1.et'], p['g.1.a.score'], p['g.1.clock']), ('Qatar Grand Prix', '', 'Qualifying'))
 
     def test_a_name_that_does_not_fit_is_its_code(self):
         team = lambda short, code: {'short': short, 'name': short, 'code': code}
@@ -121,14 +129,14 @@ class Properties(unittest.TestCase):
         self.assertEqual((p['chip.0.on'], p['chip.1.on'], p['chips.rows']), ('true', '', '1'))
         row = lambda name: next(n for n in range(1, 5) if p['g.%d.a.name' % n] == name)   # the order is the order the games started
         g = row('Borussia Mönchengladbach')
-        self.assertEqual((p['g.%d.clock' % g], p['g.%d.h.name' % g], p['g.%d.score' % g]), ('67′', 'Brighton & Hove Albion', '2 \u2013 1'))
-        self.assertEqual((p['g.2.clock'] if False else p['g.%d.clock' % row('Boston Celtics')], p['g.%d.score' % row('Boston Celtics')]), ('Q3 · 4:12', '88 \u2013 91'))
+        self.assertEqual((p['g.%d.clock' % g], p['g.%d.h.name' % g], p['g.%d.a.score' % g] + '-' + p['g.%d.h.score' % g]), ('67′', 'Brighton & Hove Albion', '2-1'))
+        self.assertEqual((p['g.2.clock'] if False else p['g.%d.clock' % row('Boston Celtics')], p['g.%d.a.score' % row('Boston Celtics')] + '-' + p['g.%d.h.score' % row('Boston Celtics')]), ('Q3 · 4:12', '88-91'))
 
     def test_unused_slots_are_cleared_so_nothing_stale_stays(self):
         p, _ = props()
         for g in (5, 12):
             self.assertEqual([v for k, v in p.items() if k.startswith('g.%d.' % g) and v], [])
-        self.assertEqual(next(p['g.%d.score' % n] for n in range(1, 5) if p['g.%d.a.name' % n] == 'Toronto Maple Leafs'), '1 \u2013 1')   # the NHL row: a score, cleared when the slot is empty
+        self.assertEqual(next(p['g.%d.a.score' % n] + '-' + p['g.%d.h.score' % n] for n in range(1, 5) if p['g.%d.a.name' % n] == 'Toronto Maple Leafs'), '1-1')   # the NHL row: a score, cleared when the slot is empty
         
 
     def test_a_tie_has_no_leader_and_a_game_without_sources_can_be_searched(self):
@@ -167,13 +175,15 @@ class Properties(unittest.TestCase):
         self.assertEqual(props(many(30))[0]['more'], '')
         self.assertEqual(props(many(31))[0]['more'], '1 more game not shown.')
 
-    def test_nothing_live_says_when_the_next_game_starts(self):
+    def test_nothing_live_lists_what_starts_soon(self):   # the owner-approved empty state (2026-12-08): no button, the next games under STARTING SOON
         p, _ = props([], upcoming=SAMPLE.upcoming_games())
-        self.assertEqual((p['state'], p['none.title'], p['none.text'], p['none.button']), ('none', 'No games live right now', 'The next game starts at 7:30 PM.', 'See Upcoming'))
-        self.assertEqual(p['chips.rows'], '0')
-        far = [dict(g, start=NOW + 26 * 3600) for g in SAMPLE.upcoming_games()[:1]]
-        self.assertEqual(props([], upcoming=far)[0]['none.text'], 'The next game starts tomorrow at 8:45 PM.')
+        self.assertEqual((p['state'], p['none.title'], p['none.button']), ('none', 'No live games right now', ''))
+        self.assertEqual(p['none.text'], 'Games appear here as soon as they start. What starts next is below.')
+        self.assertTrue(p['sub'].startswith('Nothing on right now'))
+        self.assertTrue(p['u.1.title'] and p['u.1.time'].endswith('m') and p['u.1.sub'])
+        self.assertEqual((p['u.1.pos'], p['chips.rows']), ('first', '0'))
         self.assertEqual(props([], upcoming=[])[0]['none.text'], 'Nothing is scheduled yet.')
+        self.assertEqual(props([], upcoming=[])[0]['u.1.title'], '')
 
     def test_no_answer_is_the_cant_load_state_and_refresh_asks_again(self):
         p, chosen, slots = ctl.load(sm.Sample(now=NOW, fail=True), 'NBA', now=NOW, offset=0)
@@ -247,7 +257,8 @@ class Page(unittest.TestCase):
     def test_ids_are_unique_and_the_buttons_are_there(self):
         ids = [c.get('id') for c in self.root.iter('control') if c.get('id')]
         self.assertEqual(len(ids), len(set(ids)))
-        for ident in (lp.BACK, lp.RETRY, lp.SEE_UPCOMING, lp.CARD0):   # no league chips any more (owner, 2026-11-20)
+        for ident in (lp.BACK, lp.RETRY, lp.CARD0):   # no "See Upcoming" button: the approved empty state lists what starts soon instead
+              # no league chips any more (owner, 2026-11-20)
             self.assertIn(str(ident), ids)
         self.assertNotIn(str(lp.REFRESH), ids)   # no refresh button: the data is kept fresh for the person (owner, build 619)
 

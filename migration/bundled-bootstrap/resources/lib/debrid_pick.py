@@ -40,10 +40,11 @@ def _safe(fn, default=''):
         return default
 
 
-def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True, validate_hosts=False):
+def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True, validate_hosts=False, choose=True):
     """The signed-in services in order. Tokens are looked up here (never stored); the two keyword arguments let a caller that already holds
     a key (provider_fallback passes the AllDebrid one) or a test supply it. validate_hosts=True (the download service only) makes AllDebrid refuse a file host it does not list before an unlock is spent. keys=False only asks "is a key saved" (has()), for the callers that never
-    build a client; the services it returns must not be made."""
+    build a client; the services it returns must not be made. choose=True applies the Accounts page's pill switches (debrid_choice): with two
+    signed in, only the one that is on is returned, none when both are off. The Drive queue passes choose=False to look up a job's own service."""
     import alldebrid
     import debrid_account
     import debrid_token
@@ -59,6 +60,9 @@ def services(profile=None, alldebrid_token=None, torbox_key=None, keys=True, val
     if tkey:
         found.append(Service('torbox', 'TorBox', lambda: TorBoxApi(torbox.TorBox(tkey, observe=torbox_account.observer())),
                              (torbox.Problem, torbox.Busy), torbox_account.outcome_for, torbox_account.is_unavailable, torbox_account.unavailable))
+    if choose:
+        import debrid_choice
+        found = debrid_choice.apply(found, profile)
     return found
 
 
@@ -132,6 +136,12 @@ class TorBoxApi(object):
             out.append((path, size, link))
         return out
 
+    def created(self, ident):
+        return self.client.created(ident)
+
+    def delete(self, ident):
+        return self.client.delete(ident)
+
     def unlock(self, link):
         ident, _, file_id = link[len(TORBOX_PREFIX):].partition(':')
         url = self.client.link(ident, file_id)
@@ -145,8 +155,10 @@ class Pooled(object):
     """The api debrid_drive.step receives: AllDebrid's four calls, routed over every signed-in service. `add` picks the service (with the
     automatic retry on the other one) and tags the id; `status`, `files` and `unlock` follow the tag. A restart keeps working: ids and links
     saved by the AllDebrid-only builds have no tag and go to AllDebrid."""
-    def __init__(self, pool, log=lambda text: None):
+    def __init__(self, pool, log=lambda text: None, allowed=None):
         self.pool, self.log, self.apis, self.label = pool, log, {}, 'AllDebrid'
+        self.preferred = ''
+        self.allowed = allowed      # service names a NEW add may use (the pill switches); None: all. Lookups for a running job use the whole pool.
 
     def _api(self, service):
         if service.name not in self.apis:
@@ -173,8 +185,16 @@ class Pooled(object):
                     raise alldebrid.Problem(str(error), getattr(error, 'code', None))
             raise
 
+    def prefer_service(self, name):
+        """The service that said this torrent is cached goes first for the next add (DEC-103): it is instant there. The other one stays the automatic retry."""
+        self.preferred = str(name or '')
+
+    def _first(self):
+        pool = self.pool if self.allowed is None else [s for s in self.pool if s.name in self.allowed]
+        return sorted(pool, key=lambda s: s.name != self.preferred) if self.preferred else pool
+
     def add(self, info_hash):
-        service, (ident, ready) = attempt(self.pool, lambda s: self._wrapped(s, lambda api: api.add(info_hash)), self.log)
+        service, (ident, ready) = attempt(self._first(), lambda s: self._wrapped(s, lambda api: api.add(info_hash)), self.log)
         self.label = service.label
         return (TORBOX_PREFIX + ident if service.name == 'torbox' else ident), ready
 
@@ -206,6 +226,17 @@ class Pooled(object):
             return {}
         return self._wrapped(self._by_tag(ident), lambda api: api.magnet_info(ident))
 
+    def created(self, ident):
+        """When the service first saw this torrent (epoch seconds), or None."""
+        service = self._by_tag(ident)
+        raw = str(ident)[len(TORBOX_PREFIX):] if service.name == 'torbox' else ident
+        return self._wrapped(service, lambda api: api.created(raw))
+
+    def delete(self, ident):
+        service = self._by_tag(ident)
+        raw = str(ident)[len(TORBOX_PREFIX):] if service.name == 'torbox' else ident
+        return self._wrapped(service, lambda api: api.delete(raw))
+
     def restart(self, ident):
         if str(ident).startswith(TORBOX_PREFIX):
             raise ValueError('only an AllDebrid magnet can be restarted')
@@ -214,4 +245,6 @@ class Pooled(object):
 
 def drive_api(profile=None, log=lambda text: None):
     """For debrid_drive.step: the signed-in services as one api."""
-    return Pooled(services(profile, validate_hosts=True), log)
+    import debrid_choice
+    every = services(profile, validate_hosts=True, choose=False)
+    return Pooled(every, log, allowed=debrid_choice.names(every, profile))

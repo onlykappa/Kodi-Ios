@@ -18,6 +18,44 @@ def fallback(values):
     return True
 
 
+def no_service_text(why, vpn, has_key):
+    """The notification when no streaming service can play the title and peers are offered. Owner log 3666521a: "a VPN is needed" showed with a VPN on, because the text ignored the VPN check
+    the torrent prompt uses (ISSUE-698). `vpn` is vpn_hint's state: tunnel, direct or unknown."""
+    head = ('Your streaming service is still fetching this' if why == 'slow_fetch' else
+            'Your streaming service said no' if why == 'service_refused' else
+            ('No streaming service is signed in' if not has_key else 'No streaming service could play this'))
+    if vpn == 'tunnel':
+        return head + '. Trying peers'
+    if vpn == 'direct':
+        return head + '. A VPN is needed to stream from peers'
+    return head + '. Use a VPN to stream from peers'
+
+
+def default_kick(deps):
+    """The fetch-ahead for an unstored title (own_pipeline.run kick): off when a test supplies its own resolve, since that has no service behind it."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import integrated_stream
+    import own_pipeline
+    return lambda item, request, token: integrated_stream.kick(item, request, token, log=lambda text: own_pipeline.line(deps.get('log'), text))
+
+
+def default_probe(deps):
+    """Asks the service which of the best rows it already holds (own_pipeline.run probe): off when a test supplies its own resolve, as with default_kick."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import integrated_stream
+    return lambda item, request, token: integrated_stream.probe(item, request, token)
+
+
+def default_scan(deps):
+    """The peer check made before the quality sheet when nothing is stored (own_pipeline.run scan): off when a test supplies its own resolve, as with default_kick."""
+    if 'resolve' in deps or 'pool' in deps:
+        return None
+    import swarm_scan
+    return swarm_scan
+
+
 def tell(text):
     if not text:
         return
@@ -151,6 +189,11 @@ def season_offset(exp):
 def play_item(url, values, offset=0):
     import xbmcgui
     item = xbmcgui.ListItem(path=url)
+    if str(url).startswith('http://127.0.0.1'):
+        try:        # our own cache/engine: Kodi must not send it a HEAD "what type are you" first, which waits as long as the engine is busy
+            item.setContentLookup(False)
+        except Exception:
+            pass
     tag = item.getVideoInfoTag()
     episode = values.get('type') == 'episode'
     tag.setMediaType('episode' if episode else 'movie')
@@ -221,6 +264,17 @@ def connection_fit(request):
     return own_pipeline.make_fit(request, limit, speed)
 
 
+def keeper(values):
+    """-> a function that saves a found-and-checked source list for this title (own_prefetch's store), so a repeat play or a second tap within minutes skips the search."""
+    def keep(rows):
+        import own_prefetch
+        key = own_prefetch.key_of(values)
+        if key and rows:
+            store = own_prefetch.Store(profile_dir())
+            store.merge(key, state='done', time=store.clock(), found=rows)
+    return keep
+
+
 def profile_dir():
     try:
         import own_providers
@@ -281,27 +335,37 @@ def page_art(values, info=None, cached_only=False):
     return art, stream_quality.meta_line(info)
 
 
-def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None):
+def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=None, verb='play', keep=True, seeds=None, dht=None):
     """-> (choose, closer, how): the quality question for own_pipeline.run (DEC-096). Auto select on: no sheet, Best match plays (how 'auto'). An episode whose season already
     has a quality (Keep my quality for a season): that quality without a sheet when it was found, else Best match (how 'kept'). Otherwise the sheet (how 'picked').
     `closer()` closes the sheet once the play has started or failed."""
     import own_pipeline
     import stream_quality
     state = {'sheet': None, 'how': 'auto', 'begin': (lambda: None)}
-    if stream_quality.auto_on(visible):
+    extra = {} if verb == 'play' else {'verb': verb}       # only the Download card asks for other words
+    auto = stream_quality.auto_on(visible)
+    if auto and verb != 'play':
         return None, (lambda: None), state
     profile = profile_dir()
-    earlier = stream_quality.recall(profile, values) if stream_quality.keep_on(visible) else ''
+    earlier = '' if auto else stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
+
+    def held():
+        """True while the get-it page's held copy is on screen (watch_get.keep_page sets the property): the Stream capsule is the progress."""
+        try:
+            import xbmcgui
+            return bool(xbmcgui.Window(10000).getProperty('KodiIOS.WatchHold'))
+        except Exception:
+            return False
 
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
         picture comes from the cache now, or from a thread that may wait for the network and fills it in."""
-        if earlier or state['sheet'] is not None:
+        if earlier or state['sheet'] is not None or (auto and held()):
             return
         import threading
-        state['how'] = 'picked'
+        state['how'] = 'auto' if auto else 'picked'
         art, meta = page_art(values, cached_only=True)
-        sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+        sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
         sheet.open()
         state['sheet'] = sheet      # only a card that really opened counts as open
 
@@ -316,6 +380,21 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
 
     def choose(ranked):
         cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
+        if auto and state['sheet'] is None and held():       # the held get-it page (Stream capsule turning) already says it is working: no second page; Best match plays
+            return None
+        if auto:       # board 1: the same card opens at once and says it is picking; Best match plays (no tap needed) and the best fit's box shows the spinner
+            sheet = state['sheet']
+            if sheet is None:
+                art, meta = page_art(values, cached_only=True)
+                sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
+                state['sheet'] = sheet
+                sheet.open()
+            else:
+                sheet.fill(cards, *page_art(values, cached_only=True))
+            top = next((c['key'] for c in cards if c.get('top') and c['found']), '')
+            if top and getattr(sheet, 'pick', None):
+                sheet.pick(top)
+            return None
         if earlier:
             state['how'] = 'kept'
             own_pipeline.line(log, 'quality kept for the season')
@@ -325,16 +404,59 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         if sheet is not None:       # opened early: the real boxes replace the greyed ones
             art, meta = page_art(values, cached_only=True)
             sheet.fill(cards, art, meta)
+            seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.wait()
         else:
             art, meta = page_art(values)
-            sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta)
+            sheet = (sheet_factory or stream_quality.Sheet)(cards, str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
             state['sheet'] = sheet
+            seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
         return answer if answer else own_pipeline.CANCEL
 
+    def seeders_later(sheet, ranked, cards_fn):
+        """The boxes of sources the service must fetch show their live seeders (owner mockup 2026-12-08). The counts come from the page's own scan when it has finished; else they are
+        asked now in the background and the card is redrawn when they arrive (a few seconds at most). A box the trackers know nothing about is asked of the DHT, which names real peers
+        ("12 peers"; owner iPhone 16 log fb1bd16c: the trackers answered nobody and the card said "0 seeders"). Never blocks the card; any trouble: no lines."""
+        import threading
+        if not getattr(sheet, 'refresh', None):
+            return
+        pending = [i for i in ranked if i.get('cache') != own_pipeline.CACHED and i.get('torrent_hash') and not i.get('live')]
+        shown = {}
+        for item in ranked:
+            if item.get('cache') != own_pipeline.CACHED and item.get('torrent_hash'):
+                shown.setdefault(own_pipeline.bucket_of(item.get('quality')), item)       # the box's own source: the best of its quality, as stream_quality.model picks it
+        if not pending and not shown:
+            return
+
+        def work():
+            try:
+                changed = False
+                if pending:
+                    scan = seeds or __import__('swarm_scan')
+                    if not scan.known(pending):
+                        scan.scan(pending)
+                        scan.known(pending)
+                    changed = any(i.get('live') for i in pending)
+                need = [i for i in shown.values() if not (i.get('live') and int(i['live'][0]) > 0) and not i.get('dht')]
+                if need and not state.get('closed'):
+                    look = dht or __import__('dht_peers').look
+                    found = look([str(i['torrent_hash']).lower() for i in need])
+                    for i in need:
+                        n = int(found.get(str(i['torrent_hash']).lower(), 0) or 0)
+                        if n:
+                            i['dht'] = n
+                            changed = True
+                    own_pipeline.line(log, 'seeders: %d boxes had no tracker count, the DHT named people for %d' % (len(need), sum(1 for i in need if i.get('dht'))))
+                if changed and not state.get('closed'):
+                    sheet.refresh(cards_fn())
+            except Exception as error:
+                own_pipeline.line(log, 'seeders: not shown (%s)' % type(error).__name__)
+        threading.Thread(target=work, daemon=True).start()
+
     def closer():
+        state['closed'] = True
         if state['sheet'] is not None:
             state['sheet'].close()
     state['begin'] = begin
@@ -391,9 +513,97 @@ def main(argv, deps=None):
             xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
         return None
     try:
+        import flow_trace
+        flow_trace.begin('open', action=values.get('action'), type=values.get('type'), tmdb=values.get('tmdb'), season=values.get('season') or '-', episode=values.get('episode') or '-')
+    except Exception:
+        pass
+    try:
         return _main(argv, deps)
     finally:
+        try:
+            import flow_trace
+            flow_trace.mark('open', 'own_play finished')
+        except Exception:
+            pass
         release()
+        try:   # the loading circle held since the Stream pick (ios_watch_dialog) is let go: Kodi's own close or the watchdog takes it from here
+            import busy_hold
+            import xbmcgui
+            busy_hold.release(xbmcgui.Window(10000))
+        except Exception:
+            pass
+
+
+# ISSUE-650: ON (owner, 2026-12-06: "why doesn't our route use it, don't skip it"). Any failure hands Kodi the raw link as before. The first phone log should show `own: hand-over: cache` and `route=cache`.
+# Measurements behind the caution: Measured on the host with a local server at 0.7 MB/s per connection: one connection needs 18.3 s for the
+# first 12 MB, the cache 5.4 s with 6 connections but 12.6 s with the 2 serial connections debrid.it gets (remote_media.SERIAL_FAMILIES, build 653), and build 1069's own opens
+# read the link in 1.9-2.4 s, so there is little to win and the address Kodi would open is guessed as Matroska when the link has no ending.
+CACHE_ROUTE = True
+
+
+def cached(url, log=None, route=None):
+    """ISSUE-649: the address Kodi opens for a debrid link. Kodi reading one over a single connection took 20-29 s to start (ISSUE-300); the service's stream cache
+    reads the start with several connections at once (rig: 29 s -> 7.3 s). The raw link was handed over since Umbrella left; this asks the cache again, as Continue does,
+    and anything that goes wrong gives the link back untouched. `route(url, home, bare=True)` is for tests."""
+    import own_pipeline
+    if route is None and not CACHE_ROUTE:
+        return url
+    began = time.monotonic()
+    try:
+        if route is None:
+            import remote_media
+            import xbmcgui
+            route = remote_media.for_kodi
+            home = xbmcgui.Window(10000)
+        else:
+            home = None
+        local = route(url, home, bare=True)
+    except Exception as error:
+        own_pipeline.line(log, 'hand-over: direct (%s)' % type(error).__name__)
+        return url
+    why = ''
+    if local == url:        # the open record says nothing about why the cache was not used: name the file type and whether the cache service answers
+        try:
+            import os
+            import urllib.parse
+            import xbmcgui
+            ext = os.path.splitext(urllib.parse.urlsplit(url.partition('|')[0]).path.lower())[1].lstrip('.')[:6] or 'none'
+            home = xbmcgui.Window(10000)
+            why = ' (file .%s, cache service %s, route says %s)' % (ext, 'up' if home.getProperty('KodiIOS.RemoteMedia') else 'not running', home.getProperty('KodiIOS.OpenRoute') or 'nothing')
+        except Exception:
+            why = ''
+    own_pipeline.line(log, 'hand-over: %s in %.1f s%s' % ('cache' if local != url else 'direct', time.monotonic() - began, why))
+    return local
+
+
+LINGER_SECONDS = 20
+
+
+def linger(how, close_sheet, log=None, seconds=LINGER_SECONDS, sleep=None, visible=None, clock=time.time):
+    """After setResolvedUrl: hold the quality card (Opening…) until the video has a picture, so the page behind never shows. Back on the card stops the start. Always closes the card at the end."""
+    try:
+        import xbmc
+        sleep = sleep or xbmc.sleep
+        visible = visible or xbmc.getCondVisibility
+        sheet = how.get('sheet')
+        if sheet is None:
+            return
+        end = clock() + seconds
+        while clock() < end:
+            if getattr(sheet, 'cancelled', lambda: False)():
+                xbmc.Player().stop()
+                break
+            if visible('Player.HasVideo + !Player.Caching + !Player.Paused') or visible('Window.IsActive(fullscreenvideo)'):
+                break
+            sleep(150)
+    except Exception as error:
+        own_line = __import__('own_pipeline').line
+        own_line(log, 'linger: ended early (%s)' % type(error).__name__)
+    finally:
+        try:
+            close_sheet()
+        except Exception:
+            pass
 
 
 def _main(argv, deps=None):
@@ -406,6 +616,15 @@ def _main(argv, deps=None):
     handle = int(argv[1]) if len(argv) > 1 else -1
     values = params(argv)
 
+    def _trace(name):       # ISSUE-695: the open summary the service logs at the first frame
+        try:
+            import open_trace
+            home = xbmcgui.Window(10000)
+            open_trace.begin(home) if name == 'tap' else open_trace.mark(home, name)
+        except Exception:
+            pass
+    _trace('tap')
+
     def item_for(url, offset):
         try:
             return play_item(url, values, offset)
@@ -414,7 +633,16 @@ def _main(argv, deps=None):
             return xbmcgui.ListItem(path=url)
 
     def done(url=None, offset=0):
+        if url:
+            _trace('link')
+            import flow_trace
+            flow_trace.mark('open', 'link ready, asking the cache for the hand-over')
+            url = cached(url, deps.get('log'))
+            flow_trace.mark('open', 'hand-over decided', via='cache' if str(url).startswith('http://127.0.0.1') else 'raw link')
+            _trace('handover')
         own_pipeline.line(deps.get('log'), 'done: handle=%s resolved=%s' % ('yes' if handle >= 0 else 'no', 'yes' if url else 'no'))   # a log shows whether Kodi ran this route again after a False answer
+        flow_trace_end = __import__('flow_trace')
+        flow_trace_end.mark('open', 'telling Kodi to open', resolved=bool(url), handle=handle)
         if url and handle < 0:
             xbmc.Player().play(url, item_for(url, offset))      # started from a script (the rig, a shortcut): no plugin handle to resolve
         elif handle >= 0:
@@ -446,10 +674,32 @@ def _main(argv, deps=None):
     try:
         if 'search' not in deps:
             import independent_sites
-            deps['search'] = lambda request, cancel=None, timeout=0: independent_sites.search_all(request, cancel=cancel, timeout=timeout)
+            deps['search'] = lambda request, cancel=None, timeout=0, on_early=None: independent_sites.search_all(request, cancel=cancel, timeout=timeout, on_early=on_early)
+            deps['search'].takes_early = True      # the cache check starts on the first candidates (own_pipeline.EarlyCheck)
+            if 'saved' not in deps:
+                try:        # the search made when the title's page opened (own_prefetch), or the one still running for it
+                    import own_prefetch
+                    deps['saved'] = own_prefetch.take(values, own_prefetch.Store(profile_dir()), cancel=xbmc.Monitor().abortRequested, log=deps.get('log'))
+                except Exception as error:
+                    own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
+        if 'kick' not in deps:
+            deps['kick'] = default_kick(deps)
+            deps['probe'] = default_probe(deps)
+            deps['scan'] = default_scan(deps)
         if 'resolve' not in deps:
             import integrated_stream
-            deps['resolve'] = integrated_stream.resolve
+
+            def resolve_once(item, request_, token_, cancel=None, timeout=0, _base=integrated_stream.resolve):
+                try:       # the page's own unlock of this very source, when it is done or nearly done (own_prefetch.wait_link): no second unlock
+                    import own_prefetch
+                    link = own_prefetch.wait_link(values, own_prefetch.Store(profile_dir()), item, cancel=cancel or (lambda: False))
+                    if link:
+                        own_pipeline.line(deps.get('log'), 'resolve: used the link the page already unlocked')
+                        return link
+                except Exception as error:
+                    own_pipeline.line(deps.get('log'), 'resolve: saved link not read (%s)' % type(error).__name__)
+                return _base(item, request_, token_, cancel=cancel, timeout=timeout, log=lambda text: own_pipeline.line(deps.get('log'), text))
+            deps['resolve'] = resolve_once
         if 'pool' not in deps:
             import debrid_pick
             import debrid_token
@@ -462,14 +712,22 @@ def _main(argv, deps=None):
 
         def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
             sheet = how.get('sheet')
+            if sheet is not None:
+                try:
+                    xbmc.sleep(1)       # Kodi hands a tap on the sheet to this thread only inside xbmc.sleep; the waits here use time.sleep, so Cancel did nothing (log 2361bd8d)
+                except Exception:
+                    pass
             return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
         result = None
         try:
             result = own_pipeline.run(request, deps['search'], deps['pool'], deps.get('token', ''), deps['resolve'], cancel=cancel,
-                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'])
-        finally:
-            if not (result is not None and result.kind in (own_pipeline.NONE, own_pipeline.FAILED) and how.get('sheet') is not None):
-                close_sheet()       # a card that has to say "No sources found" stays open until the end below
+                                      log=deps.get('log'), preparing=deps.get('preparing') or Preparing(), fit=deps['fit'], choose=deps['choose'], saved=deps.get('saved'), keep=deps.get('keep') or keeper(values),
+                                      kick=deps.get('kick'), scan=deps.get('scan'), probe=deps.get('probe'))
+        except BaseException:
+            close_sheet()
+            raise
+        if result.kind != own_pipeline.PLAY and not (result.kind in (own_pipeline.NONE, own_pipeline.FAILED) and how.get('sheet') is not None):
+            close_sheet()       # a card that has to say "No sources found" stays open until the end below; a played one lingers (see below)
     except Exception as error:      # nothing may escape to Kodi: an unanswered handle is a dead spinner or a blank player
         own_pipeline.line(deps.get('log'), 'play result=failed why=error:%s' % type(error).__name__)
         close_sheet()
@@ -477,16 +735,26 @@ def _main(argv, deps=None):
     if result.kind == own_pipeline.PLAY:
         announce(values, result, how)
         done(result.url, remember(values, deps.get('log')))
+        (deps.get('linger') or linger)(how, close_sheet, deps.get('log'))      # the card keeps saying Opening… until the picture is up (owner, build 1098: it jumped back to the show page)
         return result
     if result.kind == own_pipeline.NO_SERVICE:
-        tell('A VPN is needed to stream without a streaming service')
+        try:
+            import cache_tune
+            import vpn_hint
+            state = vpn_hint.current(cache_tune.local_address, cache_tune.interfaces)['state']
+        except Exception:
+            state = 'unknown'
+        tell(no_service_text(getattr(result, 'why', ''), state, bool(deps.get('token'))))
         peers = deps.get('peers')
         if peers is None:
             import provider_fallback_hooks
             peers = provider_fallback_hooks.direct
         own_pipeline.line(deps.get('log'), 'peers: offered (behind the torrent prompt)')
-        peers({'candidate': result.item, 'request': request}, request, cancel)
+        answer = peers({'candidate': result.item, 'candidates': list(getattr(result, 'candidates', None) or [result.item]), 'request': request}, request, cancel)
         done()
+        if answer == 'another':      # every swarm failed and the person chose Try another stream on the card (ISSUE-699): the usual choose-how-to-watch sheet opens for this title
+            opened = (deps.get('fallback') or fallback)(values)
+            own_pipeline.line(deps.get('log'), 'fallback: choose-source sheet %s' % ('opened' if opened is not False else 'not opened (no TMDb id)'))
         return result
     sheet = how.get('sheet')
     if sheet is not None and result.kind in (own_pipeline.NONE, own_pipeline.FAILED):
@@ -501,7 +769,7 @@ def _main(argv, deps=None):
         done()
         return result
     close_sheet()
-    tell({own_pipeline.NONE: 'No source found for this title',
+    tell({own_pipeline.NONE: 'Nobody is sharing this title right now' if result.why == 'no_peers' else 'No source found for this title',
           own_pipeline.FAILED: 'None of the sources would start'}.get(result.kind, ''))
     done()
     if result.kind in (own_pipeline.NONE, own_pipeline.FAILED):

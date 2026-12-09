@@ -57,11 +57,45 @@ def real():
             import sports_hybrid
             espn.ttl = sports_hybrid.TTL
             hybrid = sports_hybrid.HybridProvider(espn)
-            import own_sources
-            if own_sources.enabled():       # our own scrapers (docs/SCRAPERS.md)
-                hybrid.own_sources = own_sources.sources_for_game
+            if own_sources_on():       # our own scrapers (docs/SCRAPERS.md), imported only when a game's page asks for sources (ISSUE-700: the import was ~0.4 s of the hub's first frame on an iPhone 7)
+                hybrid.own_sources = own_sources_for_game
             _real[0] = hybrid
     return _real[0]
+
+
+class saved_only:
+    """`with saved_only(provider):` the provider answers every read from what it already holds, never from ESPN (a page's first frame; ISSUE-702). Providers without
+    serve_saved are left alone."""
+
+    def __init__(self, provider):
+        self.provider = provider
+
+    def __enter__(self):
+        serving = getattr(self.provider, 'serve_saved', None)
+        if serving:
+            serving(True)
+        return self.provider
+
+    def __exit__(self, *exc):
+        serving = getattr(self.provider, 'serve_saved', None)
+        if serving:
+            try:
+                serving(False)
+            except Exception:
+                pass
+        return False
+
+
+def own_sources_on(env=None):
+    """own_sources.enabled() without importing own_sources (same env switch, KODIIOS_OWN_SOURCES; the provider never passed the setting)."""
+    env = os.environ if env is None else env
+    return str(env.get('KODIIOS_OWN_SOURCES') or '').strip().lower() not in ('0', 'false', 'off', 'no')
+
+
+def own_sources_for_game(game, emit=None, skip=(), checked=None):
+    """own_sources.sources_for_game, imported on first use (the hybrid reads this signature for `skip`)."""
+    import own_sources
+    return own_sources.sources_for_game(game, emit=emit, skip=skip, checked=checked)
 
 
 def _log(text):

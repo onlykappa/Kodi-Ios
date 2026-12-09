@@ -1,9 +1,9 @@
 """Video controls › Play on TV: send what's playing to a TV on the same Wi-Fi (Roku, smart TV, Chromecast,
 Apple TV / AirPlay TV).
 
-The picker is one AirPlay-style sheet over the video (1080i/IOSPlayOnTV.xml, written by pages.py): This iPhone
-first, then the TVs as the search finds them, with a spinner while it keeps looking. If that page cannot be
-loaded (an older skin copy), the previous progress box and list are used instead."""
+The picker is one AirPlay-style sheet over the video (1080i/IOSPlayOnTV.xml, written by pages.py): This iPhone,
+then AirPlay (Choose a TV). It does not search for other TVs (SEARCH_OTHER_TVS): they are reached through AirPlay.
+If that page cannot be loaded (an older skin copy), the previous progress box and list are used instead."""
 import json,os,re,sys
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),'resources','lib'))
 import airplay,cast,notices,diagnostics
@@ -13,9 +13,12 @@ ICONS={'phone':'mobile-screen-button.png','roku':'tv.png','dlna':'tv.png','chrom
 ROWS=6          # pages.TV_ROWS
 ROW_BASE=9600   # row n is button 9600+n
 CLOSE=(9500,9099)
-LAST=9501       # Last time: the AirPlay check
 BACK=(9,10,92,110)
-SEARCHING='Looking for more TVs on this Wi-Fi…'
+SEARCHING='Looking for more TVs on this Wi-Fi…'   # no longer shown: the sheet does not search (SEARCH_OTHER_TVS)
+AIRPLAY_NOTE='AirPlay streams from this iPhone, so keep Kodi open.'
+# Owner (2026-12-06): "airplay works no matter the device ... no need to do more for the airplay": the sheet no longer looks for Roku,
+# Chromecast and smart TVs (those TVs are reached through AirPlay). The search code stays, switched off.
+SEARCH_OTHER_TVS=False
 NONE_FOUND=('No other TV answered on this Wi-Fi. Check the TV is on the same network. On a Roku: Settings › System › '
             'Advanced system settings › Control by mobile apps › Network access: Default.')
 
@@ -28,6 +31,8 @@ def rows(tvs):
  """[{name, kind, icon, on}] for the sheet: This iPhone, then up to ROWS-1 TVs."""
  out=[{'name':'This iPhone','kind':'Playing here','icon':ICONS['phone'],'on':'true'}]
  for t in tvs[:ROWS-1]:
+  if t['kind']=='airplay':   # owner (2026-12-06): "airplay is quite straightforward": no device names, a blue tile, a chevron
+   out.append({'name':'AirPlay','kind':'Choose a TV','icon':ICONS['airplay'],'on':'','accent':'true'});continue
   out.append({'name':t['name'],'kind':KINDS[t['kind']],
               'icon':ICONS.get(t['kind'],'tv.png'),'on':''})
  return out
@@ -36,11 +41,11 @@ def properties(tvs,searching,subtitle,note):
  props={'subtitle':subtitle,'note':note,'searching':SEARCHING if searching else ('' if tvs else NONE_FOUND),
         'spin':'true' if searching else ''}
  shown=rows(tvs)
- # The sheet's height follows what it shows: one background per row count (pages.play_on_tv).
- props['count']=str(len(shown)+(1 if props['searching'] else 0))
+ # The sheet's height follows what it shows: one background per row count (pages.play_on_tv). There is no search row any more.
+ props['count']=str(len(shown))
  for n in range(1,ROWS+1):
   r=shown[n-1] if n<=len(shown) else {}
-  for key in ('name','kind','icon','on'):props['tv.%d.%s'%(n,key)]=r.get(key,'')
+  for key in ('name','kind','icon','on','accent'):props['tv.%d.%s'%(n,key)]=r.get(key,'')
  return props
 
 def run():
@@ -87,6 +92,14 @@ def run_owned():
  url,needs_phone=cast.stream_url(playing,phone)
  if not url:dialog.ok('Play on TV','This video is not a web stream, so a TV cannot open it by itself.');return
  title=xbmc.getInfoLabel('VideoPlayer.TVShowTitle') or xbmc.getInfoLabel('VideoPlayer.Title')
+ # Owner log bf405ebe (a start at 848 s took 38 s of cold reads): a Drive file starts filling at the place Kodi is the moment the button is tapped, not when the
+ # start sequence gets to the cushion wait seconds later (cast_cache.warm; no effect for any other source).
+ try:
+  import cast_cache,json,urllib.request
+  def warm_json(link):
+   with urllib.request.urlopen(link,timeout=4) as answer:return json.loads(answer.read().decode('utf-8','replace'))
+  cast_cache.warm(playing,float(player.getTime()),float(player.getTotalTime()),warm_json,lambda text:xbmc.log(text,xbmc.LOGINFO))
+ except Exception:pass
  library=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
  # Roadmap 1G.8: a download that preparation has not finished is offered Prepare first instead of a live conversion.
  try:
@@ -100,7 +113,7 @@ def run_owned():
    return
  except Exception as error:xbmc.log('Kodi iOS Play on TV: preparation check skipped (%s)'%type(error).__name__,xbmc.LOGWARNING)
  extra=[]
- note='Plays from where you are now. '
+ note=AIRPLAY_NOTE
  if library:
   # ISSUE-079: Apple's player opens MP4/MOV/HLS only; ISSUE-083: KodiAirPlay r5 converts MKV/AVI/WebM/TS on the
   # phone; the rest go to Screen Mirroring (Kodi keeps playing).
@@ -109,9 +122,7 @@ def run_owned():
   direct=cast.apple_playable(url,playing)
   apple=direct or cast.apple_playable(url,playing,converts=converting)
   extra=[{'kind':'airplay','host':'','name':'Apple TV / AirPlay TV'+('' if apple else '  (Screen Mirroring)')}]
-  note+=('AirPlay sends MP4 and HLS; other TVs use their own player.' if direct
-         else 'AirPlay streams from this iPhone: keep Kodi open. Other TVs use their own player.' if apple
-         else 'AirPlay shows this %s video through Screen Mirroring; other TVs use their own player.'%cast.format_name(url,playing))
+  note=AIRPLAY_NOTE   # owner (2026-12-06): one short line in every case
  if DIRECT_AIRPLAY and extra:
   tv=extra[0]
   addon.setSettingString('last_tv',tv['kind']+'|'+tv['host'])
@@ -124,7 +135,8 @@ def run_owned():
   try:found['tvs']=cast.find_tvs(phone,cast.http_get)
   except Exception as error:diagnostics.log_exception(xbmc,'tv_discovery',error)
   finally:done.set()
- threading.Thread(target=search,daemon=True).start()
+ if SEARCH_OTHER_TVS:threading.Thread(target=search,daemon=True).start()
+ else:done.set()
  tv=pick_sheet(xbmc,xbmcgui,os.path.dirname(os.path.abspath(__file__)),title,note,extra,found,done,last)
  if tv=='fallback':tv=pick_dialogs(xbmc,xbmcgui,dialog,extra,found,done,last)
  if not tv:return
@@ -137,12 +149,7 @@ def pick_sheet(xbmc,xbmcgui,home,title,note,extra,found,done,last):
  chosen={}
  class Sheet(xbmcgui.WindowXMLDialog):
   def onInit(self):
-   self.tvs=[];self.stop=threading.Event();self.show(searching=True)
-   # Last time: how the last Play on TV over AirPlay went (tool_windows.open_airplay), once there has been one.
-   try:
-    import library_tools,xbmcvfs
-    self.setProperty('last','true' if library_tools.load_airplay(xbmcvfs.translatePath('special://profile/')) else '')
-   except Exception:self.setProperty('last','')
+   self.tvs=[];self.stop=threading.Event();self.show(searching=not done.is_set())
    threading.Thread(target=self.wait_search,daemon=True).start()
   def show(self,searching):
    self.tvs=ordered(extra+(found.get('tvs') or []),last)
@@ -157,8 +164,6 @@ def pick_sheet(xbmc,xbmcgui,home,title,note,extra,found,done,last):
    self.stop.set();self.close()
   def onClick(self,control):
    if control in CLOSE or control==ROW_BASE+1:self.finish()
-   elif control==LAST:
-    import tool_windows;tool_windows.open_airplay()
    elif ROW_BASE+1<control<=ROW_BASE+ROWS:
     n=control-ROW_BASE-2
     if n<len(self.tvs):chosen['tv']=self.tvs[n];self.finish()
@@ -202,12 +207,18 @@ def video_on_screen(xbmc):
  except Exception:return True
 
 
+# Owner (2026-12-06, mockups round 2, option C): "i like C": no banner while a start is prepared; Apple's AirPlay list opens
+# by itself and only a problem shows a card. The Banner class below stays, switched off, so it can come back.
+SHOW_BANNER=False
+
+
 class Banner:
  """ISSUE-345 (owner-approved mockup C): the slim banner at the top from the moment a TV is picked: the step, a thin
  bar and Stop (which sets TV_STOP, as Play on TV tapped again used to); "Playing on your TV" for two seconds at the end."""
  def __init__(self,xbmc,xbmcgui,tv=''):
   import airplay_flow
   self.xbmc,self.xbmcgui,self.flow,self.win,self.tv=xbmc,xbmcgui,airplay_flow,None,tv
+  if not SHOW_BANNER:return   # nothing is drawn (and the 3 s wait for the video below is skipped); stage/progress/done/close are no-ops
   home=xbmcgui.Window(10000)
   def stop():
    home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','stop':''})
@@ -269,6 +280,46 @@ class Banner:
    try:self.win.finish()
    except Exception:pass
    self.win=None
+
+
+class ConnectCard(Banner):
+ """ISSUE-747 (owner, mockup board 2): the connecting card, drawn only once a TV has been chosen in Apple's AirPlay list
+ (group 'connecting'); never while the list is open. Same calls as Banner (stage/progress/done/close)."""
+ def __init__(self,xbmc,xbmcgui,tv=''):
+  self.xbmc,self.xbmcgui,self.win,self.tv=xbmc,xbmcgui,None,tv
+  import airplay_flow;self.flow=airplay_flow;self.shown_at=None;self.phase=''
+ def _open(self):
+  xbmc,xbmcgui,airplay_flow=self.xbmc,self.xbmcgui,self.flow
+  if not video_on_screen(xbmc):return
+  home=xbmcgui.Window(10000)
+  def stop():
+   home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','stop':'','dot1':'','dot2':'','dot3':''})
+   xbmc.log('Kodi iOS Play on TV: Stop tapped on the connecting card',xbmc.LOGINFO)
+  try:
+   Win=airplay_flow.make_card(xbmc,xbmcgui,stop);here=os.path.dirname(os.path.abspath(__file__))
+   try:self.win=Win(airplay_flow.CARD,here,'Default','1080i')
+   except RuntimeError:
+    import xbmcvfs
+    xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'),'1080i')+'/')
+    self.win=Win(airplay_flow.CARD,here,'Default','1080i')
+   import time;self.shown_at=time.monotonic()
+   self.win.props=airplay_flow.card_view(self.phase,tv=self.tv);self.win.show()
+   xbmc.log('Kodi iOS Play on TV: connecting card shown (a TV was chosen)',xbmc.LOGINFO)
+  except Exception as error:
+   self.win=None;xbmc.log('Kodi iOS Play on TV: connecting card unavailable (%s)'%type(error).__name__,getattr(xbmc,'LOGWARNING',2))
+ def stage(self,stage,converting=False):
+  if stage=='connecting' and self.win is None and self.shown_at is None:self._open()
+ def progress(self,group,seconds,phase=''):
+  self.phase=phase or self.phase
+  if group=='connecting' and self.win is None and self.shown_at is None:self._open()
+  if self.win is None:return
+  import time
+  slow=time.monotonic()-self.shown_at>=self.flow.SLOW_AFTER
+  view=self.flow.card_view(self.phase,tv=self.tv,slow=slow)
+  self.apply({k:v for k,v in view.items() if k in ('sub','dot1','dot2','dot3') and view[k]!=getattr(self.win,'props',{}).get(k)})
+ def done(self,at=None):
+  if self.win is None:return   # no TV was ever chosen here: nothing to turn green
+  self.apply(self.flow.card_done(at,tv=self.tv));self.xbmc.sleep(2000);self.close()
 
 
 class FlowUI:
@@ -358,13 +409,15 @@ def send_airplay(xbmc,dialog,player,library,url,title,playing):
  if QUIET_PROGRESS:
   import xbmcgui as _g
   if _BANNER[0]:_BANNER[0].close()   # a Roku that refused hands over to AirPlay: one banner, not two
-  _BANNER[0]=Banner(xbmc,_g)   # ISSUE-345: progress at once, before the source is opened
+  _BANNER[0]=ConnectCard(xbmc,_g)   # ISSUE-747: object made at once, drawn only after a TV is chosen (was ISSUE-345's Banner)
  lib=airplay.load(library);lease=None;source=None;retained=False
  import remote_media
  raw=cast.airplay_source(playing,url,airplay.converts(lib))
- if airplay.converts(lib) and remote_media.eligible(raw):
+ # Owner log bf405ebe: the app's own links have no file ending, so this check said no, the converter read the link directly with no cache and no lead, and a
+ # stalled read stopped the video for good. bare=True takes them; the cache keeps a lead of CAST_AHEAD blocks.
+ if airplay.converts(lib) and remote_media.eligible(raw,True):
   import xbmcgui
-  source,lease=remote_media.acquire(raw,xbmcgui.Window(10000))
+  source,lease=remote_media.acquire(raw,xbmcgui.Window(10000),True,remote_media.CAST_AHEAD)
   diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','source_cache',enabled=bool(lease),warmed=bool(getattr(lease,'warmed',False)))
  import time as _time,xbmcgui as _gui
  _home=_gui.Window(10000)
@@ -492,8 +545,16 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
    endpoint=(net['host'],net['port'])
    diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'airplay','endpoint',host=endpoint[0],port=endpoint[1])
   return net
+ held=[0]
  def wait(seconds):
   started[0]+=seconds;airplay.mark_busy(home,time.time())
+  # Owner log bf405ebe: Kodi's own player was started again during the start (a tap on Play and a skip), so it read the same link as the converter. The
+  # controls are off while the start runs (player_osd.LOCK); this is the belt to those braces for a remote or an outside action.
+  try:
+   if player.isPlayingVideo() and not xbmc.getCondVisibility('Player.Paused'):
+    player.pause();held[0]+=1
+    if held[0]<=3:xbmc.log('Kodi iOS Play on TV: the phone player was started during the start; paused again (%d)'%held[0],xbmc.LOGINFO)
+  except Exception:pass
   return ui.canceled() or monitor.waitForAbort(seconds)
  def stage(phase,words):
   ui.stage(phase)

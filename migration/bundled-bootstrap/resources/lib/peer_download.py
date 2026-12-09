@@ -1,0 +1,421 @@
+"""Peer download (ISSUE-742): Download with nothing signed in, from peers, with the app's own engine and its own rows in Library status.
+
+Before this, a Download with no AllDebrid or TorBox account handed the pick to Elementum's old /play route. That route waits 60 s for the torrent's file list on ONE swarm,
+shows nothing while it waits, and when the swarm is empty it just ends: no row in Library status, no message (owner iPhone 7 logs 3fcddd6f and 13e6cf75, build 1108).
+
+The loop here is the stream loop's idea (p2p_rules) applied to a download: the swarms are tried best first, each one gets a short, honest wait, an empty one is dropped and the
+next one starts, and the person sees every step. Success is DATA ARRIVING (the engine reports progress or a download rate), never just "the engine accepted the magnet".
+
+Everything outside Python is injected (the engine client, the clock, the state file, the log), so host tests run against a fake engine. No hash, magnet, link or release name
+is ever logged: lines carry counts, qualities and class names.
+
+States (the state file `peer-download.json`, read by notices.downloads for Library status):
+  finding      a swarm is being tried: title, number of the try, how many swarms, the peers the scan found, seconds waited
+  downloading  data arrives: the engine's own row takes over (notices.downloads reads /torrents/list)
+  failed       nothing started: the reason, kept ten minutes so Library status can say it
+"""
+import json
+import time
+import urllib.parse
+
+STARTED, NONE, CANCELED, ENGINE_DOWN, UNSUPPORTED = 'started', 'none', 'canceled', 'engine_down', 'unsupported'
+
+STATE_NAME = 'peer-download.json'
+MAX_TRIES = 6              # swarms tried before "nothing started"
+METADATA_WAIT = 40         # seconds for the torrent's file list (a swarm no tracker saw gets DEAD_WAIT)
+DEAD_WAIT = 20
+DATA_WAIT = 45             # seconds from the file list to the first byte (a VPN without inbound ports is slow to the first piece)
+MORE_PEERS_WAIT = 75       # the same, when peers are connected
+TOTAL_WAIT = 300           # the whole attempt, however many swarms
+POLL = 2.0
+FAILED_KEEP = 600          # seconds a failure stays in Library status
+SILENT_ENGINE = 12         # seconds of no answer from the engine before the attempt is called "the engine is down"
+
+
+def _hash(item):
+    value = str((item or {}).get('torrent_hash') or '').lower()
+    return value if len(value) == 40 and all(c in '0123456789abcdef' for c in value) else ''
+
+
+def usable(ranked):
+    """Torrent rows with a hash, in the order they should be tried: the stream loop's order (people first, p2p_rules.rank), one row per hash."""
+    seen, out = set(), []
+    for item in ranked or ():
+        h = _hash(item)
+        if h and h not in seen:
+            seen.add(h)
+            out.append(item)
+    try:
+        import p2p_rules
+        return p2p_rules.rank(out)
+    except Exception:
+        return out
+
+
+# ---- the engine ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+def _num(row, *names):
+    for name in names:
+        try:
+            value = row.get(name)
+            if value not in (None, ''):
+                return float(value)
+        except (TypeError, ValueError):
+            continue
+    return 0.0
+
+
+def normal(row):
+    """One /torrents/list entry -> {id, name, progress, status, rate (bytes/s), size, seeders, peers, connected}. The field names beyond id/name/progress/status/size_bytes/download_rate
+    are not verified against the engine (the log line `peer download: engine fields` names the ones it sent), so several spellings are read."""
+    return {'id': str(row.get('id') or '').lower(), 'name': str(row.get('name') or ''), 'progress': _num(row, 'progress', 'total_progress'),
+            'status': str(row.get('status') or ''), 'rate': _num(row, 'download_rate') * 1024, 'size': _num(row, 'size_bytes', 'size'),
+            'seeders': _num(row, 'seeders', 'num_seeds', 'seeds'), 'peers': _num(row, 'peers', 'num_peers'),
+            'connected': _num(row, 'peers_connected', 'connected_peers', 'active_peers')}
+
+
+class Engine:
+    """Elementum's own HTTP API on this phone. `get(url, timeout)` -> bytes; injected in tests."""
+
+    def __init__(self, base, get=None, spawn=None):
+        self.base = base
+        self.get = get or (lambda url, timeout: __import__('urllib.request').request.urlopen(url, timeout=timeout).read())
+        self.spawn = spawn or self._thread
+        self.errors = []
+        self.fields = None
+
+    @staticmethod
+    def _thread(work):
+        import threading
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        return thread
+
+    def torrents(self):
+        """-> the engine's torrents, normalised. Raises when the engine does not answer."""
+        rows = json.loads(self.get(self.base + '/torrents/list', 3))
+        if rows and self.fields is None:
+            self.fields = sorted(rows[0].keys())
+        return [normal(r) for r in rows or () if isinstance(r, dict)]
+
+    def start(self, magnet):
+        """Hand the magnet to the engine's download route. The request answers when the file list is known (or its own 60 s wait is over), so it runs beside the loop."""
+        url = self.base + '/download?uri=' + urllib.parse.quote(magnet, safe='')
+
+        def work():
+            try:
+                self.get(url, 90)
+            except Exception as error:
+                self.errors.append(type(error).__name__)
+        return self.spawn(work)
+
+    def drop(self, torrent):
+        try:
+            self.get(self.base + '/torrents/delete/%s?files=true&torrent=true' % torrent, 5)
+        except Exception as error:
+            self.errors.append(type(error).__name__)
+
+
+# ---- the state file ------------------------------------------------------------------------------------------------------------------------------------------------
+
+class State:
+    """The attempt, as Library status reads it. `path` is a pathlib.Path (profile/addon_data/service.kodi.ios.bootstrap/peer-download.json)."""
+
+    def __init__(self, path, clock=time.time):
+        self.path, self.clock, self.data = path, clock, {}
+
+    def put(self, **fields):
+        self.data.update(fields, updated=self.clock())
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(self.data), encoding='utf-8')
+            tmp.replace(self.path)
+        except OSError:
+            pass
+
+    def clear(self):
+        self.data = {}
+        for path in (self.path, cancel_path(self.path)):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
+def read(path, clock=time.time):
+    """-> the state dict for Library status, or {} (none, stale, or a finished one). A finding state that stopped updating 30 s ago is dead (the app was closed)."""
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    age = clock() - float(data.get('updated') or 0)
+    if data.get('stage') == 'finding' and age > 30:
+        return {}
+    if data.get('stage') == 'failed' and age > FAILED_KEEP:
+        return {}
+    return data if data.get('stage') in ('finding', 'failed') else {}
+
+
+def cancel_path(path):
+    return path.with_suffix('.cancel')
+
+
+def request_cancel(path):
+    """Library status > Cancel on a "finding peers" row: the loop sees the marker on its next poll."""
+    try:
+        cancel_path(path).write_text('1', encoding='utf-8')
+    except OSError:
+        pass
+
+
+def cancel_requested(path):
+    return cancel_path(path).exists()
+
+
+def line_of(data):
+    """(title, line, speed) for Library status."""
+    if data.get('stage') == 'failed':
+        return data.get('title', ''), data.get('why') or "Couldn't find anyone sharing it", 'Tap to try again'
+    number, total = int(data.get('number') or 1), int(data.get('of') or 1)
+    peers = int(data.get('peers') or 0)
+    waited = int(data.get('waited') or 0)
+    line = 'Finding peers · version %d of %d' % (number, total)
+    if data.get('step') == 'data':
+        line = 'Connecting to peers · version %d of %d' % (number, total)
+    speed = '%d peer%s found · %d s' % (peers, '' if peers == 1 else 's', waited) if peers else 'Looking for peers · %d s' % waited
+    return data.get('title', ''), line, speed
+
+
+# ---- the loop ------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def watch(engine, found, began, clock, sleep, cancel, patience, state=None, log=None):
+    """Wait on one swarm. -> STARTED (data arrives), NONE (nothing in time), CANCELED or ENGINE_DOWN, and a one-word reason."""
+    meta_at = None
+    last_answer = clock()
+    while True:
+        now = clock()
+        if cancel():
+            return CANCELED, 'canceled'
+        try:
+            rows = engine.torrents()
+            last_answer = now
+        except Exception:
+            rows = None
+            if now - last_answer >= SILENT_ENGINE:
+                return ENGINE_DOWN, 'the engine stopped answering'
+        row = next((r for r in rows or () if r['id'] == found), None) if rows is not None else None
+        waited = now - began
+        if row is not None:
+            if meta_at is None:
+                meta_at = now
+            if row['progress'] > 0 or row['rate'] > 0:
+                return STARTED, 'data arriving'
+        if state is not None:
+            state.put(waited=int(waited), step='data' if row is not None else 'meta',
+                      peers=max(int(state.data.get('peers') or 0), int(row['connected'] or row['peers'] or 0) if row else 0))
+        if row is None and waited >= patience['meta']:
+            return NONE, 'no file list after %d s' % waited
+        if row is not None:
+            limit = MORE_PEERS_WAIT if (row['connected'] or row['seeders']) else DATA_WAIT
+            if now - meta_at >= limit:
+                return NONE, 'no data %d s after the file list' % (now - meta_at)
+        sleep(POLL)
+
+
+def run(candidates, engine, state, magnet_of, cancel=lambda: False, clock=time.monotonic, sleep=time.sleep, log=None, title='', note=None):
+    """Try the swarms in order. -> (kind, item): STARTED with the row whose data arrives, else NONE / CANCELED / ENGINE_DOWN / UNSUPPORTED.
+    `magnet_of(item)` -> the magnet text (trackers included). `state` is a State; `note(text)` is the one-line log."""
+    rows = list(candidates or ())[:MAX_TRIES]
+    if not rows:
+        return UNSUPPORTED, None
+    started = clock()
+    try:
+        cancel_path(state.path).unlink()       # a Cancel left over from an earlier attempt
+    except OSError:
+        pass
+    why = 'nothing started'
+    last = NONE
+    for number, item in enumerate(rows, 1):
+        if cancel():
+            last = CANCELED
+            break
+        if clock() - started >= TOTAL_WAIT:
+            why = 'time ran out'
+            break
+        found = _hash(item)
+        live = item.get('live') or ()
+        peers = int(live[0]) if live else int(item.get('seeders') or 0)
+        state.put(stage='finding', title=title, number=number, of=len(rows), quality=str(item.get('quality') or ''), peers=peers, waited=0, step='meta', id=found)
+        patience = {'meta': DEAD_WAIT if item.get('dead') else METADATA_WAIT}
+        began = clock()
+        engine.start(magnet_of(item))
+        kind, reason = watch(engine, found, began, clock, sleep, lambda: cancel() or cancel_requested(state.path), patience, state, log)
+        if note:
+            note('peer download: try %d of %d (%s) %s: %s' % (number, len(rows), item.get('quality') or '?', kind, reason))
+        if kind == STARTED:
+            if note and engine.fields:
+                note('peer download: engine fields ' + ' '.join(engine.fields))
+            state.clear()           # the engine's own row (notices.downloads) is the one Library status shows from here
+            return STARTED, item
+        engine.drop(found)
+        last, why = kind, reason
+        if kind in (CANCELED, ENGINE_DOWN):
+            break
+    if last == CANCELED:
+        state.clear()
+    else:
+        state.put(stage='failed', why=_failed_words(last, why))
+        try:
+            cancel_path(state.path).unlink()
+        except OSError:
+            pass
+    return last, None
+
+
+def _failed_words(kind, why):
+    if kind == ENGINE_DOWN:
+        return 'The download engine did not answer. Try again in a moment.'
+    return "Couldn't find anyone sharing it. A VPN can block people from reaching this phone: try another version, or sign in to AllDebrid."
+
+
+# ---- the phone: Download with nothing signed in -------------------------------------------------------------------------------------------------------------------
+
+def state_path(profile=None):
+    from pathlib import Path
+    if profile is None:
+        import xbmcvfs
+        profile = xbmcvfs.translatePath('special://profile/')
+    return Path(profile) / 'addon_data/service.kodi.ios.bootstrap' / STATE_NAME
+
+
+def wanted():
+    """True when a Download should go to peers: no streaming service is signed in at all (a signed-in one keeps the debrid route, even when it is slow)."""
+    try:
+        import debrid_pick
+        import debrid_token
+        return not debrid_pick.services(alldebrid_token=debrid_token.get())
+    except Exception:
+        return False
+
+
+def for_library(path=None, clock=time.time):
+    """-> the rows notices.downloads adds while a swarm is being tried: [{id, title, progress, line, speed, finding}]."""
+    try:
+        data = read(path or state_path(), clock)
+    except Exception:
+        return []
+    if data.get('stage') != 'finding':
+        return []
+    title, line, speed = line_of(data)
+    return [{'id': data.get('id', ''), 'title': title, 'progress': 0, 'paused': False, 'sent': 0, 'total': 0, 'rate': 0, 'eta_s': 0, 'line': line, 'speed': speed, 'finding': True}]
+
+
+def start_one(values, deps=None):
+    """One movie or episode from the Download button, signed out (download.py). `values`: type (movie|episode), title, year, tmdb, season, episode.
+    -> True when this route handled it (started, cancelled, or said why it could not); False to carry on with the old route (an unsupported title, an error before anything started)."""
+    deps = dict(deps or {})
+    log = deps.get('log')
+    import own_download
+    import own_pipeline
+    try:
+        choose, close, how = own_download._chooser(values, deps)
+    except Exception as error:
+        own_pipeline.line(log, 'peer download card: not opened (%s)' % type(error).__name__)
+        choose, close, how = None, (lambda: None), {'sheet': None}
+    outcome = None
+    try:
+        import own_play
+        request = deps['request'] if 'request' in deps else own_pipeline.request_from_params(
+            values, enrich=own_play.tv_details if values.get('type') == 'episode' else None, offset=own_play.season_offset)
+        if request is None:
+            own_pipeline.line(log, 'peer download result=unsupported')
+            return False
+        stop = deps.get('cancel') or (lambda: False)
+
+        def cancel():
+            sheet = how.get('sheet')
+            return bool(stop() or (sheet is not None and getattr(sheet, 'cancelled', lambda: False)()))
+        ranked, why = own_download.survey(request, own_download._search(deps), [], cancel=cancel, log=log, fit=deps.get('fit'))
+        rows = own_download.downloadable(ranked)
+        if not rows:
+            own_pipeline.line(log, 'peer download result=none why=%s' % (why or 'no_torrent'))
+            outcome = (NONE, 'No version of this title was found.')
+        else:
+            wanted_quality = own_download._ask(choose, ranked, log)
+            if wanted_quality == own_pipeline.CANCEL or cancel():
+                own_pipeline.line(log, 'peer download result=canceled at=quality')
+                return True
+            item, bucket, dropped = own_download.pick_for(ranked, wanted_quality)
+            order = usable([item] + [r for r in rows if r is not item and own_pipeline.bucket_of(r.get('quality')) == bucket]) \
+                + usable([r for r in rows if r is not item and own_pipeline.bucket_of(r.get('quality')) != bucket])
+            order = [item] + [r for r in order if r is not item]
+            outcome = _download(order, request, values, deps, cancel, log)
+    except Exception as error:
+        own_pipeline.line(log, 'peer download result=failed why=error:%s' % type(error).__name__)
+        return False
+    finally:
+        close()
+    kind, text = outcome
+    return _tell(kind, text, values, deps)
+
+
+def _download(order, request, values, deps, cancel, log):
+    import own_pipeline
+    import direct_stream
+    import elementum_download
+    gate = deps.get('gate') or elementum_download._torrent_gate
+    try:
+        gate()
+    except Exception as error:
+        if type(error).__name__ in ('Canceled', 'Cancelled'):
+            own_pipeline.line(log, 'peer download result=canceled at=prompt')
+            return CANCELED, ''
+        raise
+    engine = deps.get('engine') or Engine(elementum_download.ENGINE)
+    if 'engine' not in deps:
+        import elementum_engine
+        if not elementum_engine.ensure_here(cancel=cancel):
+            return ENGINE_DOWN, _failed_words(ENGINE_DOWN, '')
+    title = _label(request, values)
+    state = deps.get('state') or State(state_path())
+    kind, item = run(order, engine, state, lambda it: direct_stream.magnet_with_trackers(_hash(it), it), cancel=cancel,
+                     clock=deps.get('clock') or time.monotonic, sleep=deps.get('sleep') or time.sleep, note=lambda text: own_pipeline.line(log, text), title=title)
+    own_pipeline.line(log, 'peer download result=%s' % kind)
+    if kind == STARTED:
+        return STARTED, 'Downloading from peers'
+    if kind == CANCELED:
+        return CANCELED, ''
+    data = read(state.path)
+    return kind, data.get('why') or _failed_words(kind, '')
+
+
+def _label(request, values):
+    title = (values.get('title') or request.get('show_title') or request.get('title') or 'Download')
+    season, episode = str(values.get('season') or ''), str(values.get('episode') or '')
+    if values.get('type') == 'episode' and season.isdigit() and episode.isdigit():
+        return '%s · S%02d E%02d' % (title, int(season), int(episode))
+    return str(title)
+
+
+def _tell(kind, text, values, deps):
+    """Say what happened, in words, on the screen (never a blank page): True when this route handled it."""
+    if kind == CANCELED:
+        return True
+    if kind == STARTED:
+        note = deps.get('notice')
+        try:
+            (note or __import__('notices').note)('download', 'Downloading from peers', '%s · see Library status' % values.get('title', ''))
+        except Exception:
+            pass
+        return True
+    ok = deps.get('ok')
+    try:
+        if ok is None:
+            import xbmcgui
+            ok = xbmcgui.Dialog().ok
+        ok('Download', text)
+        (deps.get('notice') or __import__('notices').note)('download', 'Not downloaded', text)
+    except Exception:
+        pass
+    return True

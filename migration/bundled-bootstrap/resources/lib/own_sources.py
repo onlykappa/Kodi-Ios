@@ -1154,7 +1154,29 @@ def source_of(game, stream, key, n):
             'viewers': int(stream.get('viewers') or 0), 'play': json.dumps(play, separators=(',', ':'))}
 
 
-def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None):
+WORKERS_MIN = 4       # scrapers running at once, at least
+WORKERS_MAX = 8       # ... and at most (the iPhone 7 refused new threads at about 38 alive)
+THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
+
+
+def thread_names(threading, top=8):
+    """' (name x n, ...)' for the log: which kinds of thread are alive when a search starts, so a thread limit can be traced to who holds the threads."""
+    try:
+        names = {}
+        for t in threading.enumerate():
+            named = re.search(r'\((.+)\)', t.name or '')      # Python 3.10+ names a thread 'Thread-12 (target)'
+            key = named.group(1) if named else (re.sub(r'[-_ ]?\d+.*$', '', t.name or '') or 'thread')
+            target = getattr(t, '_target', None)             # 'run x11, watch x10' said nothing: the module makes them tell apart (ISSUE-696)
+            module = str(getattr(target, '__module__', '') or '').rsplit('.', 1)[-1]
+            if module and module not in ('threading', '__main__', 'service') and key in ('run', 'watch', 'publish', 'serve_forever', 'loop', 'worker'):
+                key = module + '.' + key
+            names[key] = names.get(key, 0) + 1
+        return ' (' + ', '.join('%s x%d' % item for item in sorted(names.items(), key=lambda item: -item[1])[:top]) + ')'
+    except Exception:
+        return ''
+
+
+def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda text: None, step=STEP, proxy=None, breaker=None, emit=None, skip=(), checked=None):
     """Source dicts for one ESPN game, most promising first. Never raises; [] when nothing matched. `fetch(url, headers=None, timeout=None)` is injected.
     Extractors run in parallel; one that is not done after `timeout` seconds is left behind and counted as failed. `emit(sources)`, when given, is called with
     everything found so far each time one extractor finishes, so a page can show the first results at once and let the rest stream in."""
@@ -1166,6 +1188,19 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         if off:
             note('off: %s' % ','.join(sorted(off)))
     extractors = [e() if isinstance(e, type) else e for e in extractors]
+    if skip:   # scrapers another page's search already asked for this game: not asked again (sports_asked)
+        left = [e for e in extractors if e.key not in skip]
+        note('already checked: %d of %d scrapers' % (len(extractors) - len(left), len(extractors)))
+        extractors = left
+    if not extractors:
+        return []
+
+    def done_with(key):
+        if checked is not None:
+            try:
+                checked(key)
+            except Exception:
+                pass
 
     def bound(url, headers=None, _fetch=fetch):
         return _fetch(url, headers, step)
@@ -1179,15 +1214,43 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
                 sources.append(source_of(game, s, e.key, len(sources)))
         return sports_source_rank.order_for_check(sources)[:MAX_SOURCES]
 
-    pool = ThreadPoolExecutor(max_workers=max(1, len(extractors)))
+    import threading
+    alive = threading.active_count()
+    note('search: %d threads alive%s' % (alive, thread_names(threading)))
+    # Owner log 65351c47 (iPhone 7, build 1074): 17 threads were alive when the search began, the scrapers took it to 38, and the phone refused the next thread ("can't start new
+    # thread"): the live crests and the game refresh failed. Every scraper is still asked (nothing is trimmed); only how many run at once follows the room left, the rest queue.
+    workers = max(WORKERS_MIN, min(len(extractors), WORKERS_MAX, THREAD_BUDGET - alive))
+    pool = ThreadPoolExecutor(max_workers=workers)
+    timeout = timeout + STEP * max(0, -(-len(extractors) // workers) - 1)   # a scraper waiting in the queue gets its time once it starts
     finished, ranked = {}, []
     try:
-        futures = {pool.submit(one_extractor, e, game, bound, now, note, breaker): e for e in extractors}
+        # Owner logs b6d7dc5c vs 2a5e5f82 (2026-12-06): on the iPhone 7, after Elementum's engine had been started, the system refused new threads ("can't start new thread", a RuntimeError)
+        # at the second submit, find() raised, and the game showed no sources, while the same build on the other phone found 17 sites. A refused thread now only means fewer scrapers
+        # run at once: the rest run one after another in this thread inside the time left.
+        futures, waiting = {}, []
+        for e in extractors:
+            try:
+                futures[pool.submit(one_extractor, e, game, bound, now, note, breaker)] = e
+            except RuntimeError:
+                waiting.append(e)
+        if waiting:
+            note('thread limit: %d scrapers started, %d waiting (%d threads alive)' % (len(futures), len(waiting), threading.active_count()))
         pending, end = set(futures), time.time() + timeout
+        while waiting and time.time() < end:
+            e = waiting.pop(0)
+            finished[e.key] = one_extractor(e, game, bound, now, note, breaker)
+            done_with(e.key)
+            ranked = build(finished)
+            if emit is not None and ranked:
+                try:
+                    emit(ranked)
+                except Exception:
+                    pass
         while pending and time.time() < end:
             done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
             for f in done:
                 finished[futures[f].key] = f.result()
+                done_with(futures[f].key)
             if done:
                 ranked = build(finished)
                 if emit is not None and ranked:
@@ -1235,7 +1298,7 @@ def real_fetch(url, headers=None, timeout=STEP):
         return final, data.decode('utf-8', 'replace')
 
 
-def sources_for_game(game, emit=None):
+def sources_for_game(game, emit=None, skip=(), checked=None):
     """What the Sports provider calls (sports_provider.real, only when enabled()): the shared proxy for sources that need it, the phone's fetch, a log line per site
     (counts only, never an address)."""
     import own_proxy
@@ -1244,7 +1307,7 @@ def sources_for_game(game, emit=None):
     if _DOMAINS[0] is None:
         import own_domains
         _DOMAINS[0] = own_domains.Domains(real_fetch)
-    return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log)
+    return find(game, real_fetch, proxy=own_proxy.shared(), emit=emit, note=_log, skip=skip, checked=checked)
 
 
 def _log(text):

@@ -115,7 +115,7 @@ class Sources(unittest.TestCase):
 
     def test_the_service_starts_the_summary_thread(self):
         service = (ROOT / 'migration/bundled-bootstrap/service.py').read_text()
-        self.assertIn('target=perf_summary.watch', service)
+        self.assertIn('perf_summary.stepper', service)
         self.assertIn('open_timing.take', service)
 
 

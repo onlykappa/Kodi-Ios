@@ -43,6 +43,20 @@ def forget_choice(read,write,item_key):
  if not entry:return False
  entry.pop('player',None);entry.pop('version',None);save(data,write);return True
 
+def resume_of(read,item_key):
+ """(position, total) saved for a title, or None when it has none: read before an open is stopped (continue_guard)."""
+ entry=load(read)['items'].get(item_key)
+ if not entry or not entry.get('position'):return None
+ return (float(entry.get('position') or 0),float(entry.get('total') or 0))
+
+def keep_resume(read,write,item_key,position,total):
+ """Put a resume point back after something reset it, never lowering a later one: a stopped open must not turn 18 minutes into 0 (owner log, build 1065)."""
+ data=load(read);entry=data['items'].get(item_key)
+ if not entry or float(entry.get('position') or 0)>=position:return False
+ entry['position']=round(position)
+ if total and not entry.get('total'):entry['total']=round(total)
+ save(data,write);return True
+
 def record(player,read,write,now=time.time,choice=None,preserve_player=False):
  """Called by the chooser when it hands a title to a player (choice: 'elementum', 'umbrella' or 'local'). The
  version picked last time is kept while the same player is used; the Choose a version page replaces it."""

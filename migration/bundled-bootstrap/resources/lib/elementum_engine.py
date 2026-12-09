@@ -8,6 +8,7 @@ ADDON='plugin.video.elementum'
 PORT=18220   # the engine's HTTP port; Elementum's own default 65220 lies in iOS's range for outgoing connections and was found taken three launches in a row (ISSUE-567)
 OLD_PORT=65220
 URL='http://127.0.0.1:%d/'%PORT
+ENGINE_VPN='KodiIOS.EngineVPN'  # the VPN state ('tunnel', 'direct', 'unknown') when the engine was started this session
 WANTED='KodiIOS.ElementumEngine'  # Home window property; the service starts the engine when it reads '1'
 
 def running(url=URL,open_url=urllib.request.urlopen):
@@ -75,4 +76,9 @@ def ensure_here(attempts=45,cancel=None):
  def dead():
   if died_at_start(newer_than=began):DIED[0]=True
   return DIED[0]
- return ensure(lambda:xbmcgui.Window(10000).setProperty(WANTED,'1'),wait,attempts=attempts,failed=dead)
+ def want():
+  home=xbmcgui.Window(10000)
+  # The engine opens its network sockets now and keeps them: note whether a VPN was carrying the phone at this moment (the service warns if that changes, vpn_change.py).
+  home.setProperty(ENGINE_VPN,home.getProperty('KodiIOS.VPNLook') or 'unknown')
+  home.setProperty(WANTED,'1')
+ return ensure(want,wait,attempts=attempts,failed=dead)

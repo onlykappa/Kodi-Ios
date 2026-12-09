@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play on TV sheet mockups</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md §9). Not a render of Kodi. Landscape video
+     874 x 402 pt shown 1:1; tokens from portrait.py (§4.3); sheet width 345 pt = the 760-unit sheet of pages.play_on_tv().
+     The picture is a placeholder gradient, never film artwork. Reuses: sheet_l.png surface (glass-styled, about 90 % opaque),
+     close disc, tile, white primary capsule (pill_button 'primary'), round_s focus. -->
+<style>
+:root{--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--sep:rgba(235,235,245,.2);--blue:#0a84ff;--blue-text:#4fa8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:32px 16px 64px}
+.intro,.board{max-width:1840px;margin:0 auto}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:12px;font-weight:700;border-radius:6px;padding:3px 8px;margin-bottom:10px}
+h1{font-size:34px;font-weight:800;margin-bottom:8px}
+.intro p{color:#b4b4ba;font-size:15px;line-height:1.5;max-width:900px;margin-bottom:8px}
+.board{margin-top:30px;padding-top:16px;border-top:1px solid #26272b}
+.board .n{color:var(--blue-text);font-size:13px;font-weight:700;letter-spacing:.06em}
+.board h2{font-size:20px;font-weight:700;margin:2px 0 6px}
+.board>p{color:var(--grey);font-size:14px;line-height:1.5;max-width:900px;margin-bottom:16px}
+.shots{display:flex;gap:26px;flex-wrap:wrap}
+.slot{width:874px}
+.cap{color:var(--grey);font-size:13px;line-height:1.45;margin-top:10px;max-width:874px}.cap b{color:#fff}
+.frame{width:874px;height:402px;border-radius:48px;padding:12px;background:linear-gradient(145deg,#3a3a3e,#151517 40%,#2a2a2d)}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:linear-gradient(120deg,#3b2a1a,#16314a 60%,#0d1b2a)}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+/* the sheet */
+.sheet{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:345px;background:rgba(28,28,30,.96);border-radius:26px;
+ box-shadow:0 18px 50px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);padding:16px 16px 14px}
+.head{display:flex;align-items:center;gap:12px;min-height:44px}
+.dot{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none}
+.dot svg{width:18px;height:18px}
+.ht{flex:1;min-width:0}.ht b{display:block;font-size:17px;font-weight:700;line-height:1.2}
+.ht span{display:block;color:var(--grey);font-size:12px;line-height:1.3;margin-top:1px}
+.x{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none;font-size:15px;color:#fff}
+.rows{margin-top:14px;background:var(--s2);border-radius:16px;overflow:hidden}
+.r{display:flex;align-items:center;gap:14px;padding:12px 14px;min-height:68px}
+.r+.r{border-top:1px solid rgba(235,235,245,.12)}
+.tile{width:42px;height:42px;border-radius:11px;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.tile svg{width:22px;height:22px}.tile.b{background:#0a84ff}
+.r .t{flex:1;min-width:0}.r .t b{display:block;font-size:16px;font-weight:600;line-height:1.25}
+.r .t span{display:block;color:var(--grey);font-size:13px;line-height:1.3}
+.chk{color:var(--blue-text);font-size:16px;font-weight:700}
+.chev{color:var(--grey);font-size:20px;line-height:1}
+.r.foc{background:rgba(255,255,255,.1)}
+.note{color:var(--grey);font-size:12px;line-height:1.4;margin:12px 4px 0}
+.link{display:inline-block;color:var(--blue-text);font-size:13px;font-weight:600;margin:10px 4px 0}
+/* option B */
+.hero{display:grid;justify-items:center;text-align:center;padding:14px 6px 4px}
+.big{width:64px;height:64px;border-radius:50%;background:rgba(10,132,255,.2);display:grid;place-items:center}
+.big svg{width:30px;height:30px}
+.hero h3{font-size:19px;font-weight:700;margin-top:12px}
+.hero p{color:var(--grey);font-size:13px;line-height:1.4;margin-top:4px;max-width:285px}
+.cta{margin-top:16px;width:100%;height:48px;border-radius:24px;background:#fff;color:#000;font-weight:700;font-size:16px;display:grid;place-items:center}
+.cta.foc{box-shadow:0 0 0 3px rgba(79,168,255,.9)}
+.sec{margin-top:8px;width:100%;height:44px;border-radius:22px;color:var(--grey);font-size:14px;font-weight:600;display:grid;place-items:center}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="ap" viewBox="0 0 24 24"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14l5 7H7z" fill="#fff"/></symbol>
+<symbol id="ph" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="18.5" r="1" fill="#fff"/></symbol>
+</defs></svg>
+
+<div class="intro"><span class="mk">MOCKUP</span><h1>Play on TV: the sheet over the video (round 2)</h1>
+<p>Owner (2026-12-06): keep it simple, no device names (AirPlay is clear on its own), make it nicer. Round 1 option A, tidied: no search and no spinner,
+so it opens at once. The AirPlay row is now the one blue thing on the sheet (a solid blue tile, <code>0A84FF</code>), larger rows and tiles, and it says only
+“Choose a TV”. Tapping it opens Apple’s own AirPlay list, as it does today.</p>
+<p>MKV, AVI, WebM and TS play over AirPlay too: the app converts them on the phone, so the one note is always “AirPlay streams from this iPhone, so keep Kodi open.”
+Reused tokens and shapes from <code>pages.play_on_tv()</code> and <code>portrait.py</code>; no new colour, radius or font size. Evidence class: mockup, not a Kodi render. Landscape video, 874 × 402 pt, 1:1.</p></div>
+
+<div class="board"><div class="n">ROUND 2 · OPTION A</div><h2>This iPhone, and AirPlay: Choose a TV</h2>
+<div class="shots">
+<div class="slot"><div class="frame"><div class="screen"><div class="shade"></div>
+<div class="sheet"><div class="head"><div class="dot"><svg><use href="#ap"/></svg></div><div class="ht"><b>Play on TV</b><span>S1 E5 · The Long Weekend</span></div><div class="x">✕</div></div>
+<div class="rows">
+<div class="r"><div class="tile"><svg><use href="#ph"/></svg></div><div class="t"><b>This iPhone</b><span>Playing here</span></div><div class="chk">✓</div></div>
+<div class="r foc"><div class="tile b"><svg><use href="#ap"/></svg></div><div class="t"><b>AirPlay</b><span>Choose a TV</span></div><div class="chev">›</div></div>
+</div>
+<div class="note">AirPlay streams from this iPhone, so keep Kodi open.</div>
+</div></div></div><p class="cap"><b>1 · Normal.</b> The AirPlay row has the focus tint it gets on a tap.</p></div>
+
+<div class="slot"><div class="frame"><div class="screen"><div class="shade"></div>
+<div class="sheet"><div class="head"><div class="dot"><svg><use href="#ap"/></svg></div><div class="ht"><b>Play on TV</b><span>The Lord of the Rings: The Return of the King (Extended Edition)</span></div><div class="x">✕</div></div>
+<div class="rows">
+<div class="r"><div class="tile"><svg><use href="#ph"/></svg></div><div class="t"><b>This iPhone</b><span>Playing here</span></div><div class="chk">✓</div></div>
+<div class="r"><div class="tile b"><svg><use href="#ap"/></svg></div><div class="t"><b>AirPlay</b><span>Choose a TV</span></div><div class="chev">›</div></div>
+</div>
+<div class="note">AirPlay streams from this iPhone, so keep Kodi open.</div>
+</div></div></div><p class="cap"><b>2 · Longest title.</b> It wraps to a second line (never “…”). “Last time” is gone (owner, 2026-12-06).</p></div>
+</div></div>
+
+<div class="board"><div class="n">WHAT CHANGES</div><h2>Behaviour, so nothing surprises you</h2>
+<p>• The search for other TVs no longer runs when the sheet opens: no spinner, no wait. Roku, Samsung and Apple TV are all reached through AirPlay. The old search code stays in the app, unused.<br>
+• Tapping the AirPlay row does exactly what tapping “Apple TV / AirPlay TV” does today.<br>
+• The note is one line in every case; the old “other TVs use their own player” and Screen Mirroring wordings go.</p></div>
+</body></html>

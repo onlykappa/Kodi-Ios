@@ -16,7 +16,9 @@ import re
 import threading
 import time
 
-SHARE = {'video': 0.35, 'airplay': 0.25, 'buffering': 0.05}
+SHARE = {'video': 0.35, 'airplay': 0.25, 'buffering': 0.05, 'sports': 0.10}
+# 'sports': a Sports page is opening or open (owner log 31acf32c, iPhone 16, build 1075: a Drive video preparation started one second before the Sports tap and the hub took 4.9 s
+# to its first frame, 3.4 s of it in one load). Background work rests to a tenth of the time then; it is not held, and a video or AirPlay still takes priority.
 # Build 206 (owner, build 205: seeking an Umbrella episode "completely nearly broke the app ... it should use download
 # speeds"): a share of the time still let a background read take the whole line in bursts (an AllDebrid copy read
 # 32 MB in 2.4 s, 13 MB/s, while the episode played). Downloads get a speed cap while something plays, and none at all
@@ -72,7 +74,7 @@ def forced_until(raw):
         return 0.0
 
 
-def play_reason(airplay, caching, has_video, open_raw, now=None, forced=0.0):
+def play_reason(airplay, caching, has_video, open_raw, now=None, forced=0.0, sports=False):
     """reason() for the service: 'airplay' | 'buffering' | 'video' | ''. open_raw is the KodiIOS.Open property
     ({"t": time the play was asked for, "via": ...}); the opening and the first SETTLE s of the video hold downloads."""
     now = time.time() if now is None else now
@@ -87,7 +89,7 @@ def play_reason(airplay, caching, has_video, open_raw, now=None, forced=0.0):
         return 'buffering'
     if forced and now < forced and not has_video:
         _play['asked'] = 0.0
-        return ''           # Resume now: nothing is playing, caching or casting; an opening mark that never became a video holds nothing
+        return 'sports' if sports else ''           # Resume now: nothing is playing, caching or casting; an opening mark that never became a video holds nothing
     asked = 0.0
     try:
         import json
@@ -107,7 +109,7 @@ def play_reason(airplay, caching, has_video, open_raw, now=None, forced=0.0):
         since = _play['video_since']
         if since is None or now - since < SETTLE:
             return 'buffering'
-    return 'video' if has_video else ''
+    return 'video' if has_video else ('sports' if sports else '')
 
 
 _lock = threading.Lock()

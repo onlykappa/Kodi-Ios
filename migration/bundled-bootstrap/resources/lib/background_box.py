@@ -36,6 +36,23 @@ def read_box(xbmc,xbmcgui):
 IDLE=2.0   # no box on screen: look every 2 s (roadmap 1E.7)
 
 
+def stepper(read,report,interval=1.0):
+ """One round of watch() as a step for ticker.Ticker; returns the seconds until the next round."""
+ seen=set();state={'shown':False}
+ def step():
+  try:
+   box=read();state['shown']=bool(box)
+   if not box:
+    seen.clear()
+   else:
+    problem=burst_problem(*box)
+    if problem and problem not in seen:
+     seen.add(problem);report(problem)
+  except Exception:
+   pass
+  return interval if state['shown'] else IDLE
+ return step
+
 def watch(read,report,wait,interval=1.0):
  """Report each Burst error once per appearance of the box. read() -> (heading, text) or None; report(text);
  wait(s) -> True to stop."""

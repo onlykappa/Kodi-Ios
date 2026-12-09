@@ -37,6 +37,8 @@ sports_live_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(sports_liv
 sys.modules.setdefault('sports_live_page',sports_live_page)   # live_page reuses its chip row by name
 _spec=_iu.spec_from_file_location('live_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'live_page.py'))
 live_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(live_page)
+_spec=_iu.spec_from_file_location('live_edit_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'live_edit_page.py'))
+live_edit_page=_iu.module_from_spec(_spec);_spec.loader.exec_module(live_edit_page)
 _spec=_iu.spec_from_file_location('playlist_sheet',os.path.join(os.path.dirname(os.path.abspath(__file__)),'playlist_sheet.py'))
 playlist_sheet=_iu.module_from_spec(_spec);_spec.loader.exec_module(playlist_sheet)
 _spec=_iu.spec_from_file_location('sports_upcoming_page',os.path.join(os.path.dirname(os.path.abspath(__file__)),'sports_upcoming_page.py'))
@@ -186,6 +188,9 @@ FONTS.append(('p_state_title','Inter-Bold.ttf',54))
 # the digits only, 7 KB. It keeps its own file even where every other style uses the phone's San Francisco. 107 units = a 28 pt digit height.
 SCORE_FONT='BarlowCondensed-ExtraBold.ttf'
 FONTS.append(('p_score',SCORE_FONT,107))
+# Live Now's rows (owner-approved mockup, 2026-12-08, round 5): the score at 21 px of a 340 px phone (25 pt), a three-digit score at 18 px (21 pt) so it takes the same width.
+FONTS.append(('p_score_m',SCORE_FONT,67))
+FONTS.append(('p_score_s',SCORE_FONT,57))
 SIDE=54                      # 20 pt margins
 POSTER=(300,450);CARD=(640,360);GAP=26;RADIUS=26
 HERO=1420
@@ -203,9 +208,15 @@ def types_ns():
 TEXTURE_CACHE='extras/portrait/texture-cache.json'
 _TEX={'items':{},'new':{},'turn':{}}
 
-def texture_rev():
+# Files the IPA build copies into the shipped lib folder AFTER the textures were drawn (build_customized_ipa.add_deck_picker puts deck_picker.py there). They draw nothing, but the
+# phone's hash of the folder included them and never matched the cache's: owner log 772eee7e (iPhone 7, build 1072) drew all 137 pictures again, 144 s under the profiler.
+BUILD_ADDED=('deck_picker.py',)
+
+def texture_rev(folder=None):
  h=hashlib.sha256(REVISION.encode())
- for path in sorted(Path(__file__).resolve().parent.glob('*.py')):h.update(path.name.encode());h.update(path.read_bytes())
+ for path in sorted(Path(folder or Path(__file__).resolve().parent).glob('*.py')):
+  if path.name in BUILD_ADDED:continue
+  h.update(path.name.encode());h.update(path.read_bytes())
  return h.hexdigest()
 
 def texture_cache_start(skin):
@@ -2016,6 +2027,7 @@ def portrait_files(skin,profile):
  files['extras/portrait/football.png']=football()
  files.update(playlist_sheet.files(ns))   # Add a playlist (playlist_sheet.py, driven by playlist_page.py)
  files.update(live_page.files(ns))   # Live (DEC-082; live_page.py, filled by live.py)
+ files.update(live_edit_page.files(ns))   # Live › Edit: the channel chooser (live_edit_page.py, filled by live_edit.py)
  files.update(sports_live_page.files(ns))   # Library › Sports › Live Now (DEC-055; sports_live_page.py, filled by sports_live.py)
  files.update(sports_upcoming_page.files(ns))
  files.update(sports_game_page.files(ns))
@@ -2155,7 +2167,7 @@ def fingerprint(skin,profile):
  """What the portrait folder is made from: this code (with player_osd and settings_page), Fuse's landscape files (except the two written here), its
  addon.xml and the owner's widget lists. Sizes and change times, so a start reads no file contents."""
  skin=Path(skin);h=hashlib.sha256(REVISION.encode())
- for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(live_page.__file__),Path(playlist_sheet.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__),Path(__file__).with_name('onboarding_page.py'),Path(__file__).with_name('getting_ready.py')):h.update(code.read_bytes())
+ for code in (Path(__file__),Path(player_osd.__file__),Path(settings_page.__file__),*(Path(__file__).with_name(n) for n in ('profiles_rows.py','favourites_rows.py','choice_sheet.py')),Path(pages.__file__),Path(ios_tabs.__file__),Path(notice_page.__file__),Path(subtitle_test_page.__file__),Path(settings_category_page.__file__),Path(library_page.__file__),Path(library_files_page.__file__),Path(sports_page.__file__),Path(sports_live_page.__file__),Path(live_page.__file__),Path(live_edit_page.__file__),Path(playlist_sheet.__file__),Path(copy_problems_page.__file__),Path(favourites_report_page.__file__),Path(favourites_manager_page.__file__),Path(library_show_page.__file__),Path(library_item_page.__file__),Path(upscale_show_page.__file__),Path(upscale_main_page.__file__),Path(queue_page.__file__),Path(library_select_page.__file__),Path(library_freeup_page.__file__),Path(transfers_page.__file__),Path(library_tools_page.__file__),Path(skin_textures.__file__),Path(rows_page.__file__),Path(__file__).with_name('status_ui.py'),Path(__file__).with_name('notifications_skin.py'),Path(__file__).with_name('airplay_flow.py'),Path(sports_upcoming_page.__file__),Path(sports_game_page.__file__),*(Path(__file__).with_name(n) for n in ('sports_game_feed_page.py','sports_game_feed.py','sports_game_detail.py')),Path(sports_game_facts_page.__file__),Path(sports_leagues_page.__file__),Path(sports_edit_page.__file__),Path(sports_remind_page.__file__),Path(signin_dialogs.__file__),Path(__file__).with_name('onboarding_page.py'),Path(__file__).with_name('getting_ready.py')):h.update(code.read_bytes())
  def stamp(path):
   try:st=path.stat();h.update(('%s:%d:%d;'%(path.name,st.st_size,st.st_mtime_ns)).encode())
   except OSError:h.update(('%s:-;'%path.name).encode())
@@ -2218,13 +2230,19 @@ def first_feed_publisher(info,log,clock,timeout=60,started=None):
  """Two startup-only milestones, measured from portrait-service entry. Counts mean list data is available, not
  that poster textures have been decoded/drawn. Stop polling once both arrive or after a minute; no titles/URLs."""
  started=clock() if started is None else started
- pending={'hero':4000,'first-row':5002};finished=False
+ pending={'hero':4000,'first-row':5002};finished=False;seen={'next':3}
  def tick():
   nonlocal finished
   if finished:return
   elapsed=clock()-started
   if elapsed>=timeout:
    log('Kodi iOS startup feed: pending %s after %.3fs (service clock)'%(','.join(pending),elapsed));finished=True;return
+  # Owner log 2e189ecf (iPhone 7, first open): the first row came from its copy 1.3 s after Home opened, the hero 13 s later. While the hero has nothing, say every 4 s
+  # which route its list is on (the flag that turns the cached copy on, the path the skin holds for it) so the next log shows why.
+  if 'hero' in pending and elapsed>=seen['next']:
+   seen['next']=elapsed+4
+   try:log('Kodi iOS startup feed: hero waiting +%.1fs flag=%r path=%r'%(elapsed,info('Skin.String(%shero.home)'%CACHE_FLAG)[:60],info(spotlight_path('Home'))[:80]))
+   except Exception:pass
   for name,container in list(pending.items()):
    try:count=int(info('Container(%d).NumItems'%container) or 0)
    except (TypeError,ValueError,RuntimeError):continue
@@ -2387,24 +2405,55 @@ def tab_lists(profile,tab):
   return keys,ids
  return [],[]
 
-def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None):
+def listing_cache(cache,store,flags,lists,fetch,wait,busy,log,clock=None,after=None,quick=None,first=None,seed=None):
  """Background thread (run_service). At once: flags whose copy is gone go off, so those rows load TMDb Helper again.
  After REFRESH_AFTER: missing and stale copies are made one at a time (Files.GetDirectory from this service, never
- from the plugin), each row's flag going on once its copy reads back; never during video or outside Fuse."""
+ from never the plugin), each row's flag going on once its copy reads back; never during video or outside Fuse.
+ First open (owner, 2026-12-06: loaded during set-up so it always opens quickly): while quick() is true the copies start at once, the
+ skin is looked for every 2 s and rows follow each other after 0.2 s; first() is called once the Home hero and its first row have copies
+ (or the pass is over), so set-up can wait for exactly that."""
  import time
  clock=clock or time.time
+ fast=lambda:bool(quick and quick())
  def pace(seconds):
+  if fast():seconds=min(seconds,0.2)
   if seconds>0 and wait(seconds):return True   # Kodi's waitForAbort(0) waits for ever
   while busy():
-   if wait(30):return True
+   if wait(2 if fast() else 30):return True
   return False
+ signalled=[False]
+ def signal():
+  if first and not signalled[0]:
+   signalled[0]=True
+   try:first()
+   except Exception as error:log('first-open signal failed: %r'%error)
  try:
+  if seed:   # the lists shipped in the app fill the rows that have no copy yet (first open), before anything is fetched
+   try:
+    seeded=seed(lists())
+    if seeded:log('%d rows and heroes filled from the lists shipped in the app'%len(seeded))
+    wanted_first=[k for k,_ in lists() if k.startswith('hero.')][:1]+[k for k,_ in lists() if not k.startswith('hero.')][:1]
+    if wanted_first and set(wanted_first)<=set(seeded):signal()   # set-up need not wait for a fetch: Home's hero and first row are there
+   except Exception as error:log('shipped lists not used: %r'%error)
   on,cleared=cache.check(lists(),store,flags,clock)
   log('%d rows and heroes served from copies, %d flags turned off (copy missing or unusable)'%(on,cleared))
-  if pace(REFRESH_AFTER):return
+  if pace(0 if fast() else REFRESH_AFTER):return
   while True:
    current=lists()
-   done,failed=cache.refresh(current,store,flags,fetch,pace,clock)
+   wanted=[k for k,_ in current if k.startswith('hero.')][:1]+[k for k,_ in current if not k.startswith('hero.')][:1]
+   have=set()
+   def one(key):
+    have.add(key)
+    if wanted and set(wanted)<=have:signal()
+   try:done,failed=cache.refresh(current,store,flags,fetch,pace,clock,**({'after_each':one} if first else {}))
+   except TimeoutError as error:
+    # Owner log 62675475 (iPhone 7): a row's call got no answer for 90 s while the app was in Safari for the Google sign-in, and the whole cache stopped for
+    # the session. The row is marked stuck (refresh skips it); the others carry on a minute later.
+    log('a row did not answer (%s): skipped, the others go on'%error)
+    signal()
+    if pace(60):return
+    continue
+   signal()
    cache.prune(store,current,clock)
    if done or failed:log('%d copies made or refreshed, %d failed%s'%(len(done),len(failed),(' ('+'; '.join(failed[:3])+')') if failed else ''))
    if after:   # roadmap 1C.4: the titles now on screen get their details fetched before anyone taps Play
@@ -2523,7 +2572,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
   def keep_opening(entry):
    import resume_cache,remote_media,cache_tune,xbmcgui
    home=xbmcgui.Window(10000);began=home.getProperty('KodiIOS.OpenWanted')   # ios_watch_dialog.fast_copy sets it when a title is asked for: the capture then lets go of the debrid server
-   resume_cache.capture_later(entry,lambda link:remote_media.Foreground(link),wifi=lambda:cache_tune.link_kind()=='wifi',log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),
+   resume_cache.capture_later(entry,lambda link:remote_media.Foreground(link),wifi=lambda:cache_tune.link_kind()=='wifi',kind=cache_tune.link_kind,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),
                               stop=lambda:home.getProperty('KodiIOS.OpenWanted')!=began or xbmc.Player().isPlayingVideo(),idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS)
   def strip_started():
    # The seek bar's card reads the playing title's preview strip (thumb_strip.py). The card is cleared the moment a video begins (the last video's builder ends), the source is
@@ -2668,7 +2717,7 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
  except Exception as error:xbmc.log('Kodi iOS continue watching unavailable: '+type(error).__name__,xbmc.LOGWARNING)
  # Listing cache: check the row flags against the copies now, then fill and refresh copies in the background.
  try:
-  import importlib.util,threading,xbmcaddon
+  import importlib.util,threading,xbmcaddon,xbmcgui
   lib=Path(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')))/'resources/lib/ios_cache.py'
   spec=importlib.util.spec_from_file_location('ios_cache',lib);cache=importlib.util.module_from_spec(spec);spec.loader.exec_module(cache)
   def fetch(url):
@@ -2686,11 +2735,13 @@ def run_service(xbmc,xbmcvfs,monitor,profile,invoke,fuse='skin.arctic.fuse.3',re
    except Exception:pass
    details_warm.run(details_warm.collect(hero,entries),str(profile),lambda url:xbmc.executebuiltin('RunPlugin(%s)'%url),monitor.waitForAbort,
                     lambda:xbmc.getSkinDir()!=fuse or xbmc.getCondVisibility('Player.HasVideo'),log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+  cache_flags=cache.Flags(xbmc.getCondVisibility,xbmc.getInfoLabel,xbmc.executebuiltin)
   threading.Thread(target=listing_cache,daemon=True,kwargs=dict(
-   after=warm_details_after,cache=cache,store=copies,
-   flags=cache.Flags(xbmc.getCondVisibility,xbmc.getInfoLabel,xbmc.executebuiltin),
+   after=warm_details_after,cache=cache,store=copies,flags=cache_flags,
+   seed=lambda current:cache.seed(current,copies,cache_flags,cache.load_seeds(str(lib.parents[2]))),
    lists=lambda:cache.targets(*cache_lists(profile,lambda s:xbmc.getInfoLabel(spotlight_path(s)),lambda tab:xbmc.getInfoLabel(page_of(tab)))),fetch=bounded(fetch),
    wait=monitor.waitForAbort,busy=lambda:xbmc.getSkinDir()!=fuse or xbmc.getCondVisibility('Player.HasVideo'),
+   quick=lambda:xbmcgui.Window(10000).getProperty('KodiIOS.FirstRun')=='1',first=lambda:xbmcgui.Window(10000).setProperty('KodiIOS.RowsReady','1'),
    log=lambda text:xbmc.log('Kodi iOS listing cache: '+text,xbmc.LOGINFO))).start()
  except Exception as error:import diagnostics;xbmc.log('Kodi iOS listing cache unavailable: %s'%diagnostics.error_text(error),xbmc.LOGWARNING)
  import xbmcgui

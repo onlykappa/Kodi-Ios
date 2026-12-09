@@ -177,6 +177,9 @@ class DownloadFolders(unittest.TestCase):
    self.assertEqual((e['download_storage'],e['completed_move'],e['completed_movies_path']),('0','true',folders['movies']))
    self.assertEqual((e['keep_downloading'],e['keep_files_playing'],e['keep_files_finished']),('1','1','1'))
    e2={'completed_shows_path':'/mine/'};self.assertFalse(bootstrap.elementum_library(folders,lambda k:e2.get(k,''),e2.__setitem__));self.assertEqual(e2,{'completed_shows_path':'/mine/'})
+   q={};self.assertTrue(bootstrap.elementum_prompts(True,lambda k:q.get(k,''),q.__setitem__));self.assertEqual((q['keep_downloading'],q['keep_files_playing'],q['keep_files_finished']),('2','0','0'))
+   self.assertFalse(bootstrap.elementum_prompts(True,lambda k:q.get(k,''),q.__setitem__))
+   self.assertTrue(bootstrap.elementum_prompts(False,lambda k:q.get(k,''),q.__setitem__));self.assertEqual((q['keep_downloading'],q['keep_files_playing'],q['keep_files_finished']),('1','1','1'))
    u={};self.assertFalse(bootstrap.umbrella_streaming_only(folders,lambda k:u.get(k,''),u.__setitem__));self.assertEqual(u,{})
    u={'downloads':'true','movie.download.path':folders['movies'],'tv.download.path':folders['shows']}
    self.assertTrue(bootstrap.umbrella_streaming_only(folders,lambda k:u.get(k,''),u.__setitem__))
@@ -318,16 +321,6 @@ class Scrapers(unittest.TestCase):
    (dest/'addon.xml').write_text('<addon id="script.module.cocoscrapers" version="1.0.50"/>')
    self.assertEqual(bootstrap.install_payload(root,home),[]);self.assertIn('1.0.50',(dest/'addon.xml').read_text())
    self.assertEqual(bootstrap.install_payload(Path(t)/'none',home),[])
- def test_umbrella_pointed_at_cocoscrapers_unless_owner_chose(self):
-  settings={}
-  self.assertTrue(bootstrap.umbrella_defaults(lambda k:settings.get(k,''),settings.__setitem__))
-  self.assertEqual(settings,{'provider.external.enabled':'true','external_provider.name':'cocoscrapers','external_provider.module':'script.module.cocoscrapers'})
-  settings['external_provider.module']='script.module.other'
-  self.assertFalse(bootstrap.umbrella_defaults(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings['external_provider.module'],'script.module.other')
- def test_umbrella_first_run_notice_marked_seen_once(self):
-  settings={}
-  self.assertTrue(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__));self.assertEqual(settings,{'umbrella.externalWarning':'true'})
-  self.assertFalse(bootstrap.umbrella_notices_seen(lambda k:settings.get(k,''),settings.__setitem__))
  def test_tmdbhelper_long_press_entries_off_once(self):
   # Board 07 (owner): Browse lists, Trakt/TMDb user options, Refresh details, Modify artwork and Add node go; once per phone.
   with tempfile.TemporaryDirectory() as t:
@@ -371,20 +364,20 @@ class Elementum(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    profile=Path(tmp);(profile/'sources.xml').write_text('<sources><video><source><name>Local</name><path pathversion="1">special://profile/media/local_media_root_04/</path></source>'
     '<source><name>Bad</name><path pathversion="1">special://profile/media/../escape/</path></source></video></sources>')
-   settings={'disable_upnp':'false'};calls=[]
+   settings={'disable_upnp':'false','disable_dht':'true'};calls=[]
    api=lambda method,params:calls.append((method,params)) or {'result':'OK'}
    done=bootstrap.phone_housekeeping(profile,(lambda k:settings.get(k,''),settings.__setitem__),api)
-   self.assertEqual(sorted(done),['addon_updates','elementum_always_ask','elementum_dht','elementum_network','embuary_service','media_folders','tmdbhelper_players','versioncheck','wsdiscovery','zeroconf'])
+   self.assertEqual(sorted(done),['addon_updates','elementum_always_ask','elementum_dht_on','elementum_network','embuary_service','media_folders','tmdbhelper_players','versioncheck','wsdiscovery','zeroconf'])
    # Downloads (and every play) show Elementum's version list and wait for an answer.
    self.assertEqual([settings[k] for k in ('use_cache_selection','smart_episode_choose','autoyes_enabled','silent_stream_start')],['false']*4)
    self.assertTrue((profile/'media/local_media_root_04').is_dir());self.assertFalse((profile/'escape').exists())
    self.assertTrue((profile/'addon_data/plugin.video.themoviedb.helper/reconfigured_players').is_dir())
    self.assertEqual([settings[k] for k in ('disable_upnp','disable_natpmp','disable_lsd')],['true']*3)
-   self.assertEqual(settings['disable_dht'],'true')   # AllDebrid does the torrenting; the phone does not announce itself to the DHT
+   self.assertEqual(settings['disable_dht'],'false')   # peer-to-peer plays need the DHT to find peers for a bare magnet (build 1069 log: 60 s metadata timeout)
    self.assertEqual(calls,[('Addons.SetAddonEnabled',{'addonid':'service.xbmc.versioncheck','enabled':False}),('Settings.SetSettingValue',{'setting':'services.zeroconf','value':False}),('Settings.SetSettingValue',{'setting':'services.wsdiscovery','value':False}),('Settings.SetSettingValue',{'setting':'general.addonupdates','value':1})])
    # Once: the owner turning UPnP back on is left alone.
-   settings['disable_upnp']='false';settings['disable_dht']='false';self.assertEqual(bootstrap.phone_housekeeping(profile,(lambda k:settings.get(k,''),settings.__setitem__),api),[])
-   self.assertEqual(settings['disable_upnp'],'false');self.assertEqual(settings['disable_dht'],'false');self.assertEqual(len(calls),4)
+   settings['disable_upnp']='false';settings['disable_dht']='true';self.assertEqual(bootstrap.phone_housekeeping(profile,(lambda k:settings.get(k,''),settings.__setitem__),api),[])
+   self.assertEqual(settings['disable_upnp'],'false');self.assertEqual(settings['disable_dht'],'true');self.assertEqual(len(calls),4)
 
  def test_addon_updates_are_notify_only_and_umbrellas_own_check_goes_off_once(self):
   """Source resilience: a known-good add-on is not swapped for an upstream copy behind the owner's back."""

@@ -21,6 +21,15 @@ TRAKT = {'file': 'IOSSignInTrakt.xml', 'icon': 'circle-check.png', 'tint': TINT_
          'expires': 'The code works for 10 minutes.', 'open_action': 'RunScript(service.kodi.ios.bootstrap,open_url,url=https://trakt.tv/activate)',
          'cancel_action': 'Action(PreviousMenu)'}
 
+# AllDebrid and TorBox (owner-approved docs/design/debrid-signin-mockups.html, 2026-12-06, screens 2-3): the same sheet with Open link and a grey Cancel capsule only.
+# signin_sheet.py opens it and feeds KodiIOS.code / KodiIOS.expires; the service's own code decides what a tap does.
+DEBRID_SIGNIN = {'file': 'IOSSignInAllDebrid.xml', 'icon': 'cloud-arrow-down.png', 'tint': 'FFE8A317', 'title': 'Sign in to AllDebrid', 'simple': True,
+                 'sub': 'Enter the code at alldebrid.com/pin on any device.', 'foot': 'Open link opens AllDebrid in Safari. Come back to Kodi afterwards.',
+                 'open': 1004, 'later': 1005, 'cancel': 1003, 'new': 1006, 'hidden': ('label', 1000), 'extra': ()}
+TORBOX_SIGNIN = {'file': 'IOSSignInTorBox.xml', 'icon': 'box.png', 'tint': 'FF3FB950', 'title': 'Sign in to TorBox', 'simple': True,
+                 'sub': 'Enter the code at tor.box/link on any device.', 'foot': 'Open link opens TorBox in Safari. Come back to Kodi afterwards.',
+                 'open': 1004, 'later': 1005, 'cancel': 1003, 'new': 1006, 'hidden': ('label', 1000), 'extra': ()}
+
 SHEET_H = 1370
 SIDE = 54
 
@@ -28,14 +37,15 @@ SIDE = 54
 def window(p, spec):
     """The dialog XML (p: the portrait module). Controls the add-on's code still sets (labels, QR image, text box) are kept, invisible."""
     W = p.WIDTH - 2 * SIDE
-    top = p.HEIGHT - SHEET_H
+    sheet_h = 1250 if spec.get('simple') else SHEET_H
+    top = p.HEIGHT - sheet_h
     # Drive: for the first minute after Open link the ways out are hidden (owner logs 2c9ef6ae/5b0f5286: coming back from Safari after 25-35 s, a tap landed on Cancel or Get a new code and ended a
     # sign-in that was about to finish). The page shows them again when 120 s or less of the code's 3 minutes are left.
     away = ('<visible>String.IsEmpty(Window().Property(KodiIOS.opened)) | Integer.IsLess(Window().Property(KodiIOS.secs),120)</visible>' if spec.get('hold') else '')
     P = lambda k: '$INFO[Window().Property(KodiIOS.%s)]' % k
     has = lambda k: '!String.IsEmpty(Window().Property(KodiIOS.%s))' % k
     body = p.image(0, 0, p.WIDTH, p.HEIGHT, p.MEDIA + 'white.png', '99000000')   # tapping outside does nothing: Cancel is the way out
-    sheet = p.surface(0, top, p.WIDTH, SHEET_H + 120, 'group.png', p.SURFACE, 64)
+    sheet = p.surface(0, top, p.WIDTH, sheet_h + 120, 'group.png', p.SURFACE, 64)
     sheet += p.surface((p.WIDTH - 72) // 2, top + 20, 72, 10, 'pill_56.png', 'FF5A5A5F', 5)
     sheet += p.surface((p.WIDTH - 140) // 2, top + 64, 140, 140, 'tile100.png', spec['tint'], 40)
     sheet += p.icon((p.WIDTH - 84) // 2, top + 92, 84, spec['icon'], p.WHITE)
@@ -61,18 +71,25 @@ def window(p, spec):
         '%s%s%s%s</control>' % (ident, SIDE, y, W, text, 'FF000000' if fill == p.WHITE else p.WHITE, 'FF000000' if fill == p.WHITE else p.WHITE,
                             fill, p.MEDIA, fill, p.MEDIA, '<onup>%d</onup>' % onup, '<ondown>%d</ondown>' % ondown, click(ident), away if ident == spec['later'] else ''))
     # A code that ran out, or one the page did not take: a fresh one (the page closes and the sign-in starts again).
-    sheet += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>80</height><label>[B]Get a new code[/B]</label><font>p_foot_b</font>'
-              '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
-              '<onup>%d</onup><ondown>%d</ondown>%s%s</control>' % (spec['new'], SIDE, top + 728, W, p.ACCENT, p.WHITE, spec['cancel'], spec['open'],
-                                                                 ''.join('<onclick>%s</onclick>' % a for a in spec.get('new_action', '').split('|') if a), away))
-    sheet += pill(spec['open'], top + 820, p.WHITE, 'Open link', spec['new'], spec['later'])
-    sheet += pill(spec['later'], top + 964, p.SURFACE2, 'Remind me later', spec['open'], spec['cancel'])
+    simple = spec.get('simple')
+    if not simple:
+      sheet += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>80</height><label>[B]Get a new code[/B]</label><font>p_foot_b</font>'
+                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
+                '<onup>%d</onup><ondown>%d</ondown>%s%s</control>' % (spec['new'], SIDE, top + 728, W, p.ACCENT, p.WHITE, spec['cancel'], spec['open'],
+                                                                   ''.join('<onclick>%s</onclick>' % a for a in spec.get('new_action', '').split('|') if a), away))
+    if simple:   # Open link (white), Cancel (grey capsule): nothing else to choose
+        sheet += pill(spec['open'], top + 790, p.WHITE, '\u2197 Open link', spec['cancel'], spec['cancel'])
+        sheet += pill(spec['cancel'], top + 934, p.SURFACE2, 'Cancel', spec['open'], spec['open'])
+    else:
+        sheet += pill(spec['open'], top + 820, p.WHITE, 'Open link', spec['new'], spec['later'])
+        sheet += pill(spec['later'], top + 964, p.SURFACE2, 'Remind me later', spec['open'], spec['cancel'])
     cancel = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>100</height><label>%s</label><font>p_body</font>'
               '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
               '<onup>%d</onup><ondown>%d</ondown>%s%s</control>' % (spec['cancel'], SIDE, top + 1106, W, 'Cancel', p.GREY, p.WHITE, spec['later'], spec['new'], click(spec['cancel']), away))
-    sheet += cancel
+    if not simple:
+        sheet += cancel
     opened = 'KodiIOS.opened'
-    sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center',
+    sheet += p.label(SIDE + 30, top + (1090 if simple else 1216), W - 60, 110, spec['foot'], 'p_cap', p.GREY, 'center',
                      '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(Window().Property(%s))</visible>' % opened)
     # After Open link: say what is going on, so nobody starts over while Safari is still at Google (owner log 5b0f5286: a new code at that moment ended the first one).
     sheet += p.label(SIDE + 30, top + 1216, W - 60, 110, 'Finish signing in in Safari, then come back. This page closes by itself when you are signed in. If it takes too long, the buttons come back in a moment.',
@@ -100,4 +117,4 @@ def minutes(seconds):
 
 def files(p):
     """{skin file: bytes}: Kodi finds these in the skin when the window is opened with this add-on's path (the add-ons' own dialogs are pointed at them by a patch)."""
-    return {p.FOLDER + '/' + spec['file']: window(p, spec).encode() for spec in (DRIVE, TRAKT, dict(TRAKT,file='IOSSignInTMDb.xml',new_action='AlarmClock(tmdb-trakt,RunScript(plugin.video.themoviedb.helper,authenticate_trakt),00:06,silent)',open_action='',cancel_action='',sub='Link Trakt to TMDb Helper for Home rows and recommendations.'))}
+    return {p.FOLDER + '/' + spec['file']: window(p, spec).encode() for spec in (DRIVE, TRAKT, DEBRID_SIGNIN, TORBOX_SIGNIN, dict(TRAKT,file='IOSSignInTMDb.xml',new_action='AlarmClock(tmdb-trakt,RunScript(plugin.video.themoviedb.helper,authenticate_trakt),00:06,silent)',open_action='',cancel_action='',sub='Link Trakt to TMDb Helper for Home rows and recommendations.'))}

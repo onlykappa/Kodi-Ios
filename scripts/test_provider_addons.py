@@ -229,10 +229,10 @@ class OwnCopy(unittest.TestCase):
 
 class SportsLock(unittest.TestCase):
     def test_the_loop_family_no_longer_ships_in_the_app(self):
-        # The Crew and The Loop are retired (owner, 2026-12-06). Umbrella stays packed in the app; the Jet library the Sports code still imports stays too.
+        # The Crew and The Loop are retired (owner, 2026-12-06). Umbrella is no longer packed (DEC-103); the Jet library the Sports code still imports stays too.
         lock = json.loads(providers.LOCK.read_text())
         specs = {s['id']: s for s in lock['packages']}
-        self.assertEqual(lock['sports_roots'], ['plugin.video.umbrella'])
+        self.assertEqual(lock['sports_roots'], [])
         for id in ('repository.loop', 'plugin.video.the-loop', 'plugin.video.loopguide', 'plugin.video.looptv', 'plugin.video.jetproxy'):
             self.assertNotIn(id, specs)
         self.assertEqual(specs['script.module.jetextractors']['install'], 'app')

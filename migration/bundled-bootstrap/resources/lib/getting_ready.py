@@ -192,6 +192,8 @@ class Screen:
         self.shown = 0        # what the person sees: creeps forward between stages so the line never sits still
         self.stop = False
         self.window = None
+        import threading
+        self.lock = threading.Lock()   # open and finish never overlap (build 1069, owner fresh-device log: the keeper re-opened the screen just after finish closed it, and it stayed up under the checklist)
         self.home = xbmcgui.Window(10000)
 
     def start(self, resume=False):
@@ -202,11 +204,13 @@ class Screen:
         threading.Thread(target=self._keep, daemon=True).start()
 
     def _open(self):
-        try:
-            self.window = self.show_window(WINDOW)
-        except Exception as error:      # never hold set-up back for a picture
-            self.window = None
-            self.log('getting ready: could not open (%s)' % type(error).__name__)
+        with self.lock:
+            if self.stop:return     # finish() already ran: never open it again
+            try:
+                self.window = self.show_window(WINDOW)
+            except Exception as error:      # never hold set-up back for a picture
+                self.window = None
+                self.log('getting ready: could not open (%s)' % type(error).__name__)
 
     def _keep(self):
         monitor = self.xbmc.Monitor()
@@ -239,11 +243,12 @@ class Screen:
             self.home.setProperty(STATUS, status)
 
     def finish(self):
-        self.stop = True
-        try:
-            if self.window is not None:
-                self.window.close()
-        except Exception:
-            pass
+        with self.lock:
+            self.stop = True
+            try:
+                if self.window is not None:
+                    self.window.close()
+            except Exception:
+                pass
         for key in (PCT, STATUS, LEAD):
             self.home.clearProperty(key)

@@ -241,9 +241,13 @@ def bootstrap_copy(dest):
         'except Exception as error: result={"error":type(error).__name__+": "+str(error)}\n'
         'path=%r\n'
         'open(path+".tmp","w").write(json.dumps(result));os.replace(path+".tmp",path)\n' % str(RIG / 'generation.json'))
+    shutil.copy2(REPO / 'scripts/kodi_rig_live.py', dest / 'rig_live.py')
+    shutil.copy2(REPO / 'scripts/kodi_rig_watch.py', dest / 'rig_watch.py')
+    watch_poster(dest)
+    live_fixture(dest)
     default = (dest / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.bootstrap_copy'
-    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','transfers','recover')", 1))
+    (dest / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','rig_watch','transfers','recover')", 1))
 
 
 def portrait_rig():
@@ -297,6 +301,50 @@ def watch_copy(dest):
                 shutil.copy2(f, target)
 
 
+LIVE_TEAMS = {   # code: (colour, text colour): stand-in crests for the rig (the phone downloads the provider's own)
+    'IND': ('b6202e', 'fff'), 'IOW': ('f2b705', '000'), 'W&M': ('2f6b3a', 'fff'), 'MISS': ('14214d', 'fff'), 'MIA': ('b6202e', 'fff'),
+    'PAC': ('f2b705', '000'), 'CHA': ('1d6a8f', 'fff'), 'TOR': ('c8102e', 'fff'), 'WAKE': ('9d2235', 'fff'), 'MSU': ('18453b', 'fff'),
+    'NCST': ('cc0000', 'fff'), 'UNC': ('7bafd4', '000'), 'MLT': ('0a3d91', 'fff'), 'BOS': ('c9a24a', '000'),
+    'LAL': ('6e2b8f', 'fff'), 'PHX': ('e56020', 'fff'), 'DUK': ('14213d', 'fff'), 'KEN': ('0033a0', 'fff')}
+
+
+def watch_poster(dest):
+    """watch_poster.png: a drawn stand-in poster (a red-to-gold gradient, as the mockup's), never film artwork."""
+    out = dest / 'watch_poster.png'
+    if not out.exists():
+        subprocess.call(['convert', '-size', '328x480', 'gradient:#8a2424-#c9a24a', str(out)])
+
+
+def live_fixture(dest=None):
+    """live_fixture.json in the rig's bootstrap add-on: the approved Live Now mockup's games (four, hard) with drawn stand-in crests."""
+    folder = RIG / 'crests'
+    folder.mkdir(parents=True, exist_ok=True)
+    for code, (fill, ink) in LIVE_TEAMS.items():
+        out = folder / (code.replace('&', 'n') + '.png')
+        if not out.exists():
+            subprocess.call(['convert', '-size', '120x120', 'xc:none', '-fill', '#' + fill, '-draw', 'circle 60,60 60,2', '-fill', '#' + ink,
+                             '-gravity', 'center', '-pointsize', '34' if len(code) < 4 else '28', '-annotate', '0', code, str(out)])
+
+    def team(name, short, code, score, record):
+        return {'name': name, 'short': short, 'code': code, 'score': score, 'record': record,
+                'crest': str(folder / (code.replace('&', 'n') + '.png'))}
+
+    def game(league, name, away, home, clock, left, **extra):
+        out = {'id': '%s-%s' % (league, away['code']), 'league': league, 'league_name': name, 'sport': 'Basketball', 'state': 'live', 'start': 0, 'sources': [],
+               'away': away, 'home': home, 'clock': clock, 'left': left}
+        out.update(extra)
+        return out
+    four = [game('NCAAB', 'College basketball', team('Indiana', 'Indiana', 'IND', 49, '10-0'), team('Iowa', 'Iowa', 'IOW', 33, '6-2'), 'H2 \u00b7 18:58', 0.5),
+            game('NCAAB', 'College basketball', team('William & Mary', 'W&M', 'W&M', 2, '7-3'), team('Ole Miss', 'Ole Miss', 'MISS', 4, '7-1'), 'H1 \u00b7 17:30', 0.95),
+            game('NBA', 'NBA', team('Miami Heat', 'Heat', 'MIA', 70, '14-7'), team('Indiana Pacers', 'Pacers', 'PAC', 74, '8-14'), 'Q2 \u00b7 0.9', 0.5),
+            game('NBA', 'NBA', team('Charlotte Hornets', 'Hornets', 'CHA', 18, '5-15'), team('Toronto Raptors', 'Raptors', 'TOR', 21, '8-13'), 'Q1 \u00b7 1:16', 0.78)]
+    hard = [game('NCAAB', 'College basketball', team('Wake Forest', 'Wake Forest', 'WAKE', 102, '6-2'), team('Michigan State', 'Michigan State', 'MSU', 98, '5-3'), 'OT \u00b7 1:12', 0.04),
+            game('NCAAB', 'College basketball', team('NC State', 'NC State', 'NCST', 31, '4-4'), team('North Carolina', 'North Carolina', 'UNC', 29, '7-1'), 'Halftime', 0.5),
+            game('NHL', 'NHL', team('Toronto Maple Leafs', 'Maple Leafs', 'MLT', 3, '14-9-3'), team('Boston Bruins', 'Bruins', 'BOS', 3, '16-6-4'), 'P3 \u00b7 8:40', 0.86)]
+    ((dest or (HOME / '.kodi/addons' / BOOT_ID)) / 'live_fixture.json').write_text(json.dumps({'four': four, 'hard': hard, 'none': [], 'soon': [{'league': 'NBA', 'league_name': 'NBA', 'hour': 19.5, 'away': team('Los Angeles Lakers', 'Lakers', 'LAL', None, ''), 'home': team('Phoenix Suns', 'Suns', 'PHX', None, '')},
+                                                                  {'league': 'NCAAB', 'league_name': 'College basketball', 'hour': 21, 'away': team('Duke', 'Duke', 'DUK', None, ''), 'home': team('Kentucky', 'Kentucky', 'KEN', None, '')}]}))
+
+
 def sync(_args):
     """This checkout's add-on and regenerated portrait folder into the running rig (no restart needed: Kodi reads a
     window's XML each time it opens)."""
@@ -311,7 +359,11 @@ def sync(_args):
     # checkout's plus its own entries, so pages added since setup open in the rig too.
     default = (BOOT / 'default.py').read_text()
     assert "'recover')" in default, 'default.py PAGES changed: update kodi_rig.sync'
-    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','transfers','recover')", 1))
+    (boot / 'default.py').write_text(default.replace("'recover')", "'rig_builtin','rig_generate','rig_live','rig_watch','transfers','recover')", 1))
+    shutil.copy2(REPO / 'scripts/kodi_rig_live.py', boot / 'rig_live.py')
+    shutil.copy2(REPO / 'scripts/kodi_rig_watch.py', boot / 'rig_watch.py')
+    watch_poster(boot)
+    live_fixture()
     spec = importlib.util.spec_from_file_location('portrait_sync', BOOT / 'resources/lib/portrait.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

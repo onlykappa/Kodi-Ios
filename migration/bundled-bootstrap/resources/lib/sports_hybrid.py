@@ -18,12 +18,12 @@ FOUND_TTL = 30 * 60                  # seconds a found source list is trusted; t
 FOUND_MAX = 12                       # games kept in the shared list
 
 
-def window_store():
-    """(read, write) of the shared found-sources text on the Home window; (None, None) outside Kodi."""
+def window_store(key=FOUND_KEY):
+    """(read, write) of a shared text on the Home window (default: the found sources); (None, None) outside Kodi."""
     try:
         import xbmcgui
         home = xbmcgui.Window(10000)
-        return (lambda: home.getProperty(FOUND_KEY)), (lambda text: home.setProperty(FOUND_KEY, text))
+        return (lambda: home.getProperty(key)), (lambda text: home.setProperty(key, text))
     except Exception:
         return None, None
 
@@ -42,11 +42,19 @@ def log(text):
 class HybridProvider:
     """The contract the pages use (sports_model.py), backed by ESPN for the games and by `own_sources(game, emit=)` for sources."""
 
-    def __init__(self, espn, clock=time.time, store=None, own_sources=None):
+    def __init__(self, espn, clock=time.time, store=None, own_sources=None, asked_store=None):
         self.espn, self.clock = espn, clock
         self.own_sources = own_sources       # our own scrapers (own_sources.py): their sources join the game's as they arrive
         self.asked_own = set()
         self.read, self.write = store if store is not None else window_store()
+        import sports_asked   # which scrapers already looked at a game, shared with every other Kodi script (tests pass their own text, so they never share one)
+        if asked_store is None:
+            if store is None:
+                asked_store = window_store(sports_asked.KEY)
+            else:
+                memory = {'v': ''}
+                asked_store = (lambda: memory['v'], lambda text: memory.__setitem__('v', text))
+        self.asked = sports_asked.Asked(asked_store[0], asked_store[1], clock)
         self.lock = threading.Lock()
         self.found = {}      # game id -> sources found for it
         self.searches = {}   # token -> {'game', 'state': 'searching' | 'done' | 'error'}
@@ -59,6 +67,9 @@ class HybridProvider:
             self.espn.refresh(block=block)
         else:   # a provider without the block argument (tests, the sample)
             self.espn.refresh()
+
+    def serve_saved(self, on=True):
+        getattr(self.espn, 'serve_saved', lambda on: None)(on)
 
     def has_answer(self):
         return bool(getattr(self.espn, 'has_answer', lambda: False)())
@@ -152,9 +163,14 @@ class HybridProvider:
             self._finish(token, game_id, True)
             return token
 
+        action, skip = ('run', set()) if fresh else self.asked.plan(game_id)
+        if action == 'wait':   # another script is searching this game right now: its answers reach this page through the shared list
+            self._watch(token, game_id)
+            return token
+
         def add(sources):
             with self.lock:
-                have = list(sources)
+                have = list(sources) + [x for x in self.found.get(game_id, []) if x.get('id') not in {y.get('id') for y in sources}]   # a resumed search adds to what is there
                 if have:
                     self.found[game_id] = have
                     search = self.searches.get(token)
@@ -166,10 +182,10 @@ class HybridProvider:
         def work():
             ok = False
             try:
-                add(list(self.own_sources(game, emit=add) or []))
+                add(list(self._search(game_id, game, add, skip) or []))
                 ok = True
             except Exception as error:   # a scan that never answered: the page says so (only when nothing found any)
-                log('sources for %s (own): %s' % (game_id, type(error).__name__))
+                log('sources for %s (own): %s (%d threads alive)' % (game_id, type(error).__name__, threading.active_count()))
             self._finish(token, game_id, ok)
         try:
             threading.Thread(target=work, daemon=True).start()
@@ -178,6 +194,33 @@ class HybridProvider:
             log('sources for %s: own worker unavailable; search can be retried' % game_id)
             self._finish(token, game_id, False)
         return token
+
+    def _search(self, game_id, game, emit, skip):
+        """One own search, remembered: the scrapers that answer are written to the shared record, so another page (or this one opened again) continues with the rest."""
+        self.asked.start(game_id)
+        try:
+            import inspect
+            wants = 'skip' in inspect.signature(self.own_sources).parameters
+        except (TypeError, ValueError):
+            wants = False
+        try:
+            if wants:
+                return self.own_sources(game, emit=emit, skip=skip, checked=lambda key: self.asked.checked(game_id, key))
+            return self.own_sources(game, emit=emit)
+        finally:
+            self.asked.finish(game_id)
+
+    def _watch(self, token, game_id):
+        """The page waits for a search another script is running; one sleeping thread ends the wait when that search stops showing signs of life."""
+        def watch():
+            end = time.time() + 60
+            while self.asked.running(game_id) and time.time() < end:
+                time.sleep(.5)
+            self._finish(token, game_id, True)
+        try:
+            threading.Thread(target=watch, daemon=True).start()
+        except RuntimeError:
+            self._finish(token, game_id, True)
 
     def _finish(self, token, game_id, ok):
         with self.lock:
@@ -194,6 +237,10 @@ class HybridProvider:
                 return
             self.asked_own.add(game_id)
 
+        action, skip = self.asked.plan(game_id)
+        if action == 'wait':
+            return
+
         def merge(own):
             with self.lock:
                 seen = {x.get('id') for x in self.found.get(game_id, [])}
@@ -203,9 +250,9 @@ class HybridProvider:
 
         def late():
             try:
-                merge(list(self.own_sources(game, emit=merge) or []))
+                merge(list(self._search(game_id, game, merge, skip) or []))
             except Exception as error:
-                log('sources for %s (own): %s' % (game_id, type(error).__name__))
+                log('sources for %s (own): %s (%d threads alive)' % (game_id, type(error).__name__, threading.active_count()))
         try:
             threading.Thread(target=late, daemon=True).start()
         except RuntimeError:

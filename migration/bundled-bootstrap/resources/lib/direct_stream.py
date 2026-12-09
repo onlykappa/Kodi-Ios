@@ -45,13 +45,27 @@ def consume(home, info_hash, now=None):
     return bool(record) and record.get('hash') == str(info_hash).lower() and record.get('until', 0) >= now
 
 
+def magnet_with_trackers(found, candidate=None):
+    """The magnet Elementum is given. A bare hash makes the engine look the swarm up through DHT alone, which a freshly started engine needs 30 s or more to do (owner log, iPhone 7: 10 peers known,
+    none connected, four tries timed out although the tracker scan had found peers). The same trackers the peer check asks (and any the source named) go in as `tr=`, so peers arrive at once."""
+    try:
+        import swarm_scan
+        trackers = swarm_scan.trackers_of([candidate or {}])
+    except Exception:
+        trackers = ()
+    return 'magnet:?xt=urn:btih:' + found + ''.join('&tr=' + urllib.parse.quote(t, safe='') for t in trackers)
+
+
 def plan(candidate, request, health=None, force=False):
     """-> the info hash to stream. Raises Outcome: unsupported (not a torrent, wrong match, debrid is fine and the person did not ask)."""
     if backup_playback.route_of(candidate) != 'torrent':
         raise source_contract.Outcome(source_contract.UNSUPPORTED)
+    import flow_trace as trace
     found = backup_playback.verify_torrent(candidate)
+    trace.mark('p2p', 'plan: hash verified')
     source_contract.check_usable(dict(candidate, capabilities=candidate.get('capabilities') or source_contract.capabilities(candidate),
                                       expires_at=candidate.get('expires_at') or source_contract.expiry(candidate)), dict(request, purpose='download'))
+    trace.mark('p2p', 'plan: usable')
     import debrid_pick
     if not (force or not debrid_pick.usable(health=health)):
         raise source_contract.Outcome(source_contract.UNSUPPORTED)      # debrid works: use it, not peers
@@ -60,7 +74,10 @@ def plan(candidate, request, health=None, force=False):
 
 def stream(candidate, request, playback, home, gate, health=None, force=False, cancel=None, wait=WAIT, now=None, tick=None):
     """Ask, approve, hand Elementum's play URL to the player. Returns 'playing' / 'duplicate' or raises Outcome (refused if declined, canceled, timeout...)."""
+    import flow_trace as trace
+    trace.mark('p2p', 'plan')
     found = plan(candidate, request, health, force)
+    trace.mark('p2p', 'planned', hash=str(found)[:8])
     try:
         gate()                                    # the existing torrent prompt; raises when the person declines
     except Exception as error:
@@ -69,8 +86,9 @@ def stream(candidate, request, playback, home, gate, health=None, force=False, c
         raise
     if cancel and cancel():
         raise source_contract.Outcome(source_contract.CANCELED)
+    trace.mark('p2p', 'gate passed')
     grant(home, found, now)
-    url = ELEMENTUM + urllib.parse.quote('magnet:?xt=urn:btih:' + found, safe='')
+    url = ELEMENTUM + urllib.parse.quote(magnet_with_trackers(found, candidate), safe='')
 
     def resolve():
         import fresh_resolve

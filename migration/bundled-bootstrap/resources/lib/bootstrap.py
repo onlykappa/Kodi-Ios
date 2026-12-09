@@ -17,16 +17,22 @@ def tree_digest(root):
   if path.is_file():parts.append(path.relative_to(root).as_posix()+' '+sha(path.read_bytes()))
  return sha(('\n'.join(parts)).encode())
 
-def copy_verified(source,destination):
-  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file)."""
-  source=Path(source);destination=Path(destination);parts=[]
+def copy_verified(source,destination,workers=4):
+  """Copy a skin tree and return its tree_digest, computed from the bytes that were written (one read per file).
+  Files are copied by a few threads (reads, hashing and writes release the GIL) so the iPhone 7's 3,600-file copy is not one file at a time; the digest keeps the sorted order."""
+  from concurrent.futures import ThreadPoolExecutor
+  source=Path(source);destination=Path(destination);files=[]
   destination.mkdir(parents=True)
   for path in sorted(source.rglob('*')):
    if path.is_symlink():raise ValueError('Skin source symlink refused')
    target=destination/path.relative_to(source)
    if path.is_dir():target.mkdir(parents=True,exist_ok=True)
    elif path.is_file():
-    data=path.read_bytes();parts.append(path.relative_to(source).as_posix()+' '+sha(data));target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data);shutil.copystat(path,target)
+    target.parent.mkdir(parents=True,exist_ok=True);files.append((path,target))
+  def one(item):
+   path,target=item;data=path.read_bytes();target.write_bytes(data);shutil.copystat(path,target)
+   return path.relative_to(source).as_posix()+' '+sha(data)
+  with ThreadPoolExecutor(max_workers=workers) as pool:parts=list(pool.map(one,files))
   return sha(('\n'.join(parts)).encode())
 
 def brand_writable_skin(home):
@@ -54,28 +60,54 @@ def brand_writable_skin(home):
   if temp.exists():temp.unlink()
  return True
 
-def stage_skins(seed,home,descriptors,refresh):
- import uuid
+def _verified_stamp(home,source,item):
+ return home/'addons'/('.ios-verified-'+item['id']),'%s|%s'%(Path(source).resolve(),item['tree_sha256'])
+
+def source_verified(home,source,item):
+ """True when this exact packaged skin (its place inside the installed app and its expected digest) was already hashed on an earlier start. The app's files cannot change between starts
+ (a new install lands in a new folder, so the key changes and the skin is hashed once more); build 1086 on an iPhone 7 spent about 5 s of every start re-hashing 92 MB (log d47c2a7d, ISSUE-701)."""
+ try:
+  stamp,key=_verified_stamp(home,source,item);return stamp.read_text()==key
+ except OSError:return False
+
+def mark_source_verified(home,source,item):
+ try:
+  stamp,key=_verified_stamp(home,source,item);stamp.write_text(key)
+ except OSError:pass
+
+def stage_skins(seed,home,descriptors,refresh,log=None):
+ import uuid,time
+ report={}
  for item in descriptors:
   id=item['id']
   if not (id.startswith('skin.') or id==FUSE_ID) or '/' in id or '..' in id:raise ValueError('Invalid mutable skin ID')
   source=seed.parent.parent/id
-  if (home/'addons'/id).exists() and tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
+  if (home/'addons'/id).exists() and not source_verified(home,source,item):
+   if tree_digest(source)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')   # a fresh copy is verified while it is copied, below
+   mark_source_verified(home,source,item)
  for item in descriptors:
   id=item['id'];source=seed.parent.parent/id;destination=home/'addons'/id
   if destination.is_symlink() or any(x.is_symlink() for x in destination.parents):raise ValueError('Writable skin symlink refused')
   if destination.exists():
    xml=ET.parse(destination/'addon.xml').getroot()
    if xml.get('id')!=id or xml.get('version')!=item['version']:raise ValueError('Existing writable skin version conflicts')
-   continue # Preserve owner edits/generated files; no overwrite of an existing skin.
+   report[id]='reused';continue # Preserve owner edits/generated files; no overwrite of an existing skin.
   destination.parent.mkdir(parents=True,exist_ok=True);temporary=destination.parent/('.ios-skin-'+uuid.uuid4().hex)
+  began=time.monotonic()
   try:
    # One pass: each source file is read once, hashed and written from the same bytes, so the copy is exactly what was verified (the old way read the whole skin three times:
    # hash the source, copy it, hash the copy; about 92 MB in 3,600 files, a large part of the 28 s first-open "initialize" step on the iPhone 7, build 933).
    if copy_verified(source,temporary)!=item['tree_sha256']:raise ValueError('Packaged skin source hash mismatch')
-   os.replace(temporary,destination)
+   os.replace(temporary,destination);report[id]='copied in %.1f s'%(time.monotonic()-began)
+   mark_source_verified(home,source,item)
   finally:
    if temporary.exists():shutil.rmtree(temporary)
+
+
+ if log is None:
+  try:import xbmc;log=lambda text:xbmc.log(text,xbmc.LOGINFO)
+  except ImportError:log=None
+ if log and report:log('Kodi iOS startup: skin files: '+', '.join('%s %s'%(k,v) for k,v in report.items()))   # 'copied and verified' below is logged on every start, even when nothing was copied (owner log 7447d6e3)
  if descriptors:
   if refresh is None:raise ValueError('Kodi rescan callback required for writable skins')
   refresh([home/'addons'/item['id'] for item in descriptors])
@@ -122,18 +154,6 @@ def install_payload(root,home):
   shutil.copytree(source,temp);os.replace(temp,dest);copied.append(source.name)
  return copied
 
-def umbrella_defaults(get_setting,set_setting):
- """Point Umbrella at CocoScrapers, as on the Deck, unless the owner already chose an external provider module."""
- if get_setting('external_provider.module'):return False
- set_setting('provider.external.enabled','true');set_setting('external_provider.name','cocoscrapers');set_setting('external_provider.module','script.module.cocoscrapers')
- return True
-
-def umbrella_notices_seen(get_setting,set_setting):
- """Umbrella shows its "External Providers" help text once, on its first sync (`umbrella.externalWarning`). The phone
- already points it at CocoScrapers, so mark that notice as seen and nothing pops up. True when this changed it."""
- if get_setting('umbrella.externalWarning')=='true':return False
- set_setting('umbrella.externalWarning','true');return True
-
 def media_folders(root):
  """Documents/Kodi Downloads/{Movies,TV Shows}, visible in the Files app; created on first use."""
  root=Path(root);folders={'movies':root/'Movies','shows':root/'TV Shows'}
@@ -149,6 +169,16 @@ def elementum_library(folders,get_setting,set_setting):
  for name in ('keep_downloading','keep_files_playing','keep_files_finished'):set_setting(name,'1')
  set_setting('completed_movies_path',folders['movies']);set_setting('completed_shows_path',folders['shows'])
  return True
+
+def elementum_prompts(debrid_signed_in,get_setting,set_setting):
+ """Elementum's own questions after a play stops ("Delete torrent '...'?", "keep downloading?"). With a debrid service signed in
+ the app streams from it and answers them itself: stop downloading, keep (never delete) the files. Only without one (P2P is then
+ the way to watch) does Elementum ask. Returns True when a setting changed. P2P *downloads* are a later feature: this is where
+ their questions will come back on purpose."""
+ want=('2','0','0') if debrid_signed_in else ('1','1','1');changed=False
+ for name,value in zip(('keep_downloading','keep_files_playing','keep_files_finished'),want):
+  if str(get_setting(name))!=value:set_setting(name,value);changed=True
+ return changed
 
 def umbrella_streaming_only(folders,get_setting,set_setting):
  """Umbrella only streams. Undo the download folders an earlier test build pointed it at; owner settings stay."""
@@ -208,6 +238,15 @@ def elementum_upload_cap(get_setting,set_setting):
  current=str(get_setting('max_upload_rate') or '').strip()
  if current not in ('','0'):return False
  set_setting('max_upload_rate',str(UPLOAD_CAP_KB));return True
+
+STREAM_BUFFER_MB='12'
+def elementum_stream_buffer(get_setting,set_setting):
+ """Owner log 092b390f (iPhone 16, no VPN): a streamed swarm with two peers ramped 46 kB/s -> 2.5 MB/s and the picture waited 36 s for Elementum's 20 MB start buffer plus 4 MB end buffer
+ (`BufferSize: 20971520`). At 1080p that is about 20 s of video, more than a start needs; 12 MB starts sooner and the engine keeps filling ahead while it plays. Only the untouched default (20 or unset)
+ is changed; a value the owner chose stays. Returns True when it was set."""
+ current=str(get_setting('buffer_size') or '').strip()
+ if current not in ('','20'):return False
+ set_setting('buffer_size',STREAM_BUFFER_MB);return True
 
 def embuary_service_off(profile):
  """Roadmap 1E.3: set script.embuary.helper's own `service` switch to false in the profile (Kodi reads it at the next
@@ -269,12 +308,13 @@ def phone_housekeeping(profile,elementum_setting=None,api=None):
   for key in ('disable_upnp','disable_natpmp','disable_lsd'):
    if get(key)!='true':put(key,'true')
   now.append('elementum_network')
- # Owner, 2026-11-23: downloads go through AllDebrid, so the phone never joins a swarm; Elementum's DHT would still announce this phone's address as a node at every
- # launch (124 starts in the logs, none with a torrent). Off, once; it takes effect at the next launch of the engine. A setting the owner turns back on stays on.
- if 'elementum_dht' not in done and elementum_setting:
+ # Owner, 2026-12-06 (build 1069, iPhone 7 log): with no debrid service Kodi streams the torrent itself, and Elementum waited 60 s for the magnet's metadata and gave up
+# ("Expired timeout for resolving magnet link"). The 2026-11-23 setting (DHT off, ISSUE-455) left a bare magnet with no way to find a single peer. DHT is switched back on, once;
+# a setting the owner turns off again stays off. (Upload announcing is the price of peer-to-peer; the P2P VPN prompt is the protection, and debrid plays never touch it.)
+ if 'elementum_dht_on' not in done and elementum_setting:
   get,put=elementum_setting
-  if get('disable_dht')!='true':put('disable_dht','true')
-  now.append('elementum_dht')
+  if get('disable_dht')!='false':put('disable_dht','false')
+  now.append('elementum_dht_on')
  # Owner (build-122): Download › episodes closed without the quality page. Elementum skips its version list when it
  # remembers an earlier pick for the title (use_cache_selection), when a torrent on the phone already holds the
  # episode (smart_episode_choose), and answers its own "use that one?" question Yes after 5 s (autoyes). Now it

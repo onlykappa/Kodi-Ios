@@ -72,6 +72,9 @@ class Capture(unittest.TestCase):
         self.assertEqual(kept,8);self.assertTrue(rc.ready(LINK,self.root));self.assertIn('kept 8 of 8 blocks',self.logs[0])
         size,found=rc.load(LINK,self.root);self.assertEqual(sorted(found),[0,1,2,3,4,5,6,7]);self.assertEqual(found[4],DATA[4*rc.BLOCK:5*rc.BLOCK])
         before=len(calls);self.assertEqual(rc.capture(LINK,0.5,lambda link:rm.Foreground(link,open_url=opener),self.root),0)   # the same stop again: already kept
+    def test_mobile_data_keeps_only_the_two_leading_blocks_and_the_last(self):
+        kept=rc.capture(LINK,None,lambda link:rm.Foreground(link,open_url=opener),self.root,self.logs.append,light=True)
+        self.assertEqual(kept,3);size,found=rc.load(LINK,self.root);self.assertEqual(sorted(found),[0,1,7]);self.assertIn('opening only, mobile data',self.logs[0])
     def test_a_capture_lets_go_at_once_when_a_video_is_opening(self):
         # build 639 log 9f7b4ab2: six connections to the debrid server were still reading when Continue asked for the title
         import threading
@@ -120,7 +123,17 @@ class Capture(unittest.TestCase):
         self.assertIsNone(go(dict(good,stream={'url':'http://127.0.0.1:1/x'})));self.assertIsNone(go({}));self.assertIsNone(go(good,wifi=False));self.assertEqual(made,[])
         self.assertIsNotNone(go(good));self.assertEqual(made,[LINK]);self.assertTrue(rc.ready(LINK,self.root))
 
+    def test_a_stopped_stream_on_mobile_data_keeps_the_opening_and_the_resume_point_only(self):
+        good={'player':'own','stream':{'url':LINK},'position':600,'total':1400}
+        t=rc.capture_later(good,lambda link:rm.Foreground(link,open_url=opener),kind=lambda:'cellular',root=self.root,log=self.logs.append)
+        self.assertIsNotNone(t);t.join(20);size,found=rc.load(LINK,self.root)
+        self.assertLessEqual(len(found),rc.LIGHT_BLOCKS);self.assertTrue({0,1,(size-1)//rc.BLOCK}<=set(found));self.assertIn('opening only, mobile data',self.logs[-1])
+        self.assertIsNone(rc.capture_later(good,lambda link:None,kind=lambda:'other',root=self.root,log=self.logs.append))
+
 class Planning(unittest.TestCase):
+    def test_light_plan_is_capped(self):
+        size=100*rc.BLOCK;full=rc.plan(size,0.5);light=rc.plan(size,0.5,head_blocks=2,limit=rc.LIGHT_BLOCKS)
+        self.assertLessEqual(len(light),rc.LIGHT_BLOCKS);self.assertTrue({0,1,99}<=set(light));self.assertGreater(len(full),len(light))
     """Owner log 94a6a00c: Kodi read blocks 6 and 7 of the file's start and block 97 at the resume point; 6 head blocks and a percentage guess had kept others."""
     def test_eight_head_blocks_and_the_resume_point_and_the_end_come_first_within_the_cap(self):
         size = 1826589681; last = (size - 1) // rc.BLOCK

@@ -267,6 +267,36 @@ class Run(unittest.TestCase):
         r = p.run(self.request, self.search(rows), [Service('torbox', cached={'b' * 40})], 't', res, log=lambda t: None)
         self.assertEqual((r.kind, tried), (p.PLAY, ['b']))
 
+    def test_a_service_that_refuses_every_source_at_once_sends_them_to_the_peers_route(self):
+        class Problem(Exception):
+            code = 'AUTH_BLOCKED'
+        lines, tried = [], []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            tried.append(item['torrent_hash'][0])
+            raise Problem('no')
+        rows = [row('a', '1080p', 2, 9), row('b', '1080p', 3, 5), row('c', '720p', 1, 4)]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lines.append)
+        self.assertEqual((r.kind, r.why, len(r.candidates)), (p.NO_SERVICE, 'service_refused', 3))
+        self.assertEqual(len(tried), 3)          # one pass, no fetch-first pass, no second quality pass
+        self.assertTrue(any('code=AUTH_BLOCKED' in t for t in lines))
+
+    def test_a_found_list_is_kept_for_the_next_tap_and_an_answering_service_clears_its_refusal(self):
+        import tempfile
+        kept = []
+        refused = p.Refusals(tempfile.mkdtemp())
+        refused.note('torbox')
+        self.assertTrue(refused.active('torbox'))
+        rows = [row('b', '1080p', 2, 1)]
+        refused.clock = lambda: 0           # no time passes: still refused
+        p.check(list(rows), [Service('torbox', cached={'b' * 40})], refused=p.Refusals(refused.profile))
+        refused.clear('torbox')
+        self.assertFalse(refused.active('torbox'))
+        p.run(self.request, self.search(rows), [Service('torbox', cached={'b' * 40})], 't', lambda *a, **k: 'https://h/v.mkv', log=lambda t: None, refused=refused,
+              keep=kept.append)
+        self.assertEqual([len(k) for k in kept], [1])
+        self.assertTrue(p.REFUSED_SECONDS <= 900)
+
     def test_a_failed_row_moves_to_the_next_and_three_tries_is_the_limit(self):
         tried = []
 
@@ -275,9 +305,56 @@ class Run(unittest.TestCase):
             raise TimeoutError('slow')
         rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abcde')]
         r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None)
-        # three quick tries, then one preparing try with the long wait; never a fifth
-        self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS]))
+        # three quick tries, then the rest go to the service together with the long wait (the race), never more than RACE_WIDTH at once
+        self.assertEqual((r.kind, tried), (p.FAILED, [p.UNCHECKED_SECONDS] * 3 + [p.PREPARE_SECONDS] * 2))
 
+    def test_a_row_the_service_already_holds_is_found_by_asking_and_played_first(self):
+        # owner log 588ec98e (The Mist S1E2): AllDebrid cannot check a hash, three unstored rows were waited for 25 s each, then a stored one came back in 0.3 s
+        calls, asked = [], []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append((item['torrent_hash'][0], timeout))
+            return 'https://host.example/v.mkv'
+
+        def probe(item, request, token):
+            asked.append(item['torrent_hash'][0])
+            return item['torrent_hash'][0] == 'e'
+        rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abcde')]
+        lines = []
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lines.append, probe=probe)
+        self.assertEqual(sorted(asked), list('abcde'))
+        self.assertEqual((r.kind, calls[0]), (p.PLAY, ('e', p.CACHED_SECONDS)))
+        self.assertTrue(any('probe: 5 rows asked, 1 stored on the service, 4 not stored' in l for l in lines), lines)
+
+    def test_rows_the_one_service_does_not_hold_go_straight_to_the_fetch_race(self):
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        rows = [row(c, '1080p', 2, 9 - i) for i, c in enumerate('abc')]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None, probe=lambda item, request, token: False)
+        self.assertEqual((r.kind, set(calls)), (p.PLAY, {p.PREPARE_SECONDS}))        # the three go to the service together; no 25 s waits one after the other first
+
+    def test_with_two_services_a_row_one_did_not_hold_stays_unchecked(self):
+        rows = [row('a', '1080p', 2, 9), row('b', '1080p', 2, 5)]
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        r = p.run(self.request, self.search(rows), [Service('debrid'), Service('torbox')], 't', res, log=lambda t: None, probe=lambda item, request, token: False)
+        self.assertEqual((r.kind, calls), (p.PLAY, [p.UNCHECKED_SECONDS]))
+
+    def test_a_probe_that_fails_changes_nothing(self):
+        calls = []
+
+        def res(item, request, token, cancel=None, timeout=0):
+            calls.append(timeout)
+            return 'https://host.example/v.mkv'
+        rows = [row('a', '1080p', 2, 9)]
+        r = p.run(self.request, self.search(rows), [Service('debrid')], 't', res, log=lambda t: None, probe=lambda item, request, token: 1 / 0)
+        self.assertEqual((r.kind, calls), (p.PLAY, [p.UNCHECKED_SECONDS]))
     def test_an_uncached_row_is_only_prepared_when_nothing_else_started(self):
         calls, shown = [], []
 
@@ -312,6 +389,13 @@ class Run(unittest.TestCase):
         rows = [row('a', '720p', 4, 50), row('b', '1080p', 2, 5)]
         r = p.run(self.request, self.search(rows), [], '', lambda *a, **k: 'x', log=lambda t: None)
         self.assertEqual((r.kind, r.item['torrent_hash'][0]), (p.NO_SERVICE, 'b'))
+
+    def test_with_no_service_every_ranked_row_goes_to_the_peers_route(self):
+        # Owner log e7fb2f19: 5 sources found, only the top one was offered to the peers engine, and it never found a peer
+        rows = [row('a', '720p', 4, 50), row('b', '1080p', 2, 5), row('c', '1080p', 2, 9)]
+        r = p.run(self.request, self.search(rows), [], '', lambda *a, **k: 'x', log=lambda t: None)
+        self.assertEqual(len(r.candidates), 3)
+        self.assertIs(r.candidates[0], r.item)
 
     def test_a_cancel_stops_before_any_try(self):
         r = p.run(self.request, self.search([row('a', '1080p', 2, 5)]), [Service('debrid')], 't', lambda *a, **k: 'x', cancel=lambda: True, log=lambda t: None)
@@ -463,6 +547,32 @@ class Entry(unittest.TestCase):
         # A pluginsource here would take over RunScript(service.kodi.ios.bootstrap, ...) and Addons.ExecuteAddon (seen on the rig): never add one.
         self.assertNotIn('pluginsource', (base / 'addon.xml').read_text())
         self.assertIn("action')=='own_play'", (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/default.py').read_text())
+
+
+class SwarmRank(unittest.TestCase):
+    """Peers count, not only quality: a source with a thin swarm waits behind one with a healthy swarm (owner, 2026-12-08)."""
+    def test_a_thin_1080p_waits_behind_a_healthy_720p(self):
+        thin, healthy = row('a', '1080p', 3, 2), row('b', '720p', 1, 40)
+        thin['live'], healthy['live'] = (1, 1), (35, 5)
+        for r in (thin, healthy):
+            r['cache'] = p.UNCACHED
+        self.assertEqual([i['quality'] for i in p.rank([thin, healthy])], ['720p', '1080p'])
+
+    def test_the_live_count_beats_the_sites_stale_one(self):
+        stale, real = row('a', '1080p', 3, 90), row('b', '1080p', 3, 4)
+        stale['live'], real['live'] = (0, 1), (30, 5)
+        for r in (stale, real):
+            r['cache'] = p.UNCACHED
+        self.assertEqual(p.rank([stale, real])[0]['torrent_hash'], real['torrent_hash'])
+
+    def test_stored_sources_ignore_peers_and_quality_still_leads_among_healthy(self):
+        stored, other = row('a', '1080p', 3, 0), row('b', '4k', 8, 50)
+        stored['cache'], other['cache'] = p.CACHED, p.UNCACHED
+        self.assertEqual(p.rank([other, stored])[0]['torrent_hash'], stored['torrent_hash'])
+        a, b = row('c', '1080p', 3, 10), row('d', '4k', 8, 10)
+        a['live'], b['live'] = (9, 1), (8, 2)
+        a['cache'] = b['cache'] = p.UNCACHED
+        self.assertEqual(p.rank([a, b])[0]['quality'], '4k')
 
 
 if __name__ == '__main__':

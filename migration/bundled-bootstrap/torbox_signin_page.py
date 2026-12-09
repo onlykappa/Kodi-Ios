@@ -13,7 +13,9 @@ def run(argv=()):
  import xbmc,xbmcgui
  import choice_sheet,torbox_signin_ui,notices
  here=os.path.dirname(os.path.abspath(__file__))
- choose=lambda spec:choice_sheet.choose(spec,xbmcgui=xbmcgui,xbmc=xbmc,path=here)
+ plain=lambda spec:choice_sheet.choose(spec,xbmcgui=xbmcgui,xbmc=xbmc,path=here)
+ import signin_sheet
+ choose=lambda spec:signin_sheet.choose(spec,plain,xbmcgui=xbmcgui,path=here)   # the code sheet is the Drive / Trakt sign-in look; anything else is the choice sheet
  profile=None
  try:
   import xbmcvfs;profile=xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')

@@ -40,6 +40,25 @@ SEARCH = 'KodiIOS.SportsCrewSearch'  # ESPN game id, request token and Sports se
 SEARCH_RESULT = 'KodiIOS.SportsCrewSearchResult'
 
 
+
+def _time_playlist(address, logger):
+    """One small timed read of a plain playlist address (pipe headers allowed), logged. Never raises, never blocks play."""
+    import time as _t
+    from urllib.request import Request, urlopen
+    began = _t.monotonic()
+    try:
+        url, _, tail = address.partition('|')
+        headers = {}
+        for part in tail.split('&'):
+            if '=' in part:
+                k, v = part.split('=', 1)
+                headers[unquote(k)] = unquote(v)
+        with urlopen(Request(url, headers=headers), timeout=20) as reply:
+            body = reply.read(200000)
+        logger('sports: own playlist read in %.1f s (%d bytes, %s)' % (_t.monotonic() - began, len(body), 'playlist' if body.lstrip().startswith(b'#EXTM3U') else 'not a playlist'))
+    except Exception as error:
+        logger('sports: own playlist read failed after %.1f s (%s)' % (_t.monotonic() - began, type(error).__name__))
+
 def _search_request(home, session):
     if home is None:
         return None
@@ -1125,6 +1144,7 @@ def play_one(play_value, logger=log):
         else:
             address = link['address']   # a plain playlist address with its headers after a pipe
             logger('sports: playing our own source directly')
+            threading.Thread(target=_time_playlist, args=(address, logger), daemon=True).start()   # measurement only (build 1069 iPhone 7: Kodi spent 28 s opening one of these; this says whether the playlist itself is the slow part)
         if getattr(_play_session, 'opening', None):
             _play_session.opening.stage('Opening your game')
         xbmc.Player().play(address)

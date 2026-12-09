@@ -154,6 +154,43 @@ class Stream(unittest.TestCase):
   other=FakeAllDebrid()
   with self.assertRaises(RuntimeError):self.resolve([alldebrid_service(Failed()),torbox_service(other)])
   self.assertEqual(other.calls,[])
+ def test_an_uncached_fetch_is_logged_with_its_progress(self):
+  class Slow(FakeAllDebrid):
+   n=0
+   last_magnet={'seeders':7,'downloadSpeed':2*1048576}
+   def add(s,h):return '5',False
+   def status(s,i):
+    s.n+=1;return (ad.READY,1.0,'Ready') if s.n>3 else (1,s.n*.2,'Downloading')
+  said=[];self.resolve(None,api=Slow(),log=said.append)
+  text='\n'.join(said)
+  self.assertIn('not stored',text);self.assertIn('status=Downloading 20%',text);self.assertIn('seeders=7',text);self.assertIn('speed=2.0 MB/s',text);self.assertIn('ready',said[-1])
+ def test_a_fetch_that_stops_says_why(self):
+  class Stuck(FakeAllDebrid):
+   def add(s,h):return '5',False
+   def status(s,i):return 1,0.0,'Downloading'
+  said=[];ticks=iter(range(0,1000))
+  with self.assertRaises(TimeoutError):self.resolve(None,api=Stuck(),log=said.append,clock=lambda:next(ticks),timeout=5)
+  self.assertIn('stopped: TimeoutError',said[-1])
+ def test_a_kick_only_adds_and_never_waits(self):
+  import backup_playback,provider_fallback
+  class Fetching(FakeAllDebrid):
+   def add(s,h):s.calls.append(('add',h));return '7',False
+  api=Fetching();said=[]
+  with patch.object(provider_fallback,'verified',return_value=[1]),patch.object(backup_playback,'verify_torrent',return_value='b'*40):
+   self.assertTrue(integrated_stream.kick({'provider':'p','site':'knaben','quality':'1080p','seeders':9},self.request,'',pool=[alldebrid_service(api)],log=said.append))
+  self.assertEqual(api.calls,[('add','b'*40)]);self.assertIn('not stored',said[0])
+ def test_a_probe_reads_the_services_own_stored_answer(self):
+  import backup_playback,provider_fallback
+  class Fetching(FakeAllDebrid):
+   def add(s,h):s.calls.append(('add',h));return '7',False
+  with patch.object(provider_fallback,'verified',return_value=[1]),patch.object(backup_playback,'verify_torrent',return_value='b'*40):
+   row={'provider':'p','site':'zilean','quality':'1080p','seeders':2}
+   stored,fetching=FakeAllDebrid(),Fetching()
+   self.assertIs(integrated_stream.probe(row,self.request,'',pool=[alldebrid_service(stored)]),True)
+   self.assertIs(integrated_stream.probe(row,self.request,'',pool=[alldebrid_service(fetching)]),False)
+   self.assertIsNone(integrated_stream.probe(row,self.request,'',pool=[]))
+  self.assertEqual(stored.calls,[('add','b'*40)])     # only an add: no waiting, no status, no unlock
+  with patch.object(provider_fallback,'verified',return_value=[]):self.assertIsNone(integrated_stream.probe({'provider':'p'},self.request,'',pool=[alldebrid_service(FakeAllDebrid())]))
  def test_the_old_single_api_call_still_works(self):
   self.assertEqual(self.resolve(None,api=FakeAllDebrid()),'https://ad.cdn/f.mkv')
 

@@ -1,0 +1,114 @@
+"""Which streaming service the app uses when AllDebrid and TorBox are both signed in (DEC-103, owner-approved mockup docs/design/debrid-choice-mockups.html).
+
+Two pill switches on the Accounts page: one on greys the other out, both off means peer-to-peer. There is no automatic backup. With one service signed in the choice
+does not apply: that service is always in use. The choice is one word in a small file in the app's profile ('debrid', 'torbox' or 'off'); nothing here knows Kodi except
+the profile folder lookup, so host tests pass a folder. No folder (a host test that names none) means no choice and every signed-in service stays in the pool."""
+import os
+import tempfile
+
+NAME = 'debrid_use.json'
+ALLDEBRID, TORBOX, OFF = 'debrid', 'torbox', 'off'
+VALUES = (ALLDEBRID, TORBOX, OFF)
+DEFAULT = ALLDEBRID          # until the person flips a pill: AllDebrid on, TorBox greyed (what the page shows)
+
+
+def path(profile=None):
+    if profile is None:
+        try:
+            import xbmcvfs
+            profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+        except Exception:
+            return ''
+    return os.path.join(str(profile), NAME)
+
+
+def read(profile=None):
+    """The saved choice, or DEFAULT when nothing readable is saved. '' only when there is no profile folder at all."""
+    where = path(profile)
+    if not where:
+        return ''
+    try:
+        with open(where, 'r', encoding='utf-8') as handle:
+            text = handle.read().strip()
+    except OSError:
+        return DEFAULT
+    return text if text in VALUES else DEFAULT
+
+
+def write(value, profile=None):
+    """Save one of VALUES. Returns True when saved."""
+    where = path(profile)
+    if not where or value not in VALUES:
+        return False
+    try:
+        os.makedirs(os.path.dirname(where), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(where), prefix='.use-')
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+                handle.write(value)
+            os.replace(tmp, where)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        return True
+    except OSError:
+        return False
+
+
+def names(found, profile=None):
+    """The service names (Service.name) that may be used now. Fewer than two signed in: all of them, the choice does not apply."""
+    every = [s.name for s in found]
+    if len(every) < 2:
+        return every
+    use = read(profile)
+    if not use:
+        return every
+    return [] if use == OFF else [n for n in every if n == use]
+
+
+def apply(found, profile=None):
+    allowed = names(found, profile)
+    return [s for s in found if s.name in allowed]
+
+
+def after_tap(tapped, signed, choice):
+    """The choice after a pill is tapped. `tapped` and `signed` use 'debrid' / 'torbox'. A greyed pill (the other one is on) does nothing."""
+    if len(signed) < 2 or tapped not in signed:
+        return choice
+    if choice == tapped:
+        return OFF
+    if choice == OFF:
+        return tapped
+    return choice
+
+
+def rows(signed, choice):
+    """What the Accounts page shows for each signed-in streaming service: {name: {'pill': '' | 'on' | 'off' | 'dim', 'sub': text}}. With one service there is no pill."""
+    label = {ALLDEBRID: 'AllDebrid', TORBOX: 'TorBox'}
+    if len(signed) < 2:
+        return {n: {'pill': '', 'sub': 'In use'} for n in signed}
+    out = {}
+    for n in signed:
+        other = label[[m for m in signed if m != n][0]]
+        if choice == n:
+            out[n] = {'pill': 'on', 'sub': 'Signed in · in use'}
+        elif choice == OFF:
+            out[n] = {'pill': 'off', 'sub': 'Signed in · off'}
+        else:
+            out[n] = {'pill': 'dim', 'sub': 'Turn %s off to use' % other}
+    return out
+
+
+def note(signed, choice):
+    """(text, kind) for the line under the Streaming card; kind 'ok' is green, 'grey' grey."""
+    label = {ALLDEBRID: 'AllDebrid', TORBOX: 'TorBox'}
+    if not signed:
+        return 'Streams use peers. Downloads need a service.', 'grey'
+    if len(signed) < 2:
+        return '✓ Streams and downloads use %s' % label[signed[0]], 'ok'
+    if choice == OFF:
+        return 'Streams use peers. Downloads need a service.', 'grey'
+    return '✓ Streams and downloads use %s' % label[choice], 'ok'

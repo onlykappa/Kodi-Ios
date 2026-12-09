@@ -25,7 +25,12 @@ ROW0, CANCEL, BACK, CANCEL_BUSY = 9801, 9811, 9812, 9813        # the four boxes
 BACK_KEYS = (9, 10, 92, 216, 247, 257, 275, 61467, 61448)
 BUSY_NOTE = 'Opening %s…'
 HEAD = 'Tap a quality to play'
+# DEC-103: the same card for Download. Only these words differ; the heading, the line under it after a tap and the word inside the tapped box.
+WORDS = {'play': {'head': HEAD, 'busy': BUSY_NOTE, 'box': 'Opening\u2026'},
+         'download': {'head': 'Tap a quality to download', 'busy': 'Adding %s to Drive…', 'box': 'Adding\u2026'}}
 HINT = 'Best fit is highlighted'
+AUTO_HEAD = 'Picking for you'                 # Auto select on (board 1, 2026-12-08): the same card, already opening the best fit
+AUTO_BUSY = 'Opening the best fit, %s\u2026'
 FINDING = 'Finding sources…'          # the card opens at once, before anything is found (the boxes fill in when the search is done)
 FINDING_HINT = 'Checking for the best fit'
 ENDED = {'none': ('No sources found', 'Try another one, or check Providers'),
@@ -41,6 +46,24 @@ def gb_text(gb):
     return ('%.1f GB' % gb) if gb >= 0.1 else ''
 
 
+HIGH_SEEDERS, MEDIUM_SEEDERS = 50, 10      # green from 50, amber from 10, red below (owner mockup 2026-12-08)
+
+
+def seeders_text(item):
+    """-> (text, tone) for a source that is not stored on the service. The trackers' live seeder count ("350 seeders", tone hi / mid / lo), or the people the DHT named ("12 peers") when
+    the trackers saw nobody. ('', '') for a stored source, when nothing answered (the sites' own numbers are often stale, so they are never shown), and for a zero: a tracker that
+    saw nobody does not know the torrent is empty (owner iPhone 16 log fb1bd16c showed a red "0 seeders" on sources that played), so no number is better than a wrong one."""
+    if item.get('cache') == own_pipeline.CACHED:
+        return '', ''
+    people = int(item.get('dht') or 0)
+    live = item.get('live')
+    count = people or (int(live[0]) if live else 0)
+    if count <= 0:
+        return '', ''
+    tone = 'hi' if count >= HIGH_SEEDERS else 'mid' if count >= MEDIUM_SEEDERS else 'lo'
+    return '{:,} {}{}'.format(count, 'peer' if people else 'seeder', '' if count == 1 else 's'), tone
+
+
 def model(ranked, fit=None):
     """-> [{key, label, found, size, tag, kind, line}] for the four qualities, in order. `ranked` is the pipeline's automatic order, so the first row is what Best match
     would play: its quality carries BEST FIT. A quality with nothing found stays in
@@ -54,9 +77,10 @@ def model(ranked, fit=None):
     cards = []
     for key in BUCKETS:
         item = best.get(key)
-        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top}
+        card = {'key': key, 'label': label(key), 'found': item is not None, 'size': '', 'tag': '', 'kind': '', 'line': '', 'top': item is not None and key == top, 'seeders': '', 'tone': ''}
         if item is not None:
             card['size'] = gb_text(own_pipeline.size_gb(item))
+            card['seeders'], card['tone'] = seeders_text(item)
             if key == top:        # no MAY BUFFER pill (owner, DEC-102: not in the mockup); the ranking already keeps a too-heavy quality from leading
                 card['tag'], card['kind'], card['line'] = 'BEST FIT', 'best', 'Good fit'
             elif key == smallest and len(found) > 1:
@@ -107,11 +131,21 @@ def meta_line(info):
     return ' \u00b7 '.join(parts)
 
 
-def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False, ended=''):
+def _glow(poster):
+    """The poster's colour glow file (poster_glow) when known, else ''; the work starts in the background and the next apply() picks it up."""
+    try:
+        import poster_glow
+        return poster_glow.cached_path(str(poster or ''))
+    except Exception:
+        return ''
+
+
+def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searching=False, verb='play', ended=''):
     """The window's properties; slot N (q.N.*) is the Nth box of `arrange(cards)`. `tapped` is a quality key once the person tapped it: that box shows its spinner and "Opening…", the
     others dim and stop answering, the hint becomes "Opening 1080p…" and the footer goes. `art` and `meta` are accepted and ignored (the card sits over the page, it draws no picture)."""
     art = art or {}
-    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'head': FINDING if searching else HEAD, 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
+    words = WORDS.get(verb) or WORDS['play']
+    out = {'title': title, 'sub': sub, 'poster': art.get('poster', ''), 'glow': _glow(art.get('poster', '')), 'busy_word': words['box'], 'head': FINDING if searching else words['head'], 'hint': FINDING_HINT if searching else HINT, 'note': NOTE,
            'auto': 'on' if auto else '', 'busy': ''}
     for number, card in enumerate(arrange(cards), 1):
         base = 'q.%d.' % number
@@ -121,12 +155,17 @@ def props(cards, title, sub, auto=False, tapped=None, art=None, meta='', searchi
         out[base + 'kind'] = card.get('kind', '') if card['found'] else ''
         out[base + 'size'] = card.get('size', '') if card['found'] else ('Searching…' if searching else 'Not found')
         out[base + 'on'] = '1' if tapped == card['key'] else ''
+        out[base + 'seeders'] = card.get('seeders', '') if card['found'] else ''
+        out[base + 'tone'] = card.get('tone', '') if card['found'] else ''
+    if auto:
+        out['head'] = AUTO_HEAD
+        out['note'] = ''
     if ended in ENDED:       # the search is over and nothing can be played: the card says so and stays until Close (never a hop back to the Stream/Download question)
         out['head'], out['hint'] = ENDED[ended]
         out['note'] = ''
     if tapped:
         out['busy'] = '1'
-        out['hint'] = BUSY_NOTE % label(tapped)
+        out['hint'] = (AUTO_BUSY if auto else words['busy']) % label(tapped)
         out['note'] = ''
     return out
 
@@ -216,12 +255,12 @@ def banner(played, wanted='', how=''):
 class Sheet(object):
     """The sheet while a play is prepared. `ask()` shows it and waits for a tap -> a quality key, or
     None when cancelled. The sheet stays open on the tapped card (spinner) until `close()`. xbmcgui, xbmc and wait are injected so the rig can drive it."""
-    def __init__(self, cards, title, sub, art=None, xbmcgui=None, xbmc=None, home=None, meta=''):
+    def __init__(self, cards, title, sub, art=None, xbmcgui=None, xbmc=None, home=None, meta='', verb='play'):
         if xbmcgui is None:
             import xbmcgui
         if xbmc is None:
             import xbmc
-        self.xbmcgui, self.xbmc = xbmcgui, xbmc
+        self.xbmcgui, self.xbmc, self.verb = xbmcgui, xbmc, verb
         self.cards, self.title, self.sub, self.art, self.meta = cards, title, sub, art or {}, meta
         self.home = home or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         self.state = {'answer': None, 'closed': False, 'tapped': None, 'auto': auto_on(xbmc.getCondVisibility), 'searching': not cards}
@@ -230,7 +269,7 @@ class Sheet(object):
         self.window = None
 
     def props(self):
-        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'], self.state.get('ended', ''))
+        return props(self.cards, self.title, self.sub, self.state['auto'], self.state['tapped'], self.art, self.meta, self.state['searching'], self.verb, self.state.get('ended', ''))
 
     def fill(self, cards, art=None, meta=''):
         """The search is done: the real boxes replace the greyed ones, focus goes to the best fit. The picture is kept when this has none yet."""
@@ -246,6 +285,21 @@ class Sheet(object):
                 self.window.setFocusId(next((ROW0 + n for n, c in enumerate(order) if c.get('top') and c['found']), next((ROW0 + n for n, c in enumerate(order) if c['found']), CANCEL)))
         except Exception:
             pass
+
+    def refresh(self, cards):
+        """New box lines (the seeders arrived after the card opened): redraw them without moving focus."""
+        self.cards = cards
+        self.apply()
+
+    def pick(self, key):
+        """Auto select: the best fit is chosen for the person, so its box shows the spinner and the card says what is opening (the Cancel button stays)."""
+        self.state['tapped'] = key
+        self.apply()
+
+    def set_sub(self, text):
+        """The line under the title (a season download says how many episodes are searched). Best effort."""
+        self.sub = str(text or '')
+        self.apply()
 
     def end(self, kind):
         """Nothing could be played ('none': no sources, 'failed': none would start): the same card says so and waits for Close."""
@@ -270,6 +324,12 @@ class Sheet(object):
     def apply(self):
         if self.window is None:
             return
+        try:
+            import poster_glow
+            if self.art.get('poster') and not poster_glow.cached_path(str(self.art['poster'])):
+                poster_glow.warm(str(self.art['poster']), lambda path: self.apply())
+        except Exception:
+            pass
         for key, value in self.props().items():
             try:
                 self.window.setProperty(key, value)

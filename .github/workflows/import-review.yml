@@ -52,6 +52,8 @@ on:
       - 'scripts/test_continue_downloads.py'
       - 'scripts/test_drive_library.py'
       - 'scripts/test_listing_cache.py'
+      - 'scripts/test_sports_crest_warm.py'
+      - 'scripts/test_sports_warm.py'
       - 'scripts/test_activation.py'
       - 'migration/import-inputs/**'
       - 'migration/import-overlays/**'
@@ -109,6 +111,8 @@ on:
       - 'scripts/test_continue_downloads.py'
       - 'scripts/test_drive_library.py'
       - 'scripts/test_listing_cache.py'
+      - 'scripts/test_sports_crest_warm.py'
+      - 'scripts/test_sports_warm.py'
       - 'scripts/test_activation.py'
       - 'migration/import-inputs/**'
       - 'migration/import-overlays/**'
@@ -129,7 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -265,6 +269,9 @@ jobs:
           python3 -B scripts/test_scroll_test.py
           python3 -B scripts/test_host_check.py
           python3 -B scripts/test_sports_opening_card.py
+          python3 -B scripts/test_scan_calm.py
+          python3 -B scripts/test_sports_asked.py
+          python3 -B scripts/test_network_scan.py
           python3 -B scripts/test_tls_roots.py
           python3 -B scripts/test_continue_guard.py
           python3 -B scripts/test_dns_override.py
@@ -297,6 +304,7 @@ jobs:
           python3 -B scripts/test_source_contract.py
           python3 -B scripts/test_independent_search.py
           python3 -B scripts/test_independent_sites.py
+          python3 -B scripts/test_own_prefetch.py
           python3 -B scripts/test_stream_providers.py
           python3 -B scripts/test_stream_quality.py
           python3 -B scripts/test_binge.py
@@ -316,8 +324,6 @@ jobs:
           python3 -B scripts/test_torbox.py
           python3 -B scripts/test_live_tv.py
           python3 -B scripts/test_debrid_backup.py
-          python3 -B scripts/test_umbrella_bundled.py
-          python3 -B scripts/test_fetch_umbrella.py
           python3 -B scripts/test_loop_addons_lock.py
           python3 -B scripts/test_preserve_addons.py
           python3 -B scripts/test_ipa_addon_lock.py
@@ -400,6 +406,26 @@ jobs:
           python3 -B scripts/test_airplay_range_fixture.py
           python3 -B scripts/test_transfer_efficiency.py
           python3 -B scripts/test_umbrella_recovery.py
+          python3 -B scripts/test_umbrella_not_bundled.py
+          python3 -B scripts/test_own_download.py
+          python3 -B scripts/test_torbox_downloads.py
+          python3 -B scripts/test_debrid_choice.py
+          python3 -B scripts/test_stream_recovery.py
+          python3 -B scripts/test_own_cache_route.py
+          python3 -B scripts/test_p2p_engine_rest.py
+          python3 -B scripts/test_p2p_streams.py
+          python3 -B scripts/test_upload_policy.py
+          python3 -B scripts/test_early_lock.py
+          python3 -B scripts/test_quiet.py
+          python3 -B scripts/test_log_summaries.py
+          python3 -B scripts/test_ticker.py
+          python3 -B scripts/test_engine_progress.py
+          python3 -B scripts/test_swarm_scan.py
+          python3 -B scripts/test_watch_get.py
+          python3 -B scripts/test_no_service_text.py
+          python3 -B scripts/test_debrid_signin_sheet.py
+          python3 -B scripts/test_alldebrid_busy.py
+          python3 -B scripts/test_fetch_umbrella.py
           python3 -B scripts/test_notices.py
           python3 -B scripts/test_notice_log.py
           python3 -B scripts/test_subtitle_test.py
@@ -410,6 +436,13 @@ jobs:
           python3 -B scripts/test_trakt_rows.py
           python3 -B scripts/test_getting_ready.py
           python3 -B scripts/test_torrent_card.py
+          python3 -B scripts/test_peer_card.py
+          python3 -B scripts/test_last_run.py
+          python3 -B scripts/test_flow_trace.py
+          python3 -B scripts/test_sports_saved_first_frame.py
+          python3 -B scripts/test_scan_fd_budget.py
+          python3 -B scripts/test_skin_source_stamp.py
+          python3 -B scripts/test_sports_lazy_sources.py
           python3 -B scripts/test_quiet_rebuild.py
           python3 -B scripts/test_pages.py
           python3 -B scripts/test_airplay_remux.py
@@ -471,6 +504,8 @@ jobs:
           python3 -B scripts/test_continue_downloads.py
           python3 -B scripts/test_drive_library.py
           python3 -B scripts/test_listing_cache.py
+          python3 -B scripts/test_sports_crest_warm.py
+          python3 -B scripts/test_sports_warm.py
           python3 -B scripts/test_activation.py
           python3 -B scripts/test_ios.py
           python3 -B scripts/test_review_low_items.py

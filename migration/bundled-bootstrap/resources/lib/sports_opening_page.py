@@ -21,12 +21,13 @@ NAME_FONT,NAME_SIZE='p_pill',40
 SHADE='9E000000'                       # the page behind: black at 62 %
 LIVE_RED='FFFF453A'
 RING=84                                # the working ring (owner, 2026-12-04: one calm ring and one line, no bar)
+MARK_W,MARK_GAP=84,18               # the three stage marks
 BUTTON=118                             # 44 pt: the smallest hit area
 
 
 def rows():
     """(name, height) of every row of the card, top to bottom; the card is as tall as they add up to."""
-    return [('top',59),('live',44),('tag',40),('gap1',40),('logos',LOGO),('gap2',22),('names',52),('gap3',34),('ring',RING),('gap3b',14),('stage',54),('sub',48),('gap4',30),
+    return [('top',59),('live',44),('tag',40),('gap1',40),('logos',LOGO),('gap2',22),('names',52),('gap3',34),('ring',RING),('gap3b',14),('stage',54),('sub',48),('marks',22),('gap4',22),
             ('buttons',BUTTON),('bottom',54)]
 
 
@@ -64,6 +65,11 @@ def page(p):
     body+=u.text(p,x+COLUMN,at['logos'],AT,LOGO,'at','p_sub',p.GREY,'center')
     body+=u.text(p,x,at['stage'],INNER,54,P('stage'),NAME_FONT,p.WHITE,'center')
     body+=u.text(p,x,at['sub'],INNER,48,P('sub'),'p_foot',p.GREY,'center')
+    # Owner-approved 2026-12-06 (docs/design/streaming-first-run-open-mockups.html, screens 3 and 4): three stage marks under the line (finding, opening, starting); property `step` is 1, 2 or 3
+    for n in range(3):
+        mx=cx-(3*MARK_W+2*MARK_GAP)//2+n*(MARK_W+MARK_GAP)
+        body+=p.image(mx,at['marks']+7,MARK_W,8,p.MEDIA+'white.png','33FFFFFF','<visible>%s</visible>'%ok)
+        body+=p.image(mx,at['marks']+7,MARK_W,8,p.MEDIA+'white.png',p.WHITE,'<visible>%s + Integer.IsGreater(Window.Property(step),%d)</visible>'%(ok,n))
     # one ring that turns while the game opens (the same ring.png as the Searching card); a red '!' in its place once every source failed
     body+='<control type="group"><visible>%s</visible>%s</control>'%(ok,p.image(cx-RING//2,at['ring'],RING,RING,p.MEDIA+'ring.png','FF0A84FF',
         '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))

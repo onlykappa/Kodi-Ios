@@ -97,6 +97,9 @@ def route_of(candidate):
     return None
 
 
+STOP_WAIT = 4.0     # seconds the caller waits for the player to stop
+
+
 class Playback:
     def __init__(self, player, torrent_route=None, clock=time.monotonic, sleep=time.sleep):
         self.player, self.torrent_route, self.clock, self.sleep = player, torrent_route, clock, sleep
@@ -119,7 +122,16 @@ class Playback:
         session['stop'].set()
         if session['started'] and not session.get('closed'):
             session['closed'] = True
-            self.player.stop()
+            # Owner iPhone 7 log 18efd33f: this call did not return and the person was left on the progress box. Stopping runs beside the caller; it is waited for STOP_WAIT seconds at most.
+            stopper = threading.Thread(target=self.player.stop, daemon=True)
+            stopper.start()
+            stopper.join(STOP_WAIT)
+            if stopper.is_alive():
+                try:
+                    import flow_trace
+                    flow_trace.mark('p2p', 'player.stop has not returned', waited_s=STOP_WAIT)
+                except Exception:
+                    pass
         for closer in session.pop('closers', []):
             try:
                 closer()
@@ -195,7 +207,9 @@ class Playback:
         return 'sent'
 
     def _play(self, resolve, stopped, session, resume, wait=None, tick=None):
+        import flow_trace as trace
         resolved = resolve()
+        trace.mark('p2p', 'link resolved')
         if stopped():                                                       # cancel or stop while resolving: nothing started
             raise source_contract.Outcome(source_contract.CANCELED)
         import hls_bridge
@@ -203,20 +217,30 @@ class Playback:
         if closer is not None:
             session.setdefault('closers', []).append(closer)
         session['started'] = True
+        trace.mark('p2p', 'player.play call')
         self.player.play(url, headers, resume)
         begin, base = self.clock(), self.player.time()
+        trace.mark('p2p', 'player.play returned', base_time=round(base, 2))
+        noted = begin
         while True:
             if stopped():
+                trace.mark('p2p', 'wait loop: stopped', waited_s=round(self.clock() - begin, 1))
                 raise source_contract.Outcome(source_contract.CANCELED)
             now = self.player.time()
             if now - base >= ADVANCE:
+                trace.mark('p2p', 'wait loop: picture is moving', waited_s=round(self.clock() - begin, 1), player_time=round(now, 2))
                 return 'playing'
+            if self.clock() - noted >= 3:
+                noted = self.clock()
+                trace.mark('p2p', 'wait loop', waited_s=round(self.clock() - begin, 1), player_time=round(now, 2))
             if tick is not None:
                 try:
                     tick(self.clock() - begin)        # drives the visible "Waiting for peers" line
                 except Exception:
                     pass
-            if self.clock() - begin > (wait or START_SECONDS):
+            limit = wait() if callable(wait) else wait      # a swarm that is filling its buffer is given longer while it does (p2p_rules.stream_best)
+            if self.clock() - begin > (limit or START_SECONDS):
+                trace.mark('p2p', 'wait loop: time is up', waited_s=round(self.clock() - begin, 1), limit_s=int(limit or START_SECONDS))
                 raise source_contract.Outcome(source_contract.TIMEOUT)
             self.sleep(POLL)
 

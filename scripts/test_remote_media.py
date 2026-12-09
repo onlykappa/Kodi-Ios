@@ -120,6 +120,21 @@ class Broker(unittest.TestCase):
   finally:
    stopped.set();self.assertTrue(closed.wait(3))
   self.assertNotIn(remote.PROPERTY,properties);self.assertIsNone(self.broker.current)
+ def test_a_bare_debrid_link_is_taken_by_the_broker_when_the_caller_says_bare(self):
+  bare='https://cdn.example.net/dl/abc123/video'
+  with self.assertRaises(urllib.error.HTTPError):remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi'})       # build 1082: this 400 sent every own play direct
+  answer=remote._call(self.broker.url,{'action':'open','source':bare,'player':'kodi','bare':True})
+  self.assertTrue(answer['url'].startswith('http://127.0.0.1:'))
+ def test_a_cast_takes_the_apps_own_link_and_asks_for_a_longer_lead(self):
+  # owner log bf405ebe: Play on TV did not take a link without a file ending, so the converter read it directly with no cache and no lead
+  own='https://cdn.example.net/dl/abc123/video'
+  self.assertFalse(remote.eligible(own));self.assertTrue(remote.eligible(own,True))
+  self.assertEqual(remote.acquire(own,self.home)[1],None)                       # without bare it stays direct, as before
+  url,lease=remote.acquire(own,self.home,True,remote.CAST_AHEAD)
+  self.assertIsNotNone(lease);self.assertTrue(url.startswith('http://127.0.0.1:'))
+  self.assertEqual(self.broker.current.ahead_blocks,remote.CAST_AHEAD)
+  _,other=remote.acquire('https://media.example/two.mkv',self.home,False,99)    # an absurd lead is ignored
+  self.assertEqual(self.broker.current.ahead_blocks,remote.AHEAD)
  def test_registration_failure_closes_the_started_server(self):
   window=types.SimpleNamespace(setProperty=lambda *args:(_ for _ in ()).throw(RuntimeError('window unavailable')))
   with patch.object(remote,'Broker',return_value=self.broker),patch.object(self.broker,'close') as close:
@@ -389,6 +404,15 @@ class Preflight(unittest.TestCase):
   def check(url,limit):asked.append(url);return None if url==self.LINK else 0.6
   got=remote.preflight(self.LINK,self.home(),check=check,renew=lambda record:fresh,log=lines.append)
   self.assertEqual(got,fresh);self.assertEqual(asked,[self.LINK,fresh]);self.assertIn('unlocked again answered in 600 ms',lines[0])
+ def test_a_server_the_cache_just_read_from_is_not_asked_again_before_a_direct_open(self):
+  import types
+  logs=[];fake=types.SimpleNamespace(log=lambda text,level=0:logs.append(text),LOGINFO=1)
+  with patch.dict(sys.modules,{'xbmc':fake}),patch.object(remote,'preflight',side_effect=AssertionError('asked')):
+   self.assertEqual(remote._direct(self.LINK,self.home(),proven=remote.origin_proven({'read_bytes':8<<20,'http_errors':0,'last_status':206})),self.LINK)
+  self.assertIn('preflight skipped',logs[0])
+  for stats in ({},{'read_bytes':0,'http_errors':0,'last_status':206},{'read_bytes':5,'http_errors':1,'last_status':206},{'read_bytes':5,'http_errors':0,'last_status':403},None):
+   self.assertFalse(remote.origin_proven(stats),stats)
+
  def test_if_the_new_link_is_silent_too_the_old_one_is_played_as_before(self):
   lines=[];got=remote.preflight(self.LINK,self.home(),check=lambda url,limit:None,renew=lambda record:'https://node2.example-debrid.test/x.mkv',log=lines.append)
   self.assertEqual(got,self.LINK);self.assertIn('did not answer either',lines[0])
@@ -404,7 +428,17 @@ class Preflight(unittest.TestCase):
   for text in lines:self.assertNotIn('http',text);self.assertNotIn('example-debrid',text)
  def test_the_direct_routes_of_for_kodi_go_through_the_check(self):
   text=(ROOT/'migration/bundled-bootstrap/resources/lib/remote_media.py').read_text()
-  self.assertEqual(text.count('return _direct(source,home)'),2)         # the slow-server shortcut and the cache that did not answer
+  self.assertEqual(text.count('return _direct(source,home)')+text.count('return _direct(source,home,proven=origin_proven(sample))'),2)         # the slow-server shortcut and the cache that did not answer (skipped when the server just answered the cache)
   self.assertIn('except ImportError:return source',text)                  # outside Kodi nothing is asked of the network
+
+class OwnSlow(unittest.TestCase):
+    def test_an_own_link_is_skipped_for_two_minutes_not_thirty(self):
+        import tempfile,os
+        d=tempfile.mkdtemp();path=os.path.join(d,'s.json');src='https://a.debrid.it/f/x'
+        home=type('H',(),{'p':{},'setProperty':lambda s,k,v:s.p.__setitem__(k,v),'getProperty':lambda s,k:s.p.get(k,'')})()
+        remote.note_slow(home,src,now=lambda:1000.0,path=path)
+        self.assertTrue(remote.slow_recently(home,src,now=lambda:1100.0,path=path,window=remote.OWN_SLOW_SKIP))
+        self.assertFalse(remote.slow_recently(home,src,now=lambda:1000.0+remote.OWN_SLOW_SKIP+5,path=path,window=remote.OWN_SLOW_SKIP))
+        self.assertTrue(remote.slow_recently(home,src,now=lambda:1000.0+remote.OWN_SLOW_SKIP+5,path=path))
 
 if __name__=='__main__':unittest.main()

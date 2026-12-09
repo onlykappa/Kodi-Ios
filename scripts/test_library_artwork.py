@@ -57,6 +57,17 @@ class CachedForeground(unittest.TestCase):
 class BackgroundHydration(unittest.TestCase):
  def hydrate(self,tmp,entries,get,**kwargs):
   return worker.hydrate_artwork({'type':'movie'},entries,[],drive,tmp,'KEY',get,lambda:True,**kwargs)
+ def test_show_page_asks_for_its_season_first_and_logs(self):
+  asked=[];lines=[]
+  def network(url,timeout):
+   asked.append((url,timeout))
+   return json.dumps({'results':[{'id':7,'name':'Lanterns','overview':'x','vote_average':8}],'episodes':[{'episode_number':1,'name':'Pilot','overview':'p','still_path':'/s.jpg'}]}).encode()
+  with tempfile.TemporaryDirectory() as tmp:
+   worker.hydrate_artwork({'type':'tv','show':'Lanterns','local':'1'},[{'title':'Lanterns','season':'1','episode':'1'}],[],drive,tmp,'KEY',network,lambda:True,log=lines.append)
+   cache=drive.load_json(str(Path(tmp)/'drive-library-art.json'),{})
+  self.assertEqual(cache['season:7:1']['1']['title'],'Pilot')
+  self.assertTrue(any('/season/1' in u for u,t in asked));self.assertTrue(all(t<=5 for u,t in asked))
+  self.assertTrue(lines and lines[0].startswith('Library details:'))
  def test_missing_posters_are_saved_once_then_reused(self):
   network=mock.Mock(return_value=RESPONSE)
   with tempfile.TemporaryDirectory() as tmp:

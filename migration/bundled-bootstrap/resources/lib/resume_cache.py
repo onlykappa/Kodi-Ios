@@ -17,6 +17,7 @@ BLOCK = 4 * 1024 * 1024        # remote_media.BLOCK: blocks are saved as that ca
 HEAD_BLOCKS = 8               # what Kodi's open of an MKV reads: build 639 log aec66fce had it read blocks 0, 2, 3 and 5 (offsets 0, 9 MB, 13 MB, 22 MB) before the first picture; two kept blocks left it waiting 2.9 s on the server for the rest
 AROUND = 3                    # remote_media.RESUME_BLOCKS: the block at the resume point and its neighbours
 MAX_BLOCKS = 12
+LIGHT_BLOCKS = 6               # mobile data: the opening (0, 1, last) and the resume point's neighbours
 TITLES = 3                    # titles kept at once (the last three that stopped): at most TITLES x MAX_BLOCKS x 4 MiB = 144 MiB; the oldest goes when a fourth is saved
 KEEP_SECONDS = 72 * 3600      # a kept opening older than this is dropped (the link behind it is no longer remembered)
 CAPTURE_LIMIT = 240           # seconds a capture may take (it waits for the person to stop touching the screen, so it can take a while)
@@ -43,14 +44,14 @@ def key(link):
     return hashlib.sha256(('kodi-ios-opening:' + str(link or '')).encode()).hexdigest()[:24]
 
 
-def plan(size, fraction, block=BLOCK, cue_offset=None):
+def plan(size, fraction, block=BLOCK, cue_offset=None, head_blocks=None, limit=None):
     """The block indexes worth keeping for a file of `size` bytes resumed at `fraction`: its start, its last block and the blocks at the resume point. `cue_offset` is the byte Kodi
     will seek to (link_warm.resume_offset reads it from the Matroska Cues); without it the point is a guess from time, which a variable bitrate throws a few blocks off (owner log
     94a6a00c: Kodi read block 97, the guess had kept others, and the first picture waited 3 s for it). Never more than MAX_BLOCKS: the resume point and the end are kept first."""
     if size <= 0:
         return []
     last = (size - 1) // block
-    head = list(range(min(HEAD_BLOCKS, last + 1)))
+    head = list(range(min(HEAD_BLOCKS if head_blocks is None else head_blocks, last + 1)))
     resume = []
     if cue_offset is not None and 0 <= cue_offset < size:
         at = int(cue_offset) // block
@@ -67,7 +68,7 @@ def plan(size, fraction, block=BLOCK, cue_offset=None):
     for i in [0, last] + resume + head:
         if i not in order:
             order.append(i)
-    return sorted(order[:MAX_BLOCKS])
+    return sorted(order[:MAX_BLOCKS if limit is None else limit])
 
 
 def _meta(path):
@@ -179,7 +180,7 @@ def seed(source, link, root=None):
     return len(blocks)
 
 
-def capture(link, fraction, make_source, root=None, log=lambda text: None, clock=time.monotonic, stop=lambda: False, poll=0.2, idle=lambda: True, seconds=None):
+def capture(link, fraction, make_source, root=None, log=lambda text: None, clock=time.monotonic, stop=lambda: False, poll=0.2, idle=lambda: True, seconds=None, light=False):
     """Read the plan's blocks of `link` through a cache source (`make_source(link)` -> remote_media.Foreground, several connections at once) and keep
     them. One capture at a time; returns how many blocks were kept (0: busy, nothing to keep, or it failed). `stop()` true (a new video is opening: owner, build
     639 log 9f7b4ab2, the capture's six connections were still reading the debrid server when Continue's own check of the same link timed out, and the title
@@ -209,6 +210,10 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
             except Exception:
                 cue = None
         wanted = plan(size, fraction, cue_offset=cue)
+        if light and size > 0:
+            # Mobile data (owner, 2026-12-07, log ee23c441: on cellular nothing was kept, the cache missed its 4 s and the open took 25 s): the two leading blocks and the last (what the cache needs before it
+            # hands Kodi the link, remote_media.OPEN_BLOCKS) and, for a stopped video, the blocks at the resume point: 6 blocks, 24 MiB at most, not the 48 MiB of a Wi-Fi capture.
+            wanted = plan(size, fraction, cue_offset=cue, head_blocks=2, limit=LIGHT_BLOCKS)
         base = root or folder()
         meta = _meta(_dir(base, link)) if base else None
         if meta and meta.get('key') == key(link) and meta.get('size') == size and set(wanted) <= set(meta.get('blocks') or ()):
@@ -253,7 +258,7 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
         with cache.lock:
             have = {i: cache.data.get(('media', i), b'') for i in wanted}
         saved = store(link, size, have, fraction, root)
-        log('resume cache: kept %d of %d blocks (%d MiB) in %.1f s%s' % (saved, len(wanted), saved * BLOCK // (1024 * 1024), clock() - began, ' (stopped early: a video is opening)' if yielded else ''))
+        log('resume cache: kept %d of %d blocks (%d MiB) in %.1f s%s%s' % (saved, len(wanted), saved * BLOCK // (1024 * 1024), clock() - began, ' (opening only, mobile data)' if light else '', ' (stopped early: a video is opening)' if yielded else ''))
         return saved
     except Exception as error:
         log('resume cache: not kept (%s)' % type(error).__name__)
@@ -268,18 +273,20 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
                 pass
 
 
-def capture_later(entry, make_source, wifi=lambda: True, log=lambda text: None, root=None, stop=lambda: False, idle=lambda: True):
-    """From the progress tracker when a title stops: if it was an Umbrella stream with a place to resume, keep its opening, in a thread, on Wi-Fi only."""
+def capture_later(entry, make_source, wifi=lambda: True, log=lambda text: None, root=None, stop=lambda: False, idle=lambda: True, kind=None):
+    """From the progress tracker when a title stops: if it was an Umbrella or own-source stream with a place to resume, keep its opening, in a thread, on Wi-Fi only."""
     try:
         stream = (entry or {}).get('stream') or {}
         link = str(stream.get('url') or '')
         position, total = float((entry or {}).get('position') or 0), float((entry or {}).get('total') or 0)
-        if (entry or {}).get('player') != 'umbrella' or not link.startswith(('http://', 'https://')) or link.startswith(('http://127.0.0.1', 'http://localhost')) or position < 5 or total <= 0 or position >= 0.92 * total:
+        if (entry or {}).get('player') not in ('umbrella', 'own') or not link.startswith(('http://', 'https://')) or link.startswith(('http://127.0.0.1', 'http://localhost')) or position < 5 or total <= 0 or position >= 0.92 * total:
             return None
-        if not wifi():
-            log('resume cache: not kept (not on Wi-Fi: it costs about 40 MB of data)')   # owner log 1b574ee3: on mobile data nothing was kept and nothing said why
+        link_kind = kind() if kind else ('wifi' if wifi() else 'other')
+        if link_kind not in ('wifi', 'cellular'):
+            log('resume cache: not kept (no usable connection type)')
             return None
-        thread = threading.Thread(target=capture, args=(link, position / total, make_source, root, log, time.monotonic, stop, 0.2, idle, position), daemon=True)
+        light = link_kind == 'cellular'     # mobile data keeps only the opening and the resume point (24 MiB at most), so the next Continue is instant there too
+        thread = threading.Thread(target=capture, args=(link, position / total, make_source, root, log, time.monotonic, stop, 0.2, idle, position, light), daemon=True)
         thread.start()
         return thread
     except Exception:

@@ -159,6 +159,20 @@ class TorBox(object):
         ready = bool(item.get('download_finished')) or state in READY_STATES or bool(item.get('cached'))
         return ready, (1.0 if ready else float(item.get('progress') or 0)), state
 
+    def created(self, torrent_id):
+        """When TorBox added this torrent (epoch seconds), or None when it does not say."""
+        import calendar
+        import time
+        text = str(self.torrent(torrent_id).get('created_at') or '')
+        try:
+            return float(calendar.timegm(time.strptime(text[:19], '%Y-%m-%dT%H:%M:%S'))) if text else None
+        except ValueError:
+            return None
+
+    def delete(self, torrent_id):
+        """Remove one torrent from the account's list (never the file on Drive). The caller has checked it is this app's own."""
+        return self.call('POST', '/torrents/controltorrent', post={'torrent_id': int(torrent_id) if str(torrent_id).isdigit() else torrent_id, 'operation': 'delete'})
+
     def files(self, torrent_id):
         """[(path inside the torrent, size, file id)] of a ready torrent, the same shape alldebrid.files has (the third item is a file id here, not a link)."""
         out = []

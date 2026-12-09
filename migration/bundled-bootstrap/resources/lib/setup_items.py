@@ -11,14 +11,16 @@ TODO, DONE, ATTENTION, SUBSCRIBE, UNKNOWN = 'todo', 'done', 'attention', 'subscr
 
 OPEN = 'RunScript(service.kodi.ios.bootstrap,setup_open,%d)'
 # key, name, what it is for, required?, glyph (icons/), tint, what tapping it opens
+# Owner-approved 2026-12-06 (docs/design/streaming-first-run-open-mockups.html, screen 2): Google Drive first, "Streaming" (AllDebrid or TorBox) with a play tile, the two logos as full-colour tiles
+# (brand_*.png, made by brand_icons.py), one short grey line each.
 ITEMS = [
-    ('alldebrid', 'AllDebrid', 'To stream movies and shows', False, 'cloud-arrow-down.png', 'FFE8A317', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
-    ('drive', 'Google Drive', 'To keep downloads and your library', False, 'cloud.png', 'FF1A9E5C', 'RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video)'),
-    ('trakt', 'Trakt', 'Watch history and recommendations', False, 'circle-check.png', 'FFED1C24', 'RunScript(script.trakt,action=auth_info)'),
-    ('notify', 'Notifications', 'Episode and game alerts', False, 'bell.png', 'FFFF453A', 'RunScript(service.kodi.ios.bootstrap,notify_test)'),
+    ('drive', 'Google Drive', 'Your media library', False, 'brand_drive.png', 'FFFFFFFF', 'RunPlugin(plugin://plugin.googledrive/?action=_add_account&content_type=video)'),
+    ('alldebrid', 'Streaming', 'AllDebrid or TorBox', False, 'special://skin/extras/portrait/play.png', 'FFFF9F0A', 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page)'),
+    ('trakt', 'Trakt', 'History and picks', False, 'brand_trakt.png', 'FFFFFFFF', 'RunScript(script.trakt,action=auth_info)'),
+    ('notify', 'Notifications', 'Episodes and games', False, 'bell.png', 'FF30B0C7', 'RunScript(service.kodi.ios.bootstrap,notify_test)'),
 ]
 ATTENTION_SUB = 'Google needs your sign-in'
-ATTENTION_TEXT = {'alldebrid': 'AllDebrid refused your sign-in'}   # per item; others use ATTENTION_SUB
+ATTENTION_TEXT = {'alldebrid': 'Your streaming service refused the sign-in'}   # per item; others use ATTENTION_SUB
 ATTENTION_ACTION = {'alldebrid': 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,again)'}
 SUBSCRIBE_SUB = 'Signed in, but needs a subscription'
 SUBSCRIBE_ACTION = 'RunScript(service.kodi.ios.bootstrap,debrid_signin_page,subscribe)'

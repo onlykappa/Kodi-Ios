@@ -191,7 +191,7 @@ def recent_links(rows, now, limit=RECENT):
         stream = row.get('stream') or {}
         url = str(stream.get('url') or '')
         position, total = float(row.get('position') or 0), float(row.get('total') or 0)
-        if row.get('player') != 'umbrella' or not url.startswith(('http://', 'https://')):
+        if row.get('player') not in ('umbrella', 'own') or not url.startswith(('http://', 'https://')):
             continue
         if now - float(stream.get('at') or 0) > KEEP or position < 5 or (total and position >= 0.92 * total):
             continue

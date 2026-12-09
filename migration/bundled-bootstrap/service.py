@@ -12,6 +12,11 @@ _EARLY_UI_STARTED=False
 if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
  import xbmc,xbmcvfs
  if xbmc.getCondVisibility('System.Platform.IOS'):
+  # The reload lock goes up before the first import (iPhone 7 fresh install: imports and the retired add-on sweep ran for seconds with the lock still down, and the patched Home scheduled
+  # ReloadSkin() in that gap, so the skin reloaded while rows and the hero were still being built). run() sets it again and clears it when set-up ends.
+  try:
+   import xbmcgui;xbmcgui.Window(10000).setProperty('KodiIOS.Activating','true')
+  except Exception:pass
   # Fresh profiles already have Addons33.db here. Protect the patched copies before
   # the generator imports/copies take time and the repository updater can replace them.
   import pinned_addons
@@ -21,7 +26,7 @@ if __name__=='__main__' and not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   threading.Thread(target=native_ui.run,args=(xbmc,xbmcvfs,xbmc.Monitor()),daemon=True).start()
   _EARLY_UI_STARTED=True
 _PARTS=[('start',time.monotonic())]   # build 623 log f5848994: imports took 2.06 s on the phone (0.08 s on a computer) and a Sports tap in that time waited for them; this says which line
-from bootstrap import initialize,restore,ensure_enabled,elementum_defaults,elementum_upload_cap,media_folders,elementum_library,phone_housekeeping,brand_writable_skin
+from bootstrap import initialize,restore,ensure_enabled,install_players,elementum_defaults,elementum_upload_cap,elementum_stream_buffer,media_folders,elementum_library,elementum_prompts,phone_housekeeping,brand_writable_skin
 _PARTS.append(('bootstrap',time.monotonic()))
 from navigation import upgrade,sync_skin_preferences,update_nodes,phone_defaults,REVISION
 _PARTS.append(('navigation',time.monotonic()))
@@ -47,6 +52,7 @@ def run():
  xbmc.log('Kodi iOS startup: TLS roots %s'%('set from certifi for every add-on' if _TLS_ROOTS else 'left as they were (SSL_CERT_FILE %s)'%('is a file' if os.path.isfile(os.environ.get('SSL_CERT_FILE','')) else 'is not set; certifi not found')),xbmc.LOGINFO)
  xbmc.log('Kodi iOS startup: bootstrap entered (imports %.3fs: %s)'%(_IMPORT_SECONDS,', '.join('%s %.2f'%(b[0],b[1]-a[1]) for a,b in zip(_PARTS,_PARTS[1:]))),xbmc.LOGINFO)
  monitor=xbmc.Monitor()
+ import ticker;housekeeping=ticker.Ticker(monitor.waitForAbort,log=lambda text:xbmc.log(text,xbmc.LOGINFO))   # ISSUE-696: the slow pollers share this one thread, started below
  try:
   import subtitle_fonts;subtitle_fonts.run(xbmc,xbmcvfs)   # Kodi lists subtitle fonts only from special://home/media/Fonts, read at its start
  except Exception as error:
@@ -55,7 +61,7 @@ def run():
  diagnostics.configure(root,profile)
  diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'startup','installed_build',
   kodi=xbmc.getInfoLabel('System.BuildVersion'),os=xbmc.getInfoLabel('System.OSVersion'),python=sys.version.split()[0])
- window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False
+ window=xbmcgui.Window(10000);state={'stage':'prepare'};generated=False;stage_times=[]
  # The Loop, The Crew and Umbrella are retired (owner, 2026-12-06: "we can uninstall them", "lets get umbrella gone"): the IPA does not carry them, and a phone that still has them gets them removed once
  # (retired_addons.remove_once: switched off, folder and saved data deleted, Kodi asked to rescan). Nothing else of theirs is read, installed or hidden.
  try:
@@ -95,7 +101,7 @@ def run():
  window.setProperty(LOCK,'true')
  try:   # Kodi's debug logging starts off once per phone; the owner switches it on in System > Logging when needed (debug_default.py)
   import debug_default;debug_default.reset_once(debug_default.kodi_rpc(xbmc),profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log(text,xbmc.LOGINFO))
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('debug logging reset',_e)
  home=Path(xbmcvfs.translatePath('special://home/')).resolve()
  # Downloads and Drive uploads keep going when Kodi leaves the screen (KodiAirPlay r3 plays silence meanwhile).
  try:
@@ -129,7 +135,7 @@ def run():
   # finds them ready, and asks ESPN at once (build 622 waited 0.5 s, and the thread itself only started at the end of set-up).
   try:
    import sports,sports_upcoming,sports_live,sports_leagues,sports_rows,sports_filter,sports_hybrid,sports_espn
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('sports modules import',_e)
   said=[False,False]
   while True:
    live=False
@@ -150,7 +156,7 @@ def run():
    try:
     if cache_tune.link_kind()=='cellular':wait*=3   # cellular: a third of the requests
     if xbmc.Player().isPlayingVideo():wait=max(wait,60)   # never competes with a video for the connection
-   except Exception:pass
+   except Exception as _e:__import__('quiet').note('upscale pacing',_e)
    if monitor.waitForAbort(wait):return
  threading.Thread(target=sports_data_loop,daemon=True).start()
  def continue_guard_loop():
@@ -164,7 +170,7 @@ def run():
   playing=lambda:bool(player.isPlayingVideo()) and xbmc.getCondVisibility('Player.HasVideo') and player.getTime()>0.5
   circle=continue_guard.Circle(home,playing,box,lambda:xbmc.getCondVisibility('Window.IsVisible(busydialognocancel)'),
    lambda:xbmc.executebuiltin('ActivateWindow(busydialognocancel)'),lambda:xbmc.executebuiltin('Dialog.Close(busydialognocancel,true)'),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
-  def forget(item_key):
+  def continue_store():
    import importlib.util,xbmcaddon
    lib=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path'))+'/resources/lib/ios_continue.py'
    spec=importlib.util.spec_from_file_location('ios_continue',lib);ios_continue=importlib.util.module_from_spec(spec);spec.loader.exec_module(ios_continue)
@@ -176,10 +182,64 @@ def run():
     target=xbmcvfs.File(location,'w')
     try:target.write(text)
     finally:target.close()
-   return ios_continue.forget_choice(read,write,item_key)
+   return ios_continue,read,write
+  def forget(item_key):
+   ios_continue,read,write=continue_store();return ios_continue.forget_choice(read,write,item_key)
+  def log_tail():
+   # the end of kodi.log, only when the guard asks (once the plain 20 s have passed): is Kodi reading this link yet?
+   try:
+    handle=xbmcvfs.File(xbmcvfs.translatePath('special://logpath/kodi.log'))
+    try:text=handle.read()
+    finally:handle.close()
+    return text[-200000:] if isinstance(text,str) else ''
+   except Exception:return ''
+  def resume(item_key):
+   ios_continue,read,_=continue_store();return ios_continue.resume_of(read,item_key)
+  def restore(item_key,held):
+   ios_continue,read,write=continue_store();return ios_continue.keep_resume(read,write,item_key,held[0],held[1])
+  def recovery_wiring():
+   # ISSUE-647: after a seek a debrid link can stop delivering ranges and Kodi closes the player. stream_recovery.Watcher reopens the same link at the saved position once,
+   # then asks for a fresh link, then says so once. Only remote http(s) links; nothing polls (Kodi's own play notifications).
+   import stream_recovery,json
+   log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO);state={'item':None}
+   def current():
+    ios_continue,read,_=continue_store();data=ios_continue.load(read);return ios_continue,(data.get('items',{}).get(data.get('current')) or {})
+   def reopen(url,position):
+    item=state['item'] or xbmcgui.ListItem(path=url)
+    try:item.setProperty('StartOffset',str(int(position)))
+    except Exception:pass
+    xbmc.Player().play(url,item);return True
+   def fresh(position):
+    ios_continue,entry=current()
+    if entry.get('player')!='own' or not entry.get('tmdb_id'):return False   # only our own route can find a fresh link here; anything else ends in the message
+    xbmc.executebuiltin('PlayMedia(%s)'%ios_continue.own_url(entry));return True   # own_play resumes from the saved position
+   def tell(text):
+    try:xbmcgui.Dialog().notification('Kodi',text,xbmcgui.NOTIFICATION_WARNING,6000)
+    except Exception:pass
+   watcher=stream_recovery.Watcher(reopen,fresh,tell,log_tail,log=log)
+   class RecoveryMonitor(xbmc.Monitor):
+    def onNotification(self,sender,method,data):
+     try:
+      if method=='Player.OnAVStart':
+       try:   # ISSUE-695: one line for where the seconds of this open went
+        import open_trace,cache_tune
+        _home=xbmcgui.Window(10000)
+        open_trace.finish(_home,lambda:{'route':_home.getProperty('KodiIOS.OpenRoute'),'link':cache_tune.link_kind(),'uploads':bool(_home.getProperty('KodiIOS.UploadsHeld')),'p2p':bool(_home.getProperty('IOSTorrent.Pct'))},lambda text:xbmc.log(text,xbmc.LOGINFO))
+       except Exception as _e:__import__('quiet').note('open summary',_e)
+       playing=xbmc.Player().getPlayingFile()
+       try:state['item']=xbmc.Player().getPlayingItem()
+       except Exception:state['item']=None
+       watcher.started(playing)
+      elif method=='Player.OnStop':
+       ios_continue,entry=current();info=json.loads(data or '{}')
+       watcher.stopped(info.get('end'),entry.get('position',0),entry.get('total',0))
+     except Exception as error:xbmc.log('Kodi iOS stream recovery: %s'%type(error).__name__,xbmc.LOGWARNING)
+   return RecoveryMonitor()
+  recovery_monitor=recovery_wiring()   # kept referenced while the guard loop below runs
   continue_guard.watch(home,playing,box,
    lambda:player.stop(),close_boxes,lambda url:xbmc.executebuiltin('PlayMedia(%s)'%url),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),monitor.waitForAbort,
-   opened=lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),circle=circle,probe=continue_guard.Probe(__import__('link_warm').link_answers),forget=forget,has_media=lambda:bool(xbmc.getCondVisibility('Player.HasMedia')))
+   opened=lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),circle=circle,probe=continue_guard.Probe(__import__('link_warm').link_answers),forget=forget,has_media=lambda:bool(xbmc.getCondVisibility('Player.HasMedia')),
+   demuxing=lambda since:continue_guard.demuxer_started(log_tail(),since),resume=resume,restore=restore)
  threading.Thread(target=continue_guard_loop,daemon=True).start()
  def link_warm_loop():
   # Owner, 2026-11-23, log d78de521 (Wi-Fi): reading 1.3 MB of a link did nothing (the first Continue took 24.4 s to a picture); the kept opening (resume_cache)
@@ -250,38 +310,46 @@ def run():
  try:
   import picture,upscale_page,upscale_queue
   window.setProperty('KodiIOS.UpscaleSummary',upscale_page.summary(picture.load(profile),upscale_queue.load(profile).get('engine')))
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('upscale summary',_e)
  def diagnostic_settings():
   addon=xbmcaddon.Addon()
   return {key:addon.getSettingBool(key) for key in ('background_transfers','drive_upload','prepare_downloads','airplay_button')}
- threading.Thread(target=diagnostics.watch,args=(profile,lambda message:xbmc.log(message,xbmc.LOGINFO),monitor.waitForAbort),
-  kwargs={'settings':diagnostic_settings},daemon=True).start()
+ def diagnostics_step():
+  try:diagnostics.event(lambda message:xbmc.log(message,xbmc.LOGINFO),'runtime','snapshot',queues=diagnostics.snapshot(profile),settings=diagnostic_settings())
+  except Exception as error:diagnostics.exception(lambda message:xbmc.log(message,xbmc.LOGINFO),'diagnostics',error)
+  return 60
+ housekeeping.add('diagnostics snapshot',60,diagnostics_step,first=0)
+ threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()
+ threading.Thread(target=housekeeping.watch,name='housekeeping watch',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
  # A hint whether a VPN carries the phone's traffic (vpn_hint.py), logged whenever it changes, for the torrent popup and for comparing logs: names only, no addresses.
- def vpn_look_loop():
+ last_told=[None]
+ def vpn_look_step(last=[None]):   # a step of the shared housekeeping thread (one thread fewer)
   import cache_tune,vpn_hint
-  last=None
-  while not monitor.waitForAbort(3):
-   try:
-    found=vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)
-    key=(found['state'],found['route'],tuple(found['tunnels']))
-    if key!=last:
-     last=key;xbmc.log('Kodi iOS '+vpn_hint.line(found),xbmc.LOGINFO)
-    window.setProperty('KodiIOS.VPNLook',found['state'])
-   except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
- threading.Thread(target=vpn_look_loop,daemon=True).start()
+  try:
+   found=vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)
+   key=(found['state'],found['route'],tuple(found['tunnels']))
+   if key!=last[0]:
+    last[0]=key;xbmc.log('Kodi iOS '+vpn_hint.line(found),xbmc.LOGINFO)
+   window.setProperty('KodiIOS.VPNLook',found['state'])
+   import vpn_change
+   began=window.getProperty('KodiIOS.EngineVPN')
+   if began:last_told[0]=vpn_change.step(began,found['state'],last_told[0],lambda title,text:notices.note("info",title,text),lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO))
+  except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
+  return 3
+ housekeeping.add('vpn look',3,vpn_look_step,first=3)
  ready_screen=None   # the first-open Getting ready screen, set below
  def uncover():
   # Takes the first-launch cover (portrait.startup_xml / getting_ready.cover) off Startup and Home; Startup.xml sets the skin setting on a fresh install only.
   try:
    xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
    xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)') if window.getProperty('Portrait.Tab')=='cover' else None   # the native tab bar was held back by this value (see getting_ready.COVER_TAB)
-  except Exception:pass
+  except Exception as _e:__import__('quiet').note('first cover clear',_e)
  def home_ready():return xbmc.getSkinDir()==FUSE and xbmc.getCondVisibility('Window.IsActive(home)')
  def screen_ready():
   """The Getting ready screen may open over whatever window is showing (build 971, iPhone 7: someone who had opened Settings kept it from opening for 14 s), but never over a playing video."""
   return xbmc.getSkinDir()==FUSE and bool(xbmc.getInfoLabel('System.CurrentWindow')) and not xbmc.getCondVisibility('Window.IsActive(fullscreenvideo)')
  def stage(value):
-  state['stage']=value
+  state['stage']=value;stage_times.append((value,time.monotonic()-begun))
   xbmc.log('Kodi iOS startup: %s +%.3fs'%(value,time.monotonic()-begun),xbmc.LOGINFO)
   if ready_screen:ready_screen.set_stage(value)
  def api(method,params):return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params})))
@@ -300,23 +368,89 @@ def run():
  if not (len(sys.argv)>1 and sys.argv[1]=='--recover'):
   import episode_watch_runtime
   threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
+  # Team crests and league logos are saved on the phone in the background (first open: set-up below already waits for the Home hero and first row; owner 2026-12-06).
+  threading.Thread(target=defer(8,lambda:xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')),daemon=True).start()   # Live in the tab bar and in Settings > Tabs follows the free channels from the first start
+  import tmdb_probe   # one line naming why TMDb Helper rows fail on a phone where the website opens (owner logs 13e6cf75, 3fcddd6f)
+  threading.Thread(target=defer(12,tmdb_probe.run),args=(lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),),daemon=True).start()
+  import sports_crest_warm
+  threading.Thread(target=defer(15,sports_crest_warm.run),args=(calm,profile,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
+  # Owner, 2026-12-06: sources are looked for while a movie or episode page is open, so Play only has to rank and resolve (own_prefetch.py). It stops when the page closes.
+  def title_watch():
+   import own_prefetch,own_pipeline,own_play,independent_sites,debrid_pick,debrid_token,importlib.util,xbmcaddon
+   while not setup_done.is_set():
+    if monitor.waitForAbort(2):return
+   log=lambda text:xbmc.log(text,xbmc.LOGINFO)
+   warmed=set()
+   def job(values,stop):
+    store=own_prefetch.Store(str(profile))
+    cancel=lambda:stop.is_set() or monitor.abortRequested() or xbmc.getCondVisibility('Player.HasVideo')
+    def copy_job():
+     try:
+      lib=Path(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.kodi.ios.watch').getAddonInfo('path')))/'resources/lib/ios_downloaded.py'
+      spec=importlib.util.spec_from_file_location('ios_downloaded',lib);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+      own_prefetch.warm_copy(values,store,lambda *a:module.completed_copy(*a,cloud='cached'),cancel,log)
+     except Exception as error:log('Kodi iOS own: prefetch: copy check not run (%s)'%type(error).__name__)
+    threading.Thread(target=copy_job,daemon=True).start()
+    # Build 1081 log 5c6fd790: the episode page scrolled at 16-24 fps while its sources were being searched. The search waits for a finger-free moment (1.5 s since the last touch, at most 10 s).
+    try:      # TMDb Helper's details for this very title, fetched now so its player step at Play answers from its cache (owner log e2978f57: 0.7 s of "Retrieving item details" after the tap)
+     import details_warm
+     if values.get('tmdb') and values.get('type') in ('movie','episode') and not cancel() and (str(values.get('tmdb'))+':'+str(values.get('season') or '')+':'+str(values.get('episode') or '')) not in warmed:
+      warmed.add(values.get('tmdb')+':'+str(values.get('season') or '')+':'+str(values.get('episode') or ''))
+      target={'tmdb_type':'tv' if values.get('type')=='episode' else 'movie','tmdb_id':str(values.get('tmdb'))}
+      if values.get('type')=='episode':target.update(season=str(values.get('season') or ''),episode=str(values.get('episode') or ''))
+      xbmc.executebuiltin('RunPlugin(%s)'%details_warm.url(target))
+    except Exception as error:log('Kodi iOS own: prefetch: details not warmed (%s)'%type(error).__name__)
+    waited=0.0
+    began=time.time()
+    def play_tapped():       # Play was pressed (ios_watch_dialog.fast_copy stamps it): the page is not scrolling any more, so the search starts now (owner log e2978f57: it waited for a finger-free moment and ran during the Stream card, 2 s late)
+     try:return 0<=time.time()-float(window.getProperty('KodiIOS.OpenWanted') or 0)<10      # the tap came just before this job started (the title hint is set at the tap), or after it
+     except ValueError:return False
+    while not values.get('_hint') and not cancel() and not play_tapped() and xbmc.getGlobalIdleTime()<1.5 and waited<10:
+     if monitor.waitForAbort(0.25):return
+     waited+=0.25
+    if cancel():return
+    pool=debrid_pick.services(alldebrid_token=debrid_token.get())
+    def unlock(request,rows,key,values,store,cancel,pool):
+     if not pool:return
+     import integrated_stream,resume_cache,remote_media,cache_tune
+     def keep(link):
+      kind=cache_tune.link_kind()
+      if kind not in ('wifi','cellular'):return None
+      # Wi-Fi keeps the whole opening plan; mobile data keeps only the 12 MiB the cache needs to hand Kodi the link at once (ee23c441: 25 s first open on cellular, nothing kept).
+      return resume_cache.capture(link,None,lambda l:remote_media.Foreground(l),log=lambda text:log('Kodi iOS '+text),stop=lambda:cancel() or bool(xbmcgui.Window(10000).getProperty('KodiIOS.Open')),idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS,light=kind=='cellular')
+     own_prefetch.unlock_best(store,key,request,rows,debrid_token.get(),integrated_stream.resolve,keep,cancel,log=lambda text:log(text),episode=values.get('type')=='episode')
+    own_prefetch.prefetch(values,store,lambda v:own_pipeline.request_from_params(v,enrich=own_play.tv_details if v.get('type')=='episode' else None,offset=own_play.season_offset),
+                          lambda request,cancel=None,timeout=0:independent_sites.search_all(request,cancel=cancel,timeout=timeout),pool,cancel,log=lambda text:log(text),
+                          lookup=lambda v:own_prefetch.tmdb_title(v,__import__('source_match').tmdb_key(),lambda url:__import__('urllib.request').request.urlopen(url,timeout=6).read()),
+                          after=lambda request,rows,key:unlock(request,rows,key,values,store,cancel,pool))
+   own_prefetch.run(monitor.waitForAbort,lambda:bool(xbmc.getCondVisibility('Window.IsActive(videos) | Window.IsActive(movieinformation)')) and not window.getProperty(LOCK),
+                    xbmc.getInfoLabel,job,lambda:bool(xbmc.getCondVisibility('Player.HasVideo')),
+                    hint=lambda:own_prefetch.hint_values(lambda:window.getProperty('KodiIOS.TitleHint')))
+  threading.Thread(target=title_watch,daemon=True).start()
   # One Pace (onepace_show.py): new episodes, arcs and English dubs are looked for hourly while the app is in front, one notice each.
   import onepace_show,app_state
   threading.Thread(target=defer(60,onepace_show.run),args=(calm,profile,setup_done.is_set,app_state.foreground,
                    lambda title,text:notices.add(profile,'drive',title,text),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # The show page's bell (anticipated.py): shows only for a show with an episode still to come.
-  import anticipated,source_match,xbmcgui
+  import anticipated,source_match
   threading.Thread(target=defer(45,anticipated.bell_service),args=(calm,profile,xbmcgui.Window(10000),xbmc.getInfoLabel,source_match.tmdb_key),daemon=True).start()
   portrait_thread=threading.Thread(target=portrait.run_service,args=(xbmc,xbmcvfs,monitor,profile,invoke),kwargs={'ready':setup_done,'native_ui_started':_EARLY_UI_STARTED},daemon=True);portrait_thread.start()
  # Owner build-136 log: the tab bar answered ~8 s after launch, 2 s of it this fixed wait. Only setup waits now.
  if monitor.waitForAbort(2):return
  # First open only: the approved "Getting Kodi ready" screen covers the one-time set-up (it shows progress; set-up below is unchanged), then the approved checklist page follows.
  # Every independent loop above has started first: build 925 showed a page here, inside this thread, so on a fresh install nothing below it ever ran until it was dismissed.
- import onboarding_state,getting_ready
+ import onboarding_state,getting_ready,setup_profile
  welcome_folder=profile/'addon_data/service.kodi.ios.bootstrap'
  # Recorded as pending before set-up, because pending() answers False once set-up has finished.
  first_open='--recover' not in sys.argv and onboarding_state.pending(welcome_folder)
+ # Owner log 65351c47 (iPhone 7, fresh install, build 1074): Download said "Elementum not installed" and Stream fell to Umbrella then peer-to-peer. Commit dbb3e58 (Umbrella removal)
+ # had dropped both install_players calls with the Umbrella steps, so a new profile had no ios.own.json or ios.elementum.json for TMDb Helper (its log lists the missing
+ # addon_data/.../players/ folder; an old profile kept the files an earlier build copied). Files are copied once, never over a file that is there; every start.
+ try:
+  for name in install_players(root,profile,lambda addon:xbmc.getCondVisibility('System.HasAddon('+addon+')')):xbmc.log('Kodi iOS startup: TMDb Helper player '+name+' added',xbmc.LOGINFO)
+ except Exception as error:diagnostics.log_exception(xbmc,'players',error)
  if first_open:
+  window.setProperty('KodiIOS.FirstRun','1')   # portrait.listing_cache makes the Home hero and first row copies at once while this is set
   if xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):xbmc.executebuiltin('SetProperty(Portrait.Tab,cover,home)')   # a relaunch mid set-up: the cover is still up, keep the native tab bar away
   try:
    try:resumed=json.loads((welcome_folder/'status.json').read_text()).get('status')=='IN PROGRESS'
@@ -334,7 +468,7 @@ def run():
  def prepare_generated(sync=True):
   nonlocal generated
   stage('skin_preferences')
-  if sync:sync_skin_preferences(root/'seed',api,invoke,lambda id,is_bool:xbmc.getCondVisibility('Skin.HasSetting('+id+')') if is_bool else xbmc.getInfoLabel('Skin.String('+id+')'))
+  if sync:setup_profile.run('skin_preferences',lambda:sync_skin_preferences(root/'seed',api,invoke,lambda id,is_bool:xbmc.getCondVisibility('Skin.HasSetting('+id+')') if is_bool else xbmc.getInfoLabel('Skin.String('+id+')')),lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),first_open)
   # Before generation, so the rebuilt menus include Drive/recovery in the gear menu.
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
@@ -343,13 +477,13 @@ def run():
    import trakt_rows,setup_state
    trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
   except Exception as error:diagnostics.log_exception(xbmc,'trakt_rows_early',error)
-  generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage)
+  generate(skin,xbmc.getSkinDir,invoke,monitor.waitForAbort,xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'),stage,rebuild_stamp=xbmc.getInfoLabel('Skin.String(Shortcuts.RebuildDateTime)'))
   generated=True
   # Build 987 log 9022b4bf (iPhone 7, fresh install): the portrait service rebuilt about 300 pages 66 s later (5 files differed: Home, Font, Includes ...) and reloaded the skin while the
   # first-run checklist was open, so Home's rows started again from nothing (grey). Done here, under the Getting ready screen, before the one reload below; its inputs are recorded, so
   # the service finds nothing to do.
   try:
-   stage('portrait_files');portrait.refresh_if_needed(skin,profile)
+   stage('portrait_files');portrait.refresh_if_needed(skin,profile)  # never profiled: cProfile on this pure-Python page build left the iPhone 7 at 92 % for minutes (owner log ae373716)
   except Exception as error:diagnostics.log_exception(xbmc,'portrait_files',error)
  try:
   if len(sys.argv)>1 and sys.argv[1]=='--recover':
@@ -425,6 +559,7 @@ def run():
     moved=elementum_ports(engine.getSetting,engine.setSetting)
     if moved:xbmc.log('Kodi iOS setup moved the Elementum engine ports below the range iOS uses for outgoing connections (%s)'%', '.join(moved),xbmc.LOGINFO)
     if elementum_upload_cap(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup capped Elementum torrent upload at 1 MB/s',xbmc.LOGINFO)
+    if elementum_stream_buffer(engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup set Elementum start buffer to 12 MB (was 20)',xbmc.LOGINFO)
    except Exception as error:xbmc.log('Kodi iOS Elementum defaults skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   try:
    if xbmc.getCondVisibility('System.HasAddon(script.elementum.burst)'):
@@ -454,6 +589,10 @@ def run():
    if xbmc.getCondVisibility('System.HasAddon(plugin.video.elementum)'):
     engine=xbmcaddon.Addon('plugin.video.elementum')
     if elementum_library(folders,engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup filed Elementum downloads into Movies and TV Shows',xbmc.LOGINFO)
+    try:
+     import debrid_pick
+     if elementum_prompts(debrid_pick.signed_in(),engine.getSetting,engine.setSetting):xbmc.log('Kodi iOS setup set the Elementum play-stop questions',xbmc.LOGINFO)
+    except Exception as error:xbmc.log('Kodi iOS Elementum questions skipped: '+type(error).__name__,xbmc.LOGWARNING)
   except Exception as error:xbmc.log('Kodi iOS download folders skipped: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
   if result=='IN PROGRESS':
    restore(profile,api);xbmcgui.Dialog().ok('Setup interrupted','Original files restored. Estuary remains available. Record this failure before retrying.')
@@ -480,16 +619,32 @@ def run():
  finally:
   # On a first open that finished, the lock stays until the approved checklist page below has been shown and closed (never reload the skin under a person signing in).
   welcome_next=bool(first_open and state['stage']=='complete')
+  try:
+   import startup_timeline
+   xbmc.log(startup_timeline.line(stage_times,time.monotonic()-begun,_IMPORT_SECONDS,bool(first_open),state['stage'] if state['stage']!='complete' else ''),xbmc.LOGINFO)
+  except Exception as _e:__import__('quiet').note('startup timeline',_e)
   if not welcome_next:window.clearProperty(LOCK)
   if keys['changed'] or generated or '--recover' in sys.argv:invoke('Action(reloadkeymaps)')
   else:xbmc.log('Kodi iOS startup: keymaps unchanged, not reloaded',xbmc.LOGINFO)
+  # Owner log 62675475 (iPhone 7, build 1074): the moment the lock above cleared (the checklist closed), the patched Fuse Home ran its own first-run work: script.skinvariables
+  # update_xml 10.5 s, then a second skin reload, so Home showed no hero or rows for 10 to 15 s. Our set-up has already built the views and shortcuts and verified them,
+  # so the flag Fuse looks for is set here and Fuse leaves them alone.
+  if state['stage']=='complete' and xbmc.getSkinDir()==FUSE and not xbmc.getCondVisibility('Skin.HasSetting(Home.FirstRun)'):
+   invoke('Skin.SetBool(Home.FirstRun)')
+   xbmc.log('Kodi iOS startup: Fuse first-run flag set (views and shortcuts were built by set-up)',xbmc.LOGINFO)
   # Exactly one reload after verified generation, never during Keep Skin confirmation.
   if generated and state['stage']=='complete' and xbmc.getSkinDir()==FUSE:invoke('ReloadSkin()')
   # The Getting ready screen covers that reload too: it is closed once Home is showing again (or after 15 s), then the checklist page opens on its own thread.
   if ready_screen:
    for _ in range(60):
     if home_ready() or monitor.waitForAbort(0.25):break
+   # Owner, 2026-12-06: Home must open with its hero and first row already made. Wait (at most 45 s) while the screen still covers it.
+   rows_wait=time.monotonic()
+   while first_open and not window.getProperty('KodiIOS.RowsReady') and time.monotonic()-rows_wait<45:
+    if monitor.waitForAbort(0.5):break
+   xbmc.log('Kodi iOS startup: Home rows %s after %.1f s'%('ready' if window.getProperty('KodiIOS.RowsReady') else 'not ready',time.monotonic()-rows_wait),xbmc.LOGINFO)
    ready_screen.finish()
+  window.clearProperty('KodiIOS.FirstRun')
   if not welcome_next:uncover()
   if welcome_next:
    def welcome():
@@ -539,13 +694,13 @@ def run():
     began=time.monotonic()
     if mon.waitForAbort(1):break
     try:binger.tick(xbmc.getCondVisibility('Window.IsActive(videoosd)'))
-    except Exception:pass
+    except Exception as _e:__import__('quiet').note('binge tick',_e)
     if time.monotonic()-began<0.5:time.sleep(0.5)      # a Monitor that answers at once (a test double) must not turn this into a busy loop
   threading.Thread(target=_card_loop,daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS binge: card loop not started (%s)'%type(error).__name__,xbmc.LOGWARNING)
  import slowdown
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
- slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video
+ slowdown.configure(lambda:slowdown.play_reason(airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time()),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY)),sports=startup_gate.sports_now(sports_focus,xbmcgui.Window(10000),time.time)))   # ISSUE-309: an opening holds downloads too; Resume now (ISSUE-483) releases a mark that never became a video
  # Build 207: one thread asks Kodi; the downloads only read its answer (slowdown.reason).
  threading.Thread(target=slowdown.watch,args=(monitor.waitForAbort,),kwargs={'log':lambda m:xbmc.log(m,xbmc.LOGINFO)},daemon=True).start()
  # The bell in the hub headers: unread messages and whether a download or Drive upload runs. Each message also gets
@@ -574,14 +729,18 @@ def run():
       else:home_window.clearProperty(drive_proxy.PROPERTY)
      # Playback cache (owner, 2026-11-20): Drive video blocks on the phone's temporary folder while it plays, filled in the background on Wi-Fi only,
      # wiped the moment playback stops (and at every start, so a crash leaves nothing).
-     link=[0.0,'other']
+     link=[0.0,'other',0.0]
      def wifi_ok():
-      if time.time()-link[0]>15:
+      # owner log 6bc33738: the default route flipped to cellular for a moment (21:28:10) and every Drive fill stopped with the TV still on Wi-Fi.
+      # A short flip is ridden out: cellular counts only after 30 s without having seen anything else.
+      now=time.time()
+      if now-link[0]>15:
        try:
         import cache_tune
-        link[:]=[time.time(),cache_tune.link_kind()]
-       except Exception:link[:]=[time.time(),'other']
-      return link[1]!='cellular'
+        kind=cache_tune.link_kind()
+       except Exception:kind='other'
+       link[:]=[now,kind,now if kind!='cellular' else link[2]]
+      return link[1]!='cellular' or now-link[2]<30
      # owner log f93a3233 (build 657): Play on TV stops Kodi's player, and this wiped the cache and the filler exactly when the converter began reading the
      # same Drive file. cast_cache.Keep keeps them while a TV is being fed and clears them once when it is over.
      import cast_cache
@@ -598,7 +757,22 @@ def run():
      def cast_cache_loop():
       while not monitor.waitForAbort(cast_cache.RECHECK):keep.tick()
      threading.Thread(target=cast_cache_loop,daemon=True).start()
-     cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state   # one line every 30 s while a TV is fed
+     cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state
+     def stall_who():
+      # what else is reading the source while a segment is late: the phone's own player and the source cache (counters only)
+      parts=[]
+      try:
+       player=xbmc.Player()
+       parts.append('phone player %s'%('not playing' if not player.isPlaying() else 'paused at %.0f s'%player.getTime() if xbmc.getCondVisibility('Player.Paused') else 'PLAYING at %.0f s'%player.getTime()))
+      except Exception:pass
+      try:
+       import remote_media
+       stats=remote_media.stats(home_window)
+       if stats:parts.append('source cache '+', '.join('%s %s'%(k,stats[k]) for k in sorted(stats)[:8] if isinstance(stats[k],(int,float))))
+       else:parts.append('no source cache (direct link)')
+      except Exception:pass
+      return '; '.join(parts)
+     cast_cache.DIAG.who=stall_who   # one line every 30 s while a TV is fed
      pacing=cast_cache.Pacing(casting,lambda:int(home_window.getProperty(cast_cache.CUSHION_PROPERTY) or 0),lambda text:xbmc.log(text,xbmc.LOGINFO))
      drive_proxy.supervise(lambda port:drive_proxy.start(drive.token,port=port,hold=lambda:airplay.starting(home_window),   # roadmap 1G.3
                                    state_dir=profile/'addon_data/service.kodi.ios.bootstrap',log=lambda text:xbmc.log(text,xbmc.LOGINFO),   # 1A.3
@@ -624,6 +798,21 @@ def run():
   sports_reminders.watch(xbmcvfs.translatePath('special://profile/'),sports_provider.get,notify,monitor.waitForAbort,
                          log=lambda text:xbmc.log('Kodi iOS Sports '+text,xbmc.LOGINFO))
  threading.Thread(target=sports_reminder_loop,daemon=True).start()
+ # Owner, 2026-12-06: what TVs and speakers can the phone see on the Wi-Fi? Logged once after launch and once ten minutes later (never while a video plays), for building AirPlay to the Samsung TV.
+ def network_scan_loop():
+  import network_scan
+  log_line=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)
+  for wait in (60,540):
+   if monitor.waitForAbort(wait):return
+   try:
+    if xbmc.Player().isPlayingVideo():continue
+    try:   # a VPN is the default route: the phone's "own address" is the tunnel's, and sweeping its /24 finds no TV (build 1086 log bcaeff06: 10.2.0.2)
+     import vpn_hint,cache_tune
+     if vpn_hint.current(cache_tune.local_address,cache_tune.interfaces)['state']=='tunnel':log_line('network scan: skipped, a VPN is the default route');continue
+    except Exception:pass
+    network_scan.scan(log_line,sweep=lambda hosts:network_scan.tcp_sweep(hosts,should_stop=lambda:monitor.abortRequested() or xbmc.Player().isPlayingVideo()))
+   except Exception as error:log_line('network scan: failed (%s)'%type(error).__name__)
+ threading.Thread(target=network_scan_loop,daemon=True).start()
  # Sources for live games are looked for ahead of time (owner, 2026-11-20), one search at a time, never while a video plays or a game page searches.
  def sports_prefetch_loop():
   import sports_provider,sports_sources_prefetch
@@ -668,59 +857,56 @@ def run():
   import setup_state;setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
  threading.Thread(target=setup_card_loop,daemon=True).start()
  # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes
- def notify_status_loop():
+ def notify_status_step(shown=[None]):
   import native_notify,notify_test
-  home=xbmcgui.Window(10000);shown=None
-  while True:
-   try:
-    text=notify_test.status_text(native_notify.status())
-    if text!=shown:home.setProperty(notify_test.PROP,text);shown=text
-   except Exception:pass
-   if monitor.waitForAbort(30):return
- threading.Thread(target=notify_status_loop,daemon=True).start()
+  try:
+   text=notify_test.status_text(native_notify.status())
+   if text!=shown[0]:xbmcgui.Window(10000).setProperty(notify_test.PROP,text);shown[0]=text
+  except Exception as _e:__import__('quiet').note('notify status',_e)
+  return 30
+ housekeeping.add('notify status',30,notify_status_step,first=0)
  # Elementum's "Buffering ..." box drawn as the app's own card (owner, 2026-12-03; torrent_card.py): the box stays open, the skin reads these properties.
  def torrent_card_loop():
    import time,torrent_card
    home=xbmcgui.Window(10000)
    watcher=torrent_card.Watcher(lambda:xbmc.getCondVisibility('Window.IsVisible(progressdialog)'),lambda:xbmc.getInfoLabel('Control.GetLabel(1)'),
-                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+                                lambda:xbmc.getInfoLabel('Control.GetLabel(9)'),home.setProperty,home.clearProperty,time.monotonic,log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),owned=lambda:bool(home.getProperty('IOSTorrent.Owner')))
    torrent_card.watch(watcher,monitor.waitForAbort)
  threading.Thread(target=torrent_card_loop,daemon=True).start()
  # Trakt's sign-in dialog as the app's sign-in page (trakt_patch.py): script.trakt arrives after install, so check now and every 10 minutes.
- def trakt_page_loop():
+ def trakt_page_step():
   import trakt_patch
   def folder():
    return xbmcvfs.translatePath(xbmcaddon.Addon('script.trakt').getAddonInfo('path')) if xbmc.getCondVisibility('System.HasAddon(script.trakt)') else ''
-  while True:
-   trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
-   if monitor.waitForAbort(600):return
- threading.Thread(target=trakt_page_loop,daemon=True).start()
+  trakt_patch.ensure(folder,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+  return 600
+ housekeeping.add('trakt page',600,trakt_page_step,first=0)
  # Roadmap 1C.1: "open timing" log line per video (tap to picture).
  import open_timing
  import cache_tune   # roadmap 1B.3: Kodi's cache read factor follows Wi-Fi / cellular, set as a video is about to open
  threading.Thread(target=open_timing.watch,args=(xbmcgui.Window(10000),lambda:xbmc.getCondVisibility('Player.HasVideo + Player.Playing'),
                   lambda text:xbmc.log(text,xbmc.LOGINFO),monitor.waitForAbort),
-                  kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'alive':lambda:xbmc.getCondVisibility('Player.HasVideo'),'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO)),
+                  kwargs={'moving':lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,'alive':lambda:xbmc.getCondVisibility('Player.HasVideo'),'on_open':lambda:cache_tune.apply(xbmc,str(profile),lambda text:xbmc.log(text,xbmc.LOGINFO),line=lambda:__import__('connection_speed').open_speeds().estimate(__import__('connection_speed').current_key())),
                           'probe':lambda:{'media':xbmc.getCondVisibility('Player.HasMedia'),'video':xbmc.getCondVisibility('Player.HasVideo')}},daemon=True).start()
  # DEC-039 V2: each video starts with its own Saturation (Picture menu: this video, its show, or the default).
- def saturation_loop():
-  import picture,picture_page
-  sync=picture.SaturationSync()
-  while not monitor.waitForAbort(2):
-   try:
-    playing=xbmc.getCondVisibility('Player.HasVideo')
-    command=sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},picture.load(str(profile)) if playing else {})
-    if command:xbmc.executebuiltin(command)
-   except Exception as error:xbmc.log('Kodi iOS picture: saturation not set (%s)'%type(error).__name__,xbmc.LOGWARNING)
- threading.Thread(target=saturation_loop,daemon=True).start()
+ import picture as _picture,picture_page
+ _sync=_picture.SaturationSync()
+ def saturation_step():
+  try:
+   playing=xbmc.getCondVisibility('Player.HasVideo')
+   command=_sync.step(playing,picture_page.playing_media(xbmc,xbmcgui.Window(10000)) if playing else {},_picture.load(str(profile)) if playing else {})
+   if command:xbmc.executebuiltin(command)
+  except Exception as error:xbmc.log('Kodi iOS picture: saturation not set (%s)'%type(error).__name__,xbmc.LOGWARNING)
+  return 2
+ housekeeping.add('saturation',2,saturation_step,first=2)
  # Check subtitle identity when each video starts, without opening the Subtitles menu.
  import subtitle_match
  threading.Thread(target=subtitle_match.run,args=(xbmc,xbmcgui,monitor),daemon=True).start()
  # Roadmap 3.5: one performance line a minute (list runs, opens, Drive proxy requests and seeks), only when something happened.
  import perf_summary,drive_proxy
- threading.Thread(target=perf_summary.watch,args=(xbmcgui.Window(10000),open_timing.take,
+ housekeeping.add('perf summary',60,perf_summary.stepper(xbmcgui.Window(10000),open_timing.take,
                   lambda:drive_proxy.CURRENT[0].stats.take() if drive_proxy.CURRENT else {},
-                  lambda text:xbmc.log(text,xbmc.LOGINFO),monitor.waitForAbort),daemon=True).start()
+                  lambda text:xbmc.log(text,xbmc.LOGINFO)))
  # Owner, 2026-11-20 (Sports Upcoming and Favourites flick choppily): the frame rate while a finger is on the screen, per window, one line a minute.
  import scroll_probe
  _probe=scroll_probe.Probe(lambda:xbmc.getInfoLabel('System.FPS'),lambda:not xbmc.getCondVisibility('System.IdleTime(1)'),
@@ -731,10 +917,10 @@ def run():
  def cover_tidy():
   import page_cover
   home=xbmcgui.Window(10000)
-  while not monitor.waitForAbort(2):
-   try:page_cover.tidy(home,xbmc.getCondVisibility('System.HasActiveModalDialog'))
-   except Exception:pass
- threading.Thread(target=cover_tidy,daemon=True).start()
+  try:page_cover.tidy(home,xbmc.getCondVisibility('System.HasActiveModalDialog'))
+  except Exception:pass
+  return 2
+ housekeeping.add('page cover tidy',2,cover_tidy)
  # Build 193: one status model for every page and the bell (work_state.py), every 2 s, with the reason stored.
  import work_state,slowdown
  # ISSUE-228 (owner: "cancel all upscaling isn't working"): the page's cancel / cancel all / order requests were applied only
@@ -772,12 +958,34 @@ def run():
  threading.Thread(target=defer(20,library_watch.run),args=(xbmc,xbmcaddon,xbmcvfs,calm,profile),daemon=True).start()
  # ISSUE-287: no activity pill. Elementum Burst's error lines in Kodi's (invisible) background box still reach Notifications.
  import background_box
- threading.Thread(target=background_box.watch,args=(lambda:background_box.read_box(xbmc,xbmcgui),
-  lambda text:notices.add(profile,'problem','Elementum Burst',text),monitor.waitForAbort),daemon=True).start()
+ housekeeping.add('burst errors',2,background_box.stepper(lambda:background_box.read_box(xbmc,xbmcgui),
+  lambda text:notices.add(profile,'problem','Elementum Burst',text)))
  # Add-on install progress for the add-on page (install_progress.py): Kodi's background box copied into Window(Home) properties.
  import install_progress
- threading.Thread(target=install_progress.watch,args=(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty,
-  monitor.waitForAbort),daemon=True).start()
+ housekeeping.add('install progress',3,install_progress.stepper(lambda:install_progress.read(xbmc,xbmcgui),window.setProperty,window.clearProperty))
+ def thread_line():   # the before/after for ISSUE-696: logged a minute after start and every 5 minutes, same words as the search-start line
+  import own_sources
+  import last_run as _lr;xbmc.log('Kodi iOS threads: %d alive in the service%s; peak memory %d MB'%(threading.active_count(),own_sources.thread_names(threading,top=40),_lr.peak_mb()),xbmc.LOGINFO);return 300
+ housekeeping.add('thread count',300,thread_line,first=60)
+ import last_run   # a run cut off by iOS or a crash leaves no log line: this says so at the next start (iPhone 7 log 69da5afd)
+ run_folder=str(profile/'addon_data/service.kodi.ios.bootstrap')
+ told=last_run.report(last_run.read(run_folder))
+ if told:xbmc.log('Kodi iOS '+told,xbmc.LOGINFO)
+ run_build=diagnostics.build_info(root).get('build','')
+ def run_beat():
+  doing='playing' if xbmc.Player().isPlayingVideo() else ''
+  if window.getProperty('IOSTorrent.Active'):doing='peer card: '+(window.getProperty('IOSTorrent.Title') or 'open')+' / '+(window.getProperty('IOSTorrent.Kicker') or '')[:30]
+  last_run.beat(run_folder,build=run_build,screen=xbmc.getInfoLabel('System.CurrentWindow'),doing=doing,threads=threading.active_count());return 10
+ housekeeping.add('run breadcrumb',10,run_beat,first=5)
+ # Owner, 2026-12-07 ("add everything ... every ms"): what the screen shows and whether it answers (ui_probe.py). Kodi's debug log is the owner's own switch (System > Logging).
+ import ui_probe
+ _ui=ui_probe.Probe(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda:(xbmcgui.getCurrentWindowId(),xbmcgui.getCurrentWindowDialogId()),xbmc.executebuiltin,xbmcgui.Window(10000),lambda text:xbmc.log(text,xbmc.LOGINFO))
+ housekeeping.add('ui probe',2,_ui.step,first=4)
+ def _ui_guard():   # its own thread: the housekeeping thread can be the one that is stuck (ui_probe.guard)
+  while not monitor.waitForAbort(3):
+   try:_ui.guard()
+   except Exception as _e:__import__('quiet').note('ui guard',_e)
+ threading.Thread(target=_ui_guard,name='ui guard',daemon=True).start()
  # ISSUE-267, ISSUE-499: the add-ons the app patches stay its own copies. A repository update (at start, or one the owner runs from Add-on Updates
  # while the app is open) had hidden them; no copy ran. Checked at start, on every add-on notification, and every 5 minutes.
  def put_back():
@@ -824,7 +1032,12 @@ def run():
    def cast_stuck(position):
     notices.note('problem','AirPlay: the TV is not receiving',airplay_recover.TEXT)
     xbmcgui.Dialog().notification('AirPlay',airplay_recover.TEXT,xbmcgui.NOTIFICATION_WARNING,10000)
-   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO))
+   def cast_dropped(position):
+    notices.note('problem','AirPlay: the TV connection dropped',airplay_recover.RECONNECT_FAILED)
+    xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_FAILED,xbmcgui.NOTIFICATION_WARNING,10000)
+   def cast_reconnecting(position,number):
+    xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_TEXT,xbmcgui.NOTIFICATION_INFO,6000)
+   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO),reconnecting=cast_reconnecting,dropped=cast_dropped)
    threading.Thread(target=airplay_diagnostics.watch,args=(lib,profile,xbmcgui.Window(10000),lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),kwargs={'recover':recover},daemon=True).start()
    threading.Thread(target=airplay.relay,args=(lib,lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),
                     kwargs={'keep':lambda lines:(recover.made(lines),library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
@@ -837,6 +1050,7 @@ def run():
    airplay.watch(airplay.cached_load(path),lambda:xbmc.getCondVisibility(airplay.PLAYING),monitor.waitForAbort)
  except Exception as error:xbmc.log('Kodi iOS AirPlay button unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  while not monitor.waitForAbort(60):pass
+ last_run.stop(run_folder)   # Kodi is quitting: the next start reads this as a clean stop
 
 def keep_copying(monitor,home,profile,run=None,wait=None):
  """ISSUE-269 (owner log b98d5fc2, build 421: the copy thread died at start and every download sat at "new" with no word):
@@ -845,7 +1059,7 @@ def keep_copying(monitor,home,profile,run=None,wait=None):
  import xbmc
  try:
   import netwatch;netwatch.start()   # ISSUE-271: Wi-Fi <-> cellular is seen within seconds, not at the next copy run
- except Exception:pass
+ except Exception as _e:__import__('quiet').note('netwatch start',_e)
  run=run or drive_uploads;wait=wait or monitor.waitForAbort
  failures=0
  while True:
@@ -876,7 +1090,7 @@ def drive_uploads(monitor,home,profile):
  playback_lib=airplay.cached_load(airplay.library_path(xbmcvfs.translatePath('special://xbmc/')))
  airplay_busy=lambda:airplay.playback_active(playback_lib,xbmcgui.Window(10000),time.time())
  import slowdown
- slowdown.configure(lambda:slowdown.play_reason(airplay_busy(),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY))))   # ISSUE-309
+ slowdown.configure(lambda:slowdown.play_reason(airplay_busy(),xbmc.getCondVisibility('Player.Caching'),xbmc.getCondVisibility('Player.HasVideo'),xbmcgui.Window(10000).getProperty('KodiIOS.Open'),forced=slowdown.forced_until(xbmcgui.Window(10000).getProperty(slowdown.FORCE_PROPERTY)),sports=startup_gate.sports_now(sports_focus,xbmcgui.Window(10000),time.time)))   # ISSUE-309
  if not xbmc.getCondVisibility('System.HasAddon(plugin.googledrive)'):return
  # ISSUE-267 / ISSUE-270: the app's patched copy first, whatever Kodi resolved, and nothing left from a moved copy.
  import pinned_addons;pinned_addons.use_clouddrive(xbmcaddon,xbmcvfs)
@@ -990,7 +1204,7 @@ def drive_uploads(monitor,home,profile):
     if calm.waitForAbort(min(1,max(0.1,end-time.time()))):return True
     try:
      if transfer_control.cancelled_copies(profile):return False
-    except Exception:pass
+    except Exception as _e:__import__('quiet').note('cancelled copies check',_e)
    return False
   while not nap(delay):
    delay=20
@@ -1059,7 +1273,7 @@ def drive_uploads(monitor,home,profile):
      return debrid_ready.copy(q,profile,with_link,name,size,parent,going,progress,key,
                               log=lambda text:xbmc.log('Kodi iOS AllDebrid: '+diagnostics.redact(text),xbmc.LOGINFO),hold=slowdown.holding,
                               quality=quality)
-    delay=debrid_drive.step(profile,debrid_pick.drive_api(profile,lambda text:xbmc.log('Kodi iOS debrid: '+text,xbmc.LOGWARNING)),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
+    delay=debrid_drive.step(profile,debrid_pick.drive_api(profile/'addon_data'/'service.kodi.ios.bootstrap',lambda text:xbmc.log('Kodi iOS debrid: '+text,xbmc.LOGWARNING)),drive,lambda kind,title,text,group='':notices.add(profile,kind,title,text,group=group),ready_copy=ready_copy,
                             keep_going=lambda:not monitor.abortRequested() and not transfer_control.paused(profile,'up') and not wifi_only_hold() and not slow_cell_hold(),on_done=done,
                             cancelled=lambda:transfer_control.cancelled_copies(profile),
                             forget=lambda h:transfer_control.clear_cancelled(profile,h),
@@ -1121,6 +1335,14 @@ def drive_uploads(monitor,home,profile):
     if line:xbmc.log(line,xbmc.LOGINFO)
    except Exception as error:diagnostics.log_exception(xbmc,'page_watch',error)
  threading.Thread(target=page_watch_loop,daemon=True).start()
+ def thread_census():
+  # Owner log 65351c47 (iPhone 7): the phone refused new threads at about 38 alive. Once, a minute after start, say which loops hold the service's threads.
+  if monitor.waitForAbort(60):return
+  try:
+   import own_sources
+   xbmc.log('Kodi iOS threads: %d alive in the service%s'%(threading.active_count(),own_sources.thread_names(threading,top=40)),xbmc.LOGINFO)
+  except Exception as _e:__import__('quiet').note('thread count line',_e)
+ threading.Thread(target=thread_census,daemon=True).start()
  # DEC-052 (PR #27): one Library index every screen reads, rebuilt when its inputs change; the counter property makes
  # open pages redraw at once.
  import library_index
@@ -1159,10 +1381,15 @@ def drive_uploads(monitor,home,profile):
     download_file=lambda *args:prepare_downloads.download(*args,context=tls_context()),
     notify=lambda kind,title,text:notices.add(profile,kind,title,text),stream=stream,log=log)
  # Start automatically after 5 s; discover new idle work within 20 s without opening Library status.
- delay=5;last_schedule=None
+ delay=5;last_schedule=None;upload_note=['']
+ import scan_calm   # a new scan waits for a calm phone (owner log 3d2571b0: it delayed a stream's opening to 17 s and the Sports hub's first frame to 4 s)
+ scan_gate=scan_calm.Calm(lambda:xbmc.getCondVisibility('Player.HasMedia'),xbmc.getGlobalIdleTime,time.time)
+ def scan_gate_poll():
+  while not monitor.waitForAbort(1):scan_gate.poll()
+ threading.Thread(target=scan_gate_poll,daemon=True).start()
  while not monitor.waitForAbort(delay):
   delay=20
-  if not idle():continue
+  if not idle() or not scan_gate.ok():continue
   if not accounts.get_accounts():
    schedule={'reason':'drive_account_missing'}
    if schedule!=last_schedule:
@@ -1173,6 +1400,11 @@ def drive_uploads(monitor,home,profile):
   try:
    torrents=json.loads(urllib.request.urlopen('http://127.0.0.1:%d/torrents/list'%__import__('elementum_engine').PORT,timeout=5).read())
    download=xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.elementum').getSetting('download_path') or '')
+   import p2p_streams,p2p_engine_rest
+   state_dir0=str(profile/'addon_data/service.kodi.ios.bootstrap')
+   streamed,torrents=p2p_streams.split(torrents,state_dir0)
+   for row in streamed:   # left by a peer-to-peer stream (the app was closed before the picture ended): removed, never uploaded as a download
+    if p2p_engine_rest.forget(row.get('id'),log=log):p2p_streams.discard(state_dir0,row.get('id'));log('Removed a streamed torrent that was left on the phone (it was a stream, not a download)')
    if download:seeding=driveupload.seeding_pending(download,torrents)
   except Exception:seeding=[]
   waiting=driveupload.pending(root)
@@ -1182,8 +1414,21 @@ def drive_uploads(monitor,home,profile):
    with driveupload.transfer_lock(state_dir):
     count=0
     if (waiting or seeding) and xbmcaddon.Addon().getSettingBool('drive_upload'):
-     uploading=lambda:idle() and not transfer_control.paused(profile,'up')   # long press › Pause uploads
-     count=driveupload.run_once(root,drive,state,log,uploading,xbmcaddon.Addon().getSettingBool('drive_upload_delete'),
+     import upload_policy,cache_tune,slowdown as _sd
+     win=xbmcgui.Window(10000);link=[0.0,'other']
+     def upload_wait():
+      """'' when an upload may go on; the link kind is looked up at most every 5 s."""
+      now=time.time()
+      if now-link[0]>5:link[0]=now;link[1]=cache_tune.link_kind()
+      return upload_policy.wait_reason(link[1],_sd.reason(),win.getProperty('KodiIOS.Open'),win.getProperty('KodiIOS.TitleHint'),_sd.forced_until(win.getProperty(_sd.FORCE_PROPERTY)),now)
+     held=upload_wait();win.setProperty('KodiIOS.UploadsHeld',held or '')   # read by the open summary (open_trace)
+     if held!=upload_note[0]:
+      upload_note[0]=held
+      if held:log(upload_policy.WORDS[held])
+      else:log('Drive uploads go on')
+     if held:waiting=seeding=[]
+     uploading=lambda:idle() and not transfer_control.paused(profile,'up') and not upload_wait()   # long press › Pause uploads; and never on cellular or while a stream opens or plays (ee23c441)
+     if (waiting or seeding):count=driveupload.run_once(root,drive,state,log,uploading,xbmcaddon.Addon().getSettingBool('drive_upload_delete'),
                               lambda:driveupload.invalidate_library(state_dir),seeding,driveupload.remove_torrent,
                               remote=lambda:library_scan.remote_files(drive,idle),pace=1,
                               notify=lambda title,text:notices.add(profile,'drive',title,text))

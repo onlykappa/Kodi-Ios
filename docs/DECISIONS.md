@@ -910,3 +910,37 @@ Checked on the desktop Kodi rig (pick, busy, best fit in each of the four boxes,
 DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loader circle", "a thicker blue circle"): the loader is a thick blue arc on a faint ring and only appears if opening takes longer than 1.5 s (`LOADER_DELAY` in `pages.stream_quality_sheet`); until then the name stays centred, after it the name slides over to make room. Desktop rig only; the 1.5 s timing is not proven on the phone.
 
 **Addendum (2026-12-06, owner: "after I pick streaming it should instantly pop up the quality page"; ISSUE-645):** the card opens before the search, greyed, with "Finding sources…" and "Searching…" in the four boxes, and fills in place; the Up Next card shows the show's picture. No new look beyond the approved boards; the Searching state reuses the greyed box style.
+
+## DEC-103: Own downloads replace Elementum's downloading; Umbrella, The Crew and The Loop are removed (2026-12-06)
+
+- **Owner's request:** a download system of our own for Google Drive so the app no longer needs Elementum to download; "eventually remove Elementum"; Umbrella, The Crew and The Loop gone so the app stays fast.
+- **Decision:** this supersedes DEC-017, DEC-018 and DEC-021 (Elementum primary, phone-local engine). Downloads now go through the app's own path: own search, AllDebrid or TorBox chosen by the Accounts pill switches, then Drive.
+- **Elementum stays until the owner has tested the new path.** The Elementum add-on, its screens and Burst are removed only after the owner has tested the new download path on the phone.
+- **The peer engine is kept.** Elementum's engine stays for peer-to-peer streaming, and peer downloads will be built on it later. Until then, with both pills off, streams use peers and downloads need a service. Replacing or trimming the engine's wrapper is a separate later decision.
+- **Umbrella:** dropped from the IPA build, proven by a host test and the desktop rig. The Crew and The Loop outside Sports go next. Their Sports route modules wait until `claude/gifted-tesla-2t10ow` is merged.
+- **Evidence and plan:** `docs/REMOVAL-AUDIT.md`, `docs/OWN-DOWNLOADS-PLAN.md`, `docs/TORBOX-AUDIT.md`, `docs/PHONE-TEST-OWN-DOWNLOADS.md`. Not proven on the phone.
+
+## DEC-105: Live page redesign: text tabs, Local, Sports, a channel chooser (owner, 2026-12-08)
+
+- **Owner:** approved `docs/design/live-page-redesign-mockups.html` ("i approve the mockups") and chose the **text tabs with the white line under them** ("i like the tabs with the white line"), not pills and not the tile variant.
+- **What it is:** the Live page has tabs For you · Local · Sports · News · More; a two-across card grid (no sideways rows, no half-visible cards); Continue watching, Your channels, Local news, Sports on now and a block per category on For you; a progress bar only when the guide knows the show;
+  and **Edit**, a channel chooser: search over every channel, Quick picks (ABC, CBS, NBC, Fox, PBS, The CW; CNN, Fox News and the other news networks; Discovery, Animal Planet and the other documentary channels; the sports networks; Kids; movie channels), a switch per category, "hide channels that don't work", and an A–Z list with a tick on each channel.
+- **Reverses DEC-082 on one point:** sports channels in the playlist show again on the Live tab (a Sports tab). Library › Sports › "Live channels" stays.
+- **Local news** uses one setting, "Your area", typed on the phone, and matches whole words in channel names and groups. Playlists carry no location, so this is a guess: how often it is right is not measured.
+- **Which channels show:** until the person chooses on Edit, a playlist of 250 channels or fewer shows everything; a bigger one shows the main channels, the local ones and the favourites. A choice is saved and kept.
+- **Duplicates** (the same channel in several qualities) merge into the best source ("best of N sources"). Falling back to the other sources when one does not open is **not built**.
+- **Channel pictures:** the guide's picture of what is on, else the logo centred on a neutral tile, else initials: never a flat coloured box. A frame grabbed from the live stream is **not built**; it needs a spike (can a still be made from a live HLS stream on the phone without playing it?).
+- **Not decided / not proven:** the native glass bar still has five tabs (Live is reached from Library there, DEC-082); the tile variant was dropped; everything above was rendered only in the desktop Kodi rig, not on an iPhone.
+
+## DEC-104: Built-in free Live TV providers, station pages and stream health (owner request, 2026-12-09)
+
+- **What:** `live_providers.py` is the catalog. On by default, read in parallel, merged with the person's own playlists (theirs rank first): Pluto TV, Plex Live TV, Samsung TV Plus, Roku Channel, Tubi (BuddyChewChew/app-m3u-generator playlists, guide from i.mjh.nz) and Xumo, ABC News, CBS News, PBS, local stations, Stirr (iptv-org per-service lists, Unlicense). Plus **station websites** for Spokane (KREM, KXLY, KHQ): the page is read for its live address (kept 6 h, last good address, then a verified seed). They fill the existing Local tab for area "Spokane"; there is no new tab and no UI change.
+- **Health:** `live_health.py` records each address's play result; `merge` puts the healthy source first and keeps the rest as fallbacks; `watch()` tries them, and refreshes a rotated station address once before giving up. A dead address is retried after a day.
+- **Not used, and why:** iptv-org's general `us.m3u` (pay-TV re-streams: CNN, ESPN, HBO ... without permission); Local Now (shut down); Sling Freestream (DRM); LG Channels (no public list; needs a server); Zeam (no source); TV-Everywhere (cable login); KAYU (no stream), KSPS (partner player), SWX (single games). Nothing circumvents login, DRM or region limits; geo-blocked entries are dropped.
+- **Honest labelling:** ABC, CBS, NBC, Fox, CNN, ESPN, Discovery, HBO ... as their own channels are not freely available outside their apps, so those Quick Picks stay empty. What is free appears under its own name (ABC News Live, CBS News 24/7, NBC News Now, BBC News, NFL Channel, CBS Sports HQ, PBS Kids) and is grouped in the same Quick Pick as an alternative, never renamed. The KREM/KXLY/KHQ streams are local news streams, not the full network broadcast.
+- **Dependency risk:** the BuddyChewChew lists resolve through the third-party redirector jmp2.uk (fresh URL on each play). If it goes away, those five providers stop until another source is found.
+- **Evidence:** streams were decoded (picture and sound) with ffmpeg from the cloud container only (`scripts/verify_stream.py`). That is not proof on the iPhone.
+
+## DEC-106: Peer downloads when signed out are built (2026-12-09)
+
+Supersedes the "later" in DEC-103: with no debrid service signed in, Download starts a peer download through the engine (`peer_download.wanted()`), shown in Library status. Signed-in behaviour is unchanged. Season downloads signed out still use the old route.

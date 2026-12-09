@@ -59,6 +59,155 @@ class Logs(unittest.TestCase):
             self.assertNotIn(secret, text)
 
 
+class Race(unittest.TestCase):
+    """When no source is stored, the service fetches several at once (2026-12-08, owner: every source fast, not only the stored ones)."""
+    def test_the_group_is_the_best_seeded_in_the_top_quality(self):
+        rows = [dict(row(c, q, 2, n), cache=p.UNCACHED) for c, q, n in (('a', '1080p', 1), ('b', '1080p', 300), ('c', '720p', 900), ('d', '1080p', 0), ('e', '1080p', 40))]
+        self.assertEqual([i['torrent_hash'][0] for i in p.race_group(rows)], ['b', 'e', 'd'])
+        self.assertEqual([i['torrent_hash'][0] for i in p.race_group(rows, skip={p._key(rows[1])})], ['e', 'd', 'a'])
+
+    def test_a_short_quality_is_topped_up_from_the_rest(self):
+        rows = [dict(row(c, q, 2, 5), cache=p.UNCACHED) for c, q in (('a', '1080p'), ('b', '720p'), ('c', '720p'))]
+        self.assertEqual([i['torrent_hash'][0] for i in p.race_group(rows)], ['a', 'b', 'c'])
+
+    def test_the_first_link_wins_and_the_others_are_told_to_stop(self):
+        import threading
+        rows = [dict(row(c, '1080p', 2, n), cache=p.UNCACHED) for c, n in (('a', 5), ('b', 80), ('c', 30))]
+        stopped = []
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            h = item['torrent_hash'][0]
+            if h == 'e':
+                return ''
+            if h == 'b':
+                return 'https://cdn/b.mkv'
+            while not cancel():
+                threading.Event().wait(0.01)
+            stopped.append(h)
+            import provider_fallback
+            raise provider_fallback.Canceled('stop')
+        r = p.resolve(rows, {}, 't', resolve_fn, prepare=True, log=lambda t: None)
+        self.assertEqual((r.kind, r.url), (p.PLAY, 'https://cdn/b.mkv'))
+        for _ in range(100):
+            if len(stopped) == 2:
+                break
+            threading.Event().wait(0.02)
+        self.assertEqual(sorted(stopped), ['a', 'c'])
+
+    def test_nothing_ready_in_time_moves_to_peers_and_the_fetches_go_on(self):
+        import threading
+        rows = [row(c, '1080p', 2, 9) for c in 'ab']
+        old = p.RACE_SECONDS
+        p.RACE_SECONDS = 0.3
+        release, seen = threading.Event(), []
+        try:
+            def resolve_fn(item, request, token, cancel=None, timeout=0):
+                release.wait(2)
+                seen.append(cancel())          # still allowed to run after the hand-over
+                raise TimeoutError('slow')
+            flags, lines = [], []
+            result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', resolve_fn, preparing=flags.append, log=lines.append)
+            release.set()
+        finally:
+            p.RACE_SECONDS = old
+        self.assertEqual((result.kind, result.why), (p.NO_SERVICE, 'slow_fetch'))
+        self.assertEqual(len(result.candidates), 2)
+        self.assertEqual(flags[-1], False)
+        self.assertTrue(any('go on and the play moves to peers' in t for t in lines))
+        threading.Event().wait(0.2)
+        self.assertEqual(seen, [False, False])
+
+    def test_a_peerless_title_fails_fast_when_every_fetch_is_refused(self):
+        rows = [row(c, '1080p', 2, 9) for c in 'ab']
+
+        def resolve_fn(item, request, token, cancel=None, timeout=0):
+            raise RuntimeError('could not fetch')
+        result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', resolve_fn, log=lambda t: None)
+        self.assertEqual(result.kind, p.FAILED)
+
+
+class Kick(unittest.TestCase):
+    def test_nothing_stored_starts_the_best_group_before_the_sheet_answers(self):
+        import threading
+        rows = [row(c, '1080p', 2, n) for c, n in (('a', 3), ('b', 90), ('c', 40), ('d', 1))]
+        started, order = [], []
+        gate = threading.Event()
+
+        def choose(ranked):
+            order.append('sheet')
+            gate.wait(1)
+            return p.CANCEL
+
+        def kick(item, request, token):
+            started.append(item['torrent_hash'][0])
+            if len(started) == 3:
+                gate.set()
+        result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=choose, kick=kick, log=lambda t: None)
+        self.assertEqual(result.kind, p.CANCELED)
+        self.assertEqual(sorted(started), ['a', 'b', 'c'])           # width 3, the best-seeded three of the best quality
+
+    def test_a_stored_title_starts_nothing(self):
+        rows = [row('a', '1080p', 2, 5)]
+        started = []
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached={'a' * 40})], 't', lambda *a, **k: 'https://h/v.mkv', kick=lambda *a: started.append(a), log=lambda t: None)
+        self.assertEqual(started, [])
+
+
+class PeerCheck(unittest.TestCase):
+    """Owner, log 1fecf60d: every source was uncached with no peers, yet the sheet offered 1080p and the play then found nobody. Sources nobody shares are not offered."""
+    class Scan:
+        def __init__(self, nobody):
+            self.nobody = nobody
+
+        def scan(self, items):
+            return {i['torrent_hash']: ((0, 0) if i['torrent_hash'][0] in self.nobody else (4, 2)) for i in items}
+
+        def apply(self, items, found):
+            import swarm_scan
+            return swarm_scan.apply(items, found)
+
+    def test_a_quality_nobody_shares_is_not_offered(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        offered = []
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda ranked: offered.append([i['quality'] for i in ranked]) or p.CANCEL,
+              scan=self.Scan({'a'}), log=lambda t: None)
+        self.assertEqual(offered, [['720p']])
+
+    def test_a_swarm_only_the_dht_knows_is_offered(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        offered, rescued = [], []
+
+        class WithDht(self.Scan):
+            def rescue(self, items):
+                rescued.append([i['torrent_hash'][0] for i in items if i.get('dead')])
+                import dht_peers
+                return dht_peers.rescue(items, find=lambda h, t: {1, 2, 3} if h[0] == 'a' else set())
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda ranked: offered.append([i['quality'] for i in ranked]) or p.CANCEL,
+              scan=WithDht({'a', 'b'}), log=lambda t: None)
+        self.assertEqual((rescued, offered), ([['a', 'b']], [['1080p']]))
+
+    def test_nobody_anywhere_is_no_peers_and_never_reaches_the_sheet(self):
+        rows = [row('a', '1080p', 2, 1), row('b', '720p', 1, 1)]
+        asked = []
+        result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda r: asked.append(1),
+                       scan=self.Scan({'a', 'b'}), log=lambda t: None)
+        self.assertEqual((result.kind, result.why, asked), (p.NONE, 'no_peers', []))
+
+    def test_a_stored_source_means_no_check_and_a_failing_check_keeps_everything(self):
+        rows = [row('a', '1080p', 2, 1)]
+        called = []
+
+        class Spy(self.Scan):
+            def scan(self, items):
+                called.append(1)
+                raise OSError('x')
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached={'a' * 40})], 't', lambda *a, **k: 'https://h/v.mkv', scan=Spy(set()), log=lambda t: None)
+        self.assertEqual(called, [])
+        offered = []
+        p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', lambda *a, **k: '', choose=lambda r: offered.append(len(r)) or p.CANCEL, scan=Spy(set()), log=lambda t: None)
+        self.assertEqual(offered, [1])
+
+
 class Failures(unittest.TestCase):
     def test_a_cancel_during_the_preparing_wait_stops_and_does_not_try_again(self):
         rows = [row('a', '1080p', 2, 5), row('b', '720p', 1, 5)]
@@ -178,6 +327,14 @@ class Main(unittest.TestCase):
         lines = []
         self.run_main(self.ARGV, self.deps(log=lines.append))
         self.assertTrue(any('done: handle=yes resolved=yes' in t for t in lines))
+
+    def test_the_peers_route_gets_every_ranked_row_not_only_the_top_one(self):
+        got = []
+        rows = [row('a', '1080p', 2, 5), row('b', '1080p', 2, 9)]
+        self.run_main(self.ARGV, self.deps(pool=[], search=search_of(rows), peers=lambda selected, request, cancel: got.append(selected)))
+        self.assertEqual(len(got), 1)
+        self.assertEqual(len(got[0]['candidates']), 2)
+        self.assertIs(got[0]['candidate'], got[0]['candidates'][0])
 
     def test_a_cancel_shows_no_empty_notice(self):
         result, calls, error = self.run_main(self.ARGV, self.deps(cancel=lambda: True))

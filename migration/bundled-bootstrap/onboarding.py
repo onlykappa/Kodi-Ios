@@ -40,7 +40,7 @@ def run():
                 self.setProperty('done.%d' % n, 'true' if self.states.get(key) == 'done' else '')
                 self.setProperty('sub.%d' % n, 'true' if self.states.get(key) == 'subscribe' else '')   # signed in but AllDebrid has no subscription: the row says so and the button moves on
             self.next_key = next((key for key in page.KEYS if self.states.get(key) not in ('done', 'subscribe')), None)
-            name = {'drive':'Google Drive', 'alldebrid':'AllDebrid', 'trakt':'Trakt', 'notify':'Notifications'}
+            name = {'drive':'Google Drive', 'alldebrid':'Streaming', 'trakt':'Trakt', 'notify':'Notifications'}
             self.setProperty('primary', 'Start with Google Drive' if self.next_key == 'drive' else
                              'Continue with ' + name[self.next_key] if self.next_key else 'Start watching')
 

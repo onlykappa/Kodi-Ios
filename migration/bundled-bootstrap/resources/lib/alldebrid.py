@@ -159,11 +159,16 @@ class AllDebrid(object):
                 found[key] = True
             elif entry.get('id') is not None:
                 stale.append(entry['id'])
-        for magnet_id in stale:
-            try:
-                self.call('/v4/magnet/delete', post={'id': magnet_id})
-            except Exception:
-                pass          # a leftover is only a tidy-up; the account's own list shows it
+        if stale:        # the tidy-up runs behind the answer: up to twelve serial calls were 1.2 s the play waited for (build 1081 log 5c6fd790)
+            import threading
+
+            def tidy():
+                for magnet_id in stale:
+                    try:
+                        self.call('/v4/magnet/delete', post={'id': magnet_id})
+                    except Exception:
+                        pass          # a leftover is only a tidy-up; the account's own list shows it
+            threading.Thread(target=tidy, daemon=True).start()
         return found
 
     def status(self, magnet_id):
@@ -172,6 +177,7 @@ class AllDebrid(object):
         magnet = data.get('magnets') or {}
         if isinstance(magnet, list):
             magnet = magnet[0] if magnet else {}
+        self.last_magnet = magnet        # the raw reply (seeders, speed...), read only by the fetch log in integrated_stream
         code = int(magnet.get('statusCode', 0))
         size = float(magnet.get('size') or 0)
         done = float(magnet.get('downloaded') or 0)
@@ -199,6 +205,17 @@ class AllDebrid(object):
         if isinstance(magnet, list):
             magnet = next((m for m in magnet if str(m.get('id')) == str(magnet_id)), {})
         return magnet
+
+    def created(self, magnet_id):
+        """When AllDebrid first saw this magnet (epoch seconds), or None when it does not say: the proof that this app added it (a magnet already in the account is the person's)."""
+        try:
+            return float(self.magnet_info(magnet_id).get('uploadDate')) or None
+        except (TypeError, ValueError):
+            return None
+
+    def delete(self, magnet_id):
+        """Remove one magnet from the account's list (never the file on Drive). The caller has checked it is this app's own."""
+        return self.call('/v4/magnet/delete', post={'id': str(magnet_id)})
 
     def restart(self, magnet_id):
         """Only failed magnets may restart; caller must verify hash/account association."""

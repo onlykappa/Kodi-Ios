@@ -96,15 +96,16 @@ class Screen(unittest.TestCase):
             self.assertLess(top + 150 + 124, height)
 
     def test_page_follows_the_approved_simple_mockup(self):
-        # docs/design/set-up-kodi-simple-mockups.html (owner-approved 2026-12-03): no tags, no "skip any", one detail line per row, the P2P VPN note, Skip for now.
+        # docs/design/streaming-first-run-open-mockups.html screen 1 (owner-approved 2026-12-06, replacing the 2026-12-03 simple page): logo tiles, Streaming (AllDebrid or TorBox), one detail line per row, the P2P VPN note, Skip for now.
         import portrait
         text = page.page(portrait)
         labels = [c.findtext('label') for c in ET.fromstring(text).iter('control')]
-        for want in ('Set up Kodi', 'Sign in to what you want.', 'Where all your media is stored.', 'Faster, higher-quality sources.', 'Personalizes your Home pages.',
-                     'For sports and episode releases.', '[B]No AllDebrid? Use a P2P VPN.[/B]', 'Skip for now', 'Subscribe ›'):
+        for want in ('Set up Kodi', 'Four quick steps. You can do them later.', 'Your media library', 'AllDebrid or TorBox', 'History and picks',
+                     'Episodes and games', '[B]Streaming[/B]', '[B]No streaming service?[/B] A P2P VPN works too. Sources start a little slower.', 'Skip for now', 'Subscribe ›'):
             self.assertIn(want, labels)
-        for gone in ('OPTIONAL', 'Optional', 'Skip any', 'Four quick steps'):
+        for gone in ('OPTIONAL', 'Optional', 'Skip any', 'Sign in to what you want', '[B]AllDebrid[/B]'):
             self.assertNotIn(gone, text)
+        self.assertIn('brand_drive.png', text); self.assertIn('brand_trakt.png', text)
 
     def test_a_signed_in_account_without_a_subscription_moves_the_button_on(self):
         import setup_state, tool_windows

@@ -11,6 +11,7 @@ VIDEO=('.mkv','.mp4','.m4v','.avi','.mov','.webm','.ts','.m2ts','.mts','.wmv','.
 PARTIAL=re.compile(r'(?:^|[._ -])(?:sample|partial|incomplete|downloading)(?:[._ -]|$)|\.(?:part|tmp|download)(?:\.|$)',re.I)
 CHUNK=32*1024*1024  # a multiple of 256 KiB, as Drive requires (build 181: 32 MB, less time lost between pieces)
 TOP='Kodi Downloads'
+STREAM_MAX=16*1024*1024  # largest piece of a streamed upload (was 8): at 50 MB/s an 8 MiB piece is 0.16 s and the wait for Drive's answer between pieces cost a third
 
 class StreamChunks:
  """Aligned pieces bounded at 1–8 MiB. Growth requires three fast pieces.
@@ -19,8 +20,9 @@ class StreamChunks:
  cut only past fifteen seconds, and a stalled piece is still retried by the per-piece timeout."""
  TARGET=10;SLOW=15;FAST=6
  def __init__(self,limit=None,cap=None):
-  self.limit=min(CHUNK if limit is None else limit,cap or 8*1024*1024)
-  self.minimum=min(self.limit,1024*1024);self.current=self.limit;self.fast=0
+  self.limit=min(CHUNK if limit is None else limit,cap or STREAM_MAX)
+  self.minimum=min(self.limit,1024*1024);self.current=min(self.limit,8*1024*1024)   # start at 8 MiB; three fast pieces double it up to STREAM_MAX
+  self.fast=0
  def observe(self,size,read_seconds,put_seconds):
   cost=max(read_seconds,put_seconds,.001)
   if cost>self.SLOW:
@@ -154,10 +156,12 @@ def seeding_pending(root,torrents):
  return found
 
 def remove_torrent(tid,get=None,engine=None):
- """Elementum drops the torrent and its files (it stops seeding a copy Drive now has)."""
+ """Elementum drops the torrent and its files (it stops seeding a copy Drive now has). No `confirmation` flag: with it Elementum put its "Delete torrent '...'?" Yes/No box on the
+ screen and waited for a tap (owner, 2026-12-07, iPhone 16 log 9a2ef94f: the box sat over Home, the request timed out after 15 s and the delete ran 23 s later). Drive has already verified the copy
+ by the time this is called, so nobody is asked."""
  engine=engine or 'http://127.0.0.1:%d'%__import__('elementum_engine').PORT
  get=get or (lambda url:urllib.request.urlopen(url,timeout=15).read())
- get('%s/torrents/delete/%s?torrent=true&files=true&confirmation=true'%(engine,urllib.parse.quote(tid,safe='')))
+ get('%s/torrents/delete/%s?torrent=true&files=true'%(engine,urllib.parse.quote(tid,safe='')))
 
 class Drive(object):
  def __init__(self,token,send):

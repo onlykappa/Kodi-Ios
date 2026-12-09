@@ -59,5 +59,32 @@ class Hold(unittest.TestCase):
         self.assertIn('waiting(True)', page[a - 400:a])
 
 
+class StreamKeepsTheCircle(unittest.TestCase):
+    """Owner log 2f68d184: the circle was closed 0.3 s after the Stream pick and the list stayed live for the 4-6 s of the search."""
+    def test_the_stream_pick_holds_the_circle_and_own_play_lets_go(self):
+        pick = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_watch_dialog.py').read_text()
+        self.assertIn("home.setProperty('%s'" % bh.KEY, pick)
+        self.assertIn("if kind_of(item)=='own':", pick)
+        play = (BOOT / 'resources/lib/own_play.py').read_text()
+        main = play[play.index('def main(argv, deps=None):'):]
+        self.assertIn('busy_hold.release(xbmcgui.Window(10000))', main[:main.index('CACHE_ROUTE = True')])
+
+    def test_the_stamp_set_by_the_pick_lets_go_by_itself_after_30_seconds(self):
+        class W:
+            p = {}
+            def getProperty(self, k):return self.p.get(k, '')
+        w = W()
+        w.p[bh.KEY] = str(1000 - 60)
+        self.assertTrue(bh.held(w, now=1000 + 29))
+        self.assertFalse(bh.held(w, now=1000 + 31))
+
+    def test_a_held_circle_is_not_closed_by_the_watchdog(self):
+        closed = []
+        dog = bw.Watchdog(lambda name: name == 'busydialognocancel', lambda: True, closed.append)   # active_video() is the service's "something is held" check
+        for _ in range(5):
+            dog.tick()
+        self.assertEqual(closed, [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -151,6 +151,8 @@ STREAM=[
   'Off: you choose a quality each time. On: Best match plays by itself.'),
  ('Seasons',[S(9602,'Keep my quality for a season','Stream.NoSeasonKeep',True,sub='Next episodes use the quality you chose')],
   'Turn this on and you pick once per season. A new season asks again, or follows Auto select.'),
+ ('Downloads (testing)',[S(9604,'Download with the app itself','Stream.OwnDownloads',sub='Tap a quality, it goes to Drive')],
+  'Off: Elementum finds the download as before. On: the app searches and shows the quality card. Peers still use Elementum.'),
  ('Next episode',[S(9603,'Auto-play next episode','Stream.NoAutoNext',True,sub='Starts the next one when an episode ends')],
   'Stopping an episode yourself never starts the next one. The Next Episode button in the video controls works either way.'),
 ]
@@ -167,13 +169,13 @@ TABS_SYNC='RunScript(service.kodi.ios.bootstrap,tabs_sync)'
 HAS_LIVE='Skin.HasSetting(Portrait.HasLive)'
 def tab_switch(id,text,key,**more):return S(id,text,'Portrait.TabOff.'+key,True,then=TABS_SYNC,**more)
 def tab_page(live):
- """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live only with a playlist. Two variants swap on the
+ """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live whenever it has channels (free ones or a playlist). Two variants swap on the
  playlist flag; the one without Live has its own ids (40 and 6 higher) so every id on the page stays unique."""
  a=0 if live else 40;b=0 if live else 6
  rows=[('value',R(9551+a,'Home','','','','Always on')),tab_switch(9552+a,'Movies','movies')]
  if live:rows.append(tab_switch(9553,'Live','live',sub='$INFO[Window(Home).Property(KodiIOS.LiveName)]'))
  rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),('value',R(9556+a,'Search','','','','Always on'))]
- return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live appears once a playlist is added in Accounts.'),
+ return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live shows free channels and any playlist you add in Accounts.'),
   ('Rows',[('value',R(9571+b,'Home Rows',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
    ('value',R(9572+b,'Movies Rows',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
    ('value',R(9573+b,'TV Shows Rows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],
@@ -358,7 +360,7 @@ def badges_preview(p):
 SETUP_V='Window(Home).Property(KodiIOS.SetupV)'
 SETUP_NONE='String.IsEmpty(%s)'%SETUP_V
 SETUP_VARIANTS=[(n,note) for n in range(1,5) for note in (False,True)]
-SETUP_HEAD=100;SETUP_ROW=190;SETUP_NOTE=80
+SETUP_HEAD=100;SETUP_ROW=170;SETUP_NOTE=80
 SETUP_KINDS=(('red',RED,'26FF453A',196),('yellow',YELLOW,'26FFD60A',270),('grey','FF8E8E93','1FEBEBF5',196),('green',GREEN,'2630D158',160))   # snug around the tag text, so the line beside it has room
 def setup_id(v,k):return 9810+v*10+k
 def setup_cond(v):
@@ -377,10 +379,15 @@ def setup_card(p,v):
   rows+=('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label>%s%s%s</control>'
          %(rid,y,w,SETUP_ROW,highlight(p,w,SETUP_ROW),clicks(p,'RunScript(service.kodi.ios.bootstrap,setup_open,%d)'%k),'@NAV%d@'%rid))
   rows+=p.image(PAD,y,w-PAD,2,p.MEDIA+'white.png',p.SEP)
-  rows+=p.surface(PAD,y+(SETUP_ROW-TILE)//2,TILE,TILE,'tile84.png',P('tint',k),24)+p.icon(PAD+(TILE-GLYPH)//2,y+(SETUP_ROW-GLYPH)//2,GLYPH,p.ICONS+P('icon',k),p.WHITE)
-  rows+=p.label(x,y+22,w-x-340,56,P('name',k),'p_body')
-  rows+=p.label(x,y+78,w-x-340,100,P('sub',k),'p_foot',p.GREY,'left','<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+  brand='String.StartsWith(Window(Home).Property(KodiIOS.Setup.%d.icon),brand_)'%k
+  ty=y+(SETUP_ROW-TILE)//2
+  rows+=p.image(PAD,ty,TILE,TILE,p.MEDIA+P('icon',k),'FFFFFFFF','<visible>%s</visible>'%brand)   # Drive and Trakt: a full-colour logo tile
+  rows+=p.surface(PAD,ty,TILE,TILE,'tile84.png',P('tint',k),24,'<visible>!%s</visible>'%brand)+p.icon(PAD+(TILE-GLYPH)//2,ty+(TILE-GLYPH)//2,GLYPH,p.ICONS+P('icon',k),p.WHITE,'<visible>!%s</visible>'%brand)
+  rows+=p.label(x,y+26,w-x-340,56,P('name',k),'p_body')
+  rows+=p.label(x,y+84,w-x-340,50,P('sub',k),'p_cap',p.GREY,'left')
+  rows+=p.label(w-PAD-60,y+(SETUP_ROW-60)//2,60,60,'›','p_body',p.GREY,'right','<visible>String.IsEqual(Window(Home).Property(KodiIOS.Setup.%d.kind),grey)</visible>'%k)   # a plain row: just the arrow, no OPTIONAL pill
   for kind,fg,bg,pw in SETUP_KINDS:
+   if kind=='grey':continue
    rows+=('<control type="group"><left>%d</left><top>%d</top><visible>String.IsEqual(Window(Home).Property(KodiIOS.Setup.%d.kind),%s)</visible>'%(w-PAD-pw,y+(SETUP_ROW-56)//2,k,kind)+
           p.surface(0,0,pw,56,'pill_56.png',bg,28)+p.label(0,0,pw,56,P('tag',k),'p_cap',fg,'center')+'</control>')
  if note:rows+=p.label(PAD,SETUP_HEAD+SETUP_ROW*n+8,w-2*PAD,60,'Done. This card hides itself in 5 seconds.','p_foot',p.GREY,'left')
@@ -555,6 +562,7 @@ def account_row(p,n,y,first,moves,w):
 
 def icon_path(p,prop):return p.ICONS+prop
 
+PILL_BASE=9640      # a streaming service's pill switch is button 9640+n (debrid_choice)
 ADD_SERVICE_ID,ADD_PLAYLIST_ID,PLAYLIST_BASE=9620,9630,9630      # Add a service, Add a playlist, playlist n is button 9630+n (1-3)
 POS_TEXTURES=(('only','row_only.png'),('first','row_first.png'),('mid','white.png'),('last','row_last.png'))
 
@@ -584,17 +592,31 @@ def playlist_row(p,n,w,moves):
  return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,'!String.IsEmpty(Window().Property(src.%d.name))'%n,inner)
 
 def stream_row(p,n,w,moves):
- """One signed-in streaming service (AllDebrid, TorBox) as the mockup draws it: tile, name, "Signed in" (green) or "Sign in required" (yellow) on the right, chevron.
- Its background follows the group (pos.acct.N)."""
+ """One signed-in streaming service (AllDebrid, TorBox) as the owner-approved mockup docs/design/debrid-choice-mockups.html draws it. One service: tile, name, "In use",
+ "Signed in" (green) and a chevron. Two: a pill switch on the right (acct.N.pill = on | off | dim; a dim row is greyed out) with a line under the name (acct.N.sub).
+ "Sign in required" (yellow) keeps the old look. The row opens the service's settings; the pill (button 9640+n) is the switch. Its background follows the group (pos.acct.N)."""
  P=lambda k:'$INFO[Window().Property(acct.%d.%s)]'%(n,k)
  sg='!String.IsEmpty(Window().Property(acct.%d.signed))'%n;at='!String.IsEmpty(Window().Property(acct.%d.attention))'%n
+ pill='!String.IsEmpty(Window().Property(acct.%d.pill))'%n;nopill='String.IsEmpty(Window().Property(acct.%d.pill))'%n
+ sub='!String.IsEmpty(Window().Property(acct.%d.sub))'%n;nosub='String.IsEmpty(Window().Property(acct.%d.sub))'%n
+ is_=lambda v:'String.IsEqual(Window().Property(acct.%d.pill),%s)'%(n,v)
  shown='[%s | %s]'%(sg,at);tile=100;x=PAD+tile+38
- content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),nav_xml(p,moves))+
+ dim='<animation effect="fade" start="100" end="38" time="0" condition="!String.IsEmpty(Window().Property(acct.%d.dim))">Conditional</animation>'%n
+ right=nav_xml(p,moves)+'<onright condition="%s">%d</onright>'%(pill,PILL_BASE+n)
+ content=('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>'%(9600+n,w,ROW2,highlight(p,w,ROW2),right)+
+          '<control type="group">'+dim+
           p.surface(PAD,(ROW2-tile)//2,tile,tile,'tile100.png',P('tint'),28)+p.icon(PAD+15,(ROW2-70)//2,70,icon_path(p,P('icon')),p.WHITE)+
-          p.label(x,0,w-x-380,ROW2,P('name'),'p_body')+
-          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s</visible>'%sg)+
+          p.label(x,0,w-x-380,ROW2,P('name'),'p_body',p.WHITE,'left','<visible>%s</visible>'%nosub)+
+          p.label(x,24,w-x-260,64,P('name'),'p_body',p.WHITE,'left','<visible>%s</visible>'%sub)+
+          p.label(x,88,w-x-260,56,P('sub'),'p_foot',p.GREY,'left','<visible>%s</visible>'%sub)+
+          p.label(w-PAD-70-360,0,360,ROW2,'Signed in','p_foot',GREEN,'right','<visible>%s + %s</visible>'%(sg,nopill))+
           p.label(w-PAD-70-360,0,360,ROW2,'Sign in required','p_foot',YELLOW,'right','<visible>%s</visible>'%at)+
-          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM))
+          p.icon(w-PAD-34,(ROW2-34)//2,34,'chevron-right.png',p.DIM,'<visible>%s</visible>'%nopill)+
+          p.image(w-PAD-130,(ROW2-58)//2,130,58,p.MEDIA+'toggle_on.png',p.WHITE,'<visible>%s</visible>'%is_('on'))+
+          p.image(w-PAD-130,(ROW2-58)//2,130,58,p.MEDIA+'toggle_off.png',p.WHITE,'<visible>%s | %s</visible>'%(is_('off'),is_('dim')))+'</control>'+
+          '<control type="button" id="%d"><left>%d</left><top>0</top><width>240</width><height>%d</height><label></label><visible>%s</visible>%s'
+          '<texturefocus border="44" colordiffuse="1FFFFFFF">%shl.png</texturefocus><texturenofocus /><onleft>%d</onleft></control>'
+          %(PILL_BASE+n,w-240,ROW2,pill,nav_xml(p,moves),p.MEDIA,9600+n))
  inner=pos_back(p,w,'acct.%d'%n)+'<control type="group"><left>%d</left>%s</control>'%(p.SIDE,content)
  return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(p.WIDTH,ROW2,shown,inner)
 

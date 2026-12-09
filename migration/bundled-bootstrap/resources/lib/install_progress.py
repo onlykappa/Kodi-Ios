@@ -63,6 +63,19 @@ def publish(box, set_property, clear_property):
     return True
 
 
+def stepper(read_box, set_property, clear_property, busy=0.7, idle=3.0):
+    """One round of watch() as a step for ticker.Ticker; returns the seconds until the next round."""
+    state = {'shown': False}
+
+    def step():
+        try:
+            state['shown'] = publish(read_box(), set_property, clear_property)
+        except Exception:
+            state['shown'] = False
+        return busy if state['shown'] else idle
+    return step
+
+
 def watch(read_box, set_property, clear_property, wait, busy=0.7, idle=3.0):
     """Poll the box: quickly while an install shows, slowly otherwise. wait(s) -> True to stop."""
     shown = False

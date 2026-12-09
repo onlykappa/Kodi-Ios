@@ -153,6 +153,11 @@ def check_moving(log, moving, now=None, home=None, alive=None):
         if running:
             log('Kodi iOS open timing: first picture (playback clock moving) %.1f s after the tap via %s, %.1f s after streams ready' % (now - started, via, now - ready))
             log(record(started, via, now - started, now - ready, home))
+            try:
+                import flow_trace
+                flow_trace.mark('open', 'FIRST PICTURE (playback clock moving)', home=home, after_tap_s=round(now - started, 2), after_ready_s=round(now - ready, 2))
+            except Exception:
+                pass
             _tell_late(True, via, now - started)
             del WAITING[started]
             done = True
@@ -160,6 +165,11 @@ def check_moving(log, moving, now=None, home=None, alive=None):
             # ISSUE-488 (owner log ff742bd7): the owner closed the player 3 s after "streams ready"; 12 s later this said "still not moving" and ranked a good
             # source last. A video that is no longer there says nothing about its source.
             log('Kodi iOS open timing: the player was closed before a picture (%d s after the tap via %s): no verdict on the source' % (int(now - started), via))
+            try:
+                import flow_trace
+                flow_trace.mark('open', 'player closed before a picture', home=home, after_tap_s=int(now - started))
+            except Exception:
+                pass
             DETAIL.pop(started, None)
             del WAITING[started]
             done = True

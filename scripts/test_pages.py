@@ -47,12 +47,14 @@ class PlayOnTV(unittest.TestCase):
  def test_last_tv_first_and_iphone_on_top(self):
   tvs=castui.ordered(self.TVS,'dlna|1.2.3.5');self.assertEqual(tvs[0]['name'],'Samsung')
   rows=castui.rows(tvs);self.assertEqual(rows[0]['name'],'This iPhone');self.assertEqual(rows[0]['on'],'true')
-  self.assertEqual([r['kind'] for r in rows[1:]],['Smart TV','Roku','AirPlay'])
+  self.assertEqual([r['kind'] for r in rows[1:]],['Smart TV','Roku','Choose a TV'])   # AirPlay is named plainly, with a blue tile
+  self.assertEqual([r['name'] for r in rows[1:]][-1],'AirPlay');self.assertEqual(rows[-1]['accent'],'true')
  def test_sheet_height_follows_rows(self):
-  self.assertEqual(castui.properties([],True,'t','n')['count'],'2')          # iPhone + searching
+  # Owner (2026-12-06): no search row and no spinner; the height follows the rows shown.
+  self.assertEqual(castui.properties([],False,'t','n')['count'],'1')         # This iPhone only
   self.assertEqual(castui.properties(self.TVS,False,'t','n')['count'],'4')   # iPhone + 3 TVs
-  none=castui.properties([],False,'t','n');self.assertEqual(none['count'],'2');self.assertTrue(none['searching'].startswith('No other TV'))
-  many=castui.properties(self.TVS*4,True,'t','n');self.assertEqual(many['count'],str(castui.ROWS+1))
+  self.assertEqual(castui.properties(self.TVS*4,False,'t','n')['count'],str(castui.ROWS))
+  self.assertFalse(castui.SEARCH_OTHER_TVS)
  def test_rows_match_the_sheet(self):
   pages=portrait.pages;self.assertEqual(castui.ROWS,pages.TV_ROWS)
   root=ET.fromstring(pages.play_on_tv());ids={c.get('id') for c in root.iter('control')}
@@ -173,7 +175,7 @@ class Pages(unittest.TestCase):
    taps=[c for c in root.iter('control') if c.get('type') in ('button','list')]
    self.assertEqual([(c.get('id'),c.findtext('label'),c.findtext('onclick')) for c in taps],[('9850','Cancel','Action(Back)'),('9851','','Dialog.Close(busydialognocancel,true)')],rel)   # 9851: a tap on a background wait's circle closes it (owner, 2026-11-29)
    # DEC-037 (owner, 2026-11-12): Cancel only on the opening card; any other wait is the white spinning circle.
-   self.assertIn('<visible>!String.IsEmpty(Window(home).Property(IOSOpen.Title))</visible></control>',xml,rel)
+   self.assertIn('<visible>!String.IsEmpty(Window(home).Property(IOSOpen.Title)) + [String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]</visible></control>'.replace('&','&amp;'),xml,rel)   # the opening card is not drawn while the get-it page is held (pages.busy_dialog)
    # Boards 04/05 (DEC-036): the opening card with a sliding bar replaces the ring; the only ring is the bell's.
    card=root.find('controls/control[@type="group"]')
    self.assertEqual((card.findtext('centerleft'),card.findtext('centertop')),('50%','50%'),rel);self.assertIsNone(card.find('left'),rel)

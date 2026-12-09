@@ -10,30 +10,38 @@ def page(p):
     side, width = p.SIDE, p.WIDTH - 2 * p.SIDE
     body = p.backdrop()
     body += p.label(side, 170, width, 115, 'Set up Kodi', 'p_large')
-    body += p.label(side, 290, width, 70, 'Sign in to what you want.', 'p_body', p.GREY)
-    rows = (('Google Drive', 'Where all your media is stored.'),
-            ('AllDebrid', 'Faster, higher-quality sources.'),
-            ('Trakt', 'Personalizes your Home pages.'),
-            ('Notifications', 'For sports and episode releases.'))
-    top, row_h = 400, 232
+    body += p.label(side, 290, width, 70, 'Four quick steps. You can do them later.', 'p_foot', p.GREY)
+    # Owner-approved 2026-12-06 (docs/design/streaming-first-run-open-mockups.html, screen 1): logo tiles, "Streaming" (AllDebrid or TorBox) instead of AllDebrid, smaller grey lines.
+    rows = (('Google Drive', 'Your media library', 'Sign in ›'),
+            ('Streaming', 'AllDebrid or TorBox', 'Add ›'),
+            ('Trakt', 'History and picks', 'Sign in ›'),
+            ('Notifications', 'Episodes and games', 'Allow ›'))
+    top, row_h, tile = 440, 216, 128
     body += u.card(p, side, top, width, row_h * 4)
-    for n, (name, sub) in enumerate(rows):
+    for n, (name, sub, action) in enumerate(rows):
         y = top + n * row_h
         if n:
             body += p.image(side + 46, y, width - 92, 3, p.MEDIA + 'white.png', '1FEBEBF5')
-        text_x, action_x = side + 46, side + width - 46 - 300
-        body += p.label(text_x, y + 34, 560, 70, '[B]' + name + '[/B]', 'p_body')
-        body += p.label(text_x, y + 118, width - 92, 60, sub, 'p_foot', p.GREY, 'left', '<visible>!String.IsEqual(Window.Property(sub.%d),true)</visible>' % n)
-        body += p.label(text_x, y + 118, width - 92, 60, 'Signed in, but needs a subscription.', 'p_foot', p.GREY, 'left',
+        tx, ty = side + 40, y + (row_h - tile) // 2
+        if n == 0:
+            body += p.image(tx, ty, tile, tile, p.MEDIA + 'brand_drive.png')
+        elif n == 2:
+            body += p.image(tx, ty, tile, tile, p.MEDIA + 'brand_trakt.png')
+        else:
+            body += p.surface(tx, ty, tile, tile, 'tile84.png', 'FFFF9F0A' if n == 1 else 'FF30B0C7', 30)
+            body += (p.image(tx + 40, ty + 36, 52, 56, p.MEDIA + 'play.png', 'FF000000') if n == 1 else p.icon(tx + 32, ty + 32, 64, p.ICONS + 'bell.png', p.WHITE))
+        text_x, action_x = tx + tile + 36, side + width - 46 - 300
+        body += p.label(text_x, y + 40, 420, 70, '[B]' + name + '[/B]', 'p_body')
+        body += p.label(text_x, y + 118, 420, 56, sub, 'p_cap', p.GREY, 'left', '<visible>!String.IsEqual(Window.Property(sub.%d),true)</visible>' % n)
+        body += p.label(text_x, y + 118, 420, 56, 'Signed in, but needs a subscription', 'p_cap', p.GREY, 'left',
                         '<visible>String.IsEqual(Window.Property(sub.%d),true)</visible>' % n)
-        for text, color, visible in (('Allow ›' if n == 3 else 'Sign in ›', p.ACCENT, '!String.IsEqual(Window.Property(done.%d),true) + !String.IsEqual(Window.Property(sub.%d),true)' % (n, n)),
+        for text, color, visible in ((action, p.ACCENT, '!String.IsEqual(Window.Property(done.%d),true) + !String.IsEqual(Window.Property(sub.%d),true)' % (n, n)),
                                      ('Subscribe ›', p.ACCENT, 'String.IsEqual(Window.Property(sub.%d),true)' % n),
                                      ('\u2713', p.GREEN, 'String.IsEqual(Window.Property(done.%d),true)' % n)):
-            body += p.label(action_x, y + 40, 300, 60, text, 'p_foot_b', color, 'right', '<visible>%s</visible>' % visible)
+            body += p.label(action_x, y + (row_h - 60) // 2, 300, 60, text, 'p_foot_b', color, 'right', '<visible>%s</visible>' % visible)
         body += u.tap(p, 9100 + n, side, y, width, row_h)
-    note = top + row_h * 4 + 34
-    body += p.label(side + 12, note, width - 24, 50, '[B]No AllDebrid? Use a P2P VPN.[/B]', 'p_foot')
-    body += p.textbox(side + 12, note + 52, width - 24, 150, 'Kodi then finds torrent sources by itself. They start a little slower, and the VPN keeps them private.', 'p_foot', p.GREY)
+    note = top + row_h * 4 + 30
+    body += p.textbox(side + 12, note, width - 24, 150, '[B]No streaming service?[/B] A P2P VPN works too. Sources start a little slower.', 'p_foot', p.GREY)
     # Bottom anchoring keeps both actions visible on the iPhone 7's 1080x1920 canvas as well as the taller 1080x2090 canvas.
     body += '<control type="group"><bottom>46</bottom><width>%d</width><height>284</height>' % p.WIDTH
     body += p.pill_button(9200, side, 0, width, 134,
@@ -49,4 +57,7 @@ def page(p):
 def files(p):
     # Match the other app sheets: the same portrait canvas is used in the fallback folder.
     xml = page(p).encode()
-    return {folder + '/' + WINDOW: xml for folder in ('portrait', '1080i')}
+    import brand_icons
+    out = {folder + '/' + WINDOW: xml for folder in ('portrait', '1080i')}
+    out.update(brand_icons.files(p.png))
+    return out

@@ -328,7 +328,7 @@ class PortraitTests(unittest.TestCase):
   for filename in ('Inter-Medium.ttf','Inter-SemiBold.ttf','Inter-Black.ttf','Inter-ExtraBold.ttf'):self.assertTrue(portrait.sf_bold('x',filename),filename)
   self.assertFalse(portrait.sf_bold('x','Inter-Regular.ttf'));self.assertFalse(portrait.sf_bold('x','Inter-Light.ttf'))
   root=ET.fromstring(portrait.fonts('<fonts><fontset id="Default"/></fonts>'))
-  self.assertTrue(all(f.findtext('filename').startswith('Inter') for f in root.iter('font') if f.findtext('name')!='p_score'))   # the score font is its own file
+  self.assertTrue(all(f.findtext('filename').startswith('Inter') for f in root.iter('font') if not f.findtext('name').startswith('p_score')))   # the score font is its own file
  def test_textures_are_png(self):
   for name,data in portrait.textures().items():self.assertTrue(data.startswith(b'\x89PNG'),name)
 

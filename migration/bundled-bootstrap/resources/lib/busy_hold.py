@@ -4,15 +4,18 @@ The hold expires by itself (MAX seconds), so a page that crashed cannot keep the
 import time
 
 KEY = 'KodiIOS.BusyHold'
+WATCH = 'KodiIOS.WatchHold'      # while set (with KEY), the loading dialog shows the get-it page's own backdrop and card (pages.busy_dialog) instead of the circle
 MAX = 90
 
 
 def hold(window, now=None):
+    window.clearProperty(WATCH)
     window.setProperty(KEY, str(time.time() if now is None else now))
 
 
 def release(window):
     window.clearProperty(KEY)
+    window.clearProperty(WATCH)
 
 
 def held(window, now=None):

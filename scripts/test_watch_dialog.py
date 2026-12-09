@@ -92,5 +92,5 @@ class DialogTests(unittest.TestCase):
  def test_continue_without_a_saved_pick_asks(self):
   umbrella,recorded=self.continue_setup({},['plugin://x','1','?info=play&tmdb_type=movie&tmdb_id=1&ios_continue=1'])
   self.dialog.select.return_value=1
-  self.assertIs(module.choose_player(self.player),umbrella);self.dialog.select.assert_called_once();self.home.setProperty.assert_not_called()
+  self.assertIs(module.choose_player(self.player),umbrella);self.dialog.select.assert_called_once();self.assertEqual([c.args[0] for c in self.home.setProperty.call_args_list if c.args[0]!='KodiIOS.TitleHint'],[])   # only the title hint for the source search is set
 if __name__=='__main__':unittest.main()

@@ -318,6 +318,18 @@ class Duplicates(unittest.TestCase):
 
  """Owner screenshot (build 314): Build Season's episodes went into Drive folders named after the torrent hash
  ("3c90db2e052…"), so the Library had no title or poster for them."""
+ def test_a_refused_move_is_tried_three_times_then_left_alone(self):
+  job={'moved_from':'x'*40,'title':'Naruto','kind':'episode','season':'1','episode':'1','files':[{'path':'Naruto - 001.mp4','drive_name':'Naruto - 001.mp4','drive_id':'f1'}]}
+  calls=[];lines=[]
+  class Drive:
+   def folder(self,parts):return 'id:'+'/'.join(parts[1:])
+   def call(self,method,url,body=None,headers=None):
+    calls.append(method);return (403,{},b'{}')
+  for _ in range(6):debrid_drive.rehome(Drive(),job,lines.append)
+  self.assertEqual(calls.count('PATCH'),3);self.assertTrue(any('leaving it there' in l for l in lines))
+  import debrid_drive as d
+  self.assertEqual(d.drive_reason(b'{"error":{"code":403,"message":"The user does not have sufficient permissions for this file.","errors":[{"reason":"insufficientFilePermissions"}]}}'),', insufficientFilePermissions: The user does not have sufficient permissions for this file.')
+  self.assertEqual(d.drive_reason(b'not json'),'');self.assertEqual(d.drive_reason(None),'')
  def test_jobs_take_the_show_title_and_copied_files_move_into_its_folder(self):
   h='3c90db2e05'+'a'*30
   state={'jobs':[{'hash':h,'name':h,'title':h,'kind':'episode','season':'1','episode':'2','show_tmdb':'31910','status':'done',
@@ -783,7 +795,7 @@ class Wiring(unittest.TestCase):
   self.assertIn('watch=mode == 1',hook)
  def test_service_runs_the_queue(self):
   src=(BOOT/'service.py').read_text()
-  self.assertIn('debrid_drive.step(profile,debrid_pick.drive_api(profile,',src);self.assertIn('threading.Thread(target=defer(30,debrid_loop),daemon=True).start()',src)
+  self.assertIn("debrid_pick.drive_api(profile/'addon_data'/'service.kodi.ios.bootstrap',",src);self.assertIn('threading.Thread(target=defer(30,debrid_loop),daemon=True).start()',src)
   self.assertIn('prepare_downloads.request_check(profile)',src[src.index('def debrid_loop'):])
 
 class PlayedVersions(unittest.TestCase):
@@ -896,5 +908,35 @@ class FetchingDoesNotHoldTheLine(unittest.TestCase):
   for n in range(4):
    clock['t']+=debrid_drive.FETCH_STALL-60;pct['v']+=.1;step()
   self.assertEqual(debrid_drive.load(self.p)['jobs'][0]['status'],'fetching')
+
+class ServiceDown(unittest.TestCase):
+ """DEC-103 (a): AllDebrid (or TorBox) not answering queues the download, says who it waits for and retries by itself, however long it lasts."""
+ def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.p=self.tmp.name
+ def tearDown(self):self.tmp.cleanup()
+ def test_a_refused_or_down_service_waits_and_never_counts_toward_giving_up(self):
+  class Down(FakeAPI):
+   def add(self,h):
+    busy=alldebrid.Busy('AllDebrid did not answer (HTTP 403).');busy.kind='refused';raise busy
+  debrid_drive.queue(self.p,{'id':H,'name':'Fall'},'movie','Fall')   # queueing needs no service
+  clock={'t':1000.0}
+  for n in range(30):
+   debrid_drive.step(self.p,Down(),FakeDrive(),clock=lambda:clock['t']);clock['t']+=400
+  job=debrid_drive.load(self.p)['jobs'][0]
+  self.assertEqual(job['status'],'new');self.assertEqual(job.get('tries',0),0);self.assertGreaterEqual(job['svc_waits'],20)
+  self.assertEqual(job['error'],'Busy: waiting for AllDebrid')
+ def test_it_carries_on_when_the_service_is_back(self):
+  state={'down':True}
+  class Flaky(FakeAPI):
+   def add(self,h):
+    if state['down']:
+     busy=alldebrid.Busy('AllDebrid could not be reached (OSError).');busy.kind='offline';raise busy
+    return FakeAPI.add(self,h)
+  debrid_drive.queue(self.p,{'id':H,'name':'Fall'},'movie','Fall')
+  clock={'t':1000.0};api=Flaky()
+  debrid_drive.step(self.p,api,FakeDrive(),clock=lambda:clock['t'])
+  self.assertEqual(debrid_drive.load(self.p)['jobs'][0]['error'],'Busy: waiting for AllDebrid')
+  state['down']=False;clock['t']+=1000
+  debrid_drive.step(self.p,api,FakeDrive(),clock=lambda:clock['t'])
+  self.assertEqual(api.added,[H])
 
 if __name__=='__main__':unittest.main()

@@ -30,7 +30,7 @@ class Lines(unittest.TestCase):
         b = tc.props(tc.parse(PHOTO.replace('(0.00%)', '(45.20%)').replace('D:0kB', 'D:900kB')), 20)
         self.assertEqual((b['Line.2.State'], b['Line.3.Count'], b['Line.3.State'], b['Pct']), ('ok', '45%', 'wait', '45'))
         c = tc.props(tc.parse(PHOTO.replace('P:8/10', 'P:0/10')), 61)
-        self.assertEqual((c['Title'], c['Line.2.Text'], c['Line.2.Count'], c['Hint'], c['Line.3.Text']), ('Taking longer than usual', 'Looking for peers', '0 of 6', tc.HINT, ''))
+        self.assertEqual((c['Title'], c['Line.2.Text'], c['Line.2.Count'], c['Hint'], c['Line.3.Text']), ('Taking longer than usual', 'No peers answering', '0 of 6', tc.NO_PEERS_HINT, ''))
 
     def test_no_raw_numbers_leak_to_the_card(self):
         values = ' '.join(tc.props(tc.parse(PHOTO), 3).values())
