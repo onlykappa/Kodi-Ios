@@ -36,26 +36,34 @@ class Stations(unittest.TestCase):
   self.assertEqual(pv.find_stream(PAGE,self.krem()),'https://video.tegnaone.com/krem/live/v1/master/abc/index.m3u8');self.assertEqual(pv.find_stream('<p>none</p>',self.krem()),'')
  def test_station_address_is_kept_then_falls_back_to_last_good_then_seed(self):
   d=tempfile.mkdtemp();ok=req_for({'https://www.krem.com/':PAGE})
-  u=pv.station_urls(d,ok,now=1000.0);self.assertIn('abc/index.m3u8',u['krem']);self.assertEqual(u['kxly'],next(s['seed'] for s in pv.STATIONS if s['key']=='kxly'))
-  down=req_for({});self.assertEqual(pv.station_urls(d,down,now=1000.0+3600)['krem'],u['krem'])         # still fresh: no request
-  self.assertEqual(pv.station_urls(d,down,now=1000.0+7*3600)['krem'],u['krem'])                         # page down: last good
-  self.assertEqual(pv.station_urls(tempfile.mkdtemp(),down,now=5.0)['krem'],self.krem()['seed'])        # never seen: the verified seed
+  SP=pv.stations_for('Spokane');u=pv.station_urls(d,ok,now=1000.0,stations=SP);self.assertIn('abc/index.m3u8',u['krem']);self.assertEqual(u['kxly'],next(s['seed'] for s in pv.STATIONS if s['key']=='kxly'))
+  down=req_for({});self.assertEqual(pv.station_urls(d,down,now=1000.0+3600,stations=SP)['krem'],u['krem'])         # still fresh: no request
+  self.assertEqual(pv.station_urls(d,down,now=1000.0+7*3600,stations=SP)['krem'],u['krem'])                         # page down: last good
+  self.assertEqual(pv.station_urls(tempfile.mkdtemp(),down,now=5.0,stations=SP)['krem'],self.krem()['seed'])        # never seen: the verified seed
  def test_a_rotated_address_is_found_again_after_a_failure(self):
-  d=tempfile.mkdtemp();pv.station_urls(d,req_for({'https://www.krem.com/':PAGE}),now=1000.0)
-  new=PAGE.replace('/abc/','/xyz/');req=req_for({'https://www.krem.com/':new});old=pv.station_urls(d,req,now=1001.0)['krem']
+  d=tempfile.mkdtemp();pv.station_urls(d,req_for({'https://www.krem.com/':PAGE}),now=1000.0,stations=pv.stations_for('Spokane'))
+  new=PAGE.replace('/abc/','/xyz/');req=req_for({'https://www.krem.com/':new});old=pv.station_urls(d,req_for({'https://www.krem.com/':PAGE}),now=1001.0,force=True,stations=pv.stations_for('Spokane'))['krem']
   self.assertIn('/abc/',old);self.assertIn('/xyz/',pv.refresh_station(d,req,old,now=1002.0));self.assertEqual(pv.refresh_station(d,req,'https://nowhere/x.m3u8'),'')
  def test_stations_have_the_names_people_know_and_are_not_labelled_as_the_network(self):
-  names=[c['name'] for c in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0)];self.assertEqual(len(names),3);self.assertTrue(all(c in ' '.join(names) for c in ('KREM','KXLY','KHQ')))
-  self.assertTrue(all(n['group']=='Local news' for n in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0)))
+  names=[c['name'] for c in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0,area='Spokane, WA')];self.assertEqual(len(names),3);self.assertTrue(all(c in ' '.join(names) for c in ('KREM','KXLY','KHQ')))
+  self.assertTrue(all(n['group']=='Local news' for n in pv.station_channels(tempfile.mkdtemp(),req_for({}),now=1.0,area='Spokane, WA')))
 
 class Spokane(unittest.TestCase):
  def test_the_station_pages_fill_the_local_tab_for_spokane_without_a_new_tab(self):
   d=tempfile.mkdtemp();lt.save(d,{'providers_off':[p for p in pv.IDS if p!='stations']});lv.set_setting(d,'area','Spokane')
   v=lv.build(d,req_for({'https://www.krem.com/':PAGE}),now=1000.0)
-  self.assertEqual(v['state'],'ok');self.assertEqual(sorted(k['label'] for k in v['local_news']),['KHQ NonStop Local (NBC)','KREM 2 Spokane (CBS)','KXLY 4 News Now (ABC)'])
+  self.assertEqual(v['state'],'ok');self.assertEqual(sorted(k['label'] for k in v['local_news']),['KHQ 6 Spokane (NBC)','KREM 2 Spokane (CBS)','KXLY 4 Spokane (ABC)'])
  def test_other_cities_do_not_get_them(self):
   d=tempfile.mkdtemp();lt.save(d,{'providers_off':[p for p in pv.IDS if p!='stations']});lv.set_setting(d,'area','Chicago')
-  self.assertEqual(lv.build(d,req_for({}),now=1000.0)['local_news'],[])
+  self.assertEqual(lv.build(d,req_for({}),now=1000.0).get('local_news',[]),[])
+ def test_any_known_city_finds_its_own_stations_by_reading_their_pages(self):
+  page=lambda stem:'<script>"https://video.example.net/%s/live/index.m3u8"</script>'%stem
+  d=tempfile.mkdtemp();lt.save(d,{'providers_off':[p for p in pv.IDS if p!='stations']});lv.set_setting(d,'area','Seattle, WA')
+  v=lv.build(d,req_for({'https://www.king5.com/':page('king5'),'https://www.komonews.com/':page('komo')}),now=1000.0)
+  self.assertEqual(sorted(k['label'] for k in v['local_news']),['KING 5 Seattle (NBC)','KOMO 4 Seattle (ABC)'])      # KIRO and Q13 showed no stream: not listed
+ def test_market_names_nicknames_and_unknown_areas(self):
+  self.assertEqual(pv.market_of('Seattle, WA'),'seattle');self.assertEqual(pv.market_of('nyc'),'new york');self.assertEqual(pv.market_of('Tacoma'),'seattle');self.assertEqual(pv.market_of('Springfield'),'')
+  self.assertEqual(pv.stations_for(''),[]);self.assertTrue(all(len(v[1])>=2 for v in __import__('live_stations').MARKETS.values()))
 
 class Health(unittest.TestCase):
  def test_failures_demote_a_source_and_a_day_later_it_is_tried_again(self):

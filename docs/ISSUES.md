@@ -9237,3 +9237,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Root cause: `live_playlist.sports()` matched the group only, and `live_tv.sports_page` read the owner's own playlists only, not the free providers.
 - Fix: `sports()` also matches sports names (`SPORT_NAME`, shared with `live_view`); `sports_page` reads every source; the row count comes from the saved copies (`live_tv.sports_count`).
 - Retest: host unit tests pass (test_live_providers new case). Not yet seen on the rig or phone.
+
+## ISSUE-755: Local station streams were hardcoded to Spokane (owner request)
+- Request: the app must not name Spokane in code; the person enters a city and the app finds that city's public local news sources.
+- Change: new data module `resources/lib/live_stations.py` (45 markets, about 175 ABC/CBS/NBC/Fox/CW station websites, nicknames such as "nyc", "bay area"). `live_providers.stations_for(area)` picks the stations of the typed area; their web pages are read together at run time for the live stream address (kept 6 h, a page with no stream is not asked again for 6 h, a station with no known stream is not listed). `live_view.local_match` now uses the market's call signs from the same table. The provider is `stations://area`.
+- Limits (honest): only Spokane's three streams were verified by hand (seeds). Every other station is unverified: this build container can reach no other station website, so whether each page exposes a plain .m3u8 is decided on the phone. Cities outside the 45 still get whatever the free lists carry (name match).
+- Retest: test_live_providers (new Seattle and nickname cases), test_live_view/tv/speed pass on the host. No rig or phone evidence yet.
+- Regression protection: `test_any_known_city_finds_its_own_stations_by_reading_their_pages`, `test_market_names_nicknames_and_unknown_areas`.
