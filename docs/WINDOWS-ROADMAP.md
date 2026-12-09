@@ -109,3 +109,24 @@ This completes the current shared-backend fixture gate, not Windows application
 acceptance or the entire Windows roadmap. Native Kodi startup/UI, actual sign-ins,
 provider playback, native preparation and Elementum, installer/portable testing,
 performance and owner PC acceptance remain pending.
+
+
+### Native Windows investigation — 2026-12-09
+
+Actual native Kodi 21.3 launches on a disposable Windows runner and answers
+JSON-RPC. Embedded Python 3.8.15 loads SSL, SQLite, ctypes and sockets. Automatic
+application setup fails: iOS platform guard, missing generated seed and no enabled
+Windows initializer. Upstream Windows Elementum executable loads and identifies
+libtorrent, but the direct-launch probe cannot fetch configuration without its
+Python add-on callback/service. Engine HTTP and integrated Elementum acceptance
+remain unproven; this is not a Windows binary incompatibility finding. Runner
+also has no DirectSound audio endpoint (DSERR_NODRIVER).
+
+Evidence and diagnostic failure history: [WINDOWS-NATIVE-RUNTIME.md](WINDOWS-NATIVE-RUNTIME.md),
+run 48399694932. Native acceptance remains red; both 319-check fixture jobs pass.
+Owner requires Windows-only launcher/initialization adapters from this point;
+new work is confined to Windows paths and its existing dedicated PR, consuming
+shared code unchanged. No iOS source changes during native investigation.
+Next: stage complete native upstream Elementum add-on dependencies/callback,
+implement Windows-only initializer/profile seed, retest actual startup, then use
+a Windows PC with audio for playback acceptance. No merge or release.
