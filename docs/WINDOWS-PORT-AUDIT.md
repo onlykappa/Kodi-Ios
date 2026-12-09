@@ -87,3 +87,17 @@ suites: debrid-token 13, TorBox 39, debrid-account 20, account-switch 3 passing.
 Only synthetic credentials were used. This is Windows Python runner evidence;
 interactive sign-in in Kodi, Google Drive account storage, application packaging,
 native playback and owner device acceptance remain pending.
+
+
+### Shared-backend regression gate complete — 2026-12-09
+
+[Run 48397532973](https://github.com/onlykappa/Kodi-Ios/actions/runs/48397532973)
+passes on Windows and Linux at 83d4316d: all 16 existing suites, 319 checks per OS,
+638 total fixture checks, plus Linux project scanner. Earlier Linux cache leakage
+from run 48397218136 is fixed by fixture cache isolation; all assertions retained.
+The Windows account, download, upload, Drive ownership and episode regression gate
+is now green. Suite inventory and execution instructions: [WINDOWS-REGRESSION.md](WINDOWS-REGRESSION.md).
+This completes the current shared-backend fixture gate, not Windows application
+acceptance or the entire Windows roadmap. Native Kodi startup/UI, actual sign-ins,
+provider playback, native preparation and Elementum, installer/portable testing,
+performance and owner PC acceptance remain pending.

@@ -9336,3 +9336,34 @@ suites: debrid-token 13, TorBox 39, debrid-account 20, account-switch 3 passing.
 Only synthetic credentials were used. This is Windows Python runner evidence;
 interactive sign-in in Kodi, Google Drive account storage, application packaging,
 native playback and owner device acceptance remain pending.
+
+### Expanded Windows regression gate — 2026-12-09
+
+Extended CI from six suites (184 checks) to sixteen (319 checks), adding existing
+AllDebrid token/sign-in, TorBox API/download, Drive account ownership/switching,
+Elementum selection interception and download end-to-end fixtures. No new test
+framework or runtime dependency. Existing POSIX mode assertions remain on POSIX;
+Windows private-file ACL assertions cover the corresponding Windows permissions.
+UTF-8 source reads and an actual file-as-parent fixture replace host assumptions.
+
+Run 48397218136: Windows passes all 319 checks. Linux fails two token-reader
+assertions because Slow's fake-clock tests leave a synthetic cached key for Token's
+next tests. On a newly booted Linux runner the monotonic clock can still fall in
+that fake freshness window; this was not reproduced on the long-running local
+host. Fix: clear the token cache in Token.setUp, keeping the production cache and
+all test assertions unchanged. Retest pending. Workflow now uses fail-fast:false
+so both OS results are collected, with a 15-minute job timeout.
+
+
+### Shared-backend regression gate complete — 2026-12-09
+
+[Run 48397532973](https://github.com/onlykappa/Kodi-Ios/actions/runs/48397532973)
+passes on Windows and Linux at 83d4316d: all 16 existing suites, 319 checks per OS,
+638 total fixture checks, plus Linux project scanner. Earlier Linux cache leakage
+from run 48397218136 is fixed by fixture cache isolation; all assertions retained.
+The Windows account, download, upload, Drive ownership and episode regression gate
+is now green. Suite inventory and execution instructions: [WINDOWS-REGRESSION.md](WINDOWS-REGRESSION.md).
+This completes the current shared-backend fixture gate, not Windows application
+acceptance or the entire Windows roadmap. Native Kodi startup/UI, actual sign-ins,
+provider playback, native preparation and Elementum, installer/portable testing,
+performance and owner PC acceptance remain pending.
