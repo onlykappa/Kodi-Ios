@@ -369,6 +369,7 @@ def run():
   import episode_watch_runtime
   threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
   # Team crests and league logos are saved on the phone in the background (first open: set-up below already waits for the Home hero and first row; owner 2026-12-06).
+  threading.Thread(target=defer(8,lambda:xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')),daemon=True).start()   # Live in the tab bar and in Settings > Tabs follows the free channels from the first start
   import tmdb_probe   # one line naming why TMDb Helper rows fail on a phone where the website opens (owner logs 13e6cf75, 3fcddd6f)
   threading.Thread(target=defer(12,tmdb_probe.run),args=(lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),),daemon=True).start()
   import sports_crest_warm

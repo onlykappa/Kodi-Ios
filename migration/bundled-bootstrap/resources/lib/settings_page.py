@@ -169,13 +169,13 @@ TABS_SYNC='RunScript(service.kodi.ios.bootstrap,tabs_sync)'
 HAS_LIVE='Skin.HasSetting(Portrait.HasLive)'
 def tab_switch(id,text,key,**more):return S(id,text,'Portrait.TabOff.'+key,True,then=TABS_SYNC,**more)
 def tab_page(live):
- """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live only with a playlist. Two variants swap on the
+ """Settings › Tabs (mockup board 8 of live-tv-mockups.html): a switch per tab, Library always on, Live whenever it has channels (free ones or a playlist). Two variants swap on the
  playlist flag; the one without Live has its own ids (40 and 6 higher) so every id on the page stays unique."""
  a=0 if live else 40;b=0 if live else 6
  rows=[('value',R(9551+a,'Home','','','','Always on')),tab_switch(9552+a,'Movies','movies')]
  if live:rows.append(tab_switch(9553,'Live','live',sub='$INFO[Window(Home).Property(KodiIOS.LiveName)]'))
  rows+=[tab_switch(9554+a,'TV Shows','tv'),('value',R(9555+a,'Library','','','','Always on')),('value',R(9556+a,'Search','','','','Always on'))]
- return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live appears once a playlist is added in Accounts.'),
+ return [('Tab Bar',rows,'Home, Library and Search are always there. Movies, Live and TV can be switched off. Live shows free channels and any playlist you add in Accounts.'),
   ('Rows',[('value',R(9571+b,'Home Rows',ROWS_SCRIPT%'home','house.png',BLUE,COUNT('rows.home'))),
    ('value',R(9572+b,'Movies Rows',ROWS_SCRIPT%'movies','film.png',ORANGE,COUNT('rows.movies'))),
    ('value',R(9573+b,'TV Shows Rows',ROWS_SCRIPT%'tv','tv.png',PURPLE,COUNT('rows.tv')))],

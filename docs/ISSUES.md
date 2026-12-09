@@ -9165,3 +9165,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - **Peers, logs 9d43f6bd and 3fcddd6f (VPN on from the start):** the engine does connect (`Con: 0/6 + 7/9`, `0/3 + 11/45`) but with 0 B/s at 0%, and once reached 98%. So over Proton peers are found; they were misread as none (ISSUE-742 fix) and some give no data.
 - **Change (host-tested only):** `vpn_change.py` notes the VPN state when the engine starts and, if it flips to the other state, shows one notice: close Kodi and open it again. Cause of the underlying limitation unchanged.
 - **Home rows (not solved):** every `discover` list errors in 0.1 to 0.5 s on the fresh iPhone 7, while TMDb Helper's own movie lookup (play) and the engine's TMDb key check work in the same logs, and the iPhone 16 shows no errors because it shows 32 saved copies of the rows (`listing cache: 28 failed ... Invalid params` on the 7, so no copy was ever made). The helper logs nothing about why. `tmdb_probe.py` now writes one line, `tmdb probe: dns ... https answer ...`, to name network failure versus helper failure. Needs the next iPhone 7 log.
+
+## ISSUE-745: No Live switch in Settings > Tabs without a playlist (2026-12-09)
+
+- **Owner (build 1110):** Settings > Tabs has no Live row and Live is gone from the tab bar.
+- **Cause:** the Live row and tab were tied to `Portrait.HasLive`, which `tabs_sync` set only when the person had added their own playlist. Since DEC-104 Live has free channels without one, but the flag never learned that, and `tabs_sync` ran only after a playlist change or when the Customise page opened.
+- **Fix (host-tested only):** `tabs_sync` now sets the flag from `live_tv.sources()` (playlists plus the free channels, unless all are switched off in Live providers); the row's second line reads the playlist name or "Free channels"; the service runs `tabs_sync` 8 s after start. The switch is on by default like Movies and TV. Footer wording changed. `test_tabs_live.py`.
+- Not run: `test_portrait` hung in this container (not looked into). Needs the owner's phone.
