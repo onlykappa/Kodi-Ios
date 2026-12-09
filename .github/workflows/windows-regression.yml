@@ -44,3 +44,19 @@ jobs:
       - run: python -B scripts/test_download_e2e.py
       - if: runner.os == 'Linux'
         run: python -B scripts/check_project.py
+  native-runtime:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B scripts/windows_runtime_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-native-runtime-evidence
+          path: windows-runtime-evidence/
+          retention-days: 7
