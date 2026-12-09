@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
 import live_still  # noqa: E402
+import live_health  # noqa: E402
+import live_providers  # noqa: E402
 import notifications_skin  # noqa: E402
 import live_tv as lt  # noqa: E402
 import live_view as lv  # noqa: E402
@@ -71,7 +73,10 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
     it counts as failed (a few failures hide it) and the person is told."""
     monitor = xbmc.Monitor()
     urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
-    for n, url in enumerate(urls):
+    refreshed = set()
+    n = 0
+    while n < len(urls):
+        url = urls[n]
         if n:
             xbmc.log('Kodi iOS live: %s did not open, trying another source (%d of %d)' % (card.get('label', ''), n + 1, len(urls)), xbmc.LOGINFO)
             if xbmcgui is None:
@@ -86,8 +91,21 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
                 return
             if xbmc.Player().isPlayingVideo():
                 lt.mark_played(profile, {'id': card['key'], 'url': url})
+                live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
                 return
+        live_health.record(profile, url, False)
+        # A station address that stopped working may only have rotated: read the station page once and try the new address before moving on.
+        if url not in refreshed:
+            refreshed.add(url)
+            new = ''
+            try:
+                new = live_providers.refresh_station(profile, lt.default_request, url)
+            except Exception as err:  # noqa: BLE001 - a failed refresh must never stop playback
+                xbmc.log('Kodi iOS live: station refresh failed: %s' % err, xbmc.LOGWARNING)
+            if new and new not in urls:
+                urls.insert(n + 1, new)
+        n += 1
     xbmc.Player().stop()
     lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
     notify('This channel isn’t working right now.')

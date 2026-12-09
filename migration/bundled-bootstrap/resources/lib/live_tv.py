@@ -4,6 +4,7 @@ choices) and live_cache/ (the last playlist and guide fetched, so the page opens
 import hashlib
 import json
 import os
+import threading
 import time
 
 import live_playlist as lp
@@ -53,6 +54,12 @@ def save(profile, data):
 
 def playlists(profile):
     return [p for p in load(profile).get('playlists', []) if p.get('url')]
+
+
+def sources(profile):
+    """The person's own playlists first, then the built-in free providers (live_providers; each can be switched off). Account pages list only `playlists()`."""
+    import live_providers
+    return playlists(profile) + live_providers.entries(load(profile))
 
 
 def has_provider(profile):
@@ -131,24 +138,39 @@ def _keep(profile, name, raw):
         f.write(raw)
 
 
+_LOCK = threading.Lock()
+
+
 def fetch(profile, playlist, request=default_request, now=None):
-    """(channels, text): the playlist's channels (from the cache while fresh, else fetched; the old copy is used when the fetch fails). Raises OSError when
-    there is neither."""
+    """The playlist's channels (from the cache while fresh, else fetched; the old copy is used when the fetch fails). Every channel carries `src`: the provider id, or ''
+    for the person's own playlists. Raises OSError when there is neither a fresh nor an old copy."""
     now = time.time() if now is None else now
-    name = hashlib.sha1(playlist['url'].encode()).hexdigest()[:16] + '.m3u'
-    raw = _cached(profile, name, PLAYLIST_FRESH, now)
-    if raw is None:
-        try:
-            raw = request(playlist['url'])
-            _keep(profile, name, raw)
-            data = load(profile)
-            data['fails'] = {}                    # a fresh playlist gives every channel another chance
-            save(profile, data)
-        except Exception:
-            raw = _stale(profile, name)
-            if raw is None:
-                raise OSError('playlist not reachable')
-    return lp.parse_m3u(raw.decode('utf-8', 'replace'))
+    src = playlist.get('provider', '')
+    if playlist.get('kind') == 'stations':
+        import live_providers
+        chans = live_providers.station_channels(profile, request, now)
+    else:
+        name = hashlib.sha1(playlist['url'].encode()).hexdigest()[:16] + '.m3u'
+        raw = _cached(profile, name, PLAYLIST_FRESH, now)
+        if raw is None:
+            try:
+                raw = request(playlist['url'])
+                _keep(profile, name, raw)
+                with _LOCK:                           # providers are read side by side; one writer at a time
+                    data = load(profile)
+                    data['fails'] = {}                # a fresh playlist gives every channel another chance
+                    save(profile, data)
+            except Exception:
+                raw = _stale(profile, name)
+                if raw is None:
+                    raise OSError('playlist not reachable')
+        chans = lp.parse_m3u(raw.decode('utf-8', 'replace'))
+        if src:
+            import live_providers
+            chans = [c for c in chans if live_providers.usable(c)]
+    for c in chans:
+        c['src'] = src
+    return chans
 
 
 def guide_for(profile, playlist, channels, request=default_request, now=None, network=True):
