@@ -579,7 +579,8 @@ jobs:
           DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
           ipa=$(ls "$RUNNER_TEMP"/customized-ipa/*.ipa)
-          name=$(basename "$ipa" .ipa)
+          # The published file carries the build number: Kodi-iOS-Reimagined-build-N.ipa. The app and the rig find the asset by its .ipa ending.
+          cp "$ipa" "$RUNNER_TEMP/Kodi-iOS-Reimagined-build-$RUN.ipa"; ipa="$RUNNER_TEMP/Kodi-iOS-Reimagined-build-$RUN.ipa"
           # ISSUE-332: if the tag cannot be made on this commit (HTTP 403), it is made on the default branch; the pin is the asset's sha256.
           gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$SHA" --prerelease --title "Kodi iOS Reimagined (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update." ||
           gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$DEFAULT" --prerelease --title "Kodi iOS Reimagined (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update."
