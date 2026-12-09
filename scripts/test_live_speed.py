@@ -1,0 +1,80 @@
+"""ISSUE-750: the Live page opened slowly (a guide read twice per opening, provider guides fetched before the first draw) and a Samsung channel name came out as '..." ,Name'."""
+import gzip, os, sys, tempfile, time, unittest
+from pathlib import Path
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+import live_playlist as lp, live_tv as lt  # noqa: E402
+
+NOW = 1_800_000_000.0
+
+
+def stamp(t):
+    return time.strftime('%Y%m%d%H%M%S +0000', time.gmtime(t))
+
+
+def guide(ids):
+    rows = ''.join('<programme channel="%s" start="%s" stop="%s"><title>%s</title></programme>' % (i, stamp(NOW - 600 + k * 1800), stamp(NOW + 1200 + k * 1800), 'Show %d' % k)
+                   for i in ids for k in range(3))
+    return gzip.compress(('<tv>%s</tv>' % rows).encode())
+
+
+class Names(unittest.TestCase):
+    def test_a_comma_inside_the_group_title_does_not_cut_the_name(self):
+        text = '#EXTM3U\n#EXTINF:-1 tvg-id="x" group-title="Nature, History & Science",BBC Earth\nhttps://a/1.m3u8\n#EXTINF:-1 group-title="News",Plain, With Comma\nhttps://a/2.m3u8\n'
+        got = lp.parse_m3u(text)
+        self.assertEqual([c['name'] for c in got], ['BBC Earth', 'Plain, With Comma'])
+        self.assertEqual(got[0]['group'], 'Nature, History & Science')
+
+
+class Schedule(unittest.TestCase):
+    def test_the_guide_is_read_once_and_then_answered_from_the_short_list(self):
+        with tempfile.TemporaryDirectory() as profile:
+            os.makedirs(os.path.join(profile, lt.CACHE))
+            raw = guide(['a', 'b'])
+            reads = []
+            real = lp.upcoming
+            lp.upcoming = lambda *a, **k: (reads.append(1), real(*a, **k))[1]
+            try:
+                first = lt._schedule(profile, 'g.xml', raw, ['a', 'b'], NOW)
+                again = lt._schedule(profile, 'g.xml', raw, ['a'], NOW + 900)       # fewer channels, later: no second read
+                self.assertEqual(len(reads), 1)
+                self.assertEqual(first, again)
+                lt._schedule(profile, 'g.xml', raw, ['a', 'c'], NOW)                 # a channel the list does not hold: read again
+                self.assertEqual(len(reads), 2)
+                lt._schedule(profile, 'g.xml', raw, ['a', 'c'], NOW + lt.SCHEDULE_LIFE + 1)    # too old
+                self.assertEqual(len(reads), 3)
+            finally:
+                lp.upcoming = real
+
+    def test_now_and_next_come_from_the_list_at_any_time(self):
+        progs = lp.upcoming(guide(['a']), ['a'], NOW)['a']
+        got = lp.pick(progs, NOW)
+        self.assertEqual((got['now']['title'], got['next']['title']), ('Show 0', 'Show 1'))
+        later = lp.pick(progs, NOW + 1500)
+        self.assertEqual(later['now']['title'], 'Show 1')
+
+    def test_same_answer_as_the_old_reader(self):
+        raw = guide(['a'])
+        old = lp.now_next(raw, ['a'], NOW)['a']
+        new = lp.pick(lp.upcoming(raw, ['a'], NOW)['a'], NOW)
+        self.assertEqual((old['now']['title'], old['next']['title']), (new['now']['title'], new['next']['title']))
+
+
+class Fresh(unittest.TestCase):
+    def test_guides_fresh_only_when_every_guide_is_saved_and_young(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as profile:
+            lt.save(profile, {'providers_all_off': True, 'playlists': [{'name': 'P', 'url': 'https://p/x.m3u', 'guide': 'https://p/g.xml'}]})
+            self.assertFalse(lt.guides_fresh(profile, NOW))
+            os.makedirs(os.path.join(profile, lt.CACHE), exist_ok=True)
+            name = hashlib.sha1(b'https://p/g.xml').hexdigest()[:16] + '.xml'
+            path = os.path.join(profile, lt.CACHE, name)
+            Path(path).write_bytes(b'x')
+            os.utime(path, (NOW, NOW))
+            self.assertTrue(lt.guides_fresh(profile, NOW + 60))
+            self.assertFalse(lt.guides_fresh(profile, NOW + lt.GUIDE_FRESH + 60))
+
+
+if __name__ == '__main__':
+    unittest.main()

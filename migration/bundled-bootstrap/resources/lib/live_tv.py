@@ -173,6 +173,16 @@ def fetch(profile, playlist, request=default_request, now=None):
     return chans
 
 
+def guides_fresh(profile, now=None):
+    """True when every guide of every source is saved and still fresh: a second read with the network would change nothing."""
+    now = time.time() if now is None else now
+    for pl in sources(profile):
+        url = pl.get('guide') or ''
+        if url and _cached(profile, hashlib.sha1(url.encode()).hexdigest()[:16] + '.xml', GUIDE_FRESH, now) is None:
+            return False
+    return True
+
+
 def guide_for(profile, playlist, channels, request=default_request, now=None, network=True):
     """{guide id: {'now', 'next'}} for the channels that have a guide id. {} when there is no guide link or it cannot be read."""
     now = time.time() if now is None else now
@@ -193,10 +203,37 @@ def guide_for(profile, playlist, channels, request=default_request, now=None, ne
             raw = _stale(profile, name)
             if raw is None:
                 return {}
+    ids = sorted({c['id'] for c in channels if c.get('id')})
     try:
-        return lp.now_next(raw, [c['id'] for c in channels if c.get('id')], now)
+        progs = _schedule(profile, name, raw, ids, now)
+        return {cid: lp.pick(shows, now) for cid, shows in progs.items() if shows}
     except Exception:
         return {}
+
+
+SCHEDULE_LIFE = 3600     # seconds a short schedule is reused before the guide file is read again
+
+
+def _schedule(profile, name, raw, ids, now):
+    """The next few shows of every wanted channel. Reading a 4 MB guide takes seconds on a phone and the Live page asked twice per opening, so the answer is kept in a small file next to
+    the guide (same guide file, every wanted id already in it, less than SCHEDULE_LIFE old) and only read again when one of those no longer holds."""
+    import json
+    path = _path(profile, CACHE, name + '.sched.json')
+    stamp = len(raw)
+    try:
+        with open(path, encoding='utf-8') as f:
+            saved = json.load(f)
+        if saved.get('size') == stamp and 0 <= now - saved.get('built', 0) < SCHEDULE_LIFE and set(ids) <= set(saved.get('ids', [])):
+            return saved['progs']
+    except (OSError, ValueError):
+        pass
+    progs = lp.upcoming(raw, ids, now)
+    try:
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'size': stamp, 'built': now, 'ids': ids, 'progs': progs}, f)
+    except OSError:
+        pass
+    return progs
 
 
 def mark_failed(profile, channel):

@@ -161,7 +161,13 @@ def run(args):
                 self.paint()
             elif ep.PACKSW0 <= control < ep.PACKSW0 + ep.PACKS:
                 pid = lv.PACKS[control - ep.PACKSW0][0]
-                toggle_group(cat, [c for c in cat['channels'] if c['pack'] == pid])
+                members = [c for c in cat['channels'] if c['pack'] == pid]
+                if not members:
+                    # Owner (2026-12-09, "the buttons that are grey don't turn on"): nothing in the lists matches, so the switch had nothing to switch and said nothing.
+                    xbmcgui.Dialog().notification(lv.PACK_NAME.get(pid, 'Channels'), 'None of these are in your channel lists. Add a playlist that has them in Settings › Accounts.',
+                                                  xbmcgui.NOTIFICATION_INFO, 5000, False)
+                    return
+                toggle_group(cat, members)
                 self.save()
                 self.paint()
             elif ep.PACK0 <= control < ep.PACK0 + ep.PACKS:

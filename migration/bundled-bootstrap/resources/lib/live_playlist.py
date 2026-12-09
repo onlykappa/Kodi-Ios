@@ -19,13 +19,24 @@ _ATTR = re.compile(r'([\w-]+)="([^"]*)"')
 _QUALITY = re.compile(r'\s*[\(\[]\s*(\d{3,4}p|Not 24/7|Geo-blocked)\s*[\)\]]', re.I)
 
 
+def _split_title(line):
+    """('#EXTINF:-1 ... group-title="Nature, History"', 'BBC Earth'): the name starts after the first comma that is not inside quotes (Samsung's group titles hold commas)."""
+    quoted = False
+    for i, ch in enumerate(line):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == ',' and not quoted:
+            return line[:i], line[i + 1:]
+    return line, ''
+
+
 def parse_m3u(text):
     """[{'name','group','id','logo','url','quality'}] for each channel with an http(s) address, in playlist order. Lines it cannot use are skipped."""
     out, cur = [], None
     for line in (text or '').splitlines():
         line = line.strip()
         if line.startswith('#EXTINF'):
-            head, _, name = line.partition(',')
+            head, name = _split_title(line)
             attrs = dict(_ATTR.findall(head))
             raw = name.strip()
             quality = ' '.join(q for q in _QUALITY.findall(raw))
@@ -111,6 +122,36 @@ def now_next(source, wanted, now=None):
                     slot['next'] = _show(el, start, stop)
         el.clear()
     return found
+
+
+def upcoming(source, wanted, now=None, horizon=8 * 3600, keep=3):
+    """{guide channel id: [shows that have not ended, soonest first, at most `keep`, none starting after `horizon` seconds]} for the ids in `wanted`. One read of the guide;
+    pick() then answers now/next at any moment from this short list, so the big file is not read again while the list still covers the time."""
+    now = time.time() if now is None else now
+    wanted = set(wanted)
+    if isinstance(source, (bytes, bytearray)):
+        source = io.BytesIO(source)
+    head = source.read(2)
+    source.seek(0)
+    stream = gzip.GzipFile(fileobj=source) if head == b'\x1f\x8b' else source
+    found = {}
+    for _, el in ET.iterparse(stream, events=('end',)):
+        if el.tag != 'programme':
+            continue
+        cid = el.get('channel')
+        if cid in wanted:
+            start, stop = _stamp(el.get('start')), _stamp(el.get('stop'))
+            if start is not None and stop is not None and stop > now and start < now + horizon:
+                found.setdefault(cid, []).append(_show(el, start, stop))
+        el.clear()
+    return {cid: sorted(shows, key=lambda x: x['start'])[:keep] for cid, shows in found.items()}
+
+
+def pick(shows, now):
+    """{'now': show|None, 'next': show|None} from a short list made by upcoming()."""
+    current = next((x for x in shows if x['start'] <= now < x['stop']), None)
+    later = [x for x in shows if x['start'] > now]
+    return {'now': current, 'next': later[0] if later else None}
 
 
 def match_hint(show):

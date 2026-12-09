@@ -166,9 +166,12 @@ def run(args):
             def work():
                 # Two passes: the channels draw at once with whatever guide is already saved, then the guide is fetched (it can be 4-5 MB) and the page is drawn again if it
                 # changed. A slow guide never keeps the page on "Loading".
-                guided = any(pl.get('guide') for pl in lt.playlists(profile))
+                guided = any(pl.get('guide') for pl in lt.sources(profile))
                 before = None
+                if guided and lt.guides_fresh(profile):
+                    guided = False      # every guide is saved and fresh: one pass, nothing to fetch (the second pass used to read every guide file again for the same answer)
                 for network in ((False, True) if guided else (True,)):
+                    began = time.time()
                     try:
                         if mode == 'sports':
                             data = lt.sports_page(profile, now=time.time(), tz_offset=tz_offset(), network=network)
@@ -184,6 +187,8 @@ def run(args):
                         return               # the guide changed nothing: the page is already right
                     before = data
                     self.draw(data)
+                    xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
+                                                                                                    data.get('count', 0), data.get('total', '?')), xbmc.LOGINFO)
                     if data.get('state') == 'error':
                         return
             threading.Thread(target=work, daemon=True).start()
