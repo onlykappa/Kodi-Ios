@@ -1,0 +1,30 @@
+name: Prune old IPA builds
+# Manual only. Keeps the newest builds and deletes the older build-N releases and their tags.
+# Component releases (airplay, portrait, glassbar, engine, sources) are never touched. See scripts/prune_releases.py.
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: Newest builds to keep
+        default: '3'
+      delete:
+        description: Type yes to really delete. Anything else only previews.
+        default: 'no'
+permissions:
+  contents: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prune
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ inputs.keep }}
+          DELETE: ${{ inputs.delete }}
+        run: |
+          if [ "$DELETE" = "yes" ]; then
+            python3 -B scripts/prune_releases.py --keep "$KEEP" --delete --yes
+          else
+            python3 -B scripts/prune_releases.py --keep "$KEEP"
+          fi

@@ -23,6 +23,9 @@ def run(*cmd, check=True):
 
 
 def repo():
+    import os
+    if os.environ.get('GITHUB_REPOSITORY'):
+        return os.environ['GITHUB_REPOSITORY']
     url = run('git', 'remote', 'get-url', 'origin').strip()
     return re.search(r'github\.com[:/]+([^/]+/[^/]+?)(?:\.git)?/*$', url).group(1)
 
@@ -46,6 +49,7 @@ def pinned():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--keep', type=int, default=3, help='newest builds to keep (default 3)')
+    ap.add_argument('--yes', action='store_true', help='with --delete: do not ask for confirmation (used by the workflow)')
     ap.add_argument('--delete', action='store_true', help='really delete (default is a preview)')
     args = ap.parse_args()
     name = repo()
@@ -65,7 +69,7 @@ def main():
     if not args.delete:
         print('preview only. Run again with --delete to remove them.')
         return 0
-    if input('Type yes to delete %d releases and their tags: ' % len(doomed)).strip().lower() != 'yes':
+    if not args.yes and input('Type yes to delete %d releases and their tags: ' % len(doomed)).strip().lower() != 'yes':
         print('cancelled'); return 1
     for n in doomed:
         tag = found[n][0]
