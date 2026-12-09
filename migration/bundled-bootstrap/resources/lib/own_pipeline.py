@@ -371,6 +371,8 @@ def speed_fingerprint(item):
 
 
 def rank(items, episode=False, fit=None):
+    import burnt_subs
+    items = burnt_subs.without(items)          # burned-in subtitles cannot be switched off: used only when nothing else exists (owner log d4104513)
     return sorted(items, key=lambda item: rank_key(item, episode, fit))
 
 

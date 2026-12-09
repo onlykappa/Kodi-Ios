@@ -63,6 +63,8 @@ def rank(candidates, wanted_quality='', health=None):
     out = [c for c in candidates if viable(c) and not cooling(c)]
     if not out:
         out = sorted((c for c in candidates if c.get('torrent_hash') and not _lonely(c) and not cooling(c)), key=lambda c: float(c.get('size') or 0))
+    import burnt_subs
+    out = burnt_subs.without(out)             # burned-in subtitles last resort only (owner log d4104513)
     asked = str(wanted_quality or '').lower()
     return sorted(out, key=lambda c: (bool(c.get('dead')),                                         # swarms the trackers saw nobody in go last (swarm_scan), whatever their quality
                                       str(c.get('quality') or '').lower() != asked if wanted_quality else 0,

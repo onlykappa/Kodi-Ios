@@ -9151,3 +9151,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - **Peer counts:** Elementum prints `Con: a/b + c/d` (seeds connected/known + other peers connected/known); only the first group was read, so log 9d43f6bd `Con: 0/6 + 7/9` showed "0 connected" while seven were. `engine_progress` now sums both; `peer_card` counts connected peers. Tests added.
 - **Unverified on a phone:** engine `/download?uri=` behaviour, multi-file packs (a Kodi file chooser may appear), extra `/torrents/list` fields (the log line `peer download: engine fields` will name them), season downloads signed out (still old route), and whether peers are reachable over Proton VPN at all.
 - Mockup: `docs/design/peer-download-mockups.html` (mockup class, awaiting owner approval).
+
+## ISSUE-743: Release with burned-in Chinese subtitles was picked (2026-12-09)
+
+- **Log d4104513 (build 1108):** Alvin and the Chipmunks (2007), quality sheet answer 4k, one row, provider zilean, cached, 2.30 GB, played. The log does not carry the release name, so which tag marked it is unproven; a 2007 film as "4k" at 2.3 GB is itself a sign of a foreign re-encode.
+- **Cause:** no source guard looked at burned-in subtitle marks. `source_match` only checks title/year; ranking used cache, resolution, size and seeders.
+- **Fix (host-tested only):** `burnt_subs.py` flags HC / hardsub / hardcoded / CHS / CHT / Big5 / "Chinese subs" / CJK characters in the release name. `own_pipeline.rank` (play, download, prefetch) and `p2p_rules.rank` (streams and peer downloads) drop those rows unless every row has them. `test_burnt_subs.py`.
+- **Limits:** judged from the name only; a release that hides its burned subs in a clean name still gets through. Burned subtitles cannot be removed from the picture, so the guard is the only fix. A quality with only such rows will no longer be offered.
