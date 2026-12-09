@@ -148,7 +148,7 @@ with open(path,'w',encoding='utf-8') as f:json.dump(out,f)
         path = evidence / name
         if path.exists():
             print('Native diagnostic tail: ' + name)
-            print('\n'.join(path.read_text(encoding='utf-8', errors='replace').splitlines()[-65:]))
+            print('\n'.join(path.read_text(encoding='utf-8', errors='replace').splitlines()[-65:]).encode('ascii', 'backslashreplace').decode('ascii'))
     # Automatic production setup is an acceptance condition, not a green fixture.
     return 0 if result['kodi_launch'] and result['automatic_configuration'] and result['elementum_engine_http'] else 1
 
