@@ -30,6 +30,12 @@ def main():
         shutil.copytree(install / 'addons/skin.estuary', source / SKIN)
         descriptor = source / SKIN / 'addon.xml'
         tree = ET.parse(descriptor);tree.getroot().set('id', SKIN)
+        # Upstream Estuary calls its XML folder 'xml'; the application contract
+        # uses 1080i. Adapt only this explicitly synthetic test payload.
+        if (source / SKIN / 'xml').exists():
+            (source / SKIN / 'xml').rename(source / SKIN / '1080i')
+            for resolution in tree.getroot().iter('res'):
+                if resolution.get('folder') == 'xml':resolution.set('folder', '1080i')
         tree.write(descriptor, encoding='utf-8', xml_declaration=True)
         stage(install, source)
         profile = install / 'portable_data/userdata'

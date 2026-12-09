@@ -98,3 +98,9 @@ Validation history: fresh checkout scanner failed on LFS pointer archives, fixed
 by local LFS hydration. Appending the initializer record exceeded the issue
 register size limit; retained every existing failure and linked this record from
 the register. Project scan rerun after that documentation correction.
+
+First native initializer CI48424870339 failed before launch: the synthetic
+Estuary fixture uses xml/, whereas the application stager requires1080i/.
+Normalize the fixture directory and resolution descriptor; retain the production
+validation. The same run's Linux scanner caught the documented issue-register
+size error, corrected in90ef4448. Native rerun pending.
