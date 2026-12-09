@@ -292,8 +292,14 @@ def torrent_list(get=None,ttl=2.0,clock=None):
 def downloads(get=None):
  """Elementum's torrents that are still downloading or paused, for the Downloading cards."""
  try:torrents=torrent_list(get)
- except Exception:return []
+ except Exception:torrents=None
  out=[]
+ if get is None:      # ISSUE-742: a swarm being tried has no engine row yet; Library status shows it while the app looks for peers
+  try:
+   import peer_download
+   out.extend(peer_download.for_library())
+  except Exception as error:_quiet('notices:peer_download',error)
+ if torrents is None:return out
  for t in torrents or []:
   progress=float(t.get('progress') or 0);status=str(t.get('status') or '')
   if progress>=100 or status.lower() in ('seeding','finished'):continue
@@ -342,9 +348,16 @@ def uploads(profile):
 
 def engine_action(command,torrent,get=None):
  """Pause, resume or cancel (delete, keeping nothing) one Elementum download from the page."""
+ get_given=get is not None
  get=get or (lambda url:urllib.request.urlopen(url,timeout=5).read())
  path={'pause':'/torrents/pause/','resume':'/torrents/resume/','cancel':'/torrents/delete/'}[command]+torrent
- if command=='cancel':path+='?files=true&torrent=true'
+ if command=='cancel':
+  path+='?files=true&torrent=true'
+  if not get_given:
+   try:      # a swarm still being tried (peer_download) has no engine row: the loop stops at its next poll
+    import peer_download
+    if peer_download.read(peer_download.state_path()).get('id')==torrent:peer_download.request_cancel(peer_download.state_path())
+   except Exception as error:_quiet('notices:peer_cancel',error)
  try:get(ENGINE+path);return True
  except Exception:return False
 

@@ -85,7 +85,7 @@ def compose(s):
         out.update({'Title': 'None of the versions started', 'Hint': FAILED_HINT})
         out['Bar.Mode'] = 'none'
     else:
-        connected = bool(seeds and seeds[0] > 0) or speed > 0 or pct > 0
+        connected = bool(seeds and seeds[0] > 0) or speed > 0 or pct > 0 or int(engine.get('connected') or 0) > 0     # leechers connected count too (owner log 9d43f6bd)
         known = '%d of %d known' % (peers[0], peers[1]) if peers else ''
         if history:
             shown = history[-MAX_HISTORY:]

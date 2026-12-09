@@ -1616,3 +1616,7 @@ Not proven on the phone: all of it. Live: layout, stills (whether iOS decodes th
 ## 2026-12-09: free Live TV providers, Spokane stations, stream health (DEC-104)
 
 Added `live_providers.py`, `live_health.py`, parallel provider reading, health-ordered fallbacks in `watch()` with a station-address refresh, Spokane market aliases, Quick Picks aliases for free network-owned channels, `scripts/verify_stream.py` and `scripts/test_live_providers.py`. Snapshot of all providers: 2,538 channels read, 1,700 after merging (838 duplicates removed), 0.08 s to build from the cache, about 10 MB extra memory. Container decode sample (8 random channels per provider): Pluto 8, Plex 7, Samsung 7 (1 DRM), Roku 8, Tubi 5, Xumo 8, ABC News 4, CBS News 2, PBS 4, local 6, Stirr 7. Named channels and the 3 Spokane stations: 15 of 15 decoded. Not tested on a phone, not rig-tested on the Local tab with real data, IPA not built.
+
+## 2026-12-09: signed-out peer downloads in Library status (ISSUE-742)
+
+Added `peer_download.py`, Library status "finding peers" row, cancel, failure dialog, peer-count fix in `engine_progress`/`peer_card`, mockup. Host tests only; not built; needs the owner's phone evidence.

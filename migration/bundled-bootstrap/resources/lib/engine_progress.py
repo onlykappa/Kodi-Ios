@@ -2,11 +2,11 @@
 driver dropped a swarm that was 28 % into its buffer after 30 s: the engine's line "Buffer. Pr: 28%, Sp: 758 kB / 0 B, Con: 1/8 + 0/25" was in the log all the time).
 
 `Reader(paths)` remembers where each log ended when a try starts (`mark`), then `read()` gives the newest such line written since: {'pct', 'peers': (connected, known), 'speed': 0.0},
-or None. Only the end of a file is read, never more than TAIL bytes."""
+or None ('connected' is seeds + other peers connected). Only the end of a file is read, never more than TAIL bytes."""
 import os
 import re
 
-LINE = re.compile(r'Buffer\. Pr: (\d+)%, Sp: [^,]*, Con: (\d+)/(\d+)')
+LINE = re.compile(r'Buffer\. Pr: (\d+)%, Sp: [^,]*, Con: (\d+)/(\d+)(?: \+ (\d+)/(\d+))?')
 TAIL = 65536
 
 
@@ -43,6 +43,9 @@ class Reader:
                 continue
             found = LINE.findall(text)
             if found:
-                pct, have, known = found[-1]
-                return {'pct': int(pct), 'peers': (int(have), int(known)), 'seeds': None, 'speed': 0.0}
+                pct, seeds_have, seeds_known, peers_have, peers_known = found[-1]
+                # "Con: a/b + c/d" is the seeds connected of those known, plus the other peers connected of those known (owner log 9d43f6bd: "Con: 0/6 + 7/9" was read as
+                # "nobody connected" while seven people were; the card then said no peers and the wait ended early). Both count as people sharing.
+                have, known = int(seeds_have) + int(peers_have or 0), int(seeds_known) + int(peers_known or 0)
+                return {'pct': int(pct), 'peers': (have, known), 'seeds': (int(seeds_have), int(seeds_known)), 'speed': 0.0, 'connected': have}
         return None

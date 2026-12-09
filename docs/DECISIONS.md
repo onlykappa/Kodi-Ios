@@ -940,3 +940,7 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 - **Honest labelling:** ABC, CBS, NBC, Fox, CNN, ESPN, Discovery, HBO ... as their own channels are not freely available outside their apps, so those Quick Picks stay empty. What is free appears under its own name (ABC News Live, CBS News 24/7, NBC News Now, BBC News, NFL Channel, CBS Sports HQ, PBS Kids) and is grouped in the same Quick Pick as an alternative, never renamed. The KREM/KXLY/KHQ streams are local news streams, not the full network broadcast.
 - **Dependency risk:** the BuddyChewChew lists resolve through the third-party redirector jmp2.uk (fresh URL on each play). If it goes away, those five providers stop until another source is found.
 - **Evidence:** streams were decoded (picture and sound) with ffmpeg from the cloud container only (`scripts/verify_stream.py`). That is not proof on the iPhone.
+
+## DEC-106: Peer downloads when signed out are built (2026-12-09)
+
+Supersedes the "later" in DEC-103: with no debrid service signed in, Download starts a peer download through the engine (`peer_download.wanted()`), shown in Library status. Signed-in behaviour is unchanged. Season downloads signed out still use the old route.

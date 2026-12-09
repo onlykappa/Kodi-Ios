@@ -9,6 +9,24 @@ LINE = '2026-12-07 13:52:46.168 T:346748 warning <general>: [plugin.video.elemen
 
 
 class Reading(unittest.TestCase):
+    def test_other_peers_connected_count_as_connected(self):
+        """Owner log 9d43f6bd: "Con: 0/6 + 7/9" is no seed connected of 6 known and seven other peers connected of 9 known: people are there, the card must say so."""
+        with tempfile.TemporaryDirectory() as t:
+            log = Path(t) / 'elementum.log'
+            log.write_text('')
+            r = ep.Reader(lambda: [str(log)]); r.mark()
+            log.write_text(LINE.replace('Con: %d/8 + 0/25', 'Con: %d/6 + 7/9') % (0, 0))
+            got = r.read()
+            self.assertEqual((got['peers'], got['seeds'], got['connected']), ((7, 15), (0, 6), 7))
+
+    def test_a_line_without_the_second_group_still_reads(self):
+        with tempfile.TemporaryDirectory() as t:
+            log = Path(t) / 'elementum.log'
+            log.write_text('')
+            r = ep.Reader(lambda: [str(log)]); r.mark()
+            log.write_text(LINE.replace(' + 0/25', '') % (5, 2))
+            self.assertEqual(r.read()['peers'], (2, 8))
+
     def test_the_newest_line_written_since_the_mark_is_read(self):
         with tempfile.TemporaryDirectory() as t:
             log = Path(t) / 'elementum.log'
@@ -17,7 +35,7 @@ class Reading(unittest.TestCase):
             self.assertIsNone(r.read())
             with open(log, 'a') as f:
                 f.write(LINE % (3, 1)); f.write(LINE % (28, 1))
-            self.assertEqual(r.read(), {'pct': 28, 'peers': (1, 8), 'seeds': None, 'speed': 0.0})
+            self.assertEqual(r.read(), {'pct': 28, 'peers': (1, 33), 'seeds': (1, 8), 'speed': 0.0, 'connected': 1})
 
     def test_a_truncated_log_and_a_missing_one_are_not_errors(self):
         with tempfile.TemporaryDirectory() as t:

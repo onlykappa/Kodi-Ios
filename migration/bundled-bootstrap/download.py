@@ -89,6 +89,13 @@ def run():
   """DEC-103: with Settings > Streaming > "Download with the app itself" on, the app's own search and quality card queue it (own_download). True when it was handled; False carries on
   with Elementum's route below, exactly as before (no service signed in, nothing found, any error)."""
   try:
+   import peer_download
+   if peer_download.wanted():      # ISSUE-742: nothing signed in: peers, with the app's own rows in Library status (the old Elementum /play route showed nothing and ended silently)
+    values={'type':'movie' if k=='movie' else 'episode','title':title,'year':year,'tmdb':tmdb,'season':season if k!='movie' else '','episode':str(e) if e else ''}
+    if peer_download.start_one(values):return True
+  except Exception as error:
+   xbmc.log('Kodi iOS download: peer route not used (%s)'%type(error).__name__,xbmc.LOGWARNING)
+  try:
    import own_download
    if not own_download.enabled():return False
    return own_download.start_one({'type':'movie' if k=='movie' else 'episode','title':title,'year':year,'tmdb':tmdb,'season':season if k!='movie' else '','episode':str(e) if e else ''})
