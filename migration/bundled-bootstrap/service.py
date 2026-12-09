@@ -322,6 +322,7 @@ def run():
  threading.Thread(target=housekeeping.run,name='housekeeping',daemon=True).start()
  threading.Thread(target=housekeeping.watch,name='housekeeping watch',daemon=True).start()   # started with the first task so it runs during first-open set-up; later tasks are added while it runs
  # A hint whether a VPN carries the phone's traffic (vpn_hint.py), logged whenever it changes, for the torrent popup and for comparing logs: names only, no addresses.
+ last_told=[None]
  def vpn_look_step(last=[None]):   # a step of the shared housekeeping thread (one thread fewer)
   import cache_tune,vpn_hint
   try:
@@ -330,6 +331,9 @@ def run():
    if key!=last[0]:
     last[0]=key;xbmc.log('Kodi iOS '+vpn_hint.line(found),xbmc.LOGINFO)
    window.setProperty('KodiIOS.VPNLook',found['state'])
+   import vpn_change
+   began=window.getProperty('KodiIOS.EngineVPN')
+   if began:last_told[0]=vpn_change.step(began,found['state'],last_told[0],lambda title,text:notices.note("info",title,text),lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO))
   except Exception as error:xbmc.log('Kodi iOS vpn check: %s'%type(error).__name__,xbmc.LOGWARNING)
   return 3
  housekeeping.add('vpn look',3,vpn_look_step,first=3)
@@ -365,6 +369,8 @@ def run():
   import episode_watch_runtime
   threading.Thread(target=defer(30,episode_watch_runtime.run),args=(calm,profile,setup_done.is_set),daemon=True).start()
   # Team crests and league logos are saved on the phone in the background (first open: set-up below already waits for the Home hero and first row; owner 2026-12-06).
+  import tmdb_probe   # one line naming why TMDb Helper rows fail on a phone where the website opens (owner logs 13e6cf75, 3fcddd6f)
+  threading.Thread(target=defer(12,tmdb_probe.run),args=(lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),),daemon=True).start()
   import sports_crest_warm
   threading.Thread(target=defer(15,sports_crest_warm.run),args=(calm,profile,lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO)),daemon=True).start()
   # Owner, 2026-12-06: sources are looked for while a movie or episode page is open, so Play only has to rank and resolve (own_prefetch.py). It stops when the page closes.
