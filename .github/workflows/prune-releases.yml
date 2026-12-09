@@ -23,7 +23,7 @@ jobs:
           KEEP: ${{ inputs.keep }}
           DELETE: ${{ inputs.delete }}
         run: |
-          if [ "$DELETE" = "yes" ]; then
+          if [ "$(printf %s "$DELETE" | tr A-Z a-z | tr -d " ")" = "yes" ]; then
             python3 -B scripts/prune_releases.py --keep "$KEEP" --delete --yes
           else
             python3 -B scripts/prune_releases.py --keep "$KEEP"
