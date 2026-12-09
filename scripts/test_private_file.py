@@ -54,7 +54,10 @@ class PrivateAccounts(unittest.TestCase):
 $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $rules = @($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))
 @{protected=$acl.AreAccessRulesProtected; count=$rules.Count; sid=$rules[0].IdentityReference.Value; current=$sid; inherited=$rules[0].IsInherited; type=[string]$rules[0].AccessControlType; rights=[string]$rules[0].FileSystemRights} | ConvertTo-Json -Compress'''
-                    result = subprocess.check_output(['powershell.exe', '-NoProfile', '-Command', script], env=dict(os.environ, ACCOUNT_TEST_PATH=str(path)), text=True)
+                    env = dict(os.environ, ACCOUNT_TEST_PATH=str(path))
+                    # PowerShell 7 CI exports a module path incompatible with 5.1.
+                    env.pop('PSModulePath', None)
+                    result = subprocess.check_output(['powershell.exe', '-NoProfile', '-Command', script], env=env, text=True)
                     acl = json.loads(result)
                     self.assertTrue(acl['protected'])
                     self.assertEqual(acl['count'], 1)
