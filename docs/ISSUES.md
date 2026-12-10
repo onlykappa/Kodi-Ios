@@ -9307,3 +9307,10 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - **Retest (desktop rig, end to end, tap on KREM 2 on the Live page):** before: `OpenFile` to first stream 4.1 s (Demuxer to first stream 3.8 s); after: 1.5 s (`opened in 2.0 s` by the page's 1 s poll). A first run after a rig restart sometimes did not start in both versions (the page was not ready); it is a rig effect.
 - **Expected on the phone, not proven:** the 13 s should fall to roughly 1 to 3 s.  The rig picked a 3.3 Mbps variant of Pluto's five.
 - **Regression protection:** `scripts/test_live_hls.py` (variant choice, absolute address after redirects, streams left alone, failed read, and the play/watch wiring).
+
+## ISSUE-763: Play on TV connecting card came up half a second before the TV played (owner log 29dc0855, build 1122)
+
+- Owner: "your airplay loading screen didn't show up", and they want the approved ring card (ISSUE-747), not the top banner.
+- Log: tap on Play on TV 19:17:00.36; native phases `opening` (from 05.4) then `connecting` at 18.36; the card ("connecting card shown") at 18.36; TV fetching at 18.87. No `waiting_tv` phase at all: the TV was already chosen, so nothing was drawn for 18 s. The first 5 s (link check, cushion) ran before any progress tick.
+- Fix: `ConnectCard` opens at the tap (stage `opening`) or `OPEN_AFTER` = 2 s into `opening`, steps aside only while Apple's list is open (`waiting_tv`) and returns at `connecting`. Banner stays off.
+- Retest: host tests (`test_connect_card.py` 7, `test_play_on_tv_network.py` 77). The rig has no AirPlay, so not run there. Needs the phone: look for "connecting card shown" near the tap. Risk: with no TV chosen yet the card may sit under Apple's list for a moment until `waiting_tv` is reported.

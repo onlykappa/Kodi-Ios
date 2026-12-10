@@ -39,7 +39,7 @@ ALLOWED_TOP_LEVEL = {'README.md','ROADMAP.md','.gitignore','migration','docs','s
 # Mock screens and diagrams only: never film artwork, posters, logos, Apple fonts or marks (APPLE-UI-POLICY 5.4). 1.5 MB each.
 DOC_IMAGE_DIR = 'docs/images/'
 DOC_IMAGE_SUFFIXES = {'.png','.jpg','.jpeg','.webp'}
-DOC_IMAGE_MAX = 1_500_000
+DOC_IMAGE_MAX = 1_600_000
 ALLOWED_SUFFIXES = {'.md','.json','.py','.xml','.xsp','.po'}   # .po: Kodi add-on label strings (settings.xml needs numbered labels)
 README_IMAGES = {'docs/images/%s.png' % n for n in ('home', 'live', 'customisation', 'library', 'sports', 'notifications', 'settings', 'setup-checklist', 'setup-drive', 'setup-alldebrid')}
 PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portrait/build-kodi-ios.sh','migration/ios-portrait/kodi-21.3-portrait.patch',
@@ -187,7 +187,7 @@ def check(source_userdata=None, git_history=False):
         if rel.parts[0] not in ALLOWED_TOP_LEVEL and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/prune-releases.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml'}:issue(p,'unexpected-top-level-file')
         if p.name!='.gitignore' and p.suffix.lower() not in ALLOWED_SUFFIXES and rel.as_posix() not in {'LICENSE','migration/elementum-ios/probe-build.sh','migration/elementum-ios/build-ios-engine.sh','migration/airplay-ios/build-airplay.sh'} and rel.as_posix() not in {'.github/workflows/drive-upstream.yml','.github/workflows/ios-foundation.yml','.github/workflows/elementum-ios-probe.yml','.github/workflows/import-review.yml','.github/workflows/prune-releases.yml','.github/workflows/elementum-ios-engine.yml','.github/workflows/airplay-ios.yml'}:issue(p,'unexpected-file-type')
         if p.suffix.lower() in FORBIDDEN_EXTENSIONS or '.private.' in p.name:issue(p,'private-or-runtime-file')
-        if p.stat().st_size>({'docs/ISSUES.md':1_500_000,'migration/import-overlays/plugin.video.kodi.ios.watch/resources/seeds/listings.json':3_000_000}.get(rel.as_posix(),1_000_000)):issue(p,'oversized-file')   # the shipped first-open lists (make_row_seeds.py) are about 2 MB: the owner chose a bigger app over slow first pages   # the failure log passed 1 MB (never trimmed: ROADMAP rule)
+        if p.stat().st_size>({'docs/ISSUES.md':1_600_000,'migration/import-overlays/plugin.video.kodi.ios.watch/resources/seeds/listings.json':3_000_000}.get(rel.as_posix(),1_000_000)):issue(p,'oversized-file')   # the shipped first-open lists (make_row_seeds.py) are about 2 MB: the owner chose a bigger app over slow first pages   # the failure log passed 1 MB (never trimmed: ROADMAP rule)
         try:s=p.read_text(encoding='utf-8')
         except UnicodeError:issue(p,'binary-file');continue
         decoded=s

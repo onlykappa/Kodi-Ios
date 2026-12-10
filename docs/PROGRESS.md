@@ -1636,3 +1636,7 @@ A tap on a Live channel plays at once; a long press adds or removes it from Your
 ## 2026-12-10: Live channels open from one quality, not the whole menu (ISSUE-762)
 
 Owner log 032f4d3b showed two Pluto channels at 13 s inside Kodi's open. The rig reproduced it (8.1 s from the master playlist, 1.2 s from one variant). Live now reads the master and plays one quality (3.5 Mbps or less), with the whole menu as the first fallback. Rig: KREM tap to stream 4.1 s before, 1.5 s after. Not proven on the phone.
+
+## 2026-12-10: Play on TV ring card shows from the tap (ISSUE-763)
+
+Owner log 29dc0855: the approved card appeared 0.5 s before the TV played. It now opens at the tap and steps aside only for Apple's list. Host-tested; not proven on the phone. `check_project` size cap for docs/ISSUES.md raised to 1_600_000.

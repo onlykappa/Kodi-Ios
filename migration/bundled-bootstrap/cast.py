@@ -307,11 +307,22 @@ class ConnectCard(Banner):
    xbmc.log('Kodi iOS Play on TV: connecting card shown (a TV was chosen)',xbmc.LOGINFO)
   except Exception as error:
    self.win=None;xbmc.log('Kodi iOS Play on TV: connecting card unavailable (%s)'%type(error).__name__,getattr(xbmc,'LOGWARNING',2))
+ # ISSUE-763 (owner, log 29dc0855): with a TV already chosen the native side goes opening -> connecting and never says waiting_tv, so a card that waited for
+ # 'connecting' came up 18 s after the tap and half a second before the TV played. The card now opens OPEN_AFTER seconds into 'opening' and steps aside
+ # only while Apple's list is open (waiting_tv); it comes back when a TV is chosen. The first 5 s of that log (link check, cushion) ran before any progress
+ # tick, so the card also opens at the tap itself (stage 'opening').
+ OPEN_AFTER=2.0
+ def _side(self):
+  if self.win is not None:self.close()
+  self.shown_at=None
  def stage(self,stage,converting=False):
-  if stage=='connecting' and self.win is None and self.shown_at is None:self._open()
+  if stage=='waiting_tv':self._side()
+  elif stage in ('opening','connecting') and self.win is None and self.shown_at is None:self._open()   # 'opening' is the tap: the 5 s before the first progress tick (link check, cushion) were blank too
  def progress(self,group,seconds,phase=''):
   self.phase=phase or self.phase
+  if group=='waiting_tv':self._side();return
   if group=='connecting' and self.win is None and self.shown_at is None:self._open()
+  elif group=='opening' and seconds>=self.OPEN_AFTER and self.win is None and self.shown_at is None:self._open()
   if self.win is None:return
   import time
   slow=time.monotonic()-self.shown_at>=self.flow.SLOW_AFTER
