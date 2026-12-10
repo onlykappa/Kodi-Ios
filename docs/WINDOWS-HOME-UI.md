@@ -406,12 +406,13 @@ files are untouched and the phone is unchanged.
 - Not done: the other pages that still use the interim centred 1080 column (black bars either side, phone proportions) need the same
   treatment; owner asked (2026-12-10) for every page to fill the window, so these go through one by one.
 
-## Accounts page (desktop, two columns)
+## Accounts page (desktop, one centred list)
 
-`migration/windows/ui/accountspage.py`. A first try only moved the phone's list to the right and left half the window empty (owner: "still looks like
-ahh"), so the page is laid out for the window: back arrow and title top left, the profile (picture, name, "0 of 4 services signed in") centred at the top
-(owner's second round: "master user at top middle, everything else centred"), then two columns of the shared row builders drawn 855 wide: Streaming and Your sources on the left, Storage & History (Google Drive, Trakt) and
-Profiles & Login Screen on the right. With nothing signed in everything is on one screen. Same ids, properties, states and actions as the phone.
-Keyboard: Down/Up inside a column as before, Right/Left between the columns, Up from the top of either column to the back arrow.
-Evidence: Linux desktop Kodi rig, 1920x1080, profile "Master user" and nothing signed in. Not tried: signed-in rows (AllDebrid / TorBox pills, "Sign in
-required", Drive "needs attention"), three playlists, a profile picture, mouse, 1280x720. Not proven on Windows Kodi or on the owner's PC.
+`migration/windows/ui/accountspage.py`. Two earlier tries failed with the owner: moving the phone's list sideways left half the window empty, and two
+side-by-side columns were "awful" ("have a list"). Now: the back arrow and title top left, the profile (picture, name, "0 of 4 services signed in")
+fixed at the top in the middle, and one list under it, centred and 1200 wide (the shared row builders at that width): Streaming, Your sources, Storage &
+History, Profiles & Login Screen. It scrolls under the profile when there is more than fits. Same ids, properties, states and actions as the phone.
+Keyboard: Down/Up walk the rows; Up from the first row goes to the back arrow.
+Evidence: Linux desktop Kodi rig, 1920x1080, profile "Master user" and nothing signed in; the keyboard walk and the scrolled view were looked at. Not tried:
+signed-in rows (AllDebrid / TorBox pills, "Sign in required", Drive "needs attention"), three playlists, a profile picture, mouse, 1280x720. Not proven on
+Windows Kodi or on the owner's PC.

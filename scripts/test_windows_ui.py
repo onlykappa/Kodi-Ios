@@ -849,20 +849,18 @@ class AccountsWide(unittest.TestCase):
         return {c.get('id') for c in root.iter('control') if c.get('id')}
 
     def test_every_row_and_button_of_the_shared_page_is_kept(self):
-        missing = self.ids(self.shared) - self.ids(self.root) - {'9300'}
-        self.assertEqual(missing, set())
+        self.assertEqual(self.ids(self.shared) - self.ids(self.root), set())
 
-    def test_two_columns_fit_between_the_margins(self):
+    def test_one_centred_list(self):
         lists = [c for c in self.root.iter('control') if c.get('type') == 'grouplist']
-        self.assertEqual(sorted(c.get('id') for c in lists), ['9300', '9301'])
-        right = next(c for c in lists if c.get('id') == '9301')
-        self.assertEqual(int(right.findtext('left')) + int(right.findtext('width')), 1920 - accountspage.MARGIN)
-        self.assertLessEqual(accountspage.MARGIN + accountspage.COL_W, accountspage.RIGHT_X)
+        self.assertEqual([c.get('id') for c in lists], ['9300'])
+        rows_left = int(lists[0].findtext('left')) + 54
+        self.assertEqual(rows_left, (1920 - accountspage.COL_W) // 2)
+        self.assertEqual(rows_left + accountspage.COL_W, 1920 - rows_left)
 
-    def test_keyboard_moves_between_the_columns(self):
+    def test_top_of_the_list_goes_up_to_the_arrow(self):
         nodes = {c.get('id'): c for c in self.root.iter('control') if c.get('type') == 'button'}
-        self.assertEqual(nodes['9603'].findtext('onleft'), '9620')
-        self.assertEqual(nodes['9620'].findtext('onright'), '9603')
+        self.assertEqual(nodes['9620'].findall('onup')[-1].text, '9001')
 
     def test_profile_strip_is_outside_the_lists(self):
         for lst in self.root.iter('control'):
