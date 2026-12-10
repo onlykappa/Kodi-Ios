@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -489,6 +489,65 @@ class HomeTopBar(unittest.TestCase):
         self.assertIn('Portrait.HasLive', live.findtext('visible'))
         home = [n for n in root.iter('control') if n.get('id') == '101'][0]
         self.assertIsNone(home.find('visible'))
+
+
+
+def _col(inner, dialog=False):
+    return ('<window%s><controls><control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height></control>'
+            '<control type="group"><left>420</left><top>0</top><width>1080</width><height>1080</height>%s</control></controls></window>'
+            % (' type="dialog"' if dialog else '', inner))
+
+
+def _box(kind, left, width, extra=''):
+    return '<control type="%s"><left>%s</left><top>0</top><width>%s</width><height>80</height>%s</control>' % (kind, left, width, extra)
+
+
+class FullWidthPages(unittest.TestCase):
+    def geometry(self, xml, index):
+        node = list(ET.fromstring(xml.split('?>', 1)[1]).iter('control'))[2 + index]
+        return float(node.findtext('left')), float(node.findtext('width'))
+
+    def test_card_fills_the_window_and_tiles_spread(self):
+        xml = fullwidth.place(_col(_box('image', 54, 972) + ''.join(_box('label', l, 243, '<align>left</align>') for l in (97, 318, 540, 761))))
+        self.assertIn('desktop: full width', xml)
+        card = self.geometry(xml, 0)
+        self.assertEqual(card[1], 972 + fullwidth.DELTA)
+        lefts = [self.geometry(xml, i)[0] for i in range(1, 5)]
+        self.assertEqual(lefts[0], 97)
+        self.assertTrue(lefts[3] > 1300)
+
+    def test_switches_split_in_halves_and_thirds(self):
+        halves = fullwidth.place(_col(_box('button', 59, 481) + _box('button', 540, 481)))
+        a, b = self.geometry(halves, 0), self.geometry(halves, 1)
+        self.assertEqual(a[0], 59)
+        self.assertAlmostEqual(a[1], b[1])
+        self.assertGreater(b[0], a[0] + a[1] - 1)
+        thirds = fullwidth.place(_col(_box('button', 59, 320) + _box('button', 379, 320) + _box('button', 699, 320)))
+        t = [self.geometry(thirds, i) for i in range(3)]
+        self.assertTrue(t[0][0] + t[0][1] <= t[1][0] + 1 and t[1][0] + t[1][1] <= t[2][0] + 1)
+        self.assertTrue(t[2][0] + t[2][1] > 1700)
+
+    def test_sheets_stay_cards_but_whole_page_dialogs_widen(self):
+        sheet = _col(_box('image', 54, 972), dialog=True)
+        self.assertEqual(fullwidth.place(sheet), sheet)
+        self.assertNotEqual(fullwidth.place(sheet, page=True), sheet)
+        self.assertIn('IOSQueueList.xml', fullwidth.DIALOG_PAGES)
+
+    def test_numbered_rows_become_direct_children_of_the_scrolling_list(self):
+        rows = ''.join('<control type="group"><visible>!String.IsEmpty(Window().Property(sec.%d.name))</visible><width>1740</width><height>200</height>'
+                       '<control type="button" id="%d"><width>1740</width><height>200</height></control></control>' % (n, 9600 + n) for n in (1, 2, 3))
+        inner = ('<control type="grouplist" id="9300"><left>0</left><top>200</top><width>1080</width><control type="group"><width>1080</width><height>900</height>'
+                 '<control type="grouplist" id="9310"><left>54</left><top>0</top><width>972</width><height>600</height>%s</control>'
+                 '<control type="group"><control type="label"><left>97</left><top>0</top><width>886</width><height>50</height></control></control></control></control>' % rows)
+        out = ET.fromstring(fullwidth.place(_col(inner)).split('?>', 1)[1])
+        top = [c for c in out.iter('control') if c.get('id') == '9300'][0]
+        kids = [c for c in top if c.tag == 'control']
+        self.assertEqual([c.get('type') for c in kids], ['group'] * 4)
+        self.assertEqual(sorted(c.get('id') for c in top.iter('control') if c.get('type') == 'button'), ['9601', '9602', '9603'])
+
+    def test_second_pass_changes_nothing(self):
+        once = fullwidth.place(_col(_box('image', 54, 972)))
+        self.assertEqual(fullwidth.place(once), once)
 
 
 class LibraryAndSearchHubs(unittest.TestCase):

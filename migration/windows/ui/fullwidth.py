@@ -53,6 +53,14 @@ def classify(node, old_w):
     gap = old_w - (left + width)
     centre = left + width / 2.0
     align = node.findtext('align') or ''
+    if 0.28 * old_w <= width <= 0.36 * old_w and (node.get('type') != 'label' or align == 'center'):
+        # One of three equal parts of a switch (Today / Yesterday / 7 days).
+        if left <= FILL_START * old_w:
+            return 'third_first'
+        if gap <= FILL_START * old_w and left >= 0.6 * old_w:
+            return 'third_last'
+        if abs(centre - old_w / 2.0) <= 0.1 * old_w:
+            return 'third_middle'
     if 0.38 * old_w <= width <= 0.5 * old_w and (node.get('type') != 'label' or align == 'center'):
         # One of two equal halves (a segmented switch): each half takes half of the extra width, the second also moves over.
         if left <= FILL_START * old_w:
@@ -107,6 +115,9 @@ def widen(parent, old_w, delta):
                 widen(child, width, delta)
                 if child.get('type') == 'list':
                     _layouts(child, width, delta)
+        elif kind in ('third_first', 'third_middle', 'third_last'):
+            _set(child, 'left', left + delta / 3.0 * ('third_first', 'third_middle', 'third_last').index(kind))
+            _set(child, 'width', width + delta / 3.0)
         elif kind == 'half_first':
             _set(child, 'width', width + delta / 2.0)
         elif kind == 'half_second':
@@ -226,20 +237,25 @@ def spread(parent, old_w, delta):
             _set(child, 'left', first + lefts.index(left) * step)
 
 
-def is_column(root):
+# Windows the app opens as a whole page although Kodi calls them dialogs (opaque backdrop, back arrow, a list). Pop-up sheets are not in this list.
+DIALOG_PAGES = ('IOSAddonUpdates.xml', 'IOSLibraryFreeUp.xml', 'IOSLibrarySelect.xml', 'IOSLibraryShow.xml', 'IOSQueueList.xml',
+                'IOSUpscaleNext.xml', 'IOSUpscaleShow.xml', 'IOSSettingsSearch.xml')
+
+
+def is_column(root, page=False):
     """The shape column.wrap makes: <controls> holding a backdrop image and one group that is 1080 wide."""
     controls = root.find('controls')
-    if controls is None or root.get('type') == 'dialog':
+    if controls is None or (root.get('type') == 'dialog' and not page):
         return None
     groups = [c for c in controls.findall('control') if c.get('type') == 'group' and _num(c, 'width') == OLD_W and _num(c, 'left') == 420]
     return groups[-1] if groups else None
 
 
-def place(page_xml):
+def place(page_xml, page=False):
     """The page stretched, or the same text when it is not a full page in the centred column (a dialog, or already drawn for the window)."""
     body = page_xml.split('?>', 1)[1] if page_xml.lstrip().startswith('<?xml') else page_xml
     root = ET.fromstring(body)
-    column = is_column(root)
+    column = is_column(root, page)
     if column is None:
         return page_xml
     _set(column, 'left', INSET)
@@ -259,7 +275,7 @@ def install(skin, names=None):
         text = path.read_text(encoding='utf-8')
         if 'desktop: full width' in text:
             continue
-        new = place(text)
+        new = place(text, path.name in DIALOG_PAGES)
         if new != text:
             path.write_text(new, encoding='utf-8')
             done.append(path.name)
