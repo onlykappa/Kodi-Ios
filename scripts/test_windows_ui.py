@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -791,6 +791,48 @@ class LiveEditWide(unittest.TestCase):
         self.assertTrue(all(d.get('condition') for d in self.ctl(9010).findall('ondown')[:3]))
         self.assertEqual(self.ctl(9310).find('onright').text, '9320')
         self.assertEqual([u.text for u in self.ctl(9303).findall('onup')][-1], '9010')
+
+
+class FirstRunDesktop(unittest.TestCase):
+    """The first-run checklist and the sign-in sheets, drawn for a 1080-high window (fixture evidence)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.check = onboarding.navigate(onboarding.page())
+        cls.root = ET.fromstring(cls.check)
+
+    def ids(self, root):
+        return {c.get('id') for c in root.iter('control') if c.get('id')}
+
+    def test_checklist_keeps_its_ids_and_fills_the_window_in_two_panes(self):
+        self.assertTrue({'9100', '9101', '9102', '9103', '9200', '9201'} <= self.ids(self.root))
+        self.assertLess(onboarding.MARGIN + onboarding.LEFT_W, onboarding.CARD_L)
+        self.assertLessEqual(onboarding.CARD_L + onboarding.CARD_W, 1920 - onboarding.MARGIN)
+        self.assertLessEqual(onboarding.CARD_T + 4 * onboarding.ROW_H, 1080 - onboarding.MARGIN)
+
+    def test_checklist_keyboard_walks_steps_and_buttons(self):
+        nav = {n.get('id'): {t: n.findtext(t) for t in ('onup', 'ondown', 'onleft', 'onright')} for n in self.root.iter('control') if n.get('id') in ('9100', '9101', '9103', '9200', '9201')}
+        self.assertEqual(nav['9101']['onup'], '9100')
+        self.assertEqual(nav['9100']['ondown'], '9101')
+        self.assertEqual(nav['9100']['onleft'], '9200')
+        self.assertEqual(nav['9200']['ondown'], '9201')
+        self.assertEqual(nav['9201']['onright'], '9100')
+
+    def test_sign_in_sheets_fit_the_window_and_keep_their_controls(self):
+        for spec in signin.specs():
+            root = ET.fromstring(signin.window(spec).split('?>', 1)[1].replace('<!--', '<!--', 1))
+            card = next(g for g in root.iter('control') if g.get('type') == 'group')
+            self.assertLessEqual(int(card.findtext('height')), 1000, spec['file'])
+            ids = self.ids(root)
+            for key in ('open', 'cancel'):
+                self.assertIn(str(spec[key]), ids, spec['file'])
+            if not spec.get('simple'):
+                self.assertTrue({str(spec['later']), str(spec['new'])} <= ids, spec['file'])
+
+    def test_sign_in_words_name_the_browser_and_the_pc(self):
+        for spec in signin.specs():
+            self.assertNotIn('Safari', signin.window(spec), spec['file'])
+        self.assertNotIn('this phone', signin.window(signin.sd.TRAKT))
 
 
 class InfoCardDesktop(unittest.TestCase):

@@ -384,3 +384,24 @@ the Info card and buffering screen, and the Fuse info overlays. Not proven on Wi
   Nothing to adapt.
 - Not tried: the card on a real episode (show, season, episode, long plot tiers), Fuse's own info overlays (`VideoFullScreen`, `Custom_1152`,
   `Custom_1153`) which keep the phone's 140 safe-area inset. Not proven on Windows Kodi or on the owner's PC.
+
+## First-run checklist and sign-in sheets (desktop)
+
+The phone's pages are drawn for a 2090-high canvas. In a 1080-high window the checklist's white button landed on top of the rows, and the sign-in
+sheets rose from the bottom with their tile, title and first lines cut off. Both are now drawn for the window by Windows-only adapters; the shared
+files are untouched and the phone is unchanged.
+
+- **"Set up Kodi"** (`migration/windows/ui/onboarding.py`): drawn across the whole window in two panes (owner: the centred phone column looked generic
+  with black bars either side). Left: the Kodi mark, title, line, no-streaming note, main button and Skip. Right: one wide card with the four steps
+  (Google Drive, Streaming, Trakt, Notifications), 175 high rows, desktop fonts. Same ids (9100-9103, 9200, 9201) and window properties
+  (`done.N`, `sub.N`, `primary`). Keyboard: Up and Down walk the steps, and the main button and Skip; Left from a step goes to the main button,
+  Right from a button to the first step (Kodi did not move between them on its own).
+- **Sign-in sheets** (`migration/windows/ui/signin.py`): Google Drive, Trakt, AllDebrid, TorBox and TMDb's Trakt link are an 800 wide card in the middle
+  of the window, from the same specs as the phone (same ids, the same Open link / Cancel / Remind me later / Get a new code actions and the
+  `KodiIOS.*` properties). "Safari" reads "your browser" and "link this phone" reads "link this PC".
+- Evidence: Linux desktop Kodi rig, 1920x1080, with the code, time left and Drive's/AllDebrid's own specs fed as made-up window properties (code
+  "7K2 9QF"). No real sign-in was attempted. Not tried: the "Finish signing in" state after Open link, Trakt's and TorBox's sheets on screen, the
+  Remind me later hold, a tap or the keyboard on the sheets, 1280x720, and the real browser opening on Windows. Not proven on Windows Kodi or on
+  the owner's PC.
+- Not done: the Accounts page (`IOSAccounts`) and the other pages that still use the interim centred 1080 column (black bars either side, phone
+  proportions) need the same treatment; owner asked (2026-12-10) for every page to fill the window, so these go through one by one.
