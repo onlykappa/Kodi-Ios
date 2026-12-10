@@ -360,3 +360,16 @@ Evidence: host tests (shared generator output, no data: ids unchanged, header, c
 Mouse (Linux rig, `xdotool`): moving the mouse opens the controls (Kodi's own behaviour); a click on the seek bar jumped the position to the clicked place (53 s to 1:52 on a 4 minute clip); the buttons take clicks and keyboard focus (Down from play reaches the bar, Info, Continue Watching, the speaker).
 
 Evidence: host tests (the shared generator's page: Play on TV gone, ids wired, margin, icons at the edge, volume controls and their clicks, the two menus) and desktop Kodi rig (Linux, 1920x1080) renders over a synthetic test clip (ffmpeg test pattern, made locally, never in Git): the controls, mute and the volume bar at 60 %, the Subtitles sheet and the Picture sheet. Volume and mute were read back through JSON-RPC (volume 100 to 99 on a tap before the five-step change; muted true). Not tried: Next Episode and Info on a real show, the Continue Watching sheet with items, the scrub card with a thumbnail (the phone's frame strip does not exist on Windows, so the card shows the time only), the Speed sheet position, Up Next, Still Watching, buffering, subtitles with a file, the speed buttons, hiding after the timeout with the mouse still, mouse wheel for volume, window mode, 1280x720. Nothing is proven on Windows Kodi or the owner's PC.
+
+## Up Next and Still Watching cards (desktop)
+
+Looked at in the Linux desktop Kodi rig at 1920x1080, over a synthetic test clip, with made-up show and episode text.
+The three cards are drawn from the shared phone-landscape files and need **no change** on desktop: they are anchored
+to the right and bottom edges (or centred) in fixed pixel sizes, so they keep their proportions on a 1920x1080 canvas.
+
+- Up Next, full card: bottom-right corner, 94 px from the edges, thumbnail, show, S02 - E04, countdown bar, Play Now and Cancel.
+- Up Next, slim row (shown while the controls are up): sits above the controls, right side, Play Now and Cancel.
+- Still Watching: centred card over a dimmed picture, Keep Watching and Stop.
+
+Not tried: a real show (thumbnail art, real countdown to the end of an episode), keyboard or mouse use of these cards, 1280x720,
+the Info card and buffering screen, and the Fuse info overlays. Not proven on Windows Kodi or on the owner's PC.
