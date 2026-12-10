@@ -238,7 +238,14 @@ class DesktopStatus(unittest.TestCase):
         wide = ET.fromstring(status.xml())
         ids = lambda root: {n.get('id') for n in root.iter('control') if n.get('id')}
         self.assertEqual(ids(wide) - {str(status.RIGHT_LIST)}, ids(shared))     # the page script finds everything it fills
-        self.assertEqual(status.LEFT_W, 1080)                                    # the script sizes the summary bar from this width
+        self.assertEqual(status.BAR_W, status.CARD_W - 2 * status.BAR_X)         # the installed library_page.py is patched to this bar
+        with tempfile.TemporaryDirectory() as folder:
+            source = (ROOT / 'migration/bundled-bootstrap/resources/lib/library_page.py').read_text(encoding='utf-8')
+            (Path(folder) / 'library_page.py').write_text(source, encoding='utf-8')
+            status.patch_constants(folder);status.patch_constants(folder)          # idempotent
+            text = (Path(folder) / 'library_page.py').read_text(encoding='utf-8')
+            self.assertIn('= %d, %d, %d, %d, %d' % (status.BAR_X, status.BAR_W, status.BAR_Y, status.BAR_H, status.BAR_GAP), text)
+            self.assertIn('SLIM_TEXT_W = %d' % status.TEXT_W, text)
 
 
 class DesktopStartup(unittest.TestCase):
