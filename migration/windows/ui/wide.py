@@ -1,0 +1,139 @@
+"""Windows-only: stretch a column-placed app page (the phone's 1080-wide page) across the 1920x1080 canvas.
+
+For pages whose body is rails and grids (Live): the page's own geometry is kept, only the horizontal frame changes. A control that is
+972 wide (the content width between 54 margins) becomes 1776 wide (72 margins); a control that ends at the right margin moves with it;
+a header action (Refresh, Edit) moves to the right edge; a full-width rule (1080) becomes 1920. Horizontal lists and vertical panels then
+show more cards because their item layouts keep their own size. Item layouts are never touched, and ids, properties, actions and focus
+order are not changed. Runs after headers.place on the page column.place wrote into 1080i.
+"""
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+OLD_W, NEW_W = 972, 1776
+SHIFT = 18                  # 54 -> 72 margin
+RIGHT = 804                 # the right margin moves 804 (1776 - 972)
+PAGES = ('IOSLive.xml',)
+
+
+def _num(node, tag):
+    try:
+        return float(node.findtext(tag))
+    except (TypeError, ValueError):
+        return None
+
+
+def _set(node, tag, value):
+    child = node.find(tag)
+    if child is not None:
+        child.text = str(int(value))
+
+
+def _walk(node):
+    """Yield the controls of the page frame: plain controls and the frame groups (those that span the page), never the insides of
+    a small group (their coordinates are relative to it), a list or a panel."""
+    for child in node.findall('control'):
+        yield child
+        if child.get('type') == 'group' and _num(child, 'width') in (None, 1080, 1920):
+            yield from _walk(child)
+        elif child.get('type') == 'grouplist':
+            yield from _walk(child)
+
+
+def place(page_xml):
+    root = ET.fromstring(page_xml)
+    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+    _set(column, 'left', 0)
+    _set(column, 'width', 1920)
+    for node in _walk(column):
+        left, width, top = _num(node, 'left'), _num(node, 'width'), _num(node, 'top')
+        frame = node.get('type') in ('group', 'grouplist') and width in (None, 1080, 1920)
+        if width == 1080:
+            _set(node, 'width', 1920)
+        elif frame or (left is None and width is None):
+            continue                                           # a frame group only holds controls placed relative to it
+        elif width == OLD_W:                                   # the content width: wider, same margin shifted
+            _set(node, 'width', NEW_W)
+            if left is not None:
+                _set(node, 'left', left + SHIFT)
+        elif left is not None and width is not None and width >= 300 and left + width == 54 + OLD_W:
+            _set(node, 'left', left + RIGHT + SHIFT)           # a button that ends at the right margin keeps to it
+        elif left is not None:
+            if top is not None and top < 160 and left >= 500 and node.get('type') != 'image':
+                _set(node, 'left', left + RIGHT + SHIFT)       # header actions keep to the right edge
+            else:
+                _set(node, 'left', left + SHIFT)
+    navigation(root)
+    return ET.tostring(root, encoding='unicode')
+
+
+HEADER = (9001, 9002, 9003)
+TABS = (9200, 9201, 9202, 9203)
+SKIP = (9106, 9107, 9108, 9109)          # the error / empty state buttons sit alone in the centre
+REACH = 8                                # how many stops away Up / Down look for the next one that is on screen
+
+
+def _stops(root):
+    """The body's focus stops in page order with the condition under which each is on screen (its own and its groups' visible rules)."""
+    out = []
+
+    def walk(node, conds):
+        for child in node.findall('control'):
+            visible = child.findtext('visible')
+            here = conds + (['[%s]' % visible] if visible else [])
+            ident = child.get('id')
+            if ident and child.get('type') in ('button', 'list', 'panel', 'fixedlist', 'wraplist') and int(ident) not in HEADER + TABS + SKIP:
+                out.append((int(ident), ' + '.join(here) or 'true'))
+            if child.get('type') in ('group', 'grouplist'):
+                walk(child, here)
+
+    walk(root.find('controls'), [])
+    return out
+
+
+def navigation(root):
+    """Kodi does not move focus between the lists, panels and buttons of a scrolling page by itself: write Up / Down (and the header and tab rows'
+    Left / Right) out. A target is tried in page order and the first one that is on screen wins (conditions), so hidden sections are skipped."""
+    nodes = {int(c.get('id')): c for c in root.iter('control') if c.get('id')}
+
+    def put(ident, tag, target, cond=None):
+        node = nodes.get(ident)
+        if node is not None and target in nodes:
+            extra = ET.SubElement(node, tag)
+            if cond and cond != 'true':
+                extra.set('condition', cond)
+            extra.text = str(target)
+
+    for row in (HEADER, TABS):
+        for a, b in zip(row, row[1:]):
+            put(a, 'onright', b)
+            put(b, 'onleft', a)
+    for n, ident in enumerate(HEADER):
+        put(ident, 'ondown', TABS[min(n * 2, len(TABS) - 1)])
+    for n, ident in enumerate(TABS):
+        put(ident, 'onup', HEADER[min(n // 2, len(HEADER) - 1)])
+    stops = _stops(root)
+    for i, (ident, _) in enumerate(stops):
+        for target, cond in stops[i + 1:i + 1 + REACH]:
+            put(ident, 'ondown', target, cond)
+        for target, cond in reversed(stops[max(0, i - REACH):i]):
+            put(ident, 'onup', target, cond)
+        if i < REACH:
+            for tab in TABS[:1]:
+                put(ident, 'onup', tab)
+    for ident in TABS:
+        for target, cond in stops[:REACH]:
+            put(ident, 'ondown', target, cond)
+
+
+def install(skin, pages=PAGES):
+    done = []
+    for name in pages:
+        target = Path(skin) / '1080i' / name
+        if not target.is_file():
+            raise ValueError('Place the shared page first (column.install): ' + name)
+        text = target.read_text(encoding='utf-8')
+        new = place(text)
+        if new != text:
+            target.write_text(new, encoding='utf-8')
+            done.append(name)
+    return done

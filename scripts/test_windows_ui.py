@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -410,6 +410,43 @@ class DesktopSports(unittest.TestCase):
 
     def test_cards_have_their_own_corners_not_the_phone_stack_rule(self):
         self.assertNotIn('.pos)', sports.xml())
+
+
+class WidePages(unittest.TestCase):
+    PAGE = ('<window><controls><control type="group"><left>420</left><top>0</top><width>1080</width><height>1080</height>'
+            '<control type="button" id="9002"><left>606</left><top>36</top><width>160</width><height>118</height></control>'
+            '<control type="button" id="9200"><left>54</left><top>350</top><width>243</width><height>118</height></control>'
+            '<control type="button" id="9203"><left>783</left><top>350</top><width>243</width><height>118</height></control>'
+            '<control type="grouplist" id="9300"><left>0</left><top>480</top><width>1080</width>'
+            '<control type="group"><width>1080</width><height>300</height><visible>sec.a</visible>'
+            '<control type="button" id="9401"><left>726</left><top>0</top><width>300</width><height>118</height></control>'
+            '<control type="list" id="9501"><left>54</left><top>118</top><width>972</width><height>200</height>'
+            '<itemlayout><control type="image"><left>54</left><width>972</width></control></itemlayout></control></control>'
+            '<control type="group"><width>1080</width><height>300</height><visible>sec.b</visible>'
+            '<control type="panel" id="9510"><left>54</left><top>0</top><width>972</width><height>200</height></control></control>'
+            '</control></control></controls></window>')
+
+    def find(self, root, ident):
+        return next(c for c in root.iter('control') if c.get('id') == str(ident))
+
+    def test_frame_widens_margins_move_and_item_layouts_stay(self):
+        root = ET.fromstring(wide.place(self.PAGE))
+        column = root.find('controls').find('control')
+        self.assertEqual((column.findtext('left'), column.findtext('width')), ('0', '1920'))
+        rail = self.find(root, 9501)
+        self.assertEqual((rail.findtext('left'), rail.findtext('width')), ('72', '1776'))
+        self.assertEqual(rail.find('itemlayout/control/width').text, '972')            # item layouts keep their own size
+        self.assertEqual(self.find(root, 9401).findtext('left'), '1548')               # ends at the right margin
+        self.assertEqual(self.find(root, 9002).findtext('left'), '1428')               # header action to the right edge
+        self.assertEqual(self.find(root, 9200).findtext('left'), '72')
+        self.assertEqual(self.find(root, 9203).findtext('left'), '801')                # tabs are not pushed to the edge
+
+    def test_up_down_skip_a_section_that_is_off_screen(self):
+        root = ET.fromstring(wide.place(self.PAGE))
+        downs = self.find(root, 9501).findall('ondown')
+        self.assertEqual([d.text for d in downs], ['9510'])
+        self.assertIn('sec.b', downs[0].get('condition'))
+        self.assertEqual([d.text for d in self.find(root, 9200).findall('ondown')][:1], ['9401'])
 
 
 if __name__ == '__main__':
