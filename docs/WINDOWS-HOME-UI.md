@@ -231,5 +231,10 @@ The Windows nav's Library tab now opens window 1103: the app's own Library page 
 exists) instead of the stock Kodi video lists, and Search (1105) is the app's Search page. `migration/windows/ui/hubs.py` places the shared portrait
 pages (centred column for now, same ids and scripts) and removes windows 1103/1104/1105 from the conditions of the stock top-menu dialogs 1181 and
 1182, which otherwise draw "Search / Home / TV Shows / Movies / Downloaded ..." over them. Originals are kept as `windows-original-*` in the skin
-root. These pages carry the floating tab bar, so it auto-hides on them too. Evidence: desktop Kodi rig (Linux). Still to do: spread both pages
-across the wide screen and check the Movies and TV list pages the rows open.
+root. These pages carry the floating tab bar, so it auto-hides on them too.
+
+Wide layout (owner, 2026-12-10: "major help", no bell, the bell is only on Home). Library is a 2x2 grid of large cards (same list id 5000, same
+items and actions; Live joins when a playlist exists). Search keeps the shared page's ids and scripts with the margin at 72, the search box and results
+across the screen and the genre tiles drawn six across. Both: title at the left margin, settings button at the right margin, no bell (button 9207
+and its ring are removed; 9206 loses its link to it). Evidence: desktop Kodi rig (Linux), seen with real data; not Windows or the owner's PC. Still to
+do: the Search results list is one wide column, and the Movies and TV list pages the Library cards open.

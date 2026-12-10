@@ -447,6 +447,18 @@ class LibraryAndSearchHubs(unittest.TestCase):
         self.assertIn('Window.IsVisible(1106)', out)
         ET.fromstring(out)
 
+    def test_pages_drop_the_bell_and_keep_ids(self):
+        sk = Path('/root/.cache/kodi-rig/home/.kodi/addons/skin.arctic.fuse.3/portrait')
+        for name, build, ids in (('Custom_1103_Hub.xml', hubs.library_xml, ('5000', '9206', '9200')),
+                                 ('Custom_1105_Search.xml', hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):
+            if not (sk / name).is_file():
+                self.skipTest('no staged skin')
+            root = ET.fromstring(build((sk / name).read_text(encoding='utf-8')))
+            found = {n.get('id') for n in root.iter('control')}
+            self.assertNotIn('9207', found)
+            for ident in ids:
+                self.assertIn(ident, found)
+
 
 class WidePages(unittest.TestCase):
     PAGE = ('<window><controls><control type="group"><left>420</left><top>0</top><width>1080</width><height>1080</height>'
