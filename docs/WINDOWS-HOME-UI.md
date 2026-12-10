@@ -117,3 +117,22 @@ Owner's order of work: title details, then the stream/download choice, Library S
 The first version was only checked for overlaps, against synthetic art, and never compared with the application's own page. Method from now on, for every page: (1) render the **iOS version in the portrait desktop rig** (`kodi_rig.py start` at the default 603x1167, real TMDb data loads there) and keep it as the reference; (2) render the Windows page in the same rig at 1920x1080 and 1280x720 with the **same real title**; (3) compare side by side before calling it done. Fixture art is only for the long-label stress test.
 
 Changes after comparing with the iOS page: the art is full-bleed and bright (the extra 55 % black overlay removed), only a left fade (two passes) and a bottom fade keep text readable; the clear logo, green rating line, white Play capsule, plot and the Starring row follow the iOS order; the text block starts below the top third so the art leads (`TOP = 300`); the text column is 780 wide so the plot stays over the dark fade. Evidence: desktop Kodi rig (Linux) side by side, iOS portrait left, Windows landscape right, real title "Between 2 Families", 1920x1080. Screenshots stay outside Git. Not verified: the 720p re-render after this revision, a show (Episodes), Windows rendering.
+
+## Page 1 and 2 correction: the tap targets (2026-12-10)
+
+The owner showed what the app does: a tap on a **movie** opens the Stream / Download page ("How would you like to get it?",
+`IOSWatchGet.xml`), a tap on a **show** opens the show page (`MyVideoNav.xml`: hero, Play Season N, Download Season N, plot,
+Episodes with the season selector). The Info dialog I had redrawn first is neither, so it is no longer described as the tap
+target (it stays as the page the Info button opens).
+
+`migration/windows/ui/column.py` now places both shared pages in `1080i`, keeping their control ids and properties:
+
+- `IOSWatchGet.xml`: the whole page is drawn scaled to the 1080 canvas height (a `Conditional` zoom), and its outside-tap
+  button 9812 covers the whole screen, so a click outside the card cancels.
+- `MyVideoNav.xml`: 1080-wide column, scroll containers 9900/60/52 limited to the screen height, and the page starts at
+  its top (first focus on an episode list moves to Play once per opening; grids open as before).
+
+Evidence: desktop Kodi rig (Linux) at 1920x1080 with real TMDb data for The Simpsons and a fixed-data Stream page; not
+Windows Kodi, not the owner's PC. Known: the column is the iOS layout centred, not a desktop two-column design; keyboard
+Up from the episode list stops at the hidden season row (Down reaches Play, Download, episodes); wheel and click not yet
+exercised on the show page.

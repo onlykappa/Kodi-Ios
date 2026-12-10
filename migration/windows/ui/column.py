@@ -19,12 +19,34 @@ LEFT = (CANVAS[0] - COLUMN) // 2
 BLACK = 'special://skin/extras/portrait/white.png'
 
 
-def wrap(xml):
-    """The portrait window XML placed in a centred column over a full-canvas black backdrop."""
+PORTRAIT_HEIGHT = 2090
+
+
+def wrap(xml, fit=False, heights=None, top=None):
+    """The portrait window XML placed in a centred column over a full-canvas black backdrop.
+
+    fit: draw the whole 1080x2090 page scaled to the canvas height (a dialog that is one picture, such as the
+    Stream / Download page); its outside-tap button 9812 is stretched to cover the whole screen.
+    heights: {control id: height} for scrolling containers that must not be taller than the screen.
+    top: (control, [lists]): the page starts at its top. Kodi puts first focus on the episode list, which scrolls the
+    header out of sight; the first time a listed container takes focus the control (Play) takes it instead, once per
+    opening, so a grid or plain list opens as it always did."""
     root = ET.fromstring(xml)
     controls = root.find('controls')
     if controls is None:
         raise ValueError('Window has no controls')
+    if top:
+        first, lists = top
+        marked = 'String.IsEmpty(Window.Property(KodiWindows.Top))'
+        for node in root.iter('control'):
+            if node.get('id') == str(first):
+                node.append(ET.fromstring('<onfocus>SetProperty(KodiWindows.Top,1)</onfocus>'))
+            elif node.get('id') in [str(n) for n in lists]:
+                node.append(ET.fromstring('<onfocus condition="%s">SetFocus(%d)</onfocus>' % (marked, first)))
+    for ident, height in (heights or {}).items():
+        for node in root.iter('control'):
+            if node.get('id') == str(ident):
+                node.find('height').text = str(height)
     children = list(controls)
     for child in children:
         controls.remove(child)
@@ -33,6 +55,16 @@ def wrap(xml):
     column = ET.fromstring('<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height></control>'
                            % (LEFT, COLUMN, CANVAS[1]))
     column.extend(children)
+    if fit:
+        scale = CANVAS[1] * 100.0 / PORTRAIT_HEIGHT
+        column.append(ET.fromstring('<animation effect="zoom" start="%.2f" end="%.2f" time="0" center="%d,0" condition="true">Conditional</animation>'
+                                    % (scale, scale, CANVAS[0] // 2)))
+        factor = PORTRAIT_HEIGHT / float(CANVAS[1])
+        for node in column.iter('control'):
+            if node.get('id') == '9812':       # the shared page's "outside the card" button
+                for tag, value in (('left', -(CANVAS[0] // 2) * factor - LEFT + CANVAS[0] // 2), ('top', 0),
+                                   ('width', CANVAS[0] * factor), ('height', PORTRAIT_HEIGHT)):
+                    node.find(tag).text = str(int(value))
     controls.extend([backdrop, column])
     return ET.tostring(root, encoding='unicode')
 
@@ -65,7 +97,10 @@ def add_fonts(target, fonts):
     tree.write(target, encoding='utf-8', xml_declaration=True)
 
 
-PAGES = ('IOSLibraryStatus.xml',)   # grows page by page, each with a rig render
+# Page -> placement options. Grows page by page, each with a rig render.
+PAGES = {'IOSLibraryStatus.xml': {},
+         'IOSWatchGet.xml': {'fit': True},          # movie tap: "How would you like to get it?"
+         'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': (9002, (60, 52))}}   # show tap: seasons and episodes
 
 
 def install(skin, pages=PAGES):
@@ -76,10 +111,11 @@ def install(skin, pages=PAGES):
         raise ValueError('Stage the generated application skin first')
     add_fonts(landscape / 'Font.xml', portrait_fonts((portrait / 'Font.xml').read_text(encoding='utf-8')))
     done = []
+    pages = pages if isinstance(pages, dict) else {name: {} for name in pages}
     for name in pages:
         source = portrait / name
         if not source.is_file():
             raise ValueError('Generated page is missing: ' + name)
-        (landscape / name).write_text(wrap(source.read_text(encoding='utf-8')), encoding='utf-8')
+        (landscape / name).write_text(wrap(source.read_text(encoding='utf-8'), **dict(pages[name])), encoding='utf-8')
         done.append(name)
     return done

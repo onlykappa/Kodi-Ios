@@ -97,9 +97,9 @@ class DesktopColumn(unittest.TestCase):
             (skin / 'portrait/IOSLibraryStatus.xml').write_text(page, encoding='utf-8')
             (skin / '1080i/Font.xml').write_text('<fonts><fontset id="Default"/><fontset id="Second"/></fonts>')
             before = (skin / 'portrait/IOSLibraryStatus.xml').read_bytes()
-            self.assertEqual(column.install(skin), ['IOSLibraryStatus.xml'])
+            self.assertEqual(column.install(skin, {'IOSLibraryStatus.xml': {}}), ['IOSLibraryStatus.xml'])
             first = (skin / '1080i/IOSLibraryStatus.xml').read_bytes()
-            column.install(skin)
+            column.install(skin, {'IOSLibraryStatus.xml': {}})
             self.assertEqual(first, (skin / '1080i/IOSLibraryStatus.xml').read_bytes())
             self.assertEqual(before, (skin / 'portrait/IOSLibraryStatus.xml').read_bytes())
             for fontset in ET.parse(skin / '1080i/Font.xml').getroot().findall('fontset'):
@@ -116,6 +116,50 @@ class DesktopColumn(unittest.TestCase):
         self.assertTrue(used)
         self.assertTrue(all(name.startswith('p_') for name in used))
 
+
+
+def generated(name, builder=None):
+    """A shared portrait page by file name, from the shared generators (read only)."""
+    import sys
+    sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+    import portrait, pages
+    p = portrait
+    if name == 'IOSWatchGet.xml':
+        return pages.watch_get_sheet(p)
+    raise KeyError(name)
+
+
+class TapTargets(unittest.TestCase):
+    """What a left click on a movie or a show opens: the Stream / Download page, and the show page (owner, 2026-12-10)."""
+    def test_every_tap_target_is_placed_in_landscape(self):
+        self.assertIn('IOSWatchGet.xml', column.PAGES)      # a movie: "How would you like to get it?"
+        self.assertIn('MyVideoNav.xml', column.PAGES)       # a show: hero, Play / Download Season, Episodes
+
+    def test_stream_download_page_fits_the_screen_and_keeps_its_contract(self):
+        original = generated('IOSWatchGet.xml')
+        wrapped = column.wrap(original, fit=True)
+        self.assertEqual(column.control_ids(original), column.control_ids(wrapped))
+        for ident in ('9821', '9822', '9811', '9812'):
+            self.assertIn('id="%s"' % ident, wrapped)
+        root = ET.fromstring(wrapped)
+        zoom = [a for a in root.iter('animation') if a.get('effect') == 'zoom' and a.get('condition') == 'true']
+        self.assertEqual(len(zoom), 1)
+        self.assertAlmostEqual(float(zoom[0].get('start')) * 2090 / 100, 1080, delta=1)    # the whole 2090 page in 1080
+        outside = [n for n in root.iter('control') if n.get('id') == '9812'][0]
+        self.assertGreaterEqual(int(outside.findtext('width')) * float(zoom[0].get('start')) / 100, 1919)
+
+    def test_show_page_starts_at_its_top_and_lists_fit(self):
+        xml = ('<window><defaultcontrol always="true">50</defaultcontrol><controls>'
+               '<control type="grouplist" id="9900"><height>2090</height>'
+               '<control type="button" id="9002"><height>1</height></control>'
+               '<control type="list" id="60"><height>2090</height></control></control></controls></window>')
+        out = ET.fromstring(column.wrap(xml, heights={9900: 1080, 60: 1080}, top=(9002, (60,))))
+        nodes = {n.get('id'): n for n in out.iter('control') if n.get('id')}
+        self.assertEqual(nodes['9900'].findtext('height'), '1080')
+        self.assertEqual(nodes['60'].findtext('height'), '1080')
+        self.assertEqual(out.findtext('defaultcontrol'), '50')                     # a grid still opens as it always did
+        self.assertIn('SetFocus(9002)', ET.tostring(nodes['60'], encoding='unicode'))
+        self.assertIn('KodiWindows.Top', ET.tostring(nodes['9002'], encoding='unicode'))
 
 
 class DesktopTitle(unittest.TestCase):
