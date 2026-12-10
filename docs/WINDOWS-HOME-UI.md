@@ -285,3 +285,11 @@ message from `grid.py` shows only while the poster grid (control 53) is the visi
 
 Owner decision (2026-12-10): a separate movie item sheet (`IOSLibraryItem.xml`) is not needed on Windows. Tapping a movie goes to the
 Stream or Download choice, then the quality choice, then plays. No wide redraw of that sheet is planned.
+
+## Season picker and centred sheets
+
+The season picker (`IOSSeasonMenu.xml`) is one of the shared bottom sheets that `sheets.py` turns into a centred card. The phone's sheet is
+rounded at the top and flat at the foot; the centred card now uses the fully rounded background so all four corners match
+(season quality, season ready, episodes and season menu all use it). Rig walk (Linux, real TV data): the Season 1 link opens the card,
+Down + Select on Season 2 closes it and the page shows Season 2's plot, Play / Download Season 2 and its episodes. Not proven on Windows Kodi
+or the owner's PC.

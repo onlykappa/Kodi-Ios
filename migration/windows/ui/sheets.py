@@ -129,6 +129,11 @@ def wrap(xml):
     for node in card.iter('control'):                 # the phone sheet's picture runs 140 below its foot, off the phone's screen
         if node.get('type') == 'image' and node.findtext('height') == str(height + 140):
             node.find('height').text = str(height)
+    for node in card.iter('control'):                 # a centred card is rounded all round; the phone's sheet is flat at the foot
+        texture = node.find('texture')
+        if node.get('type') == 'image' and texture is not None and (texture.text or '').endswith('sheet_bg.png'):
+            texture.text = MEDIA + 'round.png'
+            texture.set('border', '64')
     # The sheet's own centre goes to the screen centre, then the whole thing is scaled about that point.
     card.find('left').text = str(CANVAS[0] // 2 - PORTRAIT[0] // 2)
     card.find('top').text = str(CANVAS[1] // 2 - height // 2)
