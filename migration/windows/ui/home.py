@@ -162,7 +162,7 @@ def home_xml(fixture=False, hubs=None):
         play = ('PlayMedia($ESCINFO[%s.FileNameAndPath])' if kind_movie else 'ActivateWindow(Videos,$ESCINFO[%s.FileNameAndPath],return)') % info
         return ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>440</height>' + art +
             content(base, -4, -4, 1, 1, source, 1, 1, lambda focused: '', tab_id, base + 1, target) +
-            label(72, 48, 820, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
+            label(72, 48, 1500, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
             label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
             '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
             button(base + 1, 72, 325, 240, 'Play' if kind_movie else 'Open', play, True, ready + '<onup>%d</onup><onright>%d</onright>' % (tab_id, base + 2) + down, glyph=p.MEDIA + 'play.png') +
