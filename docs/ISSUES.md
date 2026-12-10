@@ -9458,3 +9458,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** my new test built keys with `str(path.relative_to(lib))`, which uses `\` on Windows, while the baseline JSON uses `/`. A test bug, not a product bug.
 - **Fix:** keys use `as_posix()`.
 - **Retest / protection:** Windows CI rerun on the fix commit (pending). The ratchet now runs on both OSes in `windows-regression.yml`, which is what caught this.
+
+## ISSUE-WIN-4: Committed while `check_project.py` was red (process slip, 53badd1, 2026-12-10)
+
+- **Seen:** the check printed `"passed": false` and I committed and pushed in the same command, against the rule that it must pass before every commit.
+- **Cause:** test imports of the shared generator (run without `-B`) left untracked `__pycache__/*.pyc` files in `migration/bundled-bootstrap/resources/lib`; the scanner rejects binary files in the tree. The commit itself held no pyc files (git ignores them), so CI was unaffected.
+- **Fix / retest:** deleted the cache folders, set `PYTHONDONTWRITEBYTECODE=1`, re-ran: `check_project.py` passes on the same tree.
+- **Protection:** the commit step now stops on a non-passing check instead of running after it.
