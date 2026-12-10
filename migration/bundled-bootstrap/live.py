@@ -13,6 +13,7 @@ import live_logos  # noqa: E402
 import live_still  # noqa: E402
 import page_wait  # noqa: E402
 import live_health  # noqa: E402
+import live_hls  # noqa: E402
 import live_providers  # noqa: E402
 import notifications_skin  # noqa: E402
 import live_tv as lt  # noqa: E402
@@ -26,6 +27,7 @@ LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LO
 STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
+WAIT_PICKED = 12  # seconds the one quality gets before the whole menu is tried (it opened in 1.2 s in the rig)
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
@@ -78,12 +80,16 @@ def mark_opening(xbmcgui, now=None):
 def play(card, profile, xbmc, xbmcgui, notify, note):
     """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
     while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
-    item = xbmcgui.ListItem(card['label'], path=card['url'])
+    mark_opening(xbmcgui)
+    # A master playlist (a menu of qualities) takes Kodi's player about ten seconds to open; one quality of it opens in about one (ISSUE-762). The original
+    # address stays the card's address (health, favourites, fallback); `picked` is only what plays first.
+    picked, took, why = live_hls.pick(card['url'])
+    xbmc.log('Kodi iOS live: %s: playlist read in %.1f s (%s)' % (card.get('label', ''), took, why), xbmc.LOGINFO)
+    item = xbmcgui.ListItem(card['label'], path=picked or card['url'])
     item.setArt({'thumb': card['logo']})
     item.setInfo('video', {'title': card['label']})
-    mark_opening(xbmcgui)
-    xbmc.Player().play(card['url'], item)
-    return card
+    xbmc.Player().play(picked or card['url'], item)
+    return dict(card, picked=picked) if picked else card
 
 
 def watch(card, profile, xbmc, notify, xbmcgui=None):
@@ -91,6 +97,8 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
     it counts as failed (a few failures hide it) and the person is told."""
     monitor = xbmc.Monitor()
     urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
+    if card.get('picked'):
+        urls.insert(1, card['url'])      # the one quality did not start: try the whole menu as it was, before another source
     refreshed = set()
     n = 0
     opened = time.time()
@@ -106,7 +114,7 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
             mark_opening(xbmcgui)
             xbmc.Player().play(url, item)
         start = time.time()
-        while time.time() - start < (WAIT_PLAY if not n else WAIT_ALT):
+        while time.time() - start < ((WAIT_PICKED if card.get('picked') else WAIT_PLAY) if not n else WAIT_ALT):
             if monitor.waitForAbort(1):
                 return
             if xbmc.Player().isPlayingVideo():
@@ -115,6 +123,9 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
                 live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
                 return
+        if n == 0 and card.get('picked'):
+            n += 1                       # the address itself was not tried yet, so nothing is recorded against it
+            continue
         live_health.record(profile, url, False)
         # A station address that stopped working may only have rotated: read the station page once and try the new address before moving on.
         if url not in refreshed:
