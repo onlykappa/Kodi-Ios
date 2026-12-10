@@ -276,6 +276,183 @@ def game_hero(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
+def _slot_control(node, kind_row):
+    """One control of a Favourites manager row (drawn for a 54..1026 card) moved onto the wide card 72..1848: the card, its tap area and its rules span
+    it; the icon, the words and the thumbnail keep the left edge (the words get the extra room); the chevron, the count pill and a right-aligned
+    count keep the right edge."""
+    left, width, top, height = _num(node, 'left'), _num(node, 'width'), _num(node, 'top'), _num(node, 'height')
+    if left is None or width is None:
+        return
+    kind = node.get('type')
+    align = node.findtext('align') or ''
+    if height == 128 and left == 54 and width == 972 and kind in ('image', 'label'):      # the one big pill ("Answer One by One")
+        _set(node, 'left', 660)
+        _set(node, 'width', 600)
+    elif left == 54 and width == 972:
+        _set(node, 'left', 72)
+        _set(node, 'width', 1776)
+    elif left == 84 and width == 942 and height == 3:                                      # the rule between rows
+        _set(node, 'left', 102)
+        _set(node, 'width', 1746)
+    elif left >= 776 or (align == 'right' and left + width >= 900):
+        _set(node, 'left', left + RIGHT + SHIFT)
+    elif kind == 'textbox' and left == 74 and width == 932:                               # a note under a list
+        _set(node, 'left', 92)
+        _set(node, 'width', 1600)
+    elif left == 84 and width == 912:                                                      # a section caption
+        _set(node, 'left', 102)
+        _set(node, 'width', 1716)
+    else:
+        _set(node, 'left', left + SHIFT)
+        if kind in ('label', 'textbox') and align not in ('center', 'right'):
+            _set(node, 'width', width + RIGHT)
+
+
+def _stats(group, count):
+    """The Favourites landing's counts: tiles spread evenly over the wide card."""
+    gap, inner, first = 20, 1736, 92
+    tile = (inner - gap * (count - 1)) / count
+    kids = [c for c in group.findall('control') if c.get('type') in ('image', 'label', 'textbox')]
+    for n in range(count):
+        image, label, caption = kids[n * 3:n * 3 + 3]
+        x = first + n * (tile + gap)
+        _set(image, 'left', x)
+        _set(image, 'width', tile)
+        for text in (label, caption):
+            _set(text, 'left', x + 24)
+            _set(text, 'width', tile - 40)
+
+
+def fav_manage(page_xml):
+    """IOSFavManage across the screen (landing, needs your answer, not found, duplicates): compact header, every row drawn on the wide card."""
+    root = ET.fromstring(page_xml)
+    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+    _set(column, 'left', 0)
+    _set(column, 'width', 1920)
+    _fav_header(column)
+    for node in column.findall('control'):
+        if node.get('type') == 'image' and _num(node, 'width') == 1080:
+            _set(node, 'width', 1920)
+        elif node.get('type') == 'group' and _num(node, 'left') == 54 and _num(node, 'width') == 108:
+            _set(node, 'left', 72)                                    # the back arrow
+        elif node.get('type') == 'grouplist':
+            _set(node, 'width', 1920)
+            _set(node, 'top', _num(node, 'top') - FAV_LIFT)
+            for slot in node.findall('control'):
+                if slot.get('type') != 'group':
+                    continue
+                visible = slot.findtext('visible') or ''
+                if _num(slot, 'width') == 1080:
+                    _set(slot, 'width', 1920)
+                if 'Property(seg.count)' in visible and 'seg.count),' not in visible:
+                    for inner in slot.iter('control'):                                      # the segmented control keeps its width, centred
+                        if inner is not slot and _num(inner, 'left') is not None:
+                            _set(inner, 'left', _num(inner, 'left') + 420)
+                    continue
+                for inner in slot.iter('control'):
+                    if inner is not slot:
+                        _slot_control(inner, visible)
+                if '.kind),stats)' in visible:
+                    for group in slot.findall('control'):
+                        if group.get('type') == 'group':
+                            tiles = sum(1 for c in group.findall('control') if c.get('type') == 'image')
+                            if tiles in (3, 4):
+                                _stats(group, tiles)
+    back = next((c for c in root.iter('control') if c.get('id') == '9001'), None)
+    lst = next((c for c in root.iter('control') if c.get('id') == '9500'), None)
+    if back is not None and lst is not None:                    # keyboard: Down from the arrow reaches the first thing on screen, Up from the list comes back
+        tappable = ('row', 'row2', 'poster', 'stats', 'button', 'link')            # favourites_manager_page.TAPPABLE
+        stops = [(9021, '!String.IsEmpty(Window().Property(seg.count))')]
+        for n in range(12):
+            stops.append((9700 + n, ' | '.join('String.IsEqual(Window().Property(r.%d.kind),%s)' % (n, k) for k in tappable)))
+        for target, condition in stops:
+            down = ET.SubElement(back, 'ondown')
+            down.text = str(target)
+            down.set('condition', condition)
+        nodes = {}
+        for c in root.iter('control'):                      # one tap button per drawing kind shares a slot's id
+            if c.get('id') and c.get('id').isdigit():
+                nodes.setdefault(int(c.get('id')), []).append(c)
+        kind = lambda m: ' | '.join('String.IsEqual(Window().Property(r.%d.kind),%s)' % (m, k) for k in tappable)
+        reach = 4
+        for n in range(70):
+            for node in nodes.get(9700 + n, []):
+                for m in range(n + 1, min(70, n + 1 + reach)):
+                    ET.SubElement(node, 'ondown', condition=kind(m)).text = str(9700 + m)
+                for m in range(n - 1, max(-1, n - 1 - reach), -1):
+                    ET.SubElement(node, 'onup', condition=kind(m)).text = str(9700 + m)
+                ET.SubElement(node, 'onup').text = '9001'
+        for seg in (9021, 9022, 9023):
+            for node in nodes.get(seg, []):
+                for old in node.findall('ondown'):
+                    node.remove(old)
+                for m in range(12):
+                    ET.SubElement(node, 'ondown', condition=kind(m)).text = str(9700 + m)
+        if lst.find('onup') is None:
+            ET.SubElement(lst, 'onup').text = '9001'
+    return ET.tostring(root, encoding='unicode')
+
+
+FAV_PAGES = ('IOSFavManage.xml', 'IOSFavPick.xml')
+FAV_LIFT = 100              # the title sits beside the arrow, so everything under the header moves up this much
+
+
+def _fav_header(column):
+    """The Favourites manager pages: the title beside the arrow (wd_page), the blue "where back goes" line under it, the grey line under that."""
+    for node in column.findall('control'):
+        label = node.findtext('label') or ''
+        if node.get('type') not in ('label', 'textbox'):
+            continue
+        if 'Property(back)' in label:
+            for tag, value in (('left', 172), ('top', 92), ('width', 1200), ('height', 44)):
+                _set(node, tag, value)
+            node.find('font').text = 'wd_caption'
+        elif 'Property(title)' in label:
+            for tag, value in (('left', 172), ('top', 18 if node.get('type') == 'label' else 30), ('width', 1500), ('height', 80)):
+                _set(node, tag, value)
+            node.find('font').text = 'wd_page'
+        elif 'Property(sub)' in label:
+            for tag, value in (('left', 82), ('top', 150), ('width', 1756), ('height', 46)):
+                _set(node, tag, value)
+            node.find('font').text = 'wd_body'
+
+
+def fav_pages(page_xml, pick=False):
+    """The Favourites manager (IOSFavManage: landing, needs your answer, not found, duplicates) and the poster picker (IOSFavPick), across the screen.
+    place(stretch=True) has widened the rows; this makes the header compact and, on the picker, fits one row of posters and the two choices on a 1080 screen:
+    Skip This One sits at the right of the title and Search Another Name is a pill at the foot."""
+    root = ET.fromstring(page_xml)
+    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+    _fav_header(column)
+    for node in column.findall('control'):
+        if node.get('id') == '9500' or node.get('id') == '9501':
+            _set(node, 'top', _num(node, 'top') - FAV_LIFT)
+    if pick:
+        for node in column.findall('control'):
+            ident = node.get('id')
+            if ident in ('9600', '9601'):
+                top = 250 if ident == '9600' else 390
+                _set(node, 'top', top)
+                _set(node, 'height', 940 - top if ident == '9600' else 1080 - top)
+            elif node.get('type') == 'group' and 'Property(search)' in (node.findtext('visible') or '') and node.findtext('top') == '392':
+                _set(node, 'top', 250)
+            elif ident == '9032':
+                for tag, value in (('left', 1428), ('top', 18), ('width', 420), ('height', 80)):
+                    _set(node, tag, value)
+                node.find('align').text = 'right'
+            elif node.get('type') == 'group' and 'Property(other)' in (node.findtext('visible') or ''):
+                pill = [c for c in node.findall('control') if c.get('type') == 'group' and _num(c, 'top') == 1770][0]
+                _set(pill, 'top', 950)
+                _set(pill, 'left', 660)
+                for inner in pill.iter('control'):
+                    if inner is not pill:
+                        for tag in ('left', 'width'):
+                            if _num(inner, tag) is not None:
+                                _set(inner, tag, _num(inner, tag) * 600 / 972)
+                _set(pill, 'width', 600)
+    return ET.tostring(root, encoding='unicode')
+
+
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
     for name in lists:
@@ -288,6 +465,15 @@ def install(skin, pages=PAGES, lists=LISTS):
             new = live_now(new)
         elif name == 'IOSSportsGame.xml':
             new = game_hero(new)
+        if new != text:
+            target.write_text(new, encoding='utf-8')
+            done.append(name)
+    for name in FAV_PAGES:
+        target = Path(skin) / '1080i' / name
+        if not target.is_file():
+            raise ValueError('Place the shared page first (column.install): ' + name)
+        text = target.read_text(encoding='utf-8')
+        new = fav_pages(place(text, stretch=True), pick=True) if name == 'IOSFavPick.xml' else fav_manage(text)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)

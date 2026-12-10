@@ -691,6 +691,62 @@ class GameHero(unittest.TestCase):
         self.assertEqual(rows[0].findall('animation') + rows[2].findall('animation'), [])
 
 
+class FavouritesManagerWide(unittest.TestCase):
+    """The Favourites manager pages drawn across the screen. The shared generator's own output (portrait.py, no data) is wrapped and transformed."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import portrait
+        import favourites_manager_page as fmp
+        cls.manage_src = column.wrap(fmp.manage(portrait))
+        cls.pick_src = column.wrap(fmp.pick(portrait))
+        cls.manage = ET.fromstring(wide.fav_manage(cls.manage_src))
+        cls.pick = ET.fromstring(wide.fav_pages(wide.place(cls.pick_src, stretch=True), pick=True))
+
+    @staticmethod
+    def ids(root):
+        return sorted(c.get('id') for c in root.iter('control') if c.get('id'))
+
+    def test_ids_are_the_shared_pages(self):
+        self.assertEqual(self.ids(self.manage), self.ids(ET.fromstring(self.manage_src)))
+        self.assertEqual(self.ids(self.pick), self.ids(ET.fromstring(self.pick_src)))
+
+    def test_header_is_compact_and_rows_use_the_wide_card(self):
+        title = next(c for c in self.manage.iter('control') if 'Property(title)' in (c.findtext('label') or ''))
+        self.assertEqual(title.findtext('font'), 'wd_page')
+        self.assertLessEqual(int(float(title.findtext('top'))), 30)
+        taps = [c for c in self.manage.iter('control') if (c.get('id') or '').startswith('97')]
+        self.assertTrue(taps)
+        for tap in taps:
+            self.assertEqual((tap.findtext('left'), tap.findtext('width')), ('72', '1776'))
+        for node in self.manage.iter('control'):
+            if node.findtext('left') and node.findtext('width') and node.get('type') in ('image', 'label', 'textbox'):
+                left, width = float(node.findtext('left')), float(node.findtext('width'))
+                if width < 1080:
+                    self.assertLessEqual(left + width, 1848 + 1, node.findtext('label') or node.get('type'))
+
+    def test_keyboard_reaches_the_rows_and_comes_back(self):
+        back = next(c for c in self.manage.iter('control') if c.get('id') == '9001')
+        self.assertTrue(all(d.get('condition') for d in back.findall('ondown')))
+        self.assertIn('9700', [d.text for d in back.findall('ondown')])
+        slot = next(c for c in self.manage.iter('control') if c.get('id') == '9702')
+        self.assertIn('9703', [d.text for d in slot.findall('ondown')])
+        self.assertEqual(slot.findall('onup')[-1].text, '9001')
+
+    def test_picker_fits_one_screen(self):
+        for ident in ('9600', '9601'):
+            panel = next(c for c in self.pick.iter('control') if c.get('id') == ident)
+            self.assertLessEqual(float(panel.findtext('top')) + float(panel.findtext('height')), 1080)
+        skip = next(c for c in self.pick.iter('control') if c.get('id') == '9032')
+        self.assertLess(float(skip.findtext('top')), 100)
+        self.assertEqual(skip.findtext('align'), 'right')
+        pill = next(c for c in self.pick.iter('control') if c.get('id') == '9031')
+        group = next(g for g in self.pick.iter('control') if pill in list(g.iter('control')) and g.get('type') == 'group' and g.findtext('top') == '950')
+        self.assertEqual(group.findtext('width'), '600')
+
+
 class LiveTabs(unittest.TestCase):
     def page(self):
         def tab(n, name, left):

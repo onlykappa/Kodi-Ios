@@ -328,3 +328,14 @@ Evidence: desktop Kodi rig (Linux), real playlist data: Right x4 from For you re
 ## Facts page (IOSSportsGameFacts) is no longer reachable
 
 Since ISSUE-510 the phone's game page carries Stats / Play-By-Play / Standings as three text tabs on the game page itself, and the "Game info" card that opened `IOSSportsGameFacts.xml` is gone (nothing calls `sports_game_facts.run`). The wide adapter still stretches that page (harmless), but there is nothing to review on it. The tabs that replaced it live on the game page and need a game with data; they are part of the deferred data test. Rig (Linux, 2026-12-10): a game with no source shows the hero, Remind me and the tab row at the foot; the tabs take no focus until the game has feed data. Not proven on Windows Kodi or the owner's PC.
+
+## Favourites manager and poster picker (wide)
+
+`IOSFavManage.xml` (the landing with the counts, Needs your answer, Not found, Duplicates, a list's titles) and `IOSFavPick.xml` (the poster picker) were the phone's centred 1080 column. `ui/wide.py` now draws them across the screen (`fav_manage`, `fav_pages`); ids, properties, scripts and actions are the shared pages'.
+
+- Header: the title beside the arrow (`wd_page`), the blue "where back goes" line under it, the grey line under that. The page below moves up 100.
+- Rows: the card, its tap area and its rules span 72 to 1848; the icon, words and thumbnail keep the left edge (the words get the extra room); the chevron and the count pill keep the right edge; the three or four count tiles spread evenly; the big "Answer One by One" pill is 600 wide in the middle; notes stay readable at 1600. The Not found switch keeps its width, centred.
+- Picker: the poster row, then "Search Another Name" as a pill at the foot (the picker fits one 1080 screen); "Skip This One" sits at the right of the title. The cells keep their size, so more fit across.
+- Keyboard: Down from the arrow reaches the switch or the first tappable row; Down and Up step through the rows (written out, as the shared page has none; a slot's tap buttons share one id per row kind, so the entries go on all of them); Up from the first row returns to the arrow.
+
+Evidence: host tests (the shared generator's own pages, transformed; ids unchanged, tap areas, right edge, keyboard entries, picker fits 1080) and desktop Kodi rig (Linux, 1920x1080) renders of the landing, Needs your answer, Not found, and the picker, with synthetic favourites and an import report written into the rig profile only (never in Git). Not tried: Duplicates and a list's titles pages in the new layout, Not checked tab, the picker's search mode, populated landing with many lists, posters with real artwork, mouse. Nothing is proven on Windows Kodi or the owner's PC.
