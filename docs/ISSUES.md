@@ -9503,3 +9503,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** the test built its input from the staged rig skin on my machine. It passed locally, where the file exists, and was never meant to need it.
 - **Fix / retest:** the test now builds a small synthetic page in the test file and needs no skin. 39 tests pass locally without the rig path.
 - **Protection:** host tests use synthetic inputs only; a test that skips or reads outside the repository is a review smell. The skip guard I wrote did not help because the path existed but was unreadable by the CI user.
+
+## ISSUE-WIN-10: Pushed a commit before the tests passed, so CI failed on it (commit c03345c, 2026-12-10)
+
+- **Seen:** `profile-locks` failed on both ubuntu and Windows for `c03345c`. Four `WideFavourites` tests errored because the synthetic page had no font or alignment on the Import and sort buttons, which the new pill-button code now reads.
+- **Cause:** I changed the layout code, ran the checks, saw the test run end in `FAILED (errors=4)` in the same output as the passing checks, and committed and pushed anyway.
+- **Fix / retest:** `45c9ac7` adds the missing fields to the fixture. 47 tests pass; CI for the later commits is the evidence to read.
+- **Protection:** read the test result line before committing, and keep the test run as its own step so its result is not buried beside the other checks.
