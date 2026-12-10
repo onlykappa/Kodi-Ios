@@ -324,3 +324,7 @@ have. The phone's More sheet code is untouched. These two files are inside the I
 Evidence: desktop Kodi rig (Linux), real playlist data: Right x4 from For you reaches Kids, Select opens Kids (2 channels) and Documentary
 (9 channels, three across); Local without an area. Not proven on Windows Kodi or the owner's PC. Not yet seen: a playlist where a category is missing
 (tab hidden) and the Edit page itself.
+
+## Facts page (IOSSportsGameFacts) is no longer reachable
+
+Since ISSUE-510 the phone's game page carries Stats / Play-By-Play / Standings as three text tabs on the game page itself, and the "Game info" card that opened `IOSSportsGameFacts.xml` is gone (nothing calls `sports_game_facts.run`). The wide adapter still stretches that page (harmless), but there is nothing to review on it. The tabs that replaced it live on the game page and need a game with data; they are part of the deferred data test. Rig (Linux, 2026-12-10): a game with no source shows the hero, Remind me and the tab row at the foot; the tabs take no focus until the game has feed data. Not proven on Windows Kodi or the owner's PC.
