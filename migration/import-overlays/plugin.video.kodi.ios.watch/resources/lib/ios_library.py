@@ -494,7 +494,7 @@ def play_stream(handle,entry,url,position,total):
  if entry.get('art'):li.setArt(entry['art'])
  if entry.get('plot'):tag.setPlot(entry['plot'])   # the Info card's description (ios_continue.record keeps it)
  tag.setResumePoint(position,total);li.setProperty('StartOffset',str(position))
- mark_open('umbrella')
+ mark_open('own' if entry.get('player')=='own' else 'umbrella')   # the open record names what played (build 1122 log: a Continue of our own source said "via umbrella")
  mark_resolved()
  xbmcplugin.setResolvedUrl(handle,True,li)
 
