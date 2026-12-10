@@ -39,7 +39,7 @@ ALLOWED_TOP_LEVEL = {'README.md','ROADMAP.md','.gitignore','migration','docs','s
 # Mock screens and diagrams only: never film artwork, posters, logos, Apple fonts or marks (APPLE-UI-POLICY 5.4). 1.5 MB each.
 DOC_IMAGE_DIR = 'docs/images/'
 DOC_IMAGE_SUFFIXES = {'.png','.jpg','.jpeg','.webp'}
-DOC_IMAGE_MAX = 1_600_000
+DOC_IMAGE_MAX = 1_500_000
 ALLOWED_SUFFIXES = {'.md','.json','.py','.xml','.xsp','.po'}   # .po: Kodi add-on label strings (settings.xml needs numbered labels)
 README_IMAGES = {'docs/images/%s.png' % n for n in ('home', 'live', 'customisation', 'library', 'sports', 'notifications', 'settings', 'setup-checklist', 'setup-drive', 'setup-alldebrid')}
 PORTRAIT_FILES = {'.github/workflows/kodi-ios-portrait.yml','migration/ios-portrait/build-kodi-ios.sh','migration/ios-portrait/kodi-21.3-portrait.patch',
