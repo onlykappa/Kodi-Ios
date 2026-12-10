@@ -9489,3 +9489,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause: not established.** `play` is only skipped when `run_script` returns early or swallows an exception (`except Exception: log(...)`), and that exception is not visible in the CI log. Not reproduced: 25 of 25 isolated runs and 3 of 3 full-file runs pass on Python 3.14.6 (the version CI uses) and 3.13; replaying all 95 scripts that precede it in the CI step, in order, in a clean HOME, then this test, passes.
 - **Action:** one re-run of the failed job (attempt 2), as the PR rules allow. If it fails again it is a real defect to fix; if it passes, this stays logged as an unexplained intermittent failure with the evidence above, not as resolved.
 - **Open:** the swallowed exception should be logged visibly in that test so the next failure names its cause.
+
+## ISSUE-WIN-8: Committed while `check_project.py` was red again (process slip, 2026-12-10)
+
+- **Seen:** the check printed `"passed": false` in the same command that committed (the check output was only grepped after the commit ran).
+- **Cause:** the Kodi rig's embedded Python, running a scratch rig script that imports the shared lib, wrote `__pycache__/*.pyc` into `migration/bundled-bootstrap/resources/lib` (untracked and git-ignored, so the commit itself was clean, but the scanner rejects binary files).
+- **Fix / retest:** deleted the cache folders; `check_project.py` passes on the same tree. Repeat of ISSUE-WIN-4 with a different source of pyc files.
+- **Protection:** clean `__pycache__` after any rig run and run the check as its own step whose result is read before `git commit`, not chained to it.
