@@ -16,8 +16,8 @@ import status_ui as u
 WINDOW = 'IOSLive.xml'
 BACK, REFRESH, EDIT = 9001, 9002, 9003
 RETRY, CHECK, ADD, CHOOSE, AREA, AREA2 = 9106, 9107, 9108, 9109, 9120, 9124
-TAB0 = 9200                    # 9200..9203: For you, Local, News, More
-TABS = ('For you', 'Local', 'News', 'More')
+TABLIST = 9210                 # the tab row: one scrolling list (For you, Local, then every category that has channels)
+TAB_W = 260
 SEE_LOCAL, SEE_CAT0 = 9401, 9410      # See all links; SEE_CAT0 + k for the k-th category block
 CONT, FAVS = 9501, 9502
 LOC0 = 9503                    # 9503..9505: local rows, 1..3 rows
@@ -186,23 +186,13 @@ def head(p, title_key, see=0, sub_key=''):
 
 
 def tabs_row(p):
-    """Plain text tabs in equal cells, a white line under the chosen one (property `tabi` 0-3). A grey label sits on a button; a white copy shows over it on the chosen tab."""
-    S, cell = p.SIDE, SIDE_W // len(TABS)
-    out = ''
-    for n, name in enumerate(TABS):
-        x = S + n * cell
-        on = is_('tabi', n)
-        shift = -22 if n == len(TABS) - 1 else 0           # More: the label sits left of its chevron
-        out += ('<control type="button" id="%d"><left>%d</left><top>350</top><width>%d</width><height>118</height><label>%s</label><font>p_pill</font>'
-                '<textcolor>FF99999F</textcolor><focusedcolor>FF99999F</focusedcolor><align>center</align><aligny>center</aligny><scroll>false</scroll><texturefocus /><texturenofocus />'
-                '<textoffsetx>%d</textoffsetx></control>') % (TAB0 + n, x, cell, p.e(name), shift)
-        out += p.label(x + shift, 350, cell, 118, name, 'p_pill', p.WHITE, 'center', '<scroll>false</scroll><visible>%s</visible>' % on)
-        out += p.surface(x + 18, 458, cell - 36, 8, 'white.png', p.WHITE, 0, '<visible>%s</visible>' % on)
-    last = len(TABS) - 1
-    chev = S + last * cell + cell // 2 + 40
-    out += p.icon(chev, 391, 36, 'chevron-down.png', p.WHITE, '<visible>%s</visible>' % is_('tabi', last))
-    out += p.icon(chev, 391, 36, 'chevron-down.png', '99EBEBF5', '<visible>!%s</visible>' % is_('tabi', last))
-    return p.surface(0, 466, p.WIDTH, 2, 'white.png', p.SEP) + out
+    """Plain text tabs in one sideways list that scrolls, so every category shows (owner 2026-12-10: no "More"). A grey label; a white label and a white line on the chosen tab (item property `on`)."""
+    S = p.SIDE
+    on = 'String.IsEqual(ListItem.Property(on),1)'
+    item = (p.label(0, 0, TAB_W, 118, '$INFO[ListItem.Label]', 'p_pill', 'FF99999F', 'center', '<scroll>false</scroll><visible>!%s</visible>' % on) +
+            p.label(0, 0, TAB_W, 118, '$INFO[ListItem.Label]', 'p_pill', p.WHITE, 'center', '<scroll>false</scroll><visible>%s</visible>' % on) +
+            p.surface(18, 108, TAB_W - 36, 8, 'white.png', p.WHITE, 0, '<visible>%s</visible>' % on))
+    return p.surface(0, 466, p.WIDTH, 2, 'white.png', p.SEP) + lst(TABLIST, S, 350, SIDE_W, 118, 'horizontal', [(TAB_W, 118, item, '')])
 
 
 def foryou(p):
@@ -227,7 +217,7 @@ def foryou(p):
 
 def local_page(p):
     S, W = p.SIDE, p.WIDTH
-    top = (u.text(p, S, TOP, SIDE_W - 320, 110, u.P('area.line'), 'p_sub', p.GREY) +
+    top = (u.text(p, S, TOP, SIDE_W - 320, 110, u.P('area.line'), 'p_h3', p.WHITE) +
            '<control type="button" id="%d"><left>%d</left><top>%d</top><width>300</width><height>110</height><label>$INFO[Window().Property(area.button)]</label><font>p_sub</font><textcolor>%s</textcolor>'
            '<focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><scroll>false</scroll><texturefocus /><texturenofocus /></control>' % (AREA, W - S - 300, TOP, p.ACCENT, p.ACCENT)).replace('<height>110</height>', '<height>118</height>')
     # One layout for both: this Kodi ignores `condition` on itemlayout, so each part carries its own visibility.
@@ -235,7 +225,7 @@ def local_page(p):
         p.label(0, ROW_H - 110, SIDE_W, 70, '$INFO[ListItem.Label]', 'p_h3', p.WHITE, 'left', '<scroll>false</scroll>'), row_item(p))
     header = [(SIDE_W, ROW_H, both, '')]
     # The list starts at the top of the page, under the area line: the first section title sits at the bottom of its first (row-high) item, so starting lower left a black gap above it.
-    body = lst(LOCAL_ALL, S, TOP, SIDE_W, 1590, 'vertical', header, prop('sec.localpage'))
+    body = lst(LOCAL_ALL, S, TOP + 110, SIDE_W, 1480, 'vertical', header, prop('sec.localpage'))
     msg = ('<control type="group"><visible>%s</visible>%s%s%s</control>' % (
         is_('local.empty', 'true'), p.image((W - 161) // 2, TOP + 230, 161, 161, p.MEDIA + 'pill_150.png', '24EBEBF5') + p.icon((W - 80) // 2, TOP + 270, 80, 'tower-broadcast.png', p.GREY),
         u.text(p, S, TOP + 430, SIDE_W, 80, u.P('local.empty.title'), 'p_h3', p.WHITE, 'center'),

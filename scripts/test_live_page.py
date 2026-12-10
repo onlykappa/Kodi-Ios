@@ -15,14 +15,21 @@ class LivePage(unittest.TestCase):
  def test_control_ids_are_unique_and_the_controller_ids_exist(self):
   got=ids(self.xml);self.assertEqual(len(got),len(set(got)),[i for i in got if got.count(i)>1][:5])
   for name in ('BACK','REFRESH','EDIT','RETRY','ADD','CHOOSE','AREA','AREA2','CONT','FAVS','LOCAL_ALL','CAT_ALL'):self.assertIn(getattr(lp,name),got,name)
-  for first,n in ((lp.TAB0,4),(lp.LOC0,3),(lp.CAT0,7)):
+  for first,n in ((lp.TABLIST,1),(lp.LOC0,3),(lp.CAT0,7)):
    for k in range(n):self.assertIn(first+k,got,first+k)
   for k in range(len(lp.CATS)):self.assertIn(lp.SEE_CAT0+k,got)
- def test_no_pills_in_the_top_navigation_and_four_tabs_with_a_line(self):
-  self.assertEqual(lp.TABS,('For you','Local','News','More'))
-  tabs=re.findall(r'<control type="button" id="(920\d)">(.*?)</control>',self.xml)
-  self.assertEqual(len(tabs),4)
-  for _,body in tabs:self.assertNotIn('pill_96',body);self.assertIn('<texturenofocus />',body)
+ def test_the_tabs_are_one_scrolling_list_with_a_line_and_no_more_tab(self):
+  tabs=re.search(r'<control type="list" id="%d">(.*?)</control>'%lp.TABLIST,self.xml,re.S).group(1)
+  self.assertIn('<orientation>horizsontal</orientation>'.replace('horizsontal','horizontal'),tabs)
+  self.assertNotIn('pill_96',tabs);self.assertNotIn('>More<',self.xml)
+  self.assertIn('ListItem.Property(on)',tabs)
+ def test_every_tab_label_fits_its_tab(self):
+  import live_view as lv,pathlib
+  src=open(str(pathlib.Path(lp.__file__).parent.parent.parent/'live.py')).read()
+  short=eval(re.search(r'SHORT = (\{.*?\})',src).group(1))
+  for key,name in lv.CATS:
+   label=short.get(key,name);self.assertLessEqual(len(label),8,label)   # 260 units at p_pill: 'Documentary' and 'Entertainment' were cut with '...' on the phone
+  self.assertLessEqual(len(short.get('other','Other')),8)
  def test_hit_areas_are_at_least_118_units(self):
   for m in re.finditer(r'<control type="button" id="(\d+)"><left>[-\d]+</left><top>[-\d]+</top><width>(\d+)</width><height>(\d+)</height>',self.xml):
    self.assertGreaterEqual(int(m.group(3)),118,m.group(1))
@@ -62,7 +69,7 @@ class EditPage(unittest.TestCase):
   for k in range(ep.PACKS):self.assertIn(ep.PACK0+k,got);self.assertIn(ep.PACKSW0+k,got)
   for k in range(ep.CATS):self.assertIn(ep.CATSW0+k,got)
  def test_one_row_per_pack_and_per_category(self):
-  import live_view as lv
+  import live_view as lv,pathlib
   self.assertEqual(ep.PACKS,len(lv.PACKS));self.assertEqual(ep.CATS,len(lv.CATS))
  def test_dead_channels_say_so_in_words_not_only_colour(self):self.assertIn('Not working',self.xml)
  def test_no_cut_off_text(self):self.assertNotIn('…',self.xml)
@@ -114,7 +121,7 @@ class Fallback(unittest.TestCase):
   finally:
    live.lv.set_setting=lv_set;live.lt.mark_played,live.lt.mark_failed=tm,tf
  def test_local_matching_uses_market_names_and_skips_sports_and_series(self):
-  import live_view as lv
+  import live_view as lv,pathlib
   self.assertTrue(lv.local_match({'name':'WABC 7 NYC','group':'US Locals'},'New York'))
   self.assertFalse(lv.local_match({'name':'Boston Legal','group':'Series'},'Boston'))
   self.assertFalse(lv.local_match({'name':'ABC 7 Chicago','group':'US Locals'},'New York'))
@@ -145,7 +152,7 @@ class Stills(unittest.TestCase):
    self.assertEqual(ls.cached(d,'http://h/a.m3u8',now=1000.0+ls.LIFE+5),'')                                          # old: gone from view
    self.assertEqual(ls.fetch(d,'http://h/dead.m3u8',opener,now=1000.0),'')
  def test_the_picture_is_only_asked_for_with_the_setting_and_the_logo_stays_under_it(self):
-  import live_view as lv
+  import live_view as lv,pathlib
   self.assertFalse(lv.settings('/nonexistent/')['frames'])
   x=xml_of(lp);a=x.index('Art(fanart)');b=x.index('Art(thumb)')
   self.assertLess(b,a)                                  # the logo is drawn first, the still over it: a still that does not load leaves the logo

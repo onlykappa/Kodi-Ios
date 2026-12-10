@@ -29,6 +29,9 @@ WAIT_ALT = 15    # seconds each other source of the same channel gets
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
+SHORT = {'docs': 'Docs', 'ent': 'Shows', 'other': 'Other'}   # tab labels that fit the tab (the full name stays in the page line)
+
+
 def tz_offset():
     return -time.timezone if not time.localtime().tm_isdst else -time.altzone
 
@@ -257,7 +260,8 @@ def run(args):
             if state == 'empty':
                 return self.show({'state': 'empty', 'sub': '%s · 0 of {:,} channels'.format(data['total']) % data['name'], 'empty.title': 'No channels selected',
                                   'empty.text': 'Your playlist has {:,} channels. Pick the ones you want to see.'.format(data['total'])})
-            self.show({'state': 'ok', 'sub': '%s · {:,} of {:,} channels'.format(data['shown'], data['total']) % data['name']})
+            self.base_sub = '%s · {:,} of {:,} channels'.format(data['shown'], data['total']) % data['name']
+            self.show({'state': 'ok', 'sub': self.base_sub})
             self.paint()
 
         def paint(self):
@@ -266,7 +270,10 @@ def run(args):
             if not data or data.get('state') != 'ok':
                 return
             tab = self.tab
-            self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1'}.get(tab, '2' if self.cat == 'news' else '3')})
+            self.show({'tab': tab})
+            if tab != 'cat' and getattr(self, 'base_sub', ''):
+                self.show({'sub': self.base_sub})       # the count line of the whole playlist, not the last category's
+            self.fill_tabs(data)
             if tab == 'foryou':
                 self.paint_foryou(data)
             elif tab == 'local':
@@ -276,6 +283,34 @@ def run(args):
                 name = lv.CAT_NAME.get(self.cat, '')
                 self.show({'sub': '%s · %s · %d channel%s' % (data['name'], name, len(cards), '' if len(cards) == 1 else 's')})
                 self.fill(lp.CAT_ALL, cards)
+
+        def tab_keys(self, data):
+            """Every tab, in order: For you, Local, then each category that has channels (News always)."""
+            out = [('foryou', 'For you'), ('local', 'Local'), ('cat:news', lv.CAT_NAME['news'])]
+            out += [('cat:' + key, SHORT.get(key, name)) for key, name, _n in data.get('more', [])]
+            return out
+
+        def fill_tabs(self, data):
+            try:
+                ctl = self.getControl(lp.TABLIST)
+            except Exception:
+                return
+            now = 'foryou' if self.tab == 'foryou' else 'local' if self.tab == 'local' else 'cat:' + self.cat
+            keys = self.tab_keys(data)
+            built = []
+            for key, name in keys:
+                item = xbmcgui.ListItem(name)
+                item.setProperty('key', key)
+                item.setProperty('on', '1' if key == now else '')
+                built.append(item)
+            ctl.reset()
+            ctl.addItems(built)
+            for n, (key, _name) in enumerate(keys):
+                if key == now:
+                    try:
+                        ctl.selectItem(n)
+                    except Exception:
+                        pass
 
         def rows_of(self, n, per, cap):
             return str(max(1, min(cap, -(-n // per))))
@@ -324,13 +359,12 @@ def run(args):
         def paint_local(self, data):
             area = data['area']
             news, other = data['local_news'], data['local_other']
-            props = {'area.line': ('Near %s' % area.title()) if area else 'Your area is not set', 'area.button': 'Change' if area else 'Choose'}
+            props = {'area.line': ('Local news · %s' % area.title()) if area else 'Local news · no area set', 'area.button': 'Change' if area else 'Choose'}
             items_ = []
-            if news:
-                items_.append({'label': 'Local news', 'kind': 'header'})
-                items_ += news
+            items_ += news          # the bar above the list is the "Local news" title, so the list starts with the rows
             if other:
-                items_.append({'label': 'Weather and community', 'kind': 'header'})
+                if news:
+                    items_.append({'label': 'Weather and community', 'kind': 'header'})
                 items_ += other
             real = [c for c in items_ if c.get('kind') != 'header']
             props['sec.localpage'] = '1' if real else ''
@@ -464,18 +498,6 @@ def run(args):
                 lt.toggle(profile, 'hidden', channel)
                 self.load()
 
-        def more_sheet(self):
-            import choice_sheet
-            more = self.data.get('more', [])
-            if not more:
-                notify('Nothing else is shown. Add categories in Edit.')
-                return
-            spec = {'heading': 'Categories', 'sub': 'Only categories with channels you show.',
-                    'rows': [{'label': name, 'detail': '%d channel%s' % (n, '' if n == 1 else 's'), 'plain': True} for _k, name, n in more]}
-            choice = choice_sheet.choose(spec)
-            if choice is not None and 0 <= choice < len(more):
-                self.go('cat', more[choice][0])
-
         def go(self, tab, cat=''):
             self.tab, self.cat = tab, cat
             self.paint()
@@ -527,12 +549,13 @@ def run(args):
                 xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
             elif control in (lp.AREA, lp.AREA2, 9125):
                 self.ask_area()
-            elif lp.TAB0 <= control < lp.TAB0 + len(lp.TABS):
-                n = control - lp.TAB0
-                if n == len(lp.TABS) - 1:
-                    self.more_sheet()
-                else:
-                    self.go(('foryou', 'local', 'cat')[n], 'news' if n == 2 else '')
+            elif control == lp.TABLIST:
+                item = self.getControl(lp.TABLIST).getSelectedItem()
+                key = item.getProperty('key') if item else ''
+                if key.startswith('cat:'):
+                    self.go('cat', key[4:])
+                elif key:
+                    self.go(key)
             elif control == lp.SEE_LOCAL:
                 self.go('local')
             elif lp.SEE_CAT0 <= control < lp.SEE_CAT0 + len(lp.CATS):
