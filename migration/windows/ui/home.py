@@ -43,9 +43,13 @@ def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, 
 
 
 def card(focused=False):
-    art = '$INFO[ListItem.Art(landscape)]'
     xml = p.surface(0, 0, 320, 292, 'round_s.png', p.SURFACE, 16)
-    xml += p.image(0, 0, 320, 180, art, extra='', aspect='>scale', diffuse=p.MEDIA + 'card_mask.png', background=True)
+    # The card's picture: the landscape art, else the backdrop, else the poster (a Continue Watching item can arrive with only a poster; it drew blank).
+    for key, shown in (('landscape', '!String.IsEmpty(ListItem.Art(landscape))'),
+                       ('fanart', 'String.IsEmpty(ListItem.Art(landscape)) + !String.IsEmpty(ListItem.Art(fanart))'),
+                       ('poster', 'String.IsEmpty(ListItem.Art(landscape)) + String.IsEmpty(ListItem.Art(fanart))')):
+        xml += p.image(0, 0, 320, 180, '$INFO[ListItem.Art(%s)]' % key, extra='<visible>%s</visible>' % shown, aspect='>scale',
+                       diffuse=p.MEDIA + 'card_mask.png', background=True)
     xml += label(18, 188, 284, 30, '$INFO[ListItem.Year]', 'wd_caption', p.GREY)
     xml += p.textbox(18, 219, 284, 66, '$INFO[ListItem.Label]', 'wd_button')      # whole title on two lines, never cut to "..."
     xml += ('<control type="progress"><left>12</left><top>168</top><width>296</width><height>5</height>'

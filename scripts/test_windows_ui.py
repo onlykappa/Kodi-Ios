@@ -1212,6 +1212,13 @@ class FocusedCardWash(unittest.TestCase):
         self.assertIn('264FA8FF', xml)
         self.assertNotIn('>Focus</animation>', xml)
 
+    def test_the_card_picture_falls_back_from_landscape_to_backdrop_to_poster(self):
+        spec = importlib.util.spec_from_file_location('windows_home_card2', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        xml = module.card(False)
+        for art in ('landscape', 'fanart', 'poster'):
+            self.assertIn('ListItem.Art(%s)]' % art, xml)
+
 
 if __name__ == '__main__':
     unittest.main()
