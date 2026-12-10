@@ -9496,3 +9496,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** the Kodi rig's embedded Python, running a scratch rig script that imports the shared lib, wrote `__pycache__/*.pyc` into `migration/bundled-bootstrap/resources/lib` (untracked and git-ignored, so the commit itself was clean, but the scanner rejects binary files).
 - **Fix / retest:** deleted the cache folders; `check_project.py` passes on the same tree. Repeat of ISSUE-WIN-4 with a different source of pyc files.
 - **Protection:** clean `__pycache__` after any rig run and run the check as its own step whose result is read before `git commit`, not chained to it.
+
+## ISSUE-WIN-9: New test read a file from my local Kodi rig, so CI failed (commit 21f3ae8, 2026-12-10)
+
+- **Seen:** `profile-locks (ubuntu-latest)` failed on `LibraryAndSearchHubs.test_pages_drop_the_bell_and_keep_ids` with `PermissionError` opening `/root/.cache/kodi-rig/.../portrait/Custom_1103_Hub.xml`. The Windows job on the same commit was not the one that failed.
+- **Cause:** the test built its input from the staged rig skin on my machine. It passed locally, where the file exists, and was never meant to need it.
+- **Fix / retest:** the test now builds a small synthetic page in the test file and needs no skin. 39 tests pass locally without the rig path.
+- **Protection:** host tests use synthetic inputs only; a test that skips or reads outside the repository is a review smell. The skip guard I wrote did not help because the path existed but was unreadable by the CI user.

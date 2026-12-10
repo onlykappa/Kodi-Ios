@@ -447,17 +447,31 @@ class LibraryAndSearchHubs(unittest.TestCase):
         self.assertIn('Window.IsVisible(1106)', out)
         ET.fromstring(out)
 
+    PAGE = ('<window type="window" id="1103"><defaultcontrol>5000</defaultcontrol><controls><control type="group">'
+            '<control type="image"><left>0</left><top>0</top><width>1080</width><height>2090</height><texture>special://skin/extras/portrait/white.png</texture></control>'
+            '<control type="group"><left>786</left><top>46</top><control type="button" id="9207"><left>-5</left><top>-5</top><width>118</width><height>118</height></control></control>'
+            '<control type="group"><left>918</left><top>46</top><width>108</width><height>108</height><control type="group"><left>0</left><top>0</top><width>108</width><height>108</height>'
+            '<control type="button" id="9206"><left>-5</left><top>-5</top><width>118</width><height>118</height><onleft>9207</onleft></control></control></control>'
+            '<control type="list" id="5000"><left>0</left><top>200</top><width>1080</width><height>750</height><content><item><label>Movies</label></item></content></control>'
+            '<control type="panel" id="5100"><left>54</left><top>350</top><width>1026</width><itemlayout width="332" height="486"><control type="image"><left>0</left><top>0</top><width>308</width><height>462</height><texture>x</texture></control></itemlayout></control>'
+            '<control type="button" id="5101"><left>54</left><top>124</top><width>972</width><height>124</height></control>'
+            '<control type="list" id="5200"><left>54</left><top>401</top><width>972</width></control>'
+            '<control type="image"><left>0</left><bottom>0</bottom><width>1080</width><height>330</height><texture>fade_up.png</texture></control>'
+            '<control type="group" id="9200"><description>tab bar</description><control type="button" id="9430"/></control>'
+            '</control></controls></window>')
+
     def test_pages_drop_the_bell_and_keep_ids(self):
-        sk = Path('/root/.cache/kodi-rig/home/.kodi/addons/skin.arctic.fuse.3/portrait')
-        for name, build, ids in (('Custom_1103_Hub.xml', hubs.library_xml, ('5000', '9206', '9200')),
-                                 ('Custom_1105_Search.xml', hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):
-            if not (sk / name).is_file():
-                self.skipTest('no staged skin')
-            root = ET.fromstring(build((sk / name).read_text(encoding='utf-8')))
+        for build, ids in ((hubs.library_xml, ('5000', '9206', '9200')), (hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):
+            root = ET.fromstring(build(self.PAGE))
             found = {n.get('id') for n in root.iter('control')}
             self.assertNotIn('9207', found)
             for ident in ids:
                 self.assertIn(ident, found)
+            gear = [n for n in root.iter('control') if n.get('id') == '9206'][0]
+            self.assertEqual(gear.findall('onleft'), [])
+        search = ET.fromstring(hubs.search_xml(self.PAGE))
+        box = [n for n in search.iter('control') if n.get('id') == '5101'][0]
+        self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', '1776'))
 
 
 class WidePages(unittest.TestCase):
