@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -745,6 +745,52 @@ class FavouritesManagerWide(unittest.TestCase):
         pill = next(c for c in self.pick.iter('control') if c.get('id') == '9031')
         group = next(g for g in self.pick.iter('control') if pill in list(g.iter('control')) and g.get('type') == 'group' and g.findtext('top') == '950')
         self.assertEqual(group.findtext('width'), '600')
+
+
+class LiveEditWide(unittest.TestCase):
+    """The Live Edit (Channels) page drawn for the desktop, from the shared generator's own output (no data)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import portrait
+        import live_edit_page
+        cls.src = column.wrap(live_edit_page.page(portrait))
+        cls.root = ET.fromstring(liveedit.place(cls.src))
+
+    def ctl(self, ident):
+        return next(c for c in self.root.iter('control') if c.get('id') == str(ident))
+
+    def test_ids_are_the_shared_pages(self):
+        ids = lambda root: sorted(c.get('id') for c in root.iter('control') if c.get('id'))
+        self.assertEqual(ids(self.root), ids(ET.fromstring(self.src)))
+
+    def test_header_pill_and_content_card(self):
+        title = next(c for c in self.root.iter('control') if c.findtext('label') == 'Channels')
+        self.assertEqual(title.findtext('font'), 'wd_page')
+        reset = self.ctl(9002)
+        self.assertEqual(int(reset.findtext('left')) + int(reset.findtext('width')), 1848)
+        for ident in ('9304', '9305'):
+            self.assertEqual(self.ctl(ident).findtext('top'), '390')
+        chans = self.ctl(9303)
+        self.assertEqual((chans.findtext('left'), chans.findtext('width')), ('360', '1200'))
+        self.assertLessEqual(int(chans.findtext('top')) + int(chans.findtext('height')), 1080)
+
+    def test_tabs_span_the_card_and_switches_keep_the_right_edge(self):
+        lefts = [int(self.ctl(i).findtext('left')) for i in (9200, 9201, 9202)]
+        self.assertEqual(lefts, [360, 760, 1160])
+        for ident in (9320, 9340):
+            tap = self.ctl(ident)
+            self.assertEqual(int(tap.findtext('left')) + int(tap.findtext('width')), 1560)
+
+    def test_keyboard_order_is_written_out(self):
+        self.assertEqual(self.ctl(9001).find('ondown').text, '9010')
+        downs = [d.text for d in self.ctl(9010).findall('ondown')]
+        self.assertEqual(downs[:3], ['9200', '9201', '9202'])
+        self.assertTrue(all(d.get('condition') for d in self.ctl(9010).findall('ondown')[:3]))
+        self.assertEqual(self.ctl(9310).find('onright').text, '9320')
+        self.assertEqual([u.text for u in self.ctl(9303).findall('onup')][-1], '9010')
 
 
 class LiveTabs(unittest.TestCase):
