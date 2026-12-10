@@ -32,6 +32,12 @@ def main():
     spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
     title = importlib.util.module_from_spec(spec);spec.loader.exec_module(title)
     print('Title details:', ', '.join(title.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_watch', ROOT / 'migration/windows/ui/watch.py')
+    watch = importlib.util.module_from_spec(spec);spec.loader.exec_module(watch)
+    spec = importlib.util.spec_from_file_location('windows_show', ROOT / 'migration/windows/ui/show.py')
+    show = importlib.util.module_from_spec(spec);spec.loader.exec_module(show)
+    print('Show page:', ', '.join(show.install(skin)))
+    print('Stream or download:', ', '.join(watch.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 

@@ -118,21 +118,23 @@ The first version was only checked for overlaps, against synthetic art, and neve
 
 Changes after comparing with the iOS page: the art is full-bleed and bright (the extra 55 % black overlay removed), only a left fade (two passes) and a bottom fade keep text readable; the clear logo, green rating line, white Play capsule, plot and the Starring row follow the iOS order; the text block starts below the top third so the art leads (`TOP = 300`); the text column is 780 wide so the plot stays over the dark fade. Evidence: desktop Kodi rig (Linux) side by side, iOS portrait left, Windows landscape right, real title "Between 2 Families", 1920x1080. Screenshots stay outside Git. Not verified: the 720p re-render after this revision, a show (Episodes), Windows rendering.
 
-## Page 1 and 2 correction: the tap targets (2026-12-10)
+## Page 1 and 2 correction: the tap targets, drawn wide (2026-12-10)
 
 The owner showed what the app does: a tap on a **movie** opens the Stream / Download page ("How would you like to get it?",
-`IOSWatchGet.xml`), a tap on a **show** opens the show page (`MyVideoNav.xml`: hero, Play Season N, Download Season N, plot,
-Episodes with the season selector). The Info dialog I had redrawn first is neither, so it is no longer described as the tap
-target (it stays as the page the Info button opens).
+`IOSWatchGet.xml`), a tap on a **show** opens the show page (`MyVideoNav.xml`). The Info dialog I had redrawn first is neither
+(it stays as the page the Info button opens). The owner then said the phone column placed on the wide screen "looks bad", so
+both are drawn for the wide display, keeping the shared control ids, properties, actions and variables:
 
-`migration/windows/ui/column.py` now places both shared pages in `1080i`, keeping their control ids and properties:
+- `migration/windows/ui/watch.py`: one card over the poster's glow: poster at the left; title and year, the question,
+  Stream (white), Download and Cancel, then the "N sources ready" line. Ids 9821/9822/9811, outside tap 9812.
+- `migration/windows/ui/show.py`: art across the top with the clear logo, rating line, Play Season N and Download Season N
+  (the shared buttons' actions and visibility are copied, not rewritten), the plot, the Episodes heading with the season link
+  (9005, same menu actions), then wide episode rows (thumbnail, title, length and date, description) in the shared lists
+  50/60/52. Back sits at the left edge. The page opens at its top (Play takes focus one second after it opens; asked sooner
+  it raced Kodi's own first focus). The row highlight shows only while the list has focus.
+- `column.py` still places Library Status as the interim phone column; the generic list and grid of `MyVideoNav.xml` stay
+  that way until their pages (Movies, TV, Library) are drawn.
 
-- `IOSWatchGet.xml`: the whole page is drawn scaled to the 1080 canvas height (a `Conditional` zoom), and its outside-tap
-  button 9812 covers the whole screen, so a click outside the card cancels.
-- `MyVideoNav.xml`: 1080-wide column, scroll containers 9900/60/52 limited to the screen height, and the page starts at
-  its top (first focus on an episode list moves to Play once per opening; grids open as before).
-
-Evidence: desktop Kodi rig (Linux) at 1920x1080 with real TMDb data for The Simpsons and a fixed-data Stream page; not
-Windows Kodi, not the owner's PC. Known: the column is the iOS layout centred, not a desktop two-column design; keyboard
-Up from the episode list stops at the hidden season row (Down reaches Play, Download, episodes); wheel and click not yet
-exercised on the show page.
+Evidence: desktop Kodi rig (Linux) at 1920x1080, real TMDb data for The Simpsons, fixed data for the Stream page; not Windows
+Kodi, not the owner's PC; 1280x720 not yet rendered. Not yet exercised: mouse wheel, click, right-click on these pages; a
+season with a long name ("Specials", "Season 10") on the buttons; a title with no clear logo.

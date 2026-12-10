@@ -28,21 +28,16 @@ def wrap(xml, fit=False, heights=None, top=None):
     fit: draw the whole 1080x2090 page scaled to the canvas height (a dialog that is one picture, such as the
     Stream / Download page); its outside-tap button 9812 is stretched to cover the whole screen.
     heights: {control id: height} for scrolling containers that must not be taller than the screen.
-    top: (control, [lists]): the page starts at its top. Kodi puts first focus on the episode list, which scrolls the
-    header out of sight; the first time a listed container takes focus the control (Play) takes it instead, once per
-    opening, so a grid or plain list opens as it always did."""
+    top: the control (Play) that takes focus a second after the page opens, so the page starts at its top."""
     root = ET.fromstring(xml)
     controls = root.find('controls')
     if controls is None:
         raise ValueError('Window has no controls')
     if top:
-        first, lists = top
-        marked = 'String.IsEmpty(Window.Property(KodiWindows.Top))'
-        for node in root.iter('control'):
-            if node.get('id') == str(first):
-                node.append(ET.fromstring('<onfocus>SetProperty(KodiWindows.Top,1)</onfocus>'))
-            elif node.get('id') in [str(n) for n in lists]:
-                node.append(ET.fromstring('<onfocus condition="%s">SetFocus(%d)</onfocus>' % (marked, first)))
+        # Kodi puts first focus on the episode list, which scrolls the header out of sight. A second after the page
+        # opens (asked sooner, the move raced the page's own first focus) Play takes the focus. On a page where that
+        # control is hidden (a grid, a plain list) the move does nothing.
+        root.insert(0, ET.fromstring('<onload>AlarmClock(KodiWindowsTop,SetFocus(%d),00:01,silent)</onload>' % top))
     for ident, height in (heights or {}).items():
         for node in root.iter('control'):
             if node.get('id') == str(ident):
@@ -99,8 +94,7 @@ def add_fonts(target, fonts):
 
 # Page -> placement options. Grows page by page, each with a rig render.
 PAGES = {'IOSLibraryStatus.xml': {},
-         'IOSWatchGet.xml': {'fit': True},          # movie tap: "How would you like to get it?"
-         'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': (9002, (60, 52))}}   # show tap: seasons and episodes
+         'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': 9002}}   # show tap: seasons and episodes
 
 
 def install(skin, pages=PAGES):

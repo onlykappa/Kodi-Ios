@@ -15,6 +15,10 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
+for _name in ('watch', 'show'):
+    _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
+    globals()[_name] = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(globals()[_name])
 
 
 class DesktopHome(unittest.TestCase):
@@ -132,34 +136,48 @@ def generated(name, builder=None):
 class TapTargets(unittest.TestCase):
     """What a left click on a movie or a show opens: the Stream / Download page, and the show page (owner, 2026-12-10)."""
     def test_every_tap_target_is_placed_in_landscape(self):
-        self.assertIn('IOSWatchGet.xml', column.PAGES)      # a movie: "How would you like to get it?"
         self.assertIn('MyVideoNav.xml', column.PAGES)       # a show: hero, Play / Download Season, Episodes
 
-    def test_stream_download_page_fits_the_screen_and_keeps_its_contract(self):
-        original = generated('IOSWatchGet.xml')
-        wrapped = column.wrap(original, fit=True)
-        self.assertEqual(column.control_ids(original), column.control_ids(wrapped))
-        for ident in ('9821', '9822', '9811', '9812'):
-            self.assertIn('id="%s"' % ident, wrapped)
-        root = ET.fromstring(wrapped)
-        zoom = [a for a in root.iter('animation') if a.get('effect') == 'zoom' and a.get('condition') == 'true']
-        self.assertEqual(len(zoom), 1)
-        self.assertAlmostEqual(float(zoom[0].get('start')) * 2090 / 100, 1080, delta=1)    # the whole 2090 page in 1080
-        outside = [n for n in root.iter('control') if n.get('id') == '9812'][0]
-        self.assertGreaterEqual(int(outside.findtext('width')) * float(zoom[0].get('start')) / 100, 1919)
+    def test_stream_download_page_is_wide_and_keeps_its_contract(self):
+        wide = ET.fromstring(watch.watch_xml())
+        shared = ET.fromstring(generated('IOSWatchGet.xml'))
+        ids = lambda root: {n.get('id') for n in root.iter('control') if n.get('id')}
+        self.assertEqual(ids(wide), ids(shared))                                  # Stream, Download, Cancel, outside tap
+        text = watch.watch_xml()
+        for key in ('title', 'sub', 'poster', 'head', 'hint', 'foot', 'foot_state', 'glow'):
+            self.assertIn('Window().Property(%s)' % key, text)                    # every property watch_get.props fills
+        self.assertEqual(wide.findtext('defaultcontrol'), '9821')
+
+    def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import portrait
+        page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'),
+                           heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
+        wide = ET.fromstring(show.place(page))
+        nodes = {}
+        for n in wide.iter('control'):
+            if n.get('id'):
+                nodes.setdefault(n.get('id'), n)
+        for ident in ('9900', '9002', '9003', '9005', '50', '60', '52', '9001'):
+            self.assertIn(ident, nodes)
+        for ident in ('9002', '9003'):
+            self.assertTrue(nodes[ident].findall('onclick'))                      # the shared Play / Download actions
+        self.assertEqual(nodes['9900'].findtext('width'), '1920')
+        self.assertEqual(nodes['60'].findtext('width'), '1920')
+        self.assertNotIn('p_btn', ET.tostring(nodes['9002'], encoding='unicode'))  # desktop fonts only in the new capsules
 
     def test_show_page_starts_at_its_top_and_lists_fit(self):
         xml = ('<window><defaultcontrol always="true">50</defaultcontrol><controls>'
                '<control type="grouplist" id="9900"><height>2090</height>'
                '<control type="button" id="9002"><height>1</height></control>'
                '<control type="list" id="60"><height>2090</height></control></control></controls></window>')
-        out = ET.fromstring(column.wrap(xml, heights={9900: 1080, 60: 1080}, top=(9002, (60,))))
+        out = ET.fromstring(column.wrap(xml, heights={9900: 1080, 60: 1080}, top=9002))
         nodes = {n.get('id'): n for n in out.iter('control') if n.get('id')}
         self.assertEqual(nodes['9900'].findtext('height'), '1080')
         self.assertEqual(nodes['60'].findtext('height'), '1080')
         self.assertEqual(out.findtext('defaultcontrol'), '50')                     # a grid still opens as it always did
-        self.assertIn('SetFocus(9002)', ET.tostring(nodes['60'], encoding='unicode'))
-        self.assertIn('KodiWindows.Top', ET.tostring(nodes['9002'], encoding='unicode'))
+        self.assertIn('SetFocus(9002)', out.findtext('onload'))                    # Play takes focus after the page loads
 
 
 class DesktopTitle(unittest.TestCase):
