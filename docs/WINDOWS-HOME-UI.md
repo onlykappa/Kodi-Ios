@@ -271,7 +271,7 @@ downloaded list were not seen (the rig has no downloads).
 
 `migration/windows/ui/favourites.py` redraws the shared `IOSFavourites.xml` for the 1920x1080 window. Control ids, `fav.N.*` window
 properties and actions are unchanged; only layout moves. The title sits beside the back arrow, Edit / Done sit at the right edge, the
-All / Movies / Shows pill keeps its own drawing with Import a List and the sort button to its right, and posters run six across (pairs of the
+All / Movies / Shows pill keeps its own drawing centred, with Import a List and the sort button as matching pill buttons either side of it, and posters run six across (pairs of the
 shared three-poster rows are merged; each poster keeps its id 9701-9790). Up / Down / Left / Right are written out because Kodi does not
 move focus inside a scrolling list by itself. The empty state is centred with Import a List (9032) reachable from the chips.
 

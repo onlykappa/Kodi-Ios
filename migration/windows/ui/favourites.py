@@ -16,6 +16,7 @@ PITCH = (W - 2 * M) // PER                     # 296
 POSTER = PITCH - 24                            # 272 (the shared poster is 306)
 K = POSTER / 306.0
 ROW_H = 520
+SIDE = 360
 FIRST = 9701
 LAST = 9790
 HAS = lambda n: '!String.IsEmpty(Window().Property(fav.%d.title))' % n
@@ -124,16 +125,30 @@ def place(page_xml):
     # chips, sort and Import on one row
     chip_row = next(c for c in rows if c.tag == 'control' and _ctl(c, 9020) is not None)
     tool_row = next(c for c in rows if c.tag == 'control' and _ctl(c, 9030) is not None)
+    # the segmented pill sits in the middle of the screen; Import a List and the sort button are pill buttons either side of it
+    shift = (W - 972) // 2 - 54
+    for node in chip_row.iter('control'):
+        if node.findtext('left') is not None and node.get('type') != 'group':
+            _set(node, 'left', int(node.findtext('left')) + shift)
     for ident, x in (('9020', 59), ('9021', 379), ('9022', 699)):
-        _set(_ctl(chip_row, ident), 'left', x)
+        _set(_ctl(chip_row, ident), 'left', x + shift)
         _set(_ctl(chip_row, ident), 'width', 320)
-    # the segmented pill keeps its own 972-wide drawing; the sort and Import buttons sit to the right of it
-    for ident, width, x in (('9031', 400, W - M - 400), ('9030', 380, W - M - 400 - 20 - 380)):
+    for ident, x in (('9030', M), ('9031', W - M - SIDE)):
         button = _ctl(tool_row, ident)
-        for node in [button] + button.findall('control'):
-            _set(node, 'left', x)
-        _set(button, 'width', width)
-        _set(button, 'top', -10)
+        for old in list(button):
+            if old.tag in ('texturefocus', 'texturenofocus'):
+                button.remove(old)
+        for tag, colour in (('texturefocus', 'FF3A3A3C'), ('texturenofocus', 'FF1C1C1E')):
+            node = ET.SubElement(button, tag)
+            node.set('border', '27')
+            node.set('colordiffuse', colour)
+            node.text = 'special://skin/extras/portrait/r27.png'
+        _set(button, 'left', x)
+        _set(button, 'width', SIDE)
+        _set(button, 'top', 0)
+        _set(button, 'height', 97)
+        button.find('align').text = 'center'
+        button.find('font').text = 'wd_button'
         tool_row.remove(button)
         chip_row.append(button)
     body.remove(tool_row)
@@ -186,7 +201,7 @@ def place(page_xml):
     count = sum(1 for i in range(FIRST, LAST + 1) if _ctl(root, i) is not None)
     _navigation(root, count)
     chip_links = {'onup': [(None, 9001)], 'ondown': [(HAS(1), FIRST), ('String.IsEmpty(Window().Property(count)) | String.IsEqual(Window().Property(count),0)', 9032)]}
-    for ident, left_id, right_id in (('9020', None, 9021), ('9021', 9020, 9022), ('9022', 9021, 9030), ('9030', 9022, 9031), ('9031', 9030, None)):
+    for ident, left_id, right_id in (('9030', None, 9020), ('9020', 9030, 9021), ('9021', 9020, 9022), ('9022', 9021, 9031), ('9031', 9022, None)):
         button = _ctl(root, ident)
         _links(button, onup=chip_links['onup'], ondown=chip_links['ondown'],
                onleft=[(None, left_id)] if left_id else [(None, ident)], onright=[(None, right_id)] if right_id else [(None, ident)])
