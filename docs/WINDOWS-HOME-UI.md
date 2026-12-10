@@ -308,3 +308,19 @@ effect plus a slide back up, with the group's height cut to match) so the Remind
 into view. Only the hero changes; the buttons keep their size. The colour glow behind each crest shows a faint edge where the zoom clips it.
 Evidence: desktop Kodi rig (Linux), an upcoming NCAAB game with no sources. With no sources the Down key stays on Remind me, as on the phone,
 so the tabs below were seen but not reached. Not proven on Windows Kodi or the owner's PC.
+
+## Live page tabs, Edit and Refresh (wide)
+
+Owner (2026-12-10): no More tab, tabs go all the way across, a proper Edit button, no Refresh. `migration/windows/ui/livetabs.py` redraws the Live
+header: For you, Local and News keep ids 9200-9202; one tab per other category sits after them (9211-9216, `live_page.TAB_X` + the category's place in
+`CATS`), shown while the For you page says that category has channels, so a playlist without Kids shows no Kids tab. Left / Right walk the shown tabs.
+Edit (9003) is the blue Sports-style pill and Refresh (9002) is gone (the page refreshes itself and the sub line says when). The Local "pick your
+area" state is centred and fully on screen.
+
+This needed two small additions to shared files, both harmless on the phone: `live_page.TAB_X` (a constant nothing there draws) and in `live.py` the
+window property `tabc` (the chosen category, read only by the Windows tab row) plus a click branch for ids 9211-9216, which the phone page does not
+have. The phone's More sheet code is untouched. These two files are inside the IPA's source, so the owner should know about them at review time.
+
+Evidence: desktop Kodi rig (Linux), real playlist data: Right x4 from For you reaches Kids, Select opens Kids (2 channels) and Documentary
+(9 channels, three across); Local without an area. Not proven on Windows Kodi or the owner's PC. Not yet seen: a playlist where a category is missing
+(tab hidden) and the Edit page itself.

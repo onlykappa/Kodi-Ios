@@ -256,6 +256,7 @@ def run(args):
                 return
             tab = self.tab
             self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1'}.get(tab, '2' if self.cat == 'news' else '3')})
+            self.show({'tabc': self.cat if tab == 'cat' else ''})   # which category tab is chosen: only the Windows tab row (livetabs.py) reads it
             if tab == 'foryou':
                 self.paint_foryou(data)
             elif tab == 'local':
@@ -516,6 +517,8 @@ def run(args):
                     self.more_sheet()
                 else:
                     self.go(('foryou', 'local', 'cat')[n], 'news' if n == 2 else '')
+            elif lp.TAB_X < control < lp.TAB_X + len(lp.CATS):   # a Windows category tab (the phone has no such control)
+                self.go('cat', lp.CATS[control - lp.TAB_X])
             elif control == lp.SEE_LOCAL:
                 self.go('local')
             elif lp.SEE_CAT0 <= control < lp.SEE_CAT0 + len(lp.CATS):

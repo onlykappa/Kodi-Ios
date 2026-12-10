@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -689,6 +689,52 @@ class GameHero(unittest.TestCase):
         self.assertEqual([r.findtext('height') for r in rows], ['160', str(int(637 * wide.HERO_SCALE)), '182'])
         self.assertEqual([a.get('effect') for a in rows[1].findall('animation')], ['zoom', 'slide'])
         self.assertEqual(rows[0].findall('animation') + rows[2].findall('animation'), [])
+
+
+class LiveTabs(unittest.TestCase):
+    def page(self):
+        def tab(n, name, left):
+            return ('<control type="button" id="%d"><left>%d</left><top>350</top><label>%s</label>'
+                    '<onright>%d</onright><onup>9001</onup><ondown condition="a">9501</ondown></control>'
+                    '<control type="label"><left>%d</left><top>350</top><label>%s</label></control>'
+                    '<control type="image"><left>%d</left><top>458</top></control>' % (9200 + n, left, name, 9201 + n, left, name, left))
+        return ('<window><controls><control type="group"><control type="group" id="9100"><control type="button" id="9001"><onright>9002</onright></control></control>'
+                '<control type="button" id="9002"><label>Refresh</label></control><control type="button" id="9003"><label>Edit</label></control>'
+                '<control type="group"><top>-150</top><control type="image"><left>0</left><top>466</top><texture colordiffuse="33FFFFFF">w.png</texture></control>'
+                + tab(0, 'For you', 72) + tab(1, 'Local', 315) + tab(2, 'News', 558) + tab(3, 'More', 801) +
+                '<control type="image"><left>962</left><top>391</top></control></control></control></controls></window>')
+
+    def setUp(self):
+        self.root = ET.fromstring(livetabs.place(self.page()))
+
+    def ctl(self, ident):
+        return next((c for c in self.root.iter('control') if c.get('id') == str(ident)), None)
+
+    def test_more_and_refresh_are_gone_and_every_category_has_a_tab(self):
+        self.assertIsNone(self.ctl(9203))
+        self.assertIsNone(self.ctl(9002))
+        self.assertEqual([self.ctl(9210 + n) is not None for n in range(1, 7)], [True] * 6)
+        self.assertIsNotNone(self.ctl(9003))
+        self.assertEqual(self.ctl(9001).find('onright').text, '9003')
+
+    def test_ids_match_the_shared_page(self):
+        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/live_page.py').read_text(encoding='utf-8')
+        self.assertIn('TAB_X = %d' % livetabs.TAB_X, text)
+        cats = text.split('CATS = (')[1].split(')')[0]
+        self.assertEqual([c.strip(" '") for c in cats.split(',')][1:], list(livetabs.KEYS))
+
+    def test_category_tabs_show_only_with_channels_and_walk_sideways(self):
+        movies = self.ctl(9211)
+        group = next(g for g in self.root.iter('control') if g.get('type') == 'group' and movies in list(g))
+        self.assertIn('sec.cat.movies', group.findtext('visible'))
+        self.assertEqual(self.ctl(9202).findall('onright')[0].get('condition') is not None, True)
+        self.assertEqual(self.ctl(9200).findall('onleft')[0].text, '9200')
+        self.assertEqual([n.text for n in self.ctl(9211).findall('ondown')], ['9501'])
+
+    def test_selected_tab_is_told_by_tabi_or_tabc(self):
+        text = livetabs.place(self.page())
+        self.assertIn('String.IsEqual(Window().Property(tabi),0)', text)
+        self.assertIn('String.IsEqual(Window().Property(tabc),docs)', text)
 
 
 if __name__ == '__main__':

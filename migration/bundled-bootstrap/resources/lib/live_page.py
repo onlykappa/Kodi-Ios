@@ -17,6 +17,7 @@ WINDOW = 'IOSLive.xml'
 BACK, REFRESH, EDIT = 9001, 9002, 9003
 RETRY, CHECK, ADD, CHOOSE, AREA, AREA2 = 9106, 9107, 9108, 9109, 9120, 9124
 TAB0 = 9200                    # 9200..9203: For you, Local, News, More
+TAB_X = 9210                   # Windows only: TAB_X + k is the tab of the k-th category (CATS), drawn by migration/windows/ui/livetabs.py; the phone draws none
 TABS = ('For you', 'Local', 'News', 'More')
 SEE_LOCAL, SEE_CAT0 = 9401, 9410      # See all links; SEE_CAT0 + k for the k-th category block
 CONT, FAVS = 9501, 9502
