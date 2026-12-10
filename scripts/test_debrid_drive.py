@@ -585,6 +585,22 @@ class TwoLanes(unittest.TestCase):
   self.assertEqual(len(drive.folders_made),3)
   self.assertTrue(any(c.get('parallel')==3 for c in self.shown))      # the pages show all three lanes' speed
   state=debrid_drive.load(self.p);self.assertNotIn('current',state);self.assertNotIn('current_also',state)
+ def test_a_state_save_refused_by_a_reader_does_not_remake_a_folder(self):
+  # PR 102, Windows run 48430316840: "4 != 3". Windows refuses os.replace while a page has the state file open for reading;
+  # the lane's save failed, the lane retried the episode and made a fourth folder. Saves now wait out the reader.
+  import os
+  real=os.replace;busy={'left':2,'hits':0}
+  def reader_has_it(a,b):
+   if str(b).endswith('debrid-drive.json') and busy['left']:
+    busy['left']-=1;busy['hits']+=1;error=PermissionError(13,'in use');error.winerror=32;raise error
+   return real(a,b)
+  names=['Show.S01E0%d.mkv'%n for n in (1,2,3)]
+  debrid_drive.queue(self.p,{'id':H,'name':'Show.S01'},'season','Show',season='1')
+  drive=self.drive()
+  with patch('file_lock._windows',lambda:True),patch.object(os,'replace',reader_has_it):
+   self.run_job(self.season(names),drive)
+  self.assertEqual(busy['hits'],2);self.assertEqual(len(drive.folders_made),3)
+  self.assertEqual(sorted(self.uploaded),names)
  def test_build_season_episodes_one_job_each_copy_three_at_a_time(self):
   # Owner log 31996cd8 (build 309, 182/101 Mbps line): one job per episode went up one at a time (~2.8 MB/s).
   class Episodes(FakeAPI):

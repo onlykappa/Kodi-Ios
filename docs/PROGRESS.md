@@ -1776,3 +1776,12 @@ native startup/initializer and Linux checks pass in48430316840, but Windows seas
 upload concurrency fixture observes4 folders instead of3. Root cause unresolved;
 this is now first in the ordered Windows backlog. Historical passing results are
 retained, not used to hide the newer failure. See WINDOWS-ROADMAP.md.
+
+Windows backlog item 1 (season-upload folder regression): root cause found and
+fixed in code, Windows CI result pending. Windows refuses to replace a state file
+that a reader has open, so a lane's save failed and its episode was retried, making
+a fourth folder (reproduced on Linux by simulating the refused replace). `file_lock.replace`
+now waits out the reader on Windows only; used by debrid_drive, driveupload,
+prepare_downloads and episode_watch. New tests pass (file lock 7, debrid drive 76,
+all 20 workflow suites on Linux). About 75 other `os.replace` calls remain unchanged
+(ISSUE-WIN-1). Not claimed fixed until the Windows job passes.

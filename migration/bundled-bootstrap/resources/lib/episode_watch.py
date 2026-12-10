@@ -3,7 +3,7 @@
 Registry contains TMDb show identity and source preferences only. All media still uses the existing
 Elementum -> AllDebrid -> Drive queue. Future/undated entries and unsuccessful searches remain pending.
 """
-from file_lock import exclusive
+from file_lock import exclusive, replace as atomic_replace
 import datetime,json,os,time
 from pathlib import Path
 
@@ -59,7 +59,7 @@ def update(profile,change):
  target=path(profile);target.parent.mkdir(parents=True,exist_ok=True)
  with exclusive(str(target)+'.lock'):
   state=load(profile);result=change(state)
-  tmp=target.with_suffix('.tmp');tmp.write_text(json.dumps(state,indent=1));os.replace(tmp,target)
+  tmp=target.with_suffix('.tmp');tmp.write_text(json.dumps(state,indent=1));atomic_replace(tmp,target)
   return result
 
 def register(profile,tmdb,title,season,episode,preference,now=None):

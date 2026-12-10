@@ -4,6 +4,7 @@ reports the same size and checksum. Uses the Google Drive add-on's sign-in, whic
 direct Google consent; drive.file only reaches files this app created."""
 import contextlib,hashlib,json,os,re,threading,time,urllib.error,urllib.parse,urllib.request
 import copy_errors
+from file_lock import replace as atomic_replace
 API='https://www.googleapis.com/drive/v3/files'
 UPLOAD='https://www.googleapis.com/upload/drive/v3/files'
 FOLDER='application/vnd.google-apps.folder'
@@ -87,7 +88,7 @@ def invalidate_library(state_dir):
    if isinstance(hit,dict):hit['time']=0
   tmp=path+'.tmp'
   with open(tmp,'w',encoding='utf-8') as f:json.dump(cache,f)
-  os.replace(tmp,path)
+  atomic_replace(tmp,path)
  except (OSError,ValueError,AttributeError):pass
  # Both automatic and manual uploads ask the idle preparation worker for a fresh scan.
  os.makedirs(state_dir,exist_ok=True)
@@ -477,7 +478,7 @@ def run_once(root,drive,state_path,log,keep_going=lambda:True,delete_after=True,
  def save():
   temp=state_path+'.tmp'
   with open(temp,'w') as f:json.dump(state,f)
-  os.replace(temp,state_path)
+  atomic_replace(temp,state_path)
  count=0;torrent_files={};torrent_ok={}
  for path,parts,tid in seeding:torrent_files.setdefault(tid,set()).add(path)
  work=[(p,parts,None) for p,parts in pending(root)]+list(seeding)

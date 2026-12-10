@@ -9,7 +9,7 @@ Drive copy. A restart resumes acknowledged Drive ranges. Legacy local torrents s
 State: addon_data/service.kodi.ios.bootstrap/debrid-drive.json {'jobs': [...], 'current': {...}}.
 """
 import json
-from file_lock import exclusive
+from file_lock import exclusive, replace as atomic_replace
 import os
 import threading
 import time
@@ -433,7 +433,7 @@ def save(profile, state, enqueue=False):
         state.setdefault('jobs',[]).extend(pending.values())
         tmp = path.with_suffix('.tmp')
         tmp.write_text(json.dumps(state, indent=1), encoding='utf-8')
-        os.replace(tmp, path)
+        atomic_replace(tmp, path)
 
 
 
@@ -1217,7 +1217,7 @@ def claim_magnet_restart(profile, key):
         attempts.append(key)
         tmp=path.with_suffix('.tmp')
         tmp.write_text(json.dumps(current,indent=1),encoding='utf-8')
-        os.replace(tmp,path)
+        atomic_replace(tmp,path)
     return True
 
 

@@ -27,6 +27,8 @@ Latest validation supersedes earlier checkpoint notes:
 Remaining work, in order:
 1. Diagnose the season-upload folder regression, correct it within the Windows
    platform boundary, and pass the affected Windows/Linux checks again.
+   **Status:** cause found and fixed in code (ISSUE-WIN-1, `file_lock.replace`);
+   the Windows CI job must pass before this is ticked off.
 2. Finish Windows platform capability decisions: native preparation/conversion,
    AirPlay alternatives, notifications and remaining filesystem/browser boundaries.
    Record supported behavior and explicit limitations; preserve iOS source/builds.

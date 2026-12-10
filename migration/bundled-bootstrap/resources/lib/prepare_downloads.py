@@ -7,6 +7,7 @@ validated result is uploaded in place. Native r16 streams both input and output;
 import contextlib,ctypes,hashlib,json,os,re,shutil,threading,time,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
 import app_state,driveupload,drivelibrary,library_scan,phone_space,fast_open
+from file_lock import replace as atomic_replace
 
 # Build 192 (owner: a converted Interstellar "takes forever" to open): v2 = KodiAirPlay r32's layout (interleaved, ~64 MB
 # fragments: Kodi opens it in seconds). v1 movies still play and AirPlay as before; they are re-packed in the background
@@ -527,7 +528,7 @@ def request(profile,action,item_id):
  # replaces the earlier choice for that video.
  if action not in MOVES:pending=[r for r in pending if r.get('id')!=str(item_id) or r.get('action') in MOVES]
  pending.append({'action':action,'id':str(item_id)})
- tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(pending));os.replace(tmp,path)
+ tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(pending));atomic_replace(tmp,path)
  if action=='now':resume_requested(profile,pending)
 
 def pending_requests(profile):
