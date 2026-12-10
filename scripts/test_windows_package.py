@@ -49,6 +49,13 @@ class Package(unittest.TestCase):
         with self.assertRaises(ValueError):
             pack.build(self.install, self.source, self.out / 'again')
 
+    def test_public_seed_databases_in_addons_are_allowed_but_not_in_the_profile(self):
+        base = Path(self.temp.name) / 'db'
+        (base / 'addons/context.x').mkdir(parents=True);(base / 'addons/context.x/info.db').write_bytes(b'seed')
+        self.assertEqual(pack.audit(base), [])
+        (base / 'portable_data/userdata').mkdir(parents=True);(base / 'portable_data/userdata/watched.db').write_bytes(b'x')
+        self.assertEqual(pack.audit(base), ['portable_data/userdata/watched.db'])
+
     def test_profile_account_data_is_refused(self):
         profile = Path(self.temp.name) / 'p'
         (profile / 'portable_data/userdata/addon_data/x').mkdir(parents=True)

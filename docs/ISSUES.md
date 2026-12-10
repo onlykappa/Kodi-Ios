@@ -9524,3 +9524,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** `windows_package_probe.py` made the output folder inside the repository checkout; `windows_package.build` (correctly) refuses that.
 - **Fix / retest:** `16f767c` writes to `RUNNER_TEMP/windows-package-out` and the workflow uploads from there. Result of the next run is the evidence (see the PR).
 - **Protection:** the builder's guard stays; the unit tests use a temp folder outside the checkout.
+
+### ISSUE-WIN-13: package audit refused public seed databases shipped inside add-ons
+- Found: native package run 48632068092 stopped with `Package would contain private or generated files: addons/context.otaku/info.db, addons/context.prism/info.db, addons/service.kodi.ios.bootstrap/provider-fallback/otaku/mappings.db`.
+- Root cause: `audit()` refused `.db`/`.sqlite` everywhere. Those three are public seed databases that upstream add-ons ship; they are not user data.
+- Fix: `.db`/`.sqlite` are refused only inside the profile (`portable_data`); logs, `.pyc`, `.dylib`, token files and any `addon_data` stay refused everywhere.
+- Retest: `test_windows_package.py` (5 tests, one new). Native rerun pending.
+- Regression protection: `test_public_seed_databases_in_addons_are_allowed_but_not_in_the_profile`.

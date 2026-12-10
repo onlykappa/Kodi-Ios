@@ -20,7 +20,8 @@ import zipfile
 from windows_initialize import ROOT, stage
 
 NAME = 'Kodi-Reimagined-Windows-x64-TEST'
-FORBIDDEN_SUFFIX = ('.log', '.db', '.sqlite', '.pyc', '.dylib')
+FORBIDDEN_SUFFIX = ('.log', '.pyc', '.dylib')            # anywhere
+PROFILE_FORBIDDEN_SUFFIX = ('.db', '.sqlite')            # in the profile (portable_data): a database there is the owner's; add-ons ship public seed databases
 FORBIDDEN_NAMES = ('settings.xml.bak', 'oauth.json', 'tokens.json')
 README = """Kodi Reimagined for Windows - TEST package (not a release)
 
@@ -50,7 +51,8 @@ def audit(root):
             continue
         rel = path.relative_to(root).as_posix()
         if path.name.lower().endswith(FORBIDDEN_SUFFIX) or path.name in FORBIDDEN_NAMES:
-            # Kodi's own bundled databases ship nowhere in an unused install; any hit is suspicious.
+            bad.append(rel)
+        if profile in path.parents and path.name.lower().endswith(PROFILE_FORBIDDEN_SUFFIX):
             bad.append(rel)
         if profile in path.parents and 'addon_data' in path.relative_to(profile).parts:
             bad.append(rel)

@@ -12,6 +12,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: windows-package-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   package:
     runs-on: windows-latest
