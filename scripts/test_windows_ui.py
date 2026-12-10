@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -593,6 +593,69 @@ class WidePages(unittest.TestCase):
         self.assertEqual([d.text for d in downs], ['9510'])
         self.assertIn('sec.b', downs[0].get('condition'))
         self.assertEqual([d.text for d in self.find(root, 9200).findall('ondown')][:1], ['9401'])
+
+
+def _fav_page():
+    def poster(n):
+        return ('<control type="group"><left>0</left><width>306</width><height>555</height><visible>!String.IsEmpty(Window().Property(fav.%d.title))</visible>'
+                '<control type="button" id="%d"><left>0</left><top>0</top><width>306</width><height>480</height></control></control>' % (n, 9700 + n))
+    rows = ''.join('<control type="group"><width>1080</width><height>581</height><visible>!String.IsEmpty(Window().Property(fav.%d.title))</visible>%s</control>'
+                   % (3 * r + 1, ''.join(poster(3 * r + i + 1) for i in range(3))) for r in range(4))
+    chips = ''.join('<control type="button" id="%d"><left>%d</left><top>5</top><width>320</width><height>86</height></control>' % (9020 + i, 59 + 320 * i) for i in range(3))
+    return ('<window><controls><control type="group"><left>420</left><width>1080</width>'
+            '<control type="image"><width>1080</width><height>200</height></control>'
+            '<control type="grouplist" id="9300"><left>0</left><width>1080</width>'
+            '<control type="label"><label>Favourites</label></control>'
+            '<control type="group"><width>1080</width><height>130</height><visible>!String.IsEmpty(Window().Property(chips))</visible>' + chips + '</control>'
+            '<control type="group"><width>1080</width><height>130</height>'
+            '<control type="button" id="9030"><left>0</left><width>300</width></control><control type="button" id="9031"><left>400</left><width>300</width></control></control>'
+            + rows +
+            '<control type="group"><width>1080</width><height>160</height><visible>!String.IsEmpty(Window().Property(none))</visible>'
+            '<control type="label"><left>54</left><top>0</top><width>972</width></control></control>'
+            '<control type="group"><width>1080</width><height>760</height><visible>String.IsEmpty(Window().Property(count)) | String.IsEqual(Window().Property(count),0)</visible>'
+            '<control type="image"><left>454</left><top>180</top><width>172</width><height>172</height></control>'
+            '<control type="image"><left>474</left><top>200</top><width>132</width><height>132</height></control>'
+            '<control type="label"><left>54</left><top>390</top><width>972</width></control>'
+            '<control type="label"><left>114</left><top>470</top><width>852</width></control>'
+            '<control type="group"><left>144</left><top>600</top><width>792</width><height>124</height><control type="button" id="9032"><width>792</width></control></control></control>'
+            '</control>'
+            '<control type="group" id="9100"><control type="button" id="9001"/></control>'
+            '<control type="button" id="9010"><left>786</left></control><control type="button" id="9011"><left>786</left></control>'
+            '</control></controls></window>')
+
+
+class WideFavourites(unittest.TestCase):
+    def setUp(self):
+        self.root = ET.fromstring(favourites.place(_fav_page()))
+
+    def ctl(self, ident):
+        return next(c for c in self.root.iter('control') if c.get('id') == str(ident))
+
+    def test_posters_are_six_across_and_keep_their_ids(self):
+        ids = sorted(int(c.get('id')) for c in self.root.iter('control') if (c.get('id') or '').startswith('97'))
+        self.assertEqual(ids, list(range(9701, 9713)))
+        body = self.ctl(9300)
+        rows = [r for r in body.findall('control') if r.get('type') == 'group' and r.find('.//control[@id="9701"]') is not None or r.find('.//control[@id="9707"]') is not None]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(rows[0].findall('control')), 6)
+        lefts = [int(p.findtext('left')) for p in rows[0].findall('control')]
+        self.assertEqual(lefts, [72 + 296 * i for i in range(6)])
+
+    def test_arrow_keys_walk_the_grid(self):
+        right = [(n.get('condition'), n.text) for n in self.ctl(9701).findall('onright')]
+        self.assertEqual(right[0][1], '9702')
+        self.assertEqual(self.ctl(9701).findall('ondown')[0].text, '9707')
+        self.assertEqual(self.ctl(9707).findall('onup')[0].text, '9701')
+        self.assertEqual(self.ctl(9001).findall('onright')[0].text, '9010')
+
+    def test_empty_state_is_centred_and_import_stays_focusable(self):
+        group = next(c for c in self.root.iter('control') if c.find('.//control[@id="9032"]') is not None and c.get('type') == 'group'
+                     and c.find('control') is not None and c.findtext('left') is not None and int(c.findtext('left')) > 100)
+        self.assertEqual(int(group.findtext('left')) * 2 + int(group.findtext('width')), 1920)
+        self.assertIn('9032', [n.text for n in self.ctl(9020).findall('ondown')])
+
+    def test_edit_button_moves_to_the_right_edge(self):
+        self.assertEqual(self.ctl(9010).findtext('left'), '1608')
 
 
 if __name__ == '__main__':

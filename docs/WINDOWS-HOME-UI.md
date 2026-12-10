@@ -266,3 +266,14 @@ your library appear here." instead of a blank page (shown only when the list has
 "show parent folder items" setting once at first start (`hide_parent_rows`, marker `parent_rows.json`), as the phone's start-up does; the owner can turn it back
 on and it is not set again. Evidence: desktop Kodi rig (Linux): the empty Downloaded Movies list and TMDb Popular Movies; Downloaded TV Shows and a populated
 downloaded list were not seen (the rig has no downloads).
+
+## Favourites page (wide)
+
+`migration/windows/ui/favourites.py` redraws the shared `IOSFavourites.xml` for the 1920x1080 window. Control ids, `fav.N.*` window
+properties and actions are unchanged; only layout moves. The title sits beside the back arrow, Edit / Done sit at the right edge, the
+All / Movies / Shows pill keeps its own drawing with Import a List and the sort button to its right, and posters run six across (pairs of the
+shared three-poster rows are merged; each poster keeps its id 9701-9790). Up / Down / Left / Right are written out because Kodi does not
+move focus inside a scrolling list by itself. The empty state is centred with Import a List (9032) reachable from the chips.
+
+Evidence: desktop Kodi rig (Linux) with synthetic window properties (empty state, eight posters, arrow walk 9702 -> 9703 -> 9020 -> 9001).
+Not proven on Windows Kodi or the owner's PC. Not yet tried: edit mode with real favourites, sub pages (`IOSFavManage`, `IOSFavPick`).
