@@ -9,6 +9,8 @@ on:
       - 'scripts/windows_initialize.py'
       - 'scripts/windows_initializer_probe.py'
       - 'scripts/windows_payload.py'
+      - 'scripts/windows_apply_ui.py'
+      - 'scripts/windows_package.py'
       - 'scripts/windows_application_probe.py'
       - 'scripts/test_*.py'
       - '.github/workflows/windows-regression.yml'
@@ -34,6 +36,7 @@ jobs:
       - run: python -B scripts/test_windows_runtime.py
       - run: python -B scripts/test_windows_initialize.py
       - run: python -B scripts/test_windows_ui.py
+      - run: python -B scripts/test_windows_package.py
       - run: python -B scripts/test_windows_capabilities.py
       - run: python -B scripts/test_private_file.py
       - run: python -B scripts/test_file_lock.py

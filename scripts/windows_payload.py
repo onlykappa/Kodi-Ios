@@ -114,8 +114,9 @@ def build(output):
     skin=addons / SKIN
     navigation.patch_skin(skin);portrait.build(skin,seed);brand_skin(skin)
     import importlib.util
-    ui_spec=importlib.util.spec_from_file_location('windows_home',ROOT / 'migration/windows/ui/home.py')
-    ui=importlib.util.module_from_spec(ui_spec);ui_spec.loader.exec_module(ui);ui.install(skin)
+    # Every desktop screen (Home, pages, sheets, player, tab bar), the same steps the rig uses.
+    import windows_apply_ui
+    windows_apply_ui.apply(skin)
     tree=ET.parse(skin / 'addon.xml')
     extension=tree.getroot().find("extension[@point='xbmc.gui.skin']")
     for resolution in list(extension.findall('res')):

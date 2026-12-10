@@ -51,3 +51,19 @@ pins cover original bytes, including line endings. CI enforces this before both
 application and nested module checkouts. Upstream provider SQLite validation uses
 a scoped Windows build connection adapter to close each temporary DB explicitly;
 all original integrity and schema checks are retained.
+
+## Portable test package (2026-12-10)
+
+`scripts/windows_package.py --install <fresh Kodi 21.3 x64> --payload <payload>/addons --output <dir>` stages
+the payload into a copy of a fresh official Kodi install and writes `Kodi-Reimagined-Windows-x64-TEST.zip`
+(+ `.sha256`). The zip holds Kodi, the add-ons, a portable profile (`portable_data`), `Start Reimagined.cmd`
+(runs `kodi.exe -p`, so the owner's normal Kodi profile is never touched), `README-TEST.txt` and
+`PACKAGE-MANIFEST.json` (SHA-256 of every file). An audit refuses logs, databases, tokens or account data;
+the zip is byte-identical for identical input. The payload build now applies every desktop screen
+(`windows_apply_ui.apply`), not only Home.
+
+The manual workflow `windows-package.yml` (workflow_dispatch only) builds it on a Windows runner, unzips it
+into a new folder, starts it and checks the workers, then attaches the zip to the run for download.
+Evidence so far: unit tests with a fixture install (Linux). Not yet run on Windows, not tried on the
+owner's PC. Still open: installer, upgrade and uninstall (roadmap step 6), Google sign-in needs the
+desktop client variables at build time, no signing (Windows may show a SmartScreen warning).

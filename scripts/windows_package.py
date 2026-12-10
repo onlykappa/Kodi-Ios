@@ -1,0 +1,106 @@
+"""Build the Windows portable TEST package from a native Kodi install and the application payload.
+
+Evidence class: assembled by this script; whether it runs is only shown by native Windows Kodi
+(CI) or the owner's PC. It is a test distribution, not a release: nothing here publishes it.
+
+  python scripts/windows_package.py --install C:/work/Kodi --payload C:/work/payload/addons --output C:/work/out
+
+--install is a fresh official Kodi 21.3 x64 installation (never one in use), --payload the add-ons
+folder written by windows_payload.py. Output: <name>.zip, <name>.zip.sha256 and a manifest.
+No profile, account token, log or media goes in; the audit below refuses a package that has any.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+from windows_initialize import ROOT, stage
+
+NAME = 'Kodi-Reimagined-Windows-x64-TEST'
+FORBIDDEN_SUFFIX = ('.log', '.db', '.sqlite', '.pyc', '.dylib')
+FORBIDDEN_NAMES = ('settings.xml.bak', 'oauth.json', 'tokens.json')
+README = """Kodi Reimagined for Windows - TEST package (not a release)
+
+1. Unzip this folder anywhere you can write to (for example C:\\KodiReimagined). Do not use Program Files.
+2. Double-click "Start Reimagined.cmd". It runs Kodi in portable mode (-p): your normal Kodi
+   settings and library are never read or changed, and everything it saves stays in this folder
+   (portable_data). Delete the folder to remove it completely.
+3. First start sets itself up. Sign in to Google Drive, Trakt, AllDebrid or TorBox from the
+   on-screen checklist when you want to test those; nothing is signed in for you.
+
+Keyboard: arrows move, Enter selects, Backspace/Esc goes back, F toggles full screen.
+Windows 10/11 64-bit. Sound needs a working audio device.
+
+This is a test build: report what looks wrong with a screenshot and what you pressed.
+The Kodi program files are the official Kodi 21.3 Omega x64 (GPL-2.0-or-later); add-on licences are
+inside each add-on folder under addons, and PACKAGE-MANIFEST.json lists every file with its SHA-256.
+"""
+
+
+def audit(root):
+    """Names of files that must never ship (logs, databases, tokens, personal state)."""
+    root = Path(root)
+    bad = []
+    profile = root / 'portable_data'
+    for path in root.rglob('*'):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        if path.name.lower().endswith(FORBIDDEN_SUFFIX) or path.name in FORBIDDEN_NAMES:
+            # Kodi's own bundled databases ship nowhere in an unused install; any hit is suspicious.
+            bad.append(rel)
+        if profile in path.parents and 'addon_data' in path.relative_to(profile).parts:
+            bad.append(rel)
+    return sorted(set(bad))
+
+
+def build(install, payload, output):
+    install, payload, output = Path(install).resolve(), Path(payload).resolve(), Path(output).resolve()
+    for path in (output,):
+        if ROOT == path or ROOT in path.parents:
+            raise ValueError('Write the package outside the checkout')
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='windows-package-', dir=output) as temporary:
+        # stage() works in place on a fresh install; give it a copy so the given one stays untouched.
+        work = Path(temporary) / NAME
+        shutil.copytree(install, work)
+        stage(work, payload)
+        (work / 'README-TEST.txt').write_text(README, encoding='utf-8', newline='\r\n')
+        problems = audit(work)
+        if problems:
+            raise ValueError('Package would contain private or generated files: ' + ', '.join(problems[:10]))
+        files = {}
+        for path in sorted(work.rglob('*')):
+            if path.is_file():
+                files[path.relative_to(work).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest = {'schema': 1, 'name': NAME, 'kodi': json.loads((ROOT / 'migration/windows/foundation.json').read_text())['version'],
+                    'test_package': True, 'accounts_included': False, 'files': files}
+        (work / 'PACKAGE-MANIFEST.json').write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding='utf-8')
+        target = output / (NAME + '.zip')
+        with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(work.rglob('*')):
+                if path.is_file():
+                    info = zipfile.ZipInfo.from_file(path, NAME + '/' + path.relative_to(work).as_posix())
+                    info.date_time = (2026, 1, 1, 0, 0, 0)  # same input, same bytes
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    archive.writestr(info, path.read_bytes())
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    (output / (NAME + '.zip.sha256')).write_text('%s  %s\n' % (digest, target.name), encoding='utf-8')
+    return target, digest, len(files)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--install', type=Path, required=True)
+    parser.add_argument('--payload', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    target, digest, count = build(args.install, args.payload, args.output)
+    print('%s: %d files, sha256 %s' % (target, count, digest))
+
+
+if __name__ == '__main__':
+    main()

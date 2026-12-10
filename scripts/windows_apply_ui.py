@@ -16,6 +16,12 @@ def main():
     skin = args.skin.resolve()
     if skin.is_relative_to(ROOT):
         parser.error('Skin staging must be outside the source checkout')
+    apply(skin, args.fixture)
+
+
+def apply(skin, fixture=None):
+    """Every Windows desktop screen, in order. Also used by the payload build so the package has the same pages as the rig."""
+    args = type('Args', (), {'fixture': fixture})
     spec = importlib.util.spec_from_file_location('windows_home', ROOT / 'migration/windows/ui/home.py')
     module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     if args.fixture:
