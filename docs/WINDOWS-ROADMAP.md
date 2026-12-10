@@ -30,7 +30,7 @@ Remaining work, in order:
    **Status: DONE (2026-12-10).** Cause fixed in `file_lock.replace` (ISSUE-WIN-1). Windows CI (Python runner)
    passed on 24021c08: `profile-locks` on windows-latest and ubuntu-latest, plus native startup and initializer jobs
    (run 48456460127). The other raw `os.replace` calls are governed by DEC-WIN-002 (ratchet test, convert as reached).
-2. Finish Windows platform capability decisions: native preparation/conversion,
+2. **(Decisions recorded 2026-12-10: DEC-WIN-003, table in WINDOWS-PORT-AUDIT.md; CI result pending; ffmpeg and notification components remain open owner decisions.)** Finish Windows platform capability decisions: native preparation/conversion,
    AirPlay alternatives, notifications and remaining filesystem/browser boundaries.
    Record supported behavior and explicit limitations; preserve iOS source/builds.
 3. Adapt and validate the remaining desktop screens and onboarding/account flows.

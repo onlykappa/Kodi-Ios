@@ -79,6 +79,7 @@ def build(output):
     add_drive_direct(addons,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
     patch_trakt(addons)
     shutil.copy2(ROOT/'migration/windows/native_open.py',boot/'resources/lib/native_open.py')
+    shutil.copy2(ROOT/'migration/windows/app_state.py',boot/'resources/lib/app_state.py')   # DEC-WIN-003: no UIKit state on Windows
     # The complete upstream Windows client owns its callback and native daemon.
     spec=json.loads((ROOT / 'migration/windows/elementum.json').read_text())
     data=review.fetch(spec['url'])

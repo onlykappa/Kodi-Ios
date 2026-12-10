@@ -101,3 +101,22 @@ This completes the current shared-backend fixture gate, not Windows application
 acceptance or the entire Windows roadmap. Native Kodi startup/UI, actual sign-ins,
 provider playback, native preparation and Elementum, installer/portable testing,
 performance and owner PC acceptance remain pending.
+
+
+## Capability decisions — 2026-12-10 (DEC-WIN-003, roadmap item 2)
+
+Evidence labels: fixture = Linux host test; Windows CI = Python runner (`windows-regression.yml`); none of these is native Kodi or the owner's PC.
+
+| Capability | Decision | Replacement / limitation | Implementation | Evidence |
+| --- | --- | --- | --- | --- |
+| Preparation / conversion | Unsupported in this version | No converter bundled; no preparation worker runs. ffmpeg (pinned, checksummed, licence-reviewed) is a later owner decision | table entry; shared `prepare_downloads.Native` never constructed on Windows | fixture + Windows CI (table test); not proven that unprepared files upload on Windows |
+| AirPlay | Unsupported | Kodi for Windows has no sender. OS screen mirroring (Win+K) is untested | `airplay`/`glassbar` find no framework from a Windows install path | fixture + Windows CI |
+| Notifications, app closed | Unsupported | In-app notices only | `native_notify` reports unavailable, never raises | fixture + Windows CI |
+| Foreground state | Supported by adapter | Kodi always on screen; only the playback slowdown rest remains | `migration/windows/app_state.py` copied over the shared module in the payload | fixture + Windows CI; ISSUE-WIN-2 |
+| Account sign-in browser | Supported | Default browser through `os.startfile`, http/https only, no spaces or control characters | `migration/windows/native_open.py` | fixture (mocked `startfile`) + Windows CI; real browser launch not proven |
+| Free space | Supported | OS disk usage | shared `phone_space` falls back | fixture + Windows CI |
+| Network transport | Supported, unmeasured | Python networking, no system accelerator | shared fallback | not measured on a PC |
+| Paths | Limited | Spaces, non-ASCII, UNC-style prefix, backslash names rejected in manifests; case-insensitive lookup tested on Windows only; over 260 characters unsupported until long paths are verified | initializer integrity check | fixture + Windows CI |
+| Atomic file replace | Supported | Waits out a reader on Windows (DEC-WIN-002) | `file_lock.replace` for four modules; 76 raw calls remain under a ratchet | fixture + Windows CI |
+
+`special://` locations resolve through Kodi's `translatePath` in the Windows service; a profile folder with spaces and non-ASCII names passes the integrity check. Nothing here is a claim of feature parity.

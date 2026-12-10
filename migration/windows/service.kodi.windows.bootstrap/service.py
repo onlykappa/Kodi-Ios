@@ -59,6 +59,12 @@ def run():
         try:
             initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
+            try:
+                import capabilities
+                atomic(profile / 'addon_data' / ID / 'capabilities.json', {'schema': 1, 'capabilities': capabilities.table()})
+                xbmcgui.Window(10000).setProperty('KodiWindows.Unsupported', ','.join(capabilities.unsupported()))
+            except Exception as error:   # a diagnostics file must never stop startup
+                xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
             manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
             if manifest.get('application_runtime'):

@@ -1788,3 +1788,6 @@ all 20 workflow suites on Linux). About 75 other `os.replace` calls remain uncha
 
 
 Windows item 1 ticked off (2026-12-10): Windows CI (Python runner) passed ISSUE-WIN-1 fix at 24021c08 (run 48456460127: profile-locks windows+linux, native startup, initializer). Leftover raw `os.replace` decided in DEC-WIN-002: convert as reached, ratchet test and real-reader test added (fixture / Windows CI; not proven on the owner's PC).
+
+
+Windows item 2 (2026-12-10), decisions and adapters: preparation/conversion, AirPlay and notifications-when-closed are declared unsupported in this version (DEC-WIN-003) with a published capability table; a Windows `app_state` adapter fixes a real bug (ISSUE-WIN-2: the episode-watch worker would never run); browser, free-space and path boundaries tested. New `test_windows_capabilities.py` (15 checks) is in the Windows workflow. Fixture only until the Windows CI run passes; nothing proven on the owner's PC.
