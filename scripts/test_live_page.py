@@ -29,6 +29,15 @@ class LivePage(unittest.TestCase):
  def test_text_is_never_cut_off(self):
   self.assertNotIn('…',self.xml);self.assertNotIn('<scroll>true',self.xml)
   self.assertIn('<autoscroll>false</autoscroll>',self.xml)    # names and what is on wrap instead of being clipped
+ def test_a_row_centres_its_text_on_its_picture(self):
+  # owner screenshots, build 1122: names sat at the picture's top edge. A name with nothing under it is centred on the 145-high picture; a one-line name and its line move down together.
+  y=(lp.ROW_H-145)//2-8
+  centred=re.findall(r'<top>%d</top><width>\d+</width><height>145</height><font>p_pill</font>.*?<aligny>center</aligny><visible>(.*?)</visible>'%y,self.xml)
+  self.assertTrue(centred);self.assertIn('String.IsEmpty(ListItem.Property(sub))',centred[0])
+  self.assertIn('<top>%d</top><width>'%(y+20),self.xml)                              # a one-line name with its line under it: down by half the room left (145 - 104) / 2
+  self.assertIn('<top>%d</top>'%(y+20+54),self.xml)                                  # and the line under it moves with it
+  grid=lp.grid_item(portrait)
+  self.assertFalse([t for t in re.findall(r'<control type="textbox">.*?</control>',grid) if 'aligny' in t])   # the cards under a picture are unchanged
  def test_a_channels_picture_is_never_a_flat_colour_box(self):
   self.assertIn('ListItem.Art(fanart)',self.xml);self.assertIn('ListItem.Art(thumb)',self.xml);self.assertIn('ListItem.Property(initials)',self.xml)
   self.assertNotIn('Property(tint)',self.xml)

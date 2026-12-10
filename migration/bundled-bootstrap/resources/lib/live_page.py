@@ -70,19 +70,31 @@ def live_badge(p, x, y):
 META = '$INFO[ListItem.Property(sub)]'      # the show (with its year), then when it is on and the picture size
 
 
-def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font='p_cap', dead=False):
+def stack(p, x, y, w, name_prop, sub_prop, one_key, name_font='p_pill', sub_font='p_cap', dead=False, tile=0, sub_key=''):
     """A name (two lines at most, whole) and what is on under it. A grouplist cannot sit in a list item, so the second text sits at one of two heights: right under a
-    one-line name (item property `one_key` set by live.py for names that surely fit one line) or under two lines. The progress bar is drawn under the picture, not here."""
+    one-line name (item property `one_key` set by live.py for names that surely fit one line) or under two lines. The progress bar is drawn under the picture, not here.
+    `tile` (a row beside a picture that tall) centres the text on the picture: a name with nothing under it (no guide, no quality: `sub_key` empty) is centred whole, and a one-line name
+    with its line under it moves down by half the room left (owner screenshots, build 1122: the names sat at the picture's top edge, so the rows looked off-centre)."""
     line, two = 52, 104
+    shift = max(0, (tile - two) // 2) if tile and sub_key else 0
+    bare = 'String.IsEmpty(ListItem.Property(%s))' % sub_key if tile and sub_key else ''
+    fed = '!' + bare if bare else ''
     one = 'String.IsEqual(ListItem.Property(%s),true)' % one_key
     box = '<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor><label>%s</label><autoscroll>false</autoscroll>%s</control>'
     ok = '<visible>%s</visible>'
     def sub(top, vis, colour, label):
         return box % (x, top, w, 136, sub_font, colour, label, '<visible>%s</visible>' % vis)
     gone = 'String.IsEmpty(ListItem.Property(dead))'
-    out = box % (x, y, w, two, name_font, p.WHITE, name_prop, '<visible>String.IsEmpty(ListItem.Property(long))</visible>')
+    plain = 'String.IsEmpty(ListItem.Property(long))'
+    if bare:
+        centred = '<aligny>center</aligny><visible>%s + %s</visible>' % (plain, bare)
+        out = box % (x, y, w, tile, name_font, p.WHITE, name_prop, centred)                                                                  # nothing under the name: centred on the picture
+        out += box % (x, y + shift, w, two, name_font, p.WHITE, name_prop, '<visible>%s + %s + %s</visible>' % (plain, fed, one))             # one line and a line under it: both centred
+        out += box % (x, y, w, two, name_font, p.WHITE, name_prop, '<visible>%s + %s + !%s</visible>' % (plain, fed, one))                    # two lines and a line under them: from the top
+    else:
+        out = box % (x, y, w, two, name_font, p.WHITE, name_prop, '<visible>%s</visible>' % plain)
     out += box % (x, y, w, 128, sub_font, p.WHITE, name_prop, '<visible>!String.IsEmpty(ListItem.Property(long))</visible>')       # a very long name: smaller type, three lines, whole
-    for top, vis in ((y + line + 2, one + ' + String.IsEmpty(ListItem.Property(long))'), (y + two + 2, '!' + one + ' + String.IsEmpty(ListItem.Property(long))'), (y + 132, '!String.IsEmpty(ListItem.Property(long))')):
+    for top, vis in ((y + shift + line + 2, one + ' + String.IsEmpty(ListItem.Property(long))'), (y + two + 2, '!' + one + ' + String.IsEmpty(ListItem.Property(long))'), (y + 132, '!String.IsEmpty(ListItem.Property(long))')):
         if dead:
             out += sub(top, '%s + %s' % (vis, gone), p.GREY, sub_prop)
             out += sub(top, '%s + !%s' % (vis, gone), 'FFFF9F0A', 'Not working · ' + sub_prop)
@@ -122,7 +134,7 @@ def row_item(p, w=SIDE_W):
     tx = aw + 30
     body = art(p, 0, (ROW_H - ah) // 2 - 8, aw, ah, 'p_h3')
     body += '<control type="group"><left>0</left><top>%d</top><visible>!String.IsEmpty(ListItem.Property(bar))</visible>%s</control>' % ((ROW_H - ah) // 2 - 8 + ah + 12, _bar(p, aw, 0))
-    body += stack(p, tx, (ROW_H - ah) // 2 - 8, w - tx - 70, '$INFO[ListItem.Label]', META, 'rone')
+    body += stack(p, tx, (ROW_H - ah) // 2 - 8, w - tx - 70, '$INFO[ListItem.Label]', META, 'rone', tile=ah, sub_key='sub')
     body += p.icon(w - 44, ROW_H // 2 - 22, 40, 'chevron-right.png', p.GREY)
     return body + p.surface(0, ROW_H - 2, w, 2, 'white.png', '1FEBEBF5')
 

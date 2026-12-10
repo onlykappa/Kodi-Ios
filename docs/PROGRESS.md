@@ -1624,3 +1624,7 @@ Added `peer_download.py`, Library status "finding peers" row, cancel, failure di
 ## 2026-12-10: Continue no longer shares a slow debrid link with the background capture (ISSUE-759)
 
 `resume_cache.capture` now lets go of its first two reads when a title is asked for, `own_play`'s entrance sets `KodiIOS.OpenWanted`, and the open record says `via=own`. Host tests only; not proven on the phone. Cause of the log's 9.0 s: the capture kept reading the same 0.36 MB/s link for 16 s after the tap.
+
+## 2026-12-10: Live rows centred on their pictures; a log line for missing logos (ISSUE-760)
+
+Rows on the Live page centre their text on the picture (a name alone is centred; a name with its line under it moves down together). Logos still missing on the phone: cause not shown; the next log will say how many cards have a logo address. Rig-checked, not proven on the phone.

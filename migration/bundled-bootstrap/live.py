@@ -218,6 +218,11 @@ def run(args):
                         continue
                     before = data
                     self.draw(data)
+                    try:   # which pictures the page has (owner screenshots, build 1122: station rows showed initials): a count, never an address
+                        cards = list(data.get('cards') or []) + list(data.get('local') or [])
+                        xbmc.log('Kodi iOS live: pictures: %d of %d cards have a logo address, %d have a still' % (sum(1 for c in cards if isinstance(c, dict) and c.get('logo')), len(cards), sum(1 for c in cards if isinstance(c, dict) and c.get('frame'))), xbmc.LOGINFO)
+                    except Exception:
+                        pass
                     xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s; lists read in %.1f s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
                                                                                                     data.get('count', 0), data.get('total', '?'), lv.TIMING.get('read', 0)), xbmc.LOGINFO)
                     if mode != 'sports':
