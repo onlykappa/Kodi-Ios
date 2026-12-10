@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality'):
+for _name in ('watch', 'show', 'quality', 'sheets'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -130,6 +130,9 @@ def generated(name, builder=None):
     p = portrait
     if name == 'IOSWatchGet.xml':
         return pages.watch_get_sheet(p)
+    if name in ('IOSSeasonQuality.xml', 'IOSSeasonReady.xml', 'IOSSeasonEpisodes.xml', 'IOSSeasonMenu.xml'):
+        return {'IOSSeasonQuality.xml': pages.season_quality_sheet, 'IOSSeasonReady.xml': pages.season_ready_sheet,
+                'IOSSeasonEpisodes.xml': pages.season_episodes_sheet, 'IOSSeasonMenu.xml': pages.season_menu_sheet}[name](p)
     if name == 'IOSStreamQuality.xml':
         return pages.stream_quality_sheet(p)
     raise KeyError(name)
@@ -158,6 +161,19 @@ class TapTargets(unittest.TestCase):
         shared = set(re.findall(r'Window\(\)\.Property\(([^)]+)\)', generated('IOSStreamQuality.xml')))
         self.assertTrue(shared <= set(re.findall(r'Window\(\)\.Property\(([^)]+)\)', text)), shared)
         self.assertEqual(ET.fromstring(text).findtext('defaultcontrol'), '9801')
+
+    def test_season_sheets_become_centred_cards_with_the_shared_contract(self):
+        for name in sheets.PAGES:
+            original = generated(name)
+            wrapped = sheets.wrap(original)
+            ids = lambda xml: {n.get('id') for n in ET.fromstring(xml).iter('control') if n.get('id')}
+            self.assertEqual(ids(wrapped) - {str(sheets.SCRIM)}, ids(original) - {'9099'}, name)    # every shared id (the menu's own scrim is replaced)
+            root = ET.fromstring(wrapped)
+            zoom = [a for a in root.iter('animation') if a.get('effect') == 'zoom' and a.get('condition') == 'true']
+            self.assertEqual(len(zoom), 1, name)
+            card = [c for c in root.find('controls') if c.get('type') == 'group'][-1]
+            self.assertLessEqual(int(card.findtext('height')) * float(zoom[0].get('start')) / 100, sheets.MAX_HEIGHT + 1, name)   # fits the screen
+            self.assertEqual(root.findtext('defaultcontrol'), ET.fromstring(original).findtext('defaultcontrol'), name)
 
     def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
         import sys

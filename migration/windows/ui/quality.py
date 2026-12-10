@@ -52,11 +52,17 @@ def box(n, x, y, w, busy):
     label = lambda top, text, font, color, cond: p.label(x, y + top, w, 44, text, font, color, 'center', '<scroll>false</scroll>' + vis(cond))
     if busy:
         out += label(12, '[B]%s[/B]' % prop(q + 'label'), 'wd_heading', p.WHITE, empty(q + 'on'))
-        out += ('<control type="group"><left>0</left><top>0</top>%s' % vis(on) +
-                '<control type="image"><left>%d</left><top>%d</top><width>40</width><height>40</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>' % (x + 24, y + 14, p.MEDIA) +
-                '<control type="image"><left>%d</left><top>%d</top><width>40</width><height>40</height><texture colordiffuse="%s">%sqc_arc.png</texture>'
-                '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>' % (x + 24, y + 14, BLUE, p.MEDIA))
-        out += p.label(x + 40, y + 12, w - 40, 44, '[B]%s[/B]' % prop(q + 'label'), 'wd_heading', p.WHITE, 'center', '<scroll>false</scroll>' + vis(on))
+        # The spinner and the name are one centred row, so the pair sits in the middle of the box whatever the name's width
+        # (4K, 1080p, 720p, SD). The spinner takes its place at once and fades in after LOADER_DELAY, so the name never slides.
+        out += ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>44</height><orientation>horizontal</orientation>'
+                '<align>center</align><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>%s' % (x, y + 12, w, vis(on)) +
+                '<control type="group"><width>40</width><height>44</height>'
+                '<animation type="Visible" effect="fade" start="0" end="100" delay="%d" time="250">Visible</animation>' % LOADER_DELAY +
+                '<control type="image"><left>0</left><top>2</top><width>40</width><height>40</height><texture colordiffuse="40FFFFFF">%sqc_track.png</texture></control>' % p.MEDIA +
+                '<control type="image"><left>0</left><top>2</top><width>40</width><height>40</height><texture colordiffuse="%s">%sqc_arc.png</texture>'
+                '<animation effect="rotate" end="-360" center="auto" time="900" tween="linear" loop="true" reversible="false" condition="true">Conditional</animation></control></control>' % (BLUE, p.MEDIA) +
+                '<control type="label"><width>auto</width><height>44</height><font>wd_heading</font><textcolor>FFFFFFFF</textcolor><aligny>center</aligny><scroll>false</scroll>'
+                '<label>[B]%s[/B]</label></control></control>' % prop(q + 'label'))
         out += label(66, prop(q + 'size'), 'wd_caption', p.GREY, empty(q + 'on'))
         out += label(66, prop('busy_word'), 'wd_caption', p.WHITE, on)
         out += p.image(x, y, w, BOX_H, p.MEDIA + 'qc_box.png', DIM_BUSY, vis(empty(q + 'on')), border=62)

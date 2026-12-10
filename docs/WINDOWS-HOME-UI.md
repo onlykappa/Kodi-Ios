@@ -148,3 +148,16 @@ red); Cancel 9811 (red 9813 while one opens, with the spinner and "Opening..." i
 note. Same ids and properties as the shared card (test compares them). Evidence: desktop Kodi rig (Linux) 1920x1080, the rig's
 fixed data (`rig_watch picker|opening`); not Windows Kodi, not the owner's PC. Not yet drawn: the season quality card
 (`IOSSeasonQuality.xml`), the season-ready sheet, the "ended" and "searching" states were not rendered.
+
+## Season download sheets and the quality spinner (2026-12-10)
+
+`migration/windows/ui/sheets.py` places the four season sheets (`IOSSeasonQuality`, `IOSSeasonReady`, `IOSSeasonEpisodes`,
+`IOSSeasonMenu`) as centred cards over a dimmed page: the shared sheet is drawn unchanged (ids, properties, actions, navigation),
+scaled to fit the screen height about its own centre, with a click outside it closing the page (control 9098). Unlike the phone
+column this is a modal card; the episodes sheet is tall and so comes out narrow (about half size), a candidate for its own wide
+layout later. Evidence: desktop Kodi rig (Linux) 1920x1080 with fixed data from a scratch script (not committed); Build, Cancel,
+the filter buttons and the season rows were not clicked; the checking and building states were not rendered.
+
+Quality picker spinner (owner, 2026-12-10): the spinner and the quality name are now one centred row in the tapped box, so the
+pair sits in the middle for 4K, 1080p, 720p and SD alike (rig renders of all four). It takes its place at once and fades in after
+1.5 s, so the name no longer slides.
