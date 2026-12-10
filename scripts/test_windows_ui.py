@@ -175,6 +175,14 @@ class TapTargets(unittest.TestCase):
             self.assertLessEqual(int(card.findtext('height')) * float(zoom[0].get('start')) / 100, sheets.MAX_HEIGHT + 1, name)   # fits the screen
             self.assertEqual(root.findtext('defaultcontrol'), ET.fromstring(original).findtext('defaultcontrol'), name)
 
+    def test_season_quality_best_fit_is_the_pickers_green_box_and_tag(self):
+        text = sheets.wrap(generated('IOSSeasonQuality.xml'))
+        self.assertEqual(text.count('qc_tag.png'), 3)                    # one tag per row, shown only on the recommended one
+        self.assertEqual(text.count('qc_box_line.png'), 3)               # the green outline, per row
+        for n in (1, 2, 3):
+            self.assertIn('!String.IsEmpty(Window().Property(q.%d.rec))' % n, text)
+            self.assertIn('!String.IsEmpty(Window().Property(q.%d.on)) + String.IsEmpty(Window().Property(q.%d.rec))' % (n, n), text)   # blue only when not the best fit
+
     def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
         import sys
         sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))

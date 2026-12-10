@@ -161,3 +161,9 @@ the filter buttons and the season rows were not clicked; the checking and buildi
 Quality picker spinner (owner, 2026-12-10): the spinner and the quality name are now one centred row in the tapped box, so the
 pair sits in the middle for 4K, 1080p, 720p and SD alike (rig renders of all four). It takes its place at once and fades in after
 1.5 s, so the name no longer slides.
+
+Season quality, best fit (owner, 2026-12-10): the phone page drew RECOMMENDED as a squashed oval behind the word. The Windows
+placement (`sheets.best_fit`, applied to `IOSSeasonQuality.xml` only) gives the recommended row the quality picker's look: soft
+green fill, green outline and a green tag on its top edge. A chosen row keeps its blue tick; a chosen row that is not the
+recommended one keeps the blue outline. Rig render (Linux, fixed data) with 1080p recommended and chosen; the other combinations
+(4K or 720p chosen, nothing recommended, unchecked) were not rendered. The iOS page is unchanged.
