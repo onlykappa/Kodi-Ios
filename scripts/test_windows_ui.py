@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -322,6 +322,34 @@ class DesktopTitle(unittest.TestCase):
             self.assertEqual((skin / 'windows-original-DialogVideoInfo.xml').read_text(), '<window>fuse</window>')
             self.assertEqual((skin / 'portrait/DialogVideoInfo.xml').read_text(), '<window>ios</window>')
             self.assertEqual((skin / '1080i/Includes.xml').read_text().count('Includes_Windows.xml'), 1)
+
+
+class DesktopSettings(unittest.TestCase):
+    def test_rows_follow_the_capability_table(self):
+        names = lambda t: [r[0] for r in settings.supported(settings.KODI, t) + settings.supported(settings.TOOLS, t)]
+        table = {k: {'status': 'supported'} for k in settings.NAMES}
+        self.assertIn('AI Upscale', names(table))
+        self.assertEqual(settings.note(table), '')
+        table['preparation_conversion'] = {'status': 'unsupported'}
+        self.assertNotIn('AI Upscale', names(table))
+        self.assertEqual(settings.note(table), 'Not on Windows: AI upscale and the converter.')
+
+    def test_real_table_drops_iphone_only_rows_and_ids_are_unique(self):
+        text = settings.xml()
+        for gone in ('AI Upscale', 'Notifications', 'AirPlay'):
+            self.assertNotIn('>[B]%s[/B]<' % gone, text)
+        ids = [c.get('id') for c in ET.fromstring(text).iter('control') if c.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn('Not on Windows', text)
+
+    def test_install_keeps_the_original_window(self):
+        with tempfile.TemporaryDirectory() as folder:
+            skin = Path(folder)
+            (skin / '1080i').mkdir()
+            (skin / '1080i/Settings.xml').write_text('<window>fuse</window>')
+            settings.install(skin)
+            settings.install(skin)
+            self.assertEqual((skin / 'windows-original-Settings.xml').read_text(), '<window>fuse</window>')
 
 
 if __name__ == '__main__':

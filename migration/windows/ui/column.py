@@ -93,7 +93,10 @@ def add_fonts(target, fonts):
 
 
 # Page -> placement options. Grows page by page, each with a rig render.
-PAGES = {'IOSLibraryItem.xml': {},
+# Account and settings pages the Settings home opens (interim centred column, same ids and scripts as the shared pages).
+ACCOUNT_PAGES = ('IOSDriveAccounts.xml', 'IOSDriveAccount.xml', 'IOSProviders.xml', 'IOSProvider.xml', 'IOSHowSteps.xml',
+                 'IOSFavourites.xml', 'IOSFavManage.xml', 'IOSFavPick.xml')
+PAGES = {**{name: {} for name in ACCOUNT_PAGES}, 'IOSLibraryItem.xml': {},
          'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': 9002}}   # show tap: seasons and episodes
 
 
