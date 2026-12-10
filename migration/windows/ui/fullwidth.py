@@ -52,6 +52,12 @@ def classify(node, old_w):
     gap = old_w - (left + width)
     centre = left + width / 2.0
     align = node.findtext('align') or ''
+    if 0.38 * old_w <= width <= 0.5 * old_w and (node.get('type') != 'label' or align == 'center'):
+        # One of two equal halves (a segmented switch): each half takes half of the extra width, the second also moves over.
+        if left <= FILL_START * old_w:
+            return 'half_first'
+        if gap <= FILL_START * old_w and left >= 0.45 * old_w:
+            return 'half_second'
     if node.get('type') in ('label', 'textbox'):
         # Text goes by its alignment, not by where its box happens to sit: centred text stays centred, right-aligned text stays at the right,
         # and left-aligned text stays at the left (a long one that starts at the edge widens, so a longer line still fits).
@@ -90,6 +96,8 @@ def widen(parent, old_w, delta):
     for child in parent.findall('control'):
         kind = classify(child, old_w)
         if kind is None:
+            if child.get('type') in ('group', 'grouplist') and _num(child, 'width') is None:
+                widen(child, old_w, delta)   # a wrapper with no size of its own is as wide as its parent: its children still move
             continue
         left, width = _num(child, 'left') or 0.0, _num(child, 'width')
         if kind in ('fill', 'stretch'):
@@ -98,10 +106,36 @@ def widen(parent, old_w, delta):
                 widen(child, width, delta)
                 if child.get('type') == 'list':
                     _layouts(child, width, delta)
+        elif kind == 'half_first':
+            _set(child, 'width', width + delta / 2.0)
+        elif kind == 'half_second':
+            _set(child, 'left', left + delta / 2.0)
+            _set(child, 'width', width + delta / 2.0)
         elif kind == 'right':
             _set(child, 'left', left + delta)
         elif kind == 'middle':
             _set(child, 'left', left + delta / 2.0)
+    spread(parent, old_w, delta)
+
+
+def spread(parent, old_w, delta):
+    """A row of three or more equal labels side by side (the stat tiles) is spread across the wider card, keeping the same first left and end margin."""
+    rows = {}
+    for child in parent.findall('control'):
+        if child.get('type') != 'label':
+            continue
+        left, top, width = _num(child, 'left'), _num(child, 'top'), _num(child, 'width')
+        if None in (left, top, width):
+            continue
+        rows.setdefault((top, width), []).append((left, child))
+    for (top, width), items in rows.items():
+        lefts = sorted({left for left, _ in items})
+        if len(lefts) < 3:
+            continue
+        first = lefts[0]
+        step = (old_w + delta - 2 * first) / float(len(lefts))
+        for left, child in items:
+            _set(child, 'left', first + lefts.index(left) * step)
 
 
 def is_column(root):
