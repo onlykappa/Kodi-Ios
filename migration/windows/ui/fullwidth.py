@@ -1,0 +1,142 @@
+"""Windows-only: every full page still in the phone's centred column is stretched to the window, margin to margin.
+
+The shared pages are drawn for a 1080-wide phone: a 972 wide card 54 in from each side. column.install centres that in a 1920 window with black bars either side.
+Here the page keeps its own rows and fonts but its horizontal frame follows the window: the column becomes 1848 wide inside a 36 inset (so the cards run from x 90 to x 1830),
+and inside every group that grew, each child is moved by what it is:
+
+    spans the group (wide, starts near the left edge)  -> widens by the growth (a card, a row's hit area, a heading)
+    ends at the group's right edge                     -> widens by the growth (a divider that starts after the icon)
+    sits in the right part                             -> moves right by the growth (a chevron, a value, a switch, a button)
+    sits in the middle                                 -> moves right by half (a centred title)
+    anything else (left side)                          -> stays (an icon, a name)
+
+Vertical lists' item layouts follow the same rules. Pop-up sheets (dialogs) are left alone: a card in the middle is right for those. Ids, properties, actions, the
+order of focus and every other tag are untouched; only <left> and <width> (and a layout's width attribute) change. Runs last, from the generated portrait page.
+"""
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+OLD_W = 1080
+INSET = 36
+DELTA = 768                        # the column grows from 1080 to 1848
+CANVAS = (1920, 1080)
+FILL_START = 0.12                  # a child starting within this fraction of the left edge ...
+FILL_WIDTH = 0.85                  # ... and this wide spans the group
+EDGE_GAP = 0.04                    # ends this close to the right edge: reaches it
+RIGHT_CENTRE = 0.70                # centre beyond this fraction: right part
+MIDDLE = 0.07                      # centre within this fraction of the middle: middle
+
+
+def _num(node, tag):
+    try:
+        return float(node.findtext(tag))
+    except (TypeError, ValueError):
+        return None
+
+
+def _set(node, tag, value):
+    child = node.find(tag)
+    if child is None and tag == 'left':
+        child = ET.SubElement(node, tag)
+    if child is not None:
+        child.text = str(int(round(value)))
+
+
+def classify(node, old_w):
+    """'fill', 'stretch', 'right', 'middle' or 'left' for a child of a group old_w wide; None when it has no left and width to go by."""
+    left, width = _num(node, 'left'), _num(node, 'width')
+    if left is None and width is not None:
+        left = 0.0                   # a list lays its children out itself: they start at its left edge
+    if left is None or width is None or old_w <= 0:
+        return None
+    gap = old_w - (left + width)
+    centre = left + width / 2.0
+    align = node.findtext('align') or ''
+    if node.get('type') in ('label', 'textbox'):
+        # Text goes by its alignment, not by where its box happens to sit: centred text stays centred, right-aligned text stays at the right,
+        # and left-aligned text stays at the left (a long one that starts at the edge widens, so a longer line still fits).
+        if align == 'center':
+            return 'fill' if width >= 0.5 * old_w else 'middle'
+        if align == 'right':
+            return 'right' if left + width / 2.0 >= 0.5 * old_w else 'left'
+        return 'fill' if width >= FILL_WIDTH * old_w and left <= FILL_START * old_w else 'left'
+    if width >= FILL_WIDTH * old_w and left <= FILL_START * old_w:
+        return 'fill'
+    if gap <= EDGE_GAP * old_w and left > FILL_START * old_w and width >= 0.3 * old_w:
+        return 'stretch'
+    if centre >= RIGHT_CENTRE * old_w and gap <= 0.3 * old_w:
+        return 'right'
+    if abs(centre - old_w / 2.0) <= MIDDLE * old_w:
+        return 'middle'
+    return 'left'
+
+
+def _layouts(control, old_w, delta):
+    """A vertical list's item layouts are as wide as the list: they follow it."""
+    if (control.findtext('orientation') or 'vertical') != 'vertical':
+        return
+    for tag in ('itemlayout', 'focusedlayout'):
+        for layout in control.findall(tag):
+            try:
+                width = float(layout.get('width'))
+            except (TypeError, ValueError):
+                continue
+            layout.set('width', str(int(round(width + delta))))
+            widen(layout, width, delta)
+
+
+def widen(parent, old_w, delta):
+    """Move and widen the children of parent (old_w wide, now old_w + delta wide), recursing into the groups that grew."""
+    for child in parent.findall('control'):
+        kind = classify(child, old_w)
+        if kind is None:
+            continue
+        left, width = _num(child, 'left') or 0.0, _num(child, 'width')
+        if kind in ('fill', 'stretch'):
+            _set(child, 'width', width + delta)
+            if child.get('type') in ('group', 'grouplist', 'list', 'panel', 'fixedlist'):
+                widen(child, width, delta)
+                if child.get('type') == 'list':
+                    _layouts(child, width, delta)
+        elif kind == 'right':
+            _set(child, 'left', left + delta)
+        elif kind == 'middle':
+            _set(child, 'left', left + delta / 2.0)
+
+
+def is_column(root):
+    """The shape column.wrap makes: <controls> holding a backdrop image and one group that is 1080 wide."""
+    controls = root.find('controls')
+    if controls is None or root.get('type') == 'dialog':
+        return None
+    groups = [c for c in controls.findall('control') if c.get('type') == 'group' and _num(c, 'width') == OLD_W and _num(c, 'left') == 420]
+    return groups[-1] if groups else None
+
+
+def place(page_xml):
+    """The page stretched, or the same text when it is not a full page in the centred column (a dialog, or already drawn for the window)."""
+    body = page_xml.split('?>', 1)[1] if page_xml.lstrip().startswith('<?xml') else page_xml
+    root = ET.fromstring(body)
+    column = is_column(root)
+    if column is None:
+        return page_xml
+    _set(column, 'left', INSET)
+    _set(column, 'width', OLD_W + DELTA)
+    widen(column, OLD_W, DELTA)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS desktop: full width -->\n' + ET.tostring(root, encoding='unicode') + '\n'
+
+
+def install(skin, names=None):
+    folder = Path(skin) / '1080i'
+    done = []
+    for path in sorted(folder.glob('IOS*.xml')):
+        if names is not None and path.name not in names:
+            continue
+        text = path.read_text(encoding='utf-8')
+        if 'desktop: full width' in text:
+            continue
+        new = place(text)
+        if new != text:
+            path.write_text(new, encoding='utf-8')
+            done.append(path.name)
+    return done

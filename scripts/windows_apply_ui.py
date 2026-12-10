@@ -88,6 +88,9 @@ def main():
     spec = importlib.util.spec_from_file_location('windows_accountspage', ROOT / 'migration/windows/ui/accountspage.py')
     accountspage = importlib.util.module_from_spec(spec);spec.loader.exec_module(accountspage)
     print('Accounts:', ', '.join(accountspage.install(skin)) or 'already placed')
+    spec = importlib.util.spec_from_file_location('windows_profilespage', ROOT / 'migration/windows/ui/profilespage.py')
+    profilespage = importlib.util.module_from_spec(spec);spec.loader.exec_module(profilespage)
+    print('Profiles:', ', '.join(profilespage.install(skin)) or 'already placed')
     spec = importlib.util.spec_from_file_location('windows_header', ROOT / 'migration/windows/ui/header.py')
     header = importlib.util.module_from_spec(spec);spec.loader.exec_module(header)
     print('Home top bar:', ', '.join(header.install(skin)))
@@ -95,6 +98,9 @@ def main():
     hubs = importlib.util.module_from_spec(spec);spec.loader.exec_module(hubs)
     print('Library and Search hubs:', ', '.join(hubs.install(skin)))
     print('Tab bar hides until the mouse reaches the bottom:', ', '.join(tabbar.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_fullwidth', ROOT / 'migration/windows/ui/fullwidth.py')
+    fullwidth = importlib.util.module_from_spec(spec);spec.loader.exec_module(fullwidth)
+    print('Full width (every page still in the phone column):', ', '.join(fullwidth.install(skin)) or 'already placed')
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 

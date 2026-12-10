@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -476,6 +476,13 @@ class HomeTopBar(unittest.TestCase):
         last = [n for n in root.iter('control') if n.get('id') == '106'][0]
         self.assertEqual(last.findtext('onright'), '9208')
 
+    def test_old_glyphs_and_size(self):
+        home = self.HOME.replace('</controls>', '<control type="group"><left>1740</left><top>26</top><control type="image"><texture>special://skin/extras/icons/user.png</texture></control></control></controls>')
+        out = header.place(home, self.SHARED)
+        self.assertNotIn('user.png', out)
+        group = [n for n in ET.fromstring(out).iter('control') if n.get('id') == '9206'][0]
+        self.assertTrue(group is not None)
+
     def test_live_tab_follows_the_playlist_switch(self):
         root = ET.fromstring(ui.home_xml())
         live = [n for n in root.iter('control') if n.get('id') == '103'][0]
@@ -867,6 +874,30 @@ class AccountsWide(unittest.TestCase):
             if lst.get('type') == 'grouplist':
                 self.assertNotIn('Window().Property(initials)', ET.tostring(lst, encoding='unicode'))
         self.assertIn('Window().Property(initials)', self.text)
+
+
+class ProfilesWide(unittest.TestCase):
+    """The Profiles page as one wide list, from the shared row builders."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = ET.fromstring(profilespage.page().split('?>', 1)[1])
+        shared = profilespage.sp.profiles_page(profilespage.p)
+        cls.shared = ET.fromstring(shared.split('?>', 1)[1].split('-->', 1)[1])
+
+    def ids(self, root):
+        return {c.get('id') for c in root.iter('control') if c.get('id')}
+
+    def test_every_control_id_of_the_shared_page_is_kept(self):
+        self.assertEqual(self.ids(self.shared) - self.ids(self.root) - {'9300'}, set())
+
+    def test_rows_run_from_margin_to_margin(self):
+        shell = next(c for c in self.root.iter('control') if c.get('type') == 'group' and c.findtext('top') == str(profilespage.LIST_TOP))
+        self.assertEqual(int(shell.findtext('left')) + int(shell.findtext('width')), 1920 - profilespage.MARGIN)
+
+    def test_arrow_goes_down_into_the_list(self):
+        arrow = next(c for c in self.root.iter('control') if c.get('id') == '9001')
+        self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
 class InfoCardDesktop(unittest.TestCase):
