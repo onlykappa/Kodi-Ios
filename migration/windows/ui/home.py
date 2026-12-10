@@ -52,8 +52,9 @@ def card(focused=False):
             '<info>ListItem.PercentPlayed</info><texturebg colordiffuse="59FFFFFF">%swhite.png</texturebg>'
             '<midtexture colordiffuse="FFFFFFFF">%swhite.png</midtexture></control>') % (p.MEDIA, p.MEDIA)
     if focused:
-        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', p.ACCENT,
-            extra='<animation effect="fade" start="15" end="15" time="0">Focus</animation>', diffuse=p.MEDIA + 'card_mask.png')
+        # A 15 % wash drawn with its own alpha. It was the full accent colour dimmed by a `Focus` animation, which does not play for the item a
+        # list opens on, so the first card of Home drew as a solid blue square that hid its picture and title (rig, review 2026-12-10).
+        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '26' + p.ACCENT[2:], diffuse=p.MEDIA + 'card_mask.png')
     return xml
 
 

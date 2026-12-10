@@ -403,7 +403,6 @@ def install(path):
  """Conservatively add no-results/cancel hooks to an installed Umbrella Sources class; unknown versions stay intact."""
  from pathlib import Path
  path=Path(path)
- if not hasattr(ast,'unparse'):return False   # py38-guarded: ast.unparse is Python 3.9+ (Kodi on Windows runs 3.8)
  if not path.is_file():return False
  text=path.read_text(encoding='utf-8')
  if MARKER in text:return False

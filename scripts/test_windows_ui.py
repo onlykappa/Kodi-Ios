@@ -1204,6 +1204,15 @@ class HeaderCentred(unittest.TestCase):
         grouplist = [c for c in root.iter('control') if c.get('type') == 'grouplist' and c.findtext('align') == 'center' and c.findtext('width') == '1920']
         self.assertEqual(len(grouplist), 1)
 
+class FocusedCardWash(unittest.TestCase):
+    def test_the_focused_home_card_is_a_faint_wash_not_a_solid_accent(self):
+        spec = importlib.util.spec_from_file_location('windows_home_card', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        xml = module.card(True)
+        self.assertIn('264FA8FF', xml)
+        self.assertNotIn('>Focus</animation>', xml)
+
 
 if __name__ == '__main__':
     unittest.main()
+

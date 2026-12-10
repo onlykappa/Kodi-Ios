@@ -8,7 +8,6 @@ import hashlib
 import os
 import threading
 import urllib.request
-from file_lock import replace as atomic_replace
 
 SECONDS = 8
 MAX_BYTES = 1500000
@@ -62,7 +61,7 @@ def fetch(url, opener=urllib.request.urlopen):
         temp = path + '.part'
         with open(temp, 'wb') as out:
             out.write(data)
-        atomic_replace(temp, path)
+        os.replace(temp, path)
         return path
     except Exception:
         return ''
