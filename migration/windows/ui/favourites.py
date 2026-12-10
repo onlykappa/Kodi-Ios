@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 W, H = 1920, 1080
 M = 72
-TOP = 168
+TOP = 190
 PER = 6
 PITCH = (W - 2 * M) // PER                     # 296
 POSTER = PITCH - 24                            # 272 (the shared poster is 306)
@@ -192,6 +192,12 @@ def place(page_xml):
     for node in column.findall('control'):
         if node.get('type') == 'image' and _num(node, 'width') == 1080:
             _set(node, 'width', W)
+            # the page header only needs to cover the title row; the old 190 + fade overdrew the tabs
+            if _num(node, 'top') in (None, 0) and _num(node, 'height') == 190:
+                _set(node, 'height', 160)
+            elif _num(node, 'top') == 190:
+                _set(node, 'top', 160)
+                _set(node, 'height', 30)
     for ident in ('9010', '9011'):
         button = _ctl(root, ident)
         if button is not None:
