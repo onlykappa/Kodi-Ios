@@ -1640,3 +1640,9 @@ Owner log 032f4d3b showed two Pluto channels at 13 s inside Kodi's open. The rig
 ## 2026-12-10: Play on TV ring card shows from the tap (ISSUE-763)
 
 Owner log 29dc0855: the approved card appeared 0.5 s before the TV played. It now opens at the tap and steps aside only for Apple's list. Host-tested; not proven on the phone. `check_project` size cap for docs/ISSUES.md raised to 1_600_000.
+## 2026-12-10: season builder tag says BEST FIT (owner request)
+
+The season quality sheet's green tag read RECOMMENDED; it now reads BEST FIT, as on the stream quality picker (`season_sheet.quality_props` property `q.N.rec`, four test lines). Wording only; the sentence under the rows is unchanged. Host test (`test_season_sheet.py`) only; not built; needs the owner's phone check.
+
+## 2026-12-10: season sheets: Cancel and Done sit on visible pills (iOS source)
+Cancel (9721, 9731) and the season menu's Done (9761) now draw a dark glass pill (96 and 72 high, centred in their old slots, so Cancel no longer touches the button above) with the app's one blue text, so there is a visible place to press. Host tests only (`test_season_sheet.py`, `check_project.py`); not built, not seen on the phone.
