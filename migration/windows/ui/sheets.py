@@ -59,10 +59,10 @@ def best_fit(card):
                     index = list(parent).index(node)
                     parent.remove(node)
                     tag = ET.fromstring('<control type="group"><visible>%s</visible></control>' % rec)
-                    tag.append(image(x + 38, y - 27, 300, 54, 'qc_tag.png', GREEN, border=27))
-                    label = ET.fromstring('<control type="label"><left>%d</left><top>%d</top><width>300</width><height>54</height><font>p_cap</font>'
+                    tag.append(image(x + 38, y - 27, 190, 54, 'qc_tag.png', GREEN, border=27))
+                    label = ET.fromstring('<control type="label"><left>%d</left><top>%d</top><width>190</width><height>54</height><font>p_cap</font>'
                                           '<textcolor>FF000000</textcolor><align>center</align><aligny>center</aligny><scroll>false</scroll>'
-                                          '<label>[B]$INFO[Window().Property(q.%d.rec)][/B]</label></control>' % (x + 38, y - 27, n))
+                                          '<label>[B]BEST FIT[/B]</label></control>' % (x + 38, y - 27))
                     tag.append(label)
                     box = ET.fromstring('<control type="group"><visible>%s</visible></control>' % rec)
                     box.append(image(x, y, w, h, 'qc_box.png', 'FF2C2C2E', border=62))

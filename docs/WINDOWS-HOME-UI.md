@@ -167,3 +167,6 @@ placement (`sheets.best_fit`, applied to `IOSSeasonQuality.xml` only) gives the 
 green fill, green outline and a green tag on its top edge. A chosen row keeps its blue tick; a chosen row that is not the
 recommended one keeps the blue outline. Rig render (Linux, fixed data) with 1080p recommended and chosen; the other combinations
 (4K or 720p chosen, nothing recommended, unchecked) were not rendered. The iOS page is unchanged.
+
+The tag reads BEST FIT (owner, 2026-12-10: to match the quality picker); the Windows placement draws that word itself. The shared page still
+sets the property to RECOMMENDED, so the iPhone page still says RECOMMENDED until a separate iOS change (one string in season_sheet.py and four test lines) is approved.
