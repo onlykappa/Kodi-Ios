@@ -1620,3 +1620,7 @@ Added `live_providers.py`, `live_health.py`, parallel provider reading, health-o
 ## 2026-12-09: signed-out peer downloads in Library status (ISSUE-742)
 
 Added `peer_download.py`, Library status "finding peers" row, cancel, failure dialog, peer-count fix in `engine_progress`/`peer_card`, mockup. Host tests only; not built; needs the owner's phone evidence.
+
+## 2026-12-10: season builder tag says BEST FIT (owner request)
+
+The season quality sheet's green tag read RECOMMENDED; it now reads BEST FIT, as on the stream quality picker (`season_sheet.quality_props` property `q.N.rec`, four test lines). Wording only; the sentence under the rows is unchanged. Host test (`test_season_sheet.py`) only; not built; needs the owner's phone check.

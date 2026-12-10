@@ -1068,7 +1068,7 @@ def _text_button(p,id,x,y,w,label,nav=''):
 def season_quality_sheet(p):
  """IOSSeasonQuality.xml (season-pack board B3, DEC-041): the season and show; while three episodes are looked up, a
  check card (title, which episodes, a thin bar, each quality's state) and a grey Build; then three full-width rows
- (9701-9703: 4K, 1080p, 720p) with the season's size and an episode's, a green RECOMMENDED tag, a tick circle (filled
+ (9701-9703: 4K, 1080p, 720p) with the season's size and an episode's, a green BEST FIT tag, a tick circle (filled
  blue on the chosen one), a quality nobody has greyed; one sentence, Build (9720) with the quality and size, Cancel
  (9721). season_sheet.pick_quality fills Window().Property(...)."""
  M=p.MEDIA;S=p.SIDE;W=p.WIDTH;w=W-2*S;gap=22;rh=184
