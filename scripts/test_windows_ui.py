@@ -676,5 +676,20 @@ class LiveNowPage(unittest.TestCase):
         self.assertEqual((events.findtext('left'), events.findtext('width')), ('72', '1776'))
 
 
+class GameHero(unittest.TestCase):
+    PAGE = ('<window><controls><control type="grouplist" id="9300">'
+            '<control type="group"><height>160</height><visible>true</visible></control>'
+            '<control type="group"><height>637</height><visible>String.IsEqual(Window().Property(hero.lines),1)</visible></control>'
+            '<control type="group"><height>182</height><visible>String.IsEqual(Window().Property(action),play)</visible></control>'
+            '</control></controls></window>')
+
+    def test_only_the_hero_is_scaled_and_the_rows_below_move_up(self):
+        root = ET.fromstring(wide.game_hero(self.PAGE))
+        rows = root.find('.//control[@id="9300"]').findall('control')
+        self.assertEqual([r.findtext('height') for r in rows], ['160', str(int(637 * wide.HERO_SCALE)), '182'])
+        self.assertEqual([a.get('effect') for a in rows[1].findall('animation')], ['zoom', 'slide'])
+        self.assertEqual(rows[0].findall('animation') + rows[2].findall('animation'), [])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -300,3 +300,11 @@ or the owner's PC.
 now span the 1776-wide content instead of staying at the phone's 992 width, and the title and sub line sit beside the back arrow like the other
 Sports pages. Rig (Linux, real ESPN data, one live golf event): the card fills the row and "LIVE · Round 1" is centred under the name.
 Not yet seen: a live two-team game card with scores, half time and the progress bar. Not proven on Windows Kodi or the owner's PC.
+
+## Game page hero size
+
+The hero on the game page (crests, time, names) was drawn for a phone and filled a whole desktop window. `wide.game_hero` draws it at 78% (a zoom
+effect plus a slide back up, with the group's height cut to match) so the Remind me line and the Stats / Play-By-Play / Standings tabs come
+into view. Only the hero changes; the buttons keep their size. The colour glow behind each crest shows a faint edge where the zoom clips it.
+Evidence: desktop Kodi rig (Linux), an upcoming NCAAB game with no sources. With no sources the Down key stays on Remind me, as on the phone,
+so the tabs below were seen but not reached. Not proven on Windows Kodi or the owner's PC.

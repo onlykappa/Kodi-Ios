@@ -255,6 +255,27 @@ def live_now(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
+HERO_SCALE = 0.78
+
+
+def game_hero(page_xml):
+    """The game page's hero (the two crests, the time, the names) is drawn for a phone screen and fills a whole desktop window. It is scaled down about
+    its own centre and slid back up to its top edge; the group's height shrinks with it so everything below moves up. Kodi zooms about the centre of the group's already shrunk box, hence the lift. The scale is a drawing effect only:
+    Kodi maps the mouse through it, and the hero holds no controls."""
+    root = ET.fromstring(page_xml)
+    lst = next(c for c in root.iter('control') if c.get('id') == '9300')
+    for node in lst.findall('control'):
+        visible = node.findtext('visible') or ''
+        height = _num(node, 'height')
+        if node.get('type') == 'group' and 'hero.lines' in visible and height:
+            _set(node, 'height', height * HERO_SCALE)
+            lift = height * HERO_SCALE * (1 - HERO_SCALE) / 2
+            node.append(ET.fromstring('<animation effect="zoom" start="%d" end="%d" time="0" center="auto" condition="true">Conditional</animation>'
+                                      % (HERO_SCALE * 100, HERO_SCALE * 100)))
+            node.append(ET.fromstring('<animation effect="slide" start="0,0" end="0,%d" time="0" condition="true">Conditional</animation>' % -lift))
+    return ET.tostring(root, encoding='unicode')
+
+
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
     for name in lists:
@@ -265,6 +286,8 @@ def install(skin, pages=PAGES, lists=LISTS):
         new = place(text, stretch=True, header=True)
         if name == 'IOSSportsLive.xml':
             new = live_now(new)
+        elif name == 'IOSSportsGame.xml':
+            new = game_hero(new)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)
