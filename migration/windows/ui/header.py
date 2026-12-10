@@ -112,6 +112,8 @@ def place(home_xml, portrait_xml):
         ET.SubElement(button, 'onleft').text = left
         if index < len(RINGS) - 1:
             ET.SubElement(button, 'onright').text = RINGS[index + 1]
+        for tab, hero in (('movies', '14001'), ('tv', '24001')):   # Movies and TV have their own hero (Home's is 4001)
+            ET.SubElement(button, 'ondown', condition='String.IsEqual(Window(Home).Property(Portrait.Tab),%s)' % tab).text = hero
         ET.SubElement(button, 'ondown').text = DOWN
         holder.append(group)
     last = next((c for c in home.iter('control') if c.get('id') == '106'), None)

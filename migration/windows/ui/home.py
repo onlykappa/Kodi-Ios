@@ -30,14 +30,16 @@ def button(ident, x, y, w, text, action, primary=False, extra='', glyph=''):
         '<animation effect="fade" start="100" end="75" time="100" condition="Control.HasFocus(%d)">Conditional</animation></control></control>' % ident)
 
 
-def content(ident, x, y, width, height, source, item_w, item_h, item, up, down):
+def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, target='videos'):
+    """A horizontal list. up/down: a control id, or ready-made <onup>/<ondown> elements (several, with conditions)."""
+    nav = lambda tag, value: value if isinstance(value, str) else '<%s>%d</%s>' % (tag, value, tag)
     return ('<control type="panel" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
-        '<orientation>horizontal</orientation><onup>%d</onup><ondown>%d</ondown>'
+        '<orientation>horizontal</orientation>%s%s'
         '<scrolltime tween="cubic" easing="out">220</scrolltime>'
         '<itemlayout width="%d" height="%d">%s</itemlayout>'
         '<focusedlayout width="%d" height="%d">%s</focusedlayout>'
-        '<content target="videos">%s</content></control>') % (
-        ident, x, y, width, height, up, down, item_w, item_h, item(False), item_w, item_h, item(True), p.e(source))
+        '<content target="%s">%s</content></control>') % (
+        ident, x, y, width, height, nav('onup', up), nav('ondown', down), item_w, item_h, item(False), item_w, item_h, item(True), target, p.e(source))
 
 
 def card(focused=False):
@@ -63,52 +65,126 @@ def poster(focused=False):
     return xml
 
 
-def home_xml(fixture=False):
+TAB = 'Window(Home).Property(Portrait.Tab)'
+SHOWN = {'home': '![String.IsEqual(%s,movies) | String.IsEqual(%s,tv)]' % (TAB, TAB),
+         'movies': 'String.IsEqual(%s,movies)' % TAB, 'tv': 'String.IsEqual(%s,tv)' % TAB}
+TMDB = 'plugin://plugin.video.themoviedb.helper/?info=%s&tmdb_type=%s'
+HEROES = {'home': 4000, 'movies': 14000, 'tv': 24000}      # the phone's own ids (portrait.HUB_OFFSET): the hero list; Play is +1, Info +2
+TAB_IDS = {'home': 101, 'movies': 102, 'tv': 104}          # the tab buttons (Home, Movies, Live, TV, ...)
+STYLE_CARD = 'card'
+ICON = '[COLOR'
+
+
+def fallback_hubs():
+    """Used when the generated phone Home is not available (the fixture build and unit tests): a few TMDb Helper rows per hub."""
+    def rows(kind, titles):
+        return [(title, 'videos', TMDB % (info, kind), 'poster') for title, info in titles]
+    resume = lambda kind: [('Continue Watching', 'videos', p.CONTINUE + kind + p.CONTINUE_STAMP, STYLE_CARD)]
+    return {'home': {'hero': ('videos', TMDB % ('trending_week', 'movie')),
+                     'rows': resume('all') + rows('movie', [('Popular Movies', 'popular')]) + rows('tv', [('Popular TV Shows', 'popular')])},
+            'movies': {'hero': ('videos', TMDB % ('trending_week', 'movie')),
+                       'rows': resume('movie') + rows('movie', [('Popular Movies', 'popular'), ('Top Rated', 'top_rated'), ('Now Playing', 'now_playing'), ('Coming Soon', 'upcoming')])},
+            'tv': {'hero': ('videos', TMDB % ('trending_week', 'tv')),
+                   'rows': resume('episode') + rows('tv', [('Popular TV Shows', 'popular'), ('Top Rated', 'top_rated'), ('Airing Today', 'airing_today'), ('On The Air', 'on_the_air')])}}
+
+
+def parse_hubs(portrait_xml):
+    """The phone's own hubs (Home, Movies, TV) from its generated Home page: the hero source and every row, in order, with the same title, source and
+    shape (poster or wide card). Same data, so every row the iPhone shows is here. Rows that are empty hide themselves, as on the phone."""
+    root = ET.fromstring(portrait_xml)
+    hubs = {}
+    for group in root.iter('control'):
+        ident = group.get('id') or ''
+        key = {'3900': 'home', '13900': 'movies', '23900': 'tv'}.get(ident)
+        if group.get('type') != 'group' or key is None:
+            continue
+        titles = {}
+        for node in group.iter('control'):
+            if node.get('type') == 'label' and node.get('id'):
+                titles[int(node.get('id')) - 500] = (node.findtext('label') or '').split('  ' + ICON)[0].strip()
+        hero, rows = None, []
+        for node in group.iter('control'):
+            if node.get('type') != 'list' or not node.get('id'):
+                continue
+            content = node.find('content')
+            layout = node.find('itemlayout')
+            if content is None or not (content.text or '').strip():
+                continue
+            number = int(node.get('id'))
+            if number % 10000 == 4000:
+                hero = (content.get('target') or 'videos', content.text.strip())
+            else:
+                wide = layout is not None and int(layout.get('width') or 0) > 500
+                rows.append((number, titles.get(number, ''), content.get('target') or 'videos', content.text.strip(), STYLE_CARD if wide else 'poster'))
+        rows.sort(key=lambda row: row[0])
+        if hero and rows:
+            hubs[key] = {'hero': hero, 'rows': [row[1:] for row in rows]}
+    return hubs if set(hubs) == {'home', 'movies', 'tv'} else None
+
+
+def seen(ident):
+    return 'Integer.IsGreater(Container(%d).NumItems,0)' % ident
+
+
+def home_xml(fixture=False, hubs=None):
     preview = 'plugin://plugin.video.kodi.windows.preview/?row='
-    hero_path = preview + 'hero' if fixture else 'plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie'
-    continue_path = preview + 'continue' if fixture else p.CONTINUE + 'all' + p.CONTINUE_STAMP
-    popular_path = preview + 'popular' if fixture else 'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie'
-    info = 'Container(4000).ListItem'
-    # Continue Watching is empty until something has been watched: its row (and the gap it left) goes, and Down skips it.
-    has_continue = 'Integer.IsGreater(Container(5001).NumItems,0)'
-    down = '<ondown condition="%s">5001</ondown><ondown>5002</ondown>' % has_continue
-    art = p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
-    art += p.image(0, 0, 1920, 440, p.MEDIA + 'white.png', '45000000')
-    art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')
-    art += p.image(0, 230, 1920, 210, p.MEDIA + 'hero_fade.png')
-    ready = '<visible>Integer.IsGreater(Container(4000).NumItems,0)</visible>'
-    empty = '<visible>Integer.IsEqual(Container(4000).NumItems,0)</visible>'
-    hero = ('<control type="group"><height>440</height>' + art +
-        content(4000, -4, -4, 1, 1, hero_path, 1, 1, lambda focused: '', 101, 4001) +
-        label(72, 48, 820, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
-        label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
-        '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
-        button(4001, 72, 325, 240, 'Play', 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % info, True, ready + '<onup>101</onup><onright>4002</onright>' + down, glyph=p.MEDIA+'play.png') +
-        button(4002, 330, 325, 240, 'Info', 'SetFocus(4000)', extra=ready + '<onclick>Action(Info)</onclick><onup>101</onup><onleft>4001</onleft>' + down, glyph='circle-info.png') +
-        label(72, 90, 820, 90, 'Find something to watch', 'wd_heading', extra=empty) +
-        label(72, 190, 820, 70, 'Browse Movies or TV to explore titles.', color=p.GREY, extra=empty) + '</control>')
-    tv_path = preview + 'popular' if fixture else 'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=tv'
-    rows = '<control type="group"><height>367</height><visible>%s</visible>' % has_continue + label(72, 12, 1200, 54, 'Continue Watching', 'wd_heading')
-    rows += content(5001, 72, 75, 1776, 292, continue_path, 344, 292, card, 4001, 5002) + '</control>'
-    rows += '<control type="group"><height>520</height>' + label(72, 12, 1200, 54, 'Popular Movies', 'wd_heading')
-    rows += content(5002, 72, 75, 1776, 445, popular_path, 256, 445, poster, 5001, 5003).replace(
-        '<onup>5001</onup>', '<onup condition="%s">5001</onup><onup>4001</onup>' % has_continue) + '</control>'
-    rows += '<control type="group"><height>520</height>' + label(72, 12, 1200, 54, 'Popular TV Shows', 'wd_heading')
-    rows += content(5003, 72, 75, 1776, 445, tv_path, 256, 445, poster, 5002, 101) + '</control>'
-    # Reuse existing shared navigation contracts. The adapter owns Home; further
-    # landscape pages retain the shared content routes until separately adapted.
+    hubs = hubs or fallback_hubs()
+
+    def hero(key, kind_movie, down):
+        base, tab_id = HEROES[key], TAB_IDS[key]
+        target, source = hubs[key]['hero']
+        if fixture:
+            source = preview + 'hero'
+        info = 'Container(%d).ListItem' % base
+        ready = '<visible>Integer.IsGreater(Container(%d).NumItems,0)</visible>' % base
+        empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % base
+        art = p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
+        art += p.image(0, 0, 1920, 440, p.MEDIA + 'white.png', '45000000')
+        art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')
+        art += p.image(0, 230, 1920, 210, p.MEDIA + 'hero_fade.png')
+        play = ('PlayMedia($ESCINFO[%s.FileNameAndPath])' if kind_movie else 'ActivateWindow(Videos,$ESCINFO[%s.FileNameAndPath],return)') % info
+        return ('<control type="group"><height>440</height><visible>%s</visible>' % SHOWN[key] + art +
+            content(base, -4, -4, 1, 1, source, 1, 1, lambda focused: '', tab_id, base + 1, target) +
+            label(72, 48, 820, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
+            label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
+            '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
+            button(base + 1, 72, 325, 240, 'Play' if kind_movie else 'Open', play, True, ready + '<onup>%d</onup><onright>%d</onright>' % (tab_id, base + 2) + down, glyph=p.MEDIA + 'play.png') +
+            button(base + 2, 330, 325, 240, 'Info', 'SetFocus(%d)' % base, extra=ready + '<onclick>Action(Info)</onclick><onup>%d</onup><onleft>%d</onleft>' % (tab_id, base + 1) + down, glyph='circle-info.png') +
+            label(72, 90, 820, 90, 'Find something to watch', 'wd_heading', extra=empty) +
+            label(72, 190, 820, 70, 'Browse Movies or TV to explore titles.', color=p.GREY, extra=empty) + '</control>')
+
+    def hub(key):
+        """Hero plus every row of the phone's hub. A row with nothing in it is hidden (no gap) and Up/Down skip it."""
+        base, tab_id = HEROES[key], TAB_IDS[key]
+        rows = hubs[key]['rows']
+        ids = [base + 1001 + n for n in range(len(rows))]
+        def toward(tag, order, end):
+            return ''.join('<%s condition="%s">%d</%s>' % (tag, seen(i), i, tag) for i in order) + '<%s>%d</%s>' % (tag, end, tag)
+        out = hero(key, key != 'tv', toward('ondown', ids, tab_id))
+        for n, (title, target, source, style) in enumerate(rows):
+            ident = ids[n]
+            wide = style == STYLE_CARD
+            if fixture:
+                source = preview + ('continue' if wide else 'popular')
+            up = toward('onup', ids[:n][::-1], base + 1)
+            down = toward('ondown', ids[n + 1:], tab_id)
+            height = 292 if wide else 445
+            out += ('<control type="group"><height>%d</height><visible>%s + %s</visible>' % (height + 75, seen(ident), SHOWN[key]) + label(72, 12, 1200, 54, title, 'wd_heading') +
+                    content(ident, 72, 75, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target) + '</control>')
+        return out
+
+    actions = {
+        'home': [('', 'ClearProperty(Portrait.Tab,home)'), ('', 'SetFocus(4001)')],
+        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)'), ('', 'SetFocus(14001)')],
+        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)'), ('', 'SetFocus(24001)')],
+        'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
+        'library': [('', 'ActivateWindow(1103)')],
+        'search': [('', 'ActivateWindow(1105)')]}
+    on = {'movies': '!Skin.HasSetting(Portrait.TabOff.movies)', 'tv': '!Skin.HasSetting(Portrait.TabOff.tv)',
+          'live': '[Skin.HasSetting(Portrait.HasLive) + !Skin.HasSetting(Portrait.TabOff.live)]'}
     # The tab pill follows the phone's tab switches: Live only with a playlist (Portrait.HasLive), Movies / Live / TV also off with their
     # Settings > Tabs switch (Portrait.TabOff.<key>). The tabs sit in a horizontal grouplist so hidden ones leave no gap, and the pill is drawn
     # at the width of the tabs that are shown (one pill per combination, only the matching one visible).
-    actions = {
-        'home': 'SetFocus(4001)',
-        'movies': 'ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie,return)',
-        'tv': 'ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=tv,return)',
-        'live': 'RunScript(service.kodi.ios.bootstrap,live)',
-        'library': 'ActivateWindow(1103)',
-        'search': 'ActivateWindow(1105)'}
-    on = {'movies': '!Skin.HasSetting(Portrait.TabOff.movies)', 'tv': '!Skin.HasSetting(Portrait.TabOff.tv)',
-          'live': '[Skin.HasSetting(Portrait.HasLive) + !Skin.HasSetting(Portrait.TabOff.live)]'}
     nav = ''
     for flags in range(8):
         shown = [key for bit, key in enumerate(('movies', 'tv', 'live')) if flags >> bit & 1]
@@ -117,21 +193,32 @@ def home_xml(fixture=False):
         width = (3 + len(shown)) * 154 + (2 + len(shown)) * 12 + 36
         nav += p.surface(410, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
     tabs = ''
+    below = ''.join('<ondown condition="%s">%d</ondown>' % (SHOWN[k], HEROES[k] + 1) for k in ('movies', 'tv')) + '<ondown>4001</ondown>'
     for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
         ident = 101 + index
-        tab = ET.fromstring(button(ident, 0, 0, 154, title, actions[key], False,
-            '<ondown>4001</ondown>' + ('<visible>%s</visible>' % on[key] if key in on else '')))
-        for control in tab.findall('.//control[@type="button"]'):
-            control.find('texturenofocus').text = ''
-            control.find('texturefocus').set('colordiffuse', p.SURFACE2)
-            control.find('textcolor').text = p.ACCENT if key == 'home' else p.WHITE
-        tabs += ET.tostring(tab, encoding='unicode')
+        group = ET.fromstring(p.pill_button(ident, 0, 0, 154, 72, '', actions[key], 'glass',
+            extra=below + ('<visible>%s</visible>' % on[key] if key in on else '')).replace('p_btn', 'wd_button'))
+        for control in group.iter('control'):
+            if control.get('type') == 'button':
+                tex = control.find('texturenofocus')
+                if tex is not None:
+                    tex.text = ''
+                control.find('texturefocus').set('colordiffuse', p.SURFACE2)
+        selected = SHOWN.get(key)
+        mark = p.surface(0, 0, 154, 72, 'pill_72.png', p.SURFACE2, 36, '<visible>%s</visible>' % selected) if selected else ''
+        words = (p.label(0, 0, 154, 72, '[B]%s[/B]' % title, 'wd_button', p.WHITE, 'center', '<visible>!%s</visible>' % selected if selected else '') +
+                 (p.label(0, 0, 154, 72, '[B]%s[/B]' % title, 'wd_button', p.ACCENT, 'center', '<visible>%s</visible>' % selected) if selected else ''))
+        visible = '<visible>%s</visible>' % on[key] if key in on else ''
+        tabs += '<control type="group"><width>154</width><height>72</height>%s%s%s%s</control>' % (visible, mark, ET.tostring(group, encoding='unicode'), words)
     nav += '<control type="grouplist"><left>428</left><top>26</top><width>1000</width><height>72</height><orientation>horizontal</orientation><itemgap>12</itemgap>%s</control>' % tabs
-    header = label(72, 25, 300, 70, 'Home', 'wd_heading') + nav
+    header = label(72, 25, 300, 70, 'Home', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['home']) + nav
+    header += label(72, 25, 300, 70, 'Movies', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['movies'])
+    header += label(72, 25, 300, 70, 'TV', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['tv'])
     header += p.circle_button(120, 1644, 26, 72, 'bell.png', p.NOTICES, '<onleft>106</onleft><onright>121</onright><ondown>4001</ondown>').replace('p_btn', 'wd_button')
     header += p.circle_button(121, 1740, 26, 72, 'user.png', 'RunScript(service.kodi.ios.bootstrap,accounts_page)', '<onleft>120</onleft><ondown>4001</ondown>').replace('p_btn', 'wd_button')
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG)
-    body += '<control type="grouplist" id="9000"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation><itemgap>20</itemgap><scrolltime>250</scrolltime>' + hero + rows + '</control>'
+    body += ('<control type="grouplist" id="9000"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation><itemgap>20</itemgap><scrolltime>250</scrolltime>'
+             + hub('home') + hub('movies') + hub('tv') + '</control>')
     body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
 
@@ -151,7 +238,14 @@ def install(skin, fixture=False):
             for key, value in [('name', name), ('filename', filename), ('size', str(size))]:
                 ET.SubElement(font, key).text = value
     fonts.write(target / 'Font.xml', encoding='utf-8', xml_declaration=True)
-    xml = home_xml(fixture)
+    hubs = None
+    source = skin / 'portrait/Home.xml'
+    if not fixture and source.is_file():
+        try:
+            hubs = parse_hubs(source.read_text(encoding='utf-8'))
+        except (ET.ParseError, ValueError):
+            hubs = None
+    xml = home_xml(fixture, hubs)
     ET.fromstring(xml)
     original = skin / 'windows-original-Home.xml'
     if not original.exists():

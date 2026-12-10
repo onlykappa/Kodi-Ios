@@ -472,7 +472,8 @@ class HomeTopBar(unittest.TestCase):
             self.assertIn(ident, ids)
         gear = [n for n in root.iter('control') if n.get('id') == '9206'][0]
         self.assertEqual(gear.findtext('onleft'), '9207')
-        self.assertEqual(gear.findtext('ondown'), '4001')
+        self.assertEqual([d.text for d in gear.findall('ondown') if d.get('condition') is None], ['4001'])
+        self.assertEqual([d.text for d in gear.findall('ondown') if d.get('condition')], ['14001', '24001'])
         last = [n for n in root.iter('control') if n.get('id') == '106'][0]
         self.assertEqual(last.findtext('onright'), '9208')
 
@@ -483,7 +484,7 @@ class HomeTopBar(unittest.TestCase):
         nodes = {n.get('id'): n for n in root.iter('control') if n.get('id')}
         self.assertEqual(nodes['9206'].findtext('onright'), '9209')
         self.assertEqual(nodes['9209'].findtext('onleft'), '9206')
-        self.assertEqual(nodes['9209'].findtext('ondown'), '4001')
+        self.assertEqual([d.text for d in nodes['9209'].findall('ondown') if d.get('condition') is None], ['4001'])
         self.assertIsNone(nodes['9209'].find('onright'))
         self.assertIn('exit', nodes['9209'].findtext('onclick'))
         text = header.place(self.HOME, shared)
@@ -1092,6 +1093,50 @@ class LiveTabs(unittest.TestCase):
         text = livetabs.place(self.page())
         self.assertIn('String.IsEqual(Window().Property(tabi),0)', text)
         self.assertIn('String.IsEqual(Window().Property(tabc),docs)', text)
+
+
+def _phone_home():
+    def hub(group, base, kind):
+        rows = ''.join('<control type="label" id="%d"><label>Row %d  [COLOR 99EBEBF5]›[/COLOR]</label></control>'
+                       '<control type="list" id="%d"><itemlayout width="%d"/><content target="videos">src%d</content></control>'
+                       % (base + 501 + n, n, base + 1 + n, 666 if n == 0 else 326, n) for n in range(4))
+        return ('<control type="group" id="%d"><control type="list" id="%d"><itemlayout width="1080"/><content target="videos">hero%d</content></control>%s</control>'
+                % (group, base, base, rows))
+    return '<window><controls>%s%s%s</controls></window>' % (hub(3900, 4000, 'h'), hub(13900, 14000, 'm'), hub(23900, 24000, 't'))
+
+
+class PhoneHubs(unittest.TestCase):
+    def test_every_phone_row_is_taken_with_its_title_source_and_shape(self):
+        hubs = ui.parse_hubs(_phone_home())
+        self.assertEqual(set(hubs), {'home', 'movies', 'tv'})
+        rows = hubs['movies']['rows']
+        self.assertEqual([r[0] for r in rows], ['Row 0', 'Row 1', 'Row 2', 'Row 3'])
+        self.assertEqual(rows[0][3], 'card')
+        self.assertEqual(rows[1][3], 'poster')
+        self.assertEqual(hubs['tv']['hero'], ('videos', 'hero24000'))
+
+    def test_a_page_without_all_three_hubs_is_not_used(self):
+        self.assertIsNone(ui.parse_hubs('<window><controls/></window>'))
+
+    def test_movies_and_tv_show_every_row_and_skip_empty_ones(self):
+        xml = ui.home_xml(hubs=ui.parse_hubs(_phone_home()))
+        root = ET.fromstring(xml)
+        ids = [n.get('id') for n in root.iter('control') if n.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+        for expected in ('4001', '5001', '5004', '14001', '15004', '24001', '25004'):
+            self.assertIn(expected, ids)
+        row = [n for n in root.iter('control') if n.get('id') == '15002'][0]
+        conditions = [d.get('condition') for d in row.findall('ondown')]
+        self.assertIn('Integer.IsGreater(Container(15003).NumItems,0)', conditions)
+        self.assertEqual(row.findall('ondown')[-1].text, '102')      # the last choice is the Movies tab
+        first = [n for n in root.iter('control') if n.get('id') == '15001'][0]
+        self.assertEqual(first.findall('onup')[-1].text, '14001')
+
+    def test_tab_buttons_switch_the_hub_like_the_phone(self):
+        xml = ui.home_xml()
+        self.assertIn('SetProperty(Portrait.Tab,movies,home)', xml)
+        self.assertIn('SetProperty(Portrait.Tab,tv,home)', xml)
+        self.assertIn('ClearProperty(Portrait.Tab,home)', xml)
 
 
 class ExitCard(unittest.TestCase):
