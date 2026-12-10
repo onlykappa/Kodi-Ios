@@ -57,6 +57,18 @@ class Python38(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+    def test_python_3_9_xml_and_ast_helpers_are_guarded(self):
+        """ElementTree.indent and ast.unparse are 3.9+: a file that calls them says it guards them (`# py38-guarded`)."""
+        found = []
+        for path, text in sources():
+            if 'py38-guarded' in text:
+                continue
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.Attribute) and ((node.attr == 'indent' and getattr(node.value, 'id', '') in ('ET', 'ElementTree')) or
+                                                        (node.attr == 'unparse' and getattr(node.value, 'id', '') == 'ast')):
+                    found.append('%s:%d' % (path.relative_to(ROOT), node.lineno))
+        self.assertEqual(found, [])
+
     def test_python_3_9_keywords_are_guarded(self):
         """ThreadPoolExecutor.shutdown(cancel_futures=) is 3.9+: it made every Sports source search fail on Windows (TypeError)."""
         found = []

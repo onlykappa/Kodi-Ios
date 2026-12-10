@@ -106,7 +106,8 @@ class WatchLiveClosesThePage(unittest.TestCase):
  SRC=(Path(__file__).resolve().parents[1]/'migration/bundled-bootstrap/live.py').read_text()
  def test_watch_live_closes_the_page_then_watches_for_the_start(self):
   s=self.SRC
-  self.assertIn("self.started = play(card, profile, xbmc, xbmcgui, notify, None)\n                self.finish()",s)
+  self.assertIn("self.started = play(card, profile, xbmc, xbmcgui, notify, None)\n            self.finish()",s)
+  self.assertIn("self.watch_now(card)",s)                          # a tap plays at once (2026-12-10); holding a channel opens its menu instead
   self.assertIn("Dialog.Close(all,true)",s)
   self.assertIn("watch(started, profile, xbmc, notify)",s)
   self.assertNotIn("threading.Thread(target=watch",s)

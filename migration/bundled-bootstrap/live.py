@@ -1,6 +1,6 @@
 """RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved redesign mockup docs/design/live-page-redesign-mockups.html, 2026-12-08; DEC-082).
 `live` is the Live tab: For you, Local, News and More (live_view.py makes the data); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
-The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide. Edit opens the channel chooser (live_edit.py)."""
+The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel plays it; holding it opens a menu: Your channels, Hide. Edit opens the channel chooser (live_edit.py)."""
 import os
 import sys
 import threading
@@ -9,22 +9,29 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
+import live_logos  # noqa: E402
 import live_still  # noqa: E402
 import page_wait  # noqa: E402
 import live_health  # noqa: E402
+import live_hls  # noqa: E402
 import live_providers  # noqa: E402
 import notifications_skin  # noqa: E402
 import live_tv as lt  # noqa: E402
 import live_view as lv  # noqa: E402
 
 BACK_KEYS = (9, 10, 92, 110)
+LONG = (101, 117)   # right click, context menu: a long press on the phone (iOS sends Back, 10, first; see favourites_page.onAction)
 ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
 LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
 STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
+WAIT_PICKED = 12  # seconds the one quality gets before the whole menu is tried (it opened in 1.2 s in the rig)
 WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
+
+
+SHORT = {'docs': 'Docs', 'ent': 'Shows', 'other': 'Other'}   # tab labels that fit the tab (the full name stays in the page line)
 
 
 def tz_offset():
@@ -35,7 +42,8 @@ def items(cards, xbmcgui):
     out = []
     for c in cards:
         item = xbmcgui.ListItem(c.get('label', ''), sub_line(c))
-        item.setArt({'thumb': c.get('logo', ''), 'icon': c.get('logo', ''), 'fanart': c.get('frame', '')})
+        logo = live_logos.local(c.get('logo', ''))   # a saved file when there is one (Kodi's own fetch of a remote picture times out on a busy link)
+        item.setArt({'thumb': logo, 'icon': logo, 'fanart': c.get('frame', '')})
         for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
             item.setProperty(key, str(c.get(key, '')))
         item.setProperty('header', '1' if c.get('kind') == 'header' else '')
@@ -72,12 +80,16 @@ def mark_opening(xbmcgui, now=None):
 def play(card, profile, xbmc, xbmcgui, notify, note):
     """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
     while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
-    item = xbmcgui.ListItem(card['label'], path=card['url'])
+    mark_opening(xbmcgui)
+    # A master playlist (a menu of qualities) takes Kodi's player about ten seconds to open; one quality of it opens in about one (ISSUE-762). The original
+    # address stays the card's address (health, favourites, fallback); `picked` is only what plays first.
+    picked, took, why = live_hls.pick(card['url'])
+    xbmc.log('Kodi iOS live: %s: playlist read in %.1f s (%s)' % (card.get('label', ''), took, why), xbmc.LOGINFO)
+    item = xbmcgui.ListItem(card['label'], path=picked or card['url'])
     item.setArt({'thumb': card['logo']})
     item.setInfo('video', {'title': card['label']})
-    mark_opening(xbmcgui)
-    xbmc.Player().play(card['url'], item)
-    return card
+    xbmc.Player().play(picked or card['url'], item)
+    return dict(card, picked=picked) if picked else card
 
 
 def watch(card, profile, xbmc, notify, xbmcgui=None):
@@ -85,6 +97,8 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
     it counts as failed (a few failures hide it) and the person is told."""
     monitor = xbmc.Monitor()
     urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
+    if card.get('picked'):
+        urls.insert(1, card['url'])      # the one quality did not start: try the whole menu as it was, before another source
     refreshed = set()
     n = 0
     opened = time.time()
@@ -100,7 +114,7 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
             mark_opening(xbmcgui)
             xbmc.Player().play(url, item)
         start = time.time()
-        while time.time() - start < (WAIT_PLAY if not n else WAIT_ALT):
+        while time.time() - start < ((WAIT_PICKED if card.get('picked') else WAIT_PLAY) if not n else WAIT_ALT):
             if monitor.waitForAbort(1):
                 return
             if xbmc.Player().isPlayingVideo():
@@ -109,6 +123,9 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
                 live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
                 return
+        if n == 0 and card.get('picked'):
+            n += 1                       # the address itself was not tried yet, so nothing is recorded against it
+            continue
         live_health.record(profile, url, False)
         # A station address that stopped working may only have rotated: read the station page once and try the new address before moving on.
         if url not in refreshed:
@@ -153,6 +170,7 @@ def run(args):
     import xbmcgui
     import xbmcvfs
     profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+    live_logos.use(profile)
     mode = args[0] if args else ''
 
     def notify(text):
@@ -218,6 +236,13 @@ def run(args):
                         continue
                     before = data
                     self.draw(data)
+                    live_logos.warm([c.get('logo') for c in list(data.get('local_news') or []) + list(data.get('favs') or []) + list(data.get('cards') or []) if isinstance(c, dict)], lambda data=data: self.draw(data),
+                                    log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
+                    try:   # which pictures the page has (owner screenshots, build 1122: station rows showed initials): a count, never an address
+                        cards = list(data.get('cards') or []) + list(data.get('local') or [])
+                        xbmc.log('Kodi iOS live: pictures: %d of %d cards have a logo address, %d have a still' % (sum(1 for c in cards if isinstance(c, dict) and c.get('logo')), len(cards), sum(1 for c in cards if isinstance(c, dict) and c.get('frame'))), xbmc.LOGINFO)
+                    except Exception:
+                        pass
                     xbmc.log('Kodi iOS live: page built in %.1f s (%s, %d channels shown of %s; lists read in %.1f s)' % (time.time() - began, 'with the guide fetched' if network else 'from what is saved',
                                                                                                     data.get('count', 0), data.get('total', '?'), lv.TIMING.get('read', 0)), xbmc.LOGINFO)
                     if mode != 'sports':
@@ -246,7 +271,8 @@ def run(args):
             if state == 'empty':
                 return self.show({'state': 'empty', 'sub': '%s · 0 of {:,} channels'.format(data['total']) % data['name'], 'empty.title': 'No channels selected',
                                   'empty.text': 'Your playlist has {:,} channels. Pick the ones you want to see.'.format(data['total'])})
-            self.show({'state': 'ok', 'sub': '%s · {:,} of {:,} channels'.format(data['shown'], data['total']) % data['name']})
+            self.base_sub = '%s · {:,} of {:,} channels'.format(data['shown'], data['total']) % data['name']
+            self.show({'state': 'ok', 'sub': self.base_sub})
             self.paint()
 
         def paint(self):
@@ -255,8 +281,10 @@ def run(args):
             if not data or data.get('state') != 'ok':
                 return
             tab = self.tab
-            self.show({'tab': tab, 'tabi': {'foryou': '0', 'local': '1'}.get(tab, '2' if self.cat == 'news' else '3')})
-            self.show({'tabc': self.cat if tab == 'cat' else ''})   # which category tab is chosen: only the Windows tab row (livetabs.py) reads it
+            self.show({'tab': tab})
+            if tab != 'cat' and getattr(self, 'base_sub', ''):
+                self.show({'sub': self.base_sub})       # the count line of the whole playlist, not the last category's
+            self.fill_tabs(data)
             if tab == 'foryou':
                 self.paint_foryou(data)
             elif tab == 'local':
@@ -266,6 +294,34 @@ def run(args):
                 name = lv.CAT_NAME.get(self.cat, '')
                 self.show({'sub': '%s · %s · %d channel%s' % (data['name'], name, len(cards), '' if len(cards) == 1 else 's')})
                 self.fill(lp.CAT_ALL, cards)
+
+        def tab_keys(self, data):
+            """Every tab, in order: For you, Local, then each category that has channels (News always)."""
+            out = [('foryou', 'For you'), ('local', 'Local'), ('cat:news', lv.CAT_NAME['news'])]
+            out += [('cat:' + key, SHORT.get(key, name)) for key, name, _n in data.get('more', [])]
+            return out
+
+        def fill_tabs(self, data):
+            try:
+                ctl = self.getControl(lp.TABLIST)
+            except Exception:
+                return
+            now = 'foryou' if self.tab == 'foryou' else 'local' if self.tab == 'local' else 'cat:' + self.cat
+            keys = self.tab_keys(data)
+            built = []
+            for key, name in keys:
+                item = xbmcgui.ListItem(name)
+                item.setProperty('key', key)
+                item.setProperty('on', '1' if key == now else '')
+                built.append(item)
+            ctl.reset()
+            ctl.addItems(built)
+            for n, (key, _name) in enumerate(keys):
+                if key == now:
+                    try:
+                        ctl.selectItem(n)
+                    except Exception:
+                        pass
 
         def rows_of(self, n, per, cap):
             return str(max(1, min(cap, -(-n // per))))
@@ -289,7 +345,7 @@ def run(args):
             self.fill(lp.FAVS, favs)
             area = data['area']
             props['local.title'] = 'Local news'
-            props['local.sub'] = 'Near %s' % area if area else ''
+            props['local.sub'] = 'Near %s' % area.title() if area else ''
             news = data['local_news'] + data['local_other']
             if area and news:
                 props['sec.local'] = 'rows'
@@ -314,13 +370,12 @@ def run(args):
         def paint_local(self, data):
             area = data['area']
             news, other = data['local_news'], data['local_other']
-            props = {'area.line': ('Near %s' % area) if area else 'Your area is not set', 'area.button': 'Change' if area else 'Choose'}
+            props = {'area.line': ('Local news · %s' % area.title()) if area else 'Local news · no area set', 'area.button': 'Change' if area else 'Choose'}
             items_ = []
-            if news:
-                items_.append({'label': 'Local news', 'kind': 'header'})
-                items_ += news
+            items_ += news          # the bar above the list is the "Local news" title, so the list starts with the rows
             if other:
-                items_.append({'label': 'Weather and community', 'kind': 'header'})
+                if news:
+                    items_.append({'label': 'Weather and community', 'kind': 'header'})
                 items_ += other
             real = [c for c in items_ if c.get('kind') != 'header']
             props['sec.localpage'] = '1' if real else ''
@@ -433,42 +488,26 @@ def run(args):
                     'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'meta2': item.getProperty('meta2'), 'alts': [u for u in item.getProperty('alts').split('\n') if u], 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta'),
                     'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
-        def sheet(self, card):
+        def watch_now(self, card):
+            self.started = play(card, profile, xbmc, xbmcgui, notify, None)
+            self.finish()
+            xbmc.executebuiltin('Dialog.Close(all,true)')
+
+        def menu(self, card):
+            """A long press on a channel (a tap plays it at once): add it to Your channels (the row at the top of For you) or take it off, or hide it."""
             import choice_sheet
             fav = bool(card['fav'])
-            facts = ' · '.join(x for x in (lv.CAT_NAME.get(card.get('cat'), ''), 'best of %s sources' % card['ver'] if card.get('ver', '1') not in ('', '1') else '') if x)
-            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card.get('meta2') or card['times']) if x) or facts or 'Live',
-                    'chip': 'LIVE', 'chip_kind': 'live', 'tile_art': card.get('logo') or '',
-                    'rows': [{'label': 'Watch live', 'primary': True},
-                             {'label': 'Remove from favourites' if fav else 'Add to favourites', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
+            spec = {'heading': card['label'], 'sub': 'In Your channels' if fav else 'Live',
+                    'rows': [{'label': 'Remove from Your channels' if fav else 'Add to Your channels', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
                              {'label': 'Hide this channel', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'eye-slash.png'}]}
-            foot = ' '.join(x for x in ((('Next: %s.' % card['next']) if card.get('next') else ''), card.get('plot') and card['plot'] + '\nDetails from TMDb') if x)
-            if foot:
-                spec['foot'] = foot
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
             if choice == 0:
-                self.started = play(card, profile, xbmc, xbmcgui, notify, None)
-                self.finish()
-                xbmc.executebuiltin('Dialog.Close(all,true)')
-            elif choice == 1:
                 lt.toggle(profile, 'fav', channel)
                 self.load()
-            elif choice == 2:
+            elif choice == 1:
                 lt.toggle(profile, 'hidden', channel)
                 self.load()
-
-        def more_sheet(self):
-            import choice_sheet
-            more = self.data.get('more', [])
-            if not more:
-                notify('Nothing else is shown. Add categories in Edit.')
-                return
-            spec = {'heading': 'Categories', 'sub': 'Only categories with channels you show.',
-                    'rows': [{'label': '%s · %d' % (name, n), 'plain': True} for _k, name, n in more]}
-            choice = choice_sheet.choose(spec)
-            if choice is not None and 0 <= choice < len(more):
-                self.go('cat', more[choice][0])
 
         def go(self, tab, cat=''):
             self.tab, self.cat = tab, cat
@@ -493,7 +532,17 @@ def run(args):
                 self.finish()
 
         def onAction(self, action):
-            if action.getId() in BACK_KEYS:
+            code = action.getId()
+            # Holding a channel opens its menu and never means Back; the second action of the same press does nothing (favourites_page.onAction, ISSUE-322).
+            if code in LONG or code == 10:
+                if self.getFocusId() in LISTS:
+                    card = self.card_at(self.getFocusId())
+                    if card is not None:
+                        if time.time() - getattr(self, 'menu_done', 0) >= 1.5:
+                            self.menu(card)
+                        self.menu_done = time.time()
+                        return
+            if code in BACK_KEYS:
                 self.back()
 
         def onClick(self, control):
@@ -511,22 +560,21 @@ def run(args):
                 xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,accounts_page)')
             elif control in (lp.AREA, lp.AREA2, 9125):
                 self.ask_area()
-            elif lp.TAB0 <= control < lp.TAB0 + len(lp.TABS):
-                n = control - lp.TAB0
-                if n == len(lp.TABS) - 1:
-                    self.more_sheet()
-                else:
-                    self.go(('foryou', 'local', 'cat')[n], 'news' if n == 2 else '')
-            elif lp.TAB_X < control < lp.TAB_X + len(lp.CATS):   # a Windows category tab (the phone has no such control)
-                self.go('cat', lp.CATS[control - lp.TAB_X])
+            elif control == lp.TABLIST:
+                item = self.getControl(lp.TABLIST).getSelectedItem()
+                key = item.getProperty('key') if item else ''
+                if key.startswith('cat:'):
+                    self.go('cat', key[4:])
+                elif key:
+                    self.go(key)
             elif control == lp.SEE_LOCAL:
                 self.go('local')
             elif lp.SEE_CAT0 <= control < lp.SEE_CAT0 + len(lp.CATS):
                 self.go('cat', lp.CATS[control - lp.SEE_CAT0])
             elif control in LISTS:
                 card = self.card_at(control)
-                if card:
-                    self.sheet(card)
+                if card and time.time() - getattr(self, 'menu_done', 0) >= 1.5:   # a long press can also arrive as a click: it opened the menu, not a play
+                    self.watch_now(card)
 
         def finish(self):
             self.stop.set()

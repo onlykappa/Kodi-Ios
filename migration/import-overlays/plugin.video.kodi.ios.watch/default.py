@@ -27,7 +27,9 @@ def run(argv):
  import xbmc,xbmcaddon,xbmcgui,xbmcplugin
  handle=int(argv[1]);params={k:v[0] for k,v in parse_qs(argv[2].lstrip('?')).items()}
  if params.get('action')=='own_play':   # our own movie pipeline (bootstrap resources/lib/own_play.py); not a pluginsource of the bootstrap add-on, which would take over RunScript(service.kodi.ios.bootstrap,...)
-  import time as _t;_t0=_t.time();xbmc.log('Kodi iOS own_play: plugin entered',xbmc.LOGINFO)   # ISSUE-649: shows whether the start-up delay is before this line (Kodi / TMDb Helper) or after it
+  import time as _t;_t0=_t.time();xbmc.log('Kodi iOS own_play: plugin entered',xbmc.LOGINFO)
+  try:xbmcgui.Window(10000).setProperty('KodiIOS.OpenWanted',str(_t0))   # a title is asked for: the service's background reading of other links (resume_cache, thumbnails) lets go of the debrid server now (owner log 3e2d4309: it kept reading for 16 s after the tap, because this entrance never said so; ios_watch_dialog.fast_copy does)
+  except Exception:pass   # ISSUE-649: shows whether the start-up delay is before this line (Kodi / TMDb Helper) or after it
   import xbmcvfs
   boot=xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path'))+'/resources/lib'
   if boot not in sys.path:sys.path.append(boot)

@@ -87,6 +87,41 @@ class Capture(unittest.TestCase):
         kept=rc.capture(LINK,0.5,lambda link:rm.Foreground(link,open_url=slow),self.root,self.logs.append,stop=lambda:True,poll=0.01)
         release.set()
         self.assertLess(time.monotonic()-began,4);self.assertIn('stopped early',self.logs[-1]);self.assertLess(kept,6)
+    def test_a_capture_lets_go_of_its_first_read_when_a_title_is_asked_for(self):
+        # build 1122 log 3e2d4309: the capture's first two reads (start, then end for the Cues) ignored stop(): 11.7 s + 7.7 s from a slow debrid server,
+        # through the person's tap on the same title, so Kodi's own open of the link waited behind them (9.0 s to the first picture).
+        import threading
+        release=threading.Event();state={'stop':False};closed=[]
+        class Slow:
+            def __init__(self):
+                self.sizes={'media':len(DATA)};self.data={};self.lock=threading.RLock();self.blocks=self
+            def get(self,name,index):release.wait(20)
+            def close(self):closed.append(1);release.set()
+        began=time.monotonic()
+        def tap():
+            time.sleep(0.15);state['stop']=True
+        threading.Thread(target=tap,daemon=True).start()
+        kept=rc.capture(LINK,0.5,lambda link:Slow(),self.root,self.logs.append,stop=lambda:state['stop'],poll=0.02,seconds=30.0)
+        release.set()
+        self.assertEqual(kept,0);self.assertLess(time.monotonic()-began,3)       # not the 20 s the read would have taken
+        self.assertEqual(closed,[1])                                              # the source was closed, which ends the read at the server
+        self.assertIn('a video is opening',self.logs[-1])
+        self.assertFalse(rc.ready(LINK,self.root))                                # nothing half-kept
+    def test_the_cue_read_at_the_end_of_the_file_also_lets_go(self):
+        import threading
+        release=threading.Event();state={'stop':False};reads=[]
+        class Slow:
+            def __init__(self):
+                self.sizes={'media':len(DATA)};self.data={};self.lock=threading.RLock();self.blocks=self
+            def get(self,name,index):
+                reads.append(index)
+                if index!=0:
+                    state['stop']=True;release.wait(20)        # the tap arrives while the end of the file is being read
+            def close(self):release.set()
+        began=time.monotonic()
+        kept=rc.capture(LINK,0.5,lambda link:Slow(),self.root,self.logs.append,stop=lambda:state['stop'],poll=0.02,seconds=30.0)
+        release.set()
+        self.assertEqual((kept,reads),(0,[0,(len(DATA)-1)//rc.BLOCK]));self.assertLess(time.monotonic()-began,3)
     def test_the_capture_reads_two_blocks_at_a_time_the_start_and_end_first_and_only_while_the_screen_is_untouched(self):
         """Owner log d78de521: ten blocks read at once slowed Sports from 0.15 s to 1.2 s and the Home list to 16 fps; the capture now has two readers, starts with the file's start and end,
         and starts a block only after the person has stopped touching the screen."""

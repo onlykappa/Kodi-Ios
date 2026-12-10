@@ -1791,3 +1791,32 @@ Windows item 1 ticked off (2026-12-10): Windows CI (Python runner) passed ISSUE-
 
 
 Windows item 2 (2026-12-10), decisions and adapters: preparation/conversion, AirPlay and notifications-when-closed are declared unsupported in this version (DEC-WIN-003) with a published capability table; a Windows `app_state` adapter fixes a real bug (ISSUE-WIN-2: the episode-watch worker would never run); browser, free-space and path boundaries tested. New `test_windows_capabilities.py` (15 checks) is in the Windows workflow. Fixture only until the Windows CI run passes; nothing proven on the owner's PC.
+## 2026-12-10: Continue no longer shares a slow debrid link with the background capture (ISSUE-759)
+
+`resume_cache.capture` now lets go of its first two reads when a title is asked for, `own_play`'s entrance sets `KodiIOS.OpenWanted`, and the open record says `via=own`. Host tests only; not proven on the phone. Cause of the log's 9.0 s: the capture kept reading the same 0.36 MB/s link for 16 s after the tap.
+
+## 2026-12-10: Live rows centred on their pictures; a log line for missing logos (ISSUE-760)
+
+Rows on the Live page centre their text on the picture (a name alone is centred; a name with its line under it moves down together). Logos still missing on the phone: cause not shown; the next log will say how many cards have a logo address. Rig-checked, not proven on the phone.
+
+## 2026-12-10: Live one-tap play, long-press menu, local logos (ISSUE-761)
+
+A tap on a Live channel plays at once; a long press adds or removes it from Your channels or hides it. Your channels tiles get a mini logo. Logos are saved as local files and KREM, KXLY and KHQ have checked addresses. Verified on host and desktop Kodi rig only; not proven on the phone.
+
+## 2026-12-10: Live channels open from one quality, not the whole menu (ISSUE-762)
+
+Owner log 032f4d3b showed two Pluto channels at 13 s inside Kodi's open. The rig reproduced it (8.1 s from the master playlist, 1.2 s from one variant). Live now reads the master and plays one quality (3.5 Mbps or less), with the whole menu as the first fallback. Rig: KREM tap to stream 4.1 s before, 1.5 s after. Not proven on the phone.
+
+## 2026-12-10: Play on TV ring card shows from the tap (ISSUE-763)
+
+Owner log 29dc0855: the approved card appeared 0.5 s before the TV played. It now opens at the tap and steps aside only for Apple's list. Host-tested; not proven on the phone. `check_project` size cap for docs/ISSUES.md raised to 1_600_000.
+## 2026-12-10: season builder tag says BEST FIT (owner request)
+
+The season quality sheet's green tag read RECOMMENDED; it now reads BEST FIT, as on the stream quality picker (`season_sheet.quality_props` property `q.N.rec`, four test lines). Wording only; the sentence under the rows is unchanged. Host test (`test_season_sheet.py`) only; not built; needs the owner's phone check.
+
+## 2026-12-10: season sheets: Cancel and Done sit on visible pills (iOS source)
+Cancel (9721, 9731) and the season menu's Done (9761) now draw a dark glass pill (96 and 72 high, centred in their old slots, so Cancel no longer touches the button above) with the app's one blue text, so there is a visible place to press. Host tests only (`test_season_sheet.py`, `check_project.py`); not built, not seen on the phone.
+
+- ISSUE-764: Play on TV stall lines now say how the source reader behaved (last read, status, errors, IDLE). PR #103 (Season builder BEST FIT wording, glass pill buttons) merged into `claude/continue-open-speed`; not merged on GitHub. Not proven on the phone.
+
+- 2026-12-10: Windows branch merged with `claude/continue-open-speed` (phone Live tabs, logos, Play on TV card, ISSUE-764 logging, PR 103). Windows Live uses the shared tab list; 3.8 guards added (ISSUE-WIN-20). Windows CI not yet run on the merge.

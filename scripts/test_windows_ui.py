@@ -1050,49 +1050,38 @@ class PlayerControlsDesktop(unittest.TestCase):
 
 
 class LiveTabs(unittest.TestCase):
-    def page(self):
-        def tab(n, name, left):
-            return ('<control type="button" id="%d"><left>%d</left><top>350</top><label>%s</label>'
-                    '<onright>%d</onright><onup>9001</onup><ondown condition="a">9501</ondown></control>'
-                    '<control type="label"><left>%d</left><top>350</top><label>%s</label></control>'
-                    '<control type="image"><left>%d</left><top>458</top></control>' % (9200 + n, left, name, 9201 + n, left, name, left))
-        return ('<window><controls><control type="group"><control type="group" id="9100"><control type="button" id="9001"><onright>9002</onright></control></control>'
-                '<control type="button" id="9002"><label>Refresh</label></control><control type="button" id="9003"><label>Edit</label></control>'
-                '<control type="group"><top>-150</top><control type="image"><left>0</left><top>466</top><texture colordiffuse="33FFFFFF">w.png</texture></control>'
-                + tab(0, 'For you', 72) + tab(1, 'Local', 315) + tab(2, 'News', 558) + tab(3, 'More', 801) +
-                '<control type="image"><left>962</left><top>391</top></control></control></control></controls></window>')
-
+    """The Windows Live header on the shared page's real XML (the tab row is the shared scrolling list, id 9210)."""
     def setUp(self):
-        self.root = ET.fromstring(livetabs.place(self.page()))
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import live_page, portrait
+        self.page = next(v for k, v in live_page.files(portrait).items() if k.endswith('IOSLive.xml')).decode('utf-8')
+        self.root = ET.fromstring(livetabs.place(self.page))
 
     def ctl(self, ident):
         return next((c for c in self.root.iter('control') if c.get('id') == str(ident)), None)
 
-    def test_more_and_refresh_are_gone_and_every_category_has_a_tab(self):
-        self.assertIsNone(self.ctl(9203))
+    def test_refresh_is_gone_edit_is_a_pill_and_the_shared_tab_list_is_kept(self):
         self.assertIsNone(self.ctl(9002))
-        self.assertEqual([self.ctl(9210 + n) is not None for n in range(1, 7)], [True] * 6)
         self.assertIsNotNone(self.ctl(9003))
         self.assertEqual(self.ctl(9001).find('onright').text, '9003')
+        self.assertIsNotNone(self.ctl(9210))
+        self.assertEqual(self.ctl(9210).get('type'), 'list')
+        self.assertEqual(self.ctl(9003).find('ondown').text, '9210')
+        self.assertIsNone(self.ctl(9211))              # no per-category buttons any more
 
-    def test_ids_match_the_shared_page(self):
-        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/live_page.py').read_text(encoding='utf-8')
-        self.assertIn('TAB_X = %d' % livetabs.TAB_X, text)
-        cats = text.split('CATS = (')[1].split(')')[0]
-        self.assertEqual([c.strip(" '") for c in cats.split(',')][1:], list(livetabs.KEYS))
+    def test_the_tab_ids_are_the_shared_pages(self):
+        import live_page
+        self.assertEqual(live_page.TABLIST, 9210)
 
-    def test_category_tabs_show_only_with_channels_and_walk_sideways(self):
-        movies = self.ctl(9211)
-        group = next(g for g in self.root.iter('control') if g.get('type') == 'group' and movies in list(g))
-        self.assertIn('sec.cat.movies', group.findtext('visible'))
-        self.assertEqual(self.ctl(9202).findall('onright')[0].get('condition') is not None, True)
-        self.assertEqual(self.ctl(9200).findall('onleft')[0].text, '9200')
-        self.assertEqual([n.text for n in self.ctl(9211).findall('ondown')], ['9501'])
-
-    def test_selected_tab_is_told_by_tabi_or_tabc(self):
-        text = livetabs.place(self.page())
-        self.assertIn('String.IsEqual(Window().Property(tabi),0)', text)
-        self.assertIn('String.IsEqual(Window().Property(tabc),docs)', text)
+    def test_installing_twice_changes_nothing(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / '1080i' / 'IOSLive.xml'
+            target.parent.mkdir()
+            target.write_text(self.page, encoding='utf-8')
+            self.assertEqual(livetabs.install(folder), ['IOSLive.xml'])
+            self.assertEqual(livetabs.install(folder), [])
 
 
 def _phone_home():

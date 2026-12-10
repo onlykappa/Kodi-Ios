@@ -1,6 +1,12 @@
 """Widget-independent native Kodi controls and idempotent, backed-up iOS upgrade."""
 import hashlib,json,os,re,xml.etree.ElementTree as ET
 from pathlib import Path
+
+
+def _indent(root):
+    """ElementTree.indent is Python 3.9+; Kodi on Windows runs 3.8, where the page is simply written without the pretty spacing."""  # py38-guarded
+    if hasattr(ET, 'indent'):
+        ET.indent(root)
 REVISION='ios-touch-navigation-r11'
 GROUP=98100
 HEADER=98200
@@ -136,7 +142,7 @@ def patch_osd(data,filename):
  if not owned(old,'Kodi-iOS play on TV '):raise ValueError('Navigation control ID collision')
  if old is not None and old.findtext('description')==CAST_MARKER:return data
  if old is not None:controls.remove(old)
- controls.append(cast_button());ET.indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
+ controls.append(cast_button());_indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
 
 def patch_frame(data,filename):
  if filename in {'Pointer.xml'}:return data
@@ -148,7 +154,7 @@ def patch_frame(data,filename):
  # Last child, so it is drawn over anything that spills into the bars.
  if old is not None and old.findtext('description')==FRAME_MARKER and list(controls)[-1] is old:return data
  if old is not None:controls.remove(old)
- controls.append(frame());ET.indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
+ controls.append(frame());_indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
 
 def owned(control,prefix):
  return control is None or (control.findtext('description') or '').startswith(prefix)
@@ -171,7 +177,7 @@ def patch_window(data,filename):
   if legacy is None and back is not None and back.findtext('description')==BACK_MARKER:return data
   for old in (legacy,back):
    if old is not None:controls.remove(old)
-  controls.append(back_home());ET.indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
+  controls.append(back_home());_indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
  if legacy is None and previous is not None and previous.findtext('description')==MARKER:return data
  for old in (legacy,previous):
   if old is not None:controls.remove(old)
@@ -194,7 +200,7 @@ def patch_window(data,filename):
  controls.append(header())
  # Without its tab row, Search needs the visible way out that other screens have.
  if 'Search' in filename:controls.append(back_home())
- ET.indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
+ _indent(root);return ET.tostring(root,encoding='utf-8',xml_declaration=True)+b'\n'
 
 INCLUDES={'Includes_Home.xml','Includes_Hubs.xml','Includes_Actions.xml','Includes_Search.xml','Includes_Background.xml'}
 # Fuse also builds widget rows on the device from these templates; they clear the header flag on focus too.
