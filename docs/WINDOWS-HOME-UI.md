@@ -88,3 +88,14 @@ Additional real rig empty-data check at 720p: hero count is zero; Kodi reports
 both Play (4001) and Info (4002) invisible. Screenshot inspected: browse prompt
 shown with the same navigation/header. Metadata restored afterwards. This verifies
 rendering and hidden actions, not empty-state focus or remote-provider failure.
+
+
+## Library Status in landscape (interim column) — 2026-12-10
+
+Cause of "XML File for Window is missing": every custom page (Library Status, Settings, Search and the rest) is generated only into the skin's `portrait` resolution folder, along with its `p_*` fonts. Kodi in landscape reads `1080i`.
+
+`migration/windows/ui/column.py` (Windows only, shared generators and portrait folder unchanged) copies a generated page into `1080i` inside one group centred on the 1920x1080 canvas at the page's own 1080-unit width, over a black full-canvas backdrop, and appends the `p_*` fonts to the landscape `Font.xml`. Control IDs and geometry are the shared page's, so the shared script that moves and sizes controls by absolute number (for example the summary-bar segments, relative to their group) keeps working without edits. Nothing is scaled or stretched.
+
+This is an **interim placement, not a desktop design**: the page is a phone-width column. A two-column layout comes later if the owner wants it. Page list: `column.PAGES` (Library Status only for now). `scripts/windows_apply_ui.py` runs it after Home.
+
+Evidence: fixture only (`test_windows_ui.py` `DesktopColumn`: ids preserved, one centred group, fonts added, portrait file untouched, idempotent). **Rig render and visual inspection: pending** (policy section 7 step 5); the item sheet `IOSLibraryItem.xml` is not placed yet because it is laid out for the 2090-unit portrait height.

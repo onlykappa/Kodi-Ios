@@ -26,6 +26,9 @@ def main():
         shutil.copy2(args.fixture, preview / 'fixtures.json')
         (preview / 'addon.xml').write_text('<addon id="plugin.video.kodi.windows.preview" name="Windows rig metadata" version="1.0.0" provider-name="Kodi rig"><requires><import addon="xbmc.python" version="3.0.1"/></requires><extension point="xbmc.python.pluginsource" library="default.py"><provides>video</provides></extension></addon>')
     module.install(skin, bool(args.fixture))
+    spec = importlib.util.spec_from_file_location('windows_column', ROOT / 'migration/windows/ui/column.py')
+    column = importlib.util.module_from_spec(spec);spec.loader.exec_module(column)
+    print('Placed in landscape:', ', '.join(column.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 
