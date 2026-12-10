@@ -28,10 +28,56 @@ def _set(node, tag, value):
         child.text = str(int(value))
 
 
+def _spread(node, left, width):
+    """Row contents on a wide card: centred things (team blocks, the time) keep their proportional centre, right-anchored things (a chevron, a count)
+    keep to the right margin, left-anchored things (a logo, a name) stay at the left margin. Returns False when the rule for plain controls applies."""
+    kind = node.get('type')
+    align = node.findtext('align') or ''
+    text = kind in ('label', 'textbox')
+    if text:
+        mode = 'centre' if align == 'center' else 'right' if align == 'right' else 'left'
+    else:
+        rel = (left + width / 2.0 - 54) / OLD_W
+        mode = 'centre' if width >= 500 else 'left' if rel < 0.15 else 'right' if rel > 0.85 else 'centre'
+    if mode == 'left':
+        return False
+    if mode == 'right':
+        _set(node, 'left', left + RIGHT + SHIFT)
+        return True
+    centre = 54 + SHIFT + (left + width / 2.0 - 54) * NEW_W / OLD_W
+    new_width = width * NEW_W / OLD_W if text else width
+    _set(node, 'width', new_width)
+    _set(node, 'left', centre - new_width / 2.0)
+    return True
+
+
+def _header(column):
+    """The Sports sub pages carry their back arrow, Edit, title and sub line in the first group of the scrolling list: put the title beside the arrow."""
+    lst = next((c for c in column.findall('control') if c.get('id') == '9300'), None)
+    first = next(iter(lst.findall('control')), None) if lst is not None else None
+    if first is None:
+        return
+    for node in first.findall('control'):
+        if node.get('type') == 'label' and node.findtext('font') == 'p_large':
+            _set(node, 'left', 144)
+            _set(node, 'top', 5)
+            _set(node, 'height', 108)
+            node.find('font').text = 'wd_page'
+        elif node.get('type') == 'label' and node.findtext('font') == 'p_sub':
+            _set(node, 'left', 144)
+            _set(node, 'top', 98)
+            _set(node, 'height', 44)
+            node.find('font').text = 'wd_caption'
+    _set(first, 'height', 160)
+
+
 def _walk(node):
     """Yield the controls of the page frame: plain controls and the frame groups (those that span the page), never the insides of
     a small group (their coordinates are relative to it), a list or a panel."""
     for child in node.findall('control'):
+        if child.get('id') == '9200' and _num(child, 'height') == 150:
+            _set(child, 'left', 420)                          # the skin's own tab bar stays a centred 1080 column
+            continue
         yield child
         if child.get('type') == 'group' and _num(child, 'width') in (None, 1080, 1920):
             yield from _walk(child)
@@ -39,11 +85,13 @@ def _walk(node):
             yield from _walk(child)
 
 
-def place(page_xml):
+def place(page_xml, stretch=False, header=False):
     root = ET.fromstring(page_xml)
     column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
     _set(column, 'left', 0)
     _set(column, 'width', 1920)
+    if header:
+        _header(column)
     for node in _walk(column):
         left, width, top = _num(node, 'left'), _num(node, 'width'), _num(node, 'top')
         frame = node.get('type') in ('group', 'grouplist') and width in (None, 1080, 1920)
@@ -55,6 +103,8 @@ def place(page_xml):
             _set(node, 'width', NEW_W)
             if left is not None:
                 _set(node, 'left', left + SHIFT)
+        elif stretch and left is not None and width is not None and node.get('type') in ('label', 'textbox', 'image', 'button', 'progress', 'group') and _spread(node, left, width):
+            continue
         elif left is not None and width is not None and width >= 300 and left + width == 54 + OLD_W:
             _set(node, 'left', left + RIGHT + SHIFT)           # a button that ends at the right margin keeps to it
         elif left is not None:
@@ -125,8 +175,20 @@ def navigation(root):
             put(ident, 'ondown', target, cond)
 
 
-def install(skin, pages=PAGES):
+LISTS = ('IOSSportsUpcoming.xml', 'IOSSportsUpcomingLong.xml', 'IOSSportsLeagues.xml', 'IOSSportsGame.xml', 'IOSSportsGameFacts.xml', 'IOSSportsLive.xml')
+
+
+def install(skin, pages=PAGES, lists=LISTS):
     done = []
+    for name in lists:
+        target = Path(skin) / '1080i' / name
+        if not target.is_file():
+            raise ValueError('Place the shared page first (column.install): ' + name)
+        text = target.read_text(encoding='utf-8')
+        new = place(text, stretch=True, header=True)
+        if new != text:
+            target.write_text(new, encoding='utf-8')
+            done.append(name)
     for name in pages:
         target = Path(skin) / '1080i' / name
         if not target.is_file():

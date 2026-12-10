@@ -441,6 +441,30 @@ class WidePages(unittest.TestCase):
         self.assertEqual(self.find(root, 9200).findtext('left'), '72')
         self.assertEqual(self.find(root, 9203).findtext('left'), '801')                # tabs are not pushed to the edge
 
+    ROW = ('<window><controls><control type="group"><left>420</left><width>1080</width>'
+           '<control type="grouplist" id="9300"><left>0</left><width>1080</width>'
+           '<control type="group"><width>1080</width><height>228</height>'
+           '<control type="group"><control type="image"><left>54</left><width>972</width></control>'
+           '<control type="label"><left>54</left><width>378</width><align>center</align></control>'
+           '<control type="textbox"><left>648</left><width>378</width><align>center</align></control>'
+           '<control type="image"><left>200</left><width>86</width></control>'
+           '<control type="label"><left>200</left><width>400</width><align>left</align></control>'
+           '<control type="label"><left>786</left><width>240</width><align>right</align></control>'
+           '<control type="image"><left>980</left><width>34</width></control>'
+           '</control></control></control></control></controls></window>')
+
+    def test_stretched_rows_keep_centres_proportional_and_edges_on_the_margins(self):
+        root = ET.fromstring(wide.place(self.ROW, stretch=True))
+        kids = list(root.iter('control'))
+        away, home, logo, name, count, chevron = kids[5], kids[6], kids[7], kids[8], kids[9], kids[10]
+        self.assertEqual(kids[4].findtext('width'), '1776')                                     # the card background
+        centre = lambda n: float(n.findtext('left')) + float(n.findtext('width')) / 2
+        self.assertAlmostEqual(centre(away), 72 + (54 + 189 - 54) * 1776 / 972.0, delta=1)     # away block
+        self.assertAlmostEqual(centre(home), 72 + (648 + 189 - 54) * 1776 / 972.0, delta=1)    # home block (a textbox too)
+        self.assertEqual(name.findtext('left'), '218')                                          # left-aligned text only shifts
+        self.assertEqual(float(count.findtext('left')) + float(count.findtext('width')), 1848)  # right-aligned keeps the right margin
+        self.assertEqual(float(chevron.findtext('left')) + float(chevron.findtext('width')), 1014 + 822)
+
     def test_up_down_skip_a_section_that_is_off_screen(self):
         root = ET.fromstring(wide.place(self.PAGE))
         downs = self.find(root, 9501).findall('ondown')
