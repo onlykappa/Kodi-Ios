@@ -37,6 +37,9 @@ def main():
     spec = importlib.util.spec_from_file_location('windows_show', ROOT / 'migration/windows/ui/show.py')
     show = importlib.util.module_from_spec(spec);spec.loader.exec_module(show)
     print('Show page:', ', '.join(show.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_quality', ROOT / 'migration/windows/ui/quality.py')
+    quality = importlib.util.module_from_spec(spec);spec.loader.exec_module(quality)
+    print('Quality picker:', ', '.join(quality.install(skin)))
     print('Stream or download:', ', '.join(watch.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 

@@ -138,3 +138,13 @@ both are drawn for the wide display, keeping the shared control ids, properties,
 Evidence: desktop Kodi rig (Linux) at 1920x1080, real TMDb data for The Simpsons, fixed data for the Stream page; not Windows
 Kodi, not the owner's PC; 1280x720 not yet rendered. Not yet exercised: mouse wheel, click, right-click on these pages; a
 season with a long name ("Specials", "Season 10") on the buttons; a title with no clear logo.
+
+## Quality picker, drawn wide (2026-12-10)
+
+`migration/windows/ui/quality.py` draws `IOSStreamQuality.xml` (after Stream or Download of a movie or an episode) in the
+same card as the wide Stream / Download page: poster at the left; title, year, "Tap a quality to play" and the hint; the
+four boxes 9801-9804 in two rows (best fit green with its BEST FIT pill, "Not found" dimmed, seeder counts green / amber /
+red); Cancel 9811 (red 9813 while one opens, with the spinner and "Opening..." in the tapped box); the "Always pick for me"
+note. Same ids and properties as the shared card (test compares them). Evidence: desktop Kodi rig (Linux) 1920x1080, the rig's
+fixed data (`rig_watch picker|opening`); not Windows Kodi, not the owner's PC. Not yet drawn: the season quality card
+(`IOSSeasonQuality.xml`), the season-ready sheet, the "ended" and "searching" states were not rendered.

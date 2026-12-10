@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show'):
+for _name in ('watch', 'show', 'quality'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -130,6 +130,8 @@ def generated(name, builder=None):
     p = portrait
     if name == 'IOSWatchGet.xml':
         return pages.watch_get_sheet(p)
+    if name == 'IOSStreamQuality.xml':
+        return pages.stream_quality_sheet(p)
     raise KeyError(name)
 
 
@@ -147,6 +149,15 @@ class TapTargets(unittest.TestCase):
         for key in ('title', 'sub', 'poster', 'head', 'hint', 'foot', 'foot_state', 'glow'):
             self.assertIn('Window().Property(%s)' % key, text)                    # every property watch_get.props fills
         self.assertEqual(wide.findtext('defaultcontrol'), '9821')
+
+    def test_quality_picker_is_wide_and_keeps_its_contract(self):
+        import re
+        text = quality.quality_xml()
+        ids = lambda xml: {n.get('id') for n in ET.fromstring(xml).iter('control') if n.get('id')}
+        self.assertEqual(ids(text), ids(generated('IOSStreamQuality.xml')))      # four boxes, both Cancels, outside tap
+        shared = set(re.findall(r'Window\(\)\.Property\(([^)]+)\)', generated('IOSStreamQuality.xml')))
+        self.assertTrue(shared <= set(re.findall(r'Window\(\)\.Property\(([^)]+)\)', text)), shared)
+        self.assertEqual(ET.fromstring(text).findtext('defaultcontrol'), '9801')
 
     def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
         import sys
