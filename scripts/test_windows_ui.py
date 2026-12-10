@@ -658,5 +658,23 @@ class WideFavourites(unittest.TestCase):
         self.assertEqual(self.ctl(9010).findtext('left'), '1608')
 
 
+class LiveNowPage(unittest.TestCase):
+    PAGE = ('<window><controls><control type="group"><control type="label"><left>62</left><top>160</top><width>1776</width><height>110</height><font>p_large</font><label>Live Now</label></control>'
+            '<control type="label"><left>62</left><top>268</top><width>1776</width><height>56</height><font>p_sub</font><label>$INFO[Window().Property(sub)]</label></control>'
+            '<control type="grouplist" id="9099"><left>0</left><top>340</top><width>1920</width>'
+            '<control type="image"><left>464</left><top>0</top><width>992</width><height>239</height></control>'
+            '<control type="image"><left>508</left><top>0</top><width>904</width><height>3</height></control>'
+            '<control type="grouplist"><left>62</left><top>173</top><width>992</width></control></control></control></controls></window>')
+
+    def test_cards_span_the_page_and_the_title_sits_beside_the_arrow(self):
+        root = ET.fromstring(wide.live_now(self.PAGE))
+        images = [n for n in root.iter('control') if n.get('type') == 'image']
+        self.assertEqual([(n.findtext('left'), n.findtext('width')) for n in images], [('72', '1776'), ('116', '1688')])
+        title = next(n for n in root.iter('control') if n.findtext('label') == 'Live Now')
+        self.assertEqual((title.findtext('left'), title.findtext('font')), ('172', 'wd_page'))
+        events = [n for n in root.iter('control') if n.get('type') == 'grouplist' and n.get('id') is None][0]
+        self.assertEqual((events.findtext('left'), events.findtext('width')), ('72', '1776'))
+
+
 if __name__ == '__main__':
     unittest.main()

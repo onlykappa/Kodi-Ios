@@ -219,6 +219,42 @@ def list_navigation(root):
             put(ident, 'onup', 9001)
 
 
+def live_now(page_xml):
+    """Live Now (IOSSportsLive): the game cards keep their inner layout, which place() already spread over the page; the card pictures, their divider lines,
+    the tap area and the event line were left at the old 992 / 904 width, so a card sat in the middle with its text hanging off it. The title goes beside
+    the arrow like the other Sports pages."""
+    root = ET.fromstring(page_xml)
+    for node in root.iter('control'):
+        left, width = _num(node, 'left'), _num(node, 'width')
+        if left == 464 and width == 992:
+            _set(node, 'left', 72)
+            _set(node, 'width', 1776)
+        elif left == 508 and width == 904:
+            _set(node, 'left', 116)
+            _set(node, 'width', 1688)
+        elif left == 62 and width == 992 and node.get('type') == 'grouplist':
+            _set(node, 'left', 72)
+            _set(node, 'width', 1776)
+    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+    for node in column.findall('control'):
+        if node.get('type') == 'label' and node.findtext('label') == 'Live Now':
+            _set(node, 'left', 172)
+            _set(node, 'top', 6)
+            _set(node, 'width', 1200)
+            _set(node, 'height', 108)
+            node.find('font').text = 'wd_page'
+        elif node.get('type') == 'label' and (node.findtext('label') or '').endswith('Property(sub)]'):
+            _set(node, 'left', 172)
+            _set(node, 'top', 98)
+            _set(node, 'width', 1200)
+            _set(node, 'height', 44)
+            node.find('font').text = 'wd_caption'
+        elif node.get('id') == '9099':
+            _set(node, 'top', 170)
+            _set(node, 'height', 1080 - 170)
+    return ET.tostring(root, encoding='unicode')
+
+
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
     for name in lists:
@@ -227,6 +263,8 @@ def install(skin, pages=PAGES, lists=LISTS):
             raise ValueError('Place the shared page first (column.install): ' + name)
         text = target.read_text(encoding='utf-8')
         new = place(text, stretch=True, header=True)
+        if name == 'IOSSportsLive.xml':
+            new = live_now(new)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)

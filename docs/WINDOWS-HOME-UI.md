@@ -293,3 +293,10 @@ rounded at the top and flat at the foot; the centred card now uses the fully rou
 (season quality, season ready, episodes and season menu all use it). Rig walk (Linux, real TV data): the Season 1 link opens the card,
 Down + Select on Season 2 closes it and the page shows Season 2's plot, Play / Download Season 2 and its episodes. Not proven on Windows Kodi
 or the owner's PC.
+
+## Live Now page (wide)
+
+`wide.live_now` finishes the Live Now list (`IOSSportsLive.xml`) after the generic wide placement: the card pictures, divider lines and event line
+now span the 1776-wide content instead of staying at the phone's 992 width, and the title and sub line sit beside the back arrow like the other
+Sports pages. Rig (Linux, real ESPN data, one live golf event): the card fills the row and "LIVE · Round 1" is centred under the name.
+Not yet seen: a live two-team game card with scores, half time and the progress bar. Not proven on Windows Kodi or the owner's PC.
