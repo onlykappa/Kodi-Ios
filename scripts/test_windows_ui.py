@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -390,6 +390,26 @@ class PageHeadings(unittest.TestCase):
     def test_a_page_without_the_shared_heading_is_left_alone(self):
         page = '<window><controls><control type="group"><control type="label"/></control></controls></window>'
         self.assertEqual(headers.place(page), page)
+
+
+class DesktopSports(unittest.TestCase):
+    def test_keeps_every_shared_control_id_and_adds_none(self):
+        shared = {c.get('id') for c in ET.fromstring(sports.sp.page(sports.p)).iter('control') if c.get('id')}
+        wide = {c.get('id') for c in ET.fromstring(sports.xml()).iter('control') if c.get('id')}
+        self.assertEqual(shared, wide)
+
+    def test_up_down_and_left_right_reach_every_stop(self):
+        root = ET.fromstring(sports.xml())
+        node = lambda ident: next(c for c in root.iter('control') if c.get('id') == str(ident))
+        self.assertEqual(node(sports.sp.LIVE).findall('ondown')[0].text, str(sports.sp.UPCOMING))
+        self.assertEqual(node(sports.sp.UPCOMING).find('onright').text, str(sports.sp.LEAGUES))
+        self.assertEqual(node(sports.sp.LIVE).findall('onup')[-1].text, str(sports.sp.BACK))
+        first, second = sports.sp.NEXT, sports.sp.NEXT + 4
+        self.assertIn(str(second), [e.text for e in node(first).findall('onright')])
+        self.assertIn(str(first), [e.text for e in node(second).findall('onleft')])
+
+    def test_cards_have_their_own_corners_not_the_phone_stack_rule(self):
+        self.assertNotIn('.pos)', sports.xml())
 
 
 if __name__ == '__main__':

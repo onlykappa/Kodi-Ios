@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 LIFT = 150           # how far the body moves up
 CENTRE = 90          # the back arrow's centre line inside the column (36 + 54)
 TITLE_X = 144
-PAGES = ('IOSSports.xml', 'IOSLive.xml')
+PAGES = ('IOSLive.xml',)
 
 
 def _num(node, tag):
