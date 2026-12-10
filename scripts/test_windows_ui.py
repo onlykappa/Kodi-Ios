@@ -608,7 +608,7 @@ def _fav_page():
             '<control type="label"><label>Favourites</label></control>'
             '<control type="group"><width>1080</width><height>130</height><visible>!String.IsEmpty(Window().Property(chips))</visible>' + chips + '</control>'
             '<control type="group"><width>1080</width><height>130</height>'
-            '<control type="button" id="9030"><left>0</left><width>300</width></control><control type="button" id="9031"><left>400</left><width>300</width></control></control>'
+            '<control type="button" id="9030"><left>0</left><width>300</width><font>p_body</font><align>left</align></control><control type="button" id="9031"><left>400</left><width>300</width><font>p_body</font><align>right</align></control></control>'
             + rows +
             '<control type="group"><width>1080</width><height>160</height><visible>!String.IsEmpty(Window().Property(none))</visible>'
             '<control type="label"><left>54</left><top>0</top><width>972</width></control></control>'
