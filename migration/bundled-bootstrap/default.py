@@ -23,7 +23,7 @@ if __name__=='__main__':
  import diagnostics
  diagnostics.attach(HERE,xbmcvfs.translatePath('special://profile/'))
  write=lambda message:xbmc.log(message,xbmc.LOGINFO)
- page=os.path.basename(path).removesuffix('.py');begun=time.monotonic()
+ page=os.path.basename(path);page=page[:-3] if page.endswith('.py') else page;begun=time.monotonic()   # not str.removesuffix: Kodi on Windows runs Python 3.8
  diagnostics.event(write,'ui','open',page=page)
  if page.startswith('sports') and page not in ('sports_jet_run','sports_remind'):   # a Sports page was opened: source prefetch may run for a few hours (sports_sources_prefetch)
   try:

@@ -38,6 +38,7 @@ jobs:
       - run: python -B scripts/test_windows_ui.py
       - run: python -B scripts/test_windows_package.py
       - run: python -B scripts/test_windows_installer.py
+      - run: python -B scripts/test_python38_compat.py
       - run: python -B scripts/test_windows_capabilities.py
       - run: python -B scripts/test_private_file.py
       - run: python -B scripts/test_file_lock.py

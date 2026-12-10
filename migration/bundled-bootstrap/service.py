@@ -483,7 +483,7 @@ def run():
   # Before generation, so the rebuilt menus include Drive/recovery in the gear menu.
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
-  if skin.name!=FUSE or not skin.is_relative_to(home):raise RuntimeError('Writable Fuse path not selected')
+  if skin.name!=FUSE or home not in (skin,)+tuple(skin.parents):raise RuntimeError('Writable Fuse path not selected')
   try:   # a phone with no Trakt sign-in gets Home without the Trakt rows from the start, not a second skin reload later (build 971: 401 errors and empty rows)
    import trakt_rows,setup_state
    trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
@@ -527,7 +527,7 @@ def run():
      else:raise RuntimeError('Writable skin did not load after rescan')
    xbmc.log('Kodi iOS startup: skin rescan and reload took %.3fs'%(time.monotonic()-rescan_begun),xbmc.LOGINFO)
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
-  if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
+  if home not in (profile,)+tuple(profile.parents):raise RuntimeError('Profile is outside the app home')
   # Completed installations bypass initialization, so update their writable descriptor independently.
   try:
    if brand_writable_skin(home):invoke('UpdateLocalAddons')

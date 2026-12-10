@@ -9531,3 +9531,25 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - Fix: `.db`/`.sqlite` are refused only inside the profile (`portable_data`); logs, `.pyc`, `.dylib`, token files and any `addon_data` stay refused everywhere.
 - Retest: `test_windows_package.py` (5 tests, one new). Native rerun pending.
 - Regression protection: `test_public_seed_databases_in_addons_are_allowed_but_not_in_the_profile`.
+
+### ISSUE-WIN-14: every RunScript page crashed on Windows (Python 3.8)
+- Found: owner's Windows log 2026-12-10: Sports and the sign-in pages did not open; `AttributeError: 'str' object has no attribute 'removesuffix'` at `service.kodi.ios.bootstrap/default.py` line 26.
+- Root cause: `str.removesuffix` needs Python 3.9. Kodi on Windows embeds 3.8. `default.py` runs first for every `RunScript(service.kodi.ios.bootstrap,<page>)`, so every page opened that way failed. The build-machine probe never opens a page, so it passed.
+- Fix: removesuffix/removeprefix/`Path.is_relative_to` replaced by 3.8-safe equivalents (same behaviour) in `default.py`, `sports_loop_routes.py`, `provider_fallback_worker.py`, `service.py`.
+- Retest: `test_python38_compat.py` (new), sports and provider tests, bundled bootstrap tests. Not yet proven on the owner's PC.
+- Regression protection: `test_python38_compat.py` parses everything the Windows build ships with the 3.8 grammar and rejects 3.9+ methods and runtime-evaluated generic annotations; it runs in windows-regression.
+
+### ISSUE-WIN-15: first start sat at "Checking the app files" for 3 minutes (Burst)
+- Found: same log. Elementum's `CheckBurst` asked Kodi to install `script.elementum.burst` from a local repository, Kodi opened a confirm window and set-up waited about 3 minutes (12:36:16 to 12:39:16).
+- Root cause: the Windows payload did not ship Burst; the phone build does.
+- Fix: `windows_payload.add_burst` adds the pinned Burst (sha256 checked) with the app's own patches. Not yet proven on the owner's PC.
+
+### ISSUE-WIN-16: pages cut off on a 3:2 window
+- Found: owner's screenshots (Surface). The phone skin declares a 3:2 shape 1620 units wide; Kodi chose it and pages laid out 1920 wide lost their right edge. Reproduced on the Linux rig at a 3:2 window.
+- Fix: the Windows build keeps one 1920 x 1080 shape (`desktop_resolutions`). Not yet proven on the owner's PC.
+
+### Open from the same log (not fixed)
+- Movies and TV tabs open TMDb's plain list instead of hub pages like the phone.
+- "Control 4001 / 9002 / 53 asked to focus, but it can't" in Home and Videos windows.
+- Elementum: "Unable to remove destination path for update", missing settings `auto_adjust_buffer_size`, `disable_upload`, `use_libtorrent_deadline`.
+- Diagnostics report `build: unknown`; `guisettings.xml` lacks `<resolutions>` so Kodi logs "unable to load settings".
