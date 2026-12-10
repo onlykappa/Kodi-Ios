@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -475,6 +475,20 @@ class HomeTopBar(unittest.TestCase):
         self.assertEqual(gear.findtext('ondown'), '4001')
         last = [n for n in root.iter('control') if n.get('id') == '106'][0]
         self.assertEqual(last.findtext('onright'), '9208')
+
+    def test_exit_ring_follows_settings(self):
+        import portrait as pt
+        shared = '<window><controls>' + pt.header_buttons(46, 'home') + '</controls></window>'
+        root = ET.fromstring(header.place(self.HOME, shared))
+        nodes = {n.get('id'): n for n in root.iter('control') if n.get('id')}
+        self.assertEqual(nodes['9206'].findtext('onright'), '9209')
+        self.assertEqual(nodes['9209'].findtext('onleft'), '9206')
+        self.assertEqual(nodes['9209'].findtext('ondown'), '4001')
+        self.assertIsNone(nodes['9209'].find('onright'))
+        self.assertIn('exit', nodes['9209'].findtext('onclick'))
+        text = header.place(self.HOME, shared)
+        self.assertIn('power.png', text)
+        self.assertEqual(text.count('id="9209"'), 1)
 
     def test_old_glyphs_and_size(self):
         home = self.HOME.replace('</controls>', '<control type="group"><left>1740</left><top>26</top><control type="image"><texture>special://skin/extras/icons/user.png</texture></control></control></controls>')
@@ -1078,6 +1092,62 @@ class LiveTabs(unittest.TestCase):
         text = livetabs.place(self.page())
         self.assertIn('String.IsEqual(Window().Property(tabi),0)', text)
         self.assertIn('String.IsEqual(Window().Property(tabc),docs)', text)
+
+
+class ExitCard(unittest.TestCase):
+    def setUp(self):
+        self.root = ET.fromstring(exitcard.window().split('?>', 1)[1])
+
+    def test_ids_unique_and_navigation_resolves(self):
+        ids = [n.get('id') for n in self.root.iter('control') if n.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(map(int, ids)), set(exitcard.IDS))
+        for node in self.root.iter('control'):
+            for tag in ('onup', 'ondown'):
+                if node.findtext(tag):
+                    self.assertIn(int(node.findtext(tag)), exitcard.IDS)
+
+    def test_primary_first_and_destructive_has_cancel(self):
+        self.assertEqual(self.root.findtext('defaultcontrol'), str(exitcard.IDLE[0]))
+        text = exitcard.window()
+        for word in ('Close', 'Restart', 'Quit Kodi', 'Cancel', 'Keep Kodi open', 'anyway', 'This takes a few seconds'):
+            self.assertIn(word, text)
+
+    def test_cards_are_pop_ups_not_pages(self):
+        for group in self.root.find('controls'):
+            if group.tag == 'control' and group.get('type') == 'group':
+                self.assertEqual(group.findtext('width'), '800')
+                self.assertEqual(group.findtext('centerleft'), '50%')
+
+    def test_every_action_has_a_button(self):
+        self.assertEqual(set(exitcard.ACTIONS), set(exitcard.IDS) - set())
+
+    def test_install_is_idempotent(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / '1080i').mkdir()
+            self.assertEqual(exitcard.install(d), ['IOSExit.xml'])
+            self.assertEqual(exitcard.install(d), [])
+
+
+class ExitDecisions(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('exit_page', ROOT / 'migration/windows/service.kodi.windows.bootstrap/exit_page.py')
+        self.page = importlib.util.module_from_spec(spec);spec.loader.exec_module(self.page)
+
+    def test_close_and_cancel_never_ask(self):
+        self.assertEqual(self.page.decide('close', 'ask', '', 3), ('closing', 'Minimize', ''))
+        self.assertEqual(self.page.decide('cancel', 'ask', '', 3), ('closing', '', ''))
+
+    def test_quit_and_restart_ask_only_while_transfers_run(self):
+        self.assertEqual(self.page.decide('quit', 'ask', '', 0), ('closing', 'Quit', 'Quit'))
+        self.assertEqual(self.page.decide('restart', 'ask', '', 0), ('restarting', 'RestartApp', 'Restart'))
+        self.assertEqual(self.page.decide('quit', 'ask', '', 2), ('confirm', '', 'Quit'))
+        self.assertEqual(self.page.decide('confirm', 'confirm', 'Restart', 2), ('restarting', 'RestartApp', 'Restart'))
+        self.assertEqual(self.page.decide('keep', 'confirm', 'Quit', 2), ('ask', '', ''))
+
+    def test_every_button_id_matches_the_card(self):
+        self.assertEqual(self.page.ACTIONS, exitcard.ACTIONS)
 
 
 if __name__ == '__main__':

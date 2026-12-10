@@ -11,6 +11,9 @@ import xml.etree.ElementTree as ET
 
 RIGHT = 1920 - 72
 SHARED = ('9208', '9207', '9206')
+EXIT = '9209'                              # the Exit ring after Settings (owner approved the mockup, 2026-12-10): opens the Exit card
+RINGS = SHARED + (EXIT,)
+EXIT_ACTION = 'RunScript(service.kodi.windows.bootstrap,exit)'
 SIZE = 84                                  # the ring (the phone draws 108): a little smaller, centred on the tab pill's line
 TOP = 20
 STEP = 96
@@ -54,6 +57,25 @@ def _set(node, tag, value):
     child.text = str(value)
 
 
+def _exit_ring(group):
+    """The Settings ring turned into Exit: power glyph, no red dot, its own id and click."""
+    for parent in list(group.iter('control')):
+        for child in list(parent):
+            if child.tag == 'control' and child.get('type') == 'group' and any((c.findtext('texture') or '').endswith('dot.png') for c in child.iter('control')):
+                parent.remove(child)
+    for node in group.iter('control'):
+        if (node.findtext('texture') or '').endswith('gear.png'):
+            node.find('texture').text = node.find('texture').text.replace('gear.png', 'power.png')
+        if node.get('id') == '9206':
+            node.set('id', EXIT)
+            for tag in ('onclick', 'visible'):
+                for old in node.findall(tag):
+                    node.remove(old)
+            ET.SubElement(node, 'onclick').text = EXIT_ACTION
+            for anim in node.findall('animation'):
+                anim.set('condition', 'Control.HasFocus(%s)' % EXIT)
+
+
 def place(home_xml, portrait_xml):
     home = ET.fromstring(home_xml)
     shared = ET.fromstring(portrait_xml)
@@ -75,19 +97,21 @@ def place(home_xml, portrait_xml):
         parents[node].remove(node)
     holder = home.find('controls')
     lefts = {'9208': '654', '9207': '786', '9206': '918'}
-    for index, ident in enumerate(SHARED):
-        group = copy.deepcopy(_group_of(shared, ident, (lefts[ident],)))
+    for index, ident in enumerate(RINGS):
+        group = copy.deepcopy(_group_of(shared, '9206' if ident == EXIT else ident, (lefts['9206' if ident == EXIT else ident],)))
+        if ident == EXIT:
+            _exit_ring(group)
         _scale(group, SIZE / 108.0)
-        _set(group, 'left', RIGHT - SIZE - (len(SHARED) - 1 - index) * STEP)
+        _set(group, 'left', RIGHT - SIZE - (len(RINGS) - 1 - index) * STEP)
         _set(group, 'top', TOP)
         button = next(c for c in group.iter('control') if c.get('id') == ident)
         for tag in ('onleft', 'onright', 'ondown', 'onup'):
             for old in button.findall(tag):
                 button.remove(old)
-        left = '106' if index == 0 else SHARED[index - 1]
+        left = '106' if index == 0 else RINGS[index - 1]
         ET.SubElement(button, 'onleft').text = left
-        if index < len(SHARED) - 1:
-            ET.SubElement(button, 'onright').text = SHARED[index + 1]
+        if index < len(RINGS) - 1:
+            ET.SubElement(button, 'onright').text = RINGS[index + 1]
         ET.SubElement(button, 'ondown').text = DOWN
         holder.append(group)
     last = next((c for c in home.iter('control') if c.get('id') == '106'), None)
