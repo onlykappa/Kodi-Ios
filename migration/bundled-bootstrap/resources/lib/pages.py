@@ -1062,8 +1062,11 @@ def _white_button(p,id,x,y,w,label,nav=''):
   '%s</control>')%(id,x,y,w,label,M,M,nav)
 
 def _text_button(p,id,x,y,w,label,nav=''):
- return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>118</height><font>p_btn</font><label>%s</label>'
-  '<textcolor>%s</textcolor><focusedcolor>FF64D2FF</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />%s</control>')%(id,x,y,w,label,p.ACCENT,nav)
+ """Cancel and its kind: the blue word on a dark pill so there is a visible place to press (owner, 2026-12-10). 96 high, centred in the 118 slot, so it keeps a gap to the button above."""
+ M=p.MEDIA;pw=min(w,420)
+ return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>96</height><font>p_btn</font><label>%s</label>'
+  '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+  '<texturefocus border="48" colordiffuse="FF636366">%sglass_96.png</texturefocus><texturenofocus border="48" colordiffuse="FF3A3A3C">%sglass_96.png</texturenofocus>%s</control>')%(id,x+(w-pw)//2,y+11,pw,label,p.ACCENT,p.ACCENT,M,M,nav)
 
 def season_quality_sheet(p):
  """IOSSeasonQuality.xml (season-pack board B3, DEC-041): the season and show; while three episodes are looked up, a
@@ -1353,8 +1356,9 @@ def season_menu_sheet(p):
  P=lambda k:'$INFO[Window().Property(%s)]'%k
  list_h=MENU_ROWS*rh;h=list_h+250+MENU_STRIP
  head=p.label(S,70,w,84,P('title'),'p_h3',p.WHITE,'center','<scroll>false</scroll>')
- done=('<control type="button" id="%d"><left>%d</left><top>56</top><width>240</width><height>118</height><label>Done</label><font>p_btn</font>'
-  '<textcolor>%s</textcolor><focusedcolor>FF64D2FF</focusedcolor><align>right</align><aligny>center</aligny><texturefocus /><texturenofocus /><onclick>Close</onclick></control>')%(MENU_DONE,W-S-240,p.ACCENT)
+ done=('<control type="button" id="%d"><left>%d</left><top>79</top><width>240</width><height>72</height><label>Done</label><font>p_btn</font>'
+  '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+  '<texturefocus border="36" colordiffuse="FF636366">%sglass_72.png</texturefocus><texturenofocus border="36" colordiffuse="FF3A3A3C">%sglass_72.png</texturenofocus><onclick>Close</onclick></control>')%(MENU_DONE,W-S-240,p.ACCENT,p.ACCENT,M,M)
  def row(focused):
   return (p.image(30,rh-2,w-30,2,M+'white.png',p.SEP)+
    p.label(30,0,w-170,rh,'$INFO[ListItem.Label]','p_body',p.WHITE,'left','<scroll>false</scroll><visible>!String.IsEmpty(ListItem.Property(on))</visible>')+
