@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -366,6 +366,30 @@ class DesktopSettings(unittest.TestCase):
             settings.install(skin)
             settings.install(skin)
             self.assertEqual((skin / 'windows-original-Settings.xml').read_text(), '<window>fuse</window>')
+
+
+class PageHeadings(unittest.TestCase):
+    PAGE = ('<window><controls><control type="image"><top>0</top></control><control type="group"><left>420</left><top>0</top><width>1080</width><height>1080</height>'
+            '<control type="image"><top>0</top></control>'
+            '<control type="group"><top>36</top><control type="button" id="9001"/></control>'
+            '<control type="button" id="9003"><top>36</top></control>'
+            '<control type="label"><left>54</left><top>160</top><width>972</width><height>110</height><font>p_large</font></control>'
+            '<control type="label"><left>54</left><top>268</top><width>972</width><height>56</height><font>p_sub</font></control>'
+            '<control type="grouplist" id="9300"><top>370</top></control></control></controls></window>')
+
+    def test_title_beside_the_arrow_and_body_lifted_with_ids_kept(self):
+        root = ET.fromstring(headers.place(self.PAGE))
+        column = root.find('controls').findall('control')[-1]
+        title = [c for c in column.iter('control') if c.get('type') == 'label'][0]
+        self.assertEqual((title.findtext('font'), title.findtext('top'), title.findtext('left')), ('wd_page', '36', '144'))
+        wrapper = column.findall('control')[-1]
+        self.assertEqual(wrapper.findtext('top'), '-150')
+        self.assertEqual([c.get('id') for c in wrapper.findall('control')], ['9300'])
+        self.assertEqual(sorted(c.get('id') for c in root.iter('control') if c.get('id')), ['9001', '9003', '9300'])
+
+    def test_a_page_without_the_shared_heading_is_left_alone(self):
+        page = '<window><controls><control type="group"><control type="label"/></control></controls></window>'
+        self.assertEqual(headers.place(page), page)
 
 
 if __name__ == '__main__':
