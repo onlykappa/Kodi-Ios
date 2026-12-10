@@ -5,6 +5,38 @@ import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+def _indent(tree, space='  ', level=0):
+    """ElementTree.indent (Python 3.9+), the same algorithm, for Kodi's Python 3.8: the shared skin patcher (navigation.py) calls ET.indent."""
+    if isinstance(tree, ET.ElementTree):
+        tree = tree.getroot()
+    if level < 0:
+        raise ValueError('Initial indentation level must be >= 0, got %d' % level)
+    if not len(tree):
+        return
+    indentations = ['\n' + level * space]
+
+    def children(elem, depth):
+        child_depth = depth + 1
+        try:
+            pad = indentations[child_depth]
+        except IndexError:
+            pad = indentations[depth] + space
+            indentations.append(pad)
+        if not elem.text or not elem.text.strip():
+            elem.text = pad
+        for child in elem:
+            if len(child):
+                children(child, child_depth)
+            if not child.tail or not child.tail.strip():
+                child.tail = pad
+        if not child.tail.strip():
+            child.tail = indentations[depth]
+    children(tree, 0)
+
+
+if not hasattr(ET, 'indent'):
+    ET.indent = _indent
+
 ID = 'service.kodi.windows.bootstrap'
 CODE = ('.exe', '.dll', '.pyd', '.py')   # files whose bytes must match the package; everything else may be rewritten at run time
 

@@ -150,4 +150,19 @@ class Loader(unittest.TestCase):
         self.assertTrue(result['hero']);self.assertFalse(result['row'])
 
 
+class IndentShim(unittest.TestCase):
+    """Kodi on Windows has Python 3.8, which has no ElementTree.indent; the Windows service supplies the same one."""
+    def test_the_shim_writes_what_python_3_9_writes(self):
+        import xml.etree.ElementTree as ET
+        text = '<a><b><c/><d x="1">t</d></b><e/><f><g><h/></g></f></a>'
+        for level in (0, 2):
+            real, mine = ET.fromstring(text), ET.fromstring(text)
+            if hasattr(ET, 'indent'):
+                ET.indent(real, level=level)
+            else:
+                self.skipTest('no ET.indent to compare with')
+            service._indent(mine, level=level)
+            self.assertEqual(ET.tostring(mine), ET.tostring(real))
+
+
 if __name__ == '__main__':unittest.main()
