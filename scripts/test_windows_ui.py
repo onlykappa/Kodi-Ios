@@ -1115,6 +1115,13 @@ class PhoneHubs(unittest.TestCase):
         self.assertEqual(rows[1][3], 'poster')
         self.assertEqual(hubs['tv']['hero'], ('videos', 'hero24000'))
 
+    def test_trakt_only_rows_are_left_out_until_trakt_is_signed_in(self):
+        self.assertTrue(ui.needs_trakt('plugin://plugin.video.themoviedb.helper?info=trakt_recommendations&type=movie'))
+        variables = '<variable name="Portrait_Cache_Row_home_9"><value>plugin://x/?info=trakt_becauseyouwatched&amp;a=1</value></variable>'
+        self.assertTrue(ui.needs_trakt('$VAR[Portrait_Cache_Row_home_9]', variables))
+        self.assertFalse(ui.needs_trakt('$VAR[Portrait_Cache_Row_home_1]', variables))
+        self.assertFalse(ui.needs_trakt('plugin://x/?info=popular'))
+
     def test_a_page_without_all_three_hubs_is_not_used(self):
         self.assertIsNone(ui.parse_hubs('<window><controls/></window>'))
 

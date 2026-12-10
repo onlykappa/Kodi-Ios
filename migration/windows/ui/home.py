@@ -88,7 +88,22 @@ def fallback_hubs():
                    'rows': resume('episode') + rows('tv', [('Popular TV Shows', 'popular'), ('Top Rated', 'top_rated'), ('Airing Today', 'airing_today'), ('On The Air', 'on_the_air')])}}
 
 
-def parse_hubs(portrait_xml):
+NEEDS_TRAKT = ('info=trakt_becauseyouwatched', 'info=trakt_recommendations')   # empty, and a "401 Unauthorised" pop-up, until Trakt is signed in
+
+
+def needs_trakt(source, variables=''):
+    """True when a row's source (a path, or a $VAR[...] naming one of the skin's cache variables) loads a Trakt-only list. The phone hides these rows until
+    Trakt is signed in (trakt_rows.py, run by its service); the Windows page is built once, so it leaves them out."""
+    text = source
+    if source.startswith('$VAR[') and variables:
+        name = source[len('$VAR['):source.index(']')]
+        start = variables.find('<variable name="%s"' % name)
+        if start >= 0:
+            text = variables[start:variables.find('</variable>', start)]
+    return any(marker in text for marker in NEEDS_TRAKT)
+
+
+def parse_hubs(portrait_xml, variables=''):
     """The phone's own hubs (Home, Movies, TV) from its generated Home page: the hero source and every row, in order, with the same title, source and
     shape (poster or wide card). Same data, so every row the iPhone shows is here. Rows that are empty hide themselves, as on the phone."""
     root = ET.fromstring(portrait_xml)
@@ -111,6 +126,8 @@ def parse_hubs(portrait_xml):
             if content is None or not (content.text or '').strip():
                 continue
             number = int(node.get('id'))
+            if number % 10000 != 4000 and needs_trakt(content.text.strip(), variables):
+                continue
             if number % 10000 == 4000:
                 hero = (content.get('target') or 'videos', content.text.strip())
             else:
@@ -242,7 +259,8 @@ def install(skin, fixture=False):
     source = skin / 'portrait/Home.xml'
     if not fixture and source.is_file():
         try:
-            hubs = parse_hubs(source.read_text(encoding='utf-8'))
+            variables = skin / '1080i/Includes_Portrait.xml'
+            hubs = parse_hubs(source.read_text(encoding='utf-8'), variables.read_text(encoding='utf-8') if variables.is_file() else '')
         except (ET.ParseError, ValueError):
             hubs = None
     xml = home_xml(fixture, hubs)
