@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -246,6 +246,26 @@ class DesktopStatus(unittest.TestCase):
             text = (Path(folder) / 'library_page.py').read_text(encoding='utf-8')
             self.assertIn('= %d, %d, %d, %d, %d' % (status.BAR_X, status.BAR_W, status.BAR_Y, status.BAR_H, status.BAR_GAP), text)
             self.assertIn('SLIM_TEXT_W = %d' % status.TEXT_W, text)
+
+
+class DesktopGrid(unittest.TestCase):
+    PAGE = ('<window><controls><control type="group"><left>420</left><width>1080</width>'
+            '<control type="panel" id="53"><left>54</left><top>320</top><width>1026</width><visible>Container.Content(movies)</visible>'
+            '<itemlayout width="332" height="486"><control type="image"><left>0</left><top>0</top><width>308</width><height>462</height></control></itemlayout>'
+            '<focusedlayout width="332" height="486"><control type="image"><left>0</left><top>0</top><width>308</width><height>462</height></control></focusedlayout></control>'
+            '</control></controls></window>')
+
+    def test_poster_grid_is_seven_wide_with_a_whole_title_under_each_poster(self):
+        root = ET.fromstring(grid.place(self.PAGE))
+        panel = [n for n in root.iter('control') if n.get('id') == '53'][0]
+        self.assertEqual(panel.findtext('width'), '1776')
+        self.assertGreaterEqual(1776 // int(panel.find('itemlayout').get('width')), 7)
+        for name in ('itemlayout', 'focusedlayout'):
+            layout = panel.find(name)
+            self.assertEqual(layout.find('control/width').text, '231')          # the shared poster, scaled to 3/4
+            title = [n for n in layout.findall('control') if n.get('type') == 'textbox']
+            self.assertEqual(len(title), 1)                                      # a textbox wraps whole lines, never "..."
+            self.assertEqual(title[0].findtext('label'), '$INFO[ListItem.Label]')
 
 
 class DesktopStartup(unittest.TestCase):

@@ -28,7 +28,7 @@ BAR_W = CARD_W - 2 * BAR_X
 LEFT_X, LEFT_W = M, 1000
 RIGHT_X, RIGHT_W = M + LEFT_W + 24, CARD_W - LEFT_W - 24
 RIGHT_LIST = 9299
-LIST_TOP = 340
+LIST_TOP = 360
 RING, SLIM_PAD, TITLE_LINE, STATUS_LINE = 60, 14, 36, 30
 TEXT_X = 92
 TEXT_W = LEFT_W - TEXT_X - 170           # beside the ring and the speed graph
@@ -159,7 +159,7 @@ def summary():
               '<control type="label"><width>auto</width><height>%d</height><aligny>center</aligny><scroll>false</scroll><font>wd_heading</font><textcolor>%s</textcolor><label>%s</label></control>'
               '<control type="label"><width>auto</width><height>%d</height><aligny>center</aligny><scroll>false</scroll><font>wd_body</font><textcolor>%s</textcolor><label>%s</label></control>'
               '</control>') % (x + 28, TILE_Y, cw - 40, TILE_H, TILE_H, tint, P('count.' + key), TILE_H, p.GREY, title)
-    return '<control type="group"><left>%d</left><top>110</top><width>%d</width><height>220</height><visible>%s</visible>%s</control>' % (M - S0, W, has('headline'), b)
+    return '<control type="group"><left>%d</left><top>130</top><width>%d</width><height>220</height><visible>%s</visible>%s</control>' % (M - S0, W, has('headline'), b)
 
 
 def xml():
@@ -173,9 +173,9 @@ def xml():
              section('KEPT AS IT IS', has('kept.0.title'), RIGHT_W) + pool('kept', 9450, 15, RIGHT_W) + grp(RIGHT_W, 24, '', has('kept.0.title')) +
              grp(RIGHT_W, 100, txt(8, 20, RIGHT_W - 16, 60, P('empty'), 'wd_body', p.GREY), has('empty')) + grp(RIGHT_W, 120, '') + '</control>')
     body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
-    body += p.nav_button(lp.BACK, M - 10, 4, 'chevron-left.png', [('String.IsEqual(Window().Property(filter),all)', 'Close')], glyph_size=64)
-    body += txt(M + 90, 20, 900, 76, P('title'), 'wd_title') + txt(M + 640, 36, 760, 44, P('sub'), 'wd_caption', p.GREY)
-    body += ('<control type="button" id="%d"><left>%d</left><top>24</top><width>240</width><height>72</height><label>Check now</label><font>wd_button</font>'
+    body += p.nav_button(lp.BACK, M - 10 + 18, 16, 'chevron-left.png', [('String.IsEqual(Window().Property(filter),all)', 'Close')])
+    body += txt(M + 90, 32, 900, 76, P('title'), 'wd_page') + txt(M + 640, 48, 760, 44, P('sub'), 'wd_caption', p.GREY)
+    body += ('<control type="button" id="%d"><left>%d</left><top>34</top><width>240</width><height>72</height><label>Check now</label><font>wd_button</font>'
              '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><scroll>false</scroll>'
              '<texturefocus border="36" colordiffuse="FF636366">%sglass_72.png</texturefocus><texturenofocus border="36" colordiffuse="FF3A3A3C">%sglass_72.png</texturenofocus>'
              '<onclick>noop</onclick></control>' % (lp.CHECK, W - M - 240, p.ACCENT, p.ACCENT, p.MEDIA, p.MEDIA))
