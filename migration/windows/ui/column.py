@@ -109,6 +109,10 @@ def install(skin, pages=PAGES):
     add_fonts(landscape / 'Font.xml', portrait_fonts((portrait / 'Font.xml').read_text(encoding='utf-8')))
     done = []
     pages = pages if isinstance(pages, dict) else {name: {} for name in pages}
+    if pages is PAGES:
+        # Every other generated app page (Live, Sports, sign-in, notices, queue ...) gets the interim centred column too, so none
+        # says "XML File for Window is missing" in landscape. Desktop redraws replace these one by one (they run after this).
+        pages = {**{path.name: {} for path in sorted(portrait.glob('IOS*.xml'))}, **pages}
     for name in pages:
         source = portrait / name
         if not source.is_file():

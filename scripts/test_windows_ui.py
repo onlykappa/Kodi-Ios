@@ -109,6 +109,22 @@ class DesktopColumn(unittest.TestCase):
             for fontset in ET.parse(skin / '1080i/Font.xml').getroot().findall('fontset'):
                 self.assertEqual([f.findtext('name') for f in fontset.findall('font')], ['p_body'])
 
+    def test_default_install_places_every_generated_app_page(self):
+        page = generated_library_status()
+        with tempfile.TemporaryDirectory() as folder:
+            skin = Path(folder)
+            (skin / '1080i').mkdir()
+            (skin / 'portrait').mkdir()
+            (skin / 'portrait/Font.xml').write_text('<fonts><fontset id="Default"/></fonts>')
+            (skin / '1080i/Font.xml').write_text('<fonts><fontset id="Default"/></fonts>')
+            for name in list(column.PAGES) + ['IOSLive.xml', 'IOSSports.xml', 'Custom_1105_Search.xml']:
+                (skin / 'portrait' / name).write_text(page, encoding='utf-8')
+            placed = column.install(skin)
+            self.assertIn('IOSLive.xml', placed)
+            self.assertIn('IOSSports.xml', placed)
+            self.assertNotIn('Custom_1105_Search.xml', placed)
+            self.assertTrue((skin / '1080i/IOSSports.xml').is_file())
+
     def test_install_refuses_an_unstaged_skin(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
