@@ -1785,3 +1785,6 @@ now waits out the reader on Windows only; used by debrid_drive, driveupload,
 prepare_downloads and episode_watch. New tests pass (file lock 7, debrid drive 76,
 all 20 workflow suites on Linux). About 75 other `os.replace` calls remain unchanged
 (ISSUE-WIN-1). Not claimed fixed until the Windows job passes.
+
+
+Windows item 1 ticked off (2026-12-10): Windows CI (Python runner) passed ISSUE-WIN-1 fix at 24021c08 (run 48456460127: profile-locks windows+linux, native startup, initializer). Leftover raw `os.replace` decided in DEC-WIN-002: convert as reached, ratchet test and real-reader test added (fixture / Windows CI; not proven on the owner's PC).

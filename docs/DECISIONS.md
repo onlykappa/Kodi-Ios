@@ -955,3 +955,7 @@ scrolling landscape hero/rows canvas; it does not stretch the phone layout. Stag
 only into an outside-checkout skin copy. Explicit metadata fixtures are for rig
 review only. No remaining page adaptation, native Windows visual acceptance,
 merge or release is implied. See docs/WINDOWS-HOME-UI.md.
+
+## DEC-WIN-002: Raw os.replace in shared code moves to file_lock.replace as each file is reached (2026-12-10)
+
+Windows refuses `os.replace` onto a file a reader has open (ISSUE-WIN-1). 76 raw calls remain in 60 shared files. Options: (a) route each through `file_lock.replace`; (b) one Windows-only wrapper installed at start-up by `service.kodi.windows.bootstrap`. Chosen: (a). Kodi runs every plugin invocation and service in its own Python interpreter with its own `os` module, so a patch installed in the service process does not reach page scripts, which are the readers. (a) behaves the same on POSIX (one `os.replace` call), so iOS is unchanged when a file is converted. This is reasoning about Kodi's embedded Python, not yet observed on native Windows. Enforcement: `scripts/windows_replace_baseline.json` and `RawReplaceRatchet` fail if a raw call is added or a converted file is not lowered in the baseline; `RealReader` holds a real open handle during `replace` (meaningful on the Windows runner). Files are converted when their Windows page or worker is exercised, starting with the ones in item 3 and 4 flows. No iOS behaviour is claimed changed.

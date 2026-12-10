@@ -27,8 +27,9 @@ Latest validation supersedes earlier checkpoint notes:
 Remaining work, in order:
 1. Diagnose the season-upload folder regression, correct it within the Windows
    platform boundary, and pass the affected Windows/Linux checks again.
-   **Status:** cause found and fixed in code (ISSUE-WIN-1, `file_lock.replace`);
-   the Windows CI job must pass before this is ticked off.
+   **Status: DONE (2026-12-10).** Cause fixed in `file_lock.replace` (ISSUE-WIN-1). Windows CI (Python runner)
+   passed on 24021c08: `profile-locks` on windows-latest and ubuntu-latest, plus native startup and initializer jobs
+   (run 48456460127). The other raw `os.replace` calls are governed by DEC-WIN-002 (ratchet test, convert as reached).
 2. Finish Windows platform capability decisions: native preparation/conversion,
    AirPlay alternatives, notifications and remaining filesystem/browser boundaries.
    Record supported behavior and explicit limitations; preserve iOS source/builds.

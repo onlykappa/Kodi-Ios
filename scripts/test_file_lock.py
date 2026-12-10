@@ -128,5 +128,54 @@ class AtomicReplace(unittest.TestCase):
                 replace('a', 'b', windows=True, sleep=lambda s: self.fail('must not wait'))
 
 
+class RealReader(unittest.TestCase):
+    """A real open reader, not a mock: on Windows the first os.replace is refused (DEC-WIN-002)."""
+    def test_replace_succeeds_while_a_reader_holds_the_target_open(self):
+        import threading, time
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = Path(folder) / 'a', Path(folder) / 'b'
+            a.write_text('new'); b.write_text('old')
+            opened, done = threading.Event(), threading.Event()
+            def reader():
+                with open(b, 'rb') as handle:
+                    opened.set()
+                    done.wait(5)
+                    handle.read()
+            thread = threading.Thread(target=reader)
+            thread.start()
+            opened.wait(5)
+            threading.Timer(0.3, done.set).start()
+            try:
+                replace(a, b)
+            finally:
+                done.set()
+                thread.join(5)
+            self.assertEqual(b.read_text(), 'new')
+
+
+class RawReplaceRatchet(unittest.TestCase):
+    """Raw os.replace in shared code can fail on Windows when a page reads the file (DEC-WIN-002).
+
+    A start-up wrapper cannot cover page scripts (separate interpreters), so each
+    file moves to file_lock.replace when it is reached. This list may only shrink.
+    """
+    def test_raw_replace_calls_only_shrink(self):
+        import json, re
+        root = Path(__file__).resolve().parents[1]
+        lib = root / 'migration/bundled-bootstrap/resources/lib'
+        baseline = json.loads((Path(__file__).with_name('windows_replace_baseline.json')).read_text())
+        found = {}
+        for path in sorted(lib.rglob('*.py')):
+            if path.name == 'file_lock.py':
+                continue
+            count = len(re.findall(r'\bos\.replace\(', path.read_text(encoding='utf-8')))
+            if count:
+                found[str(path.relative_to(lib))] = count
+        grew = {k: v for k, v in found.items() if v > baseline.get(k, 0)}
+        shrank = {k: v for k, v in baseline.items() if found.get(k, 0) < v}
+        self.assertEqual(grew, {}, 'new raw os.replace: use file_lock.replace')
+        self.assertEqual(shrank, {}, 'converted: lower scripts/windows_replace_baseline.json')
+
+
 if __name__ == '__main__':
     unittest.main()
