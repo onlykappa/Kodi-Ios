@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -791,6 +791,49 @@ class LiveEditWide(unittest.TestCase):
         self.assertTrue(all(d.get('condition') for d in self.ctl(9010).findall('ondown')[:3]))
         self.assertEqual(self.ctl(9310).find('onright').text, '9320')
         self.assertEqual([u.text for u in self.ctl(9303).findall('onup')][-1], '9010')
+
+
+class PlayerControlsDesktop(unittest.TestCase):
+    """The video controls for the desktop, from the shared generator's own page (player_osd.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = player.place()
+        cls.root = ET.fromstring(cls.text.split('?>', 1)[1])
+
+    def ctl(self, ident):
+        return next(c for c in self.root.iter('control') if c.get('id') == str(ident))
+
+    def test_play_on_tv_is_gone_and_the_rest_is_wired(self):
+        self.assertNotIn('airplay.png', self.text)
+        self.assertFalse([c for c in self.root.iter('control') if c.get('id') == '7102'])
+        self.assertFalse(self.ctl(7123).findall('onright'))
+        self.assertEqual(self.ctl(7113).find('onup').text, '7123')
+        for ident in (7101, 7111, 7112, 7113, 7121, 7122, 7123, 7124, 7131, 7132, 7141, 7142):
+            self.ctl(ident)
+
+    def test_margin_is_90_and_the_icons_reach_the_right_edge_margin(self):
+        bar = next(c for c in self.root.iter('control') if c.get('type') == 'group' and c.findtext('top') == '862' and c.findtext('left') == '90')
+        self.assertEqual(bar.findtext('right'), '90')
+        right = next(c for c in self.root.iter('control') if c.get('type') == 'group' and c.findtext('right') == '0' and c.find('.//control[@id="7123"]') is not None)
+        button = self.ctl(7123)
+        centre = int(button.findtext('left')) + int(button.findtext('width')) // 2
+        self.assertLessEqual(centre + 48, int(right.findtext('width')) - 90 + 1)
+
+    def test_volume_controls_are_there_and_reachable(self):
+        for ident, action in ((7151, 'Action(Mute)'), (7152, 'Action(VolumeDown)'), (7153, 'Action(VolumeUp)')):
+            clicks = [o.text for o in self.ctl(ident).findall('onclick') if o.text == action]
+            self.assertTrue(clicks, ident)
+        self.assertEqual(len([o for o in self.ctl(7152).findall('onclick') if o.text == 'Action(VolumeDown)']), player.STEP)
+        self.assertIn('7151', [o.text for o in self.ctl(7142).findall('onright')])
+        self.assertEqual(self.ctl(7151).find('onleft').text, '7142')
+        self.assertTrue(self.text.count('Player.Volume') >= 1)
+
+    def test_menus_keep_the_margin_and_the_picture_sheet_is_centred(self):
+        track, picture = player.menus('<a><right>140</right></a>', '<a><right>560</right></a>')
+        self.assertIn('<right>90</right>', track)
+        self.assertIn('<centerleft>50%</centerleft>', picture)
+        self.assertEqual(player.menus(track, picture), (track, picture))
 
 
 class LiveTabs(unittest.TestCase):

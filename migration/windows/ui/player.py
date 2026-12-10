@@ -1,0 +1,133 @@
+"""Windows-only video controls (VideoOSD.xml), drawn for a desktop window.
+
+The shared controls (player_osd.py) are the Apple TV player's layout for the phone in landscape: back top left, five round icons top right (picture, speed,
+audio, subtitles and Play on TV), back 10 / play / forward 10 in the middle, the title, the seek bar and the times at the bottom, Info and Continue Watching
+under it. The phone keeps 150 units clear at each side for the rounded corners and the Dynamic Island; a desktop window has neither, so the margin is 90.
+Play on TV is AirPlay, which the Windows edition does not have (DEC-WIN-003), so its icon goes and the other four slide to the right edge. A desktop has
+no volume keys under the glass, so a speaker (mute) with a quieter / louder pair and the level sit at the right end of the row under the seek bar.
+Ids, actions and properties of every other control are the shared page's; the shared module is asked for its page, with only the margin changed.
+"""
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+import player_osd
+
+MARGIN = 90
+ICON_STEP = 207                      # the freed Play on TV slot: the other icons move this far to the right
+MUTE, QUIETER, LOUDER = 7151, 7152, 7153
+ROW_TOP = 947
+STEP = 5                             # one tap on quieter / louder moves the volume this many of Kodi's steps
+
+
+def _num(node, tag):
+    try:
+        return float(node.findtext(tag))
+    except (TypeError, ValueError):
+        return None
+
+
+def _set(node, tag, value):
+    child = node.find(tag)
+    if child is not None:
+        child.text = str(int(round(value)))
+
+
+def _volume():
+    """Mute, quieter, the level and louder, in a group pinned MARGIN from the right edge, level with Info and Continue Watching (each tap re-arms the
+    controls' hide timer, as the shared controls' own buttons do)."""
+    icons = 'special://skin/extras/icons/'
+    media = 'special://skin/extras/portrait/'
+
+    def button(ident, x, action, nav):
+        clicks = ''.join('<onclick>%s</onclick>' % action for _ in range(STEP))        # Kodi's own step is 1; five is a step the ear notices
+        return ('<control type="button" id="%d"><left>%d</left><top>0</top><width>100</width><height>100</height><texturefocus /><texturenofocus />'
+                '%s%s</control>' % (ident, x, clicks, nav))
+
+    def glyph(ident, x, icon, visible=''):
+        vis = '<visible>%s</visible>' % visible if visible else ''
+        return ('<control type="image"><left>%d</left><top>26</top><width>48</width><height>48</height><aspectratio>keep</aspectratio>'
+                '<texture colordiffuse="FFFFFFFF">%s%s</texture>%s<animation effect="fade" start="100" end="70" time="0" condition="Control.HasFocus(%d)">Conditional</animation></control>'
+                % (x + 26, icons, icon, vis, ident))
+    body = button(MUTE, 0, 'Action(Mute)', '<onleft>7142</onleft><onright>%d</onright><onup>7131</onup>' % QUIETER)
+    body += glyph(MUTE, 0, 'volume-high.png', '!Player.Muted') + glyph(MUTE, 0, 'volume-xmark.png', 'Player.Muted')
+    body += button(QUIETER, 110, 'Action(VolumeDown)', '<onleft>%d</onleft><onright>%d</onright><onup>7131</onup>' % (MUTE, LOUDER))
+    body += glyph(QUIETER, 110, 'minus.png')
+    body += ('<control type="progress"><left>220</left><top>42</top><width>200</width><height>16</height><info>Player.Volume</info>'
+             '<texturebg border="8" colordiffuse="4DFFFFFF">%sdot.png</texturebg><lefttexture /><midtexture border="8" colordiffuse="FFFFFFFF">%sdot.png</midtexture><righttexture /></control>'
+             % (media, media))
+    body += button(LOUDER, 430, 'Action(VolumeUp)', '<onleft>%d</onleft><onup>7131</onup>' % QUIETER)
+    body += glyph(LOUDER, 430, 'plus.png')
+    xml = player_osd.rearm('<control type="group"><right>%d</right><width>540</width><top>%d</top><height>100</height>%s</control>' % (MARGIN, ROW_TOP, body))
+    return ET.fromstring(xml)
+
+
+def place(osd_xml=None):
+    """The controls for a desktop. osd_xml is accepted so a test can hand in a page; by default the shared generator's own page is used."""
+    saved = player_osd.EDGE
+    try:
+        player_osd.EDGE = MARGIN
+        text = osd_xml if osd_xml is not None else player_osd.window()
+    finally:
+        player_osd.EDGE = saved
+    root = ET.fromstring(text)
+    controls = root.find('controls')
+    right = next((g for g in controls.findall('control') if g.get('type') == 'group' and g.findtext('right') == '0' and g.find('.//control[@id="7102"]') is not None), None)
+    if right is None:
+        raise ValueError('The video controls have no Play on TV icon to take out')
+    kids = list(right)
+    for node in kids:
+        if node.get('id') == '7102':
+            at = kids.index(node)
+            right.remove(node)
+            glyph = kids[at + 1] if at + 1 < len(kids) else None
+            if glyph is not None and 'airplay.png' in (glyph.findtext('texture') or ''):
+                right.remove(glyph)
+            break
+    for node in right.findall('control'):
+        left = _num(node, 'left')
+        if left is not None:
+            _set(node, 'left', left + ICON_STEP)
+    controls.append(_volume())
+    for node in controls.iter('control'):
+        if node.get('id') == '7142':
+            ET.SubElement(node, 'onright').text = str(MUTE)
+        if node.get('id') == '7123':
+            for old in node.findall('onright'):
+                node.remove(old)
+        if node.get('id') == '7113':
+            for old in node.findall('onup'):
+                old.text = '7123'
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop -->\n' % player_osd.MARKER + ET.tostring(root, encoding='unicode')
+
+
+def menus(track_xml, picture_xml):
+    """The Subtitles / Audio sheet keeps the same margin as the controls (it hung 140 from the right for the Dynamic Island), and the Picture sheet, drawn 560
+    from the right for the phone's wider screen, sits in the middle of the window."""
+    track = track_xml.replace('<right>140</right>', '<right>%d</right>' % MARGIN, 1)
+    picture = picture_xml.replace('<right>560</right>', '<centerleft>50%</centerleft>', 1)
+    return track, picture
+
+
+def install(skin):
+    done = []
+    folder = Path(skin) / '1080i'
+    target = folder / 'VideoOSD.xml'
+    if not target.is_file():
+        raise ValueError('The skin has no VideoOSD.xml')
+    text = target.read_text(encoding='utf-8')
+    new = place()
+    if new != text:
+        target.write_text(new, encoding='utf-8')
+        done.append('VideoOSD.xml')
+    track, picture = folder / 'IOSTrackMenu.xml', folder / 'IOSPictureMenu.xml'
+    if track.is_file() and picture.is_file():
+        old_t, old_p = track.read_text(encoding='utf-8'), picture.read_text(encoding='utf-8')
+        new_t, new_p = menus(old_t, old_p)
+        for path, old, fresh in ((track, old_t, new_t), (picture, old_p, new_p)):
+            if fresh != old:
+                path.write_text(fresh, encoding='utf-8')
+                done.append(path.name)
+    return done
