@@ -1,7 +1,14 @@
 name: Windows portable test package
-# Manual only. Builds the portable TEST zip on a Windows runner, starts it once, and attaches it to
-# the run for the owner to download. It is not a release and is never published anywhere else.
+# Builds the portable TEST zip on a Windows runner, starts it once, and attaches it to the run for the
+# owner to download. It is not a release and is never published anywhere else. Runs by hand, and on
+# pull request pushes that change the packaging itself (a workflow that is not on main cannot be started by hand).
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-package.yml'
+      - 'scripts/windows_package.py'
+      - 'scripts/windows_package_probe.py'
   workflow_dispatch:
 permissions:
   contents: read
