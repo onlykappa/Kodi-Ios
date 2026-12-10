@@ -42,22 +42,22 @@ def content(ident, x, y, width, height, source, item_w, item_h, item, up, down):
 
 def card(focused=False):
     art = '$INFO[ListItem.Art(landscape)]'
-    xml = p.surface(0, 0, 320, 260, 'round_s.png', p.SURFACE, 16)
+    xml = p.surface(0, 0, 320, 292, 'round_s.png', p.SURFACE, 16)
     xml += p.image(0, 0, 320, 180, art, extra='', aspect='>scale', diffuse=p.MEDIA + 'card_mask.png', background=True)
     xml += label(18, 188, 284, 30, '$INFO[ListItem.Year]', 'wd_caption', p.GREY)
-    xml += label(18, 219, 284, 34, '$INFO[ListItem.Label]', 'wd_button')
+    xml += p.textbox(18, 219, 284, 66, '$INFO[ListItem.Label]', 'wd_button')      # whole title on two lines, never cut to "..."
     xml += ('<control type="progress"><left>12</left><top>168</top><width>296</width><height>5</height>'
             '<info>ListItem.PercentPlayed</info><texturebg colordiffuse="59FFFFFF">%swhite.png</texturebg>'
             '<midtexture colordiffuse="FFFFFFFF">%swhite.png</midtexture></control>') % (p.MEDIA, p.MEDIA)
     if focused:
-        xml += p.image(0, 0, 320, 260, p.MEDIA + 'white.png', p.ACCENT,
+        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', p.ACCENT,
             extra='<animation effect="fade" start="15" end="15" time="0">Focus</animation>', diffuse=p.MEDIA + 'card_mask.png')
     return xml
 
 
 def poster(focused=False):
     xml = p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
-    xml += label(0, 359, 232, 65, '$INFO[ListItem.Label]', 'wd_caption', extra='<wrapmultiline>true</wrapmultiline><aligny>top</aligny>')
+    xml += p.textbox(0, 359, 232, 84, '$INFO[ListItem.Label]', 'wd_caption')     # a list draws a label on one line: a textbox wraps, so no "..."
     if focused:
         xml += p.image(0, 0, 232, 348, p.MEDIA + 'white.png', '22FFFFFF', diffuse=p.MEDIA + 'poster_mask.png')
     return xml
@@ -69,6 +69,9 @@ def home_xml(fixture=False):
     continue_path = preview + 'continue' if fixture else p.CONTINUE + 'all' + p.CONTINUE_STAMP
     popular_path = preview + 'popular' if fixture else 'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie'
     info = 'Container(4000).ListItem'
+    # Continue Watching is empty until something has been watched: its row (and the gap it left) goes, and Down skips it.
+    has_continue = 'Integer.IsGreater(Container(5001).NumItems,0)'
+    down = '<ondown condition="%s">5001</ondown><ondown>5002</ondown>' % has_continue
     art = p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
     art += p.image(0, 0, 1920, 440, p.MEDIA + 'white.png', '45000000')
     art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')
@@ -79,15 +82,19 @@ def home_xml(fixture=False):
         content(4000, -4, -4, 1, 1, hero_path, 1, 1, lambda focused: '', 101, 4001) +
         label(72, 48, 820, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
         label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
-        label(74, 207, 690, 90, '$INFO[%s.Plot]' % info, color=p.GREY, extra=ready + '<wrapmultiline>true</wrapmultiline><aligny>top</aligny>') +
-        button(4001, 72, 325, 240, 'Play', 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % info, True, ready + '<onup>101</onup><onright>4002</onright><ondown>5001</ondown>', glyph=p.MEDIA+'play.png') +
-        button(4002, 330, 325, 240, 'Info', 'SetFocus(4000)', extra=ready + '<onclick>Action(Info)</onclick><onup>101</onup><onleft>4001</onleft><ondown>5001</ondown>', glyph='circle-info.png') +
+        '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
+        button(4001, 72, 325, 240, 'Play', 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % info, True, ready + '<onup>101</onup><onright>4002</onright>' + down, glyph=p.MEDIA+'play.png') +
+        button(4002, 330, 325, 240, 'Info', 'SetFocus(4000)', extra=ready + '<onclick>Action(Info)</onclick><onup>101</onup><onleft>4001</onleft>' + down, glyph='circle-info.png') +
         label(72, 90, 820, 90, 'Find something to watch', 'wd_heading', extra=empty) +
         label(72, 190, 820, 70, 'Browse Movies or TV to explore titles.', color=p.GREY, extra=empty) + '</control>')
-    rows = '<control type="group"><height>337</height>' + label(72, 12, 1200, 54, 'Continue Watching', 'wd_heading')
-    rows += content(5001, 72, 75, 1776, 262, continue_path, 344, 262, card, 4001, 5002) + '</control>'
-    rows += '<control type="group"><height>500</height>' + label(72, 12, 1200, 54, 'Popular Movies', 'wd_heading')
-    rows += content(5002, 72, 75, 1776, 425, popular_path, 256, 425, poster, 5001, 101) + '</control>'
+    tv_path = preview + 'popular' if fixture else 'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=tv'
+    rows = '<control type="group"><height>367</height><visible>%s</visible>' % has_continue + label(72, 12, 1200, 54, 'Continue Watching', 'wd_heading')
+    rows += content(5001, 72, 75, 1776, 292, continue_path, 344, 292, card, 4001, 5002) + '</control>'
+    rows += '<control type="group"><height>520</height>' + label(72, 12, 1200, 54, 'Popular Movies', 'wd_heading')
+    rows += content(5002, 72, 75, 1776, 445, popular_path, 256, 445, poster, 5001, 5003).replace(
+        '<onup>5001</onup>', '<onup condition="%s">5001</onup><onup>4001</onup>' % has_continue) + '</control>'
+    rows += '<control type="group"><height>520</height>' + label(72, 12, 1200, 54, 'Popular TV Shows', 'wd_heading')
+    rows += content(5003, 72, 75, 1776, 445, tv_path, 256, 445, poster, 5002, 101) + '</control>'
     # Reuse existing shared navigation contracts. The adapter owns Home; further
     # landscape pages retain the shared content routes until separately adapted.
     nav = p.surface(410, 18, 1020, 88, 'glass_96.png', border=44)
