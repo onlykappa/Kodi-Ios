@@ -9481,3 +9481,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix:** render the iOS reference in the portrait rig first; rebuilt the page to the same structure (bright full-bleed art, clear logo, rating line, Play, plot, Starring row); real titles for the comparison.
 - **Retest:** side-by-side render (desktop Kodi rig) inspected; `DesktopTitle` tests pass.
 - **Protection:** the method above is now the written step for every page in `docs/WINDOWS-HOME-UI.md`.
+
+## ISSUE-WIN-7: Import review red on 0dfe3d6 in a sports test this PR does not touch (run 48464149694, attempt 1)
+
+- **Seen:** `review` failed at "Test staged import and navigation safety": `scripts/test_sports_loop_router.py`, `test_native_script_does_not_replace_the_addon_constructor`, `Expected 'play' to have been called once. Called 0 times.` The Windows regression run on the same commit passed.
+- **Not this PR's diff:** 0dfe3d6 changes only `migration/windows/ui/title.py`, `scripts/test_windows_ui.py`, `scripts/windows_apply_ui.py` and docs. The preceding commit 2242ef3 passed the same job.
+- **Cause: not established.** `play` is only skipped when `run_script` returns early or swallows an exception (`except Exception: log(...)`), and that exception is not visible in the CI log. Not reproduced: 25 of 25 isolated runs and 3 of 3 full-file runs pass on Python 3.14.6 (the version CI uses) and 3.13; replaying all 95 scripts that precede it in the CI step, in order, in a clean HOME, then this test, passes.
+- **Action:** one re-run of the failed job (attempt 2), as the PR rules allow. If it fails again it is a real defect to fix; if it passes, this stays logged as an unexplained intermittent failure with the evidence above, not as resolved.
+- **Open:** the swallowed exception should be logged visibly in that test so the next failure names its cause.
