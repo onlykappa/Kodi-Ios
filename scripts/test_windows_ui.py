@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -230,6 +230,15 @@ class TapTargets(unittest.TestCase):
         self.assertEqual(nodes['60'].findtext('height'), '1080')
         self.assertEqual(out.findtext('defaultcontrol'), '50')                     # a grid still opens as it always did
         self.assertIn('SetFocus(9002)', out.findtext('onload'))                    # Play takes focus after the page loads
+
+
+class DesktopStatus(unittest.TestCase):
+    def test_wide_library_status_keeps_every_shared_control_id(self):
+        shared = ET.fromstring(generated_library_status())
+        wide = ET.fromstring(status.xml())
+        ids = lambda root: {n.get('id') for n in root.iter('control') if n.get('id')}
+        self.assertEqual(ids(wide) - {str(status.RIGHT_LIST)}, ids(shared))     # the page script finds everything it fills
+        self.assertEqual(status.LEFT_W, 1080)                                    # the script sizes the summary bar from this width
 
 
 class DesktopStartup(unittest.TestCase):

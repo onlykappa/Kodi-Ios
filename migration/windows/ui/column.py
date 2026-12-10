@@ -93,7 +93,7 @@ def add_fonts(target, fonts):
 
 
 # Page -> placement options. Grows page by page, each with a rig render.
-PAGES = {'IOSLibraryStatus.xml': {},
+PAGES = {'IOSLibraryItem.xml': {},
          'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': 9002}}   # show tap: seasons and episodes
 
 
