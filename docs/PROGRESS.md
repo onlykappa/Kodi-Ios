@@ -1646,3 +1646,5 @@ The season quality sheet's green tag read RECOMMENDED; it now reads BEST FIT, as
 
 ## 2026-12-10: season sheets: Cancel and Done sit on visible pills (iOS source)
 Cancel (9721, 9731) and the season menu's Done (9761) now draw a dark glass pill (96 and 72 high, centred in their old slots, so Cancel no longer touches the button above) with the app's one blue text, so there is a visible place to press. Host tests only (`test_season_sheet.py`, `check_project.py`); not built, not seen on the phone.
+
+- ISSUE-764: Play on TV stall lines now say how the source reader behaved (last read, status, errors, IDLE). PR #103 (Season builder BEST FIT wording, glass pill buttons) merged into `claude/continue-open-speed`; not merged on GitHub. Not proven on the phone.

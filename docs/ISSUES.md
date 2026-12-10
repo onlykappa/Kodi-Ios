@@ -9314,3 +9314,13 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Log: tap on Play on TV 19:17:00.36; native phases `opening` (from 05.4) then `connecting` at 18.36; the card ("connecting card shown") at 18.36; TV fetching at 18.87. No `waiting_tv` phase at all: the TV was already chosen, so nothing was drawn for 18 s. The first 5 s (link check, cushion) ran before any progress tick.
 - Fix: `ConnectCard` opens at the tap (stage `opening`) or `OPEN_AFTER` = 2 s into `opening`, steps aside only while Apple's list is open (`waiting_tv`) and returns at `connecting`. Banner stays off.
 - Retest: host tests (`test_connect_card.py` 7, `test_play_on_tv_network.py` 77). The rig has no AirPlay, so not run there. Needs the phone: look for "connecting card shown" near the tap. Risk: with no TV chosen yet the card may sit under Apple's list for a moment until `waiting_tv` is reported.
+
+## ISSUE-764: Play on TV stall lines could not say why the source stopped (owner log a23260cf, build 1122)
+
+- Owner: Apple's player showed "Converting the picture for this TV…" at 1:19:18 of The Lego Batman Movie. The film was a debrid link played through `own_play` (route `direct`), not Google Drive. The "Drive …" words in the messages come from the shared reader class `drive_stream.py`.
+- Log: 15 stall lines (waits of 8 to 14 s); source blocks of 4 MiB took 3 to 7 s (about 1 MB/s), two took 12 to 24 s; 126 http errors by 20:07. After that the counters froze (265 requests until 20:48) and the lines said only `nothing was being read`. At 4758 s the converter had to restart (source stall, then "the TV took the sound only").
+- Cause: the host, not the phone, was slow, and then the stats stopped changing. The log could not say whether the reader was idle or the stats came from a source the TV no longer used.
+- Fix (logging only): `cast_cache.source_note` puts `last read N s ago`, `last_status`, `http_errors`, `http_retries`, cached and pending blocks and the last read error in every stall line, and adds `IDLE: no new request or byte since the last stall line` when the counters did not move. `service.stall_who` uses it.
+- Not done: no automatic restart of an idle reader and no deeper read-ahead, because the log does not yet show which case it was. Decide from the next log.
+- Retest: `test_cast_cache.py` (51 pass). Not proven on the phone.
+- Regression protection: `test_the_stall_line_says_what_the_source_reader_did_and_when_it_went_idle`.
