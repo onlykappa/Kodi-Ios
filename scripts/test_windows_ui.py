@@ -167,7 +167,7 @@ class TapTargets(unittest.TestCase):
             original = generated(name)
             wrapped = sheets.wrap(original)
             ids = lambda xml: {n.get('id') for n in ET.fromstring(xml).iter('control') if n.get('id')}
-            self.assertEqual(ids(wrapped) - {str(sheets.SCRIM)}, ids(original) - {'9099'}, name)    # every shared id (the menu's own scrim is replaced)
+            self.assertEqual(ids(wrapped) - {str(sheets.SCRIM), '9097'}, ids(original) - {'9099'}, name)    # every shared id (the menu's own scrim is replaced)
             root = ET.fromstring(wrapped)
             zoom = [a for a in root.iter('animation') if a.get('effect') == 'zoom' and a.get('condition') == 'true']
             self.assertEqual(len(zoom), 1, name)
@@ -182,6 +182,14 @@ class TapTargets(unittest.TestCase):
         for n in (1, 2, 3):
             self.assertIn('!String.IsEmpty(Window().Property(q.%d.rec))' % n, text)
             self.assertIn('!String.IsEmpty(Window().Property(q.%d.on)) + String.IsEmpty(Window().Property(q.%d.rec))' % (n, n), text)   # blue only when not the best fit
+
+    def test_every_season_card_has_a_visible_close_button(self):
+        for name in sheets.PAGES:
+            root = ET.fromstring(sheets.wrap(generated(name)))
+            buttons = [n for n in root.iter('control') if n.get('id') in ('9721', '9731', '9761', '9097')]
+            self.assertTrue(buttons, name)
+            for button in buttons:
+                self.assertIn('glass_', button.findtext('texturenofocus') or '', name)      # a pill to click, not bare text
 
     def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
         import sys

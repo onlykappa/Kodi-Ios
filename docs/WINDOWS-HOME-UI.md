@@ -170,3 +170,5 @@ recommended one keeps the blue outline. Rig render (Linux, fixed data) with 1080
 
 The tag reads BEST FIT (owner, 2026-12-10: to match the quality picker); the Windows placement draws that word itself. The shared page still
 sets the property to RECOMMENDED, so the iPhone page still says RECOMMENDED until a separate iOS change (one string in season_sheet.py and four test lines) is approved.
+
+Close buttons (owner, 2026-12-10: "there is no place to click"): on the phone Cancel and Done are bare text. In the Windows season cards `sheets.closers` gives them a visible pill (Cancel under Build, Done on the season menu) and the every-episode card, which had no close at all, a Close pill at its top right (control 9097, `Close`). Clicking outside and Esc still close. Rig render (Linux); not clicked.

@@ -75,6 +75,33 @@ def best_fit(card):
     return True
 
 
+CLOSERS = ('9721', '9731', '9761')      # Cancel (quality), Cancel (ready), Done (season menu): text-only on the phone
+
+
+def closers(card):
+    """Give the text-only Cancel / Done a visible button area, so there is somewhere to click (owner, 2026-12-10).
+    A sheet with no such button (every episode) gets a Close button at its top right."""
+    found = False
+    for node in card.iter('control'):
+        if node.get('type') == 'button' and node.get('id') in CLOSERS:
+            found = True
+            width, height = int(node.findtext('width')), int(node.findtext('height'))
+            if width > 400:                         # a full-width Cancel: a pill the width of Build above it, not wider than the text needs
+                node.find('left').text = str(int(node.findtext('left')) + (width - 420) // 2)
+                node.find('width').text = '420'
+                width = 420
+            for tag, colour in (('texturenofocus', 'FF3A3A3C'), ('texturefocus', 'FF636366')):
+                old = node.find(tag)
+                node.remove(old)
+                node.append(ET.fromstring('<%s border="%d" colordiffuse="%s">%sglass_%d.png</%s>' % (tag, height // 2, colour, MEDIA, height, tag)))
+    if not found:
+        card.append(ET.fromstring('<control type="button" id="9097"><left>%d</left><top>40</top><width>240</width><height>118</height><label>Close</label>'
+                                  '<font>p_btn</font><textcolor>FF64D2FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny>'
+                                  '<texturenofocus border="59" colordiffuse="FF3A3A3C">%sglass_118.png</texturenofocus>'
+                                  '<texturefocus border="59" colordiffuse="FF636366">%sglass_118.png</texturefocus><onclick>Close</onclick></control>'
+                                  % (PORTRAIT[0] - 54 - 240, MEDIA, MEDIA)))
+
+
 def wrap(xml):
     root = ET.fromstring(xml)
     controls = root.find('controls')
@@ -83,6 +110,7 @@ def wrap(xml):
     card = card_of(list(controls))
     if ET.fromstring(xml).find('.//control[@id="9701"]') is not None:
         best_fit(card)
+    closers(card)
     top, height = int(card.findtext('top')), int(card.findtext('height'))
     scale = min(MAX_SCALE, MAX_HEIGHT / float(height))
     for child in list(controls):
