@@ -1099,6 +1099,23 @@ class HomeRowsNavigate(unittest.TestCase):
             self.assertTrue(rows, column.get('id'))
 
 
+class TitleRowsNavigate(unittest.TestCase):
+    def test_play_and_episodes_reach_the_first_row_and_rows_chain_both_ways(self):
+        spec = importlib.util.spec_from_file_location('windows_title_nav', ROOT / 'migration/windows/ui/title.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        root = ET.fromstring(module.info_xml())
+        by_id = {c.get('id'): c for c in root.iter('control') if c.get('id')}
+        first = by_id['5101']
+        for button in ('8', '9010'):
+            downs = [n.text for n in by_id[button].findall('ondown')]
+            self.assertIn('5101', downs, button)
+        self.assertEqual([n.text for n in first.findall('onup')][-1], '8')
+        self.assertIn('9010', [n.text for n in first.findall('onup')])
+        second = by_id['5102']
+        self.assertEqual([n.text for n in second.findall('onup')][0], '5101')
+        self.assertIn('5102', [n.text for n in first.findall('ondown')])
+
+
 def _phone_home():
     def hub(group, base, kind):
         rows = ''.join('<control type="label" id="%d"><label>Row %d  [COLOR 99EBEBF5]›[/COLOR]</label></control>'
