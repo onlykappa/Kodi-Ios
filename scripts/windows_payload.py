@@ -44,6 +44,20 @@ def provider_adapter(module):
     return module
 
 
+def desktop_resolutions(extension):
+    """Keep one screen shape, 1920 x 1080. The phone skin also declares 3:2, 4:3, 16:10 and wider shapes (narrower or wider than 1920 units with the same pages);
+    on a 3:2 window such as a Surface Kodi picked the 1620-wide one and every page, laid out 1920 wide, was cut off at the right edge (owner, 2026-12-10).
+    With a single shape Kodi scales the whole 1920 x 1080 layout to the window, so nothing is cut."""
+    for resolution in list(extension.findall('res')):
+        if (resolution.get('folder'), resolution.get('width'), resolution.get('height')) != ('1080i', '1920', '1080'):
+            extension.remove(resolution)
+    kept = extension.findall('res')
+    if len(kept) != 1:
+        raise ValueError('Expected exactly one 1920 x 1080 skin resolution')
+    kept[0].set('default', 'true')
+    return kept[0]
+
+
 def build(output):
     output = Path(output).resolve()
     if ROOT == output or ROOT in output.parents or output.exists():raise ValueError('New outside-checkout output required')
@@ -119,8 +133,7 @@ def build(output):
     windows_apply_ui.apply(skin)
     tree=ET.parse(skin / 'addon.xml')
     extension=tree.getroot().find("extension[@point='xbmc.gui.skin']")
-    for resolution in list(extension.findall('res')):
-        if resolution.get('folder')!='1080i':extension.remove(resolution)
+    desktop_resolutions(extension)
     tree.write(skin / 'addon.xml',encoding='utf-8',xml_declaration=True)
     receipt={'schema':1,'sources':receipts,'providers':provider_receipt,
              'fixture_metadata':False,'ios_native_libraries':False,'accounts_included':False,

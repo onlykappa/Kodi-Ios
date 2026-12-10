@@ -6,7 +6,7 @@ import tempfile
 import sqlite3
 import unittest
 import zipfile
-from windows_payload import extract, ROOT, provider_adapter
+from windows_payload import extract, ROOT, provider_adapter, desktop_resolutions
 
 spec=importlib.util.spec_from_file_location('windows_browser',ROOT/'migration/windows/native_open.py')
 browser=importlib.util.module_from_spec(spec);spec.loader.exec_module(browser)
@@ -47,6 +47,24 @@ class PackageSafety(unittest.TestCase):
         for value in ('file:///C:/test','cmd:calc','https://example.com/\ncommand','https:///missing'):
             self.assertFalse(browser.allowed(value))
         self.assertTrue(browser.allowed('https://example.com/oauth?code=synthetic'))
+
+
+class ScreenShape(unittest.TestCase):
+    def test_only_one_1920_by_1080_shape_is_kept(self):
+        import xml.etree.ElementTree as ET
+        extension=ET.fromstring('<extension point="xbmc.gui.skin">'
+            '<res aspect="9:16" default="false" folder="portrait" width="1080" height="1920"/>'
+            '<res aspect="16:9" default="true" folder="1080i" width="1920" height="1080"/>'
+            '<res aspect="3:2" default="false" folder="1080i" width="1620" height="1080"/>'
+            '<res aspect="21:9" default="false" folder="1080i" width="2520" height="1080"/></extension>')
+        kept=desktop_resolutions(extension)
+        self.assertEqual(len(extension.findall('res')),1)
+        self.assertEqual((kept.get('width'),kept.get('height'),kept.get('default')),('1920','1080','true'))
+
+    def test_a_skin_without_that_shape_is_refused(self):
+        import xml.etree.ElementTree as ET
+        with self.assertRaises(ValueError):
+            desktop_resolutions(ET.fromstring('<extension><res folder="1080i" width="1620" height="1080"/></extension>'))
 
 
 if __name__=='__main__':unittest.main()
