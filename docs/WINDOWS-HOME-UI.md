@@ -409,8 +409,8 @@ files are untouched and the phone is unchanged.
 ## Accounts page (desktop, two columns)
 
 `migration/windows/ui/accountspage.py`. A first try only moved the phone's list to the right and left half the window empty (owner: "still looks like
-ahh"), so the page is laid out for the window: back arrow and title top left, the profile (picture, name, "0 of 4 services signed in") as a strip under
-them, then two columns of the shared row builders drawn 855 wide: Streaming and Your sources on the left, Storage & History (Google Drive, Trakt) and
+ahh"), so the page is laid out for the window: back arrow and title top left, the profile (picture, name, "0 of 4 services signed in") centred at the top
+(owner's second round: "master user at top middle, everything else centred"), then two columns of the shared row builders drawn 855 wide: Streaming and Your sources on the left, Storage & History (Google Drive, Trakt) and
 Profiles & Login Screen on the right. With nothing signed in everything is on one screen. Same ids, properties, states and actions as the phone.
 Keyboard: Down/Up inside a column as before, Right/Left between the columns, Up from the top of either column to the back arrow.
 Evidence: Linux desktop Kodi rig, 1920x1080, profile "Master user" and nothing signed in. Not tried: signed-in rows (AllDebrid / TorBox pills, "Sign in

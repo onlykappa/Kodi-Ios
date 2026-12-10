@@ -1,9 +1,8 @@
 """Windows-only Accounts page (IOSAccounts.xml), laid out for a wide window instead of the phone's one long list.
 
 The shared page (settings_page.accounts_page) stacks everything in one 1080-wide scrolling list under a big profile picture. On a desktop that leaves
-the right two thirds of the window empty. Here: the back arrow and title top left, the profile (picture, name, "0 of 4 services signed in") as a strip
-under them, and two columns of the same rows side by side: Streaming and Your sources on the left, Storage & History and the profile link on the right.
-The rows are the shared row builders (same ids, properties, actions, pills and states) drawn 855 wide; only their arrangement and the keyboard moves
+the right two thirds of the window empty. Here: the back arrow top left, the profile (picture, name, "0 of 4 services signed in") centred at the top, and two columns of the same rows side by side: Streaming and Your sources on the left, Storage & History and the profile link on the right.
+The profile is centred at the top and the columns are centred under it. The rows are the shared row builders (same ids, properties, actions, pills and states) drawn 855 wide; only their arrangement and the keyboard moves
 between the two columns are new.
 """
 from pathlib import Path
@@ -22,8 +21,8 @@ MARGIN = 90
 COL_W = 855                        # a column's rows
 GAP = 30
 RIGHT_X = MARGIN + COL_W + GAP     # 975: the right column ends at 1830
-LIST_TOP = 340
-AVATAR = 128
+LIST_TOP = 290
+AVATAR = 112
 
 
 def _list(ident, x, body, onleft='', onright=''):
@@ -69,11 +68,11 @@ def page():
     right = right.replace('<width>%d</width>' % (p.WIDTH - 2 * p.SIDE), '<width>%d</width>' % w)
     arrow = p.nav_button(9001, MARGIN - 18, 40, 'chevron-left.png', [('', 'Close')], '<ondown>9300</ondown><onright>9601</onright>')
     thumb = '!String.IsEmpty(Window().Property(thumb))'
-    ay = 168
-    profile = (p.surface(MARGIN, ay, AVATAR, AVATAR, 'avatar.png', 'FF7B88C4') + p.label(MARGIN, ay, AVATAR, AVATAR, P('initials'), 'wd_page', p.WHITE, 'center', '<visible>!%s</visible>' % thumb) +
-               p.image(MARGIN, ay, AVATAR, AVATAR, P('thumb'), p.WHITE, '<visible>%s</visible>' % thumb, '', p.MEDIA + 'avatar.png') +
-               p.label(MARGIN + AVATAR + 32, ay + 14, 900, 60, P('name'), 'wd_title', p.WHITE, 'left') +
-               p.label(MARGIN + AVATAR + 32, ay + 76, 900, 40, P('summary'), 'wd_body', p.GREY, 'left'))
+    ax, ay = (1920 - AVATAR) // 2, 28
+    profile = (p.surface(ax, ay, AVATAR, AVATAR, 'avatar.png', 'FF7B88C4') + p.label(ax, ay, AVATAR, AVATAR, P('initials'), 'wd_page', p.WHITE, 'center', '<visible>!%s</visible>' % thumb) +
+               p.image(ax, ay, AVATAR, AVATAR, P('thumb'), p.WHITE, '<visible>%s</visible>' % thumb, '', p.MEDIA + 'avatar.png') +
+               p.label(560, ay + AVATAR + 6, 800, 60, P('name'), 'wd_page', p.WHITE, 'center') +
+               p.label(560, ay + AVATAR + 66, 800, 36, P('summary'), 'wd_body', p.GREY, 'center'))
     title = p.label(MARGIN + 100, 40, 700, 108, 'Accounts', 'wd_page', p.WHITE, 'left')
     lists = _list(9300, MARGIN, left, onright='<onright>9603</onright>') + _list(9301, RIGHT_X, right, onleft='<onleft>9620</onleft>')
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG) + profile + lists + title + arrow
