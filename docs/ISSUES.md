@@ -9510,3 +9510,17 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** I changed the layout code, ran the checks, saw the test run end in `FAILED (errors=4)` in the same output as the passing checks, and committed and pushed anyway.
 - **Fix / retest:** `45c9ac7` adds the missing fields to the fixture. 47 tests pass; CI for the later commits is the evidence to read.
 - **Protection:** read the test result line before committing, and keep the test run as its own step so its result is not buried beside the other checks.
+
+## ISSUE-WIN-11: Committed a new file after the project check failed (commit cbbb35e, 2026-12-10)
+
+- **Seen:** `profile-locks (ubuntu-latest)` failed for `cbbb35e` (the Windows Exit mockup).
+- **Cause:** `check_project.py` lists every allowed mockup file by name; the new one was not listed. The check printed `"passed": false`, but my command chained it with `grep` and `git commit`, so the commit went ahead.
+- **Fix / retest:** `0dcb9cf` adds the file to the list; the check passes. Later commits are the evidence.
+- **Protection:** read `"passed": true` before committing; do not chain the commit after a grep that cannot fail.
+
+## ISSUE-WIN-12: First native package run refused its own output folder (commit 884db40, 2026-12-10)
+
+- **Seen:** `windows-package.yml` run 48631333989: Kodi installed, the whole payload built and every screen applied, then `ValueError: Write the package outside the checkout`.
+- **Cause:** `windows_package_probe.py` made the output folder inside the repository checkout; `windows_package.build` (correctly) refuses that.
+- **Fix / retest:** `16f767c` writes to `RUNNER_TEMP/windows-package-out` and the workflow uploads from there. Result of the next run is the evidence (see the PR).
+- **Protection:** the builder's guard stays; the unit tests use a temp folder outside the checkout.
