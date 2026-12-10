@@ -29,9 +29,20 @@ def lift_mark(xml):
         if texture.endswith('kodi_k.png') or texture.endswith('kodi_glow.png'):
             node.find('centertop').text = '22%'
             if texture.endswith('kodi_k.png'):
-                node.find('width').text, node.find('height').text = '300', '297'
+                node.find('width').text, node.find('height').text = '340', '337'
             else:
                 node.find('width').text = node.find('height').text = '800'
+    # The line and its words use the width of the screen's centre column (1020 of 1080) instead of the phone's 900.
+    scale = 1020.0 / 900
+    for node in root.iter('control'):
+        top = node.findtext('top')
+        left, width = node.find('left'), node.find('width')
+        if top in ('232', '262') and left is not None and width is not None and node.get('type') in ('image', 'label'):
+            old = int(left.text)
+            left.text = str(int(round(30 + (old - 90) * scale)))
+            width.text = str(int(round(int(width.text) * scale)))
+        if top == '0' and node.get('type') == 'label' and left is not None and left.text == '90':
+            left.text, width.text = '30', '1020'
     return ET.tostring(root, encoding='unicode')
 
 
