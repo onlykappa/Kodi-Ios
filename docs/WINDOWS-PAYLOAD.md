@@ -75,3 +75,23 @@ artifact `Kodi-Reimagined-Setup`: one double-click, no administrator prompt, ins
 entry (and optional desktop icon) that runs `kodi.exe -p`, and an uninstaller. A newer Setup.exe upgrades in place; `portable_data` is written only
 when missing and is never removed by the uninstaller. The probe installs it silently, checks the files, uninstalls it and records the result in
 `result.json` (`installer`). The portable zip remains as a second artifact. Not signed: Windows SmartScreen will warn. Not proven on the owner's PC.
+
+## In-app updates (no uninstall, no re-install)
+
+The Windows app updates itself from inside Kodi (`service.kodi.windows.bootstrap/updater.py`):
+
+- **Where builds come from:** GitHub releases tagged `windows-N` (N = the CI run number of the "Windows portable test package" run), with
+  `Kodi-Reimagined-Setup-x64.exe` attached. The repository is public, so no token is needed. Releases are made only by the manual
+  `windows-release.yml` workflow, run by the owner after testing; nothing else publishes one.
+- **Which build is installed:** `addons/service.kodi.windows.bootstrap/build.json` (`{"build": N}`), written when the installer is built. A copy
+  without one counts as build 0.
+- **When it checks:** about 90 s after start-up, then every 12 hours while Kodi is open. A newer build adds a bell notice ("… is available · Tap
+  to update"). Settings → Tools → Check for updates checks at once.
+- **What the button does:** asks (Update now / Later), downloads the installer with a progress bar, checks its size and sha256 (GitHub's recorded
+  digest, or the one in the release text; a release with neither is never offered), runs it quietly (`/SILENT /CLOSEAPPLICATIONS`) and quits Kodi.
+  The installer has the same AppId, so it replaces the program files in place; `portable_data` (accounts, library, settings) is never touched.
+  `/relaunch=1` makes it open Kodi again when it is done.
+- **Not signed:** the installer is not code-signed. A file downloaded by the app carries no browser "downloaded from the internet" mark, so
+  SmartScreen does not stop it; a first manual install still may show the SmartScreen warning.
+- **Evidence:** logic is unit-tested (`scripts/test_windows_updater.py`). The real download-and-install over an older build is **not yet proven**
+  on Windows; it needs two published builds.

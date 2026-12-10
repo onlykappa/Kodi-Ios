@@ -129,6 +129,11 @@ def run():
             # The wait for Home's first rows runs beside the workers, never in front of them.
             import threading
             threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
+            try:
+                import updater
+                threading.Thread(target=updater.background, args=(xbmc, monitor), daemon=True).start()
+            except Exception as error:   # looking for updates must never stop the app starting
+                xbmc.log('Kodi Windows update check not started: ' + type(error).__name__, xbmc.LOGWARNING)
             manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
             if manifest.get('application_runtime'):
                 import sys
@@ -155,6 +160,10 @@ def main(argv):
     if len(argv) > 1 and argv[1] == 'exit':
         import exit_page
         exit_page.show()
+        return
+    if len(argv) > 1 and argv[1] == 'update':
+        import updater
+        updater.run()
         return
     run()
 

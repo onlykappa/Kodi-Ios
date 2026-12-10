@@ -30,16 +30,16 @@ def button(ident, x, y, w, text, action, primary=False, extra='', glyph=''):
         '<animation effect="fade" start="100" end="75" time="100" condition="Control.HasFocus(%d)">Conditional</animation></control></control>' % ident)
 
 
-def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, target='videos'):
+def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, target='videos', visible=''):
     """A horizontal list. up/down: a control id, or ready-made <onup>/<ondown> elements (several, with conditions)."""
     nav = lambda tag, value: value if isinstance(value, str) else '<%s>%d</%s>' % (tag, value, tag)
-    return ('<control type="panel" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+    return ('<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s'
         '<orientation>horizontal</orientation>%s%s'
         '<scrolltime tween="cubic" easing="out">220</scrolltime>'
         '<itemlayout width="%d" height="%d">%s</itemlayout>'
         '<focusedlayout width="%d" height="%d">%s</focusedlayout>'
         '<content target="%s">%s</content></control>') % (
-        ident, x, y, width, height, nav('onup', up), nav('ondown', down), item_w, item_h, item(False), item_w, item_h, item(True), target, p.e(source))
+        ident, x, y, width, height, visible, nav('onup', up), nav('ondown', down), item_w, item_h, item(False), item_w, item_h, item(True), target, p.e(source))
 
 
 def card(focused=False):
@@ -160,7 +160,7 @@ def home_xml(fixture=False, hubs=None):
         art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')
         art += p.image(0, 230, 1920, 210, p.MEDIA + 'hero_fade.png')
         play = ('PlayMedia($ESCINFO[%s.FileNameAndPath])' if kind_movie else 'ActivateWindow(Videos,$ESCINFO[%s.FileNameAndPath],return)') % info
-        return ('<control type="group"><height>440</height><visible>%s</visible>' % SHOWN[key] + art +
+        return ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>440</height>' + art +
             content(base, -4, -4, 1, 1, source, 1, 1, lambda focused: '', tab_id, base + 1, target) +
             label(72, 48, 820, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
             label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
@@ -186,8 +186,9 @@ def home_xml(fixture=False, hubs=None):
             up = toward('onup', ids[:n][::-1], base + 1)
             down = toward('ondown', ids[n + 1:], tab_id)
             height = 292 if wide else 445
-            out += ('<control type="group"><height>%d</height><visible>%s + %s</visible>' % (height + 75, seen(ident), SHOWN[key]) + label(72, 12, 1200, 54, title, 'wd_heading') +
-                    content(ident, 72, 75, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target) + '</control>')
+            hide = '<visible allowhiddenfocus="true">%s</visible>' % seen(ident)
+            out += (label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
+                    content(ident, 72, 0, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide))
         return out
 
     actions = {
@@ -234,8 +235,11 @@ def home_xml(fixture=False, hubs=None):
     header += p.circle_button(120, 1644, 26, 72, 'bell.png', p.NOTICES, '<onleft>106</onleft><onright>121</onright><ondown>4001</ondown>').replace('p_btn', 'wd_button')
     header += p.circle_button(121, 1740, 26, 72, 'user.png', 'RunScript(service.kodi.ios.bootstrap,accounts_page)', '<onleft>120</onleft><ondown>4001</ondown>').replace('p_btn', 'wd_button')
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG)
-    body += ('<control type="grouplist" id="9000"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation><itemgap>20</itemgap><scrolltime>250</scrolltime>'
-             + hub('home') + hub('movies') + hub('tv') + '</control>')
+    # One scrolling column per hub, as on the phone (portrait.hubs_window): each shown by Portrait.Tab; every row of all three still loads at start
+    # because a row hides itself (allowhiddenfocus), not its column.
+    for key, ident in (('home', 9000), ('movies', 9010), ('tv', 9020)):
+        body += ('<control type="grouplist" id="%d"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation>'
+                 '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><visible>%s</visible>%s</control>' % (ident, SHOWN[key], hub(key)))
     body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
 

@@ -53,6 +53,14 @@ Name: "{autodesktop}\%(name)s"; Filename: "{app}\kodi.exe"; Parameters: "-p"; Wo
 
 [Run]
 Filename: "{app}\kodi.exe"; Parameters: "-p"; WorkingDir: "{app}"; Description: "Start %(name)s"; Flags: nowait postinstall skipifsilent
+; An in-app update runs this installer quietly with /relaunch=1 and Kodi opens again when it is done.
+Filename: "{app}\kodi.exe"; Parameters: "-p"; WorkingDir: "{app}"; Flags: nowait; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
 ''' % {'id': APP_ID, 'name': NAME, 'version': version, 'out': output_dir, 'base': OUTPUT, 'src': source}
 
 
@@ -67,7 +75,7 @@ def find_compiler():
     raise FileNotFoundError('Inno Setup (ISCC.exe) is not installed')
 
 
-def build(source, output_dir, work):
+def build(source, output_dir, work, version='0.1-test'):
     """Compile Setup.exe from the staged package folder `source` into `output_dir`; returns the exe path."""
     source, output_dir, work = Path(source).resolve(), Path(output_dir).resolve(), Path(work).resolve()
     if not (source / 'kodi.exe').is_file():
@@ -75,7 +83,7 @@ def build(source, output_dir, work):
     output_dir.mkdir(parents=True, exist_ok=True)
     work.mkdir(parents=True, exist_ok=True)
     iss = work / 'Kodi-Reimagined.iss'
-    iss.write_text(script(source, output_dir), encoding='utf-8')
+    iss.write_text(script(source, output_dir, version), encoding='utf-8')
     subprocess.run([find_compiler(), '/Q', str(iss)], check=True, timeout=1800)
     exe = output_dir / (OUTPUT + '.exe')
     if not exe.is_file():
