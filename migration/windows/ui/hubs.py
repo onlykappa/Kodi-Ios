@@ -7,6 +7,7 @@ app's own pages are not covered. The shared portrait pages are placed through `c
 """
 from pathlib import Path
 import importlib.util
+import copy
 import re
 import xml.etree.ElementTree as ET
 
@@ -34,6 +35,13 @@ def free_overlay(text):
         text = re.sub(r'\s*\|\s*Window\.IsVisible\(%d\)' % ident, '', text)
         text = re.sub(r'Window\.IsVisible\(%d\)\s*\|\s*' % ident, '', text)
     return text
+
+
+def _set(node, tag, value):
+    child = node.find(tag)
+    if child is None:
+        child = ET.SubElement(node, tag)
+    child.text = str(value)
 
 
 def _ctl(root, ident):
@@ -122,6 +130,88 @@ def _tiles(holder):
             _scale(child, k)
 
 
+WATCH = 'plugin://plugin.video.kodi.ios.watch/?action=search&query='
+TMDB = 'plugin://plugin.video.themoviedb.helper/?info=search&tmdb_type=%s&query='
+TEXT = 'Skin.String(Windows.Search.Text)'
+HAS = '!String.IsEmpty(%s)' % TEXT
+RESULTS = '!String.IsEmpty(Window(Home).Property(Portrait.Search.Path))'
+CHIP_TOP = 330
+LIST_TOP = 444
+EXTRA = 804                                         # what the results rows gain going from 972 to the screen width
+
+
+def _clicks(button, items):
+    for old in button.findall('onclick'):
+        button.remove(old)
+    for condition, action in items:
+        node = ET.SubElement(button, 'onclick')
+        if condition:
+            node.set('condition', condition)
+        node.text = action
+
+
+def _search(kind):
+    """What a search runs for the chips: All is the watch add-on's grouped search; Movies and TV are TMDb Helper's own."""
+    return WATCH if not kind else TMDB % kind
+
+
+def _run(prefix):
+    """Set the query and the results path from what was typed. Kodi decides a click's conditions before the keyboard closes, so these carry none:
+    $INFO prints the prefix only when the typed text is not empty, so an empty box gives an empty path and the categories come back."""
+    return [('', 'SetProperty(Portrait.Search.Query,$INFO[%s],home)' % TEXT),
+            ('', 'SetProperty(Portrait.Search.Path,$INFO[%s,%s,],home)' % (TEXT, prefix))]
+
+
+def _field(holder):
+    """The box opens Kodi's keyboard (no UIKit field on Windows); what is typed becomes the query and the results path the page already listens to."""
+    box = _ctl(holder, 5101)
+    _clicks(box, [('', 'Skin.SetString(Windows.Search.Text)')] + _run(WATCH))
+    placeholder = next(c for c in holder.iter('control') if c.findtext('label') == 'Shows, Movies, and More')
+    ET.SubElement(placeholder, 'visible').text = 'String.IsEmpty(%s)' % TEXT
+    typed = copy.deepcopy(placeholder)
+    typed.find('label').text = '$INFO[%s]' % TEXT
+    typed.find('textcolor').text = 'FFFFFFFF'
+    typed.find('visible').text = HAS
+    parent = next(q for q in holder.iter() if placeholder in list(q))
+    parent.insert(list(parent).index(placeholder) + 1, typed)
+
+
+def _chips(holder):
+    """All / Movies / TV under the box while results show; each re-runs the search for its kind."""
+    group = next(g for g in holder.iter('control') if g.get('type') == 'group' and g.find('control') is not None and g.find('control').get('id') == '5210')
+    _set(group, 'top', CHIP_TOP)
+    group.find('visible').text = RESULTS
+    for ident, kind in (('5210', ''), ('5211', 'movie'), ('5212', 'tv')):
+        chip = _ctl(holder, ident)
+        old = [n.text for n in chip.findall('onclick')]
+        _clicks(chip, [('', old[0])] + _run(_search(kind))[1:])
+        _set(chip, 'ondown', 5200)
+        _set(chip, 'onup', 5101)
+
+
+def _results(holder):
+    """The results list from the box down to the bottom edge, rows as wide as the screen, no label above it."""
+    lst = _ctl(holder, 5200)
+    _set(lst, 'top', LIST_TOP)
+    _set(lst, 'height', H - LIST_TOP)
+    for tag in ('bottom',):
+        for node in lst.findall(tag):
+            lst.remove(node)
+    for anim in lst.findall('animation'):
+        lst.remove(anim)
+    _set(lst, 'onup', 5210)
+    for layout in lst.findall('itemlayout') + lst.findall('focusedlayout'):
+        for node in layout.iter('control'):
+            left, width = node.findtext('left'), node.findtext('width')
+            if left and left.lstrip('-').isdigit() and int(left) >= 800:
+                node.find('left').text = str(int(left) + EXTRA)
+            elif width and width.isdigit() and int(width) >= 700:
+                node.find('width').text = str(int(width) + EXTRA)
+    for label in holder.iter('control'):
+        if label.get('type') == 'label' and label.findtext('label') == 'Results':
+            label.find('visible').text = 'false'
+
+
 def search_xml(portrait):
     """Search: the shared page with the margin at 72, every content width stretched to the screen, no bell, tile grid five across."""
     root = ET.fromstring(portrait)
@@ -140,6 +230,9 @@ def search_xml(portrait):
             node.find('width').text = str(W - 2 * M)
     gear.find('left').text = str(GEAR)
     _tiles(holder)
+    _field(holder)
+    _results(holder)
+    _chips(holder)
     return _page(root, [holder], bar)
 
 

@@ -482,7 +482,10 @@ class LibraryAndSearchHubs(unittest.TestCase):
             '<control type="button" id="9206"><left>-5</left><top>-5</top><width>118</width><height>118</height><onleft>9207</onleft></control></control></control>'
             '<control type="list" id="5000"><left>0</left><top>200</top><width>1080</width><height>750</height><content><item><label>Movies</label></item></content></control>'
             '<control type="panel" id="5100"><left>54</left><top>350</top><width>1026</width><itemlayout width="332" height="486"><control type="image"><left>0</left><top>0</top><width>308</width><height>462</height><texture>x</texture></control></itemlayout></control>'
-            '<control type="button" id="5101"><left>54</left><top>124</top><width>972</width><height>124</height></control>'
+            '<control type="label"><left>110</left><width>822</width><textcolor>99EBEBF5</textcolor><label>Shows, Movies, and More</label></control>'
+            '<control type="button" id="5101"><left>54</left><top>124</top><width>972</width><height>124</height><onclick>old</onclick></control>'
+            '<control type="group"><visible>String.IsEqual(Window(Home).Property(Portrait.SearchBar),1)</visible><control type="button" id="5210"><onclick>ClearProperty(Portrait.Search.Type,home)</onclick></control>'
+            '<control type="button" id="5211"><onclick>x</onclick></control><control type="button" id="5212"><onclick>y</onclick></control></control>'
             '<control type="list" id="5200"><left>54</left><top>401</top><width>972</width></control>'
             '<control type="image"><left>0</left><bottom>0</bottom><width>1080</width><height>330</height><texture>fade_up.png</texture></control>'
             '<control type="group" id="9200"><description>tab bar</description><control type="button" id="9430"/></control>'
@@ -500,6 +503,16 @@ class LibraryAndSearchHubs(unittest.TestCase):
         search = ET.fromstring(hubs.search_xml(self.PAGE))
         box = [n for n in search.iter('control') if n.get('id') == '5101'][0]
         self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', '1776'))
+
+    def test_search_box_opens_the_keyboard_and_sets_query_and_path(self):
+        root = ET.fromstring(hubs.search_xml(self.PAGE))
+        box = [n for n in root.iter('control') if n.get('id') == '5101'][0]
+        clicks = [(n.get('condition'), n.text) for n in box.findall('onclick')]
+        self.assertEqual(clicks[0], (None, 'Skin.SetString(Windows.Search.Text)'))
+        self.assertTrue(all(condition is None for condition, _ in clicks))      # Kodi checks conditions before the keyboard closes
+        self.assertTrue(any('Portrait.Search.Path' in text and 'action=search' in text for _, text in clicks))
+        tv = [n for n in root.iter('control') if n.get('id') == '5212'][0]
+        self.assertIn('tmdb_type=tv', ' '.join(n.text for n in tv.findall('onclick')))
 
 
 class WidePages(unittest.TestCase):

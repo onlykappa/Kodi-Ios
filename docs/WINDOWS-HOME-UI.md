@@ -247,3 +247,13 @@ plain bell and person circles are gone (accounts live under Settings). The tab p
 (`Portrait.HasLive`) and not when switched off; Movies, Live and TV also hide with `Portrait.TabOff.<key>`. Tabs sit in a horizontal grouplist so a
 hidden tab leaves no gap, and the pill is drawn at the width of the tabs shown. The Library page shows its Live card under the same setting. Evidence:
 desktop Kodi rig (Linux), Live setting on and off; badge, ring and dot need real notices and were not seen with data.
+
+## Search typing and results (Windows)
+
+There is no native iOS search field on Windows, so the Search box (5101) opens Kodi's keyboard (`Skin.SetString(Windows.Search.Text)`), then sets the
+shared page's own properties: `Portrait.Search.Query` and `Portrait.Search.Path` (the watch add-on's grouped search; an empty box gives an empty path
+and the genre tiles return). The All / Movies / TV Shows chips sit under the box while results show and re-run the search for their kind (TMDb Helper
+for Movies and TV, the watch add-on for All), same as `searchbar.results_path`. Results rows run the full screen width, to the bottom edge. Keyboard:
+box -> chips -> results by arrows. Known limits: the keyboard's heading reads "Enter the new label" (Kodi's text for this builtin); a query containing `&` is
+not escaped (`$INFO` cannot URL-encode); results are one wide column per row, not a grid. Evidence: desktop Kodi rig (Linux) with real TMDb data ("dune"), All
+and TV Shows chips; not Windows or the owner's PC.
