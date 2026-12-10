@@ -14,6 +14,7 @@ Vertical lists' item layouts follow the same rules. Pop-up sheets (dialogs) are 
 order of focus and every other tag are untouched; only <left> and <width> (and a layout's width attribute) change. Runs last, from the generated portrait page.
 """
 from pathlib import Path
+import re
 import xml.etree.ElementTree as ET
 
 OLD_W = 1080
@@ -118,6 +119,31 @@ def widen(parent, old_w, delta):
     spread(parent, old_w, delta)
 
 
+def flatten(parent):
+    """A tall list of numbered rows (prop.N.name) nested in the page's own scrolling list becomes a plain group with each row at its own top.
+
+    Kodi scrolls the outer list to show the whole inner list when focus enters it, which on a 1080 high window pushes the title off the top."""
+    for child in parent.findall('control'):
+        if child.get('type') == 'grouplist' and (_num(child, 'height') or 0) >= 1000:
+            rows = [c for c in child.findall('control') if c.get('type') == 'group']
+            tops = []
+            for row in rows:
+                found = re.search(r'\.(\d+)\.', row.findtext('visible') or '')
+                height = _num(row, 'height')
+                if not found or not height or row.find('top') is not None:
+                    tops = None
+                    break
+                tops.append((int(found.group(1)) - 1) * height)
+            if tops:
+                child.set('type', 'group')
+                for tag in ('orientation', 'itemgap', 'usecontrolcoords'):
+                    for node in child.findall(tag):
+                        child.remove(node)
+                for row, top in zip(rows, tops):
+                    node = ET.SubElement(row, 'top');node.text = str(int(top))
+        flatten(child)
+
+
 def spread(parent, old_w, delta):
     """A row of three or more equal labels side by side (the stat tiles) is spread across the wider card, keeping the same first left and end margin."""
     rows = {}
@@ -157,6 +183,7 @@ def place(page_xml):
     _set(column, 'left', INSET)
     _set(column, 'width', OLD_W + DELTA)
     widen(column, OLD_W, DELTA)
+    flatten(column)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS desktop: full width -->\n' + ET.tostring(root, encoding='unicode') + '\n'
 
 
