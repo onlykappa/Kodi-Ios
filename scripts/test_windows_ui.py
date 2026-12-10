@@ -12,6 +12,9 @@ spec.loader.exec_module(ui)
 spec = importlib.util.spec_from_file_location('windows_column', ROOT / 'migration/windows/ui/column.py')
 column = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(column)
+spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
+title = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(title)
 
 
 class DesktopHome(unittest.TestCase):
@@ -112,6 +115,46 @@ class DesktopColumn(unittest.TestCase):
         used = set(re.findall(r'<font>(p_[a-z0-9_]+)</font>', generated_library_status()))
         self.assertTrue(used)
         self.assertTrue(all(name.startswith('p_') for name in used))
+
+
+
+class DesktopTitle(unittest.TestCase):
+    """Landscape title details (page 1). Fixture evidence; the render was inspected in the Linux rig only."""
+    def test_keeps_the_shared_page_contract(self):
+        root = ET.fromstring(title.info_xml())
+        ids = {n.attrib['id'] for n in root.iter('control') if 'id' in n.attrib}
+        self.assertTrue({'8', '9010', '9001', '5100', '4'} <= ids)
+        for n in range(6):
+            self.assertIn(str(5101 + n), ids)          # the shared Info Page rows
+        self.assertEqual(root.findtext('defaultcontrol'), '8')
+
+    def test_text_never_depends_on_a_fixed_box(self):
+        xml = title.info_xml()
+        self.assertIn('<height max="330">auto</height>', xml)     # a long title grows the list instead of overlapping
+        self.assertNotIn('<scroll>true', xml)
+        import re
+        fonts = set(re.findall(r'<font>([a-z_0-9]+)</font>', xml))
+        self.assertTrue(fonts and all(f.startswith('wd_') for f in fonts), fonts)
+
+    def test_uses_the_shared_info_variables_through_a_windows_include(self):
+        self.assertIn('Portrait_Info_cast', title.variables_include())
+        self.assertIn('Portrait_Info_cast', title.info_xml())
+
+    def test_install_is_idempotent_keeps_backup_and_portrait_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            skin = Path(folder)
+            (skin / '1080i').mkdir()
+            (skin / 'portrait').mkdir()
+            (skin / 'portrait/DialogVideoInfo.xml').write_text('<window>ios</window>')
+            (skin / '1080i/DialogVideoInfo.xml').write_text('<window>fuse</window>')
+            (skin / '1080i/Includes.xml').write_text('<includes><include file="A.xml"/></includes>')
+            title.install(skin)
+            first = [(skin / '1080i' / n).read_bytes() for n in ('DialogVideoInfo.xml', 'Includes_Windows.xml', 'Includes.xml')]
+            title.install(skin)
+            self.assertEqual(first, [(skin / '1080i' / n).read_bytes() for n in ('DialogVideoInfo.xml', 'Includes_Windows.xml', 'Includes.xml')])
+            self.assertEqual((skin / 'windows-original-DialogVideoInfo.xml').read_text(), '<window>fuse</window>')
+            self.assertEqual((skin / 'portrait/DialogVideoInfo.xml').read_text(), '<window>ios</window>')
+            self.assertEqual((skin / '1080i/Includes.xml').read_text().count('Includes_Windows.xml'), 1)
 
 
 if __name__ == '__main__':

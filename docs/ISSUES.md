@@ -9465,3 +9465,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause:** test imports of the shared generator (run without `-B`) left untracked `__pycache__/*.pyc` files in `migration/bundled-bootstrap/resources/lib`; the scanner rejects binary files in the tree. The commit itself held no pyc files (git ignores them), so CI was unaffected.
 - **Fix / retest:** deleted the cache folders, set `PYTHONDONTWRITEBYTECODE=1`, re-ran: `check_project.py` passes on the same tree.
 - **Protection:** the commit step now stops on a non-passing check instead of running after it.
+
+## ISSUE-WIN-5: Opening a title in landscape showed Fuse's stock dialog over Home; a long title then overlapped the buttons (desktop Kodi rig, 2026-12-10)
+
+- **Seen:** Linux rig at 1920x1080: Action(Info) on a Home item opened Fuse's stock Video info with see-through background; its text overlapped Home's text. After the first Windows replacement, an 80-character fixture title wrapped to four lines and drew over the meta line and the Play button.
+- **Cause:** only the portrait folder holds the application's title page; landscape falls back to the stock dialog. In the first replacement the title sat in a fixed 236-unit box, and `portrait.label` hard-codes `aligny center` ahead of any extra, so a bottom alignment was silently ignored.
+- **Fix:** Windows-only `title.py`: one vertical list with auto-height text (`<height max="330">auto</height>`), so long text pushes the controls below it down.
+- **Retest:** rig renders at 1920x1080 and 1280x720 inspected (desktop Kodi rig, not Windows); `DesktopTitle` tests (4) in `test_windows_ui.py`.
+- **Open, found in the same renders (Home, to fix in the Home rows step):** a long Continue Watching title ends in "..." and the hero description is cut after three lines. Policy section 4.2 forbids both.

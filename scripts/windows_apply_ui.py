@@ -29,6 +29,9 @@ def main():
     spec = importlib.util.spec_from_file_location('windows_column', ROOT / 'migration/windows/ui/column.py')
     column = importlib.util.module_from_spec(spec);spec.loader.exec_module(column)
     print('Placed in landscape:', ', '.join(column.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
+    title = importlib.util.module_from_spec(spec);spec.loader.exec_module(title)
+    print('Title details:', ', '.join(title.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 

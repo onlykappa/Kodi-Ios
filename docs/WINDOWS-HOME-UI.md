@@ -99,3 +99,15 @@ Cause of "XML File for Window is missing": every custom page (Library Status, Se
 This is an **interim placement, not a desktop design**: the page is a phone-width column. A two-column layout comes later if the owner wants it. Page list: `column.PAGES` (Library Status only for now). `scripts/windows_apply_ui.py` runs it after Home.
 
 Evidence: fixture only (`test_windows_ui.py` `DesktopColumn`: ids preserved, one centred group, fonts added, portrait file untouched, idempotent). **Rig render and visual inspection: pending** (policy section 7 step 5); the item sheet `IOSLibraryItem.xml` is not placed yet because it is laid out for the 2090-unit portrait height.
+
+## Page 1: title details (landscape) — 2026-12-10
+
+Owner's order of work: title details, then the stream/download choice, Library Status, Home rows, Library page, Sports page; one at a time, each rendered and checked before the next.
+
+**Before:** opening a title in landscape showed Fuse's stock Video info dialog, which has no opaque background, so its text lay over the Home page behind it and overlapped (Linux rig, 1920x1080). It was not the application's design.
+
+**Now:** `migration/windows/ui/title.py` (Windows only; shared generators and the portrait folder untouched) writes `1080i/DialogVideoInfo.xml` in the skin copy, with the original saved as `windows-original-DialogVideoInfo.xml`. Layout: opaque black base, the title's fanart with the Home hero's left fade and a bottom fade, a close circle (control 9001), then one vertical list (5100): clear logo or title, meta line (rating, year, genre, minutes, rating class), the white Play capsule (control 8) or Episodes for shows (9010), the full description (control 4) and the shared Info Page rows (lists 5101-5106: Starring, Crew, Seasons, Collection, More Like This, Videos and Trailers). Tokens and helpers: `portrait.py` colours, `image`, `circle_button`, `pill_button` via Home's capsule, and Home's `wd_*` Inter sizes. No new colour, radius or button. The shared `Portrait_Info_*` variables live only in the portrait includes, so they are copied into `1080i/Includes_Windows.xml`, included once.
+
+**Render findings (desktop Kodi rig, Linux; not Windows):** first render fine for a short title. The long-label check (80 characters) overlapped the meta line and Play button because the title sat in a fixed box (ISSUE-WIN-5). Fixed by putting title, meta, buttons and plot in one vertical list with auto-height text. Re-rendered at 1920x1080 and 1280x720: the whole title wraps, nothing overlaps, the whole description shows. Screenshots are outside Git. The Info Page rows (cast and others) came back empty because the rig has no TMDb access; their layout is not visually verified. The TV variant (Episodes) is covered by XML tests only, not rendered. Focus dimming of the white Play capsule is Home's existing behaviour.
+
+**Not verified:** Windows rendering, DPI scaling, the stream/download choice that follows Play (next page), real artwork and clear logos.
