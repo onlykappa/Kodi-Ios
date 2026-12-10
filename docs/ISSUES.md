@@ -9553,3 +9553,26 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - "Control 4001 / 9002 / 53 asked to focus, but it can't" in Home and Videos windows.
 - Elementum: "Unable to remove destination path for update", missing settings `auto_adjust_buffer_size`, `disable_upload`, `use_libtorrent_deadline`.
 - Diagnostics report `build: unknown`; `guisettings.xml` lacks `<resolutions>` so Kodi logs "unable to load settings".
+
+### ISSUE-WIN-17 — "Setup could not finish": every launch stopped at the integrity check, so no hero, no rows (owner log d973bbb6 / 7c5fcd31)
+
+- **Symptom:** a "Kodi Reimagined — Setup could not finish" box; Home had no hero and only the first row; the first-open cover never came off; Sign-in and profile page never appeared.
+- **Cause:** `initialize()` hashed all 16,000 files against the manifest and raised `ValueError` on any difference. The skin-variables add-on rewrites its generated includes while the app runs (the log shows the skin reloading after the Library page opened), and on a Surface the hash takes about a minute, so a data file changed during or between checks. The failure meant `finish_startup()` never cleared `Portrait.FirstCover` (hero and rows hold back while it is set).
+- **Fix:** only program code (`.exe .dll .pyd .py`) must match the package; a changed data file is counted in `startup.json` (`data_files_changed`, `first_changed`) and start-up goes on. Test: `test_windows_initialize.py` (data file noted, program code still refused).
+- **Not proven** on the owner's PC.
+
+### ISSUE-WIN-18 — Sports "cannot find sources": every own-source search raised `TypeError` on Windows Python 3.8
+
+- **Cause:** `ThreadPoolExecutor.shutdown(cancel_futures=True)` exists only from Python 3.9 (five places: `own_sources`, `own_proxy`, `own_domains`, `independent_sites`, `independent_search`). Every source (`g`, `h`, `i` … in the log) failed with `TypeError`. `ownextractors/util/live_rss.py` also used `str.removeprefix`.
+- **Fix:** `try: shutdown(wait=False, cancel_futures=True) except TypeError: shutdown(wait=False)` (identical on 3.9+); slicing for removeprefix. Protection: `test_python38_compat.py` now scans the own-extractors too and refuses an unguarded `cancel_futures`; the own-source tests were run under a real Python 3.8 (all pass). The whole test suite under 3.8 shows only test-harness failures (`tempfile ignore_cleanup_errors`, `ET.indent`, `ast.unparse`) which are not app code.
+- **Not proven** on the owner's PC; a game's sources also depend on what the providers return.
+
+### ISSUE-WIN-19 — header bar not centred; Settings two columns; no first-run page (same logs)
+
+- The tab bar was placed for six tabs at a fixed left; with Live off (no playlist) it sat left of centre. Now the pill and the tabs are centred on the window whatever tabs show.
+- Settings was two narrow columns; it is now one full-width scrolling column (owner's rule: one list, margin to margin).
+- Windows never ran the first-run checklist (sign-in, profiles) because only the phone's service opens it; the Windows service now opens it once per profile (`welcome()` in `service.py`).
+
+### Still open from the same logs
+- Up/Down between rows does nothing on the Linux rig (left/right and hero to first row work); swipe and tap on the owner's PC were reported dead too. Cause not found.
+- `Non-Existent Control 9801 … 9810` raised when the Sports live page opens.

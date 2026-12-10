@@ -1261,7 +1261,10 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
         for f in pending:
             note('%s: timed out' % futures[f].key)
     finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+        try:
+            pool.shutdown(wait=False, cancel_futures=True)
+        except TypeError:   # Python 3.8 (Kodi on Windows) has no cancel_futures
+            pool.shutdown(wait=False)
     return ranked
 
 

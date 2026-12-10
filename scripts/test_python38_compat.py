@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDERS = ('migration/bundled-bootstrap', 'migration/windows/service.kodi.windows.bootstrap', 'migration/windows/ui')
+FOLDERS = ('migration/bundled-bootstrap', 'migration/windows/service.kodi.windows.bootstrap', 'migration/windows/ui', 'migration/own-extractors', 'migration/provider-fallback/own')
 NEWER_ATTRIBUTES = {'removesuffix', 'removeprefix', 'is_relative_to', 'with_stem', 'readlink', 'lcm', 'cache', 'zoneinfo', 'graphlib', 'removeprefix'}
 GENERIC = {'list', 'dict', 'tuple', 'set', 'frozenset', 'type'}
 
@@ -54,6 +54,17 @@ class Python38(unittest.TestCase):
                 for node in ast.walk(annotation):
                     if (isinstance(node, ast.Subscript) and getattr(node.value, 'id', '') in GENERIC) or (isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr)):
                         found.append('%s:%d' % (path.relative_to(ROOT), node.lineno))
+        self.assertEqual(found, [])
+
+
+    def test_python_3_9_keywords_are_guarded(self):
+        """ThreadPoolExecutor.shutdown(cancel_futures=) is 3.9+: it made every Sports source search fail on Windows (TypeError)."""
+        found = []
+        for folder in FOLDERS:
+            for path in sorted((ROOT / folder).rglob('*.py')):
+                text = path.read_text(encoding='utf-8')
+                if 'cancel_futures' in text and 'except TypeError' not in text:
+                    found.append(path.relative_to(ROOT).as_posix())
         self.assertEqual(found, [])
 
 

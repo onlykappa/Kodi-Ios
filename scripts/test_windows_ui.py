@@ -1202,5 +1202,19 @@ class ExitDecisions(unittest.TestCase):
         self.assertEqual(self.page.ACTIONS, exitcard.ACTIONS)
 
 
+class HeaderCentred(unittest.TestCase):
+    def test_tab_pill_is_centred_for_every_set_of_tabs(self):
+        root = ET.fromstring(ui.home_xml(True))
+        lefts = []
+        for control in root.iter('control'):
+            if control.get('type') == 'image' and control.findtext('top') == '18' and control.findtext('height') == '88':
+                left, width = int(control.findtext('left')), int(control.findtext('width'))
+                lefts.append((left, width))
+                self.assertEqual(left * 2 + width, 1920)       # the same space either side, whichever tabs are on
+        self.assertEqual(len(lefts), 8)
+        grouplist = [c for c in root.iter('control') if c.get('type') == 'grouplist' and c.findtext('align') == 'center' and c.findtext('width') == '1920']
+        self.assertEqual(len(grouplist), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

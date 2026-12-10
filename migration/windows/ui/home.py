@@ -209,7 +209,7 @@ def home_xml(fixture=False, hubs=None):
         off = {'movies': on['movies'][1:], 'tv': on['tv'][1:], 'live': '!' + on['live']}
         cond = ' + '.join(on[key] if key in shown else off[key] for key in ('movies', 'tv', 'live'))
         width = (3 + len(shown)) * 154 + (2 + len(shown)) * 12 + 36
-        nav += p.surface(410, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
+        nav += p.surface((1920 - width) // 2, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
     tabs = ''
     below = ''.join('<ondown condition="%s">%d</ondown>' % (SHOWN[k], HEROES[k] + 1) for k in ('movies', 'tv')) + '<ondown>4001</ondown>'
     for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
@@ -228,7 +228,7 @@ def home_xml(fixture=False, hubs=None):
                  (p.label(0, 0, 154, 72, '[B]%s[/B]' % title, 'wd_button', p.ACCENT, 'center', '<visible>%s</visible>' % selected) if selected else ''))
         visible = '<visible>%s</visible>' % on[key] if key in on else ''
         tabs += '<control type="group"><width>154</width><height>72</height>%s%s%s%s</control>' % (visible, mark, ET.tostring(group, encoding='unicode'), words)
-    nav += '<control type="grouplist"><left>428</left><top>26</top><width>1000</width><height>72</height><orientation>horizontal</orientation><itemgap>12</itemgap>%s</control>' % tabs
+    nav += '<control type="grouplist"><left>0</left><top>26</top><width>1920</width><height>72</height><orientation>horizontal</orientation><align>center</align><itemgap>12</itemgap>%s</control>' % tabs
     header = label(72, 25, 300, 70, 'Home', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['home']) + nav
     header += label(72, 25, 300, 70, 'Movies', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['movies'])
     header += label(72, 25, 300, 70, 'TV', 'wd_heading', extra='<visible>%s</visible>' % SHOWN['tv'])

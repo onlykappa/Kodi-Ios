@@ -1,6 +1,6 @@
 """Windows-only desktop Settings home (1080i/Settings.xml, replacing the landscape skin's own window for this app).
 
-One page in two columns: KODI (skin, interface, player, media, providers, library status, system, services, profiles) and
+One page, one column, margin to margin (the owner's rule for every page): KODI (skin, interface, player, media, providers, library status, system, services, profiles) and
 ACCOUNTS AND TOOLS (Google Drive, favourites, updates, how it works, add-ons, file manager, event log, diagnostics, information).
 It follows the platform capability table (capabilities.py, DEC-WIN-003): a row tied to a capability the Windows edition does not have
 (AI upscale needs the converter, the iPhone's closed-app notifications, AirPlay, iPhone recovery) is left out, and the bottom line says so in
@@ -21,11 +21,10 @@ import capabilities
 W, H = 1920, 1080
 M = 72
 GAP = 24
-COL_W = (W - 2 * M - GAP) // 2          # 876
-ROW_H, ROW_GAP = 72, 8
-HEAD_Y = 150
-FIRST_Y = 196
-TILE = 56
+ROW_W = W - 2 * M                      # 1776: margin to margin
+ROW_H, ROW_GAP = 92, 10
+LIST_Y = 124
+TILE = 64
 BACK = 9001
 BOOT = 'RunScript(service.kodi.ios.bootstrap,%s)'
 BLUE, GREEN, ORANGE, PURPLE, TEAL, SILVER, RED = 'FF0A84FF', 'FF30D158', 'FFFF9F0A', 'FFBF5AF2', 'FF64D2FF', 'FFAEAEB2', 'FFFF453A'
@@ -80,37 +79,43 @@ def note(table=None):
     return 'Not on Windows: ' + ', '.join(gone[:-1]) + (' and ' if len(gone) > 1 else '') + gone[-1] + '.'
 
 
-def row(ident, x, y, spec, left, right):
+def row(ident, spec):
+    """One full-width row: a tile, the name, one grey line and a chevron. Placed by the column (grouplist) it sits in."""
     label, sub, action, glyph, tint, _ = spec
-    body = ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
+    h = ROW_H
+    body = ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
             '<texturenofocus border="36" colordiffuse="FF1C1C1E">%sglass_72.png</texturenofocus>'
             '<texturefocus border="36" colordiffuse="FF505054">%sglass_72.png</texturefocus>'
-            '<onleft>%s</onleft><onright>%s</onright><onclick>%s</onclick></control>'
-            % (ident, x, y, COL_W, ROW_H, p.MEDIA, p.MEDIA, left, right, sx.escape(action)))
-    body += p.surface(x + 16, y + (ROW_H - TILE) // 2, TILE, TILE, 'tile84.png', 'FF000000', 24)
-    body += p.icon(x + 16 + 10, y + (ROW_H - TILE) // 2 + 10, TILE - 20, glyph, tint)
-    body += p.label(x + 96, y + 6, COL_W - 160, 34, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
-    body += p.label(x + 96, y + 36, COL_W - 160, 28, sub, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
-    body += p.icon(x + COL_W - 56, y + (ROW_H - 24) // 2, 24, 'chevron-right.png', p.GREY)
-    return body
+            '<onclick>%s</onclick></control>'
+            % (ident, ROW_W, h, p.MEDIA, p.MEDIA, sx.escape(action)))
+    body += p.surface(20, (h - TILE) // 2, TILE, TILE, 'tile84.png', 'FF000000', 24)
+    body += p.icon(20 + 14, (h - TILE) // 2 + 14, TILE - 28, glyph, tint)
+    body += p.label(112, 14, ROW_W - 200, 38, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
+    body += p.label(112, 52, ROW_W - 200, 30, sub, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+    body += p.icon(ROW_W - 64, (h - 28) // 2, 28, 'chevron-right.png', p.GREY)
+    return '<control type="group"><width>%d</width><height>%d</height>%s</control>' % (ROW_W, h, body)
 
 
 def xml(table=None):
-    cols = [supported(KODI, table), supported(TOOLS, table)]
+    """One column, margin to margin, that scrolls: KODI, then ACCOUNTS AND TOOLS, then the line about what Windows leaves out."""
+    sections = (('KODI', supported(KODI, table)), ('ACCOUNTS AND TOOLS', supported(TOOLS, table)))
     body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
-    body += p.nav_button(BACK, M - 10 + 18, 16, 'chevron-left.png', 'Action(Back)')
-    body += p.label(M + 90, 32, 900, 76, 'Settings', 'wd_page', p.WHITE, 'left')
-    for c, (title, rows) in enumerate((('KODI', cols[0]), ('ACCOUNTS AND TOOLS', cols[1]))):
-        x = M + c * (COL_W + GAP)
-        body += p.label(x + 8, HEAD_Y, COL_W, 36, title, 'wd_caption', p.GREY, 'left')
-        for n, spec in enumerate(rows):
-            ident = 9100 + c * 100 + n
-            left = 9100 + (n if n < len(cols[0]) else len(cols[0]) - 1) if c else BACK
-            right = 9200 + min(n, len(cols[1]) - 1) if not c else ident
-            body += row(ident, x, FIRST_Y + n * (ROW_H + ROW_GAP), spec, left, right)
+    items = ''
+    n = 0
+    for title, rows in sections:
+        items += '<control type="label"><left>8</left><width>%d</width><height>56</height><aligny>bottom</aligny><font>wd_caption</font><textcolor>%s</textcolor><label>%s</label></control>' % (ROW_W, p.GREY, title)
+        for spec in rows:
+            items += row(9100 + n, spec)
+            n += 1
     line = note(table)
     if line:
-        body += p.label(M + 8, H - 62, W - 2 * M, 36, line, 'wd_caption', p.GREY, 'left')
+        items += '<control type="label"><left>8</left><width>%d</width><height>72</height><aligny>center</aligny><font>wd_caption</font><textcolor>%s</textcolor><label>%s</label></control>' % (ROW_W, p.GREY, line)
+    body += ('<control type="grouplist" id="9050"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+             '<itemgap>%d</itemgap><usecontrolcoords>true</usecontrolcoords><onup>%d</onup><scrolltime>200</scrolltime>%s</control>'
+             % (M, LIST_Y, ROW_W, H - LIST_Y, ROW_GAP, BACK, items))
+    body += p.image(0, 0, W, LIST_Y, p.MEDIA + 'white.png', p.BG)
+    body += p.nav_button(BACK, M - 10 + 18, 16, 'chevron-left.png', 'Action(Back)', '<ondown>9100</ondown>')
+    body += p.label(M + 90, 32, 900, 76, 'Settings', 'wd_page', p.WHITE, 'left')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<window><defaultcontrol always="true">9100</defaultcontrol><controls>' + body + '</controls></window>')
 
 

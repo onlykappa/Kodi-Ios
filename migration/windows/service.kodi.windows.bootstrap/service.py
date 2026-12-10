@@ -6,6 +6,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ID = 'service.kodi.windows.bootstrap'
+CODE = ('.exe', '.dll', '.pyd', '.py')   # files whose bytes must match the package; everything else may be rewritten at run time
 
 
 def atomic(path, value):
@@ -27,6 +28,7 @@ def initialize(root, profile, enabled):
     atomic(receipt, state)
     try:
         manifest = json.loads((root / 'windows-manifest.json').read_text(encoding='utf-8'))
+        changed = []
         for name, expected in manifest['files'].items():
             relative = Path(name)
             if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:
@@ -34,10 +36,15 @@ def initialize(root, profile, enabled):
             path = root / relative
             if path.is_symlink() or not path.is_file():raise ValueError('Missing package file')
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-                raise ValueError('Package integrity failure')
+                # Program code must be exactly what was installed. Data files (skin XML, images, settings) are rewritten while the app runs (the skin
+                # variables generator rewrites its includes when a page opens), so a changed one is noted and the app starts; it used to stop start-up
+                # with "Setup could not finish" and leave the first-open cover on (no hero, no rows). ISSUE-WIN-17.
+                if relative.suffix.lower() in CODE:raise ValueError('Package integrity failure')
+                changed.append(name)
         missing = [addon for addon in manifest['addons'] if not enabled(addon)]
         if missing:raise RuntimeError('Required add-on unavailable')
         state.update(initialization='completed', revision=manifest['revision'])
+        if changed:state['data_files_changed'] = len(changed);state['first_changed'] = changed[:10]
         # Onboarding has a separate owner; initialization never marks it complete.
         state['onboarding'] = old.get('onboarding', 'pending')
         atomic(receipt, state)
@@ -100,6 +107,29 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
+    welcome(xbmc, xbmcgui, root, profile, monitor)
+
+
+def welcome(xbmc, xbmcgui, root, profile, monitor):
+    """First open of a profile: the same first-run checklist page the phone shows (sign in to Drive and the other accounts, set up profiles).
+    The phone's own service opens it; Windows does not run that service, so without this nothing ever asked for a sign-in (owner log d973bbb6:
+    "no login screen, no master profile user"). pending() is True once per profile and the page records that it was shown."""
+    try:
+        import sys
+        shared = root / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import onboarding_state
+        folder = profile / 'addon_data/service.kodi.ios.bootstrap'
+        if not onboarding_state.pending(folder):return
+        for _ in range(60):   # wait for Home to be there (the page opens over it)
+            if xbmc.getCondVisibility('Window.IsVisible(home)') and not xbmc.getCondVisibility('Window.IsVisible(DialogBusy.xml)'):break
+            if monitor.waitForAbort(0.5):return
+        xbmc.log('Kodi Windows startup: first-run checklist page', xbmc.LOGINFO)
+        import onboarding
+        onboarding.run()
+    except Exception as error:
+        xbmc.log('Kodi Windows first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def run():

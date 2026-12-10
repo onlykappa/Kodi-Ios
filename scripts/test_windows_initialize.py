@@ -79,8 +79,14 @@ class Startup(unittest.TestCase):
         service.atomic(receipt, {'initialization':'in_progress','onboarding':'deferred'})
         state=service.initialize(self.install, profile, lambda _:True)
         self.assertEqual(state['initialization'], 'completed');self.assertEqual(state['onboarding'], 'deferred')
-        (self.install / 'addons' / win.SKIN / '1080i/Home.xml').write_text('damaged')
-        with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)
+        (self.install / 'addons' / win.SKIN / '1080i/Home.xml').write_text('rewritten while the app ran')   # a data file: noted, start-up goes on (ISSUE-WIN-17)
+        state = service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual((state['initialization'], state['data_files_changed']), ('completed', 1))
+        (self.install / 'addons' / win.SKIN / 'tool.py').write_text('x = 1')
+        manifest = json.loads((self.install / 'windows-manifest.json').read_text())
+        manifest['files']['addons/%s/tool.py' % win.SKIN] = '0' * 64
+        (self.install / 'windows-manifest.json').write_text(json.dumps(manifest))
+        with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)   # program code must match
 
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
