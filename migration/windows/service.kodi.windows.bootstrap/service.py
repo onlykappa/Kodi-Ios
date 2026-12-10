@@ -49,6 +49,25 @@ def initialize(root, profile, enabled):
         raise
 
 
+def finish_startup(xbmc, xbmcgui, root, profile):
+    """The shared start-up page (Startup.xml) puts the first-open cover up and waits for set-up to take it off. The phone's own service
+    does that; Windows does not run it, so without this the cover would stay. Also copies the TMDb Helper player files, as the phone does."""
+    try:
+        xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+        if xbmcgui.Window(10000).getProperty('Portrait.Tab') == 'cover':xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)')
+    except Exception as error:
+        xbmc.log('Kodi Windows cover not cleared: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        import sys
+        shared = root / 'addons/service.kodi.ios.bootstrap'
+        sys.path.insert(0, str(shared / 'resources/lib'))
+        import bootstrap
+        for name in bootstrap.install_players(shared, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon)):
+            xbmc.log('Kodi Windows: TMDb Helper player ' + name + ' added', xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows players not added: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
 def run():
     import xbmc, xbmcgui, xbmcvfs
     if not xbmc.getCondVisibility('System.Platform.Windows'):return
@@ -66,6 +85,7 @@ def run():
             except Exception as error:   # a diagnostics file must never stop startup
                 xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
+            finish_startup(xbmc, xbmcgui, root, profile)
             manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
             if manifest.get('application_runtime'):
                 import sys

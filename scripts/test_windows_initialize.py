@@ -28,6 +28,17 @@ class Startup(unittest.TestCase):
         (self.source / win.SKIN / '1080i').mkdir()
         (self.source / win.SKIN / '1080i/Home.xml').write_text('<window/>')
 
+    def test_start_up_takes_the_first_open_cover_off(self):
+        calls = []
+        class Window:
+            def getProperty(self, key):return 'cover'
+        xbmc = type('X', (), {'executebuiltin': staticmethod(calls.append), 'log': staticmethod(lambda *a:None),
+                              'getCondVisibility': staticmethod(lambda _:False), 'LOGWARNING': 2, 'LOGINFO': 1})
+        xbmcgui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        service.finish_startup(xbmc, xbmcgui, self.install, self.install / 'portable_data/userdata')
+        self.assertIn('Skin.Reset(Portrait.FirstCover)', calls)
+        self.assertIn('ClearProperty(Portrait.Tab,home)', calls)
+
     def test_kodi_own_splash_is_off(self):
         win.stage(self.install, self.source)
         root = ET.parse(self.install / 'system/advancedsettings.xml').getroot()
