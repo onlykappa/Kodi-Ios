@@ -92,6 +92,7 @@ def place(page_xml, stretch=False, header=False):
     _set(column, 'width', 1920)
     if header:
         _header(column)
+        list_navigation(root)
     for node in _walk(column):
         left, width, top = _num(node, 'left'), _num(node, 'width'), _num(node, 'top')
         frame = node.get('type') in ('group', 'grouplist') and width in (None, 1080, 1920)
@@ -176,6 +177,46 @@ def navigation(root):
 
 
 LISTS = ('IOSSportsUpcoming.xml', 'IOSSportsUpcomingLong.xml', 'IOSSportsLeagues.xml', 'IOSSportsGame.xml', 'IOSSportsGameFacts.xml', 'IOSSportsLive.xml')
+
+
+CHIPS = range(40000, 41000)              # the Upcoming filter chips: one horizontal row whose variants share a slot
+
+
+def list_navigation(root):
+    """The same written-out Up / Down for the sub pages whose header sits in the scrolling list: back (9001) and Edit (9007), the filter chips
+    when the page has them, then every tap area in page order (a target is tried in order, the first on screen wins)."""
+    nodes = {int(c.get('id')): c for c in root.iter('control') if c.get('id')}
+
+    def put(ident, tag, target, cond=None):
+        node = nodes.get(ident)
+        if node is not None and target in nodes:
+            extra = ET.SubElement(node, tag)
+            if cond and cond != 'true':
+                extra.set('condition', cond)
+            extra.text = str(target)
+
+    stops = [(i, c) for i, c in _stops(root) if i not in CHIPS and i != 9007]
+    chips = [(i, c) for i, c in _stops(root) if i in CHIPS]
+    first_chip = [(i, c) for i, c in chips if i - CHIPS.start < 7]        # chip 0's size variants (ids CHIP + n * 7 + size - 2)
+    below = first_chip + stops[:REACH]
+    for top in (9001, 9007):
+        for target, cond in below:
+            put(top, 'ondown', target, cond)
+    put(9001, 'onright', 9007)
+    put(9007, 'onleft', 9001)
+    for ident, _ in chips:
+        put(ident, 'onup', 9001)
+        for target, cond in stops[:REACH]:
+            put(ident, 'ondown', target, cond)
+    for i, (ident, _) in enumerate(stops):
+        for target, cond in stops[i + 1:i + 1 + REACH]:
+            put(ident, 'ondown', target, cond)
+        for target, cond in reversed(stops[max(0, i - REACH):i]):
+            put(ident, 'onup', target, cond)
+        if i < REACH:
+            for target, cond in first_chip:
+                put(ident, 'onup', target, cond)
+            put(ident, 'onup', 9001)
 
 
 def install(skin, pages=PAGES, lists=LISTS):

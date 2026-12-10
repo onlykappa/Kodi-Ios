@@ -215,3 +215,12 @@ CI note: import review completed with success on `8964814` (ISSUE-WIN-7 did not 
 ## Sports sub pages: Upcoming, Leagues, the game page (2026-12-10)
 
 `ui/wide.py` now also stretches `IOSSportsUpcoming(.Long).xml`, `IOSSportsLeagues.xml`, `IOSSportsGame.xml`, `IOSSportsGameFacts.xml` and `IOSSportsLive.xml` (`stretch=True`): the card and its background widen to 1776; centred things (team blocks, the time, the hero's crests and names) keep their proportional centre; right-aligned things (counts, chevrons) keep the right margin; left-aligned things (logos, league names) stay at the left margin. On Upcoming and Leagues the back arrow, "Upcoming" / "Leagues" and the grey line share one centre line and Edit sits at the right edge. A tap on a game card on the Sports home opens the game page (rig, 2026-12-10: Lamar v Portland: hero across the screen, crests and names under their crests, the time in the middle, Remind me centred). The skin's own tab bar stays a centred column. Every id, property and action is the shared page's. Evidence: host tests (stretch rules on a synthetic row) and desktop Kodi rig (Linux) renders of Upcoming, Leagues and the game page with live ESPN data. Not tried: Upcoming with a filter, the game page of a live game (score, plays, stat bars), the Facts page, Live games (IOSSportsLive), Edit, 1280x720, mouse, keyboard order on these pages (the shared pages have none written out yet). The game hero is 637 high, so on a 1080 screen the Remind me button sits low (the rig's Kodi-drawn tab bar covers it). Nothing is proven on Windows Kodi or the owner's PC.
+
+## Tab bar hides until the mouse reaches the bottom
+
+The Kodi-drawn tab bar (group 9200, "tab bar") floated over content on every desktop page that carries it. `migration/windows/ui/tabbar.py`
+(last adapter step) shows it only while one of its buttons or a transparent 40 px strip along the bottom edge (button id 9899) has focus, with a
+slide and fade. Mouse: moving down to the edge focuses the strip, the bar slides up; hovering page content moves focus away and it hides. Keyboard:
+the shared pages already send Down to the bar; Up from the strip returns to the page's default control. Kodi keeps focus on the last control when the
+mouse leaves into empty space, so the bar can stay up until another control is hovered. Evidence: desktop Kodi rig (Linux) only; not proven on
+Windows Kodi or the owner's PC. Pages without a "tab bar" group are untouched; the portrait folder is never edited.

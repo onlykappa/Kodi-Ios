@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -410,6 +410,31 @@ class DesktopSports(unittest.TestCase):
 
     def test_cards_have_their_own_corners_not_the_phone_stack_rule(self):
         self.assertNotIn('.pos)', sports.xml())
+
+
+class AutoHideTabBar(unittest.TestCase):
+    PAGE = ('<window><controls><control type="image"><texture>fade_up.png</texture></control>'
+            '<control type="group" id="9200"><description>tab bar</description><visible>!Window.IsActive(x)</visible>'
+            '<control type="button" id="9201"/><control type="button" id="9202"/></control></controls></window>')
+
+    def test_bar_shows_only_on_focus_and_strip_added_once(self):
+        out = tabbar.place(self.PAGE)
+        root = ET.fromstring(out)
+        bar = [n for n in root.iter('control') if n.get('id') == '9200'][0]
+        vis = bar.findtext('visible')
+        self.assertIn('!Window.IsActive(x)', vis)
+        for i in (9899, 9201, 9202):
+            self.assertIn('Control.HasFocus(%d)' % i, vis)
+        self.assertEqual(len([n for n in root.iter('control') if n.get('id') == '9899']), 1)
+        fade = root.find('controls').find('control')
+        self.assertIn('Control.HasFocus(9899)', fade.findtext('visible'))
+
+    def test_bar_without_visible_and_page_without_bar(self):
+        out = tabbar.place(self.PAGE.replace('<visible>!Window.IsActive(x)</visible>', ''))
+        bar = [n for n in ET.fromstring(out).iter('control') if n.get('id') == '9200'][0]
+        self.assertTrue(bar.findtext('visible').startswith('Control.HasFocus(9899)'))
+        plain = '<window><controls><control type="label"/></controls></window>'
+        self.assertEqual(tabbar.place(plain), plain)
 
 
 class WidePages(unittest.TestCase):

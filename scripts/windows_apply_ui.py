@@ -57,6 +57,8 @@ def main():
     spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
     wide = importlib.util.module_from_spec(spec);spec.loader.exec_module(wide)
     print('Wide pages:', ', '.join(wide.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_tabbar', ROOT / 'migration/windows/ui/tabbar.py')
+    tabbar = importlib.util.module_from_spec(spec);spec.loader.exec_module(tabbar)
     print('Settings home:', ', '.join(settings.install(skin)))
     spec = importlib.util.spec_from_file_location('windows_quality', ROOT / 'migration/windows/ui/quality.py')
     quality = importlib.util.module_from_spec(spec);spec.loader.exec_module(quality)
@@ -65,6 +67,7 @@ def main():
     print('Season sheets:', ', '.join(sheets.install(skin)))
     print('Quality picker:', ', '.join(quality.install(skin)))
     print('Stream or download:', ', '.join(watch.install(skin)))
+    print('Tab bar hides until the mouse reaches the bottom:', ', '.join(tabbar.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 
