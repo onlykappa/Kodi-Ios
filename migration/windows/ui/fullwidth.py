@@ -53,6 +53,11 @@ def classify(node, old_w):
     gap = old_w - (left + width)
     centre = left + width / 2.0
     align = node.findtext('align') or ''
+    if 0.2 * old_w <= width <= 0.27 * old_w and (node.get('type') != 'label' or align == 'center') and abs(54 + 4 * width - (old_w - 54)) <= 14:
+        # One of four equal parts of a switch (All / General / Downloads / Problems): part k sits k widths in from the left margin.
+        part = (left - 54) / width
+        if abs(part - round(part)) < 0.12 and 0 <= round(part) <= 3:
+            return 'quarter_%d' % round(part)
     if 0.28 * old_w <= width <= 0.36 * old_w and (node.get('type') != 'label' or align == 'center'):
         # One of three equal parts of a switch (Today / Yesterday / 7 days).
         if left <= FILL_START * old_w:
@@ -115,6 +120,9 @@ def widen(parent, old_w, delta):
                 widen(child, width, delta)
                 if child.get('type') == 'list':
                     _layouts(child, width, delta)
+        elif kind.startswith('quarter_'):
+            _set(child, 'left', left + delta / 4.0 * int(kind[-1]))
+            _set(child, 'width', width + delta / 4.0)
         elif kind in ('third_first', 'third_middle', 'third_last'):
             _set(child, 'left', left + delta / 3.0 * ('third_first', 'third_middle', 'third_last').index(kind))
             _set(child, 'width', width + delta / 3.0)

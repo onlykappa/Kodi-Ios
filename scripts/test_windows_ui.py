@@ -527,6 +527,13 @@ class FullWidthPages(unittest.TestCase):
         self.assertTrue(t[0][0] + t[0][1] <= t[1][0] + 1 and t[1][0] + t[1][1] <= t[2][0] + 1)
         self.assertTrue(t[2][0] + t[2][1] > 1700)
 
+    def test_four_part_switch_keeps_its_parts_side_by_side(self):
+        xml = fullwidth.place(_col(''.join(_box('button', 54 + 243 * k, 243) for k in range(4))))
+        parts = [self.geometry(xml, i) for i in range(4)]
+        for before, after in zip(parts, parts[1:]):
+            self.assertAlmostEqual(before[0] + before[1], after[0], delta=1)
+        self.assertAlmostEqual(parts[3][0] + parts[3][1], 54 + 972 + fullwidth.DELTA, delta=2)
+
     def test_sheets_stay_cards_but_whole_page_dialogs_widen(self):
         sheet = _col(_box('image', 54, 972), dialog=True)
         self.assertEqual(fullwidth.place(sheet), sheet)
