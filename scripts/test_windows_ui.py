@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -230,6 +230,19 @@ class TapTargets(unittest.TestCase):
         self.assertEqual(nodes['60'].findtext('height'), '1080')
         self.assertEqual(out.findtext('defaultcontrol'), '50')                     # a grid still opens as it always did
         self.assertIn('SetFocus(9002)', out.findtext('onload'))                    # Play takes focus after the page loads
+
+
+class DesktopStartup(unittest.TestCase):
+    def test_fuse_splash_is_replaced_by_the_apps_own_start_up(self):
+        files = startup.files()
+        blank = ET.fromstring(files[startup.SPLASH])
+        self.assertEqual(blank.get('type'), 'dialog')
+        self.assertEqual(blank.findtext('visible'), 'false')                 # the shared empty window: never shown
+        self.assertEqual(len(blank.find('controls')), 0)
+        text = files[startup.STARTUP]
+        self.assertIn('FuseStartupDone', text)                              # straight to Home after the first open
+        self.assertIn('Portrait.FirstCover', text)                          # and the Getting ready cover on the first
+        self.assertNotIn('Reticulating', text)
 
 
 class DesktopTitle(unittest.TestCase):

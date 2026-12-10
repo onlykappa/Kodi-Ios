@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 import windows_initialize as win
 
@@ -26,6 +27,11 @@ class Startup(unittest.TestCase):
         addon(self.source, win.SKIN, '<import addon="xbmc.python" version="3.0.0"/>')
         (self.source / win.SKIN / '1080i').mkdir()
         (self.source / win.SKIN / '1080i/Home.xml').write_text('<window/>')
+
+    def test_kodi_own_splash_is_off(self):
+        win.stage(self.install, self.source)
+        root = ET.parse(self.install / 'system/advancedsettings.xml').getroot()
+        self.assertEqual(root.findtext('splash'), 'false')
 
     def test_fresh_restart_and_upgrade_preserve_accounts(self):
         manifest = win.stage(self.install, self.source)

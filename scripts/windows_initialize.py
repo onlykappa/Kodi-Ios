@@ -91,6 +91,11 @@ def _stage(install, source):
         for folder in writable.iterdir():
             if folder.is_dir() and (folder/'addon.xml').is_file():
                 shutil.copytree(folder,profile.parent/'addons'/folder.name)
+    # Kodi's own "KODI 21.3" picture off, as on the phone (ios_portrait.disable_splash): it reads this before the profile's own file.
+    advanced = install / 'system/advancedsettings.xml'
+    root = ET.parse(advanced).getroot() if advanced.is_file() else ET.Element('advancedsettings', version='1.0')
+    (root.find('splash') if root.find('splash') is not None else ET.SubElement(root, 'splash')).text = 'false'
+    ET.ElementTree(root).write(advanced, encoding='utf-8', xml_declaration=True)
     keys = profile / 'keymaps';keys.mkdir()
     shutil.copy2(ROOT / 'migration/windows/keymaps/desktop.xml', keys / 'windows-desktop.xml')
     files = {}
