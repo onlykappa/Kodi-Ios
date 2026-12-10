@@ -191,6 +191,15 @@ class TapTargets(unittest.TestCase):
             for button in buttons:
                 self.assertIn('glass_', button.findtext('texturenofocus') or '', name)      # a pill to click, not bare text
 
+    def test_done_and_close_are_the_same_size(self):
+        sizes = set()
+        for name in sheets.PAGES:
+            root = ET.fromstring(sheets.wrap(generated(name)))
+            for n in root.iter('control'):
+                if n.get('id') in ('9761', '9097'):
+                    sizes.add((n.findtext('width'), n.findtext('height')))
+        self.assertEqual(sizes, {('240', '72')})
+
     def test_show_page_keeps_the_shared_controls_in_a_wide_layout(self):
         import sys
         sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))

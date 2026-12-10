@@ -106,10 +106,10 @@ def closers(card):
                 node.remove(old)
                 node.append(ET.fromstring('<%s border="%d" colordiffuse="%s">%sglass_%d.png</%s>' % (tag, height // 2, colour, MEDIA, height, tag)))
     if not found:
-        card.append(ET.fromstring('<control type="button" id="9097"><left>%d</left><top>58</top><width>240</width><height>96</height><label>Close</label>'
+        card.append(ET.fromstring('<control type="button" id="9097"><left>%d</left><top>77</top><width>240</width><height>72</height><label>Close</label>'
                                   '<font>p_btn</font><textcolor>FF4FA8FF</textcolor><focusedcolor>FF4FA8FF</focusedcolor><align>center</align><aligny>center</aligny>'
-                                  '<texturenofocus border="48" colordiffuse="FF3A3A3C">%sglass_96.png</texturenofocus>'
-                                  '<texturefocus border="48" colordiffuse="FF636366">%sglass_96.png</texturefocus><onclick>Close</onclick></control>'
+                                  '<texturenofocus border="36" colordiffuse="FF3A3A3C">%sglass_72.png</texturenofocus>'
+                                  '<texturefocus border="36" colordiffuse="FF636366">%sglass_72.png</texturefocus><onclick>Close</onclick></control>'
                                   % (PORTRAIT[0] - 54 - 240, MEDIA, MEDIA)))
 
 
