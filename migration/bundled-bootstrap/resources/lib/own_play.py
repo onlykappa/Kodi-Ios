@@ -1,5 +1,6 @@
 """Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi, so TMDb Helper, Trakt and Continue Watching see a normal play.
 Words shown to the person never name a source. `deps` lets the desktop rig replace the network pieces (search, services, resolver, peer stream) and nothing else."""
+from file_lock import replace as atomic_replace
 import time
 import urllib.parse
 
@@ -315,7 +316,7 @@ def local_poster(url, profile=None, fetch=None, download=True):
         os.makedirs(folder, exist_ok=True)
         with open(target + '.tmp', 'wb') as handle:
             handle.write(data)
-        os.replace(target + '.tmp', target)
+        atomic_replace(target + '.tmp', target)
         names = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith('.jpg')), key=os.path.getmtime)
         for old in names[:-POSTER_KEEP]:
             os.remove(old)

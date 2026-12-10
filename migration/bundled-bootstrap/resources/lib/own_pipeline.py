@@ -11,6 +11,7 @@ Order of play: rows marked cached, then unchecked ones (a short wait), then, onl
 (the "preparing" state: add the magnet and wait, with a progress callback). With no service signed in the result is `no_service` and carries the best
 row by resolution, size and seeders, so the caller can offer a peer stream (behind the existing torrent prompt, after a VPN notice).
 """
+from file_lock import replace as atomic_replace
 import re
 import time
 
@@ -170,7 +171,7 @@ class Refusals(object):
             try:
                 with open(target + '.tmp', 'w', encoding='utf-8') as handle:
                     json.dump(data, handle)
-                os.replace(target + '.tmp', target)
+                atomic_replace(target + '.tmp', target)
             except OSError:
                 pass
 
@@ -193,7 +194,7 @@ class Refusals(object):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target + '.tmp', 'w', encoding='utf-8') as handle:
                 json.dump(data, handle)
-            os.replace(target + '.tmp', target)
+            atomic_replace(target + '.tmp', target)
         except OSError:
             pass
 
