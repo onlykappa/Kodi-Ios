@@ -15,6 +15,22 @@ from windows_initialize import ROOT, ID
 from windows_runtime_probe import download, rpc, wait_for
 from windows_payload import build
 import windows_package as pack
+import windows_installer as installer
+
+
+def installer_build(source, output, work):
+    return installer.build(source, output, work)
+
+
+def check_installer(setup, target):
+    """Silent install into a new folder, check the shortcut targets exist, then uninstall and check the program files are gone."""
+    subprocess.run([str(setup), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=' + str(target)], check=True, timeout=900)
+    found = {name: (target / name).is_file() for name in ('kodi.exe', 'Start Reimagined.cmd', 'portable_data/userdata/guisettings.xml', 'unins000.exe')}
+    if not all(found.values()):
+        raise RuntimeError('Installed folder is missing: ' + ', '.join(k for k, v in found.items() if not v))
+    subprocess.run([str(target / 'unins000.exe'), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], check=True, timeout=300)
+    time.sleep(5)
+    return {'installed': found, 'program_removed_by_uninstall': not (target / 'kodi.exe').exists(), 'profile_kept': (target / 'portable_data/userdata').exists()}
 
 
 def main():
@@ -38,6 +54,9 @@ def main():
         with zipfile.ZipFile(target) as archive:
             archive.extractall(run)
         home = run / pack.NAME
+        # The installer is built from this clean copy, before the test settings below go into it.
+        setup = installer_build(home, Path(os.environ['RUNNER_TEMP']) / 'windows-installer-out', work / 'installer-work')
+        result.update(setup=setup.name, setup_bytes=setup.stat().st_size, setup_sha256=hashlib.sha256(setup.read_bytes()).hexdigest())
         settings = home / 'portable_data/userdata/guisettings.xml';tree = ET.parse(settings)
         for key, value in [('services.webserver', 'true'), ('services.webserverport', '18765'),
                            ('services.webserverauthentication', 'false'), ('videoscreen.screenmode', 'WINDOW')]:
@@ -49,6 +68,7 @@ def main():
         time.sleep(20)
         rpc('Application.Quit');process.wait(timeout=45)
         result['exit'] = process.returncode
+        result['installer'] = check_installer(setup, work / 'installed')
         result['passed'] = True
     except Exception as error:
         result['error'] = type(error).__name__ + ': ' + str(error)

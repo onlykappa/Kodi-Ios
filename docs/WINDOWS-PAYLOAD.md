@@ -67,3 +67,11 @@ into a new folder, starts it and checks the workers, then attaches the zip to th
 Evidence so far: unit tests with a fixture install (Linux). Not yet run on Windows, not tried on the
 owner's PC. Still open: installer, upgrade and uninstall (roadmap step 6), Google sign-in needs the
 desktop client variables at build time, no signing (Windows may show a SmartScreen warning).
+
+## One-file installer (2026-12-10)
+
+The package workflow also builds `Kodi-Reimagined-Setup-x64-TEST.exe` (Inno Setup, `scripts/windows_installer.py`) and uploads it as the
+artifact `Kodi-Reimagined-Setup`: one double-click, no administrator prompt, installs under `%LOCALAPPDATA%\\Programs\\Kodi Reimagined`, Start menu
+entry (and optional desktop icon) that runs `kodi.exe -p`, and an uninstaller. A newer Setup.exe upgrades in place; `portable_data` is written only
+when missing and is never removed by the uninstaller. The probe installs it silently, checks the files, uninstalls it and records the result in
+`result.json` (`installer`). The portable zip remains as a second artifact. Not signed: Windows SmartScreen will warn. Not proven on the owner's PC.
