@@ -144,6 +144,68 @@ def flatten(parent):
         flatten(child)
 
 
+def _image(left, width, height, texture, border, visible):
+    node = ET.Element('control', type='image')
+    for tag, value in (('left', left), ('top', 0), ('width', width), ('height', height)):
+        ET.SubElement(node, tag).text = str(int(value))
+    ET.SubElement(node, 'texture', border=str(border), colordiffuse='FF1C1C1E').text = 'special://skin/extras/portrait/' + texture
+    ET.SubElement(node, 'visible').text = visible
+    return node
+
+
+def hoist(column):
+    """Rows of a settings page (sec.N.name) become direct children of the page's scrolling list, each with its own card piece.
+
+    Kodi scrolls a list one direct child at a time. The phone page puts every row in one tall group over one tall card, which on a 1080 high window
+    scrolls the title away and never moves to the row in focus. Here the card is drawn row by row (first, middle, last) so the list scrolls normally."""
+    for outer in column.iter('control'):
+        if outer.get('type') != 'grouplist':
+            continue
+        for wrapper in outer.findall('control'):
+            inner = next((c for c in wrapper.findall('control') if c.get('type') in ('grouplist', 'group') and c.get('id')), None)
+            rows = [c for c in inner.findall('control') if c.get('type') == 'group'] if inner is not None else []
+            numbered = [re.search(r'\.(\d+)\.name', r.findtext('visible') or '') for r in rows]
+            if wrapper.get('type') != 'group' or not rows or not all(numbered):
+                continue
+            prefix = re.search(r'Property\((\w+)\.\d+\.name', rows[0].findtext('visible')).group(1)
+            index = list(outer).index(wrapper)
+            outer.remove(wrapper)
+            foot = [c for c in wrapper.findall('control') if c.get('type') == 'group']
+            foot = [c for c in foot if any(x.get('type') == 'label' for x in c.findall('control'))]
+            left = _num(inner, 'left') or 0
+            width = _num(inner, 'width') or 1740
+            first_button = rows[0].find("control[@type='button']")
+            up = first_button.findtext('onup') or inner.findtext('onup')
+            for number, row in enumerate(rows, 1):
+                height = _num(row, 'height') or 200
+                if row.find('left') is None:
+                    ET.SubElement(row, 'left').text = str(int(left))
+                nxt = 'String.IsEmpty(Window().Property(%s.%d.name))' % (prefix, number + 1)
+                kinds = [('row_only.png', 43, number == 1 and nxt), ('row_first.png', 43, number == 1 and '!' + nxt),
+                         ('row_last.png', 43, number > 1 and nxt), ('white.png', 0, number > 1 and '!' + nxt)]
+                at = 0
+                for texture, border, cond in kinds:
+                    if cond:
+                        row.insert(list(row).index(row.find('control')) , _image(0, width, height, texture, border, cond))
+                        at += 1
+                if number == 1 and up:
+                    button = row.find("control[@type='button']")
+                    if button is not None and button.find('onup') is None:
+                        ET.SubElement(button, 'onup').text = up
+                outer.insert(index + number - 1, row)
+            # The note under the card: one group with the label that says how many rows each section shows.
+            note = ET.Element('control', type='group')
+            ET.SubElement(note, 'width').text = str(int(_num(wrapper, 'width') or 1848))
+            ET.SubElement(note, 'height').text = '160'
+            labels = [x for g in foot[:1] for x in g.findall("control[@type='label']")]
+            for label in labels:
+                label.find('top').text = '14'
+                note.append(label)
+            outer.insert(index + len(rows), note)
+            return True
+    return False
+
+
 def spread(parent, old_w, delta):
     """A row of three or more equal labels side by side (the stat tiles) is spread across the wider card, keeping the same first left and end margin."""
     rows = {}
@@ -183,7 +245,8 @@ def place(page_xml):
     _set(column, 'left', INSET)
     _set(column, 'width', OLD_W + DELTA)
     widen(column, OLD_W, DELTA)
-    flatten(column)
+    if not hoist(column):
+        flatten(column)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS desktop: full width -->\n' + ET.tostring(root, encoding='unicode') + '\n'
 
 
