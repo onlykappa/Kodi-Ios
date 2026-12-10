@@ -16,7 +16,7 @@ SCALE = 0.75
 SIDE = 72
 CANVAS = 1920
 POSTER = (231, 346)
-ITEM = (248, 440)
+ITEM = (253, 440)
 TOP = 190
 BAR_CENTRE = 70         # the back arrow and the heading share this line on every desktop page
 
@@ -41,6 +41,30 @@ def restyle_layout(layout, title):
         '<textcolor>FFFFFFFF</textcolor><label>%s</label><autoscroll>false</autoscroll></control>' % (POSTER[1] + 8, POSTER[0], title)))
 
 
+PARENT = '!String.IsEqual(ListItem.Label,..)'
+
+
+def hide_parent_row(layout):
+    """A ".." row is a way back, never a poster: its drawing is hidden (Kodi shows it alone in an empty folder whatever the setting says)."""
+    wrapper = ET.fromstring('<control type="group"><visible>%s</visible></control>' % PARENT)
+    for control in layout.findall('control'):
+        layout.remove(control)
+        wrapper.append(control)
+    layout.append(wrapper)
+
+
+def empty_state(root, panel):
+    """What an empty list says, so a blank page is never mistaken for a broken one."""
+    parent = next(q for q in root.iter() if panel in list(q))
+    parent.append(ET.fromstring(
+        '<control type="group"><visible>Integer.IsEqual(Container(53).NumItems,0) + !Container(53).IsUpdating</visible>'
+        '<control type="label"><left>%d</left><top>380</top><width>%d</width><height>70</height><font>wd_heading</font><textcolor>FFFFFFFF</textcolor>'
+        '<align>center</align><aligny>center</aligny><label>Nothing here yet</label></control>'
+        '<control type="label"><left>%d</left><top>450</top><width>%d</width><height>50</height><font>wd_body</font><textcolor>99EBEBF5</textcolor>'
+        '<align>center</align><aligny>center</aligny><label>Titles you download or add to your library appear here.</label></control></control>'
+        % (SIDE - COLUMN, CANVAS - 2 * SIDE, SIDE - COLUMN, CANVAS - 2 * SIDE)))
+
+
 def place(page_xml):
     root = ET.fromstring(page_xml)
     for node in root.iter('control'):
@@ -51,6 +75,8 @@ def place(page_xml):
             node.find('width').text = str(CANVAS - 2 * SIDE)
             for name in ('itemlayout', 'focusedlayout'):
                 restyle_layout(node.find(name), '$INFO[ListItem.Label]')
+                hide_parent_row(node.find(name))
+            empty_state(root, node)
         elif kind == 'label' and (node.findtext('label') or '').startswith('$VAR[Portrait_Page_Title]') and 'movies' in (node.findtext('visible') or ''):
             node.find('left').text = str(SIDE + 90 - COLUMN)
             node.find('height').text = '80'

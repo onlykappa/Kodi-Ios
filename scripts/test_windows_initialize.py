@@ -39,6 +39,16 @@ class Startup(unittest.TestCase):
         self.assertIn('Skin.Reset(Portrait.FirstCover)', calls)
         self.assertIn('ClearProperty(Portrait.Tab,home)', calls)
 
+    def test_parent_rows_are_hidden_once_and_not_set_again(self):
+        sent = []
+        xbmc = type('X', (), {'executeJSONRPC': staticmethod(sent.append), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
+        profile = self.base / 'profile'
+        self.assertTrue(service.hide_parent_rows(xbmc, profile))
+        self.assertFalse(service.hide_parent_rows(xbmc, profile))          # the owner may turn them back on; it is not forced again
+        self.assertEqual(len(sent), 1)
+        request = json.loads(sent[0])
+        self.assertEqual(request['params'], {'setting': 'filelists.showparentdiritems', 'value': False})
+
     def test_kodi_own_splash_is_off(self):
         win.stage(self.install, self.source)
         root = ET.parse(self.install / 'system/advancedsettings.xml').getroot()

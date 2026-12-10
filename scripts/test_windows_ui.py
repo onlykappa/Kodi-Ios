@@ -278,8 +278,9 @@ class DesktopGrid(unittest.TestCase):
         self.assertGreaterEqual(1776 // int(panel.find('itemlayout').get('width')), 7)
         for name in ('itemlayout', 'focusedlayout'):
             layout = panel.find(name)
-            self.assertEqual(layout.find('control/width').text, '231')          # the shared poster, scaled to 3/4
-            title = [n for n in layout.findall('control') if n.get('type') == 'textbox']
+            inner = layout.find('control[@type="group"]')                         # the poster and title sit in a group that hides ".." rows
+            self.assertEqual(inner.find('control/width').text, '231')            # the shared poster, scaled to 3/4
+            title = [n for n in inner.findall('control') if n.get('type') == 'textbox']
             self.assertEqual(len(title), 1)                                      # a textbox wraps whole lines, never "..."
             self.assertEqual(title[0].findtext('label'), '$INFO[ListItem.Label]')
 
@@ -410,6 +411,24 @@ class DesktopSports(unittest.TestCase):
 
     def test_cards_have_their_own_corners_not_the_phone_stack_rule(self):
         self.assertNotIn('.pos)', sports.xml())
+
+
+class GridEmptyState(unittest.TestCase):
+    PAGE = ('<window><controls><control type="group"><control type="panel" id="53"><left>0</left><top>0</top><width>1080</width>'
+            '<itemlayout width="1" height="1"><control type="image"><left>0</left><top>0</top><width>10</width><height>10</height></control></itemlayout>'
+            '<focusedlayout width="1" height="1"><control type="image"><left>0</left><top>0</top><width>10</width><height>10</height></control></focusedlayout></control>'
+            '</control></controls></window>')
+
+    def test_parent_row_is_hidden_and_an_empty_list_says_so(self):
+        root = ET.fromstring(grid.place(self.PAGE))
+        layout = root.find('.//panel') if False else [n for n in root.iter('control') if n.get('id') == '53'][0].find('itemlayout')
+        wrapper = layout.findall('control')[0]
+        self.assertEqual(wrapper.get('type'), 'group')
+        self.assertIn('ListItem.Label,..', wrapper.findtext('visible'))
+        texts = [n.findtext('label') for n in root.iter('control') if n.get('type') == 'label']
+        self.assertIn('Nothing here yet', texts)
+        empty = [n for n in root.iter('control') if n.get('type') == 'group' and 'NumItems' in (n.findtext('visible') or '')][0]
+        self.assertIn('IsUpdating', empty.findtext('visible'))
 
 
 class AutoHideTabBar(unittest.TestCase):

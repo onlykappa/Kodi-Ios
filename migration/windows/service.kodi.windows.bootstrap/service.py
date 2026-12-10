@@ -59,6 +59,21 @@ def finish_startup(xbmc, xbmcgui, root, profile):
         xbmc.log('Kodi Windows cover not cleared: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
+def hide_parent_rows(xbmc, profile):
+    """Once: no ".." rows in lists, so a library list or a show page opens on its first real item (the phone's start-up does the same; the owner can
+    turn it back on in Settings and it is not set again). The marker is a file in the add-on's profile data."""
+    marker = Path(profile) / 'addon_data' / ID / 'parent_rows.json'
+    try:
+        if marker.exists():return False
+        xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Settings.SetSettingValue',
+                                        'params': {'setting': 'filelists.showparentdiritems', 'value': False}}))
+        atomic(marker, {'schema': 1})
+        return True
+    except Exception as error:
+        xbmc.log('Kodi Windows parent rows not hidden: ' + type(error).__name__, xbmc.LOGWARNING)
+        return False
+
+
 def add_players(xbmc, root, profile):
     try:
         import sys
@@ -77,6 +92,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     try:
         import startup_loader
         startup_loader.stage(screen, 'win_addons', log)
+        hide_parent_rows(xbmc, profile)
         add_players(xbmc, root, profile)
         log('Kodi Windows startup rows: %s' % startup_loader.load_rows(xbmc, monitor, screen, log))
         startup_loader.finish(screen, log)

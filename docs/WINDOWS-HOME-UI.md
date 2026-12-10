@@ -257,3 +257,12 @@ for Movies and TV, the watch add-on for All), same as `searchbar.results_path`. 
 box -> chips -> results by arrows. Known limits: the keyboard's heading reads "Enter the new label" (Kodi's text for this builtin); a query containing `&` is
 not escaped (`$INFO` cannot URL-encode); results are one wide column per row, not a grid. Evidence: desktop Kodi rig (Linux) with real TMDb data ("dune"), All
 and TV Shows chips; not Windows or the owner's PC.
+
+## Movies and TV Shows list pages (Library cards)
+
+The Library cards open the shared list page (`MyVideoNav`) already drawn as the desktop poster grid (seven across). Two fixes here: a ".." row is hidden in the grid
+(Kodi shows it alone in an empty folder whatever the "show parent folder" setting says), and an empty list says "Nothing here yet / Titles you download or add to
+your library appear here." instead of a blank page (shown only when the list has no items and is not updating). The Windows service also switches off Kodi's
+"show parent folder items" setting once at first start (`hide_parent_rows`, marker `parent_rows.json`), as the phone's start-up does; the owner can turn it back
+on and it is not set again. Evidence: desktop Kodi rig (Linux): the empty Downloaded Movies list and TMDb Popular Movies; Downloaded TV Shows and a populated
+downloaded list were not seen (the rig has no downloads).
