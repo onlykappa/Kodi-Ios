@@ -33,6 +33,29 @@ def check_installer(setup, target):
     return {'installed': found, 'program_removed_by_uninstall': not (target / 'kodi.exe').exists(), 'profile_kept': (target / 'portable_data/userdata').exists()}
 
 
+PAGES = ('notifications', 'sports', 'accounts_page', 'live', 'profiles_page', 'providers_page', 'library_status', 'settings_search')
+
+
+def open_pages(home):
+    """Open each page the way a button does (RunScript through the app's default.py) and read Kodi's own log for a Python error. A page that raises
+    (for example on Python 3.8: str.removesuffix) shows 'Error Type' in the log; the build machine used to never open one."""
+    log = home / 'portable_data/temp/kodi.log'
+    seen = {}
+    for page in PAGES:
+        before = len(log.read_text(encoding='utf-8', errors='replace').splitlines()) if log.is_file() else 0
+        rpc('Addons.ExecuteAddon', {'addonid': 'service.kodi.ios.bootstrap', 'params': [page], 'wait': False})
+        time.sleep(6)
+        rpc('Input.Home')
+        time.sleep(1)
+        lines = log.read_text(encoding='utf-8', errors='replace').splitlines()[before:] if log.is_file() else []
+        errors = [line.strip()[:160] for line in lines if 'Error Type:' in line or 'Error Contents:' in line]
+        seen[page] = errors
+    broken = {page: errors for page, errors in seen.items() if errors}
+    if broken:
+        raise RuntimeError('Pages raised Python errors: ' + json.dumps(broken))
+    return {page: 'opened, no Python error' for page in seen}
+
+
 def main():
     if os.name != 'nt':
         raise RuntimeError('Requires native Windows')
@@ -66,6 +89,7 @@ def main():
         result['started'] = wait_for(lambda: rpc('Application.GetProperties', {'properties': ['version']}), process)
         wait_for(lambda: json.loads((home / 'portable_data/userdata/addon_data' / ID / 'workers.json').read_text(encoding='utf-8')), process, 120)
         time.sleep(20)
+        result['pages'] = open_pages(home)
         rpc('Application.Quit');process.wait(timeout=45)
         result['exit'] = process.returncode
         result['installer'] = check_installer(setup, work / 'installed')
