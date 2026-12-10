@@ -94,4 +94,44 @@ class Startup(unittest.TestCase):
         self.assertFalse((self.install / 'windows-manifest.json').exists())
 
 
+
+
+class Loader(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('win_loader', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
+        self.loader = importlib.util.module_from_spec(spec);spec.loader.exec_module(self.loader)
+
+    def test_waits_until_rows_have_items_and_gives_up_after_the_limit(self):
+        class Monitor:
+            def __init__(self):self.t = 0
+            def abortRequested(self):return False
+            def waitForAbort(self, seconds):self.t += seconds;return False
+        monitor = Monitor()
+        counts = iter([0, 0, 3])
+        self.assertTrue(self.loader.wait_until(lambda: next(counts) > 0, monitor, 10, clock=lambda: monitor.t))
+        self.assertFalse(self.loader.wait_until(lambda: False, monitor, 5, clock=lambda: monitor.t))
+        self.assertFalse(self.loader.wait_until(lambda: 1 / 0, monitor, 2, clock=lambda: monitor.t))   # a failing check is "not yet", never a crash
+
+    def test_stages_are_in_order_and_use_real_work_words(self):
+        pct = [v for v, _ in self.loader.STAGES.values()]
+        self.assertEqual(pct, sorted(pct))
+        self.assertIn('Loading your first rows', [w for _, w in self.loader.STAGES.values()])
+
+    def test_not_a_first_open_shows_nothing(self):
+        xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda _:False)})
+        self.assertIsNone(self.loader.start(xbmc, None, Path('.'), 'skin', lambda t:None))
+
+    def test_rows_stage_reports_what_was_reached(self):
+        seen = []
+        xbmc = type('X', (), {'getInfoLabel': staticmethod(lambda label:'4' if '4000' in label else '0')})
+        class Monitor:
+            def abortRequested(self):return False
+            def waitForAbort(self, seconds):return True
+        screen = type('S', (), {'set_stage': staticmethod(seen.append)})
+        self.loader.ART_LIMIT = 0
+        result = self.loader.load_rows(xbmc, Monitor(), screen, lambda t:None)
+        self.assertEqual(seen, ['win_rows', 'win_art'])
+        self.assertTrue(result['hero']);self.assertFalse(result['row'])
+
+
 if __name__ == '__main__':unittest.main()

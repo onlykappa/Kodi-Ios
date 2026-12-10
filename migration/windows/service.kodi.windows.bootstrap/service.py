@@ -51,12 +51,15 @@ def initialize(root, profile, enabled):
 
 def finish_startup(xbmc, xbmcgui, root, profile):
     """The shared start-up page (Startup.xml) puts the first-open cover up and waits for set-up to take it off. The phone's own service
-    does that; Windows does not run it, so without this the cover would stay. Also copies the TMDb Helper player files, as the phone does."""
+    does that; Windows does not run it, so without this the cover would stay."""
     try:
         xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
         if xbmcgui.Window(10000).getProperty('Portrait.Tab') == 'cover':xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)')
     except Exception as error:
         xbmc.log('Kodi Windows cover not cleared: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def add_players(xbmc, root, profile):
     try:
         import sys
         shared = root / 'addons/service.kodi.ios.bootstrap'
@@ -68,6 +71,21 @@ def finish_startup(xbmc, xbmcgui, root, profile):
         xbmc.log('Kodi Windows players not added: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
+def settle(xbmc, xbmcgui, root, profile, monitor, screen):
+    """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    try:
+        import startup_loader
+        startup_loader.stage(screen, 'win_addons', log)
+        add_players(xbmc, root, profile)
+        log('Kodi Windows startup rows: %s' % startup_loader.load_rows(xbmc, monitor, screen, log))
+        startup_loader.finish(screen, log)
+    except Exception as error:
+        xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
+    finally:
+        finish_startup(xbmc, xbmcgui, root, profile)
+
+
 def run():
     import xbmc, xbmcgui, xbmcvfs
     if not xbmc.getCondVisibility('System.Platform.Windows'):return
@@ -75,7 +93,14 @@ def run():
     profile = Path(xbmcvfs.translatePath('special://profile/'))
     monitor = xbmc.Monitor()
     while not monitor.abortRequested():
+        screen = None
         try:
+            try:
+                import startup_loader
+                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO))
+                startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
+            except Exception as error:   # a picture must never hold set-up back
+                screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)
             initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
             try:
@@ -85,7 +110,9 @@ def run():
             except Exception as error:   # a diagnostics file must never stop startup
                 xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
-            finish_startup(xbmc, xbmcgui, root, profile)
+            # The wait for Home's first rows runs beside the workers, never in front of them.
+            import threading
+            threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
             manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
             if manifest.get('application_runtime'):
                 import sys
@@ -97,6 +124,10 @@ def run():
                         {'schema':1,'workers':workers}))
             return
         except Exception as error:
+            try:
+                import startup_loader
+                startup_loader.finish(screen, lambda text: None)
+            except Exception:pass
             xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)
             if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
                 return

@@ -7,6 +7,7 @@ shared page (column.wrap). Kodi's own "KODI 21.3" picture is turned off by the i
 """
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -17,10 +18,27 @@ import column
 
 SPLASH = 'Custom_1198_Dialog_Startup.xml'
 STARTUP = 'Startup.xml'
+READY = 'IOSGettingReady.xml'      # the screen the Windows service opens over Home on a first open (startup_loader)
+
+
+def lift_mark(xml):
+    """The phone draws the K at 40 % of a 2090-high page, above the title; on the 1080-high desktop canvas that lands behind it. Lift it, a little smaller."""
+    root = ET.fromstring(xml)
+    for node in root.iter('control'):
+        texture = node.findtext('texture') or ''
+        if texture.endswith('kodi_k.png') or texture.endswith('kodi_glow.png'):
+            node.find('centertop').text = '22%'
+            if texture.endswith('kodi_k.png'):
+                node.find('width').text, node.find('height').text = '300', '297'
+            else:
+                node.find('width').text = node.find('height').text = '800'
+    return ET.tostring(root, encoding='unicode')
 
 
 def files():
-    return {SPLASH: p.SPLASH.decode(), STARTUP: column.wrap(p.startup_xml().decode())}
+    import getting_ready
+    return {SPLASH: p.SPLASH.decode(), STARTUP: lift_mark(column.wrap(p.startup_xml().decode())),
+            READY: lift_mark(column.wrap(getting_ready.page(p._namespace())))}
 
 
 def install(skin):

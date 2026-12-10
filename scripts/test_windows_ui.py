@@ -243,6 +243,10 @@ class DesktopStartup(unittest.TestCase):
         self.assertIn('FuseStartupDone', text)                              # straight to Home after the first open
         self.assertIn('Portrait.FirstCover', text)                          # and the Getting ready cover on the first
         self.assertNotIn('Reticulating', text)
+        ready = ET.fromstring(files[startup.READY])                       # the loader the service opens: shared ids, centred
+        self.assertEqual(ready.find('defaultcontrol').text, '9300')
+        self.assertIn('Getting Kodi ready', files[startup.READY])
+        self.assertNotIn('<centertop>40%', files[startup.READY])           # the K sits above the title on the 1080-high canvas
 
 
 class DesktopTitle(unittest.TestCase):
