@@ -403,5 +403,15 @@ files are untouched and the phone is unchanged.
   "7K2 9QF"). No real sign-in was attempted. Not tried: the "Finish signing in" state after Open link, Trakt's and TorBox's sheets on screen, the
   Remind me later hold, a tap or the keyboard on the sheets, 1280x720, and the real browser opening on Windows. Not proven on Windows Kodi or on
   the owner's PC.
-- Not done: the Accounts page (`IOSAccounts`) and the other pages that still use the interim centred 1080 column (black bars either side, phone
-  proportions) need the same treatment; owner asked (2026-12-10) for every page to fill the window, so these go through one by one.
+- Not done: the other pages that still use the interim centred 1080 column (black bars either side, phone proportions) need the same
+  treatment; owner asked (2026-12-10) for every page to fill the window, so these go through one by one.
+
+## Accounts page (desktop, two columns)
+
+`migration/windows/ui/accountspage.py`. A first try only moved the phone's list to the right and left half the window empty (owner: "still looks like
+ahh"), so the page is laid out for the window: back arrow and title top left, the profile (picture, name, "0 of 4 services signed in") as a strip under
+them, then two columns of the shared row builders drawn 855 wide: Streaming and Your sources on the left, Storage & History (Google Drive, Trakt) and
+Profiles & Login Screen on the right. With nothing signed in everything is on one screen. Same ids, properties, states and actions as the phone.
+Keyboard: Down/Up inside a column as before, Right/Left between the columns, Up from the top of either column to the back arrow.
+Evidence: Linux desktop Kodi rig, 1920x1080, profile "Master user" and nothing signed in. Not tried: signed-in rows (AllDebrid / TorBox pills, "Sign in
+required", Drive "needs attention"), three playlists, a profile picture, mouse, 1280x720. Not proven on Windows Kodi or on the owner's PC.

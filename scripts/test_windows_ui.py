@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -833,6 +833,42 @@ class FirstRunDesktop(unittest.TestCase):
         for spec in signin.specs():
             self.assertNotIn('Safari', signin.window(spec), spec['file'])
         self.assertNotIn('this phone', signin.window(signin.sd.TRAKT))
+
+
+class AccountsWide(unittest.TestCase):
+    """The Accounts page in two columns, from the shared row builders."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = accountspage.page()
+        cls.root = ET.fromstring(cls.text.split('?>', 1)[1])
+        shared = accountspage.sp.accounts_page(accountspage.p)
+        cls.shared = ET.fromstring(shared.split('?>', 1)[1].split('-->', 1)[1])
+
+    def ids(self, root):
+        return {c.get('id') for c in root.iter('control') if c.get('id')}
+
+    def test_every_row_and_button_of_the_shared_page_is_kept(self):
+        missing = self.ids(self.shared) - self.ids(self.root) - {'9300'}
+        self.assertEqual(missing, set())
+
+    def test_two_columns_fit_between_the_margins(self):
+        lists = [c for c in self.root.iter('control') if c.get('type') == 'grouplist']
+        self.assertEqual(sorted(c.get('id') for c in lists), ['9300', '9301'])
+        right = next(c for c in lists if c.get('id') == '9301')
+        self.assertEqual(int(right.findtext('left')) + int(right.findtext('width')), 1920 - accountspage.MARGIN)
+        self.assertLessEqual(accountspage.MARGIN + accountspage.COL_W, accountspage.RIGHT_X)
+
+    def test_keyboard_moves_between_the_columns(self):
+        nodes = {c.get('id'): c for c in self.root.iter('control') if c.get('type') == 'button'}
+        self.assertEqual(nodes['9603'].findtext('onleft'), '9620')
+        self.assertEqual(nodes['9620'].findtext('onright'), '9603')
+
+    def test_profile_strip_is_outside_the_lists(self):
+        for lst in self.root.iter('control'):
+            if lst.get('type') == 'grouplist':
+                self.assertNotIn('Window().Property(initials)', ET.tostring(lst, encoding='unicode'))
+        self.assertIn('Window().Property(initials)', self.text)
 
 
 class InfoCardDesktop(unittest.TestCase):
