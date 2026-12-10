@@ -1084,6 +1084,21 @@ class LiveTabs(unittest.TestCase):
             self.assertEqual(livetabs.install(folder), [])
 
 
+class HomeRowsNavigate(unittest.TestCase):
+    def test_every_row_list_sits_in_a_group_so_up_and_down_work(self):
+        """Rig, 2026-12-10: a row list placed straight in the column's grouplist swallowed Up and Down. Each title and row is one group."""
+        spec = importlib.util.spec_from_file_location('windows_home_rows', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        root = ET.fromstring(module.home_xml(fixture=True))
+        columns = [c for c in root.iter('control') if c.get('type') == 'grouplist' and c.get('id') in ('9000', '9010', '9020')]
+        self.assertEqual(len(columns), 3)
+        for column in columns:
+            direct = [c for c in column if c.tag == 'control' and c.get('type') in ('list', 'fixedlist', 'wraplist', 'panel')]
+            self.assertEqual(direct, [], column.get('id'))
+            rows = [c for c in column.iter('control') if c.get('type') == 'list' and (c.get('id') or '0')[-3:] != '000']
+            self.assertTrue(rows, column.get('id'))
+
+
 def _phone_home():
     def hub(group, base, kind):
         rows = ''.join('<control type="label" id="%d"><label>Row %d  [COLOR 99EBEBF5]›[/COLOR]</label></control>'

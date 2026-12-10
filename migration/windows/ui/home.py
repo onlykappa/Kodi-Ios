@@ -77,6 +77,7 @@ TMDB = 'plugin://plugin.video.themoviedb.helper/?info=%s&tmdb_type=%s'
 HEROES = {'home': 4000, 'movies': 14000, 'tv': 24000}      # the phone's own ids (portrait.HUB_OFFSET): the hero list; Play is +1, Info +2
 TAB_IDS = {'home': 101, 'movies': 102, 'tv': 104}          # the tab buttons (Home, Movies, Live, TV, ...)
 STYLE_CARD = 'card'
+ROW_GAP = 74                # a row's list sits this far under its title (title 54 high plus the column's 20 gap)
 ICON = '[COLOR'
 
 
@@ -192,14 +193,18 @@ def home_xml(fixture=False, hubs=None):
             down = toward('ondown', ids[n + 1:], tab_id)
             height = 292 if wide else 445
             hide = '<visible allowhiddenfocus="true">%s</visible>' % seen(ident)
-            out += (label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
-                    content(ident, 72, 0, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide))
+            # Title and row are ONE group child of the column. Lists placed straight in a column's grouplist took Left and Right but swallowed Up and
+            # Down (rig, review 2026-12-10: focus stuck on Continue Watching); inside a group the explicit onup / ondown targets are followed.
+            out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
+                    label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
+                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide) +
+                    '</control>')
         return out
 
     actions = {
-        'home': [('', 'ClearProperty(Portrait.Tab,home)'), ('', 'SetFocus(4001)')],
-        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)'), ('', 'SetFocus(14001)')],
-        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)'), ('', 'SetFocus(24001)')],
+        'home': [('', 'ClearProperty(Portrait.Tab,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(4001),00:00,silent)')],
+        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(14001),00:00,silent)')],
+        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(24001),00:00,silent)')],
         'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
         'library': [('', 'ActivateWindow(1103)')],
         'search': [('', 'ActivateWindow(1105)')]}
