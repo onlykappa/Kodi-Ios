@@ -17,8 +17,8 @@ import portrait as p
 import home
 
 W, H = 1920, 1080
-LEFT, COLUMN = 72, 860
-INFO_TOP = 500
+LEFT, COLUMN = 72, 780
+TOP = 300            # the art leads: the text block starts below the top third, as the phone page's logo sits low on its art
 ROW_H = 330          # title line + poster/thumb + two text lines
 CARD = (150, 225)    # cast and similar posters; trailers are landscape thumbs below
 
@@ -59,9 +59,9 @@ def row(n, key, title, landscape):
 def info_xml(original=''):
     rows = ''.join(row(n, key, title, land) for n, (key, title, _, _, _, land) in enumerate(p.INFO_ROWS))
     art = p.image(0, 0, W, H, '$INFO[ListItem.Art(fanart)]', p.WHITE, '', '>scale', background=True)
-    art += p.image(0, 0, W, H, p.MEDIA + 'white.png', '8C000000')
     art += p.image(0, 0, 1250, H, 'special://skin/extras/windows/hero_left.png')
-    art += p.image(0, 600, W, 480, p.MEDIA + 'hero_fade.png')
+    art += p.image(0, 0, 1000, H, 'special://skin/extras/windows/hero_left.png')   # a second pass keeps the text column readable over bright art
+    art += p.image(0, 520, W, 560, p.MEDIA + 'hero_fade.png')
     close = p.circle_button(9001, LEFT, 26, 72, 'xmark.png', 'Close', '<ondown>8</ondown>').replace('p_btn', 'wd_button')
     # One vertical list: a long title or plot pushes the controls below it down instead of overlapping them, and the
     # whole column scrolls with the wheel. Kodi sizes a textbox with <height>auto</height>.
@@ -80,10 +80,10 @@ def info_xml(original=''):
                '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (play, episodes)
     plot = auto(' id="4"', 'wd_body', p.GREY, '$INFO[ListItem.Plot]')
     director = home.label(LEFT, 0, COLUMN, 40, '$INFO[ListItem.Director,Director: ]', 'wd_caption', p.GREY)
-    column = ('<control type="grouplist" id="5100"><left>0</left><top>110</top><width>%d</width><bottom>0</bottom>'
+    column = ('<control type="grouplist" id="5100"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom>'
               '<orientation>vertical</orientation><itemgap>18</itemgap><usecontrolcoords>true</usecontrolcoords>'
               '<scrolltime tween="cubic" easing="out">250</scrolltime>%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
-                  W, logo, title, meta_line, actions, plot, director, rows)
+                  TOP, W, logo, title, meta_line, actions, plot, director, rows)
     body = ('<controls>' + p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + art + column + close + '</controls>')
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Windows desktop title details -->\n<window><defaultcontrol always="true">8</defaultcontrol>'
            '<animation effect="fade" start="0" end="100" time="180" tween="sine" easing="out">WindowOpen</animation>'

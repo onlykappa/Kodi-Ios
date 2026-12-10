@@ -9473,3 +9473,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix:** Windows-only `title.py`: one vertical list with auto-height text (`<height max="330">auto</height>`), so long text pushes the controls below it down.
 - **Retest:** rig renders at 1920x1080 and 1280x720 inspected (desktop Kodi rig, not Windows); `DesktopTitle` tests (4) in `test_windows_ui.py`.
 - **Open, found in the same renders (Home, to fix in the Home rows step):** a long Continue Watching title ends in "..." and the hero description is cut after three lines. Policy section 4.2 forbids both.
+
+## ISSUE-WIN-6: Title page "looks awful, nothing like the app" (owner screenshot, 2026-12-10)
+
+- **Seen:** the first Windows title page (commit 420d5c8) was dim, left-aligned text on fake art, with no hero art leading. I called it a big improvement; it only fixed overlaps.
+- **Cause:** I checked it against the overlap rules only, with synthetic fixture art, and never rendered the iOS page beside it, although the rig can. The Windows rig also had fixtures whose fake TMDb ids made the cast rows 404.
+- **Fix:** render the iOS reference in the portrait rig first; rebuilt the page to the same structure (bright full-bleed art, clear logo, rating line, Play, plot, Starring row); real titles for the comparison.
+- **Retest:** side-by-side render (desktop Kodi rig) inspected; `DesktopTitle` tests pass.
+- **Protection:** the method above is now the written step for every page in `docs/WINDOWS-HOME-UI.md`.
