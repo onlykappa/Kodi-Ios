@@ -6,6 +6,7 @@ import tempfile
 import sqlite3
 import unittest
 import zipfile
+import windows_payload
 from windows_payload import extract, ROOT, provider_adapter, desktop_resolutions
 
 spec=importlib.util.spec_from_file_location('windows_browser',ROOT/'migration/windows/native_open.py')
@@ -65,6 +66,21 @@ class ScreenShape(unittest.TestCase):
         import xml.etree.ElementTree as ET
         with self.assertRaises(ValueError):
             desktop_resolutions(ET.fromstring('<extension><res folder="1080i" width="1620" height="1080"/></extension>'))
+
+
+class BurstShips(unittest.TestCase):
+    def test_a_wrong_checksum_is_refused(self):
+        real=windows_payload.review.fetch
+        windows_payload.review.fetch=lambda url:b'not the pinned zip'
+        try:
+            with tempfile.TemporaryDirectory() as d,self.assertRaises(ValueError):
+                windows_payload.add_burst(Path(d),[])
+        finally:
+            windows_payload.review.fetch=real
+
+    def test_the_build_adds_burst_before_elementum_can_ask_for_it(self):
+        text=(ROOT/'scripts/windows_payload.py').read_text(encoding='utf-8')
+        self.assertIn('add_burst(addons,receipts)',text)
 
 
 if __name__=='__main__':unittest.main()

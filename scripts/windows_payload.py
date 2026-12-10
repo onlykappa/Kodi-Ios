@@ -44,6 +44,21 @@ def provider_adapter(module):
     return module
 
 
+def add_burst(addons,receipts):
+    """The pinned Burst zip (sha256 checked, plain Python only), with the app's own source-check patches."""
+    spec=json.loads((ROOT/'migration/elementum-ios/source-lock.json').read_text())['burst']
+    data=review.fetch(spec['url'])
+    if hashlib.sha256(data).hexdigest()!=spec['sha256']:raise ValueError('Burst checksum mismatch')
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names=[n for n in z.namelist() if not n.endswith('/')]
+        if not all(n.startswith(spec['id']+'/') and '..' not in n and not n.endswith(('.so','.dll','.dylib','.exe')) for n in names):
+            raise ValueError('Unexpected Burst contents')
+    extract(data,addons)
+    from build_customized_ipa import patch_burst
+    patch_burst(addons)
+    receipts.append({'id':spec['id'],'version':spec['version'],'sha256':spec['sha256'],'kind':'zip'})
+
+
 def desktop_resolutions(extension):
     """Keep one screen shape, 1920 x 1080. The phone skin also declares 3:2, 4:3, 16:10 and wider shapes (narrower or wider than 1920 units with the same pages);
     on a 3:2 window such as a Surface Kodi picked the 1620-wide one and every page, laid out 1920 wide, was cut off at the right edge (owner, 2026-12-10).
@@ -99,6 +114,9 @@ def build(output):
     data=review.fetch(spec['url'])
     if hashlib.sha256(data).hexdigest()!=spec['sha256']:raise ValueError('Elementum checksum mismatch')
     extract(data,addons)
+    # Burst (Elementum's search providers), the same pinned version the phone ships. Without it Elementum asks Kodi to install it from a local repository at
+    # every start, Kodi shows a confirm window and the first start sat at "Checking the app files" for three minutes (owner's log, 2026-12-10).
+    add_burst(addons,receipts)
     # Upstream's Windows archive also contains platform-detection test libraries
     # for Android/Linux/macOS. Keep only the Windows x64 detector in this copy.
     detectors=addons/'plugin.video.elementum/resources/site-packages/platform_detect/libraries'
