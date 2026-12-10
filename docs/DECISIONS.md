@@ -969,3 +969,10 @@ Supported behaviour and explicit limitations, kept in one table (`migration/wind
 - **Notifications with the app closed: unsupported.** In-app notices only. A scheduled-toast component is out of scope for version 1.
 - **Foreground state: supported by adapter.** The shared `app_state` reads UIKit and answers "background" without it, which would stop the episode-watch worker's passes on Windows. `migration/windows/app_state.py` replaces it in the Windows package only. iOS source unchanged.
 - **Browser sign-in: supported** (`os.startfile`, http/https only). **Free space: supported** (OS disk usage). **Paths: limited**: spaces, non-ASCII, UNC-style prefixes and case-insensitive names are tested in the Python adapters; paths over 260 characters are not supported until long-path mode is verified on a real PC.
+
+## DEC-WIN-004: Owner decisions of 2026-12-10 (answers to four open questions)
+
+- **Bundle ffmpeg: yes.** The Windows package may ship an ffmpeg build so preparation/conversion can be supported. This reverses the "unsupported" part of DEC-WIN-003 only once the build is chosen: its source, licence (LGPL build, no GPL/nonfree components) and checksum must be recorded here and the converter must pass its own tests before the capability changes from `unsupported`. Until then DEC-WIN-003 stands.
+- **Notifications while Kodi is closed: yes.** Wanted. Needs a small background component (scheduled toast) that is separate from Kodi; design and installer impact to be written up before building. Capability stays `unsupported` until it exists and is tested.
+- **Strip the red-italic formatting on unreleased titles: no.** Leave the shared title styling as it is.
+- **Merge and release stay with the owner**, separately, as before. Nothing here authorises either.
