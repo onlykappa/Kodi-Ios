@@ -49,7 +49,7 @@ def graft(source, target):
 
 
 def capsule(shared, ident, x, y, w, h, text, style, glyph):
-    xml = p.pill_button(ident, x, y, w, h, text, [], style, glyph, '', inline=True).replace('p_btn', 'wd_button')
+    xml = p.pill_button(ident, x, y, w, h, text, [], style, glyph, '', inline=True).replace('p_btn', 'wd_action')
     group = parse(xml)[0]
     button = find(group, ident)
     graft(find(shared, ident), button)
@@ -74,8 +74,8 @@ def hero(shared):
            p.label(X, 336, 900, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]' % p.GREEN,
                    'wd_body', p.GREY, 'left'))
     group = parse('<control type="group"><width>%d</width><height>%d</height>%s</control>' % (W, HERO, xml))[0]
-    group.append(capsule(shared, 9002, X, 390, 330, 96, '$VAR[Portrait_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
-    group.append(capsule(shared, 9003, X + 350, 390, 440, 96, 'Download $VAR[Portrait_Season_Short]', 'glass', p.ICONS + 'download.png'))
+    group.append(capsule(shared, 9002, X, 380, 420, 124, '$VAR[Portrait_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
+    group.append(capsule(shared, 9003, X + 444, 380, 540, 124, 'Download $VAR[Portrait_Season_Short]', 'glass', p.ICONS + 'download.png'))
     return group
 
 

@@ -15,7 +15,8 @@ import portrait as p
 # safe-area canvas. These Inter sizes retain hierarchy on a 1920x1080 canvas.
 FONTS = [('wd_title', 'Inter-Bold.ttf', 64), ('wd_heading', 'Inter-Bold.ttf', 34),
          ('wd_body', 'Inter-Regular.ttf', 26), ('wd_button', 'Inter-Bold.ttf', 26),
-         ('wd_caption', 'Inter-Regular.ttf', 22)]
+         ('wd_caption', 'Inter-Regular.ttf', 22),
+         ('wd_action', 'Inter-Bold.ttf', 32)]
 
 
 def label(x, y, w, h, text, font='wd_body', color=p.WHITE, extra=''):
