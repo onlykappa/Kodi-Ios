@@ -170,7 +170,7 @@ class RawReplaceRatchet(unittest.TestCase):
                 continue
             count = len(re.findall(r'\bos\.replace\(', path.read_text(encoding='utf-8')))
             if count:
-                found[str(path.relative_to(lib))] = count
+                found[path.relative_to(lib).as_posix()] = count
         grew = {k: v for k, v in found.items() if v > baseline.get(k, 0)}
         shrank = {k: v for k, v in baseline.items() if found.get(k, 0) < v}
         self.assertEqual(grew, {}, 'new raw os.replace: use file_lock.replace')

@@ -9450,3 +9450,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix:** Windows-only `migration/windows/app_state.py` (always on screen; keeps only the playback slowdown rest) copied over the module in the Windows payload by `scripts/windows_payload.py`. iOS source unchanged.
 - **Retest:** `scripts/test_windows_capabilities.py` (15 checks, 1 Windows-only skip on Linux), added to `windows-regression.yml`. Windows CI result pending until the run passes. Not yet observed in native Windows Kodi.
 - **Regression protection:** the payload test asserts the adapter is installed; the helper tests cover its API (foreground, Pace).
+
+
+## ISSUE-WIN-3: Ratchet test compared Windows paths with backslashes (run 48458121695, `RawReplaceRatchet`)
+
+- **Seen:** `profile-locks (windows-latest)` failed at fdd4833: `{'provider_adapters\\otaku.py': 1} != {}`. Linux passed.
+- **Cause:** my new test built keys with `str(path.relative_to(lib))`, which uses `\` on Windows, while the baseline JSON uses `/`. A test bug, not a product bug.
+- **Fix:** keys use `as_posix()`.
+- **Retest / protection:** Windows CI rerun on the fix commit (pending). The ratchet now runs on both OSes in `windows-regression.yml`, which is what caught this.
