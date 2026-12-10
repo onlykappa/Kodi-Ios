@@ -60,7 +60,7 @@ def _ask(ids, busy):
     body += _text(104, 40, 'Your accounts, library and settings are kept.', 'wd_body', p.GREY)
     if busy:
         count = '$INFO[Window.Property(Exit.count)]'
-        body += p.surface(PAD, y, INNER, 118, 'group.png', 'FF2A1F0A', 28)
+        body += p.surface(PAD, y, INNER, 118, 'group.png', 'FF2A1F0A', 12)
         body += _text(y + 14, 92, '%s transfers are running. Close keeps them going. Quit or Restart pauses them until you open Kodi again.' % count,
                       'wd_caption', AMBER, '<height>92</height>')
         y += 142
