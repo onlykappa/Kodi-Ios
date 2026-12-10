@@ -238,3 +238,12 @@ items and actions; Live joins when a playlist exists). Search keeps the shared p
 across the screen and the genre tiles drawn six across. Both: title at the left margin, settings button at the right margin, no bell (button 9207
 and its ring are removed; 9206 loses its link to it). Evidence: desktop Kodi rig (Linux), seen with real data; not Windows or the owner's PC. Still to
 do: the Search results list is one wide column, and the Movies and TV list pages the Library cards open.
+
+## Home top bar and tab switches
+
+The desktop Home header now has the phone's three ring buttons at the right edge: refresh (9208), the bell with its progress ring and count badge
+(9207) and settings with its red dot (9206), copied from the generated portrait Home (`migration/windows/ui/header.py`, same ids and scripts). The
+plain bell and person circles are gone (accounts live under Settings). The tab pill follows the phone's switches: Live shows only with a playlist
+(`Portrait.HasLive`) and not when switched off; Movies, Live and TV also hide with `Portrait.TabOff.<key>`. Tabs sit in a horizontal grouplist so a
+hidden tab leaves no gap, and the pill is drawn at the width of the tabs shown. The Library page shows its Live card under the same setting. Evidence:
+desktop Kodi rig (Linux), Live setting on and off; badge, ring and dot need real notices and were not seen with data.

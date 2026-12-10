@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -435,6 +435,34 @@ class AutoHideTabBar(unittest.TestCase):
         self.assertTrue(bar.findtext('visible').startswith('Control.HasFocus(9899)'))
         plain = '<window><controls><control type="label"/></controls></window>'
         self.assertEqual(tabbar.place(plain), plain)
+
+
+class HomeTopBar(unittest.TestCase):
+    HOME = ('<window><controls><control type="button" id="106"><onright>101</onright></control>'
+            '<control type="group"><control type="button" id="120"/></control><control type="group"><control type="button" id="121"/></control></controls></window>')
+    SHARED = ('<window><controls><control type="group">' + ''.join(
+        '<control type="group"><left>%s</left><top>46</top><width>108</width><height>108</height><control type="button" id="%s"><onleft>x</onleft><ondown>4000</ondown></control></control>' % (l, i)
+        for l, i in (('654', '9208'), ('786', '9207'), ('918', '9206'))) + '</control></controls></window>')
+
+    def test_shared_buttons_replace_the_plain_circles(self):
+        root = ET.fromstring(header.place(self.HOME, self.SHARED))
+        ids = [n.get('id') for n in root.iter('control') if n.get('id')]
+        self.assertNotIn('120', ids)
+        self.assertNotIn('121', ids)
+        for ident in ('9208', '9207', '9206'):
+            self.assertIn(ident, ids)
+        gear = [n for n in root.iter('control') if n.get('id') == '9206'][0]
+        self.assertEqual(gear.findtext('onleft'), '9207')
+        self.assertEqual(gear.findtext('ondown'), '4001')
+        last = [n for n in root.iter('control') if n.get('id') == '106'][0]
+        self.assertEqual(last.findtext('onright'), '9208')
+
+    def test_live_tab_follows_the_playlist_switch(self):
+        root = ET.fromstring(ui.home_xml())
+        live = [n for n in root.iter('control') if n.get('id') == '103'][0]
+        self.assertIn('Portrait.HasLive', live.findtext('visible'))
+        home = [n for n in root.iter('control') if n.get('id') == '101'][0]
+        self.assertIsNone(home.find('visible'))
 
 
 class LibraryAndSearchHubs(unittest.TestCase):

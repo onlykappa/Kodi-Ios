@@ -97,7 +97,9 @@ def home_xml(fixture=False):
     rows += content(5003, 72, 75, 1776, 445, tv_path, 256, 445, poster, 5002, 101) + '</control>'
     # Reuse existing shared navigation contracts. The adapter owns Home; further
     # landscape pages retain the shared content routes until separately adapted.
-    nav = p.surface(410, 18, 1020, 88, 'glass_96.png', border=44)
+    # The tab pill follows the phone's tab switches: Live only with a playlist (Portrait.HasLive), Movies / Live / TV also off with their
+    # Settings > Tabs switch (Portrait.TabOff.<key>). The tabs sit in a horizontal grouplist so hidden ones leave no gap, and the pill is drawn
+    # at the width of the tabs that are shown (one pill per combination, only the matching one visible).
     actions = {
         'home': 'SetFocus(4001)',
         'movies': 'ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie,return)',
@@ -105,15 +107,26 @@ def home_xml(fixture=False):
         'live': 'RunScript(service.kodi.ios.bootstrap,live)',
         'library': 'ActivateWindow(1103)',
         'search': 'ActivateWindow(1105)'}
+    on = {'movies': '!Skin.HasSetting(Portrait.TabOff.movies)', 'tv': '!Skin.HasSetting(Portrait.TabOff.tv)',
+          'live': '[Skin.HasSetting(Portrait.HasLive) + !Skin.HasSetting(Portrait.TabOff.live)]'}
+    nav = ''
+    for flags in range(8):
+        shown = [key for bit, key in enumerate(('movies', 'tv', 'live')) if flags >> bit & 1]
+        off = {'movies': on['movies'][1:], 'tv': on['tv'][1:], 'live': '!' + on['live']}
+        cond = ' + '.join(on[key] if key in shown else off[key] for key in ('movies', 'tv', 'live'))
+        width = (3 + len(shown)) * 154 + (2 + len(shown)) * 12 + 36
+        nav += p.surface(410, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
+    tabs = ''
     for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
         ident = 101 + index
-        tab = ET.fromstring(button(ident, 420 + index * 166, 26, 154, title, actions[key], False,
-            '<onleft>%d</onleft><onright>%d</onright><ondown>4001</ondown>' % (101 + (index - 1) % 6, 101 + (index + 1) % 6)))
+        tab = ET.fromstring(button(ident, 0, 0, 154, title, actions[key], False,
+            '<ondown>4001</ondown>' + ('<visible>%s</visible>' % on[key] if key in on else '')))
         for control in tab.findall('.//control[@type="button"]'):
             control.find('texturenofocus').text = ''
             control.find('texturefocus').set('colordiffuse', p.SURFACE2)
             control.find('textcolor').text = p.ACCENT if key == 'home' else p.WHITE
-        nav += ET.tostring(tab, encoding='unicode')
+        tabs += ET.tostring(tab, encoding='unicode')
+    nav += '<control type="grouplist"><left>428</left><top>26</top><width>1000</width><height>72</height><orientation>horizontal</orientation><itemgap>12</itemgap>%s</control>' % tabs
     header = label(72, 25, 300, 70, 'Home', 'wd_heading') + nav
     header += p.circle_button(120, 1644, 26, 72, 'bell.png', p.NOTICES, '<onleft>106</onleft><onright>121</onright><ondown>4001</ondown>').replace('p_btn', 'wd_button')
     header += p.circle_button(121, 1740, 26, 72, 'user.png', 'RunScript(service.kodi.ios.bootstrap,accounts_page)', '<onleft>120</onleft><ondown>4001</ondown>').replace('p_btn', 'wd_button')
