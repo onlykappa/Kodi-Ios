@@ -2,7 +2,7 @@
 
 The shared page (settings_page.accounts_page) puts a big profile picture on top of one long list, in the phone's 972-wide column. Here the profile (picture,
 name, "0 of 4 services signed in") sits at the top in the middle, fixed, and the same list (Streaming, Your sources, Storage & History, Profiles & Login Screen)
-scrolls under it as one centred column 1200 wide, so the rows are not stretched across the window and not squeezed into a phone column either. The rows are
+scrolls under it as one centred column the width of the window between the margins (1740), so the rows are not stretched across the window and not squeezed into a phone column either. The rows are
 the shared row builders (same ids, properties, actions, pills and states); only the width and the top of the page are new.
 """
 from pathlib import Path
@@ -18,7 +18,7 @@ import settings_page as sp
 
 NAME = 'IOSAccounts.xml'
 MARGIN = 90
-COL_W = 1200                       # the list's rows, centred in the window
+COL_W = 1740                       # the list's rows, from the 90 margin to the 90 margin
 LIST_TOP = 290
 AVATAR = 112
 

@@ -410,7 +410,7 @@ files are untouched and the phone is unchanged.
 
 `migration/windows/ui/accountspage.py`. Two earlier tries failed with the owner: moving the phone's list sideways left half the window empty, and two
 side-by-side columns were "awful" ("have a list"). Now: the back arrow and title top left, the profile (picture, name, "0 of 4 services signed in")
-fixed at the top in the middle, and one list under it, centred and 1200 wide (the shared row builders at that width): Streaming, Your sources, Storage &
+fixed at the top in the middle, and one list under it, 1740 wide from margin to margin (the shared row builders at that width): Streaming, Your sources, Storage &
 History, Profiles & Login Screen. It scrolls under the profile when there is more than fits. Same ids, properties, states and actions as the phone.
 Keyboard: Down/Up walk the rows; Up from the first row goes to the back arrow.
 Evidence: Linux desktop Kodi rig, 1920x1080, profile "Master user" and nothing signed in; the keyboard walk and the scrolled view were looked at. Not tried:
