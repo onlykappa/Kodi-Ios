@@ -1,8 +1,8 @@
 """Windows-only desktop Library status (IOSLibraryStatus.xml) for the 1920x1080 canvas.
 
 A desktop page, not the phone's cards at a larger size: a title bar with a "Check now" button, one full-width summary strip
-(headline, the coloured bar, four count tiles), then two columns of compact rows in the desktop fonts: left WORKING NOW (and the
-needs-you / live-check cards), right UP NEXT and KEPT AS IT IS. Control ids and window properties are the shared page's, so the
+(headline, the coloured bar, four count tiles), then ONE list of compact rows in the desktop fonts: WORKING NOW (and the
+needs-you / live-check cards), then UP NEXT and KEPT AS IT IS. Control ids and window properties are the shared page's, so the
 shared page script (library_status.py) fills it unchanged. It sizes the summary bar's coloured segments and counts text lines
 from library_page constants (BAR_*, SLIM_TEXT_W); `patch_constants` rewrites those in the installed copy of library_page.py for
 this wider bar and row (Windows copy only: the phone's source is never edited).
@@ -25,9 +25,9 @@ CARD_W = W - 2 * M                       # 1776
 S0 = 54                                  # the page script places the bar at p_side (54) + BAR_X inside the summary group
 BAR_X, BAR_Y, BAR_H, BAR_GAP = 40, 100, 16, 8
 BAR_W = CARD_W - 2 * BAR_X
-LEFT_X, LEFT_W = M, 1000
-RIGHT_X, RIGHT_W = M + LEFT_W + 24, CARD_W - LEFT_W - 24
-RIGHT_LIST = 9299
+LEFT_X, LEFT_W = M, CARD_W                # one list, margin to margin (owner 2026-12-10: no side-by-side pages)
+RIGHT_X, RIGHT_W = M, CARD_W
+RIGHT_LIST = 9299                          # no longer a control; kept so older tests and notes still name it
 LIST_TOP = 360
 RING, SLIM_PAD, TITLE_LINE, STATUS_LINE = 60, 14, 36, 30
 TEXT_X = 92
@@ -163,15 +163,14 @@ def summary():
 
 
 def xml():
-    left = ('<control type="grouplist" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><onright>%d</onright>' % (lp.LIST, LEFT_X, LIST_TOP, LEFT_W, H - LIST_TOP, RIGHT_LIST) +
-            needs() + check() + working() + grp(LEFT_W, 120, '') + '</control>')
-    right = ('<control type="grouplist" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-             '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><onleft>%d</onleft>' % (RIGHT_LIST, RIGHT_X, LIST_TOP, RIGHT_W, H - LIST_TOP, lp.LIST) +
-             section('UP NEXT', has('next.0.title'), RIGHT_W, link(lp.EDIT, RIGHT_W - 250, 240, P('queue.label'))) +
+    queue = (section('UP NEXT', has('next.0.title'), RIGHT_W, link(lp.EDIT, RIGHT_W - 250, 240, P('queue.label'))) +
              pool('next', 9400, 40, RIGHT_W) + grp(RIGHT_W, 24, '', has('next.0.title')) +
              section('KEPT AS IT IS', has('kept.0.title'), RIGHT_W) + pool('kept', 9450, 15, RIGHT_W) + grp(RIGHT_W, 24, '', has('kept.0.title')) +
-             grp(RIGHT_W, 100, txt(8, 20, RIGHT_W - 16, 60, P('empty'), 'wd_body', p.GREY), has('empty')) + grp(RIGHT_W, 120, '') + '</control>')
+             grp(RIGHT_W, 100, txt(8, 20, RIGHT_W - 16, 60, P('empty'), 'wd_body', p.GREY), has('empty')))
+    left = ('<control type="grouplist" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>' % (lp.LIST, LEFT_X, LIST_TOP, LEFT_W, H - LIST_TOP) +
+            needs() + check() + working() + queue + grp(LEFT_W, 120, '') + '</control>')
+    right = ''
     body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     body += p.nav_button(lp.BACK, M - 10 + 18, 16, 'chevron-left.png', [('String.IsEqual(Window().Property(filter),all)', 'Close')])
     body += txt(M + 90, 32, 900, 76, P('title'), 'wd_page') + txt(M + 640, 48, 760, 44, P('sub'), 'wd_caption', p.GREY)
