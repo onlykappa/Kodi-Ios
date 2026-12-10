@@ -111,6 +111,30 @@ def menus(track_xml, picture_xml):
     return track, picture
 
 
+INFO_FILE = 'Custom_1193_VideoOSDInfo.xml'
+INFO_WIDER = 235                     # the card was 1505 wide from x 150; on a desktop it runs from MARGIN to the seek bar's right end (1920 - MARGIN)
+
+
+def info(info_xml):
+    """The Info card (episode still, title, plot, tags) starts where the controls do and ends where the seek bar does. Run again on its own output it changes
+    nothing (the card's left edge says it has been done)."""
+    root = ET.fromstring(info_xml)
+    card = next((g for g in root.iter('control') if g.get('type') == 'group' and _num(g, 'width') == 1505), None)
+    if card is None:
+        return info_xml
+    _set(card, 'left', MARGIN)
+    _set(card, 'width', 1505 + INFO_WIDER)
+    for node in card.iter('control'):
+        if node is card:
+            continue
+        left, width = _num(node, 'left'), _num(node, 'width')
+        if left == 1387:                                   # the close button hangs on the right edge
+            _set(node, 'left', left + INFO_WIDER)
+        elif width == 1505 or (left == 704 and width) or width == 1429:
+            _set(node, 'width', width + INFO_WIDER)       # the card's surface, the title and plot column, the tag row
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: info card (board 08), desktop -->\n' + ET.tostring(root, encoding='unicode') + '\n'
+
+
 def install(skin):
     done = []
     folder = Path(skin) / '1080i'
@@ -130,4 +154,10 @@ def install(skin):
             if fresh != old:
                 path.write_text(fresh, encoding='utf-8')
                 done.append(path.name)
+    card = folder / INFO_FILE
+    if card.is_file():
+        old = card.read_text(encoding='utf-8')
+        if 'desktop -->' not in old:
+            card.write_text(info(old), encoding='utf-8')
+            done.append(INFO_FILE)
     return done

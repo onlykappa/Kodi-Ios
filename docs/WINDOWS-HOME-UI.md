@@ -373,3 +373,14 @@ to the right and bottom edges (or centred) in fixed pixel sizes, so they keep th
 
 Not tried: a real show (thumbnail art, real countdown to the end of an episode), keyboard or mouse use of these cards, 1280x720,
 the Info card and buffering screen, and the Fuse info overlays. Not proven on Windows Kodi or on the owner's PC.
+
+## Info card and buffering (desktop)
+
+- **Info card** (`Custom_1193_VideoOSDInfo.xml`): the phone draws it from x 150 with a 1505 wide card. `player.info()` moves it to the
+  controls' 90 margin and widens it so it ends where the seek bar ends (x 1830); the close cross, title and plot column and the tag row move
+  with it. Ids and actions are unchanged. Looked at in the Linux desktop Kodi rig (1920x1080) over a synthetic clip with no show data
+  (placeholder still, "No description for this video yet", runtime and "Ends at" tags); Back closed it and playback went on.
+- **Buffering pill** (`Custom_1156`): the shared file is switched off (it froze Kodi on the phone, build 210); the percentage shows in the controls.
+  Nothing to adapt.
+- Not tried: the card on a real episode (show, season, episode, long plot tiers), Fuse's own info overlays (`VideoFullScreen`, `Custom_1152`,
+  `Custom_1153`) which keep the phone's 140 safe-area inset. Not proven on Windows Kodi or on the owner's PC.

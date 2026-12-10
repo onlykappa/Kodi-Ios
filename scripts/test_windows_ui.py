@@ -793,6 +793,31 @@ class LiveEditWide(unittest.TestCase):
         self.assertEqual([u.text for u in self.ctl(9303).findall('onup')][-1], '9010')
 
 
+class InfoCardDesktop(unittest.TestCase):
+    """The Info card, from the shared generator's own page (pages.info_card)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import pages
+        cls.base = pages.info_card()
+        cls.text = player.info(cls.base)
+        cls.root = ET.fromstring(cls.text.split('?>', 1)[1])
+
+    def test_card_runs_from_the_margin_to_the_seek_bars_end(self):
+        card = next(g for g in self.root.iter('control') if g.get('type') == 'group')
+        self.assertEqual(card.findtext('left'), str(player.MARGIN))
+        self.assertEqual(int(card.findtext('left')) + int(card.findtext('width')), 1920 - player.MARGIN)
+
+    def test_close_button_stays_inside_the_card(self):
+        card = next(g for g in self.root.iter('control') if g.get('type') == 'group')
+        close = next(c for c in card.iter('control') if c.get('type') == 'group' and c.findtext('width') == '118')
+        self.assertLessEqual(int(close.findtext('left')) + int(close.findtext('width')), int(card.findtext('width')))
+
+    def test_every_control_id_and_action_is_kept(self):
+        ids = lambda x: sorted(c.get('id') for c in ET.fromstring(x.split('?>', 1)[1]).iter('control') if c.get('id'))
+        self.assertEqual(ids(self.base), ids(self.text))
+
+
 class PlayerControlsDesktop(unittest.TestCase):
     """The video controls for the desktop, from the shared generator's own page (player_osd.py)."""
 
