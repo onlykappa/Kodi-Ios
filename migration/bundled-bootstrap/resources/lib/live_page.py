@@ -112,8 +112,16 @@ def grid_item(p):
     return body
 
 
+def mini_logo(p, x, y, size):
+    """The channel's own logo, small, on a dark tile in a picture's corner: shown only when the picture is a guide still (a plain logo tile already is the logo)."""
+    vis = '<visible>!String.IsEmpty(ListItem.Art(thumb)) + !String.IsEmpty(ListItem.Art(fanart))</visible>'
+    pad = max(6, size // 9)
+    return p.surface(x, y, size, size, 'round_s.png', 'FFF2F2F7', size // 4, vis) + p.image(x + pad, y + pad, size - 2 * pad, size - 2 * pad, '$INFO[ListItem.Art(thumb)]', p.WHITE, vis, '>keep')
+
+
 def fav_item(p):
-    return (art(p, 0, 0, FAV, FAV, 'p_h2') +
+    mini = max(56, FAV // 3)
+    return (art(p, 0, 0, FAV, FAV, 'p_h2') + mini_logo(p, 8, FAV - mini - 8, mini) +
             '<control type="textbox"><left>0</left><top>%d</top><width>%d</width><height>84</height><font>p_cap</font><textcolor>%s</textcolor><label>$INFO[ListItem.Label]</label><align>center</align><autoscroll>false</autoscroll></control>' % (FAV + 12, FAV, p.GREY))
 
 

@@ -1628,3 +1628,7 @@ Added `peer_download.py`, Library status "finding peers" row, cancel, failure di
 ## 2026-12-10: Live rows centred on their pictures; a log line for missing logos (ISSUE-760)
 
 Rows on the Live page centre their text on the picture (a name alone is centred; a name with its line under it moves down together). Logos still missing on the phone: cause not shown; the next log will say how many cards have a logo address. Rig-checked, not proven on the phone.
+
+## 2026-12-10: Live one-tap play, long-press menu, local logos (ISSUE-761)
+
+A tap on a Live channel plays at once; a long press adds or removes it from Your channels or hides it. Your channels tiles get a mini logo. Logos are saved as local files and KREM, KXLY and KHQ have checked addresses. Verified on host and desktop Kodi rig only; not proven on the phone.

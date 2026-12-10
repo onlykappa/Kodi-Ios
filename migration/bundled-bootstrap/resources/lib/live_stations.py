@@ -57,3 +57,21 @@ SEEDS = {
     'khq': 'https://amg02326-amg02326c1-amagitv-us-9853.playouts.now.amagi.tv/playlist/amg02326-cowles-khq-amagitvus/playlist.m3u8',
 }
 PAGES = {'khq': 'https://www.khq.com/live/'}
+
+# Logos checked by hand (2026-12-10, each address answers and draws on a dark tile). A station's own page often names only a 16 px icon, an .ico Kodi cannot draw, or a
+# cropped banner, so a market's checked logo wins over what the page names; every other market still uses the page's largest touch icon.
+LOGOS = {
+    'krem': 'https://www.krem.com/assets/shared-images/logos/krem.png',
+    'kxly': 'https://bloximages.newyork1.vip.townnews.com/kxly.com/content/tncms/custom/image/38113d50-603e-11ed-a31e-f38c773c2bba.jpg?resize=600%2C315',
+    'khq': 'https://bloximages.newyork1.vip.townnews.com/khq.com/content/tncms/custom/image/25213ec8-88d5-11ee-bbe6-a7582bd2bf06.jpg?resize=600%2C264',
+}
+
+
+def logo_for(name):
+    """The checked logo of a channel whose name carries a call sign of LOGOS (KXLY 4 News Now, KHQ NonStop Local), else ''."""
+    import re
+    words = set(re.findall(r'[a-z0-9]+', (name or '').lower()))
+    for call, url in LOGOS.items():
+        if call in words:
+            return url
+    return ''

@@ -1,6 +1,6 @@
 """RunScript(service.kodi.ios.bootstrap,live[,sports]): the Live page (live_page.py draws it; owner-approved redesign mockup docs/design/live-page-redesign-mockups.html, 2026-12-08; DEC-082).
 `live` is the Live tab: For you, Local, News and More (live_view.py makes the data); `live sports` is Library > Sports > Live channels (only the sports channels, as one list).
-The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel opens a sheet: Watch live, Favourite, Hide. Edit opens the channel chooser (live_edit.py)."""
+The page opens at once, reads the playlist in a thread (from the cache while it is fresh), and a tap on a channel plays it; holding it opens a menu: Your channels, Hide. Edit opens the channel chooser (live_edit.py)."""
 import os
 import sys
 import threading
@@ -9,6 +9,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
 import live_page as lp  # noqa: E402
+import live_logos  # noqa: E402
 import live_still  # noqa: E402
 import page_wait  # noqa: E402
 import live_health  # noqa: E402
@@ -18,6 +19,7 @@ import live_tv as lt  # noqa: E402
 import live_view as lv  # noqa: E402
 
 BACK_KEYS = (9, 10, 92, 110)
+LONG = (101, 117)   # right click, context menu: a long press on the phone (iOS sends Back, 10, first; see favourites_page.onAction)
 ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
 LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
@@ -35,7 +37,8 @@ def items(cards, xbmcgui):
     out = []
     for c in cards:
         item = xbmcgui.ListItem(c.get('label', ''), sub_line(c))
-        item.setArt({'thumb': c.get('logo', ''), 'icon': c.get('logo', ''), 'fanart': c.get('frame', '')})
+        logo = live_logos.local(c.get('logo', ''))   # a saved file when there is one (Kodi's own fetch of a remote picture times out on a busy link)
+        item.setArt({'thumb': logo, 'icon': logo, 'fanart': c.get('frame', '')})
         for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
             item.setProperty(key, str(c.get(key, '')))
         item.setProperty('header', '1' if c.get('kind') == 'header' else '')
@@ -153,6 +156,7 @@ def run(args):
     import xbmcgui
     import xbmcvfs
     profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
+    live_logos.use(profile)
     mode = args[0] if args else ''
 
     def notify(text):
@@ -218,6 +222,8 @@ def run(args):
                         continue
                     before = data
                     self.draw(data)
+                    live_logos.warm([c.get('logo') for c in list(data.get('local_news') or []) + list(data.get('favs') or []) + list(data.get('cards') or []) if isinstance(c, dict)], lambda data=data: self.draw(data),
+                                    log=lambda text: xbmc.log('Kodi iOS ' + text, xbmc.LOGINFO))
                     try:   # which pictures the page has (owner screenshots, build 1122: station rows showed initials): a count, never an address
                         cards = list(data.get('cards') or []) + list(data.get('local') or [])
                         xbmc.log('Kodi iOS live: pictures: %d of %d cards have a logo address, %d have a still' % (sum(1 for c in cards if isinstance(c, dict) and c.get('logo')), len(cards), sum(1 for c in cards if isinstance(c, dict) and c.get('frame'))), xbmc.LOGINFO)
@@ -437,28 +443,24 @@ def run(args):
                     'fav': item.getProperty('fav'), 'times': item.getProperty('times'), 'meta2': item.getProperty('meta2'), 'alts': [u for u in item.getProperty('alts').split('\n') if u], 'plot': item.getProperty('plot'), 'poster': item.getProperty('poster'), 'meta': item.getProperty('meta'),
                     'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
-        def sheet(self, card):
+        def watch_now(self, card):
+            self.started = play(card, profile, xbmc, xbmcgui, notify, None)
+            self.finish()
+            xbmc.executebuiltin('Dialog.Close(all,true)')
+
+        def menu(self, card):
+            """A long press on a channel (a tap plays it at once): add it to Your channels (the row at the top of For you) or take it off, or hide it."""
             import choice_sheet
             fav = bool(card['fav'])
-            facts = ' · '.join(x for x in (lv.CAT_NAME.get(card.get('cat'), ''), 'best of %s sources' % card['ver'] if card.get('ver', '1') not in ('', '1') else '') if x)
-            spec = {'heading': card['label'], 'sub': ' · '.join(x for x in (card['meta'] or card['show'], card.get('meta2') or card['times']) if x) or facts or 'Live',
-                    'chip': 'LIVE', 'chip_kind': 'live', 'tile_art': card.get('logo') or '',
-                    'rows': [{'label': 'Watch live', 'primary': True},
-                             {'label': 'Remove from favourites' if fav else 'Add to favourites', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
+            spec = {'heading': card['label'], 'sub': 'In Your channels' if fav else 'Live',
+                    'rows': [{'label': 'Remove from Your channels' if fav else 'Add to Your channels', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
                              {'label': 'Hide this channel', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'eye-slash.png'}]}
-            foot = ' '.join(x for x in ((('Next: %s.' % card['next']) if card.get('next') else ''), card.get('plot') and card['plot'] + '\nDetails from TMDb') if x)
-            if foot:
-                spec['foot'] = foot
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
             if choice == 0:
-                self.started = play(card, profile, xbmc, xbmcgui, notify, None)
-                self.finish()
-                xbmc.executebuiltin('Dialog.Close(all,true)')
-            elif choice == 1:
                 lt.toggle(profile, 'fav', channel)
                 self.load()
-            elif choice == 2:
+            elif choice == 1:
                 lt.toggle(profile, 'hidden', channel)
                 self.load()
 
@@ -497,7 +499,17 @@ def run(args):
                 self.finish()
 
         def onAction(self, action):
-            if action.getId() in BACK_KEYS:
+            code = action.getId()
+            # Holding a channel opens its menu and never means Back; the second action of the same press does nothing (favourites_page.onAction, ISSUE-322).
+            if code in LONG or code == 10:
+                if self.getFocusId() in LISTS:
+                    card = self.card_at(self.getFocusId())
+                    if card is not None:
+                        if time.time() - getattr(self, 'menu_done', 0) >= 1.5:
+                            self.menu(card)
+                        self.menu_done = time.time()
+                        return
+            if code in BACK_KEYS:
                 self.back()
 
         def onClick(self, control):
@@ -527,8 +539,8 @@ def run(args):
                 self.go('cat', lp.CATS[control - lp.SEE_CAT0])
             elif control in LISTS:
                 card = self.card_at(control)
-                if card:
-                    self.sheet(card)
+                if card and time.time() - getattr(self, 'menu_done', 0) >= 1.5:   # a long press can also arrive as a click: it opened the menu, not a play
+                    self.watch_now(card)
 
         def finish(self):
             self.stop.set()
