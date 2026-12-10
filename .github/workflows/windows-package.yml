@@ -40,5 +40,5 @@ jobs:
         if: success()
         with:
           name: kodi-reimagined-windows-test-package
-          path: windows-package-out/
+          path: ${{ runner.temp }}/windows-package-out/
           retention-days: 7

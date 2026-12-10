@@ -21,7 +21,7 @@ def main():
     if os.name != 'nt':
         raise RuntimeError('Requires native Windows')
     work = Path(os.environ['RUNNER_TEMP']) / 'windows-package-probe';work.mkdir()
-    out = ROOT / 'windows-package-out';out.mkdir(exist_ok=True)
+    out = Path(os.environ['RUNNER_TEMP']) / 'windows-package-out';out.mkdir(exist_ok=True)   # outside the checkout: the builder refuses to write inside it
     evidence = ROOT / 'windows-package-evidence';evidence.mkdir(exist_ok=True)
     result = {'evidence': 'native Windows Kodi; real pinned payload; portable test package', 'passed': False}
     process = None
