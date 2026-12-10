@@ -57,7 +57,7 @@ def empty_state(root, panel):
     """What an empty list says, so a blank page is never mistaken for a broken one."""
     parent = next(q for q in root.iter() if panel in list(q))
     parent.append(ET.fromstring(
-        '<control type="group"><visible>Integer.IsEqual(Container(53).NumItems,0) + !Container(53).IsUpdating</visible>'
+        '<control type="group"><visible>Control.IsVisible(53) + Integer.IsEqual(Container(53).NumItems,0) + !Container(53).IsUpdating</visible>'
         '<control type="label"><left>%d</left><top>380</top><width>%d</width><height>70</height><font>wd_heading</font><textcolor>FFFFFFFF</textcolor>'
         '<align>center</align><aligny>center</aligny><label>Nothing here yet</label></control>'
         '<control type="label"><left>%d</left><top>450</top><width>%d</width><height>50</height><font>wd_body</font><textcolor>99EBEBF5</textcolor>'

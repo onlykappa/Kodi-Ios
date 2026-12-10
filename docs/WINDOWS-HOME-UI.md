@@ -277,3 +277,11 @@ move focus inside a scrolling list by itself. The empty state is centred with Im
 
 Evidence: desktop Kodi rig (Linux) with synthetic window properties (empty state, eight posters, arrow walk 9702 -> 9703 -> 9020 -> 9001).
 Not proven on Windows Kodi or the owner's PC. Not yet tried: edit mode with real favourites, sub pages (`IOSFavManage`, `IOSFavPick`).
+
+## Show page spacing and the movie sheet
+
+The wide show page (`show.py`) now starts its content at x=200 so the back arrow no longer sits on the episode pictures. The empty-list
+message from `grid.py` shows only while the poster grid (control 53) is the visible view; before this it also appeared over the episode list.
+
+Owner decision (2026-12-10): a separate movie item sheet (`IOSLibraryItem.xml`) is not needed on Windows. Tapping a movie goes to the
+Stream or Download choice, then the quality choice, then plays. No wide redraw of that sheet is planned.

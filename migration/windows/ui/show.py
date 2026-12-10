@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE))
 import portrait as p
 
 W, H = 1920, 1080
-X = 120                # left edge of text and rows
+X = 200                # left edge of text and rows
 HERO = 560
 ROW_H = 250
 THUMB = (352, 198)
