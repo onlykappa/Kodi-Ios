@@ -299,7 +299,7 @@ def run(args):
             self.fill(lp.FAVS, favs)
             area = data['area']
             props['local.title'] = 'Local news'
-            props['local.sub'] = 'Near %s' % area if area else ''
+            props['local.sub'] = 'Near %s' % area.title() if area else ''
             news = data['local_news'] + data['local_other']
             if area and news:
                 props['sec.local'] = 'rows'
@@ -324,7 +324,7 @@ def run(args):
         def paint_local(self, data):
             area = data['area']
             news, other = data['local_news'], data['local_other']
-            props = {'area.line': ('Near %s' % area) if area else 'Your area is not set', 'area.button': 'Change' if area else 'Choose'}
+            props = {'area.line': ('Near %s' % area.title()) if area else 'Your area is not set', 'area.button': 'Change' if area else 'Choose'}
             items_ = []
             if news:
                 items_.append({'label': 'Local news', 'kind': 'header'})
@@ -471,7 +471,7 @@ def run(args):
                 notify('Nothing else is shown. Add categories in Edit.')
                 return
             spec = {'heading': 'Categories', 'sub': 'Only categories with channels you show.',
-                    'rows': [{'label': '%s · %d' % (name, n), 'plain': True} for _k, name, n in more]}
+                    'rows': [{'label': name, 'detail': '%d channel%s' % (n, '' if n == 1 else 's'), 'plain': True} for _k, name, n in more]}
             choice = choice_sheet.choose(spec)
             if choice is not None and 0 <= choice < len(more):
                 self.go('cat', more[choice][0])

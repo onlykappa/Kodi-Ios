@@ -9292,3 +9292,5 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - **Retest (desktop Kodi rig, not the phone):** Local news rows show the real KREM, KXLY and KHQ logos; a long press opens the add/hide menu. Log: `logos saved 17 of 24`.
 - **Not proven on the phone.** Open: white logos on the light mini tile may be hard to see; the owner's phone log will show `pictures: N of M` and the logo-save line.
 - **Regression protection:** `test_live_logos.py`, `test_live_tv.py` (tap plays, long press menu), `test_live_providers.py` (checked logos win).
+
+- **ISSUE-761 follow-up (2026-12-10):** the area line read "Near spokane" and the Categories sheet rows read "Movies · 15". Now "Near Spokane" (title case) and each row is the name with "15 channels" under it. Desktop rig only; not proven on the phone.
