@@ -103,7 +103,7 @@ def home_xml(fixture=False):
         'movies': 'ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie,return)',
         'tv': 'ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=tv,return)',
         'live': 'RunScript(service.kodi.ios.bootstrap,live)',
-        'library': 'ActivateWindow(Videos,plugin://plugin.video.kodi.ios.watch/?action=library&type=movie,return)',
+        'library': 'ActivateWindow(1103)',
         'search': 'ActivateWindow(1105)'}
     for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
         ident = 101 + index

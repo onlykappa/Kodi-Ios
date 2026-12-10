@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -435,6 +435,17 @@ class AutoHideTabBar(unittest.TestCase):
         self.assertTrue(bar.findtext('visible').startswith('Control.HasFocus(9899)'))
         plain = '<window><controls><control type="label"/></controls></window>'
         self.assertEqual(tabbar.place(plain), plain)
+
+
+class LibraryAndSearchHubs(unittest.TestCase):
+    def test_overlay_conditions_drop_taken_windows_only(self):
+        text = '<visible>[Window.IsVisible(Home) | Window.IsVisible(1103) | Window.IsVisible(1104) | Window.IsVisible(1106) | Window.IsVisible(1105)]</visible>'
+        out = hubs.free_overlay(text)
+        for taken in ('1103', '1104', '1105'):
+            self.assertNotIn(taken, out)
+        self.assertIn('Window.IsVisible(Home)', out)
+        self.assertIn('Window.IsVisible(1106)', out)
+        ET.fromstring(out)
 
 
 class WidePages(unittest.TestCase):

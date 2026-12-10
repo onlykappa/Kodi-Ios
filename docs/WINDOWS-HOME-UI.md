@@ -224,3 +224,12 @@ slide and fade. Mouse: moving down to the edge focuses the strip, the bar slides
 the shared pages already send Down to the bar; Up from the strip returns to the page's default control. Kodi keeps focus on the last control when the
 mouse leaves into empty space, so the bar can stay up until another control is hovered. Evidence: desktop Kodi rig (Linux) only; not proven on
 Windows Kodi or the owner's PC. Pages without a "tab bar" group are untouched; the portrait folder is never edited.
+
+## Library and Search pages
+
+The Windows nav's Library tab now opens window 1103: the app's own Library page (Movies, TV Shows, Sports, Favourites, plus Live when a playlist
+exists) instead of the stock Kodi video lists, and Search (1105) is the app's Search page. `migration/windows/ui/hubs.py` places the shared portrait
+pages (centred column for now, same ids and scripts) and removes windows 1103/1104/1105 from the conditions of the stock top-menu dialogs 1181 and
+1182, which otherwise draw "Search / Home / TV Shows / Movies / Downloaded ..." over them. Originals are kept as `windows-original-*` in the skin
+root. These pages carry the floating tab bar, so it auto-hides on them too. Evidence: desktop Kodi rig (Linux). Still to do: spread both pages
+across the wide screen and check the Movies and TV list pages the rows open.

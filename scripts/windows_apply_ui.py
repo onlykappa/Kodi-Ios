@@ -67,6 +67,9 @@ def main():
     print('Season sheets:', ', '.join(sheets.install(skin)))
     print('Quality picker:', ', '.join(quality.install(skin)))
     print('Stream or download:', ', '.join(watch.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_hubs', ROOT / 'migration/windows/ui/hubs.py')
+    hubs = importlib.util.module_from_spec(spec);spec.loader.exec_module(hubs)
+    print('Library and Search hubs:', ', '.join(hubs.install(skin)))
     print('Tab bar hides until the mouse reaches the bottom:', ', '.join(tabbar.install(skin)))
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
