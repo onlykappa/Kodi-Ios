@@ -2,6 +2,35 @@
   <global>
     <mouse>
       <rightclick>ContextMenu</rightclick>
+      <!-- The wheel over a row (a horizontal list) was swallowed by the row, so the page never scrolled (PC test 2026-12-11; reproduced on the desktop rig).
+           As Up / Down it moves between rows and scrolls a vertical list or grid, exactly like the arrow keys. -->
+      <wheelup>Up</wheelup>
+      <wheeldown>Down</wheeldown>
     </mouse>
   </global>
+  <!-- Video, live TV and pictures keep Kodi's own wheel actions. -->
+  <FullscreenVideo>
+    <mouse>
+      <wheelup>wheelup</wheelup>
+      <wheeldown>wheeldown</wheeldown>
+    </mouse>
+  </FullscreenVideo>
+  <FullscreenLiveTV>
+    <mouse>
+      <wheelup>wheelup</wheelup>
+      <wheeldown>wheeldown</wheeldown>
+    </mouse>
+  </FullscreenLiveTV>
+  <Visualisation>
+    <mouse>
+      <wheelup>wheelup</wheelup>
+      <wheeldown>wheeldown</wheeldown>
+    </mouse>
+  </Visualisation>
+  <SlideShow>
+    <mouse>
+      <wheelup>PreviousPicture</wheelup>
+      <wheeldown>NextPicture</wheeldown>
+    </mouse>
+  </SlideShow>
 </keymap>

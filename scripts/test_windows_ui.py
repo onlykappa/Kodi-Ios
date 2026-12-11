@@ -591,6 +591,17 @@ class FullWidthPages(unittest.TestCase):
         self.assertEqual(fullwidth.place(once), once)
 
 
+class MouseWheelKeymap(unittest.TestCase):
+    def test_the_wheel_is_up_and_down_except_where_video_and_pictures_need_it(self):
+        """A row swallowed the wheel, so no page scrolled (PC test 2026-12-11, reproduced on the desktop rig). Mapped to Up / Down it moves like the arrow keys."""
+        root = ET.parse(Path(__file__).resolve().parents[1] / 'migration/windows/keymaps/desktop.xml').getroot()
+        mouse = root.find('global/mouse')
+        self.assertEqual((mouse.findtext('wheelup'), mouse.findtext('wheeldown')), ('Up', 'Down'))
+        self.assertEqual(mouse.findtext('rightclick'), 'ContextMenu')
+        for window in ('FullscreenVideo', 'FullscreenLiveTV', 'SlideShow'):
+            self.assertIsNotNone(root.find(window + '/mouse/wheelup'), window)
+
+
 class LibraryAndSearchHubs(unittest.TestCase):
     def test_overlay_conditions_drop_taken_windows_only(self):
         text = '<visible>[Window.IsVisible(Home) | Window.IsVisible(1103) | Window.IsVisible(1104) | Window.IsVisible(1106) | Window.IsVisible(1105)]</visible>'
@@ -610,8 +621,7 @@ class LibraryAndSearchHubs(unittest.TestCase):
             '<control type="panel" id="5100"><left>54</left><top>350</top><width>1026</width><itemlayout width="332" height="486"><control type="image"><left>0</left><top>0</top><width>308</width><height>462</height><texture>x</texture></control></itemlayout></control>'
             '<control type="label"><left>110</left><width>822</width><textcolor>99EBEBF5</textcolor><label>Shows, Movies, and More</label></control>'
             '<control type="button" id="5101"><left>54</left><top>124</top><width>972</width><height>124</height><onclick>old</onclick></control>'
-            '<control type="group"><visible>String.IsEqual(Window(Home).Property(Portrait.SearchBar),1)</visible><control type="button" id="5210"><onclick>ClearProperty(Portrait.Search.Type,home)</onclick></control>'
-            '<control type="button" id="5211"><onclick>x</onclick></control><control type="button" id="5212"><onclick>y</onclick></control></control>'
+            '<control type="group"><visible>String.IsEqual(Window(Home).Property(Portrait.SearchBar),1)</visible><control type="button" id="5210"><label>All</label><texturefocus border="48">pill_96.png</texturefocus><texturenofocus border="48">pill_96.png</texturenofocus><onclick>ClearProperty(Portrait.Search.Type,home)</onclick></control><control type="image"><texture border="48">pill_96.png</texture><visible>String.IsEmpty(x)</visible></control><control type="button" id="5211"><label>Movies</label><texturefocus border="48">pill_96.png</texturefocus><texturenofocus border="48">pill_96.png</texturenofocus><onclick>x</onclick></control><control type="image"><texture border="48">pill_96.png</texture><visible>String.IsEqual(x,movie)</visible></control><control type="button" id="5212"><label>TV Shows</label><texturefocus border="48">pill_96.png</texturefocus><texturenofocus border="48">pill_96.png</texturenofocus><onclick>y</onclick></control><control type="image"><texture border="48">pill_96.png</texture><visible>String.IsEqual(x,tv)</visible></control></control>'
             '<control type="list" id="5200"><left>54</left><top>401</top><width>972</width></control>'
             '<control type="image"><left>0</left><bottom>0</bottom><width>1080</width><height>330</height><texture>fade_up.png</texture></control>'
             '<control type="group" id="9200"><description>tab bar</description><control type="button" id="9430"/></control>'
@@ -631,8 +641,26 @@ class LibraryAndSearchHubs(unittest.TestCase):
         self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', str(hubs.FIELD_W)))   # a pill at the margin, not the page width (approved mockup)
         tiles = [n for n in search.iter('control') if n.get('id') == '5100'][0]
         self.assertEqual(tiles.find('itemlayout').get('width'), str(hubs.TILE_W + hubs.TILE_GAP))   # landscape cards, five across 1776
-        self.assertGreaterEqual(1776 // (hubs.TILE_W + hubs.TILE_GAP), 5)
+        self.assertEqual(int(tiles.findtext('width')) // (hubs.TILE_W + hubs.TILE_GAP), 5)        # five whole cells across
         self.assertGreater(hubs.TILE_W, hubs.TILE_H)
+        grid = [n for n in search.iter('control') if n.get('id') == str(hubs.GRID)]             # Movies / TV Shows results: a poster grid beside the All list
+        self.assertEqual(len(grid), 1)
+        self.assertEqual(grid[0].get('type'), 'panel')
+        self.assertGreaterEqual(1776 // int(grid[0].find('itemlayout').get('width')), 9)
+        chip = [n for n in search.iter('control') if n.get('id') == '5211'][0]
+        self.assertEqual([(n.get('condition') is not None, n.text) for n in chip.findall('ondown')], [(True, '5200'), (True, '5202'), (False, str(hubs.GRID))])
+
+    def test_library_and_search_have_the_tab_pill_to_go_back_to_home_movies_tv(self):
+        """Owner 2026-12-11: the pill of tabs belongs on these pages too. Each tab opens its page; the current page's does nothing."""
+        for build, active in ((hubs.search_xml, 'search'), (hubs.library_xml, 'library')):
+            text = build(self.PAGE)
+            root = ET.fromstring(text)
+            ids = [n.get('id') for n in root.iter('control') if (n.get('id') or '').startswith('93')]
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertGreaterEqual(len(ids), 5)
+            other = 'ActivateWindow(1105)' if active == 'library' else 'ActivateWindow(1103)'
+            for action in ('ActivateWindow(Home)', other, 'SetProperty(Portrait.Tab,tv,home)'):
+                self.assertIn(action, text)
 
     def test_search_box_is_a_real_text_box_typed_in_place_with_no_popup(self):
         """Owner 2026-12-11: type in the box like on iOS, no popup. An edit control takes the PC keyboard in place; Kodi's Skin.SetString popup is gone."""
@@ -640,7 +668,8 @@ class LibraryAndSearchHubs(unittest.TestCase):
         box = [n for n in root.iter('control') if n.get('id') == '5101'][0]
         self.assertEqual(box.get('type'), 'edit')
         self.assertEqual(box.findall('onclick'), [])
-        self.assertEqual((box.findtext('hinttext'), box.findtext('heading')), ('Shows, Movies, and More', 'Search'))
+        self.assertEqual((box.findtext('hinttext'), box.findtext('heading')), (None, 'Search'))
+        self.assertTrue([n for n in root.iter('control') if n.findtext('label') == 'Search movies and shows'])   # the grey words are drawn by hand, while the box is empty
         self.assertEqual(root.findtext('defaultcontrol'), '5101')                              # typing starts the moment the page opens
         self.assertFalse([n for n in root.iter('control') if n.findtext('label') == 'Shows, Movies, and More'])   # no grey words drawn over the box
         self.assertNotIn('Skin.SetString(Windows.Search.Text)', ET.tostring(root, encoding='unicode'))

@@ -16,7 +16,9 @@ import portrait as p
 FONTS = [('wd_title', 'Inter-Bold.ttf', 64), ('wd_heading', 'Inter-Bold.ttf', 34),
          ('wd_body', 'Inter-Regular.ttf', 26), ('wd_button', 'Inter-Bold.ttf', 26),
          ('wd_caption', 'Inter-Regular.ttf', 22),
-         ('wd_action', 'Inter-Bold.ttf', 32), ('wd_page', 'Inter-Bold.ttf', 46)]
+         ('wd_action', 'Inter-Bold.ttf', 32), ('wd_page', 'Inter-Bold.ttf', 46),
+         ('wd_s_title', 'Inter-Bold.ttf', 56), ('wd_s_label', 'Inter-Bold.ttf', 28), ('wd_s_chip', 'Inter-Bold.ttf', 20),
+         ('wd_s_name', 'Inter-Bold.ttf', 17), ('wd_s_year', 'Inter-Regular.ttf', 15)]
 
 
 def label(x, y, w, h, text, font='wd_body', color=p.WHITE, extra=''):
@@ -234,10 +236,16 @@ def home_xml(fixture=False, hubs=None):
                     '</control>')
         return out
 
+    def to_hero(tab_id, hero_play, hero_list):
+        """A tab click: change the tab, keep focus ON the tab, and hand it to the hero's Play only if that hero has loaded. The old click always asked for the hero's Play,
+        which is hidden until its list loads; Kodi then left focus on the previous tab's hidden Play and Enter played that tab's movie (PC test 2026-12-11: Enter on TV
+        opened the Avengers stream card while The Simpsons showed)."""
+        ready = 'Integer.IsGreater(Container(%d).NumItems,0)' % hero_list
+        return [('', 'SetFocus(%d)' % tab_id), (ready, 'AlarmClock(wdtabfocus,SetFocus(%d),00:00,silent)' % hero_play)]
     actions = {
-        'home': [('', 'ClearProperty(Portrait.Tab,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(4001),00:00,silent)')],
-        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(14001),00:00,silent)')],
-        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)'), ('', 'AlarmClock(wdtabfocus,SetFocus(24001),00:00,silent)')],
+        'home': [('', 'ClearProperty(Portrait.Tab,home)')] + to_hero(101, 4001, 4000),
+        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)')] + to_hero(102, 14001, 14000),
+        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)')] + to_hero(104, 24001, 24000),
         'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
         'library': [('', 'ActivateWindow(1103)')],
         'search': [('', 'ActivateWindow(1105)')]}
@@ -285,6 +293,49 @@ def home_xml(fixture=False, hubs=None):
                  '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><visible>%s</visible>%s</control>' % (ident, SHOWN[key], hub(key)))
     body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
+
+
+NAV_BASE = 9301          # tab buttons of the top bar on other pages (Library, Search): 9301 + the tab's place in the shared tab list
+
+
+def top_nav(active, down=None):
+    """The Home page's pill of tabs for the pages that are not Home (Library, Search), so a click goes back to Home, Movies, TV Shows or the other page
+    (owner, 2026-12-11). Same look as Home's; each tab opens its page: Home / Movies / TV Shows set the tab and open Home, Library and Search open their
+    own window. Ids are NAV_BASE + place; the one for the current page is marked and does nothing."""
+    to_home = lambda tab: [('', ('SetProperty(Portrait.Tab,%s,home)' % tab) if tab else 'ClearProperty(Portrait.Tab,home)'), ('', 'ActivateWindow(Home)')]
+    actions = {'home': to_home(''), 'movies': to_home('movies'), 'tv': to_home('tv'),
+               'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
+               'library': [('', 'ActivateWindow(1103)')], 'search': [('', 'ActivateWindow(1105)')]}
+    on = {'movies': '!Skin.HasSetting(Portrait.TabOff.movies)', 'tv': '!Skin.HasSetting(Portrait.TabOff.tv)',
+          'live': '[Skin.HasSetting(Portrait.HasLive) + !Skin.HasSetting(Portrait.TabOff.live)]'}
+    nav = ''
+    for flags in range(8):
+        shown = [key for bit, key in enumerate(('movies', 'tv', 'live')) if flags >> bit & 1]
+        off = {'movies': on['movies'][1:], 'tv': on['tv'][1:], 'live': '!' + on['live']}
+        cond = ' + '.join(on[key] if key in shown else off[key] for key in ('movies', 'tv', 'live'))
+        width = (3 + len(shown)) * 154 + (2 + len(shown)) * 12 + 36
+        nav += p.surface((1920 - width) // 2, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
+    tabs = ''
+    for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
+        ident = NAV_BASE + index
+        group = ET.fromstring(p.pill_button(ident, 0, 0, 154, 72, '', actions[key] if key != active else [('', 'noop')], 'glass',
+                                            extra=('<visible>%s</visible>' % on[key] if key in on else '')).replace('p_btn', 'wd_button'))
+        for control in group.iter('control'):
+            if control.get('type') == 'button':
+                tex = control.find('texturenofocus')
+                if tex is not None:
+                    tex.text = ''
+                control.find('texturefocus').set('colordiffuse', p.SURFACE2)
+                if down:
+                    ET.SubElement(control, 'ondown').text = str(down)
+        mark = p.surface(0, 0, 154, 72, 'pill_72.png', p.SURFACE2, 36) if key == active else ''
+        colour = p.ACCENT if key == active else p.WHITE
+        words = p.label(0, 0, 154, 72, '[B]%s[/B]' % title, 'wd_button', colour, 'center', '')
+        visible = '<visible>%s</visible>' % on[key] if key in on else ''
+        tabs += '<control type="group"><width>154</width><height>72</height>%s%s%s%s</control>' % (visible, mark, ET.tostring(group, encoding='unicode'), words)
+    nav += ('<control type="grouplist"><left>0</left><top>26</top><width>1920</width><height>72</height><orientation>horizontal</orientation><align>center</align>'
+            '<itemgap>12</itemgap>%s</control>' % tabs)
+    return nav
 
 
 def install(skin, fixture=False):

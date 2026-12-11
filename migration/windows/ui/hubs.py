@@ -20,6 +20,7 @@ M = 72                                         # the page margin; the shared pag
 BLACK = 'special://skin/extras/portrait/white.png'
 CARD = 'special://skin/extras/portrait/row_only.png'
 GEAR = 1920 - M - 108
+GEAR_K = 0.67
 
 
 def _load(name):
@@ -56,10 +57,17 @@ def _gear(root):
     gear = parents[_ctl(root, 9206)]
     while gear.findtext('left') != '918':
         gear = parents[gear]
-    gear.find('left').text = str(GEAR)
+    _scale(gear, GEAR_K)                                      # the shared button is 108 wide: too big beside a 72 high search box
+    gear.find('left').text = str(1920 - M - round(108 * GEAR_K))
+    _set(gear, 'top', 44)
     for node in _ctl(root, 9206).findall('onleft'):
         _ctl(root, 9206).remove(node)
     return gear
+
+
+def _nav(active, down):
+    """The Home page's pill of tabs across the top, so a click goes back to Home, Movies, TV Shows or the other page."""
+    return list(ET.fromstring('<g>%s</g>' % _load('home').top_nav(active, down)))
 
 
 def _bar(root):
@@ -107,7 +115,7 @@ def library_xml(portrait):
     panel = ('<control type="panel" id="5000"><left>%d</left><top>190</top><width>%d</width><height>700</height><orientation>vertical</orientation>'
              '<onup>9206</onup><ondown>9200</ondown>%s%s%s</control>' % (M, W - 2 * M + gap, layout('itemlayout', False), layout('focusedlayout', True), items))
     title = '<control type="label"><left>%d</left><top>40</top><width>900</width><height>110</height><font>wd_title</font><textcolor>FFFFFFFF</textcolor><align>left</align><aligny>center</aligny><label>Library</label></control>' % M
-    return _page(root, [ET.fromstring(title), gear, ET.fromstring(panel)], bar)
+    return _page(root, [ET.fromstring(title), gear, ET.fromstring(panel)] + _nav('library', 5000), bar)
 
 
 def _scale(node, k):
@@ -120,7 +128,8 @@ def _scale(node, k):
 
 
 FIELD_W = 920                                       # the Search box: a pill at the left margin, not the whole page width (approved mockup)
-TILE_W, TILE_H, TILE_GAP = 331, 186, 24            # genre tiles: landscape, five across 1776 (approved mockup)
+TILE_W, TILE_H, TILE_GAP = 336, 190, 24            # genre tiles: landscape, five across 1776 (approved mockup)
+RIM = 4                                            # the white focus rim, drawn inside the card
 
 
 def _scale_xy(node, kx, ky):
@@ -133,33 +142,11 @@ def _scale_xy(node, kx, ky):
         _scale_xy(child, kx, ky)
 
 
-def _tiles(holder):
-    """The genre tiles as landscape cards, five across (the shared grid is three portrait tiles across at 308 x 462). Pictures and tint scale to the card;
-    the name is drawn bottom-left over the tint."""
-    panel = _ctl(holder, 5100)
-    kx, ky = TILE_W / 308, TILE_H / 462
-    for layout in panel.findall('itemlayout') + panel.findall('focusedlayout'):
-        layout.set('width', str(TILE_W + TILE_GAP))
-        layout.set('height', str(TILE_H + TILE_GAP))
-        for child in layout.findall('control'):
-            _scale_xy(child, kx, ky)
-        for text in layout.iter('control'):
-            if text.get('type') == 'textbox':
-                _set(text, 'left', 22)
-                _set(text, 'top', TILE_H - 62)
-                _set(text, 'width', TILE_W - 40)
-                _set(text, 'height', 50)
-    _set(panel, 'top', 320)
-
-
 WATCH = 'plugin://plugin.video.kodi.ios.watch/?action=search&query='
 TMDB = 'plugin://plugin.video.themoviedb.helper/?info=search&tmdb_type=%s&query='
 TEXT = 'Skin.String(Windows.Search.Text)'
 HAS = '!String.IsEmpty(%s)' % TEXT
 RESULTS = '!String.IsEmpty(Window(Home).Property(Portrait.Search.Path))'
-CHIP_TOP = 330
-LIST_TOP = 444
-EXTRA = 804                                         # what the results rows gain going from 972 to the screen width
 
 
 def _clicks(button, items):
@@ -209,47 +196,223 @@ def _field(holder):
     for tag in ('left', 'top', 'width', 'height'):
         _set(cover, tag, box.findtext(tag))
     ET.SubElement(cover, 'onclick').text = 'SetFocus(%d)' % SEARCH_BOX
-    for node in (box, cover, parent_of(holder, box)):
+    group = parent_of(holder, box)
+    for node in (box, cover, group):
         _set(node, 'width', FIELD_W)
-    parent = next(q for q in holder.iter() if box in list(q))
+        _set(node, 'height', FIELD_H)
+    _set(group, 'top', FIELD_TOP)
+    _set(group, 'left', M)
+    for tag, colour in (('texturefocus', 'FF2C2C2E'), ('texturenofocus', 'FF2C2C2E')):     # a 920 x 68 pill, #2C2C2E
+        tex = box.find(tag)
+        if tex is not None:
+            tex.set('border', str(FIELD_H // 2))
+            tex.set('colordiffuse', colour)
+            tex.text = tex.text.replace('pill_124', 'pill_72')
+    for node in group.findall('control'):                   # the magnifier: 26 wide at 28, centred
+        if node is not box and node.get('type') == 'image':
+            for tag, value in (('left', 28), ('width', 26), ('height', 26), ('top', (FIELD_H - 26) // 2)):
+                _set(node, tag, value)
+    _set(box, 'textoffsetx', 70)
+    for old in box.findall('hinttext'):                     # the grey words are drawn by hand (below): they show while the box is empty, focused or not
+        box.remove(old)
+    parent = group
     parent.insert(list(parent).index(box) + 1, cover)
+    ring = ET.fromstring('<control type="image"><left>-3</left><top>-3</top><width>%d</width><height>%d</height><texture border="37" colordiffuse="FF0A84FF">special://skin/extras/portrait/pill_72.png</texture>'
+                         '<visible>Control.HasFocus(%d)</visible></control>' % (FIELD_W + 6, FIELD_H + 6, SEARCH_BOX))
+    parent.insert(list(parent).index(box), ring)             # the blue focus ring of the mockup, behind the box
+    parent.append(ET.fromstring(_text(70, 0, FIELD_W - 100, FIELD_H, 'Search movies and shows', 'wd_body', '73EBEBF5',
+                                      '<visible>String.IsEmpty(Control.GetLabel(%d))</visible>' % SEARCH_BOX)))
 
 
 def parent_of(holder, node):
     return next(q for q in holder.iter() if node in list(q))
 
 
+
+CHIP_TOP = 240
+FIELD_TOP, FIELD_H = 148, 68
+GRID = 5201                                                  # Movies / TV Shows results: a poster grid
+MOVIES_ROW, SHOWS_ROW = 5200, 5202                           # All: two horizontal poster rows
+ALL = 'String.IsEmpty(Window(Home).Property(Portrait.Search.Type))'
+QUERY = 'Window(Home).Property(Portrait.Search.Query)'
+EMPTY = 'String.IsEmpty(Control.GetLabel(%d))' % SEARCH_BOX if False else None
+POSTER_W, POSTER_H = 168, 252
+CELL_W, CELL_H = 192, 320                                    # 168 + 24 gap across, 296 + 24 gap down (the mockup)
+MASK = 'special://skin/extras/portrait/poster_mask.png'
+GREY = '99EBEBF5'                                            # rgba(235,235,245,.6)
+EXTRA_GENRES = (('Western', 37, 10768), ('Romance', 10749, 10764), ('Thriller', 53, 80))   # name, TMDb genre, an existing tile picture to borrow
+
+
+def _art(left, top, width, height, texture, colour='', extra=''):
+    attr = ' colordiffuse="%s"' % colour if colour else ''
+    return ('<control type="image"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s'
+            '<aspectratio>scale</aspectratio><texture background="true" diffuse="%s"%s>%s</texture></control>' % (left, top, width, height, extra, MASK, attr, texture))
+
+
+def _text(left, top, width, height, text, font, colour, extra='', align='left'):
+    return ('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor>'
+            '<align>%s</align><aligny>center</aligny><scroll>false</scroll>%s<label>%s</label></control>' % (left, top, width, height, font, colour, align, extra, text))
+
+
+def _poster_cell(focused, ident):
+    """A poster as in the mockup: 168 x 252, name in one line (17 pt bold) and the year (15 pt grey) under it; the white 4 pt rim sits outside the poster
+    (the cell leaves 4 pt for it) and shows only while this container has focus."""
+    has = '<visible>Control.HasFocus(%d)</visible>' % ident
+    lost = '<visible>!Control.HasFocus(%d)</visible>' % ident
+    xml = _art(RIM, RIM, POSTER_W, POSTER_H, BLACK, 'FF1C1C1E')
+    if focused:
+        xml += _art(0, 0, POSTER_W + 2 * RIM, POSTER_H + 2 * RIM, BLACK, 'FFFFFFFF', has)
+        xml += _art(RIM, RIM, POSTER_W, POSTER_H, '$INFO[ListItem.Art(poster)]', '', has)
+        xml += _art(RIM, RIM, POSTER_W, POSTER_H, '$INFO[ListItem.Art(poster)]', '', lost)
+    else:
+        xml += _art(RIM, RIM, POSTER_W, POSTER_H, '$INFO[ListItem.Art(poster)]')
+    xml += _text(RIM, RIM + POSTER_H + 6, POSTER_W, 20, '$INFO[ListItem.Label]', 'wd_s_name', 'FFFFFFFF')
+    xml += _text(RIM, RIM + POSTER_H + 22, POSTER_W, 18, '$INFO[ListItem.Year]', 'wd_s_year', GREY)
+    return xml
+
+
+def _poster_container(kind, ident, left, top, width, height, content, up, down, visible):
+    """A container of posters (`list` = a horizontal row, `panel` = the grid). Clicks stay the container's own (a TMDb Helper item opens its page)."""
+    layouts = '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>' % (
+        CELL_W, CELL_H, _poster_cell(False, ident), CELL_W, CELL_H, _poster_cell(True, ident))
+    orientation = 'horizontal' if kind == 'list' else 'vertical'
+    return ET.fromstring(
+        '<control type="%s" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>%s</orientation>'
+        '<scrolltime tween="cubic" easing="out">300</scrolltime><preloaditems>2</preloaditems><onup>%s</onup><ondown>%s</ondown><visible>%s</visible>%s'
+        '<content target="videos">%s</content></control>' % (kind, ident, left, top, width, height, orientation, up, down, visible, layouts, content.replace('&', '&amp;')))
+
+
+def _tiles(holder):
+    """The genre tiles as the mockup draws them: landscape 336 x 190, five across with 24 between, the name bottom-left on a darkening scrim, a 4 pt white rim
+    on the focused one. The shared grid is three portrait tiles across (308 x 462); its pictures and tint are scaled to the card. The mockup's last three genres
+    (Western, Romance, Thriller) are added as tiles of their own."""
+    panel = _ctl(holder, 5100)
+    kx, ky = TILE_W / 308.0, TILE_H / 462.0
+    for layout in panel.findall('itemlayout') + panel.findall('focusedlayout'):
+        layout.set('width', str(TILE_W + TILE_GAP))
+        layout.set('height', str(TILE_H + TILE_GAP))
+        group = layout.find('control')
+        for anim in group.findall('animation'):
+            group.remove(anim)
+        for child in group.findall('control'):
+            _scale_xy(child, kx, ky)
+        for text in group.iter('control'):
+            if text.get('type') == 'textbox':
+                _set(text, 'left', 22)
+                _set(text, 'top', TILE_H - 56)
+                _set(text, 'width', TILE_W - 44)
+                _set(text, 'height', 40)
+                _set(text, 'font', 'wd_button')            # one line: "Sci-Fi & Fantasy" and "Documentary" fit whole (PC: "Documentar / y")
+        if layout.tag == 'focusedlayout':
+            rim = ET.fromstring(ET.tostring(group, encoding='unicode'))
+            sx, sy = (TILE_W - 2 * RIM) / float(TILE_W), (TILE_H - 2 * RIM) / float(TILE_H)
+            for child in rim.findall('control'):
+                _scale_xy(child, sx, sy)
+                _set(child, 'left', int(child.findtext('left')) + RIM)
+                _set(child, 'top', int(child.findtext('top')) + RIM)
+            rim.insert(0, ET.fromstring('<visible>Control.HasFocus(5100)</visible>'))
+            rim.insert(1, ET.fromstring('<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture diffuse="%s">%s</texture></control>' % (
+                TILE_W, TILE_H, MASK, BLACK.replace('white', 'white'))))
+            plain = group
+            plain.insert(0, ET.fromstring('<visible>!Control.HasFocus(5100)</visible>'))
+            layout.insert(list(layout).index(plain) + 1, rim)
+    _set(panel, 'top', 318)
+    _set(panel, 'width', 5 * (TILE_W + TILE_GAP))            # five whole cells (the last one's gap is only room)
+    items = panel.find('content')
+    if items is None or not items.findall('item'):
+        return
+    last = items.findall('item')[-1]
+    for name, genre, borrow in EXTRA_GENRES:
+        item = ET.fromstring(
+            '<item><label>%s</label><property name="tile">special://skin/extras/portrait/tile_%d.png</property>'
+            '<property name="photo">$INFO[Window(Home).Property(Portrait.GenrePhoto.%d)]</property><property name="tint">F2%s</property>'
+            '<onclick>SetProperty(Portrait.Title,%s,home)</onclick>'
+            '<onclick>ActivateWindow(Videos,plugin://plugin.video.themoviedb.helper/?info=discover&amp;tmdb_type=movie&amp;with_id=True&amp;with_genres=%d&amp;sort_by=popularity.desc,return)</onclick></item>'
+            % (name, borrow, genre, {'Western': 'A6702A', 'Romance': 'B0486A', 'Thriller': '2A4A6A'}[name], name, genre))
+        items.insert(list(items).index(last) + 1, item)
+        last = item
+
+
 def _chips(holder):
-    """All / Movies / TV under the box while results show; each re-runs the search for its kind."""
+    """All / Movies / TV Shows under the box: 44 high, 20 pt, the chosen one white with black words, the others #2C2C2E (the mockup)."""
     group = next(g for g in holder.iter('control') if g.get('type') == 'group' and g.find('control') is not None and g.find('control').get('id') == '5210')
     _set(group, 'top', CHIP_TOP)
     group.find('visible').text = RESULTS
+    x = M
+    widths = {'All': 76, 'Movies': 114, 'TV Shows': 128}                 # the word plus 24 each side
+    extras = []
+    for node in list(group.findall('control')):
+        if node.get('type') == 'button':
+            word = node.findtext('label')
+            width = widths[word]
+            node.find('label').text = ''
+            tex_pair = (node.find('texturefocus'), node.find('texturenofocus'))
+            for tex, colour in zip(tex_pair, ('FF3A3A3C', 'FF2C2C2E')):
+                tex.set('border', '22')
+                tex.set('colordiffuse', colour)
+                tex.text = tex.text.replace('pill_96', 'pill_56')
+            _set(node, 'left', x)
+            _set(node, 'width', width)
+            _set(node, 'height', 44)
+            _set(node, 'top', 0)
+        else:                                                              # the "chosen" overlay image, drawn white
+            tex = node.find('texture')
+            tex.set('border', '22')
+            tex.set('colordiffuse', 'FFFFFFFF')
+            tex.text = tex.text.replace('pill_96', 'pill_56')
+            _set(node, 'left', x)
+            _set(node, 'width', width)
+            _set(node, 'height', 44)
+            _set(node, 'top', 0)
+            chosen = node.findtext('visible')
+            extras.append(_text(x, 0, width, 44, word, 'wd_s_chip', 'FF000000', '<visible>%s</visible>' % chosen.replace('&', '&amp;'), 'center'))
+            extras.append(_text(x, 0, width, 44, word, 'wd_s_chip', 'FFFFFFFF', '<visible>!%s</visible>' % chosen.replace('&', '&amp;').join('[]'), 'center'))
+            x += width + 12
+    for xml in extras:
+        group.append(ET.fromstring(xml))
     for ident, kind in (('5210', ''), ('5211', 'movie'), ('5212', 'tv')):
         chip = _ctl(holder, ident)
         old = [n.text for n in chip.findall('onclick')]
         _clicks(chip, [('', old[0])] + _run(_search(kind))[1:])
-        _set(chip, 'ondown', 5200)
-        _set(chip, 'onup', 5101)
+        for node in chip.findall('ondown'):
+            chip.remove(node)
+        for condition, target in ((ALL + ' + Integer.IsGreater(Container(%d).NumItems,0)' % MOVIES_ROW, MOVIES_ROW), (ALL, SHOWS_ROW), ('', GRID)):
+            node = ET.SubElement(chip, 'ondown')
+            if condition:
+                node.set('condition', condition)
+            node.text = str(target)
+        _set(chip, 'onup', SEARCH_BOX)
 
 
 def _results(holder):
-    """The results list from the box down to the bottom edge, rows as wide as the screen, no label above it."""
+    """What shows under the chips. All: two poster rows, Movies and TV Shows, each under its own heading (from TMDb Helper's own search, as the filters use);
+    Movies / TV Shows: one grid of posters nine across. All of it is drawn as the mockup's boards."""
     lst = _ctl(holder, 5200)
-    _set(lst, 'top', LIST_TOP)
-    _set(lst, 'height', H - LIST_TOP)
-    for tag in ('bottom',):
-        for node in lst.findall(tag):
-            lst.remove(node)
-    for anim in lst.findall('animation'):
-        lst.remove(anim)
-    _set(lst, 'onup', 5210)
-    for layout in lst.findall('itemlayout') + lst.findall('focusedlayout'):
-        for node in layout.iter('control'):
-            left, width = node.findtext('left'), node.findtext('width')
-            if left and left.lstrip('-').isdigit() and int(left) >= 800:
-                node.find('left').text = str(int(left) + EXTRA)
-            elif width and width.isdigit() and int(width) >= 700:
-                node.find('width').text = str(int(width) + EXTRA)
+    parent = parent_of(holder, lst)
+    position = list(parent).index(lst)
+    parent.remove(lst)
+    tmdb = lambda kind: '$INFO[%s,%s,]' % (QUERY, TMDB % kind)
+    movies = _poster_container('list', MOVIES_ROW, M - RIM, 360 - RIM, W - M + RIM, CELL_H - 8, tmdb('movie'), 5210, SHOWS_ROW, ALL)
+    shows = _poster_container('list', SHOWS_ROW, M - RIM, 732 - RIM, W - M + RIM, CELL_H - 8, tmdb('tv'), MOVIES_ROW, SHOWS_ROW, ALL)
+    grid = _poster_container('panel', GRID, M - RIM, 312 - RIM, W - 2 * M + 2 * RIM, H - 312, '$INFO[Window(Home).Property(Portrait.Search.Path)]', 5210, GRID, '!' + ALL)
+    new = [movies, shows, grid]
+    new.append(ET.fromstring(_text(M, 312, 600, 34, 'Movies', 'wd_s_label', 'FFFFFFFF', '<visible>%s + Integer.IsGreater(Container(%d).NumItems,0)</visible>' % (ALL, MOVIES_ROW))))
+    new.append(ET.fromstring(_text(M, 684, 600, 34, 'TV Shows', 'wd_s_label', 'FFFFFFFF', '<visible>%s + Integer.IsGreater(Container(%d).NumItems,0)</visible>' % (ALL, SHOWS_ROW))))
+    for offset, node in enumerate(new):
+        parent.insert(position + offset, node)
+    for node in holder.iter('visible'):                       # "Searching" and "No results" follow whichever results show
+        text = node.text or ''
+        if 'Container(5200)' not in text or node.getparent_is_container if False else False:
+            continue
+    for node in holder.iter('visible'):
+        text = node.text or ''
+        if text.startswith('Container(5200).IsUpdating'):
+            node.text = ('[%s + [Container(%d).IsUpdating | Container(%d).IsUpdating]] | [!%s + Container(%d).IsUpdating]'
+                         % (ALL, MOVIES_ROW, SHOWS_ROW, ALL, GRID))
+        elif 'Container(5200).NumItems' in text and 'IsGreater' not in text:
+            node.text = ('[%s + Integer.IsEqual(Container(%d).NumItems,0) + Integer.IsEqual(Container(%d).NumItems,0) + !Container(%d).IsUpdating + !Container(%d).IsUpdating] | '
+                         '[!%s + Integer.IsEqual(Container(%d).NumItems,0) + !Container(%d).IsUpdating]'
+                         % (ALL, MOVIES_ROW, SHOWS_ROW, MOVIES_ROW, SHOWS_ROW, ALL, GRID, GRID))
     for label in holder.iter('control'):
         if label.get('type') == 'label' and label.findtext('label') == 'Results':
             label.find('visible').text = 'false'
@@ -271,14 +434,20 @@ def search_xml(portrait):
             node.find('left').text = str(M)
         if node.findtext('width') in ('972', '1026'):
             node.find('width').text = str(W - 2 * M)
-    gear.find('left').text = str(GEAR)
     _tiles(holder)
     _field(holder)
     _results(holder)
     _chips(holder)
+    for node in holder.iter('control'):                      # the page title at the mockup's size
+        if node.get('type') == 'label' and node.findtext('font') == 'p_large':
+            _set(node, 'font', 'wd_s_title')
+            _set(node, 'top', 56)
+            _set(node, 'height', 64)
+    holder.append(ET.fromstring(_text(M, 262, 700, 34, 'Browse by genre', 'wd_s_label', 'FFFFFFFF', '<visible>String.IsEmpty(Window(Home).Property(Portrait.Search.Path))</visible>')))
     focus = root.find('defaultcontrol')
     if focus is not None:
         focus.text = str(SEARCH_BOX)
+    holder.extend(_nav('search', SEARCH_BOX))
     return _page(root, [holder], bar)
 
 

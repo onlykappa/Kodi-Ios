@@ -9750,8 +9750,21 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 
 ## ISSUE-WIN-34: Search page looked like the phone page zoomed in
 
-- **Owner report (2026-12-11):** the Windows Search page was "just zoomed in, not pretty": a full-width box and tall portrait genre tiles.
+- **Owner report (2026-12-11):** the Windows Search page was "just zoomed in, not pretty"; the owner approved a 4-board mockup and asked for it exactly ("match the mockup exactly", "it seems to be missing boxes like categories", "year a little lower, move it up", "the pill bar should appear here so people can go back to Home, TV shows or Library"; the settings button is left at its own size).
 - **Cause:** `hubs.search_xml` only stretched the shared phone page to the screen width.
-- **Fix:** the box is a 920-wide pill at the left margin; the genre tiles are landscape cards (331 x 186), five across; the name sits bottom-left (`hubs._tiles`, `FIELD_W`, `TILE_*`). Test: `HubPages` in `test_windows_ui.py`.
-- **Not done yet (deviation from the approved mockup):** All as two horizontal poster rows and Movies / TV as poster grids need the shared `ios_search.py` and the watch add-on, so they wait for the shared-file step and the owner's go. Smaller chips need a new pill texture. The all-in-one results list keeps its wide rows.
-- **Retest:** unit tests only. Not proven on the PC.
+- **Fix (`hubs.py`, `home.py`; checked on the desktop Kodi rig at 1920 x 1080 with the Windows pages applied, real X11 hover and wheel, real TMDb answers):** title 56; the box a 920 x 68 pill (#2C2C2E, blue 3 pt focus ring, grey "Search movies and shows" drawn by hand while the box is empty); "Browse by genre"; **15** landscape genre tiles 336 x 190, five across, name in one line, 4 pt white rim on the focused one (Western, Romance and Thriller added; they borrow a coloured tile and have no photo); All / Movies / TV Shows chips 44 high, the chosen one white; **All = two horizontal poster rows (Movies, TV Shows)** from TMDb Helper's own search (ids 5200 and 5202), **Movies / TV Shows = a poster grid** nine across (id 5201); poster 168 x 252 with name (17 pt) and year (15 pt) under it. The Home page's pill of tabs now sits across the top of **Search and Library** (`home.top_nav`, ids 9301+): Home / Movies / TV set the tab and open Home, the other page opens its own window. Tests: `LibraryAndSearchHubs`.
+- **Differences from the mockup:** the "Esc to clear" hint is not drawn (Esc leaves the page in Kodi); the caret is white, not blue; the All results come from TMDb Helper search, not the watch add-on's grouped search (which also listed a One Pace entry); Down from the chips on All goes to the Movies row, or the TV row when there are no movies.
+- **Known, not fixed:** a pointer resting over the genre tiles takes focus from the box and typed letters are lost (Kodi focuses what the mouse is over).
+- **Evidence:** desktop rig screenshots, not the PC. Not proven on the PC.
+
+## ISSUE-WIN-35: the mouse wheel scrolled nothing on Home, Movies, TV, Library, Settings (PC test, 2026-12-11)
+
+- **Reproduced on the desktop rig** (xdotool wheel over a Home row): the row, a horizontal list, takes the wheel (nothing to scroll sideways), so the page column never moves.
+- **Fix:** `keymaps/desktop.xml` maps the wheel to Up / Down in every window, as the arrow keys; video, live TV and slideshow keep Kodi's own wheel actions. Rig: wheel over the Continue Watching row moved focus 4001 -> 5001 -> 5002 -> 5003 and back up.
+- **Test:** `MouseWheelKeymap`. Not proven on the PC (the keymap is read on its next start).
+
+## ISSUE-WIN-36: Enter on the TV tab opened the Avengers stream card while The Simpsons showed (PC test, 2026-12-11)
+
+- **Cause (from the PC report and the code):** a tab click asked for focus on the new tab's hero Play button. That button is hidden until its list loads, so Kodi could not move focus and left it on the old tab's hidden Play button; Enter then played that movie and Down did nothing.
+- **Fix (`home.py`):** a tab click keeps focus on the tab, and hands it to the hero's Play only when that hero has items (`to_hero`). Rig: click TV -> focus 24001, Down -> row 25001, click Home -> tab 101.
+- **Not proven on the PC.**
