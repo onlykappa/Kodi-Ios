@@ -32,6 +32,7 @@ BLUE, GREEN, ORANGE, PURPLE, TEAL, SILVER, RED = 'FF0A84FF', 'FF30D158', 'FFFF9F
 # (label, one grey line, action, glyph, tint, capability that must be supported or limited)
 KODI = [
     # First: the master profile and the others (owner: the master profile at the top so services and such can be adjusted). The page is the shared one, drawn wide by profilespage.py.
+    ('Accounts', 'Sign in to AllDebrid, Trakt, Google Drive and providers', BOOT % 'accounts_page', 'circle-user.png', GREEN, ''),
     ('Profiles', 'Master profile, login screen and other profiles', BOOT % 'profiles_page', 'user.png', BLUE, ''),
     ('Skin', 'Menus, looks and details', 'ActivateWindow(skinsettings)', 'paintbrush.png', PURPLE, ''),
     ('Interface', 'Language, regional, screensaver', 'ActivateWindow(interfacesettings)', 'palette.png', BLUE, ''),
