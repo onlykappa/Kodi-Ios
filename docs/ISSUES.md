@@ -9324,3 +9324,9 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Not done: no automatic restart of an idle reader and no deeper read-ahead, because the log does not yet show which case it was. Decide from the next log.
 - Retest: `test_cast_cache.py` (51 pass). Not proven on the phone.
 - Regression protection: `test_the_stall_line_says_what_the_source_reader_did_and_when_it_went_idle`.
+
+## ISSUE-765: Play on TV sat on "Connecting to your TV" for 60-95 s or never started on a slow debrid link (owner logs a75121c1, c16d6969, 92582485, f2c222da)
+- **Seen:** the debrid link gave 1.1-1.5 MB/s (`link check` lines) for a film that needs 1.3 MB/s; each 4 MB block took 2.5-12 s, so the first video and audio segments (read together over the one link) took 36-95 s or failed (`audio bridge: read: Input/output error`, one `RangeRefused` 204). The card says "The movie is slow to reach this iPhone" and does not move. When the bytes were already on the phone (`link check 418 MB/s`) the TV started in 4 s, so the cast code itself works.
+- **Cause:** the link, not the cast. The pre-check only called a link too slow below 0.6 of the film's speed, and measures one connection, while the cast reads video and audio together. Every attempt above passed the check and then stalled.
+- **Fix (Python only, no native change):** `cast_preflight.MARGIN` 0.6 -> 1.5, so a link under 1.5 times the film's speed gets the "too slow" card straight away with "Keep going" / "Keep watching here" instead of a silent spin. This does not make the link faster.
+- **Retest:** `test_cast_preflight.py` (owner's 1.1/1.4/1.5 MB/s case is now told at once; a 6 MB/s link for a 2.8 MB/s film passes). Not proven on the phone; the link itself is still about 1 MB/s.
