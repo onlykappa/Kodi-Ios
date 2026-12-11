@@ -185,6 +185,21 @@ class Loader(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('win_loader', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
         self.loader = importlib.util.module_from_spec(spec);spec.loader.exec_module(self.loader)
 
+    def test_the_home_watch_does_not_reload_when_a_later_row_has_items(self):
+        counts = {'Container(4000).NumItems': '21', 'Container(5004).NumItems': '21'}   # the owner's PC: rows 5001-5003 empty, 5004 has items
+        calls = []
+        class Monitor:
+            def abortRequested(self):return False
+            def waitForAbort(self, seconds):return False
+        xbmc = type('X', (), {'getInfoLabel': staticmethod(lambda label:counts.get(label, '0')), 'getCondVisibility': staticmethod(lambda cond:'HasModalDialog' not in cond),   # Home is active, no dialog
+                              'executebuiltin': staticmethod(lambda text:calls.append(text))})
+        logged = []
+        self.loader.watch_home(xbmc, Monitor(), logged.append, wait=1)
+        self.assertNotIn('ReloadSkin()', calls)
+        counts.pop('Container(5004).NumItems')                      # nothing in any row: the one reload still happens
+        self.loader.watch_home(xbmc, Monitor(), logged.append, wait=1)
+        self.assertIn('ReloadSkin()', calls)
+
     def test_waits_until_rows_have_items_and_gives_up_after_the_limit(self):
         class Monitor:
             def __init__(self):self.t = 0

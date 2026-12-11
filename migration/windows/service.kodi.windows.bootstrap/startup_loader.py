@@ -12,7 +12,8 @@ STAGES = {   # percent, words: the shared screen's own words, in the order Windo
     'win_rows': (45, 'Loading your first rows'),
     'win_art': (80, 'Loading posters and details'),
 }
-HERO, ROW = 4000, 5002       # Windows Home: the hero list and the Popular Movies row (home.py)
+HERO = 4000                  # Windows Home: the hero list (home.py)
+ROWS = tuple(range(5001, 5010))   # its rows, numbered after the Trakt rows are left out. Row 5002 is NOT always the same list (the owner's PC: Recently Added Movies, empty with an empty library), so "has the first row loaded" means any row has items (ISSUE-WIN-24)
 GRACE = 8                    # seconds the rows get behind the screen before it closes
 ROWS_LIMIT, ART_LIMIT = 45, 20     # an offline start must not keep the first-run page waiting for minutes
 
@@ -32,6 +33,10 @@ def wait_until(check, monitor, limit, clock=time.monotonic, pause=0.5):
 def items(xbmc, control):
     try:return int(xbmc.getInfoLabel('Container(%d).NumItems' % control) or 0) > 0
     except ValueError:return False
+
+
+def any_row(xbmc):
+    return any(items(xbmc, number) for number in ROWS)
 
 
 def start(xbmc, xbmcgui, root, skin, log, force=False):
@@ -73,7 +78,7 @@ def load_rows(xbmc, monitor, screen, log, grace=GRACE):
 def observe_rows(xbmc, monitor, log):
     """After the screen is closed, Home is the window Kodi answers for: say in the log whether the hero and the first poster row got their items."""
     first = wait_until(lambda: items(xbmc, HERO), monitor, ROWS_LIMIT)
-    second = wait_until(lambda: items(xbmc, ROW), monitor, ART_LIMIT) if first else False
+    second = wait_until(lambda: any_row(xbmc), monitor, ART_LIMIT) if first else False
     result = {'hero': first, 'row': second}
     log('Kodi Windows startup rows: %s' % result)
     return result
@@ -136,7 +141,7 @@ def watch_home(xbmc, monitor, log, wait=600):
         log('Kodi Windows home state: ' + home_state(xbmc))
         monitor.waitForAbort(15)
         log('Kodi Windows home state later: ' + home_state(xbmc))
-        if items(xbmc, HERO) and not items(xbmc, ROW):
+        if items(xbmc, HERO) and not any_row(xbmc):
             log('Kodi Windows home watch: the hero has items and the first row has none; reloading the skin once')
             xbmc.executebuiltin('ReloadSkin()')
             monitor.waitForAbort(20)
