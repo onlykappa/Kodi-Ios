@@ -108,13 +108,15 @@ def probe_path(xbmc, log, path):
         log('Kodi Windows rows probe %s failed: %s %s' % (path[-40:], type(error).__name__, str(error)[:80]))
 
 
-HOME_LABELS = ('Container(4000).NumItems', 'Container(5001).NumItems', 'Container(5002).NumItems', 'Container(5003).NumItems', 'Container(5004).NumItems')
+HOME_LABELS = ('Container(4000).NumItems',) + tuple('Container(%d).NumItems' % n for n in range(5001, 5010))
+HOME_VISIBLE = tuple(range(5001, 5010)) + (9000, 4001)   # rows, the column and the Play button: is the control shown at all (ISSUE-WIN-24)
 ROW_SOURCE = '$VAR[Portrait_Cache_Row_home_1]'
 
 
 def home_state(xbmc):
     """One line of facts about Home's lists, read with Home on top and no dialog (only then does Kodi answer for Home's lists)."""
     parts = ['%s=%s' % (label.split('(')[1].split(')')[0], xbmc.getInfoLabel(label) or '-') for label in HOME_LABELS]
+    parts.append('visible=' + ','.join('%d:%s' % (n, 'y' if xbmc.getCondVisibility('Control.IsVisible(%d)' % n) else 'n') for n in HOME_VISIBLE))
     parts.append('firstcover=%s' % xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'))
     parts.append('page=%s' % (xbmc.getInfoLabel('Skin.String(Portrait.Page.home)') or '-'))
     parts.append('watch_addon=%s' % xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.kodi.ios.watch)'))
