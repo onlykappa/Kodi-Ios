@@ -48,6 +48,15 @@ def atomic(path, value):
     os.replace(str(temp), str(path))
 
 
+def needs_full_check(profile):
+    """True when this launch has to read the whole package (a fresh install, an upgrade, or a set-up that never finished): the receipt has no list of
+    files already checked. That launch shows the Getting ready screen; later ones are quick and show nothing."""
+    receipt = Path(profile) / 'addon_data' / ID / 'startup.json'
+    try:old = json.loads(receipt.read_text(encoding='utf-8'))
+    except (OSError, ValueError):return True
+    return old.get('initialization') != 'completed' or not old.get('verified')
+
+
 def initialize(root, profile, enabled):
     """Validate installed assets every launch, independently of onboarding/accounts."""
     root, profile = Path(root), Path(profile)
@@ -61,13 +70,25 @@ def initialize(root, profile, enabled):
     try:
         manifest = json.loads((root / 'windows-manifest.json').read_text(encoding='utf-8'))
         changed = []
+        # Hashing the whole package (about 430 MB) on every launch took 2.5 minutes on the owner's PC (log d9cd5e61: win_check 16:27:47, "initialization
+        # completed" 16:30:17), and Home stayed empty all that time. A file whose size and modified time are what they were when it last matched is
+        # not read again; the first launch after an install still checks everything. ISSUE-WIN-21.
+        known = old.get('verified', {}) if old.get('revision') == manifest['revision'] else {}
+        verified = {}
         for name, expected in manifest['files'].items():
             relative = Path(name)
             if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:
                 raise ValueError('Unsafe package path')
             path = root / relative
             if path.is_symlink() or not path.is_file():raise ValueError('Missing package file')
-            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            seen = os.stat(str(path))
+            stamp = [seen.st_size, seen.st_mtime_ns]
+            if known.get(name) == stamp:
+                verified[name] = stamp
+                continue
+            if hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+                verified[name] = stamp
+            else:
                 # Program code must be exactly what was installed. Data files (skin XML, images, settings) are rewritten while the app runs (the skin
                 # variables generator rewrites its includes when a page opens), so a changed one is noted and the app starts; it used to stop start-up
                 # with "Setup could not finish" and leave the first-open cover on (no hero, no rows). ISSUE-WIN-17.
@@ -75,7 +96,7 @@ def initialize(root, profile, enabled):
                 changed.append(name)
         missing = [addon for addon in manifest['addons'] if not enabled(addon)]
         if missing:raise RuntimeError('Required add-on unavailable')
-        state.update(initialization='completed', revision=manifest['revision'])
+        state.update(initialization='completed', revision=manifest['revision'], verified=verified)
         if changed:state['data_files_changed'] = len(changed);state['first_changed'] = changed[:10]
         # Onboarding has a separate owner; initialization never marks it complete.
         state['onboarding'] = old.get('onboarding', 'pending')
@@ -133,8 +154,14 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         startup_loader.stage(screen, 'win_addons', log)
         hide_parent_rows(xbmc, profile)
         add_players(xbmc, root, profile)
-        log('Kodi Windows startup rows: %s' % startup_loader.load_rows(xbmc, monitor, screen, log))
+        # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
+        # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
+        # the wait, which could only end by running out its 90 + 40 seconds, and the first-run page waited behind that. Rig (real hubs): 0 items with the
+        # setting on, 21 within seconds with it off. ISSUE-WIN-21.
+        finish_startup(xbmc, xbmcgui, root, profile)
+        startup_loader.load_rows(xbmc, monitor, screen, log)
         startup_loader.finish(screen, log)
+        startup_loader.observe_rows(xbmc, monitor, log)
     except Exception as error:
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
@@ -175,7 +202,7 @@ def run():
         try:
             try:
                 import startup_loader
-                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO))
+                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO), needs_full_check(profile))
                 startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
             except Exception as error:   # a picture must never hold set-up back
                 screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)
@@ -212,6 +239,7 @@ def run():
                 startup_loader.finish(screen, lambda text: None)
             except Exception:pass
             xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)
+            finish_startup(xbmc, xbmcgui, root, profile)   # a failed set-up must not leave Home with no hero and no rows (old log afa0cd24: ValueError, empty Home for two hours)
             if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
                 return
             if monitor.waitForAbort(.25):return

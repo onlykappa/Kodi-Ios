@@ -88,6 +88,49 @@ class Startup(unittest.TestCase):
         (self.install / 'windows-manifest.json').write_text(json.dumps(manifest))
         with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)   # program code must match
 
+    def test_unchanged_files_are_not_read_again_on_the_next_launch(self):
+        win.stage(self.install, self.source);profile=self.install / 'portable_data/userdata'
+        service.initialize(self.install, profile, lambda _:True)
+        reads = []
+        real = service.hashlib.sha256
+        with patch.object(service.hashlib, 'sha256', side_effect=lambda data=b'':reads.append(len(data)) or real(data)):
+            state = service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual((state['initialization'], reads), ('completed', []))      # ISSUE-WIN-21: 2.5 minutes of hashing on the owner's PC
+        manifest = json.loads((self.install / 'windows-manifest.json').read_text())
+        code = next(name for name in manifest['files'] if name.endswith(service.CODE))
+        (self.install / code).write_bytes(b'replaced after the last launch')       # a changed program file is read again, and rejected when it does not match
+        with self.assertRaises(ValueError):service.initialize(self.install, profile, lambda _:True)
+
+    def test_a_launch_that_checks_the_whole_package_shows_the_getting_ready_screen(self):
+        win.stage(self.install, self.source);profile=self.install / 'portable_data/userdata'
+        self.assertTrue(service.needs_full_check(profile))                 # nothing recorded yet: a fresh install
+        service.initialize(self.install, profile, lambda _:True)
+        self.assertFalse(service.needs_full_check(profile))                # the next launches are quick and show nothing
+        receipt = profile / 'addon_data' / win.ID / 'startup.json'
+        service.atomic(receipt, {'initialization': 'failed'})
+        self.assertTrue(service.needs_full_check(profile))
+
+    def test_the_cover_setting_comes_off_before_the_wait_for_rows(self):
+        order = []
+        class Loader:
+            @staticmethod
+            def stage(*a):pass
+            @staticmethod
+            def load_rows(*a):order.append('wait for rows')
+            @staticmethod
+            def finish(*a):pass
+            @staticmethod
+            def observe_rows(*a):pass
+        class Window:
+            def getProperty(self, key):return ''
+        xbmc = type('X', (), {'executebuiltin': staticmethod(lambda text:order.append(text)), 'log': staticmethod(lambda *a:None),
+                              'getCondVisibility': staticmethod(lambda _:False), 'LOGWARNING': 2, 'LOGINFO': 1, 'executeJSONRPC': staticmethod(lambda _:'')})
+        xbmcgui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        with patch.dict('sys.modules', {'startup_loader': Loader}), patch.object(service, 'welcome', lambda *a:None), \
+             patch.object(service, 'add_players', lambda *a:None):
+            service.settle(xbmc, xbmcgui, self.install, self.base / 'profile', None, None)
+        self.assertLess(order.index('Skin.Reset(Portrait.FirstCover)'), order.index('wait for rows'))   # the rows' sources are empty while it is set
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'
@@ -137,17 +180,20 @@ class Loader(unittest.TestCase):
         xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda _:False)})
         self.assertIsNone(self.loader.start(xbmc, None, Path('.'), 'skin', lambda t:None))
 
-    def test_rows_stage_reports_what_was_reached(self):
-        seen = []
-        xbmc = type('X', (), {'getInfoLabel': staticmethod(lambda label:'4' if '4000' in label else '0')})
+    def test_rows_stage_gives_the_rows_time_behind_the_screen_then_counts_them_with_it_closed(self):
+        seen, waits = [], []
         class Monitor:
             def abortRequested(self):return False
-            def waitForAbort(self, seconds):return True
+            def waitForAbort(self, seconds):waits.append(seconds);return False
         screen = type('S', (), {'set_stage': staticmethod(seen.append)})
+        self.loader.load_rows(None, Monitor(), screen, lambda t:None, grace=4)
+        self.assertEqual((seen, waits), (['win_rows', 'win_art'], [2.0, 2.0]))     # nothing is counted here: with a dialog up Container() reads as empty
+        xbmc = type('X', (), {'getInfoLabel': staticmethod(lambda label:'4' if '4000' in label else '0')})
         self.loader.ART_LIMIT = 0
-        result = self.loader.load_rows(xbmc, Monitor(), screen, lambda t:None)
-        self.assertEqual(seen, ['win_rows', 'win_art'])
+        logged = []
+        result = self.loader.observe_rows(xbmc, Monitor(), logged.append)
         self.assertTrue(result['hero']);self.assertFalse(result['row'])
+        self.assertIn('startup rows', logged[0])
 
 
 class IndentShim(unittest.TestCase):

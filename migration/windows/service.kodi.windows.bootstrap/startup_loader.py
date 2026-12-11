@@ -13,7 +13,8 @@ STAGES = {   # percent, words: the shared screen's own words, in the order Windo
     'win_art': (80, 'Loading posters and details'),
 }
 HERO, ROW = 4000, 5002       # Windows Home: the hero list and the Popular Movies row (home.py)
-ROWS_LIMIT, ART_LIMIT = 90, 40
+GRACE = 8                    # seconds the rows get behind the screen before it closes
+ROWS_LIMIT, ART_LIMIT = 45, 20     # an offline start must not keep the first-run page waiting for minutes
 
 
 def wait_until(check, monitor, limit, clock=time.monotonic, pause=0.5):
@@ -33,9 +34,11 @@ def items(xbmc, control):
     except ValueError:return False
 
 
-def start(xbmc, xbmcgui, root, skin, log):
-    """The running screen on a first open (the shared Startup.xml set Portrait.FirstCover), else None."""
-    if not xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):return None
+def start(xbmc, xbmcgui, root, skin, log, force=False):
+    """The running screen on a first open (the shared Startup.xml set Portrait.FirstCover), else None. `force` is a launch that has to check a new
+    install (the package check reads every file and took 2.5 minutes on the owner's PC with nothing on screen: "no getting Kodi ready page appeared"):
+    the screen is shown then whatever the skin setting says, because the service may look before Startup.xml has set it."""
+    if not force and not xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'):return None
     import sys
     shared = root / 'addons/service.kodi.ios.bootstrap'
     sys.path.insert(0, str(shared / 'resources/lib'))
@@ -57,13 +60,23 @@ def stage(screen, name, log):
     if screen is not None:screen.set_stage(name)
 
 
-def load_rows(xbmc, monitor, screen, log):
-    """Stages 3 and 4: wait for the hero row, then for the first poster row. Returns what was reached, for the log."""
+def load_rows(xbmc, monitor, screen, log, grace=GRACE):
+    """Stages 3 and 4 while the Getting ready screen is up. The screen is a dialog, and with a dialog on top Kodi answers every Container(id) question with
+    an empty string, so the rows cannot be counted until it is closed (rig, 2026-12-10: the old wait for items could only run out its limit). The rows' skin
+    setting is already off, so they load behind the screen; this gives them `grace` seconds, then the caller closes the screen and `observe_rows` counts."""
     stage(screen, 'win_rows', log)
-    first = wait_until(lambda: items(xbmc, HERO), monitor, ROWS_LIMIT)
+    monitor.waitForAbort(grace / 2.0)
     stage(screen, 'win_art', log)
+    monitor.waitForAbort(grace / 2.0)
+
+
+def observe_rows(xbmc, monitor, log):
+    """After the screen is closed, Home is the window Kodi answers for: say in the log whether the hero and the first poster row got their items."""
+    first = wait_until(lambda: items(xbmc, HERO), monitor, ROWS_LIMIT)
     second = wait_until(lambda: items(xbmc, ROW), monitor, ART_LIMIT) if first else False
-    return {'hero': first, 'row': second}
+    result = {'hero': first, 'row': second}
+    log('Kodi Windows startup rows: %s' % result)
+    return result
 
 
 def finish(screen, log):
