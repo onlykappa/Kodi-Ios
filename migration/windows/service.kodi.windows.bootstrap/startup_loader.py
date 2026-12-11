@@ -148,3 +148,92 @@ def watch_home(xbmc, monitor, log, wait=600):
             log('Kodi Windows home state after reload: ' + home_state(xbmc))
     except Exception as error:
         log('Kodi Windows home watch failed: %s %s' % (type(error).__name__, str(error)[:80]))
+
+
+# ---- Search page: the typed text, the live results and the genre photos (ISSUE-WIN-32) ----
+SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
+SEARCH_BOX = 'Control.GetLabel(5101)'
+SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
+
+
+def typed_text(xbmc):
+    """What is typed in the Search box. Fuse reads an edit control's text with Control.GetLabel(id); its text is the last line (the label above it is empty here)."""
+    return (xbmc.getInfoLabel(SEARCH_BOX) or '').replace('[CR]', '\n').split('\n')[-1].strip()
+
+
+class SearchWatch:
+    """The Search box is an edit control the PC keyboard types into. This notices what was typed, waits for a pause (so each letter is not a TMDb search) and then sets
+    Skin.String(Windows.Search.Text) (the chips read it), Portrait.Search.Query and Portrait.Search.Path (the results grid listens to it), exactly the properties the phone's
+    native field sets. An empty box clears them, so the genre tiles come back. `send(text)` does the setting; tick() is called a few times a second with the clock."""
+    def __init__(self, send, delay=SEARCH_DELAY):
+        self.send, self.delay = send, delay
+        self.seen = self.sent = ''
+        self.at = None
+
+    def tick(self, now, text):
+        text = ' '.join((text or '').split())
+        if text != self.seen:
+            self.seen, self.at = text, now
+            return False
+        if text != self.sent and self.at is not None and now - self.at >= self.delay:
+            self.sent = text
+            self.send(text)
+            return True
+        return False
+
+
+def search_results_path(text, kind, results_path):
+    return results_path(text, kind) if text else ''
+
+
+def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotonic):
+    """Runs on its own thread for the life of Kodi: while the Search page is up, feeds typing into the page and, once, loads the genre photos behind the tiles
+    (the phone's service does both; without the second the tiles were colour only: owner, 2026-12-11). Never raises."""
+    import json
+    import sys
+    from pathlib import Path
+    try:
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import searchbar
+        import portrait
+        home = xbmcgui.Window(10000)
+
+        def send(text):
+            query = text.replace('"', '')
+            xbmc.executebuiltin('Skin.SetString(Windows.Search.Text,"%s")' % query)
+            kind = home.getProperty('Portrait.Search.Type')
+            home.setProperty('Portrait.Search.Query', query)
+            home.setProperty('Portrait.Search.Path', search_results_path(query, kind, searchbar.results_path))
+
+        watch = SearchWatch(send)
+        photos = {'started': False}
+
+        def start_photos():
+            store = str(Path(profile) / portrait.GENRE_PHOTOS)
+            def read():
+                try:
+                    with open(store, encoding='utf-8') as f:return f.read()
+                except OSError:return ''
+            def write(text):
+                try:
+                    with open(store, 'w', encoding='utf-8') as f:f.write(text)
+                except OSError:pass
+            def rpc(method, params):
+                return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}))).get('result')
+            busy = lambda: xbmc.getCondVisibility('!Window.IsActive(1105) | Player.HasVideo | System.HasActiveModalDialog | '
+                                                  '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
+            import threading
+            threading.Thread(target=lambda: portrait.genre_photos(rpc, home.setProperty, read, write, time.time, busy, monitor.waitForAbort),
+                             name='kodi-windows-genre-photos', daemon=True).start()
+
+        while not monitor.waitForAbort(0.3):
+            if not xbmc.getCondVisibility(SEARCH_PAGE):
+                continue
+            if not photos['started']:
+                photos['started'] = True
+                start_photos()
+            watch.tick(clock(), typed_text(xbmc))
+    except Exception as error:
+        log('Kodi Windows search watch stopped: %s %s' % (type(error).__name__, str(error)[:100]))

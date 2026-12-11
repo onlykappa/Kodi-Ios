@@ -231,6 +231,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
+    start_search_watch(xbmc, xbmcgui, monitor, root, profile)
     start_home_watch(xbmc, monitor)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
     welcome(xbmc, xbmcgui, root, profile, monitor)
     try:
@@ -317,6 +318,29 @@ def make_helper_folders(profile):
     for name in HELPER_FOLDERS:
         try:(Path(profile) / 'addon_data' / 'plugin.video.themoviedb.helper' / name).mkdir(parents=True, exist_ok=True)
         except Exception:pass
+
+
+_SEARCH_WATCH = []
+
+
+def start_search_watch(xbmc, xbmcgui, monitor, root, profile):
+    """One thread for the life of Kodi: the Search box's typed text becomes live results, and the genre photos load behind the tiles (startup_loader.watch_search)."""
+    if _SEARCH_WATCH:return None
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            startup_loader.watch_search(xbmc, xbmcgui, monitor, root, profile, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows search watch not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-search-watch', daemon=True)
+        thread.start()
+        _SEARCH_WATCH.append(thread)
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows search watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def start_home_watch(xbmc, monitor):

@@ -297,6 +297,64 @@ class Loader(unittest.TestCase):
         self.loader.watch_home(xbmc, Monitor(), logged.append, wait=1)
         self.assertIn('ReloadSkin()', calls)
 
+    def test_the_search_box_text_is_sent_after_a_pause_and_an_empty_box_clears_it(self):
+        sent = []
+        watch = self.loader.SearchWatch(sent.append, delay=0.45)
+        for now, text in ((0.0, ''), (0.3, 'a'), (0.6, 'av'), (0.9, 'ava')):
+            self.assertFalse(watch.tick(now, text))                 # still typing: nothing is searched
+        self.assertFalse(watch.tick(1.2, 'ava'))                     # 0.3 s of quiet is not enough
+        self.assertTrue(watch.tick(1.4, 'ava'))                      # 0.5 s of quiet: search once
+        self.assertFalse(watch.tick(2.5, 'ava'))                     # the same text is not searched again
+        self.assertFalse(watch.tick(3.0, ' '))                       # the owner deleted it all ...
+        self.assertTrue(watch.tick(3.5, ''))                         # ... and the categories come back
+        self.assertEqual(sent, ['ava', ''])
+        self.assertTrue(self.loader.SearchWatch(sent.append).tick(5, 'x') is False)      # a first reading only starts the clock
+
+    def test_the_typed_text_is_the_last_line_of_the_edit_label(self):
+        label = lambda value:type('X', (), {'getInfoLabel': staticmethod(lambda _:value)})
+        self.assertEqual(self.loader.typed_text(label('ava')), 'ava')
+        self.assertEqual(self.loader.typed_text(label('Search\nava ')), 'ava')
+        self.assertEqual(self.loader.typed_text(label('Search\n')), '')
+        self.assertEqual(self.loader.typed_text(label('')), '')
+
+    def test_the_search_watch_feeds_typing_into_the_page_and_loads_the_genre_photos_once(self):
+        import sys
+        import threading
+        props, builtins, photo_calls, done = {}, [], [], threading.Event()
+        class Window:
+            def getProperty(self, key):return props.get(key, '')
+            def setProperty(self, key, value):props[key] = value
+        class Searchbar:
+            @staticmethod
+            def results_path(query, kind):return 'PATH:%s:%s' % (query, kind)
+        class Portrait:
+            GENRE_PHOTOS = 'photos.json'
+            @staticmethod
+            def genre_photos(*args):
+                photo_calls.append(len(args));done.set()
+        beats = {'n': 0}
+        class Monitor:
+            def waitForAbort(self, seconds):
+                beats['n'] += 1;return beats['n'] > 6
+        xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda cond:'Window.IsActive(1105)' in cond or False),
+                              'getInfoLabel': staticmethod(lambda label:'ava'), 'executebuiltin': staticmethod(lambda c, wait=False:builtins.append(c)),
+                              'executeJSONRPC': staticmethod(lambda _:'{}')})
+        gui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        clock = iter([i * 0.3 for i in range(40)])
+        logged = []
+        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), tempfile.TemporaryDirectory() as folder:
+            self.loader.watch_search(xbmc, gui, Monitor(), folder, folder, logged.append, clock=lambda:next(clock))
+        self.assertTrue(done.wait(3))
+        self.assertEqual(photo_calls, [7])                                   # the phone's function, once, with its seven arguments
+        self.assertIn('Skin.SetString(Windows.Search.Text,"ava")', builtins)
+        self.assertEqual((props['Portrait.Search.Query'], props['Portrait.Search.Path']), ('ava', 'PATH:ava:'))
+        self.assertEqual(logged, [])
+
+    def test_the_search_path_is_empty_for_an_empty_box(self):
+        results = lambda text, kind:'path:' + text + ':' + kind
+        self.assertEqual(self.loader.search_results_path('', '', results), '')
+        self.assertEqual(self.loader.search_results_path('ava', 'tv', results), 'path:ava:tv')
+
     def test_waits_until_rows_have_items_and_gives_up_after_the_limit(self):
         class Monitor:
             def __init__(self):self.t = 0

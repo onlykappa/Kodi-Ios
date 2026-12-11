@@ -162,18 +162,33 @@ def _run(prefix):
             ('', 'SetProperty(Portrait.Search.Path,$INFO[%s,%s,],home)' % (TEXT, prefix))]
 
 
+SEARCH_BOX, SEARCH_COVER = 5101, 5102
+HINT = 'Shows, Movies, and More'
+
+
 def _field(holder):
-    """The box opens Kodi's keyboard (no UIKit field on Windows); what is typed becomes the query and the results path the page already listens to."""
-    box = _ctl(holder, 5101)
-    _clicks(box, [('', 'Skin.SetString(Windows.Search.Text)')] + _run(WATCH))
-    placeholder = next(c for c in holder.iter('control') if c.findtext('label') == 'Shows, Movies, and More')
-    ET.SubElement(placeholder, 'visible').text = 'String.IsEmpty(%s)' % TEXT
-    typed = copy.deepcopy(placeholder)
-    typed.find('label').text = '$INFO[%s]' % TEXT
-    typed.find('textcolor').text = 'FFFFFFFF'
-    typed.find('visible').text = HAS
-    parent = next(q for q in holder.iter() if placeholder in list(q))
-    parent.insert(list(parent).index(placeholder) + 1, typed)
+    """The Search box is a real text box: you type in it, no popup (owner, 2026-12-11: "why can't it just type in the box like iOS, we do not need a popup"). The shared page
+    draws a button that ran Kodi's Skin.SetString, whose popup is always titled "Enter the new label". An `edit` control takes typing from the PC keyboard in place and
+    draws its own hint and text; the service (`startup_loader.SearchWatch`) reads it, waits for a pause in typing and sets the query and results path, as the phone's
+    native field does, and keeps Skin.String(Windows.Search.Text) the All / Movies / TV chips read. A transparent button over it sends a mouse click to the box as focus,
+    because a click on an edit control itself would open Kodi's keyboard popup."""
+    box = _ctl(holder, SEARCH_BOX)
+    box.set('type', 'edit')
+    for tag in ('onclick', 'label'):
+        for old in box.findall(tag):
+            box.remove(old)
+    ET.SubElement(box, 'label')
+    for tag, value in (('hinttext', HINT), ('heading', 'Search'), ('font', 'p_body'), ('textcolor', 'FFFFFFFF'), ('focusedcolor', 'FFFFFFFF'),
+                       ('align', 'left'), ('aligny', 'center'), ('textoffsetx', 110)):
+        _set(box, tag, value)
+    placeholder = next(c for c in holder.iter('control') if c.findtext('label') == HINT)     # the grey words the old button needed drawn over it
+    next(q for q in holder.iter() if placeholder in list(q)).remove(placeholder)
+    cover = ET.fromstring('<control type="button" id="%d"><texturefocus /><texturenofocus /><label /></control>' % SEARCH_COVER)
+    for tag in ('left', 'top', 'width', 'height'):
+        _set(cover, tag, box.findtext(tag))
+    ET.SubElement(cover, 'onclick').text = 'SetFocus(%d)' % SEARCH_BOX
+    parent = next(q for q in holder.iter() if box in list(q))
+    parent.insert(list(parent).index(box) + 1, cover)
 
 
 def _chips(holder):
@@ -233,6 +248,9 @@ def search_xml(portrait):
     _field(holder)
     _results(holder)
     _chips(holder)
+    focus = root.find('defaultcontrol')
+    if focus is not None:
+        focus.text = str(SEARCH_BOX)
     return _page(root, [holder], bar)
 
 

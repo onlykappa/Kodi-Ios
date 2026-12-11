@@ -630,15 +630,21 @@ class LibraryAndSearchHubs(unittest.TestCase):
         box = [n for n in search.iter('control') if n.get('id') == '5101'][0]
         self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', '1776'))
 
-    def test_search_box_opens_the_keyboard_and_sets_query_and_path(self):
+    def test_search_box_is_a_real_text_box_typed_in_place_with_no_popup(self):
+        """Owner 2026-12-11: type in the box like on iOS, no popup. An edit control takes the PC keyboard in place; Kodi's Skin.SetString popup is gone."""
         root = ET.fromstring(hubs.search_xml(self.PAGE))
         box = [n for n in root.iter('control') if n.get('id') == '5101'][0]
-        clicks = [(n.get('condition'), n.text) for n in box.findall('onclick')]
-        self.assertEqual(clicks[0], (None, 'Skin.SetString(Windows.Search.Text)'))
-        self.assertTrue(all(condition is None for condition, _ in clicks))      # Kodi checks conditions before the keyboard closes
-        self.assertTrue(any('Portrait.Search.Path' in text and 'action=search' in text for _, text in clicks))
+        self.assertEqual(box.get('type'), 'edit')
+        self.assertEqual(box.findall('onclick'), [])
+        self.assertEqual((box.findtext('hinttext'), box.findtext('heading')), ('Shows, Movies, and More', 'Search'))
+        self.assertEqual(root.findtext('defaultcontrol'), '5101')                              # typing starts the moment the page opens
+        self.assertFalse([n for n in root.iter('control') if n.findtext('label') == 'Shows, Movies, and More'])   # no grey words drawn over the box
+        self.assertNotIn('Skin.SetString(Windows.Search.Text)', ET.tostring(root, encoding='unicode'))
+        cover = [n for n in root.iter('control') if n.get('id') == '5102'][0]               # a mouse click lands in the box as focus, not as a popup
+        self.assertEqual(cover.findtext('onclick'), 'SetFocus(5101)')
+        self.assertEqual([cover.findtext(t) for t in ('left', 'top', 'width', 'height')], [box.findtext(t) for t in ('left', 'top', 'width', 'height')])
         tv = [n for n in root.iter('control') if n.get('id') == '5212'][0]
-        self.assertIn('tmdb_type=tv', ' '.join(n.text for n in tv.findall('onclick')))
+        self.assertIn('tmdb_type=tv', ' '.join(n.text for n in tv.findall('onclick')))          # the All / Movies / TV chips still re-run the search
 
 
 class WidePages(unittest.TestCase):
@@ -1183,6 +1189,11 @@ class TextEntryHasNoOnScreenKeys(unittest.TestCase):
         text = module.window()
         for key in ('Shift', 'Caps', 'Symbols', 'QWERTY', 'Space'):
             self.assertNotIn(key, text)
+        # the hint is on its own line above the buttons and wide enough for its words (the first build cut it off beside Cancel)
+        hint = [n for n in root.iter('control') if n.findtext('label') == module.HINT][0]
+        buttons_top = min(int(n.findtext('top')) for n in root.iter('control') if n.get('type') == 'button')
+        self.assertLessEqual(int(hint.findtext('top')) + int(hint.findtext('height')), buttons_top)
+        self.assertGreaterEqual(int(hint.findtext('width')), len(module.HINT) * 14)
 
     def test_install_replaces_the_dialog_keeps_a_backup_and_names_the_search_boxes(self):
         module = self.load()

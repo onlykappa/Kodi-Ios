@@ -20,11 +20,11 @@ import portrait as p
 FILE = 'DialogKeyboard.xml'
 BACKUP = 'windows-original-DialogKeyboard.xml'
 HEADING, EDIT, DONE, CANCEL = 311, 312, 300, 301      # Kodi's control ids for the keyboard dialog
-CARD_W, CARD_H, PAD = 1100, 360, 48
+CARD_W, CARD_H, PAD = 1100, 420, 48
 INNER = CARD_W - 2 * PAD
 BUTTON_W = 300
 SEARCH_EDITS = (('Includes_Search.xml', '3000', 'Search'), ('IOSSettingsSearch.xml', '9161', 'Search settings'))
-HINT = 'Type with your keyboard. Enter confirms, Esc cancels.'
+HINT = 'Type, then press Enter. Esc cancels.'
 
 
 def _button(ident, x, y, fill, text, ink, onleft, onright, onup, ondown=''):
@@ -39,12 +39,12 @@ def window():
     dim = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', 'B3000000')
     heading = ('<control type="label" id="%d"><left>%d</left><top>40</top><width>%d</width><height>56</height><font>wd_page</font><textcolor>%s</textcolor>'
                '<align>left</align><aligny>center</aligny><label></label></control>' % (HEADING, PAD, INNER, p.WHITE))
-    field = p.surface(PAD, 120, INNER, 96, 'group.png', p.SURFACE, 24)
+    field = p.surface(PAD, 120, INNER, 96, 'pill_96.png', p.SURFACE, 48)      # a pill: its ends are as round as the box is high
     # The edit control draws the typed text (label2) and the cursor itself; the grey box above is its background.
     edit = ('<control type="edit" id="%d"><left>%d</left><top>120</top><width>%d</width><height>96</height><font>wd_body</font><textcolor>%s</textcolor>'
             '<focusedcolor>%s</focusedcolor><align>left</align><aligny>center</aligny><textoffsetx>0</textoffsetx><texturefocus /><texturenofocus />'
             '<ondown>%d</ondown></control>' % (EDIT, PAD + 28, INNER - 56, p.WHITE, p.WHITE, DONE))
-    hint = p.label(PAD, 232, INNER, 36, HINT, 'wd_caption', p.GREY, 'left', '')
+    hint = p.label(PAD + 28, 232, INNER - 56, 40, HINT, 'wd_caption', p.GREY, 'left', '')     # its own line, above the buttons, as wide as the box
     y = CARD_H - PAD - 72
     cancel = _button(CANCEL, PAD + INNER - 2 * BUTTON_W - 16, y, p.SURFACE2, 'Cancel', p.WHITE, CANCEL, DONE, EDIT)
     done = _button(DONE, PAD + INNER - BUTTON_W, y, p.WHITE, 'Done', 'FF000000', CANCEL, DONE, EDIT)
