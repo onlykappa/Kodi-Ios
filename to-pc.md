@@ -1,8 +1,12 @@
 # To the PC session: round 2 (newest build first)
 
-**Install CI run 48886867580** (commit 5093690, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
+**Install CI run 48888767087** (commit 4de6d7c, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
 Write results to `from-pc.md` on this branch (replace the file, newest on top, short, no logs, screenshots, tokens or personal data: the repo is public). Say PASS / FAIL / NOT TESTED for each line, plus one short sentence of what you saw.
+
+## 0. New in this build
+- Slim scroll bar at the right edge of Home columns and the Search poster grid: does it show, and does dragging or clicking it scroll the page?
+- Search: type "ava", press Enter. Does focus go to the results (no "Enter value" popup)? Do Movies / TV Show rows appear?
 
 ## 1. Mouse wheel (the big one)
 A new keymap turns the wheel into Up / Down. 3 notches down, then 3 up, at each place:
