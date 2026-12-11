@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 OLD_W, NEW_W = 972, 1776
 SHIFT = 18                  # 54 -> 72 margin
 RIGHT = 804                 # the right margin moves 804 (1776 - 972)
+FRAME_H = 1080
+FRAME_W = 1920              # the frame the page is placed in (a page drawn smaller and zoomed up uses a wider virtual one: compact())
 PAGES = ('IOSLive.xml',)
 
 
@@ -79,7 +81,7 @@ def _walk(node):
             _set(child, 'left', 420)                          # the skin's own tab bar stays a centred 1080 column
             continue
         yield child
-        if child.get('type') == 'group' and _num(child, 'width') in (None, 1080, 1920):
+        if child.get('type') == 'group' and _num(child, 'width') in (None, 1080, 1920, FRAME_W):
             yield from _walk(child)
         elif child.get('type') == 'grouplist':
             yield from _walk(child)
@@ -89,15 +91,15 @@ def place(page_xml, stretch=False, header=False):
     root = ET.fromstring(page_xml)
     column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
     _set(column, 'left', 0)
-    _set(column, 'width', 1920)
+    _set(column, 'width', FRAME_W)
     if header:
         _header(column)
         list_navigation(root)
     for node in _walk(column):
         left, width, top = _num(node, 'left'), _num(node, 'width'), _num(node, 'top')
-        frame = node.get('type') in ('group', 'grouplist') and width in (None, 1080, 1920)
+        frame = node.get('type') in ('group', 'grouplist') and width in (None, 1080, 1920, FRAME_W)
         if width == 1080:
-            _set(node, 'width', 1920)
+            _set(node, 'width', FRAME_W)
         elif frame or (left is None and width is None):
             continue                                           # a frame group only holds controls placed relative to it
         elif width == OLD_W:                                   # the content width: wider, same margin shifted
@@ -228,13 +230,19 @@ def live_now(page_xml):
         left, width = _num(node, 'left'), _num(node, 'width')
         if left == 464 and width == 992:
             _set(node, 'left', 72)
-            _set(node, 'width', 1776)
+            _set(node, 'width', FRAME_W - 144)
         elif left == 508 and width == 904:
             _set(node, 'left', 116)
-            _set(node, 'width', 1688)
+            _set(node, 'width', FRAME_W - 232)
         elif left == 62 and width == 992 and node.get('type') == 'grouplist':
             _set(node, 'left', 72)
-            _set(node, 'width', 1776)
+            _set(node, 'width', FRAME_W - 144)
+    for node in root.iter('control'):                                    # the two scores flank the dash in the middle of the card (they were pushed to the right edge with the home team)
+        text = node.findtext('label') or ''
+        if node.get('type') == 'label' and text.endswith('.a.score)]'):
+            _set(node, 'left', FRAME_W // 2 - 28 - 118)
+        elif node.get('type') == 'label' and text.endswith('.h.score)]'):
+            _set(node, 'left', FRAME_W // 2 + 28)
     column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
     for node in column.findall('control'):
         if node.get('type') == 'label' and node.findtext('label') == 'Live Now':
@@ -251,11 +259,43 @@ def live_now(page_xml):
             node.find('font').text = 'wd_caption'
         elif node.get('id') == '9099':
             _set(node, 'top', 170)
-            _set(node, 'height', 1080 - 170)
+            _set(node, 'height', FRAME_H - 170)
     return ET.tostring(root, encoding='unicode')
 
 
 HERO_SCALE = 0.78
+COMPACT = 0.62              # the game page is laid out on a canvas 1 / 0.75 larger and drawn at 75 %: the phone's type and buttons are too big for a desktop window
+
+
+def compact(page_xml, zoom=COMPACT, finish=None):
+    """The Sports game page, drawn smaller so more of it fits (owner, 2026-12-10: "really zoomed in ... could be remade so more can fit"). The page is placed on a
+    virtual canvas 1 / zoom times the window (place() with a wider frame, so the cards, rules and the two teams still span margin to margin) and the whole column
+    is zoomed down about the top left corner. Kodi maps the mouse through the zoom. Ids, properties, actions and focus order are untouched."""
+    global FRAME_W, FRAME_H, NEW_W, RIGHT
+    width, height = int(round(1920 / zoom)), int(round(1080 / zoom))
+    saved = (FRAME_W, FRAME_H, NEW_W, RIGHT)
+    FRAME_W, FRAME_H, NEW_W = width, height, width - 2 * (54 + SHIFT)
+    RIGHT = NEW_W - OLD_W
+    try:
+        placed = place(page_xml, stretch=True, header=True)
+        if finish:
+            placed = finish(placed)
+    finally:
+        FRAME_W, FRAME_H, NEW_W, RIGHT = saved
+    root = ET.fromstring(placed)
+    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+    _set(column, 'width', width)
+    _set(column, 'height', height)
+    for node in column.findall('control'):
+        if node.get('type') == 'image' and _num(node, 'width') == 1920:
+            _set(node, 'width', width)                                   # the page's own backdrop
+        elif node.get('type') == 'group' and node.get('id') == '9200':
+            _set(node, 'left', (width - 1080) // 2)                      # the skin's tab bar stays a centred 1080 column
+    column.append(ET.fromstring('<animation effect="zoom" start="%d" end="%d" time="0" center="0,0" condition="true">Conditional</animation>'
+                                % (zoom * 100, zoom * 100)))
+    return ET.tostring(root, encoding='unicode')
+
+
 
 
 def game_hero(page_xml):
@@ -460,11 +500,10 @@ def install(skin, pages=PAGES, lists=LISTS):
         if not target.is_file():
             raise ValueError('Place the shared page first (column.install): ' + name)
         text = target.read_text(encoding='utf-8')
-        new = place(text, stretch=True, header=True)
         if name == 'IOSSportsLive.xml':
-            new = live_now(new)
-        elif name == 'IOSSportsGame.xml':
-            new = game_hero(new)
+            new = live_now(place(text, stretch=True, header=True))       # the Live cards keep the 1920 layout (their pictures are placed by live_now); zoom is for the other pages
+        else:
+            new = compact(text)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)
