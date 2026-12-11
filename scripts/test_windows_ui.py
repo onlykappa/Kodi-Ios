@@ -1139,12 +1139,10 @@ class MovieClickSkipsTitlePage(unittest.TestCase):
             checked += 1
         self.assertGreater(checked, 5)
 
-    def test_the_title_page_hands_a_movie_on_and_closes(self):
+    def test_the_title_page_stays_reachable_for_a_movie_through_details(self):
+        """The right-click / long-press menu has a "Details" item (owner screenshot, 2026-12-11): it opens this page, so the page must not close itself."""
         root = ET.fromstring(self.load('title').info_xml())
-        loads = [(n.get('condition'), n.text) for n in root.findall('onload')]
-        self.assertEqual(loads, [('String.IsEqual(ListItem.DBType,movie)', 'PlayMedia($ESCINFO[ListItem.FileNameAndPath])'),
-                                 ('String.IsEqual(ListItem.DBType,movie)', 'Close')])
-        self.assertTrue(all('tvshow' not in (c or '') for c, _ in loads))   # a show keeps its page
+        self.assertEqual(root.findall('onload'), [])
 
 
 class TitleRowsNavigate(unittest.TestCase):
