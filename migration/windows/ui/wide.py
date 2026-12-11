@@ -237,6 +237,9 @@ def live_now(page_xml):
         elif left == 62 and width == 992 and node.get('type') == 'grouplist':
             _set(node, 'left', 72)
             _set(node, 'width', FRAME_W - 144)
+    for node in root.iter('control'):                                    # the "LIVE" tag was left where the phone's middle is
+        if node.get('type') == 'grouplist' and _num(node, 'left') == 412 and _num(node, 'width') == 292 and _num(node, 'height') == 40:
+            _set(node, 'left', FRAME_W // 2 - 146)
     for node in root.iter('control'):                                    # the two scores flank the dash in the middle of the card (they were pushed to the right edge with the home team)
         text = node.findtext('label') or ''
         if node.get('type') == 'label' and text.endswith('.a.score)]'):
