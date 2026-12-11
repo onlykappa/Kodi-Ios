@@ -182,6 +182,41 @@ class SearchWatch:
         return False
 
 
+EXTRA_PHOTOS = 'portrait-genre-photos-extra.json'
+EXTRA_TILES = ((37, 'tv'), (10749, 'movie'), (53, 'movie'))    # Western, Romance, Thriller: the Windows Search page's extra tiles (hubs.EXTRA_GENRES); the phone's list has none of them
+GENRE_PHOTO = 'Portrait.GenrePhoto.'
+
+
+def extra_genre_photos(rpc, set_property, read, write, pick, busy=lambda: False, wait=lambda seconds: False):
+    """A backdrop for each extra Search tile (owner, 2026-12-11: Western, Romance and Thriller had no picture), the most popular title of the genre as the phone's tiles do.
+    Kept in a file, so a later start has them at once. `pick` is the shared `portrait.pick_photo`. Never raises."""
+    import json
+    try:
+        photos = json.loads(read() or '{}')
+    except ValueError:
+        photos = {}
+    for gid, url in photos.items():
+        if url:set_property(GENRE_PHOTO + gid, url)
+    used = set(photos.values())
+    for gid, kind in EXTRA_TILES:
+        if photos.get(str(gid)):continue
+        while busy():
+            if wait(2):return photos
+        path = 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=%s&with_id=True&with_genres=%d&sort_by=popularity.desc' % (kind, gid)
+        try:
+            files = (rpc('Files.GetDirectory', {'directory': path, 'media': 'video', 'properties': ['art'], 'limits': {'start': 0, 'end': 6}}) or {}).get('files')
+        except Exception:
+            files = None
+        url = pick(files, used)
+        if url:
+            photos[str(gid)] = url
+            used.add(url)
+            set_property(GENRE_PHOTO + str(gid), url)
+        if wait(0.2):return photos
+    if any(photos.values()):write(json.dumps(photos))
+    return photos
+
+
 def search_results_path(text, kind, results_path):
     return results_path(text, kind) if text else ''
 
@@ -225,8 +260,19 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             busy = lambda: xbmc.getCondVisibility('!Window.IsActive(1105) | Player.HasVideo | System.HasActiveModalDialog | '
                                                   '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
             import threading
-            threading.Thread(target=lambda: portrait.genre_photos(rpc, home.setProperty, read, write, time.time, busy, monitor.waitForAbort),
-                             name='kodi-windows-genre-photos', daemon=True).start()
+            def both():
+                portrait.genre_photos(rpc, home.setProperty, read, write, time.time, busy, monitor.waitForAbort)
+                extra = str(Path(profile) / EXTRA_PHOTOS)
+                def read_extra():
+                    try:
+                        with open(extra, encoding='utf-8') as f:return f.read()
+                    except OSError:return ''
+                def write_extra(text):
+                    try:
+                        with open(extra, 'w', encoding='utf-8') as f:f.write(text)
+                    except OSError:pass
+                extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
+            threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):

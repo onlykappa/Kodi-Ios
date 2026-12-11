@@ -140,10 +140,7 @@ def library_xml(portrait):
         count = len(labels)
         card_top = top + 30
         body.append(ET.fromstring(_text(M, top, 600, 18, heading, 'wd_s_cap', GREY)))
-        if ident == 5001:                                                    # Watch live without a playlist is one row, and it sits that much higher
-            slide = '<animation effect="slide" end="0,-%d" time="0" condition="!%s">Conditional</animation>' % (LIBRARY_ROW, HAS_LIVE)
-        else:
-            slide = ''
+        slide = ''                                                           # Watch live without a playlist: the list simply has one item and the card image is one row shorter
         card_h = LIBRARY_ROW * count
         short = card_h - LIBRARY_ROW if ident == 5001 else card_h
         card = ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s'
@@ -270,7 +267,7 @@ def _field(holder):
                          '<visible>Control.HasFocus(%d)</visible></control>' % (FIELD_W + 6, FIELD_H + 6, SEARCH_BOX))
     parent.insert(list(parent).index(box), ring)             # the blue focus ring of the mockup, behind the box
     parent.append(ET.fromstring(_text(70, 0, FIELD_W - 100, FIELD_H, 'Search movies and shows', 'wd_body', '73EBEBF5',
-                                      '<visible>String.IsEmpty(Control.GetLabel(%d))</visible>' % SEARCH_BOX)))
+                                      '<visible>String.IsEmpty(Skin.String(Windows.Search.Text)) + !Control.HasFocus(%d)</visible>' % SEARCH_BOX)))
 
 
 def parent_of(holder, node):

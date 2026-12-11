@@ -58,7 +58,7 @@ def needs_full_check(profile):
     return old.get('initialization') != 'completed' or not old.get('verified')
 
 
-def initialize(root, profile, enabled):
+def initialize(root, profile, enabled, hash_files=True):
     """Validate installed assets every launch, independently of onboarding/accounts."""
     root, profile = Path(root), Path(profile)
     receipt = profile / 'addon_data' / ID / 'startup.json'
@@ -102,6 +102,7 @@ def initialize(root, profile, enabled):
             if known.get(name) == stamp:
                 verified[name] = stamp
                 continue
+            if not hash_files:continue          # start-up only looks that every file is there; `verify_later` reads the bytes once Home is up
             if hashlib.sha256(path.read_bytes()).hexdigest() == expected:
                 verified[name] = stamp
             else:
@@ -123,6 +124,18 @@ def initialize(root, profile, enabled):
                      onboarding=old.get('onboarding', 'pending'))
         atomic(receipt, state)
         raise
+
+
+def verify_later(xbmc, monitor, root, profile, delay=25):
+    """Reading every file of the package (about 25 s on the first launch of an install, 71 s on the PC's older build) used to stand in front of Home. Start-up now
+    only checks that each file is there, and this reads the bytes after Home has been up for `delay` seconds, as the old check did: a changed program file is
+    logged and the receipt says failed, so the next launch checks in front and stops. The owner wants the first launch to show rows and hero at once."""
+    try:
+        if monitor.waitForAbort(delay):return
+        initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
+        xbmc.log('Kodi Windows package check finished (in the background)', xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows package check failed: ' + type(error).__name__, xbmc.LOGERROR)
 
 
 def finish_startup(xbmc, xbmcgui, root, profile):
@@ -445,7 +458,7 @@ def run():
                 startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
             except Exception as error:   # a picture must never hold set-up back
                 screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)
-            initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
+            initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon), hash_files=False)
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
             try:
                 import capabilities
@@ -457,6 +470,7 @@ def run():
             # The wait for Home's first rows runs beside the workers, never in front of them.
             import threading
             threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
+            threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
             try:
                 import updater
                 threading.Thread(target=updater.background, args=(xbmc, monitor), daemon=True).start()

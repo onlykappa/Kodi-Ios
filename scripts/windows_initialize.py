@@ -98,6 +98,10 @@ def _stage(install, source):
     ET.ElementTree(root).write(advanced, encoding='utf-8', xml_declaration=True)
     keys = profile / 'keymaps';keys.mkdir()
     shutil.copy2(ROOT / 'migration/windows/keymaps/desktop.xml', keys / 'windows-desktop.xml')
+    # The profile (portable_data) is only written when missing, so an upgrade never replaced its keymap: the PC kept the 110-byte one from before the mouse wheel was
+    # mapped (PC test round 2, 2026-12-11). The same file in the program's own folder is replaced by every install, and Kodi reads it before the profile's.
+    (install / 'system/keymaps').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / 'migration/windows/keymaps/desktop.xml', install / 'system/keymaps/zz-windows-desktop.xml')
     files = {}
     for name in required:
         for item in sorted((addons / name).rglob('*')):

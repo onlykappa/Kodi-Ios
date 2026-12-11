@@ -49,6 +49,28 @@ class Startup(unittest.TestCase):
         request = json.loads(sent[0])
         self.assertEqual(request['params'], {'setting': 'filelists.showparentdiritems', 'value': False})
 
+    def test_start_up_only_looks_that_files_are_there_and_the_bytes_are_read_later(self):
+        """The first launch read every file in front of Home (25 s on the PC, 71 s before); the owner wants rows and hero at once."""
+        win.stage(self.install, self.source)
+        profile = self.install / 'portable_data/userdata'
+        reads = []
+        real = Path.read_bytes
+        Path.read_bytes = lambda self_: reads.append(self_) or real(self_)
+        try:
+            state = service.initialize(self.install, profile, lambda _:True, hash_files=False)
+            self.assertEqual(reads, [])
+            self.assertEqual(state['initialization'], 'completed')
+            service.initialize(self.install, profile, lambda _:True)
+            self.assertTrue(reads)
+        finally:
+            Path.read_bytes = real
+
+    def test_the_keymap_is_also_in_the_program_folder_so_an_upgrade_replaces_it(self):
+        """portable_data is never overwritten; the PC kept a 110-byte keymap with no mouse wheel (PC test round 2)."""
+        win.stage(self.install, self.source)
+        want = (win.ROOT / 'migration/windows/keymaps/desktop.xml').read_bytes()
+        self.assertEqual((self.install / 'system/keymaps/zz-windows-desktop.xml').read_bytes(), want)
+
     def test_kodi_own_splash_is_off(self):
         win.stage(self.install, self.source)
         root = ET.parse(self.install / 'system/advancedsettings.xml').getroot()
@@ -389,6 +411,24 @@ class Loader(unittest.TestCase):
         self.assertEqual(self.loader.typed_text(label('Search\n')), '')
         self.assertEqual(self.loader.typed_text(label('')), '')
 
+    def test_the_extra_search_tiles_get_a_picture_each_and_it_is_kept(self):
+        """Western, Romance and Thriller were colour only (owner, 2026-12-11)."""
+        spec = importlib.util.spec_from_file_location('sl_extra', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
+        loader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loader)
+        props, saved, asked = {}, [], []
+        def rpc(method, params):
+            asked.append(params['directory'])
+            return {'files': [{'art': {'fanart': 'art://%d' % len(asked)}}]}
+        pick = lambda files, used=(): next((f['art']['fanart'] for f in files if f['art']['fanart'] not in used), '')
+        photos = loader.extra_genre_photos(rpc, lambda k, v: props.__setitem__(k, v), lambda: '', saved.append, pick)
+        self.assertEqual(sorted(props), ['Portrait.GenrePhoto.10749', 'Portrait.GenrePhoto.37', 'Portrait.GenrePhoto.53'])
+        self.assertIn('tmdb_type=movie', asked[1])
+        self.assertEqual(len(saved), 1)
+        asked.clear()
+        loader.extra_genre_photos(rpc, lambda k, v: None, lambda: saved[0], saved.append, pick)
+        self.assertEqual(asked, [])                                          # a kept picture is not asked for again
+
     def test_the_search_watch_feeds_typing_into_the_page_and_loads_the_genre_photos_once(self):
         import sys
         import threading
@@ -401,6 +441,7 @@ class Loader(unittest.TestCase):
             def results_path(query, kind):return 'PATH:%s:%s' % (query, kind)
         class Portrait:
             GENRE_PHOTOS = 'photos.json'
+            pick_photo = staticmethod(lambda files, used=(): '')
             @staticmethod
             def genre_photos(*args):
                 photo_calls.append(len(args));done.set()
