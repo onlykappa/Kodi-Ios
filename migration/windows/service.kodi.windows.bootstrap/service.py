@@ -161,12 +161,16 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         finish_startup(xbmc, xbmcgui, root, profile)
         startup_loader.load_rows(xbmc, monitor, screen, log)
         startup_loader.finish(screen, log)
-        startup_loader.observe_rows(xbmc, monitor, log)
     except Exception as error:
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
     welcome(xbmc, xbmcgui, root, profile, monitor)
+    try:
+        import startup_loader
+        startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
+    except Exception as error:
+        xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def welcome(xbmc, xbmcgui, root, profile, monitor):
