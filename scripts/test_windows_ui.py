@@ -601,6 +601,15 @@ class MouseWheelKeymap(unittest.TestCase):
         for window in ('FullscreenVideo', 'FullscreenLiveTV', 'SlideShow'):
             self.assertIsNotNone(root.find(window + '/mouse/wheelup'), window)
 
+    def test_the_wheel_scrolls_home_and_search_without_moving_the_focus_ring(self):
+        """Owner: "the scroll wheel shouldn't be selecting anything, it just scrolls the page". PageUp / PageDown(bar) scrolls the column and leaves focus alone."""
+        root = ET.parse(Path(__file__).resolve().parents[1] / 'migration/windows/keymaps/desktop.xml').getroot()
+        self.assertEqual((root.findtext('Home/mouse/wheelup'), root.findtext('Home/mouse/wheeldown')), ('PageUp(9900)', 'PageDown(9900)'))
+        self.assertEqual((root.findtext('window1105/mouse/wheelup'), root.findtext('window1105/mouse/wheeldown')), ('PageUp(9911)', 'PageDown(9911)'))
+        page = ui.home_xml(True)
+        self.assertEqual(page.count('type="scrollbar" id="9900"'), 1)                # one bar for the three hub columns
+        self.assertEqual(page.count('<pagecontrol>9900</pagecontrol>'), 3)
+
     def test_enter_in_the_search_box_moves_to_the_results(self):
         """Enter opened Kodi's "Enter value" popup (PC test 2026-12-11)."""
         root = ET.parse(Path(__file__).resolve().parents[1] / 'migration/windows/keymaps/desktop.xml').getroot()

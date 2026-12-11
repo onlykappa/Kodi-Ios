@@ -33,8 +33,20 @@
       <wheeldown>NextPicture</wheeldown>
     </mouse>
   </SlideShow>
+  <!-- The wheel only scrolls the page; it never moves the focus ring (owner: "scroll wheel shouldn't be selecting anything"). Home / Movies / TV and the Search results have a slim
+       scroll bar; PageUp / PageDown(id) scrolls the column that bar is linked to and leaves focus where it was. Kodi has no per-tab keymap, so the three hub columns share bar 9900. -->
+  <Home>
+    <mouse>
+      <wheelup>PageUp(9900)</wheelup>
+      <wheeldown>PageDown(9900)</wheeldown>
+    </mouse>
+  </Home>
   <!-- Enter in the Search box otherwise opens Kodi's "Enter value" popup (PC test); here it moves down to the results, which show as you type. -->
   <window1105>
+    <mouse>
+      <wheelup>PageUp(9911)</wheelup>
+      <wheeldown>PageDown(9911)</wheeldown>
+    </mouse>
     <keyboard>
       <return>Down</return>
       <enter>Down</enter>

@@ -9791,3 +9791,12 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **First launch 28 s (owner: "must be instant")**: 25 s of it was reading every package file in front of Home. Start-up now only checks each file is there (`initialize(hash_files=False)`); `verify_later` reads the bytes 25 s later in the background, a changed program file still fails the receipt. Test `test_start_up_only_looks_...`.
 - **Still open**: hero and rows are still asked from TMDb on a first launch (a few seconds; a shipped snapshot would make them instant), poster clicks and hover rim (nothing found in the code yet), TV Shows row on Library not opening, empty Starring row, Search typing: first letter lost when clicking the box.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-40: the mouse wheel selected posters instead of scrolling the page (owner, 2026-12-11)
+
+- **Owner:** "the scroll wheel shouldn't be selecting anything, it just scrolls the page; anything that needs selecting needs the arrow keys or a click".
+- **Cause:** ISSUE-WIN-35 mapped the wheel to Up / Down, which moves the focus ring (PC build 44: the wheel put a ring on the Home tab and the page did not scroll).
+- **Fix:** on Home (Home / Movies / TV columns) the wheel is `PageUp / PageDown(9900)` and in Search `PageUp / PageDown(9911)`: they scroll the column through its slim bar and leave focus where it was. The three hub columns now share one bar, 9900 (Kodi has no per-tab keymap). Other windows keep Up / Down.
+- **Rig (real X11 wheel):** four notches down scrolled Home to the lower rows, focus stayed on 4001.
+- **Known limit:** after wheeling down, an arrow key moves from the last focused item (the hero Play button), and the page scrolls back to it. Kodi has no way to say "the item now on screen"; the next step would be to move focus to the visible row when the wheel is used, which would draw a ring again.
+- **Not proven on the PC.**

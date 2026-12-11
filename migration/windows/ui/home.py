@@ -96,6 +96,7 @@ def poster(focused=False, ident=None):
 
 
 TAB = 'Window(Home).Property(Portrait.Tab)'
+HUB_BAR = 9900              # one slim bar for the three hub columns (only the shown one tells it its size); the keymap's wheel scrolls it with PageUp / PageDown(9900)
 SHOWN = {'home': '![String.IsEqual(%s,movies) | String.IsEqual(%s,tv)]' % (TAB, TAB),
          'movies': 'String.IsEqual(%s,movies)' % TAB, 'tv': 'String.IsEqual(%s,tv)' % TAB}
 TMDB = 'plugin://plugin.video.themoviedb.helper/?info=%s&tmdb_type=%s'
@@ -300,12 +301,11 @@ def home_xml(fixture=False, hubs=None):
     # One scrolling column per hub, as on the phone (portrait.hubs_window): each shown by Portrait.Tab; every row of all three still loads at start
     # because a row hides itself (allowhiddenfocus), not its column.
     for key, ident in (('home', 9000), ('movies', 9010), ('tv', 9020)):
-        bar = ident + 900
+        bar = HUB_BAR
         body += ('<control type="grouplist" id="%d"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation>'
                  '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
                  % (ident, bar, SHOWN[key], hub(key)))
-        body += scrollbar(bar, 130, 940, SHOWN[key])
-    body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
+    body += scrollbar(HUB_BAR, 130, 940) + p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
 
 
