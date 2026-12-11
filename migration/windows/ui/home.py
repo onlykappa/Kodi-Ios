@@ -145,6 +145,13 @@ def parse_hubs(portrait_xml, variables=''):
     return hubs if set(hubs) == {'home', 'movies', 'tv'} else None
 
 
+def movie_click(ident):
+    """A click on a MOVIE goes straight to "How would you like to get it?" (stream or download), the way the hero's Play does and the phone does: no title
+    page for movies (owner, 2026-12-11). A show (or anything else) has no matching action, so Kodi's default still opens its title page with the episodes."""
+    return ('<onclick condition="String.IsEqual(Container(%d).ListItem.DBType,movie)">PlayMedia($ESCINFO[Container(%d).ListItem.FileNameAndPath])</onclick>'
+            % (ident, ident))
+
+
 def seen(ident):
     return 'Integer.IsGreater(Container(%d).NumItems,0)' % ident
 
@@ -202,7 +209,7 @@ def home_xml(fixture=False, hubs=None):
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
-                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide) +
+                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide + movie_click(ident)) +
                     '</control>')
         return out
 

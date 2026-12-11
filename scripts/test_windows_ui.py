@@ -1119,6 +1119,34 @@ class HomeRowsNavigate(unittest.TestCase):
         self.assertGreater(checked, 3)
 
 
+class MovieClickSkipsTitlePage(unittest.TestCase):
+    """Owner 2026-12-11: a movie click shows "How would you like to get it?" (stream or download), never the title page; only shows keep the title page."""
+    def load(self, name):
+        spec = importlib.util.spec_from_file_location('windows_' + name, ROOT / ('migration/windows/ui/%s.py' % name))
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_every_home_row_plays_a_movie_and_leaves_a_show_to_the_default(self):
+        root = ET.fromstring(self.load('home').home_xml(fixture=True))
+        checked = 0
+        for node in root.iter('control'):
+            if node.get('type') != 'list' or (node.get('id') or '0')[-3:] == '000':continue
+            clicks = node.findall('onclick')
+            ident = node.get('id')
+            self.assertEqual(len(clicks), 1, ident)
+            self.assertEqual(clicks[0].get('condition'), 'String.IsEqual(Container(%s).ListItem.DBType,movie)' % ident)
+            self.assertEqual(clicks[0].text, 'PlayMedia($ESCINFO[Container(%s).ListItem.FileNameAndPath])' % ident)
+            checked += 1
+        self.assertGreater(checked, 5)
+
+    def test_the_title_page_hands_a_movie_on_and_closes(self):
+        root = ET.fromstring(self.load('title').info_xml())
+        loads = [(n.get('condition'), n.text) for n in root.findall('onload')]
+        self.assertEqual(loads, [('String.IsEqual(ListItem.DBType,movie)', 'PlayMedia($ESCINFO[ListItem.FileNameAndPath])'),
+                                 ('String.IsEqual(ListItem.DBType,movie)', 'Close')])
+        self.assertTrue(all('tvshow' not in (c or '') for c, _ in loads))   # a show keeps its page
+
+
 class TitleRowsNavigate(unittest.TestCase):
     def test_play_and_episodes_reach_the_first_row_and_rows_chain_both_ways(self):
         spec = importlib.util.spec_from_file_location('windows_title_nav', ROOT / 'migration/windows/ui/title.py')

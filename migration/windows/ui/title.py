@@ -97,7 +97,10 @@ def info_xml(original=''):
               '<scrolltime tween="cubic" easing="out">250</scrolltime>%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
                   TOP, W, logo, title, meta_line, actions, plot, director, rows)
     body = ('<controls>' + p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + art + column + close + '</controls>')
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Windows desktop title details -->\n<window><defaultcontrol always="true">8</defaultcontrol>'
+    # Movies have no title page (owner, 2026-12-11): any way in (search, library, a link) hands off to "How would you like to get it?" and closes. Only shows
+    # keep this page, for their episodes.
+    movie = '<onload condition="String.IsEqual(ListItem.DBType,movie)">PlayMedia($ESCINFO[ListItem.FileNameAndPath])</onload><onload condition="String.IsEqual(ListItem.DBType,movie)">Close</onload>'
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Windows desktop title details -->\n<window><defaultcontrol always="true">8</defaultcontrol>' + movie +
            '<animation effect="fade" start="0" end="100" time="180" tween="sine" easing="out">WindowOpen</animation>'
            '<animation effect="fade" start="100" end="0" time="120" tween="sine" easing="in">WindowClose</animation>' + body + '</window>')
     ET.fromstring(xml)
