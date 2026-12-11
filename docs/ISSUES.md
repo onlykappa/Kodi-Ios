@@ -9774,3 +9774,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Owner:** "its awful and ugly", then after four mockups "yeah that's better i approve it", with "my library at the top and live at the bottom".
 - **Fix (`hubs.library_xml`):** the tab pill, the title and two rounded cards under small grey headings: YOUR LIBRARY (Movies, TV Shows, Favourites; list 5000) on top, WATCH LIVE (Live TV, Sports; new list 5001) under it. Each row has a coloured icon square with the white glyph, the name, a grey line saying what it opens, a chevron and a hairline. Live TV only shows with a playlist (the shared item's own condition) and the second card moves up a row without it. Items, ids and actions are the shared page's. Desktop rig screenshot checked (mouse hover moves the highlight); test `test_library_is_two_sections_...`.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-38: slim scroll bar and Search Enter (owner, 2026-12-11)
+
+- **Owner:** the wheel did nothing; asked for "a slim bar people can use", then "build the slim scrollbar and fix search results". Enter in the Search box opened Kodi's "Enter value" popup (PC test), so results could not be reached from the keyboard.
+- **Fix:** `home.scrollbar` draws a 10 px bar at the right edge (faint, brighter when the pointer is on it, shown only when the page is longer than the screen). Each Home hub column (9000 / 9010 / 9020) links it with `pagecontrol` (bars 9900 / 9910 / 9920); the Search poster grid (5201) has bar 9911. `keymaps/desktop.xml`: in window 1105 Enter / Return act as Down, so Enter in the box moves to the results. The All results already use TMDb Helper's own search (ISSUE-WIN-34).
+- **Rig evidence:** dragging the bar on Home scrolled the column to the lower rows (screenshot checked). The Enter mapping and the PC's empty results are not proven. Tests: `MouseWheelKeymap`, `test_home_hubs_have_a_slim_scrollbar_...`.
+- **Not proven on the PC.**

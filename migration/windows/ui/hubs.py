@@ -444,7 +444,8 @@ def _results(holder):
     movies = _poster_container('list', MOVIES_ROW, M - RIM, 360 - RIM, W - M + RIM, CELL_H - 8, tmdb('movie'), 5210, SHOWS_ROW, ALL)
     shows = _poster_container('list', SHOWS_ROW, M - RIM, 732 - RIM, W - M + RIM, CELL_H - 8, tmdb('tv'), MOVIES_ROW, SHOWS_ROW, ALL)
     grid = _poster_container('panel', GRID, M - RIM, 312 - RIM, W - 2 * M + 2 * RIM, H - 312, '$INFO[Window(Home).Property(Portrait.Search.Path)]', 5210, GRID, '!' + ALL)
-    new = [movies, shows, grid]
+    ET.SubElement(grid, 'pagecontrol').text = '9911'
+    new = [movies, shows, grid, ET.fromstring(_load('home').scrollbar(9911, 312, 740, '!' + ALL))]
     new.append(ET.fromstring(_text(M, 312, 600, 34, 'Movies', 'wd_s_label', 'FFFFFFFF', '<visible>%s + Integer.IsGreater(Container(%d).NumItems,0)</visible>' % (ALL, MOVIES_ROW))))
     new.append(ET.fromstring(_text(M, 684, 600, 34, 'TV Shows', 'wd_s_label', 'FFFFFFFF', '<visible>%s + Integer.IsGreater(Container(%d).NumItems,0)</visible>' % (ALL, SHOWS_ROW))))
     for offset, node in enumerate(new):

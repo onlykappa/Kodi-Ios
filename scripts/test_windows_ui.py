@@ -601,6 +601,18 @@ class MouseWheelKeymap(unittest.TestCase):
         for window in ('FullscreenVideo', 'FullscreenLiveTV', 'SlideShow'):
             self.assertIsNotNone(root.find(window + '/mouse/wheelup'), window)
 
+    def test_enter_in_the_search_box_moves_to_the_results(self):
+        """Enter opened Kodi's "Enter value" popup (PC test 2026-12-11)."""
+        root = ET.parse(Path(__file__).resolve().parents[1] / 'migration/windows/keymaps/desktop.xml').getroot()
+        kb = root.find('window1105/keyboard')
+        self.assertEqual((kb.findtext('return'), kb.findtext('enter')), ('Down', 'Down'))
+
+    def test_home_hubs_have_a_slim_scrollbar_linked_to_the_column(self):
+        xml = ui.scrollbar(9900, 130, 940)
+        self.assertIn('type="scrollbar" id="9900"', xml)
+        self.assertIn('<showonepage>false</showonepage>', xml)
+        self.assertIn('<pagecontrol>9900</pagecontrol>', ui.home_xml(True))
+
 
 class LibraryAndSearchHubs(unittest.TestCase):
     def test_overlay_conditions_drop_taken_windows_only(self):

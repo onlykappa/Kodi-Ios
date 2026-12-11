@@ -33,4 +33,11 @@
       <wheeldown>NextPicture</wheeldown>
     </mouse>
   </SlideShow>
+  <!-- Enter in the Search box otherwise opens Kodi's "Enter value" popup (PC test); here it moves down to the results, which show as you type. -->
+  <window1105>
+    <keyboard>
+      <return>Down</return>
+      <enter>Down</enter>
+    </keyboard>
+  </window1105>
 </keymap>

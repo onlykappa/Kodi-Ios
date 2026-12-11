@@ -45,6 +45,16 @@ def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, 
         ident, x, y, width, height, visible, nav('onup', up), nav('ondown', down), item_w, item_h, item(False), item_w, item_h, item(True), target, p.e(source))
 
 
+def scrollbar(ident, top, height, visible=''):
+    """A slim scroll bar at the right edge that the mouse can drag or click (PC test: the wheel did nothing, owner: "a slim bar people can use"). It shows only when
+    the page is longer than the screen, is faint until the pointer is over it, and is linked from the scrolling control's `pagecontrol`."""
+    tex = lambda tag, colour: '<%s colordiffuse="%s">%swhite.png</%s>' % (tag, colour, p.MEDIA, tag)
+    return ('<control type="scrollbar" id="%d"><left>1902</left><top>%d</top><width>10</width><height>%d</height>%s%s%s%s<textureslidernib /><textureslidernibfocus />'
+            '<orientation>vertical</orientation><showonepage>false</showonepage>%s</control>'
+            % (ident, top, height, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF'),
+               '', ('<visible>%s</visible>' % visible) if visible else ''))
+
+
 def card(focused=False, ident=None):
     xml = p.surface(0, 0, 320, 292, 'round_s.png', p.SURFACE, 16)
     # The card's picture: the landscape art, else the backdrop, else the poster (a Continue Watching item can arrive with only a poster; it drew blank).
@@ -290,8 +300,11 @@ def home_xml(fixture=False, hubs=None):
     # One scrolling column per hub, as on the phone (portrait.hubs_window): each shown by Portrait.Tab; every row of all three still loads at start
     # because a row hides itself (allowhiddenfocus), not its column.
     for key, ident in (('home', 9000), ('movies', 9010), ('tv', 9020)):
+        bar = ident + 900
         body += ('<control type="grouplist" id="%d"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation>'
-                 '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><visible>%s</visible>%s</control>' % (ident, SHOWN[key], hub(key)))
+                 '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
+                 % (ident, bar, SHOWN[key], hub(key)))
+        body += scrollbar(bar, 130, 940, SHOWN[key])
     body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
 
