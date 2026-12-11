@@ -236,6 +236,23 @@ class Startup(unittest.TestCase):
         noaddon = type('X', (), {'getCondVisibility': staticmethod(lambda cond:False), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
         self.assertEqual(service.trim_helper_menu(noaddon, root, profile, logged.append), [])      # no TMDb Helper: nothing to do, no error
 
+    def test_the_package_check_reads_each_folder_once_not_each_file(self):
+        """PC log 2026-12-11: the stamp check of 13,533 files took 22 s on every launch (three calls per file). One directory listing per folder gives size, time
+        and link state; names are compared without regard to case, as Windows does."""
+        import os
+        win.stage(self.install, self.source);profile = self.install / 'portable_data/userdata'
+        manifest = json.loads((self.install / 'windows-manifest.json').read_text())
+        names = {Path(n).name for n in manifest['files']}
+        stats = []
+        real = os.stat
+        def counting(path, *a, **k):
+            stats.append(Path(str(path)).name);return real(path, *a, **k)
+        with patch.object(service.os, 'stat', counting):
+            state = service.initialize(self.install, profile, lambda _:True)
+        self.assertEqual(state['initialization'], 'completed')
+        self.assertEqual(len(state['verified']), len(manifest['files']))
+        self.assertFalse(names & set(stats), 'a per-file stat call was made for a package file')
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'

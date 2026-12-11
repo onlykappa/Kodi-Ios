@@ -14,7 +14,7 @@ STAGES = {   # percent, words: the shared screen's own words, in the order Windo
 }
 HERO = 4000                  # Windows Home: the hero list (home.py)
 ROWS = tuple(range(5001, 5010))   # its rows, numbered after the Trakt rows are left out. Row 5002 is NOT always the same list (the owner's PC: Recently Added Movies, empty with an empty library), so "has the first row loaded" means any row has items (ISSUE-WIN-24)
-GRACE = 8                    # seconds the rows get behind the screen before it closes
+GRACE = 4                    # seconds the rows get behind the screen before it closes (was 8: PC log 2026-12-11, two fixed 4 s waits)
 ROWS_LIMIT, ART_LIMIT = 45, 20     # an offline start must not keep the first-run page waiting for minutes
 
 

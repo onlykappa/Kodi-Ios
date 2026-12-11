@@ -163,10 +163,14 @@ def row_item(ident, wide):
 
 
 def movie_click(ident):
-    """A click on a MOVIE goes straight to "How would you like to get it?" (stream or download), the way the hero's Play does and the phone does: no title
-    page for movies (owner, 2026-12-11). A show (or anything else) has no matching action, so Kodi's default still opens its title page with the episodes."""
-    return ('<onclick condition="String.IsEqual(Container(%d).ListItem.DBType,movie)">PlayMedia($ESCINFO[Container(%d).ListItem.FileNameAndPath])</onclick>'
-            % (ident, ident))
+    """What a click on a Home row item does, written out instead of left to Kodi's default (PC agent, 2026-12-11: a click on a TV poster did nothing and the UI then
+    stopped answering; the hero's Open button, an explicit ActivateWindow, worked).
+    A MOVIE goes straight to "How would you like to get it?" (stream or download), the way the hero's Play does and the phone does: no title page for movies (owner).
+    A SHOW opens its page with the episodes (the hero's Open). An EPISODE (a Continue Watching card) plays, as on the phone. Anything else keeps Kodi's default."""
+    item = 'Container(%d).ListItem' % ident
+    return ('<onclick condition="String.IsEqual(%s.DBType,movie)">PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>'
+            '<onclick condition="String.IsEqual(%s.DBType,tvshow)">ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)</onclick>'
+            '<onclick condition="String.IsEqual(%s.DBType,episode)">PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>' % ((item,) * 6))
 
 
 def seen(ident):

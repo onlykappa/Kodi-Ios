@@ -1145,16 +1145,18 @@ class MovieClickSkipsTitlePage(unittest.TestCase):
         module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         return module
 
-    def test_every_home_row_plays_a_movie_and_leaves_a_show_to_the_default(self):
+    def test_every_home_row_plays_a_movie_opens_a_show_and_plays_an_episode(self):
         root = ET.fromstring(self.load('home').home_xml(fixture=True))
         checked = 0
         for node in root.iter('control'):
             if node.get('type') != 'list' or (node.get('id') or '0')[-3:] == '000':continue
-            clicks = node.findall('onclick')
             ident = node.get('id')
-            self.assertEqual(len(clicks), 1, ident)
-            self.assertEqual(clicks[0].get('condition'), 'String.IsEqual(Container(%s).ListItem.DBType,movie)' % ident)
-            self.assertEqual(clicks[0].text, 'PlayMedia($ESCINFO[Container(%s).ListItem.FileNameAndPath])' % ident)
+            clicks = {c.get('condition'): c.text for c in node.findall('onclick')}
+            item = 'Container(%s).ListItem' % ident
+            self.assertEqual(clicks, {
+                'String.IsEqual(%s.DBType,movie)' % item: 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item,
+                'String.IsEqual(%s.DBType,tvshow)' % item: 'ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)' % item,
+                'String.IsEqual(%s.DBType,episode)' % item: 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item}, ident)
             checked += 1
         self.assertGreater(checked, 5)
 

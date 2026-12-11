@@ -76,14 +76,29 @@ def initialize(root, profile, enabled):
         # not read again; the first launch after an install still checks everything. ISSUE-WIN-21.
         known = old.get('verified', {}) if old.get('revision') == manifest['revision'] else {}
         verified = {}
+        listing = {}     # folder -> {name: (is_symlink, is_file, size, mtime_ns)}: one directory listing per folder instead of three calls per file
+        def entry(path):
+            folder = path.parent
+            if folder not in listing:
+                found = {}
+                try:
+                    with os.scandir(str(folder)) as scan:
+                        for item in scan:
+                            try:
+                                info = item.stat(follow_symlinks=False)
+                                found[item.name.lower()] = (item.is_symlink(), item.is_file(follow_symlinks=False), info.st_size, info.st_mtime_ns)
+                            except OSError:pass
+                except OSError:pass
+                listing[folder] = found
+            return listing[folder].get(path.name.lower())   # Windows names ignore case, as the per-file calls did
         for name, expected in manifest['files'].items():
             relative = Path(name)
             if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:
                 raise ValueError('Unsafe package path')
             path = root / relative
-            if path.is_symlink() or not path.is_file():raise ValueError('Missing package file')
-            seen = os.stat(str(path))
-            stamp = [seen.st_size, seen.st_mtime_ns]
+            seen = entry(path)
+            if seen is None or seen[0] or not seen[1]:raise ValueError('Missing package file')
+            stamp = [seen[2], seen[3]]
             if known.get(name) == stamp:
                 verified[name] = stamp
                 continue
