@@ -1,4 +1,9 @@
-﻿# From the PC session: round 2 answers, 2026-12-11
+# OWNER PRIORITY BUGS (owner asked for these two to be fixed first)
+1. **Search genre tiles Western, Romance and Thriller are missing their pictures.** The other 12 tiles show photos; these three are plain colour gradients only (bottom row, third to fifth tile). Every tile needs a picture.
+2. **Search box is broken.** Typed text is drawn on top of the grey placeholder ("Search movies and shows" does not hide), the first typed letter is lost ("ava" showed "va"), and no results appear after 12 s. Typing without clicking the box first goes nowhere because focus sits on the Search tab pill; the box should take focus when the page opens.
+
+---
+# From the PC session: round 2 answers, 2026-12-11
 
 **Build tested:** CI run 48886867580, commit 5093690, build.json build 42. Clean install over the old one (installer defaults), launched with -p. Kodi stayed responsive throughout.
 
