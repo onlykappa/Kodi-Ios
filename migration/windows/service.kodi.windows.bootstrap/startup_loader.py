@@ -106,3 +106,38 @@ def probe_path(xbmc, log, path):
             log('Kodi Windows rows probe %s: %d items in %.1fs' % (path[-40:], len(answer.get('result', {}).get('files', [])), time.monotonic() - began))
     except Exception as error:
         log('Kodi Windows rows probe %s failed: %s %s' % (path[-40:], type(error).__name__, str(error)[:80]))
+
+
+HOME_LABELS = ('Container(4000).NumItems', 'Container(5001).NumItems', 'Container(5002).NumItems', 'Container(5003).NumItems', 'Container(5004).NumItems')
+ROW_SOURCE = '$VAR[Portrait_Cache_Row_home_1]'
+
+
+def home_state(xbmc):
+    """One line of facts about Home's lists, read with Home on top and no dialog (only then does Kodi answer for Home's lists)."""
+    parts = ['%s=%s' % (label.split('(')[1].split(')')[0], xbmc.getInfoLabel(label) or '-') for label in HOME_LABELS]
+    parts.append('firstcover=%s' % xbmc.getCondVisibility('Skin.HasSetting(Portrait.FirstCover)'))
+    parts.append('page=%s' % (xbmc.getInfoLabel('Skin.String(Portrait.Page.home)') or '-'))
+    parts.append('watch_addon=%s' % xbmc.getCondVisibility('System.AddonIsEnabled(plugin.video.kodi.ios.watch)'))
+    parts.append('row_source=%s' % (xbmc.getInfoLabel(ROW_SOURCE) or '-')[:150])
+    return ' '.join(parts)
+
+
+def watch_home(xbmc, monitor, log, wait=600):
+    """Owner logs e681ee55 and 9e76ca0e: the hero has items, the first row never does, and the earlier count was taken behind the first-run page. Waits until Home is
+    on top with no dialog, logs what the lists and the first row's source are, and again 15 s later. If the hero has items and the first row still has none, the skin is
+    reloaded once (a reload makes every list ask for its content again) and the result is logged. Never raises."""
+    try:
+        if not wait_until(lambda: xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('System.HasModalDialog'), monitor, wait):
+            log('Kodi Windows home watch: Home never came to the front')
+            return
+        monitor.waitForAbort(3)
+        log('Kodi Windows home state: ' + home_state(xbmc))
+        monitor.waitForAbort(15)
+        log('Kodi Windows home state later: ' + home_state(xbmc))
+        if items(xbmc, HERO) and not items(xbmc, ROW):
+            log('Kodi Windows home watch: the hero has items and the first row has none; reloading the skin once')
+            xbmc.executebuiltin('ReloadSkin()')
+            monitor.waitForAbort(20)
+            log('Kodi Windows home state after reload: ' + home_state(xbmc))
+    except Exception as error:
+        log('Kodi Windows home watch failed: %s %s' % (type(error).__name__, str(error)[:80]))

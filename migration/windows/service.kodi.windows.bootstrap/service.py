@@ -217,6 +217,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
         startup_loader.probe_rows(xbmc, lambda text: xbmc.log(text, xbmc.LOGINFO))
+        startup_loader.watch_home(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))
     except Exception as error:
         xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
 
