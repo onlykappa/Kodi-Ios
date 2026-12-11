@@ -34,6 +34,28 @@ class DesktopHome(unittest.TestCase):
         ET.fromstring(real)
         ET.fromstring(fixture)
 
+    def test_every_home_row_fits_whole_inside_the_column_so_the_mouse_reaches_it(self):
+        """Kodi sends the mouse to a column child only when it lies wholly inside the column (IsControlOnScreen). A 519 high poster row never fitted under the hero,
+        so on the PC a hover, a click and a right-click did nothing until the page was scrolled (rig-reproduced)."""
+        root = ET.fromstring(ui.home_xml())
+        for column_ in root.iter('control'):
+            if column_.get('type') != 'grouplist' or column_.get('id') not in ('9000', '9010', '9020'):
+                continue
+            room = int(column_.findtext('height'))
+            hero = int(column_.find('control').findtext('height'))
+            gap = int(column_.findtext('itemgap'))
+            rows = [child for child in column_.findall('control')[1:]]
+            self.assertTrue(rows)
+            for row in rows:
+                self.assertLessEqual(hero + gap + int(row.findtext('height')), room, column_.get('id'))
+
+    def test_a_row_item_click_has_an_answer_for_every_kind_of_item(self):
+        text = ui.movie_click(5002)
+        for kind in ('movie', 'tvshow', 'episode'):
+            self.assertIn('DBType,%s)' % kind, text)
+        self.assertIn('IsFolder">', text)
+        self.assertIn('!Container(5002).ListItem.IsFolder', text)
+
     def test_focus_targets_resolve_and_control_ids_are_unique(self):
         root = ET.fromstring(ui.home_xml())
         ids = [n.attrib['id'] for n in root.iter('control') if 'id' in n.attrib]
@@ -1230,10 +1252,13 @@ class MovieClickSkipsTitlePage(unittest.TestCase):
             ident = node.get('id')
             clicks = {c.get('condition'): c.text for c in node.findall('onclick')}
             item = 'Container(%s).ListItem' % ident
+            other = '!String.IsEqual({0}.DBType,movie) + !String.IsEqual({0}.DBType,tvshow) + !String.IsEqual({0}.DBType,episode) + '.format(item)
             self.assertEqual(clicks, {
                 'String.IsEqual(%s.DBType,movie)' % item: 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item,
                 'String.IsEqual(%s.DBType,tvshow)' % item: 'ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)' % item,
-                'String.IsEqual(%s.DBType,episode)' % item: 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item}, ident)
+                'String.IsEqual(%s.DBType,episode)' % item: 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item,
+                other + item + '.IsFolder': 'ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)' % item,
+                other + '!' + item + '.IsFolder': 'PlayMedia($ESCINFO[%s.FileNameAndPath])' % item}, ident)
             checked += 1
         self.assertGreater(checked, 5)
 

@@ -9816,3 +9816,12 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Not proven on the PC.**
 
 - **ISSUE-WIN-41 follow-up (CI run 48896237863 failed):** the package audit refuses any `addon_data` file in `portable_data` ("private or generated files"), so it refused the pre-seeded rows. `windows_package._prebaked` now allows exactly the listings folder (`*.json`) of the watch add-on and the skin's `settings.xml`; anything else in `addon_data` stays refused (test `test_the_prebaked_rows_are_allowed_and_other_account_data_is_not`). Not proven until the package job passes.
+
+## ISSUE-WIN-43: poster hover rim, left click and right click did nothing on the PC (owner, PC builds 42-44)
+
+- **Owner:** a left click must be a normal tap (open / play, as on the phone); a right click does what holding does (context menu).
+- **Cause (found on the rig with the real hubs and real X11 pointer):** Kodi sends the mouse to a child of a column (grouplist) only when the child lies WHOLLY inside the column (`CGUIControlGroupList::IsControlOnScreen`: `pos + size <= scroll + height`). The column is 960 high, the hero is 440 plus a 20 gap, and a poster row group was 74 + 445 = 519 high, so the first poster row ended at 979 and never received a hover, a click or a right-click until the page was scrolled far enough (scrolled rows worked, which is why it looked random; the fixture's 366 high card row worked, which is why earlier rig runs missed it). Keyboard focus is not affected by this rule, so Enter worked all along.
+- **Fix:** poster rows are 420 high (group 494), so hero + gap + row = 954 fits. `movie_click` also answers items with no DBType (open a folder, else play), so no item is a dead click. Left click = the row's own onclick (movie plays / stream-or-download card, show opens its page, episode plays), right click = Kodi's context menu (global `rightclick` = `ContextMenu` in `keymaps/desktop.xml`).
+- **Rig (real xdotool pointer, real hubs):** hover shows the white rim on the poster under the pointer, left click on The Crown opened its show page, right click opened the context menu with Details. Unit tests: every Home row fits the column under the hero; every kind of item has a click.
+- **Known limit:** a row only partly scrolled into view (cut by the screen edge) still gets no mouse; scroll it fully into view.
+- **Not proven on the PC.**

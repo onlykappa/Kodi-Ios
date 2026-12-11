@@ -184,7 +184,12 @@ def movie_click(ident):
     item = 'Container(%d).ListItem' % ident
     return ('<onclick condition="String.IsEqual(%s.DBType,movie)">PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>'
             '<onclick condition="String.IsEqual(%s.DBType,tvshow)">ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)</onclick>'
-            '<onclick condition="String.IsEqual(%s.DBType,episode)">PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>' % ((item,) * 6))
+            '<onclick condition="String.IsEqual(%s.DBType,episode)">PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>'
+            # An item with no DBType (a plain folder or file from a plugin) must still answer a click: open the folder, else play it.
+            '<onclick condition="!String.IsEqual(%s.DBType,movie) + !String.IsEqual(%s.DBType,tvshow) + !String.IsEqual(%s.DBType,episode) + %s.IsFolder">'
+            'ActivateWindow(Videos,$ESCINFO[%s.FolderPath],return)</onclick>'
+            '<onclick condition="!String.IsEqual(%s.DBType,movie) + !String.IsEqual(%s.DBType,tvshow) + !String.IsEqual(%s.DBType,episode) + !%s.IsFolder">'
+            'PlayMedia($ESCINFO[%s.FileNameAndPath])</onclick>' % ((item,) * 16))
 
 
 def seen(ident):
@@ -233,7 +238,10 @@ def home_xml(fixture=False, hubs=None):
                 source = preview + ('continue' if wide else 'popular')
             up = toward('onup', ids[:n][::-1], base + 1)
             down = toward('ondown', ids[n + 1:], tab_id)
-            height = 292 if wide else 445
+            # Kodi sends the mouse only to a column child that lies WHOLLY inside the column (CGUIControlGroupList::IsControlOnScreen: pos + size <= scroll + height).
+            # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click
+            # until the page is scrolled (PC test: "poster clicks, hover rim and right-click do nothing"; found on the rig, the row was 519 high). 74 + 420 = 494.
+            height = 292 if wide else 420
             hide = '<visible allowhiddenfocus="true">%s</visible>' % seen(ident)
             # Title and row are ONE group child of the column. Lists placed straight in a column's grouplist took Left and Right but swallowed Up and
             # Down (rig, review 2026-12-10: focus stuck on Continue Watching); inside a group the explicit onup / ondown targets are followed.
