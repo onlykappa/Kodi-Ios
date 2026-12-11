@@ -33,12 +33,12 @@
       <wheeldown>NextPicture</wheeldown>
     </mouse>
   </SlideShow>
-  <!-- The wheel only scrolls the page; it never moves the focus ring (owner: "scroll wheel shouldn't be selecting anything"). Home / Movies / TV and the Search results have a slim
-       scroll bar; PageUp / PageDown(id) scrolls the column that bar is linked to and leaves focus where it was. Kodi has no per-tab keymap, so the three hub columns share bar 9900. -->
+  <!-- The wheel moves the selection one row at a time, like a TV remote (owner 2026-12-11: "a scroll that scrolls down each row, then the highlighted one can work, press Enter or
+       click, and the arrow keys carry on from there"). The page follows the selected row, so the arrow keys never jump back. Home, Movies, TV and the Search page use Up / Down. -->
   <Home>
     <mouse>
-      <wheelup>PageUp(9900)</wheelup>
-      <wheeldown>PageDown(9900)</wheeldown>
+      <wheelup>Up</wheelup>
+      <wheeldown>Down</wheeldown>
     </mouse>
   </Home>
   <!-- Enter in the Search box opened Kodi's "Enter value" popup (PC test). While a text box has focus Kodi reads keys from this VirtualKeyboard section, where Return is `Select`, and
@@ -52,8 +52,8 @@
   </VirtualKeyboard>
   <window1105>
     <mouse>
-      <wheelup>PageUp(9911)</wheelup>
-      <wheeldown>PageDown(9911)</wheeldown>
+      <wheelup>Up</wheelup>
+      <wheeldown>Down</wheeldown>
     </mouse>
     <!-- Nothing handles Enter in the box (above), so Kodi tries the window's own map next: Enter moves down to the results. -->
     <keyboard>

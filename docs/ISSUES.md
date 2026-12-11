@@ -9833,3 +9833,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Library "TV Shows" not opening:** opens on the rig (page "Downloaded TV Shows", empty library shows "Nothing here yet"). Not reproduced; the PC may have been showing that empty page.
 - **Arrow keys after wheeling (open, design limit):** the wheel scrolls the column without moving focus, so Kodi's focus is still on the old row and the next arrow key scrolls back to it. Kodi exposes neither the visible row nor a way to chain two actions on one key, so it cannot be fixed in the skin without making the wheel move focus (which the owner rejected). Options: the wheel moves focus row by row with the rim shown, or accept it.
 - **Row half scrolled into view gets no mouse (open, Kodi rule):** `IsControlOnScreen` needs the whole child inside the column; making the column taller breaks keyboard scrolling, so it stays. Scroll the row fully into view (the wheel moves a whole page at a time).
+
+## ISSUE-WIN-45: the wheel now moves the selection row by row (owner, 2026-12-11; replaces the ISSUE-WIN-40 behaviour)
+
+- **Owner:** "a scroll that scrolls down each row, then the highlighted one can work; press Enter or click; it works with the arrow keys too".
+- **Change:** `keymaps/desktop.xml`: on Home (Home / Movies / TV) and in Search the wheel is `Up` / `Down`. The page follows the selected row, so the arrow keys continue from where the wheel stopped and never jump back. This closes both open limits of ISSUE-WIN-44 (arrows after wheeling; a half-scrolled row without mouse, because the selected row is always whole).
+- **Rig (real X11 wheel, real hubs):** three notches moved focus 5002 to 5003, 5004, 5005 and the page scrolled with it, the first poster of the new row wears the rim; Down then moved to 5006 and a wheel-up back to 5005. The slim bar still drags.
+- **Known:** at the top, a wheel-up reaches the tab pills, as Up does.
+- **Not proven on the PC.**
