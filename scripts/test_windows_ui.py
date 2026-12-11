@@ -628,7 +628,11 @@ class LibraryAndSearchHubs(unittest.TestCase):
             self.assertEqual(gear.findall('onleft'), [])
         search = ET.fromstring(hubs.search_xml(self.PAGE))
         box = [n for n in search.iter('control') if n.get('id') == '5101'][0]
-        self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', '1776'))
+        self.assertEqual((box.findtext('left'), box.findtext('width')), ('72', str(hubs.FIELD_W)))   # a pill at the margin, not the page width (approved mockup)
+        tiles = [n for n in search.iter('control') if n.get('id') == '5100'][0]
+        self.assertEqual(tiles.find('itemlayout').get('width'), str(hubs.TILE_W + hubs.TILE_GAP))   # landscape cards, five across 1776
+        self.assertGreaterEqual(1776 // (hubs.TILE_W + hubs.TILE_GAP), 5)
+        self.assertGreater(hubs.TILE_W, hubs.TILE_H)
 
     def test_search_box_is_a_real_text_box_typed_in_place_with_no_popup(self):
         """Owner 2026-12-11: type in the box like on iOS, no popup. An edit control takes the PC keyboard in place; Kodi's Skin.SetString popup is gone."""

@@ -119,15 +119,37 @@ def _scale(node, k):
         _scale(child, k)
 
 
+FIELD_W = 920                                       # the Search box: a pill at the left margin, not the whole page width (approved mockup)
+TILE_W, TILE_H, TILE_GAP = 331, 186, 24            # genre tiles: landscape, five across 1776 (approved mockup)
+
+
+def _scale_xy(node, kx, ky):
+    for tags, k in ((('left', 'width'), kx), (('top', 'height'), ky)):
+        for tag in tags:
+            for child in node.findall(tag):
+                if child.text and child.text.lstrip('-').isdigit():
+                    child.text = str(round(int(child.text) * k))
+    for child in node.findall('control'):
+        _scale_xy(child, kx, ky)
+
+
 def _tiles(holder):
-    """The genre tiles drawn smaller so six fill the screen width (the shared grid is three across at 308 wide)."""
+    """The genre tiles as landscape cards, five across (the shared grid is three portrait tiles across at 308 x 462). Pictures and tint scale to the card;
+    the name is drawn bottom-left over the tint."""
     panel = _ctl(holder, 5100)
-    k = ((W - 2 * M) / 6 - 24) / 308
+    kx, ky = TILE_W / 308, TILE_H / 462
     for layout in panel.findall('itemlayout') + panel.findall('focusedlayout'):
-        layout.set('width', str(round(332 * k)))
-        layout.set('height', str(round(486 * k)))
+        layout.set('width', str(TILE_W + TILE_GAP))
+        layout.set('height', str(TILE_H + TILE_GAP))
         for child in layout.findall('control'):
-            _scale(child, k)
+            _scale_xy(child, kx, ky)
+        for text in layout.iter('control'):
+            if text.get('type') == 'textbox':
+                _set(text, 'left', 22)
+                _set(text, 'top', TILE_H - 62)
+                _set(text, 'width', TILE_W - 40)
+                _set(text, 'height', 50)
+    _set(panel, 'top', 320)
 
 
 WATCH = 'plugin://plugin.video.kodi.ios.watch/?action=search&query='
@@ -187,8 +209,14 @@ def _field(holder):
     for tag in ('left', 'top', 'width', 'height'):
         _set(cover, tag, box.findtext(tag))
     ET.SubElement(cover, 'onclick').text = 'SetFocus(%d)' % SEARCH_BOX
+    for node in (box, cover, parent_of(holder, box)):
+        _set(node, 'width', FIELD_W)
     parent = next(q for q in holder.iter() if box in list(q))
     parent.insert(list(parent).index(box) + 1, cover)
+
+
+def parent_of(holder, node):
+    return next(q for q in holder.iter() if node in list(q))
 
 
 def _chips(holder):
