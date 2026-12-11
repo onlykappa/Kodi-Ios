@@ -15,7 +15,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -144,6 +144,8 @@ def generated(name, builder=None):
     sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
     import portrait, pages
     p = portrait
+    if name == 'DialogContextMenu.xml':
+        return p.context_menu('<window type="dialog"><onload>AlarmClock(Refocus,SetFocus(1001),00:00,silent)</onload></window>')
     if name == 'IOSWatchGet.xml':
         return pages.watch_get_sheet(p)
     if name in ('IOSSeasonQuality.xml', 'IOSSeasonReady.xml', 'IOSSeasonEpisodes.xml', 'IOSSeasonMenu.xml'):
@@ -190,6 +192,23 @@ class TapTargets(unittest.TestCase):
             card = [c for c in root.find('controls') if c.get('type') == 'group'][-1]
             self.assertLessEqual(int(card.findtext('height')) * float(zoom[0].get('start')) / 100, sheets.MAX_HEIGHT + 1, name)   # fits the screen
             self.assertEqual(root.findtext('defaultcontrol'), ET.fromstring(original).findtext('defaultcontrol'), name)
+
+    def test_long_press_menu_is_the_phones_menu_in_one_centred_column(self):
+        original = generated('DialogContextMenu.xml')
+        wrapped = contextmenu.wrap(original)
+        ids = lambda xml: {n.get('id') for n in ET.fromstring(xml).iter('control') if n.get('id')}
+        self.assertEqual(ids(wrapped), ids(original))                           # list 996, button 1000, rows 1001.., the backdrop
+        root = ET.fromstring(wrapped)
+        self.assertEqual(root.findtext('defaultcontrol'), '996')
+        self.assertEqual(root.findtext('onload'), ET.fromstring(original).findtext('onload'))
+        controls = list(root.find('controls'))
+        self.assertEqual([c.get('type') for c in controls], ['image', 'button', 'group'])
+        self.assertEqual((controls[0].findtext('width'), controls[0].findtext('height')), ('1920', '1080'))    # the dim fills the screen
+        self.assertEqual((controls[1].get('id'), controls[1].findtext('width'), controls[1].findtext('height')), ('9099', '1920', '1080'))
+        self.assertEqual(controls[1].findtext('onclick'), 'Dialog.Close(contextmenu)')
+        zoom = [a for a in controls[2].findall('animation') if a.get('effect') == 'zoom']
+        self.assertEqual(len(zoom), 1)
+        self.assertLessEqual(2090 * float(zoom[0].get('start')) / 100, 1080.5)                                # the column fits the height
 
     def test_season_quality_best_fit_is_the_pickers_green_box_and_tag(self):
         text = sheets.wrap(generated('IOSSeasonQuality.xml'))
