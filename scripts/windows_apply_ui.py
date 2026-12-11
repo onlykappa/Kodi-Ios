@@ -110,6 +110,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_fullwidth', ROOT / 'migration/windows/ui/fullwidth.py')
     fullwidth = importlib.util.module_from_spec(spec);spec.loader.exec_module(fullwidth)
     print('Full width (every page still in the phone column):', ', '.join(fullwidth.install(skin)) or 'already placed')
+    spec = importlib.util.spec_from_file_location('windows_keyboard', ROOT / 'migration/windows/ui/keyboard.py')
+    keyboard = importlib.util.module_from_spec(spec);spec.loader.exec_module(keyboard)
+    print('Text entry (typing on the PC keyboard, no on-screen keys):', ', '.join(keyboard.install(skin)) or 'already placed')
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 

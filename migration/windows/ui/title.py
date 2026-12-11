@@ -87,7 +87,7 @@ def info_xml(original=''):
     meta_line = home.label(LEFT, 0, COLUMN, 40, meta(), 'wd_body', p.GREY)
     # Home's capsule, same sizes: one primary action per view.
     play = home.button(8, LEFT, 0, 240, 'Play', 'PlayMedia($ESCINFO[ListItem.FileNameAndPath])', True, '<onup>9001</onup>' + first, glyph=p.MEDIA + 'play.png')
-    episodes = home.button(9010, LEFT, 0, 240, 'Episodes', 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)', True, '<onup>9001</onup>' + first, glyph='tv.png')
+    episodes = home.button(9010, LEFT, 0, 300, 'Episodes', 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)', True, '<onup>9001</onup>' + first, glyph='tv.png')
     actions = ('<control type="group"><height>72</height><visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>'
                '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (play, episodes)
     plot = auto(' id="4"', 'wd_body', p.GREY, '$INFO[ListItem.Plot]')

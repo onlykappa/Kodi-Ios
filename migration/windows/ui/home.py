@@ -56,17 +56,21 @@ def card(focused=False):
             '<info>ListItem.PercentPlayed</info><texturebg colordiffuse="59FFFFFF">%swhite.png</texturebg>'
             '<midtexture colordiffuse="FFFFFFFF">%swhite.png</midtexture></control>') % (p.MEDIA, p.MEDIA)
     if focused:
-        # A 15 % wash drawn with its own alpha. It was the full accent colour dimmed by a `Focus` animation, which does not play for the item a
+        # A 40 % wash (was 15 %, too faint to see on a PC monitor) drawn with its own alpha. It was the full accent colour dimmed by a `Focus` animation, which does not play for the item a
         # list opens on, so the first card of Home drew as a solid blue square that hid its picture and title (rig, review 2026-12-10).
-        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '26' + p.ACCENT[2:], diffuse=p.MEDIA + 'card_mask.png')
+        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '66' + p.ACCENT[2:], diffuse=p.MEDIA + 'card_mask.png')
     return xml
 
 
 def poster(focused=False):
-    xml = p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
-    xml += p.textbox(0, 359, 232, 84, '$INFO[ListItem.Label]', 'wd_caption')     # a list draws a label on one line: a textbox wraps, so no "..."
+    # Focus must be easy to see (PC agent, 2026-12-11: "no visible focus highlight on posters"; the old wash was 13 % white). The focused poster sits in a 4 px
+    # white rim, drawn INSIDE the item (a list clips what it draws outside its own box, so a rim around the first poster would be cut off).
     if focused:
-        xml += p.image(0, 0, 232, 348, p.MEDIA + 'white.png', '22FFFFFF', diffuse=p.MEDIA + 'poster_mask.png')
+        xml = p.image(0, 0, 232, 348, p.MEDIA + 'white.png', 'FFFFFFFF', diffuse=p.MEDIA + 'poster_mask.png')
+        xml += p.image(4, 4, 224, 340, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+    else:
+        xml = p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+    xml += p.textbox(0, 359, 232, 84, '$INFO[ListItem.Label]', 'wd_caption')     # a list draws a label on one line: a textbox wraps, so no "..."
     return xml
 
 

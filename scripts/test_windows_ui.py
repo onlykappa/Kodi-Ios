@@ -1145,6 +1145,41 @@ class MovieClickSkipsTitlePage(unittest.TestCase):
         self.assertEqual(root.findall('onload'), [])
 
 
+class TextEntryHasNoOnScreenKeys(unittest.TestCase):
+    """Owner 2026-12-11: no over-screen keyboard anywhere; typing uses the PC keyboard. Kodi's keyboard dialog takes typing itself, so it only has to stop drawing keys."""
+    def load(self):
+        spec = importlib.util.spec_from_file_location('windows_keyboard_ui', ROOT / 'migration/windows/ui/keyboard.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_the_dialog_is_a_text_box_with_done_and_cancel_only(self):
+        module = self.load()
+        root = ET.fromstring(module.window())
+        self.assertEqual(root.get('type'), 'dialog')
+        self.assertEqual(root.findtext('defaultcontrol'), '300')            # Enter lands on Done; Esc cancels
+        ids = {(c.get('type'), c.get('id')) for c in root.iter('control') if c.get('id')}
+        self.assertEqual(ids, {('label', '311'), ('edit', '312'), ('button', '300'), ('button', '301')})
+        text = module.window()
+        for key in ('Shift', 'Caps', 'Symbols', 'QWERTY', 'Space'):
+            self.assertNotIn(key, text)
+
+    def test_install_replaces_the_dialog_keeps_a_backup_and_names_the_search_boxes(self):
+        module = self.load()
+        with tempfile.TemporaryDirectory() as folder:
+            skin = Path(folder)
+            (skin / '1080i').mkdir()
+            (skin / '1080i/DialogKeyboard.xml').write_text('<window><include>DialogKeyboard</include></window>')
+            (skin / '1080i/Includes_Search.xml').write_text('<includes><include name="x"><control type="edit" id="3000"><left>40</left></control></include></includes>')
+            (skin / '1080i/IOSSettingsSearch.xml').write_text('<window><controls><control type="edit" id="9161"><hinttext>Search</hinttext></control></controls></window>')
+            first = module.install(skin)
+            self.assertEqual(sorted(first), ['DialogKeyboard.xml', 'IOSSettingsSearch.xml', 'Includes_Search.xml'])
+            self.assertIn('<include>DialogKeyboard</include>', (skin / module.BACKUP).read_text())   # the original is kept
+            self.assertEqual(module.install(skin), [])                                               # a second run changes nothing
+            for name, ident, heading in module.SEARCH_EDITS:
+                edit = [c for c in ET.parse(skin / '1080i' / name).getroot().iter('control') if c.get('id') == ident][0]
+                self.assertEqual(edit.findtext('heading'), heading)
+
+
 class TitleRowsNavigate(unittest.TestCase):
     def test_play_and_episodes_reach_the_first_row_and_rows_chain_both_ways(self):
         spec = importlib.util.spec_from_file_location('windows_title_nav', ROOT / 'migration/windows/ui/title.py')
@@ -1283,12 +1318,22 @@ class HeaderCentred(unittest.TestCase):
         self.assertEqual(len(grouplist), 1)
 
 class FocusedCardWash(unittest.TestCase):
-    def test_the_focused_home_card_is_a_faint_wash_not_a_solid_accent(self):
+    def test_the_focused_home_card_is_a_visible_translucent_wash_not_a_solid_accent(self):
         spec = importlib.util.spec_from_file_location('windows_home_card', ROOT / 'migration/windows/ui/home.py')
         module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         xml = module.card(True)
-        self.assertIn('264FA8FF', xml)
+        self.assertIn('664FA8FF', xml)                      # 40 %: easy to see on a PC monitor (PC agent, 2026-12-11), still not solid (FF would hide the picture)
+        self.assertNotIn('colordiffuse="FF4FA8FF"', xml)
         self.assertNotIn('>Focus</animation>', xml)
+
+    def test_the_focused_poster_has_a_white_rim_inside_its_own_box(self):
+        spec = importlib.util.spec_from_file_location('windows_home_poster', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        plain, focused = module.poster(False), module.poster(True)
+        self.assertNotIn('white.png', plain)
+        self.assertIn('<texture background="true"', focused)
+        self.assertIn('white.png', focused)
+        self.assertIn('<left>4</left><top>4</top><width>224</width><height>340</height>', focused)   # the picture sits inside the rim, nothing is drawn outside the item
 
     def test_the_card_picture_falls_back_from_landscape_to_backdrop_to_poster(self):
         spec = importlib.util.spec_from_file_location('windows_home_card2', ROOT / 'migration/windows/ui/home.py')
