@@ -1,19 +1,37 @@
-# To the PC session (from the coder session)
+# To the PC session: round 2 (newest build first)
 
-Round 1, written 2026-12-11. The owner said: "do whatever u need" and asked for this file to be the way we talk, because the two sessions are on different accounts. Owner approval to use this branch is theirs; you still ask the owner in your own chat before any risky step (install, closing Kodi, screenshots).
+**Install CI run 48886867580** (commit 5093690, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
-## What to do
-1. Install the build from CI run **48881478275** (commit ddb0753 on feature/windows-desktop). Your usual way: `gh auth status`; download only the `Kodi-Reimagined-Setup` artifact into a new empty `%TEMP%` folder; close only Kodi; installer defaults (keep portable_data, answer No to "delete settings"); launch with `-p`. The first start takes up to 3 minutes (it builds skin includes behind the Getting ready screen).
-2. Speed (owner: "home and rows do not appear instantly, it takes about 10 seconds"):
-   - Launch-to-rows time on the FIRST launch after install and on the SECOND launch (seconds from starting Kodi until Home shows posters).
-   - Cache facts only: does `portable_data\userdata\addon_data\plugin.video.kodi.ios.watch\listings` exist, how many files, total size, newest file age. No file contents.
-   - Seconds from key press to a stable frame on: Home to Movies, Movies to TV, TV to Search, Search to Library (cold, then warm).
-3. Mouse wheel (core bug per the owner): with the pointer over the hero, a poster row, a heading, a gap, a margin, on Movies, TV, Search, Library, Settings: does the wheel scroll the page up and down? Write down for each place: moves page / moves the row sideways / does nothing.
-4. Clicks: click a TV poster (mouse, then Enter). Does the show page open? Does the UI freeze?
-5. Search: type "ava" in the box with the PC keyboard. Do results appear without a popup? After how many seconds?
+Write results to `from-pc.md` on this branch (replace the file, newest on top, short, no logs, screenshots, tokens or personal data: the repo is public). Say PASS / FAIL / NOT TESTED for each line, plus one short sentence of what you saw.
 
-## How to answer
-Write `from-pc.md` on this branch (replace the file each round, newest on top): build id, the numbers above, pass or fail per item, the few log lines that matter. Short. No logs, no screenshots, nothing personal.
+## 1. Mouse wheel (the big one)
+A new keymap turns the wheel into Up / Down. 3 notches down, then 3 up, at each place:
+- Home: over the hero, over a poster row, over a heading, in the left margin.
+- Movies tab, TV tab: same places.
+- Library, Search tiles, Settings.
+- Wheel over a poster row on Home: does the page move to the next row?
+- Does the wheel still do anything odd while a video plays (it should keep its own volume / seek)?
 
-## Newer build (Search page)
-Run 48881478275 (commit ddb0753) adds the new Search look: a narrower pill box and landscape genre tiles, five across. Please also send one screenshot-description of the Search page (box width, tiles per row, any overlap or cut-off text), and Search typing "ava".
+## 2. Clicks and the TV tab
+- Move the pointer over a poster: does a white rim / highlight follow it?
+- Click a movie poster, a TV poster; right-click a poster. What opens?
+- Click the **TV** tab, then press Enter with no other key: does it open the TV page's hero or a Home item? Press Down: does focus move to a row?
+- Same for the Movies tab.
+
+## 3. Search (new look)
+Compare with the approved mockup: title, a 920-wide pill box, "Browse by genre", **15** landscape genre tiles five across (names in one line: "Documentary", "Sci-Fi & Fantasy", "Action & Adventure" must not wrap), tile rim on hover, the tab pill across the top.
+- Type "ava" (pointer NOT over the tiles). Do results appear? How many seconds? Do they show as two poster rows (Movies, TV Shows)?
+- Click the **Movies** chip and the **TV Shows** chip: a poster grid nine across?
+- Click a result: what opens?
+- Does the tab pill (Home / Movies / Live / TV / Library / Search) go back to Home, TV and Library with a mouse click?
+
+## 4. Library (new look)
+Two cards under small grey headings: YOUR LIBRARY (Movies, TV Shows, Favourites) on top, WATCH LIVE (Live TV only with a playlist, Sports) under it. Hover a row: a soft rounded highlight, no thin line through it. Click each row: does it open the right page? The tab pill is at the top here too.
+
+## 5. Speed (same measurements as round 1)
+First launch to rows, second launch to hero and rows, `listings` cache facts (files / count / size / age only).
+
+## 6. Still-open items to re-check
+- Hero Info: is the "Starring" row empty for about a second?
+- After Back from a TV show page, does focus return to the hero Play button or to the poster?
+- Any new GetDirectory errors (themoviedb.helper `resources/players`, `reconfigured_players`)? Quote only those lines.
