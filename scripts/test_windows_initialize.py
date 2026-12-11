@@ -162,6 +162,50 @@ class Startup(unittest.TestCase):
         for name in ('log_tagger', 'log_library', 'timer_report'):
             self.assertTrue((profile / 'addon_data/plugin.video.themoviedb.helper' / name).is_dir(), name)
 
+    def _skin_includes_rig(self, skin_dir='skin.arctic.fuse.3'):
+        root = self.base / 'inc_root'
+        (root / 'addons/skin.arctic.fuse.3').mkdir(parents=True, exist_ok=True)
+        (root / 'addons/skin.arctic.fuse.3/addon.xml').write_text('<addon id="skin.arctic.fuse.3" version="3.4.8"/>')
+        (root / 'addons' / service.ID).mkdir(parents=True, exist_ok=True)
+        (root / 'addons' / service.ID / 'addon.xml').write_text('<addon id="%s" version="1.0.0"/>' % service.ID)
+        calls = []
+        class Startup:
+            @staticmethod
+            def generate(skin, current, invoke, wait, skinuser, stage, timeout, stamp):
+                calls.append((str(skin).endswith('skin.arctic.fuse.3'), skinuser, timeout, stamp))
+        class Monitor:
+            def waitForAbort(self, seconds):return False
+        built = []
+        xbmc = type('X', (), {'getSkinDir': staticmethod(lambda:skin_dir), 'getInfoLabel': staticmethod(lambda label:'user1' if 'SkinUser' in label else '20261211'),
+                              'executebuiltin': staticmethod(lambda command, wait=False:built.append(command)), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
+        return root, calls, built, xbmc, Monitor(), Startup
+
+    def test_the_skin_includes_are_built_once_behind_the_screen_and_the_skin_reloaded_once(self):
+        root, calls, built, xbmc, monitor, Startup = self._skin_includes_rig()
+        logged = []
+        with patch.dict('sys.modules', {'startup': Startup}):
+            self.assertTrue(service.build_skin_includes(xbmc, root, self.base / 'inc_profile', monitor, logged.append))
+            self.assertEqual(calls, [(True, 'user1', 60, '20261211')])
+            self.assertEqual(built.count('ReloadSkin()'), 1)
+            self.assertTrue(logged and 'skin includes' in logged[0])
+            self.assertFalse(service.build_skin_includes(xbmc, root, self.base / 'inc_profile', monitor, logged.append))   # same skin and package: nothing again
+            self.assertEqual(len(calls), 1)
+            (root / 'addons/skin.arctic.fuse.3/addon.xml').write_text('<addon id="skin.arctic.fuse.3" version="3.5.0"/>')
+            self.assertTrue(service.build_skin_includes(xbmc, root, self.base / 'inc_profile', monitor, logged.append))   # a new skin version builds them again
+            self.assertEqual(len(calls), 2)
+
+    def test_a_failed_include_build_never_stops_set_up_and_is_tried_again_next_start(self):
+        root, calls, built, xbmc, monitor, Startup = self._skin_includes_rig()
+        class Failing(Startup):
+            @staticmethod
+            def generate(*args):raise RuntimeError('Generated include verification timed out')
+        with patch.dict('sys.modules', {'startup': Failing}):
+            self.assertFalse(service.build_skin_includes(xbmc, root, self.base / 'inc_profile2', monitor, lambda text:None))
+        self.assertNotIn('ReloadSkin()', built)
+        self.assertFalse((self.base / 'inc_profile2/addon_data' / service.ID / 'skin_includes.json').exists())   # no stamp: the next start tries again
+        other_skin = self._skin_includes_rig('skin.estuary')[3]
+        self.assertFalse(service.build_skin_includes(other_skin, root, self.base / 'inc_profile3', monitor, lambda text:None))   # another skin: not ours to build
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'

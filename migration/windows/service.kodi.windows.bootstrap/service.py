@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -201,6 +202,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
             (Path(profile) / 'media' / 'local_media_root_04').mkdir(parents=True, exist_ok=True)
         except Exception:pass
         make_helper_folders(profile)
+        build_skin_includes(xbmc, root, profile, monitor, log)   # behind the Getting ready screen, so the first show page does not reload the skin
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
@@ -220,6 +222,51 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
     except Exception as error:
         xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+SKIN = 'skin.arctic.fuse.3'
+INCLUDES_STAMP = 'skin_includes.json'
+
+
+def _version(addon_xml):
+    try:
+        import xml.etree.ElementTree as ET
+        return ET.parse(str(addon_xml)).getroot().get('version', '')
+    except Exception:
+        return ''
+
+
+def build_skin_includes(xbmc, root, profile, monitor, log):
+    """Build Fuse's generated view and shortcut includes once, hidden behind the Getting ready screen, as the phone's service does at set-up (shared `startup.generate`,
+    used here, never edited). Without it Fuse builds them the first time a library window opens and reloads the whole skin to read them: a 5-8 s black screen when the
+    owner first opened a show page (PC log 2026-12-11: MyVideoNav.xml loaded, the skin unloaded 1 s later; the log also says 'Error loading include file
+    script-skinvariables-generator-includes-.xml' on every skin load, that missing file is one of the two outputs). Done once per skin and package version (a stamp file),
+    then one ReloadSkin so the new includes are read now. Never raises: a failure is logged and set-up goes on."""
+    try:
+        if xbmc.getSkinDir() != SKIN:return False
+        import sys
+        skin = Path(root) / 'addons' / SKIN
+        versions = {'skin': _version(skin / 'addon.xml'), 'package': _version(Path(root) / 'addons' / ID / 'addon.xml')}
+        stamp = Path(profile) / 'addon_data' / ID / INCLUDES_STAMP
+        try:done = json.loads(stamp.read_text(encoding='utf-8')) == versions
+        except (OSError, ValueError):done = False
+        if done:return False
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import startup as shared_startup
+        began = time.monotonic()
+        shared_startup.generate(skin, xbmc.getSkinDir, lambda command: xbmc.executebuiltin(command, True), monitor.waitForAbort,
+                                xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'), lambda stage: None, 60,
+                                xbmc.getInfoLabel('Skin.String(Shortcuts.RebuildDateTime)'))
+        atomic(stamp, versions)
+        xbmc.executebuiltin('ReloadSkin()')
+        monitor.waitForAbort(6)
+        log('Kodi Windows skin includes: views and shortcuts built in %.1f s, skin reloaded once' % (time.monotonic() - began))
+        return True
+    except Exception as error:
+        xbmc.log('Kodi Windows skin includes not built: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
+        return False
 
 
 HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report')   # TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
