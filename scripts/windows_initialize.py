@@ -5,6 +5,7 @@ reads a personal profile or imports iOS native libraries. No account seed allowe
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import tempfile
@@ -84,6 +85,11 @@ def _stage(install, source):
     ET.SubElement(settings, 'setting', id='lookandfeel.skin').text = SKIN
     ET.SubElement(settings, 'setting', id='general.addonupdates').text = '1'
     ET.ElementTree(settings).write(profile / 'guisettings.xml', encoding='utf-8', xml_declaration=True)
+    # the first-open rows and heroes, written now, so the first launch shows them at once (owner: "needs to be instant")
+    spec = importlib.util.spec_from_file_location('windows_prebake', str(Path(__file__).resolve().parent / 'windows_prebake.py'))
+    prebake = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(prebake)
+    prebake.prebake(install, profile)
     # Some existing providers require a writable module at special://home/addons.
     # Copy only the build's explicit source payload, never a personal profile.
     writable=addons/'service.kodi.ios.bootstrap/payload'

@@ -150,7 +150,7 @@ class Startup(unittest.TestCase):
         xbmcgui = type('G', (), {'Window': staticmethod(lambda _:Window())})
         with patch.dict('sys.modules', {'startup_loader': Loader}), patch.object(service, 'welcome', lambda *a:None), \
              patch.object(service, 'add_players', lambda *a:None):
-            service.settle(xbmc, xbmcgui, self.install, self.base / 'profile', None, None)
+            service.settle(xbmc, xbmcgui, self.install, self.base / 'profile', None, object())
         self.assertLess(order.index('Skin.Reset(Portrait.FirstCover)'), order.index('wait for rows'))   # the rows' sources are empty while it is set
 
     def test_the_home_watch_starts_before_the_modal_first_run_page(self):
@@ -446,8 +446,10 @@ class Loader(unittest.TestCase):
             def genre_photos(*args):
                 photo_calls.append(len(args));done.set()
         beats = {'n': 0}
+        main = threading.current_thread()
         class Monitor:
             def waitForAbort(self, seconds):
+                if threading.current_thread() is not main:return False      # the photo thread's own waits are not beats of the watch loop
                 beats['n'] += 1;return beats['n'] > 6
         xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda cond:'Window.IsActive(1105)' in cond or False),
                               'getInfoLabel': staticmethod(lambda label:'ava'), 'executebuiltin': staticmethod(lambda c, wait=False:builtins.append(c)),

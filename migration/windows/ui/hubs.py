@@ -267,7 +267,7 @@ def _field(holder):
                          '<visible>Control.HasFocus(%d)</visible></control>' % (FIELD_W + 6, FIELD_H + 6, SEARCH_BOX))
     parent.insert(list(parent).index(box), ring)             # the blue focus ring of the mockup, behind the box
     parent.append(ET.fromstring(_text(70, 0, FIELD_W - 100, FIELD_H, 'Search movies and shows', 'wd_body', '73EBEBF5',
-                                      '<visible>String.IsEmpty(Skin.String(Windows.Search.Text)) + !Control.HasFocus(%d)</visible>' % SEARCH_BOX)))
+                                      '<visible>String.IsEmpty(Control.GetLabel(%d).index(1))</visible>' % SEARCH_BOX)))
 
 
 def parent_of(holder, node):

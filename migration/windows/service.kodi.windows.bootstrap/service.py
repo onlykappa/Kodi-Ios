@@ -231,7 +231,6 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         except Exception:pass
         make_helper_folders(profile)
         seed_nodes(root, profile, log)
-        build_skin_includes(xbmc, root, profile, monitor, log)   # behind the Getting ready screen, so the first show page does not reload the skin
         trim_helper_menu(xbmc, root, profile, log)
         start_listing_cache(xbmc, xbmcgui, monitor, root, profile)
         add_players(xbmc, root, profile)
@@ -240,8 +239,9 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         # the wait, which could only end by running out its 90 + 40 seconds, and the first-run page waited behind that. Rig (real hubs): 0 items with the
         # setting on, 21 within seconds with it off. ISSUE-WIN-21.
         finish_startup(xbmc, xbmcgui, root, profile)
-        startup_loader.load_rows(xbmc, monitor, screen, log)
-        startup_loader.finish(screen, log)
+        if screen is not None:     # no cover on a pre-seeded first launch: the rows are already there, nothing to wait behind
+            startup_loader.load_rows(xbmc, monitor, screen, log)
+            startup_loader.finish(screen, log)
     except Exception as error:
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
@@ -249,6 +249,10 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     start_search_watch(xbmc, xbmcgui, monitor, root, profile)
     start_home_watch(xbmc, monitor)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
     welcome(xbmc, xbmcgui, root, profile, monitor)
+    # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
+    # no video plays, so the first thing the owner sees is the rows.
+    if monitor is not None and not monitor.waitForAbort(20) and not xbmc.getCondVisibility('Player.HasVideo'):
+        build_skin_includes(xbmc, root, profile, monitor, log)
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
@@ -454,7 +458,7 @@ def run():
         try:
             try:
                 import startup_loader
-                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO), needs_full_check(profile))
+                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO))
                 startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
             except Exception as error:   # a picture must never hold set-up back
                 screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)

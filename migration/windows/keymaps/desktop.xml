@@ -41,12 +41,21 @@
       <wheeldown>PageDown(9900)</wheeldown>
     </mouse>
   </Home>
-  <!-- Enter in the Search box otherwise opens Kodi's "Enter value" popup (PC test); here it moves down to the results, which show as you type. -->
+  <!-- Enter in the Search box opened Kodi's "Enter value" popup (PC test). While a text box has focus Kodi reads keys from this VirtualKeyboard section, where Return is `Select`, and
+       Select on a text box opens the popup. `Enter` (ACTION_ENTER) is what the popup itself uses for Done, and a text box ignores it, so the popup still confirms with Enter and the
+       Search box leaves it to the window's own map (below). -->
+  <VirtualKeyboard>
+    <keyboard>
+      <return>Enter</return>
+      <enter>Enter</enter>
+    </keyboard>
+  </VirtualKeyboard>
   <window1105>
     <mouse>
       <wheelup>PageUp(9911)</wheelup>
       <wheeldown>PageDown(9911)</wheeldown>
     </mouse>
+    <!-- Nothing handles Enter in the box (above), so Kodi tries the window's own map next: Enter moves down to the results. -->
     <keyboard>
       <return>Down</return>
       <enter>Down</enter>

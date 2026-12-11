@@ -9800,3 +9800,17 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Rig (real X11 wheel):** four notches down scrolled Home to the lower rows, focus stayed on 4001.
 - **Known limit:** after wheeling down, an arrow key moves from the last focused item (the hero Play button), and the page scrolls back to it. Kodi has no way to say "the item now on screen"; the next step would be to move focus to the visible row when the wheel is used, which would draw a ring again.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-41: first launch still 10 s to the hero and 14 s to the rows (PC build 44; owner: "this needs to be instant, it's a MAJOR bug")
+
+- **Cause 1 (rows 4 s behind the hero):** the shared row loader adds `hide_unaired=true` to a row's path, the lists shipped in the app (`listings.json`) are made without it, so only the three heroes were ever seeded; every row waited for a live TMDb answer.
+- **Cause 2 (the 10 s):** the first launch did its set-up in front of Home, in order: seed the skin settings, build Fuse's includes and reload the skin, then start the listing cache that copies the shipped lists in, all under the "Getting ready" cover.
+- **Fix:** the copies are now written when the package is built (`scripts/windows_prebake.py`, called by `windows_initialize.stage`): 25 rows and 3 heroes as files in the profile's listings folder (dated ahead, so the service refreshes them at once), the skin flags that make the rows read them, TMDb as the hero lists and `Portrait.FuseStartupDone` (so Startup.xml puts no cover over Home). The service no longer shows the cover, no longer rebuilds the skin includes in front of Home (it does it 20 s later, once, and not while a video plays), and also matches the shipped lists with `hide_unaired` at run time (`startup_loader.with_unaired`). Tests: `test_windows_prebake.py`.
+- **Costs to know:** one skin reload about 20 s after the very first launch (Fuse's generated views). The shipped lists are from 2026-12-07 until `scripts/make_row_seeds.py` is run again; they are replaced by live ones at the first refresh.
+- **Not proven on the PC** (the rig runs no Windows service, so it shows the same "pre-seeded profile, no service" case, but the package build step has not run yet).
+
+## ISSUE-WIN-42: Search never found anything on the PC, Enter opened the popup (owner, PC build 44)
+
+- **Cause (found on the rig with real keystrokes):** the service read the box with `Control.GetLabel(5101)`, which is empty for an edit control; the typed text is `Control.GetLabel(5101).index(1)`. So the search never started. Enter opened Kodi's popup because, with a text box focused, Kodi reads keys from the `VirtualKeyboard` section of the keymap, where Return is `Select`, and Select on a text box opens the popup.
+- **Fix:** `startup_loader.SEARCH_BOX` and the grey words' condition use `.index(1)`; `keymaps/desktop.xml`: in `VirtualKeyboard` Return / Enter are `Enter` (the popup's own Done, ignored by a text box), and the Search window's map sends Enter to Down. Rig: Enter in the box moves focus to the tiles (5100) with no popup; the grey words vanish as soon as a letter is typed.
+- **Not proven on the PC.**

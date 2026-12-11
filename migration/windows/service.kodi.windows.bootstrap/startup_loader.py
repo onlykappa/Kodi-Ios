@@ -152,12 +152,12 @@ def watch_home(xbmc, monitor, log, wait=600):
 
 # ---- Search page: the typed text, the live results and the genre photos (ISSUE-WIN-32) ----
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
-SEARCH_BOX = 'Control.GetLabel(5101)'
+SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
 SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
 
 
 def typed_text(xbmc):
-    """What is typed in the Search box. Fuse reads an edit control's text with Control.GetLabel(id); its text is the last line (the label above it is empty here)."""
+    """What is typed in the Search box. The text is `Control.GetLabel(id).index(1)` (as Fuse's own keyboard reads it); the plain label is empty."""
     return (xbmc.getInfoLabel(SEARCH_BOX) or '').replace('[CR]', '\n').split('\n')[-1].strip()
 
 
@@ -290,6 +290,15 @@ WATCH_ADDON = 'plugin.video.kodi.ios.watch'
 FUSE = 'skin.arctic.fuse.3'
 
 
+def with_unaired(seeds):
+    """The shared row loader adds `hide_unaired=true` to a row's path, so a shipped list (made without it) never matched a row and only the heroes were seeded (PC: hero 10 s, rows
+    14 s). The same list is offered under both spellings."""
+    out = dict(seeds)
+    for url, items in seeds.items():
+        out.setdefault(url + ('&' if '?' in url else '?') + 'hide_unaired=true', items)
+    return out
+
+
 def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
     """The phone's listing cache, run from the Windows service (the shared `portrait.listing_cache` and the watch add-on's `ios_cache`, used here, never edited). Every Home /
     Movies / TV row is kept as a small file in the profile; the skin's `$VAR[Portrait_Cache_Row_*]` reads the copy at once (the flag `PortraitCache.<key>` says one exists) and the
@@ -334,7 +343,7 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
 
         portrait.listing_cache(
             after=warm, cache=cache, store=copies, flags=flags, log=lambda text: log('Kodi Windows listing cache: ' + text),
-            seed=lambda current: cache.seed(current, copies, flags, cache.load_seeds(str(watch))),
+            seed=lambda current: cache.seed(current, copies, flags, with_unaired(cache.load_seeds(str(watch)))),
             lists=lambda: cache.targets(*portrait.cache_lists(profile, lambda s: xbmc.getInfoLabel(portrait.spotlight_path(s)),
                                                               lambda tab: xbmc.getInfoLabel(portrait.page_of(tab)))),
             fetch=portrait.bounded(fetch), wait=monitor.waitForAbort,
