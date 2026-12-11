@@ -18,7 +18,8 @@ FONTS = [('wd_title', 'Inter-Bold.ttf', 64), ('wd_heading', 'Inter-Bold.ttf', 34
          ('wd_caption', 'Inter-Regular.ttf', 22),
          ('wd_action', 'Inter-Bold.ttf', 32), ('wd_page', 'Inter-Bold.ttf', 46),
          ('wd_s_title', 'Inter-Bold.ttf', 56), ('wd_s_label', 'Inter-Bold.ttf', 28), ('wd_s_chip', 'Inter-Bold.ttf', 20),
-         ('wd_s_name', 'Inter-Bold.ttf', 17), ('wd_s_year', 'Inter-Regular.ttf', 15)]
+         ('wd_s_name', 'Inter-Bold.ttf', 17), ('wd_s_year', 'Inter-Regular.ttf', 15),
+         ('wd_s_row', 'Inter-Bold.ttf', 28), ('wd_s_sub', 'Inter-Regular.ttf', 18), ('wd_s_cap', 'Inter-Bold.ttf', 15)]
 
 
 def label(x, y, w, h, text, font='wd_body', color=p.WHITE, extra=''):

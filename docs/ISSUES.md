@@ -9768,3 +9768,9 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Cause (from the PC report and the code):** a tab click asked for focus on the new tab's hero Play button. That button is hidden until its list loads, so Kodi could not move focus and left it on the old tab's hidden Play button; Enter then played that movie and Down did nothing.
 - **Fix (`home.py`):** a tab click keeps focus on the tab, and hands it to the hero's Play only when that hero has items (`to_hero`). Rig: click TV -> focus 24001, Down -> row 25001, click Home -> tab 101.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-37: Library page rebuilt as the approved sectioned list (owner, 2026-12-11)
+
+- **Owner:** "its awful and ugly", then after four mockups "yeah that's better i approve it", with "my library at the top and live at the bottom".
+- **Fix (`hubs.library_xml`):** the tab pill, the title and two rounded cards under small grey headings: YOUR LIBRARY (Movies, TV Shows, Favourites; list 5000) on top, WATCH LIVE (Live TV, Sports; new list 5001) under it. Each row has a coloured icon square with the white glyph, the name, a grey line saying what it opens, a chevron and a hairline. Live TV only shows with a playlist (the shared item's own condition) and the second card moves up a row without it. Items, ids and actions are the shared page's. Desktop rig screenshot checked (mouse hover moves the highlight); test `test_library_is_two_sections_...`.
+- **Not proven on the PC.**

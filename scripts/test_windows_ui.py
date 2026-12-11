@@ -650,6 +650,23 @@ class LibraryAndSearchHubs(unittest.TestCase):
         chip = [n for n in search.iter('control') if n.get('id') == '5211'][0]
         self.assertEqual([(n.get('condition') is not None, n.text) for n in chip.findall('ondown')], [(True, '5200'), (True, '5202'), (False, str(hubs.GRID))])
 
+    def test_library_is_two_sections_your_library_on_top_and_watch_live_under_it(self):
+        """Approved mockup (owner 2026-12-11): sectioned cards so people know what they press; same shared items, ids and actions."""
+        page = self.PAGE.replace('<content><item><label>Movies</label></item></content>', '<content><item><label>Movies</label><onclick>x</onclick></item><item><label>Live</label>'
+                                 '<onclick>RunScript(service.kodi.ios.bootstrap,live)</onclick><visible>Skin.HasSetting(Portrait.HasLive)</visible></item><item><label>Sports</label></item></content>')
+        root = ET.fromstring(hubs.library_xml(page))
+        lists = {n.get('id'): n for n in root.iter('control') if n.get('type') == 'list'}
+        self.assertEqual(set(lists), {'5000', '5001'})
+        top = lambda ident: int(lists[ident].findtext('top'))
+        self.assertLess(top('5000'), top('5001'))                                            # Your library above Watch live
+        self.assertEqual([i.findtext('label') for i in lists['5000'].iter('item')], ['Movies'])
+        self.assertEqual([i.findtext('label') for i in lists['5001'].iter('item')], ['Live', 'Sports'])
+        self.assertEqual(lists['5000'].findtext('ondown'), '5001')
+        self.assertEqual(lists['5001'].findtext('onup'), '5000')
+        text = ET.tostring(root, encoding='unicode')
+        self.assertIn('YOUR LIBRARY', text)
+        self.assertIn('WATCH LIVE', text)
+
     def test_library_and_search_have_the_tab_pill_to_go_back_to_home_movies_tv(self):
         """Owner 2026-12-11: the pill of tabs belongs on these pages too. Each tab opens its page; the current page's does nothing."""
         for build, active in ((hubs.search_xml, 'search'), (hubs.library_xml, 'library')):

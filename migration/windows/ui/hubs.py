@@ -97,25 +97,74 @@ def _page(root, body, bar):
     return ET.tostring(root, encoding='unicode')
 
 
+LIBRARY_ROW = 92
+SECTIONS = (('YOUR LIBRARY', 5000, ('Movies', 'TV Shows', 'Favourites')), ('WATCH LIVE', 5001, ('Live', 'Sports')))
+ROW_LOOK = {'Movies': ('FF0A84FF', 'Movies', 'Movies you downloaded or added from Google Drive'),
+            'TV Shows': ('FFBF5AF2', 'TV Shows', 'Shows and their episodes'),
+            'Favourites': ('FFFFD60A', 'Favourites', 'Titles you saved'),
+            'Live': ('FFFF453A', 'Live TV', 'Channels and the TV guide'),
+            'Sports': ('FFFF9F0A', 'Sports', 'Scores, live games and replays')}
+HAS_LIVE = 'Skin.HasSetting(Portrait.HasLive)'
+
+
+def _library_row(ident, focused):
+    """One row of a Library card: a coloured icon square with the white glyph, the name, a grey line saying what it opens, a chevron, a hairline under it."""
+    xml = ''
+    if focused:
+        xml += ('<control type="image"><left>8</left><top>6</top><width>%d</width><height>%d</height><texture border="36" colordiffuse="1FFFFFFF">%s</texture><visible>Control.HasFocus(%d)</visible></control>'
+                % (W - 2 * M - 16, LIBRARY_ROW - 12, 'special://skin/extras/portrait/pill_72.png', ident))
+    for label, (colour, _name, _sub) in ROW_LOOK.items():
+        xml += ('<control type="image"><left>32</left><top>20</top><width>52</width><height>52</height><texture colordiffuse="%s">special://skin/extras/portrait/round_s.png</texture>'
+                '<visible>String.IsEqual(ListItem.Label,%s)</visible></control>' % (colour, label))
+    xml += '<control type="image"><left>44</left><top>32</top><width>28</width><height>28</height><aspectratio>keep</aspectratio><texture colordiffuse="FFFFFFFF">$INFO[ListItem.Icon]</texture></control>'
+    for label, (_colour, name, sub) in ROW_LOOK.items():
+        show = '<visible>String.IsEqual(ListItem.Label,%s)</visible>' % label
+        xml += _text(110, 12, 1200, 36, name, 'wd_s_row', 'FFFFFFFF', show)
+        xml += _text(110, 48, 1300, 26, sub, 'wd_s_sub', GREY, show)
+    xml += _text(W - 2 * M - 70, 0, 38, LIBRARY_ROW, '›', 'wd_heading', '66EBEBF5', '', 'right')
+    return xml
+
+
 def library_xml(portrait):
-    """Library: a wide grid of large cards (same list id 5000, same items and actions), the settings button at the right edge."""
+    """Library as the approved mockup: the tab pill, the title, two sectioned cards (Your library on top, Watch live under it). Same items, ids and actions as the
+    shared page; the list 5000 holds Movies, TV Shows and Favourites, a new list 5001 holds Live (only with a playlist) and Sports."""
     root = ET.fromstring(portrait)
     gear = _gear(root)
     bar = _bar(root)
-    items = ET.tostring(_ctl(root, 5000).find('content'), encoding='unicode')
-    card_w, card_h, gap = (W - 2 * M - 24) // 2, 190, 24
-    def layout(tag, ring):
-        return ('<%s width="%d" height="%d"><control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="43" colordiffuse="FF1C1C1E">%s</texture></control>'
-                '%s<control type="image"><left>40</left><top>47</top><width>96</width><height>96</height><aspectratio>keep</aspectratio><texture colordiffuse="FF4FA8FF">$INFO[ListItem.Icon]</texture></control>'
-                '<control type="label"><left>168</left><top>0</top><width>%d</width><height>%d</height><font>wd_heading</font><textcolor>FFFFFFFF</textcolor><align>left</align><aligny>center</aligny><label>$INFO[ListItem.Label]</label></control>'
-                '<control type="label"><left>%d</left><top>0</top><width>50</width><height>%d</height><font>wd_heading</font><textcolor>4DEBEBF5</textcolor><align>right</align><aligny>center</aligny><label>›</label></control></%s>'
-                % (tag, card_w + gap, card_h + gap, card_w, card_h, CARD,
-                   ('<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="43" colordiffuse="33FFFFFF">%s</texture><visible>Control.HasFocus(5000)</visible></control>' % (card_w, card_h, CARD)) if ring else '',
-                   card_w - 260, card_h, card_w - 90, card_h, tag))
-    panel = ('<control type="panel" id="5000"><left>%d</left><top>190</top><width>%d</width><height>700</height><orientation>vertical</orientation>'
-             '<onup>9206</onup><ondown>9200</ondown>%s%s%s</control>' % (M, W - 2 * M + gap, layout('itemlayout', False), layout('focusedlayout', True), items))
-    title = '<control type="label"><left>%d</left><top>40</top><width>900</width><height>110</height><font>wd_title</font><textcolor>FFFFFFFF</textcolor><align>left</align><aligny>center</aligny><label>Library</label></control>' % M
-    return _page(root, [ET.fromstring(title), gear, ET.fromstring(panel)] + _nav('library', 5000), bar)
+    content = _ctl(root, 5000).find('content')
+    every = {item.findtext('label'): item for item in content.findall('item')}
+    body = [ET.fromstring(_text(M, 56, 700, 64, 'Library', 'wd_s_title', 'FFFFFFFF')), gear]
+    top = 150
+    for index, (heading, ident, labels) in enumerate(SECTIONS):
+        items = ''.join(ET.tostring(every[name], encoding='unicode') for name in labels if name in every)
+        count = len(labels)
+        card_top = top + 30
+        body.append(ET.fromstring(_text(M, top, 600, 18, heading, 'wd_s_cap', GREY)))
+        if ident == 5001:                                                    # Watch live without a playlist is one row, and it sits that much higher
+            slide = '<animation effect="slide" end="0,-%d" time="0" condition="!%s">Conditional</animation>' % (LIBRARY_ROW, HAS_LIVE)
+        else:
+            slide = ''
+        card_h = LIBRARY_ROW * count
+        short = card_h - LIBRARY_ROW if ident == 5001 else card_h
+        card = ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s'
+                '<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="43" colordiffuse="FF1C1C1E">%s</texture><visible>%s</visible></control>'
+                '<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="43" colordiffuse="FF1C1C1E">%s</texture><visible>!%s</visible></control>'
+                '</control>' % (M, card_top, W - 2 * M, card_h, slide, W - 2 * M, card_h, CARD, HAS_LIVE if ident == 5001 else 'true',
+                                W - 2 * M, short, CARD, HAS_LIVE if ident == 5001 else 'false'))
+        lines = ''.join('<control type="image"><left>110</left><top>%d</top><width>%d</width><height>1</height><texture colordiffuse="1AFFFFFF">%s</texture>%s</control>'
+                        % (LIBRARY_ROW * n - 1, W - 2 * M - 110, BLACK, '<visible>%s</visible>' % HAS_LIVE if ident == 5001 else '')
+                        for n in range(1, count) if True)
+        card = card.replace('</control></control>', '</control>' + lines + '</control>') if False else card[:-len('</control>')] + lines + '</control>'
+        body.append(ET.fromstring(card))
+        up = '9305' if index == 0 else '5000'
+        down = '5001' if index == 0 else '9200'
+        body.append(ET.fromstring(
+            '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><onup>%s</onup><ondown>%s</ondown>%s'
+            '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout><content>%s</content></control>'
+            % (ident, M, card_top, W - 2 * M, card_h, up, down, slide, W - 2 * M, LIBRARY_ROW, _library_row(ident, False), W - 2 * M, LIBRARY_ROW,
+               _library_row(ident, True), items)))
+        top = card_top + card_h + 36
+    return _page(root, body + _nav('library', 5000), bar)
 
 
 def _scale(node, k):
