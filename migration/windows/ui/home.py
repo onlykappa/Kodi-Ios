@@ -195,7 +195,12 @@ def home_xml(fixture=False, hubs=None):
             hide = '<visible allowhiddenfocus="true">%s</visible>' % seen(ident)
             # Title and row are ONE group child of the column. Lists placed straight in a column's grouplist took Left and Right but swallowed Up and
             # Down (rig, review 2026-12-10: focus stuck on Continue Watching); inside a group the explicit onup / ondown targets are followed.
+            # The row's GROUP hides with the row. A group keeps its declared height in the column even when everything inside it is hidden, so on a PC with
+            # no watch history and no library the empty rows (5001-5003) pushed the first row with items below the bottom of the screen: hero, then black
+            # (owner PC 2026-12-11: rows 5001-5003 = 0 items, 5004 = 21, screenshot with nothing under the hero). While a row is loading it counts as shown, as
+            # the phone's own rows do (portrait.row), so Kodi keeps loading it.
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
+                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide) +
                     '</control>')

@@ -1099,6 +1099,26 @@ class HomeRowsNavigate(unittest.TestCase):
             self.assertTrue(rows, column.get('id'))
 
 
+    def test_an_empty_row_takes_no_room_in_the_column(self):
+        """Owner PC 2026-12-11 (Windows): rows 5001-5003 had no items and 5004 had 21, yet nothing showed under the hero. The row's group kept its height
+        in the column while only its title and list hid. The group itself must hide with its row, and still count as shown while the row loads."""
+        spec = importlib.util.spec_from_file_location('windows_home_empty_rows', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        root = ET.fromstring(module.home_xml(fixture=True))
+        checked = 0
+        for column in (c for c in root.iter('control') if c.get('type') == 'grouplist' and c.get('id') in ('9000', '9010', '9020')):
+            for group in column:
+                rows = [c for c in group.iter('control') if c.get('type') == 'list' and (c.get('id') or '0')[-3:] != '000']
+                if group.get('type') != 'group' or not rows:continue
+                row_id = rows[0].get('id')
+                shown = group.find('visible')
+                self.assertIsNotNone(shown, row_id)
+                self.assertEqual(shown.get('allowhiddenfocus'), 'true', row_id)
+                self.assertEqual(shown.text, 'Integer.IsGreater(Container(%s).NumItems,0) | Container(%s).IsUpdating' % (row_id, row_id))
+                checked += 1
+        self.assertGreater(checked, 3)
+
+
 class TitleRowsNavigate(unittest.TestCase):
     def test_play_and_episodes_reach_the_first_row_and_rows_chain_both_ways(self):
         spec = importlib.util.spec_from_file_location('windows_title_nav', ROOT / 'migration/windows/ui/title.py')
