@@ -3,7 +3,7 @@
 One double-click: installs for the current user (no administrator prompt) under %LOCALAPPDATA%\\Programs, adds a Start menu entry (and an optional
 desktop icon) that starts Kodi in portable mode (-p, so the owner's normal Kodi is never read or changed) and an uninstaller. An upgrade installs over
 the same folder: the seed profile files under portable_data are written only when missing, so the owner's settings, library and sign-ins survive,
-and an uninstall leaves portable_data (their data) in place unless they delete the folder.
+and an uninstall asks whether to delete portable_data (their data) too; No, or a silent uninstall, leaves it in place.
 """
 import argparse
 import os
@@ -60,6 +60,15 @@ Filename: "{app}\kodi.exe"; Parameters: "-p"; WorkingDir: "{app}"; Flags: nowait
 function Relaunch: Boolean;
 begin
   Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+{ An uninstall asks whether to remove the owner's data too; No (the default) and a silent uninstall keep it, as before. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and (not UninstallSilent) then
+    if MsgBox('Also delete your settings, sign-ins and library?' + #13#10 + #13#10 + 'Choose No to keep them for a later install.',
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      DelTree(ExpandConstant('{app}\portable_data'), True, True, True);
 end;
 ''' % {'id': APP_ID, 'name': NAME, 'version': version, 'out': output_dir, 'base': OUTPUT, 'src': source}
 

@@ -9674,3 +9674,7 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - Fix so far: the rows probe now also reads the exact first-row path (Netflix TV) and labels each line; `portable_data/userdata/media/local_media_root_04` is created at start (Kodi logged two GetDirectory errors for it each launch).
 - Retest: Windows unit tests pass. Not proven on Windows: the next owner log must show both probe lines.
 - Seen, left alone (benign or shared with the phone): Control 4001/14001/24001 focus messages, `skinvariables-1103widgets-standard-onunload` include, Elementum lockfile/settings notices, `CIRServerSuite`, UPnP portmap.
+
+### Windows uninstall can remove the profile (owner request)
+- Owner could not find the data an uninstall leaves behind (`AppData\Local\Programs\Kodi Reimagined\portable_data`, hidden). The uninstaller now asks "Also delete your settings, sign-ins and library?"; No is the default and a silent uninstall keeps the data. Upgrades still keep it.
+- Retest: `test_windows_installer.py` checks the generated script. Not proven on Windows: the prompt itself needs one real uninstall.

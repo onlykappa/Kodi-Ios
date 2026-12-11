@@ -28,6 +28,13 @@ class InstallerScript(unittest.TestCase):
         program = [l for l in self.text.splitlines() if 'Excludes: "portable_data' in l][0]
         self.assertNotIn('onlyifdoesntexist', program)
 
+    def test_an_uninstall_asks_before_removing_the_profile_and_keeps_it_by_default(self):
+        text = self.text
+        self.assertIn('CurUninstallStepChanged', text)
+        self.assertIn('MB_DEFBUTTON2', text)          # No is the default
+        self.assertIn('not UninstallSilent', text)    # a quiet uninstall never deletes data
+        self.assertIn('DelTree(ExpandConstant(\'{app}\\portable_data\')', text)
+
     def test_same_app_id_so_a_newer_setup_upgrades_in_place(self):
         self.assertIn('AppId={{8F3C2D5A-6B1E-4F7A-9C40-2E5B7A1D9C63}', self.text)
 
