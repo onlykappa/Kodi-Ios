@@ -237,3 +237,62 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             watch.tick(clock(), typed_text(xbmc))
     except Exception as error:
         log('Kodi Windows search watch stopped: %s %s' % (type(error).__name__, str(error)[:100]))
+
+
+# ---- Home rows kept on disk, as on the phone (ISSUE-WIN-33) ----
+WATCH_ADDON = 'plugin.video.kodi.ios.watch'
+FUSE = 'skin.arctic.fuse.3'
+
+
+def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
+    """The phone's listing cache, run from the Windows service (the shared `portrait.listing_cache` and the watch add-on's `ios_cache`, used here, never edited). Every Home /
+    Movies / TV row is kept as a small file in the profile; the skin's `$VAR[Portrait_Cache_Row_*]` reads the copy at once (the flag `PortraitCache.<key>` says one exists) and the
+    copies are refreshed from TMDb Helper in the background, one row at a time, never while a video plays. The first open is filled from the lists shipped in the app. Without it
+    every row asked TMDb Helper live on every start: 39 s to the first rows on the owner's PC on the second launch. Blocks for the life of Kodi: run it on a thread. Never raises."""
+    import importlib.util
+    import json
+    import sys
+    from pathlib import Path
+    try:
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import portrait
+        watch = Path(root) / 'addons' / WATCH_ADDON
+        spec = importlib.util.spec_from_file_location('ios_cache', str(watch / 'resources/lib/ios_cache.py'))
+        cache = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cache)
+
+        def fetch(url):
+            answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
+                                                               'params': {'directory': url, 'media': 'video', 'properties': cache.PROPERTIES}})))
+            if 'error' in answer:
+                raise RuntimeError(str(answer['error'].get('message') or answer['error'])[:120])
+            return answer.get('result')
+
+        copies = cache.Store(str(Path(profile) / 'addon_data' / WATCH_ADDON / 'listings'))
+        flags = cache.Flags(xbmc.getCondVisibility, xbmc.getInfoLabel, xbmc.executebuiltin)
+        home = xbmcgui.Window(10000)
+        state = {'quick': not copies.keys()}     # an empty store is a first open: copies are made at once, not after the usual wait
+
+        def first():
+            home.setProperty('KodiIOS.RowsReady', '1')
+            state['quick'] = False
+
+        def warm(current):
+            # TMDb Helper fetches the details of the hero titles in the background, so a title page opens with its cast and crew ready (the PC's first open took 7.7 s).
+            import details_warm
+            heroes = [(copies.load(key) or {}).get('items') for key, _ in current if key.startswith('hero.')]
+            details_warm.run(details_warm.collect(heroes, []), str(profile), lambda url: xbmc.executebuiltin('RunPlugin(%s)' % url), monitor.waitForAbort,
+                             lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'), log=lambda text: log('Kodi Windows ' + text))
+
+        portrait.listing_cache(
+            after=warm, cache=cache, store=copies, flags=flags, log=lambda text: log('Kodi Windows listing cache: ' + text),
+            seed=lambda current: cache.seed(current, copies, flags, cache.load_seeds(str(watch))),
+            lists=lambda: cache.targets(*portrait.cache_lists(profile, lambda s: xbmc.getInfoLabel(portrait.spotlight_path(s)),
+                                                              lambda tab: xbmc.getInfoLabel(portrait.page_of(tab)))),
+            fetch=portrait.bounded(fetch), wait=monitor.waitForAbort,
+            busy=lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'),
+            quick=lambda: state['quick'], first=first)
+    except Exception as error:
+        log('Kodi Windows listing cache not running: %s %s' % (type(error).__name__, str(error)[:100]))

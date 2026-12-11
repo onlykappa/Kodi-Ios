@@ -253,6 +253,78 @@ class Startup(unittest.TestCase):
         self.assertEqual(len(state['verified']), len(manifest['files']))
         self.assertFalse(names & set(stats), 'a per-file stat call was made for a package file')
 
+    def test_the_row_definitions_are_copied_into_the_profile_once_and_never_over_an_edit(self):
+        root, profile = self.base / 'nodes_root', self.base / 'nodes_profile'
+        seed = root / 'addons/service.kodi.ios.bootstrap/seed' / service.NODES
+        seed.mkdir(parents=True)
+        (seed / 'skinvariables-shortcut-homewidgets.json').write_text('[{"label":"seed"}]')
+        (seed / 'skinvariables-shortcut-1101widgets.json').write_text('[]')
+        (seed / 'notes.txt').write_text('not a node file')
+        edited = profile / service.NODES / 'skinvariables-shortcut-homewidgets.json'
+        edited.parent.mkdir(parents=True)
+        edited.write_text('[{"label":"mine"}]')
+        logged = []
+        self.assertEqual(service.seed_nodes(root, profile, logged.append), ['skinvariables-shortcut-1101widgets.json'])
+        self.assertEqual(edited.read_text(), '[{"label":"mine"}]')                       # the owner's own list stays
+        self.assertTrue((profile / service.NODES / 'skinvariables-shortcut-1101widgets.json').is_file())
+        self.assertFalse((profile / service.NODES / 'notes.txt').exists())
+        self.assertEqual(service.seed_nodes(root, profile, logged.append), [])           # second run: nothing
+        self.assertEqual(service.seed_nodes(self.base / 'nowhere', profile, logged.append), [])    # no seed in the package: nothing, no error
+
+    def test_the_listing_cache_runs_the_phones_job_with_the_windows_profile(self):
+        import sys
+        root, profile = self.base / 'lc_root', self.base / 'lc_profile'
+        lib = root / 'addons/plugin.video.kodi.ios.watch/resources/lib'
+        lib.mkdir(parents=True)
+        (lib / 'ios_cache.py').write_text(
+            'PROPERTIES=["title"]\n'
+            'class Store:\n def __init__(self,folder):self.folder=folder\n def keys(self):return []\n def load(self,key,now=None):return {"items":[key]}\n'
+            'class Flags:\n def __init__(self,*a):self.a=a\n'
+            'def targets(spots,rows):return list(spots.items())+[(r,r) for r in rows]\n'
+            'def seed(current,store,flags,seeds):return ["seeded"]\n'
+            'def load_seeds(path):return {"path":path}\n')
+        seen = {}
+        class Portrait:
+            @staticmethod
+            def listing_cache(**kw):seen.update(kw)
+            @staticmethod
+            def cache_lists(p, spotlight, page):return ({'home': 'S'}, ['row1'])
+            @staticmethod
+            def spotlight_path(s):return 'sp:' + str(s)
+            @staticmethod
+            def page_of(tab):return 'pg:' + str(tab)
+            @staticmethod
+            def bounded(fetch):return fetch
+        props = {}
+        class Window:
+            def setProperty(self, key, value):props[key] = value
+        xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda c:False), 'getInfoLabel': staticmethod(lambda l:''), 'executebuiltin': staticmethod(lambda c:None),
+                              'executeJSONRPC': staticmethod(lambda r:'{}'), 'getSkinDir': staticmethod(lambda:'skin.arctic.fuse.3')})
+        gui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        class Monitor:
+            def waitForAbort(self, seconds):return False
+        spec = importlib.util.spec_from_file_location('win_loader_lc', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
+        loader = importlib.util.module_from_spec(spec);spec.loader.exec_module(loader)
+        with patch.dict('sys.modules', {'portrait': Portrait}):
+            loader.run_listing_cache(xbmc, gui, Monitor(), root, profile, lambda text:None)
+        self.assertEqual(seen['store'].folder, str(profile / 'addon_data/plugin.video.kodi.ios.watch/listings'))
+        self.assertEqual(seen['lists'](), [('home', 'S'), ('row1', 'row1')])              # the hubs' hero and rows, as the phone lists them
+        self.assertEqual(seen['seed']([]), ['seeded'])                                    # the lists shipped in the app fill a first open
+        self.assertTrue(seen['quick']())                                                  # an empty store is a first open: copies are made at once
+        seen['first']()
+        self.assertEqual(props['KodiIOS.RowsReady'], '1')
+        self.assertFalse(seen['quick']())                                                 # after the first rows exist the normal pace returns
+        self.assertFalse(seen['busy']())                                                  # Fuse is the skin and nothing is playing
+        warmed = []
+        class Warm:
+            @staticmethod
+            def collect(heroes, entries):return ('targets', heroes)
+            @staticmethod
+            def run(targets, prof, run_plugin, wait, busy, log=None):warmed.append((targets, prof))
+        with patch.dict('sys.modules', {'details_warm': Warm}):
+            seen['after']([('hero.home', 'u'), ('r1', 'u2')])                              # the hero titles' details are warmed after each refresh
+        self.assertEqual(warmed[0][0][0], 'targets')
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'

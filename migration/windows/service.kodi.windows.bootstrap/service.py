@@ -217,8 +217,10 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
             (Path(profile) / 'media' / 'local_media_root_04').mkdir(parents=True, exist_ok=True)
         except Exception:pass
         make_helper_folders(profile)
+        seed_nodes(root, profile, log)
         build_skin_includes(xbmc, root, profile, monitor, log)   # behind the Getting ready screen, so the first show page does not reload the skin
         trim_helper_menu(xbmc, root, profile, log)
+        start_listing_cache(xbmc, xbmcgui, monitor, root, profile)
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
@@ -242,6 +244,49 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
 
 
 SKIN = 'skin.arctic.fuse.3'
+NODES = 'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3'
+NODES_REVISION = 'r1'    # bump to build the skin includes again (they now read the row definitions the profile holds)
+_LISTING_CACHE = []
+
+
+def seed_nodes(root, profile, log):
+    """The row definitions (script.skinvariables node files: homewidgets, 1101widgets ...) the phone's set-up copies into its profile and the Windows service never did. The
+    package ships them in the add-on's `seed` folder. Without them the phone's listing cache finds no rows to keep and Fuse's generated includes are built from nothing. Only files
+    the profile does not have yet are copied, so a row list the owner edited stays. Returns the names copied."""
+    try:
+        source = Path(root) / 'addons/service.kodi.ios.bootstrap/seed' / NODES
+        target = Path(profile) / NODES
+        if not source.is_dir():return []
+        target.mkdir(parents=True, exist_ok=True)
+        copied = []
+        for item in sorted(source.glob('*.json')):
+            if not (target / item.name).exists():
+                (target / item.name).write_bytes(item.read_bytes())
+                copied.append(item.name)
+        if copied:log('Kodi Windows row definitions: %d files copied into the profile' % len(copied))
+        return copied
+    except Exception:
+        return []
+
+
+def start_listing_cache(xbmc, xbmcgui, monitor, root, profile):
+    """One thread for the life of Kodi: the phone's listing cache (startup_loader.run_listing_cache)."""
+    if _LISTING_CACHE:return None
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            startup_loader.run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows listing cache not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-listing-cache', daemon=True)
+        thread.start()
+        _LISTING_CACHE.append(thread)
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows listing cache thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 INCLUDES_STAMP = 'skin_includes.json'
 
 
@@ -263,7 +308,7 @@ def build_skin_includes(xbmc, root, profile, monitor, log):
         if xbmc.getSkinDir() != SKIN:return False
         import sys
         skin = Path(root) / 'addons' / SKIN
-        versions = {'skin': _version(skin / 'addon.xml'), 'package': _version(Path(root) / 'addons' / ID / 'addon.xml')}
+        versions = {'skin': _version(skin / 'addon.xml'), 'package': _version(Path(root) / 'addons' / ID / 'addon.xml'), 'nodes': NODES_REVISION}
         stamp = Path(profile) / 'addon_data' / ID / INCLUDES_STAMP
         try:done = json.loads(stamp.read_text(encoding='utf-8')) == versions
         except (OSError, ValueError):done = False
