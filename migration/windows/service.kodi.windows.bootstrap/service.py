@@ -146,6 +146,46 @@ def add_players(xbmc, root, profile):
         xbmc.log('Kodi Windows players not added: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
+TMDB_HERO = {'home': 'plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie',
+             '1101': 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&sort_by=popularity.desc',
+             '1102': 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc'}   # as scripts/portrait_rig.py
+
+
+def seed_skin(xbmc, root, profile, log):
+    """Once per profile: the skin's own settings (the hero lists' paths, the switches Home's rows depend on), as the phone's service applies them at its first
+    start (navigation.sync_skin_preferences, then phone_defaults for the TMDb hero). The Windows package never carried them into the PC's profile: the rig did
+    (portrait_rig.prepare copies them), the PC did not, so Home had no hero and no rows. Owner log dffb9f9e (2026-12-10): 'hero': False, 'row': False.
+    Only values the skin does not hold yet are set, so nothing the owner changed is ever overwritten, and it is done once (a marker file)."""
+    marker = Path(profile) / 'addon_data' / ID / 'skin_seed.json'
+    if marker.exists():return False
+    import sys
+    shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+    seed = shared / 'seed'
+    if not (seed / 'addon_data/skin.arctic.fuse.3/settings.xml').is_file():
+        log('Kodi Windows skin seed: not in the package');return False
+    for folder in (shared / 'resources/lib', shared):
+        if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+    import navigation
+    def api(method, params):
+        return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
+    def invoke(command):xbmc.executebuiltin(command, True)
+    def read(ident, is_bool):
+        return xbmc.getCondVisibility('Skin.HasSetting(' + ident + ')') if is_bool else xbmc.getInfoLabel('Skin.String(' + ident + ')')
+    count = navigation.sync_skin_preferences(seed, api, invoke, read)
+    # The hero reads HomeSwitcher.<hub>.Spotlight.Path with the hub in the skin's own spelling (home, 1101, 1102). The seed holds a library playlist there
+    # (empty on a new profile, so no hero), and navigation.phone_defaults edits 'Home' with a capital H, which Kodi treats as a different setting (rig, 2026-12-11:
+    # the path stayed RandomMovies.xsp). So the TMDb lists are set under the skin's spelling, only where a library path still is.
+    changed = []
+    for hub, path in TMDB_HERO.items():
+        key = 'HomeSwitcher.%s.Spotlight.Path' % hub
+        current = xbmc.getInfoLabel('Skin.String(' + key + ')')
+        if not current or current.startswith(('special://skin/extras/playlists/', 'videodb://')):
+            invoke('Skin.SetString(%s,%s)' % (key, path));changed.append(hub)
+    atomic(marker, {'schema': 1, 'settings': count, 'tmdb_spotlights': changed})
+    log('Kodi Windows skin seed: %s settings, TMDb hero on %s' % (count, ','.join(changed) or 'none'))
+    return True
+
+
 def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
     log = lambda text: xbmc.log(text, xbmc.LOGINFO)
@@ -153,6 +193,10 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         import startup_loader
         startup_loader.stage(screen, 'win_addons', log)
         hide_parent_rows(xbmc, profile)
+        try:
+            seed_skin(xbmc, root, profile, log)
+        except Exception as error:   # without it Home is empty, but set-up must still finish
+            xbmc.log('Kodi Windows skin seed failed: ' + type(error).__name__ + ' ' + str(error)[:120], xbmc.LOGWARNING)
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
@@ -169,6 +213,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
+        startup_loader.probe_rows(xbmc, lambda text: xbmc.log(text, xbmc.LOGINFO))
     except Exception as error:
         xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
 

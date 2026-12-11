@@ -84,3 +84,20 @@ def finish(screen, log):
     try:screen.set_stage('complete')
     except Exception:pass
     screen.finish()
+
+
+def probe_rows(xbmc, log):
+    """Log what TMDb Helper answers for the Popular Movies list, as Home would ask it (owner log dffb9f9e: Home empty and nothing in the log said why).
+    One JSON-RPC directory read; the log gets the count, the time, or the error. Never raises."""
+    import json
+    path = 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc'
+    began = time.monotonic()
+    try:
+        answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
+                            'params': {'directory': path, 'media': 'video', 'limits': {'start': 0, 'end': 5}}})))
+        if 'error' in answer:
+            log('Kodi Windows rows probe: error %s in %.1fs' % (str(answer['error'].get('message'))[:80], time.monotonic() - began))
+        else:
+            log('Kodi Windows rows probe: %d items in %.1fs' % (len(answer.get('result', {}).get('files', [])), time.monotonic() - began))
+    except Exception as error:
+        log('Kodi Windows rows probe failed: %s %s' % (type(error).__name__, str(error)[:80]))

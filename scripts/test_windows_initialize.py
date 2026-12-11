@@ -196,6 +196,30 @@ class Loader(unittest.TestCase):
         self.assertIn('startup rows', logged[0])
 
 
+class SkinSeed(unittest.TestCase):
+    def test_the_hero_gets_tmdb_under_the_skins_spelling_once_and_only_over_a_library_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, profile = Path(folder) / 'root', Path(folder) / 'profile'
+            seed = root / 'addons/service.kodi.ios.bootstrap/seed/addon_data/skin.arctic.fuse.3'
+            seed.mkdir(parents=True);(seed / 'settings.xml').write_text('<settings/>')
+            skin = {'HomeSwitcher.home.Spotlight.Path': 'special://skin/extras/playlists/RandomMovies.xsp',
+                    'HomeSwitcher.1101.Spotlight.Path': 'plugin://own/choice', 'HomeSwitcher.1102.Spotlight.Path': ''}
+            calls = []
+            class Kodi:
+                def getInfoLabel(self, label):return skin.get(label[len('Skin.String('):-1], '')
+                def executebuiltin(self, command, wait=False):
+                    calls.append(command)
+                    if command.startswith('Skin.SetString('):
+                        key, value = command[len('Skin.SetString('):-1].split(',', 1);skin[key] = value
+            fake = type('Nav', (), {'sync_skin_preferences': staticmethod(lambda *args: 7)})
+            with patch.dict('sys.modules', {'navigation': fake}):
+                self.assertTrue(service.seed_skin(Kodi(), root, profile, lambda text: None))
+                self.assertFalse(service.seed_skin(Kodi(), root, profile, lambda text: None))   # once per profile
+            self.assertTrue(skin['HomeSwitcher.home.Spotlight.Path'].startswith('plugin://plugin.video.themoviedb.helper/'))
+            self.assertEqual(skin['HomeSwitcher.1101.Spotlight.Path'], 'plugin://own/choice')    # what the owner chose stays
+            self.assertTrue(skin['HomeSwitcher.1102.Spotlight.Path'].startswith('plugin://plugin.video.themoviedb.helper/'))
+
+
 class IndentShim(unittest.TestCase):
     """Kodi on Windows has Python 3.8, which has no ElementTree.indent; the Windows service supplies the same one."""
     def test_the_shim_writes_what_python_3_9_writes(self):

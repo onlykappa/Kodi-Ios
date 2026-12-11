@@ -141,6 +141,9 @@ def build(output):
     seed=output / 'generator-seed'
     for name in (SKIN,'script.skinvariables'):
         shutil.copytree(ROOT / 'migration/ios/userdata/addon_data' / name, seed / 'addon_data' / name)
+        # The same sanitized settings travel in the add-on: the service applies them to the PC's own profile once (service.seed_skin). Without them the
+        # profile had no hero list paths and none of the skin switches Home's rows depend on (owner log dffb9f9e: "still no rows on home movie or tv").
+        shutil.copytree(ROOT / 'migration/ios/userdata/addon_data' / name, boot / 'seed/addon_data' / name)
     sys.path.insert(0,str(boot / 'resources/lib'))
     import portrait,navigation
     skin=addons / SKIN
