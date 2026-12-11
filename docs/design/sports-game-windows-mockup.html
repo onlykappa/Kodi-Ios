@@ -40,58 +40,75 @@ h4{font-size:22px;margin:0 6px 10px}
 .stat{display:grid;grid-template-columns:1fr 150px 1fr;align-items:center;height:56px;padding:0 24px;font-size:20px}
 .stat+.stat{border-top:1px solid var(--sep)}.stat span{text-align:center;color:var(--grey);font-size:17px}.stat b:last-child{text-align:right}
 .empty{padding:26px 28px;font-size:19px;color:var(--grey);line-height:1.45}.empty b{color:#fff;display:block;font-size:22px;margin-bottom:6px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;padding-right:8px}.hd span{color:var(--grey);font-size:18px}
+.sub.link{color:#4fa8ff;font-weight:600;margin-top:6px}
+.code{width:56px;height:56px;border-radius:16px;background:var(--s2);display:grid;place-items:center;font-weight:800;font-size:20px}
+.tl{display:flex;align-items:center;gap:14px}.tl b{font-size:22px}
+.chips{display:flex;gap:8px;margin:6px 0 4px}.chips i{font-style:normal;font-size:15px;background:var(--s2);border-radius:14px;padding:3px 12px}.chips i.g{background:rgba(48,209,88,.18);color:var(--green)}
+.st{color:var(--grey);font-size:16px;display:flex;align-items:center;gap:9px}.dot{width:11px;height:11px;border-radius:50%;display:inline-block}.dot.g{background:var(--green)}.dot.o{background:var(--orange)}
+.pl{width:46px;height:46px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:17px}
+.row{height:auto;min-height:112px;padding-top:12px;padding-bottom:12px}
+.tabs{display:flex;gap:10px;margin-bottom:12px}.tabs span{padding:8px 20px;border-radius:20px;background:var(--s2);font-size:18px;color:var(--grey)}.tabs .on{background:#fff;color:#000;font-weight:700}
+.none{display:flex;align-items:center;justify-content:space-between;padding:28px}.none b{display:block;font-size:22px}.none span{color:var(--grey);font-size:17px}.lnk{color:#4fa8ff;font-size:20px;font-weight:600}
 </style></head><body>
 <div class="mk">MOCKUP · not Kodi · not Windows evidence</div>
 <h1>Windows Sports game page, remade for a 1920 × 1080 window</h1>
-<p class="lead">Today the page is the phone layout stretched onto a desktop canvas: oversized type, one narrow column, empty bands at the sides. Here the page fills the window edge to edge, the score and Play sit in the top third, and the sources and match details sit side by side underneath, so nothing needs scrolling on a normal game. Same tokens, ids and actions as the phone page.</p>
+<p class="lead">Today the page is the phone layout stretched onto a desktop canvas: oversized type, one narrow column, empty bands at the sides. Here the page fills the window edge to edge, the score and Play sit in the top third, and the sources and match details sit side by side underneath, so nothing needs scrolling on a normal game. Content matches what the real page draws (sports_game_page.py, sports_game_facts_page.py).</p>
 
 <div class="win" id="w1"><div class="glow"></div><div class="in">
- <div class="top"><div class="back">‹</div><div class="lg">NBA · REGULAR SEASON</div></div>
+ <div class="top"><div class="back">‹</div><div class="lg">NBA</div></div>
  <div class="hero">
   <div class="team"><div class="crest"></div><b>Pistons</b><span>14–22</span></div>
   <div class="mid"><div class="tag">LIVE</div><b>74 – 71</b><span>3rd quarter · 4:12</span></div>
   <div class="team"><div class="crest"></div><b>76ers</b><span>20–16</span></div>
  </div>
- <div class="act"><div class="cta p">▶ Play · best source</div><div class="cta g">Follow</div></div>
- <div class="sub"><b>Found 6 streams.</b> Best: 1080p · starts in about 3 s</div>
+ <div class="act"><div class="cta p">▶ Play</div></div>
+ <div class="sub">Best source: <b>Source name · 1080p · English</b></div>
+ <div class="sub link">Other sources (3)</div>
  <div class="cols">
-  <div><h4>Sources</h4><div class="card">
-   <div class="row sel"><div class="t"><b>Source A · 1080p</b><span>HLS · fast start</span></div><span class="chip best">BEST</span></div>
-   <div class="row"><div class="t"><b>Source B · 1080p</b><span>HLS</span></div><span class="chip good">GOOD</span></div>
-   <div class="row"><div class="t"><b>Source C · 720p</b><span>HLS</span></div><span class="chip n">OK</span></div>
-   <div class="row"><div class="t"><b>Source D · 720p</b><span>MP4</span></div><span class="chip n">OK</span></div>
-   <div class="row"><div class="t"><b>Source E · 540p</b><span>HLS</span></div><span class="v">›</span></div>
+  <div><div class="hd"><h4>Sources</h4><span>Checked 12 s ago</span></div><div class="card">
+   <div class="row sel"><div class="code">A</div><div class="t"><div class="tl"><b>Source name</b><span class="chip best">Best</span></div>
+     <div class="chips"><i class="g">1080p</i><i>60 fps</i><i>6.2 Mbps</i></div><div class="st"><u class="dot g"></u>Worked · started in 2.8 s</div></div><div class="pl">▶</div></div>
+   <div class="row"><div class="code">B</div><div class="t"><div class="tl"><b>Source name</b><span class="chip good">Also good</span></div>
+     <div class="chips"><i class="g">1080p</i><i>30 fps</i><i>4.0 Mbps</i></div><div class="st"><u class="dot g"></u>Worked</div></div><div class="pl">▶</div></div>
+   <div class="row"><div class="code">C</div><div class="t"><div class="tl"><b>Source name</b></div>
+     <div class="chips"><i>720p</i><i>30 fps</i></div><div class="st"><u class="dot o"></u>Checking…</div></div><div class="pl">▶</div></div>
   </div></div>
-  <div><h4>Game details</h4><div class="card">
+  <div><div class="hd"><h4>Game info</h4></div>
+   <div class="tabs"><span class="on">Stats</span><span>Play-By-Play</span><span>Standings</span></div>
+   <div class="card">
+   <div class="stat"><b>Little Caesars Arena</b><span>Venue</span><b>Detroit, MI</b></div>
+   <div class="stat"><b>W L W W L</b><span>Recent form</span><b>L W W L W</b></div>
    <div class="stat"><b>112.4</b><span>Points / game</span><b>109.8</b></div>
    <div class="stat"><b>45.2%</b><span>Field goals</span><b>47.1%</b></div>
    <div class="stat"><b>12.1</b><span>Rebounds</span><b>10.8</b></div>
-   <div class="stat"><b>24.6</b><span>Assists</span><b>26.0</b></div>
-   <div class="stat"><b>Little Caesars Arena</b><span>Venue</span><b>7:30 PM</b></div>
+   <div class="stat"><b>PHI −3.5</b><span>Spread</span><b>O/U 221.5</b></div>
   </div></div>
  </div>
 </div></div>
-<p class="cap"><b>1 · Live, streams found.</b> Score, clock and Play are always visible; the best source starts the game with one press.</p>
+<p class="cap"><b>1 · Live, streams found.</b> Everything shown is what the real page draws: one Play button, the "Best source" line, "Other sources (3)", the Sources list with letter tile, Best / Also good badge, picture, frame-rate and bitrate chips and a status dot, "Checked 12 s ago", and the Game info tabs (Stats, Play-By-Play, Standings) with Venue, Recent form, Team Stats and Betting Odds. Names, numbers and teams are made up.</p>
 
 <div class="win" id="w2"><div class="glow up"></div><div class="in">
- <div class="top"><div class="back">‹</div><div class="lg">NCAAB · MEN'S BASKETBALL</div></div>
+ <div class="top"><div class="back">‹</div><div class="lg">NCAAB</div></div>
  <div class="hero">
   <div class="team"><div class="crest"></div><b>William &amp; Mary</b><span>9–3</span></div>
-  <div class="mid t"><b>7:00 PM</b><span>Today · Kaplan Arena</span></div>
+  <div class="mid t"><b>7:00 PM</b><span>Today</span></div>
   <div class="team"><div class="crest"></div><b>Delaware</b><span>6–6</span></div>
  </div>
- <div class="act"><div class="cta p">🔔 Remind me</div><div class="cta g">Follow</div></div>
- <div class="sub"><b>Starts in 3 h 12 min.</b> Streams usually appear about 15 minutes before tip-off.</div>
+ <div class="act"><div class="cta p">🔔 Remind me</div></div>
+ <div class="sub">We'll send a reminder when a stream is available.</div>
  <div class="cols">
-  <div><h4>Sources</h4><div class="card"><div class="empty"><b>No streams yet</b>We checked 7 sources and none list this game. Kodi looks again when the game is live and shows Play as soon as a stream appears.</div></div></div>
-  <div><h4>Game details</h4><div class="card">
+  <div><div class="hd"><h4>Sources</h4></div><div class="card"><div class="none"><div><b>None yet</b><span>Checked 12 s ago</span></div><div class="lnk">Check now</div></div></div></div>
+  <div><div class="hd"><h4>Game info</h4></div>
+   <div class="tabs"><span class="on">Stats</span><span>Play-By-Play</span><span>Standings</span></div>
+   <div class="card">
+   <div class="stat"><b>Kaplan Arena</b><span>Venue</span><b>Williamsburg, VA</b></div>
+   <div class="stat"><b>W W L W W</b><span>Recent form</span><b>L L W L W</b></div>
    <div class="stat"><b>78.3</b><span>Points / game</span><b>71.9</b></div>
-   <div class="stat"><b>46.0%</b><span>Field goals</span><b>42.5%</b></div>
-   <div class="stat"><b>Kaplan Arena</b><span>Venue</span><b>7:00 PM</b></div>
   </div></div>
  </div>
 </div></div>
-<p class="cap"><b>2 · Upcoming, or no streams.</b> A plain "No streams yet" card instead of an endless "Searching for sources"; the headline shows the start time where a score would be.</p>
+<p class="cap"><b>2 · Upcoming, no source yet.</b> The real "Remind me" / "Reminder on" button, then the "None yet · Checked … · Check now" card. The clock replaces the score before tip-off.</p>
 <script>
 const f=Math.min(1,(innerWidth-48)/1920);document.querySelectorAll('.win').forEach(w=>{w.style.transform='scale('+f+')';w.parentNode.insertBefore(Object.assign(document.createElement('div'),{style:'height:'+(1080*f-1080)+'px'}),w.nextSibling)});
 </script>
