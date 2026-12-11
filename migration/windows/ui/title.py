@@ -47,7 +47,9 @@ def row(n, key, title, landscape, up='', down=''):
     gap = 24
     rows_h = h + 8 + 64 + 8
     return ('<control type="group"><visible>%s</visible><height>%d</height>' % (shown, 54 + rows_h) +
-            home.label(LEFT, 0, 1200, 46, title, 'wd_heading', p.WHITE) +
+            # The heading shows only once the row has items: the group stays shown while the row loads (Kodi must keep loading it), and "Starring" over an empty row
+            # sat there for about a second (PC test).
+            home.label(LEFT, 0, 1200, 46, title, 'wd_heading', p.WHITE, '<visible>Integer.IsGreater(Container(%d).NumItems,0)</visible>' % ident) +
             ('<control type="list" id="%d"><left>%d</left><top>54</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
              '%s<scrolltime tween="cubic" easing="out">300</scrolltime>'
              '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'

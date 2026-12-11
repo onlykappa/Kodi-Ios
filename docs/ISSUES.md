@@ -9825,3 +9825,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Rig (real xdotool pointer, real hubs):** hover shows the white rim on the poster under the pointer, left click on The Crown opened its show page, right click opened the context menu with Details. Unit tests: every Home row fits the column under the hero; every kind of item has a click.
 - **Known limit:** a row only partly scrolled into view (cut by the screen edge) still gets no mouse; scroll it fully into view.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-44: PC follow-ups after ISSUE-WIN-43 (owner asked these first)
+
+- **Starring row empty for about a second:** `ui/title.py` keeps the row's group shown while it loads (Kodi must keep loading it) but the heading now shows only once the row has items. Not proven on the PC.
+- **Backspace in the Search box leaving the page:** not reproduced on the rig (typed "ab", Backspace three times: the box emptied and focus stayed on 5101). Needs the PC's exact steps.
+- **Library "TV Shows" not opening:** opens on the rig (page "Downloaded TV Shows", empty library shows "Nothing here yet"). Not reproduced; the PC may have been showing that empty page.
+- **Arrow keys after wheeling (open, design limit):** the wheel scrolls the column without moving focus, so Kodi's focus is still on the old row and the next arrow key scrolls back to it. Kodi exposes neither the visible row nor a way to chain two actions on one key, so it cannot be fixed in the skin without making the wheel move focus (which the owner rejected). Options: the wheel moves focus row by row with the rim shown, or accept it.
+- **Row half scrolled into view gets no mouse (open, Kodi rule):** `IsControlOnScreen` needs the whole child inside the column; making the column taller breaks keyboard scrolling, so it stays. Scroll the row fully into view (the wheel moves a whole page at a time).
