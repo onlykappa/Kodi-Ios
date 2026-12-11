@@ -100,7 +100,7 @@ class Wiring(unittest.TestCase):
 
     def test_shown_before_the_source_is_opened(self):
         start = self.src.index('def send_airplay(')
-        self.assertLess(self.src.index('_BANNER[0]=ConnectCard(xbmc,_g)', start), self.src.index('remote_media.acquire(', start))
+        self.assertLess(self.src.index('_BANNER[0]=Banner(xbmc,_g)', start), self.src.index('remote_media.acquire(', start))
 
     def test_a_second_press_never_stops_and_shows_no_notice(self):
         self.assertNotIn("dialog.notification('Play on TV','Stopped'", self.src)
@@ -166,7 +166,7 @@ class RokuToo(unittest.TestCase):
 
     def test_a_roku_handing_over_to_airplay_keeps_one_banner(self):
         start = self.src.index('def send_airplay(')
-        self.assertLess(self.src.index('if _BANNER[0]:_BANNER[0].close()', start), self.src.index('_BANNER[0]=ConnectCard(xbmc,_g)', start))
+        self.assertLess(self.src.index('if _BANNER[0]:_BANNER[0].close()', start), self.src.index('_BANNER[0]=Banner(xbmc,_g)', start))
 
 
 if __name__ == '__main__':
