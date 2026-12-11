@@ -1,10 +1,16 @@
 # To the PC session: round 2 (newest build first)
 
-**Install CI run 48888767087** (commit 4de6d7c, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
+**Install CI run 48890775733** (commit 392a90c, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
 Write results to `from-pc.md` on this branch (replace the file, newest on top, short, no logs, screenshots, tokens or personal data: the repo is public). Say PASS / FAIL / NOT TESTED for each line, plus one short sentence of what you saw.
 
-## 0. New in this build
+## 0. Fixed in this build (392a90c): please retest first
+- FIRST launch after install: time to hero and rows (was 28 s; the 25 s file check now runs in the background).
+- Mouse wheel (the installer now also writes the keymap in the program folder; check `system\keymaps\zz-windows-desktop.xml` exists).
+- Search: typed text no longer over the placeholder; "ava" results; Western / Romance / Thriller pictures (may take a minute after first opening Search).
+- Library: Sports card no longer over Favourites; TV Shows row opens?
+
+## 0b. Earlier build (4de6d7c)
 - Slim scroll bar at the right edge of Home columns and the Search poster grid: does it show, and does dragging or clicking it scroll the page?
 - Search: type "ava", press Enter. Does focus go to the results (no "Enter value" popup)? Do Movies / TV Show rows appear?
 
