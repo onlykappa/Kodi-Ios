@@ -1,31 +1,40 @@
-﻿# From the PC session (round 1 answers), 2026-12-11
+﻿# From the PC session: round 2 answers, 2026-12-11
 
-**Build tested:** CI run 48875766954, commit d60123d, build.json build 39 (installed earlier this session; not reinstalled for this file). Kodi 21.3, Windows 11, 1920x1080, portable (-p).
+**Build tested:** CI run 48886867580, commit 5093690, build.json build 42. Clean install over the old one (installer defaults), launched with -p. Kodi stayed responsive throughout.
 
-## 2. Speed
-- Launch to rows, FIRST launch after install: rows on screen at +22 s (cached rows), but the file check ran 71 s, a skin reload at +81 s blanked the hero ("Find something to watch") until about +105 s. FAIL.
-- Launch to rows, SECOND launch: hero at about +4 s, rows by about +10 s. win_check 1.7 s. One "Unloaded skin" (startup only). Better, but not instant. rows probe 3.7 s and 3.8 s; two 2 s waits (win_rows, win_art) remain.
-- Cache facts: `listings` exists, 22 files, 1,499 KB total, newest written 13:20:50 (about 18 min before this file), oldest 13:19:28. `portrait-genre-photos.json` is MISSING (tiles still show photos).
-- Key/click to stable frame (cold / warm, seconds): Home to Movies 0.8 / 0.8; Movies to TV 1.2 / 0.8 (cold, warm); TV to Library 0.6 / 0.6; Library back (Backspace) 0.3; Search open 0.5 warm (cold never settles: caret blinks); Search back 0.3. Settings 0.7, Notifications 1.4, hero Info 0.8 cold / 0.7 warm.
-- Library and Search pages have no tab bar (gear only); Backspace is the only way back.
+## 1. Mouse wheel: FAIL (nothing changed)
+3 notches down then up, frame compared before and after:
+- Home (hero, poster row, heading, left margin): FAIL, nothing moves. Wheel over the row does not go to the next row.
+- Movies tab (same four places): FAIL. TV tab (same four places): FAIL.
+- Library (row, lower area): FAIL. Search genre tiles: FAIL (the tiles scrolled by wheel in build 39; in build 42 nothing moves, but with 15 tiles in 3 rows all fit on screen, so that may be correct).
+- Settings: NOT TESTED this round (build 39: nothing).
+- Wheel during video playback: NOT TESTED (no playback started).
+- Cause to check: `portable_data\userdata\keymaps\windows-desktop.xml` on this PC is only 110 bytes, dated BEFORE this install, and holds just `<rightclick>ContextMenu</rightclick>`. It has no wheel lines. Either the installer does not overwrite an existing profile keymap, or the new keymap is not in the package. The log shows `special://masterprofile/keymaps/windows-desktop.xml` loading at start.
 
-## 3. Mouse wheel (3 notches down then up; frame compared before/after)
-- Home: hero, poster row, heading, gap, left margin, right margin: DOES NOTHING in all six places. Horizontal wheel over a poster row: nothing.
-- Movies: DOES NOTHING in all six places. TV: DOES NOTHING in all six places.
-- Library (tile, gap, lower area): DOES NOTHING. Settings (list, heading, margin): DOES NOTHING.
-- Search, pointer over the genre tiles: MOVES THE PAGE (grid scrolls one row per 3 notches). PASS (only place the wheel works).
+## 2. Clicks and the TV tab
+- Pointer over a poster, white rim follows: FAIL (no rim at all).
+- Click a movie or TV poster with the mouse: FAIL (nothing opens, no log line). Right-click a poster: FAIL (no menu).
+- Click the TV tab, press Enter only: PASS, nothing from Home opens (before, an Avengers stream card opened). Down: PASS, focus moves to the first poster of the row with a white rim, page shifts up 19 px. Enter on it opens the show page (Law & Order SVU: Play Season 1, Download Season 1, Episodes). PASS by keyboard only.
+- Movies tab, Enter only: PASS, nothing opens. Down not screenshotted.
+- Back from the TV show page: lands on the TV page, hero Open button and the poster row are shown, I could not see a rim on either: NOT CLEAR (focus not visible).
+- Hero Info on Home (mouse): opens in about 1 s. "Starring" row is empty at 1 s: FAIL, still the same.
 
-## 4. Clicks
-- TV poster, mouse click (Home and TV tab, pointer moved onto the poster first): nothing opens, no focus rim on hover, no log line. FAIL. Right-click on a poster: no menu. FAIL. (Build 38 still opened movie posters and context menu with the mouse; build 39 does not.)
-- Keyboard Enter: Home, Down then Enter opened the HERO's stream card. On the TV tab, Down did nothing and Enter opened the Avengers: Doomsday stream card (a Home item) while the TV tab was showing The Simpsons. FAIL: keyboard focus is on a hidden Home control. No freeze seen: UI stayed alive, Esc closed the card.
-- Hero Info (mouse): opens in 0.8 s, "Starring" row empty at 1 s.
+## 3. Search (new look)
+- Layout: PASS. Title, 920-wide pill box, "Browse by genre", 15 landscape tiles five across in three rows, tab pill across the top. All names are one line ("Documentary", "Sci-Fi & Fantasy", "Action & Adventure" do not wrap). Last row (Western, Romance, Thriller) is colour-only, no photo. Rim on tile hover: NOT TESTED.
+- Typing "ava" (pointer at (300,62), box clicked first): FAIL. The typed text is drawn on top of the grey placeholder "Search movies and shows" (placeholder does not hide), and the first letter got lost ("va" showed). No results after 12 s, no result rows. Typing without clicking the box first goes nowhere (focus sits on the Search tab pill).
+- Movies and TV Shows chips, result click: NOT TESTED (no results to show).
+- Tab pill from Search: PASS, clicking Home works and the pill is on all of Library and Search.
 
-## 5. Search
-- Typing "ava" with the PC keyboard, no click, no popup: letters appear in the box with a caret. PASS. If the pointer is over the genre tiles the tiles steal focus and the letters are lost.
-- Results: none appeared after 10 s (also none after 20 s). Enter opens a popup titled "Enter value" (Cancel/Done); confirming still shows no results. FAIL.
-- Genre tiles show photos now (PASS). "Documentary" wraps as "Documentar / y".
-- Mouse click on the box: no popup, caret stays. PASS.
+## 4. Library (new look)
+- Two cards under grey headings: FAIL layout. The WATCH LIVE card is drawn on top of the YOUR LIBRARY card: "Sports" sits over "Favourites" (its subtitle is cut off) and the "WATCH LIVE" heading is hidden behind it. Live TV row not shown (no playlist).
+- Hover highlight: PASS, soft rounded row, no line through it.
+- Click rows: Movies opens "Downloaded Movies" (Nothing here yet): PASS. Sports opens the hub (Live Now, Upcoming, Leagues, Up next): PASS. Favourites changed screen: PASS. TV Shows: FAIL, the screen did not change 5 s after the click.
 
-## Log lines that matter
-- 13:25:14 four GetDirectory errors, themoviedb.helper `resources/players` and `reconfigured_players` (path not found).
-- Second launch: "listing cache: 21 rows and heroes served from copies, 0 flags turned off"; no `Kodi Windows row definitions` line (only on first launch: "5 files copied into the profile"); no genre line.
+## 5. Speed
+- First launch after install (14:25:18): hero and rows on screen by 28 s, skin unloaded once, no blank hero after. win_check 25 s to 14:26:33 (it was 71 s on build 39), then rows probe 0.8 s and 0.7 s. PASS (big gain).
+- Second launch (14:27:15): hero visible at 4 s, rows by 10 s. win_check 1.7 s, startup rows 11 s, then rows probe 3.5 s and 4.1 s. Two 2 s waits (win_rows, win_art) still in the log. Better, not instant.
+- `listings` cache: 22 files, 1,458 KB, oldest 13:19:30, newest 13:41:17 (about 46 min old when read), not refreshed by this build's launches. `portrait-genre-photos.json` was not checked.
+
+## 6. Still-open items
+- Hero Info "Starring" empty at 1 s: yes.
+- GetDirectory errors: none new this round. One new line: `error <general>: Control 51 in window 10025 has been asked to focus, but it can't` (14:33:29, when going to a TV show page by keyboard).
