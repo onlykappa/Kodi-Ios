@@ -45,37 +45,15 @@ class Timing(unittest.TestCase):
                               setattr(card, 'shown_at', 0.0))[0]
         return card, opened
 
-    def test_card_waits_while_apples_list_is_open_and_shows_without_it(self):
+    def test_hidden_until_tv_chosen(self):
         card, opened = self.make()
-        card.stage('waiting_tv'); card.progress('waiting_tv', 3, 'ready')   # the list is open: nothing drawn
+        for g in ('opening', 'waiting_tv'):
+            card.stage(g); card.progress(g, 3, 'ready')
         self.assertEqual(opened, [])
-        card.done(10)           # never shown: nothing to turn green
+        card.done(10)           # never chosen: nothing to turn green
         card.stage('connecting')
         self.assertEqual(opened, [1])
 
-    def test_a_start_with_the_tv_already_chosen_shows_the_card_after_two_seconds(self):
-        """Owner log 29dc0855: opening for 13 s, then connecting; the card came 0.5 s before the TV played."""
-        card, opened = self.make()
-        card.progress('opening', 0.5, 'opening')
-        self.assertEqual(opened, [])
-        card.progress('opening', 2.0, 'opening')
-        self.assertEqual(opened, [1])
-        card.progress('opening', 5.0, 'ready'); card.stage('connecting')
-        self.assertEqual(opened, [1])           # drawn once
-
-    def test_the_card_opens_at_the_tap_before_any_progress_tick(self):
-        card, opened = self.make()
-        card.stage('opening')
-        self.assertEqual(opened, [1])
-
-    def test_the_card_steps_aside_for_apples_list_then_comes_back(self):
-        card, opened = self.make()
-        card.progress('opening', 2.5, 'opening')
-        self.assertEqual(opened, [1])
-        card.progress('waiting_tv', 1, 'ready')
-        self.assertIsNone(card.win); self.assertIsNone(card.shown_at)
-        card.stage('connecting')
-        self.assertEqual(opened, [1, 1])
 
 if __name__ == '__main__':
     unittest.main()
