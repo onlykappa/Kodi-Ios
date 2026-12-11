@@ -200,6 +200,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         try:   # Kodi lists this folder on every start; missing, it logs two errors (owner log e681ee55)
             (Path(profile) / 'media' / 'local_media_root_04').mkdir(parents=True, exist_ok=True)
         except Exception:pass
+        make_helper_folders(profile)
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
@@ -219,6 +220,16 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
     except Exception as error:
         xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report')   # TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
+
+
+def make_helper_folders(profile):
+    """Create TMDb Helper's three empty data folders so Kodi stops logging an error for each. Never raises."""
+    for name in HELPER_FOLDERS:
+        try:(Path(profile) / 'addon_data' / 'plugin.video.themoviedb.helper' / name).mkdir(parents=True, exist_ok=True)
+        except Exception:pass
 
 
 def start_home_watch(xbmc, monitor):

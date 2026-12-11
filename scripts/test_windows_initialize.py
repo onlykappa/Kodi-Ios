@@ -156,6 +156,12 @@ class Startup(unittest.TestCase):
             service.settle(xbmc2, xbmcgui, self.install, self.base / 'profile', None, None)
         self.assertEqual(started, ['watch', 'welcome'])   # the page blocks (doModal), so the watch must already be running
 
+    def test_the_tmdb_helper_folders_kodi_lists_are_created(self):
+        profile = self.base / 'helper_profile'
+        service.make_helper_folders(profile);service.make_helper_folders(profile)   # twice: never an error
+        for name in ('log_tagger', 'log_library', 'timer_report'):
+            self.assertTrue((profile / 'addon_data/plugin.video.themoviedb.helper' / name).is_dir(), name)
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'
