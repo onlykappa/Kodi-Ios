@@ -41,6 +41,17 @@ inside each add-on folder under addons, and PACKAGE-MANIFEST.json lists every fi
 """
 
 
+PREBAKED = (('addon_data', 'plugin.video.kodi.ios.watch', 'listings'), ('addon_data', 'skin.arctic.fuse.3', 'settings.xml'))
+
+
+def _prebaked(relative):
+    """The first-open rows and the skin flags that read them (windows_prebake.py): public TMDb lists and settings, written by the build, nothing of an owner's."""
+    parts = relative.parts
+    if parts[:1] == ('userdata',):
+        parts = parts[1:]
+    return parts[:3] == PREBAKED[0] and relative.suffix == '.json' and len(parts) == 4 or parts == PREBAKED[1]
+
+
 def audit(root):
     """Names of files that must never ship (logs, databases, tokens, personal state)."""
     root = Path(root)
@@ -54,7 +65,7 @@ def audit(root):
             bad.append(rel)
         if profile in path.parents and path.name.lower().endswith(PROFILE_FORBIDDEN_SUFFIX):
             bad.append(rel)
-        if profile in path.parents and 'addon_data' in path.relative_to(profile).parts:
+        if profile in path.parents and 'addon_data' in path.relative_to(profile).parts and not _prebaked(path.relative_to(profile)):
             bad.append(rel)
     return sorted(set(bad))
 

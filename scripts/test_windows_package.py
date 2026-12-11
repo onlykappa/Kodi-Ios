@@ -37,6 +37,18 @@ class Package(unittest.TestCase):
         self.assertTrue((self.out / (pack.NAME + '.zip.sha256')).read_text().startswith(digest))
         self.assertEqual(pack.audit(self.install), [])
 
+    def test_the_prebaked_rows_are_allowed_and_other_account_data_is_not(self):
+        """windows_prebake.py writes public lists and skin flags into the profile; any other addon_data file stays refused."""
+        data = self.install / 'portable_data/userdata/addon_data'
+        (data / 'plugin.video.kodi.ios.watch/listings').mkdir(parents=True)
+        (data / 'plugin.video.kodi.ios.watch/listings/r1.json').write_text('{}')
+        (data / 'skin.arctic.fuse.3').mkdir()
+        (data / 'skin.arctic.fuse.3/settings.xml').write_text('<settings/>')
+        self.assertEqual(pack.audit(self.install), [])
+        (data / 'plugin.googledrive').mkdir()
+        (data / 'plugin.googledrive/accounts.json').write_text('{}')
+        self.assertEqual(len(pack.audit(self.install)), 1)
+
     def test_same_input_gives_same_bytes(self):
         a = pack.build(self.install, self.source, self.out / 'a')[1]
         b = pack.build(self.install, self.source, self.out / 'b')[1]
