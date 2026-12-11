@@ -1199,6 +1199,31 @@ class TextEntryHasNoOnScreenKeys(unittest.TestCase):
                 self.assertEqual(edit.findtext('heading'), heading)
 
 
+class FocusFollowsTheRow(unittest.TestCase):
+    """PC agent 2026-12-11: a stale white rim stayed on the previous row's poster. Kodi draws the selected item of an unfocused row in the focused layout,
+    so the rim, and the card wash, must show only while that row's list has focus."""
+    def load(self):
+        spec = importlib.util.spec_from_file_location('windows_home_focus', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_the_rim_shows_only_while_the_row_has_focus_and_the_plain_poster_otherwise(self):
+        focused = self.load().poster(True, 5004)
+        self.assertEqual(focused.count('<visible>Control.HasFocus(5004)</visible>'), 2)       # the white rim and the inset picture
+        self.assertEqual(focused.count('<visible>!Control.HasFocus(5004)</visible>'), 1)      # the full-size picture of a row that lost focus
+        self.assertNotIn('HasFocus', self.load().poster(False, 5004))                         # the idle layout needs no condition
+
+    def test_every_home_row_binds_its_own_list_id_to_its_focus_look(self):
+        root = ET.fromstring(self.load().home_xml(fixture=True))
+        checked = 0
+        for node in root.iter('control'):
+            if node.get('type') != 'list' or (node.get('id') or '0')[-3:] == '000':continue
+            focused = node.find('focusedlayout')
+            self.assertIn('Control.HasFocus(%s)' % node.get('id'), ET.tostring(focused, encoding='unicode'), node.get('id'))
+            checked += 1
+        self.assertGreater(checked, 5)
+
+
 class TitleRowsNavigate(unittest.TestCase):
     def test_play_and_episodes_reach_the_first_row_and_rows_chain_both_ways(self):
         spec = importlib.util.spec_from_file_location('windows_title_nav', ROOT / 'migration/windows/ui/title.py')

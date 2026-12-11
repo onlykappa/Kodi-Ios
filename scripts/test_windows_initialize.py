@@ -177,7 +177,8 @@ class Startup(unittest.TestCase):
             def waitForAbort(self, seconds):return False
         built = []
         xbmc = type('X', (), {'getSkinDir': staticmethod(lambda:skin_dir), 'getInfoLabel': staticmethod(lambda label:'user1' if 'SkinUser' in label else '20261211'),
-                              'executebuiltin': staticmethod(lambda command, wait=False:built.append(command)), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
+                              'executebuiltin': staticmethod(lambda command, wait=False:built.append(command)), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2,
+                              'getCondVisibility': staticmethod(lambda condition:True)})
         return root, calls, built, xbmc, Monitor(), Startup
 
     def test_the_skin_includes_are_built_once_behind_the_screen_and_the_skin_reloaded_once(self):
@@ -205,6 +206,35 @@ class Startup(unittest.TestCase):
         self.assertFalse((self.base / 'inc_profile2/addon_data' / service.ID / 'skin_includes.json').exists())   # no stamp: the next start tries again
         other_skin = self._skin_includes_rig('skin.estuary')[3]
         self.assertFalse(service.build_skin_includes(other_skin, root, self.base / 'inc_profile3', monitor, lambda text:None))   # another skin: not ours to build
+
+    def test_the_long_press_menu_loses_tmdb_helpers_extra_entries_once(self):
+        stored = {}
+        class Addon:
+            def __init__(self, ident):self.ident = ident
+            def getSetting(self, key):return stored.get(key, 'true')
+            def setSetting(self, key, value):stored[key] = value
+        class Boot:
+            @staticmethod
+            def tmdbhelper_context(marker, get, put):
+                marker = Path(marker)
+                if marker.exists():return []
+                off = [k for k in ('contextmenu_related_lists', 'contextmenu_sync_trakt') if get(k) != 'false']
+                for k in off:put(k, 'false')
+                marker.parent.mkdir(parents=True, exist_ok=True);marker.write_text('1')
+                return off
+        xbmcaddon = type('M', (), {'Addon': Addon})
+        xbmc = type('X', (), {'getCondVisibility': staticmethod(lambda cond:True), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
+        logged = []
+        root, profile = self.base / 'menu_root', self.base / 'menu_profile'
+        with patch.dict('sys.modules', {'xbmcaddon': xbmcaddon, 'bootstrap': Boot}):
+            self.assertEqual(service.trim_helper_menu(xbmc, root, profile, logged.append), ['contextmenu_related_lists', 'contextmenu_sync_trakt'])
+            self.assertEqual(stored, {'contextmenu_related_lists': 'false', 'contextmenu_sync_trakt': 'false'})
+            self.assertTrue(logged and 'removed' in logged[0])
+            stored['contextmenu_sync_trakt'] = 'true'                  # the owner turned one back on
+            self.assertEqual(service.trim_helper_menu(xbmc, root, profile, logged.append), [])   # once per profile: it stays on
+            self.assertEqual(stored['contextmenu_sync_trakt'], 'true')
+        noaddon = type('X', (), {'getCondVisibility': staticmethod(lambda cond:False), 'log': staticmethod(lambda *a:None), 'LOGWARNING': 2})
+        self.assertEqual(service.trim_helper_menu(noaddon, root, profile, logged.append), [])      # no TMDb Helper: nothing to do, no error
 
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'

@@ -42,7 +42,7 @@ def content(ident, x, y, width, height, source, item_w, item_h, item, up, down, 
         ident, x, y, width, height, visible, nav('onup', up), nav('ondown', down), item_w, item_h, item(False), item_w, item_h, item(True), target, p.e(source))
 
 
-def card(focused=False):
+def card(focused=False, ident=None):
     xml = p.surface(0, 0, 320, 292, 'round_s.png', p.SURFACE, 16)
     # The card's picture: the landscape art, else the backdrop, else the poster (a Continue Watching item can arrive with only a poster; it drew blank).
     for key, shown in (('landscape', '!String.IsEmpty(ListItem.Art(landscape))'),
@@ -58,18 +58,26 @@ def card(focused=False):
     if focused:
         # A 40 % wash (was 15 %, too faint to see on a PC monitor) drawn with its own alpha. It was the full accent colour dimmed by a `Focus` animation, which does not play for the item a
         # list opens on, so the first card of Home drew as a solid blue square that hid its picture and title (rig, review 2026-12-10).
-        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '66' + p.ACCENT[2:], diffuse=p.MEDIA + 'card_mask.png')
+        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '66' + p.ACCENT[2:], extra='<visible>Control.HasFocus(%d)</visible>' % ident if ident else '',
+                       diffuse=p.MEDIA + 'card_mask.png')
     return xml
 
 
-def poster(focused=False):
+def poster(focused=False, ident=None):
     # Focus must be easy to see (PC agent, 2026-12-11: "no visible focus highlight on posters"; the old wash was 13 % white). The focused poster sits in a 4 px
     # white rim, drawn INSIDE the item (a list clips what it draws outside its own box, so a rim around the first poster would be cut off).
+    # Kodi draws the SELECTED item of a row that has lost focus in the focused layout too, so with `ident` (the row's list id) the rim shows only while that row
+    # has focus and the plain full-size poster otherwise (PC agent: "a stale rim stays on the previous row, two posters show a rim at once").
+    has = '<visible>Control.HasFocus(%d)</visible>' % ident if ident else ''
+    lost = '<visible>!Control.HasFocus(%d)</visible>' % ident if ident else ''
+    full = lambda extra: p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', extra=extra, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
     if focused:
-        xml = p.image(0, 0, 232, 348, p.MEDIA + 'white.png', 'FFFFFFFF', diffuse=p.MEDIA + 'poster_mask.png')
-        xml += p.image(4, 4, 224, 340, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+        xml = p.image(0, 0, 232, 348, p.MEDIA + 'white.png', 'FFFFFFFF', extra=has, diffuse=p.MEDIA + 'poster_mask.png')
+        xml += p.image(4, 4, 224, 340, '$INFO[ListItem.Art(poster)]', extra=has, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+        if ident:
+            xml += full(lost)
     else:
-        xml = p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+        xml = full('')
     xml += p.textbox(0, 359, 232, 84, '$INFO[ListItem.Label]', 'wd_caption')     # a list draws a label on one line: a textbox wraps, so no "..."
     return xml
 
@@ -149,6 +157,11 @@ def parse_hubs(portrait_xml, variables=''):
     return hubs if set(hubs) == {'home', 'movies', 'tv'} else None
 
 
+def row_item(ident, wide):
+    """The row's item layout, told which list it belongs to so the focus look follows that list's focus."""
+    return (lambda focused: card(focused, ident)) if wide else (lambda focused: poster(focused, ident))
+
+
 def movie_click(ident):
     """A click on a MOVIE goes straight to "How would you like to get it?" (stream or download), the way the hero's Play does and the phone does: no title
     page for movies (owner, 2026-12-11). A show (or anything else) has no matching action, so Kodi's default still opens its title page with the episodes."""
@@ -213,7 +226,7 @@ def home_xml(fixture=False, hubs=None):
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
-                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, card if wide else poster, up, down, target, hide + movie_click(ident)) +
+                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target, hide + movie_click(ident)) +
                     '</control>')
         return out
 

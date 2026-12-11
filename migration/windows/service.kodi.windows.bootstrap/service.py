@@ -203,6 +203,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         except Exception:pass
         make_helper_folders(profile)
         build_skin_includes(xbmc, root, profile, monitor, log)   # behind the Getting ready screen, so the first show page does not reload the skin
+        trim_helper_menu(xbmc, root, profile, log)
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
@@ -261,12 +262,36 @@ def build_skin_includes(xbmc, root, profile, monitor, log):
                                 xbmc.getInfoLabel('Skin.String(Shortcuts.RebuildDateTime)'))
         atomic(stamp, versions)
         xbmc.executebuiltin('ReloadSkin()')
-        monitor.waitForAbort(6)
+        monitor.waitForAbort(1)          # the reload starts a moment after the builtin returns
+        for _ in range(48):              # then as soon as Home is back (a fixed 6 s sleep cost every first start; PC log 2026-12-11), at most 12 s
+            if xbmc.getCondVisibility('Window.IsActive(home)') or monitor.waitForAbort(0.25):break
         log('Kodi Windows skin includes: views and shortcuts built in %.1f s, skin reloaded once' % (time.monotonic() - began))
         return True
     except Exception as error:
         xbmc.log('Kodi Windows skin includes not built: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
         return False
+
+
+def trim_helper_menu(xbmc, root, profile, log):
+    """The long-press / right-click menu with the phone's 11 entries instead of Kodi's stock 17 (owner, 2026-12-11: "I want it like iOS"). The extra rows (Browse lists,
+    Trakt options, TMDb user options, Refresh details, Modify artwork, Add node) are TMDb Helper's own; the phone's service switches them off once, in TMDb Helper's settings
+    (board 07, shared `bootstrap.tmdbhelper_context`, used here and never edited). The Windows service never did, so the PC menu had all 17. Once per profile (a marker), so one
+    the owner turns back on in TMDb Helper stays on. Never raises; returns the settings turned off."""
+    try:
+        if not xbmc.getCondVisibility('System.HasAddon(plugin.video.themoviedb.helper)'):return []
+        import sys
+        import xbmcaddon
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import bootstrap
+        helper = xbmcaddon.Addon('plugin.video.themoviedb.helper')
+        off = bootstrap.tmdbhelper_context(Path(profile) / 'addon_data' / ID / 'tmdb-context-r1', helper.getSetting, helper.setSetting)
+        if off:log('Kodi Windows TMDb Helper menu: removed ' + ', '.join(off))
+        return off
+    except Exception as error:
+        xbmc.log('Kodi Windows TMDb Helper menu not trimmed: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
+        return []
 
 
 HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report')   # TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
