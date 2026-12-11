@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windows Sports game page mockup</title>
+<!-- MOCKUP (evidence class: mockup, docs/design/APPLE-UI-POLICY.md §9). Not a render of Kodi and not Windows evidence. Windows edition only (1920 x 1080 window).
+     Owner's request (2026-12-11): the Windows game page is phone-sized and "really zoomed in" with black bars at the sides; remake it so more fits.
+     Same tokens as sports-game-mockups.html. Teams, scores, sources and times are made up; crests are neutral ring tiles. -->
+<style>
+:root{--s1:#1c1c1e;--s2:#2c2c2e;--grey:rgba(235,235,245,.6);--dim:rgba(235,235,245,.3);--sep:rgba(235,235,245,.16);--blue:#0a84ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0b;color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:24px}
+.mk{display:inline-block;background:#ffd60a;color:#000;font-size:13px;font-weight:700;border-radius:6px;padding:3px 9px;margin-bottom:10px}
+h1{font-size:30px;margin-bottom:6px}.lead{color:#b4b4ba;font-size:15px;margin-bottom:18px;max-width:1100px;line-height:1.5}
+.cap{color:var(--grey);font-size:14px;margin:8px 0 34px}.cap b{color:#fff}
+.win{position:relative;width:1920px;height:1080px;background:#000;overflow:hidden;border-radius:6px;transform-origin:0 0}
+.glow{position:absolute;inset:0;background:radial-gradient(45% 55% at 22% 18%,rgba(26,60,140,.55),transparent 70%),radial-gradient(45% 55% at 78% 18%,rgba(150,30,40,.45),transparent 70%)}
+.glow.up{background:radial-gradient(45% 55% at 22% 18%,rgba(60,60,70,.5),transparent 70%),radial-gradient(45% 55% at 78% 18%,rgba(60,60,70,.5),transparent 70%)}
+.in{position:absolute;inset:0;padding:30px 72px}
+.top{display:flex;align-items:center;gap:18px;height:48px}.back{color:#4fa8ff;font-size:36px;width:48px}
+.lg{flex:1;text-align:center;color:var(--grey);font-size:18px;font-weight:800;letter-spacing:.1em;margin-right:48px}
+.hero{display:grid;grid-template-columns:1fr 360px 1fr;align-items:center;margin-top:22px;height:230px}
+.team{text-align:center}.crest{width:128px;height:128px;margin:0 auto 12px;border-radius:50%;border:6px solid #5a5a5f}
+.team b{display:block;font-size:30px}.team span{color:var(--grey);font-size:20px}
+.mid{text-align:center}.mid b{display:block;font-size:84px;font-weight:800;letter-spacing:.02em;line-height:1}
+.mid.t b{font-size:54px}.mid span{display:block;color:var(--grey);font-size:20px;margin-top:8px}
+.tag{display:inline-flex;gap:8px;align-items:center;color:var(--red);font-weight:800;font-size:18px;letter-spacing:.06em;margin-bottom:10px}
+.tag::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--red)}
+.act{display:flex;justify-content:center;gap:18px;margin-top:6px}
+.cta{height:68px;padding:0 44px;border-radius:34px;display:inline-flex;align-items:center;gap:12px;font-weight:700;font-size:23px}
+.cta.p{background:#fff;color:#000}.cta.g{background:rgba(120,120,128,.36)}
+.sub{text-align:center;color:var(--grey);font-size:18px;margin-top:12px}.sub b{color:#fff;font-weight:600}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:30px;margin-top:26px}
+h4{font-size:22px;margin:0 6px 10px}
+.card{background:rgba(44,44,46,.9);border-radius:20px;overflow:hidden}
+.row{position:relative;display:flex;align-items:center;gap:16px;padding:0 22px;height:68px}
+.row+.row::before{content:"";position:absolute;top:0;left:22px;right:0;height:1px;background:var(--sep)}
+.row .t{flex:1}.row .t b{font-size:20px;font-weight:600;display:block}.row .t span{color:var(--grey);font-size:16px}
+.row .v{color:var(--grey);font-size:18px}
+.chip{font-size:14px;font-weight:800;border-radius:8px;padding:4px 9px}.best{background:rgba(48,209,88,.2);color:var(--green)}.good{background:rgba(10,132,255,.2);color:#4fa8ff}.n{background:var(--s2)}
+.sel{background:rgba(255,255,255,.1)}
+.stat{display:grid;grid-template-columns:1fr 150px 1fr;align-items:center;height:56px;padding:0 24px;font-size:20px}
+.stat+.stat{border-top:1px solid var(--sep)}.stat span{text-align:center;color:var(--grey);font-size:17px}.stat b:last-child{text-align:right}
+.empty{padding:26px 28px;font-size:19px;color:var(--grey);line-height:1.45}.empty b{color:#fff;display:block;font-size:22px;margin-bottom:6px}
+</style></head><body>
+<div class="mk">MOCKUP · not Kodi · not Windows evidence</div>
+<h1>Windows Sports game page, remade for a 1920 × 1080 window</h1>
+<p class="lead">Today the page is the phone layout stretched onto a desktop canvas: oversized type, one narrow column, empty bands at the sides. Here the page fills the window edge to edge, the score and Play sit in the top third, and the sources and match details sit side by side underneath, so nothing needs scrolling on a normal game. Same tokens, ids and actions as the phone page.</p>
+
+<div class="win" id="w1"><div class="glow"></div><div class="in">
+ <div class="top"><div class="back">‹</div><div class="lg">NBA · REGULAR SEASON</div></div>
+ <div class="hero">
+  <div class="team"><div class="crest"></div><b>Pistons</b><span>14–22</span></div>
+  <div class="mid"><div class="tag">LIVE</div><b>74 – 71</b><span>3rd quarter · 4:12</span></div>
+  <div class="team"><div class="crest"></div><b>76ers</b><span>20–16</span></div>
+ </div>
+ <div class="act"><div class="cta p">▶ Play · best source</div><div class="cta g">Follow</div></div>
+ <div class="sub"><b>Found 6 streams.</b> Best: 1080p · starts in about 3 s</div>
+ <div class="cols">
+  <div><h4>Sources</h4><div class="card">
+   <div class="row sel"><div class="t"><b>Source A · 1080p</b><span>HLS · fast start</span></div><span class="chip best">BEST</span></div>
+   <div class="row"><div class="t"><b>Source B · 1080p</b><span>HLS</span></div><span class="chip good">GOOD</span></div>
+   <div class="row"><div class="t"><b>Source C · 720p</b><span>HLS</span></div><span class="chip n">OK</span></div>
+   <div class="row"><div class="t"><b>Source D · 720p</b><span>MP4</span></div><span class="chip n">OK</span></div>
+   <div class="row"><div class="t"><b>Source E · 540p</b><span>HLS</span></div><span class="v">›</span></div>
+  </div></div>
+  <div><h4>Game details</h4><div class="card">
+   <div class="stat"><b>112.4</b><span>Points / game</span><b>109.8</b></div>
+   <div class="stat"><b>45.2%</b><span>Field goals</span><b>47.1%</b></div>
+   <div class="stat"><b>12.1</b><span>Rebounds</span><b>10.8</b></div>
+   <div class="stat"><b>24.6</b><span>Assists</span><b>26.0</b></div>
+   <div class="stat"><b>Little Caesars Arena</b><span>Venue</span><b>7:30 PM</b></div>
+  </div></div>
+ </div>
+</div></div>
+<p class="cap"><b>1 · Live, streams found.</b> Score, clock and Play are always visible; the best source starts the game with one press.</p>
+
+<div class="win" id="w2"><div class="glow up"></div><div class="in">
+ <div class="top"><div class="back">‹</div><div class="lg">NCAAB · MEN'S BASKETBALL</div></div>
+ <div class="hero">
+  <div class="team"><div class="crest"></div><b>William &amp; Mary</b><span>9–3</span></div>
+  <div class="mid t"><b>7:00 PM</b><span>Today · Kaplan Arena</span></div>
+  <div class="team"><div class="crest"></div><b>Delaware</b><span>6–6</span></div>
+ </div>
+ <div class="act"><div class="cta p">🔔 Remind me</div><div class="cta g">Follow</div></div>
+ <div class="sub"><b>Starts in 3 h 12 min.</b> Streams usually appear about 15 minutes before tip-off.</div>
+ <div class="cols">
+  <div><h4>Sources</h4><div class="card"><div class="empty"><b>No streams yet</b>We checked 7 sources and none list this game. Kodi looks again when the game is live and shows Play as soon as a stream appears.</div></div></div>
+  <div><h4>Game details</h4><div class="card">
+   <div class="stat"><b>78.3</b><span>Points / game</span><b>71.9</b></div>
+   <div class="stat"><b>46.0%</b><span>Field goals</span><b>42.5%</b></div>
+   <div class="stat"><b>Kaplan Arena</b><span>Venue</span><b>7:00 PM</b></div>
+  </div></div>
+ </div>
+</div></div>
+<p class="cap"><b>2 · Upcoming, or no streams.</b> A plain "No streams yet" card instead of an endless "Searching for sources"; the headline shows the start time where a score would be.</p>
+<script>
+const f=Math.min(1,(innerWidth-48)/1920);document.querySelectorAll('.win').forEach(w=>{w.style.transform='scale('+f+')';w.parentNode.insertBefore(Object.assign(document.createElement('div'),{style:'height:'+(1080*f-1080)+'px'}),w.nextSibling)});
+</script>
+</body></html>
