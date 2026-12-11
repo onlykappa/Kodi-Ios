@@ -197,6 +197,9 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
             seed_skin(xbmc, root, profile, log)
         except Exception as error:   # without it Home is empty, but set-up must still finish
             xbmc.log('Kodi Windows skin seed failed: ' + type(error).__name__ + ' ' + str(error)[:120], xbmc.LOGWARNING)
+        try:   # Kodi lists this folder on every start; missing, it logs two errors (owner log e681ee55)
+            (Path(profile) / 'media' / 'local_media_root_04').mkdir(parents=True, exist_ok=True)
+        except Exception:pass
         add_players(xbmc, root, profile)
         # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after

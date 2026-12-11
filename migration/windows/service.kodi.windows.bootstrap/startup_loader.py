@@ -88,16 +88,21 @@ def finish(screen, log):
 
 def probe_rows(xbmc, log):
     """Log what TMDb Helper answers for the Popular Movies list, as Home would ask it (owner log dffb9f9e: Home empty and nothing in the log said why).
-    One JSON-RPC directory read; the log gets the count, the time, or the error. Never raises."""
+    Two reads (Popular Movies and the first TV row, Netflix); the log gets the count, the time, or the error. Never raises."""
+    for path in ('plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc',
+                 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&with_id=True&with_networks=213&first_air_date.gte=2013-01-01&sort_by=popularity.desc&hide_unaired=true'):
+        probe_path(xbmc, log, path)
+
+
+def probe_path(xbmc, log, path):
     import json
-    path = 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc'
     began = time.monotonic()
     try:
         answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
                             'params': {'directory': path, 'media': 'video', 'limits': {'start': 0, 'end': 5}}})))
         if 'error' in answer:
-            log('Kodi Windows rows probe: error %s in %.1fs' % (str(answer['error'].get('message'))[:80], time.monotonic() - began))
+            log('Kodi Windows rows probe %s: error %s in %.1fs' % (path[-40:], str(answer['error'].get('message'))[:80], time.monotonic() - began))
         else:
-            log('Kodi Windows rows probe: %d items in %.1fs' % (len(answer.get('result', {}).get('files', [])), time.monotonic() - began))
+            log('Kodi Windows rows probe %s: %d items in %.1fs' % (path[-40:], len(answer.get('result', {}).get('files', [])), time.monotonic() - began))
     except Exception as error:
-        log('Kodi Windows rows probe failed: %s %s' % (type(error).__name__, str(error)[:80]))
+        log('Kodi Windows rows probe %s failed: %s %s' % (path[-40:], type(error).__name__, str(error)[:80]))
