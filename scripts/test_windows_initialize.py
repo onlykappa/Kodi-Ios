@@ -131,6 +131,31 @@ class Startup(unittest.TestCase):
             service.settle(xbmc, xbmcgui, self.install, self.base / 'profile', None, None)
         self.assertLess(order.index('Skin.Reset(Portrait.FirstCover)'), order.index('wait for rows'))   # the rows' sources are empty while it is set
 
+    def test_the_home_watch_starts_before_the_modal_first_run_page(self):
+        order = []
+        class Loader:
+            @staticmethod
+            def probe_rows(*a):order.append('probe')
+            @staticmethod
+            def watch_home(*a):order.append('watch')
+        xbmc = type('X', (), {'log': staticmethod(lambda *a:None), 'LOGWARNING': 2, 'LOGINFO': 1})
+        with patch.dict('sys.modules', {'startup_loader': Loader}):
+            service.start_home_watch(xbmc, None).join(5)
+        self.assertEqual(order, ['probe', 'watch'])
+        started = []
+        class Window:
+            def getProperty(self, key):return ''
+        class Quiet(Loader):
+            stage = finish = load_rows = observe_rows = staticmethod(lambda *a:None)
+        xbmc2 = type('X', (), {'executebuiltin': staticmethod(lambda *a:None), 'log': staticmethod(lambda *a:None), 'getCondVisibility': staticmethod(lambda _:False),
+                               'LOGWARNING': 2, 'LOGINFO': 1, 'executeJSONRPC': staticmethod(lambda _:'')})
+        xbmcgui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        with patch.dict('sys.modules', {'startup_loader': Quiet}), patch.object(service, 'add_players', lambda *a:None), \
+             patch.object(service, 'start_home_watch', lambda *a:started.append('watch')), \
+             patch.object(service, 'welcome', lambda *a:started.append('welcome')):
+            service.settle(xbmc2, xbmcgui, self.install, self.base / 'profile', None, None)
+        self.assertEqual(started, ['watch', 'welcome'])   # the page blocks (doModal), so the watch must already be running
+
     def test_abrupt_exit_during_integrity_check_keeps_completed_onboarding(self):
         win.stage(self.install,self.source);profile=self.install/'portable_data/userdata'
         receipt=profile/'addon_data'/win.ID/'startup.json'

@@ -212,14 +212,33 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
+    start_home_watch(xbmc, monitor)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
     welcome(xbmc, xbmcgui, root, profile, monitor)
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
-        startup_loader.probe_rows(xbmc, lambda text: xbmc.log(text, xbmc.LOGINFO))
-        startup_loader.watch_home(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))
     except Exception as error:
         xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def start_home_watch(xbmc, monitor):
+    """The rows probe and the Home watch run on their own thread. The first-run page is shown with doModal() and the service waits inside it, so when they ran
+    after it (ISSUE-WIN-24) a log read while the page was open had neither. watch_home itself waits until Home is on top with no dialog."""
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            startup_loader.probe_rows(xbmc, log)
+            startup_loader.watch_home(xbmc, monitor, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows home watch not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-home-watch', daemon=True)
+        thread.start()
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows home watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def welcome(xbmc, xbmcgui, root, profile, monitor):
