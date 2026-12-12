@@ -183,7 +183,7 @@ class Screen(unittest.TestCase):
 
     def test_drive_and_alldebrid_rows_use_their_own_existing_flows(self):
         self.assertIn('plugin.googledrive', onboarding.action_for(page.KEYS[0]))
-        self.assertIn('debrid_signin_page', onboarding.action_for(page.KEYS[1]))
+        self.assertIn('debrid_choose_page', onboarding.action_for(page.KEYS[1]))
         self.assertIn('script.trakt', onboarding.action_for(page.KEYS[2]))
 
     def test_actions_and_skip_work_without_a_refresh_thread(self):
@@ -211,7 +211,7 @@ class Screen(unittest.TestCase):
                  patch.object(native_notify, 'ask', side_effect=lambda:calls.append('permission')), \
                  patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
                 onboarding.run()
-            self.assertIn('plugin.googledrive', calls[0]);self.assertIn('debrid_signin_page', calls[1])
+            self.assertIn('plugin.googledrive', calls[0]);self.assertIn('debrid_choose_page', calls[1])
             self.assertIn('script.trakt', calls[2]);self.assertEqual(calls[3], 'permission')
             self.assertFalse(state.pending(folder));self.assertFalse(home.getProperty('KodiIOS.OnboardingOpen'))
 

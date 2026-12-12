@@ -57,6 +57,12 @@ def run(argv):
  if not params or set(params)=={'content_type'}:
   # Kodi's parent (..) item leads here. It is navigation, not a movie to resolve.
   from ios_library import root_directory
+  if os.name=='nt':
+   # PC 2026-12-12: Back from the Movies list landed on this plain "Library: Movies, TV Shows" page, which the Windows Library hub makes pointless. The list is left empty (not failed: a failed list would keep the old one and repeat Back) and Back is
+   # pressed once more: this page has no parent, so Kodi returns to the window that opened the list (the Library hub, opened with `return`).
+   try:xbmc.executebuiltin('Action(Back)')
+   except Exception:pass
+   xbmcplugin.endOfDirectory(handle,cacheToDisc=False);return
   root_directory(handle);return
  if params.get('action')=='search':   # board 12: the Search page's All results in MOVIES / TV SHOWS sections
   from ios_search import directory;directory(handle,params.get('query',''),params.get('kind',''));return
