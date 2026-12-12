@@ -257,3 +257,23 @@ Add-ons (new window): FAIL, every list shows "Nothing here yet" (details sent by
 Event log: opens; FAIL layout: the event row is only about half width (square highlight), unlike the full-width rows above.
 Information: opens; the last chip "Privacy policy" is cut at the right edge; divider lines cross through the stat tiles; CPU shows no value.
 File manager: opens but the list is EMPTY although the header says "2 Objects" (likely the same missing views tag as Add-ons).
+
+## RESULTS: build #95 (commit ec8121f), clean first open, then a normal second launch
+
+First launch (from process start): loading screen visible by ~7 s, setup sheet by ~32 s. After "Skip for now": loading screen stays ~4 s, full Home (hero + rows) at +5 s and stays. "Find something to watch" NOT seen on first launch: PASS. Log line "first launch: skin reloaded behind the screen once the sheet was closed": present.
+
+Second (normal) launch: still NOT instant. 1 s black; 2-3 s Home with "Find something to watch" and the first row pushed to the bottom; 4 s hero; 5 s correct. The empty-state text on a normal launch is the most visible problem left.
+Log: Starting Kodi 11:01:36.38, Home.xml 37.19, context.prism service starting 37.99, win_check 39.93.
+
+Add-ons
+- Lists are filled (My add-ons, repositories, sub-folders): PASS
+- "Install" text readable: PASS. "Installed"/"Update" not checked. Nothing installed.
+- Back from a sub-folder goes up one level: PASS
+- Back from My add-ons closes the window: FAIL. After browsing a repository, Back from My add-ons returns to that repository list. On a fresh open, one Back shows the old "Add-on browser" root page (My add-ons / Available updates with a plain red dot / Install from repository / Install from zip file) instead of closing; another Back leaves to Tools.
+
+Provider detail page
+- Centred column, round picture fully visible: PASS
+- Initials "TO" white on a near-white circle: FAIL (same as #94)
+- "Use for streaming" row has small square stubs sticking out at left and right edges: FAIL (cosmetic)
+
+File manager: still empty under "Files / Root" although it says "2 Objects": FAIL (same as #94)
