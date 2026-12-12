@@ -1271,7 +1271,7 @@ def show_header(ids_down):
  header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
   'title=$ESCINFO[ListItem.TVShowTitle],year=$INFO[ListItem.Year],tvshow.tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)])')
- header+='<control type="group"><width>%d</width><height>0</height><visible>%s</visible><control type="group"><top>-144</top>%s</control></control>'%(WIDTH,download_visible,
+ header+='<control type="group"><width>%d</width><height>0</height><visible>%s</visible><control type="group"><top>-144</top><visible>%s</visible>%s</control></control>'%(WIDTH,download_visible,download_visible,
   pill_button(9003,SIDE+w_half+24,0,w_half,124,'Download',[
    ('Container.Content(seasons) + '+ONE_PACE,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(50).ListItem.Season])'),
    ('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON),
