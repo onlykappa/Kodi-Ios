@@ -1420,6 +1420,26 @@ class ProvidersWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9101')
 
 
+class DriveAccountsWide(unittest.TestCase):
+    """The Google Drive accounts page as the approved wide mockup (board 5): the shared page's ids and properties, desktop sizes."""
+
+    def test_ids_properties_and_fonts(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_driveaccountspage', ROOT / 'migration/windows/ui/driveaccountspage.py')
+        dp = importlib.util.module_from_spec(spec);spec.loader.exec_module(dp)
+        text = dp.page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        shared_text = dp.sp.drive_accounts_page(dp.p)
+        shared = ET.fromstring(shared_text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = lambda x: {c.get('id') for c in x.iter('control') if c.get('id')}
+        self.assertEqual(ids(shared) - ids(root), set())
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        self.assertEqual(read(shared_text) - read(text), set())
+        self.assertNotIn('<font>p_', ET.tostring(root, encoding='unicode'))
+        shell = next(c for c in root.iter('control') if c.get('id') == '9300')
+        self.assertEqual(int(shell.findtext('left')) + int(shell.findtext('width')), 1920 - dp.MARGIN)
+
+
 class InfoCardDesktop(unittest.TestCase):
     """The Info card, from the shared generator's own page (pages.info_card)."""
 

@@ -10034,5 +10034,7 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 
 ## ISSUE-WIN-68: coding the approved status pages (2026-12-12; mockup `status-pages-proposed.html`, approved in ISSUE-WIN-67)
 - **Done so far (Windows files only):** Profiles (`ui/profilespage.py`: 100-high rows, 64 round picture, 26 px name, green dot and "Signed in now"), Providers (`ui/providerspage.py`, new: title, Check all and the two tabs on the top rows, the four counts as tiles, grouped 96-high rows; every control id and window property of the shared page is kept, a test checks both).
-- **Still to do, in this order:** Library status, Favourites, Google Drive, then the Kodi windows Add-ons, File manager, Event log, System information. The Skin, Interface, Player, Media, System and Services windows need their own mockup first.
+- **Also done:** Google Drive accounts (`ui/driveaccountspage.py`, same approach: ids and properties kept, tested).
+- **Library status:** `ui/status.py` already draws a desktop page with a summary strip and four count tiles; it needs only a look on the PC against board 2, not a rewrite.
+- **Still to do, in this order:** Favourites (the manager pages IOSFavManage / IOSFavPick are a slot-based multi-page template, a larger job), then the Kodi windows Add-ons, File manager, Event log, System information. The Skin, Interface, Player, Media, System and Services windows need their own mockup first.
 - **Not proven on the PC, and not looked at in a rig render** (no Windows rig run for these two): the tester should check the picture, spacing and that every row opens.
