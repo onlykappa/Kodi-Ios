@@ -75,3 +75,6 @@ The earlier black screen happened on a folder where I had deleted and re-extract
 
 ## Item 15 update (build #102, fresh install): PASS
 Tapping the 10th provider (Pirate Bay, first row under "Sites") and the 11th (Bitsearch) opens each provider's detail page ("Not checked", Covers Movies and TV, Use for streaming on, Check this provider). Neither tap started a check. "Check all" also works (earlier). Note: the Providers list does not scroll with the mouse wheel or the Down key (it stays on the first rows); only Page Down moves it, so keyboard users cannot reach rows 6+ by arrowing down.
+
+## Item 7 update (build #102, FRESH install, launch 12:58:05): FAIL
+Search first opened 13:02:09 (~4 min after launch) and again 13:02:42 (~4.6 min): all 15 genre tiles are coloured gradients, NO pictures. No genre_photos folder exists in service.kodi.windows.bootstrap (it holds only capabilities.json, parent_rows.json, runtime.lock, skin_includes.json, skin_seed.json, startup.json, tmdb-context-r1, workers.json). No log line mentions genre pictures. Same as the earlier used install (still gradients ~13 min in). So the pictures neither appear within ~20 s nor later on this PC.
