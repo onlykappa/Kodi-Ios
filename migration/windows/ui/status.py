@@ -173,7 +173,7 @@ def xml():
     right = ''
     body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     body += p.nav_button(lp.BACK, M - 10 + 18, 16, 'chevron-left.png', [('String.IsEqual(Window().Property(filter),all)', 'Close')])
-    body += txt(M + 90, 32, 900, 76, P('title'), 'wd_page') + txt(M + 640, 48, 760, 44, P('sub'), 'wd_caption', p.GREY)
+    body += txt(M + 90, 12, 900, 76, P('title'), 'wd_page') + txt(M + 90, 84, 1100, 40, P('sub'), 'wd_caption', p.GREY)     # board 2: the line sits under the title
     body += ('<control type="button" id="%d"><left>%d</left><top>34</top><width>240</width><height>72</height><label>Check now</label><font>wd_button</font>'
              '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><scroll>false</scroll>'
              '<texturefocus border="36" colordiffuse="FF636366">%sglass_72.png</texturefocus><texturenofocus border="36" colordiffuse="FF3A3A3C">%sglass_72.png</texturenofocus>'

@@ -401,6 +401,8 @@ def fav_manage(page_xml):
                             tiles = sum(1 for c in group.findall('control') if c.get('type') == 'image')
                             if tiles in (3, 4):
                                 _stats(group, tiles)
+    for font in root.iter('font'):                              # board 3: the desktop sizes (the phone's p_* fonts are 30-92 and made the rows huge)
+        font.text = FAV_FONTS.get(font.text, font.text)
     back = next((c for c in root.iter('control') if c.get('id') == '9001'), None)
     lst = next((c for c in root.iter('control') if c.get('id') == '9500'), None)
     if back is not None and lst is not None:                    # keyboard: Down from the arrow reaches the first thing on screen, Up from the list comes back
@@ -436,6 +438,7 @@ def fav_manage(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
+FAV_FONTS = {'p_pill': 'wd_button', 'p_foot': 'wd_caption', 'p_foot_b': 'wd_body', 'p_cap': 'wd_caption', 'p_sub': 'wd_body', 'p_h3': 'wd_heading', 'p_body': 'wd_body', 'p_btn': 'wd_button', 'p_tab': 'wd_caption'}
 FAV_PAGES = ('IOSFavManage.xml', 'IOSFavPick.xml')
 FAV_LIFT = 100              # the title sits beside the arrow, so everything under the header moves up this much
 

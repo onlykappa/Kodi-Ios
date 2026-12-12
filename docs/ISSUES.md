@@ -10117,3 +10117,10 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Add-ons zip chip: `addon_zip.py` (shared) now uses Kodi-folder wording on Windows only; phone wording unchanged.
 - Not done: Favourites desktop page (board 3), Library status vs board 2 comparison, watched-titles get-it card question, Downloaded Movies posters (ISSUE-WIN-62).
 - Not proven on the PC: all of the above.
+
+## ISSUE-WIN-80: Favourites and Library status compared with the approved boards (follow-up to ISSUE-WIN-79)
+
+- Favourites manager (board 3): it already had a desktop page (`ui/wide.py fav_manage`), but it used the phone's 30-92 fonts, so every row looked huge. It now maps them to the desktop fonts (`FAV_FONTS`). Ids and window properties are unchanged. Rig render only: the rows are still 150 high (board 3 shows 68), because the slots are shared with the phone. Open.
+- Library status (board 2): the sub line now sits under the title as the board shows. The page keeps a labelled "Check now" button instead of the board's refresh icon, and keeps the progress headline; both are deliberate (the page also shows working rows the board does not). Rig render only.
+- Staged Home: the first two poster rows already draw from the shipped copy at once (`home.row_previews`); nothing more was changed. The 5 s launch needs the next PC log with the new timing lines (`set-up files checked in`, `workers started`) before more can be cut.
+- "TO" initials near-white circle, Downloaded Movies grey posters (ISSUE-WIN-62) and the watched-titles get-it card: not changed. Not proven on the PC.
