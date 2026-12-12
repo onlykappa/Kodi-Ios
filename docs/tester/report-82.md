@@ -62,3 +62,9 @@ Install: zip from the green run, SHA-256 matched the .sha256 file, fresh folder,
 - Download on an already-watched title (The Simpsons Movie) does not show the card; it resumes playback.
 - Header clicks (Search tab, gear) are ignored often, from Home, Movies and Library, and work again after clicking a different tab first; clicking the gear failed 5+ times in a row near the end.
 - Library > Downloaded Movies: posters are grey placeholders.
+
+## Bug: Download shows Elementum's "Available streams" picker, not our quality picker
+- Pressing Download on the "How would you like to get it?" card opens Elementum's own "Available streams for <title>" list (one row: 1080p, size, peers, release name). It is the stock Kodi/Elementum dialog, a different look from our quality sheet (4K / 1080p / 720p / SD tiles with Best fit).
+- Expected: Download uses the same quality sheet as Stream (and the debrid route), then queues the download and shows progress.
+- Seen with TorBox active (log: "playing with elementum (ios.elementum.json)"). Picking the row led to a 60 s UI freeze and a failed magnet resolve (see Addendum 3).
+- Fix: route Download through our own picker and service, never the peer picker; if no debrid copy exists, say so in our own message.
