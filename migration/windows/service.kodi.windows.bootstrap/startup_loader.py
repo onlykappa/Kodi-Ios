@@ -328,6 +328,8 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
         copies = cache.Store(str(Path(profile) / 'addon_data' / WATCH_ADDON / 'listings'))
         flags = cache.Flags(xbmc.getCondVisibility, xbmc.getInfoLabel, xbmc.executebuiltin)
         home = xbmcgui.Window(10000)
+        log('Kodi Windows listing cache: %d copies in the profile at start, %d of them with their skin flag on' % (
+            len(copies.keys()), sum(1 for key in copies.keys() if flags.any_on(key))))
         state = {'quick': not copies.keys()}     # an empty store is a first open: copies are made at once, not after the usual wait
 
         def first():
