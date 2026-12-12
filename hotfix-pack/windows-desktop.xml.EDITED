@@ -1,0 +1,13 @@
+<keymap>
+  <global>
+    <mouse>
+      <rightclick>ContextMenu</rightclick>
+    </mouse>
+  </global>
+  <Home>
+    <mouse>
+      <wheelup>Up</wheelup>
+      <wheeldown>Down</wheeldown>
+    </mouse>
+  </Home>
+</keymap>
