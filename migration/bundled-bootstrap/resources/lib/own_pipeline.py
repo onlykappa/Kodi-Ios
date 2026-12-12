@@ -11,6 +11,7 @@ Order of play: rows marked cached, then unchecked ones (a short wait), then, onl
 (the "preparing" state: add the magnet and wait, with a progress callback). With no service signed in the result is `no_service` and carries the best
 row by resolution, size and seeders, so the caller can offer a peer stream (behind the existing torrent prompt, after a VPN notice).
 """
+from file_lock import replace as atomic_replace
 import re
 import time
 
@@ -20,9 +21,10 @@ PREPARE_SECONDS = 120              # how long a service may keep fetching a torr
 PROBE_ROWS = 8                     # rows the service is asked about at once (add, no waiting) while the quality is chosen
 PROBE_WAIT = 4.0                   # seconds the play waits for those answers after the quality is known (a chosen quality has usually taken longer than that)
 RACE_WIDTH = 3                     # sources the service fetches at the same time when none is stored; the first one ready plays
+RACE_STORED_SECONDS = 10           # the same race when a source of another quality is already stored: the chosen quality gets this long to start fetching, then the stored one plays (PC log 2026-12-12: 3 x 8 s of tries and a 30 s race, 64 s, with cached 1080p unused)
 RACE_SECONDS = 30                  # then the play moves on to a peer stream while the fetches go on (owner, 2026-12-08: "I want all sources to be fast")
 CACHED_SECONDS = 20                # a cached row resolves in a moment
-UNCHECKED_SECONDS = 25             # an unchecked row may need the service to fetch it first
+UNCHECKED_SECONDS = 8              # an unchecked row the service already holds opens in a second or two; one it must fetch first is the fetch race's job (PC log 2026-12-12: three 720p rows were waited for 25 s each, one after another, 75 s)
 SEARCH_SECONDS = 25                # total search budget (the per-site timeouts live in independent_sites)
 RESOLUTION = {'4k': 4, '1440p': 3, '1080p': 2, '720p': 1, '480p': 0, 'sd': 0}
 SIZE_CAP_GB = 40.0                 # past this a file is a remux the phone struggles with (deck_picker.HEAVY_GB): bigger stops counting as better
@@ -170,7 +172,7 @@ class Refusals(object):
             try:
                 with open(target + '.tmp', 'w', encoding='utf-8') as handle:
                     json.dump(data, handle)
-                os.replace(target + '.tmp', target)
+                atomic_replace(target + '.tmp', target)
             except OSError:
                 pass
 
@@ -193,7 +195,7 @@ class Refusals(object):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target + '.tmp', 'w', encoding='utf-8') as handle:
                 json.dump(data, handle)
-            os.replace(target + '.tmp', target)
+            atomic_replace(target + '.tmp', target)
         except OSError:
             pass
 
@@ -397,14 +399,14 @@ def describe(item):
             'debrid': item.get('cache_service'), 'source': (item.get('cache') or UNKNOWN).upper()}
 
 
-def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, skip=(), prepare=False, preparing=None, speed=None):
+def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotonic, log=None, skip=(), prepare=False, preparing=None, speed=None, race_seconds=None):
     """Try the best rows in order. Normal pass: cached then unchecked, at most MAX_TRIES, rows known uncached skipped. `prepare=True`: the best row not in
     `skip` that the service must fetch first, once, with the long wait; `preparing(True/False)` tells the caller to show or clear its progress. -> Result."""
     import pick_trace
     import source_contract
     cancel = cancel or (lambda: False)
     if prepare:
-        return _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed)
+        return _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed, first=race_seconds)
     tried, skipped, count, quick = [], 0, 0, 0
     for item in ranked:
         if cancel():
@@ -473,16 +475,17 @@ def race_group(ranked, skip=(), width=RACE_WIDTH):
     return group + [i for i in rows if i not in group][:max(0, width - len(group))]
 
 
-def _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed, sleep=time.sleep):
+def _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed, sleep=time.sleep, first=None):
     """The fetch-first pass: up to RACE_WIDTH sources go to the service at once. The first link wins and the others stop; when RACE_SECONDS pass with none ready the result
     is FAILED why=slow_fetch (the caller hands over to peers; the fetches keep going on the service's side). A person's cancel stops everything."""
     import threading
     import pick_trace
+    first = RACE_SECONDS if first is None else first
     group = race_group(ranked, skip)
     if not group:
         return Result(FAILED, why='tries=0')
     stop, lock, done, won, asked, began = threading.Event(), threading.Lock(), [], [], [], clock()
-    line(log, 'prepare state=preparing race=%d limit=%ds first=%ds peers=%s' % (len(group), PREPARE_SECONDS, RACE_SECONDS, ','.join(str(i.get('seeders') or 0) for i in group)))
+    line(log, 'prepare state=preparing race=%d limit=%ds first=%ds peers=%s' % (len(group), PREPARE_SECONDS, first, ','.join(str(i.get('seeders') or 0) for i in group)))
     if preparing:
         preparing(True)
 
@@ -515,7 +518,7 @@ def _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparin
                 outcome = 'won'
             elif len(done) >= len(group):
                 outcome = 'failed'
-            elif clock() - began >= RACE_SECONDS:
+            elif clock() - began >= first:
                 outcome = 'slow'
             else:
                 sleep(0.1)
@@ -544,18 +547,18 @@ def _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparin
         line(log, 'prepare race won by %s %s %.1fGB after %.1fs (%d of %d finished)' % (item.get('site') or item.get('provider'), item.get('quality'), size_gb(item), clock() - began, len(finished), len(group)))
         return Result(PLAY, url=url, item=item, tried=tried)
     if outcome == 'slow':
-        line(log, 'prepare race: nothing ready after %ds, the fetches go on and the play moves to peers' % RACE_SECONDS)
+        line(log, 'prepare race: nothing ready after %ds, the fetches go on and the play moves to peers' % first)
         return Result(FAILED, why='slow_fetch', tried=tried)
     return Result(FAILED, why='tries=%d' % len(group), tried=tried)
 
 
-def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed):
+def _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed, race_seconds=None):
     """The usual way through a ranked list: cached and unchecked rows first, then (only when none started) the best row the service must fetch first."""
     result = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, speed=speed)
     if result.kind == FAILED and getattr(result, 'refused', False):
         return result           # the account is refused: fetching a torrent first would only be refused again
     if result.kind in (NONE, FAILED) and result.why != 'no_sources':
-        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed)
+        later = resolve(ranked, request, token, resolve_fn, cancel=cancel, clock=clock, log=log, skip=result.tried, prepare=True, preparing=preparing, speed=speed, race_seconds=race_seconds)
         if later.kind in (PLAY, CANCELED) or later.why != 'tries=0':
             result = later
     return result
@@ -583,7 +586,7 @@ class _Probe(object):
         self.rows, self.answers, self.threads, self.began = [], {}, [], 0.0
 
 
-def _start_probe(ranked, request, token, probe, pool, log, clock=time.monotonic):
+def _start_probe(ranked, request, token, probe, pool, log, clock=time.monotonic, only=None):
     """Ask the signed-in service, for the best rows of every quality, whether it already holds them: a service that cannot check a hash first (AllDebrid in this app)
     answers `stored already` to the add itself. Runs in the background so the quality sheet is not held; _finish_probe reads the answers."""
     import threading
@@ -591,8 +594,8 @@ def _start_probe(ranked, request, token, probe, pool, log, clock=time.monotonic)
     for item in ranked:
         if item.get('torrent_hash'):
             groups.setdefault(bucket_of(item.get('quality')), []).append(item)
-    chosen = []
-    for depth in range(PROBE_ROWS):
+    chosen = list(only) if only else []
+    for depth in range(0 if only else PROBE_ROWS):
         for key in BUCKETS:
             rows = groups.get(key, [])
             if depth < len(rows) and len(chosen) < PROBE_ROWS:
@@ -719,13 +722,27 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     result = None
     if wanted:
         mine = [i for i in ranked if bucket_of(i.get('quality')) == wanted]
+        stored_elsewhere = any(i.get('cache') == CACHED for i in ranked if bucket_of(i.get('quality')) != wanted)
+        unchecked = [i for i in mine if i.get('torrent_hash') and i.get('cache') not in (CACHED, UNCACHED)][:MAX_TRIES]
+        if probe and stored_elsewhere and unchecked and not any(i.get('cache') == CACHED for i in mine):
+            # Stored sources exist but none of the chosen quality, whose rows nobody asked the service about: ask the best few together now (about a second) instead of
+            # waiting 8 s on each in turn (PC log 2026-12-12: 3 x 8.4 s). Rows it does not hold go straight to the fetch race.
+            late = _start_probe(ranked, request, token, probe, pool, log, only=unchecked)
+            if late:
+                ranked = _finish_probe(late, ranked, pool, log, request, fit, clock)
+                mine = [i for i in ranked if bucket_of(i.get('quality')) == wanted]
         line(log, 'quality wanted=%s rows=%d' % (wanted, len(mine)))
         if mine:
-            result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed)
+            result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed, race_seconds=RACE_STORED_SECONDS if stored_elsewhere else None)
             if getattr(result, 'refused', False):
                 return to_peers('chosen quality')
             if result.why == 'slow_fetch':
-                return to_peers('chosen quality, still fetching', 'slow_fetch')
+                # The chosen quality is only on the service's slow path. A source of another quality that the service already holds plays at once instead of waiting on peers;
+                # the fetch of the chosen one goes on, so it is stored for next time (PC log 2026-12-12: 720p picked, every 720p row unstored, cached 1080p sat unused).
+                stored = [i for i in ranked if bucket_of(i.get('quality')) != wanted and i.get('cache') == CACHED]
+                if not stored:
+                    return to_peers('chosen quality, still fetching', 'slow_fetch')
+                line(log, 'quality wanted=%s is still fetching: %d stored source(s) of another quality are tried before peers' % (wanted, len(stored)))
             if result.kind in (PLAY, CANCELED):
                 result.quality, result.wanted = (bucket_of(result.item.get('quality')) if result.item else ''), wanted
                 line(log, 'play result=%s took=%.1fs quality=%s' % (result.kind, clock() - started, result.quality or '-'))

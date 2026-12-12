@@ -224,6 +224,14 @@ class PacingAndDiagnostics(unittest.TestCase):
         out=[];d=cc.CastDiag(out.append,lambda:'filler idle');d.feed(['copy: video segment 5 in 100 ms, x','GET /video/seg5.m4s 200 1000 B 50 ms'],0.0)
         text=d.feed([],31.0)
         for bad in ('http','/video','token','master','192.168'):self.assertNotIn(bad,text)
+    def test_the_stall_line_says_what_the_source_reader_did_and_when_it_went_idle(self):   # ISSUE-764
+        a={'http_requests':265,'read_bytes':900,'last_read':100.0,'last_status':200,'http_errors':126,'read_error':'Drive ended a block early'}
+        text=cc.source_note(a,130.0,None)
+        self.assertIn('last read 30 s ago',text);self.assertIn('http_errors 126',text);self.assertIn('read error: Drive ended a block early',text);self.assertNotIn('IDLE',text)
+        self.assertIn('IDLE',cc.source_note(dict(a),160.0,dict(a)))                               # same counters as the last line
+        self.assertNotIn('IDLE',cc.source_note(dict(a,read_bytes=901),160.0,dict(a)))
+        self.assertEqual(cc.source_note({},1.0),'no source cache (direct link)')
+
     def test_a_video_segment_the_tv_waited_long_for_is_said_at_once_with_who_reads(self):
         # owner log bf405ebe: video segment 142 waited 15.5 s with nothing being read, and nothing said why
         out=[];d=cc.CastDiag(out.append);d.who=lambda:'phone player PLAYING at 850 s; no source cache (direct link)'

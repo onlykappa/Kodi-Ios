@@ -304,7 +304,7 @@ def card(channel, show, now, tz_offset=0, fav=False, detail='', info=None):
     """One card's/row's fields. `detail` is the TMDb line ("2019 · ★ 7.2") when there is one, else the guide's title; no guide gives the quality."""
     title = (show or {}).get('title') or ''
     line = detail or title or channel.get('quality') or ''
-    return {'label': channel['name'], 'show': line, 'logo': channel.get('logo', ''), 'initials': initials(channel['name']), 'tint': tint(channel['name']),
+    return {'label': channel['name'], 'show': line, 'logo': channel.get('logo', '') or __import__('live_stations').logo_for(channel['name']), 'initials': initials(channel['name']), 'tint': tint(channel['name']),
             'url': channel['url'], 'key': key_of(channel), 'bar': str(progress(show, now)) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '', 'fav': 'true' if fav else '',
             'times': ('%s – %s' % (clock(show['start'], tz_offset), clock(show['stop'], tz_offset))) if show and 0 < show['stop'] - show['start'] < 20 * 3600 else '',   # an all-day loop (12:00 – 12:00) says nothing
             'plot': (info or {}).get('plot', ''), 'poster': (info or {}).get('poster', ''), 'meta': (info or {}).get('meta', ''), 'title': title}

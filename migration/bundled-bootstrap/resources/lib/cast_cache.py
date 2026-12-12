@@ -242,6 +242,28 @@ SEG_SENT = re.compile(r'^GET /video/seg(\d+)\.m4s 200 (\d+) B (\d+) ms')
 SEG_WAIT = re.compile(r'^request: video segment (\d+) waited (\d+) ms, production (\d+) ms')
 SEGMENT_SECONDS = 6
 INTERVAL = 30.0
+def source_note(stats, now, before=None):
+    """ISSUE-764 (owner log a23260cf: after 20:07 the stall lines repeated the same counters and said only 'nothing was being read'): what the stall line
+    says about the source reader, so the next log shows whether it read at all. Counters only, no URL, id or token. before: the counters the previous
+    stall line saw; the same requests and bytes again mean the reader is idle (or the TV reads another source)."""
+    if not stats:
+        return 'no source cache (direct link)'
+    bits = []
+    last = stats.get('last_read')
+    if isinstance(last, (int, float)) and last > 0:
+        bits.append('last read %.0f s ago' % max(0.0, now - last))
+    else:
+        bits.append('nothing read yet')
+    for key in ('last_status', 'http_errors', 'http_retries', 'cached_blocks', 'pending_blocks'):
+        if isinstance(stats.get(key), (int, float)) and not isinstance(stats.get(key), bool):
+            bits.append('%s %s' % (key, stats[key]))
+    if stats.get('read_error'):
+        bits.append('read error: %s' % str(stats['read_error'])[:80])
+    if before and all(before.get(k) == stats.get(k) for k in ('http_requests', 'read_bytes')):
+        bits.append('IDLE: no new request or byte since the last stall line')
+    return 'source cache ' + ', '.join(bits)
+
+
 STALL_MS = 8000        # a video segment that the TV waited this long for is said at once, with who is reading the source (owner log bf405ebe: video stopped, nothing said why)
 STALL_EVERY = 20.0     # seconds between two such lines
 

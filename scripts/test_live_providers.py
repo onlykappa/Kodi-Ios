@@ -55,7 +55,13 @@ class Logos(unittest.TestCase):
  def test_station_rows_carry_the_logo_the_page_named_and_the_network(self):
   d=tempfile.mkdtemp();page=PAGE+'<link rel="apple-touch-icon" href="/logo.png">'
   got=pv.station_channels(d,req_for({'https://www.krem.com/':page}),now=1.0,area='Spokane')
-  krem=next(c for c in got if 'KREM' in c['name']);self.assertEqual(krem['logo'],'https://www.krem.com/logo.png');self.assertEqual(krem['quality'],'CBS · Local news')
+  krem=next(c for c in got if 'KREM' in c['name']);self.assertEqual(krem['quality'],'CBS · Local news')
+  self.assertEqual(krem['logo'],pv.ls.LOGOS['krem'])        # a market's hand-checked logo wins over a 16 px icon the page names (2026-12-10: KREM's page names a favicon)
+  import live_stations as ls;saved=dict(ls.LOGOS);ls.LOGOS.clear()
+  try:
+   d2=tempfile.mkdtemp();got=pv.station_channels(d2,req_for({'https://www.krem.com/':page}),now=1.0,area='Spokane')
+   self.assertEqual(next(c for c in got if 'KREM' in c['name'])['logo'],'https://www.krem.com/logo.png')    # no checked logo: the page's largest touch icon, as before
+  finally:ls.LOGOS.update(saved)
 
 class Spokane(unittest.TestCase):
  def test_the_station_pages_fill_the_local_tab_for_spokane_without_a_new_tab(self):

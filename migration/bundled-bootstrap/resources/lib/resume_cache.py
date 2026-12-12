@@ -180,6 +180,10 @@ def seed(source, link, root=None):
     return len(blocks)
 
 
+class _Stopped(Exception):
+    """capture(): a video is opening, so the reading stops."""
+
+
 def capture(link, fraction, make_source, root=None, log=lambda text: None, clock=time.monotonic, stop=lambda: False, poll=0.2, idle=lambda: True, seconds=None, light=False):
     """Read the plan's blocks of `link` through a cache source (`make_source(link)` -> remote_media.Foreground, several connections at once) and keep
     them. One capture at a time; returns how many blocks were kept (0: busy, nothing to keep, or it failed). `stop()` true (a new video is opening: owner, build
@@ -195,7 +199,27 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
     try:
         source = make_source(link)
         cache = source.blocks
-        cache.get('media', 0)
+
+        def reach(index):
+            # Owner log 3e2d4309 (build 1122): the first two reads of a capture (the file's start, then its end for the Cues) ran on this thread and never looked at
+            # stop(): they took 11.7 s and 7.7 s from a slow debrid server, straight through the person's tap on the same title, so Kodi's own open waited behind them
+            # (the open took 9 s). They now run beside this thread, which checks stop() every `poll`; on stop the caller's `finally` closes the source and the read ends.
+            outcome = {}
+
+            def run():
+                try:
+                    cache.get('media', index)
+                except Exception as error:
+                    outcome['error'] = error
+            reader = threading.Thread(target=run, daemon=True)
+            reader.start()
+            while reader.is_alive():
+                if stop() or clock() - began >= CAPTURE_LIMIT:
+                    raise _Stopped()
+                reader.join(poll)
+            if 'error' in outcome:
+                raise outcome['error']
+        reach(0)
         size = int(cache.sizes.get('media') or 0)
         cue = None
         if seconds and size > 0:
@@ -203,10 +227,12 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
             try:
                 import link_warm
                 last_index = (size - 1) // BLOCK
-                cache.get('media', last_index)
+                reach(last_index)
                 with cache.lock:
                     head, tail = cache.data.get(('media', 0), b''), cache.data.get(('media', last_index), b'')
                 cue = link_warm.resume_offset(head, tail, size, float(seconds))
+            except _Stopped:
+                raise
             except Exception:
                 cue = None
         wanted = plan(size, fraction, cue_offset=cue)
@@ -260,6 +286,9 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
         saved = store(link, size, have, fraction, root)
         log('resume cache: kept %d of %d blocks (%d MiB) in %.1f s%s%s' % (saved, len(wanted), saved * BLOCK // (1024 * 1024), clock() - began, ' (opening only, mobile data)' if light else '', ' (stopped early: a video is opening)' if yielded else ''))
         return saved
+    except _Stopped:
+        log('resume cache: not kept (stopped early: a video is opening)')
+        return 0
     except Exception as error:
         log('resume cache: not kept (%s)' % type(error).__name__)
         return 0

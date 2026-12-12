@@ -8,6 +8,10 @@ menu's Google Drive browser (2026-11-02). The watch add-on lists them (plugin://
 Names come from Elementum's release folders, so titles, years and SxxEyy are read from them; posters and
 backgrounds are looked up on TMDb once per title (TMDb Helper's API key, read from its add-on at run time) and kept.
 """
+try:  # the page add-on loads this file without the shared lib on its path
+ from file_lock import replace as atomic_replace
+except ImportError:
+ from os import replace as atomic_replace
 import json,os,re,tempfile,time,urllib.parse
 API='https://www.googleapis.com/drive/v3/files'
 FOLDER='application/vnd.google-apps.folder'
@@ -396,7 +400,7 @@ def save_json(path,data):
   try:json.dump(data,f)
   except Exception:
    os.unlink(temp);raise
- try:os.replace(temp,path)
+ try:atomic_replace(temp,path)
  finally:
   if os.path.exists(temp):os.unlink(temp)
 

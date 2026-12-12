@@ -1,0 +1,20 @@
+# Windows edition mockups (Kodi Reimagined)
+
+Files live in `migration/windows/mockups/` (and one in `docs/design/`).
+
+## Pages
+
+| Mockup | Shows | Status |
+|---|---|---|
+| [movie-details-approved.html](../../../../migration/windows/mockups/movie-details-approved.html) | Movie details page | approved (a board or the page), recorded in ISSUES.md:9860, ISSUES.md:9878 |
+| [movie-details-netflix.html](../../../../migration/windows/mockups/movie-details-netflix.html) | Movie details, Netflix-style | no approval recorded |
+| [show-page-approved.html](../../../../migration/windows/mockups/show-page-approved.html) | TV show page | approved (a board or the page), recorded in ISSUES.md:9871, ISSUES.md:9878 |
+| [show-page-netflix.html](../../../../migration/windows/mockups/show-page-netflix.html) | TV show page, Netflix-style | no approval recorded |
+| [windows-exit-mockups.html](../../windows-exit-mockups.html) | Exit page | no approval recorded |
+
+## Sections still to mock up
+
+Home, Search, Library, Movies and TV lists, the Stream/Download card and Settings have no Windows mockup yet: they reuse the iPhone pages, widened.
+
+Back to [all mockups](../README.md).
+| [settings-accounts-proposed.html](../../../../migration/windows/mockups/settings-accounts-proposed.html) | Settings, Accounts, a Player sub-page and the sign-in code sheet (one full-width column) | approved 2026-12-12 (owner: "Yeah that's actually really nice, I approve that"); not coded yet |

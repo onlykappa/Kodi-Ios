@@ -1620,3 +1620,203 @@ Added `live_providers.py`, `live_health.py`, parallel provider reading, health-o
 ## 2026-12-09: signed-out peer downloads in Library status (ISSUE-742)
 
 Added `peer_download.py`, Library status "finding peers" row, cancel, failure dialog, peer-count fix in `engine_progress`/`peer_card`, mockup. Host tests only; not built; needs the owner's phone evidence.
+
+## Windows checkpoint — 2026-12-09
+
+Created dedicated draft PR #102. Verified official Kodi 21.3 x64 bytes against
+upstream SHA-256 and pinned metadata. Implemented shared Windows/POSIX profile
+locking across four backend modules; added real multiprocess tests and Windows/Linux
+CI. Linux fixtures: locking 4, preparation 62, debrid 75, episodes 37, upload pieces 2
+passing. Project scanner passes after LFS hydration. No Windows Kodi runtime,
+installer, portable package, rig screenshots or parity/performance claim. See
+WINDOWS-ROADMAP.md and WINDOWS-PORT-AUDIT.md for next work and native dependency gaps.
+
+
+### Windows CI follow-up — 2026-12-09
+
+Runs 48392580931 / 48392819089 / 48393107439 provide actual Windows Python
+runner evidence, not Windows Kodi runtime evidence. Windows passes four lock
+checks, 62 preparation fixtures and (after explicit UTF-8 source reads) all 75
+debrid fixtures. Linux matrix passes. Windows episode suite fails three of 37
+checks: fixture dialogs show the unsigned-account path instead of queuing.
+Root cause found in debrid_token._write and torbox_token._write: unconditional
+os.fchmod is unavailable on Windows; service discovery catches the resulting
+exception and treats the account as unavailable. This also affects real account
+persistence. Secure Windows token persistence/ACL semantics remain BLOCKED and
+must be implemented and tested before account parity or packaging acceptance.
+Do not bypass file permissions to make fixtures green. Diagnostic assertions now
+include only synthetic fixture dialog calls. No account data was used.
+
+Windows upload-piece step was skipped after episode failure; its two Linux
+fixtures pass. Installer/portable ZIP and full Windows build remain unavailable.
+Next work: Windows private token-file adapter and regression, then native
+preparation/Elementum adapters and production profile assembly. Complete existing
+Windows regression workflow before broadening to packaging. No merge or release.
+
+
+### Windows account persistence resolved — 2026-12-09
+
+Supersedes the account persistence blocker above. Shared private_file now writes
+POSIX 0600 files or Windows files with a protected DACL granting only the current
+user SID full control. Permissions are set before secret bytes are written, and
+atomic replacement retains them. Failures preserve the previous file and clean up.
+
+[CI run 48394455619](https://github.com/onlykappa/Kodi-Ios/actions/runs/48394455619)
+passed on Windows and Linux at f46f5a25: private-file 4, process-lock 4,
+preparation 62, debrid 75, episode-watch 37 and upload-piece 2 (184 checks per OS).
+Windows independently inspected ACL protection, principal, rights and lack of
+inherited ACEs after both initial write and replacement. All three prior episode
+failures are resolved. Linux project scanner passes. Additional Linux account
+suites: debrid-token 13, TorBox 39, debrid-account 20, account-switch 3 passing.
+Only synthetic credentials were used. This is Windows Python runner evidence;
+interactive sign-in in Kodi, Google Drive account storage, application packaging,
+native playback and owner device acceptance remain pending.
+
+
+### Shared-backend regression gate complete — 2026-12-09
+
+[Run 48397532973](https://github.com/onlykappa/Kodi-Ios/actions/runs/48397532973)
+passes on Windows and Linux at 83d4316d: all 16 existing suites, 319 checks per OS,
+638 total fixture checks, plus Linux project scanner. Earlier Linux cache leakage
+from run 48397218136 is fixed by fixture cache isolation; all assertions retained.
+The Windows account, download, upload, Drive ownership and episode regression gate
+is now green. Suite inventory and execution instructions: [WINDOWS-REGRESSION.md](WINDOWS-REGRESSION.md).
+This completes the current shared-backend fixture gate, not Windows application
+acceptance or the entire Windows roadmap. Native Kodi startup/UI, actual sign-ins,
+provider playback, native preparation and Elementum, installer/portable testing,
+performance and owner PC acceptance remain pending.
+
+
+### Native Windows investigation — 2026-12-09
+
+Actual native Kodi 21.3 launches on a disposable Windows runner and answers
+JSON-RPC. Embedded Python 3.8.15 loads SSL, SQLite, ctypes and sockets. Automatic
+application setup fails: iOS platform guard, missing generated seed and no enabled
+Windows initializer. Upstream Windows Elementum executable loads and identifies
+libtorrent, but the direct-launch probe cannot fetch configuration without its
+Python add-on callback/service. Engine HTTP and integrated Elementum acceptance
+remain unproven; this is not a Windows binary incompatibility finding. Runner
+also has no DirectSound audio endpoint (DSERR_NODRIVER).
+
+Evidence and diagnostic failure history: [WINDOWS-NATIVE-RUNTIME.md](WINDOWS-NATIVE-RUNTIME.md),
+run 48399694932. Native acceptance remains red; both 319-check fixture jobs pass.
+Owner requires Windows-only launcher/initialization adapters from this point;
+new work is confined to Windows paths and its existing dedicated PR, consuming
+shared code unchanged. No iOS source changes during native investigation.
+Next: stage complete native upstream Elementum add-on dependencies/callback,
+implement Windows-only initializer/profile seed, retest actual startup, then use
+a Windows PC with audio for playback acceptance. No merge or release.
+
+
+### Desktop interaction rig — 2026-12-09
+
+Six bounded native input/mode checks pass in Linux Kodi 21.3 with the packaged
+Fuse landscape file browser: right-click context menu (Windows-only keymap),
+left-click dismissal, keyboard focus, mouse-wheel movement, native 1280x720 windowed
+and 1920x1080 fullscreen. Reproducer: scripts/windows_desktop_rig.py. Evidence:
+reports/windows-desktop-rig.json and docs/WINDOWS-DESKTOP-RIG.md. Actual screenshots
+stay outside Git and were inspected. No iOS source changed.
+
+Full desktop acceptance stays OPEN: custom Library Status fails in landscape with
+"XML File for Window is missing" because its generated XML lives in the portrait
+resolution folder. Needs a Windows-only layout adapter. First-run/generation and
+window-ID/mode-check setup failures and diagnoses are retained in the evidence doc.
+No Windows, DPI, playback or full application UI parity is claimed by these captures.
+
+
+### Windows Home visual iteration — 2026-12-09
+
+Applied the application's visual system to a Windows-only Home generator using
+shared helpers unchanged: hero artwork, title metadata, white Play/dark Info
+capsules, Continue Watching progress cards, Popular Movies posters and a compact
+top tab capsule. Real Linux Kodi 21.3 captures inspected at 1080p and 720p, with
+explicit fixture metadata and runtime TMDb artwork outside Git. Arrow navigation
+scrolls into the poster row. This is a Home visual candidate, not Windows parity.
+
+New Windows staging tests: 3 pass. Original portrait XML-generation smoke: 1 pass.
+Existing pages 37, settings 25, notices 23, glassbar 31 and native UI 7 pass (127
+focused UI checks total). UI guidance check passes. Full legacy portrait suite
+was interrupted by the wrapper's 120s limit; do not claim it passed. First-render
+legacy-header overlap was traced to Fuse's auto-visible overlay and corrected
+only in the Windows skin copy; rerender confirmed one header. Fixture backdrop
+bindings also corrected. Details: docs/WINDOWS-HOME-UI.md; DEC-WIN-001.
+
+Shared/iOS source files unchanged. Remaining pages, live content integration,
+long-label/localization/DPI acceptance, and actual Windows rendering remain open.
+
+Windows Home final CI: run 48412731219 passes 322 checks on each OS plus Linux
+scanner. Real 720p rig empty-data render also verified: hero count 0, Play/Info
+controls invisible, browse prompt shown; fixture data restored. Native Windows
+Home rendering is still pending, and the full legacy portrait suite is not claimed.
+
+Windows item 1: added Windows-only startup staging/service and isolated portable
+launcher, with four passing host regressions. Native initializer smoke is now a
+separate Windows CI gate; full application payload assembly is still outstanding.
+See WINDOWS-NATIVE-RUNTIME.md. Latest prior-head import-review48413116242 passed
+all67 portrait tests, superseding the earlier local timeout limitation.
+
+Windows initializer native run48425114865/e9962193 passed automatic first start,
+interrupted-state restart and synthetic-data preservation in real Windows Kodi21.3.
+Both326-check host matrix jobs and Linux scanner passed. Fixture payload only;
+complete application payload/background-service integration still open.
+
+## Windows real payload and background services — 2026-12-09
+
+Implemented pinned-source payload assembly and Windows-only service supervision on
+PR102. Native run48429200837/47bb6558 passes real Windows Kodi21.3 fresh/restart,
+7 healthy workers, Elementum JSON API200 and clean exits0. Both334-check host matrix
+jobs and initializer smoke pass. Source payload has65 add-ons; native/core plus
+Windows service bring the registered closure to72. Full import-review remains
+running at this checkpoint. Owner accounts, playback/audio and remaining UI are
+not accepted by this signed-out startup test. See WINDOWS-PAYLOAD.md and
+WINDOWS-NATIVE-RUNTIME.md. No merge, installable artifact or release.
+
+Windows roadmap reconciled with latest CI: full import-review48430316882 passes;
+native startup/initializer and Linux checks pass in48430316840, but Windows season
+upload concurrency fixture observes4 folders instead of3. Root cause unresolved;
+this is now first in the ordered Windows backlog. Historical passing results are
+retained, not used to hide the newer failure. See WINDOWS-ROADMAP.md.
+
+Windows backlog item 1 (season-upload folder regression): root cause found and
+fixed in code, Windows CI result pending. Windows refuses to replace a state file
+that a reader has open, so a lane's save failed and its episode was retried, making
+a fourth folder (reproduced on Linux by simulating the refused replace). `file_lock.replace`
+now waits out the reader on Windows only; used by debrid_drive, driveupload,
+prepare_downloads and episode_watch. New tests pass (file lock 7, debrid drive 76,
+all 20 workflow suites on Linux). About 75 other `os.replace` calls remain unchanged
+(ISSUE-WIN-1). Not claimed fixed until the Windows job passes.
+
+
+Windows item 1 ticked off (2026-12-10): Windows CI (Python runner) passed ISSUE-WIN-1 fix at 24021c08 (run 48456460127: profile-locks windows+linux, native startup, initializer). Leftover raw `os.replace` decided in DEC-WIN-002: convert as reached, ratchet test and real-reader test added (fixture / Windows CI; not proven on the owner's PC).
+
+
+Windows item 2 (2026-12-10), decisions and adapters: preparation/conversion, AirPlay and notifications-when-closed are declared unsupported in this version (DEC-WIN-003) with a published capability table; a Windows `app_state` adapter fixes a real bug (ISSUE-WIN-2: the episode-watch worker would never run); browser, free-space and path boundaries tested. New `test_windows_capabilities.py` (15 checks) is in the Windows workflow. Fixture only until the Windows CI run passes; nothing proven on the owner's PC.
+## 2026-12-10: Continue no longer shares a slow debrid link with the background capture (ISSUE-759)
+
+`resume_cache.capture` now lets go of its first two reads when a title is asked for, `own_play`'s entrance sets `KodiIOS.OpenWanted`, and the open record says `via=own`. Host tests only; not proven on the phone. Cause of the log's 9.0 s: the capture kept reading the same 0.36 MB/s link for 16 s after the tap.
+
+## 2026-12-10: Live rows centred on their pictures; a log line for missing logos (ISSUE-760)
+
+Rows on the Live page centre their text on the picture (a name alone is centred; a name with its line under it moves down together). Logos still missing on the phone: cause not shown; the next log will say how many cards have a logo address. Rig-checked, not proven on the phone.
+
+## 2026-12-10: Live one-tap play, long-press menu, local logos (ISSUE-761)
+
+A tap on a Live channel plays at once; a long press adds or removes it from Your channels or hides it. Your channels tiles get a mini logo. Logos are saved as local files and KREM, KXLY and KHQ have checked addresses. Verified on host and desktop Kodi rig only; not proven on the phone.
+
+## 2026-12-10: Live channels open from one quality, not the whole menu (ISSUE-762)
+
+Owner log 032f4d3b showed two Pluto channels at 13 s inside Kodi's open. The rig reproduced it (8.1 s from the master playlist, 1.2 s from one variant). Live now reads the master and plays one quality (3.5 Mbps or less), with the whole menu as the first fallback. Rig: KREM tap to stream 4.1 s before, 1.5 s after. Not proven on the phone.
+
+## 2026-12-10: Play on TV ring card shows from the tap (ISSUE-763)
+
+Owner log 29dc0855: the approved card appeared 0.5 s before the TV played. It now opens at the tap and steps aside only for Apple's list. Host-tested; not proven on the phone. `check_project` size cap for docs/ISSUES.md raised to 1_600_000.
+## 2026-12-10: season builder tag says BEST FIT (owner request)
+
+The season quality sheet's green tag read RECOMMENDED; it now reads BEST FIT, as on the stream quality picker (`season_sheet.quality_props` property `q.N.rec`, four test lines). Wording only; the sentence under the rows is unchanged. Host test (`test_season_sheet.py`) only; not built; needs the owner's phone check.
+
+## 2026-12-10: season sheets: Cancel and Done sit on visible pills (iOS source)
+Cancel (9721, 9731) and the season menu's Done (9761) now draw a dark glass pill (96 and 72 high, centred in their old slots, so Cancel no longer touches the button above) with the app's one blue text, so there is a visible place to press. Host tests only (`test_season_sheet.py`, `check_project.py`); not built, not seen on the phone.
+
+- ISSUE-764: Play on TV stall lines now say how the source reader behaved (last read, status, errors, IDLE). PR #103 (Season builder BEST FIT wording, glass pill buttons) merged into `claude/continue-open-speed`; not merged on GitHub. Not proven on the phone.
+
+- 2026-12-10: Windows branch merged with `claude/continue-open-speed` (phone Live tabs, logos, Play on TV card, ISSUE-764 logging, PR 103). Windows Live uses the shared tab list; 3.8 guards added (ISSUE-WIN-20). Windows CI not yet run on the merge.

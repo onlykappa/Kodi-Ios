@@ -265,7 +265,10 @@ class Proxy:
                     if found:
                         return found
             finally:
-                pool.shutdown(wait=False, cancel_futures=True)
+                try:
+                    pool.shutdown(wait=False, cancel_futures=True)
+                except TypeError:   # Python 3.8 (Kodi on Windows) has no cancel_futures
+                    pool.shutdown(wait=False)
             page = None            # the shortcut page did not give one: the full chain
         return None
 

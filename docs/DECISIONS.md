@@ -944,3 +944,35 @@ DEC-102 addendum (2026-12-06, owner: "depending on speed we may not need a loade
 ## DEC-106: Peer downloads when signed out are built (2026-12-09)
 
 Supersedes the "later" in DEC-103: with no debrid service signed in, Download starts a peer download through the engine (`peer_download.wanted()`), shown in Library status. Signed-in behaviour is unchanged. Season downloads signed out still use the old route.
+
+## DEC-WIN-001: Separate landscape Home adapter (2026-12-09)
+
+Owner asked to apply the current app UI to Windows, preserving iOS sources. Start
+with an independently generated Windows Home on the existing Fuse skin/backend.
+Reuse the approved palette, Inter fonts, glyphs, capsule/image/texture helpers and
+shared tab/content contracts. Desktop uses a fixed top navigation capsule and a
+scrolling landscape hero/rows canvas; it does not stretch the phone layout. Stage
+only into an outside-checkout skin copy. Explicit metadata fixtures are for rig
+review only. No remaining page adaptation, native Windows visual acceptance,
+merge or release is implied. See docs/WINDOWS-HOME-UI.md.
+
+## DEC-WIN-002: Raw os.replace in shared code moves to file_lock.replace as each file is reached (2026-12-10)
+
+Windows refuses `os.replace` onto a file a reader has open (ISSUE-WIN-1). 76 raw calls remain in 60 shared files. Options: (a) route each through `file_lock.replace`; (b) one Windows-only wrapper installed at start-up by `service.kodi.windows.bootstrap`. Chosen: (a). Kodi runs every plugin invocation and service in its own Python interpreter with its own `os` module, so a patch installed in the service process does not reach page scripts, which are the readers. (a) behaves the same on POSIX (one `os.replace` call), so iOS is unchanged when a file is converted. This is reasoning about Kodi's embedded Python, not yet observed on native Windows. Enforcement: `scripts/windows_replace_baseline.json` and `RawReplaceRatchet` fail if a raw call is added or a converted file is not lowered in the baseline; `RealReader` holds a real open handle during `replace` (meaningful on the Windows runner). Files are converted when their Windows page or worker is exercised, starting with the ones in item 3 and 4 flows. No iOS behaviour is claimed changed.
+
+## DEC-WIN-003: Windows platform capabilities (2026-12-10)
+
+Supported behaviour and explicit limitations, kept in one table (`migration/windows/service.kodi.windows.bootstrap/capabilities.py`, written to the profile as `capabilities.json` at start). Details and evidence: docs/WINDOWS-PORT-AUDIT.md "Capability decisions".
+
+- **Preparation / conversion: unsupported in this version.** The iOS converter is a native C API (`kodi_airplay_prepare` and about 15 more calls with progress, resume, HDR, upscale). A Windows equivalent means choosing an ffmpeg build, verifying its checksum and licence, and re-creating that behaviour. That is a separate piece of work needing the owner's licence and size decision; no converter is bundled and the Windows service runs no preparation worker. Not a claim that unprepared files play or upload correctly on Windows.
+- **AirPlay: unsupported, no built-in replacement.** Kodi for Windows has no AirPlay sender. Screen mirroring through Windows (Win+K, Miracast) works outside the app and is untested.
+- **Notifications with the app closed: unsupported.** In-app notices only. A scheduled-toast component is out of scope for version 1.
+- **Foreground state: supported by adapter.** The shared `app_state` reads UIKit and answers "background" without it, which would stop the episode-watch worker's passes on Windows. `migration/windows/app_state.py` replaces it in the Windows package only. iOS source unchanged.
+- **Browser sign-in: supported** (`os.startfile`, http/https only). **Free space: supported** (OS disk usage). **Paths: limited**: spaces, non-ASCII, UNC-style prefixes and case-insensitive names are tested in the Python adapters; paths over 260 characters are not supported until long-path mode is verified on a real PC.
+
+## DEC-WIN-004: Owner decisions of 2026-12-10 (answers to four open questions)
+
+- **Bundle ffmpeg: yes.** The Windows package may ship an ffmpeg build so preparation/conversion can be supported. This reverses the "unsupported" part of DEC-WIN-003 only once the build is chosen: its source, licence (LGPL build, no GPL/nonfree components) and checksum must be recorded here and the converter must pass its own tests before the capability changes from `unsupported`. Until then DEC-WIN-003 stands.
+- **Notifications while Kodi is closed: yes.** Wanted. Needs a small background component (scheduled toast) that is separate from Kodi; design and installer impact to be written up before building. Capability stays `unsupported` until it exists and is tested.
+- **Strip the red-italic formatting on unreleased titles: no.** Leave the shared title styling as it is.
+- **Merge and release stay with the owner**, separately, as before. Nothing here authorises either.

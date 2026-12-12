@@ -132,6 +132,55 @@ class Screen(unittest.TestCase):
                 onboarding.run()
         self.assertEqual(calls, ['RunScript(service.kodi.ios.bootstrap,debrid_signin_page,subscribe)'])
 
+    def test_the_checklist_comes_back_after_a_sign_in_closed_it_until_the_person_leaves(self):
+        """PC 2026-12-12: Google Drive sign-in ended on Home. The page returns (once the sign-in's dialogs are gone) until Skip."""
+        import setup_state, tool_windows
+        calls, opened = [], []
+        class Window:
+            def __init__(self):self.props = {};self.closed = False
+            def getProperty(self, key):return self.props.get(key, '')
+            def setProperty(self, key, value):self.props[key] = value
+            def clearProperty(self, key):self.props.pop(key, None)
+            def close(self):self.closed = True
+        home = Window()
+        with tempfile.TemporaryDirectory() as folder:
+            def show(cls, xml):
+                w = cls();w.onInit();opened.append(1)
+                if len(opened) == 1:w.onClick(9200);w.stop.set()      # a sign-in starts and the flow closes the page
+                else:w.onClick(9201)                                  # back on the page: "Skip for now"
+            class Monitor:
+                def waitForAbort(self, seconds):return False
+            xbmc = types.SimpleNamespace(executebuiltin=calls.append, log=lambda *a:None, LOGWARNING=2, Monitor=Monitor, getCondVisibility=lambda c:False)
+            gui = types.SimpleNamespace(WindowXMLDialog=Window, Window=lambda _:home)
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcaddon':types.SimpleNamespace(), 'xbmcvfs':types.SimpleNamespace(translatePath=lambda _:folder)}), \
+                 patch.object(setup_state, 'gather', return_value={}), patch.object(tool_windows, 'show', show), \
+                 patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+                onboarding.run()
+        self.assertEqual(len(opened), 2)
+
+    def test_skip_does_not_bring_the_checklist_back(self):
+        import setup_state, tool_windows
+        opened = []
+        class Window:
+            def __init__(self):self.props = {};self.closed = False
+            def getProperty(self, key):return self.props.get(key, '')
+            def setProperty(self, key, value):self.props[key] = value
+            def clearProperty(self, key):self.props.pop(key, None)
+            def close(self):self.closed = True
+        home = Window()
+        with tempfile.TemporaryDirectory() as folder:
+            def show(cls, xml):
+                w = cls();w.onInit();opened.append(1);w.onClick(9200);w.onClick(9201)
+            class Monitor:
+                def waitForAbort(self, seconds):return False
+            xbmc = types.SimpleNamespace(executebuiltin=lambda c:None, log=lambda *a:None, LOGWARNING=2, Monitor=Monitor, getCondVisibility=lambda c:False)
+            gui = types.SimpleNamespace(WindowXMLDialog=Window, Window=lambda _:home)
+            with patch.dict(sys.modules, {'xbmc':xbmc, 'xbmcgui':gui, 'xbmcaddon':types.SimpleNamespace(), 'xbmcvfs':types.SimpleNamespace(translatePath=lambda _:folder)}), \
+                 patch.object(setup_state, 'gather', return_value={}), patch.object(tool_windows, 'show', show), \
+                 patch.object(threading.Thread, 'start', side_effect=RuntimeError("can't start new thread")):
+                onboarding.run()
+        self.assertEqual(len(opened), 1)
+
     def test_drive_and_alldebrid_rows_use_their_own_existing_flows(self):
         self.assertIn('plugin.googledrive', onboarding.action_for(page.KEYS[0]))
         self.assertIn('debrid_signin_page', onboarding.action_for(page.KEYS[1]))

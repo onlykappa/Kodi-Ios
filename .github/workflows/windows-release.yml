@@ -1,0 +1,37 @@
+name: Windows release (owner approval)
+
+# Publishes a Windows test build as a GitHub release so installed apps can update themselves from inside Kodi.
+# Run by hand only, by the owner, after testing: it never runs on a push, and nothing else creates a release.
+# Input: the run id of a finished, successful "Windows portable test package" run (the number at the end of its address).
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run id of the Windows package run to publish'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release windows-N
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}")
+          [ "$(echo "$run" | jq -r .conclusion)" = "success" ] || { echo "that run did not succeed"; exit 1; }
+          [ "$(echo "$run" | jq -r .name)" = "Windows portable test package" ] || { echo "that is not a Windows portable test package run"; exit 1; }
+          number=$(echo "$run" | jq -r .run_number)
+          sha=$(echo "$run" | jq -r .head_sha)
+          mkdir dl && gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n Kodi-Reimagined-Setup -D dl
+          mv dl/Kodi-Reimagined-Setup-x64-TEST.exe Kodi-Reimagined-Setup-x64.exe
+          hash=$(sha256sum Kodi-Reimagined-Setup-x64.exe | cut -d' ' -f1)
+          gh release create "windows-${number}" Kodi-Reimagined-Setup-x64.exe --prerelease --target "$sha" \
+            --title "Windows build ${number}" \
+            --notes "Windows test build ${number}. Installs over the previous one and keeps your accounts and library. sha256: ${hash}"

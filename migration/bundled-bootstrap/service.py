@@ -483,7 +483,7 @@ def run():
   # Before generation, so the rebuilt menus include Drive/recovery in the gear menu.
   stage('phone_menus');update_nodes(profile);phone_defaults(lambda id:xbmc.getInfoLabel('Skin.String('+id+')'),invoke)
   skin=Path(xbmcvfs.translatePath('special://skin/')).resolve()
-  if skin.name!=FUSE or not skin.is_relative_to(home):raise RuntimeError('Writable Fuse path not selected')
+  if skin.name!=FUSE or home not in (skin,)+tuple(skin.parents):raise RuntimeError('Writable Fuse path not selected')
   try:   # a phone with no Trakt sign-in gets Home without the Trakt rows from the start, not a second skin reload later (build 971: 401 errors and empty rows)
    import trakt_rows,setup_state
    trakt_rows.sync(profile,setup_state.trakt_state(xbmc,xbmcaddon)[0])
@@ -527,7 +527,7 @@ def run():
      else:raise RuntimeError('Writable skin did not load after rescan')
    xbmc.log('Kodi iOS startup: skin rescan and reload took %.3fs'%(time.monotonic()-rescan_begun),xbmc.LOGINFO)
   home=Path(xbmcvfs.translatePath('special://home/')).resolve()
-  if not profile.is_relative_to(home):raise RuntimeError('Profile is outside the app home')
+  if home not in (profile,)+tuple(profile.parents):raise RuntimeError('Profile is outside the app home')
   # Completed installations bypass initialization, so update their writable descriptor independently.
   try:
    if brand_writable_skin(home):invoke('UpdateLocalAddons')
@@ -769,6 +769,7 @@ def run():
       while not monitor.waitForAbort(cast_cache.RECHECK):keep.tick()
      threading.Thread(target=cast_cache_loop,daemon=True).start()
      cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state
+     stall_seen=[None]
      def stall_who():
       # what else is reading the source while a segment is late: the phone's own player and the source cache (counters only)
       parts=[]
@@ -779,8 +780,7 @@ def run():
       try:
        import remote_media
        stats=remote_media.stats(home_window)
-       if stats:parts.append('source cache '+', '.join('%s %s'%(k,stats[k]) for k in sorted(stats)[:8] if isinstance(stats[k],(int,float))))
-       else:parts.append('no source cache (direct link)')
+       parts.append(cast_cache.source_note(stats,time.time(),stall_seen[0]));stall_seen[0]=dict(stats) if stats else None   # ISSUE-764
       except Exception:pass
       return '; '.join(parts)
      cast_cache.DIAG.who=stall_who   # one line every 30 s while a TV is fed

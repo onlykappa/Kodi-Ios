@@ -1,0 +1,534 @@
+"""Windows-only initialization; compatible with Kodi's embedded Python 3.8."""
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+def _indent(tree, space='  ', level=0):
+    """ElementTree.indent (Python 3.9+), the same algorithm, for Kodi's Python 3.8: the shared skin patcher (navigation.py) calls ET.indent."""
+    if isinstance(tree, ET.ElementTree):
+        tree = tree.getroot()
+    if level < 0:
+        raise ValueError('Initial indentation level must be >= 0, got %d' % level)
+    if not len(tree):
+        return
+    indentations = ['\n' + level * space]
+
+    def children(elem, depth):
+        child_depth = depth + 1
+        try:
+            pad = indentations[child_depth]
+        except IndexError:
+            pad = indentations[depth] + space
+            indentations.append(pad)
+        if not elem.text or not elem.text.strip():
+            elem.text = pad
+        for child in elem:
+            if len(child):
+                children(child, child_depth)
+            if not child.tail or not child.tail.strip():
+                child.tail = pad
+        if not child.tail.strip():
+            child.tail = indentations[depth]
+    children(tree, 0)
+
+
+if not hasattr(ET, 'indent'):
+    ET.indent = _indent
+
+ID = 'service.kodi.windows.bootstrap'
+CODE = ('.exe', '.dll', '.pyd', '.py')   # files whose bytes must match the package; everything else may be rewritten at run time
+
+
+def atomic(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps(value, sort_keys=True), encoding='utf-8')
+    os.replace(str(temp), str(path))
+
+
+def needs_full_check(profile):
+    """True when this launch has to read the whole package (a fresh install, an upgrade, or a set-up that never finished): the receipt has no list of
+    files already checked. That launch shows the Getting ready screen; later ones are quick and show nothing."""
+    receipt = Path(profile) / 'addon_data' / ID / 'startup.json'
+    try:old = json.loads(receipt.read_text(encoding='utf-8'))
+    except (OSError, ValueError):return True
+    return old.get('initialization') != 'completed' or not old.get('verified')
+
+
+def initialize(root, profile, enabled, hash_files=True):
+    """Validate installed assets every launch, independently of onboarding/accounts."""
+    root, profile = Path(root), Path(profile)
+    receipt = profile / 'addon_data' / ID / 'startup.json'
+    try:old = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {}
+    except ValueError:old = {}
+    state = {'schema': 1, 'initialization': 'in_progress',
+             'installation': 'upgrade' if old else 'fresh',
+             'onboarding': old.get('onboarding', 'pending')}
+    atomic(receipt, state)
+    try:
+        manifest = json.loads((root / 'windows-manifest.json').read_text(encoding='utf-8'))
+        changed = []
+        # Hashing the whole package (about 430 MB) on every launch took 2.5 minutes on the owner's PC (log d9cd5e61: win_check 16:27:47, "initialization
+        # completed" 16:30:17), and Home stayed empty all that time. A file whose size and modified time are what they were when it last matched is
+        # not read again; the first launch after an install still checks everything. ISSUE-WIN-21.
+        known = old.get('verified', {}) if old.get('revision') == manifest['revision'] else {}
+        verified = {}
+        listing = {}     # folder -> {name: (is_symlink, is_file, size, mtime_ns)}: one directory listing per folder instead of three calls per file
+        def entry(path):
+            folder = path.parent
+            if folder not in listing:
+                found = {}
+                try:
+                    with os.scandir(str(folder)) as scan:
+                        for item in scan:
+                            try:
+                                info = item.stat(follow_symlinks=False)
+                                found[item.name.lower()] = (item.is_symlink(), item.is_file(follow_symlinks=False), info.st_size, info.st_mtime_ns)
+                            except OSError:pass
+                except OSError:pass
+                listing[folder] = found
+            return listing[folder].get(path.name.lower())   # Windows names ignore case, as the per-file calls did
+        for name, expected in manifest['files'].items():
+            relative = Path(name)
+            if relative.is_absolute() or '..' in relative.parts or '\\' in name or ':' in name:
+                raise ValueError('Unsafe package path')
+            path = root / relative
+            seen = entry(path)
+            if seen is None or seen[0] or not seen[1]:raise ValueError('Missing package file')
+            stamp = [seen[2], seen[3]]
+            if known.get(name) == stamp:
+                verified[name] = stamp
+                continue
+            if not hash_files:continue          # start-up only looks that every file is there; `verify_later` reads the bytes once Home is up
+            if hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+                verified[name] = stamp
+            else:
+                # Program code must be exactly what was installed. Data files (skin XML, images, settings) are rewritten while the app runs (the skin
+                # variables generator rewrites its includes when a page opens), so a changed one is noted and the app starts; it used to stop start-up
+                # with "Setup could not finish" and leave the first-open cover on (no hero, no rows). ISSUE-WIN-17.
+                if relative.suffix.lower() in CODE:raise ValueError('Package integrity failure')
+                changed.append(name)
+        missing = [addon for addon in manifest['addons'] if not enabled(addon)]
+        if missing:raise RuntimeError('Required add-on unavailable')
+        state.update(initialization='completed', revision=manifest['revision'], verified=verified)
+        if changed:state['data_files_changed'] = len(changed);state['first_changed'] = changed[:10]
+        # Onboarding has a separate owner; initialization never marks it complete.
+        state['onboarding'] = old.get('onboarding', 'pending')
+        atomic(receipt, state)
+        return state
+    except Exception as error:
+        state.update(initialization='failed', error_type=type(error).__name__,
+                     onboarding=old.get('onboarding', 'pending'))
+        atomic(receipt, state)
+        raise
+
+
+def verify_later(xbmc, monitor, root, profile, delay=25):
+    """Reading every file of the package (about 25 s on the first launch of an install, 71 s on the PC's older build) used to stand in front of Home. Start-up now
+    only checks that each file is there, and this reads the bytes after Home has been up for `delay` seconds, as the old check did: a changed program file is
+    logged and the receipt says failed, so the next launch checks in front and stops. The owner wants the first launch to show rows and hero at once."""
+    try:
+        if monitor.waitForAbort(delay):return
+        initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
+        xbmc.log('Kodi Windows package check finished (in the background)', xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows package check failed: ' + type(error).__name__, xbmc.LOGERROR)
+
+
+def finish_startup(xbmc, xbmcgui, root, profile):
+    """The shared start-up page (Startup.xml) puts the first-open cover up and waits for set-up to take it off. The phone's own service
+    does that; Windows does not run it, so without this the cover would stay."""
+    try:
+        xbmc.executebuiltin('Skin.Reset(Portrait.FirstCover)')
+        if xbmcgui.Window(10000).getProperty('Portrait.Tab') == 'cover':xbmc.executebuiltin('ClearProperty(Portrait.Tab,home)')
+    except Exception as error:
+        xbmc.log('Kodi Windows cover not cleared: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def hide_parent_rows(xbmc, profile):
+    """Once: no ".." rows in lists, so a library list or a show page opens on its first real item (the phone's start-up does the same; the owner can
+    turn it back on in Settings and it is not set again). The marker is a file in the add-on's profile data."""
+    marker = Path(profile) / 'addon_data' / ID / 'parent_rows.json'
+    try:
+        if marker.exists():return False
+        xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Settings.SetSettingValue',
+                                        'params': {'setting': 'filelists.showparentdiritems', 'value': False}}))
+        atomic(marker, {'schema': 1})
+        return True
+    except Exception as error:
+        xbmc.log('Kodi Windows parent rows not hidden: ' + type(error).__name__, xbmc.LOGWARNING)
+        return False
+
+
+def add_players(xbmc, root, profile):
+    try:
+        import sys
+        shared = root / 'addons/service.kodi.ios.bootstrap'
+        sys.path.insert(0, str(shared / 'resources/lib'))
+        import bootstrap
+        for name in bootstrap.install_players(shared, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon)):
+            xbmc.log('Kodi Windows: TMDb Helper player ' + name + ' added', xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows players not added: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+TMDB_HERO = {'home': 'plugin://plugin.video.themoviedb.helper/?info=trending_week&tmdb_type=movie',
+             '1101': 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=tv&sort_by=popularity.desc',
+             '1102': 'plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc'}   # as scripts/portrait_rig.py
+
+
+def seed_skin(xbmc, root, profile, log):
+    """Once per profile: the skin's own settings (the hero lists' paths, the switches Home's rows depend on), as the phone's service applies them at its first
+    start (navigation.sync_skin_preferences, then phone_defaults for the TMDb hero). The Windows package never carried them into the PC's profile: the rig did
+    (portrait_rig.prepare copies them), the PC did not, so Home had no hero and no rows. Owner log dffb9f9e (2026-12-10): 'hero': False, 'row': False.
+    Only values the skin does not hold yet are set, so nothing the owner changed is ever overwritten, and it is done once (a marker file)."""
+    marker = Path(profile) / 'addon_data' / ID / 'skin_seed.json'
+    if marker.exists():return False
+    import sys
+    shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+    seed = shared / 'seed'
+    if not (seed / 'addon_data/skin.arctic.fuse.3/settings.xml').is_file():
+        log('Kodi Windows skin seed: not in the package');return False
+    for folder in (shared / 'resources/lib', shared):
+        if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+    import navigation
+    def api(method, params):
+        return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params})))
+    def invoke(command):xbmc.executebuiltin(command, True)
+    def read(ident, is_bool):
+        return xbmc.getCondVisibility('Skin.HasSetting(' + ident + ')') if is_bool else xbmc.getInfoLabel('Skin.String(' + ident + ')')
+    count = navigation.sync_skin_preferences(seed, api, invoke, read)
+    # The hero reads HomeSwitcher.<hub>.Spotlight.Path with the hub in the skin's own spelling (home, 1101, 1102). The seed holds a library playlist there
+    # (empty on a new profile, so no hero), and navigation.phone_defaults edits 'Home' with a capital H, which Kodi treats as a different setting (rig, 2026-12-11:
+    # the path stayed RandomMovies.xsp). So the TMDb lists are set under the skin's spelling, only where a library path still is.
+    changed = []
+    for hub, path in TMDB_HERO.items():
+        key = 'HomeSwitcher.%s.Spotlight.Path' % hub
+        current = xbmc.getInfoLabel('Skin.String(' + key + ')')
+        if not current or current.startswith(('special://skin/extras/playlists/', 'videodb://')):
+            invoke('Skin.SetString(%s,%s)' % (key, path));changed.append(hub)
+    atomic(marker, {'schema': 1, 'settings': count, 'tmdb_spotlights': changed})
+    log('Kodi Windows skin seed: %s settings, TMDb hero on %s' % (count, ','.join(changed) or 'none'))
+    return True
+
+
+def settle(xbmc, xbmcgui, root, profile, monitor, screen):
+    """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    try:
+        import startup_loader
+        startup_loader.stage(screen, 'win_addons', log)
+        hide_parent_rows(xbmc, profile)
+        try:
+            seed_skin(xbmc, root, profile, log)
+        except Exception as error:   # without it Home is empty, but set-up must still finish
+            xbmc.log('Kodi Windows skin seed failed: ' + type(error).__name__ + ' ' + str(error)[:120], xbmc.LOGWARNING)
+        try:   # Kodi lists this folder on every start; missing, it logs two errors (owner log e681ee55)
+            (Path(profile) / 'media' / 'local_media_root_04').mkdir(parents=True, exist_ok=True)
+        except Exception:pass
+        make_helper_folders(profile)
+        seed_nodes(root, profile, log)
+        trim_helper_menu(xbmc, root, profile, log)
+        start_listing_cache(xbmc, xbmcgui, monitor, root, profile)
+        add_players(xbmc, root, profile)
+        # Home's hero and every row take their source from a skin variable that is EMPTY while Portrait.FirstCover is set (portrait.py: nothing is asked
+        # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
+        # the wait, which could only end by running out its 90 + 40 seconds, and the first-run page waited behind that. Rig (real hubs): 0 items with the
+        # setting on, 21 within seconds with it off. ISSUE-WIN-21.
+        finish_startup(xbmc, xbmcgui, root, profile)
+        if screen is not None:     # no cover on a pre-seeded first launch: the rows are already there, nothing to wait behind
+            startup_loader.load_rows(xbmc, monitor, screen, log)
+            startup_loader.finish(screen, log)
+    except Exception as error:
+        xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
+    finally:
+        finish_startup(xbmc, xbmcgui, root, profile)
+    start_search_watch(xbmc, xbmcgui, monitor, root, profile)
+    start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
+    welcome(xbmc, xbmcgui, root, profile, monitor)
+    # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
+    # no video plays, so the first thing the owner sees is the rows.
+    if monitor is not None and not monitor.waitForAbort(20) and not xbmc.getCondVisibility('Player.HasVideo'):
+        build_skin_includes(xbmc, root, profile, monitor, log)
+    try:
+        import startup_loader
+        startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
+    except Exception as error:
+        xbmc.log('Kodi Windows rows not counted: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+SKIN = 'skin.arctic.fuse.3'
+NODES = 'addon_data/script.skinvariables/nodes/skin.arctic.fuse.3'
+NODES_REVISION = 'r1'    # bump to build the skin includes again (they now read the row definitions the profile holds)
+_LISTING_CACHE = []
+
+
+def seed_nodes(root, profile, log):
+    """The row definitions (script.skinvariables node files: homewidgets, 1101widgets ...) the phone's set-up copies into its profile and the Windows service never did. The
+    package ships them in the add-on's `seed` folder. Without them the phone's listing cache finds no rows to keep and Fuse's generated includes are built from nothing. Only files
+    the profile does not have yet are copied, so a row list the owner edited stays. Returns the names copied."""
+    try:
+        source = Path(root) / 'addons/service.kodi.ios.bootstrap/seed' / NODES
+        target = Path(profile) / NODES
+        if not source.is_dir():return []
+        target.mkdir(parents=True, exist_ok=True)
+        copied = []
+        for item in sorted(source.glob('*.json')):
+            if not (target / item.name).exists():
+                (target / item.name).write_bytes(item.read_bytes())
+                copied.append(item.name)
+        if copied:log('Kodi Windows row definitions: %d files copied into the profile' % len(copied))
+        return copied
+    except Exception:
+        return []
+
+
+def start_listing_cache(xbmc, xbmcgui, monitor, root, profile):
+    """One thread for the life of Kodi: the phone's listing cache (startup_loader.run_listing_cache)."""
+    if _LISTING_CACHE:return None
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            startup_loader.run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows listing cache not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-listing-cache', daemon=True)
+        thread.start()
+        _LISTING_CACHE.append(thread)
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows listing cache thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
+INCLUDES_STAMP = 'skin_includes.json'
+
+
+def _version(addon_xml):
+    try:
+        import xml.etree.ElementTree as ET
+        return ET.parse(str(addon_xml)).getroot().get('version', '')
+    except Exception:
+        return ''
+
+
+def build_skin_includes(xbmc, root, profile, monitor, log):
+    """Build Fuse's generated view and shortcut includes once, hidden behind the Getting ready screen, as the phone's service does at set-up (shared `startup.generate`,
+    used here, never edited). Without it Fuse builds them the first time a library window opens and reloads the whole skin to read them: a 5-8 s black screen when the
+    owner first opened a show page (PC log 2026-12-11: MyVideoNav.xml loaded, the skin unloaded 1 s later; the log also says 'Error loading include file
+    script-skinvariables-generator-includes-.xml' on every skin load, that missing file is one of the two outputs). Done once per skin and package version (a stamp file),
+    then one ReloadSkin so the new includes are read now. Never raises: a failure is logged and set-up goes on."""
+    try:
+        if xbmc.getSkinDir() != SKIN:return False
+        import sys
+        skin = Path(root) / 'addons' / SKIN
+        versions = {'skin': _version(skin / 'addon.xml'), 'package': _version(Path(root) / 'addons' / ID / 'addon.xml'), 'nodes': NODES_REVISION}
+        stamp = Path(profile) / 'addon_data' / ID / INCLUDES_STAMP
+        try:done = json.loads(stamp.read_text(encoding='utf-8')) == versions
+        except (OSError, ValueError):done = False
+        if done:return False
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import startup as shared_startup
+        began = time.monotonic()
+        shared_startup.generate(skin, xbmc.getSkinDir, lambda command: xbmc.executebuiltin(command, True), monitor.waitForAbort,
+                                xbmc.getInfoLabel('Skin.String(SkinVariables.SkinUser)'), lambda stage: None, 60,
+                                xbmc.getInfoLabel('Skin.String(Shortcuts.RebuildDateTime)'))
+        atomic(stamp, versions)
+        xbmc.executebuiltin('ReloadSkin()')
+        monitor.waitForAbort(1)          # the reload starts a moment after the builtin returns
+        for _ in range(48):              # then as soon as Home is back (a fixed 6 s sleep cost every first start; PC log 2026-12-11), at most 12 s
+            if xbmc.getCondVisibility('Window.IsActive(home)') or monitor.waitForAbort(0.25):break
+        log('Kodi Windows skin includes: views and shortcuts built in %.1f s, skin reloaded once' % (time.monotonic() - began))
+        return True
+    except Exception as error:
+        xbmc.log('Kodi Windows skin includes not built: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
+        return False
+
+
+def trim_helper_menu(xbmc, root, profile, log):
+    """The long-press / right-click menu with the phone's 11 entries instead of Kodi's stock 17 (owner, 2026-12-11: "I want it like iOS"). The extra rows (Browse lists,
+    Trakt options, TMDb user options, Refresh details, Modify artwork, Add node) are TMDb Helper's own; the phone's service switches them off once, in TMDb Helper's settings
+    (board 07, shared `bootstrap.tmdbhelper_context`, used here and never edited). The Windows service never did, so the PC menu had all 17. Once per profile (a marker), so one
+    the owner turns back on in TMDb Helper stays on. Never raises; returns the settings turned off."""
+    try:
+        if not xbmc.getCondVisibility('System.HasAddon(plugin.video.themoviedb.helper)'):return []
+        import sys
+        import xbmcaddon
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import bootstrap
+        helper = xbmcaddon.Addon('plugin.video.themoviedb.helper')
+        off = bootstrap.tmdbhelper_context(Path(profile) / 'addon_data' / ID / 'tmdb-context-r1', helper.getSetting, helper.setSetting)
+        if off:log('Kodi Windows TMDb Helper menu: removed ' + ', '.join(off))
+        return off
+    except Exception as error:
+        xbmc.log('Kodi Windows TMDb Helper menu not trimmed: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
+        return []
+
+
+HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report', 'players', 'reconfigured_players')   # the last two: the player folders the Stream / Download card lists (PC, 2026-12-12). Empty is fine, TMDb Helper reads whatever *.json players are there.
+# TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
+
+
+def make_helper_folders(profile):
+    """Create TMDb Helper's three empty data folders so Kodi stops logging an error for each. Never raises."""
+    for name in HELPER_FOLDERS:
+        try:(Path(profile) / 'addon_data' / 'plugin.video.themoviedb.helper' / name).mkdir(parents=True, exist_ok=True)
+        except Exception:pass
+
+
+_SEARCH_WATCH = []
+
+
+def start_search_watch(xbmc, xbmcgui, monitor, root, profile):
+    """One thread for the life of Kodi: the Search box's typed text becomes live results, and the genre photos load behind the tiles (startup_loader.watch_search)."""
+    if _SEARCH_WATCH:return None
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            startup_loader.watch_search(xbmc, xbmcgui, monitor, root, profile, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows search watch not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-search-watch', daemon=True)
+        thread.start()
+        _SEARCH_WATCH.append(thread)
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows search watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def start_home_watch(xbmc, monitor, xbmcgui=None):
+    """The rows probe and the Home watch run on their own thread. The first-run page is shown with doModal() and the service waits inside it, so when they ran
+    after it (ISSUE-WIN-24) a log read while the page was open had neither. watch_home itself waits until Home is on top with no dialog."""
+    import threading
+    log = lambda text: xbmc.log(text, xbmc.LOGINFO)
+    def work():
+        try:
+            import startup_loader
+            # PC (round 5): the two probe reads of TMDb Helper at start-up competed with the rows filling in (first poster row 4 to 8 s later). They only feed the log, so they wait.
+            def later():
+                if monitor is None or not monitor.waitForAbort(45):
+                    startup_loader.probe_rows(xbmc, log)
+            threading.Thread(target=later, name='kodi-windows-rows-probe', daemon=True).start()
+            if xbmcgui is not None:threading.Thread(target=startup_loader.watch_menu_slot, args=(xbmc, xbmcgui, monitor), name='kodi-windows-menu-slot', daemon=True).start()
+            startup_loader.watch_home(xbmc, monitor, log)
+        except Exception as error:
+            xbmc.log('Kodi Windows home watch not started: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:
+        thread = threading.Thread(target=work, name='kodi-windows-home-watch', daemon=True)
+        thread.start()
+        return thread
+    except Exception as error:
+        xbmc.log('Kodi Windows home watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def welcome(xbmc, xbmcgui, root, profile, monitor):
+    """First open of a profile: the same first-run checklist page the phone shows (sign in to Drive and the other accounts, set up profiles).
+    The phone's own service opens it; Windows does not run that service, so without this nothing ever asked for a sign-in (owner log d973bbb6:
+    "no login screen, no master profile user"). pending() is True once per profile and the page records that it was shown."""
+    try:
+        import sys
+        shared = root / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import onboarding_state
+        folder = profile / 'addon_data/service.kodi.ios.bootstrap'
+        if not onboarding_state.pending(folder):return
+        for _ in range(60):   # wait for Home to be there (the page opens over it)
+            if xbmc.getCondVisibility('Window.IsVisible(home)') and not xbmc.getCondVisibility('Window.IsVisible(DialogBusy.xml)'):break
+            if monitor.waitForAbort(0.5):return
+        xbmc.log('Kodi Windows startup: first-run checklist page', xbmc.LOGINFO)
+        import onboarding
+        onboarding.run()
+    except Exception as error:
+        xbmc.log('Kodi Windows first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def run():
+    import xbmc, xbmcgui, xbmcvfs
+    if not xbmc.getCondVisibility('System.Platform.Windows'):return
+    root = Path(xbmcvfs.translatePath('special://xbmc/'))
+    profile = Path(xbmcvfs.translatePath('special://profile/'))
+    monitor = xbmc.Monitor()
+    while not monitor.abortRequested():
+        screen = None
+        try:
+            try:
+                import startup_loader
+                screen = startup_loader.start(xbmc, xbmcgui, root, 'skin.arctic.fuse.3', lambda text: xbmc.log(text, xbmc.LOGINFO))
+                startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
+            except Exception as error:   # a picture must never hold set-up back
+                screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)
+            initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon), hash_files=False)
+            xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
+            try:
+                import capabilities
+                atomic(profile / 'addon_data' / ID / 'capabilities.json', {'schema': 1, 'capabilities': capabilities.table()})
+                xbmcgui.Window(10000).setProperty('KodiWindows.Unsupported', ','.join(capabilities.unsupported()))
+            except Exception as error:   # a diagnostics file must never stop startup
+                xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
+            xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
+            # The wait for Home's first rows runs beside the workers, never in front of them.
+            import threading
+            threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
+            threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
+            try:
+                import updater
+                threading.Thread(target=updater.background, args=(xbmc, monitor), daemon=True).start()
+            except Exception as error:   # looking for updates must never stop the app starting
+                xbmc.log('Kodi Windows update check not started: ' + type(error).__name__, xbmc.LOGWARNING)
+            manifest=json.loads((root/'windows-manifest.json').read_text(encoding='utf-8'))
+            if manifest.get('application_runtime'):
+                import sys
+                sys.path.insert(0,str(root/'addons/service.kodi.ios.bootstrap/resources/lib'))
+                import file_lock
+                import runtime
+                with file_lock.exclusive(str(profile/'addon_data'/ID/'runtime.lock'),blocking=False):
+                    runtime.run(root,profile,monitor,lambda workers:atomic(profile/'addon_data'/ID/'workers.json',
+                        {'schema':1,'workers':workers}))
+            return
+        except Exception as error:
+            try:
+                import startup_loader
+                startup_loader.finish(screen, lambda text: None)
+            except Exception:pass
+            xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)
+            finish_startup(xbmc, xbmcgui, root, profile)   # a failed set-up must not leave Home with no hero and no rows (old log afa0cd24: ValueError, empty Home for two hours)
+            if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
+                return
+            if monitor.waitForAbort(.25):return
+
+
+def main(argv):
+    """One file is both the service and the script entry: a page name on the command line opens that page, nothing runs the service twice."""
+    if len(argv) > 1 and argv[1] == 'exit':
+        import exit_page
+        exit_page.show()
+        return
+    if len(argv) > 1 and argv[1] == 'showtop':
+        import showtop
+        showtop.run()
+        return
+    if len(argv) > 1 and argv[1] == 'favourite':
+        import favourite
+        favourite.run(argv[2:])
+        return
+    if len(argv) > 1 and argv[1] == 'update':
+        import updater
+        updater.run()
+        return
+    run()
+
+
+if __name__ == '__main__':
+    import sys
+    main(sys.argv)

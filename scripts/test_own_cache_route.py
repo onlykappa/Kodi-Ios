@@ -56,7 +56,7 @@ class Home(dict):
 class ForKodi(unittest.TestCase):
     def test_a_bare_link_no_longer_stops_at_the_eligibility_check(self):
         home = Home()
-        with mock.patch.object(rm, 'KODI_PLAYBACK', True), mock.patch.object(rm, '_endpoint', return_value='') as endpoint:
+        with mock.patch.object(rm, 'KODI_PLAYBACK', True), mock.patch.object(rm, 'DIRECT_ONLY', False), mock.patch.object(rm, '_endpoint', return_value='') as endpoint:
             self.assertEqual(rm.for_kodi(BARE, home, bare=True), BARE)      # no cache service here: the link comes back
             self.assertTrue(endpoint.called)                                  # ... but it got as far as asking for it
             endpoint.reset_mock()

@@ -1,4 +1,5 @@
 """Keep only a validated MP4 mfra index, bound to live Drive metadata. No movie payload or credentials on disk."""
+from file_lock import replace as atomic_replace
 import base64,hashlib,json,os,re,struct,tempfile,threading,time
 from pathlib import Path
 
@@ -125,7 +126,7 @@ class Cache:
    rows=[{'metadata':row['metadata'],'index':base64.b64encode(row['data']).decode()} for row in self.entries.values()]
    with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=self.path.parent,prefix='.drive-index-',delete=False) as file:
     tmp=file.name;json.dump({'entries':rows},file)
-   os.replace(tmp,self.path);tmp=None
+   atomic_replace(tmp,self.path);tmp=None
   except OSError:pass  # caching is optional; a read-only/full profile must not break playback
   finally:
    if tmp:
