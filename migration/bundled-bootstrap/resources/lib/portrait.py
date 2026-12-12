@@ -1326,7 +1326,7 @@ def bell_button():
 # condition; String.IsEqual compares with another infolabel when its second argument is a bare infolabel.
 SHOW_CONTINUE=('String.IsEqual(ListItem.Season,Window(Home).Property(KodiIOS.ShowContinueSeason)) + String.IsEqual(ListItem.Episode,Window(Home).Property(KodiIOS.ShowContinueEpisode)) + '
  'String.IsEqual(ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))')
-EPISODE_H=350   # one episode card in the show page's list: picture, then two lines of plot (approved show page; was 440 with room for four lines)
+EPISODE_H=440   # one episode card in the show page's list: picture, then room for four lines of plot (owner, build 698: the description was cut after two lines)
 def episode_item(focused):
  thumb_w,thumb_h=400,225
  bg=''   # Owner (2026-11-25): "the highlight stays as I scroll" and it looked like the row a tap would open. A phone has no hover: no row is drawn as chosen.
@@ -1338,7 +1338,7 @@ def episode_item(focused):
   label(SIDE+thumb_w+30,160,WIDTH-2*SIDE-thumb_w-30,48,'$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  ·  ]','p_cap',GREY)+
   label(SIDE+thumb_w+30,206,WIDTH-2*SIDE-thumb_w-30,40,'$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',ACCENT,'left','<visible>%s</visible>'%SHOW_CONTINUE)+
   # Owner (build 698 screenshot): the description was cut after two lines. Four lines fit (about 36 units each) and the card is 20 units taller to hold them.
-  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,84,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
+  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,150,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
 
 def chip_text(color,when=''):
  """A season chip's text. An arc (One Pace, ISSUE-499) has a short name in KodiIOS.ChipShort: long arc names do not fit a 250-unit chip in the bold 35 size, so they use the 30 size."""
