@@ -41,6 +41,7 @@ def _layout(focused):
             p.label(x, 14, W - x - 330, 48, '$INFO[ListItem.Label]', 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +
             p.label(x, 60, W - x - 330, 38, sub, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>') +
             p.surface(W - 190, (ROW - 48) // 2, 48, 48, 'tile84.png', 'FFFF453A', 16, '<visible>String.StartsWith(ListItem.FolderPath,addons://outdated) + %s</visible>' % pages.UPDATES) +
+            p.label(W - 190, (ROW - 48) // 2, 48, 48, '$INFO[System.AddonUpdateCount]', 'wd_caption', p.WHITE, 'center', '<scroll>false</scroll><visible>String.StartsWith(ListItem.FolderPath,addons://outdated) + %s</visible>' % pages.UPDATES) +
             state('Update', p.ACCENT, 'String.IsEqual(ListItem.Property(Addon.HasUpdate),true)') +
             state('Installed', 'FF30D158', 'String.IsEqual(ListItem.Property(Addon.IsInstalled),true) + !String.IsEqual(ListItem.Property(Addon.HasUpdate),true)') +
             state('Install', p.ACCENT, 'String.IsEqual(ListItem.Property(Addon.IsInstalled),false)') +

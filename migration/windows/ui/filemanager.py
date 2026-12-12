@@ -21,9 +21,10 @@ ROW = 96
 TOP = 330
 
 
-def _layout(focused):
+def _layout(focused, ident):
     x = 24 + 64 + 22
-    return (p.image(0, 0, PANE, ROW, p.MEDIA + 'white.png', p.SURFACE2 if focused else p.SURFACE) +
+    return (p.image(0, 0, PANE, ROW, p.MEDIA + 'white.png', p.SURFACE) +
+            (p.image(0, 0, PANE, ROW, p.MEDIA + 'white.png', p.SURFACE2, '<visible>Control.HasFocus(%d)</visible>' % ident) if focused else '') +
             p.image(x, ROW - 2, PANE - x, 2, p.MEDIA + 'white.png', p.SEP) +
             p.surface(24, (ROW - 64) // 2, 64, 64, 'tile100.png', 'FF0F0F10', 22) +
             p.image(24 + 6, (ROW - 64) // 2 + 6, 52, 52, '$INFO[ListItem.Icon]', p.WHITE, '', '>keep') +
@@ -42,7 +43,7 @@ def _pane(ident, label_id, count_id, left, title, nav):
             '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><bottom>40</bottom><orientation>vertical</orientation>'
             '<scrolltime tween="cubic" easing="out">200</scrolltime><onup>9001</onup>%s'
             '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout></control>' % (
-                ident, left, TOP - 40, PANE, nav, PANE, ROW, _layout(False), PANE, ROW, _layout(True)))
+                ident, left, TOP - 40, PANE, nav, PANE, ROW, _layout(False, ident), PANE, ROW, _layout(True, ident)))
 
 
 def page():

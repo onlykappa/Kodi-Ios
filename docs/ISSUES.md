@@ -10087,3 +10087,11 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Provider detail: square stubs beside "Use for streaming" were cards drawn with a corner radius larger than half their height; every card now uses at most half its height. "TO" initials white on white: still not understood (every tint in `providers_page.TINTS` is dark), needs the tint value from the PC. Open.
 - Normal launch: "Find something to watch" flashed at 2-3 s. It is now shown only after `KodiWindows.Settled` (10 s after the service starts). The rows still arrive at 4-5 s; the 1.4 s silent gap before the first cached row is asked is not explained. Timing lines added ("Kodi Windows timing: service entered / workers started", "Kodi iOS watch plugin: started", Windows only) so the next log shows where the time goes. Not proven on the PC.
 - Open, not started: Event log rows half width, Information chip clipped (both still the stretched phone page).
+
+## ISSUE-WIN-77: PC results of #96
+
+- Exit hang (one hang after "Application stopped", a 15 s exit): the picture downloads ran in a `ThreadPoolExecutor`, whose workers Python joins at shutdown, so a download with its 15 s limit held Kodi's exit. They now run on daemon threads (`startup_loader.DaemonPool`). This is one possible cause; the log also names TMDb Helper's `plugin.py` and the iOS bootstrap `default.py` (not ours) as slow to stop. Not proven on the PC.
+- File manager highlighted a row in both panes: the highlight now shows only in the pane that has focus. Add-ons: the red dot on "Available updates" now carries the count. Not proven on the PC.
+- Normal launch still 5 s: the timing lines show Home.xml at +0.8 s, the watch plugin at +2.4 s, the first cached row at +2.8 s, our service entering at +3.7 s and starting its workers at +5.8 s. So the gap before the first row is Kodi's own (about 1.6 s between Home loading and the first plugin) and is not our service. Open: find what Kodi does in that gap (skin texture loading, other add-on services starting), and fetch later rows in parallel.
+- "TO" (Torrentio) initials #FFFFFF on #F7F6FF: `tint_of('torrentio')` is a dark grey, so the circle should not be near white. Cause unknown. Open.
+- Open: provider rows slightly pointed ends, Event log half-width rows, Information "Privacy policy" chip.

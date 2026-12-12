@@ -242,15 +242,34 @@ def photo_file(folder, url):
     return Path(folder) / (hashlib.sha1(url.encode('utf-8')).hexdigest()[:20] + '.jpg')
 
 
+class DaemonPool(object):
+    """A few daemon worker threads taking jobs from a queue. ThreadPoolExecutor's workers are joined when Python shuts down, so a picture still downloading (15 s limit) held Kodi's
+    exit (PC build 96: "service.py did not stop in 5 s", one hang after "Application stopped"). Daemon threads are simply dropped."""
+    def __init__(self, workers):
+        import queue
+        import threading
+        self.jobs = queue.Queue()
+        for _ in range(workers):
+            threading.Thread(target=self._work, name='kodi-windows-photo', daemon=True).start()
+
+    def _work(self):
+        while True:
+            job, args = self.jobs.get()
+            try:job(*args)
+            except Exception:pass
+
+    def submit(self, job, *args):
+        self.jobs.put((job, args))
+
+
 def localize_photos(folder, set_property, fetch=None, workers=6, log=lambda text: None):
     """A set_property that points a genre tile at a file on disk (instant) instead of a TMDb address (a download every time Search is opened, 5 to 40 s on the PC: owner,
     2026-12-12 "search photos should be instant"). A picture already on disk is used at once; one that is not is shown from its address while a few threads save it, then the
     property switches to the file. `fetch(url, path)` saves one picture (default: urllib, 15 s limit); a failure leaves the address in place."""
     import threading
-    from concurrent.futures import ThreadPoolExecutor
     from pathlib import Path
     folder = Path(folder)
-    pool = ThreadPoolExecutor(max_workers=workers)
+    pool = DaemonPool(workers)
     pending = set()
     seen = {}
     lock = threading.Lock()
