@@ -12,6 +12,7 @@ No profile, account token, log or media goes in; the audit below refuses a packa
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -81,6 +82,12 @@ def build(install, payload, output):
         work = Path(temporary) / NAME
         shutil.copytree(install, work)
         stage(work, payload)
+        number = int(os.environ.get('GITHUB_RUN_NUMBER') or 0)
+        if number:   # CI only: the zip names its own build (tester, #102: every log said build "unknown", commit "unknown" because only the installer copy had this file)
+            folder = work / 'addons' / 'service.kodi.windows.bootstrap'
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / 'build.json').write_text(json.dumps({'build': number, 'channel': 'windows', 'commit': os.environ.get('GITHUB_SHA') or 'unknown',
+                                                           'workflow_run': os.environ.get('GITHUB_RUN_ID') or ''}), encoding='utf-8')
         (work / 'README-TEST.txt').write_text(README, encoding='utf-8', newline='\r\n')
         problems = audit(work)
         if problems:
