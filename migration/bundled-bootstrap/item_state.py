@@ -62,9 +62,16 @@ def run(args, xbmc=None, xbmcgui=None, xbmcvfs=None):
     folder = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
     home = xbmcgui.Window(10000)
     rows = load(folder)
+    def listed():
+        answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Favourites.GetFavourites', 'params': {'properties': ['path']}})))
+        return any(f.get('path') == found['path'] for f in (answer.get('result') or {}).get('favourites') or [])
+    fav = listed() if found.get('path') else False
     if mode == 'favourite' and found.get('path'):
+        # Kodi's list lags a moment behind the call that changes it, so the new state is worked out from the old one, not read straight back.
         answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Favourites.AddFavourite',
                 'params': {'title': found.get('title', ''), 'type': 'media', 'path': found['path'], 'thumbnail': found.get('thumb', '')}})))
+        if 'error' not in answer:
+            fav = not fav
         xbmcgui.Dialog().notification('Favourites', found.get('title', '') if 'error' not in answer else 'Could not change favourites', xbmcgui.NOTIFICATION_INFO, 3000)
     if mode == 'watched':
         rows, now_watched = toggle_watched(rows, found)
@@ -73,10 +80,6 @@ def run(args, xbmc=None, xbmcgui=None, xbmcvfs=None):
             seen = int(xbmc.getInfoLabel('ListItem.PlayCount') or 0) > 0
             if seen != (not now_watched):
                 xbmc.executebuiltin('Action(ToggleWatched)')
-    fav = False
-    if found.get('path'):
-        listed = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Favourites.GetFavourites', 'params': {'properties': ['path']}})))
-        fav = any(f.get('path') == found['path'] for f in (listed.get('result') or {}).get('favourites') or [])
     watched = any(r.get('key') == key(found) for r in rows) or int(xbmc.getInfoLabel('ListItem.PlayCount') or 0) > 0
     home.setProperty('KodiIOS.Info.Fav', 'true' if fav else '')
     home.setProperty('KodiIOS.Info.Watched', 'true' if watched else '')

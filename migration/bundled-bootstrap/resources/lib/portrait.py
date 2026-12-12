@@ -1326,7 +1326,7 @@ def bell_button():
 # condition; String.IsEqual compares with another infolabel when its second argument is a bare infolabel.
 SHOW_CONTINUE=('String.IsEqual(ListItem.Season,Window(Home).Property(KodiIOS.ShowContinueSeason)) + String.IsEqual(ListItem.Episode,Window(Home).Property(KodiIOS.ShowContinueEpisode)) + '
  'String.IsEqual(ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))')
-EPISODE_H=440   # one episode card in the show page's list (was 420: two lines of plot)
+EPISODE_H=350   # one episode card in the show page's list: picture, then two lines of plot (approved show page; was 440 with room for four lines)
 def episode_item(focused):
  thumb_w,thumb_h=400,225
  bg=''   # Owner (2026-11-25): "the highlight stays as I scroll" and it looked like the row a tap would open. A phone has no hover: no row is drawn as chosen.
@@ -1338,7 +1338,7 @@ def episode_item(focused):
   label(SIDE+thumb_w+30,160,WIDTH-2*SIDE-thumb_w-30,48,'$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  ·  ]','p_cap',GREY)+
   label(SIDE+thumb_w+30,206,WIDTH-2*SIDE-thumb_w-30,40,'$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',ACCENT,'left','<visible>%s</visible>'%SHOW_CONTINUE)+
   # Owner (build 698 screenshot): the description was cut after two lines. Four lines fit (about 36 units each) and the card is 20 units taller to hold them.
-  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,150,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
+  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,84,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
 
 def chip_text(color,when=''):
  """A season chip's text. An arc (One Pace, ISSUE-499) has a short name in KodiIOS.ChipShort: long arc names do not fit a 250-unit chip in the bold 35 size, so they use the 30 size."""
@@ -1365,22 +1365,29 @@ def season_selector():
  button=('<control type="button" id="9005"><left>%d</left><top>6</top><width>700</width><height>118</height><label></label><texturefocus /><texturenofocus />%s</control>')%(WIDTH-SIDE-700,clicks)
  return ('<control type="group"><width>%d</width><height>130</height><visible>%s</visible>'%(WIDTH,visible)+
   label(SIDE,6,400,118,'Episodes','p_h2',WHITE,'left','<scroll>false</scroll>')+
-  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll>')+
-  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT)+button+'</control>')
+  # Seasons page: the season chips below the heading are the choice (owner, 2026-12-12: chips back instead of the dropdown); an episodes page keeps the link.
+  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll><visible>!Container.Content(seasons)</visible>')+
+  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT,'<visible>!Container.Content(seasons)</visible>')+button.replace('<texturefocus />','<visible>!Container.Content(seasons)</visible><texturefocus />',1)+'</control>')
+
+def show_info_down():
+ return ''.join('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>'%(5301+n,5301+n) for n,(key,_,_,_,_,_) in enumerate(INFO_ROWS) if key not in ('seasons','collection'))
+def SHOW_INFO_ROWS():
+ """Starring, Crew and More Like This under a show's episodes, read by the show's TMDb id (the approved show page's rows below)."""
+ return ''.join(info_row(n,key,title,land,'Portrait_ShowInfo_',5301) for n,(key,title,_,_,_,land) in enumerate(INFO_ROWS) if key not in ('seasons','collection'))
 
 def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
   chip_text('FF000000' if on else WHITE)+'</control>')
- chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>1</height><orientation>horizontal</orientation>'
+ chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>124</height><orientation>horizontal</orientation>'
   '<ondown>60</ondown><onup condition="%s">9002</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
-  '<itemlayout width="268" height="1"></itemlayout><focusedlayout width="268" height="1"></focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)')
+  '<itemlayout width="268" height="124">%s</itemlayout><focusedlayout width="268" height="124">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
  # skin onclick can stop). That page now carries the same season row, read from the show's seasons folder; a tap goes
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-  '<onup>%s</onup><scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
+  '<onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
  # ISSUE-487 (owner log f8c6f27b, build 705: "I tap and tap but nothing shows"): a list that loads its items from a <content> source runs its own
  # <onclick> INSTEAD of opening the item, so the tap-naming onclick (ISSUE-478) made every episode of list 60 dead. Only the list with no <content> (52) names taps.
@@ -1407,7 +1414,7 @@ def video_nav(original):
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
   '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
   episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)','',EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
-  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),''))
+  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
  # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
  body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
@@ -1485,9 +1492,15 @@ def info_variables():
   cond='!Skin.HasSetting(%s) + %s + System.HasAddon(plugin.video.themoviedb.helper)'%(setting,'String.IsEqual(ListItem.DBType,%s)'%only if only else INFO_KIND)
   # Empty while the switch is off, so a section that is off never asks TMDb Helper for anything.
   rows+='<variable name="Portrait_Info_%s"><value condition="%s">%s$VAR[Portrait_Info_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
- return query+rows
-def info_row(n,key,title,landscape):
- id=INFO_ID+n;w,h=(400,225) if landscape else (220,330)
+ show_q=('<variable name="Portrait_ShowInfo_Query"><value condition="!String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))">tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]</value><value></value></variable>')
+ show_rows=''
+ for key,_,info,setting,only,_ in INFO_ROWS:
+  if key in ('seasons','collection'):continue
+  cond='!Skin.HasSetting(%s) + System.HasAddon(plugin.video.themoviedb.helper) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))'%setting
+  show_rows+='<variable name="Portrait_ShowInfo_%s"><value condition="%s">%s$VAR[Portrait_ShowInfo_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
+ return query+rows+show_q+show_rows
+def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
+ id=(INFO_ID if base is None else base)+n;w,h=(400,225) if landscape else (220,330)
  if key=='cast':w=h=200   # approved movie and show pages: cast as round portraits with the name and the role under them
  def item(focused):
   zoom='<animation effect="zoom" start="100" end="104" time="160" center="auto">Focus</animation>' if focused else ''
@@ -1506,7 +1519,7 @@ def info_row(n,key,title,landscape):
   ('<control type="list" id="%d"><left>0</left><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
    '<scrolltime tween="cubic" easing="out">300</scrolltime><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
-   '<content target="videos">$VAR[Portrait_Info_%s]</content></control>')%(id,WIDTH,h+110,shown,w+GAP,h+110,item(False),w+GAP,h+110,item(True),key))
+   '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+110,shown,w+GAP,h+110,item(False),w+GAP,h+110,item(True),prefix,key))
 
 def video_info(original):
  """The movie page (owner-approved mockup, 2026-12-12, boards 4 and 5): title and facts at the left over the art, Play and Download
