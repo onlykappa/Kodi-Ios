@@ -1,4 +1,4 @@
-"""ISSUE-759: leaving a Drive movie froze the screen 2.3-3.1 s (log 57fb08b4): Kodi's close waited for the Drive block being read. Back now cuts the reads first."""
+"""ISSUE-766: leaving a Drive movie froze the screen 2.3-3.1 s (log 57fb08b4): Kodi's close waited for the Drive block being read. Back now cuts the reads first."""
 import sys, unittest, xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock

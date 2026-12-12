@@ -545,7 +545,7 @@ def pill_button(id,x,y,w,h,text,actions,style,glyph='',extra='',glyph_x=None,inl
  """Apple-style capsule: 'primary' white with black text, 'glass' frosted. actions: [(condition, action)].
  inline: the glyph and the label are centred together whatever the label's length (owner, build 229: on a show page
  "Play S4 · Immortal Devastators..." ran under the play glyph), the label ending in "..." when it is too long."""
- fill,tex,textcolor=(('FFFFFFFF','pill_%d.png'%h,'FF000000') if style=='primary' else ('FFFFFFFF','glass_%d.png'%h,'FFFFFFFF'))
+ fill,tex,textcolor=(('FFFFFFFF','pill_%d.png'%h,'FF000000') if style=='primary' else ('FF2C2C2E','pill_%d.png'%h,'FFFFFFFF') if style=='solid' else ('FFFFFFFF','glass_%d.png'%h,'FFFFFFFF'))
  clicks=''.join('<onclick%s>%s</onclick>'%(' condition="%s"'%e(c) if c else '',e(a)) for c,a in actions)
  if inline and glyph and text:
   inner=('<control type="button" id="%d"><width>%d</width><height>%d</height><label></label>'
@@ -1258,21 +1258,26 @@ def show_header(ids_down):
   label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
   label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%GREEN,'p_foot',GREY,'center')+'</control>')
  play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'
- play_button=pill_button(9002,SIDE,0,WIDTH-2*SIDE,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
-  '<visible>%s</visible><onup>9001</onup><ondown condition="%s">52</ondown><ondown condition="%s">50</ondown><ondown condition="%s">9003</ondown>'%(
-   play_visible,'Container.Content(episodes)','['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)'),inline=True)
- header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  ONE_PACE='!String.IsEmpty(Container(50).ListItem.Property(onepace))'   # ISSUE-499: One Pace arcs download through the app's own route, not Elementum
  download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
+ # Owner-approved show page (2026-12-12): Play (Resume S1 · E3 when the show is in progress) and Download side by side; Play takes the whole row when there is no Download.
+ w_all=WIDTH-2*SIDE;w_half=(w_all-24)//2
+ downs=lambda c:'<ondown condition="Container.Content(episodes)">52</ondown><ondown condition="%s">50</ondown><ondown condition="%s">9003</ondown>'%(
+  '['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)' if c=='full' else 'Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)')
+ play_button=''
+ for kind,pw,cond in (('half',w_half,'[%s] + [%s]'%(play_visible,download_visible)),('full',w_all,'[%s] + ![%s]'%(play_visible,download_visible))):
+  play_button+=pill_button(9002 if kind=='half' else 9008,SIDE,0,pw,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
+   '<visible>%s</visible><onup>9001</onup>%s%s'%(cond,'<onright>9003</onright>' if kind=='half' else '',downs(kind)),inline=True)
+ header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
   'title=$ESCINFO[ListItem.TVShowTitle],year=$INFO[ListItem.Year],tvshow.tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)])')
- header+='<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(WIDTH,DL_SHIFT,download_visible,
-  pill_button(9003,SIDE,0,WIDTH-2*SIDE,DL_H,'Download $VAR[Portrait_Season_Short]',[
+ header+='<control type="group"><width>%d</width><height>0</height><visible>%s</visible><control type="group"><top>-144</top><visible>%s</visible>%s</control></control>'%(WIDTH,download_visible,download_visible,
+  pill_button(9003,SIDE+w_half+24,0,w_half,124,'Download',[
    ('Container.Content(seasons) + '+ONE_PACE,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(50).ListItem.Season])'),
    ('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON),
    ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
    ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
-              '<visible>%s</visible><onup>9002</onup><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
+              '<visible>%s</visible><onup>9001</onup><onleft>9002</onleft><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
  header+=next_line()
  header+='<control type="group"><width>%d</width><height>160</height><control type="textbox"><left>%d</left><top>0</top><width>%d</width><height>132</height><font>p_foot</font><textcolor>%s</textcolor><label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control></control>'%(WIDTH,SIDE,WIDTH-2*SIDE,GREY)
  return header
@@ -1311,7 +1316,7 @@ def bell_button():
         'title=$ESCINFO[ListItem.TVShowTitle])')
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
-  '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
+  '<onclick>%s</onclick><onleft>9001</onleft><ondown condition="Control.IsVisible(9008)">9008</ondown><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
   layer('bell_grey.png','FFFFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # grey while the show is not tracked, the glossy gold bell once a switch is on (owner, 2026-11-29)
   # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
   image(off+BELL_SIZE-34,off+4,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
@@ -1321,7 +1326,7 @@ def bell_button():
 # condition; String.IsEqual compares with another infolabel when its second argument is a bare infolabel.
 SHOW_CONTINUE=('String.IsEqual(ListItem.Season,Window(Home).Property(KodiIOS.ShowContinueSeason)) + String.IsEqual(ListItem.Episode,Window(Home).Property(KodiIOS.ShowContinueEpisode)) + '
  'String.IsEqual(ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))')
-EPISODE_H=440   # one episode card in the show page's list (was 420: two lines of plot)
+EPISODE_H=440   # one episode card in the show page's list: picture, then room for four lines of plot (owner, build 698: the description was cut after two lines)
 def episode_item(focused):
  thumb_w,thumb_h=400,225
  bg=''   # Owner (2026-11-25): "the highlight stays as I scroll" and it looked like the row a tap would open. A phone has no hover: no row is drawn as chosen.
@@ -1360,22 +1365,29 @@ def season_selector():
  button=('<control type="button" id="9005"><left>%d</left><top>6</top><width>700</width><height>118</height><label></label><texturefocus /><texturenofocus />%s</control>')%(WIDTH-SIDE-700,clicks)
  return ('<control type="group"><width>%d</width><height>130</height><visible>%s</visible>'%(WIDTH,visible)+
   label(SIDE,6,400,118,'Episodes','p_h2',WHITE,'left','<scroll>false</scroll>')+
-  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll>')+
-  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT)+button+'</control>')
+  # Seasons page: the season chips below the heading are the choice (owner, 2026-12-12: chips back instead of the dropdown); an episodes page keeps the link.
+  label(WIDTH-SIDE-96-600,6,600,118,'$VAR[Portrait_Season_Short]','p_foot_b',ACCENT,'right','<scroll>false</scroll><visible>!Container.Content(seasons)</visible>')+
+  icon(WIDTH-SIDE-52,43,40,'chevron-down.png',ACCENT,'<visible>!Container.Content(seasons)</visible>')+button.replace('<texturefocus />','<visible>!Container.Content(seasons)</visible><texturefocus />',1)+'</control>')
+
+def show_info_down():
+ return ''.join('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>'%(5301+n,5301+n) for n,(key,_,_,_,_,_) in enumerate(INFO_ROWS) if key not in ('seasons','collection'))
+def SHOW_INFO_ROWS():
+ """Starring, Crew and More Like This under a show's episodes, read by the show's TMDb id (the approved show page's rows below)."""
+ return ''.join(info_row(n,key,title,land,'Portrait_ShowInfo_',5301) for n,(key,title,_,_,_,land) in enumerate(INFO_ROWS) if key not in ('seasons','collection'))
 
 def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
   chip_text('FF000000' if on else WHITE)+'</control>')
- chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>1</height><orientation>horizontal</orientation>'
-  '<ondown>60</ondown><onup condition="%s">9002</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
-  '<itemlayout width="268" height="1"></itemlayout><focusedlayout width="268" height="1"></focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)')
+ chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>124</height><orientation>horizontal</orientation>'
+  '<ondown>60</ondown><onup condition="%s">9008</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
+  '<itemlayout width="268" height="124">%s</itemlayout><focusedlayout width="268" height="124">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
  # skin onclick can stop). That page now carries the same season row, read from the show's seasons folder; a tap goes
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-  '<onup>%s</onup><scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
+  '<onup condition="Control.IsVisible(9008)">9008</onup><onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
  # ISSUE-487 (owner log f8c6f27b, build 705: "I tap and tap but nothing shows"): a list that loads its items from a <content> source runs its own
  # <onclick> INSTEAD of opening the item, so the tap-naming onclick (ISSUE-478) made every episode of list 60 dead. Only the list with no <content> (52) names taps.
@@ -1390,7 +1402,7 @@ def video_nav(original):
  generic=('<control type="list" id="51"><left>0</left><top>190</top><width>%d</width><bottom>0</bottom><onup>9001</onup>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>'
   '<itemlayout height="210">%s</itemlayout><focusedlayout height="210">%s</focusedlayout></control>')%(WIDTH,gen_item(False),gen_item(True))
- back=nav_button(9001,SIDE,36,'chevron-left.png','Back','<ondown>9002</ondown>')
+ back=nav_button(9001,SIDE,36,'chevron-left.png','Back','<ondown condition="Control.IsVisible(9008)">9008</ondown><ondown>9002</ondown>')
  plain_title=label(SIDE+136,36,WIDTH-2*SIDE-136,108,'$VAR[Portrait_Page_Title]','p_h2',WHITE,'left','<visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>')
  refresh=nav_button(9010,WIDTH-SIDE-108,36,'arrows-rotate.png',
   'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=library_refresh)','<ondown>53</ondown>',
@@ -1402,7 +1414,7 @@ def video_nav(original):
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
   '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
   episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)','',EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
-  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),''))
+  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
  # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
  body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
@@ -1453,7 +1465,7 @@ SHOW_VARS=('<variable name="Portrait_Show_Art"><value condition="!String.IsEmpty
 # Downloaded pages keep show metadata stable while an episode card is focused.
 SHOW_VARS+=''.join('<variable name="Portrait_Show_%s"><value condition="%s + !String.IsEmpty(Container.Property(KodiIOS.Show%s))">$INFO[Container.Property(KodiIOS.Show%s)]</value><value>$INFO[ListItem.%s]</value></variable>'%
  (name,DOWNLOADED_SHOW,name,name,label) for name,label in (('Plot','Plot'),('Year','Year'),('Rating','Rating'),('Genres','Genre')))
-SHOW_VARS+='<variable name="Portrait_Show_Play_Label"><value condition="%s + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.PlayLabel)]</value><value condition="%s">$INFO[Container.Property(KodiIOS.PlayLabel)]</value><value>Play $VAR[Portrait_Season_Short]</value></variable>'%(DOWNLOADED_SHOW,DOWNLOADED_SHOW)
+SHOW_VARS+='<variable name="Portrait_Show_Play_Label"><value condition="String.IsEqual(Container(50).ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueSeason))">Resume S$INFO[Window(Home).Property(KodiIOS.ShowContinueSeason)] · E$INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]</value><value condition="%s + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.PlayLabel)]</value><value condition="%s">$INFO[Container.Property(KodiIOS.PlayLabel)]</value><value>Play $VAR[Portrait_Season_Short]</value></variable>'%(DOWNLOADED_SHOW,DOWNLOADED_SHOW)
 SHOW_VARS+='<variable name="Portrait_Chip_Label"><value condition="!String.IsEmpty(ListItem.Property(KodiIOS.ChipLabel))">$INFO[ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">Season $INFO[ListItem.Season]</value><value>$INFO[ListItem.Label]</value></variable>'
 # "Season 4" (or Specials), not the season's long name, on the Play and Download buttons (owner, build 229).
 SHOW_VARS+='<variable name="Portrait_Season_Short"><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(52).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="Container.Content(episodes) + String.IsEqual(Container(52).ListItem.Season,0)">Specials</value><value condition="Container.Content(episodes) + !String.IsEmpty(Container(52).ListItem.Season)">Season $INFO[Container(52).ListItem.Season]</value><value condition="!String.IsEmpty(Container(50).ListItem.Property(KodiIOS.ChipLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(Container(50).ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(Container(50).ListItem.Season)">Season $INFO[Container(50).ListItem.Season]</value><value>$INFO[Container(50).ListItem.Label]</value></variable>'
@@ -1480,11 +1492,23 @@ def info_variables():
   cond='!Skin.HasSetting(%s) + %s + System.HasAddon(plugin.video.themoviedb.helper)'%(setting,'String.IsEqual(ListItem.DBType,%s)'%only if only else INFO_KIND)
   # Empty while the switch is off, so a section that is off never asks TMDb Helper for anything.
   rows+='<variable name="Portrait_Info_%s"><value condition="%s">%s$VAR[Portrait_Info_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
- return query+rows
-def info_row(n,key,title,landscape):
- id=INFO_ID+n;w,h=(400,225) if landscape else (220,330)
+ show_q=('<variable name="Portrait_ShowInfo_Query"><value condition="!String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))">tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]</value><value></value></variable>')
+ show_rows=''
+ for key,_,info,setting,only,_ in INFO_ROWS:
+  if key in ('seasons','collection'):continue
+  cond='!Skin.HasSetting(%s) + System.HasAddon(plugin.video.themoviedb.helper) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))'%setting
+  show_rows+='<variable name="Portrait_ShowInfo_%s"><value condition="%s">%s$VAR[Portrait_ShowInfo_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
+ return query+rows+show_q+show_rows
+def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
+ id=(INFO_ID if base is None else base)+n;w,h=(400,225) if landscape else (220,330)
+ if key=='cast':w=h=200   # approved movie and show pages: cast as round portraits with the name and the role under them
  def item(focused):
   zoom='<animation effect="zoom" start="100" end="104" time="160" center="auto">Focus</animation>' if focused else ''
+  if key=='cast':
+   return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
+    image(0,0,w,h,MEDIA+'avatar.png',SURFACE)+
+    image(0,0,w,h,'$INFO[ListItem.Icon]',WHITE,'','>scale',MEDIA+'avatar.png',background=True)+
+    label(0,h+10,w,44,'$INFO[ListItem.Label]','p_cap',WHITE)+label(0,h+52,w,40,'$INFO[ListItem.Label2]','p_cap',GREY)+'</control>')
   return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
    image(0,0,w,h,MEDIA+'white.png',SURFACE,diffuse=MEDIA+('thumb_mask.png' if landscape else 'poster_mask.png'))+
    image(0,0,w,h,'$INFO[ListItem.Art(%s)]'%('thumb' if landscape else 'poster'),WHITE,'','>scale',MEDIA+('thumb_mask.png' if landscape else 'poster_mask.png'),background=True)+
@@ -1495,23 +1519,58 @@ def info_row(n,key,title,landscape):
   ('<control type="list" id="%d"><left>0</left><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
    '<scrolltime tween="cubic" easing="out">300</scrolltime><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
-   '<content target="videos">$VAR[Portrait_Info_%s]</content></control>')%(id,WIDTH,h+110,shown,w+GAP,h+110,item(False),w+GAP,h+110,item(True),key))
+   '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+110,shown,w+GAP,h+110,item(False),w+GAP,h+110,item(True),prefix,key))
 
 def video_info(original):
- art_h=1150;w=WIDTH-2*SIDE
+ """The movie page (owner-approved mockup, 2026-12-12, boards 4 and 5): title and facts at the left over the art, Play and Download
+ side by side, the plot, a small table of who made it, then Starring (round portraits), More like this and Videos & Trailers."""
+ art_h=1150;w=WIDTH-2*SIDE;half=(w-24)//2
+ movie='!String.IsEqual(ListItem.DBType,tvshow)'
+ state='page=movie'   # item_state reads the page's own ListItem labels itself
+ fav='RunScript(service.kodi.ios.bootstrap,item_state,favourite,'+state+')'
+ seen='RunScript(service.kodi.ios.bootstrap,item_state,watched,'+state+')'
+ sync='RunScript(service.kodi.ios.bootstrap,item_state,sync,'+state+')'
+ is_fav='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Fav))';is_seen='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Watched))'
+ strip_h=150;seg=w//3
+ def round_btn(id,x,y,glyphs,name,action,vis):
+  """One segment of the action strip: the icon over its name, a soft highlight while it has focus. glyphs: (condition, icon, colour) in order; the last one is the default."""
+  icons=''
+  for n,(cond,glyph,colour) in enumerate(glyphs):
+   others=' + '.join('!['+c+']' for c,_,_ in glyphs if c)
+   shown='%s + %s'%(vis,cond) if cond else (vis+' + '+others if others else vis)
+   icons+=icon(x+(seg-96)//2,y+4,96,glyph,colour,'<visible>%s</visible>'%shown)
+  return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
+   '<texturefocus colordiffuse="29FFFFFF">%swhite.png</texturefocus><texturenofocus />%s<visible>%s</visible><onup>8</onup><ondown>5100</ondown><onleft>%d</onleft><onright>%d</onright></control>'
+   %(id,x,y,seg,strip_h,MEDIA,'<onclick>%s</onclick>'%e(action),vis,id-1 if id>9012 else id,id+1 if id<9014 else id)+
+   icons+label(x,y+92,seg,44,name,'p_cap',GREY,'center','<visible>%s</visible>'%vis))
+ download=('RunScript(service.kodi.ios.bootstrap,download,kind=movie,tmdb=$INFO[ListItem.UniqueID(tmdb)],'
+  'title=$ESCINFO[ListItem.Title],year=$INFO[ListItem.Year])')
+ fact=lambda y,name,value,vis:(label(SIDE,y,230,56,name,'p_cap',DIM,'left','<visible>%s</visible>'%vis)+label(SIDE+250,y,w-250,56,value,'p_cap',WHITE,'left','<visible>%s</visible>'%vis))
+ has=lambda i:'!String.IsEmpty(%s)'%i
  body=('<controls>'+backdrop()+
+  '<control type="grouplist" id="5100"><left>0</left><top>0</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+  '<itemgap>10</itemgap><usecontrolcoords>true</usecontrolcoords><onup>8</onup>'%WIDTH+
+  '<control type="group"><width>%d</width><height>1320</height>'%WIDTH+
   image(0,0,WIDTH,art_h,'$INFO[ListItem.Art(fanart)]',WHITE,'','>scale',background=True)+
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
-  '<control type="image"><left>140</left><top>640</top><width>800</width><height>250</height><aspectratio aligny="bottom">keep</aspectratio><texture>$INFO[ListItem.Art(clearlogo)]</texture></control>'+
-  label(SIDE,640,w,250,'$INFO[ListItem.Title]','p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(clearlogo))</visible>')+
-  label(SIDE,906,w,52,'[COLOR %s]$INFO[ListItem.Rating,★ ]  [/COLOR]$INFO[ListItem.Year]$INFO[ListItem.Genre,  ·  ]$INFO[ListItem.Duration(mins),  ·  ,m]$INFO[ListItem.MPAA,  ·  ]'%GREEN,'p_foot',GREY,'center')+
-  pill_button(8,SIDE,990,w,124,'Play',[],'primary',MEDIA+'play.png','<visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>')+
+  '<control type="image"><left>%d</left><top>640</top><width>700</width><height>250</height><aspectratio align="left" aligny="bottom">keep</aspectratio><texture>$INFO[ListItem.Art(clearlogo)]</texture></control>'%SIDE+
+  label(SIDE,640,w,250,'$INFO[ListItem.Title]','p_title',WHITE,'left','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(clearlogo))</visible>')+
+  label(SIDE,906,w,52,'[COLOR %s]$INFO[ListItem.Rating,★ ]  [/COLOR]$INFO[ListItem.Year]$INFO[ListItem.Genre,  ·  ]$INFO[ListItem.Duration(mins),  ·  ,m]$INFO[ListItem.MPAA,  ·  ]'%GREEN,'p_foot',GREY,'left')+
+  pill_button(8,SIDE,990,half,124,'Play',[],'primary',MEDIA+'play.png','<visible>%s</visible><onright>9011</onright><onfocus>%s</onfocus>'%(movie,e(sync)),inline=True)+
+  pill_button(9011,SIDE+half+24,990,half,124,'Download',[('',download)],'solid',ICONS+'download.png','<visible>%s + System.HasAddon(plugin.video.elementum)</visible><onleft>8</onleft><onup>8</onup>'%movie,inline=True)+
   pill_button(9010,SIDE,990,w,124,'Episodes',[('','Close'),('','ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)')],'primary','tv.png','<visible>String.IsEqual(ListItem.DBType,tvshow)</visible>')+
-  # The plot, then the Info Page rows (Settings › Customisation › Info Page), scrolling under the buttons.
-  '<control type="grouplist" id="5100"><left>0</left><top>1150</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
-  '<itemgap>10</itemgap><usecontrolcoords>true</usecontrolcoords><onup>8</onup>'%WIDTH+
-  '<control type="textbox" id="4"><left>%d</left><width>%d</width><height>420</height><font>p_sub</font><textcolor>%s</textcolor><label>$INFO[ListItem.Plot]</label></control>'%(SIDE,w,GREY)+
-  label(SIDE,0,w,60,'$INFO[ListItem.Director,Director: ]','p_cap',DIM)+
+  # Watched, Favourite and Source as round buttons with a name under each (owner, 2026-12-12: no add-to-list button, Favourites is the list).
+ surface(SIDE,1136,w,strip_h,'round_s.png','FF1C1C1E',26,'<visible>%s</visible>'%movie)+
+  round_btn(9012,SIDE,1136,((is_seen,'eye-slash.png',WHITE),('','eye.png',WHITE)),'Watched',seen,movie)+
+  round_btn(9013,SIDE+seg,1136,((is_fav,'star.png','FFFFC93C'),('','star-regular.png',WHITE)),'Favourite',fav,movie)+
+  round_btn(9014,SIDE+2*seg,1136,(('','ellipsis.png',WHITE),),'Source','Action(ContextMenu)',movie)+
+  image(SIDE+seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+image(SIDE+2*seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+
+  '</control>'+
+  '<control type="textbox" id="4"><left>%d</left><width>%d</width><height>300</height><font>p_sub</font><textcolor>%s</textcolor><label>$INFO[ListItem.Plot]</label></control>'%(SIDE,w,GREY)+
+  '<control type="group"><height>330</height>'+
+  fact(0,'Director','$INFO[ListItem.Director]',has('ListItem.Director'))+fact(56,'Writers','$INFO[ListItem.Writer]',has('ListItem.Writer'))+
+  fact(112,'Studio','$INFO[ListItem.Studio]',has('ListItem.Studio'))+fact(168,'Languages','$INFO[ListItem.AudioLanguage]',has('ListItem.AudioLanguage'))+
+  fact(224,'Released','$INFO[ListItem.Premiered]',has('ListItem.Premiered'))+'</control>'+
   ''.join(info_row(n,key,title,land) for n,(key,title,_,_,_,land) in enumerate(INFO_ROWS))+
   '<control type="image"><height>200</height><texture /></control></control>'+
   circle_button(9001,SIDE,36,108,'xmark.png','Close')+'</controls>')

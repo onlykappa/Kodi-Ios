@@ -8,7 +8,8 @@ import time
 
 WANT = 3 * 1048576        # bytes read to measure
 BUDGET = 4.0              # seconds the read may take
-MARGIN = 0.6              # slower than this share of the needed speed is too slow
+MARGIN = 1.5              # a link slower than this many times the needed speed is too slow: the cast reads video and audio together over the one link,
+                          # and owner logs a75121c1/c16d6969/f2c222da (debrid, 1.1-1.5 MB/s for a 1.3 MB/s film) took 36-95 s to start or never did
 MIN_NEED = 1048576        # a film needing under 1 MB/s (about 8 Mbps) is never measured: small files and 1080p copes
 MIN_BYTES = 262144        # fewer bytes than this in the budget is a stalled link, not a measurement
 

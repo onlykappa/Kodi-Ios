@@ -24,8 +24,13 @@ class Preflight(unittest.TestCase):
         self.assertIn('0.5 MB/s', cp.words(r))
         self.assertIn('1080p', cp.words(r))
 
+    def test_the_owners_debrid_link_at_1_1_to_1_5_mb_per_s_for_a_1_3_mb_per_s_film_is_told_at_once(self):   # ISSUE-765
+        for rate in (1.1, 1.4, 1.5):
+            r = cp.check('http://x/a.mkv', 6200, probe(int(rate * 3 * MB), 3.0, int(7.9 * 1024 * MB)))
+            self.assertTrue(r['slow'], rate)
+
     def test_a_fast_link_passes(self):
-        r = cp.check('http://x/a.mkv', HOUR, probe(3 * MB, 1.0, 20 * 1024 * MB))
+        r = cp.check('http://x/a.mkv', HOUR, probe(6 * MB, 1.0, 20 * 1024 * MB))   # 6 MB/s for a 2.8 MB/s film: 1.5 times and more
         self.assertFalse(r['slow'])
 
     def test_a_stalled_link_is_slow_whatever_it_needs(self):
