@@ -108,19 +108,19 @@ def hero(shared):
            p.image(0, 0, 1000, HERO, 'special://skin/extras/windows/hero_left.png') +
            p.image(0, HERO - 260, W, 260, p.MEDIA + 'hero_fade.png') +
            p.label(X, 130, 1200, 150, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left', '<aligny>bottom</aligny><wrapmultiline>false</wrapmultiline><scroll>false</scroll>') +
-           p.label(X, 296, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$INFO[Container(50).NumItems,  \u00b7  , Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
+           p.label(X, 320, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$INFO[Container(50).NumItems,  \u00b7  , Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
                    'wd_body', p.GREY, 'left') +
-           p.label(X, 428, 900, 32, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % HAS_RESUME))
+           p.label(X, 452, 900, 32, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % HAS_RESUME))
     group = parse('<control type="group"><width>%d</width><height>%d</height>%s</control>' % (W, HERO, xml))[0]
-    group.append(capsule(shared, 9002, X, 344, 330, 72, '$VAR[Windows_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
-    download = capsule(shared, 9003, X + 346, 344, 300, 72, 'Download', 'glass', p.ICONS + 'download.png')
+    group.append(capsule(shared, 9002, X, 368, 330, 72, '$VAR[Windows_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
+    download = capsule(shared, 9003, X + 346, 368, 300, 72, 'Download', 'glass', p.ICONS + 'download.png')
     group.append(download)
-    group.append(parse(p.icon(X + 346 + 300 - 52, 344 + 24, 24, p.ICONS + 'chevron-down.png', p.WHITE))[0])
+    group.append(parse(p.icon(X + 346 + 300 - 52, 368 + 24, 24, p.ICONS + 'chevron-down.png', p.WHITE))[0])
     # The round buttons beside Download (board 1): queue, mark watched, favourites / more. They act on the page's focused item through Kodi's own actions.
     for n, (glyph, action, shown) in enumerate(ROUND):
         ident = 9111 + n
         extra = ('<visible>%s</visible>' % shown) if shown else ''
-        node = parse(p.circle_button(ident, X + 346 + 300 + 16 + n * 88, 344, 72, glyph, action, extra).replace('p_btn', 'wd_button'))[0]
+        node = parse(p.circle_button(ident, X + 346 + 300 + 16 + n * 88, 368, 72, glyph, action, extra).replace('p_btn', 'wd_button'))[0]
         group.append(node)
     order = [9002, 9003] + ROUND_IDS
     down = '<ondown condition="Control.IsVisible(%d)">%d</ondown><ondown>60</ondown>' % (CHIP_ID, CHIP_ID)
@@ -144,9 +144,18 @@ BELL = ('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window
 ROUND = (('star.png', FAVOURITE, ''), ('bell.png', BELL, p.bell_shown()))
 ROUND_IDS = [9111 + n for n in range(len(ROUND))]
 CHIP_ID = 61
+# PC hot-edit (owner: "put a slider bar under it so people know to slide"): a grey pill track with a white pill thumb under the season chips, for shows with more than 8 seasons;
+# dragging it scrolls the chips (list 61's pagecontrol). Skin pill textures: pill21 border 10 for the track, pill16 border 7 for the thumb (a border over half the height gives boxy ends).
+MANY = 'Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)'
+SLIDER = ('<control type="image"><left>72</left><top>136</top><width>1776</width><height>20</height><texture border="10" colordiffuse="FF3A3A3C">special://skin/extras/portrait/pill21.png</texture>'
+          '<visible>%s</visible></control>'
+          '<control type="scrollbar" id="6199"><left>75</left><top>139</top><width>1770</width><height>14</height><texturesliderbackground />'
+          '<texturesliderbar border="7" colordiffuse="FFE5E5EA">special://skin/extras/portrait/pill16.png</texturesliderbar>'
+          '<texturesliderbarfocus border="7" colordiffuse="FFFFFFFF">special://skin/extras/portrait/pill16.png</texturesliderbarfocus>'
+          '<textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage>'
+          '<onup>9002</onup><ondown>60</ondown><visible>%s</visible></control>') % (MANY, MANY)
 LIST_SLACK = 120
 BACK_X = -14
-OPENING = 'Windows.ShowOpening'
 CHIP_H = 52
 
 
@@ -174,11 +183,11 @@ def season_row(shared):
            p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>!Container.Content(seasons)</visible>') +
            p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>Container.Content(seasons)</visible>') +
            ('<control type="list" id="%d"><left>%d</left><top>70</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
-            '<onfocus>ClearProperty(%s,home)</onfocus><onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
+            '<pagecontrol>6199</pagecontrol><onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
             '<onclick>SetFocus(50,$INFO[Container(%d).Position])</onclick><onclick>SetFocus(60)</onclick>'
             '<itemlayout width="202" height="%d">%s</itemlayout><focusedlayout width="202" height="%d">%s</focusedlayout>'
             '<content target="videos">$INFO[Container.FolderPath]</content></control>') % (
-                CHIP_ID, X, W - X, CHIP_H + 8, OPENING, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + '</control>')
+                CHIP_ID, X, W - X, CHIP_H + 8, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + SLIDER + '</control>')
     group = ET.fromstring(xml)
     if visible is not None:
         group.insert(0, deepcopy(visible))
@@ -201,8 +210,8 @@ def episode(focused):
     num, tx = 66, 66 + THUMB[0] + 32
     glow = ''
     if focused:
-        glow = (p.surface(-22, 0, w + 44, ROW_H - 4, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % MARKED) +
-                p.surface(-19, 3, w + 38, ROW_H - 10, 'round_s.png', p.SURFACE, 26, '<visible>%s</visible>' % MARKED))
+        glow = (p.surface(4, 0, w - 4, ROW_H - 4, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % MARKED) +
+                p.surface(7, 3, w - 10, ROW_H - 10, 'round_s.png', p.SURFACE, 26, '<visible>%s</visible>' % MARKED))
     dim = '<visible>!%s</visible>' % SEEN
     dimmed = '<visible>%s</visible>' % SEEN
     return ('<control type="group"><left>%d</left><visible>String.IsEqual(ListItem.DBType,episode)</visible>' % X + glow +
@@ -261,7 +270,6 @@ def show_list(shared_page):
                         node.remove(o)
                 for t in ('<onup condition="Control.IsVisible(%d)">%d</onup>' % (CHIP_ID, CHIP_ID), '<onup>9002</onup>'):
                     node.append(ET.fromstring(t))
-            ET.SubElement(node, 'onfocus', {'condition': '!String.IsEmpty(Window(Home).Property(%s))' % OPENING}).text = 'SetFocus(9002)'
             for o in node.findall('ondown'):
                 node.remove(o)
             for n in range(len(SHOW_ROWS)):         # Down from the last episode goes to the first row below that has something in it
@@ -282,10 +290,15 @@ def place(page_xml):
     if column is None:
         raise ValueError('The show scroller 9900 is missing from the generated page')
     new = show_list(column)
-    # PC (round 5): the page opened scrolled down to the episodes because Kodi focuses the view list once the folder has loaded, after the page's own SetFocus(9002).
-    # For the first seconds after opening, focus that lands in an episode list goes back to Play; the chips (or the user) end that at once.
-    for text in ('SetProperty(%s,1,home)' % OPENING, 'AlarmClock(WindowsShowOpening,ClearProperty(%s,home),00:06,silent)' % OPENING):
+    # PC hot-edit (round 5): the grouplist only scrolls to Play when focus MOVES INTO it from outside; a SetFocus made while the page loads does not scroll it, and Kodi
+    # puts focus on the episode list after the folder has loaded. So at 3 s focus goes to Back (outside the list), at 4 s to Play: the page jumps to its title block.
+    for text in ('AlarmClock(KodiWinTopA,SetFocus(9001),00:03,silent)', 'AlarmClock(KodiWinTopB,SetFocus(9002),00:04,silent)'):
         ET.SubElement(root, 'onload').text = text
+    # The window-level fade at the top drew a black bar over the first episode row while an episode list had focus.
+    for holder in root.iter():
+        for child in list(holder):
+            if child.tag == 'control' and child.get('type') == 'image' and 'fade_down.png' in (child.findtext('texture') or '') and child.find('visible') is None:
+                ET.SubElement(child, 'visible').text = '!Control.HasFocus(52) + !Control.HasFocus(60)'
     for node in root.iter('control'):                      # Back sits at the page's left edge, not inside the phone column
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
             node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)

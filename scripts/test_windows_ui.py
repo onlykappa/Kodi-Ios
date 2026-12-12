@@ -282,15 +282,13 @@ class TapTargets(unittest.TestCase):
         self.assertEqual(nodes['9900'].findtext('width'), '1920')
         self.assertEqual(nodes['60'].findtext('width'), '1920')
         self.assertNotIn('p_btn', ET.tostring(nodes['9002'], encoding='unicode'))  # desktop fonts only in the new capsules
-        # PC round 5: the page opened scrolled to the episodes; early focus in an episode list goes back to Play, and the lists leave slack for the mouse rule
+        # PC hot-edit (round 5): the grouplist scrolls to Play only when focus moves into it from outside, so the page sends focus to Back, then Play, after the folder loaded
+        loads = ' '.join(o.text for o in wide.findall('onload'))
+        self.assertIn('SetFocus(9001),00:03', loads)
+        self.assertIn('SetFocus(9002),00:04', loads)
         for ident in ('60', '52'):
-            redirect = [o for o in nodes[ident].findall('onfocus') if o.get('condition') and o.text == 'SetFocus(9002)']
-            self.assertEqual(len(redirect), 1, ident)
-            self.assertLess(int(nodes[ident].findtext('height')), 1080)
-        loads = [o.text for o in wide.findall('onload')]
-        self.assertIn('SetProperty(Windows.ShowOpening,1,home)', loads)
-        self.assertTrue(any('ClearProperty(Windows.ShowOpening,home)' in t for t in loads))
-        self.assertIn('ClearProperty(Windows.ShowOpening,home)', ET.tostring(wide, encoding='unicode'))
+            self.assertLess(int(nodes[ident].findtext('height')), 1080)      # slack for the grouplist's whole-child mouse rule
+        self.assertEqual(nodes['9900'].findtext('width'), '1920')
 
     def test_show_page_starts_at_its_top_and_lists_fit(self):
         xml = ('<window><defaultcontrol always="true">50</defaultcontrol><controls>'

@@ -413,7 +413,11 @@ def start_home_watch(xbmc, monitor, xbmcgui=None):
     def work():
         try:
             import startup_loader
-            startup_loader.probe_rows(xbmc, log)
+            # PC (round 5): the two probe reads of TMDb Helper at start-up competed with the rows filling in (first poster row 4 to 8 s later). They only feed the log, so they wait.
+            def later():
+                if monitor is None or not monitor.waitForAbort(45):
+                    startup_loader.probe_rows(xbmc, log)
+            threading.Thread(target=later, name='kodi-windows-rows-probe', daemon=True).start()
             if xbmcgui is not None:threading.Thread(target=startup_loader.watch_menu_slot, args=(xbmc, xbmcgui, monitor), name='kodi-windows-menu-slot', daemon=True).start()
             startup_loader.watch_home(xbmc, monitor, log)
         except Exception as error:
