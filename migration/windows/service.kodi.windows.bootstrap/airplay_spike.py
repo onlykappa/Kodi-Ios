@@ -101,10 +101,12 @@ def run():
     log = lambda text: xbmc.log('Kodi Windows airplay spike: ' + text, xbmc.LOGINFO)
     dialog = xbmcgui.Dialog()
     here = xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.windows.bootstrap').getAddonInfo('path'))
-    lib = os.path.join(here, 'lib_airplay')
+    folder = 'py%d%d' % sys.version_info[:2]          # the libraries are packed per Python minor version (windows_airplay_libs.py)
+    lib = os.path.join(here, 'lib_airplay', folder)
+    log('Python %s, looking for %s' % (sys.version.split()[0], folder))
     if not os.path.isdir(lib):
-        log('the library folder lib_airplay is not in this package')
-        dialog.ok('AirPlay test', 'This build has no AirPlay library (lib_airplay is missing).')
+        log('no AirPlay library for this Python in the package (have: %s)' % ', '.join(sorted(os.listdir(os.path.join(here, 'lib_airplay')))) if os.path.isdir(os.path.join(here, 'lib_airplay')) else 'no lib_airplay folder')
+        dialog.ok('AirPlay test', 'This build has no AirPlay library for Python %d.%d.' % sys.version_info[:2])
         return
     if lib not in sys.path:
         sys.path.insert(0, lib)
@@ -114,8 +116,8 @@ def run():
         from pyatv.const import Protocol
         log('library loaded: pyatv %s in %.1f s, Python %s' % (getattr(pyatv, '__version__', '?'), time.monotonic() - began, sys.version.split()[0]))
     except Exception as error:   # the whole point of the spike: say which module could not load
-        log('library did not load: %s %s' % (type(error).__name__, str(error)[:200]))
-        dialog.ok('AirPlay test', 'The AirPlay library did not load: %s' % type(error).__name__)
+        log('library did not load: %s %s' % (type(error).__name__, str(error)[:300]))
+        dialog.ok('AirPlay test', 'The AirPlay library did not load: %s %s' % (type(error).__name__, str(error)[:160]))
         return
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
