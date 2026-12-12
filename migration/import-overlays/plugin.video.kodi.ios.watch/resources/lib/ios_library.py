@@ -374,6 +374,12 @@ def play_route(row):
          'resume':info.get('resume',{}).get('position',0),'total':info.get('resume',{}).get('total',0)}
  return ME+'?'+urllib.parse.urlencode(values)
 
+PLOT_LINE_CHARS=60   # characters of the 28-point caption that fit one line of an episode card (972 units wide), a little under what fits so a long line is never cut
+def plot_lines(text):
+ """1 to 4: the lines an episode's plot needs on the show page (0: no plot). A page's rows share one height (Kodi checks a layout's condition for the whole list, not per row), the longest plot's (portrait.episode_sizes)."""
+ text=' '.join((text or '').split())
+ return 0 if not text else min(4,-(-len(text)//PLOT_LINE_CHARS))
+
 def play_properties(rows):
  target=play_target(rows);props={'KodiIOS.DownloadedShow':'true','KodiIOS.PlayLabel':'','KodiIOS.PlayPath':'','KodiIOS.PlayResume':'0'}
  if target:
@@ -689,6 +695,8 @@ def _directory(handle,params):
   warm_copy(movie_warm_target(rows),xbmcvfs)   # roadmap 1A.4: the movie most likely to be resumed
   prefetch_copy(movie_warm_target(rows),xbmcvfs)
  seen=set()
+ plots=[plot_lines(row[3].get('plot','')) for row in rows if row[3].get('mediatype')=='episode']
+ if plots:props['KodiIOS.PlotLines']=str(max(plots))   # the page's rows are as tall as this season's longest plot (portrait.episode_sizes)
  for name,value in props.items():xbmcplugin.setProperty(handle,name,value)
  for path,label,art,info,is_folder in rows:
   if path in seen:continue

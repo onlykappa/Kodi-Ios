@@ -9357,3 +9357,9 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Not done: "N Seasons" and certificate in the facts line (no reliable source on the seasons page); Download pill in the render (the rig has no Elementum, and a downloaded show hides it by design); the Resume label and status line were not seen working because the fake data does not match the continue-watching ids; Starring/Crew/More Like This, Favourite/Watched.
 - Rig note: Kodi scrolls the page so the focused list sits at the top; the top of the page is reached with `SetFocus(9008)`.
 - Evidence: desktop Kodi rig only. Not a phone result.
+
+### ISSUE-767 follow-up 2: episode rows size to the plot; Download pill checked
+- Owner: size the plot by episode, not a fixed four lines. Kodi cannot do that per row: a list layout's condition is checked for the whole list (Kodi source `CGUIBaseContainer`), not per item, and a skin cannot measure text. So the page's rows share one height, set by the longest plot on the page: `ios_library.plot_lines` writes `KodiIOS.PlotLines` (0 to 4) as a folder property on a downloaded show, and `portrait.episode_sizes` has a layout for 0, 1, 2 and 3 lines; four lines stays the default.
+- Not covered: a streaming show from TMDb Helper has no such property, so its rows keep room for four lines. Making those shrink needs the app to read those plots first; not done.
+- Download pill: checked in the rig with a streaming-style fake show (Elementum on): Play Season 1 and Download sit side by side as on board 5. Not shown on a downloaded show, by design.
+- Evidence: desktop Kodi rig and unit tests (`test_episode_card`), not a phone.

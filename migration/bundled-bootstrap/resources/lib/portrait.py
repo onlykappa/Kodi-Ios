@@ -1330,7 +1330,7 @@ def bell_button():
 SHOW_CONTINUE=('String.IsEqual(ListItem.Season,Window(Home).Property(KodiIOS.ShowContinueSeason)) + String.IsEqual(ListItem.Episode,Window(Home).Property(KodiIOS.ShowContinueEpisode)) + '
  'String.IsEqual(ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))')
 EPISODE_H=440   # one episode card in the show page's list: picture, then room for four lines of plot (owner, build 698: the description was cut after two lines)
-def episode_item(focused):
+def episode_item(focused,lines=4):
  thumb_w,thumb_h=400,225
  bg=''   # Owner (2026-11-25): "the highlight stays as I scroll" and it looked like the row a tap would open. A phone has no hover: no row is drawn as chosen.
  return ('<control type="group"><visible>String.IsEqual(ListItem.DBType,episode)</visible>'+bg+image(SIDE,18,thumb_w,thumb_h,MEDIA+'white.png',SURFACE,diffuse=MEDIA+'thumb_mask.png')+
@@ -1341,7 +1341,18 @@ def episode_item(focused):
   label(SIDE+thumb_w+30,160,WIDTH-2*SIDE-thumb_w-30,48,'$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  ·  ]','p_cap',GREY)+
   label(SIDE+thumb_w+30,206,WIDTH-2*SIDE-thumb_w-30,40,'$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',ACCENT,'left','<visible>%s</visible>'%SHOW_CONTINUE)+
   # Owner (build 698 screenshot): the description was cut after two lines. Four lines fit (about 36 units each) and the card is 20 units taller to hold them.
-  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,150,'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
+  textbox(SIDE,thumb_h+30,WIDTH-2*SIDE,150 if lines==4 else max(36*lines,36),'$INFO[ListItem.Plot]','p_cap',GREY)+'</control>')
+
+def episode_sizes():
+ """Owner (2026-12-12): the plot takes the room it needs, 1 to 4 lines, none when there is none. Kodi cannot measure text in a skin and checks a layout's condition for the whole list, so the page's rows share one height: the folder's
+ KodiIOS.PlotLines (the longest plot, set by ios_library.plot_lines on a downloaded show) picks the layout; a page without it (TMDb Helper) keeps room for four lines."""
+ out=''
+ for n in (0,1,2,3):
+  cond='String.IsEqual(Container.Property(KodiIOS.PlotLines),0)' if n==0 else 'String.IsEqual(Container.Property(KodiIOS.PlotLines),%d)'%n
+  h=EPISODE_H-36*(4-n)-(36 if n==0 else 0)
+  out+=('<itemlayout height="%d" condition="%s">%s</itemlayout><focusedlayout height="%d" condition="%s">%s</focusedlayout>'
+        %(h,cond,episode_item(False,n),h,cond,episode_item(True,n)))
+ return out
 
 def chip_text(color,when=''):
  """A season chip's text. An arc (One Pace, ISSUE-499) has a short name in KodiIOS.ChipShort: long arc names do not fit a 250-unit chip in the bold 35 size, so they use the 30 size."""
@@ -1416,8 +1427,8 @@ def video_nav(original):
   '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
   '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
-  episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)','',EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
-  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap,EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
+  episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)',episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
+  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap+episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
  # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
  body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
