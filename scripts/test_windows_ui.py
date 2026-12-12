@@ -304,6 +304,24 @@ class TapTargets(unittest.TestCase):
         self.assertIn('SetFocus(9002)', out.findtext('onload'))                    # Play takes focus after the page loads
 
 
+class Toasts(unittest.TestCase):
+    def test_elementum_housekeeping_and_addon_updates_are_not_drawn_but_other_toasts_are(self):
+        import importlib.util, sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import pages
+        spec = importlib.util.spec_from_file_location('win_toasts', ROOT / 'migration/windows/ui/toasts.py')
+        toasts = importlib.util.module_from_spec(spec);spec.loader.exec_module(toasts)
+        page = pages.notification_dialog('Kodi-iOS player controls: notification', '410', 40, 1100, 'font_main_bold', 'font_midi')
+        out = ET.fromstring(toasts.place(page))
+        group = [c for c in out.find('controls').findall('control') if c.get('type') == 'group'][0]
+        shown = group.findtext('visible')
+        for word in ('Magneto', 'Elementum', 'updates available'):
+            self.assertIn(word, shown)
+        self.assertTrue(shown.startswith('!['))                                   # hidden only for these
+        self.assertIsNotNone(out.find(".//control[@id='401']"))                   # the heading and text controls Kodi fills are still there
+        self.assertEqual(toasts.place(toasts.place(page)), toasts.place(page))    # placing twice changes nothing
+
+
 class DesktopStatus(unittest.TestCase):
     def test_wide_library_status_keeps_every_shared_control_id(self):
         shared = ET.fromstring(generated_library_status())

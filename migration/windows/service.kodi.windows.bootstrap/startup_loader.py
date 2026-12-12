@@ -405,7 +405,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
 
         photos['started'] = True
         start_photos()      # the tiles' pictures are fetched in the background from start-up (PHOTO_DELAY), not when Search is first opened: the first visit had colour-only tiles (owner, 2026-12-12)
-        while not monitor.waitForAbort(0.3):
+        while not monitor.waitForAbort(0.1 if (state.get('entered') is not None and clock() - state['entered'] < 3.0) or not state['was_open'] else 0.3):   # quick while the page has just opened: the first letters of a fast typist (tester, #85: "ava" gave "va")
             if not xbmc.getCondVisibility(SEARCH_PAGE):
                 if state['was_open']:
                     state['entered'] = None

@@ -223,6 +223,10 @@ def share_build(root, log):
         theirs = Path(root) / 'addons' / 'service.kodi.ios.bootstrap' / 'build.json'
         if not ours.is_file() or not theirs.parent.is_dir():return False
         data = ours.read_bytes()
+        try:
+            info = json.loads(data.decode('utf-8'))
+            log('Installed build: %s | commit: %s' % (info.get('build', 'unknown'), info.get('commit', 'unknown')))   # tester, package #85: no such line was in the log
+        except ValueError:pass
         if theirs.is_file() and theirs.read_bytes() == data:return False
         theirs.write_bytes(data)
         log('Kodi Windows build.json shared with the diagnostics')

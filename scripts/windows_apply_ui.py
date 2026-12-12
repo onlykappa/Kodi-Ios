@@ -128,6 +128,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_keyboard', ROOT / 'migration/windows/ui/keyboard.py')
     keyboard = importlib.util.module_from_spec(spec);spec.loader.exec_module(keyboard)
     print('Text entry (typing on the PC keyboard, no on-screen keys):', ', '.join(keyboard.install(skin)) or 'already placed')
+    spec = importlib.util.spec_from_file_location('windows_toasts', ROOT / 'migration/windows/ui/toasts.py')
+    toasts = importlib.util.module_from_spec(spec);spec.loader.exec_module(toasts)
+    print('Toasts (Elementum housekeeping and add-on updates are not drawn):', ', '.join(toasts.install(skin)) or 'none')
     print('Staged Windows Home; fixture metadata:', bool(args.fixture))
 
 
