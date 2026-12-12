@@ -42,3 +42,11 @@ Also: first search "ava" took ~25 s (Enter 12:25:25 to results ~12:25:57), withi
 ## Other seen
 - Search/header clicks: Search tab opened on first click this run.
 - Google Drive and AllDebrid show as signed in after the owner signed in; Trakt "Sign in" opens its sheet over Settings.
+
+## Addendum (build #102, later in the run)
+- BUG, STILL OPEN: Library > Downloaded Movies shows NO metadata. Every card is a plain grey tile with only the title text: no poster, no year, no rating, no plot. Seen at every look (12:29, 12:36, after playback, ~15 s each, never a full minute). Titles are right (Ava, Avengers Infinity War, Buddy, Fall, Home Alone, Inception, Interstellar...). Log: no "Kodi iOS Library details:" or "refresh unavailable" lines, only "Library: movie page in 1.20 s" (12:36:03); drive-library-art.json exists with 1 entry; TMDb Helper's own API key setting is empty.
+- PASS: mouse wheel in a video changes volume and shows the volume bar (98 shown); picture fills the width (small 1280x534 file).
+- PASS: F8 video settings is one centred column, no side "Close" panel (the "Video stream" value is clipped at the left).
+- Gear icon: the Picture button shows a gear. It opens the small Picture panel (Saturation, "All videos"), not full video settings. The panel closes by itself when playback stops. After stopping, a bare "Kodi iOS Watch Options" page with a spinner shows for ~10 s before the library returns.
+- Genre pictures: tiles stayed coloured gradients with no pictures at +57 s and still ~13 min after the second launch; there is no genre_photos folder.
+- Esc in the Search keyboard: no keyboard dialog opens (Return on the box moves focus to a genre tile), so nothing to cancel.
