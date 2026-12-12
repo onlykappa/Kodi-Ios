@@ -17,3 +17,4 @@ Files live in `migration/windows/mockups/` (and one in `docs/design/`).
 Home, Search, Library, Movies and TV lists, the Stream/Download card and Settings have no Windows mockup yet: they reuse the iPhone pages, widened.
 
 Back to [all mockups](../README.md).
+| [settings-accounts-proposed.html](../../../../migration/windows/mockups/settings-accounts-proposed.html) | Settings, Accounts, a Player sub-page and the sign-in code sheet (one full-width column) | proposed 2026-12-12, no approval recorded |
