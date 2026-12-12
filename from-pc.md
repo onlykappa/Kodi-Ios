@@ -223,3 +223,21 @@ H. Fresh launch: "Find something to watch" empty state at 5 s, hero text ~7 s, h
 13. PASS - Google Drive, Favourites, How it works, Add-ons, File manager, Event log, Information open and return. Check for updates and Export diagnostic log not pressed. Blank white icons on How it works, Event log, Information.
 14. PASS - "Add a service" opens the AllDebrid / TorBox sheet. "Not now" button is drawn with pointed ends (so is the code box on the sign-in sheet).
 15. PASS from the Library page (Downloaded Movies empty; Back returns to Library). Other entry points not tested.
+
+---
+# RESULTS: build #90 (commit c6ddd30), fresh install, signed out. #89 was cancelled; its pages are checked here.
+
+1. PARTIAL. No empty Home before setup: PASS (black to ~4 s, "Getting Kodi ready" 5 s to 18+ s, setup sheet by 22 s). After "Skip for now": FAIL. Hero at 1-6 s with NO rows; at ~10 s hero is replaced by "Find something to watch" (rows start below it); hero + posters correct by 15 s.
+2. PARTIAL. Text no longer shows through the menu: PASS. Season chips still ALL turn white while the menu is open: FAIL.
+3. PASS with note: icons visible; How it works and Information are faint (white on light grey).
+4. PARTIAL. Code box round: PASS. "Not now" on Add a service still has pointed ends: FAIL.
+5. FAIL. genre_photos folder is not created, even after opening Search (tiles do show photos). Only matching log line: "Kodi Windows genre picture address is not http: image://https%3a%2f%2fimage.tmdb.org%2f..." so the image:// wrapper needs to be unquoted before the check.
+AllDebrid Backspace: still lands on Settings, not Accounts. Log after the key press: "sign-in sheet: IOSSignInAllDebrid.xml closed", then 4 s later "AllDebrid sign-in: canceled" and the debrid_signin_page close diagnostic. No window-change line.
+
+# #89 pages
+A. Profiles: PASS (wide row, round initials, green "Signed in now", Add Profile, Back arrow). Add Profile opens Kodi's old "Profile Settings" window (not redesigned, distorted pictures), and Esc from it lands on Settings, not Profiles.
+B. Providers: title, Check all top right, tab chips, four tiles, rows, Check all / Stop checking, tab switch all work: PASS. Issues: the panel behind the tiles (and the progress panel) has pointed/distorted ends; the first row's initials ("TO") are white on a white circle; the provider detail page is still phone size and its round picture is cut off at the top.
+C. Google Drive: PASS signed out (only "Add an account"). Account rows and "Save downloads to" NOT TESTED.
+
+# Add-ons (described instead of screenshots; screenshots stay on the PC)
+Two different lists are drawn on top of each other: the narrow left side menu (My add-ons, Recently updated, Available updates, Manage dependencies, Running add-ons, All repositories, two repository names; rows ~80 px apart) is always drawn over the left column of the main two-column grid (rows ~120 px apart). This is whole rows from two lists, not name/version lines. Front page grid: Install from repository, Search / Available updates, Install from zip file. My add-ons grid: All, Audio encoders, Game add-ons... / Add-on repository, Context menus...
