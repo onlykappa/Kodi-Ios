@@ -90,3 +90,24 @@ File: `addons\skin.arctic.fuse.3\1080i\MyVideoNav.xml`. Two changes:
  <visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
 ```
 On screen: a thin grey track with a lighter thumb under the chips, only for shows with more than 8 seasons; dragging the thumb with the mouse scrolls the chips (tested: Season 1-9 to Season 12-20 on a 29-season show). It sits in the 8 px gap above the episode list, nothing moves. Do NOT use round_s.png here: with a thin height it draws a tapered sliver.
+
+---
+# UPDATE 5
+
+## 7b. Slider bar restyled (replaces the control in item 7): grey pill track, white pill thumb, clear of the chips
+Same file, same place (right after list 61). Use this instead of the scrollbar block in item 7:
+```
+<control type="image"><left>72</left><top>132</top><width>1776</width><height>18</height><texture border="8" colordiffuse="FF3A3A3C">special://skin/extras/portrait/pill16.png</texture><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
+<control type="scrollbar" id="6199"><left>75</left><top>135</top><width>1770</width><height>12</height><texturesliderbackground /><texturesliderbar border="5" colordiffuse="FFE5E5EA">special://skin/extras/portrait/pill11.png</texturesliderbar><texturesliderbarfocus border="5" colordiffuse="FFFFFFFF">special://skin/extras/portrait/pill11.png</texturesliderbarfocus><textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage><onup>9002</onup><ondown>60</ondown><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
+```
+(pill16.png is 40x16, border 8; pill11.png is 30x11, border 5: the two pill textures that fit a thin bar. The thumb is inset 3 px inside the track.) Verified on screen on a 29-season show.
+
+## 8. FIRST LAUNCH: what the timeline says (warm profile, 28 copies), for the coder
+All times are seconds after the first log line (kodi.exe start):
+- 0.6 skin unloaded, 0.9 Home loaded. 2.9 hero.home asked and served from its copy (0 ms): the hero is already on screen about 3 to 4 s in.
+- 3.6 service starts (win_check). 5.0 "initialization completed". 5.1 win_addons. First poster row (Netflix, key r599988...) asked 5.4, served in 62 ms.
+- 7.9 "28 copies in the profile at start, 22 flags on" (the listing-cache thread logs this 2.8 s AFTER it is started; that gap is the import of portrait / ios_cache). 8.2 "22 rows and heroes served from copies".
+- 8.4 to 12 s: the other rows are asked, one about every 0.2 to 0.5 s, and each is served in 0 to 60 ms from its copy. Rows are on screen from about 9 s, all by about 12 s.
+So every copy is served in milliseconds; the time goes on WHEN the rows are asked (the skin only asks after about 9 s except the first row) and on the 3.5 s before the service runs at all.
+Tried: starting the listing-cache thread first thing in `settle` (before hide_parent_rows, seed_skin, seed_nodes, trim_helper_menu): NO gain (the 2.8 s is inside the thread's imports), reverted.
+Suggestions, cheapest first: (1) item 5 above (skip/postpone the two TMDb probes: already 4 to 8 s). (2) Find what makes the skin ask for rows 2 to 9 only after about 8 s (the 22 `PortraitCache.*` flags are already on at start, so the skin could ask at load): rows 5005 had 18 items at 9 s but was asked at 5.4 s, so something in Home.xml holds the other rows back (not Portrait.FirstCover: it is False at 2.9 s). (3) A new install has no copies in the profile at all: ship the 28 copies (and the 22 flags) in the installer's seed so the very first launch is the same as this warm one; the code already seeds from "the lists shipped in the app" (`cache.seed(... cache.load_seeds(watch))`): check those seed files are in the package and newer than a few days.
