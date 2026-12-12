@@ -39,3 +39,12 @@ Install: zip from the green run, SHA-256 matched the .sha256 file, fresh folder,
 10. Diagnostics still report build/commit "unknown".
 11. Log: `Control 50` and `Control 9002` in window 10025 "asked to focus, but it can't" (08:28:39, 08:19:39); `CRendererHQ: chosen scaling method 1 is not supported by renderer` (08:26:07); no `Control 4001`.
 12. Kodi Windows listing cache: "2 failed (...: Invalid params.)".
+
+## Addendum: service comparison and remaining gaps
+- TorBox stored 720p (Zorro, The Gay Blade): pick to file open 2.4 s; hand-over direct 0.6 s. TorBox stored timings overall: 2.4-2.7 s.
+- AllDebrid stored on #82: not cleanly measured. A replay of an already-played title (Simpsons Movie, S01E01, Mark of Zorro) skips the quality sheet and the own_play route entirely, resumes at the saved position and opens in about 1-5 s, so it is not comparable.
+- No fair same-title comparison exists. Service step: AllDebrid ~1.1-1.2 s resolve, TorBox ~1.7-1.9 s. Overall TorBox looked as fast or faster because hand-over was 0.6 s.
+- TorBox with no sources (The Nephews of Zorro): sheet shows "Finding sources..." then "No sources found" after ~12 s; fine.
+- Unstored 720p on TorBox: not tested (no unstored title found).
+- Still untested: item 4 (60 s Search click), item 10 (Orange Is the New Black, La Promesa), item 11 (Drive checklist green check), Drive download queue confirmation.
+- New issue: repeat plays resume with no sheet and no own_play trace (confirm this is intended).
