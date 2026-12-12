@@ -49,7 +49,7 @@ def window():
     cancel = _button(CANCEL, PAD + INNER - 2 * BUTTON_W - 16, y, p.SURFACE2, 'Cancel', p.WHITE, CANCEL, DONE, EDIT)
     done = _button(DONE, PAD + INNER - BUTTON_W, y, p.WHITE, 'Done', 'FF000000', CANCEL, DONE, EDIT)
     card = ('<control type="group"><centerleft>50%%</centerleft><centertop>45%%</centertop><width>%d</width><height>%d</height>%s%s%s%s%s%s%s</control>'
-            % (CARD_W, CARD_H, p.surface(0, 0, CARD_W, CARD_H, 'group.png', p.SURFACE2, 64), heading, field, edit, hint, cancel, done))
+            % (CARD_W, CARD_H, p.surface(0, 0, CARD_W, CARD_H, 'group.png', p.SURFACE2, 72), heading, field, edit, hint, cancel, done))
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop text entry (no on-screen keys) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="fade" start="0" end="100" time="140">WindowOpen</animation><animation effect="fade" start="100" end="0" time="100">WindowClose</animation>'
             '<controls>%s%s</controls></window>\n') % (p.MARKER, DONE, dim, card)

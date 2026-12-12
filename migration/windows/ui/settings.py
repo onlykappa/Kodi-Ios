@@ -28,7 +28,7 @@ TILE = 42
 GROUP_GAP = 30
 BACK = 9001
 BOOT = 'RunScript(service.kodi.ios.bootstrap,%s)'
-BLUE, GREEN, ORANGE, PURPLE, TEAL, SILVER, RED = 'FF0A84FF', 'FF30D158', 'FFFF9F0A', 'FFBF5AF2', 'FF64D2FF', 'FFAEAEB2', 'FFFF453A'
+BLUE, GREEN, ORANGE, PURPLE, TEAL, SILVER, RED = 'FF0A84FF', 'FF30D158', 'FFFF9F0A', 'FFBF5AF2', 'FF30B0C7', 'FF48484A', 'FFFF453A'   # TEAL and SILVER darker: a white glyph on the light shades vanished (PC test, build 88)
 
 # (label, one grey line, action, glyph, tint, capability that must be supported or limited)
 KODI = [

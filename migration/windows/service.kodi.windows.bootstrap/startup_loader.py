@@ -242,16 +242,36 @@ def photo_file(folder, url):
     return Path(folder) / (hashlib.sha1(url.encode('utf-8')).hexdigest()[:20] + '.jpg')
 
 
-def localize_photos(folder, set_property, fetch=None, workers=6):
+class DaemonPool(object):
+    """A few daemon worker threads taking jobs from a queue. ThreadPoolExecutor's workers are joined when Python shuts down, so a picture still downloading (15 s limit) held Kodi's
+    exit (PC build 96: "service.py did not stop in 5 s", one hang after "Application stopped"). Daemon threads are simply dropped."""
+    def __init__(self, workers):
+        import queue
+        import threading
+        self.jobs = queue.Queue()
+        for _ in range(workers):
+            threading.Thread(target=self._work, name='kodi-windows-photo', daemon=True).start()
+
+    def _work(self):
+        while True:
+            job, args = self.jobs.get()
+            try:job(*args)
+            except Exception:pass
+
+    def submit(self, job, *args):
+        self.jobs.put((job, args))
+
+
+def localize_photos(folder, set_property, fetch=None, workers=6, log=lambda text: None):
     """A set_property that points a genre tile at a file on disk (instant) instead of a TMDb address (a download every time Search is opened, 5 to 40 s on the PC: owner,
     2026-12-12 "search photos should be instant"). A picture already on disk is used at once; one that is not is shown from its address while a few threads save it, then the
     property switches to the file. `fetch(url, path)` saves one picture (default: urllib, 15 s limit); a failure leaves the address in place."""
     import threading
-    from concurrent.futures import ThreadPoolExecutor
     from pathlib import Path
     folder = Path(folder)
-    pool = ThreadPoolExecutor(max_workers=workers)
+    pool = DaemonPool(workers)
     pending = set()
+    seen = {}
     lock = threading.Lock()
 
     def download(url, path):
@@ -267,13 +287,23 @@ def localize_photos(folder, set_property, fetch=None, workers=6):
             (fetch or download)(url, path)
             if path.is_file() and path.stat().st_size > 1000:
                 set_property(name, str(path))
-        except Exception:
-            pass
+                if not seen.get('saved'):
+                    seen['saved'] = True;log('Kodi Windows genre pictures: first one saved in %s' % folder)
+            else:
+                log('Kodi Windows genre picture too small or missing: %s' % path.name)
+        except Exception as error:   # PC build 88: no folder appeared and nothing said why
+            if seen.get('failed', 0) < 3:
+                seen['failed'] = seen.get('failed', 0) + 1;log('Kodi Windows genre picture not saved: %s %s (%s)' % (type(error).__name__, str(error)[:100], str(url)[:60]))
         finally:
             with lock:pending.discard(name)
 
     def put(name, url):
+        if url and str(url).startswith('image://'):   # PC build 90: the lists hand over image://<quoted address>/ ; the real address is inside
+            from urllib.parse import unquote
+            url = unquote(str(url)[len('image://'):]).rstrip('/')
         if not url or not str(url).startswith(('http://', 'https://')):
+            if url and not seen.get('odd'):
+                seen['odd'] = True;log('Kodi Windows genre picture address is not http: %s' % str(url)[:60])
             set_property(name, url);return
         path = photo_file(folder, url)
         if path.is_file() and path.stat().st_size > 1000:
@@ -343,7 +373,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
         watch = SearchWatch(send)
         photos = {'started': False, 'go': threading.Event()}
 
-        put_photo = localize_photos(Path(profile) / 'addon_data' / 'service.kodi.windows.bootstrap' / PHOTO_FOLDER, home.setProperty)
+        put_photo = localize_photos(Path(profile) / 'addon_data' / 'service.kodi.windows.bootstrap' / PHOTO_FOLDER, home.setProperty, log=lambda text: xbmc.log(text, xbmc.LOGINFO))
 
         def start_photos():
             store = str(Path(profile) / portrait.GENRE_PHOTOS)
@@ -405,7 +435,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
 
         photos['started'] = True
         start_photos()      # the tiles' pictures are fetched in the background from start-up (PHOTO_DELAY), not when Search is first opened: the first visit had colour-only tiles (owner, 2026-12-12)
-        while not monitor.waitForAbort(0.3):
+        while not monitor.waitForAbort(0.1 if (state.get('entered') is not None and clock() - state['entered'] < 3.0) or not state['was_open'] else 0.3):   # quick while the page has just opened: the first letters of a fast typist (tester, #85: "ava" gave "va")
             if not xbmc.getCondVisibility(SEARCH_PAGE):
                 if state['was_open']:
                     state['entered'] = None

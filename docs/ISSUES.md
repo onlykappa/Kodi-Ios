@@ -10017,9 +10017,92 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - **Not proven on the PC.** To check: first launch ever: pictures on the tiles within about 20 s of start, not on first opening Search; every later launch: pictures on the tiles the moment Search opens.
 - **Not done:** the very first launch of a new install still has to download them once (no offline seed: the pictures are TMDb's and the genre choice needs TMDb Helper).
 
-## ISSUE-WIN-63: Providers page drawn at desktop size; Check all shared ids with providers 10 and 11 (2026-12-12)
-- **Request (owner, approved mockup `status-pages-proposed.html` board 1):** Providers (and a provider's page) were the phone's column at phone sizes.
-- **Fix:** new `migration/windows/ui/providerspage.py` (run by `windows_apply_ui.apply` after Accounts): full-width column, 24 px rows, tabs, count tiles, Check all top right, grouped rows. Same ids and window properties as the shared pages, so `providers_page.py` fills them unchanged.
-- **Bug found while doing it (shared, phone too):** Check all and Stop checking were buttons 9620 / 9621, but provider slots are 9611 + n, so the 10th and 11th providers were also 9620 and 9621: tapping them started or stopped a check instead of opening the provider (and two controls shared an id). They are now 9690 / 9691 in `settings_page.providers_page`, `providers_page.py` and the Windows page. Phone-safe, but the phone page changed: needs a look on the iPhone.
-- **Retest:** `DesktopProviders` tests (ids unique, no phone fonts, idempotent); desktop rig renders of both pages.
-- **Not proven on the PC or phone.** Favourites and Library status pages from the same mockup are not coded yet (Library status already has its own desktop page).
+## ISSUE-WIN-63a: Check all shared button ids with providers 10 and 11 (2026-12-12, shared fix)
+- **Bug (shared, phone too):** Check all and Stop checking were buttons 9620 / 9621, but provider slots are 9611 + n, so the 10th and 11th providers were also 9620 and 9621: tapping them started or stopped a check instead of opening the provider, and two controls shared an id.
+- **Fix:** they are now 9690 / 9691 in `settings_page.providers_page`, `providers_page.py` and the Windows Providers page (`providerspage.py`, the other session's version; mine, written in parallel, was dropped on merge).
+- **Not proven on the PC or phone.** The iPhone Providers page changed: needs a look on the phone.
+
+## ISSUE-WIN-66: tester bug list for package #85 (2026-12-12): toasts, build commit, Search first letter
+- **2, 3 first-launch toasts over the header ("Magneto Module: Error cleaning Settings.xml...", "Elementum daemon has started", "Add-on updates available") (code):** `ui/toasts.py` hides the shared toast window's banner for exactly those messages (Elementum's own housekeeping and Kodi's add-on update notice; the app has its own update check). Every other toast is drawn as before. Not proven on the PC.
+- **7 diagnostics `commit: "unknown"`, no "Installed build" line (code):** `scripts/windows_package_probe.py` writes `commit` (GITHUB_SHA) and `workflow_run` into build.json; the service logs `Installed build: N | commit: X` when it shares the file with the diagnostics. Needs a new package to show.
+- **4 Search reopened, "ava" typed fast gave "va" (code):** the Search watch looked every 0.3 s; while the page has just opened (first 3 s) it looks every 0.1 s, so focus reaches the box sooner. Letters typed before the box has focus cannot be recovered: if it still loses the first letter the next step is the page's own focus (skin) rather than the service. Not proven on the PC.
+- **8 `portable_data\userdata\keymaps\zz-windows-desktop.xml` missing (intended):** the installer writes the keymap to `system\keymaps` (the program folder), which Kodi loads; the profile copy is not needed.
+- **1, 6 first-launch sheet and Search pictures:** fixes in package #87 (ISSUE-WIN-64 and -65), included in this package; still not tested.
+- **5 grey posters in Movies rows 2 and 3 for a few seconds after the chip switch (not rechecked):** the pictures are fetched on demand; not changed.
+- **9 Trakt 401 when signed out, 12 GetDirectory errors for the player folders when the card opens, 11 rows one plugin start after another:** log noise or design, not changed (11: see the discussion in ISSUE-WIN-57 and the redesign proposal; needs the #88 timings first).
+- **10 show page episode rows: mouse hover and right-click:** the list slack and focus fixes of ISSUE-WIN-49 follow-up 2 are in the package; not retested yet.
+
+## ISSUE-WIN-67: owner approval of the status-pages mockup (2026-12-12, `migration/windows/mockups/status-pages-proposed.html`)
+- Approved by the owner (still to be coded, one page at a time, nothing built yet): 1 Providers, 2 Library status, 3 Favourites, 4 Profiles, 5 Google Drive, and the Kodi windows 7 Add-ons, 8 File manager, 9 Event log, 10 System information. The owner approved boards 1 to 3 and 5 to 10 by the word "approve" on 2026-12-12 and was then shown all ten (an unclosed board had hidden 4 to 10 until `c21b1de`): they should confirm the ones they had not yet seen (4, 5, 7 to 10) when they look.
+- Board 6, How it works: **leave the current detailed page alone**; the board is a later idea and is not to be built.
+- Still to draw and approve before any code: Kodi's Skin, Interface, Player, Media, System and Services settings windows ("those pages need to be remade").
+
+## ISSUE-WIN-68: coding the approved status pages (2026-12-12; mockup `status-pages-proposed.html`, approved in ISSUE-WIN-67)
+- **Done so far (Windows files only):** Profiles (`ui/profilespage.py`: 100-high rows, 64 round picture, 26 px name, green dot and "Signed in now"), Providers (`ui/providerspage.py`, new: title, Check all and the two tabs on the top rows, the four counts as tiles, grouped 96-high rows; every control id and window property of the shared page is kept, a test checks both).
+- **Also done:** Google Drive accounts (`ui/driveaccountspage.py`, same approach: ids and properties kept, tested).
+- **Library status:** `ui/status.py` already draws a desktop page with a summary strip and four count tiles; it needs only a look on the PC against board 2, not a rewrite.
+- **Still to do, in this order:** Favourites (the manager pages IOSFavManage / IOSFavPick are a slot-based multi-page template, a larger job), then the Kodi windows Add-ons, File manager, Event log, System information. The Skin, Interface, Player, Media, System and Services windows need their own mockup first.
+- **Not proven on the PC, and not looked at in a rig render** (no Windows rig run for these two): the tester should check the picture, spacing and that every row opens.
+
+## ISSUE-WIN-69: PC results of build #88, fixes (package #90)
+
+- First launch showed an empty Home before the sheet and lost the hero after "Skip for now". Cause: two skin reloads (the includes build after the sheet, rows held back by the cover) with the Getting ready screen closed early. Fix: a pending first run builds the includes behind the cover, lets the rows start, keeps the screen up until the sheet is closed (`service.py` `settle(first_run)`, `early_welcome`). Not proven on the PC.
+- Season chips turned white while the episode menu was open (empty season equals empty season). Fix: the "selected" test requires a non-empty season. The menu card is now opaque. Not proven on the PC.
+- Blank icons on Settings (System, Services, Tools, How it works, Event log, Information): white glyphs on the light silver and teal tiles. Tiles darkened. Not proven on the PC.
+- Sign-in sheet: "Not now" button and code box had pointed ends (no texture at that height). Button is now 72 high, code box uses the card radius. Not proven on the PC.
+- Genre pictures not saved (no `genre_photos` folder): the save failure was silent. Logging added (first save, first three failures, non-http address). Cause still unknown: needs the PC log lines "genre picture".
+- Open: Backspace on the AllDebrid sheet also leaves Accounts (needs a log with the key press), Information chip clipped, Add-ons list overlap (board 7 pending).
+
+## ISSUE-WIN-70: PC results of build #90, second round (package #91)
+
+- Genre pictures not saved: the lists give `image://<quoted address>/`; the wrapper is now unquoted before the http check (`startup_loader.localize_photos`). Not proven on the PC.
+- Backspace on the AllDebrid sheet left Accounts: the log shows the sheet closed, then 4 s later "sign-in: canceled". Cause: the worker thread's closing step ran `Dialog.Close(all,true)` after the person had already left the sheet, which closed the Accounts page. The worker now closes only if the person has not left (shared `debrid_signin_ui.py`, `torbox_signin_ui.py`, same logic on the phone; not proven on the PC or phone).
+- Season chips white with the menu open: the chips are now "selected" only when no modal dialog is open. Not proven on the PC.
+- "Not now" capsule (choice sheet) pointed: 96 high used pill_128; the Windows copy now uses pill_96. Providers panels use the card radius; initials on a white tile are drawn black. Silver tiles darker. Not proven on the PC.
+- Open: empty Home flash is gone, but after "Skip for now" the hero shows without rows, is replaced by "Find something to watch" at about 10 s and rows come by 15 s (log lines for that window requested). Add-ons page shows two lists drawn over each other (redesign pending). Profile Settings window and the provider detail page are still phone/old windows.
+
+## ISSUE-WIN-71: Add-ons, Event log, System information and File manager on the desktop (interim)
+
+- PC build 90: the Add-ons window drew Fuse's stock side menu over the phone page's list (two lists on top of each other). Windows kept Fuse's own windows for these four. They now take the same route as the other app pages: the generated phone page in a column (`column.py` `KODI_WINDOWS`), then the full-width pass (`fullwidth.py`). Ids and actions are the shared pages'. This is the interim look (the phone's rows, stretched), not the approved board 7 design. Not seen on the rig and not proven on the PC.
+
+## ISSUE-WIN-72: packages #91 and #92 failed in the package probe; first-launch rows
+
+- `ui/sheets.py` used a variable that my edit had removed (`UnboundLocalError: fixed`), so the package build failed in `windows_package_probe.py` for #91 and #92. Fixed. Lesson: the unit tests do not install the choice sheet; the probe does.
+- Hero emptied about 10 s after "Skip for now" (PC log of #90): the rows were never asked for while the sheet was up, so the Home watch reloaded the skin at 18 s. Now a first launch gives the rows the same wait behind the Getting ready screen as every other launch, before the sheet opens (`early_welcome` calls `startup_loader.load_rows`). Not proven on the PC.
+
+## ISSUE-WIN-73: Add-ons window drawn from board 7
+
+- `ui/addonbrowser.py` replaces the interim stretched page: back arrow and title, four chips (My add-ons, Install from repository, Install from zip file, Search) and one wide list 50 for every addons:// folder, with Install / Installed / Update on the right. Kodi's ids and the shared actions (`addon_zip`, `addon_search`) are kept; the window opens on My add-ons (`Container.Update(addons://user/)`). Not seen on the rig and not proven on the PC; the tester should check the chip row, the sub-folders and Back.
+
+## ISSUE-WIN-74: provider detail page drawn for the window
+
+- `ui/providerdetailpage.py`: one centred 1160-wide column (round initial, name, check result, covers, last check rows, switch, Check this provider, note). Ids (9001, 9611, 9612, 9613, 9300) and window properties are the shared page's (test `ProviderDetailWide`). The initial is drawn black on a white tile. Not seen on the rig and not proven on the PC.
+- Kodi's Profile Settings window (Add Profile) is a stock settings dialog; it goes with the settings-window mockup batch (Skin, Interface, Player, Media, System, Services) rather than getting its own design.
+
+## ISSUE-WIN-75: PC results of #94 (first look at the new Add-ons window)
+
+- Add-ons lists were empty ("Nothing here yet"): the window lacked `<views>50</views>`, which Kodi needs to fill a media window's list (the shared page keeps it from the stock window). Added. The opening `Container.Update` now replaces, so Back from My add-ons closes the window. Not proven on the PC.
+- First launch: rows still had no items after the sheet and the Home watch reloaded the skin ~3 s later in plain sight. The reload now runs once behind the Getting ready screen right after the sheet closes, then the rows get their wait. Not proven on the PC.
+- Open: Install from zip file shows the iPhone wording ("Share or AirDrop", "Files app"; shared `addon_zip.py`), and Esc does not close the Search keyboard although it says "Esc cancels" (Cancel does).
+
+## ISSUE-WIN-76: PC results of #95 (Add-ons, provider detail, File manager, normal launch)
+
+- File manager: empty ("2 Objects", no rows). The phone page stacks the two lists for a 2090-high screen, so on the 1080-high window they had no height. New desktop page `ui/filemanager.py` (board 8: two panes side by side, Kodi's ids 20/21, 101/102, 12/13, 9001). Not proven on the PC.
+- Add-ons: Back from My add-ons went to the previous list or the old root. The chips now replace the folder instead of stacking it, and the root is titled "Add-ons". A Back key press from My add-ons now goes to that root; Back there closes. Not proven on the PC.
+- Provider detail: square stubs beside "Use for streaming" were cards drawn with a corner radius larger than half their height; every card now uses at most half its height. "TO" initials white on white: still not understood (every tint in `providers_page.TINTS` is dark), needs the tint value from the PC. Open.
+- Normal launch: "Find something to watch" flashed at 2-3 s. It is now shown only after `KodiWindows.Settled` (10 s after the service starts). The rows still arrive at 4-5 s; the 1.4 s silent gap before the first cached row is asked is not explained. Timing lines added ("Kodi Windows timing: service entered / workers started", "Kodi iOS watch plugin: started", Windows only) so the next log shows where the time goes. Not proven on the PC.
+- Open, not started: Event log rows half width, Information chip clipped (both still the stretched phone page).
+
+## ISSUE-WIN-77: PC results of #96
+
+- Exit hang (one hang after "Application stopped", a 15 s exit): the picture downloads ran in a `ThreadPoolExecutor`, whose workers Python joins at shutdown, so a download with its 15 s limit held Kodi's exit. They now run on daemon threads (`startup_loader.DaemonPool`). This is one possible cause; the log also names TMDb Helper's `plugin.py` and the iOS bootstrap `default.py` (not ours) as slow to stop. Not proven on the PC.
+- File manager highlighted a row in both panes: the highlight now shows only in the pane that has focus. Add-ons: the red dot on "Available updates" now carries the count. Not proven on the PC.
+- Normal launch still 5 s: the timing lines show Home.xml at +0.8 s, the watch plugin at +2.4 s, the first cached row at +2.8 s, our service entering at +3.7 s and starting its workers at +5.8 s. So the gap before the first row is Kodi's own (about 1.6 s between Home loading and the first plugin) and is not our service. Open: find what Kodi does in that gap (skin texture loading, other add-on services starting), and fetch later rows in parallel.
+- "TO" (Torrentio) initials #FFFFFF on #F7F6FF: `tint_of('torrentio')` is a dark grey, so the circle should not be near white. Cause unknown. Open.
+- Open: provider rows slightly pointed ends, Event log half-width rows, Information "Privacy policy" chip.
+
+## ISSUE-WIN-78: pointed corners, Event log and Information chips (owner: "why can't you fix this?")
+
+- Cause of the pointed ends: `group.png` has a 70 px corner (`settings_page.RADIUS = 70`) but the Windows pages drew it with border 64, and with a border under 72 on cards shorter than 144 high. Corners are now drawn with border 72 on cards 144 high or more, and cards shorter than that use `row_only.png` (43 px corner). Changed in the provider detail page, Providers panels, sign-in sheet, exit card and keyboard. Not proven on the PC.
+- Event log: new desktop page `ui/eventlog.py` (Kodi's ids 50, 21, 22, 4, 20, 9001; one wide list). Information: the chip row (grouplist 9003) is widened to 1740 (`ui/sysinfo.py`). Not seen on the rig and not proven on the PC.
+- Still open: the 5 s normal launch (Kodi itself spends about 1.6 s between loading Home.xml and the first plugin; one guess is the time Kodi needs to build Home's very large control tree, untested) and "TO" initials (`F7F6FF` appears nowhere in the code and `tint_of('torrentio')` is a dark grey).

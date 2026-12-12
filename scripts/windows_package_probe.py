@@ -80,7 +80,7 @@ def main():
         # This build's number (the CI run number; 0 off CI), read by the in-app updater to know what is newer.
         number = int(os.environ.get('GITHUB_RUN_NUMBER') or 0)
         (home / 'addons' / ID).mkdir(parents=True, exist_ok=True)
-        (home / 'addons' / ID / 'build.json').write_text(json.dumps({'build': number, 'channel': 'windows'}), encoding='utf-8')
+        (home / 'addons' / ID / 'build.json').write_text(json.dumps({'build': number, 'channel': 'windows', 'commit': os.environ.get('GITHUB_SHA') or 'unknown', 'workflow_run': os.environ.get('GITHUB_RUN_ID') or ''}), encoding='utf-8')
         # The installer is built from this clean copy, before the test settings below go into it.
         setup = installer_build(home, Path(os.environ['RUNNER_TEMP']) / 'windows-installer-out', work / 'installer-work', number)
         result.update(setup=setup.name, setup_bytes=setup.stat().st_size, setup_sha256=hashlib.sha256(setup.read_bytes()).hexdigest())

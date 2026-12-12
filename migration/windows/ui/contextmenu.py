@@ -58,6 +58,7 @@ def variables():
 
 
 def wrap(xml):
+    xml = xml.replace('colordiffuse="F52C2C2E"', 'colordiffuse="FF2C2C2E"')   # PC build 88: the episode text showed through the menu
     xml = xml.replace('$VAR[Portrait_Ctx_Label_', '$VAR[Windows_Ctx_Label_').replace('$VAR[Portrait_Ctx_Icon_', '$VAR[Windows_Ctx_Icon_')
     root = ET.fromstring(xml)
     controls = root.find('controls')

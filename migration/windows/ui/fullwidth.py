@@ -246,6 +246,7 @@ def spread(parent, old_w, delta):
 
 
 # Windows the app opens as a whole page although Kodi calls them dialogs (opaque backdrop, back arrow, a list). Pop-up sheets are not in this list.
+KODI_WINDOWS = ('SettingsSystemInfo.xml',)   # same list as column.py
 DIALOG_PAGES = ('IOSAddonUpdates.xml', 'IOSLibraryFreeUp.xml', 'IOSLibrarySelect.xml', 'IOSLibraryShow.xml', 'IOSQueueList.xml',
                 'IOSUpscaleNext.xml', 'IOSUpscaleShow.xml', 'IOSSettingsSearch.xml')
 
@@ -277,7 +278,7 @@ def place(page_xml, page=False):
 def install(skin, names=None):
     folder = Path(skin) / '1080i'
     done = []
-    for path in sorted(folder.glob('IOS*.xml')):
+    for path in sorted(list(folder.glob('IOS*.xml')) + [folder / n for n in KODI_WINDOWS if (folder / n).is_file()]):
         if names is not None and path.name not in names:
             continue
         text = path.read_text(encoding='utf-8')

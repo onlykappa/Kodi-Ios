@@ -16,7 +16,7 @@ import signin_dialogs as sd
 
 CARD_W, PAD = 800, 40
 INNER = CARD_W - 2 * PAD
-BUTTON_H = 80
+BUTTON_H = 72
 WORDS = (('Safari', 'your browser'), ('link this phone', 'link this PC'))
 
 
@@ -37,13 +37,13 @@ def window(spec):
     has = lambda k: '!String.IsEmpty(Window().Property(KodiIOS.%s))' % k
     away = ('<visible>String.IsEmpty(Window().Property(KodiIOS.opened)) | Integer.IsLess(Window().Property(KodiIOS.secs),120)</visible>' if spec.get('hold') else '')
     opened = 'String.IsEmpty(Window().Property(KodiIOS.opened))'
-    card = p.surface(0, 0, CARD_W, height, 'group.png', p.SURFACE, 64)
+    card = p.surface(0, 0, CARD_W, height, 'group.png', p.SURFACE, 72)
     card += p.surface((CARD_W - 96) // 2, 28, 96, 96, 'tile100.png', spec['tint'], 28)
     card += p.icon((CARD_W - 56) // 2, 48, 56, spec['icon'], p.WHITE)
     card += _label(PAD, 138, INNER, 52, '[B]%s[/B]' % spec['title'], 'wd_page', p.WHITE)
     card += _label(PAD + 20, 196, INNER - 40, 70, _plain(spec['sub']), 'wd_body', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
     box = 280
-    card += p.surface(PAD, box, INNER, 190, 'group.png', p.SURFACE2, 40)
+    card += p.surface(PAD, box, INNER, 190, "group.png", p.SURFACE2, 72)
     card += _label(PAD, box + 14, INNER, 32, '[B]YOUR CODE[/B]', 'wd_caption', p.GREY, 'center', '<visible>String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
     card += _label(PAD, box + 14, INNER, 32, '[B]SIGN IN WITH[/B]', 'wd_caption', p.GREY, 'center', '<visible>!String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
     if spec.get('code_control'):   # Trakt's own dialog sets this label (the code) itself

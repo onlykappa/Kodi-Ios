@@ -304,6 +304,24 @@ class TapTargets(unittest.TestCase):
         self.assertIn('SetFocus(9002)', out.findtext('onload'))                    # Play takes focus after the page loads
 
 
+class Toasts(unittest.TestCase):
+    def test_elementum_housekeeping_and_addon_updates_are_not_drawn_but_other_toasts_are(self):
+        import importlib.util, sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import pages
+        spec = importlib.util.spec_from_file_location('win_toasts', ROOT / 'migration/windows/ui/toasts.py')
+        toasts = importlib.util.module_from_spec(spec);spec.loader.exec_module(toasts)
+        page = pages.notification_dialog('Kodi-iOS player controls: notification', '410', 40, 1100, 'font_main_bold', 'font_midi')
+        out = ET.fromstring(toasts.place(page))
+        group = [c for c in out.find('controls').findall('control') if c.get('type') == 'group'][0]
+        shown = group.findtext('visible')
+        for word in ('Magneto', 'Elementum', 'updates available'):
+            self.assertIn(word, shown)
+        self.assertTrue(shown.startswith('!['))                                   # hidden only for these
+        self.assertIsNotNone(out.find(".//control[@id='401']"))                   # the heading and text controls Kodi fills are still there
+        self.assertEqual(toasts.place(toasts.place(page)), toasts.place(page))    # placing twice changes nothing
+
+
 class DesktopStatus(unittest.TestCase):
     def test_wide_library_status_keeps_every_shared_control_id(self):
         shared = ET.fromstring(generated_library_status())
@@ -1366,6 +1384,125 @@ class ProfilesWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
+class DesktopStockWindows(unittest.TestCase):
+    """Event log, File manager and the System information chip row: Kodi's ids kept, no phone fonts."""
+
+    def load(self, name):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('win_' + name, ROOT / ('migration/windows/ui/%s.py' % name))
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_event_log(self):
+        text = self.load('eventlog').page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+        self.assertTrue({'50', '21', '22', '4', '20', '9001'} <= ids)
+        self.assertNotRegex(text, r'<font>p_')
+
+    def test_file_manager(self):
+        text = self.load('filemanager').page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+        self.assertTrue({'20', '21', '101', '102', '12', '13', '9001'} <= ids)
+
+    def test_system_information_chip_row_is_widened(self):
+        module = self.load('sysinfo')
+        xml = '<?xml version="1.0"?>\n<window><controls><control type="grouplist" id="9003"><width>972</width></control></controls></window>'
+        self.assertIn('<width>1740</width>', module.widen(xml))
+        self.assertEqual(module.widen(module.widen(xml)), module.widen(xml))
+
+
+class AddonBrowserWide(unittest.TestCase):
+    """The Add-ons window as the approved wide mockup (board 7): Kodi's ids kept, one list, four chips."""
+
+    def test_ids_margins_and_fonts(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_addonbrowser', ROOT / 'migration/windows/ui/addonbrowser.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        text = module.page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = [c.get('id') for c in root.iter('control') if c.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+        for ident in ('50', '9001', '9041', '9042', '9043', '9044'):
+            self.assertIn(ident, ids)
+        self.assertNotRegex(text, r'<font>p_')
+        self.assertIn('addon_zip', text)
+        self.assertIn('addon_search', text)
+
+
+class ProviderDetailWide(unittest.TestCase):
+    """The provider detail page drawn for the window: the shared page's ids and properties kept."""
+
+    def test_ids_and_properties_kept(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_providerdetail', ROOT / 'migration/windows/ui/providerdetailpage.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        text = module.page()
+        shared = module.sp.provider_page(module.p)
+        ids = lambda xml: set(re.findall(r'<control[^>]* id="(\d+)"', xml))
+        self.assertEqual(ids(shared) - ids(text), set())
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        self.assertEqual(read(shared) - read(text), set())
+        self.assertNotRegex(text, r'<font>p_')
+
+
+class ProvidersWide(unittest.TestCase):
+    """The Providers page as the approved wide mockup (board 1): the shared page's ids and properties, desktop sizes."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('win_providerspage', ROOT / 'migration/windows/ui/providerspage.py')
+        cls.pp = importlib.util.module_from_spec(spec);spec.loader.exec_module(cls.pp)
+        cls.text = cls.pp.page()
+        cls.root = ET.fromstring(cls.text.split('?>', 1)[1].split('-->', 1)[1])
+        shared = cls.pp.sp.providers_page(cls.pp.p)
+        cls.shared = ET.fromstring(shared.split('?>', 1)[1].split('-->', 1)[1])
+
+    def ids(self, root):
+        return {c.get('id') for c in root.iter('control') if c.get('id')}
+
+    def test_every_control_id_of_the_shared_page_is_kept(self):
+        self.assertEqual(self.ids(self.shared) - self.ids(self.root), set())
+
+    def test_every_window_property_the_shared_page_reads_is_read(self):
+        import re
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        shared_text = ET.tostring(self.shared, encoding='unicode')
+        missing = {k for k in read(shared_text) if not k.startswith('prov.')} - read(self.text)
+        self.assertEqual(missing, set())
+
+    def test_rows_run_from_margin_to_margin_and_use_desktop_fonts(self):
+        shell = next(c for c in self.root.iter('control') if c.get('id') == '9300')
+        self.assertEqual(int(shell.findtext('left')) + int(shell.findtext('width')), 1920 - self.pp.MARGIN)
+        self.assertNotIn('<font>p_', ET.tostring(self.root, encoding='unicode'))     # no phone fonts
+
+    def test_back_arrow_goes_down_to_the_tabs(self):
+        arrow = next(c for c in self.root.iter('control') if c.get('id') == '9001')
+        self.assertEqual(arrow.findtext('ondown'), '9101')
+
+
+class DriveAccountsWide(unittest.TestCase):
+    """The Google Drive accounts page as the approved wide mockup (board 5): the shared page's ids and properties, desktop sizes."""
+
+    def test_ids_properties_and_fonts(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_driveaccountspage', ROOT / 'migration/windows/ui/driveaccountspage.py')
+        dp = importlib.util.module_from_spec(spec);spec.loader.exec_module(dp)
+        text = dp.page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        shared_text = dp.sp.drive_accounts_page(dp.p)
+        shared = ET.fromstring(shared_text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = lambda x: {c.get('id') for c in x.iter('control') if c.get('id')}
+        self.assertEqual(ids(shared) - ids(root), set())
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        self.assertEqual(read(shared_text) - read(text), set())
+        self.assertNotIn('<font>p_', ET.tostring(root, encoding='unicode'))
+        shell = next(c for c in root.iter('control') if c.get('id') == '9300')
+        self.assertEqual(int(shell.findtext('left')) + int(shell.findtext('width')), 1920 - dp.MARGIN)
+
+
 class InfoCardDesktop(unittest.TestCase):
     """The Info card, from the shared generator's own page (pages.info_card)."""
 
@@ -1782,28 +1919,6 @@ class HandOverCard(unittest.TestCase):
         self.assertNotIn('id="9821"', text)                           # nothing in it can take focus or a tap
         self.assertNotIn('<left>-460</left>', text)                   # the portrait card's own glow and poster are gone
         ET.fromstring(text.split('?>', 1)[1])                         # still well formed
-
-
-class DesktopProviders(unittest.TestCase):
-    def test_pages_are_well_formed_wide_and_keep_the_shared_ids(self):
-        import re
-        for text in (providerspage.providers_page(), providerspage.one_page()):
-            root = ET.fromstring(text.split('\n', 2)[2])
-            self.assertNotIn('p_title', text)
-            self.assertNotIn('p_body', text)
-            self.assertIn('desktop: full width', text)
-            ids = re.findall(r'<control type="button" id="(\d+)"', text)
-            self.assertEqual(len(ids), len(set(ids)))
-        ids = set(re.findall(r'<control type="button" id="(\d+)"', providerspage.providers_page()))
-        self.assertTrue({'9001', '9101', '9102', '9690', '9691', '9611', '9638'} <= ids)
-        one = set(re.findall(r'<control type="button" id="(\d+)"', providerspage.one_page()))
-        self.assertEqual({'9001', '9611', '9612', '9613'}, one)
-
-    def test_install_is_idempotent(self):
-        with tempfile.TemporaryDirectory() as root:
-            (Path(root) / '1080i').mkdir()
-            self.assertEqual(providerspage.install(root), ['IOSProviders.xml', 'IOSProvider.xml'])
-            self.assertEqual(providerspage.install(root), [])
 
 
 class KodiSettingsChips(unittest.TestCase):

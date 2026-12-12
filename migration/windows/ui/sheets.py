@@ -159,4 +159,10 @@ def install(skin, pages=PAGES):
             raise ValueError('Generated page is missing: ' + name)
         (landscape / name).write_text(wrap(source.read_text(encoding='utf-8')), encoding='utf-8')
         done.append(name)
+    choice = landscape / 'IOSChoiceSheet.xml'      # the grey "Not now" capsule is 96 high: pill_128 with border 48 drew pointed ends (PC build 90)
+    if choice.is_file():
+        text = choice.read_text(encoding='utf-8')
+        import re
+        fixed = re.sub(r'(<height>96</height><texture border="48" colordiffuse="FF2C2C2E">[^<]*?)pill_128\.png', r'\1pill_96.png', text)
+        if fixed != text:choice.write_text(fixed, encoding='utf-8')
     return done
