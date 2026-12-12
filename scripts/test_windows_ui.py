@@ -16,7 +16,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -1782,6 +1782,31 @@ class HandOverCard(unittest.TestCase):
         self.assertNotIn('id="9821"', text)                           # nothing in it can take focus or a tap
         self.assertNotIn('<left>-460</left>', text)                   # the portrait card's own glow and poster are gone
         ET.fromstring(text.split('?>', 1)[1])                         # still well formed
+
+
+class KodiSettingsChips(unittest.TestCase):
+    def skin(self, root):
+        folder = Path(root) / '1080i'
+        folder.mkdir()
+        for name, edits in settingscat.EDITS.items():
+            (folder / name).write_text('<window>\n' + '\n'.join(old for old, new in edits) + '\n</window>\n', encoding='utf-8')
+        return Path(root)
+
+    def test_chips_on_top_one_column_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as root:
+            skin = self.skin(root)
+            self.assertEqual(sorted(settingscat.install(skin)), ['Includes_Settings.xml', 'SettingsCategory.xml', 'SkinSettings.xml'])
+            text = (skin / '1080i/SettingsCategory.xml').read_text(encoding='utf-8')
+            self.assertIn('<orientation>horizontal</orientation>', text)
+            self.assertNotIn('<width>settings_category_w</width>', text)
+            self.assertEqual(settingscat.install(skin), [])
+
+    def test_skin_update_that_moves_the_text_fails_loudly(self):
+        with tempfile.TemporaryDirectory() as root:
+            skin = self.skin(root)
+            (skin / '1080i/SettingsCategory.xml').write_text('<window/>', encoding='utf-8')
+            with self.assertRaises(AssertionError):
+                settingscat.install(skin)
 
 
 if __name__ == '__main__':
