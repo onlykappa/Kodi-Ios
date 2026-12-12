@@ -6,6 +6,9 @@ import threading
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'resources', 'lib'))
 
 
+REOPEN_LIMIT = 8     # sign-ins started from the page that may close it and bring it back, in one visit
+
+
 def action_for(key):
     import setup_items
     return next(item[-1] for item in setup_items.ITEMS if item[0] == key)
@@ -21,6 +24,7 @@ def run():
     if home.getProperty('KodiIOS.OnboardingOpen'):return
     if 'auto' in sys.argv and not state.pending(folder):return
     home.setProperty('KodiIOS.OnboardingOpen', 'true')
+    shown = {'chosen': False, 'clicked': False}    # chosen: the person left the page (Skip, Back, Start watching); clicked: a sign-in was started from it
 
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
@@ -51,6 +55,7 @@ def run():
                 except Exception as error:xbmc.log('Kodi iOS welcome: %s' % type(error).__name__, xbmc.LOGWARNING)
 
         def finish(self):
+            shown['chosen'] = True
             state.record(folder, 'complete' if self.next_key is None else 'deferred')
             self.stop.set()
             self.close()
@@ -67,14 +72,34 @@ def run():
             if self.states.get(key) == 'done':return
             if self.states.get(key) == 'subscribe':
                 import setup_items
+                shown['clicked'] = True
                 xbmc.executebuiltin(setup_items.SUBSCRIBE_ACTION);return
+            shown['clicked'] = True
             if key == 'notify':
                 import native_notify
                 native_notify.ask()  # explanatory row precedes the real system permission prompt
             else:
                 xbmc.executebuiltin(action_for(key))
 
-    try:tool_windows.show(Page, page.WINDOW)
+    def settle():
+        """A sign-in can close this page (PC 2026-12-12: after Google Drive the person landed on Home, not back on the checklist). Wait for the flow's own dialogs to finish,
+        then say whether to show the checklist again: yes, unless a video plays or Kodi is closing."""
+        try:
+            monitor = xbmc.Monitor()
+            if monitor.waitForAbort(1.5):return False
+            waited = 0.0
+            while xbmc.getCondVisibility('System.HasActiveModalDialog') and waited < 600:
+                if monitor.waitForAbort(0.5):return False
+                waited += 0.5
+            return not xbmc.getCondVisibility('Player.HasVideo')
+        except Exception:return False
+
+    try:
+        for _ in range(REOPEN_LIMIT + 1):
+            shown['chosen'] = shown['clicked'] = False
+            tool_windows.show(Page, page.WINDOW)
+            # Back on this page after a sign-in until everything is done or the person says later (Skip, Back, Start watching).
+            if shown['chosen'] or not shown['clicked'] or not settle():break
     finally:home.clearProperty('KodiIOS.OnboardingOpen')
 
 

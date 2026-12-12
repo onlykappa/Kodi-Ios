@@ -155,6 +155,7 @@ SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
 TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
 SEARCH_BOX_ID = 5101
 SEARCH_WINDOW = 1105
+PHOTO_DELAY = 25.0      # seconds after start before the genre tile pictures are fetched (Home's rows go first); a visit to Search skips the wait
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
 SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
 
@@ -245,8 +246,9 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             home.setProperty('Portrait.Search.Query', query)
             home.setProperty('Portrait.Search.Path', search_results_path(query, kind, searchbar.results_path))
 
+        import threading
         watch = SearchWatch(send)
-        photos = {'started': False}
+        photos = {'started': False, 'go': threading.Event()}
 
         def start_photos():
             store = str(Path(profile) / portrait.GENRE_PHOTOS)
@@ -260,10 +262,10 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 except OSError:pass
             def rpc(method, params):
                 return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}))).get('result')
-            busy = lambda: xbmc.getCondVisibility('!Window.IsActive(1105) | Player.HasVideo | System.HasActiveModalDialog | '
+            busy = lambda: xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog | '
                                                   '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
-            import threading
             def both():
+                photos['go'].wait(PHOTO_DELAY)      # not while Home's rows load; at once when Search is opened first
                 portrait.genre_photos(rpc, home.setProperty, read, write, time.time, busy, monitor.waitForAbort)
                 extra = str(Path(profile) / EXTRA_PHOTOS)
                 def read_extra():
@@ -305,6 +307,8 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             watch.at = None
             send('')
 
+        photos['started'] = True
+        start_photos()      # the tiles' pictures are fetched in the background from start-up (PHOTO_DELAY), not when Search is first opened: the first visit had colour-only tiles (owner, 2026-12-12)
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):
                 if state['was_open'] and xbmc.getCondVisibility(TAB_PAGES):
@@ -326,9 +330,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                     log('Kodi Windows search box: %s after %d look(s)%s' % ('cleared' if not shown else 'still shows the old text', state['tries'],
                                                                           (' (setText error %s)' % state['error']) if state['error'] else ''))
                     state['stale'] = ''
-            if not photos['started']:
-                photos['started'] = True
-                start_photos()
+            photos['go'].set()
             watch.tick(clock(), typed_text(xbmc))
     except Exception as error:
         log('Kodi Windows search watch stopped: %s %s' % (type(error).__name__, str(error)[:100]))
