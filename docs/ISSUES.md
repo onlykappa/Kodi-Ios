@@ -10162,3 +10162,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Cause: not proven. Kodi fills list 60 from `Container(50).ListItem.FolderPath` (the selected season's folder); nothing in our code logs or retries that.
 - Change: `show_watch.py` (Windows service thread). Four seconds after the seasons are there with an empty episode list it asks the same folder through JSON-RPC, logs "Kodi Windows show page: N seasons, the episode list is empty; the season folder returned M items in S s" (counts only) and, when the folder holds episodes, opens that season as the page itself (`Container.Update`, the way a tapped season opens), once per folder.
 - Retest (tester): open any show; the episodes should show, at worst after about 5 s; send the "show page" log lines. Not proven on the PC; not reproducible on the rig (no network for TMDb Helper there).
+
+## ISSUE-WIN-86: mockup boards for Kodi's settings windows (waiting for approval)
+
+- `migration/windows/mockups/kodi-settings-windows-proposed.html`: twelve 1920 x 1080 boards (Media, Player, Services, Interface, System, Skin, Profile settings, Add-on settings, Audio and Subtitle sheets, Add-on information with the install / remove dialogs, Kodi's small dialogs, shared row states). Each says which Kodi window it replaces and what Kodi cannot restyle. Mockup only; no skin or app code. One correction to the approved Player board: Kodi shows a description for the focused row only, so the boards put it in a foot box instead of under every row.
+- Not coded. The owner approves per board before code. Evidence class: mockup (nothing here proves anything about Kodi).
