@@ -465,6 +465,29 @@ class DesktopMovieDetails(unittest.TestCase):
             self.assertIn('!String.IsEmpty(%s)' % info, self.xml)
 
 
+class MenuDetailsRowForShows(unittest.TestCase):
+    """Owner 2026-12-12: Details is for movies only. Kodi lists the row itself, so for a show it reads Episodes (TV glyph) and opens the show page."""
+    def test_the_menu_reads_the_windows_variables_and_a_show_has_no_details_row(self):
+        spec = importlib.util.spec_from_file_location('windows_ctx', ROOT / 'migration/windows/ui/contextmenu.py')
+        ctx = importlib.util.module_from_spec(spec); spec.loader.exec_module(ctx)
+        variables = ctx.variables()
+        self.assertIn('Windows_Ctx_Label_5', variables)
+        self.assertIn('>Episodes<', variables)
+        self.assertIn('Portrait.MenuShow', variables)
+        wrapped = ctx.wrap('<window><controls><control type="button" id="9099"/><control type="label"><label>$VAR[Portrait_Ctx_Label_2]</label></control>'
+                           '<control type="image"><texture>$VAR[Portrait_Ctx_Icon_2]</texture></control></controls></window>')
+        self.assertIn('Windows_Ctx_Label_2', wrapped)
+        self.assertIn('Windows_Ctx_Icon_2', wrapped)
+        self.assertNotIn('Portrait_Ctx_', wrapped)
+
+    def test_home_rows_say_when_the_focused_item_is_a_show(self):
+        spec = importlib.util.spec_from_file_location('windows_home_show', ROOT / 'migration/windows/ui/home.py')
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        xml = module.home_xml(fixture=True)
+        self.assertIn('SetProperty(Portrait.MenuShow,1,home)', xml)
+        self.assertIn('ClearProperty(Portrait.MenuShow,home)', xml)
+
+
 class DesktopSettings(unittest.TestCase):
     def test_rows_follow_the_capability_table(self):
         names = lambda t: [r[0] for r in settings.supported(settings.KODI, t) + settings.supported(settings.TOOLS, t)]

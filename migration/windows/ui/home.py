@@ -102,6 +102,7 @@ def poster(focused=False, ident=None):
 
 
 MENU_ROW = 'Portrait.MenuRow'            # the row that was focused last (the long-press menu's dialog cannot ask the page, so the row says it)
+MENU_SHOW = 'Portrait.MenuShow'          # set while the focused item is a show
 MENU_WIDE = 'Portrait.MenuWide'          # 1 for a row of cards (344 apart), 0 for posters (256 apart); the service adds Portrait.MenuSlot, the item's place across the row
 TAB = 'Window(Home).Property(Portrait.Tab)'
 HUB_BAR = 9900              # one slim bar for the three hub columns (only the shown one tells it its size); the keymap's wheel scrolls it with PageUp / PageDown(9900)
@@ -261,7 +262,10 @@ def home_xml(fixture=False, hubs=None):
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
-                            hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) + movie_click(ident)) +
+                            hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) +
+                            # The long-press menu is a dialog and cannot read the row, so the row says whether the item is a show (its "Details" row then reads Episodes).
+                            '<onfocus condition="String.IsEqual(Container(%d).ListItem.DBType,tvshow)">SetProperty(%s,1,home)</onfocus>'
+                            '<onfocus condition="!String.IsEqual(Container(%d).ListItem.DBType,tvshow)">ClearProperty(%s,home)</onfocus>' % (ident, MENU_SHOW, ident, MENU_SHOW) + movie_click(ident)) +
                     '</control>')
         return out
 

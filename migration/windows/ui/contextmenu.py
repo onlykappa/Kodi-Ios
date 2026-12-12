@@ -38,7 +38,23 @@ def beside_the_item():
     return out
 
 
+SHOW = 'String.IsEqual(Window(Home).Property(Portrait.MenuShow),1)'
+ROWS = 15
+
+
+def variables():
+    """Kodi lists "Details" (its Information row) for a show too, and no skin setting removes a row Kodi lists. For a show the row reads Episodes with the TV glyph instead
+    (it opens the show page, as a click does), so a show has no "Details" in its menu; every other row is the phone's own (`Portrait_Ctx_Label_n` / `_Icon_n`)."""
+    out = ''
+    for i in range(ROWS):
+        details = 'String.IsEqual(Control.GetLabel(%d),$LOCALIZE[19033])' % (1001 + i)
+        out += ('<variable name="Windows_Ctx_Label_%d"><value condition="%s + %s">Episodes</value><value>$VAR[Portrait_Ctx_Label_%d]</value></variable>' % (i, details, SHOW, i) +
+                '<variable name="Windows_Ctx_Icon_%d"><value condition="%s + %s">special://skin/extras/icons/tv.png</value><value>$VAR[Portrait_Ctx_Icon_%d]</value></variable>' % (i, details, SHOW, i))
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<includes>%s</includes>\n' % out
+
+
 def wrap(xml):
+    xml = xml.replace('$VAR[Portrait_Ctx_Label_', '$VAR[Windows_Ctx_Label_').replace('$VAR[Portrait_Ctx_Icon_', '$VAR[Windows_Ctx_Icon_')
     root = ET.fromstring(xml)
     controls = root.find('controls')
     if controls is None:
@@ -78,4 +94,10 @@ def install(skin):
     if not source.is_file() or not landscape.is_dir():
         raise ValueError('Stage the generated application skin first')
     (landscape / PAGE).write_text(wrap(source.read_text(encoding='utf-8')), encoding='utf-8')
+    (landscape / 'Includes_WindowsMenu.xml').write_text(variables(), encoding='utf-8')
+    includes = ET.parse(landscape / 'Includes.xml')
+    root = includes.getroot()
+    if not any(n.tag == 'include' and n.get('file') == 'Includes_WindowsMenu.xml' for n in root):
+        root.insert(0, ET.Element('include', {'file': 'Includes_WindowsMenu.xml'}))
+        includes.write(landscape / 'Includes.xml', encoding='utf-8', xml_declaration=True)
     return [PAGE]
