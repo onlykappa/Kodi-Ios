@@ -21,6 +21,9 @@ EDITS = {
         ('                <left>460</left>\n                <right>80</right>\n                <bottom>160</bottom>\n                <top>160</top>',
          '                <left>72</left>\n                <right>72</right>\n                <bottom>140</bottom>\n                <top>240</top>'),
         ('                <nested />\n                <include>Furniture_Footer_Left</include>\n', '                <nested />\n'),
+        # Profile settings' left column (Login screen, Auto login) runs along the top too
+        ('        <control type="grouplist" id="$PARAM[id]">\n            <nested />\n            <top>180</top>\n            <bottom>100</bottom>\n            <left>40</left>\n            <right>-100</right>',
+         '        <control type="grouplist" id="$PARAM[id]">\n            <nested />\n            <orientation>horizontal</orientation>\n            <itemgap>12</itemgap>\n            <top>130</top>\n            <height>80</height>\n            <left>72</left>\n            <width>1776</width>'),
         # the Skin Settings list of categories runs sideways too
         ('                <nested />\n                <itemlayout height="80">',
          '                <nested />\n                <orientation>horizontal</orientation>\n                <itemlayout height="80" width="%d">' % CHIP_W),
@@ -43,6 +46,11 @@ EDITS = {
         ('                    <param name="dialog_size">Dimension_DialogHugeMenu</param>', '                    <param name="dialog_size">Dimension_DialogWideMenu</param>'),
         ('                            <include>Size_LeftGroup_Main</include>\n', ''),
         ('                        <!-- Right -->\n                        <include content="Part_Button_Grouplist">\n                            <param name="onleft">61</param>\n                            <param name="items">$PARAM[items]</param>\n                        </include>\n', ''),
+    ],
+    'SettingsProfile.xml': [
+        ('              <disabledcolor>main_fg_12</disabledcolor>\n            </include>\n            <include content="Settings_Button">',
+         '              <disabledcolor>main_fg_12</disabledcolor>\n              <width>260</width>\n            </include>\n            <include content="Settings_Button">'),
+        ('              <right>40</right>\n            </include>\n          </include>\n        </include>', '              <width>420</width>\n            </include>\n          </include>\n        </include>'),
     ],
     'SkinSettings.xml': [
         ('              <right>40</right>\n', '              <width>%d</width>\n              <height>80</height>\n' % ROW_W),

@@ -9968,8 +9968,8 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 ## ISSUE-WIN-60: Kodi's own settings windows were still two narrow columns (2026-12-12)
 - **Report (owner):** Player, System, Skin and the other Kodi settings windows were "so zoomed in" with two columns. The owner approved the one-column mockup (`settings-accounts-proposed.html`, board 3).
 - **Fix:** new `migration/windows/ui/settingscat.py`, run by `windows_apply_ui.apply`. In Fuse's shared includes the category list becomes a row of chips on top (300 px each, scrolling sideways), the level button and icon sit at the right end, and the settings fill one panel from margin to margin. The Fuse footer label is hidden. Skin Settings' own category list runs sideways too. Add-on settings dialogs and the add-on browser are unchanged (the width constant is not touched). Every replacement asserts the Fuse text exists.
-- **Retest:** desktop rig screenshots of Player, System and Skin settings; `KodiSettingsChips` tests (idempotent, fails loudly when Fuse text moves).
-- **Not proven on the PC.** Not yet looked at on the rig: Interface, Media, Services, Profile settings (same includes). Add-on settings dialogs were left alone on purpose.
+- **Retest:** desktop rig screenshots of Player, System, Skin, Interface and Profile settings (Profile's Login screen / Auto login controls run along the top too; they overlapped before this was added); `KodiSettingsChips` tests (idempotent, fails loudly when Fuse text moves).
+- **Not proven on the PC.** Media and Services settings not looked at on the rig. Add-on settings dialogs were left alone on purpose.
 
 ## ISSUE-WIN-61: Video settings pop-up and the Picture button's icon (2026-12-12)
 - **Report (owner, PC photo):** the Video settings pop-up (and so Audio / Subtitle settings) still had a side panel holding only "Close"; asked for a redesign and for a gear icon instead of the Picture (wand) button, on iOS and Windows.
