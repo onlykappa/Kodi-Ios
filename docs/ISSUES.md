@@ -10150,3 +10150,10 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Rig check (desktop Kodi, OpenGL renderer, test clip): level -50 turned the whole picture grey live, with no restart; log shows "CMS configuration changed, reload LUT". Tests: `scripts/test_windows_saturation.py` (header, identity at 0, grey at -50, clamp, setting order, phone/Windows built-in).
 - Not proven on the PC (DirectX renderer): check that the slider on the gear's Picture page changes the colours live, that 0 looks like before, and that colour stays right in HDR videos (the table is applied after Kodi's own conversion).
 - Hybrid Video settings (owner): not built yet. The gear still opens the Picture page (AI Upscale + Saturation). Plan: add a "More video options" row there that opens Kodi's own Video settings (`ActivateWindow(osdvideosettings)`), and View mode / Zoom rows.
+
+## ISSUE-WIN-84: hybrid Video settings (owner: "do a hybrid for our page")
+
+- The gear's Picture card (`picture_osd.py`, our own page, glass card, Saturation stepper and bar, AI Upscale) gets a third part on Windows: a "More video options" row (button 9560, chevron) that closes the card and opens Kodi's own Video settings (`ActivateWindow(osdvideosettings)`), where deinterlace, scaling, view mode, zoom, pixel ratio, vertical shift, orientation, calibration and Set as default stay. The row is drawn only where Kodi reports `System.Platform.Windows`; the card's background has one drawing per combination of parts and now one more per platform, so the phone card is unchanged in size and content (shared file).
+- Rig check (desktop Kodi with the Windows condition forced on): the card shows Saturation and the new row at the right height; Select on the row opens window 10123 (Video OSD settings). Phone not looked at. Windows tests, `test_picture.py` and `test_picture_menu.py` pass.
+- Not changed: the Kodi dialog itself (960 wide, the long "Video stream" value still scrolls and clips; widening it to Fuse's 1280 was offered to the owner, no answer yet).
+- Not proven on the PC.

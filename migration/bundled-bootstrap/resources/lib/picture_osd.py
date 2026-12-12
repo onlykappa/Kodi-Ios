@@ -21,6 +21,9 @@ UP_H = 2 * ROW + 40       # AI Upscale: its title row and the slider
 TV_H = 240                # AirPlay: headline, a line that may take two rows, bar or button
 NOTE_H = 80
 SAT_H = ROW + 40
+MORE_H = ROW + 20         # Windows only: the row that opens Kodi's own Video settings
+MORE = 9560
+WIN = 'System.Platform.Windows'
 
 
 def stop_id(n, k):
@@ -121,6 +124,18 @@ def _saturation():
     return _group(SAT_H, body, MAIN)
 
 
+def _more():
+    """Windows hybrid (owner, 2026-12-12): everything Kodi keeps to itself (deinterlace, scaling, view mode, zoom, pixel ratio, vertical shift, orientation, calibration)
+    stays in Kodi's own Video settings, one row away. Drawn only where Kodi reports Windows; the phone's card is unchanged."""
+    x = PAD
+    body = _img(x, 0, W - 2 * PAD, MORE_H - 20, MEDIA + 'round_s.png', '47000000', border='26')
+    body += _img(x, 0, W - 2 * PAD, MORE_H - 20, MEDIA + 'round_s.png', '24FFFFFF', '<visible>Control.HasFocus(%d)</visible>' % MORE, '26')
+    body += _lab(x + 36, 0, 500, MORE_H - 20, 'More video options', 'font_main')
+    body += _img(W - PAD - 70, (MORE_H - 20 - 36) // 2, 36, 36, ICONS + 'chevron-right.png', '99EBEBF5')
+    body += _btn(MORE, x, 0, W - 2 * PAD, MORE_H - 20, '<onup>%d</onup><onclick>Close</onclick><onclick>ActivateWindow(osdvideosettings)</onclick>' % SAT_PLUS)
+    return _group(MORE_H, body, '%s + %s' % (MAIN, WIN))
+
+
 def _apply_page():
     """Board B: three rows with a tick on the one that keeps this picture, then Reset and a footnote."""
     row = lambda focused: ((_img(0, 0, W - 2 * PAD, ROW, MEDIA + 'round_s.png', '1AFFFFFF', border='26') if focused else '') +
@@ -146,11 +161,12 @@ def _backgrounds():
             for note in (0, 1):
                 if tv and not up:
                     continue
-                h = HEAD + up * UP_H + tv * TV_H + note * NOTE_H + SAT_H + PAD
-                cond = ' + '.join([MAIN, (HAS if up else EMPTY)('upscale'),
-                                   (HAS if tv else EMPTY)('tv') if up else 'true',
-                                   (HAS if note else EMPTY)('note')])
-                out += _img(0, 0, W, h, MEDIA + 'round_s.png', 'F52C2C2E', '<visible>%s</visible>' % cond, '26')
+                for win in (0, 1):
+                    h = HEAD + up * UP_H + tv * TV_H + note * NOTE_H + SAT_H + win * MORE_H + PAD
+                    cond = ' + '.join([MAIN, (HAS if up else EMPTY)('upscale'),
+                                       (HAS if tv else EMPTY)('tv') if up else 'true',
+                                       (HAS if note else EMPTY)('note'), WIN if win else '!' + WIN])
+                    out += _img(0, 0, W, h, MEDIA + 'round_s.png', 'F52C2C2E', '<visible>%s</visible>' % cond, '26')
     out += _img(0, 0, W, HEAD + 4 * ROW + 140, MEDIA + 'round_s.png', 'F52C2C2E', '<visible>!%s</visible>' % MAIN, '26')
     return out
 
@@ -171,7 +187,7 @@ def menu():
             _btn(CLOSE, W - 118, -5, 118, 118))
     sections = ('<control type="grouplist"><left>0</left><top>%d</top><width>%d</width><height>1200</height><orientation>vertical</orientation>'
                 '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>%s%s%s%s</control>') % (
-        HEAD, W, _upscale(), _tv(), _note(), _saturation())
+        HEAD, W, _upscale(), _tv(), _note(), _saturation() + _more())
     inner = ('<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'
              '<animation effect="slide" start="0,-24" end="0,0" time="220" tween="cubic" easing="out">WindowOpen</animation>' +
              _backgrounds() + head + sections + _apply_page())
