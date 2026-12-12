@@ -241,3 +241,19 @@ C. Google Drive: PASS signed out (only "Add an account"). Account rows and "Save
 
 # Add-ons (described instead of screenshots; screenshots stay on the PC)
 Two different lists are drawn on top of each other: the narrow left side menu (My add-ons, Recently updated, Available updates, Manage dependencies, Running add-ons, All repositories, two repository names; rows ~80 px apart) is always drawn over the left column of the main two-column grid (rows ~120 px apart). This is whole rows from two lists, not name/version lines. Front page grid: Install from repository, Search / Available updates, Install from zip file. My add-ons grid: All, Audio encoders, Game add-ons... / Add-on repository, Context menus...
+
+---
+# RESULTS: build #94 (commit 05d54a1), fresh install, signed out
+
+First launch: PARTIAL. Setup sheet at ~24 s. After "Skip for now": hero at +1 s, "Find something to watch" at +2 and +3 s (FAIL), hero + rows correct from +4 s (the home watch still reloads once).
+AllDebrid Backspace stays on Accounts: PASS.
+genre_photos created after Search (15 files): PASS.
+Season chips stay dark with the right-click menu open: PASS.
+"Not now" round ends: PASS.
+Providers panel rounded: PASS. "TO" initials still white on a white circle: FAIL.
+Silver tiles darker: PASS.
+
+Add-ons (new window): FAIL, every list shows "Nothing here yet" (details sent by message). Zip text is iPhone wording; Esc does not close the search keyboard.
+Event log: opens; FAIL layout: the event row is only about half width (square highlight), unlike the full-width rows above.
+Information: opens; the last chip "Privacy policy" is cut at the right edge; divider lines cross through the stat tiles; CPU shows no value.
+File manager: opens but the list is EMPTY although the header says "2 Objects" (likely the same missing views tag as Add-ons).
