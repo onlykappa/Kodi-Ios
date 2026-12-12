@@ -993,7 +993,7 @@ class LibraryAndSearchHubs(unittest.TestCase):
         self.assertEqual(cover.findtext('onclick'), 'SetFocus(5101)')
         self.assertEqual([cover.findtext(t) for t in ('left', 'top', 'width', 'height')], [box.findtext(t) for t in ('left', 'top', 'width', 'height')])
         tv = [n for n in root.iter('control') if n.get('id') == '5212'][0]
-        self.assertIn('tmdb_type=tv', ' '.join(n.text for n in tv.findall('onclick')))          # the All / Movies / TV chips still re-run the search
+        self.assertIn('kind=tv', ' '.join(n.text for n in tv.findall('onclick')))          # the All / Movies / TV chips still re-run the search
 
 
 class WidePages(unittest.TestCase):

@@ -24,11 +24,61 @@ def grouped(results):
     return out
 
 
-def fetch(rpc, query):
+API = 'https://api.themoviedb.org/3/search/%s?api_key=%s&include_adult=false&language=en-US&page=1&query=%s'
+IMAGE = 'https://image.tmdb.org/t/p/'
+HELPER_PATH = {'movie': 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=movie&tmdb_id=%s',
+               'tv': 'plugin://plugin.video.themoviedb.helper/?info=seasons&tmdb_type=tv&tmdb_id=%s'}
+
+
+def direct(kind, query, key, urlopen, timeout=4):
+    """TMDb's own search, one web request (about 0.3 s), shaped like a TMDb Helper search item so the page and its click work the same. Starting TMDb Helper's plugin for
+    the same answer took 6 to 12 s on the PC (tester, package #78). [] on any failure or no key: the caller then asks TMDb Helper as before."""
+    if not key:
+        return []
+    try:
+        with urlopen(API % (kind, key, quote(query)), timeout=timeout) as response:
+            rows = json.loads(response.read().decode('utf-8')).get('results') or []
+    except Exception:
+        return []
+    out = []
+    for r in rows[:PER_SECTION * 2]:
+        title = r.get('title') or r.get('name') or ''
+        if not r.get('id') or not title:
+            continue
+        date = r.get('release_date') or r.get('first_air_date') or ''
+        art = {}
+        if r.get('poster_path'):
+            art.update(poster=IMAGE + 'w500' + r['poster_path'], thumb=IMAGE + 'w500' + r['poster_path'], icon=IMAGE + 'w500' + r['poster_path'])
+        if r.get('backdrop_path'):
+            art.update(fanart=IMAGE + 'w780' + r['backdrop_path'], landscape=IMAGE + 'w780' + r['backdrop_path'])
+        out.append({'label': title, 'title': title, 'year': int(date[:4]) if date[:4].isdigit() else 0, 'plot': r.get('overview') or '', 'art': art,
+                    'file': HELPER_PATH[kind] % r['id'], 'filetype': 'file' if kind == 'movie' else 'directory'})
+    return out
+
+
+def _key():
+    try:
+        import xbmcvfs
+        from ios_library import boot_path
+        boot_path(xbmcvfs)
+        import source_match
+        return source_match.tmdb_key()
+    except Exception:
+        return ''
+
+
+def fetch(rpc, query, urlopen=None, key=None):
     """Both TMDb Helper searches at once: [(kind, title, files)] in SECTIONS order."""
     found = {}
+    if urlopen is None:
+        from urllib.request import urlopen
+    key = _key() if key is None else key
 
     def one(kind):
+        quick = direct(kind, query, key, urlopen)
+        if quick:
+            found[kind] = quick
+            return
         request = {'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
                    'params': {'directory': TMDB % (kind, quote(query)), 'media': 'video', 'properties': PROPERTIES}}
         try:
@@ -54,13 +104,18 @@ def fetch(rpc, query):
     return [(kind, title, found.get(kind) or []) for kind, title in SECTIONS]
 
 
-def directory(handle, query):
+def directory(handle, query, kind=''):
     import xbmc
     import xbmcgui
     import xbmcplugin
     query = ' '.join(str(query or '').split())
     rows = []
-    for entry in grouped(fetch(xbmc.executeJSONRPC, query)) if query else []:
+    found = fetch(xbmc.executeJSONRPC, query) if query else []
+    if kind in ('movie', 'tv'):     # a Movies or TV chip: that kind only, without the section header, every result
+        entries = [('item', k, f) for k, _, files in found if k == kind for f in files]
+    else:
+        entries = grouped(found)
+    for entry in entries:
         if entry[0] == 'header':
             li = xbmcgui.ListItem(entry[1])
             li.setProperty('header', 'true')

@@ -217,6 +217,7 @@ def _scale_xy(node, kx, ky):
 
 WATCH = 'plugin://plugin.video.kodi.ios.watch/?action=search&query='
 TMDB = 'plugin://plugin.video.themoviedb.helper/?info=search&tmdb_type=%s&query='
+WATCH_KIND = 'plugin://plugin.video.kodi.ios.watch/?action=search&kind=%s&query='   # the same fast search, one kind
 TEXT = 'Skin.String(Windows.Search.Text)'
 HAS = '!String.IsEmpty(%s)' % TEXT
 RESULTS = '!String.IsEmpty(Window(Home).Property(Portrait.Search.Path))'
@@ -234,7 +235,7 @@ def _clicks(button, items):
 
 def _search(kind):
     """What a search runs for the chips: All is the watch add-on's grouped search; Movies and TV are TMDb Helper's own."""
-    return WATCH if not kind else TMDB % kind
+    return WATCH if not kind else WATCH_KIND % kind
 
 
 def _run(prefix):
@@ -464,7 +465,7 @@ def _results(holder):
     parent = parent_of(holder, lst)
     position = list(parent).index(lst)
     parent.remove(lst)
-    tmdb = lambda kind: '$INFO[%s,%s,]' % (QUERY, TMDB % kind)
+    tmdb = lambda kind: '$INFO[%s,%s,]' % (QUERY, WATCH_KIND % kind)
     movies = _poster_container('list', MOVIES_ROW, M - RIM, 360 - RIM, W - M + RIM, CELL_H - 8, tmdb('movie'), 5210, SHOWS_ROW, ALL)
     shows = _poster_container('list', SHOWS_ROW, M - RIM, 732 - RIM, W - M + RIM, CELL_H - 8, tmdb('tv'), MOVIES_ROW, SHOWS_ROW, ALL)
     grid = _poster_container('panel', GRID, M - RIM, 312 - RIM, W - 2 * M + 2 * RIM, H - 312, '$INFO[Window(Home).Property(Portrait.Search.Path)]', 5210, GRID, '!' + ALL)

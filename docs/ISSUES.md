@@ -9938,3 +9938,9 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Retest:** new unit tests in the Windows UI, initialize, sign-in sheet and remote_media suites pass; the card was also looked at on the desktop rig.
 - **Not fixed yet:** Search tab first click at startup, Search speed, small picture on the 2880x1920 screen, show page cold open, first-launch row loading, log noise.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-56: Search took 6 to 12 s ("Searching…") on the PC (tester, package #78)
+- **Report:** results needed 6 to 12 s; the TV search also logged `Error getting ...themoviedb.helper/?info=search&tmdb_type=tv`. On the desktop rig the same TMDb Helper search takes about 1 s, so the cost is starting TMDb Helper's plugin on the PC.
+- **Fix:** `ios_search.direct` asks TMDb's search web service itself (one request, the key is the one TMDb Helper already ships, read by `source_match.tmdb_key`; nothing to set up, nothing extra at start-up) and shapes the rows like TMDb Helper's (`info=play` for movies, `info=seasons` for shows) so clicks behave the same. Any failure or no key falls back to TMDb Helper per kind. The Windows rows and the Movies / TV chips now use the watch add-on's search (`action=search&kind=`), so they get the same speed. The phone's All search gets it too (shared `ios_search.py`, falls back as before).
+- **Retest:** `test_ios_search` (direct, fallback, no key), `test_windows_ui`; rig answer for `kind=tv` in 0.44 s.
+- **Not proven on the PC.** The Search tab first click at start-up is still open: needs the tester's log from the first click.
