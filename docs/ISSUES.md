@@ -10055,3 +10055,7 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Season chips white with the menu open: the chips are now "selected" only when no modal dialog is open. Not proven on the PC.
 - "Not now" capsule (choice sheet) pointed: 96 high used pill_128; the Windows copy now uses pill_96. Providers panels use the card radius; initials on a white tile are drawn black. Silver tiles darker. Not proven on the PC.
 - Open: empty Home flash is gone, but after "Skip for now" the hero shows without rows, is replaced by "Find something to watch" at about 10 s and rows come by 15 s (log lines for that window requested). Add-ons page shows two lists drawn over each other (redesign pending). Profile Settings window and the provider detail page are still phone/old windows.
+
+## ISSUE-WIN-71: Add-ons, Event log, System information and File manager on the desktop (interim)
+
+- PC build 90: the Add-ons window drew Fuse's stock side menu over the phone page's list (two lists on top of each other). Windows kept Fuse's own windows for these four. They now take the same route as the other app pages: the generated phone page in a column (`column.py` `KODI_WINDOWS`), then the full-width pass (`fullwidth.py`). Ids and actions are the shared pages'. This is the interim look (the phone's rows, stretched), not the approved board 7 design. Not seen on the rig and not proven on the PC.
