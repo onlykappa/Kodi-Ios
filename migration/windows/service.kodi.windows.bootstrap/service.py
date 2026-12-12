@@ -608,7 +608,7 @@ def run():
             if monitor.waitForAbort(.25):return
 
 
-EXIT_LIMIT = 10          # seconds Kodi gets to leave after it starts closing
+EXIT_LIMIT = 6           # seconds Kodi gets to leave after it starts closing
 
 
 def guard_command(pid, seconds=EXIT_LIMIT):

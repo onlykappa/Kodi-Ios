@@ -8,7 +8,7 @@ import json
 import time
 
 WINDOW = 10025          # Videos (MyVideoNav.xml)
-WAIT = 4.0              # seconds the list gets after the seasons are there
+WAIT = 3.0              # seconds the list gets after the seasons are there
 LIMIT = 200
 
 
@@ -34,17 +34,29 @@ def run(xbmc, monitor, log, clock=time.monotonic):
     def rpc(method, params):
         return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}))).get('result') or {}
 
+    last_state = [0.0]
     while not monitor.waitForAbort(1.0):
         try:
-            if not xbmc.getCondVisibility('Window.IsActive(%d) + Container.Content(seasons)' % WINDOW):
+            # PC #105: this watcher never logged anything, so its test (the page's content being "seasons" from a service thread) was never true. It now looks at the two lists
+            # by id, whichever container Kodi counts as the current one, and says what it sees every 10 s while a show page is open (counts and flags only).
+            if not xbmc.getCondVisibility('Window.IsActive(videos)'):
                 state['since'] = None
                 continue
             seasons, episodes = number('Container(50).NumItems'), number('Container(60).NumItems')
+            if episodes > 0 and not xbmc.getCondVisibility('Control.IsVisible(60)'):
+                episodes = 0        # the list has items but nothing shows them: the same as empty for the person looking
+            if seasons <= 0:
+                state['since'] = None
+                continue
             updating = xbmc.getCondVisibility('Container.IsUpdating')
-            if state['since'] is None and seasons > 0:
+            if state['since'] is None:
                 state['since'] = clock()
+            if clock() - last_state[0] >= 10:
+                last_state[0] = clock()
+                log('Kodi Windows show page state: %d seasons, %d episodes in list 60, list 60 visible %s, list 52 %d items, updating %s, %.0f s on this page' % (
+                    seasons, episodes, xbmc.getCondVisibility('Control.IsVisible(60)'), number('Container(52).NumItems'), updating, clock() - state['since']))
             path = xbmc.getInfoLabel('Container(50).ListItem.FolderPath')
-            verdict = decide(clock() - state['since'] if state['since'] is not None else 0, seasons, episodes, updating, path == state['tried'])
+            verdict = decide(clock() - state['since'], seasons, episodes, updating, path == state['tried'])
             if verdict != 'recover' or not path:
                 continue
             state['tried'] = path

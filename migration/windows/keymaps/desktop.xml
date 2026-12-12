@@ -74,4 +74,14 @@
       <enter>Down</enter>
     </keyboard>
   </window1105>
+  <!-- PC #105: in the File manager a click only ticked a row (Kodi marks on a single click and opens on a double one) and Backspace went back to the start. A click opens, as Enter does;
+       Backspace goes up one folder. -->
+  <FileManager>
+    <mouse>
+      <leftclick>Select</leftclick>
+    </mouse>
+    <keyboard>
+      <backspace>ParentDir</backspace>
+    </keyboard>
+  </FileManager>
 </keymap>

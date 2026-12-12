@@ -97,6 +97,11 @@ CONFIRM_BUTTONS_NEW = ('''                <control type="grouplist" id="9000">
 ''')
 
 EDITS = {
+    # PC #105: a muted volume bar stayed on screen for ten minutes (Kodi keeps the dialog open while muted by design), covering the tab bar. The banner fades out
+    # 2.5 s after it is muted (or at the lowest volume), whatever Kodi does with the dialog behind it.
+    'DialogVolumeBar.xml': [('<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>',
+                             '<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>'
+                             '<animation effect="fade" start="100" end="0" delay="2500" time="300" condition="Player.Muted | String.StartsWith(Player.Volume,-60)">Conditional</animation>')],
     # Yes/No, OK and progress dialogs (the boards, number 11): one narrow card, the text, then the buttons side by side underneath instead of a right-hand column.
     'Dialog_DialogConfirm.xml': [
         ('                <!-- Left -->\n                <control type="group">\n                    <include>Size_LeftGroup_Main</include>',

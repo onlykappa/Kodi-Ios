@@ -124,9 +124,14 @@ def show():
             if aid in (9, 10, 92):
                 self.close()
             elif aid in (1, 2):   # left, right
+                # PC #105: Kodi had already moved focus to the row's - or + button by the time this ran, so the test for the row itself failed and the value stayed. The row is found from either.
                 focus = self.getFocusId()
-                if focus in (9910, 9940, 9950, 9960):
+                base = focus - (focus % 10)
+                if focus == 9910:
                     self.change(focus, -1 if aid == 1 else 1)
+                elif base in (9940, 9950, 9960) and focus >= base:
+                    self.change(base, -1 if aid == 1 else 1)
+                    self.setFocusId(base)
 
     path = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
     sheet = Sheet('IOSVideoSettings.xml', path, 'Default', '1080i')

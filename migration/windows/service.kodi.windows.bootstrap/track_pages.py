@@ -128,9 +128,12 @@ def show(kind):
             if aid in (9, 10, 92):
                 self.close()
             elif aid in (1, 2):
-                focus = self.getFocusId()
-                if focus in ((9910, 9940) if audio else (9940,)):
+                focus = self.getFocusId()   # Kodi may already have moved focus to the - or + button of the delay row
+                if audio and focus == 9910:
                     self.change(focus, -1 if aid == 1 else 1)
+                elif focus in (9940, 9941, 9942):
+                    self.change(9940, -1 if aid == 1 else 1)
+                    self.setFocusId(9940)
 
     path = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
     sheet = Sheet('IOSAudioSettings.xml' if audio else 'IOSSubtitleSettings.xml', path, 'Default', '1080i')
