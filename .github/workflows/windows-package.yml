@@ -40,7 +40,7 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
           $dir = "${env:ProgramFiles(x86)}\Inno Setup 6"
           echo $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: AirPlay sender libraries (spike: pyatv for Kodi's Python 3.8, Windows wheels)
+      - name: "AirPlay sender libraries, spike: pyatv for Kodi Python 3.8 as Windows wheels"
         run: python -B scripts/windows_airplay_libs.py
       - run: python -B scripts/windows_package_probe.py
       - uses: actions/upload-artifact@v4
