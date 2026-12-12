@@ -10004,3 +10004,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - **15 diagnostics build "unknown" (code bug):** the shared diagnostics read `build.json` beside the shared add-on; the Windows one sat beside the Windows add-on. `share_build` in `service.py` copies it at start.
 - Log lines: Control 50 / 9002 "can't focus", CRendererHQ scaling method 1, listing cache "2 failed (Invalid params)", Elementum magnet timeout (the last is item 2). Not looked at yet.
 - Regression protection: `scripts/test_watch_dialog.py` still passes (the Windows branch is guarded by `sys.platform`); the Windows tests pass. Not proven on the PC.
+
+## ISSUE-WIN-64: Home, its hero and rows showed for about 10 s before the first-run sheet (owner screenshot of a first launch, 2026-12-12)
+- **Report:** frames at 3 s to 9 s showed Home, then the hero, then the Netflix row; the "Set up Kodi" sheet only opened at 11 s.
+- **Cause:** the pre-seeded first launch (ISSUE-WIN-52 era) set `Portrait.FuseStartupDone`, so the skin showed no cover; and the first-run sheet was opened by `welcome()` after set-up and after waiting for Home.
+- **Fix (Windows files only):** `scripts/windows_prebake.py` no longer sets `Portrait.FuseStartupDone`, so a first launch keeps the skin's own cover over Home from the first frame; `service.py` `early_welcome` opens the first-run sheet as soon as the service runs (when the checklist is pending) and takes the cover off behind it, so the pre-seeded hero and rows are ready when the sheet is closed. A launch with nothing pending is unchanged.
+- **Not proven on the PC.** To check: first launch frames 0 to 8 s show the cover, then the sheet, never Home; after "Skip for now" the hero and rows are there at once; second launch unchanged.
