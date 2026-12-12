@@ -98,7 +98,7 @@ ACCOUNT_PAGES = ('IOSDriveAccounts.xml', 'IOSDriveAccount.xml', 'IOSProviders.xm
                  'IOSFavourites.xml', 'IOSFavManage.xml', 'IOSFavPick.xml')
 # Kodi's own windows the app redraws (Add-ons, Event log, System information, File manager): Windows kept Fuse's stock ones, whose side menu is drawn over the phone page's list
 # (PC build 90: two lists on top of each other). They take the same interim column and then the full-width pass; the approved desktop designs replace them later.
-KODI_WINDOWS = ('EventLog.xml', 'SettingsSystemInfo.xml', 'FileManager.xml')
+KODI_WINDOWS = ('EventLog.xml', 'SettingsSystemInfo.xml')
 PAGES = {**{name: {} for name in ACCOUNT_PAGES}, **{name: {} for name in KODI_WINDOWS}, 'IOSLibraryItem.xml': {},
          'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': 9002}}   # show tap: seasons and episodes
 

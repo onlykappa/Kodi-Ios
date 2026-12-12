@@ -23,8 +23,8 @@ SEARCH_PAGE = pages.ADDON_SEARCH_PAGE
 ONUSER = 'String.StartsWith(Container.FolderPath,addons://user)'   # the first folder the window opens on: Back leaves the window
 HIDDEN = '![String.IsEqual(ListItem.FolderPath,addons://search/)] + ![String.IsEqual(ListItem.Label,..)]'
 LISTING = ' + '.join('![String.StartsWith(Container.FolderPath,addons://%s)]' % f for f in ('user', 'outdated', 'recently_updated', 'downloading'))
-CHIPS = (('My add-ons', 'Container.Update(addons://user/)', 'String.StartsWith(Container.FolderPath,addons://user)', 330),
-         ('Install from repository', 'Container.Update(addons://repos/)', 'String.StartsWith(Container.FolderPath,addons://repos)', 440),
+CHIPS = (('My add-ons', 'Container.Update(addons://user/,replace)', 'String.StartsWith(Container.FolderPath,addons://user)', 330),
+         ('Install from repository', 'Container.Update(addons://repos/,replace)', 'String.StartsWith(Container.FolderPath,addons://repos)', 440),
          ('Install from zip file', 'RunScript(service.kodi.ios.bootstrap,addon_zip)', '', 400),
          ('Search', 'RunScript(service.kodi.ios.bootstrap,addon_search)', SEARCH_PAGE, 220))
 
@@ -72,8 +72,8 @@ def page():
              p.label(MARGIN, 520, W, 60, 'Nothing here yet', 'wd_heading', p.GREY, 'center',
                      '<visible>![%s] + ![%s] + %s</visible>' % (pages.ADDON_UPDATES_PAGE, SEARCH_PAGE, none)))
     title = ('$INFO[Container.FolderName]')
-    head = (p.label(MARGIN + 100, 40, 1200, 108, '[B]Add-ons[/B]', 'wd_page', p.WHITE, 'left', '<scroll>false</scroll><visible>String.IsEmpty(Container.FolderName) | String.StartsWith(Container.FolderPath,addons://user)</visible>') +
-            p.label(MARGIN + 100, 40, 1200, 108, title, 'wd_page', p.WHITE, 'left', '<scroll>false</scroll><visible>!String.IsEmpty(Container.FolderName) + ![String.StartsWith(Container.FolderPath,addons://user)]</visible>'))
+    head = (p.label(MARGIN + 100, 40, 1200, 108, '[B]Add-ons[/B]', 'wd_page', p.WHITE, 'left', '<scroll>false</scroll><visible>String.IsEmpty(Container.FolderName) | String.StartsWith(Container.FolderPath,addons://user) | String.IsEqual(Container.FolderPath,addons://)</visible>') +
+            p.label(MARGIN + 100, 40, 1200, 108, title, 'wd_page', p.WHITE, 'left', '<scroll>false</scroll><visible>!String.IsEmpty(Container.FolderName) + ![String.StartsWith(Container.FolderPath,addons://user)] + ![String.IsEqual(Container.FolderPath,addons://)]</visible>'))
     arrow = p.nav_button(9001, MARGIN - 18, 40, 'chevron-left.png', [(ONUSER, 'Close'), ('!' + ONUSER, 'Action(Back)')], '<ondown>9041</ondown>')
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG) + lst + empty + p.image(0, 0, 1920, 262, p.MEDIA + 'white.png', p.BG) + chips + head + arrow
     root = ET.fromstring('<window><defaultcontrol always="true">50</defaultcontrol><views>50</views>'

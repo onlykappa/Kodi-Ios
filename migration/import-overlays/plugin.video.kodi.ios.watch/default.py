@@ -1,6 +1,10 @@
 """Kodi renders this real directory UI; no mock screen or engine is generated."""
 import os,sys
 from urllib.parse import parse_qs
+if sys.platform.startswith('win'):   # Windows timing (PC build 95): when the plugin's interpreter starts, to compare with "listing cache: asked for"
+ try:
+  import xbmc as _x;_x.log('Kodi iOS watch plugin: started',_x.LOGINFO)
+ except Exception:pass
 # reuselanguageinvoker: this file runs again in the same interpreter for every listing; the path goes in once.
 LIB=os.path.join(os.path.dirname(os.path.abspath(__file__)),'resources','lib')
 if LIB not in sys.path:sys.path.insert(0,LIB)

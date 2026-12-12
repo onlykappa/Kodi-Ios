@@ -10079,3 +10079,11 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Add-ons lists were empty ("Nothing here yet"): the window lacked `<views>50</views>`, which Kodi needs to fill a media window's list (the shared page keeps it from the stock window). Added. The opening `Container.Update` now replaces, so Back from My add-ons closes the window. Not proven on the PC.
 - First launch: rows still had no items after the sheet and the Home watch reloaded the skin ~3 s later in plain sight. The reload now runs once behind the Getting ready screen right after the sheet closes, then the rows get their wait. Not proven on the PC.
 - Open: Install from zip file shows the iPhone wording ("Share or AirDrop", "Files app"; shared `addon_zip.py`), and Esc does not close the Search keyboard although it says "Esc cancels" (Cancel does).
+
+## ISSUE-WIN-76: PC results of #95 (Add-ons, provider detail, File manager, normal launch)
+
+- File manager: empty ("2 Objects", no rows). The phone page stacks the two lists for a 2090-high screen, so on the 1080-high window they had no height. New desktop page `ui/filemanager.py` (board 8: two panes side by side, Kodi's ids 20/21, 101/102, 12/13, 9001). Not proven on the PC.
+- Add-ons: Back from My add-ons went to the previous list or the old root. The chips now replace the folder instead of stacking it, and the root is titled "Add-ons". A Back key press from My add-ons now goes to that root; Back there closes. Not proven on the PC.
+- Provider detail: square stubs beside "Use for streaming" were cards drawn with a corner radius larger than half their height; every card now uses at most half its height. "TO" initials white on white: still not understood (every tint in `providers_page.TINTS` is dark), needs the tint value from the PC. Open.
+- Normal launch: "Find something to watch" flashed at 2-3 s. It is now shown only after `KodiWindows.Settled` (10 s after the service starts). The rows still arrive at 4-5 s; the 1.4 s silent gap before the first cached row is asked is not explained. Timing lines added ("Kodi Windows timing: service entered / workers started", "Kodi iOS watch plugin: started", Windows only) so the next log shows where the time goes. Not proven on the PC.
+- Open, not started: Event log rows half width, Information chip clipped (both still the stretched phone page).

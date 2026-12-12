@@ -286,7 +286,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
             source = preview + 'hero'
         info = 'Container(%d).ListItem' % base
         ready = '<visible>Integer.IsGreater(Container(%d).NumItems,0)</visible>' % base
-        empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % base
+        empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(Window(Home).Property(KodiWindows.Settled))</visible>' % base   # not while the rows are still on their way (PC build 95: the message flashed 2-3 s on every launch)
         art = p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
         art += p.image(0, 0, 1920, 440, p.MEDIA + 'white.png', '45000000')
         art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')

@@ -526,8 +526,17 @@ def early_welcome(xbmc, xbmcgui, root, profile, monitor, ready=None, screen=None
         except Exception:pass
 
 
+def settled_later(xbmc, xbmcgui, monitor, seconds=10):
+    """Home may say "Find something to watch" only after this: until then an empty hero is a hero still on its way."""
+    if monitor is not None and not monitor.waitForAbort(seconds):
+        xbmcgui.Window(10000).setProperty('KodiWindows.Settled', '1')
+
+
 def run():
     import xbmc, xbmcgui, xbmcvfs
+    import time as _time
+    _began = _time.monotonic()
+    xbmc.log('Kodi Windows timing: service entered', xbmc.LOGINFO)   # PC build 95: nothing of ours was logged for 3 s after Home loaded; these lines show where the time goes
     if not xbmc.getCondVisibility('System.Platform.Windows'):return
     root = Path(xbmcvfs.translatePath('special://xbmc/'))
     profile = Path(xbmcvfs.translatePath('special://profile/'))
@@ -556,6 +565,8 @@ def run():
             ready = threading.Event() if first_run else None
             threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen, first_run, ready), daemon=True).start()
             if first_run:threading.Thread(target=early_welcome, args=(xbmc, xbmcgui, root, profile, monitor, ready, screen), name='kodi-windows-early-welcome', daemon=True).start()
+            threading.Thread(target=settled_later, args=(xbmc, xbmcgui, monitor), daemon=True).start()
+            xbmc.log('Kodi Windows timing: workers started %.2f s after the service entered' % (_time.monotonic() - _began), xbmc.LOGINFO)
             threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
             try:
                 import updater
