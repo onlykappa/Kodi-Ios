@@ -70,7 +70,7 @@ HAS_RESUME = ('!String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueEpisode
 
 def variables():
     """Windows-only variables for this page (Includes_WindowsShow.xml): the primary button says where you stopped, and the rows under the episodes ask TMDb Helper by the show's id."""
-    out = ('<variable name="Windows_Season_Chip"><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value>$INFO[ListItem.Season,Season ,]</value></variable>')
+    out = ('<variable name="Windows_Season_Chip"><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">$INFO[ListItem.Season,Season ,]</value><value>$INFO[ListItem.Label]</value></variable>')
     out += ('<variable name="Windows_Show_Play_Label"><value condition="%s">%s</value><value>$VAR[Portrait_Show_Play_Label]</value></variable>' % (HAS_RESUME, RESUME))
     tmdb = 'plugin://plugin.video.themoviedb.helper/?info=%s&amp;tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]'
     for key, info in SHOW_ROWS:
@@ -246,6 +246,12 @@ def restyle_list(node):
         node.append(layout)
 
 
+# The episode rows of the show before were drawn for 3 to 5 s under the next show's title (PC 2026-12-12: The Simpsons under Orange Is the New Black): the list is held back while its
+# rows name a different show from the seasons row. Empty on either side shows the rows as before.
+SAME_SHOW = ('String.IsEmpty(Container(50).ListItem.TVShowTitle) | String.IsEmpty(Container(%d).ListItem.TVShowTitle) | '
+             'String.IsEqual(Container(50).ListItem.TVShowTitle,Container(%d).ListItem.TVShowTitle)')
+
+
 def show_list(shared_page):
     """The wide replacement for the page's vertical scroller 9900 (same id, same visibility)."""
     shared = shared_page
@@ -265,6 +271,7 @@ def show_list(shared_page):
         if ident != 50:
             restyle_list(node)
             node.find('height').text = str(H - LIST_SLACK)   # shorter than the page, so the grouplist's whole-child mouse rule (ISSUE-WIN-43) always passes
+            node.append(ET.fromstring('<visible>%s</visible>' % (SAME_SHOW % (int(ident), int(ident)))))
             if ident == 60:                      # up from the first episode goes to the chips (or the buttons when there are none)
                 for tag in ('onup',):
                     for o in node.findall(tag):

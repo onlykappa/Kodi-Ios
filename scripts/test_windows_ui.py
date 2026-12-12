@@ -513,6 +513,13 @@ class DesktopShowPage(unittest.TestCase):
             self.assertIn('Windows_Show_%s' % key, v)
         self.assertIn('tvshow.tmdb_id', v)
 
+    def test_a_season_chip_without_a_number_shows_its_label_and_old_episodes_are_held_back(self):
+        """PC 2026-12-12: the last La Promesa chip was blank; The Simpsons' rows showed under the next show for 3 to 5 s."""
+        v = self.show.variables()
+        self.assertIn('<value>$INFO[ListItem.Label]</value>', v)
+        self.assertIn('TVShowTitle', self.show.SAME_SHOW)
+        ET.fromstring('<visible>%s</visible>' % (self.show.SAME_SHOW % (60, 60)))
+
     def test_the_rows_under_the_episodes_use_their_own_ids_and_only_show_on_a_show(self):
         rows = self.show.below()
         self.assertEqual(len(rows), 4)

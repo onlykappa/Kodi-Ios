@@ -8,12 +8,16 @@
       <wheeldown>Down</wheeldown>
     </mouse>
   </global>
-  <!-- Video, live TV and pictures keep Kodi's own wheel actions. -->
+  <!-- Live TV and pictures keep Kodi's own wheel actions. In a video the wheel is the volume (PC 2026-12-12: it did nothing you could see; the skin's volume bar shows the change).
+       F8 opens the video settings, where View mode, Zoom and Pixel ratio are (the small picture on the 2880 x 1920 screen). -->
   <FullscreenVideo>
     <mouse>
-      <wheelup>wheelup</wheelup>
-      <wheeldown>wheeldown</wheeldown>
+      <wheelup>VolumeUp</wheelup>
+      <wheeldown>VolumeDown</wheeldown>
     </mouse>
+    <keyboard>
+      <f8>ActivateWindow(osdvideosettings)</f8>
+    </keyboard>
   </FullscreenVideo>
   <FullscreenLiveTV>
     <mouse>
