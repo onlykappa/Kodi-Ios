@@ -1254,9 +1254,9 @@ def show_header(ids_down):
  header=('<control type="group"><width>%d</width><height>744</height>'%WIDTH+
   image(0,0,WIDTH,art_h,'$VAR[Portrait_Show_Art]',WHITE,'','>scale',background=True)+
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
-  '<control type="image"><left>140</left><top>430</top><width>800</width><height>230</height><aspectratio aligny="bottom">keep</aspectratio><texture>%s</texture></control>'%logo+
-  label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'center','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
-  label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%GREEN,'p_foot',GREY,'center')+'</control>')
+  '<control type="image"><left>%d</left><top>430</top><width>800</width><height>230</height><aspectratio align="left" aligny="bottom">keep</aspectratio><texture>%s</texture></control>'%(SIDE,logo)+
+  label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'left','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
+  label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%ACCENT,'p_foot',GREY,'left')+'</control>')
  play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'
  ONE_PACE='!String.IsEmpty(Container(50).ListItem.Property(onepace))'   # ISSUE-499: One Pace arcs download through the app's own route, not Elementum
  download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
@@ -1278,6 +1278,9 @@ def show_header(ids_down):
    ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
    ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
               '<visible>%s</visible><onup>9001</onup><onleft>9002</onleft><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
+ # Approved board 5: under the buttons, "Episode 3 · 27 min left" while the show is in progress.
+ header+=('<control type="group"><width>%d</width><height>56</height><visible>%s + String.IsEqual(Container(50).ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))</visible>%s</control>'
+  %(WIDTH,play_visible.join('[]'),label(SIDE,0,WIDTH-2*SIDE,48,'Episode $INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]  ·  $INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',GREY,'left')))
  header+=next_line()
  header+='<control type="group"><width>%d</width><height>160</height><control type="textbox"><left>%d</left><top>0</top><width>%d</width><height>132</height><font>p_foot</font><textcolor>%s</textcolor><label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control></control>'%(WIDTH,SIDE,WIDTH-2*SIDE,GREY)
  return header

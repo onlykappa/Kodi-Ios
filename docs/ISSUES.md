@@ -9349,3 +9349,11 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Gaps against board 6 (episodes): in the seasons view the season chips sit at the very top and cover the Back button; the first chip reads "* All seasons" (Kodi's own label); chips have no heading above them; the episode rows (picture, number, title, runtime and date, plot) otherwise follow the board, but the plot repeats on every row and runs to three lines where the board shows two.
 - Not yet checked: Starring / Crew / More Like This, the Favourite star and Watched eye (they need the info dialog, which the rig did not open with Action(Info)); a long show with many seasons; the real fanart path.
 - Next: fix these in `portrait.video_nav`, re-render, then ask the owner to test on the phone.
+
+### ISSUE-767 follow-up: re-render with a real-shaped show page, and what was fixed
+- Correction: the first render used a plain Kodi library show. A real show page (watch add-on, `KodiIOS.DownloadedShow`) gets Play/Resume, the Episodes heading, season chips and the show plot from folder properties, so most "gaps" above were the test data, not the skin. A rig-only fake add-on (kept in the rig home, never in Git) now serves a show with those properties.
+- Fixed in `portrait.show_header`: title and clear logo left-aligned over the art (were centred); facts line left-aligned with the rating in the approved blue (was green, centred); a "Episode N · M min left" line under the buttons while the show is in progress.
+- Not changed on purpose: episode rows keep room for four lines of plot (`test_episode_card`, owner build 698: a description was cut). Board 6 shows two lines; the owner should say which wins.
+- Not done: "N Seasons" and certificate in the facts line (no reliable source on the seasons page); Download pill in the render (the rig has no Elementum, and a downloaded show hides it by design); the Resume label and status line were not seen working because the fake data does not match the continue-watching ids; Starring/Crew/More Like This, Favourite/Watched.
+- Rig note: Kodi scrolls the page so the focused list sits at the top; the top of the page is reached with `SetFocus(9008)`.
+- Evidence: desktop Kodi rig only. Not a phone result.
