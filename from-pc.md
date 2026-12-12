@@ -151,3 +151,20 @@ Each cached row is requested through `plugin://plugin.video.kodi.ios.watch/?acti
 
 ## 12. Mouse wheel (finding)
 Wheel over a poster row scrolls that row sideways (it is the list that gets the wheel action), so the page does not move; on the TV page it did nothing at all. A keymap `<wheelup>Up</wheelup><wheeldown>Down</wheeldown>` for the Home/TV/Movies windows (userdata\keymaps\windows-desktop.xml, which the app already ships) would make the wheel step row by row. I have NOT edited that file (outside the skin/service files I was allowed); say if you want it tried.
+
+---
+# UPDATE 9
+
+## 13. WORKS: mouse wheel moves the Home, Movies and TV pages row by row (replaces the finding in item 12)
+Home, Movies and TV are one window (Home), so one keymap section covers them. File (portable profile): `userdata\keymaps\windows-desktop.xml`
+```
+old: <keymap>
+       <global><mouse><rightclick>ContextMenu</rightclick></mouse></global>
+     </keymap>
+new: <keymap>
+       <global><mouse><rightclick>ContextMenu</rightclick></mouse></global>
+       <Home><mouse><wheelup>Up</wheelup><wheeldown>Down</wheeldown></mouse></Home>
+     </keymap>
+```
+On screen: three wheel notches down on Home went from the hero to the "Prime Video Originals" row with the first poster focused and the page scrolled to it; three up came back. Same on the TV tab (notches reached "Action and Adventure Shows" with the first poster focused). Before this the wheel only slid a row sideways, and on TV did nothing.
+Not covered: the show page (window Videos) and the Library page: not tested with the wheel. Also not tested while a video plays (a `<FullscreenVideo>` section is separate, so volume/seek wheel behaviour there should not change).
