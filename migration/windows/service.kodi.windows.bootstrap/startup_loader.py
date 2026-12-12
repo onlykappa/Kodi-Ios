@@ -154,6 +154,7 @@ def watch_home(xbmc, monitor, log, wait=600):
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
 TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
 SEARCH_BOX_ID = 5101
+SEARCH_WINDOW = 1105
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
 SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
 
@@ -276,20 +277,30 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
             threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
-        state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0}
+        state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0, 'tries': 0, 'error': ''}
 
         def clear_box():
+            """Empties the edit box. Returns the error's name, or '' (the PC 2026-12-12 round 2: the box kept its text and nothing was logged, so a failure is named in the log now)."""
             try:
-                xbmcgui.Window(xbmcgui.getCurrentWindowId()).getControl(SEARCH_BOX_ID).setText('')
-            except Exception:
-                pass
+                xbmcgui.Window(SEARCH_WINDOW).getControl(SEARCH_BOX_ID).setText('')
+                return ''
+            except Exception as error:
+                return type(error).__name__
+
+        def backspaces(text):
+            """The second way: focus the box and press Backspace once per letter (a text box takes it like a key from the keyboard)."""
+            xbmc.executebuiltin('SetFocus(%d)' % SEARCH_BOX_ID)
+            for _ in range(len(text) + 2):
+                xbmc.executebuiltin('Action(Backspace)')
 
         def forget():
             """A fresh Search page, as on the phone: the box, the chips' text and the results are cleared. The page may still be building when this runs, so for the next
-            few seconds the old text is cleared again if it is still showing (PC 2026-12-12: "simpsons" was still in the box after Library, Movies and Settings)."""
+            few seconds the old text is cleared again if it is still showing (PC 2026-12-12: "simpsons" was still in the box after Library, Movies and Settings); from the
+            third look on the Backspace way is used as well."""
             state['stale'] = watch.sent or watch.seen
             state['until'] = clock() + 4.0
-            clear_box()
+            state['tries'] = 0
+            state['error'] = clear_box()
             watch.seen = watch.sent = ''
             watch.at = None
             send('')
@@ -303,11 +314,18 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 state['left_for_tab'] = False
                 forget()
             state['was_open'] = True
-            if state['stale'] and clock() < state['until']:
+            if state['stale']:
                 shown = typed_text(xbmc)
-                if shown and shown == state['stale']:
-                    clear_box()
+                if shown and shown == state['stale'] and clock() < state['until']:
+                    state['tries'] += 1
+                    state['error'] = clear_box() or state['error']
+                    if state['tries'] >= 3:
+                        backspaces(shown)
                     watch.seen = watch.sent = ''
+                elif clock() >= state['until'] or not shown:
+                    log('Kodi Windows search box: %s after %d look(s)%s' % ('cleared' if not shown else 'still shows the old text', state['tries'],
+                                                                          (' (setText error %s)' % state['error']) if state['error'] else ''))
+                    state['stale'] = ''
             if not photos['started']:
                 photos['started'] = True
                 start_photos()

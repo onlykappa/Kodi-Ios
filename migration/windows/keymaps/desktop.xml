@@ -50,6 +50,13 @@
       <enter>Enter</enter>
     </keyboard>
   </VirtualKeyboard>
+  <!-- Esc on a title page went Home and dropped the Search results (PC 2026-12-12: Backspace and the on-screen arrow went back correctly). Esc is PreviousMenu, which leaves for Home;
+       in the video pages (show and movie pages) it now does what Backspace does. -->
+  <Videos>
+    <keyboard>
+      <escape>Back</escape>
+    </keyboard>
+  </Videos>
   <window1105>
     <mouse>
       <wheelup>Up</wheelup>

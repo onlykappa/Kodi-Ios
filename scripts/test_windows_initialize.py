@@ -499,6 +499,42 @@ class Loader(unittest.TestCase):
         self.assertEqual(texts, [(5101, '')])                                # cleared once: the visit to Home, not the title page
         self.assertIn('Skin.SetString(Windows.Search.Text,"")', builtins)
 
+    def test_a_search_box_that_will_not_clear_gets_backspaces_and_the_log_says_so(self):
+        """PC 2026-12-12 round 2: setText did nothing there, the box kept "simpsons" and nothing was logged."""
+        builtins, logged = [], []
+        class Window:
+            def setProperty(self, k, v):pass
+            def getProperty(self, k):return ''
+            def getControl(self, ident):raise RuntimeError('no such control')
+        class Searchbar:
+            results_path = staticmethod(lambda t, k:'p:' + t)
+        class Portrait:
+            GENRE_PHOTOS = 'g.json'
+            genre_photos = staticmethod(lambda *a:None)
+            pick_photo = staticmethod(lambda files, used=():'')
+        beats, now = {'n': 0}, {'t': 0.0}
+        class Monitor:
+            def waitForAbort(self, seconds):
+                beats['n'] += 1;now['t'] += 0.5;return beats['n'] > 20
+        order = iter(['search', 'home'] + ['search'] * 40)
+        state = {'now': 'search'}
+        class Xbmc:
+            @staticmethod
+            def getCondVisibility(c):
+                if c == self.loader.SEARCH_PAGE:
+                    state['now'] = next(order, 'search')
+                    return state['now'] == 'search'
+                return c == self.loader.TAB_PAGES and state['now'] == 'home'
+            getInfoLabel = staticmethod(lambda l:'simpsons')
+            executebuiltin = staticmethod(lambda c, wait=False:builtins.append(c))
+            executeJSONRPC = staticmethod(lambda _:'{}')
+        gui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), tempfile.TemporaryDirectory() as folder:
+            self.loader.watch_search(Xbmc, gui, Monitor(), folder, folder, logged.append, clock=lambda:now['t'])
+        self.assertIn('Action(Backspace)', builtins)
+        self.assertIn('SetFocus(5101)', builtins)
+        self.assertTrue(any('still shows the old text' in t and 'RuntimeError' in t for t in logged), logged)
+
     def test_the_search_path_is_empty_for_an_empty_box(self):
         results = lambda text, kind:'path:' + text + ':' + kind
         self.assertEqual(self.loader.search_results_path('', '', results), '')
