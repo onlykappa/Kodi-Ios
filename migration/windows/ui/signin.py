@@ -16,7 +16,7 @@ import signin_dialogs as sd
 
 CARD_W, PAD = 800, 40
 INNER = CARD_W - 2 * PAD
-BUTTON_H = 80
+BUTTON_H = 72
 WORDS = (('Safari', 'your browser'), ('link this phone', 'link this PC'))
 
 
@@ -43,7 +43,7 @@ def window(spec):
     card += _label(PAD, 138, INNER, 52, '[B]%s[/B]' % spec['title'], 'wd_page', p.WHITE)
     card += _label(PAD + 20, 196, INNER - 40, 70, _plain(spec['sub']), 'wd_body', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
     box = 280
-    card += p.surface(PAD, box, INNER, 190, 'group.png', p.SURFACE2, 40)
+    card += p.surface(PAD, box, INNER, 190, "group.png", p.SURFACE2, 64)
     card += _label(PAD, box + 14, INNER, 32, '[B]YOUR CODE[/B]', 'wd_caption', p.GREY, 'center', '<visible>String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
     card += _label(PAD, box + 14, INNER, 32, '[B]SIGN IN WITH[/B]', 'wd_caption', p.GREY, 'center', '<visible>!String.IsEmpty(Window().Property(KodiIOS.direct))</visible>')
     if spec.get('code_control'):   # Trakt's own dialog sets this label (the code) itself

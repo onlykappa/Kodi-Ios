@@ -10038,3 +10038,12 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - **Library status:** `ui/status.py` already draws a desktop page with a summary strip and four count tiles; it needs only a look on the PC against board 2, not a rewrite.
 - **Still to do, in this order:** Favourites (the manager pages IOSFavManage / IOSFavPick are a slot-based multi-page template, a larger job), then the Kodi windows Add-ons, File manager, Event log, System information. The Skin, Interface, Player, Media, System and Services windows need their own mockup first.
 - **Not proven on the PC, and not looked at in a rig render** (no Windows rig run for these two): the tester should check the picture, spacing and that every row opens.
+
+## ISSUE-WIN-69: PC results of build #88, fixes (package #90)
+
+- First launch showed an empty Home before the sheet and lost the hero after "Skip for now". Cause: two skin reloads (the includes build after the sheet, rows held back by the cover) with the Getting ready screen closed early. Fix: a pending first run builds the includes behind the cover, lets the rows start, keeps the screen up until the sheet is closed (`service.py` `settle(first_run)`, `early_welcome`). Not proven on the PC.
+- Season chips turned white while the episode menu was open (empty season equals empty season). Fix: the "selected" test requires a non-empty season. The menu card is now opaque. Not proven on the PC.
+- Blank icons on Settings (System, Services, Tools, How it works, Event log, Information): white glyphs on the light silver and teal tiles. Tiles darkened. Not proven on the PC.
+- Sign-in sheet: "Not now" button and code box had pointed ends (no texture at that height). Button is now 72 high, code box uses the card radius. Not proven on the PC.
+- Genre pictures not saved (no `genre_photos` folder): the save failure was silent. Logging added (first save, first three failures, non-http address). Cause still unknown: needs the PC log lines "genre picture".
+- Open: Backspace on the AllDebrid sheet also leaves Accounts (needs a log with the key press), Information chip clipped, Add-ons list overlap (board 7 pending).

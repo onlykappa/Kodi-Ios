@@ -236,7 +236,7 @@ def share_build(root, log):
         return False
 
 
-def settle(xbmc, xbmcgui, root, profile, monitor, screen):
+def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready=None):
     """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
     log = lambda text: xbmc.log(text, xbmc.LOGINFO)
     try:
@@ -260,17 +260,20 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
         # for while the cover is up). The wait below is for those rows to have items, so the setting has to come off first; it used to come off after
         # the wait, which could only end by running out its 90 + 40 seconds, and the first-run page waited behind that. Rig (real hubs): 0 items with the
         # setting on, 21 within seconds with it off. ISSUE-WIN-21.
+        if first_run:   # PC build 88: Home flashed empty twice before the sheet (the skin reload of the includes build, then rows held back by the cover). Build the includes now, behind the cover, then let the rows load; the sheet opens after this and the loader screen stays until it is closed.
+            build_skin_includes(xbmc, root, profile, monitor, log)
         finish_startup(xbmc, xbmcgui, root, profile)
-        if screen is not None:     # no cover on a pre-seeded first launch: the rows are already there, nothing to wait behind
+        if screen is not None and not first_run:     # no cover on a pre-seeded first launch: the rows are already there, nothing to wait behind
             startup_loader.load_rows(xbmc, monitor, screen, log)
             startup_loader.finish(screen, log)
     except Exception as error:
         xbmc.log('Kodi Windows loader failed: ' + type(error).__name__, xbmc.LOGWARNING)
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
+        if ready is not None:ready.set()
     start_search_watch(xbmc, xbmcgui, monitor, root, profile)
     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
-    welcome(xbmc, xbmcgui, root, profile, monitor)
+    if not first_run:welcome(xbmc, xbmcgui, root, profile, monitor)   # a first run opens the sheet from early_welcome, once set-up is done
     # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
     # no video plays, so the first thing the owner sees is the rows.
     # The includes build reloads the skin: for a moment clicks do nothing and an open Search page loses its results (tester, package #82: header clicks ignored and results
@@ -480,20 +483,34 @@ def welcome(xbmc, xbmcgui, root, profile, monitor, early=False):
         xbmc.log('Kodi Windows first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
-def early_welcome(xbmc, xbmcgui, root, profile, monitor):
-    """A first launch: the first-run sheet opens as soon as the service runs, not after set-up (owner, 2026-12-12: Home, its hero and rows were on screen for about 10 s
-    before the sheet). The skin's cover is taken off first, so the rows load behind the sheet and are ready when it is closed. A launch with nothing pending does nothing."""
+def first_run_pending(root, profile):
+    """True when this profile has not seen the first-run sheet yet. Never raises."""
     try:
         import sys
         shared = root / 'addons/service.kodi.ios.bootstrap'
         for folder in (shared / 'resources/lib', shared):
             if str(folder) not in sys.path:sys.path.insert(0, str(folder))
         import onboarding_state
-        if not onboarding_state.pending(profile / 'addon_data/service.kodi.ios.bootstrap'):return
-        finish_startup(xbmc, xbmcgui, root, profile)
+        return bool(onboarding_state.pending(profile / 'addon_data/service.kodi.ios.bootstrap'))
+    except Exception:
+        return False
+
+
+def early_welcome(xbmc, xbmcgui, root, profile, monitor, ready=None, screen=None):
+    """A first launch: the Getting ready screen stays up while set-up finishes (includes built, rows started behind it), then the first-run sheet opens, and only when
+    it is closed does the screen go and Home show with its hero and rows loaded (PC build 88: an empty Home appeared before the sheet and the hero vanished after it)."""
+    try:
+        if ready is not None:
+            for _ in range(600):
+                if ready.wait(0.5) or monitor.abortRequested():break
         welcome(xbmc, xbmcgui, root, profile, monitor, early=True)
     except Exception as error:
         xbmc.log('Kodi Windows early first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
+    finally:
+        try:
+            import startup_loader
+            startup_loader.finish(screen, lambda text: xbmc.log(text, xbmc.LOGINFO))
+        except Exception:pass
 
 
 def run():
@@ -522,8 +539,10 @@ def run():
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
             # The wait for Home's first rows runs beside the workers, never in front of them.
             import threading
-            threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
-            threading.Thread(target=early_welcome, args=(xbmc, xbmcgui, root, profile, monitor), name='kodi-windows-early-welcome', daemon=True).start()
+            first_run = first_run_pending(root, profile)
+            ready = threading.Event() if first_run else None
+            threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen, first_run, ready), daemon=True).start()
+            if first_run:threading.Thread(target=early_welcome, args=(xbmc, xbmcgui, root, profile, monitor, ready, screen), name='kodi-windows-early-welcome', daemon=True).start()
             threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
             try:
                 import updater
