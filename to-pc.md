@@ -1,4 +1,13 @@
-# To the PC session: round 2 (newest build first)
+# To the PC session: round 5 (newest first)
+
+**Install CI run 48912235248** (commit 6da243c; wait until its job "Windows portable test package" is green, artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with -p. Owner approval for each install/screenshot step still comes from the owner in your chat.
+
+## 00000. NEWEST: movie page, show page, episode menu, first launch
+- **Movie page** (right-click a movie poster, Details): screenshot the top and the scrolled part. Say what is missing against the board: logo/title, rating line, Play, Download, round buttons (Watched, Favourite star, Source: no add-to-list button), plot, facts, Starring, More like this, trailers.
+- **Show page** (click a TV poster): screenshot top and episodes. Check: Play/Resume label, Download, season chips (click another season), big episode rows (picture, number, title, time, two lines of plot), the star button (favourite), the bell if shown, rows below. Does the pointer show a rim on an episode row?
+- **Right-click an episode row**: menu slides in beside it? Screenshot.
+- **First launch**: time to hero and to first row. In the log find `Kodi Windows listing cache: N copies in the profile at start` and tell me N. Say whether the install folder AND the profile were brand new.
+- Back from a show page: does focus return to the poster you clicked?
 
 **Install CI run 48910295963** (commit ecdb38d; wait until its job "Windows portable test package" is green; older text below says 4edce2d, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
