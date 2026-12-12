@@ -177,8 +177,8 @@ def info_xml(original=''):
     director = home.label(LEFT, 0, COLUMN, 40, '$INFO[ListItem.Director,Director: ]', 'wd_caption', p.GREY, '<visible>%s</visible>' % NOT_MOVIE)
     column = ('<control type="grouplist" id="5100"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom>'
               '<orientation>vertical</orientation><itemgap>18</itemgap><usecontrolcoords>true</usecontrolcoords>'
-              '<scrolltime tween="cubic" easing="out">250</scrolltime>%s%s%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
-                  TOP, W, logo, title, meta_line, chips(), actions, plot, details_grid(), director, rows)
+              '<scrolltime tween="cubic" easing="out">250</scrolltime><control type="image"><height>%d</height><texture /></control>%s%s%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
+                  0, W, TOP, logo, title, meta_line, chips(), actions, plot, details_grid(), director, rows)
     body = ('<controls>' + p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + art + poster + column + close + '</controls>')
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Windows desktop title details -->\n<window><defaultcontrol always="true">8</defaultcontrol>'
            '<animation effect="fade" start="0" end="100" time="180" tween="sine" easing="out">WindowOpen</animation>'
