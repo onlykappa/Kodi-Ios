@@ -484,9 +484,9 @@ diff --git a/xbmc/guilib/GUIBaseContainer.cpp b/xbmc/guilib/GUIBaseContainer.cpp
 --- a/xbmc/guilib/GUIBaseContainer.cpp
 +++ b/xbmc/guilib/GUIBaseContainer.cpp
 @@ -8,7 +8,10 @@
-
+ 
  #include "GUIBaseContainer.h"
-
+ 
 +#include <cmath>
 +
  #include "FileItem.h"
@@ -494,7 +494,7 @@ diff --git a/xbmc/guilib/GUIBaseContainer.cpp b/xbmc/guilib/GUIBaseContainer.cpp
  #include "GUIInfoManager.h"
  #include "GUIListItemLayout.h"
  #include "GUIMessage.h"
-@@ -773,7 +776,68 @@
+@@ -773,7 +776,80 @@ bool CGUIBaseContainer::OnMouseOver(const CPoint &point)
    // select the item under the pointer
    if (!m_waitForScrollEnd)
      SelectItemFromPoint(point - CPoint(m_posX, m_posY));
@@ -541,6 +541,18 @@ diff --git a/xbmc/guilib/GUIBaseContainer.cpp b/xbmc/guilib/GUIBaseContainer.cpp
 +  return m_layout ? m_items.size() * m_layout->Size(VERTICAL) : 0.0f;
 +}
 +
++bool CGUIBaseContainer::HitTest(const CPoint& point) const
++{
++  // Kodi-iOS r39: the episode lists of the show page are far taller than their rows (the page sizes them to the rows), and the
++  // page's lists after them (Starring, Crew, More Like This) lay under that tall area, so swipes and taps there went to the
++  // episode list. Only the part holding rows answers.
++  if (PortraitScroller())
++    return CRect(m_hitRect.x1, m_hitRect.y1, m_hitRect.x2,
++                 m_hitRect.y1 + std::min(m_hitRect.Height(), PortraitContentHeight()))
++        .PtInRect(point);
++  return CGUIControl::HitTest(point);
++}
++
 +float CGUIBaseContainer::PortraitScroll(float distance)
 +{
 +  if (!m_layout || m_items.empty())
@@ -562,9 +574,9 @@ diff --git a/xbmc/guilib/GUIBaseContainer.cpp b/xbmc/guilib/GUIBaseContainer.cpp
 +  SetInvalid();
 +  return m_scroller.GetValue() - before;
  }
-
+ 
  EVENT_RESULT CGUIBaseContainer::OnMouseEvent(const CPoint& point, const MOUSE::CMouseEvent& event)
-@@ -810,13 +874,39 @@
+@@ -810,13 +886,39 @@ EVENT_RESULT CGUIBaseContainer::OnMouseEvent(const CPoint& point, const MOUSE::C
    }
    else if (event.m_id == ACTION_GESTURE_BEGIN)
    { // grab exclusive access
@@ -605,7 +617,7 @@ diff --git a/xbmc/guilib/GUIBaseContainer.cpp b/xbmc/guilib/GUIBaseContainer.cpp
      m_scroller.SetValue(m_scroller.GetValue() - ((m_orientation == HORIZONTAL) ? event.m_offsetX : event.m_offsetY));
      float size = (m_layout) ? m_layout->Size(m_orientation) : 10.0f;
      int offset = MathUtils::round_int(static_cast<double>(m_scroller.GetValue() / size));
-@@ -847,6 +937,13 @@
+@@ -847,6 +949,13 @@ EVENT_RESULT CGUIBaseContainer::OnMouseEvent(const CPoint& point, const MOUSE::C
      CGUIMessage msg(GUI_MSG_EXCLUSIVE_MOUSE, 0, GetParentID());
      SendWindowMessage(msg);
      m_scrollTimer.Stop();
@@ -627,31 +639,32 @@ diff --git a/xbmc/guilib/GUIBaseContainer.h b/xbmc/guilib/GUIBaseContainer.h
  class TiXmlNode;
  class CGUIListItemLayout;
 +class CGUIControlGroupList;
-
+ 
  class CGUIBaseContainer : public IGUIContainer
  {
-@@ -44,6 +45,11 @@
+@@ -44,6 +45,12 @@ public:
    void OnLeft() override;
    void OnRight() override;
    bool OnMouseOver(const CPoint &point) override;
 +  // Kodi-iOS: shared scrolling only for the portrait TV page, whose episode viewport remains virtualized.
 +  bool PortraitTouchFocus() const { return m_portraitTouchFocus; }
 +  float PortraitContentHeight() const;
++  bool HitTest(const CPoint& point) const override; // Kodi-iOS r39: an episode list answers touches only over its own rows
 +  float PortraitScroll(float distance);
 +
    bool CanFocus() const override;
    bool OnMessage(CGUIMessage& message) override;
    void SetFocus(bool bOnOff) override;
-@@ -234,6 +240,11 @@
+@@ -234,6 +241,11 @@ private:
    static const int letter_match_timeout = 1000;
-
+ 
    bool m_gestureActive = false;
 +  bool m_portraitTouchFocus = false; // Kodi-iOS: suppress focus scrolling only while touch focus is dispatched
 +  bool m_gestureDecided = false; // Kodi-iOS: whether this drag is ours or the page's
 +  CGUIControlGroupList* PortraitScroller() const; // Kodi-iOS
 +  bool GestureAcross(float offsetX, float offsetY) const; // Kodi-iOS
 +  CGUIControl* CrossScroller() const; // Kodi-iOS
-
+ 
    // early inertial scroll cancellation
    bool m_waitForScrollEnd = false;
 diff --git a/xbmc/guilib/GUIControlGroupList.cpp b/xbmc/guilib/GUIControlGroupList.cpp

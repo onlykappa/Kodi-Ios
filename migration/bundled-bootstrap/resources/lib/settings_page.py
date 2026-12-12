@@ -191,9 +191,8 @@ def when(body,condition):
 # Our info page (portrait.video_info) draws these rows under the plot, from TMDb Helper.
 INFO=[
  ('Sections',[S(9561,'Starring','KodiIOS.Info.Starring'),S(9562,'Crew','KodiIOS.Info.Crew'),
-  S(9563,'Seasons','VideoInfo.Widgets.DisableSeasons',True),S(9564,'Collection','VideoInfo.Widgets.DisableCollection',True),
   S(9565,'More Like This','KodiIOS.Info.Recommendations'),S(9566,'Videos & Trailers','KodiIOS.Info.Videos')],
-  'The rows on a movie or show page, from TMDb Helper. Starring, Crew, More Like This and Videos & Trailers are off until you turn them on. Seasons shows on shows, Collection on movies.'),
+  'The rows on a movie or show page, from TMDb Helper. Starring, Crew, More Like This and Videos & Trailers are off until you turn them on. Seasons and Collection always show.'),
 ]
 GRID='Skin.String(Portrait.Grid)'
 VIEWS=[
