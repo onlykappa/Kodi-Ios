@@ -55,3 +55,10 @@ Install: zip from the green run, SHA-256 matched the .sha256 file, fresh folder,
 - Item 11: Search genre pictures were showing when Search first opened (~80 s after launch; the 25 s mark was not reachable because of item 4). Drive checklist return: not tested (Drive was already signed in).
 - Item 10: Orange Is the New Black (opened after The Simpsons earlier in session): page at top, chips Season 1-7 + Specials, no Simpsons episodes; episodes list appeared between 6 and 14 s after click (empty at 6 s). La Promesa: opens at top, last chip is named "Anticipated" (chips Season 1-5, Specials, Anticipated). PASS.
 - New issue: after Search sits with old text in the box (e.g. after a result), clicking the box can leave it unfocused; typed letters then act as Kodi hotkeys and a "No PVR add-on enabled" dialog pops up. Leaving Search (Movies tab) and coming back fixes it.
+
+## Addendum 3: Drive/Download test (TorBox active)
+- Download on an obscure title (La Promesa 1965): card hands off to Elementum, "No links were found", no confirmation, returns to Search.
+- Download on The Simpsons in Plusaversary (2021): card -> "Finding sources" -> Elementum "Available streams" picker (1 link, 1080p, 3/2 peers) -> picked it -> Kodi UI stopped reacting to clicks for about 60 s -> Elementum "Expired timeout for resolving magnet link", torrent removed. Library counter stayed "0 of 0 ready, 0 working". NO download happened and nothing told the user. The Download button went to the peer (Elementum) route while TorBox was active; not tested with AllDebrid (header icons stopped responding before I could switch).
+- Download on an already-watched title (The Simpsons Movie) does not show the card; it resumes playback.
+- Header clicks (Search tab, gear) are ignored often, from Home, Movies and Library, and work again after clicking a different tab first; clicking the gear failed 5+ times in a row near the end.
+- Library > Downloaded Movies: posters are grey placeholders.
