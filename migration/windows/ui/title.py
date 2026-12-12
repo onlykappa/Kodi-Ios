@@ -21,12 +21,15 @@ LEFT, COLUMN = 72, 780
 TOP = 300            # the art leads: the text block starts below the top third, as the phone page's logo sits low on its art
 ROW_H = 330          # title line + poster/thumb + two text lines
 CARD = (150, 225)    # cast and similar posters; trailers are landscape thumbs below
-MOVIE = 'String.IsEqual(ListItem.DBType,movie)'
-NOT_MOVIE = '!' + MOVIE
+# The movie page is every title that is not a show, a season or an episode (a movie, and an item Kodi gave no type): the old page does not appear for a film any more.
+OTHER = '[String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,episode)]'
+MOVIE = '!' + OTHER
+NOT_MOVIE = OTHER
 MOVIE_ID = 5201      # the movie page's own rows (5201 + n for the shared row n): posters 232 x 348 like Home, round cast portraits with a name and a role
 POSTER = (232, 348)  # the movie page's "More like this" and "Collection" posters
 PERSON = 210         # the movie page's round cast and crew portraits
 MOVIE_VIDEO = (344, 194)
+SHOW_PAGE = 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)'
 DOWNLOAD = ('RunScript(service.kodi.ios.bootstrap,download,kind=movie,tmdb=$INFO[ListItem.UniqueID(tmdb)],'
             'title=$ESCINFO[ListItem.Title],year=$INFO[ListItem.Year],path=$ESCINFO[ListItem.FolderPath])')   # the right-click menu's Download row (bundled download.py)
 
@@ -160,7 +163,9 @@ def info_xml(original=''):
     queue = round_button(8102, 'square-plus.png', 'Action(Queue)')
     watched = round_button(8103, 'circle-check.png', 'Action(ToggleWatched)')
     more = round_button(8104, 'ellipsis.png', 'Action(ContextMenu)')
-    episodes = home.button(9010, LEFT, 0, 300, 'Episodes', 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)', True, up + first, glyph='tv.png')
+    # A show has no details page: the page that Details or Info opens for a show hands straight on to its page with the episodes, the place a click goes (window
+    # onload cannot do it: the item is not set yet then). Focus lands on Episodes, so its focus is the hand-off.
+    episodes = home.button(9010, LEFT, 0, 300, 'Episodes', SHOW_PAGE, True, up + first + '<onfocus>%s</onfocus>' % SHOW_PAGE, glyph='tv.png')
     actions = ('<control type="grouplist"><left>%d</left><width>%d</width><height>72</height><orientation>horizontal</orientation><itemgap>16</itemgap>'
                '<visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>%s%s%s%s%s</control>'
                '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (

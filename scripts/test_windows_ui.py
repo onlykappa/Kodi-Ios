@@ -411,11 +411,11 @@ class DesktopMovieDetails(unittest.TestCase):
         rows = [g for g in self.root.iter('control') if g.get('type') == 'group' and g.find('visible') is not None and 'Container(52' in (g.findtext('visible') or '')]
         self.assertEqual(len(rows), 5)
         for g in rows:
-            self.assertIn('String.IsEqual(ListItem.DBType,movie)', g.findtext('visible'))
+            self.assertIn(title.MOVIE, g.findtext('visible'))
         shared = [g for g in self.root.iter('control') if g.get('type') == 'group' and 'Container(51' in (g.findtext('visible') or '')]
         self.assertEqual(len(shared), 6)
         for g in shared:
-            self.assertIn('!String.IsEqual(ListItem.DBType,movie)', g.findtext('visible'))
+            self.assertIn(title.OTHER, g.findtext('visible'))
 
     def test_the_buttons_do_what_the_right_click_menu_rows_do(self):
         ids = self.controls()
@@ -449,9 +449,16 @@ class DesktopMovieDetails(unittest.TestCase):
     def test_down_from_play_reaches_the_first_movie_row_that_has_something(self):
         play = self.controls()['8']
         downs = [(d.get('condition') or '', d.text) for d in play.iter('ondown')]
-        self.assertIn(('String.IsEqual(ListItem.DBType,movie) + Integer.IsGreater(Container(5201).NumItems,0)', '5201'), downs)
+        self.assertIn((title.MOVIE + ' + Integer.IsGreater(Container(5201).NumItems,0)', '5201'), downs)
         cast = self.controls()['5201']
         self.assertEqual([u.text for u in cast.iter('onup')][-1], '8')
+
+    def test_a_show_is_sent_to_its_page_and_never_sees_the_details_page(self):
+        self.assertEqual(self.root.findall('onload'), [])
+        episodes = self.controls()['9010']
+        self.assertEqual(episodes.findtext('onfocus'), title.SHOW_PAGE)
+        self.assertIn('String.IsEqual(ListItem.DBType,tvshow)', title.OTHER)
+        self.assertNotIn('DBType,movie', title.MOVIE)                       # a film with no type still gets the new page
 
     def test_the_details_lines_draw_only_when_there_is_a_value(self):
         for info in ('ListItem.Director', 'ListItem.Writer', 'ListItem.Studio', 'ListItem.Premiered'):
