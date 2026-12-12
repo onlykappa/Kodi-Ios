@@ -389,6 +389,75 @@ class DesktopTitle(unittest.TestCase):
             self.assertEqual((skin / '1080i/Includes.xml').read_text().count('Includes_Windows.xml'), 1)
 
 
+class DesktopMovieDetails(unittest.TestCase):
+    """Movie Details page, approved boards 1 to 3 (docs: migration/windows/mockups/movie-details-approved.html). Fixture evidence; the render was seen in the Linux rig only."""
+    def setUp(self):
+        self.xml = title.info_xml()
+        self.root = ET.fromstring(self.xml)
+
+    def controls(self):
+        return {n.attrib['id']: n for n in self.root.iter('control') if 'id' in n.attrib}
+
+    def test_a_movie_has_its_own_rows_and_every_other_title_keeps_the_shared_ones(self):
+        ids = self.controls()
+        for n in range(6):
+            self.assertIn(str(5101 + n), ids)
+        movie_rows = [str(5201 + n) for n in range(6) if n != 2]            # not Seasons
+        for ident in movie_rows:
+            self.assertIn(ident, ids)
+        self.assertNotIn('5203', ids)
+
+    def test_the_movie_rows_hide_for_other_titles_so_nothing_is_asked_twice(self):
+        rows = [g for g in self.root.iter('control') if g.get('type') == 'group' and g.find('visible') is not None and 'Container(52' in (g.findtext('visible') or '')]
+        self.assertEqual(len(rows), 5)
+        for g in rows:
+            self.assertIn('String.IsEqual(ListItem.DBType,movie)', g.findtext('visible'))
+        shared = [g for g in self.root.iter('control') if g.get('type') == 'group' and 'Container(51' in (g.findtext('visible') or '')]
+        self.assertEqual(len(shared), 6)
+        for g in shared:
+            self.assertIn('!String.IsEqual(ListItem.DBType,movie)', g.findtext('visible'))
+
+    def test_the_buttons_do_what_the_right_click_menu_rows_do(self):
+        ids = self.controls()
+        click = lambda ident: ids[ident].findtext('onclick')
+        self.assertTrue(click('8').startswith('PlayMedia('))
+        self.assertIn('RunScript(service.kodi.ios.bootstrap,download,kind=movie', click('8101'))   # the menu's Download row (bundled download.py)
+        self.assertIn('tmdb=$INFO[ListItem.UniqueID(tmdb)]', click('8101'))
+        self.assertEqual(click('8102'), 'Action(Queue)')
+        self.assertEqual(click('8103'), 'Action(ToggleWatched)')
+        self.assertEqual(click('8104'), 'Action(ContextMenu)')                                     # Add to library, favourites, Choose source, Select player
+
+    def test_play_download_and_the_round_buttons_sit_in_one_row_for_the_arrow_keys(self):
+        row = next(g for g in self.root.iter('control') if g.get('type') == 'grouplist' and g.findtext('orientation') == 'horizontal'
+                   and g.find('.//control[@id="8"]') is not None)
+        found = [c.get('id') for c in row.iter('control') if c.get('type') == 'button']
+        self.assertEqual(found, ['8', '8101', '8102', '8103', '8104'])
+        self.assertEqual(self.xml.count('id="8"'), 1)                     # never two controls with one id
+
+    def test_quality_chips_come_only_from_what_kodi_knows(self):
+        self.assertIn('Windows_Movie_Resolution', title.variables_include())
+        self.assertIn('ListItem.VideoResolution', title.variables_include())
+        self.assertIn('ListItem.HdrType', self.xml)
+        for invented in ('>4K HDR<', '>1080p<', '>720p<'):
+            self.assertNotIn(invented, self.xml)                           # the sizes are not drawn as fixed text on the page
+
+    def test_the_poster_and_the_bright_art_leave_when_the_focus_is_in_a_row(self):
+        self.assertIn('Control.HasFocus(5201)', self.xml)
+        self.assertIn('!%s' % '[Control.HasFocus(8) | Control.HasFocus(9001)', self.xml)
+        self.assertIn('Art(poster)', self.xml)
+
+    def test_down_from_play_reaches_the_first_movie_row_that_has_something(self):
+        play = self.controls()['8']
+        downs = [(d.get('condition') or '', d.text) for d in play.iter('ondown')]
+        self.assertIn(('String.IsEqual(ListItem.DBType,movie) + Integer.IsGreater(Container(5201).NumItems,0)', '5201'), downs)
+        cast = self.controls()['5201']
+        self.assertEqual([u.text for u in cast.iter('onup')][-1], '8')
+
+    def test_the_details_lines_draw_only_when_there_is_a_value(self):
+        for info in ('ListItem.Director', 'ListItem.Writer', 'ListItem.Studio', 'ListItem.Premiered'):
+            self.assertIn('!String.IsEmpty(%s)' % info, self.xml)
+
+
 class DesktopSettings(unittest.TestCase):
     def test_rows_follow_the_capability_table(self):
         names = lambda t: [r[0] for r in settings.supported(settings.KODI, t) + settings.supported(settings.TOOLS, t)]

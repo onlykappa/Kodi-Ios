@@ -21,6 +21,14 @@ LEFT, COLUMN = 72, 780
 TOP = 300            # the art leads: the text block starts below the top third, as the phone page's logo sits low on its art
 ROW_H = 330          # title line + poster/thumb + two text lines
 CARD = (150, 225)    # cast and similar posters; trailers are landscape thumbs below
+MOVIE = 'String.IsEqual(ListItem.DBType,movie)'
+NOT_MOVIE = '!' + MOVIE
+MOVIE_ID = 5201      # the movie page's own rows (5201 + n for the shared row n): posters 232 x 348 like Home, round cast portraits with a name and a role
+POSTER = (232, 348)  # the movie page's "More like this" and "Collection" posters
+PERSON = 210         # the movie page's round cast and crew portraits
+MOVIE_VIDEO = (344, 194)
+DOWNLOAD = ('RunScript(service.kodi.ios.bootstrap,download,kind=movie,tmdb=$INFO[ListItem.UniqueID(tmdb)],'
+            'title=$ESCINFO[ListItem.Title],year=$INFO[ListItem.Year],path=$ESCINFO[ListItem.FolderPath])')   # the right-click menu's Download row (bundled download.py)
 
 
 def meta():
@@ -28,10 +36,12 @@ def meta():
     return green + '$INFO[ListItem.Year]$INFO[ListItem.Genre,  ·  ]$INFO[ListItem.Duration(mins),  ·  ,m]$INFO[ListItem.MPAA,  ·  ]'
 
 
-def row(n, key, title, landscape, up='', down=''):
-    ident = p.INFO_ID + n
-    w, h = (320, 180) if landscape else CARD
-    mask = 'thumb_mask.png' if landscape else 'poster_mask.png'
+def row(n, key, title, landscape, up='', down='', movie=False):
+    """One shared Info row. movie=True draws the movie page's version (its own id, 5201 + n): the same content, a movie-sized card."""
+    ident = (MOVIE_ID if movie else p.INFO_ID) + n
+    person = movie and key in ('cast', 'crew')
+    w, h = MOVIE_VIDEO if movie and landscape else (PERSON, PERSON) if person else POSTER if movie else (320, 180) if landscape else CARD
+    mask = 'thumb_mask.png' if landscape else 'avatar_s.png' if person else 'poster_mask.png'
     art = 'thumb' if landscape else 'poster'
 
     def item(focused):
@@ -41,11 +51,14 @@ def row(n, key, title, landscape, up='', down=''):
                 p.image(0, 0, w, h, '$INFO[ListItem.Art(%s)]' % art, p.WHITE, '', '>scale', p.MEDIA + mask, background=True) +
                 ('' if landscape else p.image(0, 0, w, h, '$INFO[ListItem.Art(thumb)]', p.WHITE,
                                               '<visible>String.IsEmpty(ListItem.Art(poster))</visible>', '>scale', p.MEDIA + mask, background=True)) +
-                home.label(0, h + 8, w, 32, '$INFO[ListItem.Label]', 'wd_caption', p.WHITE, '<wrapmultiline>true</wrapmultiline><aligny>top</aligny>').replace('<height>32</height>', '<height>64</height>') +
+                (home.label(0, h + 8, w, 32, '$INFO[ListItem.Label]', 'wd_caption', p.WHITE) + home.label(0, h + 42, w, 32, '$INFO[ListItem.Label2]', 'wd_caption', p.GREY) if person else
+                 home.label(0, h + 8, w, 32, '$INFO[ListItem.Label]', 'wd_caption', p.WHITE, '<wrapmultiline>true</wrapmultiline><aligny>top</aligny>').replace('<height>32</height>', '<height>64</height>')) +
                 '</control>')
     shown = 'Integer.IsGreater(Container(%d).NumItems,0) | Container(%d).IsUpdating' % (ident, ident)
-    gap = 24
-    rows_h = h + 8 + 64 + 8
+    # A movie shows only its own rows and every other title only the shared ones: a hidden row is never asked for, so a title never loads its cast twice.
+    shown = '[%s] + %s' % (shown, MOVIE if movie else NOT_MOVIE)
+    gap = 24 if not person else 36
+    rows_h = h + 8 + 64 + 8 + (30 if person else 0)
     return ('<control type="group"><visible>%s</visible><height>%d</height>' % (shown, 54 + rows_h) +
             # The heading shows only once the row has items: the group stays shown while the row loads (Kodi must keep loading it), and "Starring" over an empty row
             # sat there for about a second (PC test).
@@ -64,6 +77,36 @@ def _toward(tag, order, end):
     return nodes + (end if isinstance(end, str) else '<%s>%d</%s>' % (tag, end, tag) if end else '')
 
 
+def _first(ids):
+    """Down from a button: the first of the movie rows that has something in it (a movie only); else nothing, so Down on the last control stays put."""
+    return ''.join('<ondown condition="%s + Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (MOVIE, i, i) for i in ids)
+
+
+def details_grid():
+    """Director, Writers, Studio and Released as the approved board 2 has them: a quiet label, the value beside it; a line with no value is not drawn."""
+    lines = (('Director', 'ListItem.Director'), ('Writers', 'ListItem.Writer'), ('Studio', 'ListItem.Studio'), ('Released', 'ListItem.Premiered'))
+    out = ''
+    for name, info in lines:
+        # One group per line straight in the column (a grouplist inside it would not shrink with its lines): a line with no value takes no room.
+        out += ('<control type="group"><height>34</height><visible>%s + !String.IsEmpty(%s)</visible>' % (MOVIE, info) +
+                home.label(LEFT, 0, 200, 34, name, 'wd_caption', p.GREY) +
+                home.label(LEFT + 200, 0, COLUMN - 200, 34, '$INFO[%s]' % info, 'wd_caption', p.WHITE) + '</control>')
+    return out
+
+
+def chips():
+    """Quality chips from what Kodi really knows of the file (library items and resolved streams); a title with no stream data has none, and none is invented."""
+    def chip(x, w, text, condition):
+        return ('<control type="group"><left>%d</left><top>0</top><width>%d</width><height>44</height><visible>%s</visible>' % (x, w, condition) +
+                '<control type="image"><left>0</left><top>0</top><width>%d</width><height>44</height><texture border="22" colordiffuse="%s">%sround_s.png</texture></control>' % (w, p.SURFACE2, p.MEDIA) +
+                '<control type="label"><left>0</left><top>0</top><width>%d</width><height>44</height><font>wd_caption</font><textcolor>%s</textcolor><align>center</align>'
+                '<aligny>center</aligny><label>%s</label></control></control>' % (w, p.WHITE, p.e(text)))
+    resolution = chip(0, 110, '$VAR[Windows_Movie_Resolution]', '!String.IsEmpty($VAR[Windows_Movie_Resolution])')
+    hdr = chip(122, 90, 'HDR', '!String.IsEmpty(ListItem.HdrType)')
+    shown = '%s + [!String.IsEmpty($VAR[Windows_Movie_Resolution]) | !String.IsEmpty(ListItem.HdrType)]' % MOVIE
+    return '<control type="group"><height>44</height><visible>%s</visible>%s%s</control>' % (shown, resolution, hdr)
+
+
 def info_xml(original=''):
     # The column is a vertical grouplist, which does not walk down to a row list by itself (rig, review 2026-12-10: Down from Play did nothing, the
     # cast row could not be reached from the keyboard), so every row names the row above and below it, and Play / Episodes name the first row.
@@ -72,10 +115,28 @@ def info_xml(original=''):
     rows = ''.join(row(n, key, title, land, _toward('onup', ids[:n][::-1], back), _toward('ondown', ids[n + 1:], 0))
                    for n, (key, title, _, _, _, land) in enumerate(p.INFO_ROWS))
     first = _toward('ondown', ids, 0)
+    # The movie page (approved board 2 and 3, 2026-12-11): its own rows, the same Info Page content. A movie goes Up from a row to the one above it, or to Play.
+    movie_rows = [(n, r) for n, r in enumerate(p.INFO_ROWS) if r[4] != 'tvshow']
+    movie_ids = [MOVIE_ID + n for n, _ in movie_rows]
+    rows += ''.join(row(n, key, title, land,
+                        ''.join('<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup>' % (i, i) for i in movie_ids[:k][::-1]) + '<onup>8</onup>',
+                        ''.join('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (i, i) for i in movie_ids[k + 1:]), movie=True)
+                    for k, (n, (key, title, _, _, _, land)) in enumerate(movie_rows))
+    movie_first = _first(movie_ids)
     art = p.image(0, 0, W, H, '$INFO[ListItem.Art(fanart)]', p.WHITE, '', '>scale', background=True)
     art += p.image(0, 0, 1250, H, 'special://skin/extras/windows/hero_left.png')
     art += p.image(0, 0, 1000, H, 'special://skin/extras/windows/hero_left.png')   # a second pass keeps the text column readable over bright art
     art += p.image(0, 520, W, 560, p.MEDIA + 'hero_fade.png')
+    # The movie's poster stands at the right, as board 2 has it (and a long row scrolls past it with the column).
+    # The poster and the bright art belong to the top of the page: once the focus is in a row below, the art darkens and the poster leaves (board 3 has neither).
+    top = '[Control.HasFocus(8) | Control.HasFocus(9001) | Control.HasFocus(8101) | Control.HasFocus(8102) | Control.HasFocus(8103) | Control.HasFocus(8104)]'
+    fade_out = '<animation effect="fade" start="100" end="0" time="200" condition="!%s">Conditional</animation>' % top
+    poster = p.image(1380, 150, 392, 588, '$INFO[ListItem.Art(poster)]', p.WHITE, '<visible>%s</visible>%s' % (MOVIE, fade_out),
+                     '>scale', p.MEDIA + 'poster_mask.png', background=True)
+    below = ' | '.join('Control.HasFocus(%d)' % i for i in movie_ids)
+    dim = p.image(0, 0, W, H, p.MEDIA + 'white.png', 'D9000000',
+                  '<visible>%s + [%s]</visible>' % (MOVIE, below))
+    poster += dim
     close = p.circle_button(9001, LEFT, 26, 72, 'xmark.png', 'Close', '<ondown>8</ondown>').replace('p_btn', 'wd_button')
     # One vertical list: a long title or plot pushes the controls below it down instead of overlapping them, and the
     # whole column scrolls with the wheel. Kodi sizes a textbox with <height>auto</height>.
@@ -88,17 +149,29 @@ def info_xml(original=''):
     title = auto('', 'wd_title', p.WHITE, '$INFO[ListItem.Title]', '<visible>String.IsEmpty(ListItem.Art(clearlogo))</visible>', ' max="330"')
     meta_line = home.label(LEFT, 0, COLUMN, 40, meta(), 'wd_body', p.GREY)
     # Home's capsule, same sizes: one primary action per view.
-    play = home.button(8, LEFT, 0, 240, 'Play', 'PlayMedia($ESCINFO[ListItem.FileNameAndPath])', True, '<onup>9001</onup>' + first, glyph=p.MEDIA + 'play.png')
-    episodes = home.button(9010, LEFT, 0, 300, 'Episodes', 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)', True, '<onup>9001</onup>' + first, glyph='tv.png')
-    actions = ('<control type="group"><height>72</height><visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>'
-               '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (play, episodes)
+    up = '<onup>9001</onup>'
+    play = home.button(8, 0, 0, 240, 'Play', 'PlayMedia($ESCINFO[ListItem.FileNameAndPath])', True, up + first + movie_first, glyph=p.MEDIA + 'play.png')
+    # The buttons beside Play do what the right-click menu's rows do: Download (the bundled download script, the menu's own row), Queue and Mark as watched
+    # (Kodi's own actions on the item), and More, which is that menu itself (Add to library, Add to favourites, Choose source, Select player and the rest).
+    movie_only = '<visible>%s</visible>' % MOVIE
+    download = home.button(8101, 0, 0, 330, 'Download', DOWNLOAD, False, up + movie_first + movie_only, glyph='download.png')
+    def round_button(ident, glyph, action):
+        return p.circle_button(ident, 0, 0, 72, glyph, action, up + movie_first + movie_only).replace('p_btn', 'wd_button')
+    queue = round_button(8102, 'square-plus.png', 'Action(Queue)')
+    watched = round_button(8103, 'circle-check.png', 'Action(ToggleWatched)')
+    more = round_button(8104, 'ellipsis.png', 'Action(ContextMenu)')
+    episodes = home.button(9010, LEFT, 0, 300, 'Episodes', 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)', True, up + first, glyph='tv.png')
+    actions = ('<control type="grouplist"><left>%d</left><width>%d</width><height>72</height><orientation>horizontal</orientation><itemgap>16</itemgap>'
+               '<visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>%s%s%s%s%s</control>'
+               '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (
+                   LEFT, 900, play, download, queue, watched, more, episodes)
     plot = auto(' id="4"', 'wd_body', p.GREY, '$INFO[ListItem.Plot]')
-    director = home.label(LEFT, 0, COLUMN, 40, '$INFO[ListItem.Director,Director: ]', 'wd_caption', p.GREY)
+    director = home.label(LEFT, 0, COLUMN, 40, '$INFO[ListItem.Director,Director: ]', 'wd_caption', p.GREY, '<visible>%s</visible>' % NOT_MOVIE)
     column = ('<control type="grouplist" id="5100"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom>'
               '<orientation>vertical</orientation><itemgap>18</itemgap><usecontrolcoords>true</usecontrolcoords>'
-              '<scrolltime tween="cubic" easing="out">250</scrolltime>%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
-                  TOP, W, logo, title, meta_line, actions, plot, director, rows)
-    body = ('<controls>' + p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + art + column + close + '</controls>')
+              '<scrolltime tween="cubic" easing="out">250</scrolltime>%s%s%s%s%s%s%s%s%s<control type="image"><height>120</height><texture /></control></control>') % (
+                  TOP, W, logo, title, meta_line, chips(), actions, plot, details_grid(), director, rows)
+    body = ('<controls>' + p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + art + poster + column + close + '</controls>')
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Windows desktop title details -->\n<window><defaultcontrol always="true">8</defaultcontrol>'
            '<animation effect="fade" start="0" end="100" time="180" tween="sine" easing="out">WindowOpen</animation>'
            '<animation effect="fade" start="100" end="0" time="120" tween="sine" easing="in">WindowClose</animation>' + body + '</window>')
@@ -108,7 +181,11 @@ def info_xml(original=''):
 
 def variables_include():
     """The shared Info Page variables, which only the portrait includes carry."""
-    return '<?xml version="1.0" encoding="UTF-8"?>\n<includes>%s</includes>\n' % p.info_variables()
+    resolution = ('<variable name="Windows_Movie_Resolution"><value condition="String.IsEqual(ListItem.VideoResolution,4k)">4K</value>'
+                  '<value condition="String.IsEqual(ListItem.VideoResolution,1080)">1080p</value><value condition="String.IsEqual(ListItem.VideoResolution,720)">720p</value>'
+                  '<value condition="String.IsEqual(ListItem.VideoResolution,480) | String.IsEqual(ListItem.VideoResolution,540) | String.IsEqual(ListItem.VideoResolution,576)">SD</value>'
+                  '<value></value></variable>')
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<includes>%s%s</includes>\n' % (p.info_variables(), resolution)
 
 
 def install(skin):
