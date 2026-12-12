@@ -83,7 +83,7 @@ class MorePages(Pages):
   self.assertIn('Always on',[l.text for l in self.root.iter('label')])
   self.assertEqual({sw['id'] for sw in sp.switches(sp.TABS_PAGE_NO_LIVE)}&{9553},set())   # no Live switch without a playlist
  def test_info_page_switches_match_the_rows_on_our_info_page(self):
-  self.assertEqual([sw['setting'] for sw in sp.switches(sp.INFO)],[portrait.INFO_OPT_IN.get(r[0],r[3]) for r in portrait.INFO_ROWS])
+  self.assertEqual([sw['setting'] for sw in sp.switches(sp.INFO)],[portrait.INFO_OPT_IN[r[0]] for r in portrait.INFO_ROWS if r[0] in portrait.INFO_OPT_IN])
   for sw in sp.switches(sp.INFO):self.assertEqual([o.text for o in self.control(sw['id']).findall('onclick')],['Skin.ToggleSetting(%s)'%sw['setting']])
  def test_view_types_choices(self):
   self.assertEqual([o.text for o in self.control(9581).findall('onclick')],['Skin.Reset(Portrait.Grid)'])
@@ -261,7 +261,7 @@ class InfoRowsAndGrid(unittest.TestCase):
   for key,_,info,setting,_,_ in portrait.INFO_ROWS:
    self.assertIn('<variable name="Portrait_Info_%s"><value condition="%s'%(key,portrait.info_shown(key,setting)),v);self.assertIn('info=%s&amp;'%info,v)
   # Owner 2026-12-12: Starring, Crew and More Like This are off until switched on; the other rows are on until switched off.
-  self.assertEqual(set(portrait.INFO_OPT_IN),{'cast','crew','similar','videos'});self.assertTrue(all(portrait.info_shown(k,'x').startswith('Skin.HasSetting(KodiIOS.Info.') for k in portrait.INFO_OPT_IN))
+  self.assertEqual(set(portrait.INFO_OPT_IN),{'cast','crew','similar','videos'});self.assertTrue(all(portrait.info_shown(k,'x').startswith('Skin.HasSetting(KodiIOS.Info.') for k in portrait.INFO_OPT_IN));self.assertEqual(portrait.info_shown('seasons','x'),'System.AlwaysTrue');self.assertEqual(portrait.info_shown('collection','x'),'System.AlwaysTrue')
   page=portrait.video_info('<window type="dialog" id="2003"><controls/></window>')
   for n in range(len(portrait.INFO_ROWS)):self.assertIn('id="%d"'%(portrait.INFO_ID+n),page)
   self.assertIn('id="4"',page)   # Kodi's plot textbox stays

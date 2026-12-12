@@ -1502,11 +1502,12 @@ INFO_ROWS=(('cast','Starring','cast','VideoInfo.Widgets.DisableStarring','',Fals
            ('collection','Collection','collection','VideoInfo.Widgets.DisableCollection','movie',False),
            ('similar','More Like This','recommendations','VideoInfo.Widgets.DisableRecommendations','',False),
            ('videos','Videos & Trailers','videos','VideoInfo.Widgets.DisableVideos','',True))
-# Owner (2026-12-12): Starring, Crew, More Like This and Videos & Trailers are off until the person turns them on (Settings > Customisation). Seasons and Collection stay on.
+# Owner (2026-12-12): Starring, Crew, More Like This and Videos & Trailers are off until the person turns them on (Settings > Customisation). Seasons and Collection are always on, with no switch.
 INFO_OPT_IN={'cast':'KodiIOS.Info.Starring','crew':'KodiIOS.Info.Crew','similar':'KodiIOS.Info.Recommendations','videos':'KodiIOS.Info.Videos'}
 def info_shown(key,setting):
- """The Skin condition under which a row may load: an opt-in row needs its switch on, the others only need theirs not switched off."""
- return 'Skin.HasSetting(%s)'%INFO_OPT_IN[key] if key in INFO_OPT_IN else '!Skin.HasSetting(%s)'%setting
+ """The Skin condition under which a row may load: an opt-in row needs its switch on, Seasons and Collection always load."""
+ if key in INFO_OPT_IN:return 'Skin.HasSetting(%s)'%INFO_OPT_IN[key]
+ return 'System.AlwaysTrue'   # Seasons and Collection are not optional (owner, 2026-12-12: everyone needs those): no switch, and an old "disable" setting is ignored
 INFO_ID=5101
 INFO_KIND='[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow)]'
 def info_variables():
