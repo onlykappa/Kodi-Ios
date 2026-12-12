@@ -272,6 +272,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         finish_startup(xbmc, xbmcgui, root, profile)
         if ready is not None:ready.set()
     start_search_watch(xbmc, xbmcgui, monitor, root, profile)
+    start_library_watch(xbmc, monitor, root, profile)
     try:
         import threading
         import trail
@@ -432,6 +433,33 @@ def make_helper_folders(profile):
 
 
 _SEARCH_WATCH = []
+
+
+def start_library_watch(xbmc, monitor, root, profile):
+    """The Downloaded Movies and Shows pages fill their missing posters and refresh when a download finishes through the shared `library_watch.run`, which the phone's own service starts.
+    Windows does not run that service, so nothing ever fetched an image (PC photo 2026-12-12: grey cards with titles for every downloaded movie, and no "Library artwork" line in the
+    log). Started 20 s after launch on its own thread, as the phone does."""
+    import threading
+
+    def work():
+        try:
+            import sys
+            import xbmcaddon
+            import xbmcvfs
+            if monitor.waitForAbort(20):
+                return
+            shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+            for folder in (shared / 'resources/lib', shared):
+                if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+            import library_watch
+            xbmc.log('Kodi Windows library watch: started (posters of downloaded titles)', xbmc.LOGINFO)
+            library_watch.run(xbmc, xbmcaddon, xbmcvfs, monitor, Path(profile))
+        except Exception as error:
+            xbmc.log('Kodi Windows library watch not started: %s %s' % (type(error).__name__, str(error)[:120]), xbmc.LOGWARNING)
+    try:
+        threading.Thread(target=work, name='kodi-windows-library-watch', daemon=True).start()
+    except Exception as error:
+        xbmc.log('Kodi Windows library watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def start_search_watch(xbmc, xbmcgui, monitor, root, profile):

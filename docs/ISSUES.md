@@ -10237,3 +10237,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Pointer nudge: working (log: results changed ... pointer moved 1 px and back).
 - Genre pictures: "asking TMDb Helper for 12 genres" then nothing for over three minutes, no "lookups done" line and no plugin call for any genre in the log: the lookups never return. Still open; the log has no debug lines to say more.
 - Show page state lines: none appeared because the watcher requires season chips; with the page drawn as a bare folder it never starts. It now also logs the listing kind ("info=...") in the state line.
+
+## ISSUE-WIN-96: downloaded movies and shows have no posters (owner photo; ISSUE-WIN-62 and -82)
+
+- Finding: the poster fetch and the page refresh for downloaded titles are `library_watch.run`, which only the phone's own service (`migration/bundled-bootstrap/service.py`) starts. The Windows service never started it, which is why every PC log had no "Library artwork" line and no "Library details" line at all.
+- Change: `start_library_watch` in the Windows service starts it 20 s after launch on its own thread (log: "Kodi Windows library watch: started", then the shared "Kodi iOS Library artwork: TMDb key found|missing"). It fills at most a few missing posters per idle visit of a Downloaded page and never during playback or a dialog. Not proven on the PC: it needs a TMDb key in TMDb Helper (`TMDb key missing` means no posters even now) and a visit to the page.
