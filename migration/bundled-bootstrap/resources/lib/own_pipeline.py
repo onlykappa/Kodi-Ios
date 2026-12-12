@@ -23,7 +23,7 @@ PROBE_WAIT = 4.0                   # seconds the play waits for those answers af
 RACE_WIDTH = 3                     # sources the service fetches at the same time when none is stored; the first one ready plays
 RACE_SECONDS = 30                  # then the play moves on to a peer stream while the fetches go on (owner, 2026-12-08: "I want all sources to be fast")
 CACHED_SECONDS = 20                # a cached row resolves in a moment
-UNCHECKED_SECONDS = 25             # an unchecked row may need the service to fetch it first
+UNCHECKED_SECONDS = 8              # an unchecked row the service already holds opens in a second or two; one it must fetch first is the fetch race's job (PC log 2026-12-12: three 720p rows were waited for 25 s each, one after another, 75 s)
 SEARCH_SECONDS = 25                # total search budget (the per-site timeouts live in independent_sites)
 RESOLUTION = {'4k': 4, '1440p': 3, '1080p': 2, '720p': 1, '480p': 0, 'sd': 0}
 SIZE_CAP_GB = 40.0                 # past this a file is a remux the phone struggles with (deck_picker.HEAVY_GB): bigger stops counting as better
@@ -726,7 +726,12 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
             if getattr(result, 'refused', False):
                 return to_peers('chosen quality')
             if result.why == 'slow_fetch':
-                return to_peers('chosen quality, still fetching', 'slow_fetch')
+                # The chosen quality is only on the service's slow path. A source of another quality that the service already holds plays at once instead of waiting on peers;
+                # the fetch of the chosen one goes on, so it is stored for next time (PC log 2026-12-12: 720p picked, every 720p row unstored, cached 1080p sat unused).
+                stored = [i for i in ranked if bucket_of(i.get('quality')) != wanted and i.get('cache') == CACHED]
+                if not stored:
+                    return to_peers('chosen quality, still fetching', 'slow_fetch')
+                line(log, 'quality wanted=%s is still fetching: %d stored source(s) of another quality are tried before peers' % (wanted, len(stored)))
             if result.kind in (PLAY, CANCELED):
                 result.quality, result.wanted = (bucket_of(result.item.get('quality')) if result.item else ''), wanted
                 line(log, 'play result=%s took=%.1fs quality=%s' % (result.kind, clock() - started, result.quality or '-'))
