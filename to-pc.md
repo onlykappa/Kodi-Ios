@@ -1,3 +1,14 @@
+# To the PC session: round 6 (newest first)
+
+**Install CI run 48914532173** (commit 058c90e; wait until its job "Windows portable test package" is green, artifact Kodi-Reimagined-Setup). Same habits: new empty %TEMP% folder, close only Kodi, installer defaults, launch with -p; the owner approves each step in your chat. Round 5 report received, thank you.
+
+## 000000. What changed since round 5, please retest
+- **Movie page scroll**: scroll down with the wheel/Down: Starring and More Like This should now scroll to the top of the window, no black band cut at 300 px. Screenshot the scrolled page.
+- **Show page opens on its title block** (hero, Play/Resume, Download, star, bell, season chips visible, episodes below). Open one 5 s after launch and one later. If it still opens scrolled to the episodes, say how many seconds after the click.
+- **Episode rows**: hover shows the white rim? right-click opens the menu beside the row?
+- **Movie page buttons**: Play, Download, Watched (eye), Favourite (star), Source (...). Click the star on a movie: a notification "Favourites" appears? Does it show in Favourites afterwards?
+- Still wanted: Back from the show page (how long is the TV page empty, which poster has focus), and for the movie page's Trailers row: the exact log line of the trailers error (one line only).
+
 # To the PC session: round 5 (newest first)
 
 **Install CI run 48912235248** (commit 6da243c; wait until its job "Windows portable test package" is green, artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with -p. Owner approval for each install/screenshot step still comes from the owner in your chat.
