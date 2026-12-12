@@ -84,4 +84,27 @@
       <backspace>ParentDir</backspace>
     </keyboard>
   </FileManager>
+  <!-- PC photo 2026-12-12: the right-click menu opened for the item that happened to have focus, not the one under the pointer (the pointer was on The Walking Dead, the menu was Detective Conan's).
+       The global mapping above sends the ContextMenu action to whatever is focused, so the pointer is never looked at. In the windows made of poster lists Kodi's own right click is used: it
+       first selects the item under the pointer (and opens the menu on the next right click when that changed the selection), exactly like the left click does. Anywhere else the global mapping stays. -->
+  <Home>
+    <mouse>
+      <rightclick>rightclick</rightclick>
+    </mouse>
+  </Home>
+  <Videos>
+    <mouse>
+      <rightclick>rightclick</rightclick>
+    </mouse>
+  </Videos>
+  <window1103>
+    <mouse>
+      <rightclick>rightclick</rightclick>
+    </mouse>
+  </window1103>
+  <window1105>
+    <mouse>
+      <rightclick>rightclick</rightclick>
+    </mouse>
+  </window1105>
 </keymap>
