@@ -315,7 +315,10 @@ def home_xml(fixture=False, hubs=None, previews=None):
             wide = style == STYLE_CARD
             if fixture:
                 source = preview + ('continue' if wide else 'popular')
-            up = toward('onup', ids[:n][::-1], base + 1)
+            # Up from the first row goes to the hero's Play button, but when the hero has nothing yet (still loading, or no hero for this tab) that button is hidden and Kodi cannot focus it:
+            # Up did nothing ("scrolling up gets locked", owner 2026-12-12). Then it goes to the tab bar instead.
+            up = (''.join('<onup condition="%s">%d</onup>' % (seen(i), i) for i in ids[:n][::-1]) +
+                  '<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup><onup>%d</onup>' % (base, base + 1, tab_id))
             down = toward('ondown', ids[n + 1:], ident)   # the last row: Down stays on it (PC #102: three more Downs wrapped back to the hero)
             # Kodi sends the mouse only to a column child that lies WHOLLY inside the column (CGUIControlGroupList::IsControlOnScreen: pos + size <= scroll + height).
             # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click

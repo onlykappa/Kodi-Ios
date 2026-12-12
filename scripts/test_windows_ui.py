@@ -1826,7 +1826,9 @@ class PhoneHubs(unittest.TestCase):
         self.assertIn('Integer.IsGreater(Container(15003).NumItems,0)', conditions)
         self.assertEqual(row.findall('ondown')[-1].text, '15002')      # the last choice is the row itself: Down never wraps round to the hero (PC #102)
         first = [n for n in root.iter('control') if n.get('id') == '15001'][0]
-        self.assertEqual(first.findall('onup')[-1].text, '14001')
+        ups = first.findall('onup')
+        self.assertEqual((ups[-2].get('condition'), ups[-2].text), ('Integer.IsGreater(Container(14000).NumItems,0)', '14001'))   # the hero's Play button when the hero has items
+        self.assertEqual((ups[-1].get('condition'), ups[-1].text), (None, '102'))                                                  # else the tab bar: Up never dead-ends on a hidden button
 
     def test_tab_buttons_switch_the_hub_like_the_phone(self):
         xml = ui.home_xml()

@@ -10217,3 +10217,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Symptom: the pointer was on The Walking Dead, the right-click menu (and the white rim) belonged to Detective Conan in the row below; on a touchpad a tap sends no pointer movement, so hover never moved focus.
 - Cause: the Windows keymap sent every right click to the `ContextMenu` action, which goes to whatever control has focus and never looks at the pointer. Kodi's own `rightclick` action selects the item under the pointer first (`CGUIBaseContainer::OnMouseEvent`) and then opens the menu (on the next right click when the selection changed), as the left click already does.
 - Change: Home, Videos (shows, grids) and the Library hub and Search windows (1103, 1105) use Kodi's own `rightclick`; the global `ContextMenu` mapping stays elsewhere because Kodi's own right click on empty space means Back. A touchpad tap that did not move the pointer now needs two right clicks (select, then open). Not seen on the PC (the rig has no rows to test with). Check on the PC: hover a poster, right click, the menu is that poster's; tap without moving, then right click.
+
+## ISSUE-WIN-93: Up gets stuck on Home, Movies and TV (owner 2026-12-12)
+
+- Cause (from the page's own navigation): Up from the first poster row went to the hero's Play button, which is hidden while the hero has no items (still loading, or none for that tab); Kodi cannot focus a hidden control, so Up did nothing.
+- Change: Up from the first row goes to the Play button only when `Container(<hero>).NumItems > 0`, else to the tab bar (`home.py`). Down from the tab bar already had the matching condition. Not seen on the PC (the rig has no rows). If Up still sticks, the `trail` log lines show which control had focus.
