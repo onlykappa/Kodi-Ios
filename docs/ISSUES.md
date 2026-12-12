@@ -10031,3 +10031,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Approved by the owner (still to be coded, one page at a time, nothing built yet): 1 Providers, 2 Library status, 3 Favourites, 4 Profiles, 5 Google Drive, and the Kodi windows 7 Add-ons, 8 File manager, 9 Event log, 10 System information. The owner approved boards 1 to 3 and 5 to 10 by the word "approve" on 2026-12-12 and was then shown all ten (an unclosed board had hidden 4 to 10 until `c21b1de`): they should confirm the ones they had not yet seen (4, 5, 7 to 10) when they look.
 - Board 6, How it works: **leave the current detailed page alone**; the board is a later idea and is not to be built.
 - Still to draw and approve before any code: Kodi's Skin, Interface, Player, Media, System and Services settings windows ("those pages need to be remade").
+
+## ISSUE-WIN-68: coding the approved status pages (2026-12-12; mockup `status-pages-proposed.html`, approved in ISSUE-WIN-67)
+- **Done so far (Windows files only):** Profiles (`ui/profilespage.py`: 100-high rows, 64 round picture, 26 px name, green dot and "Signed in now"), Providers (`ui/providerspage.py`, new: title, Check all and the two tabs on the top rows, the four counts as tiles, grouped 96-high rows; every control id and window property of the shared page is kept, a test checks both).
+- **Still to do, in this order:** Library status, Favourites, Google Drive, then the Kodi windows Add-ons, File manager, Event log, System information. The Skin, Interface, Player, Media, System and Services windows need their own mockup first.
+- **Not proven on the PC, and not looked at in a rig render** (no Windows rig run for these two): the tester should check the picture, spacing and that every row opens.

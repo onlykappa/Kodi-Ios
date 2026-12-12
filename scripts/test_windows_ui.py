@@ -1384,6 +1384,42 @@ class ProfilesWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
+class ProvidersWide(unittest.TestCase):
+    """The Providers page as the approved wide mockup (board 1): the shared page's ids and properties, desktop sizes."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('win_providerspage', ROOT / 'migration/windows/ui/providerspage.py')
+        cls.pp = importlib.util.module_from_spec(spec);spec.loader.exec_module(cls.pp)
+        cls.text = cls.pp.page()
+        cls.root = ET.fromstring(cls.text.split('?>', 1)[1].split('-->', 1)[1])
+        shared = cls.pp.sp.providers_page(cls.pp.p)
+        cls.shared = ET.fromstring(shared.split('?>', 1)[1].split('-->', 1)[1])
+
+    def ids(self, root):
+        return {c.get('id') for c in root.iter('control') if c.get('id')}
+
+    def test_every_control_id_of_the_shared_page_is_kept(self):
+        self.assertEqual(self.ids(self.shared) - self.ids(self.root), set())
+
+    def test_every_window_property_the_shared_page_reads_is_read(self):
+        import re
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        shared_text = ET.tostring(self.shared, encoding='unicode')
+        missing = {k for k in read(shared_text) if not k.startswith('prov.')} - read(self.text)
+        self.assertEqual(missing, set())
+
+    def test_rows_run_from_margin_to_margin_and_use_desktop_fonts(self):
+        shell = next(c for c in self.root.iter('control') if c.get('id') == '9300')
+        self.assertEqual(int(shell.findtext('left')) + int(shell.findtext('width')), 1920 - self.pp.MARGIN)
+        self.assertNotIn('<font>p_', ET.tostring(self.root, encoding='unicode'))     # no phone fonts
+
+    def test_back_arrow_goes_down_to_the_tabs(self):
+        arrow = next(c for c in self.root.iter('control') if c.get('id') == '9001')
+        self.assertEqual(arrow.findtext('ondown'), '9101')
+
+
 class InfoCardDesktop(unittest.TestCase):
     """The Info card, from the shared generator's own page (pages.info_card)."""
 

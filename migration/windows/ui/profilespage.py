@@ -21,20 +21,47 @@ ROWS_W = 1740
 LIST_TOP = 170
 
 
+ROW = 100          # a row of the approved mockup (board 4 of status-pages-proposed.html): a 64 round picture, the name at 26, "Signed in now" at 20
+AVATAR = 64
+PAD = 28
+
+
+def desk_row(n, w):
+    """Profile n for the desktop: same button id (9600+n) and window properties as the shared row, drawn at desktop size."""
+    flag = lambda k: 'Window().Property(profile.%d.%s)' % (n, k)
+    P = lambda k: '$INFO[%s]' % flag(k)
+    shown = '!String.IsEmpty(%s)' % flag('name')
+    current = 'String.IsEqual(%s,true)' % flag('current')
+    thumb = '!String.IsEmpty(%s)' % flag('thumb')
+    x = PAD + AVATAR + 28
+    ay = (ROW - AVATAR) // 2
+    return ('<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>' % (w, ROW, shown) +
+            '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s%s</control>' % (
+                9600 + n, w, ROW, sp.highlight(p, w, ROW), '<onup>9001</onup>' if n == 1 else '') +
+            (p.image(x, 0, w - x, 2, p.MEDIA + 'white.png', p.SEP) if n > 1 else '') +
+            p.surface(PAD, ay, AVATAR, AVATAR, 'avatar_s.png', 'FF0A84FF') + p.label(PAD, ay, AVATAR, AVATAR, P('initials'), 'wd_button', p.WHITE, 'center', '<visible>!%s</visible>' % thumb) +
+            p.image(PAD, ay, AVATAR, AVATAR, P('thumb'), p.WHITE, '<visible>%s</visible>' % thumb, '', p.MEDIA + 'avatar_s.png') +
+            p.label(x, 0, w - x - 200, ROW, P('name'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll><visible>!%s</visible>' % current) +
+            p.label(x, 14, w - x - 200, 44, P('name'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll><visible>%s</visible>' % current) +
+            p.image(x, 62, 12, 12, p.MEDIA + 'avatar_s.png', 'FF30D158', '<visible>%s</visible>' % current) +
+            p.label(x + 24, 52, w - x - 240, 36, profiles_rows.SIGNED_IN, 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % current) +
+            p.icon(w - PAD - 40, (ROW - 48) // 2, 48, 'check.png', p.ACCENT, '<visible>%s</visible>' % current) + '</control>')
+
+
 def page():
-    w, h = ROWS_W, sp.ROW2
+    w, h = ROWS_W, ROW
     n_rows = profiles_rows.MAX + 1
-    x = sp.PAD + 130 + 40
+    x = PAD + AVATAR + 28
     add = ('<control type="group"><width>%d</width><height>%d</height>' % (w, h) +
            '<control type="button" id="9609"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>' % (w, h, sp.highlight(p, w, h)) +
            p.image(x, 0, w - x, 2, p.MEDIA + 'white.png', p.SEP) +
-           p.surface(sp.PAD, (h - 130) // 2, 130, 130, 'avatar_s.png', p.SURFACE2) + p.label(sp.PAD, (h - 130) // 2, 130, 130, '+', 'p_h2', p.ACCENT, 'center') +
-           p.label(x, 0, w - x - sp.PAD, h, profiles_rows.ADD, 'p_body', p.ACCENT, 'left', '<scroll>false</scroll>') + '</control>')
-    rows = ''.join(sp.profile_row(p, n, w) for n in range(1, profiles_rows.MAX + 1)) + add
+           p.surface(PAD, (h - AVATAR) // 2, AVATAR, AVATAR, 'avatar_s.png', p.SURFACE2) + p.label(PAD, (h - AVATAR) // 2, AVATAR, AVATAR, '+', 'wd_heading', p.ACCENT, 'center') +
+           p.label(x, 0, w - x - PAD, h, profiles_rows.ADD, 'wd_button', p.ACCENT, 'left', '<scroll>false</scroll>') + '</control>')
+    rows = ''.join(desk_row(n, w) for n in range(1, profiles_rows.MAX + 1)) + add
     # The card's background and the footer under it are drawn for each row count (property rows), as the shared page does.
     fit = ''.join('<control type="group"><visible>String.IsEqual(Window().Property(rows),%d)</visible>' % k +
                   p.surface(0, 0, w, k * h, 'group.png', p.SURFACE, sp.RADIUS) +
-                  p.label(sp.PAD, k * h + 14, w - 2 * sp.PAD, 100, profiles_rows.FOOT, 'wd_caption', p.GREY, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>') + '</control>'
+                  p.label(PAD, k * h + 14, w - 2 * PAD, 100, profiles_rows.FOOT, 'wd_caption', p.GREY, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>') + '</control>'
                   for k in range(1, n_rows + 1))
     shell = ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s' % (MARGIN, LIST_TOP, w, n_rows * h + 160, fit) +
              '<control type="grouplist" id="9310"><left>0</left><top>0</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
