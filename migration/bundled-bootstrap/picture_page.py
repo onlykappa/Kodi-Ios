@@ -47,6 +47,9 @@ def video_size(xbmc):
 
 def run():
     import xbmc
+    if os.name == 'nt':   # Windows: the gear opens the Video settings sheet (service.kodi.windows.bootstrap, approved board 2)
+        xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,videosettings)')
+        return
     import xbmcgui
     import xbmcvfs
     import upscale_queue as uq

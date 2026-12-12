@@ -10151,8 +10151,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Not proven on the PC (DirectX renderer): check that the slider on the gear's Picture page changes the colours live, that 0 looks like before, and that colour stays right in HDR videos (the table is applied after Kodi's own conversion).
 - Hybrid Video settings (owner): not built yet. The gear still opens the Picture page (AI Upscale + Saturation). Plan: add a "More video options" row there that opens Kodi's own Video settings (`ActivateWindow(osdvideosettings)`), and View mode / Zoom rows.
 
-### ISSUE-WIN-84: Video settings restyled on Kodi's own dialog (the hybrid "More video options" row was rejected and reverted)
-- Owner: the "More video options" row is not wanted; keep every Kodi video setting and make the window look like the other pages.
-- Change: `settingscat.py` edits `Dialog_DialogSettings.xml`: a gap between Kodi's four setting groups, and a Saturation `- value +` pill in the header (Video settings only) that sends `RunScript(service.kodi.windows.bootstrap,saturation,step,+-5)`. All rows stay Kodi's own, so every setting works.
-- Not possible natively: the "Picture" and "View" captions of board 2 (Kodi gives these groups no labels), and the long "Video stream" value still scrolls inside its row.
-- Rig (desktop Kodi, mockup-level evidence): layout renders; the rig runs the phone bootstrap, so the `step` script was not exercised there. Not proven on the PC.
+### ISSUE-WIN-84: Video settings becomes our own sheet (the "More video options" row and the restyled Kodi window were both rejected)
+- Owner: "make it work with my approved board" (board 2). Chosen: the exact board look, fewer settings.
+- Change: `migration/windows/ui/videosettings.py` draws `IOSVideoSettings.xml` (centred card, "Picture" and "View" captions, rounded groups, white focus pill). `video_page.py` fills and handles it: Saturation (look-up table, ISSUE-WIN-83), Video stream, View mode, Zoom amount, Vertical shift, Pixel ratio (Kodi's `Player.SetViewMode` / `GetViewMode`). The gear (shared `picture_page.py`, Windows only) and Kodi's own Video settings window (a service watcher swaps it) open this sheet.
+- Not on the sheet, because scripts cannot change them in Kodi: Deinterlace, Scaling, Orientation, Set as default, Calibration. Saturation is one global level on Windows (not per video or per show).
+- Rig (desktop Kodi, mockup-level evidence): the sheet draws like board 2; View mode, zoom and the saturation step worked through Kodi. Not proven on the PC.

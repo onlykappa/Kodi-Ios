@@ -542,6 +542,7 @@ def run():
     profile = Path(xbmcvfs.translatePath('special://profile/'))
     monitor = xbmc.Monitor()
     exit_guard(xbmc, monitor)
+    video_settings_watch(xbmc, monitor)
     while not monitor.abortRequested():
         screen = None
         try:
@@ -633,11 +634,34 @@ def exit_guard(xbmc, monitor, popen=None, pid=None):
     return thread
 
 
+def video_settings_watch(xbmc, monitor):
+    """Kodi's own Video settings window (the F8 key, the player menu) is swapped for our Video settings sheet (video_page.py, approved board 2): the moment the native window shows, it is closed and ours opens."""
+    import threading
+    if __import__('os').name != 'nt':return None
+
+    def watch():
+        while not monitor.waitForAbort(0.25):
+            try:
+                if xbmc.getCondVisibility('Window.IsActive(osdvideosettings)') and xbmc.getCondVisibility('Player.HasVideo'):
+                    xbmc.executebuiltin('Dialog.Close(osdvideosettings,true)')
+                    xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,videosettings)')
+                    monitor.waitForAbort(1.5)
+            except Exception:
+                pass
+    thread = threading.Thread(target=watch, name='kodi-windows-video-settings', daemon=True)
+    thread.start()
+    return thread
+
+
 def main(argv):
     """One file is both the service and the script entry: a page name on the command line opens that page, nothing runs the service twice."""
     if len(argv) > 1 and argv[1] == 'exit':
         import exit_page
         exit_page.show()
+        return
+    if len(argv) > 1 and argv[1] == 'videosettings':
+        import video_page
+        video_page.show()
         return
     if len(argv) > 1 and argv[1] == 'saturation':
         import saturation
