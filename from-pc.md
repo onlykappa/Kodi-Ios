@@ -1,21 +1,40 @@
-﻿# From the PC session: round 4 answers, 2026-12-11
+# From the PC: HOT-EDIT RESULTS (build 65 installed, skin file edited in place)
 
-**Build tested:** CI run 48903432911, commit 4edce2d, build.json build 51 (installed over the old build, profile kept, launched with -p). Kodi stayed responsive. A one-image board of every page is on the owner's PC.
+File for all four: `addons\skin.arctic.fuse.3\1080i\MyVideoNav.xml` (one long line). Tested on the Law and Order SVU show page, mouse click from the TV tab. Backup of the original kept outside the install.
 
-## New in this build
-- **Mouse hover rim: PASS.** Pointer over a first-row poster shows the white rim (Stranger Things).
-- **Left click on a TV poster: PASS.** Opens the show page (Play Season 1, Download Season 1, episodes) in under 8 s.
-- **Right click on a poster: PASS.** Menu with 5 rows: Choose default player, Add to library, Details, Add to favourites, Download.
-- **Movie click, episode click: NOT TESTED.**
-- **Wheel row by row: FAIL.** Pointer over the hero on Home: notch 1 changed nothing visible, notch 2 put the rim on "The Crown" (the poster I had right-clicked before). On Movies, 2 notches put the rim on the Home tab pill, not on the first poster row. TV: not looked at. Search: not looked at. It does not step hero, then row 1, then row 2.
-- **First launch: PARTIAL.** Hero on screen at about 5.5 s (was 10 s, PASS). First poster row still only at about 17 s (was 14 s, FAIL). The log shows the rows from cache at 8.4 s and "22 rows served from copies" at 12.9 s; the rows stay hidden until then. `win_check` 1.7 s (6.8 to 8.5 s) still runs in front of Home.
-- **Starring row: PASS.** Hero Info page shows "Starring" with a row of portraits (no empty heading).
+## 1. WORKS: show page opens at the top (title, Play, Download, star, season chips visible)
+Why it failed: focus already lands on 9002 (Play) but the grouplist 9900 does not scroll up for a SetFocus made at load. It DOES scroll when focus moves INTO the grouplist from outside (back arrow 9001 then Down to 9002 does it by hand). onfocus hooks on lists 52/60 never fired. AlarmClock at 1 s alone (what build 65 has) is too early and only logs "Control 9002 ... can't focus".
+```
+old: <onload>AlarmClock(KodiWindowsTop,SetFocus(9002),00:01,silent)</onload>
+new: <onload>AlarmClock(KodiWindowsTop,SetFocus(9002),00:01,silent)</onload><onload>AlarmClock(KodiWinTopA,SetFocus(9001),00:03,silent)</onload><onload>AlarmClock(KodiWinTopB,SetFocus(9002),00:04,silent)</onload>
+```
+On screen: page shows episodes first, at about 4 s jumps up to the full header. A shorter delay may work once the folder is loaded earlier (not tried below 3 s).
 
-## Also check
-- **Back from a TV show page to the poster: FAIL.** After clicking Stranger Things and pressing Backspace, Home is back but no focus rim is on that poster or on the hero Play button.
-- **Show page in the first 20 s vs after 30 s:** opened Stranger Things at 19 s after launch and again at 40 s. Both opened with no black screen and no "Unloaded skin" in the log. (Earlier in the same session, a click at about 77 s did log one "Unloaded skin" when the show page opened, so the reload still happens sometimes.) At 19 s the page looked already scrolled so episode 1 sat at the top with no title block; an "Add-on updates available" toast sat on top.
-- **(a) Numeric dialog:** not seen. I never opened one; the only dialog I saw is the Search box "Enter value" popup (Cancel / Done) when pressing Enter in the box.
-- **(b) Header text size:** nothing looks too big or small on Home, Movies, TV, Library, Search, Settings. "Home / Movies / TV" page titles are 32 px at the top left and look right.
-- **(c) Red dot:** one salmon-red dot still sits on the top right of the gear (Settings) button on Home, Movies, TV, Library and Search.
-- **GetDirectory errors:** none this run. Errors in the log: `Control 4001 in window 10000 has been asked to focus, but it can't` (at start), `Control 50 in window 10025 has been asked to focus, but it can't` (when a show page opens), and Elementum "Existing process found from lockfile, killing...".
-- Not retested this round: Search results for "ava" (none last build), Library, scroll bar drag.
+## 2. WORKS: back arrow no longer touches the episode box
+```
+old: <left>-348</left><top>16</top><width>108</width><height>108</height>   (group around button 9001)
+new: <left>-430</left><top>16</top><width>108</width><height>108</height>
+```
+
+## 3. WORKS: episode row grey highlight tighter (starts at the left margin, ends at the right margin), in BOTH list focusedlayouts (50/60 and 52)
+```
+old: <left>-22</left><top>0</top><width>1820</width><height>228</height>
+new: <left>4</left><top>0</top><width>1772</width><height>228</height>
+old: <left>-19</left><top>3</top><width>1814</width><height>222</height>
+new: <left>7</left><top>3</top><width>1766</width><height>222</height>
+```
+
+## 4. WORKS: black bar over the first episode row is gone
+It was the window-level top fade image (1080 x 90) drawn on top of the rows.
+```
+old: <control type="image"><left>0</left><top>0</top><width>1080</width><height>90</height><texture colordiffuse="FFFFFFFF">special://skin/extras/portrait/fade_down.png</texture></control>
+new: same control with <visible>!Control.HasFocus(52) + !Control.HasFocus(60)</visible> added before </control>
+```
+
+## Tried, did not work
+- SetFocus(9002) from an onfocus on lists 52/60 (never fired, no effect).
+- Hiding the 4 header art images while the list has focus (did nothing about the black bar).
+- 1 s delayed SetFocus(9002), and SetFocus(9001) plus Action(Down) from onfocus (never fired).
+
+## Not yet done
+TV page empty about 3 to 16 s after Back from a show page; Search first letter lost.
