@@ -154,7 +154,7 @@ def watch_home(xbmc, monitor, log, wait=600):
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
 TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
 SEARCH_BOX_ID = 5101
-TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(fullscreenvideo) | Window.IsActive(videoosd) | Window.IsActive(10138)'    # a title page, playback or Kodi's busy spinner: coming back keeps the results
+TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(fullscreenvideo) | Window.IsActive(videoosd) | Window.IsActive(10138) | System.HasActiveModalDialog'    # a title page, playback or Kodi's busy spinner: coming back keeps the results
 SEARCH_WINDOW = 1105
 PHOTO_DELAY = 25.0      # seconds after start before the genre tile pictures are fetched (Home's rows go first); a visit to Search skips the wait
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
@@ -306,6 +306,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             state['error'] = clear_box()
             watch.seen = watch.sent = ''
             watch.at = None
+            home.setProperty('Portrait.Search.Type', '')       # the Movies / TV Shows chip goes back to All with the box (tester, package #82)
             send('')
 
         photos['started'] = True
@@ -313,6 +314,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):
                 if state['was_open']:
+                    state['entered'] = None
                     if xbmc.getCondVisibility(TAB_PAGES):
                         state['left_for_tab'] = True     # went to Home, Library ...: the next visit starts empty. Back from a title page keeps the results.
                     elif not xbmc.getCondVisibility(TITLE_OR_PLAYER):
@@ -325,7 +327,11 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             if state['left_for_tab']:
                 state['left_for_tab'] = False
                 forget()
+            if not state['was_open'] or state.get('entered') is None:
+                state['entered'] = clock()
             state['was_open'] = True
+            if clock() - state['entered'] < 3.0 and not xbmc.getCondVisibility('Control.HasFocus(%d)' % SEARCH_BOX_ID):
+                xbmc.executebuiltin('SetFocus(%d)' % SEARCH_BOX_ID)     # typed letters acted as hotkeys when the box had no focus (tester, package #82)
             if state['stale']:
                 shown = typed_text(xbmc)
                 if shown and shown == state['stale'] and clock() < state['until']:

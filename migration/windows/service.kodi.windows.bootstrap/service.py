@@ -215,12 +215,30 @@ def seed_skin(xbmc, root, profile, log):
     return True
 
 
+def share_build(root, log):
+    """Diagnostics (shared bootstrap) read build.json beside THEIR add-on; the Windows build.json sits beside ours, so every log said build "unknown", commit "unknown"
+    (tester, package #82). The same file is put beside the shared add-on, only when it differs."""
+    try:
+        ours = Path(root) / 'addons' / ID / 'build.json'
+        theirs = Path(root) / 'addons' / 'service.kodi.ios.bootstrap' / 'build.json'
+        if not ours.is_file() or not theirs.parent.is_dir():return False
+        data = ours.read_bytes()
+        if theirs.is_file() and theirs.read_bytes() == data:return False
+        theirs.write_bytes(data)
+        log('Kodi Windows build.json shared with the diagnostics')
+        return True
+    except OSError as error:
+        log('Kodi Windows build.json not shared: ' + type(error).__name__)
+        return False
+
+
 def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
     log = lambda text: xbmc.log(text, xbmc.LOGINFO)
     try:
         import startup_loader
         startup_loader.stage(screen, 'win_addons', log)
+        share_build(root, log)
         hide_parent_rows(xbmc, profile)
         try:
             seed_skin(xbmc, root, profile, log)
@@ -251,8 +269,13 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     welcome(xbmc, xbmcgui, root, profile, monitor)
     # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
     # no video plays, so the first thing the owner sees is the rows.
-    if monitor is not None and not monitor.waitForAbort(20) and not xbmc.getCondVisibility('Player.HasVideo'):
-        build_skin_includes(xbmc, root, profile, monitor, log)
+    # The includes build reloads the skin: for a moment clicks do nothing and an open Search page loses its results (tester, package #82: header clicks ignored and results
+    # vanishing at about 20 s). It waits until Home is the page on top with no dialog and no video, looking again every 10 s for up to 5 minutes.
+    if monitor is not None and not monitor.waitForAbort(20):
+        for _ in range(30):
+            if xbmc.getCondVisibility('Window.IsActive(home) + !Player.HasVideo + !System.HasActiveModalDialog'):
+                build_skin_includes(xbmc, root, profile, monitor, log);break
+            if monitor.waitForAbort(10):break
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
