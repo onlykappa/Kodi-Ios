@@ -54,5 +54,10 @@ class Favourite(unittest.TestCase):
         self.assertIn("argv[1] == 'favourite'", text)
 
 
+    def test_a_movie_becomes_a_media_favourite(self):
+        found = favourite.parameters(['kind=media', 'title=Dune', 'path=plugin://x/play', 'thumb=a.jpg'])
+        self.assertEqual((found['type'], found['path'], found['title']), ('media', 'plugin://x/play', 'Dune'))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -12,6 +12,8 @@ def parameters(args):
     title, path = values.get('title', '').strip(), values.get('path', '').strip()
     if not title or not path:
         return None
+    if values.get('kind') == 'media':   # a movie: the favourite plays it
+        return {'title': title, 'type': 'media', 'path': path, 'thumbnail': values.get('thumb', '')}
     return {'title': title, 'type': 'window', 'window': 'videos', 'windowparameter': path, 'thumbnail': values.get('thumb', '')}
 
 

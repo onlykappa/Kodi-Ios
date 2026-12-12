@@ -423,8 +423,8 @@ class DesktopMovieDetails(unittest.TestCase):
         self.assertTrue(click('8').startswith('PlayMedia('))
         self.assertIn('RunScript(service.kodi.ios.bootstrap,download,kind=movie', click('8101'))   # the menu's Download row (bundled download.py)
         self.assertIn('tmdb=$INFO[ListItem.UniqueID(tmdb)]', click('8101'))
-        self.assertEqual(click('8102'), 'Action(Queue)')
-        self.assertEqual(click('8103'), 'Action(ToggleWatched)')
+        self.assertEqual(click('8102'), 'Action(ToggleWatched)')
+        self.assertIn('favourite,kind=media', click('8103'))                                         # the star: a movie favourite that plays it
         self.assertEqual(click('8104'), 'Action(ContextMenu)')                                     # Add to library, favourites, Choose source, Select player
 
     def test_play_download_and_the_round_buttons_sit_in_one_row_for_the_arrow_keys(self):

@@ -27,6 +27,8 @@ MOVIE = '!' + OTHER
 NOT_MOVIE = OTHER
 MOVIE_ID = 5201      # the movie page's own rows (5201 + n for the shared row n): posters 232 x 348 like Home, round cast portraits with a name and a role
 POSTER = (232, 348)  # the movie page's "More like this" and "Collection" posters
+FAVOURITE = ('RunScript(service.kodi.windows.bootstrap,favourite,kind=media,title=$ESCINFO[ListItem.Title],'
+             'path=$ESCINFO[ListItem.FileNameAndPath],thumb=$ESCINFO[ListItem.Art(poster)])')
 PERSON = 210         # the movie page's round cast and crew portraits
 MOVIE_VIDEO = (344, 194)
 SHOW_PAGE = 'ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)'
@@ -160,16 +162,17 @@ def info_xml(original=''):
     download = home.button(8101, 0, 0, 330, 'Download', DOWNLOAD, False, up + movie_first + movie_only, glyph='download.png')
     def round_button(ident, glyph, action):
         return p.circle_button(ident, 0, 0, 72, glyph, action, up + movie_first + movie_only).replace('p_btn', 'wd_button')
-    queue = round_button(8102, 'square-plus.png', 'Action(Queue)')
-    watched = round_button(8103, 'circle-check.png', 'Action(ToggleWatched)')
-    more = round_button(8104, 'ellipsis.png', 'Action(ContextMenu)')
+    # Owner 2026-12-12: only Watched, Favourite and Source (Favourites is the list, so no add-to-list button).
+    favourite = round_button(8103, 'star.png', FAVOURITE)
+    watched = round_button(8102, 'circle-check.png', 'Action(ToggleWatched)')
+    more = round_button(8104, 'ellipsis.png', 'Action(ContextMenu)')   # Source: the right-click menu (Choose source, Select player)
     # A show has no details page: the page that Details or Info opens for a show hands straight on to its page with the episodes, the place a click goes (window
     # onload cannot do it: the item is not set yet then). Focus lands on Episodes, so its focus is the hand-off.
     episodes = home.button(9010, LEFT, 0, 300, 'Episodes', SHOW_PAGE, True, up + first + '<onfocus>%s</onfocus>' % SHOW_PAGE, glyph='tv.png')
     actions = ('<control type="grouplist"><left>%d</left><width>%d</width><height>72</height><orientation>horizontal</orientation><itemgap>16</itemgap>'
                '<visible>!String.IsEqual(ListItem.DBType,tvshow)</visible>%s%s%s%s%s</control>'
                '<control type="group"><height>72</height><visible>String.IsEqual(ListItem.DBType,tvshow)</visible>%s</control>') % (
-                   LEFT, 900, play, download, queue, watched, more, episodes)
+                   LEFT, 900, play, download, watched, favourite, more, episodes)
     plot = auto(' id="4"', 'wd_body', p.GREY, '$INFO[ListItem.Plot]')
     director = home.label(LEFT, 0, COLUMN, 40, '$INFO[ListItem.Director,Director: ]', 'wd_caption', p.GREY, '<visible>%s</visible>' % NOT_MOVIE)
     column = ('<control type="grouplist" id="5100"><left>0</left><top>%d</top><width>%d</width><bottom>0</bottom>'
