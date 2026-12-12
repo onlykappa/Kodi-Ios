@@ -59,9 +59,18 @@ def show():
             current = rpc('Settings.GetSettingValue', {'setting': 'videoscreen.cms3dlut'})
             return level_from_setting(current.get('value') if isinstance(current, dict) else '')
 
+        def show_level(self, level):
+            """The slider, and the fill under it, stand at the level (-50..+50 is 0..100 percent)."""
+            self.setProperty('vs.step', str(max(0, min(20, int(round((level + 50) / 5.0))))))
+            try:
+                self.getControl(9910).setPercent(float(level + 50))
+            except Exception:
+                pass
+
         def draw(self):
             level = self.level()
             self.setProperty('vs.sat', '%+d' % level if level else '0')
+            self.show_level(level)
             pid = player()
             if pid is None:
                 self.close()
@@ -75,9 +84,12 @@ def show():
             self.setProperty('vs.stream', stream_text(props.get('currentvideostream')))
 
         def change(self, control, direction):
-            if control in (9910, 9911, 9912):
-                step = SAT_STEP * (direction or (-1 if control == 9911 else 1))
-                saturation.run(['step', str(step)])
+            if control == 9910:
+                step = SAT_STEP * direction
+                if step:
+                    saturation.run(['step', str(step)])
+                else:   # a click or a drag on the bar: the level it was left at
+                    saturation.run([str(int(round(self.getControl(9910).getPercent())) - 50)])
             else:
                 base = control - (control % 10)
                 if base in ROWS:
@@ -93,7 +105,9 @@ def show():
                 mode = (rpc('Player.GetViewMode', {}) or {}).get('viewmode')
                 rpc('Player.SetViewMode', {'viewmode': next_mode(mode)})
                 self.draw()
-            elif control in (9911, 9912, 9941, 9942, 9951, 9952, 9961, 9962):
+            elif control == 9910:
+                self.change(control, 0)
+            elif control in (9941, 9942, 9951, 9952, 9961, 9962):
                 self.change(control, 0)
 
         def onAction(self, action):
