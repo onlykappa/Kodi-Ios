@@ -48,3 +48,10 @@ Install: zip from the green run, SHA-256 matched the .sha256 file, fresh folder,
 - Unstored 720p on TorBox: not tested (no unstored title found).
 - Still untested: item 4 (60 s Search click), item 10 (Orange Is the New Black, La Promesa), item 11 (Drive checklist green check), Drive download queue confirmation.
 - New issue: repeat plays resume with no sheet and no own_play trace (confirm this is intended).
+
+## Addendum 2: fresh-launch pass (launch 08:47:54, `-p`)
+- Item 12: skin loaded ~6 s, hero/first row served ~11 s, rows kept arriving until ~32 s (Elementum starts ~42 s). Home looked complete about 25-30 s.
+- Item 4: FAIL. Clicking the Search tab from Home was ignored every time: at ~10 s, ~20 s, ~33 s, ~45 s, ~75 s. Other tabs (Movies) responded. Search only opened after I clicked Movies first, then Search. No "ignoring action" line in the log. Pointer move before the click did not help.
+- Item 11: Search genre pictures were showing when Search first opened (~80 s after launch; the 25 s mark was not reachable because of item 4). Drive checklist return: not tested (Drive was already signed in).
+- Item 10: Orange Is the New Black (opened after The Simpsons earlier in session): page at top, chips Season 1-7 + Specials, no Simpsons episodes; episodes list appeared between 6 and 14 s after click (empty at 6 s). La Promesa: opens at top, last chip is named "Anticipated" (chips Season 1-5, Specials, Anticipated). PASS.
+- New issue: after Search sits with old text in the box (e.g. after a result), clicking the box can leave it unfocused; typed letters then act as Kodi hotkeys and a "No PVR add-on enabled" dialog pops up. Leaving Search (Movies tab) and coming back fixes it.
