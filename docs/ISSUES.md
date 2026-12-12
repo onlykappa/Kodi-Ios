@@ -9977,3 +9977,9 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix also:** `settingscat.install` marked files only when they began with a single-quoted XML header; Fuse's include files use double quotes, so a second run failed its asserts. It now marks any file.
 - **Retest:** rig screenshot of the Video settings pop-up; `KodiSettingsChips`; player OSD tests.
 - **Not proven on the PC or phone.** Open question for the owner: should the gear open Kodi's Video settings with Saturation added at the top, instead of the Picture page?
+
+## ISSUE-WIN-62: Downloaded Movies shows grey cards with no posters (2026-12-12, open, cause not proven)
+- **Report (owner, PC photo of package #82):** every card on Library › Downloaded Movies is a plain grey tile (the title is drawn on the tile and again below it); no poster art.
+- **What is known from the code:** the page only reads posters already cached in `drive-library-art.json` (`cached_only=True`, so a listing never waits on the network). The cache is filled afterwards by `library_watch.hydrate_artwork` (service thread), which runs only while that page is open, nothing is playing, no dialog or loading is active, and TMDb Helper's key is readable. Any one of those not holding on the PC leaves the tiles grey.
+- **Not fixed yet.** To tell which one, the next PC log needs the lines `Kodi iOS Library details:` (how many asked and failed), `Kodi iOS Library refresh unavailable:` and `Kodi iOS Library: movie page in`. The owner said the full-scale test report is coming; read it first.
+- **Not proven on the PC.**
