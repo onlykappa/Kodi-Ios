@@ -74,7 +74,7 @@ def tap(id,cx,cy,size,name,action,nav='',glyph_size=None,extra='',flipx=False):
  the glyph dims slightly when the control has focus, so a tap still shows."""
  g=glyph_size or size*6//10
  return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
-         '<texturefocus /><texturenofocus /><onclick>%s</onclick>%s%s</control>')%(id,cx-size//2,cy-size//2,size,size,e(action),nav,extra)+\
+         '<texturefocus /><texturenofocus />%s%s%s</control>')%(id,cx-size//2,cy-size//2,size,size,''.join('<onclick>%s</onclick>'%e(a) for a in ([action] if isinstance(action,str) else action)),nav,extra)+\
         glyph(cx,cy,g,name,'<animation effect="fade" start="100" end="70" time="0" condition="Control.HasFocus(%d)">Conditional</animation>'%id,flipx)
 
 def text_button(id,x,y,w,h,label_text,actions,nav=''):
@@ -140,7 +140,7 @@ def window():
  covers the whole screen during video (Kodi app r18, no safe-area box), so the margins keep the controls clear of the
  rounded corners and the Dynamic Island."""
  left=EDGE;top=110
- back=tap(7101,left+75,top,150,'chevron-left.png','PlayerControl(Stop)','<onright>7124</onright><ondown>7112</ondown>',104)
+ back=tap(7101,left+75,top,150,'chevron-left.png',['RunScript(service.kodi.ios.bootstrap,stop_cut)','PlayerControl(Stop)'],'<onright>7124</onright><ondown>7112</ondown>',104)
  # Build 206 (owner, build 205: "i want a button at the top to watch next episode"): next to back, only for episodes
  # (the top right holds the four icons; a centred button would meet them on the 16:9 layout).
  back+=('<control type="group"><visible>%s</visible>'%EPISODE+

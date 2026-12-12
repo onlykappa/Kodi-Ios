@@ -230,6 +230,8 @@ def run():
        try:state['item']=xbmc.Player().getPlayingItem()
        except Exception:state['item']=None
        watcher.started(playing)
+      elif method in ('Player.OnPause','Player.OnResume'):
+       xbmc.log('Kodi iOS player: %s'%('paused' if method.endswith('Pause') else 'resumed'),xbmc.LOGINFO)   # owner build 1322: pause felt ~1 s late; compare with the Click line's time
       elif method=='Player.OnStop':
        ios_continue,entry=current();info=json.loads(data or '{}')
        watcher.stopped(info.get('end'),entry.get('position',0),entry.get('total',0))
