@@ -10134,3 +10134,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Trakt sign-in sheet: Backspace closes the sheet and the Accounts page, leaving Settings. Same class as ISSUE-WIN-70 (AllDebrid): `script.trakt` runs `Dialog.Close(all, true)` (`trakt_patch.DISPATCH`) whenever its sign-in finishes or is cancelled, and it only skips that while the onboarding checklist is open. Fix not made: it edits a hash-pinned third-party file on the phone too; the plan is to close only the Trakt sheet by its window id (as `signin_sheet.close_open_sheet`). Open.
 - `build.json` still says `"build":"unknown","commit":"unknown"` in #102 (ISSUE-WIN-66 item 7 expected `scripts/windows_package_probe.py` to write them). Open.
 - Not proven on the PC.
+
+## ISSUE-WIN-82: PC photos: Downloaded Movies no art; Video settings sheet is not board 2
+
+- Downloaded Movies and shows still show grey cards with titles only (PC photo, #102). Same as ISSUE-WIN-62; the tester session was asked for the log lines it names plus whether `drive-library-art.json` exists and a TMDb key is set. Open until that reply.
+- Video settings sheet (PC photo): the sheet is narrow and centred with an X, but it is Kodi's own flat settings list, not board 2 of `video-settings-proposed.html`. Differences: (1) no "Picture / View" section captions and no grouped rounded cards, one flat list; (2) no Saturation slider (no Windows saturation engine; the iPhone side is the iPhone agent's); (3) the focused "Video stream" row shows its long value ("...h264, 1280x534, 1148450 ...") scrolled and clipped instead of the board's short "h264, 1920x1080". The white focus pill does match the board. Kodi's DialogSettings builds its rows itself, so captions and cards need either a custom page driven from Python (a new approved design, like the Accounts pages) or are not possible by editing Fuse's include. Open, not changed.
+- Not proven on the PC.
