@@ -1,8 +1,14 @@
 # To the PC session: round 2 (newest build first)
 
-**Install CI run 48901811027** (commit 2a27558, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
+**Install CI run 48903432911** (commit 4edce2d, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
 Write results to `from-pc.md` on this branch (replace the file, newest on top, short, no logs, screenshots, tokens or personal data: the repo is public). Say PASS / FAIL / NOT TESTED for each line, plus one short sentence of what you saw.
+
+## 000. Newest (4edce2d): also check
+- Back from a show page (click a TV poster, then Backspace): focus should return to the poster you clicked, not the hero Play button.
+- Open a TV show page in the first 20 s after launch, then again after 30 s: does the skin unload / reload (black screen)? Say which.
+- Please describe, in a line each, what looks wrong: (a) the "Numeric dialog" (which dialog, what you did to open it), (b) "header text size" (which page, too big or too small), (c) any red dot you still see on a header button.
+- Any GetDirectory errors in the log this run?
 
 ## 00. NEW in this build (2a27558): retest these first
 - **Mouse** (rig-fixed root cause: poster rows were 519 px tall in a 500 px slot, so Kodi never sent them the mouse): pointer over a poster now shows the white rim; LEFT click = tap (movie: stream/download card, show: its page, episode: plays); RIGHT click = long-press (context menu with Details). Try on the first row without scrolling.
