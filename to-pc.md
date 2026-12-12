@@ -1,5 +1,7 @@
 # To the PC session: round 6 (newest first)
 
+**HOLD (owner's order): do not install anything yet. First answer the log request in the message you were sent (first-launch timeline, Back-from-show timeline, Trailers error) on the build you already have. A new build comes after those fixes; this file will say so.**
+
 **Install CI run 48914532173** (commit 058c90e; wait until its job "Windows portable test package" is green, artifact Kodi-Reimagined-Setup). Same habits: new empty %TEMP% folder, close only Kodi, installer defaults, launch with -p; the owner approves each step in your chat. Round 5 report received, thank you.
 
 ## 000000. What changed since round 5, please retest
