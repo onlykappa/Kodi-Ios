@@ -9970,3 +9970,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix:** new `migration/windows/ui/settingscat.py`, run by `windows_apply_ui.apply`. In Fuse's shared includes the category list becomes a row of chips on top (300 px each, scrolling sideways), the level button and icon sit at the right end, and the settings fill one panel from margin to margin. The Fuse footer label is hidden. Skin Settings' own category list runs sideways too. Add-on settings dialogs and the add-on browser are unchanged (the width constant is not touched). Every replacement asserts the Fuse text exists.
 - **Retest:** desktop rig screenshots of Player, System and Skin settings; `KodiSettingsChips` tests (idempotent, fails loudly when Fuse text moves).
 - **Not proven on the PC.** Not yet looked at on the rig: Interface, Media, Services, Profile settings (same includes). Add-on settings dialogs were left alone on purpose.
+
+## ISSUE-WIN-61: Video settings pop-up and the Picture button's icon (2026-12-12)
+- **Report (owner, PC photo):** the Video settings pop-up (and so Audio / Subtitle settings) still had a side panel holding only "Close"; asked for a redesign and for a gear icon instead of the Picture (wand) button, on iOS and Windows.
+- **Fix:** `settingscat.py` also narrows that pop-up (`Dialog_DialogSettings.xml`) to one centred column and drops the Close-only panel (the X in the header closes it; Set as default and Calibration stay in the list). `player_osd.py` (shared, phone too): the Picture button's icon is `gear.png` instead of the wand. The button still opens the same Picture page (Saturation, AI Upscale).
+- **Fix also:** `settingscat.install` marked files only when they began with a single-quoted XML header; Fuse's include files use double quotes, so a second run failed its asserts. It now marks any file.
+- **Retest:** rig screenshot of the Video settings pop-up; `KodiSettingsChips`; player OSD tests.
+- **Not proven on the PC or phone.** Open question for the owner: should the gear open Kodi's Video settings with Saturation added at the top, instead of the Picture page?

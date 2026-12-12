@@ -1795,7 +1795,7 @@ class KodiSettingsChips(unittest.TestCase):
     def test_chips_on_top_one_column_and_idempotent(self):
         with tempfile.TemporaryDirectory() as root:
             skin = self.skin(root)
-            self.assertEqual(sorted(settingscat.install(skin)), ['Includes_Settings.xml', 'SettingsCategory.xml', 'SkinSettings.xml'])
+            self.assertEqual(sorted(settingscat.install(skin)), ['Dialog_DialogSettings.xml', 'Includes_Settings.xml', 'SettingsCategory.xml', 'SkinSettings.xml'])
             text = (skin / '1080i/SettingsCategory.xml').read_text(encoding='utf-8')
             self.assertIn('<orientation>horizontal</orientation>', text)
             self.assertNotIn('<width>settings_category_w</width>', text)

@@ -36,6 +36,14 @@ EDITS = {
         ('      <width>settings_category_w</width>\n      <description>Default Category Button</description>',
          '      <width>%d</width>\n      <description>Default Category Button</description>' % CHIP_W),
     ],
+    # Video / audio / subtitle settings pop-ups (DialogSettings): a narrower centred card, one column, no side panel holding only Close (the X in the header closes it)
+    'Dialog_DialogSettings.xml': [
+        ('                <include>Dimension_DialogHugeMenu</include>\n                <include>Animation_BounceIn_Dialog</include>',
+         '                <include>Dimension_DialogWideMenu</include>\n                <include>Animation_BounceIn_Dialog</include>'),
+        ('                    <param name="dialog_size">Dimension_DialogHugeMenu</param>', '                    <param name="dialog_size">Dimension_DialogWideMenu</param>'),
+        ('                            <include>Size_LeftGroup_Main</include>\n', ''),
+        ('                        <!-- Right -->\n                        <include content="Part_Button_Grouplist">\n                            <param name="onleft">61</param>\n                            <param name="items">$PARAM[items]</param>\n                        </include>\n', ''),
+    ],
     'SkinSettings.xml': [
         ('              <right>40</right>\n', '              <width>%d</width>\n              <height>80</height>\n' % ROW_W),
         ('              <right>50</right>\n              <bottom>80</bottom>', '              <left>%d</left>\n              <top>0</top>' % ICON_X),
@@ -58,8 +66,8 @@ def install(skin):
             continue
         for old, new in edits:
             text = _edit(text, old, new, '%s: %s' % (name, old.strip()[:40]))
-        text = text.replace('<?xml version=\'1.0\' encoding=\'utf-8\'?>', '<?xml version=\'1.0\' encoding=\'utf-8\'?>\n<!-- Windows chips -->', 1) \
-            if text.startswith('<?xml') else '<!-- Windows chips -->\n' + text
+        head, sep, rest = text.partition('\n') if text.startswith('<?xml') else ('', '', text)
+        text = head + sep + '<!-- Windows chips -->\n' + rest
         path.write_text(text, encoding='utf-8')
         done.append(name)
     return done
