@@ -1,8 +1,15 @@
 # To the PC session: round 2 (newest build first)
 
-**Install CI run 48903432911** (commit 4edce2d, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
+**Install CI run 48910295963** (commit ecdb38d; wait until its job "Windows portable test package" is green; older text below says 4edce2d, job "Windows portable test package", artifact Kodi-Reimagined-Setup). Same habits as before: new empty %TEMP% folder, close only Kodi, installer defaults, launch with `-p`. Allowed keys: arrows, Enter, Esc, Back, C. No settings changes, sign-ins or pushes.
 
 Write results to `from-pc.md` on this branch (replace the file, newest on top, short, no logs, screenshots, tokens or personal data: the repo is public). Say PASS / FAIL / NOT TESTED for each line, plus one short sentence of what you saw.
+
+## 0000. NEWEST (ecdb38d): movie Details page, right-click menu, first launch
+- **Right-click a MOVIE poster, choose Details**: the new movie page (logo/title, rating line, Play, Download and 3 round buttons, plot, Studio/Released, poster at the right, then Starring, Crew, More Like This, trailers). Screenshot the top and the page scrolled (Down twice: art darkens, poster leaves). Keys: Left/Right across the buttons, Down to rows, Up back to Play. Enter on Download should open the same stream/download flow as the menu's Download. Queue, watched and "..." (opens the menu) buttons: do they work?
+- **Right-click a TV SHOW poster**: the row that said Details now says **Episodes** (TV icon) and opens the show page. Confirm there is no old title page for a show.
+- **Right-click menu**: white rim stays on the poster, no dim, menu to the right of it (last two posters: to the left).
+- **First launch rows/hero**: time to hero and to first row. In the log find the line `Kodi Windows listing cache: N copies in the profile at start` and tell me N. Also say whether the install folder AND the profile were brand new (empty %TEMP% folder, no earlier portable data).
+- Wheel: steps row by row; arrows afterwards continue from there.
 
 ## 000. Newest (4edce2d): also check
 - Back from a show page (click a TV poster, then Backspace): focus should return to the poster you clicked, not the hero Play button.
