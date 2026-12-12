@@ -10059,3 +10059,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 ## ISSUE-WIN-71: Add-ons, Event log, System information and File manager on the desktop (interim)
 
 - PC build 90: the Add-ons window drew Fuse's stock side menu over the phone page's list (two lists on top of each other). Windows kept Fuse's own windows for these four. They now take the same route as the other app pages: the generated phone page in a column (`column.py` `KODI_WINDOWS`), then the full-width pass (`fullwidth.py`). Ids and actions are the shared pages'. This is the interim look (the phone's rows, stretched), not the approved board 7 design. Not seen on the rig and not proven on the PC.
+
+## ISSUE-WIN-72: packages #91 and #92 failed in the package probe; first-launch rows
+
+- `ui/sheets.py` used a variable that my edit had removed (`UnboundLocalError: fixed`), so the package build failed in `windows_package_probe.py` for #91 and #92. Fixed. Lesson: the unit tests do not install the choice sheet; the probe does.
+- Hero emptied about 10 s after "Skip for now" (PC log of #90): the rows were never asked for while the sheet was up, so the Home watch reloaded the skin at 18 s. Now a first launch gives the rows the same wait behind the Getting ready screen as every other launch, before the sheet opens (`early_welcome` calls `startup_loader.load_rows`). Not proven on the PC.

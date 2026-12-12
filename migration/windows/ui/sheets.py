@@ -163,6 +163,6 @@ def install(skin, pages=PAGES):
     if choice.is_file():
         text = choice.read_text(encoding='utf-8')
         import re
-        fixed = re.sub(r'(<height>96</height><texture border="48" colordiffuse="FF2C2C2E">[^<]*?)pill_128\.png', r'\1pill_96.png', fixed)
+        fixed = re.sub(r'(<height>96</height><texture border="48" colordiffuse="FF2C2C2E">[^<]*?)pill_128\.png', r'\1pill_96.png', text)
         if fixed != text:choice.write_text(fixed, encoding='utf-8')
     return done

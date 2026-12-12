@@ -503,6 +503,9 @@ def early_welcome(xbmc, xbmcgui, root, profile, monitor, ready=None, screen=None
         if ready is not None:
             for _ in range(600):
                 if ready.wait(0.5) or monitor.abortRequested():break
+        if screen is not None:   # PC build 90 log: the rows were never asked for while the sheet was up (a dialog on top), and the watch reloaded the skin 10 s after Skip. Same wait as every other launch: the rows start behind the Getting ready screen first.
+            import startup_loader
+            startup_loader.load_rows(xbmc, monitor, screen, lambda text: xbmc.log(text, xbmc.LOGINFO))
         welcome(xbmc, xbmcgui, root, profile, monitor, early=True)
     except Exception as error:
         xbmc.log('Kodi Windows early first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
