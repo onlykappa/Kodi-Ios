@@ -1502,6 +1502,11 @@ INFO_ROWS=(('cast','Starring','cast','VideoInfo.Widgets.DisableStarring','',Fals
            ('collection','Collection','collection','VideoInfo.Widgets.DisableCollection','movie',False),
            ('similar','More Like This','recommendations','VideoInfo.Widgets.DisableRecommendations','',False),
            ('videos','Videos & Trailers','videos','VideoInfo.Widgets.DisableVideos','',True))
+# Owner (2026-12-12): Starring, Crew and More Like This are off until the person turns them on (Settings > Customisation > Show & movie pages). Videos & Trailers, Seasons and Collection stay on.
+INFO_OPT_IN={'cast':'KodiIOS.Info.Starring','crew':'KodiIOS.Info.Crew','similar':'KodiIOS.Info.Recommendations'}
+def info_shown(key,setting):
+ """The Skin condition under which a row may load: an opt-in row needs its switch on, the others only need theirs not switched off."""
+ return 'Skin.HasSetting(%s)'%INFO_OPT_IN[key] if key in INFO_OPT_IN else '!Skin.HasSetting(%s)'%setting
 INFO_ID=5101
 INFO_KIND='[String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow)]'
 def info_variables():
@@ -1513,14 +1518,14 @@ def info_variables():
   '<value>tmdb_type=movie&amp;query=$INFO[ListItem.Title]&amp;year=$INFO[ListItem.Year]</value></variable>')
  rows=''
  for key,_,info,setting,only,_ in INFO_ROWS:
-  cond='!Skin.HasSetting(%s) + %s + System.HasAddon(plugin.video.themoviedb.helper)'%(setting,'String.IsEqual(ListItem.DBType,%s)'%only if only else INFO_KIND)
+  cond='%s + %s + System.HasAddon(plugin.video.themoviedb.helper)'%(info_shown(key,setting),'String.IsEqual(ListItem.DBType,%s)'%only if only else INFO_KIND)
   # Empty while the switch is off, so a section that is off never asks TMDb Helper for anything.
   rows+='<variable name="Portrait_Info_%s"><value condition="%s">%s$VAR[Portrait_Info_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
  show_q=('<variable name="Portrait_ShowInfo_Query"><value condition="!String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))">tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]</value><value></value></variable>')
  show_rows=''
  for key,_,info,setting,only,_ in INFO_ROWS:
   if key in ('seasons','collection'):continue
-  cond='!Skin.HasSetting(%s) + System.HasAddon(plugin.video.themoviedb.helper) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))'%setting
+  cond='%s + System.HasAddon(plugin.video.themoviedb.helper) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))'%info_shown(key,setting)
   show_rows+='<variable name="Portrait_ShowInfo_%s"><value condition="%s">%s$VAR[Portrait_ShowInfo_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
  return query+rows+show_q+show_rows
 CAPTION_H=144   # four lines of the 28-point caption: a title of up to three lines and the year or role under it
@@ -1534,7 +1539,7 @@ def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
   if key=='cast':
    return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
     image(0,0,w,h,MEDIA+'avatar.png',SURFACE)+
-    image(0,0,w,h,'$INFO[ListItem.Icon]',WHITE,'','>scale',MEDIA+'avatar.png',background=True)+
+    image(0,0,w,h,'$INFO[ListItem.Icon]',WHITE,'',' aligny="top">scale',MEDIA+'avatar.png',background=True)+   # owner build 1339: a 2:3 portrait in a circle lost the top of the head; keep the top, crop the bottom
     caption(w,h)+'</control>')
   return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
    image(0,0,w,h,MEDIA+'white.png',SURFACE,diffuse=MEDIA+('thumb_mask.png' if landscape else 'poster_mask.png'))+

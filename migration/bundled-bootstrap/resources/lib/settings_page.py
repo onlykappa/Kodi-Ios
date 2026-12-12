@@ -190,10 +190,10 @@ def when(body,condition):
  return ''.join(ET.tostring(c,encoding='unicode') for c in root)
 # Our info page (portrait.video_info) draws these rows under the plot, from TMDb Helper.
 INFO=[
- ('Sections',[S(9561,'Starring','VideoInfo.Widgets.DisableStarring',True),S(9562,'Crew','VideoInfo.Widgets.DisableCrew',True),
+ ('Sections',[S(9561,'Starring','KodiIOS.Info.Starring'),S(9562,'Crew','KodiIOS.Info.Crew'),
   S(9563,'Seasons','VideoInfo.Widgets.DisableSeasons',True),S(9564,'Collection','VideoInfo.Widgets.DisableCollection',True),
-  S(9565,'Recommendations','VideoInfo.Widgets.DisableRecommendations',True),S(9566,'Videos & Trailers','VideoInfo.Widgets.DisableVideos',True)],
-  'The rows under the plot on a movie or show page, from TMDb Helper. Seasons shows on shows, Collection on movies.'),
+  S(9565,'More Like This','KodiIOS.Info.Recommendations'),S(9566,'Videos & Trailers','VideoInfo.Widgets.DisableVideos',True)],
+  'The rows on a movie or show page, from TMDb Helper. Starring, Crew and More Like This are off until you turn them on. Seasons shows on shows, Collection on movies.'),
 ]
 GRID='Skin.String(Portrait.Grid)'
 VIEWS=[
