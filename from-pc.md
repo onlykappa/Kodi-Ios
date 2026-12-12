@@ -50,3 +50,17 @@ Also: first search "ava" took ~25 s (Enter 12:25:25 to results ~12:25:57), withi
 - Gear icon: the Picture button shows a gear. It opens the small Picture panel (Saturation, "All videos"), not full video settings. The panel closes by itself when playback stops. After stopping, a bare "Kodi iOS Watch Options" page with a spinner shows for ~10 s before the library returns.
 - Genre pictures: tiles stayed coloured gradients with no pictures at +57 s and still ~13 min after the second launch; there is no genre_photos folder.
 - Esc in the Search keyboard: no keyboard dialog opens (Return on the box moves focus to a genre tile), so nothing to cancel.
+
+## Addendum 2 (build #102): clean first launch watched on screen (items 3, 4, 7, 26) and other checks
+Setup note: my first "clean" attempt was invalid (I deleted the shipped portable_data, so Kodi started on stock Estuary with a "Magneto Module" toast; ignore it). Redone with the zip's own portable_data restored. Launch 12:51:33.2, exact clean first launch.
+- Item 4: PARTIAL / FAIL. 
+  - +2..+22 s: "Getting Kodi ready" cover with progress (Preparing 0%, Checking app files 10%, Setting up add-ons 31..41%, Loading your first rows ~46%). PASS.
+  - ~+22 s (12:51:55): "Set up Kodi" sheet (Google Drive, Streaming, Trakt, Notifications; Start with Google Drive; Skip for now). Never an empty Home before it. PASS.
+  - Pressed "Skip for now" at 12:52:24.9: the cover came back ("Loading posters and details 81%") for ~13 s, then SCREEN WENT FULLY BLACK and stayed black for over 2 minutes (to 12:54:40+). Mouse move, click, Down and Home keys changed nothing. Kodi is running, in front, "Responding". Log at 12:52:38.570: "Kodi Windows first launch: skin reloaded behind the screen once the sheet was closed" then win_rows/win_art, then only rows probe / update check HTTPError / listing cache (28 copies, 2 failed). No "home state" lines after the skip. So after Skip the hero and rows are NOT there. FAIL.
+  - A skin reload also happened before the sheet: "skin includes: views and shortcuts built in 19.6 s, skin reloaded once" (12:51:59.6).
+- Item 26 toasts: in the first, invalid run a "Magneto Module" banner showed within seconds of launch ("...Settings.xml. Old settings.xml fil..."). Not seen in the valid run (cover on top of it).
+- Item 7 genre pictures: not reachable (black screen).
+- Item 3: not seen (no "Find something to watch" because Home never showed).
+- Close time again: 25.4 s, 24.6 s, 26.8 s (three more closes, all over 20 s).
+- Item 25: PASS. Season chips stay dark with the episode menu open (right-click an episode: menu to the right of the row).
+- Item 15 (10th/11th provider rows): still NOT TESTED, could not scroll to them.
