@@ -10073,3 +10073,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 
 - `ui/providerdetailpage.py`: one centred 1160-wide column (round initial, name, check result, covers, last check rows, switch, Check this provider, note). Ids (9001, 9611, 9612, 9613, 9300) and window properties are the shared page's (test `ProviderDetailWide`). The initial is drawn black on a white tile. Not seen on the rig and not proven on the PC.
 - Kodi's Profile Settings window (Add Profile) is a stock settings dialog; it goes with the settings-window mockup batch (Skin, Interface, Player, Media, System, Services) rather than getting its own design.
+
+## ISSUE-WIN-75: PC results of #94 (first look at the new Add-ons window)
+
+- Add-ons lists were empty ("Nothing here yet"): the window lacked `<views>50</views>`, which Kodi needs to fill a media window's list (the shared page keeps it from the stock window). Added. The opening `Container.Update` now replaces, so Back from My add-ons closes the window. Not proven on the PC.
+- First launch: rows still had no items after the sheet and the Home watch reloaded the skin ~3 s later in plain sight. The reload now runs once behind the Getting ready screen right after the sheet closes, then the rows get their wait. Not proven on the PC.
+- Open: Install from zip file shows the iPhone wording ("Share or AirDrop", "Files app"; shared `addon_zip.py`), and Esc does not close the Search keyboard although it says "Esc cancels" (Cancel does).

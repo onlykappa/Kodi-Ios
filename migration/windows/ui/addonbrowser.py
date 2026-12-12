@@ -76,8 +76,8 @@ def page():
             p.label(MARGIN + 100, 40, 1200, 108, title, 'wd_page', p.WHITE, 'left', '<scroll>false</scroll><visible>!String.IsEmpty(Container.FolderName) + ![String.StartsWith(Container.FolderPath,addons://user)]</visible>'))
     arrow = p.nav_button(9001, MARGIN - 18, 40, 'chevron-left.png', [(ONUSER, 'Close'), ('!' + ONUSER, 'Action(Back)')], '<ondown>9041</ondown>')
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG) + lst + empty + p.image(0, 0, 1920, 262, p.MEDIA + 'white.png', p.BG) + chips + head + arrow
-    root = ET.fromstring('<window><defaultcontrol always="true">50</defaultcontrol>'
-                         '<onload condition="String.IsEmpty(Container.FolderPath) | String.IsEqual(Container.FolderPath,addons://)">Container.Update(addons://user/)</onload>'
+    root = ET.fromstring('<window><defaultcontrol always="true">50</defaultcontrol><views>50</views>'
+                         '<onload condition="String.IsEmpty(Container.FolderPath) | String.IsEqual(Container.FolderPath,addons://)">Container.Update(addons://user/,replace)</onload>'
                          '<animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><controls>%s</controls></window>' % body)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS desktop: Add-ons, board 7 -->\n' + ET.tostring(root, encoding='unicode') + '\n'
 
