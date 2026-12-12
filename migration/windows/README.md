@@ -1,3 +1,5 @@
+Current status for everyone: [docs/WINDOWS-STATUS.md](../../docs/WINDOWS-STATUS.md).
+
 # Windows platform boundary
 
 Owner direction (2026-12-09): Windows and iOS have separate launch/initialization
