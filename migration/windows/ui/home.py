@@ -264,6 +264,8 @@ def home_xml(fixture=False, hubs=None):
                     content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
                             hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) +
                             # The long-press menu is a dialog and cannot read the row, so the row says whether the item is a show (its "Details" row then reads Episodes).
+                            # The item's place across the row, for the menu to open right beside it (the service also keeps this up to date as the pointer moves).
+                            '<onfocus>SetProperty(Portrait.MenuSlot,$INFO[Container(%d).Position],home)</onfocus>' % ident +
                             '<onfocus condition="String.IsEqual(Container(%d).ListItem.DBType,tvshow)">SetProperty(%s,1,home)</onfocus>'
                             '<onfocus condition="!String.IsEqual(Container(%d).ListItem.DBType,tvshow)">ClearProperty(%s,home)</onfocus>' % (ident, MENU_SHOW, ident, MENU_SHOW) + movie_click(ident)) +
                     '</control>')
