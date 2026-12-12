@@ -1513,37 +1513,46 @@ def video_info(original):
  side by side, the plot, a small table of who made it, then Starring (round portraits), More like this and Videos & Trailers."""
  art_h=1150;w=WIDTH-2*SIDE;half=(w-24)//2
  movie='!String.IsEqual(ListItem.DBType,tvshow)'
- fav=('RunScript(service.kodi.ios.bootstrap,favourite_add,title=$ESCINFO[ListItem.Title],path=$ESCINFO[ListItem.FileNameAndPath],thumb=$ESCINFO[ListItem.Art(poster)])')
+ state='page=movie'   # item_state reads the page's own ListItem labels itself
+ fav='RunScript(service.kodi.ios.bootstrap,item_state,favourite,'+state+')'
+ seen='RunScript(service.kodi.ios.bootstrap,item_state,watched,'+state+')'
+ sync='RunScript(service.kodi.ios.bootstrap,item_state,sync,'+state+')'
+ is_fav='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Fav))';is_seen='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Watched))'
  strip_h=150;seg=w//3
- def round_btn(id,x,y,glyph,name,action,vis):
-  """One segment of the action strip: the icon over its name, a soft highlight while it has focus."""
+ def round_btn(id,x,y,glyphs,name,action,vis):
+  """One segment of the action strip: the icon over its name, a soft highlight while it has focus. glyphs: (condition, icon, colour) in order; the last one is the default."""
+  icons=''
+  for n,(cond,glyph,colour) in enumerate(glyphs):
+   others=' + '.join('!['+c+']' for c,_,_ in glyphs if c)
+   shown='%s + %s'%(vis,cond) if cond else (vis+' + '+others if others else vis)
+   icons+=icon(x+(seg-96)//2,y+4,96,glyph,colour,'<visible>%s</visible>'%shown)
   return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
-   '<texturefocus colordiffuse="29FFFFFF">%swhite.png</texturefocus><texturenofocus />%s<visible>%s</visible><onup>8</onup><onleft>%d</onleft><onright>%d</onright></control>'
+   '<texturefocus colordiffuse="29FFFFFF">%swhite.png</texturefocus><texturenofocus />%s<visible>%s</visible><onup>8</onup><ondown>5100</ondown><onleft>%d</onleft><onright>%d</onright></control>'
    %(id,x,y,seg,strip_h,MEDIA,'<onclick>%s</onclick>'%e(action),vis,id-1 if id>9012 else id,id+1 if id<9014 else id)+
-   icon(x+(seg-96)//2,y+4,96,glyph,WHITE,'<visible>%s</visible>'%vis)+
-   label(x,y+92,seg,44,name,'p_cap',GREY,'center','<visible>%s</visible>'%vis))
+   icons+label(x,y+92,seg,44,name,'p_cap',GREY,'center','<visible>%s</visible>'%vis))
  download=('RunScript(service.kodi.ios.bootstrap,download,kind=movie,tmdb=$INFO[ListItem.UniqueID(tmdb)],'
   'title=$ESCINFO[ListItem.Title],year=$INFO[ListItem.Year])')
  fact=lambda y,name,value,vis:(label(SIDE,y,230,56,name,'p_cap',DIM,'left','<visible>%s</visible>'%vis)+label(SIDE+250,y,w-250,56,value,'p_cap',WHITE,'left','<visible>%s</visible>'%vis))
  has=lambda i:'!String.IsEmpty(%s)'%i
  body=('<controls>'+backdrop()+
+  '<control type="grouplist" id="5100"><left>0</left><top>0</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
+  '<itemgap>10</itemgap><usecontrolcoords>true</usecontrolcoords><onup>8</onup>'%WIDTH+
+  '<control type="group"><width>%d</width><height>1320</height>'%WIDTH+
   image(0,0,WIDTH,art_h,'$INFO[ListItem.Art(fanart)]',WHITE,'','>scale',background=True)+
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
   '<control type="image"><left>%d</left><top>640</top><width>700</width><height>250</height><aspectratio align="left" aligny="bottom">keep</aspectratio><texture>$INFO[ListItem.Art(clearlogo)]</texture></control>'%SIDE+
   label(SIDE,640,w,250,'$INFO[ListItem.Title]','p_title',WHITE,'left','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(clearlogo))</visible>')+
   label(SIDE,906,w,52,'[COLOR %s]$INFO[ListItem.Rating,★ ]  [/COLOR]$INFO[ListItem.Year]$INFO[ListItem.Genre,  ·  ]$INFO[ListItem.Duration(mins),  ·  ,m]$INFO[ListItem.MPAA,  ·  ]'%GREEN,'p_foot',GREY,'left')+
-  pill_button(8,SIDE,990,half,124,'Play',[],'primary',MEDIA+'play.png','<visible>%s</visible><onright>9011</onright>'%movie,inline=True)+
+  pill_button(8,SIDE,990,half,124,'Play',[],'primary',MEDIA+'play.png','<visible>%s</visible><onright>9011</onright><onfocus>%s</onfocus>'%(movie,e(sync)),inline=True)+
   pill_button(9011,SIDE+half+24,990,half,124,'Download',[('',download)],'solid',ICONS+'download.png','<visible>%s + System.HasAddon(plugin.video.elementum)</visible><onleft>8</onleft><onup>8</onup>'%movie,inline=True)+
   pill_button(9010,SIDE,990,w,124,'Episodes',[('','Close'),('','ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)')],'primary','tv.png','<visible>String.IsEqual(ListItem.DBType,tvshow)</visible>')+
   # Watched, Favourite and Source as round buttons with a name under each (owner, 2026-12-12: no add-to-list button, Favourites is the list).
  surface(SIDE,1136,w,strip_h,'round_s.png','FF1C1C1E',26,'<visible>%s</visible>'%movie)+
-  round_btn(9012,SIDE,1136,'eye.png','Watched','Action(ToggleWatched)',movie)+
-  round_btn(9013,SIDE+seg,1136,'star.png','Favourite',fav,movie)+
-  round_btn(9014,SIDE+2*seg,1136,'ellipsis.png','Source','Action(ContextMenu)',movie)+
+  round_btn(9012,SIDE,1136,((is_seen,'eye-slash.png',WHITE),('','eye.png',WHITE)),'Watched',seen,movie)+
+  round_btn(9013,SIDE+seg,1136,((is_fav,'star.png','FFFFC93C'),('','star-regular.png',WHITE)),'Favourite',fav,movie)+
+  round_btn(9014,SIDE+2*seg,1136,(('','ellipsis.png',WHITE),),'Source','Action(ContextMenu)',movie)+
   image(SIDE+seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+image(SIDE+2*seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+
- # The plot, then who made it, then the Info Page rows (Settings › Customisation › Info Page), scrolling under the buttons.
-  '<control type="grouplist" id="5100"><left>0</left><top>1320</top><width>%d</width><bottom>0</bottom><orientation>vertical</orientation>'
-  '<itemgap>10</itemgap><usecontrolcoords>true</usecontrolcoords><onup>8</onup>'%WIDTH+
+  '</control>'+
   '<control type="textbox" id="4"><left>%d</left><width>%d</width><height>300</height><font>p_sub</font><textcolor>%s</textcolor><label>$INFO[ListItem.Plot]</label></control>'%(SIDE,w,GREY)+
   '<control type="group"><height>330</height>'+
   fact(0,'Director','$INFO[ListItem.Director]',has('ListItem.Director'))+fact(56,'Writers','$INFO[ListItem.Writer]',has('ListItem.Writer'))+
