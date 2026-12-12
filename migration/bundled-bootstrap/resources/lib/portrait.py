@@ -1266,7 +1266,7 @@ def show_header(ids_down):
   '['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)' if c=='full' else 'Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)')
  play_button=''
  for kind,pw,cond in (('half',w_half,'[%s] + [%s]'%(play_visible,download_visible)),('full',w_all,'[%s] + ![%s]'%(play_visible,download_visible))):
-  play_button+=pill_button(9002,SIDE,0,pw,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
+  play_button+=pill_button(9002 if kind=='half' else 9008,SIDE,0,pw,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
    '<visible>%s</visible><onup>9001</onup>%s%s'%(cond,'<onright>9003</onright>' if kind=='half' else '',downs(kind)),inline=True)
  header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
@@ -1316,7 +1316,7 @@ def bell_button():
         'title=$ESCINFO[ListItem.TVShowTitle])')
  return ('<control type="group"><left>%d</left><top>36</top><width>108</width><height>108</height><visible>%s</visible>'%(WIDTH-SIDE-108,shown)+
   '<control type="button" id="9004"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
-  '<onclick>%s</onclick><onleft>9001</onleft><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
+  '<onclick>%s</onclick><onleft>9001</onleft><ondown condition="Control.IsVisible(9008)">9008</ondown><ondown>9002</ondown></control>'%(c-NAV_TOUCH//2,c-NAV_TOUCH//2,NAV_TOUCH,NAV_TOUCH,e(click))+
   layer('bell_grey.png','FFFFFFFF','String.IsEmpty(%s)'%prop('On'))+layer('bell_gold.png','FFFFFFFF',on)+   # grey while the show is not tracked, the glossy gold bell once a switch is on (owner, 2026-11-29)
   # owner (2026-11-29, the bell of the approved mockup): a gold bell, with a red dot top right while the show is followed and an episode has still to come (anticipated.PROP_DOT)
   image(off+BELL_SIZE-34,off+4,30,30,MEDIA+'avatar_s.png',BELL_RED,'<visible>!String.IsEmpty(%s)</visible>'%prop('Dot'),'>keep')+'</control>')
@@ -1379,7 +1379,7 @@ def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
   chip_text('FF000000' if on else WHITE)+'</control>')
  chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>124</height><orientation>horizontal</orientation>'
-  '<ondown>60</ondown><onup condition="%s">9002</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
+  '<ondown>60</ondown><onup condition="%s">9008</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
   '<itemlayout width="268" height="124">%s</itemlayout><focusedlayout width="268" height="124">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
@@ -1387,7 +1387,7 @@ def video_nav(original):
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-  '<onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
+  '<onup condition="Control.IsVisible(9008)">9008</onup><onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
  # ISSUE-487 (owner log f8c6f27b, build 705: "I tap and tap but nothing shows"): a list that loads its items from a <content> source runs its own
  # <onclick> INSTEAD of opening the item, so the tap-naming onclick (ISSUE-478) made every episode of list 60 dead. Only the list with no <content> (52) names taps.
@@ -1402,7 +1402,7 @@ def video_nav(original):
  generic=('<control type="list" id="51"><left>0</left><top>190</top><width>%d</width><bottom>0</bottom><onup>9001</onup>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>'
   '<itemlayout height="210">%s</itemlayout><focusedlayout height="210">%s</focusedlayout></control>')%(WIDTH,gen_item(False),gen_item(True))
- back=nav_button(9001,SIDE,36,'chevron-left.png','Back','<ondown>9002</ondown>')
+ back=nav_button(9001,SIDE,36,'chevron-left.png','Back','<ondown condition="Control.IsVisible(9008)">9008</ondown><ondown>9002</ondown>')
  plain_title=label(SIDE+136,36,WIDTH-2*SIDE-136,108,'$VAR[Portrait_Page_Title]','p_h2',WHITE,'left','<visible>!Container.IsUpdating + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)</visible>')
  refresh=nav_button(9010,WIDTH-SIDE-108,36,'arrows-rotate.png',
   'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=library_refresh)','<ondown>53</ondown>',
