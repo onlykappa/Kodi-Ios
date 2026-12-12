@@ -13,12 +13,12 @@ service = importlib.util.module_from_spec(spec);spec.loader.exec_module(service)
 
 
 class ExitGuard(unittest.TestCase):
-    def test_command_ends_only_a_kodi_exe_with_that_id_after_the_wait(self):
+    def test_command_is_one_plain_string_without_quotes(self):
         command = service.guard_command(4321, 20)
-        self.assertEqual(command[:2], ['cmd', '/c'])
-        self.assertIn('ping -n 21', command[2])
-        self.assertIn('"PID eq 4321"', command[2])
-        self.assertIn('"IMAGENAME eq kodi.exe"', command[2])
+        self.assertIsInstance(command, str)
+        self.assertTrue(command.startswith('cmd /c ping -n 21 '))
+        self.assertIn('taskkill /F /T /PID 4321', command)
+        self.assertNotIn('"', command)
 
     def test_it_arms_when_kodi_starts_closing_and_not_before(self):
         import threading

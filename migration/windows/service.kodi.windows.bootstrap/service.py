@@ -605,8 +605,10 @@ EXIT_LIMIT = 20          # seconds Kodi gets to leave after it starts closing
 
 
 def guard_command(pid, seconds=EXIT_LIMIT):
-    """A separate Windows process that waits, then ends Kodi only if that same process id is still a kodi.exe (an id Windows has reused for anything else is left alone)."""
-    return ['cmd', '/c', 'ping -n %d 127.0.0.1 >nul & taskkill /F /FI "PID eq %d" /FI "IMAGENAME eq kodi.exe"' % (seconds + 1, pid)]
+    """A separate Windows process that waits, then ends that process id. A plain string, not a list: Python's list quoting wrapped the whole `ping ... & taskkill "PID eq N"` text in quotes
+    and escaped the inner ones as \\", which cmd does not understand, so package #101's guard armed but never ended Kodi (the log showed Application stopped 10 s after the quit and kodi.exe still
+    running at 45 s). No quotes are needed in this text."""
+    return 'cmd /c ping -n %d 127.0.0.1 >nul & taskkill /F /T /PID %d' % (seconds + 1, pid)
 
 
 def exit_guard(xbmc, monitor, popen=None, pid=None):
