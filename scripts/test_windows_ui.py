@@ -1402,6 +1402,22 @@ class AddonBrowserWide(unittest.TestCase):
         self.assertIn('addon_search', text)
 
 
+class ProviderDetailWide(unittest.TestCase):
+    """The provider detail page drawn for the window: the shared page's ids and properties kept."""
+
+    def test_ids_and_properties_kept(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_providerdetail', ROOT / 'migration/windows/ui/providerdetailpage.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        text = module.page()
+        shared = module.sp.provider_page(module.p)
+        ids = lambda xml: set(re.findall(r'<control[^>]* id="(\d+)"', xml))
+        self.assertEqual(ids(shared) - ids(text), set())
+        read = lambda xml: set(re.findall(r'Window\(\)\.Property\(([a-z0-9_.]+)', xml))
+        self.assertEqual(read(shared) - read(text), set())
+        self.assertNotRegex(text, r'<font>p_')
+
+
 class ProvidersWide(unittest.TestCase):
     """The Providers page as the approved wide mockup (board 1): the shared page's ids and properties, desktop sizes."""
 

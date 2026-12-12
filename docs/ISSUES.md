@@ -10068,3 +10068,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 ## ISSUE-WIN-73: Add-ons window drawn from board 7
 
 - `ui/addonbrowser.py` replaces the interim stretched page: back arrow and title, four chips (My add-ons, Install from repository, Install from zip file, Search) and one wide list 50 for every addons:// folder, with Install / Installed / Update on the right. Kodi's ids and the shared actions (`addon_zip`, `addon_search`) are kept; the window opens on My add-ons (`Container.Update(addons://user/)`). Not seen on the rig and not proven on the PC; the tester should check the chip row, the sub-folders and Back.
+
+## ISSUE-WIN-74: provider detail page drawn for the window
+
+- `ui/providerdetailpage.py`: one centred 1160-wide column (round initial, name, check result, covers, last check rows, switch, Check this provider, note). Ids (9001, 9611, 9612, 9613, 9300) and window properties are the shared page's (test `ProviderDetailWide`). The initial is drawn black on a white tile. Not seen on the rig and not proven on the PC.
+- Kodi's Profile Settings window (Add Profile) is a stock settings dialog; it goes with the settings-window mockup batch (Skin, Interface, Player, Media, System, Services) rather than getting its own design.
