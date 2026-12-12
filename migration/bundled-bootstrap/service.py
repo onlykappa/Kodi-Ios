@@ -996,7 +996,12 @@ def run():
  housekeeping.add('ui probe',2,_ui.step,first=4)
  import show_timing   # owner, build 1336: how long Starring, Crew, More Like This and Videos take under the episodes
  _show_times=show_timing.ShowTimes(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda text:xbmc.log(text,xbmc.LOGINFO))
- housekeeping.add('show page timing',1,_show_times.step,first=6)
+ # Its own thread, not the housekeeping one: while a video opens the screen thread can hold its answers back, and a housekeeping step stuck there blocked every other step (owner log 42a46ac1: "step show page timing has not returned for 19 s").
+ def _show_times_loop():
+  while not monitor.waitForAbort(1):
+   try:_show_times.step()
+   except Exception as _e:__import__('quiet').note('show page timing',_e)
+ threading.Thread(target=_show_times_loop,name='show page timing',daemon=True).start()
  def _ui_guard():   # its own thread: the housekeeping thread can be the one that is stuck (ui_probe.guard)
   while not monitor.waitForAbort(3):
    try:_ui.guard()
