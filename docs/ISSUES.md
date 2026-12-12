@@ -9841,3 +9841,10 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Rig (real X11 wheel, real hubs):** three notches moved focus 5002 to 5003, 5004, 5005 and the page scrolled with it, the first poster of the new row wears the rim; Down then moved to 5006 and a wheel-up back to 5005. The slim bar still drags.
 - **Known:** at the top, a wheel-up reaches the tab pills, as Up does.
 - **Not proven on the PC.**
+
+## ISSUE-WIN-46: smaller items, one at a time (owner, 2026-12-12)
+
+- **Focus returned to the hero Play button after Back:** `home.py` had `<defaultcontrol always="true">4001`, which makes Kodi reset focus every time Home opens. Now `<defaultcontrol>4001` (first open still lands on Play; later opens restore the control that was focused). Rig: click The Crown, Backspace, focus is back on its row 5002. Not proven on the PC.
+- **TMDb Helper GetDirectory errors (`resources/players`, `reconfigured_players`):** the PC's round 3 saw none ("no new GetDirectory errors"); `make_helper_folders` creates the folders at start-up. Closed unless they return.
+- **Skin reload when a show page opens (ISSUE-WIN-27):** the first-launch change moved Fuse's include build to 20 s after launch, so a show page opened before that could still trigger the reload. Needs the PC to open a show page in the first 20 s and after 30 s and say whether the skin reloads. Open.
+- **Numeric dialog, header text size, gear red dot:** the Windows header already has no gear (the ring is Exit, red dot removed); the numeric dialog and header size were reported without what looked wrong. Asked the PC for the dialog's name / screenshot description and the page the header is on. Open until answered.

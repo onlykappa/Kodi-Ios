@@ -56,6 +56,11 @@ class DesktopHome(unittest.TestCase):
         self.assertIn('IsFolder">', text)
         self.assertIn('!Container(5002).ListItem.IsFolder', text)
 
+    def test_home_gives_focus_back_to_where_the_person_was_after_back(self):
+        """Back from a show page used to put focus on the hero Play button (defaultcontrol always="true"); now Kodi restores the row that was clicked."""
+        self.assertIn('<defaultcontrol>4001</defaultcontrol>', ui.home_xml())
+        self.assertNotIn('always="true">4001', ui.home_xml())
+
     def test_focus_targets_resolve_and_control_ids_are_unique(self):
         root = ET.fromstring(ui.home_xml())
         ids = [n.attrib['id'] for n in root.iter('control') if 'id' in n.attrib]

@@ -314,7 +314,7 @@ def home_xml(fixture=False, hubs=None):
                  '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
                  % (ident, bar, SHOWN[key], hub(key)))
     body += scrollbar(HUB_BAR, 130, 940) + p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
-    return '<window><defaultcontrol always="true">4001</defaultcontrol><controls>' + body + '</controls></window>'
+    return '<window><defaultcontrol>4001</defaultcontrol><controls>' + body + '</controls></window>'
 
 
 NAV_BASE = 9301          # tab buttons of the top bar on other pages (Library, Search): 9301 + the tab's place in the shared tab list
