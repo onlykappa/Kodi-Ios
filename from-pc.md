@@ -72,3 +72,6 @@ The earlier black screen happened on a folder where I had deleted and re-extract
 - "Skip for now" pressed 12:58:34.4: Home with the hero and the Netflix Originals row was showing within 8 s (log 12:58:35.3 "first launch: skin reloaded behind the screen once the sheet was closed"). PASS, no black screen.
 - No "Magneto Module" toast in this clean launch (0 log hits, none on screen).
 - Item 4 therefore: cover PASS, sheet PASS, after Skip hero+rows PASS; the only miss is the short empty-Home flash at ~+9 s, before the cover.
+
+## Item 15 update (build #102, fresh install): PASS
+Tapping the 10th provider (Pirate Bay, first row under "Sites") and the 11th (Bitsearch) opens each provider's detail page ("Not checked", Covers Movies and TV, Use for streaming on, Check this provider). Neither tap started a check. "Check all" also works (earlier). Note: the Providers list does not scroll with the mouse wheel or the Down key (it stays on the first rows); only Page Down moves it, so keyboard users cannot reach rows 6+ by arrowing down.
