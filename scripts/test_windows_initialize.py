@@ -181,7 +181,7 @@ class Startup(unittest.TestCase):
     def test_the_tmdb_helper_folders_kodi_lists_are_created(self):
         profile = self.base / 'helper_profile'
         service.make_helper_folders(profile);service.make_helper_folders(profile)   # twice: never an error
-        for name in ('log_tagger', 'log_library', 'timer_report'):
+        for name in ('log_tagger', 'log_library', 'timer_report', 'players', 'reconfigured_players'):
             self.assertTrue((profile / 'addon_data/plugin.video.themoviedb.helper' / name).is_dir(), name)
 
     def _skin_includes_rig(self, skin_dir='skin.arctic.fuse.3'):
@@ -464,6 +464,40 @@ class Loader(unittest.TestCase):
         self.assertIn('Skin.SetString(Windows.Search.Text,"ava")', builtins)
         self.assertEqual((props['Portrait.Search.Query'], props['Portrait.Search.Path']), ('ava', 'PATH:ava:'))
         self.assertEqual(logged, [])
+
+    def test_the_search_page_starts_empty_after_a_visit_to_another_tab(self):
+        """PC 2026-12-12: the box kept its old text on reopening. Back from a title page keeps it; Home / Library in between clears it."""
+        builtins, props, texts, seen = [], {}, [], iter([0, 1, 2, 3, 4])
+        class Window:
+            def setProperty(self, k, v):props[k] = v
+            def getControl(self, ident):return type('C', (), {'setText': staticmethod(lambda t:texts.append((ident, t)))})
+        class Searchbar:
+            results_path = staticmethod(lambda t, k:'p:' + t)
+        class Portrait:
+            GENRE_PHOTOS = 'g.json'
+            genre_photos = staticmethod(lambda *a:None)
+            pick_photo = None
+        beats = {'n': 0}
+        class Monitor:
+            def waitForAbort(self, seconds):
+                beats['n'] += 1;return beats['n'] > 5
+        # beat 1: Search open, 2: Home shown, 3: Search again (cleared), 4: Search open, 5: a title page and back (kept)
+        steps = iter(['search', 'home', 'search', 'other', 'search'])
+        state = {'now': 'search'}
+        def cond(c):
+            if c == self.loader.SEARCH_PAGE:return state['now'] == 'search'
+            if c == self.loader.TAB_PAGES:return state['now'] == 'home'
+            return False
+        class Xbmc:
+            getCondVisibility = staticmethod(lambda c:(state.__setitem__('now', next(steps, 'search')) if c == self.loader.SEARCH_PAGE else None) or cond(c))
+            getInfoLabel = staticmethod(lambda l:'')
+            executebuiltin = staticmethod(lambda c, wait=False:builtins.append(c))
+            executeJSONRPC = staticmethod(lambda _:'{}')
+        gui = type('G', (), {'Window': staticmethod(lambda _:Window()), 'getCurrentWindowId': staticmethod(lambda:1105)})
+        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), tempfile.TemporaryDirectory() as folder:
+            self.loader.watch_search(Xbmc, gui, Monitor(), folder, folder, [].append, clock=lambda:0.0)
+        self.assertEqual(texts, [(5101, '')])                                # cleared once: the visit to Home, not the title page
+        self.assertIn('Skin.SetString(Windows.Search.Text,"")', builtins)
 
     def test_the_search_path_is_empty_for_an_empty_box(self):
         results = lambda text, kind:'path:' + text + ':' + kind

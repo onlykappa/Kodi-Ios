@@ -152,6 +152,8 @@ def watch_home(xbmc, monitor, log, wait=600):
 
 # ---- Search page: the typed text, the live results and the genre photos (ISSUE-WIN-32) ----
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
+TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
+SEARCH_BOX_ID = 5101
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
 SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
 
@@ -274,9 +276,27 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
             threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
+        state = {'was_open': False, 'left_for_tab': False}
+
+        def forget():
+            """A fresh Search page, as on the phone: the box, the chips' text and the results are cleared."""
+            try:
+                xbmcgui.Window(xbmcgui.getCurrentWindowId()).getControl(SEARCH_BOX_ID).setText('')
+            except Exception:
+                pass
+            watch.seen = watch.sent = ''
+            watch.at = None
+            send('')
+
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):
+                if state['was_open'] and xbmc.getCondVisibility(TAB_PAGES):
+                    state['left_for_tab'] = True     # went to Home, Library ...: the next visit starts empty. Back from a title page keeps the results.
                 continue
+            if state['left_for_tab']:
+                state['left_for_tab'] = False
+                forget()
+            state['was_open'] = True
             if not photos['started']:
                 photos['started'] = True
                 start_photos()

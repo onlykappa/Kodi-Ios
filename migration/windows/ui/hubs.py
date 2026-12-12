@@ -65,6 +65,22 @@ def _gear(root):
     return gear
 
 
+def _rings(root, home, down):
+    """Library and Search get the Home page's four rings (refresh, bell, settings, exit) in place of the lone settings gear (PC tests 2026-12-12: refresh, bell and power were
+    missing here). The shared page's own gear and bell are taken out first. Returns the ring groups, or [] when the portrait Home page is not available."""
+    if not home:
+        return []
+    parents = {c: q for q in root.iter() for c in q}
+    for ident in ('9207', '9206'):
+        node = _ctl(root, ident)
+        while node.findtext('left') not in ('786', '918'):
+            node = parents[node]
+        parents[node].remove(node)
+    header = _load('header')
+    last = _load('home').NAV_BASE + len(_load('home').p.ios_tabs.ALL) - 1
+    return header.rings(home, down, last)
+
+
 def _nav(active, down):
     """The Home page's pill of tabs across the top, so a click goes back to Home, Movies, TV Shows or the other page."""
     return list(ET.fromstring('<g>%s</g>' % _load('home').top_nav(active, down)))
@@ -83,6 +99,15 @@ def _bar(root):
     wrapper.append(fade)
     wrapper.append(bar)
     return wrapper
+
+
+def focus_later(root, name, ident):
+    """`defaultcontrol always` is not applied on these windows (PC tests 2026-12-12): nothing had focus, so the keyboard did nothing and the first typed letter was lost. A
+    delayed SetFocus, after the window has finished loading, is what works."""
+    node = ET.Element('onload')
+    node.text = 'AlarmClock(%s,SetFocus(%d),00:01,silent)' % (name, ident)
+    at = max([i for i, c in enumerate(root) if c.tag in ('defaultcontrol', 'onload')] + [-1]) + 1
+    root.insert(at, node)
 
 
 def _page(root, body, bar):
@@ -125,15 +150,16 @@ def _library_row(ident, focused):
     return xml
 
 
-def library_xml(portrait):
+def library_xml(portrait, home=None):
     """Library as the approved mockup: the tab pill, the title, two sectioned cards (Your library on top, Watch live under it). Same items, ids and actions as the
     shared page; the list 5000 holds Movies, TV Shows and Favourites, a new list 5001 holds Live (only with a playlist) and Sports."""
     root = ET.fromstring(portrait)
-    gear = _gear(root)
+    rings = _rings(root, home, 5000)
+    gear = None if rings else _gear(root)
     bar = _bar(root)
     content = _ctl(root, 5000).find('content')
     every = {item.findtext('label'): item for item in content.findall('item')}
-    body = [ET.fromstring(_text(M, 56, 700, 64, 'Library', 'wd_s_title', 'FFFFFFFF')), gear]
+    body = [ET.fromstring(_text(M, 56, 700, 64, 'Library', 'wd_s_title', 'FFFFFFFF'))] + ([gear] if gear is not None else rings)
     top = 150
     for index, (heading, ident, labels) in enumerate(SECTIONS):
         items = ''.join(ET.tostring(every[name], encoding='unicode') for name in labels if name in every)
@@ -161,6 +187,7 @@ def library_xml(portrait):
             % (ident, M, card_top, W - 2 * M, card_h, up, down, slide, W - 2 * M, LIBRARY_ROW, _library_row(ident, False), W - 2 * M, LIBRARY_ROW,
                _library_row(ident, True), items)))
         top = card_top + card_h + 36
+    focus_later(root, 'KodiLibFocus', 5000)
     return _page(root, body + _nav('library', 5000), bar)
 
 
@@ -465,10 +492,11 @@ def _results(holder):
             label.find('visible').text = 'false'
 
 
-def search_xml(portrait):
+def search_xml(portrait, home=None):
     """Search: the shared page with the margin at 72, every content width stretched to the screen, no bell, tile grid five across."""
     root = ET.fromstring(portrait)
-    gear = _gear(root)
+    rings = _rings(root, home, SEARCH_BOX)
+    gear = None if rings else _gear(root)
     bar = _bar(root)
     column = root.find('controls').findall('control')[-1]
     body = [c for c in column if not (c.tag == 'control' and c.get('type') == 'image' and c.findtext('texture', '').endswith('white.png') and c.findtext('height') == '2090')]
@@ -494,7 +522,9 @@ def search_xml(portrait):
     focus = root.find('defaultcontrol')
     if focus is not None:
         focus.text = str(SEARCH_BOX)
+    holder.extend(rings)
     holder.extend(_nav('search', SEARCH_BOX))
+    focus_later(root, 'KodiSearchFocus', SEARCH_BOX)
     return _page(root, [holder], bar)
 
 
@@ -514,7 +544,8 @@ def install(skin):
             continue
         _keep(skin, name)
         build = library_xml if name == PAGES[0] else search_xml
-        (skin / '1080i' / name).write_text(build(source.read_text(encoding='utf-8')), encoding='utf-8')
+        home = skin / 'portrait' / 'Home.xml'
+        (skin / '1080i' / name).write_text(build(source.read_text(encoding='utf-8'), home.read_text(encoding='utf-8') if home.is_file() else None), encoding='utf-8')
         done.append(name)
     for name in OVERLAYS:
         target = skin / '1080i' / name

@@ -24,6 +24,9 @@ CARD = (150, 225)    # cast and similar posters; trailers are landscape thumbs b
 # The movie page is every title that is not a show, a season or an episode (a movie, and an item Kodi gave no type): the old page does not appear for a film any more.
 OTHER = '[String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,episode)]'
 MOVIE = '!' + OTHER
+# `$VAR[...]` cannot be used inside a <visible> condition (Kodi does not expand it: two parse errors in the log per movie page, PC test 2026-12-12), so this repeats the
+# resolutions the Windows_Movie_Resolution variable maps.
+HAS_RESOLUTION = '[' + ' | '.join('String.IsEqual(ListItem.VideoResolution,%s)' % r for r in ('4k', '1080', '720', '480', '540', '576')) + ']'
 NOT_MOVIE = OTHER
 MOVIE_ID = 5201      # the movie page's own rows (5201 + n for the shared row n): posters 232 x 348 like Home, round cast portraits with a name and a role
 POSTER = (232, 348)  # the movie page's "More like this" and "Collection" posters
@@ -106,9 +109,9 @@ def chips():
                 '<control type="image"><left>0</left><top>0</top><width>%d</width><height>44</height><texture border="22" colordiffuse="%s">%sround_s.png</texture></control>' % (w, p.SURFACE2, p.MEDIA) +
                 '<control type="label"><left>0</left><top>0</top><width>%d</width><height>44</height><font>wd_caption</font><textcolor>%s</textcolor><align>center</align>'
                 '<aligny>center</aligny><label>%s</label></control></control>' % (w, p.WHITE, p.e(text)))
-    resolution = chip(0, 110, '$VAR[Windows_Movie_Resolution]', '!String.IsEmpty($VAR[Windows_Movie_Resolution])')
+    resolution = chip(0, 110, '$VAR[Windows_Movie_Resolution]', HAS_RESOLUTION)
     hdr = chip(122, 90, 'HDR', '!String.IsEmpty(ListItem.HdrType)')
-    shown = '%s + [!String.IsEmpty($VAR[Windows_Movie_Resolution]) | !String.IsEmpty(ListItem.HdrType)]' % MOVIE
+    shown = '%s + [%s | !String.IsEmpty(ListItem.HdrType)]' % (MOVIE, HAS_RESOLUTION)
     return '<control type="group"><height>44</height><visible>%s</visible>%s%s</control>' % (shown, resolution, hdr)
 
 

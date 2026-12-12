@@ -155,6 +155,7 @@ SLIDER = ('<control type="image"><left>72</left><top>136</top><width>1776</width
           '<textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage>'
           '<onup>9002</onup><ondown>60</ondown><visible>%s</visible></control>') % (MANY, MANY)
 LIST_SLACK = 120
+DOOR_ID = 9910
 BACK_X = -14
 CHIP_H = 52
 
@@ -279,6 +280,21 @@ def show_list(shared_page):
     return lists
 
 
+HEADER_FOCUS = ' | '.join('Control.HasFocus(%d)' % n for n in (9001, 9002, 9003, 9111, 9112, 9005, CHIP_ID))
+DOOR_TOP = 740
+
+
+def mouse_door():
+    """Mouse over the episode rows when the page is at its top (PC test 2026-12-12: hover, click and right-click did nothing on a row, keys worked). Kodi hands the mouse to a
+    child of the scrolling page only when the child lies WHOLLY inside the window (ISSUE-WIN-43); the episode list is taller than the screen below the title block, so at the top
+    of the page it never gets the mouse. This transparent button covers the part of the page where the rows are. Hovering it gives the list keyboard focus; the page scrolls
+    to bring the whole list into view, the button hides itself (it is only there while focus is in the title block) and from then on the rows take the mouse."""
+    return ET.fromstring(
+        '<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /><label />'
+        '<onfocus condition="Control.IsVisible(52)">SetFocus(52)</onfocus><onfocus condition="!Control.IsVisible(52)">SetFocus(60)</onfocus>'
+        '<visible>[Container.Content(seasons) | Container.Content(episodes)] + [%s]</visible></control>' % (DOOR_ID, DOOR_TOP, W, H - DOOR_TOP, HEADER_FOCUS))
+
+
 def place(page_xml):
     """The column.py-placed MyVideoNav page with its show scroller replaced by the wide show page."""
     root = ET.fromstring(page_xml)
@@ -303,6 +319,7 @@ def place(page_xml):
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
             node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)
     column[list(column).index(old)] = new
+    root.find('controls').append(mouse_door())
     return ET.tostring(root, encoding='unicode')
 
 

@@ -1,4 +1,5 @@
 """Windows Home staging must not modify iOS or silently use fixture routes."""
+import re
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -521,6 +522,21 @@ class DesktopShowPage(unittest.TestCase):
         self.assertIn('Container.Content(seasons)', xml)
         self.assertIn('$VAR[Windows_Show_cast]', xml)
 
+    def test_a_mouse_door_gives_the_episode_rows_the_mouse_at_the_top_of_the_page(self):
+        """PC 2026-12-12: hover, click and right-click did nothing on an episode row at the top of the page (the list is taller than the screen below the title block, and Kodi
+        gives the mouse only to a child wholly inside the scrolling page). The transparent button over the rows gives the list focus, which scrolls the page; it hides then."""
+        door = self.show.mouse_door()
+        self.assertEqual(door.get('type'), 'button')
+        self.assertEqual(door.get('id'), str(self.show.DOOR_ID))
+        self.assertEqual(int(door.findtext('top')) + int(door.findtext('height')), 1080)
+        focus = [(o.get('condition'), o.text) for o in door.findall('onfocus')]
+        self.assertEqual(focus, [('Control.IsVisible(52)', 'SetFocus(52)'), ('!Control.IsVisible(52)', 'SetFocus(60)')])
+        shown = door.findtext('visible')
+        for ident in (9002, 9003, 9111, 61):
+            self.assertIn('Control.HasFocus(%d)' % ident, shown)
+        for ident in (50, 52, 60):                                               # never while focus is in the rows (the rows then take the mouse themselves)
+            self.assertNotIn('Control.HasFocus(%d)' % ident, shown)
+
     def test_the_hero_has_only_the_star_and_the_bell_beside_download(self):
         self.assertEqual([r[0] for r in self.show.ROUND], ['star.png', 'bell.png'])
         self.assertIn('RunScript(service.kodi.windows.bootstrap,favourite,', self.show.FAVOURITE)
@@ -849,6 +865,36 @@ class LibraryAndSearchHubs(unittest.TestCase):
             '<control type="image"><left>0</left><bottom>0</bottom><width>1080</width><height>330</height><texture>fade_up.png</texture></control>'
             '<control type="group" id="9200"><description>tab bar</description><control type="button" id="9430"/></control>'
             '</control></controls></window>')
+
+    HOME = ('<window><controls>' + ''.join(
+        '<control type="group"><left>%s</left><top>46</top><width>108</width><height>108</height><control type="button" id="%s"><left>-5</left><top>-5</top><width>118</width><height>118</height></control>%s</control>'
+        % (l, i, ('<control type="group"><left>78</left><top>-4</top><visible>[!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)] | '
+                  '!String.IsEmpty(Window(Home).Property(KodiIOS.SetupDot))</visible><control type="image"><texture>special://skin/extras/portrait/dot.png</texture></control></control>' if i == '9206' else ''))
+        for l, i in (('654', '9208'), ('786', '9207'), ('918', '9206'))) + '</controls></window>')
+
+    def test_library_and_search_get_the_home_rings_and_focus_later(self):
+        """PC 2026-12-12: refresh, bell and power were missing on Library and Search; nothing had focus there (defaultcontrol is not applied), so the first typed letter was lost."""
+        for build, down in ((hubs.library_xml, '5000'), (hubs.search_xml, '5101')):
+            root = ET.fromstring(build(self.PAGE, self.HOME))
+            nodes = {n.get('id'): n for n in root.iter('control') if n.get('id')}
+            for ident in ('9208', '9207', '9206', '9209'):
+                self.assertIn(ident, nodes)
+                self.assertEqual(nodes[ident].findtext('ondown'), down)
+            self.assertEqual(len([n for n in root.iter('control') if n.get('id') == '9207']), 1)
+            self.assertEqual(nodes['9208'].findtext('onleft'), str(hubs._load('home').NAV_BASE + 5))      # Left from the first ring is the last tab (Search)
+            self.assertEqual(nodes['9209'].findtext('onright'), None)
+            dots = [v.text for v in root.iter('visible') if 'SetupDot' in (v.text or '')]
+            self.assertEqual(len(dots), 1)
+            self.assertNotIn('AddonUpdateCount', dots[0])                                              # the add-on update dot is gone, the setup dot stays
+            loads = [n.text for n in root.findall('onload')]
+            self.assertTrue(any(t.startswith('AlarmClock(Kodi') and 'SetFocus(%s)' % down in t and '00:01' in t for t in loads), loads)
+
+    def test_a_visible_condition_never_holds_a_variable(self):
+        """Kodi does not expand $VAR inside a <visible> condition: two parse errors per movie page (PC 2026-12-12)."""
+        for text in (title.chips(), title.info_xml()):
+            for match in re.findall(r'<visible>([^<]*)</visible>', text):
+                self.assertNotIn('$VAR', match)
+        self.assertIn('String.IsEqual(ListItem.VideoResolution,1080)', title.HAS_RESOLUTION)
 
     def test_pages_drop_the_bell_and_keep_ids(self):
         for build, ids in ((hubs.library_xml, ('5000', '9206', '9200')), (hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):

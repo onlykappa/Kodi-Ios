@@ -372,7 +372,8 @@ def trim_helper_menu(xbmc, root, profile, log):
         return []
 
 
-HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report')   # TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
+HELPER_FOLDERS = ('log_tagger', 'log_library', 'timer_report', 'players', 'reconfigured_players')   # the last two: the player folders the Stream / Download card lists (PC, 2026-12-12). Empty is fine, TMDb Helper reads whatever *.json players are there.
+# TMDb Helper lists these on a start; missing, Kodi logs a GetDirectory error for each (owner PC log, 2026-12-11 10:25)
 
 
 def make_helper_folders(profile):

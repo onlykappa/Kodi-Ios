@@ -76,6 +76,45 @@ def _exit_ring(group):
                 anim.set('condition', 'Control.HasFocus(%s)' % EXIT)
 
 
+UPDATE_DOT = '[!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)] | '
+
+
+def _quiet_dot(group):
+    """The red dot on Settings said "add-on updates waiting" (`System.AddonUpdateCount`). The portable PC build updates its add-ons with the app, so the dot was on for no reason
+    (PC tests 2026-12-12). It keeps the other reason the phone gives it, the setup dot."""
+    for node in group.iter('visible'):
+        if node.text and node.text.startswith(UPDATE_DOT):
+            node.text = node.text[len(UPDATE_DOT):]
+
+
+def rings(portrait_home_xml, down, first_left):
+    """The same four rings (refresh, bell, settings, exit) for the Library and Search pages, copied from the generated portrait Home page like Home's own. Focus runs left to right,
+    Left from the first goes to `first_left` (the last tab) and Down to `down` (the page's first control). Returns the groups, placed in the right margin."""
+    shared = ET.fromstring(portrait_home_xml)
+    lefts = {'9208': '654', '9207': '786', '9206': '918'}
+    out = []
+    for index, ident in enumerate(RINGS):
+        source = '9206' if ident == EXIT else ident
+        group = copy.deepcopy(_group_of(shared, source, (lefts[source],)))
+        if ident == EXIT:
+            _exit_ring(group)
+        else:
+            _quiet_dot(group)
+        _scale(group, SIZE / 108.0)
+        _set(group, 'left', RIGHT - SIZE - (len(RINGS) - 1 - index) * STEP)
+        _set(group, 'top', TOP)
+        button = next(c for c in group.iter('control') if c.get('id') == ident)
+        for tag in ('onleft', 'onright', 'ondown', 'onup'):
+            for old in button.findall(tag):
+                button.remove(old)
+        ET.SubElement(button, 'onleft').text = str(first_left) if index == 0 else RINGS[index - 1]
+        if index < len(RINGS) - 1:
+            ET.SubElement(button, 'onright').text = RINGS[index + 1]
+        ET.SubElement(button, 'ondown').text = str(down)
+        out.append(group)
+    return out
+
+
 def place(home_xml, portrait_xml):
     home = ET.fromstring(home_xml)
     shared = ET.fromstring(portrait_xml)
@@ -101,6 +140,8 @@ def place(home_xml, portrait_xml):
         group = copy.deepcopy(_group_of(shared, '9206' if ident == EXIT else ident, (lefts['9206' if ident == EXIT else ident],)))
         if ident == EXIT:
             _exit_ring(group)
+        else:
+            _quiet_dot(group)
         _scale(group, SIZE / 108.0)
         _set(group, 'left', RIGHT - SIZE - (len(RINGS) - 1 - index) * STEP)
         _set(group, 'top', TOP)
