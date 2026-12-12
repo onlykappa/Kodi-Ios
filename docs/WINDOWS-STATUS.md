@@ -1,46 +1,175 @@
-# Windows edition: where we are (read this first)
+# Windows edition: full status (read this first)
 
-Branch `feature/windows-desktop`, draft PR #102. This file is the one-page status for everyone working on the Windows edition (owner, coder, tester). It is kept short on purpose. The detail lives in
-`docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at the bottom), `docs/DECISIONS.md`, `migration/windows/README.md` and the mockups in `migration/windows/mockups/`.
-Last updated with package #119 (2026-12-12). Anything marked "not proven" has only been checked on the Linux rig or in unit tests, never on the owner's PC.
+Branch `feature/windows-desktop`, draft PR #102. One page for the owner, the coder and the tester. Last updated with package **#119**, 2026-12-12.
+Detail lives in `docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at the bottom), `docs/DECISIONS.md` (DEC-WIN-001 to 004), `migration/windows/README.md` and the mockups in `migration/windows/mockups/`.
+
+## How to read the status
+| Mark | Meaning |
+|---|---|
+| **PROVEN** | Seen working on the owner's PC (tester report, owner photo or log) |
+| **BUILT** | In the package, checked only on the Linux rig or by unit tests. Not proven. |
+| **UNTESTED** | Exists in the app, nobody has reported on it from the PC |
+| **BROKEN** | Reported failing on the PC, with the ISSUE it is tracked in |
+| **NO** | Not supported on Windows by design (`capabilities.py`, DEC-WIN-003) |
+
+"PROVEN" needs PC evidence. Rig screenshots and passing unit tests never count (APPLE-UI-POLICY section 9). If you are not sure, it is UNTESTED.
 
 ## Who does what
-- **Owner** decides, approves mockups, and tests on their own Windows PC.
-- **Coder** edits Windows-side files (`migration/windows/**`, `scripts/windows_*`, `scripts/test_windows_*`, `docs/ISSUES.md`); a shared iPhone file only for a clearly phone-safe fix, guarded (`sys.platform.startswith('win')`) and flagged. Never merges to main, never releases.
-- **Tester** (a separate Claude session on the PC, or the owner) installs a package, checks it, reports in `from-pc.md` on the orphan branch `windows-test-comms`. No screenshots, logs or accounts in Git.
-- A new page needs an owner-approved mockup before code. Evidence from the PC is the only proof; rig screenshots and unit tests are not.
+- **Owner**: decides, approves mockups, tests on their own PC.
+- **Coder**: edits Windows-side files (`migration/windows/**`, `scripts/windows_*`, `scripts/test_windows_*`, `docs/ISSUES.md`); a shared iPhone file only for a clearly phone-safe fix, guarded (`sys.platform.startswith('win')`) and flagged. Never merges to main, never releases, never signs.
+- **Tester** (a separate Claude session on the PC, or the owner): installs a package, checks it, reports in `from-pc.md` on the orphan branch `windows-test-comms`. No screenshots, logs or accounts in Git.
+- A new page needs an owner-approved mockup before code.
 
-## How to get and test a build
-1. Packages come from the workflow "Windows portable test package" (run number = package number). Start one: `gh api -X POST repos/onlykappa/Kodi-Ios/actions/workflows/windows-package.yml/dispatches -f ref=feature/windows-desktop`. A new run cancels one still running.
-2. Download the artifact `kodi-reimagined-windows-portable-zip` from the run page (sign in to GitHub; artifacts last 7 days). Unzip twice into a new empty folder, run `kodi.exe`, "More info > Run anyway" (unsigned test build). Use `Kodi-Reimagined-Setup` only to test installing.
-3. Log: Settings > Tools and help > Export diagnostic log (or `portable_data\kodi.log`). Useful lines: `Kodi Windows trail`, `show page`, `skin includes`, `library watch`, `Library artwork`, `genre pictures`, `pointer nudge`, `airplay spike`, `exit`, `timing`. Check for private data before sharing.
+## Get and test a build
+1. Start a package: `gh api -X POST repos/onlykappa/Kodi-Ios/actions/workflows/windows-package.yml/dispatches -f ref=feature/windows-desktop` (workflow "Windows portable test package"; run number = package number). A new run cancels one still running.
+2. Download the artifact `kodi-reimagined-windows-portable-zip` from the run page (GitHub sign-in; artifacts last 7 days). Unzip twice into an empty folder, run `kodi.exe`, "More info > Run anyway" (unsigned). `Kodi-Reimagined-Setup` is the installer, only for testing an install.
+3. Logs: Settings > Tools and help > Export diagnostic log. Useful lines: `Kodi Windows trail`, `show page`, `skin includes`, `library watch`, `Library artwork`, `genre pictures`, `pointer nudge`, `airplay spike`, `windows download`, `exit`, `timing`. Debug logging is off by default.
+4. Current package: **#119**. Each package contains everything before it.
 
-## Current package
-#119 (run 49039892589 when queued). #118 had the AirPlay library fix and the Audio/Subtitles sheets from the player buttons. Each package includes everything before it.
+## Status by area
 
-## Done and shown working on the PC (tester or owner)
-First launch with no empty Home, AllDebrid Back stays on Accounts, season chips with the right-click menu, round buttons on the sign-in sheet, File manager panes, Add-ons lists and Back, provider detail page, pointer nudge on Search (log lines seen), Home no-wrap.
+### Install, start-up, exit
+| Item | Status | Notes |
+|---|---|---|
+| Portable zip runs, build id in the log ("Installed build: N") | PROVEN | |
+| Installer (`Kodi-Reimagined-Setup`) | UNTESTED | built by CI; nobody has reported installing it on the PC |
+| In-app "Check for updates" (updates in place) | UNTESTED | `updater.py`; needs a newer package to update to |
+| First launch: loading screen, setup sheet, no empty Home | PROVEN | ISSUE-WIN-64, -69; #95 first launch passed |
+| First launch after "Skip for now": hero and rows present | BUILT | reload moved behind the loading screen (ISSUE-WIN-75); #95 PASS, recheck on #119 |
+| Normal launch is instant | BROKEN | hero at about 4 s, rows about 5 s; about 1.6 s is Kodi itself before our service runs, cause not found (open item 1) |
+| Close time under 15 s | BUILT | exit guard now 6 s (ISSUE-WIN-90); #105 measured 21 s |
+| Skin views built before the first library window opens | BUILT | ISSUE-WIN-95; this was why show pages broke (skin reloaded under them) |
+| Windows 200 % scaling (2880 x 1920 tester PC) | UNTESTED beyond layout looking right | |
+| Code signing / SmartScreen warning | NO | unsigned test build; options discussed, nothing set up |
 
-## Built, waiting for a PC check (not proven)
-- Show pages with no episodes: the skin's one-time view build now runs early (6 s, then every 2 s; any page after 40 s) so Fuse no longer reloads the skin under a show page (ISSUE-WIN-95).
-- Wheel and Up never reach the tab pills (Home key or a click does); Home rows reach the screen edge (ISSUE-WIN-95).
-- Right click opens the menu of the item under the pointer in the poster windows (ISSUE-WIN-92).
-- Posters for downloaded movies and shows: the library watch is now started on Windows (ISSUE-WIN-96). Needs a TMDb key in TMDb Helper.
-- Search genre tiles: 7 of 12 get pictures at once from the shipped lists (ISSUE-WIN-99). The live lookup for the rest hangs (cause unknown).
-- Kodi settings windows from the approved boards (black page, one card, switches, flat dialogs, Yes/No buttons under the text); our own Subtitle and Audio sheets (board 9); Event log, File manager, Add-ons, provider detail pages (ISSUE-WIN-87..89, -76, -73).
-- Video settings sheet and saturation (ISSUE-WIN-83/84), stuck volume bar, exit guard 6 s, F8 steppers (ISSUE-WIN-90).
-- AirPlay sending spike: Tools > "AirPlay test" with pyatv for Kodi's Python 3.11 and 3.8 (ISSUE-WIN-91, -98). The first build failed with an ImportError (wrong Python); retest needs an AirPlay TV on the same network.
+### Mouse, pointer, scrolling (all pages)
+| Item | Status | Notes |
+|---|---|---|
+| Hover highlight follows the pointer (Home rows, Movies, TV) | BROKEN/BUILT | works on movement; stays on the old item when the pointer does not move (touchpad tap, reloaded grid). ISSUE-WIN-92, -94 |
+| Right click opens the menu of the poster under the pointer | BUILT | Home, Videos, Library hub, Search use Kodi's own right click now (ISSUE-WIN-92); a tap without movement needs two right clicks |
+| Left click on poster tiles | BROKEN/BUILT | reported "sometimes does nothing until hovered" (ISSUE-WIN-43, #105 note); rightmost poster could not be hit, rows now reach the screen edge (ISSUE-WIN-95) |
+| Search results: highlight under the pointer after a reload | BUILT | pointer nudge works (log lines seen); the highlight effect itself not rechecked |
+| Mouse wheel on Home, Movies, TV | PROVEN scrolls; BUILT no longer selects the tab pills | ISSUE-WIN-45, -95. The wheel is mapped to Up/Down; Up no longer leaves the page for the pills (Home key or a click does) |
+| Wheel on Settings | PROVEN | #105 |
+| Wheel on Providers | BROKEN | list stays on row 2 (needs the slot properties from the PC) |
+| Wheel on Search, Library hub, show pages, Add-ons, File manager, Event log, Information, Downloaded pages, Favourites, Profiles, Drive accounts | UNTESTED | |
+| Wheel in a video = volume | PROVEN | #105 (the muted volume bar then stayed on screen; fix BUILT, ISSUE-WIN-90) |
+| Arrow keys on Home, Movies, TV (no wrap at the ends) | PROVEN | #105 |
+| Up never dead-ends on a hidden hero button | BUILT | ISSUE-WIN-93, -95 |
+| Header (Settings gear, Search tab) clicks | BROKEN | sometimes ignored; `trail` log lines added to explain it (ISSUE-WIN-90 follow-up) |
+| Click opens a folder in File manager, Backspace goes up | BUILT | keymap `FileManager` (ISSUE-WIN-90) |
+| Scrollbars (Home slim bar, lists) | PROVEN on Home | other pages UNTESTED |
 
-## Open, in order of what the owner wants most
-1. **Instant launch.** Normal launch shows the hero at about 4 s and rows at about 5 s. Kodi itself takes about 1.6 s between loading Home and starting its first plugin, before our service runs; cause not found.
-2. **Genre tiles** other than the seven seeded ones, and why the live lookups never return.
-3. **Slow start of a Drive title and stalls:** the test file was AV1 decoded in software ("timeout waiting for buffer"). Trying Microsoft's free AV1 Video Extension; the app could prefer H.264 on the PC (not built).
-4. **Downloads:** no download attempt has been in any log yet; needs one with "windows download" lines.
-5. **Trakt sign-in Backspace** lands on Settings (needs a log around the key press); **Providers list** stops at row 2 (needs slot properties); **header clicks ignored** sometimes (the trail log should say why).
-6. **Not matched to boards yet:** 7 Profile settings form and 10 Add-on information (Kodi drives those; Add-on info crashed the Linux rig, check with a real add-on on the PC), small dialogs have no red destructive button, rows 80 high vs 68 on the boards, Favourites desktop page, Information chip row (unseen), Playback speed sheet (no board).
-7. **AirPlay sending for real:** after the spike, a mockup of Play on TV for Windows and reuse of the phone's converter.
+### Home, Movies, TV, Library, Search
+| Item | Status | Notes |
+|---|---|---|
+| Home hero and rows (from the listing cache) | PROVEN | row cache answers in about 16 ms |
+| Long-press / right-click menu content | PROVEN (board 07 menu) | ISSUE-WIN-28/29/47 |
+| Library hub page (sectioned list) | UNTESTED recently | ISSUE-WIN-37, -39 |
+| Downloaded Movies / Shows page | BROKEN | cards with no posters; the poster job was never started on Windows (ISSUE-WIN-96), fixed in #116+ (BUILT); needs a TMDb key in TMDb Helper |
+| Library status page (desktop) | BUILT | compared with board 2 (ISSUE-WIN-80), no PC check |
+| Favourites page (stretched phone page) | UNTESTED | manager pages not redrawn |
+| Search: typing, results, first search about 10 s | PROVEN | typing PASS (#94); results timing still slow |
+| Search genre tiles with pictures | BUILT (7 of 12) | 7 genres get a picture at once from the shipped lists (ISSUE-WIN-99); the live lookup for the other 5 never returns, cause unknown |
+| Search keyboard: Esc cancels | BROKEN | does not close; Cancel does |
+| Live TV, Sports (Windows adapters) | UNTESTED | |
+| Notifications / Library activity / Queue pages | UNTESTED | |
+
+### Title pages
+| Item | Status | Notes |
+|---|---|---|
+| Movie details page (board 1 to 3) | PROVEN (layout) | ISSUE-WIN-48, -50 |
+| Show page: chips and episodes appear | BROKEN | episodes missing on NCIS, Naruto, Star Wars: Visions in #105/#114; skin reload under the page was the cause in the #114 log; fix BUILT (ISSUE-WIN-95), retest on #119. The "show page state" log line is now written every 10 s |
+| Back from a show page keeps the TV page | PROVEN | |
+| Quality picker, "How would you like to get it" card | UNTESTED recently | ISSUE-WIN-55 |
+| Season sheets (quality, ready, episodes, menu), chips white with menu open | BUILT | chips fix (ISSUE-WIN-90); FAIL on #90, not rechecked |
+| Cast, crew, More Like This, trailers (Details) | PROVEN stepped wheel | collection lookup logs a harmless error |
+| Watched/Favourite/Source buttons | UNTESTED on the PC | |
+
+### Playback
+| Item | Status | Notes |
+|---|---|---|
+| Play a link through the app's own source search (own_play, debrid link) | PROVEN plays | a test episode played; start took about 12 s (5 s to find the link) |
+| Slow start / "Buffering" with an AV1 file | BROKEN | Kodi decodes AV1 in software (log "timeout waiting for buffer"). Try Microsoft's AV1 Video Extension; the app does not yet prefer H.264 on the PC (ISSUE-WIN-97) |
+| Drive-stored ("downloaded") title opens instantly | BROKEN | owner reports a long start and buffering; not diagnosed from a log yet |
+| **P2P streaming (Elementum, torrents)** | UNTESTED | the Elementum daemon starts and listens on the PC (log), but no torrent stream has been tested; no router port map (UPnP "no router found") |
+| Debrid streaming (AllDebrid, TorBox) | UNTESTED for playback | sign-in PROVEN, cached-link playback not reported |
+| Google Drive playback | UNTESTED | |
+| Resume points, Continue Watching, Up Next, Still watching | UNTESTED | |
+| Player controls (desktop layout), seek bar, back, 10 s skips | PROVEN layout | |
+| Gear icon (Video settings) | UNTESTED | tester could not find it in #105; layout puts it left of the speed icon; `trail` logs "player controls visible ... 7124" |
+| Video settings sheet (F8), Saturation | PROVEN opens, saturation steps | #105; the +/- steppers with Left/Right fixed in BUILT (ISSUE-WIN-90) |
+| Audio and Subtitle sheets (board 9) from the player buttons | BUILT | #118/#119 route the buttons to them; Download and apply = the app's own subtitle download |
+| Playback speed sheet | UNTESTED | phone sheet, no Windows board |
+| Subtitle delay, audio delay, volume slider in the new sheets | BUILT | |
+| Hardware decoding of H.264/HEVC | UNTESTED | |
+| Volume bar fades after muting | BUILT | ISSUE-WIN-90 |
+
+### Downloads and the library
+| Item | Status | Notes |
+|---|---|---|
+| **Own downloads** (search, quality card, queue, Drive upload) | UNTESTED | no download attempt has ever been in a PC log; the log will show "windows download: own route ..." |
+| Download from the movie page, from the get-it card, from the context menu | UNTESTED | guarded Windows route in `ios_watch_dialog.windows_download` |
+| Elementum's own downloads | UNTESTED | |
+| Download queue / history / problems pages | UNTESTED | |
+| Convert / prepare downloads (ffmpeg) | NO | DEC-WIN-003 says unsupported; DEC-WIN-004 allows bundling ffmpeg later, not done |
+| AI Upscale | NO | removed from the Windows rows (capability `preparation_conversion`) |
+| Downloaded library refresh when a download finishes | BUILT | library watch started on Windows (ISSUE-WIN-96) |
+| Poster art for downloaded titles | BUILT | needs a TMDb key; log "TMDb key found|missing" |
+| Notifications when the app is closed | NO | |
+
+### Accounts, providers, profiles
+| Item | Status | Notes |
+|---|---|---|
+| Accounts page (board) | PROVEN | |
+| AllDebrid sign-in sheet; Backspace stays on Accounts | PROVEN | ISSUE-WIN-70 |
+| Trakt sign-in sheet; Backspace | BROKEN | lands on Settings (the sheet is script.trakt's own dialog); needs a log around the key press |
+| TorBox, TMDb, Google Drive sign-in | UNTESTED end to end | sheets built; Drive account rows and "Save downloads to" untested |
+| Providers page (tiles, rows, Check all) | PROVEN | list scrolling BROKEN (stops at row 2); "TO" initials white on white BROKEN |
+| Provider detail page | BUILT | centred column; #96 PASS for layout |
+| Profiles page | PROVEN | "Add Profile" opens Kodi's old form |
+| Profile settings form (board 7) | NO restyle | Kodi's own dialog code; flat card only |
+| Setup checklist sheet | PROVEN | |
+
+### Settings and Kodi's own windows
+| Item | Status | Notes |
+|---|---|---|
+| Settings home, Tools and help | PROVEN | |
+| Player, System, Skin, Interface, Media, Services settings (black page, one card, switches) | BUILT | ISSUE-WIN-87; rig only |
+| Small dialogs (Yes/No, OK, progress) with buttons under the text | BUILT | no red destructive button (Kodi gives no hint) |
+| Add-on settings dialog (board 8) | BUILT as flat card only | chips layout not built |
+| Add-on information (board 10) | NOT BUILT | crashed the Linux rig while loading; check with a real add-on on the PC |
+| Add-ons window | PROVEN lists, sub-folders, Back | root rows and update count BUILT |
+| File manager, Event log, Information | BUILT | File manager PASS #96; Event log and Information chips unseen |
+| Keyboard dialog (PC keyboard typing) | PROVEN | |
+
+### AirPlay and casting
+| Item | Status | Notes |
+|---|---|---|
+| **AirPlay sending** (Play on TV, like the phone) | NO natively | Kodi has no AirPlay sender; spike BUILT: Tools > "AirPlay test" (pyatv for Kodi's Python 3.11 and 3.8). First PC try failed with an ImportError (wrong Python version packed); fixed in #118, retest needs an AirPlay TV on the same network |
+| AirPlay receiving (iPhone sends to Kodi) | UNTESTED | Kodi's own Services > AirPlay; needs Bonjour and a firewall allowance |
+| Chromecast / Google Cast / DLNA sending | NO | not started |
+
+### Diagnostics and tooling
+| Item | Status | Notes |
+|---|---|---|
+| Diagnostic log export, build and commit in the log | PROVEN | |
+| `trail` log (window and focus changes), genre, exit, show page, pointer nudge lines | BUILT | |
+| Debug logging | off | the tester can switch it on if a plugin call must be seen |
+
+## Open work, in the owner's order
+1. **Instant launch**: find what Kodi does between loading Home and starting its first plugin (about 1.6 s), then load rows in parallel and refresh visible rows first.
+2. **Show pages** retest (#119) with the new skin-build timing; **right click, wheel and Up** retest.
+3. **Downloads**: run one on the PC and read the "windows download" lines; then Elementum/P2P and debrid playback tests.
+4. **Playback speed for Drive titles and AV1**: install the AV1 extension; decide whether to prefer H.264 on the PC.
+5. **AirPlay sending**: retest the spike; if it works, mockup of Play on TV for Windows, then build it with the phone's converter.
+6. **Genre tiles** (5 genres) and why the live lookup never returns; **Providers list** scroll; **Trakt Backspace**; **header clicks**.
+7. Boards not matched: Profile settings form, Add-on information, red destructive button, 68 px rows, Favourites desktop page.
+
+## Test lists
+The last full lists are in the conversation history and in `from-pc.md`. For a new package the minimum pass is: first launch and Skip; Home mouse and wheel and Up; right click on a poster that is not highlighted; open a show from Home and from Search; play a title and open the Audio and Subtitles sheets; press Download once; open Downloaded Movies and wait a minute; Search with the pointer left on a poster; close Kodi and time it; Tools > AirPlay test if an AirPlay TV is on the network.
 
 ## Rules that keep biting
-- Run `cd scripts; for t in test_windows_*.py; do python3 -B $t; done` before every push (the package probe also runs the real install, which the unit tests do not). No `__pycache__` in the tree (the package audit rejects it).
-- Dispatching a package cancels one that is still running. Wait for it, or accept the replacement.
-- Never put private data in Git or chat. Never merge, release or sign anything without the owner.
+- Run `cd scripts; for t in test_windows_*.py; do python3 -B $t; done` before every push. The package probe also runs the real install, which the unit tests do not. No `__pycache__` in the tree (the package audit rejects it).
+- Dispatching a package cancels one that is still running.
+- Never put private data in Git or chat. Never merge, release or sign without the owner.
