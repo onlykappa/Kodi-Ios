@@ -599,9 +599,13 @@ class DesktopSettings(unittest.TestCase):
         text = settings.xml()
         for gone in ('AI Upscale', 'Notifications', 'AirPlay'):
             self.assertNotIn('>[B]%s[/B]<' % gone, text)
-        ids = [c.get('id') for c in ET.fromstring(text).iter('control') if c.get('id')]
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertIn('Not on Windows', text)
+        for page_xml in (text, settings.tools_xml()):
+            ids = [c.get('id') for c in ET.fromstring(page_xml).iter('control') if c.get('id')]
+            self.assertEqual(len(ids), len(set(ids)))
+        self.assertNotIn('Not on Windows', text)
+        self.assertNotIn('Notifications', settings.tools_xml())
+        self.assertIn('Tools and help', text)
+        self.assertIn('ActivateWindow(1130)', text)
 
     def test_install_keeps_the_original_window(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1323,19 +1327,19 @@ class AccountsWide(unittest.TestCase):
     def test_one_centred_list(self):
         lists = [c for c in self.root.iter('control') if c.get('type') == 'grouplist']
         self.assertEqual([c.get('id') for c in lists], ['9300'])
-        rows_left = int(lists[0].findtext('left')) + 54
-        self.assertEqual(rows_left, (1920 - accountspage.COL_W) // 2)
-        self.assertEqual(rows_left + accountspage.COL_W, 1920 - rows_left)
+        left, width = int(lists[0].findtext('left')), int(lists[0].findtext('width'))
+        self.assertEqual((left, left + width), (accountspage.M, 1920 - accountspage.M))     # margin to margin, as the Settings home
 
     def test_top_of_the_list_goes_up_to_the_arrow(self):
         nodes = {c.get('id'): c for c in self.root.iter('control') if c.get('type') == 'button'}
         self.assertEqual(nodes['9620'].findall('onup')[-1].text, '9001')
 
-    def test_profile_strip_is_outside_the_lists(self):
+    def test_the_summary_line_is_outside_the_list_and_text_is_desktop_sized(self):
         for lst in self.root.iter('control'):
             if lst.get('type') == 'grouplist':
-                self.assertNotIn('Window().Property(initials)', ET.tostring(lst, encoding='unicode'))
-        self.assertIn('Window().Property(initials)', self.text)
+                self.assertNotIn('Window().Property(summary)', ET.tostring(lst, encoding='unicode'))
+        self.assertIn('Window().Property(summary)', self.text)
+        self.assertNotIn('<font>p_', self.text)
 
 
 class ProfilesWide(unittest.TestCase):

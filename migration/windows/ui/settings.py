@@ -22,9 +22,10 @@ W, H = 1920, 1080
 M = 72
 GAP = 24
 ROW_W = W - 2 * M                      # 1776: margin to margin
-ROW_H, ROW_GAP = 92, 10
+ROW_H, ROW_GAP = 68, 10
 LIST_Y = 124
-TILE = 64
+TILE = 42
+GROUP_GAP = 30
 BACK = 9001
 BOOT = 'RunScript(service.kodi.ios.bootstrap,%s)'
 BLUE, GREEN, ORANGE, PURPLE, TEAL, SILVER, RED = 'FF0A84FF', 'FF30D158', 'FFFF9F0A', 'FFBF5AF2', 'FF64D2FF', 'FFAEAEB2', 'FFFF453A'
@@ -41,9 +42,14 @@ KODI = [
     ('Providers', 'Where sources come from', BOOT % 'providers_page', 'tower-broadcast.png', TEAL, ''),
     ('Library status', 'What is ready, waiting or paused', BOOT % 'library_status', 'file-waveform.png', PURPLE, ''),
     ('AI Upscale', 'Sharper new downloads', BOOT % 'upscale_settings', 'wand-magic-sparkles.png', PURPLE, 'preparation_conversion'),
-    ('System', 'Display, audio, input, internet', 'ActivateWindow(systemsettings)', 'gear.png', SILVER, ''),
+]
+DEVICE = [
+    ('System', 'Display, audio, internet', 'ActivateWindow(systemsettings)', 'gear.png', SILVER, ''),
     ('Services', 'Control, UPnP, weather', 'ActivateWindow(servicesettings)', 'sitemap.png', TEAL, ''),
 ]
+TOOLS_WINDOW = 1130
+TOOLS_FILE = 'Custom_1130_Tools.xml'
+TOOLS_ROW = ('Tools and help', 'Updates, add-ons, logs, favourites', 'ActivateWindow(%d)' % TOOLS_WINDOW, 'wrench.png', SILVER, '')
 TOOLS = [
     ('Google Drive', 'Accounts and the Kodi Downloads folder', BOOT % 'drive_accounts_page', 'cloud.png', BLUE, ''),
     ('Favourites', 'Your lists and imports', BOOT % 'favourites_manager', 'star.png', ORANGE, ''),
@@ -81,44 +87,63 @@ def note(table=None):
     return 'Not on Windows: ' + ', '.join(gone[:-1]) + (' and ' if len(gone) > 1 else '') + gone[-1] + '.'
 
 
-def row(ident, spec):
-    """One full-width row: a tile, the name, one grey line and a chevron. Placed by the column (grouplist) it sits in."""
-    label, sub, action, glyph, tint, _ = spec
-    h = ROW_H
-    body = ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
-            '<texturenofocus border="36" colordiffuse="FF1C1C1E">%sglass_72.png</texturenofocus>'
-            '<texturefocus border="36" colordiffuse="FF505054">%sglass_72.png</texturefocus>'
-            '<onclick>%s</onclick></control>'
-            % (ident, ROW_W, h, p.MEDIA, p.MEDIA, sx.escape(action)))
-    body += p.surface(20, (h - TILE) // 2, TILE, TILE, 'tile84.png', 'FF000000', 24)
-    body += p.icon(20 + 14, (h - TILE) // 2 + 14, TILE - 28, glyph, tint)
-    body += p.label(112, 14, ROW_W - 200, 38, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
-    body += p.label(112, 52, ROW_W - 200, 30, sub, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
-    body += p.icon(ROW_W - 64, (h - 28) // 2, 28, 'chevron-right.png', p.GREY)
-    return '<control type="group"><width>%d</width><height>%d</height>%s</control>' % (ROW_W, h, body)
+CARD_R = 26                            # the card and focus corner (round_s.png)
+
+
+def row(ident, y, spec, first, up, down, sub=False):
+    """One row of a card (approved mockup settings-accounts-proposed.html): a coloured tile with a white glyph, the name, the grey words at the right (or under the name for
+    the Accounts row) and a chevron. The white rim on a focused row is two surfaces drawn under the text; the button itself is transparent. y is the row's top inside its card."""
+    label, text, action, glyph, tint, _ = spec
+    w = ROW_W
+    out = ('<control type="button" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus />'
+           '<onup>%s</onup><ondown>%s</ondown><onclick>%s</onclick></control>' % (ident, y, w, ROW_H, up, down, sx.escape(action)))
+    focus = '<visible>Control.HasFocus(%d)</visible>' % ident
+    out += p.surface(0, y, w, ROW_H, 'round_s.png', 'FFFFFFFF', CARD_R, focus) + p.surface(3, y + 3, w - 6, ROW_H - 6, 'round_s.png', 'FF2C2C2E', CARD_R - 3, focus)
+    if not first:
+        out += p.image(96, y, w - 96 - 24, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % ident)
+    out += p.surface(24, y + (ROW_H - TILE) // 2, TILE, TILE, 'tile84.png', tint, 21) + p.icon(24 + 5, y + (ROW_H - TILE) // 2 + 5, TILE - 10, glyph, p.WHITE)
+    if sub:
+        out += p.label(96, y + 7, w - 200, 32, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
+        out += p.label(96, y + 36, w - 200, 26, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+    else:
+        out += p.label(96, y, 700, ROW_H, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<aligny>center</aligny><scroll>false</scroll>')
+        out += p.label(w - 700 - 64, y, 700, ROW_H, text, 'wd_caption', p.GREY, 'right', '<aligny>center</aligny><scroll>false</scroll>')
+    out += p.icon(w - 52, y + (ROW_H - 22) // 2, 22, 'chevron-right.png', p.GREY)
+    return out
+
+
+def page(title, groups, first_id, back=BACK, window=''):
+    """groups: [(heading or '', [spec, ...], accounts_style)]. Absolute layout, no scrolling: the pages fit on the 1080 canvas. Up from the first row is Back; Down on the last stays."""
+    flat = [(first_id + n) for n in range(sum(len(g[1]) for g in groups))]
+    body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
+    y, n = LIST_Y, 0
+    for heading, rows, sub in groups:
+        if heading:
+            body += p.label(M + 24, y + 4, 800, 30, heading.upper(), 'wd_caption', p.GREY, 'left', '<aligny>center</aligny>')
+            y += 34
+        h = ROW_H * len(rows)
+        inner = p.surface(0, 0, ROW_W, h, 'round_s.png', p.SURFACE, CARD_R)
+        for i, spec in enumerate(rows):
+            ident = flat[n]
+            up = flat[n - 1] if n else back
+            down = flat[n + 1] if n + 1 < len(flat) else ident
+            inner += row(ident, i * ROW_H, spec, i == 0, up, down, sub)
+            n += 1
+        body += '<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s</control>' % (M, y, ROW_W, h, inner)
+        y += h + GROUP_GAP
+    body += p.nav_button(back, M - 10 + 18, 16, 'chevron-left.png', 'Action(Back)', '<ondown>%d</ondown>' % flat[0])
+    body += p.label(M + 90, 32, 900, 76, title, 'wd_page', p.WHITE, 'left')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<window%s><defaultcontrol always="true">%d</defaultcontrol><controls>' % (window, flat[0]) + body + '</controls></window>')
 
 
 def xml(table=None):
-    """One column, margin to margin, that scrolls: KODI, then ACCOUNTS AND TOOLS, then the line about what Windows leaves out."""
-    sections = (('KODI', supported(KODI, table)), ('ACCOUNTS AND TOOLS', supported(TOOLS, table)))
-    body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
-    items = ''
-    n = 0
-    for title, rows in sections:
-        items += '<control type="label"><left>8</left><width>%d</width><height>56</height><aligny>bottom</aligny><font>wd_caption</font><textcolor>%s</textcolor><label>%s</label></control>' % (ROW_W, p.GREY, title)
-        for spec in rows:
-            items += row(9100 + n, spec)
-            n += 1
-    line = note(table)
-    if line:
-        items += '<control type="label"><left>8</left><width>%d</width><height>72</height><aligny>center</aligny><font>wd_caption</font><textcolor>%s</textcolor><label>%s</label></control>' % (ROW_W, p.GREY, line)
-    body += ('<control type="grouplist" id="9050"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-             '<itemgap>%d</itemgap><usecontrolcoords>true</usecontrolcoords><onup>%d</onup><scrolltime>200</scrolltime>%s</control>'
-             % (M, LIST_Y, ROW_W, H - LIST_Y, ROW_GAP, BACK, items))
-    body += p.image(0, 0, W, LIST_Y, p.MEDIA + 'white.png', p.BG)
-    body += p.nav_button(BACK, M - 10 + 18, 16, 'chevron-left.png', 'Action(Back)', '<ondown>9100</ondown>')
-    body += p.label(M + 90, 32, 900, 76, 'Settings', 'wd_page', p.WHITE, 'left')
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<window><defaultcontrol always="true">9100</defaultcontrol><controls>' + body + '</controls></window>')
+    """Settings home: Accounts, then Kodi, Device, and one Tools and help row (approved mockup, board 1)."""
+    return page('Settings', [('', [KODI[0]], True), ('Kodi', supported(KODI[1:], table), False), ('Device', supported(DEVICE, table), False), ('', [TOOLS_ROW], False)], 9100)
+
+
+def tools_xml(table=None):
+    """Tools and help: the rows that used to fill the second half of Settings."""
+    return page('Tools and help', [('', supported(TOOLS, table), False)], 9200, window=' type="window" id="%d"' % TOOLS_WINDOW)
 
 
 def install(skin):
@@ -128,4 +153,5 @@ def install(skin):
     if original.exists() and not backup.exists():
         backup.write_bytes(original.read_bytes())
     original.write_text(xml(), encoding='utf-8')
-    return [WINDOW_FILE]
+    (landscape / TOOLS_FILE).write_text(tools_xml(), encoding='utf-8')
+    return [WINDOW_FILE, TOOLS_FILE]
