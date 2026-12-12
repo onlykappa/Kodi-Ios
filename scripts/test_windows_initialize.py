@@ -499,6 +499,39 @@ class Loader(unittest.TestCase):
         self.assertEqual(texts, [(5101, '')])                                # cleared once: the visit to Home, not the title page
         self.assertIn('Skin.SetString(Windows.Search.Text,"")', builtins)
 
+    def test_the_search_page_also_starts_empty_after_settings_or_a_sign_in_page(self):
+        """PC 2026-12-12 round 2: Search, the AllDebrid sheet, Settings, Home: the box still held the old text."""
+        builtins, texts = [], []
+        class Window:
+            def setProperty(self, k, v):pass
+            def getProperty(self, k):return ''
+            def getControl(self, ident):return type('C', (), {'setText': staticmethod(lambda t:texts.append(t))})
+        class Searchbar:
+            results_path = staticmethod(lambda t, k:'p:' + t)
+        class Portrait:
+            GENRE_PHOTOS = 'g.json'
+            genre_photos = staticmethod(lambda *a:None)
+            pick_photo = staticmethod(lambda files, used=():'')
+        beats = {'n': 0}
+        class Monitor:
+            def waitForAbort(self, seconds):
+                beats['n'] += 1;return beats['n'] > 7
+        steps = iter(['search', 'settings', 'settings', 'settings', 'search', 'search', 'search', 'search'])
+        state = {'now': 'search'}
+        class Xbmc:
+            @staticmethod
+            def getCondVisibility(c):
+                if c == self.loader.SEARCH_PAGE:
+                    state['now'] = next(steps, 'search');return state['now'] == 'search'
+                return False
+            getInfoLabel = staticmethod(lambda l:'')
+            executebuiltin = staticmethod(lambda c, wait=False:builtins.append(c))
+            executeJSONRPC = staticmethod(lambda _:'{}')
+        gui = type('G', (), {'Window': staticmethod(lambda _:Window())})
+        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), tempfile.TemporaryDirectory() as folder:
+            self.loader.watch_search(Xbmc, gui, Monitor(), folder, folder, [].append, clock=lambda:0.0)
+        self.assertIn('', texts)
+
     def test_a_search_box_that_will_not_clear_gets_backspaces_and_the_log_says_so(self):
         """PC 2026-12-12 round 2: setText did nothing there, the box kept "simpsons" and nothing was logged."""
         builtins, logged = [], []

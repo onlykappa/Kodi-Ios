@@ -154,6 +154,7 @@ def watch_home(xbmc, monitor, log, wait=600):
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
 TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
 SEARCH_BOX_ID = 5101
+TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(fullscreenvideo) | Window.IsActive(videoosd) | Window.IsActive(10138)'    # a title page, playback or Kodi's busy spinner: coming back keeps the results
 SEARCH_WINDOW = 1105
 PHOTO_DELAY = 25.0      # seconds after start before the genre tile pictures are fetched (Home's rows go first); a visit to Search skips the wait
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
@@ -279,7 +280,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
             threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
-        state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0, 'tries': 0, 'error': ''}
+        state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0, 'tries': 0, 'error': '', 'away': 0}
 
         def clear_box():
             """Empties the edit box. Returns the error's name, or '' (the PC 2026-12-12 round 2: the box kept its text and nothing was logged, so a failure is named in the log now)."""
@@ -311,9 +312,16 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
         start_photos()      # the tiles' pictures are fetched in the background from start-up (PHOTO_DELAY), not when Search is first opened: the first visit had colour-only tiles (owner, 2026-12-12)
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):
-                if state['was_open'] and xbmc.getCondVisibility(TAB_PAGES):
-                    state['left_for_tab'] = True     # went to Home, Library ...: the next visit starts empty. Back from a title page keeps the results.
+                if state['was_open']:
+                    if xbmc.getCondVisibility(TAB_PAGES):
+                        state['left_for_tab'] = True     # went to Home, Library ...: the next visit starts empty. Back from a title page keeps the results.
+                    elif not xbmc.getCondVisibility(TITLE_OR_PLAYER):
+                        # Anywhere else (Settings, Accounts, a sign-in page ...) for two looks in a row: also a fresh start (PC 2026-12-12: after the AllDebrid sheet, Settings
+                        # and Home the box still held "simpsons movie" and typing was appended). Two looks, so the moment between Search and a title page is not taken for leaving.
+                        state['away'] += 1
+                        if state['away'] >= 2:state['left_for_tab'] = True
                 continue
+            state['away'] = 0
             if state['left_for_tab']:
                 state['left_for_tab'] = False
                 forget()

@@ -9930,3 +9930,11 @@ Windows initializer failure/fix/retest: [record](WINDOWS-NATIVE-RUNTIME.md#windo
 - **Fix (Windows only, `startup_loader.py`):** the fetch starts with the service, after `PHOTO_DELAY` = 25 s (Home's rows first) or at once when Search is opened, and no longer waits for the Search page to be on screen (still yields to playback, dialogs and typing).
 - **Not fixed:** on the very first launch of a fresh profile the pictures still need those few seconds (about 20 TMDb Helper lookups). Shipping the picture addresses with the app would make even that instant; not done.
 - **Not proven on the PC or the phone.**
+
+## ISSUE-WIN-55: package #78 tester handoff batch (sign-in sheet, Search reset, hand-over card, Picture panel, cache wait)
+- **Report (tester, PC, package #78):** closing a sign-in code sheet also closed Accounts and Kodi ignored input; Search kept old text after leaving through Settings; the "How would you like to get it?" card sat in the top-left corner; the Picture panel stayed over the next video; Windows waited about 3.5 s for the cache route before every stream.
+- **Cause / fix:** (1) `signin_sheet.close_open_sheet` closes only the open code sheet instead of `Dialog.Close(all,true)` (debrid and TorBox pages use it). (2) `startup_loader` also resets the Search box after two looks away from Search that are not a title page or playback. (3) `watch.py` `hold_xml`/`patch_busy` replace the portrait card in `DialogBusy.xml` with the wide centred card. (4) `picture_page.py` closes the panel when playback ends. (5) `remote_media.DIRECT_ONLY` (Windows only) skips the cache wait.
+- **Shared files touched (phone-safe):** `signin_sheet.py`, `debrid_signin_page.py`, `torbox_signin_page.py`, `picture_page.py`, `remote_media.py`.
+- **Retest:** new unit tests in the Windows UI, initialize, sign-in sheet and remote_media suites pass; the card was also looked at on the desktop rig.
+- **Not fixed yet:** Search tab first click at startup, Search speed, small picture on the 2880x1920 screen, show page cold open, first-launch row loading, log noise.
+- **Not proven on the PC.**

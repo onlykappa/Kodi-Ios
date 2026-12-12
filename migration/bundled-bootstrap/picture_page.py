@@ -9,6 +9,7 @@ build carries the saturation shader (V2, kodi-21.3-portrait.patch).
 import json
 import os
 import sys
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'resources', 'lib'))
@@ -60,6 +61,19 @@ def run():
         def onInit(self):
             self.page = ''
             self.draw()
+            self.over = threading.Event()
+            try:threading.Thread(target=self.close_when_playback_ends, daemon=True).start()
+            except RuntimeError:pass
+
+        def close_when_playback_ends(self):
+            """The panel is drawn over the video: when the video stops it goes (PC 2026-12-12: it stayed over the other pages and had to be closed with its X)."""
+            monitor = xbmc.Monitor()
+            gone = 0
+            while not self.over.is_set() and not monitor.waitForAbort(0.5):
+                gone = 0 if xbmc.getCondVisibility('Player.HasVideo') else gone + 1
+                if gone >= 2:
+                    self.close()
+                    return
 
         def model(self):
             data = uq.load(profile)
@@ -134,6 +148,7 @@ def run():
 
     menu = Menu(osd.MENU, HERE, 'Default', '1080i')
     menu.doModal()
+    if hasattr(menu, 'over'):menu.over.set()
     del menu
 
 

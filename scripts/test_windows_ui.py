@@ -1753,6 +1753,26 @@ class FocusedCardWash(unittest.TestCase):
             self.assertIn('ListItem.Art(%s)]' % art, xml)
 
 
+class HandOverCard(unittest.TestCase):
+    def test_the_busy_dialog_hand_over_card_is_replaced_by_the_wide_one(self):
+        """PC 2026-12-12 (owner photo): after Stream the phone's portrait card sat in the top-left corner of the wide window."""
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import pages
+        spec = importlib.util.spec_from_file_location('windows_watch_hold', ROOT / 'migration/windows/ui/watch.py')
+        watch = importlib.util.module_from_spec(spec);spec.loader.exec_module(watch)
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / 'DialogBusy.xml').write_text(pages.busy_dialog('t', 'p_pill'), encoding='utf-8')
+            self.assertTrue(watch.patch_busy(folder))
+            text = (Path(folder) / 'DialogBusy.xml').read_text(encoding='utf-8')
+        self.assertEqual(text.count('How would you like to get it?'), 1)
+        self.assertIn('KodiIOS.WatchHold.Title', text)
+        self.assertNotIn('Window().Property', text)
+        self.assertNotIn('id="9821"', text)                           # nothing in it can take focus or a tap
+        self.assertNotIn('<left>-460</left>', text)                   # the portrait card's own glow and poster are gone
+        ET.fromstring(text.split('?>', 1)[1])                         # still well formed
+
+
 if __name__ == '__main__':
     unittest.main()
 

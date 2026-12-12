@@ -25,6 +25,7 @@ KODI_IDLE=120
 # cache every restart, Kodi pointed at an old one), fixed since; the fallback (FIRST_ANSWER) now sees the link's first
 # answer at once. Desktop Kodi rig, 0.7 MB/s per connection, an MKV with 20 MB of fonts: 29 s direct, 7.3 s via the cache.
 KODI_PLAYBACK=True
+DIRECT_ONLY=__import__('os').name=='nt'   # Windows desktop: Kodi plays the link itself at once. The cache cost every open 3.5 s there and then went direct anyway (PC log 2026-12-12: `route: direct (the cache was not ready) wait_ms=3530 blocks=1/3`, three blocks `_SourceClosed`); the phone (not Windows) keeps the cache
 # ISSUE-281 (owner: stuck, then a crash on Resume): a paused player reads nothing, so the idle rule closed the source
 # under it and Resume reopened a dead 127.0.0.1 address. While Kodi still has this source open (playing or paused) it
 # is kept, up to KODI_CAP seconds with no read.
@@ -839,7 +840,7 @@ def preflight(source,home,limit=PREFLIGHT,check=None,renew=None,log=None):
 def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
  """ISSUE-280: the address Kodi's own player should open for a link Umbrella just resolved: the service's cache when
  the link is a remote MKV / AVI / WebM and the service answers, else the link itself (nothing changes then)."""
- if not KODI_PLAYBACK:return source
+ if not KODI_PLAYBACK or DIRECT_ONLY:return source
  if not eligible(source,bare):
   _note_route(home,source);return source   # the open record names why this open did not use the cache (an .mp4 link, for one)
  began=clock();sample={}

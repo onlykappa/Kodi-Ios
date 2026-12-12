@@ -7,6 +7,7 @@ Stream 9821, Download 9822, Cancel 9811, outside-the-card 9812, and the window p
 """
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -77,10 +78,60 @@ def watch_xml():
             '<control type="group">%s%s</control></controls></window>\n') % (STREAM, anim, body)
 
 
+HOLD = '!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'     # pages.busy_dialog: the hand-over after Stream
+HOLD_LINES = {'head': 'How would you like to get it?', 'hint': 'Stream it now, or keep it to watch any time', 'foot': 'Finding sources\u2026'}
+
+
+def hold_xml():
+    """The wide card for the hand-over after Stream (`KodiIOS.WatchHold`). The shared busy dialog draws it as the phone's portrait card, which on this wide window sat in the top left
+    corner over the poster (owner, PC 2026-12-12: "when a video opens this opens again in the corner and it's awful"). This is the same wide card as IOSWatchGet.xml, filled from the
+    hold's own Window(home) properties, with the Stream capsule turning, no taps and no focus."""
+    text = watch_xml()
+    start, end = text.index('<control type="group">'), text.rindex('</control></controls>')
+    body = text[start:end + len('</control>')]
+    for key, name in (('title', 'Title'), ('sub', 'Sub'), ('poster', 'Poster'), ('glow', 'Glow')):
+        body = body.replace('Window().Property(%s)' % key, 'Window(home).Property(KodiIOS.WatchHold.%s)' % name)
+    for key, line in HOLD_LINES.items():
+        body = body.replace('$INFO[Window().Property(%s)]' % key, line)
+    body = body.replace('String.IsEqual(Window().Property(foot_state),busy)', 'true').replace('String.IsEqual(Window().Property(foot_state),ready)', 'false')
+    root = ET.fromstring('<g>' + body + '</g>')
+    for node in list(root.iter('control')):
+        if node.get('id') == str(OUTSIDE):
+            for holder in root.iter():
+                if node in list(holder):
+                    holder.remove(node)
+        elif node.get('id'):
+            del node.attrib['id']                     # not a button the busy dialog can focus or tap
+    group = root.find('control')
+    group.insert(0, ET.fromstring('<visible>%s</visible>' % HOLD))
+    for tag in ('animation',):
+        for old in group.findall(tag):
+            group.remove(old)
+    return ET.tostring(group, encoding='unicode')
+
+
+def patch_busy(target):
+    """Replaces the portrait hand-over card inside 1080i/DialogBusy.xml (the group visible while KodiIOS.WatchHold is set) with the wide one. Returns True when it was found."""
+    path = Path(target) / 'DialogBusy.xml'
+    if not path.is_file():
+        return False
+    tree = ET.parse(path)
+    root = tree.getroot()
+    for parent in root.iter():
+        for child in list(parent):
+            if child.tag == 'control' and child.get('type') == 'group' and (child.findtext('visible') or '').strip() == HOLD:
+                position = list(parent).index(child)
+                parent.remove(child)
+                parent.insert(position, ET.fromstring(hold_xml()))
+                tree.write(path, encoding='utf-8', xml_declaration=True)
+                return True
+    return False
+
+
 def install(skin):
     skin = Path(skin)
     target = skin / '1080i'
     if not target.is_dir():
         raise ValueError('Stage the generated application skin first')
     (target / 'IOSWatchGet.xml').write_text(watch_xml(), encoding='utf-8')
-    return ['IOSWatchGet.xml']
+    return ['IOSWatchGet.xml'] + (['DialogBusy.xml (hand-over card)'] if patch_busy(target) else [])
