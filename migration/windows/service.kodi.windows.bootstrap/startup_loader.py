@@ -316,12 +316,36 @@ def localize_photos(folder, set_property, fetch=None, workers=6, log=lambda text
     return put
 
 
+def daemon_map(job, items, workers, wait=lambda seconds: False):
+    """job(item) for every item, a few at a time on daemon threads, results in order; None as soon as wait(0.2) says Kodi is closing. (ThreadPoolExecutor's workers and its `with` block are
+    joined at exit, which kept a slow lookup holding Kodi's shutdown.)"""
+    import queue
+    import threading
+    todo = queue.Queue()
+    for index, item in enumerate(items):todo.put((index, item))
+    results = [None] * len(items)
+    done = threading.Semaphore(0)
+
+    def work():
+        while True:
+            try:index, item = todo.get_nowait()
+            except queue.Empty:return
+            try:results[index] = job(item)
+            except Exception:results[index] = None
+            done.release()
+    for _ in range(max(1, min(workers, len(items)))):
+        threading.Thread(target=work, name='kodi-windows-lookup', daemon=True).start()
+    for _ in items:
+        while not done.acquire(timeout=0.2):
+            if wait(0):return None
+    return results
+
+
 def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6):
     """portrait.genre_photos, with the 24 TMDb Helper lookups run a few at a time instead of one after another (first launch: the sequential run took 15 to 30 s before a
     single tile had a picture; owner 2026-12-12 "search photos should be instant"). The saved set is applied at once, as before; the choice of one picture per genre
     (never the same one twice) is made in order afterwards, exactly as the shared function does."""
     import json
-    from concurrent.futures import ThreadPoolExecutor
     try:cache = json.loads(read() or '{}')
     except ValueError:cache = {}
     categories = [(name, gid) for name, gid, _, _ in portrait.CATEGORIES]
@@ -337,8 +361,8 @@ def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda
             return (rpc('Files.GetDirectory', {'directory': portrait.genre_photo_path(gid), 'media': 'video', 'properties': ['art'], 'limits': {'start': 0, 'end': 6}}) or {}).get('files')
         except Exception:
             return None
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        found = list(pool.map(look, [gid for _, gid in categories]))
+    found = daemon_map(look, [gid for _, gid in categories], workers, wait)
+    if found is None:return photos        # Kodi is closing: nothing is waited for
     used = set()
     for (_, gid), files in zip(categories, found):
         photos[str(gid)] = portrait.pick_photo(files, used);used.add(photos[str(gid)])

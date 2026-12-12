@@ -541,6 +541,7 @@ def run():
     root = Path(xbmcvfs.translatePath('special://xbmc/'))
     profile = Path(xbmcvfs.translatePath('special://profile/'))
     monitor = xbmc.Monitor()
+    exit_guard(xbmc, monitor)
     while not monitor.abortRequested():
         screen = None
         try:
@@ -550,17 +551,22 @@ def run():
                 startup_loader.stage(screen, 'win_check', lambda text: xbmc.log(text, xbmc.LOGINFO))
             except Exception as error:   # a picture must never hold set-up back
                 screen = None;xbmc.log('Kodi Windows loader not started: ' + type(error).__name__, xbmc.LOGWARNING)
+            _step = _time.monotonic()
             initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon), hash_files=False)
+            xbmc.log('Kodi Windows timing: set-up files checked in %.2f s' % (_time.monotonic() - _step), xbmc.LOGINFO)
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
-            try:
-                import capabilities
-                atomic(profile / 'addon_data' / ID / 'capabilities.json', {'schema': 1, 'capabilities': capabilities.table()})
-                xbmcgui.Window(10000).setProperty('KodiWindows.Unsupported', ','.join(capabilities.unsupported()))
-            except Exception as error:   # a diagnostics file must never stop startup
-                xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
+            import threading
+
+            def publish_capabilities():   # a diagnostics file and one property: off the start path (the PC log put about 2 s between "service entered" and "workers started")
+                try:
+                    import capabilities
+                    atomic(profile / 'addon_data' / ID / 'capabilities.json', {'schema': 1, 'capabilities': capabilities.table()})
+                    xbmcgui.Window(10000).setProperty('KodiWindows.Unsupported', ','.join(capabilities.unsupported()))
+                except Exception as error:   # a diagnostics file must never stop startup
+                    xbmc.log('Kodi Windows capabilities not published: ' + type(error).__name__, xbmc.LOGWARNING)
+            threading.Thread(target=publish_capabilities, name='kodi-windows-capabilities', daemon=True).start()
             xbmc.log('Kodi Windows initialization completed', xbmc.LOGINFO)
             # The wait for Home's first rows runs beside the workers, never in front of them.
-            import threading
             first_run = first_run_pending(root, profile)
             ready = threading.Event() if first_run else None
             threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen, first_run, ready), daemon=True).start()
@@ -593,6 +599,36 @@ def run():
             if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
                 return
             if monitor.waitForAbort(.25):return
+
+
+EXIT_LIMIT = 20          # seconds Kodi gets to leave after it starts closing
+
+
+def guard_command(pid, seconds=EXIT_LIMIT):
+    """A separate Windows process that waits, then ends Kodi only if that same process id is still a kodi.exe (an id Windows has reused for anything else is left alone)."""
+    return ['cmd', '/c', 'ping -n %d 127.0.0.1 >nul & taskkill /F /FI "PID eq %d" /FI "IMAGENAME eq kodi.exe"' % (seconds + 1, pid)]
+
+
+def exit_guard(xbmc, monitor, popen=None, pid=None):
+    """PC logs: Kodi hung once after "Application stopped" and another exit took 15 s (PC build 96), and package #98's own probe saw Kodi still running 45 s after Application.Quit. Every
+    loop of ours ends at once when Kodi starts closing (monitor.abortRequested / waitForAbort) and no thread of ours is joined at exit, but other add-ons' scripts are not ours. So when
+    Kodi starts closing, a process outside Kodi's Python ends kodi.exe if it is still there EXIT_LIMIT seconds later. A normal exit takes a few seconds and the helper then finds nothing to end."""
+    import os
+    import threading
+    if os.name != 'nt':return None
+
+    def watch():
+        while not monitor.waitForAbort(1):pass
+        try:
+            import subprocess
+            (popen or subprocess.Popen)(guard_command(pid or os.getpid()), creationflags=0x08000000 | 0x00000008, close_fds=True,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # no window, detached from Kodi
+            xbmc.log('Kodi Windows exit guard: armed (%d s)' % EXIT_LIMIT, xbmc.LOGINFO)
+        except Exception as error:
+            xbmc.log('Kodi Windows exit guard unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
+    thread = threading.Thread(target=watch, name='kodi-windows-exit-guard', daemon=True)
+    thread.start()
+    return thread
 
 
 def main(argv):

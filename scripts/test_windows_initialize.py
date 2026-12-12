@@ -12,6 +12,36 @@ spec = importlib.util.spec_from_file_location('win_service', win.ROOT / 'migrati
 service = importlib.util.module_from_spec(spec);spec.loader.exec_module(service)
 
 
+class ExitGuard(unittest.TestCase):
+    def test_command_ends_only_a_kodi_exe_with_that_id_after_the_wait(self):
+        command = service.guard_command(4321, 20)
+        self.assertEqual(command[:2], ['cmd', '/c'])
+        self.assertIn('ping -n 21', command[2])
+        self.assertIn('"PID eq 4321"', command[2])
+        self.assertIn('"IMAGENAME eq kodi.exe"', command[2])
+
+    def test_it_arms_when_kodi_starts_closing_and_not_before(self):
+        import threading
+        started = []
+
+        class Closing:
+            def __init__(self):self.calls = 0
+            def waitForAbort(self, seconds):
+                self.calls += 1
+                return self.calls > 2
+
+        class Log:
+            LOGINFO = LOGWARNING = 0
+            def log(self, *a):pass
+        with patch('os.name', 'nt'):
+            thread = service.exit_guard(Log(), Closing(), popen=lambda *a, **k: started.append(a[0]), pid=77)
+            thread.join(5)
+        self.assertEqual(started, [service.guard_command(77)])
+
+    def test_it_does_nothing_off_windows(self):
+        self.assertIsNone(service.exit_guard(None, None))
+
+
 class Startup(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)

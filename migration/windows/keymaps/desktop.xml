@@ -52,6 +52,8 @@
     <keyboard>
       <return>Enter</return>
       <enter>Enter</enter>
+      <!-- Esc did nothing while the box had focus (no mapping in this section): it now cancels the popup like the Cancel button. -->
+      <escape>PreviousMenu</escape>
     </keyboard>
   </VirtualKeyboard>
   <!-- Esc on a title page went Home and dropped the Search results (PC 2026-12-12: Backspace and the on-screen arrow went back correctly). Esc is PreviousMenu, which leaves for Home;

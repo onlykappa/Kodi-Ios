@@ -52,7 +52,7 @@ def page():
     head = ('<control type="group"><width>%d</width><height>300</height>' % COL +
             p.surface((COL - 140) // 2, 0, 140, 140, 'avatar.png', _P('tint')) + p.label((COL - 140) // 2, 0, 140, 140, _P('initial'), 'wd_title', 'FF000000', 'center',
                                                                                          '<visible>String.IsEqual(Window().Property(tint),FFFFFFFF)</visible>') +
-            p.label((COL - 140) // 2, 0, 140, 140, _P('initial'), 'wd_title', p.WHITE, 'center', '<visible>![String.IsEqual(Window().Property(tint),FFFFFFFF)]</visible>') +
+            p.label((COL - 140) // 2, 0, 140, 140, _P('initial'), 'wd_title', p.WHITE, 'center', '<shadowcolor>FF000000</shadowcolor><visible>![String.IsEqual(Window().Property(tint),FFFFFFFF)]</visible>') +
             p.label(0, 156, COL, 70, _P('name'), 'wd_page', p.WHITE, 'center', '<scroll>false</scroll>') +
             '<control type="group"><top>230</top><width>%d</width><height>60</height>%s</control></control>' % (COL, _status()))
     covers = _card(p.label(PAD, 0, 220, 130, 'Covers', 'wd_body', p.GREY, 'left') +

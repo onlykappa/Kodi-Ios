@@ -49,7 +49,7 @@ def _row(n):
            p.image(x, 0, W - x, 2, p.MEDIA + 'white.png', p.SEP, '<visible>String.IsEqual(Window().Property(%s.pos),mid) | String.IsEqual(Window().Property(%s.pos),last)</visible>' % (key, key)) +
            '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>' % (9610 + n, W, ROW, sp.highlight(p, W, ROW)))
     xml += (p.surface(PAD, (ROW - TILE) // 2, TILE, TILE, 'tile100.png', _P(key + '.tint'), 28) +
-            p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', p.WHITE, 'center', '<visible>![String.IsEqual(Window().Property(%s.tint),FFFFFFFF)]</visible>' % key) +
+            p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', p.WHITE, 'center', '<shadowcolor>FF000000</shadowcolor><visible>![String.IsEqual(Window().Property(%s.tint),FFFFFFFF)]</visible>' % key) +
             p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', 'FF000000', 'center', '<visible>String.IsEqual(Window().Property(%s.tint),FFFFFFFF)</visible>' % key) +   # PC build 90: white initials on a white tile
             p.label(x, 10, W - x - 420, 46, _P(key + '.name'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +
             p.label(x, 52, W - x - 420, 36, _P(key + '.sub'), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>') +

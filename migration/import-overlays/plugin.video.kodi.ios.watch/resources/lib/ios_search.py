@@ -85,7 +85,7 @@ def fetch(rpc, query, urlopen=None, key=None):
             found[kind] = (json.loads(rpc(json.dumps(request))).get('result') or {}).get('files') or []
         except (ValueError, TypeError, AttributeError):
             found[kind] = []
-    threads = [threading.Thread(target=one, args=(kind,)) for kind, _ in SECTIONS]
+    threads = [threading.Thread(target=one, args=(kind,), daemon=True) for kind, _ in SECTIONS]
     for t in threads:
         t.start()
     for t in threads:

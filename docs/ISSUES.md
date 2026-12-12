@@ -10106,3 +10106,14 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Cause of the pointed ends: `group.png` has a 70 px corner (`settings_page.RADIUS = 70`) but the Windows pages drew it with border 64, and with a border under 72 on cards shorter than 144 high. Corners are now drawn with border 72 on cards 144 high or more, and cards shorter than that use `row_only.png` (43 px corner). Changed in the provider detail page, Providers panels, sign-in sheet, exit card and keyboard. Not proven on the PC.
 - Event log: new desktop page `ui/eventlog.py` (Kodi's ids 50, 21, 22, 4, 20, 9001; one wide list). Information: the chip row (grouplist 9003) is widened to 1740 (`ui/sysinfo.py`). Not seen on the rig and not proven on the PC.
 - Still open: the 5 s normal launch (Kodi itself spends about 1.6 s between loading Home.xml and the first plugin; one guess is the time Kodi needs to build Home's very large control tree, untested) and "TO" initials (`F7F6FF` appears nowhere in the code and `tint_of('torrentio')` is a dark grey).
+
+## ISSUE-WIN-79: PC package #98 failed on exit; exit guard and start-path changes
+
+- Package #98 (run 49016706465): every page opened with no Python error, but the probe failed with `TimeoutExpired: kodi.exe -p timed out after 45 seconds` after `Application.Quit`. This is CI evidence of the exit hang (ISSUE-WIN-77): Kodi joins non-daemon threads at shutdown.
+- Fix: the service now arms an exit guard (`service.exit_guard`). Once Kodi starts closing, a detached `cmd` ping-and-`taskkill` kills `kodi.exe` 20 s later if it is still alive. It is a safety net, not a cure. `startup_loader.daemon_map` replaces the `ThreadPoolExecutor` for genre photos (daemon threads, stops when Kodi closes). `ios_search.py` Search threads are daemon threads (shared file, harmless).
+- Start path: capabilities are published from a daemon thread instead of before the workers start; a timing line `set-up files checked in N s` was added. The staged Home (hero and two rows first) was not started.
+- Initials: white initials on provider circles now carry a black shadow so they stay readable on any circle colour. The real cause of the near-white `#F7F6FF` circle was not found. Open.
+- Esc in the Search keyboard: the `<VirtualKeyboard>` keymap section had no `escape` mapping; it now maps `PreviousMenu` (cancel). Not proven on the PC.
+- Add-ons zip chip: `addon_zip.py` (shared) now uses Kodi-folder wording on Windows only; phone wording unchanged.
+- Not done: Favourites desktop page (board 3), Library status vs board 2 comparison, watched-titles get-it card question, Downloaded Movies posters (ISSUE-WIN-62).
+- Not proven on the PC: all of the above.
