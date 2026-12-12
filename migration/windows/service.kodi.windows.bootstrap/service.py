@@ -286,11 +286,21 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
     # no video plays, so the first thing the owner sees is the rows.
     # The includes build reloads the skin: for a moment clicks do nothing and an open Search page loses its results (tester, package #82: header clicks ignored and results
     # vanishing at about 20 s). It waits until Home is the page on top with no dialog and no video, looking again every 10 s for up to 5 minutes.
-    if monitor is not None and not monitor.waitForAbort(20):
-        for _ in range(30):
-            if xbmc.getCondVisibility('Window.IsActive(home) + !Player.HasVideo + !System.HasActiveModalDialog'):
-                build_skin_includes(xbmc, root, profile, monitor, log);break
-            if monitor.waitForAbort(10):break
+    # PC log 2026-12-12 (15:07): the person opened a show before this ran (it waited for Home to be on top, and they were on Search and Settings), so Fuse built its views itself on
+    # the show page, reloaded the skin under it, and the page came back as a bare folder ("TMDb Helper" with a ".." row, no season chips). So: first look after 6 s, then every 2 s; on
+    # Home as before; but after 40 s on any window except a video or a dialog, because a reload on Search costs its results while a reload under a show page costs the page.
+    if monitor is not None and not monitor.waitForAbort(6):
+        log('Kodi Windows skin includes: waiting for a quiet moment to build the views')
+        waited = 0
+        while waited < 300:
+            home = xbmc.getCondVisibility('Window.IsActive(home) + !Player.HasVideo + !System.HasActiveModalDialog')
+            elsewhere = waited >= 40 and xbmc.getCondVisibility('!Player.HasVideo + !System.HasActiveModalDialog')
+            if home or elsewhere:
+                if not build_skin_includes(xbmc, root, profile, monitor, log):
+                    log('Kodi Windows skin includes: nothing to build (already built for this skin and package)')
+                break
+            if monitor.waitForAbort(2):break
+            waited += 2
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page

@@ -91,6 +91,9 @@
     <mouse>
       <rightclick>rightclick</rightclick>
     </mouse>
+    <keyboard>
+      <home>SetFocus(101)</home>
+    </keyboard>
   </Home>
   <Videos>
     <mouse>

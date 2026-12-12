@@ -297,8 +297,8 @@ def home_xml(fixture=False, hubs=None, previews=None):
             label(72, 48, 1500, 90, '$INFO[%s.Label]' % info, 'wd_title', extra=ready) +
             label(74, 146, 800, 42, '$INFO[%s.Genre]$INFO[%s.Year,  ·  ]$INFO[%s.MPAA,  ·  ]' % (info, info, info), color=p.GREY, extra=ready) +
             '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
-            button(base + 1, 72, 325, 240, 'Play' if kind_movie else 'Open', play, True, ready + '<onup>%d</onup><onright>%d</onright>' % (tab_id, base + 2) + down, glyph=p.MEDIA + 'play.png') +
-            button(base + 2, 330, 325, 240, 'Info', 'SetFocus(%d)' % base, extra=ready + '<onclick>Action(Info)</onclick><onup>%d</onup><onleft>%d</onleft>' % (tab_id, base + 1) + down, glyph='circle-info.png') +
+            button(base + 1, 72, 325, 240, 'Play' if kind_movie else 'Open', play, True, ready + '<onup>%d</onup><onright>%d</onright>' % (base + 1, base + 2) + down, glyph=p.MEDIA + 'play.png') +
+            button(base + 2, 330, 325, 240, 'Info', 'SetFocus(%d)' % base, extra=ready + '<onclick>Action(Info)</onclick><onup>%d</onup><onleft>%d</onleft>' % (base + 2, base + 1) + down, glyph='circle-info.png') +
             label(72, 90, 820, 90, 'Find something to watch', 'wd_heading', extra=empty) +
             label(72, 190, 820, 70, 'Browse Movies or TV to explore titles.', color=p.GREY, extra=empty) + '</control>')
 
@@ -315,10 +315,10 @@ def home_xml(fixture=False, hubs=None, previews=None):
             wide = style == STYLE_CARD
             if fixture:
                 source = preview + ('continue' if wide else 'popular')
-            # Up from the first row goes to the hero's Play button, but when the hero has nothing yet (still loading, or no hero for this tab) that button is hidden and Kodi cannot focus it:
-            # Up did nothing ("scrolling up gets locked", owner 2026-12-12). Then it goes to the tab bar instead.
+            # Up from the first row goes to the hero's Play button when the hero has items, else it stays on the row. Up never reaches the tab bar from here: the wheel is mapped to Up and scrolling
+            # must never select the pills (owner 2026-12-12); the Home key (keymap) or a click reaches them.
             up = (''.join('<onup condition="%s">%d</onup>' % (seen(i), i) for i in ids[:n][::-1]) +
-                  '<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup><onup>%d</onup>' % (base, base + 1, tab_id))
+                  '<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup><onup>%d</onup>' % (base, base + 1, ident))
             down = toward('ondown', ids[n + 1:], ident)   # the last row: Down stays on it (PC #102: three more Downs wrapped back to the hero)
             # Kodi sends the mouse only to a column child that lies WHOLLY inside the column (CGUIControlGroupList::IsControlOnScreen: pos + size <= scroll + height).
             # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click
@@ -336,7 +336,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
                       preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +
-                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
+                    content(ident, 72, ROW_GAP, 1848, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
                             hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) +
                             # The long-press menu is a dialog and cannot read the row, so the row says whether the item is a show (its "Details" row then reads Episodes).
                             # The item's place across the row, for the menu to open right beside it (the service also keeps this up to date as the pointer moves).

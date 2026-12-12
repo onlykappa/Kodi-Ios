@@ -53,8 +53,10 @@ def run(xbmc, monitor, log, clock=time.monotonic):
                 state['since'] = clock()
             if clock() - last_state[0] >= 10:
                 last_state[0] = clock()
-                log('Kodi Windows show page state: %d seasons, %d episodes in list 60, list 60 visible %s, list 52 %d items, updating %s, %.0f s on this page' % (
-                    seasons, episodes, xbmc.getCondVisibility('Control.IsVisible(60)'), number('Container(52).NumItems'), updating, clock() - state['since']))
+                import re
+                kind = re.search(r'info=(\w+)', xbmc.getInfoLabel('Container.FolderPath') or '')
+                log('Kodi Windows show page state: %d seasons, %d episodes in list 60, list 60 visible %s, list 52 %d items, updating %s, %.0f s on this page, listing kind %s' % (
+                    seasons, episodes, xbmc.getCondVisibility('Control.IsVisible(60)'), number('Container(52).NumItems'), updating, clock() - state['since'], kind.group(1) if kind else '-'))
             path = xbmc.getInfoLabel('Container(50).ListItem.FolderPath')
             verdict = decide(clock() - state['since'], seasons, episodes, updating, path == state['tried'])
             if verdict != 'recover' or not path:

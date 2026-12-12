@@ -1828,7 +1828,7 @@ class PhoneHubs(unittest.TestCase):
         first = [n for n in root.iter('control') if n.get('id') == '15001'][0]
         ups = first.findall('onup')
         self.assertEqual((ups[-2].get('condition'), ups[-2].text), ('Integer.IsGreater(Container(14000).NumItems,0)', '14001'))   # the hero's Play button when the hero has items
-        self.assertEqual((ups[-1].get('condition'), ups[-1].text), (None, '102'))                                                  # else the tab bar: Up never dead-ends on a hidden button
+        self.assertEqual((ups[-1].get('condition'), ups[-1].text), (None, '15001'))                                                # else it stays on the row: Up never reaches the tab bar from the page (the wheel is Up) and never dead-ends on a hidden button
 
     def test_tab_buttons_switch_the_hub_like_the_phone(self):
         xml = ui.home_xml()
