@@ -1384,6 +1384,24 @@ class ProfilesWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
+class AddonBrowserWide(unittest.TestCase):
+    """The Add-ons window as the approved wide mockup (board 7): Kodi's ids kept, one list, four chips."""
+
+    def test_ids_margins_and_fonts(self):
+        import importlib.util, re
+        spec = importlib.util.spec_from_file_location('win_addonbrowser', ROOT / 'migration/windows/ui/addonbrowser.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        text = module.page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = [c.get('id') for c in root.iter('control') if c.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))
+        for ident in ('50', '9001', '9041', '9042', '9043', '9044'):
+            self.assertIn(ident, ids)
+        self.assertNotRegex(text, r'<font>p_')
+        self.assertIn('addon_zip', text)
+        self.assertIn('addon_search', text)
+
+
 class ProvidersWide(unittest.TestCase):
     """The Providers page as the approved wide mockup (board 1): the shared page's ids and properties, desktop sizes."""
 

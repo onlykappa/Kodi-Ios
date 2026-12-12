@@ -246,7 +246,7 @@ def spread(parent, old_w, delta):
 
 
 # Windows the app opens as a whole page although Kodi calls them dialogs (opaque backdrop, back arrow, a list). Pop-up sheets are not in this list.
-KODI_WINDOWS = ('AddonBrowser.xml', 'EventLog.xml', 'SettingsSystemInfo.xml', 'FileManager.xml')   # same list as column.py
+KODI_WINDOWS = ('EventLog.xml', 'SettingsSystemInfo.xml', 'FileManager.xml')   # same list as column.py
 DIALOG_PAGES = ('IOSAddonUpdates.xml', 'IOSLibraryFreeUp.xml', 'IOSLibrarySelect.xml', 'IOSLibraryShow.xml', 'IOSQueueList.xml',
                 'IOSUpscaleNext.xml', 'IOSUpscaleShow.xml', 'IOSSettingsSearch.xml')
 

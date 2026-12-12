@@ -10064,3 +10064,7 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 
 - `ui/sheets.py` used a variable that my edit had removed (`UnboundLocalError: fixed`), so the package build failed in `windows_package_probe.py` for #91 and #92. Fixed. Lesson: the unit tests do not install the choice sheet; the probe does.
 - Hero emptied about 10 s after "Skip for now" (PC log of #90): the rows were never asked for while the sheet was up, so the Home watch reloaded the skin at 18 s. Now a first launch gives the rows the same wait behind the Getting ready screen as every other launch, before the sheet opens (`early_welcome` calls `startup_loader.load_rows`). Not proven on the PC.
+
+## ISSUE-WIN-73: Add-ons window drawn from board 7
+
+- `ui/addonbrowser.py` replaces the interim stretched page: back arrow and title, four chips (My add-ons, Install from repository, Install from zip file, Search) and one wide list 50 for every addons:// folder, with Install / Installed / Update on the right. Kodi's ids and the shared actions (`addon_zip`, `addon_search`) are kept; the window opens on My add-ons (`Container.Update(addons://user/)`). Not seen on the rig and not proven on the PC; the tester should check the chip row, the sub-folders and Back.
