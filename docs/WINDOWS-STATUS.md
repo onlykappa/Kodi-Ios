@@ -29,7 +29,7 @@ Detail lives in `docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at 
 ## Package #119: ready, what it holds
 Built green (run 49039892589, commit 6606510). Contains everything since #114: build the skin views early so show pages fill; Up and the wheel never reach the tab pills; rows reach the screen edge; right click uses the poster under the pointer; pointer nudge after Search reloads; library artwork watch (posters for downloaded titles); Audio and Subtitles buttons open the board 9 sheets; AirPlay spike packed for Python 3.11 and 3.8; Search genre pictures at once for 7 of 12 genres; fuller exit and trail logging. None of it is proven until the PC says so.
 
-## Test checklist for #119 (nothing here is proven yet)
+## Test checklist for #119 (short version; the full list is WINDOWS-TEST-LIST.md)
 Mark each PASS/FAIL with a log line if it fails.
 1. First launch, Skip for now: Home hero and rows appear, no empty Home.
 2. Normal launch: time to hero and rows.
