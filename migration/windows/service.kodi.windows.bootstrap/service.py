@@ -514,6 +514,10 @@ def main(argv):
         import exit_page
         exit_page.show()
         return
+    if len(argv) > 1 and argv[1] == 'showtop':
+        import showtop
+        showtop.run()
+        return
     if len(argv) > 1 and argv[1] == 'favourite':
         import favourite
         favourite.run(argv[2:])
