@@ -543,6 +543,12 @@ def run():
     monitor = xbmc.Monitor()
     exit_guard(xbmc, monitor)
     video_settings_watch(xbmc, monitor)
+    try:
+        import threading
+        import show_watch
+        threading.Thread(target=show_watch.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-watch', daemon=True).start()
+    except Exception as error:
+        xbmc.log('Kodi Windows show page watcher unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
     while not monitor.abortRequested():
         screen = None
         try:
