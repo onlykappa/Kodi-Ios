@@ -144,6 +144,8 @@ BELL = ('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window
 ROUND = (('star.png', FAVOURITE, ''), ('bell.png', BELL, p.bell_shown()))
 ROUND_IDS = [9111 + n for n in range(len(ROUND))]
 CHIP_ID = 61
+LIST_SLACK = 120
+OPENING = 'Windows.ShowOpening'
 CHIP_H = 52
 
 
@@ -171,11 +173,11 @@ def season_row(shared):
            p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>!Container.Content(seasons)</visible>') +
            p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>Container.Content(seasons)</visible>') +
            ('<control type="list" id="%d"><left>%d</left><top>70</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
-            '<onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
+            '<onfocus>ClearProperty(%s,home)</onfocus><onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
             '<onclick>SetFocus(50,$INFO[Container(%d).Position])</onclick><onclick>SetFocus(60)</onclick>'
             '<itemlayout width="202" height="%d">%s</itemlayout><focusedlayout width="202" height="%d">%s</focusedlayout>'
             '<content target="videos">$INFO[Container.FolderPath]</content></control>') % (
-                CHIP_ID, X, W - X, CHIP_H + 8, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + '</control>')
+                CHIP_ID, X, W - X, CHIP_H + 8, OPENING, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + '</control>')
     group = ET.fromstring(xml)
     if visible is not None:
         group.insert(0, deepcopy(visible))
@@ -251,13 +253,14 @@ def show_list(shared_page):
         node = deepcopy(find(old, ident))
         if ident != 50:
             restyle_list(node)
-            node.find('height').text = str(H)
+            node.find('height').text = str(H - LIST_SLACK)   # shorter than the page, so the grouplist's whole-child mouse rule (ISSUE-WIN-43) always passes
             if ident == 60:                      # up from the first episode goes to the chips (or the buttons when there are none)
                 for tag in ('onup',):
                     for o in node.findall(tag):
                         node.remove(o)
                 for t in ('<onup condition="Control.IsVisible(%d)">%d</onup>' % (CHIP_ID, CHIP_ID), '<onup>9002</onup>'):
                     node.append(ET.fromstring(t))
+            ET.SubElement(node, 'onfocus', {'condition': '!String.IsEmpty(Window(Home).Property(%s))' % OPENING}).text = 'SetFocus(9002)'
             for o in node.findall('ondown'):
                 node.remove(o)
             for n in range(len(SHOW_ROWS)):         # Down from the last episode goes to the first row below that has something in it
@@ -278,6 +281,10 @@ def place(page_xml):
     if column is None:
         raise ValueError('The show scroller 9900 is missing from the generated page')
     new = show_list(column)
+    # PC (round 5): the page opened scrolled down to the episodes because Kodi focuses the view list once the folder has loaded, after the page's own SetFocus(9002).
+    # For the first seconds after opening, focus that lands in an episode list goes back to Play; the chips (or the user) end that at once.
+    for text in ('SetProperty(%s,1,home)' % OPENING, 'AlarmClock(WindowsShowOpening,ClearProperty(%s,home),00:06,silent)' % OPENING):
+        ET.SubElement(root, 'onload').text = text
     for node in root.iter('control'):                      # Back sits at the page's left edge, not inside the phone column
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
             node.find('left').text = str(72 - 420)
