@@ -509,6 +509,10 @@ def main(argv):
         import exit_page
         exit_page.show()
         return
+    if len(argv) > 1 and argv[1] == 'favourite':
+        import favourite
+        favourite.run(argv[2:])
+        return
     if len(argv) > 1 and argv[1] == 'update':
         import updater
         updater.run()

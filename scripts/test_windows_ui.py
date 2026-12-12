@@ -233,8 +233,8 @@ class TapTargets(unittest.TestCase):
         self.assertEqual((controls[0].get('id'), controls[0].findtext('width'), controls[0].findtext('height')), ('9099', '1920', '1080'))
         self.assertEqual(controls[0].findtext('onclick'), 'Dialog.Close(contextmenu)')
         slides = [a for a in controls[1].findall('animation') if a.get('effect') == 'slide']
-        self.assertEqual(len(slides), 14)                                                                      # 2 row kinds x 7 places: the menu opens beside the pressed item
-        self.assertTrue(all('Portrait.MenuSlot' in a.get('condition') and 'Portrait.MenuWide' in a.get('condition') for a in slides))
+        self.assertEqual(len(slides), 15)                                                                      # 2 row kinds x 7 places: the menu opens beside the pressed item
+        self.assertTrue(all('Portrait.MenuWide' in a.get('condition') for a in slides))   # an episode row has a wide slide with no slot
         zoom = [a for a in controls[1].findall('animation') if a.get('effect') == 'zoom']
         self.assertEqual(len(zoom), 1)
         self.assertLessEqual(2090 * float(zoom[0].get('start')) / 100, 1080.5)                                # the column fits the height
@@ -486,6 +486,73 @@ class MenuDetailsRowForShows(unittest.TestCase):
         xml = module.home_xml(fixture=True)
         self.assertIn('SetProperty(Portrait.MenuShow,1,home)', xml)
         self.assertIn('ClearProperty(Portrait.MenuShow,home)', xml)
+
+
+class DesktopShowPage(unittest.TestCase):
+    """Show page, approved boards 1 to 4 (migration/windows/mockups/show-page-approved.html). Fixture evidence; rig only."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('windows_show_page', ROOT / 'migration/windows/ui/show.py')
+        cls.show = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.show)
+
+    def test_variables_say_resume_and_ask_tmdb_by_the_shows_id(self):
+        v = self.show.variables()
+        ET.fromstring(v)
+        self.assertIn('Windows_Show_Play_Label', v)
+        self.assertIn('Resume S$INFO[Window(Home).Property(KodiIOS.ShowContinueSeason)]', v)
+        self.assertIn('Windows_Season_Chip', v)
+        for key in ('cast', 'crew', 'similar', 'videos'):
+            self.assertIn('Windows_Show_%s' % key, v)
+        self.assertIn('tvshow.tmdb_id', v)
+
+    def test_the_rows_under_the_episodes_use_their_own_ids_and_only_show_on_a_show(self):
+        rows = self.show.below()
+        self.assertEqual(len(rows), 4)
+        xml = ''.join(ET.tostring(r, encoding='unicode') for r in rows)
+        for n in range(4):
+            self.assertIn('id="%d"' % (5301 + n), xml)
+        self.assertIn('Container.Content(seasons)', xml)
+        self.assertIn('$VAR[Windows_Show_cast]', xml)
+
+    def test_the_hero_has_only_the_star_and_the_bell_beside_download(self):
+        self.assertEqual([r[0] for r in self.show.ROUND], ['star.png', 'bell.png'])
+        self.assertIn('RunScript(service.kodi.windows.bootstrap,favourite,', self.show.FAVOURITE)
+        self.assertIn('anticipated_bell', self.show.BELL)                       # the page's own bell script
+        self.assertTrue(self.show.ROUND[1][2])                                  # the bell shows only when the bell service found something for the show
+
+    def test_the_season_row_is_chips_not_a_dropdown(self):
+        shared = ET.fromstring('<root><control type="group"><visible>true</visible><control type="button" id="9005"><onclick>Noop</onclick></control></control></root>')
+        group = self.show.season_row(shared)
+        ids = {c.get('id'): c for c in group.iter('control') if c.get('id')}
+        self.assertIn('61', ids)
+        chips = ids['61']
+        self.assertEqual(chips.findtext('ondown'), '60')
+        self.assertEqual(chips.findtext('onup'), '9002')
+        self.assertEqual([o.text for o in chips.findall('onclick')], ['SetFocus(50,$INFO[Container(61).Position])', 'SetFocus(60)'])
+        self.assertIn('9005', ids)                                           # the shared season menu action is kept, not drawn
+        self.assertIn('<visible>!Container.Content(seasons)</visible>', ET.tostring(ids['9005'], encoding='unicode'))
+
+    def test_an_episode_row_has_a_rim_that_stays_with_the_menu_open_and_shows_watched_and_progress(self):
+        xml = self.show.episode(True)
+        ET.fromstring(xml)
+        self.assertIn('Window.IsVisible(contextmenu)', xml)
+        self.assertIn('Integer.IsGreater(ListItem.PlayCount,0)', xml)
+        self.assertIn('ListItem.IsResumable', xml)                           # the shared progress bar of the badges
+        self.assertEqual(self.show.ROW_H, 232)
+        self.assertEqual(self.show.THUMB, (352, 198))
+
+    def test_the_episode_lists_say_where_the_menu_should_open(self):
+        xml = ET.fromstring('<control type="list" id="60"><left>5</left><width>9</width></control>')
+        self.show.restyle_list(xml)
+        focus = [n.text for n in xml.findall('onfocus')]
+        self.assertIn('SetProperty(Portrait.MenuRow,60,home)', focus)
+        self.assertIn('SetProperty(Portrait.MenuWide,2,home)', focus)
+
+    def test_the_episode_menu_opens_in_the_right_half(self):
+        spec = importlib.util.spec_from_file_location('windows_ctx_show', ROOT / 'migration/windows/ui/contextmenu.py')
+        ctx = importlib.util.module_from_spec(spec); spec.loader.exec_module(ctx)
+        conditions = [a.get('condition') for a in ctx.beside_the_item()]
+        self.assertTrue(any('MenuWide),2' in (c or '') for c in conditions))
 
 
 class DesktopSettings(unittest.TestCase):

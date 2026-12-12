@@ -39,9 +39,9 @@ def meta():
     return green + '$INFO[ListItem.Year]$INFO[ListItem.Genre,  ·  ]$INFO[ListItem.Duration(mins),  ·  ,m]$INFO[ListItem.MPAA,  ·  ]'
 
 
-def row(n, key, title, landscape, up='', down='', movie=False):
+def row(n, key, title, landscape, up='', down='', movie=False, ident=None, source=None, where=None):
     """One shared Info row. movie=True draws the movie page's version (its own id, 5201 + n): the same content, a movie-sized card."""
-    ident = (MOVIE_ID if movie else p.INFO_ID) + n
+    ident = ident or (MOVIE_ID if movie else p.INFO_ID) + n
     person = movie and key in ('cast', 'crew')
     w, h = MOVIE_VIDEO if movie and landscape else (PERSON, PERSON) if person else POSTER if movie else (320, 180) if landscape else CARD
     mask = 'thumb_mask.png' if landscape else 'avatar_s.png' if person else 'poster_mask.png'
@@ -59,7 +59,7 @@ def row(n, key, title, landscape, up='', down='', movie=False):
                 '</control>')
     shown = 'Integer.IsGreater(Container(%d).NumItems,0) | Container(%d).IsUpdating' % (ident, ident)
     # A movie shows only its own rows and every other title only the shared ones: a hidden row is never asked for, so a title never loads its cast twice.
-    shown = '[%s] + %s' % (shown, MOVIE if movie else NOT_MOVIE)
+    shown = '[%s] + %s' % (shown, where or (MOVIE if movie else NOT_MOVIE))
     gap = 24 if not person else 36
     rows_h = h + 8 + 64 + 8 + (30 if person else 0)
     return ('<control type="group"><visible>%s</visible><height>%d</height>' % (shown, 54 + rows_h) +
@@ -69,8 +69,8 @@ def row(n, key, title, landscape, up='', down='', movie=False):
             ('<control type="list" id="%d"><left>%d</left><top>54</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
              '%s<scrolltime tween="cubic" easing="out">300</scrolltime>'
              '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
-             '<content target="videos">$VAR[Portrait_Info_%s]</content></control>') % (
-                 ident, LEFT, W - LEFT, rows_h, up + down, w + gap, rows_h, item(False), w + gap, rows_h, item(True), key) +
+             '<content target="videos">$VAR[%s]</content></control>') % (
+                 ident, LEFT, W - LEFT, rows_h, up + down, w + gap, rows_h, item(False), w + gap, rows_h, item(True), source or 'Portrait_Info_%s' % key) +
             '</control>')
 
 

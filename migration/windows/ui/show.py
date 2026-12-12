@@ -18,11 +18,12 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
 sys.path.insert(0, str(HERE))
 import portrait as p
+import title
 
 W, H = 1920, 1080
-X = 200                # left edge of text and rows
-HERO = 560
-ROW_H = 250
+X = 72                 # left edge of text and rows (approved show page board 1)
+HERO = 456
+ROW_H = 232
 THUMB = (352, 198)
 NAV = ('onup', 'ondown', 'onleft', 'onright', 'onclick', 'visible')
 
@@ -49,7 +50,7 @@ def graft(source, target):
 
 
 def capsule(shared, ident, x, y, w, h, text, style, glyph):
-    xml = p.pill_button(ident, x, y, w, h, text, [], style, glyph, '', inline=True).replace('p_btn', 'wd_action')
+    xml = p.pill_button(ident, x, y, w, h, text, [], style, glyph, '', inline=True).replace('p_btn', 'wd_button')
     group = parse(xml)[0]
     button = find(group, ident)
     graft(find(shared, ident), button)
@@ -61,58 +62,157 @@ def capsule(shared, ident, x, y, w, h, text, style, glyph):
     return group
 
 
+RESUME = ('Resume S$INFO[Window(Home).Property(KodiIOS.ShowContinueSeason)] \u00b7 E$INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]')
+HAS_RESUME = '!String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueEpisode))'
+
+
+def variables():
+    """Windows-only variables for this page (Includes_WindowsShow.xml): the primary button says where you stopped, and the rows under the episodes ask TMDb Helper by the show's id."""
+    out = ('<variable name="Windows_Season_Chip"><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value>$INFO[ListItem.Season,Season ,]</value></variable>')
+    out += ('<variable name="Windows_Show_Play_Label"><value condition="%s">%s</value><value>$VAR[Portrait_Show_Play_Label]</value></variable>' % (HAS_RESUME, RESUME))
+    tmdb = 'plugin://plugin.video.themoviedb.helper/?info=%s&amp;tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]'
+    for key, info in SHOW_ROWS:
+        out += ('<variable name="Windows_Show_%s"><value condition="!Skin.HasSetting(%s) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id)) + System.HasAddon(plugin.video.themoviedb.helper)">%s</value><value></value></variable>'
+                % (key, title_setting(key), tmdb % info))
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<includes>%s</includes>\n' % out
+
+
+# The rows under the episodes, as on the movie page (approved board 4): the shared Info rows, asked for by the show.
+SHOW_ROWS = (('cast', 'cast'), ('crew', 'crew'), ('similar', 'recommendations'), ('videos', 'videos'))
+SHOW_ID = 5301
+
+
+def title_setting(key):
+    return next(r[3] for r in p.INFO_ROWS if r[0] == key)
+
+
+def below():
+    """Starring, Crew, More Like This, Videos & Trailers under the episodes: title.row with this page's own ids (5301 +), shown on the show's page only."""
+    out = []
+    ids = [SHOW_ID + n for n, (k, _) in enumerate(SHOW_ROWS)]
+    for n, (key, info) in enumerate(SHOW_ROWS):
+        row = next(r for r in p.INFO_ROWS if r[0] == key)
+        up = ''.join('<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup>' % (i, i) for i in ids[:n][::-1]) + '<onup>60</onup>'
+        down = ''.join('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (i, i) for i in ids[n + 1:])
+        xml = title.row(0, key, row[1], row[5], up, down, movie=True, ident=SHOW_ID + n, source='Windows_Show_%s' % key, where='Container.Content(seasons)')
+        out.append(ET.fromstring(xml))
+    return out
+
+
 def hero(shared):
     art = '$VAR[Portrait_Show_Art]'
-    logo = '$INFO[ListItem.Art(tvshow.clearlogo)]'
     xml = (p.image(0, 0, W, HERO, art, p.WHITE, '', '>scale', background=True) +
-           p.image(0, 0, W, HERO, p.MEDIA + 'white.png', '55000000') +
            p.image(0, 0, 1300, HERO, 'special://skin/extras/windows/hero_left.png') +
+           p.image(0, 0, 1000, HERO, 'special://skin/extras/windows/hero_left.png') +
            p.image(0, HERO - 260, W, 260, p.MEDIA + 'hero_fade.png') +
-           '<control type="image"><left>%d</left><top>120</top><width>760</width><height>200</height><aspectratio align="left" aligny="bottom">keep</aspectratio><texture>%s</texture></control>' % (X, logo) +
-           p.label(X, 120, 900, 200, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left',
-                   '<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>') +
-           p.label(X, 336, 900, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]' % p.GREEN,
-                   'wd_body', p.GREY, 'left'))
+           p.label(X, 130, 1200, 150, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left', '<aligny>bottom</aligny><wrapmultiline>false</wrapmultiline><scroll>false</scroll>') +
+           p.label(X, 296, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$INFO[Container(50).NumItems,  \u00b7  , Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
+                   'wd_body', p.GREY, 'left') +
+           p.label(X, 428, 900, 32, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % HAS_RESUME))
     group = parse('<control type="group"><width>%d</width><height>%d</height>%s</control>' % (W, HERO, xml))[0]
-    group.append(capsule(shared, 9002, X, 380, 420, 124, '$VAR[Portrait_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
-    group.append(capsule(shared, 9003, X + 444, 380, 540, 124, 'Download $VAR[Portrait_Season_Short]', 'glass', p.ICONS + 'download.png'))
+    group.append(capsule(shared, 9002, X, 344, 330, 72, '$VAR[Windows_Show_Play_Label]', 'primary', p.MEDIA + 'play.png'))
+    download = capsule(shared, 9003, X + 346, 344, 300, 72, 'Download', 'glass', p.ICONS + 'download.png')
+    group.append(download)
+    group.append(parse(p.icon(X + 346 + 300 - 52, 344 + 24, 24, p.ICONS + 'chevron-down.png', p.WHITE))[0])
+    # The round buttons beside Download (board 1): queue, mark watched, favourites / more. They act on the page's focused item through Kodi's own actions.
+    for n, (glyph, action, shown) in enumerate(ROUND):
+        ident = 9111 + n
+        extra = ('<visible>%s</visible>' % shown) if shown else ''
+        node = parse(p.circle_button(ident, X + 346 + 300 + 16 + n * 88, 344, 72, glyph, action, extra).replace('p_btn', 'wd_button'))[0]
+        group.append(node)
+    order = [9002, 9003] + ROUND_IDS
+    down = '<ondown condition="Control.IsVisible(%d)">%d</ondown><ondown>60</ondown>' % (CHIP_ID, CHIP_ID)
+    for i, ident in enumerate(order):
+        button = find(group, ident)
+        for tag in ('ondown', 'onright', 'onleft'):
+            for old in button.findall(tag):
+                button.remove(old)
+        extra = down + (('<onright>%d</onright>' % order[i + 1]) if i + 1 < len(order) else '') + (('<onleft>%d</onleft>' % order[i - 1]) if i else '')
+        for node in parse(extra):
+            button.append(node)
+        if ident in ROUND_IDS:
+            button.append(ET.fromstring('<onup>9001</onup>'))
     return group
 
 
+# Owner 2026-12-12: only two round buttons: the star adds the show to Favourites, the bell tracks it for upcoming seasons (the page's own bell, 9004, same script).
+FAVOURITE = ('RunScript(service.kodi.windows.bootstrap,favourite,title=$ESCINFO[ListItem.TVShowTitle],'
+             'path=$ESCINFO[Container.FolderPath],thumb=$ESCINFO[ListItem.Art(tvshow.poster)])')
+BELL = ('RunScript(service.kodi.ios.bootstrap,anticipated_bell,tmdb=$INFO[Window(Home).Property(KodiIOS.Bell.Tmdb)],title=$ESCINFO[ListItem.TVShowTitle])')
+ROUND = (('star.png', FAVOURITE, ''), ('bell.png', BELL, p.bell_shown()))
+ROUND_IDS = [9111 + n for n in range(len(ROUND))]
+CHIP_ID = 61
+CHIP_H = 52
+
+
 def season_row(shared):
+    """"Episodes", then one chip per season (approved board 1) instead of the small dropdown. The chips are their own list (61, the show's seasons by the same path the page was opened
+    with); a click or Enter on one moves the page's own season list (50, which feeds the episodes) to that season and drops into the episodes. The old dropdown 9005 stays in the page
+    (its shared actions are the page's season menu) but is not drawn, so an episodes page that still has it works."""
     original = find(shared, 9005)
     visible = None
     for node in shared.iter('control'):
         if node.get('type') == 'group' and any(c is original for c in node.iter('control')):
             visible = node.find('visible')
-    xml = ('<control type="group"><width>%d</width><height>110</height>' % W +
-           p.label(X, 10, 600, 90, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll>') +
-           p.label(W - X - 360, 10, 300, 90, '$VAR[Portrait_Season_Short]', 'wd_button', p.ACCENT, 'right', '<scroll>false</scroll>') +
-           p.icon(W - X - 44, 35, 36, 'chevron-down.png', p.ACCENT) + '</control>')
+    on = 'String.IsEqual(ListItem.Season,Container(50).ListItem.Season)'
+    chip = lambda focused: (
+        '<control type="group"><left>0</left><top>0</top><visible>String.IsEqual(ListItem.DBType,season)</visible>' +
+        p.surface(0, 0, 190, CHIP_H, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % on) +
+        p.surface(0, 0, 190, CHIP_H, 'round_s.png', p.SURFACE2, 26, '<visible>!%s</visible>' % on) +
+        (p.surface(-4, -4, 198, CHIP_H + 8, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % 'Control.HasFocus(%d)' % CHIP_ID) if focused else '') +
+        (p.surface(0, 0, 190, CHIP_H, 'round_s.png', p.SURFACE2, 26, '<visible>Control.HasFocus(%d) + !%s</visible>' % (CHIP_ID, on)) if focused else '') +
+        '<control type="label"><left>0</left><top>0</top><width>190</width><height>%d</height><font>wd_caption</font><align>center</align><aligny>center</aligny>'
+        '<textcolor>FF000000</textcolor><label>$VAR[Windows_Season_Chip]</label><visible>%s</visible></control>' % (CHIP_H, on) +
+        '<control type="label"><left>0</left><top>0</top><width>190</width><height>%d</height><font>wd_caption</font><align>center</align><aligny>center</aligny>'
+        '<textcolor>FFFFFFFF</textcolor><label>$VAR[Windows_Season_Chip]</label><visible>!%s</visible></control>' % (CHIP_H, on) + '</control>')
+    xml = ('<control type="group"><width>%d</width><height>150</height>' % W +
+           p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>!Container.Content(seasons)</visible>') +
+           p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>Container.Content(seasons)</visible>') +
+           ('<control type="list" id="%d"><left>%d</left><top>70</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
+            '<onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
+            '<onclick>SetFocus(50,$INFO[Container(%d).Position])</onclick><onclick>SetFocus(60)</onclick>'
+            '<itemlayout width="202" height="%d">%s</itemlayout><focusedlayout width="202" height="%d">%s</focusedlayout>'
+            '<content target="videos">$INFO[Container.FolderPath]</content></control>') % (
+                CHIP_ID, X, W - X, CHIP_H + 8, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + '</control>')
     group = ET.fromstring(xml)
     if visible is not None:
         group.insert(0, deepcopy(visible))
-    button = ET.fromstring('<control type="button" id="9005"><left>%d</left><top>0</top><width>440</width><height>110</height><label></label><texturefocus colordiffuse="14FFFFFF">%swhite.png</texturefocus><texturenofocus /></control>' % (W - X - 440, p.MEDIA))
+    button = ET.fromstring('<control type="button" id="9005"><left>%d</left><top>0</top><width>440</width><height>56</height><label></label><texturefocus /><texturenofocus />'
+                           '<visible>!Container.Content(seasons)</visible></control>' % (W - X - 440))
     for item in original.findall('onclick'):
         button.append(deepcopy(item))
     group.append(button)
     return group
 
 
+MARKED = 'Control.HasFocus(60) | Control.HasFocus(52) | [Window.IsVisible(contextmenu) + [String.IsEqual(Window(Home).Property(Portrait.MenuRow),60) | String.IsEqual(Window(Home).Property(Portrait.MenuRow),52)]]'
+SEEN = 'Integer.IsGreater(ListItem.PlayCount,0)'
+
+
 def episode(focused):
+    """One big row (approved board 2): the number, a 352 x 198 picture with its progress bar and watched tick, then the title, the small line and the plot. The focused row sits on a
+    dark card with a white rim, and its picture carries the play button; a row already watched is dimmed. The rim also stays while the right-click menu is open (board 3)."""
     w = W - 2 * X
-    tx = THUMB[0] + 40
-    glow = (p.surface(-24, 6, w + 48, ROW_H - 12, 'round_s.png', '14FFFFFF', 26, '<visible>Control.HasFocus(60) | Control.HasFocus(52)</visible>') if focused else '')   # only while the list itself has focus
+    num, tx = 66, 66 + THUMB[0] + 32
+    glow = ''
+    if focused:
+        glow = (p.surface(-22, 0, w + 44, ROW_H - 4, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % MARKED) +
+                p.surface(-19, 3, w + 38, ROW_H - 10, 'round_s.png', p.SURFACE, 26, '<visible>%s</visible>' % MARKED))
+    dim = '<visible>!%s</visible>' % SEEN
+    dimmed = '<visible>%s</visible>' % SEEN
     return ('<control type="group"><left>%d</left><visible>String.IsEqual(ListItem.DBType,episode)</visible>' % X + glow +
-            p.image(0, 18, THUMB[0], THUMB[1], p.MEDIA + 'white.png', p.SURFACE, diffuse=p.MEDIA + 'thumb_mask.png') +
-            p.image(0, 18, THUMB[0], THUMB[1], '$VAR[Portrait_Thumb]', p.WHITE, '', '>scale', p.MEDIA + 'thumb_mask.png', background=True) +
-            p.image(THUMB[0] // 2 - 34, 18 + THUMB[1] // 2 - 34, 68, 68, p.MEDIA + 'glass_72.png') +
-            p.icon(THUMB[0] // 2 - 14, 18 + THUMB[1] // 2 - 16, 30, p.MEDIA + 'play.png') +
-            p.episode_badges(0, 18, THUMB[0], THUMB[1]) +
-            p.label(tx, 18, w - tx, 46, '$INFO[ListItem.Episode,,. ]$INFO[ListItem.Title]', 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +
-            p.label(tx, 66, w - tx, 34, '$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  ·  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  ·  ]', 'wd_caption', p.GREY) +
-            p.label(tx, 100, w - tx, 30, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.ACCENT, 'left', '<visible>%s</visible>' % p.SHOW_CONTINUE) +
-            p.textbox(tx, 106, w - tx - 40, 110, '$INFO[ListItem.Plot]', 'wd_caption', p.GREY) + '</control>')
+            p.label(0, 18, 60, 198, '$INFO[ListItem.Episode]', 'wd_heading', p.GREY, 'center', '<aligny>center</aligny>') +
+            p.image(num, 18, THUMB[0], THUMB[1], p.MEDIA + 'white.png', p.SURFACE, diffuse=p.MEDIA + 'thumb_mask.png') +
+            p.image(num, 18, THUMB[0], THUMB[1], '$VAR[Portrait_Thumb]', p.WHITE, dim, '>scale', p.MEDIA + 'thumb_mask.png', background=True) +
+            p.image(num, 18, THUMB[0], THUMB[1], '$VAR[Portrait_Thumb]', '66FFFFFF', dimmed, '>scale', p.MEDIA + 'thumb_mask.png', background=True) +
+            ((p.image(num + THUMB[0] // 2 - 32, 18 + THUMB[1] // 2 - 32, 64, 64, p.MEDIA + 'glass_72.png', p.WHITE, '<visible>%s</visible>' % MARKED) +
+              p.icon(num + THUMB[0] // 2 - 12, 18 + THUMB[1] // 2 - 14, 28, p.MEDIA + 'play.png', p.WHITE, '<visible>%s</visible>' % MARKED)) if focused else '') +
+            p.episode_badges(num, 18, THUMB[0], THUMB[1]) +
+            p.label(tx, 20, w - tx, 40, '$INFO[ListItem.Title]', 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>' + dim) +
+            p.label(tx, 20, w - tx, 40, '$INFO[ListItem.Title]', 'wd_button', p.GREY, 'left', '<scroll>false</scroll>' + dimmed) +
+            p.label(tx, 64, w - tx, 30, '$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  \u00b7  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  \u00b7  ]', 'wd_caption', p.GREY) +
+            p.label(tx, 94, w - tx, 30, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.ACCENT, 'left', '<visible>%s</visible>' % p.SHOW_CONTINUE) +
+            p.textbox(tx, 112, w - tx - 40, 96, '$INFO[ListItem.Plot]', 'wd_caption', p.GREY) + '</control>')
 
 
 def restyle_list(node):
@@ -122,6 +222,10 @@ def restyle_list(node):
             node.remove(old)
     node.find('left').text = '0'
     node.find('width').text = str(W)
+    # The right-click menu is a dialog and cannot read this row: the row says where it is, so the menu opens beside it and the row keeps its rim (board 3).
+    ident = node.get('id')
+    for text in ('SetProperty(Portrait.MenuRow,%s,home)' % ident, 'SetProperty(Portrait.MenuWide,2,home)', 'ClearProperty(Portrait.MenuShow,home)'):
+        ET.SubElement(node, 'onfocus').text = text
     for tag, focused in (('itemlayout', False), ('focusedlayout', True)):
         layout = ET.fromstring('<%s height="%d">%s</%s>' % (tag, ROW_H, episode(focused), tag))
         node.append(layout)
@@ -146,7 +250,18 @@ def show_list(shared_page):
         if ident != 50:
             restyle_list(node)
             node.find('height').text = str(H)
+            if ident == 60:                      # up from the first episode goes to the chips (or the buttons when there are none)
+                for tag in ('onup',):
+                    for o in node.findall(tag):
+                        node.remove(o)
+                for t in ('<onup condition="Control.IsVisible(%d)">%d</onup>' % (CHIP_ID, CHIP_ID), '<onup>9002</onup>'):
+                    node.append(ET.fromstring(t))
+            for o in node.findall('ondown'):
+                node.remove(o)
+            for n in range(len(SHOW_ROWS)):         # Down from the last episode goes to the first row below that has something in it
+                node.append(ET.fromstring('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (SHOW_ID + n, SHOW_ID + n)))
         lists.append(node)
+    lists.extend(below())
     return lists
 
 
@@ -174,4 +289,10 @@ def install(skin):
     if not target.is_file():
         raise ValueError('Place the shared MyVideoNav page first (column.install)')
     target.write_text(place(target.read_text(encoding='utf-8')), encoding='utf-8')
+    (skin / '1080i' / 'Includes_WindowsShow.xml').write_text(variables(), encoding='utf-8')
+    includes = ET.parse(skin / '1080i' / 'Includes.xml')
+    root = includes.getroot()
+    if not any(n.tag == 'include' and n.get('file') == 'Includes_WindowsShow.xml' for n in root):
+        root.insert(0, ET.Element('include', {'file': 'Includes_WindowsShow.xml'}))
+        includes.write(skin / '1080i' / 'Includes.xml', encoding='utf-8', xml_declaration=True)
     return ['MyVideoNav.xml']

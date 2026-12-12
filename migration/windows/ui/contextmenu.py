@@ -35,6 +35,10 @@ def beside_the_item():
                 target = left - 24 - 472
             dx = round((target - centred_left) / (CANVAS[1] / float(PORTRAIT[1])))     # the slide runs inside the column's zoom, so it is in the phone page's units
             out.append(ET.fromstring('<animation effect="slide" end="%d,0" time="0" condition="String.IsEqual(Window(Home).Property(Portrait.MenuWide),%d) + String.IsEqual(Window(Home).Property(Portrait.MenuSlot),%d)">Conditional</animation>' % (dx, wide, slot)))
+    # An episode row (Windows show page): the menu opens in the right half beside the row, whatever the row.
+    target = 1180
+    dx = round((target - centred_left) / (CANVAS[1] / float(PORTRAIT[1])))
+    out.append(ET.fromstring('<animation effect="slide" end="%d,0" time="0" condition="String.IsEqual(Window(Home).Property(Portrait.MenuWide),2)">Conditional</animation>' % dx))
     return out
 
 
