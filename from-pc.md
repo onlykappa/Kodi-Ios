@@ -58,3 +58,16 @@ Back from the show page showed the TV page again in under 1 second, with the foc
 
 ## Still open
 Search first letter lost; wheel (TV page, row stepping); Library rows get no keyboard focus; Trailers row (themoviedb.helper videos list errors).
+
+---
+# UPDATE 3 (hot-edit)
+
+## 6. WORKS: Search box no longer loses the first typed letter
+Before: opening Search (mouse click on the tab or keyboard) and typing "ava" gave "va". Later keys always worked, even after moving the mouse, so only the FIRST key after the page opens was swallowed (the edit control shows its focus rim already, so defaultcontrol alone is not enough).
+File: `addons\skin.arctic.fuse.3\1080i\Custom_1105_Search.xml`
+```
+old: <onload>ClearProperty(Portrait.Title,home)</onload>
+new: <onload>ClearProperty(Portrait.Title,home)</onload><onload>AlarmClock(KodiSearchFocus,SetFocus(5101),00:01,silent)</onload>
+```
+On screen: "ava" typed right after opening gives "ava"; leave and reopen, type "xyz": all three kept (the box keeps its old text, that is separate: the field is not cleared on reopen).
+Note: the search box keeps the previous text when you come back to the page; the phone page clears it, probably worth the same here.
