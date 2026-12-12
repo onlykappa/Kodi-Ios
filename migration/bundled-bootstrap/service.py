@@ -862,7 +862,8 @@ def run():
   busy_watchdog.watch(lambda name:xbmc.getCondVisibility('Window.IsVisible(%s)'%name),
                       lambda:xbmc.getCondVisibility('Player.HasMedia') or xbmc.getCondVisibility('Player.Caching') or bool(xbmcgui.Window(10000).getProperty('KodiIOS.ContinueOpening')) or __import__('busy_hold').held(xbmcgui.Window(10000)),
                       lambda name:xbmc.executebuiltin('Dialog.Close(%s,true)'%name),monitor.waitForAbort,
-                      log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO))
+                      log=lambda text:xbmc.log('Kodi iOS '+text,xbmc.LOGINFO),
+                      loading=lambda:xbmc.getCondVisibility('Window.IsActive(videos) + String.StartsWith(Container.FolderPath,plugin://) + !Container.Content(seasons) + !Container.Content(episodes) + !Container.Content(movies) + !Container.Content(tvshows)'))
  threading.Thread(target=busy_watchdog_loop,daemon=True).start()
  # Settings > Notifications shows what iOS answered (notify_test.py); looked at every 30 s, written only when it changes.
  # The Settings setup card (docs/design/setup-items-in-settings-mockups.html): what the phone still needs, kept as Home window properties (setup_state.loop).
