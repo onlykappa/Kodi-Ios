@@ -9363,3 +9363,8 @@ Retest: `test_stream_quality` (35), `test_own_pipeline_edges` (19, including "no
 - Not covered: a streaming show from TMDb Helper has no such property, so its rows keep room for four lines. Making those shrink needs the app to read those plots first; not done.
 - Download pill: checked in the rig with a streaming-style fake show (Elementum on): Play Season 1 and Download sit side by side as on board 5. Not shown on a downloaded show, by design.
 - Evidence: desktop Kodi rig and unit tests (`test_episode_card`), not a phone.
+
+### ISSUE-767 follow-up 3: facts line, Resume, info rows and the movie page's buttons checked in the rig
+- Added "N Seasons" and the certificate to the show facts line (`Portrait_Show_Seasons`: a downloaded show's `KodiIOS.ShowSeasons`, else the number of season chips; `Portrait_Show_Certificate`: the item's MPAA). Rig render: "★ 7.9 · 2003 · 3 Seasons · TV-14 · Crime / Drama".
+- Seen working in the rig (fake show, so desktop Kodi rig, not a phone): "Resume S1 · E3", the "Episode 3 · 27 min left" line, the in-progress episode's "27 min left", Starring, Crew and More Like This rows (their lists stood in for TMDb Helper), and on the movie page the Watched eye and Favourite star toggling (eye-slash, gold star) through `item_state`.
+- Seen but not fixed: when a season has fewer than about five episodes there is a blank stretch between the last episode and Starring (the episode list keeps a fixed page-high size); More Like This titles are cut with "..." in a 220-unit label (the approved movie page's own row); the rig scrolls to the focused row, so the real page's scrolling still needs the phone.

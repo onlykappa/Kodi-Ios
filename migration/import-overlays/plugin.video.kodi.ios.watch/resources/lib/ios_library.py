@@ -695,6 +695,8 @@ def _directory(handle,params):
   warm_copy(movie_warm_target(rows),xbmcvfs)   # roadmap 1A.4: the movie most likely to be resumed
   prefetch_copy(movie_warm_target(rows),xbmcvfs)
  seen=set()
+ seasons={str(row[3].get('season')) for row in rows if row[3].get('mediatype')=='season'}
+ if seasons:props['KodiIOS.ShowSeasons']='%d Season%s'%(len(seasons),'' if len(seasons)==1 else 's')
  plots=[plot_lines(row[3].get('plot','')) for row in rows if row[3].get('mediatype')=='episode']
  if plots:props['KodiIOS.PlotLines']=str(max(plots))   # the page's rows are as tall as this season's longest plot (portrait.episode_sizes)
  for name,value in props.items():xbmcplugin.setProperty(handle,name,value)

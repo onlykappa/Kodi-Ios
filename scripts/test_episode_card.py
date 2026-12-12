@@ -58,6 +58,13 @@ class Card(unittest.TestCase):
         f = ns['plot_lines']
         self.assertEqual([f(''), f(None), f('short'), f('x' * 61), f('x ' * 90), f('x' * 900)], [0, 0, 1, 2, 3, 4])
 
+    def test_show_facts_line_has_seasons_and_certificate(self):
+        # Approved board 5: "8.5 · 2016 · 4 Seasons · 15 · Mystery"
+        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/portrait.py').read_text()
+        self.assertIn('$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Seasons,  ·  ]$VAR[Portrait_Show_Certificate,  ·  ]$VAR[Portrait_Show_Genres,  ·  ]', text)
+        self.assertIn('name="Portrait_Show_Seasons"', text)
+        self.assertIn('name="Portrait_Show_Certificate"', text)
+
 
 if __name__ == '__main__':
     unittest.main()

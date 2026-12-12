@@ -1256,7 +1256,7 @@ def show_header(ids_down):
   image(0,0,WIDTH,art_h,MEDIA+'hero_fade.png')+image(0,0,WIDTH,300,MEDIA+'fade_down.png')+
   '<control type="image"><left>%d</left><top>430</top><width>800</width><height>230</height><aspectratio align="left" aligny="bottom">keep</aspectratio><texture>%s</texture></control>'%(SIDE,logo)+
   label(SIDE,430,WIDTH-2*SIDE,230,'$VAR[Portrait_Show_Title]','p_title',WHITE,'left','<aligny>bottom</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEmpty(ListItem.Art(tvshow.clearlogo))</visible>')+
-  label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Genres,  ·  ]'%ACCENT,'p_foot',GREY,'left')+'</control>')
+  label(SIDE,672,WIDTH-2*SIDE,52,'[COLOR %s]$VAR[Portrait_Show_Rating,★ ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Seasons,  ·  ]$VAR[Portrait_Show_Certificate,  ·  ]$VAR[Portrait_Show_Genres,  ·  ]'%ACCENT,'p_foot',GREY,'left')+'</control>')
  play_visible='Container.Content(seasons) | [Container.Content(episodes) + '+DOWNLOADED_SHOW+'] | ['+STREAM_EP+']'
  ONE_PACE='!String.IsEmpty(Container(50).ListItem.Property(onepace))'   # ISSUE-499: One Pace arcs download through the app's own route, not Elementum
  download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
@@ -1479,6 +1479,11 @@ SHOW_VARS=('<variable name="Portrait_Show_Art"><value condition="!String.IsEmpty
 # Downloaded pages keep show metadata stable while an episode card is focused.
 SHOW_VARS+=''.join('<variable name="Portrait_Show_%s"><value condition="%s + !String.IsEmpty(Container.Property(KodiIOS.Show%s))">$INFO[Container.Property(KodiIOS.Show%s)]</value><value>$INFO[ListItem.%s]</value></variable>'%
  (name,DOWNLOADED_SHOW,name,name,label) for name,label in (('Plot','Plot'),('Year','Year'),('Rating','Rating'),('Genres','Genre')))
+# Board 5 facts line: "4 Seasons" (a seasons page counts its chips; a downloaded show says so itself) and the certificate.
+SHOW_VARS+=('<variable name="Portrait_Show_Seasons">'
+ '<value condition="!String.IsEmpty(Container.Property(KodiIOS.ShowSeasons))">$INFO[Container.Property(KodiIOS.ShowSeasons)]</value>'
+ '<value condition="Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)">$INFO[Container(50).NumItems] Seasons</value></variable>'
+ '<variable name="Portrait_Show_Certificate"><value condition="!String.IsEmpty(ListItem.MPAA)">$INFO[ListItem.MPAA]</value><value condition="!String.IsEmpty(Container(50).ListItem.MPAA)">$INFO[Container(50).ListItem.MPAA]</value></variable>')
 SHOW_VARS+='<variable name="Portrait_Show_Play_Label"><value condition="String.IsEqual(Container(50).ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueSeason))">Resume S$INFO[Window(Home).Property(KodiIOS.ShowContinueSeason)] · E$INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]</value><value condition="%s + Container.Content(seasons) + !String.IsEmpty(Container(50).ListItem.Property(KodiIOS.PlayLabel))">$INFO[Container(50).ListItem.Property(KodiIOS.PlayLabel)]</value><value condition="%s">$INFO[Container.Property(KodiIOS.PlayLabel)]</value><value>Play $VAR[Portrait_Season_Short]</value></variable>'%(DOWNLOADED_SHOW,DOWNLOADED_SHOW)
 SHOW_VARS+='<variable name="Portrait_Chip_Label"><value condition="!String.IsEmpty(ListItem.Property(KodiIOS.ChipLabel))">$INFO[ListItem.Property(KodiIOS.ChipLabel)]</value><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">Season $INFO[ListItem.Season]</value><value>$INFO[ListItem.Label]</value></variable>'
 # "Season 4" (or Specials), not the season's long name, on the Play and Download buttons (owner, build 229).
