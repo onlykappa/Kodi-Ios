@@ -49,7 +49,8 @@ def _row(n):
            p.image(x, 0, W - x, 2, p.MEDIA + 'white.png', p.SEP, '<visible>String.IsEqual(Window().Property(%s.pos),mid) | String.IsEqual(Window().Property(%s.pos),last)</visible>' % (key, key)) +
            '<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s</control>' % (9610 + n, W, ROW, sp.highlight(p, W, ROW)))
     xml += (p.surface(PAD, (ROW - TILE) // 2, TILE, TILE, 'tile100.png', _P(key + '.tint'), 28) +
-            p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', p.WHITE, 'center') +
+            p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', p.WHITE, 'center', '<visible>![String.IsEqual(Window().Property(%s.tint),FFFFFFFF)]</visible>' % key) +
+            p.label(PAD, (ROW - TILE) // 2, TILE, TILE, _P(key + '.initial'), 'wd_button', 'FF000000', 'center', '<visible>String.IsEqual(Window().Property(%s.tint),FFFFFFFF)</visible>' % key) +   # PC build 90: white initials on a white tile
             p.label(x, 10, W - x - 420, 46, _P(key + '.name'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +
             p.label(x, 52, W - x - 420, 36, _P(key + '.sub'), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>') +
             _tones(key, W - PAD - 36 - 360, 0, 340) + p.icon(W - PAD - 30, (ROW - 30) // 2, 30, 'chevron-right.png', p.DIM) + '</control>')
@@ -74,12 +75,12 @@ def page():
                  '<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>64</height><label></label><texturefocus border="26" colordiffuse="33FFFFFF">%sround_s.png</texturefocus><texturenofocus /></control>' % (9101 + i, x, 310 if i == 0 else 160, p.MEDIA) +
                  p.label(x, 0, 310 if i == 0 else 160, 64, title, 'wd_button', 'FF000000', 'center', '<visible>%s</visible><scroll>false</scroll>' % on) +
                  p.label(x, 0, 310 if i == 0 else 160, 64, title, 'wd_button', p.WHITE, 'center', '<visible>!%s</visible><scroll>false</scroll>' % on))
-    counts = ('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>' % (idle, W) + p.surface(0, 0, W, 150, 'group.png', p.SURFACE, 22) +
+    counts = ('<control type="group"><visible>%s</visible><width>%d</width><height>160</height>' % (idle, W) + p.surface(0, 0, W, 150, 'group.png', p.SURFACE, 64) +
               _stat(0, 'n.total', p.WHITE, 'providers') + _stat(1, 'n.working', 'FF30D158', 'working') + _stat(2, 'n.attention', 'FFFF9F0A', 'need a look') +
               _stat(3, 'n.unchecked', p.GREY, 'not checked') + '</control>')
     foot = ('<control type="group"><visible>%s</visible><width>%d</width><height>80</height>' % (idle, W) + p.label(PAD, 6, W - 2 * PAD, 70, _P('foot'), 'wd_caption', p.GREY, 'left',
             '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>') + '</control>')
-    progress = ('<control type="group"><visible>%s</visible><width>%d</width><height>180</height>' % (running, W) + p.surface(0, 0, W, 160, 'group.png', p.SURFACE, 22) +
+    progress = ('<control type="group"><visible>%s</visible><width>%d</width><height>180</height>' % (running, W) + p.surface(0, 0, W, 160, 'group.png', p.SURFACE, 64) +
                 p.label(PAD, 16, W - 2 * PAD, 50, _P('run.title'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +
                 p.image(PAD, 78, W - 2 * PAD, 8, p.MEDIA + 'white.png', 'FF3A3A3C') +
                 ''.join(p.image(PAD, 78, max(16, (W - 2 * PAD) * k // 10), 8, p.MEDIA + 'white.png', p.ACCENT, '<visible>String.IsEqual(Window().Property(run.bar),%d)</visible>' % k) for k in range(1, 11)) +

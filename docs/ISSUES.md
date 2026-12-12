@@ -10047,3 +10047,11 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Sign-in sheet: "Not now" button and code box had pointed ends (no texture at that height). Button is now 72 high, code box uses the card radius. Not proven on the PC.
 - Genre pictures not saved (no `genre_photos` folder): the save failure was silent. Logging added (first save, first three failures, non-http address). Cause still unknown: needs the PC log lines "genre picture".
 - Open: Backspace on the AllDebrid sheet also leaves Accounts (needs a log with the key press), Information chip clipped, Add-ons list overlap (board 7 pending).
+
+## ISSUE-WIN-70: PC results of build #90, second round (package #91)
+
+- Genre pictures not saved: the lists give `image://<quoted address>/`; the wrapper is now unquoted before the http check (`startup_loader.localize_photos`). Not proven on the PC.
+- Backspace on the AllDebrid sheet left Accounts: the log shows the sheet closed, then 4 s later "sign-in: canceled". Cause: the worker thread's closing step ran `Dialog.Close(all,true)` after the person had already left the sheet, which closed the Accounts page. The worker now closes only if the person has not left (shared `debrid_signin_ui.py`, `torbox_signin_ui.py`, same logic on the phone; not proven on the PC or phone).
+- Season chips white with the menu open: the chips are now "selected" only when no modal dialog is open. Not proven on the PC.
+- "Not now" capsule (choice sheet) pointed: 96 high used pill_128; the Windows copy now uses pill_96. Providers panels use the card radius; initials on a white tile are drawn black. Silver tiles darker. Not proven on the PC.
+- Open: empty Home flash is gone, but after "Skip for now" the hero shows without rows, is replaced by "Find something to watch" at about 10 s and rows come by 15 s (log lines for that window requested). Add-ons page shows two lists drawn over each other (redesign pending). Profile Settings window and the provider detail page are still phone/old windows.

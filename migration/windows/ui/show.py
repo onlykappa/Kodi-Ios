@@ -169,7 +169,7 @@ def season_row(shared):
     for node in shared.iter('control'):
         if node.get('type') == 'group' and any(c is original for c in node.iter('control')):
             visible = node.find('visible')
-    on = '[String.IsEqual(ListItem.Season,Container(50).ListItem.Season) + !String.IsEmpty(ListItem.Season)]'
+    on = '[String.IsEqual(ListItem.Season,Container(50).ListItem.Season) + !String.IsEmpty(ListItem.Season) + !System.HasActiveModalDialog]'
     chip = lambda focused: (
         '<control type="group"><left>0</left><top>0</top><visible>String.IsEqual(ListItem.DBType,season)</visible>' +
         p.surface(0, 0, 190, CHIP_H, 'round_s.png', 'FFFFFFFF', 26, '<visible>%s</visible>' % on) +

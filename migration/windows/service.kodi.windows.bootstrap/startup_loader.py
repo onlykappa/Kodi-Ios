@@ -279,6 +279,9 @@ def localize_photos(folder, set_property, fetch=None, workers=6, log=lambda text
             with lock:pending.discard(name)
 
     def put(name, url):
+        if url and str(url).startswith('image://'):   # PC build 90: the lists hand over image://<quoted address>/ ; the real address is inside
+            from urllib.parse import unquote
+            url = unquote(str(url)[len('image://'):]).rstrip('/')
         if not url or not str(url).startswith(('http://', 'https://')):
             if url and not seen.get('odd'):
                 seen['odd'] = True;log('Kodi Windows genre picture address is not http: %s' % str(url)[:60])
