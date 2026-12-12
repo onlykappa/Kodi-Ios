@@ -1,6 +1,6 @@
 # Windows edition: full status (read this first)
 
-Branch `feature/windows-desktop`, draft PR #102. One page for the owner, the coder and the tester. Last updated with package **#119**, 2026-12-12.
+Branch `feature/windows-desktop`, draft PR #102. One page for the owner, the coder and the tester. Last updated with package **#119 (green, untested on the PC)**, 2026-12-12.
 Detail lives in `docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at the bottom), `docs/DECISIONS.md` (DEC-WIN-001 to 004), `migration/windows/README.md` and the mockups in `migration/windows/mockups/`.
 
 ## How to read the status
@@ -25,6 +25,33 @@ Detail lives in `docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at 
 2. Download the artifact `kodi-reimagined-windows-portable-zip` from the run page (GitHub sign-in; artifacts last 7 days). Unzip twice into an empty folder, run `kodi.exe`, "More info > Run anyway" (unsigned). `Kodi-Reimagined-Setup` is the installer, only for testing an install.
 3. Logs: Settings > Tools and help > Export diagnostic log. Useful lines: `Kodi Windows trail`, `show page`, `skin includes`, `library watch`, `Library artwork`, `genre pictures`, `pointer nudge`, `airplay spike`, `windows download`, `exit`, `timing`. Debug logging is off by default.
 4. Current package: **#119**. Each package contains everything before it.
+
+## Package #119: ready, what it holds
+Built green (run 49039892589, commit 6606510). Contains everything since #114: build the skin views early so show pages fill; Up and the wheel never reach the tab pills; rows reach the screen edge; right click uses the poster under the pointer; pointer nudge after Search reloads; library artwork watch (posters for downloaded titles); Audio and Subtitles buttons open the board 9 sheets; AirPlay spike packed for Python 3.11 and 3.8; Search genre pictures at once for 7 of 12 genres; fuller exit and trail logging. None of it is proven until the PC says so.
+
+## Test checklist for #119 (nothing here is proven yet)
+Mark each PASS/FAIL with a log line if it fails.
+1. First launch, Skip for now: Home hero and rows appear, no empty Home.
+2. Normal launch: time to hero and rows.
+3. Home mouse: hover follows the pointer; left click opens the title.
+4. Right click on a poster that is not highlighted opens that poster's menu.
+5. Wheel on Home, Movies, TV scrolls and never selects a tab pill; rightmost poster is clickable.
+6. Open a show from Home: chips and episodes fill (NCIS, Naruto, Star Wars: Visions).
+7. Open a show from Search; Back returns to Search.
+8. Search: type, wait for results, leave the pointer on a poster, results highlight follows it.
+9. Search genre tiles show pictures at once (7 of 12); note the other 5.
+10. Play a title: start time, buffering (note AV1 or H.264).
+11. Player: gear icon visible; Audio and Subtitles buttons open the new sheets; sheet actions work with a real video.
+12. Volume bar fades after muting.
+13. Press Download on a title; then open Downloaded Movies and wait a minute: posters present?
+14. Play a Drive-stored title: opens fast, no buffering.
+15. P2P: play a torrent source through Elementum.
+16. Tools > AirPlay test with an AirPlay TV on the network.
+17. Close Kodi and time it (target under 15 s).
+18. Wheel and click on Providers (stops at row 2?), Library hub, Add-ons, File manager, Event log, Information, Favourites, Profiles.
+19. Trakt sign-in Backspace; header gear and Search clicks.
+20. Installer and Check for updates (needs a newer package).
+After the run: Export diagnostic log.
 
 ## Status by area
 
