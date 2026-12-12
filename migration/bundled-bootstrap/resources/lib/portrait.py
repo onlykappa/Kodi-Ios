@@ -1518,27 +1518,30 @@ def info_variables():
   cond='!Skin.HasSetting(%s) + System.HasAddon(plugin.video.themoviedb.helper) + !String.IsEmpty(Container(50).ListItem.Property(tvshow.tmdb_id))'%setting
   show_rows+='<variable name="Portrait_ShowInfo_%s"><value condition="%s">%s$VAR[Portrait_ShowInfo_Query]</value><value></value></variable>'%(key,e(cond),e(tmdb%info))
  return query+rows+show_q+show_rows
+CAPTION_H=144   # four lines of the 28-point caption: a title of up to three lines and the year or role under it
 def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
  id=(INFO_ID if base is None else base)+n;w,h=(400,225) if landscape else (220,330)
  if key=='cast':w=h=200   # approved movie and show pages: cast as round portraits with the name and the role under them
+ # Owner (2026-12-12): a long title ("Related Show ...") ended in "..." in one 220-unit line. The title wraps, the year or role follows it in grey, four lines in all.
+ caption=lambda w,h:textbox(0,h+10,w,CAPTION_H,'$INFO[ListItem.Label][CR][COLOR %s]$INFO[ListItem.Label2][/COLOR]'%GREY,'p_cap',WHITE)
  def item(focused):
   zoom='<animation effect="zoom" start="100" end="104" time="160" center="auto">Focus</animation>' if focused else ''
   if key=='cast':
    return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
     image(0,0,w,h,MEDIA+'avatar.png',SURFACE)+
     image(0,0,w,h,'$INFO[ListItem.Icon]',WHITE,'','>scale',MEDIA+'avatar.png',background=True)+
-    label(0,h+10,w,44,'$INFO[ListItem.Label]','p_cap',WHITE)+label(0,h+52,w,40,'$INFO[ListItem.Label2]','p_cap',GREY)+'</control>')
+    caption(w,h)+'</control>')
   return ('<control type="group"><left>%d</left><top>10</top>%s'%(SIDE,zoom)+
    image(0,0,w,h,MEDIA+'white.png',SURFACE,diffuse=MEDIA+('thumb_mask.png' if landscape else 'poster_mask.png'))+
    image(0,0,w,h,'$INFO[ListItem.Art(%s)]'%('thumb' if landscape else 'poster'),WHITE,'','>scale',MEDIA+('thumb_mask.png' if landscape else 'poster_mask.png'),background=True)+
    ('' if landscape else image(0,0,w,h,'$INFO[ListItem.Art(thumb)]',WHITE,'<visible>String.IsEmpty(ListItem.Art(poster))</visible>','>scale',MEDIA+'poster_mask.png',background=True))+
-   label(0,h+10,w,44,'$INFO[ListItem.Label]','p_cap',WHITE)+label(0,h+52,w,40,'$INFO[ListItem.Label2]','p_cap',GREY)+'</control>')
+   caption(w,h)+'</control>')
  shown='Integer.IsGreater(Container(%d).NumItems,0) | Container(%d).IsUpdating'%(id,id)
  return (label(SIDE,0,WIDTH-2*SIDE,110,title,'p_h3',WHITE,'left','<aligny>bottom</aligny><visible>%s</visible>'%shown)+
   ('<control type="list" id="%d"><left>0</left><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
    '<scrolltime tween="cubic" easing="out">300</scrolltime><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
-   '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+110,shown,w+GAP,h+110,item(False),w+GAP,h+110,item(True),prefix,key))
+   '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+60+CAPTION_H,shown,w+GAP,h+60+CAPTION_H,item(False),w+GAP,h+60+CAPTION_H,item(True),prefix,key))
 
 def video_info(original):
  """The movie page (owner-approved mockup, 2026-12-12, boards 4 and 5): title and facts at the left over the art, Play and Download
