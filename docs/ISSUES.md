@@ -10150,3 +10150,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Rig check (desktop Kodi, OpenGL renderer, test clip): level -50 turned the whole picture grey live, with no restart; log shows "CMS configuration changed, reload LUT". Tests: `scripts/test_windows_saturation.py` (header, identity at 0, grey at -50, clamp, setting order, phone/Windows built-in).
 - Not proven on the PC (DirectX renderer): check that the slider on the gear's Picture page changes the colours live, that 0 looks like before, and that colour stays right in HDR videos (the table is applied after Kodi's own conversion).
 - Hybrid Video settings (owner): not built yet. The gear still opens the Picture page (AI Upscale + Saturation). Plan: add a "More video options" row there that opens Kodi's own Video settings (`ActivateWindow(osdvideosettings)`), and View mode / Zoom rows.
+
+### ISSUE-WIN-84: Video settings restyled on Kodi's own dialog (the hybrid "More video options" row was rejected and reverted)
+- Owner: the "More video options" row is not wanted; keep every Kodi video setting and make the window look like the other pages.
+- Change: `settingscat.py` edits `Dialog_DialogSettings.xml`: a gap between Kodi's four setting groups, and a Saturation `- value +` pill in the header (Video settings only) that sends `RunScript(service.kodi.windows.bootstrap,saturation,step,+-5)`. All rows stay Kodi's own, so every setting works.
+- Not possible natively: the "Picture" and "View" captions of board 2 (Kodi gives these groups no labels), and the long "Video stream" value still scrolls inside its row.
+- Rig (desktop Kodi, mockup-level evidence): layout renders; the rig runs the phone bootstrap, so the `step` script was not exercised there. Not proven on the PC.

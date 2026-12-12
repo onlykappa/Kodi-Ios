@@ -94,6 +94,14 @@ def run(argv):
             xbmc.log('Kodi Windows saturation: %s refused: %s' % (params.get('setting'), reply['error'].get('message')), xbmc.LOGWARNING)
             return None
         return reply.get('result', True)
-    level = clamp(argv[0] if argv else 0)
+    if argv and argv[0] == 'step':
+        # Kodi's own Video settings window: the - and + buttons send `step,5` / `step,-5` (the level is read back from the saved file name)
+        import re
+        current = rpc('Settings.GetSettingValue', {'setting': 'videoscreen.cms3dlut'})
+        found = re.search(r'saturation_([+-]\d+)\.3dlut', str((current or {}).get('value', '')) if isinstance(current, dict) else '')
+        level = clamp((int(found.group(1)) if found else 0) + int(argv[1]))
+    else:
+        level = clamp(argv[0] if argv else 0)
     sent = apply(level, xbmcvfs.translatePath('special://profile/'), rpc)
+    xbmc.executebuiltin('SetProperty(WinSaturation,%+d,Home)' % level)
     xbmc.log('Kodi Windows saturation: level %+d, %s' % (level, 'applied' if sent else 'not applied'), xbmc.LOGINFO)
