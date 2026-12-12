@@ -111,3 +111,16 @@ All times are seconds after the first log line (kodi.exe start):
 So every copy is served in milliseconds; the time goes on WHEN the rows are asked (the skin only asks after about 9 s except the first row) and on the 3.5 s before the service runs at all.
 Tried: starting the listing-cache thread first thing in `settle` (before hide_parent_rows, seed_skin, seed_nodes, trim_helper_menu): NO gain (the 2.8 s is inside the thread's imports), reverted.
 Suggestions, cheapest first: (1) item 5 above (skip/postpone the two TMDb probes: already 4 to 8 s). (2) Find what makes the skin ask for rows 2 to 9 only after about 8 s (the 22 `PortraitCache.*` flags are already on at start, so the skin could ask at load): rows 5005 had 18 items at 9 s but was asked at 5.4 s, so something in Home.xml holds the other rows back (not Portrait.FirstCover: it is False at 2.9 s). (3) A new install has no copies in the profile at all: ship the 28 copies (and the 22 flags) in the installer's seed so the very first launch is the same as this warm one; the code already seeds from "the lists shipped in the app" (`cache.seed(... cache.load_seeds(watch))`): check those seed files are in the package and newer than a few days.
+
+---
+# UPDATE 6 (owner request)
+
+## 9. WORKS: show page rating line and Play/Download/star row moved down 24 px (less black between the title and the buttons)
+File: `addons\skin.arctic.fuse.3\1080i\MyVideoNav.xml`, header group only (the first ~16000 characters of the line):
+```
+rating/meta label:            <top>296</top>  ->  <top>320</top>
+Play, Download and star groups (4 of them): <top>344</top>  ->  <top>368</top>
+chevron image next to Download (left 666):  <top>368</top>  ->  <top>392</top>
+"continue watching" label (left 72):        <top>428</top>  ->  <top>452</top>
+```
+The plot text below did not move, so the gap between the buttons and the plot went from about 60 to about 37 px; nothing overlaps.
