@@ -16,7 +16,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -1782,6 +1782,28 @@ class HandOverCard(unittest.TestCase):
         self.assertNotIn('id="9821"', text)                           # nothing in it can take focus or a tap
         self.assertNotIn('<left>-460</left>', text)                   # the portrait card's own glow and poster are gone
         ET.fromstring(text.split('?>', 1)[1])                         # still well formed
+
+
+class DesktopProviders(unittest.TestCase):
+    def test_pages_are_well_formed_wide_and_keep_the_shared_ids(self):
+        import re
+        for text in (providerspage.providers_page(), providerspage.one_page()):
+            root = ET.fromstring(text.split('\n', 2)[2])
+            self.assertNotIn('p_title', text)
+            self.assertNotIn('p_body', text)
+            self.assertIn('desktop: full width', text)
+            ids = re.findall(r'<control type="button" id="(\d+)"', text)
+            self.assertEqual(len(ids), len(set(ids)))
+        ids = set(re.findall(r'<control type="button" id="(\d+)"', providerspage.providers_page()))
+        self.assertTrue({'9001', '9101', '9102', '9690', '9691', '9611', '9638'} <= ids)
+        one = set(re.findall(r'<control type="button" id="(\d+)"', providerspage.one_page()))
+        self.assertEqual({'9001', '9611', '9612', '9613'}, one)
+
+    def test_install_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / '1080i').mkdir()
+            self.assertEqual(providerspage.install(root), ['IOSProviders.xml', 'IOSProvider.xml'])
+            self.assertEqual(providerspage.install(root), [])
 
 
 class KodiSettingsChips(unittest.TestCase):

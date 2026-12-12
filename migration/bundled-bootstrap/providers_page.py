@@ -315,9 +315,9 @@ def run(key=''):
             elif not key and control in (9101, 9102):
                 state['tab'] = 'streaming' if control == 9101 else 'sports'
                 self.fill()
-            elif not key and control == 9620:
+            elif not key and control == 9690:
                 start([r['key'] for r in self.rows if not r['off']], state['tab'])
-            elif not key and control == 9621:
+            elif not key and control == 9691:
                 state['stop'] = True
             elif not key and 9611 <= control <= 9610 + len(self.slots) and self.slots[control - 9611]:
                 prefix = 'stream:' if state['tab'] == 'streaming' else ''
