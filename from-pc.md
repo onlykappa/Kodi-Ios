@@ -38,3 +38,23 @@ new: same control with <visible>!Control.HasFocus(52) + !Control.HasFocus(60)</v
 
 ## Not yet done
 TV page empty about 3 to 16 s after Back from a show page; Search first letter lost.
+
+---
+# UPDATE 2 (hot-edit, same build 65)
+
+## 5. WORKS: first launch much faster: hero 7 s, full first poster row by about 10 s (was hero 7 s, titles 13 s, posters done 18 s)
+Cause: `probe_rows` in `startup_loader.py` runs two synchronous TMDb Helper reads at start-up (log: "rows probe ... 5 items in 6.5s" and "... in 3.2s", 17:32:40 to 17:32:44) exactly while the first poster row is filling in; they compete with the rows' own TMDb Helper work. With them skipped the row is complete 4 to 8 s sooner (same machine, same warm profile, 28 copies). Rest of the launch unchanged: win_check 1.7 s, "22 rows served from copies" about 8 s after the first log line.
+File: `addons\service.kodi.windows.bootstrap\startup_loader.py`
+```
+old: (first body line of probe_rows, right after its docstring)
+     for path in ('plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc',
+new: return    # skip the two TMDb probes at start-up
+     for path in ('plugin://plugin.video.themoviedb.helper/?info=discover&tmdb_type=movie&sort_by=popularity.desc',
+```
+(Better: keep the probes but run them 30 s after start, or only when Home is empty.)
+
+## (b) Back from a show page to TV: the empty page is NOT there on this launch
+Back from the show page showed the TV page again in under 1 second, with the focus rim on the poster I had clicked (Law and Order). The slow empty page I logged before happened only on the FIRST run after the install: opening the show then logged "Unloaded skin" (skin reload 1.2 s after the click: the one-time includes build). This launch there was no skin reload on opening the show (only the one at start-up). So (b) is the first-run includes build; building them before Home is first shown (install or first start) should fix the first run too.
+
+## Still open
+Search first letter lost; wheel (TV page, row stepping); Library rows get no keyboard focus; Trailers row (themoviedb.helper videos list errors).
