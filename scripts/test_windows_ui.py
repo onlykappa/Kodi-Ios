@@ -1384,6 +1384,35 @@ class ProfilesWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
+class TrackSheets(unittest.TestCase):
+    """The Subtitle and Audio settings sheets (board 9) and their handler's text helpers."""
+
+    def load(self, path, name):
+        spec = importlib.util.spec_from_file_location(name, ROOT / path)
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_sheets_have_unique_ids_the_handler_uses_and_no_phone_fonts(self):
+        sheets = self.load('migration/windows/ui/tracksheets.py', 'win_tracksheets')
+        for build, ids in ((sheets.subtitle_window, {'9900', '9920', '9930', '9940', '9941', '9942', '9950'}), (sheets.audio_window, {'9900', '9910', '9930', '9940', '9941', '9942'})):
+            text = build()
+            found = re.findall(r' id="(\d+)"', text)
+            self.assertEqual(len(found), len(set(found)))
+            self.assertTrue(ids <= set(found))
+            self.assertNotRegex(text, r'<font>p_')
+            ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+
+    def test_stream_text_and_steps(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/windows/service.kodi.windows.bootstrap'))
+        pages = self.load('migration/windows/service.kodi.windows.bootstrap/track_pages.py', 'win_track_pages')
+        self.assertEqual(pages.stream_text({'language': 'eng', 'name': 'English', 'codec': 'ac3', 'channels': 6}), 'eng English (6 AC3)')
+        self.assertEqual(pages.stream_text(None), '')
+        self.assertEqual(pages.seconds(0.025), '0.025 s')
+        self.assertEqual(pages.volume_step(70), 14)
+        self.assertEqual(pages.volume_step(130), 20)
+
+
 class DesktopStockWindows(unittest.TestCase):
     """Event log, File manager and the System information chip row: Kodi's ids kept, no phone fonts."""
 

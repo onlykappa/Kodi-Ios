@@ -648,10 +648,12 @@ def video_settings_watch(xbmc, monitor):
     def watch():
         while not monitor.waitForAbort(0.25):
             try:
-                if xbmc.getCondVisibility('Window.IsActive(osdvideosettings)') and xbmc.getCondVisibility('Player.HasVideo'):
-                    xbmc.executebuiltin('Dialog.Close(osdvideosettings,true)')
-                    xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,videosettings)')
-                    monitor.waitForAbort(1.5)
+                for window, page in (('osdvideosettings', 'videosettings'), ('osdsubtitlesettings', 'subtitlesettings'), ('osdaudiosettings', 'audiosettings')):
+                    if xbmc.getCondVisibility('Window.IsActive(%s)' % window) and xbmc.getCondVisibility('Player.HasVideo'):
+                        xbmc.executebuiltin('Dialog.Close(%s,true)' % window)
+                        xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,%s)' % page)
+                        monitor.waitForAbort(1.5)
+                        break
             except Exception:
                 pass
     thread = threading.Thread(target=watch, name='kodi-windows-video-settings', daemon=True)
@@ -668,6 +670,10 @@ def main(argv):
     if len(argv) > 1 and argv[1] == 'videosettings':
         import video_page
         video_page.show()
+        return
+    if len(argv) > 1 and argv[1] in ('subtitlesettings', 'audiosettings'):
+        import track_pages
+        track_pages.show('audio' if argv[1] == 'audiosettings' else 'subtitle')
         return
     if len(argv) > 1 and argv[1] == 'saturation':
         import saturation
