@@ -117,9 +117,9 @@ def show(kind):
                 rpc('Player.SetSubtitle', {'playerid': pid, 'subtitle': 'off' if on else 'on'})
                 xbmc.sleep(150)
                 self.draw()
-            elif control == 9950 and not audio:
+            elif control == 9950 and not audio:   # the app's own search, download and sync (tracks.py 'auto'), as the phone's "Download and apply"
                 self.close()
-                xbmc.executebuiltin('ActivateWindow(subtitlesearch)')
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tracks,auto)')
             elif control in (9941, 9942):
                 self.change(control, 0)
 

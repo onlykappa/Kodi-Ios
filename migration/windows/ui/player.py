@@ -94,6 +94,9 @@ def place(osd_xml=None):
     for node in controls.iter('control'):
         if node.get('id') == '7142':
             ET.SubElement(node, 'onright').text = str(MUTE)
+        if node.get('id') in ('7122', '7123'):    # Audio and Subtitles open the approved Windows sheets (board 9), not the phone's side menus (owner photo 2026-12-12)
+            for click in node.findall('onclick'):
+                click.text = 'RunScript(service.kodi.windows.bootstrap,%s)' % ('audiosettings' if node.get('id') == '7122' else 'subtitlesettings')
         if node.get('id') == '7123':
             for old in node.findall('onright'):
                 node.remove(old)

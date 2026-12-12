@@ -105,7 +105,7 @@ def subtitle_window():
     body += vs._row(STREAM, card1 + ROW, 'Subtitle stream', SWITCH, DELAY, 'ts.stream', False, False)
     body += vs._row(DELAY, card1 + 2 * ROW, 'Subtitle delay', STREAM, DOWNLOAD, 'ts.delay', True, False)
     body += vs._caption(cap2, 'FIND') + p.surface(PAD, card2, INNER, ROW, 'round_s.png', p.SURFACE2, 26)
-    body += _action_row(DOWNLOAD, card2, 'Download subtitles', DELAY, CLOSE, True)
+    body += _action_row(DOWNLOAD, card2, 'Download and apply', DELAY, CLOSE, True)
     close = vs._button(CLOSE, CARD_W - PAD - 56, 38, 56, 56, vs._nav(DOWNLOAD, SWITCH))
     return _sheet('Subtitle settings', SWITCH, {'close': close, 'body': body}, height)
 
