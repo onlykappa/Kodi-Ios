@@ -687,6 +687,10 @@ def main(argv):
         import video_page
         video_page.show()
         return
+    if len(argv) > 1 and argv[1] == 'airplayspike':
+        import airplay_spike
+        airplay_spike.run()
+        return
     if len(argv) > 1 and argv[1] in ('subtitlesettings', 'audiosettings'):
         import track_pages
         track_pages.show('audio' if argv[1] == 'audiosettings' else 'subtitle')

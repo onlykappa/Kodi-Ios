@@ -10205,3 +10205,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Exit: 2 s and 5 s after Kodi starts closing, a line naming the threads of this add-on still alive ("Kodi Windows exit: ...").
 - Show pages: "show page state" every 10 s (ISSUE-WIN-90).
 - Please send, with timestamps and nothing else private: the "trail" lines around the problem, the "genre pictures" lines, the "exit" lines and the "show page" lines.
+
+## ISSUE-WIN-91: AirPlay sending on Windows, spike (owner: "I'd need it to be sent")
+
+- Question: can the Windows edition send a video to an Apple TV or other AirPlay TV? Kodi's own AirPlay setting only receives. The iPhone app sends through Apple's framework, which Windows does not have (DEC-WIN-003).
+- Spike: `scripts/windows_airplay_libs.py` (run by the package workflow) downloads pyatv 0.14.5 and its 32 dependencies as Windows cp38 wheels (30 MB unpacked, all pure Python or win_amd64 builds) into the ignored folder `lib_airplay` of the Windows bootstrap add-on. `airplay_spike.py` (Settings > Tools and help > "AirPlay test") loads it with Kodi's Python 3.8, scans for AirPlay devices, lets the person pick one, pairs with a PIN when the TV asks (the key is kept in the add-on data, never logged), then sends Apple's public sample stream or a video file from the PC (served over HTTP with byte ranges, tested). Every step logs "Kodi Windows airplay spike: ..." with counts, timings and error names only (no device names, addresses or keys).
+- Not proven on the PC or against a real TV. What the spike answers: does the library load in Kodi's Python on Windows, are TVs found, does pairing work, does the TV play the sample and a file. If yes, the next steps are a mockup of the Play on TV screens for Windows and reuse of the phone's converter; if no, the log names the module or step that failed.

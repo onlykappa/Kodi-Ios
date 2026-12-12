@@ -60,6 +60,7 @@ TOOLS = [
     ('File manager', 'Folders and sources', 'ActivateWindow(filemanager)', 'folder.png', TEAL, ''),
     ('Event log', 'What Kodi noted', 'ActivateWindow(eventlog)', 'list.png', SILVER, ''),
     ('Export diagnostic log', 'A log to share, no accounts in it', BOOT % 'export_logs', 'list.png', BLUE, ''),
+    ('AirPlay test', 'Send a test video to a TV (build test)', 'RunScript(service.kodi.windows.bootstrap,airplayspike)', 'tv.png', PURPLE, ''),
     ('Information', 'Version, storage, hardware', 'ActivateWindow(systeminfo)', 'circle-info.png', SILVER, ''),
 ]
 # What the bottom line calls each capability that is switched off.
