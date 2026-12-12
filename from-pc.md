@@ -168,3 +168,18 @@ new: <keymap>
 ```
 On screen: three wheel notches down on Home went from the hero to the "Prime Video Originals" row with the first poster focused and the page scrolled to it; three up came back. Same on the TV tab (notches reached "Action and Adventure Shows" with the first poster focused). Before this the wheel only slid a row sideways, and on TV did nothing.
 Not covered: the show page (window Videos) and the Library page: not tested with the wheel. Also not tested while a video plays (a `<FullscreenVideo>` section is separate, so volume/seek wheel behaviour there should not change).
+
+---
+# UPDATE 10
+
+## 14. Trailers row (priority c): NOT a bug on a movie that has videos
+Spider-Man: Brand New Day (Movies tab, right-click, Details): the page has "More like this" and a "Videos & Trailers" row (Final Trailer, New Trailer, Official Trailer, clips) and the log has NO GetDirectory error. The earlier error was for Between 2 Families (tmdb 1301248), which has no videos on TMDb: TMDb Helper answers with nothing, Kodi logs "Error getting plugin://...info=videos..." and the row stays hidden, which is the right screen. Only log noise; nothing to fix on screen.
+
+## 15. WORKS: the two "Misplaced [" / "Error parsing boolean expression" errors on every movie page are gone
+Cause: `$VAR[...]` is not allowed inside a visible condition (Kodi does not expand it), so the resolution badge condition never parsed.
+File: `addons\skin.arctic.fuse.3\1080i\DialogVideoInfo.xml`, both places (the badge group and its outer condition):
+```
+old: !String.IsEmpty($VAR[Windows_Movie_Resolution])
+new: [String.IsEqual(ListItem.VideoResolution,4k) | String.IsEqual(ListItem.VideoResolution,1080) | String.IsEqual(ListItem.VideoResolution,720) | String.IsEqual(ListItem.VideoResolution,480) | String.IsEqual(ListItem.VideoResolution,540) | String.IsEqual(ListItem.VideoResolution,576)]
+```
+(the label that shows `$VAR[Windows_Movie_Resolution]` itself is fine and unchanged). Movie page looks the same; no parse errors in the log on opening it. The badge itself only shows for library items with a known resolution.
