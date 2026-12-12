@@ -59,7 +59,7 @@ class DesktopHome(unittest.TestCase):
 
     def test_home_gives_focus_back_to_where_the_person_was_after_back(self):
         """Back from a show page used to put focus on the hero Play button (defaultcontrol always="true"); now Kodi restores the row that was clicked."""
-        self.assertIn('<defaultcontrol>4001</defaultcontrol>', ui.home_xml())
+        self.assertIn('<defaultcontrol>101</defaultcontrol>', ui.home_xml())      # the Home tab: always shown, so it can take focus (the hero's Play is hidden until its list loads)
         self.assertNotIn('always="true">4001', ui.home_xml())
 
     def test_focus_targets_resolve_and_control_ids_are_unique(self):
@@ -888,6 +888,20 @@ class LibraryAndSearchHubs(unittest.TestCase):
             self.assertNotIn('AddonUpdateCount', dots[0])                                              # the add-on update dot is gone, the setup dot stays
             loads = [n.text for n in root.findall('onload')]
             self.assertTrue(any(t.startswith('AlarmClock(Kodi') and 'SetFocus(%s)' % down in t and '00:01' in t for t in loads), loads)
+
+    def test_the_generated_include_fuse_loads_is_shipped_empty_and_never_overwritten(self):
+        """PC log 2026-12-12: "Error loading include file script-skinvariables-generator-includes-.xml" on every skin load."""
+        spec = importlib.util.spec_from_file_location('apply_ui', str(Path(__file__).resolve().parent / 'windows_apply_ui.py'))
+        apply_ui = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(apply_ui)
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / '1080i').mkdir()
+            apply_ui.ship_generated_include(folder)
+            target = Path(folder) / '1080i' / 'script-skinvariables-generator-includes-.xml'
+            self.assertEqual(ET.parse(target).getroot().tag, 'includes')
+            target.write_text('<includes><include name="x"/></includes>')
+            apply_ui.ship_generated_include(folder)
+            self.assertIn('name="x"', target.read_text())
 
     def test_a_visible_condition_never_holds_a_variable(self):
         """Kodi does not expand $VAR inside a <visible> condition: two parse errors per movie page (PC 2026-12-12)."""

@@ -19,6 +19,14 @@ def main():
     apply(skin, args.fixture)
 
 
+def ship_generated_include(skin):
+    """Fuse's Includes.xml loads `script-skinvariables-generator-includes-.xml` (the Skin Variables script writes it later, once per profile). Until then Kodi logged
+    "Error loading include file" on every skin load (PC log 2026-12-12). An empty include file stops that; the script overwrites it when it generates the real one."""
+    target = Path(skin) / '1080i' / 'script-skinvariables-generator-includes-.xml'
+    if target.parent.is_dir() and not target.exists():
+        target.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<includes>\n</includes>\n', encoding='utf-8')
+
+
 def apply(skin, fixture=None):
     """Every Windows desktop screen, in order. Also used by the payload build so the package has the same pages as the rig."""
     args = type('Args', (), {'fixture': fixture})
@@ -32,6 +40,7 @@ def apply(skin, fixture=None):
         shutil.copy2(args.fixture, preview / 'fixtures.json')
         (preview / 'addon.xml').write_text('<addon id="plugin.video.kodi.windows.preview" name="Windows rig metadata" version="1.0.0" provider-name="Kodi rig"><requires><import addon="xbmc.python" version="3.0.1"/></requires><extension point="xbmc.python.pluginsource" library="default.py"><provides>video</provides></extension></addon>')
     module.install(skin, bool(args.fixture))
+    ship_generated_include(skin)
     spec = importlib.util.spec_from_file_location('windows_column', ROOT / 'migration/windows/ui/column.py')
     column = importlib.util.module_from_spec(spec);spec.loader.exec_module(column)
     print('Placed in landscape:', ', '.join(column.install(skin)))

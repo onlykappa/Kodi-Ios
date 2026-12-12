@@ -276,14 +276,20 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
             threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
-        state = {'was_open': False, 'left_for_tab': False}
+        state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0}
 
-        def forget():
-            """A fresh Search page, as on the phone: the box, the chips' text and the results are cleared."""
+        def clear_box():
             try:
                 xbmcgui.Window(xbmcgui.getCurrentWindowId()).getControl(SEARCH_BOX_ID).setText('')
             except Exception:
                 pass
+
+        def forget():
+            """A fresh Search page, as on the phone: the box, the chips' text and the results are cleared. The page may still be building when this runs, so for the next
+            few seconds the old text is cleared again if it is still showing (PC 2026-12-12: "simpsons" was still in the box after Library, Movies and Settings)."""
+            state['stale'] = watch.sent or watch.seen
+            state['until'] = clock() + 4.0
+            clear_box()
             watch.seen = watch.sent = ''
             watch.at = None
             send('')
@@ -297,6 +303,11 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 state['left_for_tab'] = False
                 forget()
             state['was_open'] = True
+            if state['stale'] and clock() < state['until']:
+                shown = typed_text(xbmc)
+                if shown and shown == state['stale']:
+                    clear_box()
+                    watch.seen = watch.sent = ''
             if not photos['started']:
                 photos['started'] = True
                 start_photos()

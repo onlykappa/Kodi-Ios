@@ -401,7 +401,9 @@ def home_xml(fixture=False, hubs=None, previews=None):
                  '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
                  % (ident, bar, SHOWN[key], hub(key)))
     body += scrollbar(HUB_BAR, 130, 940) + p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
-    return '<window><defaultcontrol>4001</defaultcontrol><controls>' + body + '</controls></window>'
+    # The hero's Play button (4001) is hidden until the hero list has loaded, so Kodi could not focus it at open ("Control 4001 in window 10000 ... can't", three times in the PC log
+    # 2026-12-12) and nothing had focus: clicks and keys on the tabs were then ignored after returning to Home. The Home tab is always there; Down reaches the hero.
+    return '<window><defaultcontrol>101</defaultcontrol><controls>' + body + '</controls></window>'
 
 
 NAV_BASE = 9301          # tab buttons of the top bar on other pages (Library, Search): 9301 + the tab's place in the shared tab list
