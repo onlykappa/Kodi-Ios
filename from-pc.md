@@ -133,3 +133,21 @@ Rounder ends, 15 px clear of the season chips and 13 px above the first episode.
 <control type="scrollbar" id="6199"><left>75</left><top>139</top><width>1770</width><height>14</height><texturesliderbackground /><texturesliderbar border="7" colordiffuse="FFE5E5EA">special://skin/extras/portrait/pill16.png</texturesliderbar><texturesliderbarfocus border="7" colordiffuse="FFFFFFFF">special://skin/extras/portrait/pill16.png</texturesliderbarfocus><textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage><onup>9002</onup><ondown>60</ondown><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
 ```
 plus `<pagecontrol>6199</pagecontrol>` in list 61. (pill21.png is 48x21 with border 10, pill16.png is 40x16 with border 7: a border larger than half the height gives boxy ends.)
+
+---
+# UPDATE 8
+
+## 10. WORKS: Library page takes the keyboard (Down / Up / Enter on the rows)
+Cause: on opening Library no control has focus at all (a temporary label showing System.CurrentControlId stayed empty; the highlight pill on the rows is `Control.HasFocus(5000)`, so it never showed and Down did nothing). defaultcontrol 5000 is declared with always="true" but is not applied. Same cure as the show page: a delayed SetFocus.
+File: `addons\skin.arctic.fuse.3\1080i\Custom_1103_Hub.xml`
+```
+old: <defaultcontrol always="true">5000</defaultcontrol>
+new: <defaultcontrol always="true">5000</defaultcontrol><onload>AlarmClock(KodiLibFocus,SetFocus(5000),00:01,silent)</onload>
+```
+On screen: open Library, press Down three times: Movies, TV Shows, Favourites highlighted in turn, then the fourth press goes to Sports (list 5001) with its highlight. Probably the same fault on other hub windows opened from the tab bar (Home/Movies/TV have it too? Home's first poster only got a rim after a mouse move in my tests): worth the same one-line onload on each Custom_11xx page's default list.
+
+## 11. Why rows 2 to 9 on Home come so late (finding, no fix)
+Each cached row is requested through `plugin://plugin.video.kodi.ios.watch/?action=cached&key=...`: Kodi starts a Python plugin process per row, one after another (log: asked and served about 0.3 s apart, each served in under 60 ms). That serial plugin launch, not the copies, is the 9 to 14 s. A copy read straight from a file path Kodi can list without Python (a `special://profile/...` .xsp / library node, or `videodb://` for rows from the library) would show all rows at the first frame. This is a design change for the coder, not a hot-edit.
+
+## 12. Mouse wheel (finding)
+Wheel over a poster row scrolls that row sideways (it is the list that gets the wheel action), so the page does not move; on the TV page it did nothing at all. A keymap `<wheelup>Up</wheelup><wheeldown>Down</wheeldown>` for the Home/TV/Movies windows (userdata\keymaps\windows-desktop.xml, which the app already ships) would make the wheel step row by row. I have NOT edited that file (outside the skin/service files I was allowed); say if you want it tried.
