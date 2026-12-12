@@ -63,7 +63,9 @@ def capsule(shared, ident, x, y, w, h, text, style, glyph):
 
 
 RESUME = ('Resume S$INFO[Window(Home).Property(KodiIOS.ShowContinueSeason)] \u00b7 E$INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]')
-HAS_RESUME = '!String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueEpisode))'
+# Only for the show the property was set for (favourites_import_page.mark_show writes KodiIOS.ShowContinueTmdb with it): another show says Play, not Resume.
+HAS_RESUME = ('!String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueEpisode)) + '
+              'String.IsEqual(Container(50).ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb))')
 
 
 def variables():
