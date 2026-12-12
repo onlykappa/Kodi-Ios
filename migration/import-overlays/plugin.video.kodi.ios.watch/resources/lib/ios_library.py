@@ -384,7 +384,7 @@ def play_properties(rows):
  target=play_target(rows);props={'KodiIOS.DownloadedShow':'true','KodiIOS.PlayLabel':'','KodiIOS.PlayPath':'','KodiIOS.PlayResume':'0'}
  if target:
   resume=target[3].get('resume',{}).get('position',0);number=int(target[3].get('episode') or 0)
-  props.update({'KodiIOS.PlayLabel':('Continue Episode %d' if resume and not target[3].get('watched') else 'Play Episode %d')%number,
+  props.update({'KodiIOS.PlayLabel':('Continue Ep %d' if resume and not target[3].get('watched') else 'Play Episode %d')%number,
                 'KodiIOS.PlayPath':play_route(target),'KodiIOS.PlayResume':str(resume)})
  return props
 

@@ -101,6 +101,9 @@ FOLDER='portrait'
 # '9:16' (0.563) on the 16 Pro's 0.517 safe area, so the phone drew every portrait page on 1080 x 1920 stretched
 # 9 % taller: circles became ovals and anything placed near the bottom ran off screen (owner, build 154).
 WIDTH,HEIGHT=1080,2090
+# ISSUE-768 (owner, build 1336: the 6th episode hid until he scrolled): the show page's episode lists must be taller than any season. The native handoff sizes a list to
+# min(this height, rows x row height), so a short season has no blank stretch and a long one is never a short window that scrolls on its own (100 rows of 440).
+EPISODES_LIST_H=44000
 RES=[('1080:2090',WIDTH,HEIGHT),('9:16',WIDTH,1920)]
 MARKER='Kodi-iOS portrait '+REVISION
 NODES='addon_data/script.skinvariables/nodes/skin.arctic.fuse.3/skinvariables-shortcut-{}.json'
@@ -1262,12 +1265,11 @@ def show_header(ids_down):
  download_visible='[Container.Content(seasons) + !'+DOWNLOADED_SHOW+' + [System.HasAddon(plugin.video.elementum) | '+ONE_PACE+']] | [Container.Content(episodes) + !'+DOWNLOADED_SHOW+' + [['+TMDB_EP+' + System.HasAddon(plugin.video.elementum)] | '+ONE_PACE_EP+']]'
  # Owner-approved show page (2026-12-12): Play (Resume S1 · E3 when the show is in progress) and Download side by side; Play takes the whole row when there is no Download.
  w_all=WIDTH-2*SIDE;w_half=(w_all-24)//2
- downs=lambda c:'<ondown condition="Container.Content(episodes)">52</ondown><ondown condition="%s">50</ondown><ondown condition="%s">9003</ondown>'%(
-  '['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)] + Container.Content(seasons)' if c=='full' else 'Container.Content(seasons)','!'+DOWNLOADED_SHOW+' + Container.Content(seasons) + System.HasAddon(plugin.video.elementum)')
+ downs=lambda c:'<ondown>9013</ondown>'
  play_button=''
  for kind,pw,cond in (('half',w_half,'[%s] + [%s]'%(play_visible,download_visible)),('full',w_all,'[%s] + ![%s]'%(play_visible,download_visible))):
   play_button+=pill_button(9002 if kind=='half' else 9008,SIDE,0,pw,124,'$VAR[Portrait_Show_Play_Label]',play,'primary',MEDIA+'play.png',
-   '<visible>%s</visible><onup>9001</onup>%s%s'%(cond,'<onright>9003</onright>' if kind=='half' else '',downs(kind)),inline=True)
+   '<visible>%s</visible><onup>9001</onup><onfocus>%s</onfocus>%s%s'%(cond,e('RunScript(service.kodi.ios.bootstrap,item_state,sync,page=show)'),'<onright>9003</onright>' if kind=='half' else '',downs(kind)),inline=True)
  header+='<control type="group"><width>%d</width><height>144</height><visible>%s</visible>%s</control>'%(WIDTH,play_visible,play_button)
  DOWNLOAD_SEASON_EP=('RunScript(service.kodi.ios.bootstrap,download,kind=season,path=$ESCINFO[Container.FolderPath],season=$INFO[Container(52).ListItem.Season],'
   'title=$ESCINFO[ListItem.TVShowTitle],year=$INFO[ListItem.Year],tvshow.tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)])')
@@ -1277,7 +1279,10 @@ def show_header(ids_down):
    ('Container.Content(seasons) + !'+ONE_PACE,DOWNLOAD_SEASON),
    ('Container.Content(episodes) + '+ONE_PACE_EP,'RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=onepace_download&season=$INFO[Container(52).ListItem.Season])'),
    ('Container.Content(episodes) + !'+ONE_PACE_EP,DOWNLOAD_SEASON_EP)],'glass',ICONS+'download.png',
-              '<visible>%s</visible><onup>9001</onup><onleft>9002</onleft><ondown condition="Container.Content(seasons)">50</ondown><ondown condition="Container.Content(episodes)">52</ondown>'%download_visible,inline=True))
+              '<visible>%s</visible><onup>9001</onup><onleft>9002</onleft><ondown>9013</ondown>'%download_visible,inline=True))
+ # Owner (build 1336, 2026-12-12): the same Watched, Favourite and Source strip as the movie page, under Play and Download (page=show: the open show, not the focused episode).
+ header+='<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>'%(WIDTH,STRIP_H+30,play_visible.join('[]'),
+  action_strip(10,'page=show',play_visible.join('[]'),'<onup condition="Control.IsVisible(9008)">9008</onup><onup>9002</onup>','<ondown condition="Container.Content(episodes)">52</ondown><ondown>50</ondown>'))
  # Approved board 5: under the buttons, "Episode 3 · 27 min left" while the show is in progress.
  header+=('<control type="group"><width>%d</width><height>56</height><visible>%s + String.IsEqual(Container(50).ListItem.Property(tvshow.tmdb_id),Window(Home).Property(KodiIOS.ShowContinueTmdb)) + !String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueLeft))</visible>%s</control>'
   %(WIDTH,play_visible.join('[]'),label(SIDE,0,WIDTH-2*SIDE,48,'Episode $INFO[Window(Home).Property(KodiIOS.ShowContinueEpisode)]  ·  $INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]','p_cap',GREY,'left')))
@@ -1393,15 +1398,15 @@ def video_nav(original):
  chip=lambda on:('<control type="group"><visible>String.IsEqual(ListItem.DBType,season)</visible>'+surface(0,8,250,96,'pill_96.png' if on else 'glass_96.png',WHITE,48)+
   chip_text('FF000000' if on else WHITE)+'</control>')
  chips=('<control type="list" id="50"><left>%d</left><top>%d</top><width>%d</width><height>124</height><orientation>horizontal</orientation>'
-  '<ondown>60</ondown><onup condition="%s">9008</onup><onup condition="%s">9003</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
-  '<itemlayout width="268" height="124">%s</itemlayout><focusedlayout width="268" height="124">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,'['+DOWNLOADED_SHOW+' | !System.HasAddon(plugin.video.elementum)]','!'+DOWNLOADED_SHOW+' + System.HasAddon(plugin.video.elementum)',chip(False),chip(True))
+  '<ondown>60</ondown><onup>9013</onup><scrolltime tween="cubic">250</scrolltime><visible>Container.Content(seasons)</visible>'
+  '<itemlayout width="268" height="124">%s</itemlayout><focusedlayout width="268" height="124">%s</focusedlayout></control>')%(SIDE,0,WIDTH-SIDE,chip(False),chip(True))
  # ISSUE-334 (owner, build 502: "anytime i click a season … it hides the season selector, it only shows them if i press
  # back"): Kodi opens a tapped season as its own episodes page (a view container's click goes to the window, which no
  # skin onclick can stop). That page now carries the same season row, read from the show's seasons folder; a tap goes
  # up to the show, then into the other season, so Back still returns to the show (Container.Update's "replace" clears
  # the whole history instead: Back then left the add-on, desktop Kodi rig).
  episodes=('<control type="list" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-  '<onup condition="Control.IsVisible(9008)">9008</onup><onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
+  '<onup>%s</onup>'+show_info_down()+'<scrolltime tween="cubic" easing="out">300</scrolltime><visible>%s</visible>'
   '%s<itemlayout height="%d">%s</itemlayout><focusedlayout height="%d">%s</focusedlayout>%s</control>')
  # ISSUE-487 (owner log f8c6f27b, build 705: "I tap and tap but nothing shows"): a list that loads its items from a <content> source runs its own
  # <onclick> INSTEAD of opening the item, so the tap-naming onclick (ISSUE-478) made every episode of list 60 dead. Only the list with no <content> (52) names taps.
@@ -1427,8 +1432,8 @@ def video_nav(original):
   '<orientation>vertical</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
   '<scrolltime tween="cubic" easing="out">300</scrolltime><visible>Container.Content(seasons) | Container.Content(episodes)</visible>'
   '%s%s%s%s%s</control>')%(WIDTH,HEIGHT,show_header('50'),season_selector(),chips,
-  episodes%(60,0,WIDTH,HEIGHT,'50','Container.Content(seasons)',episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
-  episodes%(52,0,WIDTH,HEIGHT,'9002','Container.Content(episodes)',episode_tap+episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
+  episodes%(60,0,WIDTH,EPISODES_LIST_H,'50','Container.Content(seasons)',episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'<content target="videos">$INFO[Container(50).ListItem.FolderPath]</content>'),
+  episodes%(52,0,WIDTH,EPISODES_LIST_H,'9013','Container.Content(episodes)',episode_tap+episode_sizes(),EPISODE_H,episode_item(False),EPISODE_H,episode_item(True),'')+SHOW_INFO_ROWS())
  # Owner (2026-11-28): no pinned season control under the Back button any more; a season is chosen from the link beside the Episodes heading, which is where the page scrolls back to.
  body=('<controls>'+backdrop()+show_page+generic+grid()+image(0,0,WIDTH,90,MEDIA+'fade_down.png')+back+plain_title+refresh+bell_button()+'</controls>')
  return window(original,body,'50','<views>50,51,52,53</views>')
@@ -1543,6 +1548,31 @@ def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
    '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+60+CAPTION_H,shown,w+GAP,h+60+CAPTION_H,item(False),w+GAP,h+60+CAPTION_H,item(True),prefix,key))
 
+STRIP_H=150
+def action_strip(top,state,vis,up,down):
+ """Watched, Favourite and Source as round buttons with a name under each (movie page and show page; owner 2026-12-12). up/down are the focus targets as ready-made tags. state names the page for item_state
+ (page=movie reads the page's own ListItem, page=show the open show's season row). up/down: ids focus moves to above and below the strip."""
+ w=WIDTH-2*SIDE;seg=w//3
+ fav='RunScript(service.kodi.ios.bootstrap,item_state,favourite,'+state+')'
+ seen='RunScript(service.kodi.ios.bootstrap,item_state,watched,'+state+')'
+ is_fav='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Fav))';is_seen='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Watched))'
+ def round_btn(id,x,y,glyphs,name,action):
+  """One segment of the action strip: the icon over its name, a soft highlight while it has focus. glyphs: (condition, icon, colour) in order; the last one is the default."""
+  icons=''
+  for n,(cond,glyph,colour) in enumerate(glyphs):
+   others=' + '.join('!['+c+']' for c,_,_ in glyphs if c)
+   shown='%s + %s'%(vis,cond) if cond else (vis+' + '+others if others else vis)
+   icons+=icon(x+(seg-96)//2,y+4,96,glyph,colour,'<visible>%s</visible>'%shown)
+  return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
+   '<texturefocus colordiffuse="29FFFFFF">%swhite.png</texturefocus><texturenofocus />%s<visible>%s</visible>%s%s<onleft>%d</onleft><onright>%d</onright></control>'
+   %(id,x,y,seg,STRIP_H,MEDIA,'<onclick>%s</onclick>'%e(action),vis,up,down,id-1 if id>9012 else id,id+1 if id<9014 else id)+
+   icons+label(x,y+92,seg,44,name,'p_cap',GREY,'center','<visible>%s</visible>'%vis))
+ return (surface(SIDE,top,w,STRIP_H,'round_s.png','FF1C1C1E',26,'<visible>%s</visible>'%vis)+
+  round_btn(9012,SIDE,top,((is_seen,'eye-slash.png',WHITE),('','eye.png',WHITE)),'Watched',seen)+
+  round_btn(9013,SIDE+seg,top,((is_fav,'star.png','FFFFC93C'),('','star-regular.png',WHITE)),'Favourite',fav)+
+  round_btn(9014,SIDE+2*seg,top,(('','ellipsis.png',WHITE),),'Source','Action(ContextMenu)')+
+  image(SIDE+seg,top+30,2,STRIP_H-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%vis)+image(SIDE+2*seg,top+30,2,STRIP_H-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%vis))
+
 def video_info(original):
  """The movie page (owner-approved mockup, 2026-12-12, boards 4 and 5): title and facts at the left over the art, Play and Download
  side by side, the plot, a small table of who made it, then Starring (round portraits), More like this and Videos & Trailers."""
@@ -1553,18 +1583,6 @@ def video_info(original):
  seen='RunScript(service.kodi.ios.bootstrap,item_state,watched,'+state+')'
  sync='RunScript(service.kodi.ios.bootstrap,item_state,sync,'+state+')'
  is_fav='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Fav))';is_seen='!String.IsEmpty(Window(Home).Property(KodiIOS.Info.Watched))'
- strip_h=150;seg=w//3
- def round_btn(id,x,y,glyphs,name,action,vis):
-  """One segment of the action strip: the icon over its name, a soft highlight while it has focus. glyphs: (condition, icon, colour) in order; the last one is the default."""
-  icons=''
-  for n,(cond,glyph,colour) in enumerate(glyphs):
-   others=' + '.join('!['+c+']' for c,_,_ in glyphs if c)
-   shown='%s + %s'%(vis,cond) if cond else (vis+' + '+others if others else vis)
-   icons+=icon(x+(seg-96)//2,y+4,96,glyph,colour,'<visible>%s</visible>'%shown)
-  return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label>'
-   '<texturefocus colordiffuse="29FFFFFF">%swhite.png</texturefocus><texturenofocus />%s<visible>%s</visible><onup>8</onup><ondown>5100</ondown><onleft>%d</onleft><onright>%d</onright></control>'
-   %(id,x,y,seg,strip_h,MEDIA,'<onclick>%s</onclick>'%e(action),vis,id-1 if id>9012 else id,id+1 if id<9014 else id)+
-   icons+label(x,y+92,seg,44,name,'p_cap',GREY,'center','<visible>%s</visible>'%vis))
  download=('RunScript(service.kodi.ios.bootstrap,download,kind=movie,tmdb=$INFO[ListItem.UniqueID(tmdb)],'
   'title=$ESCINFO[ListItem.Title],year=$INFO[ListItem.Year])')
  fact=lambda y,name,value,vis:(label(SIDE,y,230,56,name,'p_cap',DIM,'left','<visible>%s</visible>'%vis)+label(SIDE+250,y,w-250,56,value,'p_cap',WHITE,'left','<visible>%s</visible>'%vis))
@@ -1582,11 +1600,7 @@ def video_info(original):
   pill_button(9011,SIDE+half+24,990,half,124,'Download',[('',download)],'solid',ICONS+'download.png','<visible>%s + System.HasAddon(plugin.video.elementum)</visible><onleft>8</onleft><onup>8</onup>'%movie,inline=True)+
   pill_button(9010,SIDE,990,w,124,'Episodes',[('','Close'),('','ActivateWindow(Videos,$ESCINFO[ListItem.FolderPath],return)')],'primary','tv.png','<visible>String.IsEqual(ListItem.DBType,tvshow)</visible>')+
   # Watched, Favourite and Source as round buttons with a name under each (owner, 2026-12-12: no add-to-list button, Favourites is the list).
- surface(SIDE,1136,w,strip_h,'round_s.png','FF1C1C1E',26,'<visible>%s</visible>'%movie)+
-  round_btn(9012,SIDE,1136,((is_seen,'eye-slash.png',WHITE),('','eye.png',WHITE)),'Watched',seen,movie)+
-  round_btn(9013,SIDE+seg,1136,((is_fav,'star.png','FFFFC93C'),('','star-regular.png',WHITE)),'Favourite',fav,movie)+
-  round_btn(9014,SIDE+2*seg,1136,(('','ellipsis.png',WHITE),),'Source','Action(ContextMenu)',movie)+
-  image(SIDE+seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+image(SIDE+2*seg,1136+30,2,strip_h-60,MEDIA+'white.png',SEP,'<visible>%s</visible>'%movie)+
+  action_strip(1136,state,movie,'<onup>8</onup>','<ondown>5100</ondown>')+
   '</control>'+
   '<control type="textbox" id="4"><left>%d</left><width>%d</width><height>300</height><font>p_sub</font><textcolor>%s</textcolor><label>$INFO[ListItem.Plot]</label></control>'%(SIDE,w,GREY)+
   '<control type="group"><height>330</height>'+

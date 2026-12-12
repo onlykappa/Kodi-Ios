@@ -994,6 +994,9 @@ def run():
  import ui_probe
  _ui=ui_probe.Probe(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda:(xbmcgui.getCurrentWindowId(),xbmcgui.getCurrentWindowDialogId()),xbmc.executebuiltin,xbmcgui.Window(10000),lambda text:xbmc.log(text,xbmc.LOGINFO))
  housekeeping.add('ui probe',2,_ui.step,first=4)
+ import show_timing   # owner, build 1336: how long Starring, Crew, More Like This and Videos take under the episodes
+ _show_times=show_timing.ShowTimes(xbmc.getInfoLabel,xbmc.getCondVisibility,lambda text:xbmc.log(text,xbmc.LOGINFO))
+ housekeeping.add('show page timing',1,_show_times.step,first=6)
  def _ui_guard():   # its own thread: the housekeeping thread can be the one that is stuck (ui_probe.guard)
   while not monitor.waitForAbort(3):
    try:_ui.guard()

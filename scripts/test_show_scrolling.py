@@ -17,7 +17,7 @@ class Layout(unittest.TestCase):
   ids={c.get('id') for c in page.iter('control')}
   self.assertTrue({'50','52','60','9002','9003'}<=ids)
   for id in (52,60):
-   listing=self.control(id);self.assertEqual(listing.findtext('top'),'0');self.assertEqual(listing.findtext('height'),str(portrait.HEIGHT));self.assertIsNone(listing.find('bottom'))
+   listing=self.control(id);self.assertEqual(listing.findtext('top'),'0');self.assertEqual(listing.findtext('height'),str(portrait.EPISODES_LIST_H));self.assertGreater(portrait.EPISODES_LIST_H,portrait.HEIGHT*10);self.assertIsNone(listing.find('bottom'))
   art=[c for c in page.iter('control') if c.findtext('texture')=='$VAR[Portrait_Show_Art]']
   self.assertEqual(len(art),1)
   # Back and refresh deliberately stay reachable while content scrolls.
