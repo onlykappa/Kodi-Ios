@@ -145,6 +145,7 @@ ROUND = (('star.png', FAVOURITE, ''), ('bell.png', BELL, p.bell_shown()))
 ROUND_IDS = [9111 + n for n in range(len(ROUND))]
 CHIP_ID = 61
 LIST_SLACK = 120
+BACK_X = -14
 OPENING = 'Windows.ShowOpening'
 CHIP_H = 52
 
@@ -287,7 +288,7 @@ def place(page_xml):
         ET.SubElement(root, 'onload').text = text
     for node in root.iter('control'):                      # Back sits at the page's left edge, not inside the phone column
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
-            node.find('left').text = str(72 - 420)
+            node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)
     column[list(column).index(old)] = new
     return ET.tostring(root, encoding='unicode')
 
