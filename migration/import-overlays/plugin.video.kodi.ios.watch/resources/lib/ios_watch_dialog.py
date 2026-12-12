@@ -247,6 +247,11 @@ def choose_player(player):
   return None
  if action in NOT_READY:
   log('%s is not available here'%action);xbmcgui.Dialog().ok(*NOT_READY[action]);return None
+ import sys
+ if item is engine and sys.platform.startswith('win'):
+  # Windows (tester, package #82): Download opened Elementum's own stream list, froze Kodi for a minute and downloaded nothing. The PC has no Elementum
+  # engine that hands a torrent to a service, so Download goes through the app's own search, quality card and queue (own_download), and says so when it cannot.
+  return windows_download(player,info,log)
  if resume:player._ios_resume_selected=True
  if saved.get('version') and saved.get('player')==kind_of(item):
   # deck_picker.py (Elementum's and Umbrella's version page) takes this once and plays the same version.
@@ -275,6 +280,27 @@ def choose_player(player):
 
 SHEET_DETAIL={'elementum':'Saved to Google Drive \u00b7 watch any time','umbrella':'Plays now from your AllDebrid account',
               'drive':'Already on your Google Drive','local':'Already on this iPhone'}
+def windows_download(player,info,log):
+ """Download on the PC: the app's own search, quality card and queue. Returns None (nothing is played). When no service can take the download, one clear message and nothing else."""
+ import xbmc,xbmcgui
+ try:
+  import os,sys,xbmcaddon
+  lib=os.path.join(xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path'),'resources','lib')
+  if lib not in sys.path:sys.path.insert(0,lib)
+  import own_download
+  tv=getattr(player,'tmdb_type','')=='tv'
+  season,episode=str(getattr(player,'season','') or ''),str(getattr(player,'episode','') or '')
+  values={'type':'episode' if tv and season and episode else 'movie','title':str((info.get('tvshowtitle') if tv else info.get('title')) or ''),
+          'year':str(info.get('year') or '') if not (tv and season and episode) else '','tmdb':str(getattr(player,'tmdb_id','') or ''),
+          'season':season if tv else '','episode':episode if tv else ''}
+  log('windows download: own route for a %s'%values['type'])
+  if own_download.start_one(values):return None
+  log('windows download: no service could take it')
+ except Exception as error:
+  _quiet('ios_watch_dialog:windows_download',error)
+ xbmcgui.Dialog().ok('Download','The download could not be started. Sign in to AllDebrid or TorBox in Settings > Accounts, then try again. Nothing was downloaded.')
+ return None
+
 def watch_get_choice(rows,art,info,name,player):
  """The owner-approved "How would you like to get it?" page (board 1, 2026-12-08): Stream, Download and Cancel in the quality picker's own layout, with a foot line that says
  whether the sources are found yet (the search is already running: ios_watch_dialog sets KodiIOS.TitleHint just before). None when the page is not available or the rows are

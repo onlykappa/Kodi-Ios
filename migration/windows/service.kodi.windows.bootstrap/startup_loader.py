@@ -4,6 +4,7 @@ The phone's service drives the shared screen (getting_ready.Screen) from its own
 This does the same from the Windows stages: the app files are checked, the add-ons and TMDb Helper players are set up, then the
 loader waits until Home has really loaded its first row (hero art and details come from TMDb Helper) and the next rows have items.
 Every wait has a limit, so a slow or offline start never keeps the screen up for good. The cover is taken off at the end."""
+import os
 import time
 
 STAGES = {   # percent, words: the shared screen's own words, in the order Windows does the work
@@ -154,9 +155,9 @@ def watch_home(xbmc, monitor, log, wait=600):
 SEARCH_PAGE = 'Window.IsActive(1105) + !Player.HasVideo'
 TAB_PAGES = 'Window.IsActive(home) | Window.IsActive(1103)'     # the pages the tab bar leads to besides Search
 SEARCH_BOX_ID = 5101
-TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(fullscreenvideo) | Window.IsActive(videoosd) | Window.IsActive(10138)'    # a title page, playback or Kodi's busy spinner: coming back keeps the results
+TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(fullscreenvideo) | Window.IsActive(videoosd) | Window.IsActive(10138) | System.HasActiveModalDialog'    # a title page, playback or Kodi's busy spinner: coming back keeps the results
 SEARCH_WINDOW = 1105
-PHOTO_DELAY = 25.0      # seconds after start before the genre tile pictures are fetched (Home's rows go first); a visit to Search skips the wait
+PHOTO_DELAY = 3.0       # seconds after start before the genre tile pictures are fetched (Home's rows come from copies now, so they hardly compete); a visit to Search skips the wait
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
 SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
 
@@ -226,6 +227,97 @@ def search_results_path(text, kind, results_path):
     return results_path(text, kind) if text else ''
 
 
+PHOTO_FOLDER = 'genre_photos'
+
+
+def small_photo_url(url):
+    """TMDb's original-size image address as the 780 wide one: a tile never needs more, and 24 originals are tens of megabytes."""
+    return url.replace('/t/p/original/', '/t/p/w780/') if '/t/p/original/' in url else url
+
+
+def photo_file(folder, url):
+    """The local file a genre picture is kept in (a fixed name from its address, so the same picture is never fetched twice)."""
+    import hashlib
+    from pathlib import Path
+    return Path(folder) / (hashlib.sha1(url.encode('utf-8')).hexdigest()[:20] + '.jpg')
+
+
+def localize_photos(folder, set_property, fetch=None, workers=6):
+    """A set_property that points a genre tile at a file on disk (instant) instead of a TMDb address (a download every time Search is opened, 5 to 40 s on the PC: owner,
+    2026-12-12 "search photos should be instant"). A picture already on disk is used at once; one that is not is shown from its address while a few threads save it, then the
+    property switches to the file. `fetch(url, path)` saves one picture (default: urllib, 15 s limit); a failure leaves the address in place."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    folder = Path(folder)
+    pool = ThreadPoolExecutor(max_workers=workers)
+    pending = set()
+    lock = threading.Lock()
+
+    def download(url, path):
+        import urllib.request
+        tmp = path.with_suffix('.part')
+        with urllib.request.urlopen(small_photo_url(url), timeout=15) as response, open(str(tmp), 'wb') as out:
+            out.write(response.read())
+        tmp.replace(path)
+
+    def save(name, url, path):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            (fetch or download)(url, path)
+            if path.is_file() and path.stat().st_size > 1000:
+                set_property(name, str(path))
+        except Exception:
+            pass
+        finally:
+            with lock:pending.discard(name)
+
+    def put(name, url):
+        if not url or not str(url).startswith(('http://', 'https://')):
+            set_property(name, url);return
+        path = photo_file(folder, url)
+        if path.is_file() and path.stat().st_size > 1000:
+            set_property(name, str(path));return
+        set_property(name, url)
+        with lock:
+            if name in pending:return
+            pending.add(name)
+        pool.submit(save, name, url, path)
+    return put
+
+
+def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6):
+    """portrait.genre_photos, with the 24 TMDb Helper lookups run a few at a time instead of one after another (first launch: the sequential run took 15 to 30 s before a
+    single tile had a picture; owner 2026-12-12 "search photos should be instant"). The saved set is applied at once, as before; the choice of one picture per genre
+    (never the same one twice) is made in order afterwards, exactly as the shared function does."""
+    import json
+    from concurrent.futures import ThreadPoolExecutor
+    try:cache = json.loads(read() or '{}')
+    except ValueError:cache = {}
+    categories = [(name, gid) for name, gid, _, _ in portrait.CATEGORIES]
+    fresh = now() - cache.get('time', 0) < portrait.WEEK and all(str(gid) in cache.get('photos', {}) for _, gid in categories)
+    photos = dict(cache.get('photos', {}))
+    for gid, url in photos.items():
+        if url:set_property(portrait.GENRE_PHOTO + gid, url)
+    if fresh:return photos
+    while busy():
+        if wait(2):return photos
+    def look(gid):
+        try:
+            return (rpc('Files.GetDirectory', {'directory': portrait.genre_photo_path(gid), 'media': 'video', 'properties': ['art'], 'limits': {'start': 0, 'end': 6}}) or {}).get('files')
+        except Exception:
+            return None
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        found = list(pool.map(look, [gid for _, gid in categories]))
+    used = set()
+    for (_, gid), files in zip(categories, found):
+        photos[str(gid)] = portrait.pick_photo(files, used);used.add(photos[str(gid)])
+    if any(photos.values()):write(json.dumps({'time': now(), 'photos': photos}))
+    for gid, url in photos.items():
+        if url:set_property(portrait.GENRE_PHOTO + gid, url)
+    return photos
+
+
 def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotonic):
     """Runs on its own thread for the life of Kodi: while the Search page is up, feeds typing into the page and, once, loads the genre photos behind the tiles
     (the phone's service does both; without the second the tiles were colour only: owner, 2026-12-11). Never raises."""
@@ -251,6 +343,8 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
         watch = SearchWatch(send)
         photos = {'started': False, 'go': threading.Event()}
 
+        put_photo = localize_photos(Path(profile) / 'addon_data' / 'service.kodi.windows.bootstrap' / PHOTO_FOLDER, home.setProperty)
+
         def start_photos():
             store = str(Path(profile) / portrait.GENRE_PHOTOS)
             def read():
@@ -266,8 +360,8 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             busy = lambda: xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog | '
                                                   '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
             def both():
-                photos['go'].wait(PHOTO_DELAY)      # not while Home's rows load; at once when Search is opened first
-                portrait.genre_photos(rpc, home.setProperty, read, write, time.time, busy, monitor.waitForAbort)
+                if not os.path.isfile(store):photos['go'].wait(PHOTO_DELAY)      # a saved set is applied at once; the first ever fetch waits a moment for Home, or until Search is opened
+                fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort)
                 extra = str(Path(profile) / EXTRA_PHOTOS)
                 def read_extra():
                     try:
@@ -277,7 +371,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                     try:
                         with open(extra, 'w', encoding='utf-8') as f:f.write(text)
                     except OSError:pass
-                extra_genre_photos(rpc, home.setProperty, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
+                extra_genre_photos(rpc, put_photo, read_extra, write_extra, portrait.pick_photo, busy, monitor.waitForAbort)
             threading.Thread(target=both, name='kodi-windows-genre-photos', daemon=True).start()
 
         state = {'was_open': False, 'left_for_tab': False, 'stale': '', 'until': 0.0, 'tries': 0, 'error': '', 'away': 0}
@@ -306,6 +400,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             state['error'] = clear_box()
             watch.seen = watch.sent = ''
             watch.at = None
+            home.setProperty('Portrait.Search.Type', '')       # the Movies / TV Shows chip goes back to All with the box (tester, package #82)
             send('')
 
         photos['started'] = True
@@ -313,6 +408,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
         while not monitor.waitForAbort(0.3):
             if not xbmc.getCondVisibility(SEARCH_PAGE):
                 if state['was_open']:
+                    state['entered'] = None
                     if xbmc.getCondVisibility(TAB_PAGES):
                         state['left_for_tab'] = True     # went to Home, Library ...: the next visit starts empty. Back from a title page keeps the results.
                     elif not xbmc.getCondVisibility(TITLE_OR_PLAYER):
@@ -325,7 +421,11 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             if state['left_for_tab']:
                 state['left_for_tab'] = False
                 forget()
+            if not state['was_open'] or state.get('entered') is None:
+                state['entered'] = clock()
             state['was_open'] = True
+            if clock() - state['entered'] < 3.0 and not xbmc.getCondVisibility('Control.HasFocus(%d)' % SEARCH_BOX_ID):
+                xbmc.executebuiltin('SetFocus(%d)' % SEARCH_BOX_ID)     # typed letters acted as hotkeys when the box had no focus (tester, package #82)
             if state['stale']:
                 shown = typed_text(xbmc)
                 if shown and shown == state['stale'] and clock() < state['until']:

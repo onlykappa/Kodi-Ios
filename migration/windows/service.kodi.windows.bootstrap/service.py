@@ -215,12 +215,30 @@ def seed_skin(xbmc, root, profile, log):
     return True
 
 
+def share_build(root, log):
+    """Diagnostics (shared bootstrap) read build.json beside THEIR add-on; the Windows build.json sits beside ours, so every log said build "unknown", commit "unknown"
+    (tester, package #82). The same file is put beside the shared add-on, only when it differs."""
+    try:
+        ours = Path(root) / 'addons' / ID / 'build.json'
+        theirs = Path(root) / 'addons' / 'service.kodi.ios.bootstrap' / 'build.json'
+        if not ours.is_file() or not theirs.parent.is_dir():return False
+        data = ours.read_bytes()
+        if theirs.is_file() and theirs.read_bytes() == data:return False
+        theirs.write_bytes(data)
+        log('Kodi Windows build.json shared with the diagnostics')
+        return True
+    except OSError as error:
+        log('Kodi Windows build.json not shared: ' + type(error).__name__)
+        return False
+
+
 def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     """After set-up: players, then the loader's real waits (Home's first rows), then the cover comes off whatever happened."""
     log = lambda text: xbmc.log(text, xbmc.LOGINFO)
     try:
         import startup_loader
         startup_loader.stage(screen, 'win_addons', log)
+        share_build(root, log)
         hide_parent_rows(xbmc, profile)
         try:
             seed_skin(xbmc, root, profile, log)
@@ -251,8 +269,13 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     welcome(xbmc, xbmcgui, root, profile, monitor)
     # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
     # no video plays, so the first thing the owner sees is the rows.
-    if monitor is not None and not monitor.waitForAbort(20) and not xbmc.getCondVisibility('Player.HasVideo'):
-        build_skin_includes(xbmc, root, profile, monitor, log)
+    # The includes build reloads the skin: for a moment clicks do nothing and an open Search page loses its results (tester, package #82: header clicks ignored and results
+    # vanishing at about 20 s). It waits until Home is the page on top with no dialog and no video, looking again every 10 s for up to 5 minutes.
+    if monitor is not None and not monitor.waitForAbort(20):
+        for _ in range(30):
+            if xbmc.getCondVisibility('Window.IsActive(home) + !Player.HasVideo + !System.HasActiveModalDialog'):
+                build_skin_includes(xbmc, root, profile, monitor, log);break
+            if monitor.waitForAbort(10):break
     try:
         import startup_loader
         startup_loader.observe_rows(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO))   # last: only for the log, never in front of the first-run page
@@ -431,7 +454,7 @@ def start_home_watch(xbmc, monitor, xbmcgui=None):
         xbmc.log('Kodi Windows home watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
-def welcome(xbmc, xbmcgui, root, profile, monitor):
+def welcome(xbmc, xbmcgui, root, profile, monitor, early=False):
     """First open of a profile: the same first-run checklist page the phone shows (sign in to Drive and the other accounts, set up profiles).
     The phone's own service opens it; Windows does not run that service, so without this nothing ever asked for a sign-in (owner log d973bbb6:
     "no login screen, no master profile user"). pending() is True once per profile and the page records that it was shown."""
@@ -443,7 +466,7 @@ def welcome(xbmc, xbmcgui, root, profile, monitor):
         import onboarding_state
         folder = profile / 'addon_data/service.kodi.ios.bootstrap'
         if not onboarding_state.pending(folder):return
-        for _ in range(60):   # wait for Home to be there (the page opens over it)
+        for _ in range(0 if early else 60):   # wait for Home to be there (the page opens over it); the early call opens at once, over the skin's own cover
             if xbmc.getCondVisibility('Window.IsVisible(home)') and not xbmc.getCondVisibility('Window.IsVisible(DialogBusy.xml)'):break
             if monitor.waitForAbort(0.5):return
         xbmc.log('Kodi Windows startup: first-run checklist page', xbmc.LOGINFO)
@@ -451,6 +474,22 @@ def welcome(xbmc, xbmcgui, root, profile, monitor):
         onboarding.run()
     except Exception as error:
         xbmc.log('Kodi Windows first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
+def early_welcome(xbmc, xbmcgui, root, profile, monitor):
+    """A first launch: the first-run sheet opens as soon as the service runs, not after set-up (owner, 2026-12-12: Home, its hero and rows were on screen for about 10 s
+    before the sheet). The skin's cover is taken off first, so the rows load behind the sheet and are ready when it is closed. A launch with nothing pending does nothing."""
+    try:
+        import sys
+        shared = root / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:sys.path.insert(0, str(folder))
+        import onboarding_state
+        if not onboarding_state.pending(profile / 'addon_data/service.kodi.ios.bootstrap'):return
+        finish_startup(xbmc, xbmcgui, root, profile)
+        welcome(xbmc, xbmcgui, root, profile, monitor, early=True)
+    except Exception as error:
+        xbmc.log('Kodi Windows early first-run page not opened: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
 def run():
@@ -480,6 +519,7 @@ def run():
             # The wait for Home's first rows runs beside the workers, never in front of them.
             import threading
             threading.Thread(target=settle, args=(xbmc, xbmcgui, root, profile, monitor, screen), daemon=True).start()
+            threading.Thread(target=early_welcome, args=(xbmc, xbmcgui, root, profile, monitor), name='kodi-windows-early-welcome', daemon=True).start()
             threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
             try:
                 import updater

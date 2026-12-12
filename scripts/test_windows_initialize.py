@@ -457,10 +457,12 @@ class Loader(unittest.TestCase):
         gui = type('G', (), {'Window': staticmethod(lambda _:Window())})
         clock = iter([i * 0.3 for i in range(40)])
         logged = []
-        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), tempfile.TemporaryDirectory() as folder:
+        def fast(*args, **kwargs):
+            photo_calls.append(len(args));done.set()
+        with patch.dict('sys.modules', {'searchbar': Searchbar, 'portrait': Portrait}), patch.object(self.loader, 'fast_genre_photos', fast), tempfile.TemporaryDirectory() as folder:
             self.loader.watch_search(xbmc, gui, Monitor(), folder, folder, logged.append, clock=lambda:next(clock))
         self.assertTrue(done.wait(3))
-        self.assertEqual(photo_calls, [7])                                   # the phone's function, once, with its seven arguments
+        self.assertEqual(photo_calls, [8])                                   # the parallel version of the phone's function, once (the module and its seven arguments)
         self.assertIn('Skin.SetString(Windows.Search.Text,"ava")', builtins)
         self.assertEqual((props['Portrait.Search.Query'], props['Portrait.Search.Path']), ('ava', 'PATH:ava:'))
         self.assertEqual(logged, [])
@@ -607,6 +609,78 @@ class Loader(unittest.TestCase):
         result = self.loader.observe_rows(xbmc, Monitor(), logged.append)
         self.assertTrue(result['hero']);self.assertFalse(result['row'])
         self.assertIn('startup rows', logged[0])
+
+
+class GenrePhotos(unittest.TestCase):
+    """Search's genre tiles point at files on disk (instant), not at TMDb addresses (owner 2026-12-12: "search photos should be instant")."""
+    def loader(self):
+        spec = importlib.util.spec_from_file_location('sl_photos', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_an_original_size_address_is_asked_for_at_780_wide(self):
+        loader = self.loader()
+        self.assertEqual(loader.small_photo_url('https://image.tmdb.org/t/p/original/a.jpg'), 'https://image.tmdb.org/t/p/w780/a.jpg')
+        self.assertEqual(loader.small_photo_url('https://x/y.jpg'), 'https://x/y.jpg')
+
+    def test_a_saved_picture_is_used_at_once_and_a_missing_one_is_saved_then_switched(self):
+        import tempfile, time
+        from pathlib import Path
+        loader = self.loader()
+        with tempfile.TemporaryDirectory() as folder:
+            seen, saved = {}, []
+            def fetch(url, path):
+                saved.append(url);path.write_bytes(b'x' * 2000)
+            put = loader.localize_photos(folder, lambda name, value: seen.__setitem__(name, value), fetch=fetch)
+            url = 'https://image.tmdb.org/t/p/original/a.jpg'
+            put('P.1', url)
+            self.assertEqual(seen['P.1'], url)                       # shown from its address while it is saved
+            for _ in range(50):
+                if seen['P.1'] != url:break
+                time.sleep(0.05)
+            self.assertEqual(Path(seen['P.1']), loader.photo_file(folder, url))   # then the file on disk
+            put('P.2', url)                                          # the same picture again: the file, nothing fetched
+            self.assertEqual(Path(seen['P.2']), loader.photo_file(folder, url))
+            self.assertEqual(len(saved), 1)
+            put('P.3', '')                                           # no address: passed through
+            self.assertEqual(seen['P.3'], '')
+
+    def test_a_failed_download_keeps_the_address(self):
+        import tempfile
+        loader = self.loader()
+        with tempfile.TemporaryDirectory() as folder:
+            seen = {}
+            def broken(url, path):
+                raise OSError('offline')
+            put = loader.localize_photos(folder, lambda name, value: seen.__setitem__(name, value), fetch=broken)
+            put('P.1', 'https://image.tmdb.org/t/p/original/a.jpg')
+            import time;time.sleep(0.3)
+            self.assertEqual(seen['P.1'], 'https://image.tmdb.org/t/p/original/a.jpg')
+
+
+class FastGenrePhotos(unittest.TestCase):
+    def test_same_result_as_the_shared_function_but_looked_up_in_parallel(self):
+        import json, sys, threading
+        sys.path.insert(0, str(win.ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import portrait
+        spec = importlib.util.spec_from_file_location('sl_fast', win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/startup_loader.py')
+        loader = importlib.util.module_from_spec(spec);spec.loader.exec_module(loader)
+        def make():
+            lock = threading.Lock();calls = []
+            def rpc(method, params):
+                with lock:calls.append(params['directory'])
+                n = len(calls) % 3
+                return {'files': [{'art': {'fanart': 'https://image.tmdb.org/t/p/original/%s.jpg' % params['directory'][-6:]}} for _ in range(3)]}
+            return rpc, calls
+        rpc1, _ = make();rpc2, calls2 = make()
+        out1, out2, store1, store2 = {}, {}, {}, {}
+        shared = portrait.genre_photos(rpc1, lambda k, v: out1.__setitem__(k, v), lambda: store1.get('t', ''), lambda t: store1.__setitem__('t', t), lambda: 1000.0)
+        fast = loader.fast_genre_photos(portrait, rpc2, lambda k, v: out2.__setitem__(k, v), lambda: store2.get('t', ''), lambda t: store2.__setitem__('t', t), lambda: 1000.0)
+        self.assertEqual(len(calls2), len(portrait.CATEGORIES))
+        self.assertEqual(set(out2), set(out1))                       # the same properties are set
+        self.assertEqual(json.loads(store2['t'])['time'], 1000.0)    # the same file is kept
+        fresh = loader.fast_genre_photos(portrait, rpc2, lambda k, v: out2.__setitem__(k, v), lambda: store2['t'], lambda t: None, lambda: 1000.0)
+        self.assertEqual(len(calls2), len(portrait.CATEGORIES))      # a fresh saved set: nothing is looked up again
 
 
 class MenuSlot(unittest.TestCase):

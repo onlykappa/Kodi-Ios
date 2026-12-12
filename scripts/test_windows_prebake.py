@@ -40,7 +40,7 @@ class Prebake(unittest.TestCase):
         self.assertTrue(copy['items'])
         root = ET.parse(str(self.profile / 'addon_data/skin.arctic.fuse.3/settings.xml')).getroot()
         settings = {n.get('id').lower(): (n.get('type'), n.text) for n in root.findall('setting')}     # Kodi compares setting names without case
-        self.assertEqual(settings['portrait.fusestartupdone'], ('bool', 'true'))   # no cover over Home on the first launch
+        self.assertNotIn('portrait.fusestartupdone', settings)   # the skin's cover stays over Home until the first-run sheet is open (owner, 2026-12-12)
         self.assertNotIn('portrait.firstcover', settings)
         self.assertEqual(settings['keep.me'], ('bool', 'true'))
         self.assertIn('themoviedb.helper', settings['homeswitcher.home.spotlight.path'][1])

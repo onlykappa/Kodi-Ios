@@ -67,7 +67,8 @@ def prebake(install, profile, now=time.time):
         flags[cache.FLAG + key] = ('string', cache.unpaged(url)) if key.startswith('hero.') else ('bool', 'true')
     for hub, path in heroes.items():                       # the hero lists the skin asks for are TMDb's, not the seed's library playlists
         flags['HomeSwitcher.%s.Spotlight.Path' % hub] = ('string', path)
-    flags['Portrait.FuseStartupDone'] = ('bool', 'true')   # a first launch is not a "fresh install" with a cover over Home (Startup.xml sets the cover only without this)
+    # No Portrait.FuseStartupDone here (owner, 2026-12-12: Home and its rows showed for 10 s before the sign-up sheet): a first launch keeps the skin's own cover over Home
+    # from the first frame, the service opens the first-run sheet at once and takes the cover off behind it, so the rows are ready when the sheet is closed.
     tree = ET.parse(str(settings_seed))
     root = tree.getroot()
     by_id = {node.get('id', '').lower(): node for node in root.findall('setting')}
