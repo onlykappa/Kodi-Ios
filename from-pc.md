@@ -186,3 +186,21 @@ new: [String.IsEqual(ListItem.VideoResolution,4k) | String.IsEqual(ListItem.Vide
 
 ## 16. Episode rows on the show page: mouse hover and right-click are unreliable (NOT fixed, needs the coder)
 Season chips react to the mouse every time (white rim on hover). Episode rows (list 52 in MyVideoNav.xml) do not: hovering showed the focus highlight with play icon only once (after scrolling the page by keyboard); in two more tries, and at the page top, the row stayed plain. Right-click on an episode row never opened a menu (no log line either). Left-click on a row did nothing visible in my test at the page top. The list has an onclick that only sets a property (KodiIOS.EpisodeTap), so a click does not play. Suggest: check that rows accept mouse focus (list 52 is 1920x1080 inside a scrolling page, so the page group may be taking the mouse), and map right-click to the same long-press menu used on posters.
+
+---
+# RESULTS: build #85 (commit ad708ee), fresh profile, signed out
+
+A. NOT TESTED - fresh profile is signed out, and the PC session does not start downloads or streams (owner tests these).
+B. PASS - 30/30 clicks (Search tab, gear) at 5/15/25/40/75 s over three launches started on Home, Movies, Library (origin tab click not separately checked).
+C. PASS - results stay after closing the get-it card. PASS - no self-reload seen up to 35 s. PASS - "ava" typed at once on first open. FAIL - on a REOPENED Search page, fast typing "ava" gave "va" (with 0.6 s gaps all three arrived). PASS - chip is back to All after leaving Search. Note: under the Movies chip, rows 2-3 showed grey posters a few seconds after switching.
+D. NOT TESTED (video). system\keymaps\zz-windows-desktop.xml exists and the log says it is loaded; portable_data\userdata\keymaps\zz-windows-desktop.xml does NOT exist.
+E. Partial - Kodi display: DESKTOP mode, resolution 16 (default), fake fullscreen on. Primary screen 1920x1080 @ 239 Hz (a second monitor is 3440x1440 @ 99). CRendererHQ lines and F8 NOT TESTED (no video).
+F. NOT TESTED (signed out, empty library).
+G. FAIL - diagnostics show "build":"85","commit":"unknown"; no "Installed build:" line found in the log.
+H. Fresh launch: "Find something to watch" empty state at 5 s, hero text ~7 s, hero art + first row ~9 s, "Set up Kodi" sheet covers Home ~11 s. Last row and warm launch NOT measured.
+
+## Your earlier questions
+1. DialogVideoInfo: old !String.IsEmpty($VAR[Windows_Movie_Resolution]) -> new [String.IsEqual(ListItem.VideoResolution,4k) | 1080 | 720 | 480 | 540 | 576]. Fixes two parse errors per movie page; nothing visibly different.
+2. Yes, I edited the keymap after the owner approved it. Wheel stepped rows on Home and TV; other pages and video not tested.
+4. Already in HOTFIXES.md findings (episode row mouse, serial plugin launch per row).
+3. Not tested.
