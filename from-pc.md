@@ -71,3 +71,22 @@ new: <onload>ClearProperty(Portrait.Title,home)</onload><onload>AlarmClock(KodiS
 ```
 On screen: "ava" typed right after opening gives "ava"; leave and reopen, type "xyz": all three kept (the box keeps its old text, that is separate: the field is not cleared on reopen).
 Note: the search box keeps the previous text when you come back to the page; the phone page clears it, probably worth the same here.
+
+---
+# UPDATE 4 (hot-edit, owner request)
+
+## 7. WORKS: draggable slider bar under the season chips (owner: "put a slider bar under it so people know to slide")
+File: `addons\skin.arctic.fuse.3\1080i\MyVideoNav.xml`. Two changes:
+```
+(a) list 61 (season chips): add <pagecontrol>6199</pagecontrol> right after <orientation>horizontal</orientation>
+
+(b) insert right after list 61's closing </control> (after its <content target="videos">...</content>):
+<control type="scrollbar" id="6199"><left>72</left><top>126</top><width>1776</width><height>8</height>
+ <texturesliderbackground colordiffuse="FF2C2C2E">special://skin/extras/portrait/white.png</texturesliderbackground>
+ <texturesliderbar colordiffuse="FF8E8E93">special://skin/extras/portrait/white.png</texturesliderbar>
+ <texturesliderbarfocus colordiffuse="FFFFFFFF">special://skin/extras/portrait/white.png</texturesliderbarfocus>
+ <textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage>
+ <onup>9002</onup><ondown>60</ondown>
+ <visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
+```
+On screen: a thin grey track with a lighter thumb under the chips, only for shows with more than 8 seasons; dragging the thumb with the mouse scrolls the chips (tested: Season 1-9 to Season 12-20 on a 29-season show). It sits in the 8 px gap above the episode list, nothing moves. Do NOT use round_s.png here: with a thin height it draws a tapered sliver.
