@@ -1546,7 +1546,7 @@ def info_row(n,key,title,landscape,prefix='Portrait_Info_',base=None):
   ('<control type="list" id="%d"><left>0</left><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
    '<scrolltime tween="cubic" easing="out">300</scrolltime><visible allowhiddenfocus="true">%s</visible>'
    '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout>'
-   '<content target="videos">$VAR[%s%s]</content></control>')%(id,WIDTH,h+60+CAPTION_H,shown,w+GAP,h+60+CAPTION_H,item(False),w+GAP,h+60+CAPTION_H,item(True),prefix,key))
+   '<content target="videos" limit="40">$VAR[%s%s]</content></control>')%(id,WIDTH,h+60+CAPTION_H,shown,w+GAP,h+60+CAPTION_H,item(False),w+GAP,h+60+CAPTION_H,item(True),prefix,key))
 
 STRIP_H=150
 def action_strip(top,state,vis,up,down):

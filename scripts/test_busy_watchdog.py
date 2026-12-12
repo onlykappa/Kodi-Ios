@@ -27,3 +27,17 @@ class Dog(unittest.TestCase):
         self.assertEqual(sorted(self.at(dog,10.0)),['busydialog','busydialognocancel'])
         bad=bw.Watchdog(lambda n:1/0,lambda:1/0,self.closed.append);self.assertEqual(bad.tick(),[])
 if __name__=='__main__':unittest.main()
+
+class PageLoading(unittest.TestCase):
+ def test_a_plugin_page_still_loading_keeps_its_busy_dialog_longer(self):
+  import busy_watchdog as bw
+  now=[0.0];closed=[]
+  dog=bw.Watchdog(lambda n:n=='busydialog',lambda:False,closed.append,clock=lambda:now[0],loading=lambda:True)
+  for t in (0,3,10,19):
+   now[0]=t;dog.tick()
+  self.assertEqual(closed,[]);now[0]=21;dog.tick();self.assertEqual(closed,['busydialog'])
+ def test_without_a_loading_page_it_still_closes_after_the_short_grace(self):
+  import busy_watchdog as bw
+  now=[0.0];closed=[]
+  dog=bw.Watchdog(lambda n:n=='busydialog',lambda:False,closed.append,clock=lambda:now[0])
+  dog.tick();now[0]=3;dog.tick();self.assertEqual(closed,['busydialog'])

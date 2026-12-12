@@ -9,12 +9,13 @@ visible for GRACE seconds while no video is opening or playing, it is closed. No
 import time
 
 GRACE = 2.5   # seconds a busy dialog may stay up before it is closed
+LOADING_GRACE = 20.0   # ... while a plugin page is still loading its items (owner, build 1339 log 42a46ac1: the first tap on a show at app start, TMDb Helper cold, lost its loading circle after 3 s and showed a black page with only Back)
 NAMES = ('busydialognocancel', 'busydialog')
 
 
 class Watchdog:
-    def __init__(self, visible, active_video, close, log=lambda text: None, clock=time.monotonic):
-        self.visible, self.active_video, self.close, self.log, self.clock = visible, active_video, close, log, clock
+    def __init__(self, visible, active_video, close, log=lambda text: None, clock=time.monotonic, loading=lambda: False):
+        self.visible, self.active_video, self.close, self.log, self.clock, self.loading = visible, active_video, close, log, clock, loading
         self.since = {}   # dialog name -> when it was first seen up
 
     def tick(self):
@@ -35,7 +36,11 @@ class Watchdog:
                 self.since.pop(name, None)
                 continue
             first = self.since.setdefault(name, now)
-            if now - first >= GRACE:
+            try:
+                wait = LOADING_GRACE if self.loading() else GRACE
+            except Exception:
+                wait = GRACE
+            if now - first >= wait:
                 self.close(name)
                 self.log('busy: closed %s after %.0f s with nothing to wait for' % (name, now - first))
                 self.since.pop(name, None)
@@ -43,8 +48,8 @@ class Watchdog:
         return closed
 
 
-def watch(visible, active_video, close, wait, log=lambda text: None, every=0.5):
-    dog = Watchdog(visible, active_video, close, log)
+def watch(visible, active_video, close, wait, log=lambda text: None, every=0.5, loading=lambda: False):
+    dog = Watchdog(visible, active_video, close, log, loading=loading)
     while not wait(every):
         try:
             dog.tick()
