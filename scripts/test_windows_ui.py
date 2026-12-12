@@ -1384,6 +1384,35 @@ class ProfilesWide(unittest.TestCase):
         self.assertEqual(arrow.findtext('ondown'), '9310')
 
 
+class DesktopStockWindows(unittest.TestCase):
+    """Event log, File manager and the System information chip row: Kodi's ids kept, no phone fonts."""
+
+    def load(self, name):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('win_' + name, ROOT / ('migration/windows/ui/%s.py' % name))
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_event_log(self):
+        text = self.load('eventlog').page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+        self.assertTrue({'50', '21', '22', '4', '20', '9001'} <= ids)
+        self.assertNotRegex(text, r'<font>p_')
+
+    def test_file_manager(self):
+        text = self.load('filemanager').page()
+        root = ET.fromstring(text.split('?>', 1)[1].split('-->', 1)[1])
+        ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+        self.assertTrue({'20', '21', '101', '102', '12', '13', '9001'} <= ids)
+
+    def test_system_information_chip_row_is_widened(self):
+        module = self.load('sysinfo')
+        xml = '<?xml version="1.0"?>\n<window><controls><control type="grouplist" id="9003"><width>972</width></control></controls></window>'
+        self.assertIn('<width>1740</width>', module.widen(xml))
+        self.assertEqual(module.widen(module.widen(xml)), module.widen(xml))
+
+
 class AddonBrowserWide(unittest.TestCase):
     """The Add-ons window as the approved wide mockup (board 7): Kodi's ids kept, one list, four chips."""
 

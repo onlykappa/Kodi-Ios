@@ -25,9 +25,16 @@ def _P(key):
     return '$INFO[Window().Property(%s)]' % key
 
 
+def _plate(w, h, colour):
+    """The rounded plate. group.png has a 70 px corner, so a plate under 144 high would draw pointed ends; row_only.png (43 px corner) serves those."""
+    if h < 144:
+        return p.surface(0, 0, w, h, 'row_only.png', colour, 43)
+    return p.surface(0, 0, w, h, 'group.png', colour, 72)
+
+
 def _card(inner, height, cond=''):
     return ('<control type="group">%s<width>%d</width><height>%d</height>' % ('<visible>%s</visible>' % cond if cond else '', COL, height) +
-            p.surface(0, 0, COL, height, 'group.png', p.SURFACE, min(64, height // 2)) + inner + '</control>')
+            _plate(COL, height, p.SURFACE) + inner + '</control>')
 
 
 def _gap(h):
@@ -58,11 +65,11 @@ def page():
                 p.label(PAD, 0, 380, ROW, _P(k + 'label'), 'wd_body', p.GREY, 'left', '<scroll>false</scroll>') +
                 p.label(PAD + 400, 0, COL - 2 * PAD - 400, ROW, _P(k + 'value'), 'wd_body', p.WHITE, 'right', '<scroll>false</scroll>') + '</control>')
     last = ''.join('<control type="group"><visible>String.IsEqual(Window().Property(facts),%d)</visible><width>%d</width><height>%d</height>' % (k, COL, k * ROW + 20) +
-                   p.surface(0, 0, COL, k * ROW, 'group.png', p.SURFACE, min(64, k * ROW // 2)) + ''.join(fact(n, (n - 1) * ROW) for n in range(1, k + 1)) + '</control>' for k in range(1, 6))
+                   _plate(COL, k * ROW, p.SURFACE) + ''.join(fact(n, (n - 1) * ROW) for n in range(1, k + 1)) + '</control>' for k in range(1, 6))
     sec = ('<control type="group"><visible>!String.IsEmpty(Window().Property(facts))</visible><width>%d</width><height>64</height>' % COL +
            p.label(PAD, 0, COL, 56, 'LAST CHECK', 'wd_caption', p.GREY, 'left', '<aligny>bottom</aligny>') +
            p.label(PAD, 0, COL - 2 * PAD, 56, _P('when'), 'wd_caption', p.GREY, 'right', '<aligny>bottom</aligny>') + '</control>')
-    switch = ('<control type="group"><width>%d</width><height>%d</height>' % (COL, ROW + 8) + p.surface(0, 0, COL, ROW + 8, 'group.png', p.SURFACE, min(64, (ROW + 8) // 2)) +
+    switch = ('<control type="group"><width>%d</width><height>%d</height>' % (COL, ROW + 8) + _plate(COL, ROW + 8, p.SURFACE) +
               '<control type="button" id="9611"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>%s<onup>9001</onup><ondown>9612</ondown></control>' % (
                   COL, ROW + 8, sp.highlight(p, COL, ROW + 8)) +
               p.label(PAD, 0, COL - 2 * PAD - 200, ROW + 8, _P('switch.label'), 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>') +

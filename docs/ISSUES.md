@@ -10095,3 +10095,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Normal launch still 5 s: the timing lines show Home.xml at +0.8 s, the watch plugin at +2.4 s, the first cached row at +2.8 s, our service entering at +3.7 s and starting its workers at +5.8 s. So the gap before the first row is Kodi's own (about 1.6 s between Home loading and the first plugin) and is not our service. Open: find what Kodi does in that gap (skin texture loading, other add-on services starting), and fetch later rows in parallel.
 - "TO" (Torrentio) initials #FFFFFF on #F7F6FF: `tint_of('torrentio')` is a dark grey, so the circle should not be near white. Cause unknown. Open.
 - Open: provider rows slightly pointed ends, Event log half-width rows, Information "Privacy policy" chip.
+
+## ISSUE-WIN-78: pointed corners, Event log and Information chips (owner: "why can't you fix this?")
+
+- Cause of the pointed ends: `group.png` has a 70 px corner (`settings_page.RADIUS = 70`) but the Windows pages drew it with border 64, and with a border under 72 on cards shorter than 144 high. Corners are now drawn with border 72 on cards 144 high or more, and cards shorter than that use `row_only.png` (43 px corner). Changed in the provider detail page, Providers panels, sign-in sheet, exit card and keyboard. Not proven on the PC.
+- Event log: new desktop page `ui/eventlog.py` (Kodi's ids 50, 21, 22, 4, 20, 9001; one wide list). Information: the chip row (grouplist 9003) is widened to 1740 (`ui/sysinfo.py`). Not seen on the rig and not proven on the PC.
+- Still open: the 5 s normal launch (Kodi itself spends about 1.6 s between loading Home.xml and the first plugin; one guess is the time Kodi needs to build Home's very large control tree, untested) and "TO" initials (`F7F6FF` appears nowhere in the code and `tint_of('torrentio')` is a dark grey).

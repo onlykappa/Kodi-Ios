@@ -50,7 +50,7 @@ def _text(y, h, text, font, color, extra=''):
 
 def _card(height, condition, body):
     return ('<control type="group"><visible>%s</visible><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>%s%s</control>'
-            % (condition, CARD_W, height, p.surface(0, 0, CARD_W, height, 'group.png', p.SURFACE, 64), body))
+            % (condition, CARD_W, height, p.surface(0, 0, CARD_W, height, 'group.png', p.SURFACE, 72), body))
 
 
 def _ask(ids, busy):
