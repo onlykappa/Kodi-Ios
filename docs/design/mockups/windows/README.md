@@ -18,4 +18,4 @@ Home, Search, Library, Movies and TV lists, the Stream/Download card and Setting
 
 Back to [all mockups](../README.md).
 | [settings-accounts-proposed.html](../../../../migration/windows/mockups/settings-accounts-proposed.html) | Settings, Accounts, a Player sub-page and the sign-in code sheet (one full-width column) | approved 2026-12-12 (owner: "Yeah that's actually really nice, I approve that"); not coded yet |
-| [video-settings-proposed.html](../../../../migration/windows/mockups/video-settings-proposed.html) | Gear button on the player controls and one Video settings sheet with Saturation at the top | proposed 2026-12-12; waiting for owner approval; the sheet is already coded without Saturation |
+| [video-settings-proposed.html](../../../../migration/windows/mockups/video-settings-proposed.html) | Gear button on the player controls and one Video settings sheet with Saturation at the top (Windows boards 1-2, iPhone landscape boards 3-4) | Windows boards approved 2026-12-12; iPhone boards proposed, waiting for owner approval |
