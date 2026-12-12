@@ -124,3 +124,12 @@ chevron image next to Download (left 666):  <top>368</top>  ->  <top>392</top>
 "continue watching" label (left 72):        <top>428</top>  ->  <top>452</top>
 ```
 The plot text below did not move, so the gap between the buttons and the plot went from about 60 to about 37 px; nothing overlaps.
+
+---
+# UPDATE 7: slider FINAL values (replaces 7 and 7b)
+Rounder ends, 15 px clear of the season chips and 13 px above the first episode. Same two controls, right after list 61 in `MyVideoNav.xml`:
+```
+<control type="image"><left>72</left><top>136</top><width>1776</width><height>20</height><texture border="10" colordiffuse="FF3A3A3C">special://skin/extras/portrait/pill21.png</texture><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
+<control type="scrollbar" id="6199"><left>75</left><top>139</top><width>1770</width><height>14</height><texturesliderbackground /><texturesliderbar border="7" colordiffuse="FFE5E5EA">special://skin/extras/portrait/pill16.png</texturesliderbar><texturesliderbarfocus border="7" colordiffuse="FFFFFFFF">special://skin/extras/portrait/pill16.png</texturesliderbarfocus><textureslidernib /><textureslidernibfocus /><orientation>horizontal</orientation><showonepage>false</showonepage><onup>9002</onup><ondown>60</ondown><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,8)</visible></control>
+```
+plus `<pagecontrol>6199</pagecontrol>` in list 61. (pill21.png is 48x21 with border 10, pill16.png is 40x16 with border 7: a border larger than half the height gives boxy ends.)
