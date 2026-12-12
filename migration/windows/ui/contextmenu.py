@@ -16,6 +16,28 @@ MEDIA = 'special://skin/extras/portrait/'
 BACKDROP = '9099'
 
 
+# The menu opens to the right of the pressed item, to its left when there is no room on the right (rows of posters are 256 apart from x = 72, cards 344 apart).
+# The page cannot be asked from this dialog, so the row (Portrait.MenuRow / MenuWide) and the service (Portrait.MenuSlot, the item's place across the row) leave it in Home properties.
+MENU_LEFT = (CANVAS[0] - PORTRAIT[0]) // 2 + 0       # placeholder, the real left is the column group's own (centred) left
+MENU_W = 472 + 24                                     # the scaled menu's width plus a gap
+PITCH = {0: (256, 232), 1: (344, 320)}               # item pitch and drawn width for posters (0) and cards (1)
+
+
+def beside_the_item():
+    """One conditional slide per (row kind, slot): the centred menu moves so its left edge is the item's right edge + 24, or so its right edge is the item's left edge - 24."""
+    out = []
+    centred_left = 724                                # where the scaled menu sits with no slide (rig, 1920 x 1080)
+    for wide, (pitch, width) in PITCH.items():
+        for slot in range(0, 7):
+            left = 72 + pitch * slot
+            target = left + width + 24
+            if target + 472 > CANVAS[0] - 24:
+                target = left - 24 - 472
+            dx = round((target - centred_left) / (CANVAS[1] / float(PORTRAIT[1])))     # the slide runs inside the column's zoom, so it is in the phone page's units
+            out.append(ET.fromstring('<animation effect="slide" end="%d,0" time="0" condition="String.IsEqual(Window(Home).Property(Portrait.MenuWide),%d) + String.IsEqual(Window(Home).Property(Portrait.MenuSlot),%d)">Conditional</animation>' % (dx, wide, slot)))
+    return out
+
+
 def wrap(xml):
     root = ET.fromstring(xml)
     controls = root.find('controls')
@@ -40,13 +62,13 @@ def wrap(xml):
     for node in kids:
         if node in list(controls):
             controls.remove(node)
-    dim = ET.fromstring('<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
-                        '<texture colordiffuse="99000000">%swhite.png</texture>'
-                        '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation></control>' % (CANVAS[0], CANVAS[1], MEDIA))
+    # No dim over the page: the pressed poster keeps its colours and its white rim (PC test: "the poster shouldn't be dimmed"). The menu is its own dark card.
+    for animation in beside_the_item():
+        column.append(animation)
     scrim = ET.fromstring('<control type="button" id="%s"><left>0</left><top>0</top><width>%d</width><height>%d</height>'
                           '<texturefocus /><texturenofocus /><onclick>Dialog.Close(contextmenu)</onclick>'
                           '<onfocus>SetFocus(996)</onfocus></control>' % (BACKDROP, CANVAS[0], CANVAS[1]))
-    controls.extend([dim, scrim, column])
+    controls.extend([scrim, column])
     return ET.tostring(root, encoding='unicode')
 
 

@@ -506,6 +506,28 @@ class Loader(unittest.TestCase):
         self.assertIn('startup rows', logged[0])
 
 
+class MenuSlot(unittest.TestCase):
+    def test_the_focused_items_place_across_the_row_is_left_for_the_menu(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import startup_loader
+        props = {}
+        class Home:
+            def setProperty(self, key, value):props[key] = value
+        class Gui:
+            def Window(self, ident):return Home()
+        class Xbmc:
+            def getCondVisibility(self, text):return True
+            def getInfoLabel(self, text):return {'System.CurrentControlId': '5002', 'Container(5002).Position': '3'}.get(text, '')
+        class Monitor:
+            beats = 0
+            def waitForAbort(self, pause):
+                self.beats += 1
+                return self.beats > 2
+        startup_loader.watch_menu_slot(Xbmc(), Gui(), Monitor(), pause=0)
+        self.assertEqual(props, {'Portrait.MenuSlot': '3'})
+
+
 class SkinSeed(unittest.TestCase):
     def test_the_hero_gets_tmdb_under_the_skins_spelling_once_and_only_over_a_library_path(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -229,11 +229,13 @@ class TapTargets(unittest.TestCase):
         self.assertEqual(root.findtext('defaultcontrol'), '996')
         self.assertEqual(root.findtext('onload'), ET.fromstring(original).findtext('onload'))
         controls = list(root.find('controls'))
-        self.assertEqual([c.get('type') for c in controls], ['image', 'button', 'group'])
-        self.assertEqual((controls[0].findtext('width'), controls[0].findtext('height')), ('1920', '1080'))    # the dim fills the screen
-        self.assertEqual((controls[1].get('id'), controls[1].findtext('width'), controls[1].findtext('height')), ('9099', '1920', '1080'))
-        self.assertEqual(controls[1].findtext('onclick'), 'Dialog.Close(contextmenu)')
-        zoom = [a for a in controls[2].findall('animation') if a.get('effect') == 'zoom']
+        self.assertEqual([c.get('type') for c in controls], ['button', 'group'])                               # no dim: the pressed poster keeps its colours
+        self.assertEqual((controls[0].get('id'), controls[0].findtext('width'), controls[0].findtext('height')), ('9099', '1920', '1080'))
+        self.assertEqual(controls[0].findtext('onclick'), 'Dialog.Close(contextmenu)')
+        slides = [a for a in controls[1].findall('animation') if a.get('effect') == 'slide']
+        self.assertEqual(len(slides), 14)                                                                      # 2 row kinds x 7 places: the menu opens beside the pressed item
+        self.assertTrue(all('Portrait.MenuSlot' in a.get('condition') and 'Portrait.MenuWide' in a.get('condition') for a in slides))
+        zoom = [a for a in controls[1].findall('animation') if a.get('effect') == 'zoom']
         self.assertEqual(len(zoom), 1)
         self.assertLessEqual(2090 * float(zoom[0].get('start')) / 100, 1080.5)                                # the column fits the height
 
@@ -1323,8 +1325,9 @@ class FocusFollowsTheRow(unittest.TestCase):
 
     def test_the_rim_shows_only_while_the_row_has_focus_and_the_plain_poster_otherwise(self):
         focused = self.load().poster(True, 5004)
-        self.assertEqual(focused.count('<visible>Control.HasFocus(5004)</visible>'), 2)       # the white rim and the inset picture
-        self.assertEqual(focused.count('<visible>!Control.HasFocus(5004)</visible>'), 1)      # the full-size picture of a row that lost focus
+        mark = 'Control.HasFocus(5004) | [Window.IsVisible(contextmenu) + String.IsEqual(Window(Home).Property(Portrait.MenuRow),5004)]'
+        self.assertEqual(focused.count('<visible>%s</visible>' % mark), 2)       # the white rim and the inset picture: focus, or the long-press menu open over this row
+        self.assertEqual(focused.count('<visible>![%s]</visible>' % mark), 1)      # the full-size picture of a row that lost focus
         self.assertNotIn('HasFocus', self.load().poster(False, 5004))                         # the idle layout needs no condition
 
     def test_every_home_row_binds_its_own_list_id_to_its_focus_look(self):

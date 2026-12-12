@@ -55,6 +55,12 @@ def scrollbar(ident, top, height, visible=''):
                '', ('<visible>%s</visible>' % visible) if visible else ''))
 
 
+def marked(ident):
+    """True while row `ident` is the focused one, and also while the long-press menu is open over it. A dialog takes the focus, so Control.HasFocus(ident) turns false and the
+    pressed poster lost its rim (PC test: "no focus rim on the poster when you right click and the menu shows"); the row records itself in a Home property when it gets focus."""
+    return 'Control.HasFocus(%d) | [Window.IsVisible(contextmenu) + String.IsEqual(Window(Home).Property(%s),%d)]' % (ident, MENU_ROW, ident)
+
+
 def card(focused=False, ident=None):
     xml = p.surface(0, 0, 320, 292, 'round_s.png', p.SURFACE, 16)
     # The card's picture: the landscape art, else the backdrop, else the poster (a Continue Watching item can arrive with only a poster; it drew blank).
@@ -71,7 +77,7 @@ def card(focused=False, ident=None):
     if focused:
         # A 40 % wash (was 15 %, too faint to see on a PC monitor) drawn with its own alpha. It was the full accent colour dimmed by a `Focus` animation, which does not play for the item a
         # list opens on, so the first card of Home drew as a solid blue square that hid its picture and title (rig, review 2026-12-10).
-        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '66' + p.ACCENT[2:], extra='<visible>Control.HasFocus(%d)</visible>' % ident if ident else '',
+        xml += p.image(0, 0, 320, 292, p.MEDIA + 'white.png', '66' + p.ACCENT[2:], extra='<visible>%s</visible>' % marked(ident) if ident else '',
                        diffuse=p.MEDIA + 'card_mask.png')
     return xml
 
@@ -81,8 +87,8 @@ def poster(focused=False, ident=None):
     # white rim, drawn INSIDE the item (a list clips what it draws outside its own box, so a rim around the first poster would be cut off).
     # Kodi draws the SELECTED item of a row that has lost focus in the focused layout too, so with `ident` (the row's list id) the rim shows only while that row
     # has focus and the plain full-size poster otherwise (PC agent: "a stale rim stays on the previous row, two posters show a rim at once").
-    has = '<visible>Control.HasFocus(%d)</visible>' % ident if ident else ''
-    lost = '<visible>!Control.HasFocus(%d)</visible>' % ident if ident else ''
+    has = '<visible>%s</visible>' % marked(ident) if ident else ''
+    lost = '<visible>![%s]</visible>' % marked(ident) if ident else ''
     full = lambda extra: p.image(0, 0, 232, 348, '$INFO[ListItem.Art(poster)]', extra=extra, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
     if focused:
         xml = p.image(0, 0, 232, 348, p.MEDIA + 'white.png', 'FFFFFFFF', extra=has, diffuse=p.MEDIA + 'poster_mask.png')
@@ -95,6 +101,8 @@ def poster(focused=False, ident=None):
     return xml
 
 
+MENU_ROW = 'Portrait.MenuRow'            # the row that was focused last (the long-press menu's dialog cannot ask the page, so the row says it)
+MENU_WIDE = 'Portrait.MenuWide'          # 1 for a row of cards (344 apart), 0 for posters (256 apart); the service adds Portrait.MenuSlot, the item's place across the row
 TAB = 'Window(Home).Property(Portrait.Tab)'
 HUB_BAR = 9900              # one slim bar for the three hub columns (only the shown one tells it its size); the keymap's wheel scrolls it with PageUp / PageDown(9900)
 SHOWN = {'home': '![String.IsEqual(%s,movies) | String.IsEqual(%s,tv)]' % (TAB, TAB),
@@ -252,7 +260,8 @@ def home_xml(fixture=False, hubs=None):
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
-                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target, hide + movie_click(ident)) +
+                    content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
+                            hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) + movie_click(ident)) +
                     '</control>')
         return out
 

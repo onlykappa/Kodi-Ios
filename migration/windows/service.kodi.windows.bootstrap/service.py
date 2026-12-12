@@ -247,7 +247,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen):
     finally:
         finish_startup(xbmc, xbmcgui, root, profile)
     start_search_watch(xbmc, xbmcgui, monitor, root, profile)
-    start_home_watch(xbmc, monitor)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
+    start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
     welcome(xbmc, xbmcgui, root, profile, monitor)
     # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
     # no video plays, so the first thing the owner sees is the rows.
@@ -405,7 +405,7 @@ def start_search_watch(xbmc, xbmcgui, monitor, root, profile):
         xbmc.log('Kodi Windows search watch thread failed: ' + type(error).__name__, xbmc.LOGWARNING)
 
 
-def start_home_watch(xbmc, monitor):
+def start_home_watch(xbmc, monitor, xbmcgui=None):
     """The rows probe and the Home watch run on their own thread. The first-run page is shown with doModal() and the service waits inside it, so when they ran
     after it (ISSUE-WIN-24) a log read while the page was open had neither. watch_home itself waits until Home is on top with no dialog."""
     import threading
@@ -414,6 +414,7 @@ def start_home_watch(xbmc, monitor):
         try:
             import startup_loader
             startup_loader.probe_rows(xbmc, log)
+            if xbmcgui is not None:threading.Thread(target=startup_loader.watch_menu_slot, args=(xbmc, xbmcgui, monitor), name='kodi-windows-menu-slot', daemon=True).start()
             startup_loader.watch_home(xbmc, monitor, log)
         except Exception as error:
             xbmc.log('Kodi Windows home watch not started: ' + type(error).__name__, xbmc.LOGWARNING)

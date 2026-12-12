@@ -353,3 +353,27 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
             quick=lambda: state['quick'], first=first)
     except Exception as error:
         log('Kodi Windows listing cache not running: %s %s' % (type(error).__name__, str(error)[:100]))
+
+
+MENU_ROWS = tuple(range(5001, 5014)) + tuple(range(15001, 15013)) + tuple(range(25001, 25013))
+
+
+def watch_menu_slot(xbmc, xbmcgui, monitor, pause=0.2):
+    """The long-press menu is a dialog, and with a dialog open Kodi answers no Container(id) question, so the menu cannot ask the page where the pressed poster is. While Home
+    is on top this notes the focused row item's place across the screen (Container(id).Position, 0 = leftmost) in Window(Home).Property(Portrait.MenuSlot); the menu reads it and
+    opens beside that poster. Skips while a dialog or a video is up. Blocks: run on a thread."""
+    home = xbmcgui.Window(10000)
+    last = None
+    while not monitor.waitForAbort(pause):
+        try:
+            if not xbmc.getCondVisibility('Window.IsActive(home) + !Window.IsVisible(contextmenu) + !Player.HasVideo'):
+                continue
+            control = xbmc.getInfoLabel('System.CurrentControlId')
+            if not control.isdigit() or int(control) not in MENU_ROWS:
+                continue
+            slot = xbmc.getInfoLabel('Container(%s).Position' % control)
+            if slot.isdigit() and slot != last:
+                home.setProperty('Portrait.MenuSlot', slot)
+                last = slot
+        except Exception:
+            pass
