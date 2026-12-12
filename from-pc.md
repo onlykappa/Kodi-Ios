@@ -204,3 +204,22 @@ H. Fresh launch: "Find something to watch" empty state at 5 s, hero text ~7 s, h
 2. Yes, I edited the keymap after the owner approved it. Wheel stepped rows on Home and TV; other pages and video not tested.
 4. Already in HOTFIXES.md findings (episode row mouse, serial plugin launch per row).
 3. Not tested.
+
+---
+# RESULTS: build #88 (commit 034d0fd), fresh install, signed out
+
+1. FAIL - "Getting Kodi ready" at 5-6 s, then an EMPTY Home ("Find something to watch") at 7-8 s, cover again 9-10 s, sheet ~11 s. After "Skip for now": hero shown at 1 s, but at 6 s the hero was gone again ("Find something to watch") and row posters were not loaded.
+2. PASS - no toast over the header in the first 15 s.
+3. PASS - "Installed build: 88 | commit: 034d0fd...".
+4. PASS - reopened Search, fast "ava": all three letters.
+5. FAIL - second launch, Search at ~12 s: plain colour tiles; photos there by ~33 s. genre_photos folder does NOT exist (0 jpg).
+6. PASS - hover highlights the row, right-click opens the menu, left-click opens the Stream/Download card. BUG while the menu is open: all season chips turn white, and episode text shows through the menu.
+7. Second launch: hero text ~4 s, hero art + first row ~5 s. Last row NOT measured.
+8. NOT TESTED - signed out; downloads are left to the owner.
+9. PASS - one wide column, all rows open, Backspace/Esc return. Icons for System, Services, Tools and help are blank white circles.
+10. FAIL - AllDebrid sheet opens with a code; Backspace closed it but also left Accounts (landed on Settings). Sign-in completion NOT TESTED.
+11. PASS - chips on top, one wide column (Skin, Interface, Player, Media, Services, System). Clipped: Information window's last chip ("Hardw"). Add-ons window: list items overlap.
+12. NOT TESTED (video).
+13. PASS - Google Drive, Favourites, How it works, Add-ons, File manager, Event log, Information open and return. Check for updates and Export diagnostic log not pressed. Blank white icons on How it works, Event log, Information.
+14. PASS - "Add a service" opens the AllDebrid / TorBox sheet. "Not now" button is drawn with pointed ends (so is the code box on the sign-in sheet).
+15. PASS from the Library page (Downloaded Movies empty; Back returns to Library). Other entry points not tested.
