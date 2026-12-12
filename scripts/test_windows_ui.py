@@ -896,6 +896,22 @@ class LibraryAndSearchHubs(unittest.TestCase):
                 self.assertNotIn('$VAR', match)
         self.assertIn('String.IsEqual(ListItem.VideoResolution,1080)', title.HAS_RESOLUTION)
 
+    def test_first_launch_rows_are_drawn_from_the_shipped_copies_until_the_real_row_has_items(self):
+        """First launch: Kodi starts one Python plugin per cached row, one after another (rows 9-14 s in). The first two poster rows are plain pictures from the shipped copy."""
+        home = importlib.util.module_from_spec(importlib.util.spec_from_file_location('wh', str(Path(__file__).resolve().parents[1] / 'migration/windows/ui/home.py')))
+        home.__spec__.loader.exec_module(home)
+        path = 'plugin://plugin.video.themoviedb.helper/?info=popular&tmdb_type=movie'
+        variables = '<variable name="V1"><value condition="a"></value><value>%s</value></variable>' % path.replace('&', '&amp;')
+        self.assertEqual(home.live_path('$VAR[V1]', variables), path)
+        seeds = {path: [{'label': '[I]One[/I]', 'art': {'poster': 'image://p1/'}}, {'label': 'NoArt', 'art': {}}]}
+        hubs = {'home': {'rows': [('Continue', 'videos', 'plugin://c', 'card'), ('Popular', 'videos', '$VAR[V1]', 'poster')]}}
+        previews = home.row_previews(hubs, variables, seeds)
+        self.assertEqual(previews, {('home', 1): [('One', 'image://p1/')]})
+        strip = home.preview_strip(5002, previews[('home', 1)])
+        self.assertIn('Container(5002).NumItems,0', strip)                       # drawn only while the real row is empty
+        self.assertNotIn('<control type="list"', strip)                          # pictures only: no focus, no click
+        ET.fromstring('<g>%s</g>' % strip)
+
     def test_pages_drop_the_bell_and_keep_ids(self):
         for build, ids in ((hubs.library_xml, ('5000', '9206', '9200')), (hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):
             root = ET.fromstring(build(self.PAGE))

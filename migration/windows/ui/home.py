@@ -4,6 +4,7 @@ Imports shared palette, glyphs and capsule/image helpers unchanged. Does not run
 or modify the iOS generator. Metadata paths remain shared backend contracts.
 """
 from pathlib import Path
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -112,6 +113,7 @@ TMDB = 'plugin://plugin.video.themoviedb.helper/?info=%s&tmdb_type=%s'
 HEROES = {'home': 4000, 'movies': 14000, 'tv': 24000}      # the phone's own ids (portrait.HUB_OFFSET): the hero list; Play is +1, Info +2
 TAB_IDS = {'home': 101, 'movies': 102, 'tv': 104}          # the tab buttons (Home, Movies, Live, TV, ...)
 STYLE_CARD = 'card'
+PAGED = re.compile(r'[&?]page=\d+$')
 ROW_GAP = 74                # a row's list sits this far under its title (title 54 high plus the column's 20 gap)
 ICON = '[COLOR'
 
@@ -205,7 +207,75 @@ def seen(ident):
     return 'Integer.IsGreater(Container(%d).NumItems,0)' % ident
 
 
-def home_xml(fixture=False, hubs=None):
+PREVIEW_ROWS = 2            # the first screen: the hero and two poster rows; the rest load behind it
+PREVIEW_POSTERS = 8         # 1776 / 256 = 6.9 posters across
+
+
+def live_path(source, variables=''):
+    """The TMDb path a row loads. A row's source is the path itself or `$VAR[name]` (the phone's cache variable: its last, unconditional value is the live path)."""
+    if not source.startswith('$VAR['):
+        return source
+    name = source[len('$VAR['):source.index(']')]
+    start = variables.find('<variable name="%s"' % name)
+    if start < 0:
+        return ''
+    block = variables[start:variables.find('</variable>', start)]
+    tail = block.rfind('<value>')
+    if tail < 0:
+        return ''
+    from xml.sax.saxutils import unescape
+    return unescape(block[tail + len('<value>'):].split('</value>')[0], {'&quot;': '"'})
+
+
+def row_previews(hubs, variables, seeds):
+    """{(hub, row number): [(title, poster)]} for the first poster rows of each hub that have a shipped copy. First launch: Kodi starts one Python plugin per cached row, one
+    after another, so rows appear 9 to 14 s in (PC tests 2026-12-12). These are plain pictures drawn from the shipped copy at once, in the row's own place, and hidden
+    the moment the real row has items (the same posters). They take no focus and no click."""
+    out = {}
+    for key, hub in (hubs or {}).items():
+        shown = 0
+        for number, (title, target, source, style) in enumerate(hub['rows']):
+            if style != STYLE_CARD and shown < PREVIEW_ROWS:
+                path = live_path(source, variables)
+                items = seeds.get(path) or seeds.get(path.replace('&hide_unaired=true', '')) or seeds.get(PAGED.sub('', path))
+                posters = [(i.get('label', ''), (i.get('art') or {}).get('poster', '')) for i in (items or [])]
+                posters = [(clean(t), u) for t, u in posters if u][:PREVIEW_POSTERS]
+                if posters:
+                    out[(key, number)] = posters
+                    shown += 1
+    return out
+
+
+def clean(text):
+    import re
+    return re.sub(r'\[/?[A-Z]+[^\]]*\]', '', text or '')
+
+
+def load_seeds(skin):
+    """The shipped row copies (listings.json of the watch add-on), from the staged add-ons or the repository's own overlay."""
+    import json
+    for base in (Path(skin).parent / 'plugin.video.kodi.ios.watch', ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch'):
+        path = base / 'resources/seeds/listings.json'
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding='utf-8')).get('lists') or {}
+            except (OSError, ValueError):
+                return {}
+    return {}
+
+
+def preview_strip(ident, posters):
+    """The row's pictures and names, drawn while the real row (list `ident`) has nothing in it."""
+    empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident
+    xml = ''
+    for index, (title, url) in enumerate(posters):
+        x = 72 + 256 * index
+        xml += p.image(x, ROW_GAP, 232, 348, url, extra=empty, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+        xml += p.label(x, ROW_GAP + 359, 232, 34, title, 'wd_caption', p.WHITE, 'left', empty)
+    return xml
+
+
+def home_xml(fixture=False, hubs=None, previews=None):
     preview = 'plugin://plugin.video.kodi.windows.preview/?row='
     hubs = hubs or fallback_hubs()
 
@@ -261,6 +331,8 @@ def home_xml(fixture=False, hubs=None):
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
+                    ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
+                      preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +
                     content(ident, 72, ROW_GAP, 1776, height, source, 344 if wide else 256, height, row_item(ident, wide), up, down, target,
                             hide + '<onfocus>SetProperty(%s,%d,home)</onfocus><onfocus>SetProperty(%s,%d,home)</onfocus>' % (MENU_ROW, ident, MENU_WIDE, 1 if wide else 0) +
                             # The long-press menu is a dialog and cannot read the row, so the row says whether the item is a show (its "Details" row then reads Episodes).
@@ -398,7 +470,11 @@ def install(skin, fixture=False):
             hubs = parse_hubs(source.read_text(encoding='utf-8'), variables.read_text(encoding='utf-8') if variables.is_file() else '')
         except (ET.ParseError, ValueError):
             hubs = None
-    xml = home_xml(fixture, hubs)
+    previews = None
+    if hubs and not fixture:
+        variables = skin / '1080i/Includes_Portrait.xml'
+        previews = row_previews(hubs, variables.read_text(encoding='utf-8') if variables.is_file() else '', load_seeds(skin))
+    xml = home_xml(fixture, hubs, previews)
     ET.fromstring(xml)
     original = skin / 'windows-original-Home.xml'
     if not original.exists():
