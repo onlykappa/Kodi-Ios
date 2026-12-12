@@ -64,3 +64,11 @@ Setup note: my first "clean" attempt was invalid (I deleted the shipped portable
 - Close time again: 25.4 s, 24.6 s, 26.8 s (three more closes, all over 20 s).
 - Item 25: PASS. Season chips stay dark with the episode menu open (right-click an episode: menu to the right of the row).
 - Item 15 (10th/11th provider rows): still NOT TESTED, could not scroll to them.
+
+## CORRECTION (build #102): the black screen after "Skip for now" was MY mistake, retract it
+The earlier black screen happened on a folder where I had deleted and re-extracted portable_data by hand. I then did a fully fresh install (old test folders deleted, new empty folder, plain unzip of the same zip, hash already verified). Launch 12:58:05.6:
+- ~+9 s: brief EMPTY Home (tab bar over a black page) for a moment, then the "Getting Kodi ready" cover (Setting up add-ons ~34%). Item 4 says never an empty Home: small FAIL (a flash).
+- ~+22 s: "Set up Kodi" sheet. Log: service entered 12:58:11.8, set-up files checked 2.08 s, workers started 2.62 s after, skin includes built 7.3 s "skin reloaded once" 12:58:23.4, first-run checklist page 12:58:27.4.
+- "Skip for now" pressed 12:58:34.4: Home with the hero and the Netflix Originals row was showing within 8 s (log 12:58:35.3 "first launch: skin reloaded behind the screen once the sheet was closed"). PASS, no black screen.
+- No "Magneto Module" toast in this clean launch (0 log hits, none on screen).
+- Item 4 therefore: cover PASS, sheet PASS, after Skip hero+rows PASS; the only miss is the short empty-Home flash at ~+9 s, before the cover.
