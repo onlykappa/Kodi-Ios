@@ -230,7 +230,9 @@ class PortraitTests(unittest.TestCase):
   clicks=link.findall('onclick');self.assertEqual(len(clicks),3)
   self.assertEqual([c.text for c in clicks],['RunScript(service.kodi.ios.bootstrap,season_menu,mode=%s)'%m for m in ('seasons','tmdb','library')])   # the script reads the page itself (an infolabel in a skin action came back empty)
   self.assertIsNone(root.find(".//control[@id='48']")); self.assertIsNone(root.find(".//control[@id='47']")); self.assertIsNone(root.find(".//control[@id='49']"))   # no season pills any more
-  self.assertEqual(root.find(".//control[@id='50']").findtext('height'),'1')   # the seasons container stays (the page reads its selected season) but draws nothing
+  chips=root.find(".//control[@id='50']")   # owner 2026-12-12: the seasons container draws the season chips again (the dropdown stays on an episodes page)
+  self.assertEqual(chips.findtext('height'),'124');self.assertEqual(chips.findtext('visible'),'Container.Content(seasons)')
+  self.assertIn('season',ET.tostring(chips,encoding='unicode'))
   variable=re.search(r'<variable name="Portrait_Season_Chips_Path">(.*?)</variable>',portrait.VARIABLES.replace('&amp;','&')).group(1)
   self.assertIn('info=seasons&tmdb_type=tv&tmdb_id=$INFO[Container(52).ListItem.Property(tvshow.tmdb_id)]',variable)
   self.assertIn('condition="!String.IsEmpty(Container(52).ListItem.Property(tvshow.tmdb_id))"',variable)   # no id, no request (build 615 log)

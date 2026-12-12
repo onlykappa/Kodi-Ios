@@ -117,6 +117,44 @@ class Race(unittest.TestCase):
         threading.Event().wait(0.2)
         self.assertEqual(seen, [False, False])
 
+    def test_a_chosen_quality_that_is_only_fetchable_falls_to_a_stored_row_of_another_quality_before_peers(self):
+        # PC log 2026-12-12: 720p chosen, every 720p row unstored on the service (zero seeders), a stored 1080p sat unused and the play waited 104 s.
+        import threading
+        rows = [row(c, '720p', 1, 9 - i) for i, c in enumerate('abc')] + [row('d', '1080p', 2, 5)]
+        old = p.RACE_SECONDS
+        p.RACE_SECONDS = 0.3
+        release, lines = threading.Event(), []
+        try:
+            def resolve_fn(item, request, token, cancel=None, timeout=0):
+                if item['torrent_hash'] == 'd' * 40:
+                    return 'https://h/1080.mkv'
+                release.wait(2)
+                raise TimeoutError('slow')
+            pool = [Service('debrid', cached={'d' * 40})]
+            result = p.run({'media_type': 'movie'}, search_of(rows), pool, 't', resolve_fn, choose=lambda ranked: '720p', log=lines.append)
+            release.set()
+        finally:
+            p.RACE_SECONDS = old
+        self.assertEqual(result.kind, p.PLAY)
+        self.assertEqual((result.quality, result.wanted), ('1080p', '720p'))
+        self.assertTrue(any('still fetching' in t and 'another quality' in t for t in lines))
+
+    def test_a_chosen_quality_that_is_only_fetchable_still_goes_to_peers_when_nothing_is_stored(self):
+        import threading
+        rows = [row(c, '720p', 1, 9 - i) for i, c in enumerate('abc')] + [row('d', '1080p', 2, 5)]
+        old = p.RACE_SECONDS
+        p.RACE_SECONDS = 0.3
+        release = threading.Event()
+        try:
+            def resolve_fn(item, request, token, cancel=None, timeout=0):
+                release.wait(2)
+                raise TimeoutError('slow')
+            result = p.run({'media_type': 'movie'}, search_of(rows), [Service('torbox', cached=set())], 't', resolve_fn, choose=lambda ranked: '720p', log=lambda t: None)
+            release.set()
+        finally:
+            p.RACE_SECONDS = old
+        self.assertEqual((result.kind, result.why), (p.NO_SERVICE, 'slow_fetch'))
+
     def test_a_peerless_title_fails_fast_when_every_fetch_is_refused(self):
         rows = [row(c, '1080p', 2, 9) for c in 'ab']
 

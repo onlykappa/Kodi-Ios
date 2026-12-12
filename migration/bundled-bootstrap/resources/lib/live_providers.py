@@ -191,7 +191,7 @@ def station_channels(profile, request, now=None, force=False, area=None):
     mine = stations_for(area)
     urls = station_urls(profile, request, now, force, mine)
     saved = _read(profile)
-    return [{'name': s['name'], 'group': 'Local news', 'id': 'station-' + s['key'], 'logo': saved.get(s['key'], {}).get('logo', ''), 'url': urls[s['key']],
+    return [{'name': s['name'], 'group': 'Local news', 'id': 'station-' + s['key'], 'logo': ls.LOGOS.get(s['key']) or saved.get(s['key'], {}).get('logo', ''), 'url': urls[s['key']],
              'quality': '%s · Local news' % s['net']} for s in mine if urls.get(s['key'])]
 
 

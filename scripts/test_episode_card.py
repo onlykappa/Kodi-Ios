@@ -36,6 +36,35 @@ class Card(unittest.TestCase):
         self.assertIn("'%s<itemlayout height=\"%d\">%s</itemlayout><focusedlayout height=\"%d\">%s</focusedlayout>%s</control>')", text)
         self.assertEqual(text.count('EPISODE_H,episode_item(False),EPISODE_H,episode_item(True)'), 2)
 
+    def test_rows_shrink_to_the_longest_plot_of_the_page(self):
+        # Owner (2026-12-12): the plot takes the room it needs. Kodi checks a layout's condition for the whole list, so the page's longest plot sets every row.
+        root = ET.fromstring('<r>%s</r>' % portrait.episode_sizes())
+        heights = {l.get('condition').split(',')[-1].rstrip(')'): int(l.get('height')) for l in root.iter('itemlayout')}
+        self.assertEqual(heights['0'] < heights['1'] < heights['2'] < heights['3'] < portrait.EPISODE_H, True)
+        for lines in (1, 2, 3):
+            layout = next(l for l in root.iter('itemlayout') if l.get('condition').endswith(',%d)' % lines))
+            plot = next(c for c in layout.iter('control') if c.findtext('label') == '$INFO[ListItem.Plot]')
+            self.assertGreaterEqual(int(plot.findtext('height')), 36 * lines)
+            self.assertLessEqual(int(plot.findtext('top')) + int(plot.findtext('height')), int(layout.get('height')) - 20)
+
+    def test_plot_lines_counts_from_the_text(self):
+        sys.path.insert(0, str(ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib'))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('ios_library_t', ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_library.py')
+        src = (ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/lib/ios_library.py').read_text()
+        ns = {}
+        start = src.index('PLOT_LINE_CHARS'); end = src.index('def play_properties')
+        exec(src[start:end], ns)
+        f = ns['plot_lines']
+        self.assertEqual([f(''), f(None), f('short'), f('x' * 61), f('x ' * 90), f('x' * 900)], [0, 0, 1, 2, 3, 4])
+
+    def test_show_facts_line_has_seasons_and_certificate(self):
+        # Approved board 5: "8.5 · 2016 · 4 Seasons · 15 · Mystery"
+        text = (ROOT / 'migration/bundled-bootstrap/resources/lib/portrait.py').read_text()
+        self.assertIn('$VAR[Portrait_Show_Year]$VAR[Portrait_Show_Seasons,  ·  ]$VAR[Portrait_Show_Certificate,  ·  ]$VAR[Portrait_Show_Genres,  ·  ]', text)
+        self.assertIn('name="Portrait_Show_Seasons"', text)
+        self.assertIn('name="Portrait_Show_Certificate"', text)
+
 
 if __name__ == '__main__':
     unittest.main()

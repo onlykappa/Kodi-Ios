@@ -95,7 +95,7 @@ def checking_props(title, season, episodes, checked, done, states):
 
 def quality_props(title, season, episodes, found=None, chosen=None):
     """Board B3: three rows (4K, 1080p, 720p) with the season's size and an episode's, a quality no copy exists in
-    greyed, one RECOMMENDED; the sentence and the button for the chosen one. found=None: the check did not answer, so
+    greyed, one BEST FIT; the sentence and the button for the chosen one. found=None: the check did not answer, so
     every row can be chosen and none has a size."""
     unchecked = found is None
     found = found or {}
@@ -108,7 +108,7 @@ def quality_props(title, season, episodes, found=None, chosen=None):
         each = each_size(found.get(q))
         ok = unchecked or q in found
         props['q.%d.label' % n] = LABELS[q]
-        props['q.%d.rec' % n] = 'RECOMMENDED' if q == rec else ''
+        props['q.%d.rec' % n] = 'BEST FIT' if q == rec else ''
         props['q.%d.on' % n] = 'true' if q == chosen and ok else ''
         props['q.%d.off' % n] = '' if ok else 'true'
         if unchecked:

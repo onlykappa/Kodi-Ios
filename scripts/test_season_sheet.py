@@ -20,7 +20,7 @@ class Models(unittest.TestCase):
         props = ss.quality_props('Rick and Morty', 1, 11, found)
         self.assertEqual([props['q.%d.label' % n] for n in range(1, 4)], ['4K', '1080p', '720p'])
         self.assertNotIn('q.4.label', props)                       # 480p is gone
-        self.assertEqual((props['q.1.rec'], props['q.1.on'], props['q.1.size'], props['q.1.each']), ('RECOMMENDED', 'true', '15 GB season', '1.4 GB each'))
+        self.assertEqual((props['q.1.rec'], props['q.1.on'], props['q.1.size'], props['q.1.each']), ('BEST FIT', 'true', '15 GB season', '1.4 GB each'))
         self.assertEqual(props['button'], 'Build 4K Season · 15 GB')
         self.assertIn('small for this show', props['how'])
 
@@ -29,7 +29,7 @@ class Models(unittest.TestCase):
         found = ss.survey({1: {'qualities': ['1080p', '720p'], 'sizes': {'1080p': 0.26, '720p': 0.15}}})
         props = ss.quality_props('Naruto Shippūden', 1, 32, found)
         self.assertEqual((props['q.1.off'], props['q.1.size'], props['q.1.each'], props['q.1.on']), ('true', 'Not found', 'No copy exists', ''))
-        self.assertEqual((props['q.2.rec'], props['q.2.on'], props['q.2.size']), ('RECOMMENDED', 'true', '8.3 GB season'))
+        self.assertEqual((props['q.2.rec'], props['q.2.on'], props['q.2.size']), ('BEST FIT', 'true', '8.3 GB season'))
         self.assertTrue(props['how'].startswith('No 4K copy exists, so it is greyed'))
         self.assertEqual(props['button'], 'Build 1080p Season · 8.3 GB')
 
@@ -37,10 +37,10 @@ class Models(unittest.TestCase):
         # Board B3·4: 9.5 GB an episode, 76 GB the season.
         found = ss.survey({1: {'qualities': ['4k', '1080p', '720p'], 'sizes': {'4k': 9.5, '1080p': 2.1, '720p': 1.1}}})
         props = ss.quality_props('Lanterns', 2, 8, found)
-        self.assertEqual((props['q.2.rec'], props['q.2.on'], props['q.1.off']), ('RECOMMENDED', 'true', ''))
+        self.assertEqual((props['q.2.rec'], props['q.2.on'], props['q.1.off']), ('BEST FIT', 'true', ''))
         self.assertIn('4K is very large[/B] here (76 GB)', props['how'])
         chose = ss.quality_props('Lanterns', 2, 8, found, '4k')
-        self.assertEqual((chose['q.1.on'], chose['q.2.rec'], chose['button']), ('true', 'RECOMMENDED', 'Build 4K Season · 76 GB'))
+        self.assertEqual((chose['q.1.on'], chose['q.2.rec'], chose['button']), ('true', 'BEST FIT', 'Build 4K Season · 76 GB'))
         # A 40 GB season limit as well as 3 GB an episode.
         self.assertEqual(ss.recommend({'4k': [2.5], '1080p': [1.0]}, 20), '1080p')
         self.assertEqual(ss.recommend({'4k': [9.0]}, 8), '4k')         # the only one there is

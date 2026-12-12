@@ -230,6 +230,8 @@ def run():
        try:state['item']=xbmc.Player().getPlayingItem()
        except Exception:state['item']=None
        watcher.started(playing)
+      elif method in ('Player.OnPause','Player.OnResume'):
+       xbmc.log('Kodi iOS player: %s'%('paused' if method.endswith('Pause') else 'resumed'),xbmc.LOGINFO)   # owner build 1322: pause felt ~1 s late; compare with the Click line's time
       elif method=='Player.OnStop':
        ios_continue,entry=current();info=json.loads(data or '{}')
        watcher.stopped(info.get('end'),entry.get('position',0),entry.get('total',0))
@@ -769,6 +771,7 @@ def run():
       while not monitor.waitForAbort(cast_cache.RECHECK):keep.tick()
      threading.Thread(target=cast_cache_loop,daemon=True).start()
      cast_cache.DIAG.log=lambda text:xbmc.log(text,xbmc.LOGINFO);cast_cache.DIAG.state=drive_proxy.filler_state
+     stall_seen=[None]
      def stall_who():
       # what else is reading the source while a segment is late: the phone's own player and the source cache (counters only)
       parts=[]
@@ -779,8 +782,7 @@ def run():
       try:
        import remote_media
        stats=remote_media.stats(home_window)
-       if stats:parts.append('source cache '+', '.join('%s %s'%(k,stats[k]) for k in sorted(stats)[:8] if isinstance(stats[k],(int,float))))
-       else:parts.append('no source cache (direct link)')
+       parts.append(cast_cache.source_note(stats,time.time(),stall_seen[0]));stall_seen[0]=dict(stats) if stats else None   # ISSUE-764
       except Exception:pass
       return '; '.join(parts)
      cast_cache.DIAG.who=stall_who   # one line every 30 s while a TV is fed
