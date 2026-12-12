@@ -100,14 +100,17 @@ def main():
         result['passed'] = True
     except Exception as error:
         result['error'] = type(error).__name__ + ': ' + str(error)
-        try:   # why Kodi did not exit (package #98 and #99): the last lines of its own log, the exit guard and the stop messages
-            log = (home / 'portable_data/temp/kodi.log').read_text(encoding='utf-8', errors='replace').splitlines()
-            result['log_tail'] = [line[:240] for line in log if any(k in line for k in ('exit guard', 'Kodi Windows timing', 'Application stopped', 'shutdown', 'Unloading', 'Stopping', 'script', 'Script'))][-40:]
-        except Exception:
-            pass
     finally:
         if process is not None and process.poll() is None:
             process.terminate();process.wait(timeout=30)
+        if 'error' in result:   # why Kodi did not exit (packages #98 to #100): the log's exit-related lines
+            try:
+                lines = []
+                for path in sorted((home / 'portable_data').glob('kodi*.log')):
+                    lines += path.read_text(encoding='utf-8', errors='replace').splitlines()
+                result['log_tail'] = [line[:240] for line in lines if any(k in line for k in ('exit guard', 'Kodi Windows timing', 'Application stopped', 'hutdown', 'Unloading', 'topping', 'script successfully', 'onExecutionDone'))][-50:]
+            except Exception as error:
+                result['log_tail'] = 'unreadable: ' + type(error).__name__
         (evidence / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
         print(json.dumps(result, indent=2))
     return 0 if result['passed'] else 1
