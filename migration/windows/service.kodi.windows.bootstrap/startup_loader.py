@@ -415,7 +415,14 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                                                   '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
             def both():
                 if not os.path.isfile(store):photos['go'].wait(PHOTO_DELAY)      # a saved set is applied at once; the first ever fetch waits a moment for Home, or until Search is opened
-                fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort)
+                began = clock()
+                say = lambda text: log(text)   # PC #102: no line at all, so nothing showed whether this thread ran
+                say('Kodi Windows genre pictures: started (saved set %s)' % ('found' if os.path.isfile(store) else 'none'))
+                found = fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort)
+                try:
+                    say('Kodi Windows genre pictures: %d of %d tiles have an address after %.1f s' % (sum(1 for v in (found or {}).values() if v), len(found or {}), clock() - began))
+                except Exception:
+                    pass
                 extra = str(Path(profile) / EXTRA_PHOTOS)
                 def read_extra():
                     try:
