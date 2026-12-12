@@ -12,6 +12,12 @@ import sys
 import time
 
 HISTORY = 'watch_history.json'
+MOVIE_LABELS = (('title', 'ListItem.Title'), ('year', 'ListItem.Year'), ('tmdb', 'ListItem.UniqueID(tmdb)'), ('path', 'ListItem.FileNameAndPath'), ('thumb', 'ListItem.Art(poster)'))
+# A show's page: the open show is the seasons row (list 50) or, on a season's own page, the episode list (52); the focused item is an episode or a season, not the show.
+SHOW_LABELS = (('title', 'Container(50).ListItem.TVShowTitle'), ('year', 'Container(50).ListItem.Year'), ('tmdb', 'Container(50).ListItem.Property(tvshow.tmdb_id)'),
+               ('path', 'Container.FolderPath'), ('thumb', 'Container(50).ListItem.Art(tvshow.poster)'))
+SHOW_FALLBACK = {'title': 'Container(52).ListItem.TVShowTitle', 'year': 'Container(52).ListItem.Year', 'tmdb': 'Container(52).ListItem.Property(tvshow.tmdb_id)',
+                 'thumb': 'Container(52).ListItem.Art(tvshow.poster)'}
 
 
 def values(args):
@@ -54,9 +60,12 @@ def run(args, xbmc=None, xbmcgui=None, xbmcvfs=None):
         import xbmc, xbmcgui, xbmcvfs
     mode, found = (args[0] if args else ''), values(args[1:])
     # The page's own labels are the source: Kodi does not always fill $INFO values in a RunScript's arguments on this page, but the page's ListItem is readable here.
-    for name, label in (('title', 'ListItem.Title'), ('year', 'ListItem.Year'), ('tmdb', 'ListItem.UniqueID(tmdb)'), ('path', 'ListItem.FileNameAndPath'), ('thumb', 'ListItem.Art(poster)')):
+    show = found.get('page') == 'show'
+    for name, label in (SHOW_LABELS if show else MOVIE_LABELS):
         if not found.get(name):
             found[name] = xbmc.getInfoLabel(label)
+            if show and not found[name] and name in SHOW_FALLBACK:
+                found[name] = xbmc.getInfoLabel(SHOW_FALLBACK[name])
     if mode not in ('sync', 'favourite', 'watched') or not (found.get('title') or found.get('tmdb')):
         return False
     folder = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
@@ -76,11 +85,11 @@ def run(args, xbmc=None, xbmcgui=None, xbmcvfs=None):
     if mode == 'watched':
         rows, now_watched = toggle_watched(rows, found)
         save(folder, rows)
-        if xbmc.getInfoLabel('ListItem.DBID'):
+        if not show and xbmc.getInfoLabel('ListItem.DBID'):
             seen = int(xbmc.getInfoLabel('ListItem.PlayCount') or 0) > 0
             if seen != (not now_watched):
                 xbmc.executebuiltin('Action(ToggleWatched)')
-    watched = any(r.get('key') == key(found) for r in rows) or int(xbmc.getInfoLabel('ListItem.PlayCount') or 0) > 0
+    watched = any(r.get('key') == key(found) for r in rows) or (not show and int(xbmc.getInfoLabel('ListItem.PlayCount') or 0) > 0)
     home.setProperty('KodiIOS.Info.Fav', 'true' if fav else '')
     home.setProperty('KodiIOS.Info.Watched', 'true' if watched else '')
     return True

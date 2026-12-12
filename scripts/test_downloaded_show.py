@@ -35,7 +35,7 @@ class Bookmarks(unittest.TestCase):
                  'other':dict(kind='episode',tvshowtitle='Other',season=1,episode=1,position=80,total=100,played=30)}}
   found=page.resume_rows(rows,'Lanterns',lambda *a:{},data)
   target=page.play_properties(found)
-  self.assertEqual(target['KodiIOS.PlayLabel'],'Continue Episode 2')
+  self.assertEqual(target['KodiIOS.PlayLabel'],'Continue Ep 2')
   self.assertEqual(params(target['KodiIOS.PlayPath'])['path'],'/done/2')
   self.assertEqual(params(target['KodiIOS.PlayPath'])['resume'],'40.0')
  def test_finished_episode_selects_next_available_unwatched(self):
@@ -45,7 +45,7 @@ class Bookmarks(unittest.TestCase):
   self.assertEqual(page.play_properties(found)['KodiIOS.PlayLabel'],'Play Episode 2')
  def test_kodi_bookmark_resumes_an_unscanned_local_file(self):
   found=page.resume_rows([episode('/done/1')],'Lanterns',lambda *a:{'files':[{'file':'/done/1','resume':{'position':75,'total':500}}]},{})
-  self.assertEqual(page.play_properties(found)['KodiIOS.PlayLabel'],'Continue Episode 1')
+  self.assertEqual(page.play_properties(found)['KodiIOS.PlayLabel'],'Continue Ep 1')
   self.assertEqual(params(page.play_properties(found)['KodiIOS.PlayPath'])['resume'],'75.0')
  def test_finished_resume_never_labels_continue(self):
   row=episode('/done/1',resume={'position':98,'total':100},watched=True)
@@ -60,7 +60,7 @@ class Bookmarks(unittest.TestCase):
   data={'items':{'one':dict(kind='episode',tvshowtitle='Lanterns',season=1,episode=1,position=30,total=100,played=2000000000)}}
   rpc=lambda *a:{'files':[{'file':'/done/1','playcount':1,'lastplayed':'2020-01-01 00:00:00'}]}
   found=page.resume_rows([episode('/done/1')],'Lanterns',rpc,data)
-  self.assertEqual(page.play_properties(found)['KodiIOS.PlayLabel'],'Continue Episode 1')
+  self.assertEqual(page.play_properties(found)['KodiIOS.PlayLabel'],'Continue Ep 1')
  def test_bad_and_non_finite_resume_values_do_not_enter_kodi(self):
   for value in ('nan','inf','bad',-5,None):self.assertEqual(page.seconds(value),0)
  def test_cloud_collection_reads_every_matching_show_folder_and_filters_loose_tv(self):
@@ -133,7 +133,7 @@ class Directory(unittest.TestCase):
   calls=self.render({'type':'tv','local':'1','show':'Lanterns'})
   self.plugin.setContent.assert_called_once_with(7,'seasons')
   self.assertEqual([call.args[2].label for call in calls],['Season 1','Season 2'])
-  item=calls[0].args[2];self.assertEqual(item.properties['KodiIOS.PlayLabel'],'Continue Episode 2')
+  item=calls[0].args[2];self.assertEqual(item.properties['KodiIOS.PlayLabel'],'Continue Ep 2')
   self.assertEqual(item.art['tvshow.clearlogo'],'logo.png');item.tag.setGenres.assert_called_once_with(['Drama'])
   self.plugin.setProperty.assert_any_call(7,'KodiIOS.ShowPlot','Show plot')
   self.assertFalse(any(call.args[2].label=='Refresh Library' for call in calls))
