@@ -10026,3 +10026,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - **5 grey posters in Movies rows 2 and 3 for a few seconds after the chip switch (not rechecked):** the pictures are fetched on demand; not changed.
 - **9 Trakt 401 when signed out, 12 GetDirectory errors for the player folders when the card opens, 11 rows one plugin start after another:** log noise or design, not changed (11: see the discussion in ISSUE-WIN-57 and the redesign proposal; needs the #88 timings first).
 - **10 show page episode rows: mouse hover and right-click:** the list slack and focus fixes of ISSUE-WIN-49 follow-up 2 are in the package; not retested yet.
+
+## ISSUE-WIN-67: owner approval of the status-pages mockup (2026-12-12, `migration/windows/mockups/status-pages-proposed.html`)
+- Approved by the owner (still to be coded, one page at a time, nothing built yet): 1 Providers, 2 Library status, 3 Favourites, 4 Profiles, 5 Google Drive, and the Kodi windows 7 Add-ons, 8 File manager, 9 Event log, 10 System information. The owner approved boards 1 to 3 and 5 to 10 by the word "approve" on 2026-12-12 and was then shown all ten (an unclosed board had hidden 4 to 10 until `c21b1de`): they should confirm the ones they had not yet seen (4, 5, 7 to 10) when they look.
+- Board 6, How it works: **leave the current detailed page alone**; the board is a later idea and is not to be built.
+- Still to draw and approve before any code: Kodi's Skin, Interface, Player, Media, System and Services settings windows ("those pages need to be remade").
