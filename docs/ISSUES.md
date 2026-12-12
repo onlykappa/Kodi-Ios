@@ -10197,3 +10197,11 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Exit time 21 s: the exit guard now ends Kodi 6 s after it starts closing (it was 10). A normal exit has finished writing before that; a very slow PC could be cut off, which is the price of the target.
 - File manager: a click now opens (Kodi marks on a click and opens on a double click) and Backspace goes up one folder (keymap `FileManager`).
 - Not fixed, with the reason: Trakt sign-in Backspace still lands on Settings (the sheet is script.trakt's own dialog; needs a log around the key press); Providers list stops at row 2 (needs the slot properties from the PC); genre tiles show no pictures (the "after N s" line never appeared in the log, so the lookup is blocked or very slow; needs the PC log while Search is open); gear icon "not found" (the shared controls place it left of the speed icon at x about 1170; check by eye on the PC); header clicks ignored (known, cause unknown); "collection" error on movie details (TMDb Helper's own call, harmless).
+
+### ISSUE-WIN-90 follow-up: logs added so the open items can be explained from the next PC log
+
+- `trail.py` (new service thread): a line "Kodi Windows trail: window "X" [+ a dialog on top], focus N" whenever the window, the dialog on top or the focused control changes (ids only; 4 looks a second, at most 6 lines a second, 1500 lines a session). It answers: which window was on top when a header click was ignored; where focus stood on the Providers list; what the Trakt sheet and Accounts were doing around Backspace; whether the player's controls 7101 and 7121 to 7124 (the gear is 7124) are visible when the Video OSD opens ("player controls visible: 7124=1 ...").
+- Genre pictures: waits ("Kodi is busy", every 10 s), "asking TMDb Helper for N genres", and "lookups done: N with pictures, N empty, N failed {error names}, slowest S s".
+- Exit: 2 s and 5 s after Kodi starts closing, a line naming the threads of this add-on still alive ("Kodi Windows exit: ...").
+- Show pages: "show page state" every 10 s (ISSUE-WIN-90).
+- Please send, with timestamps and nothing else private: the "trail" lines around the problem, the "genre pictures" lines, the "exit" lines and the "show page" lines.

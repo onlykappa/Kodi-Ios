@@ -272,6 +272,12 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         finish_startup(xbmc, xbmcgui, root, profile)
         if ready is not None:ready.set()
     start_search_watch(xbmc, xbmcgui, monitor, root, profile)
+    try:
+        import threading
+        import trail
+        threading.Thread(target=trail.run, args=(xbmc, monitor, log), name='kodi-windows-trail', daemon=True).start()
+    except Exception as error:
+        xbmc.log('Kodi Windows trail not started: ' + type(error).__name__, xbmc.LOGWARNING)
     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
     if not first_run:welcome(xbmc, xbmcgui, root, profile, monitor)   # a first run opens the sheet from early_welcome, once set-up is done
     # Fuse's generated views and shortcuts used to be built behind the cover at first launch (a skin reload). Now that nothing covers Home, it waits until the app has been up a while and
@@ -628,6 +634,16 @@ def exit_guard(xbmc, monitor, popen=None, pid=None):
 
     def watch():
         while not monitor.waitForAbort(1):pass
+        try:
+            began = time.monotonic()
+            def threads_left():
+                import threading as _t
+                names = sorted(t.name for t in _t.enumerate() if t is not _t.current_thread() and not t.name.startswith('Dummy'))
+                xbmc.log('Kodi Windows exit: %.1f s after Kodi began closing, %d threads of this add-on still alive: %s' % (time.monotonic() - began, len(names), ', '.join(names)[:300]), xbmc.LOGINFO)
+            for delay in (2, 3):
+                threading.Timer(delay, threads_left).start()
+        except Exception:
+            pass
         try:
             import subprocess
             (popen or subprocess.Popen)(guard_command(pid or os.getpid()), creationflags=0x08000000 | 0x00000008, close_fds=True,

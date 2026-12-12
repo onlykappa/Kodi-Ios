@@ -341,7 +341,7 @@ def daemon_map(job, items, workers, wait=lambda seconds: False):
     return results
 
 
-def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6):
+def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6, log=lambda text: None):
     """portrait.genre_photos, with the 24 TMDb Helper lookups run a few at a time instead of one after another (first launch: the sequential run took 15 to 30 s before a
     single tile had a picture; owner 2026-12-12 "search photos should be instant"). The saved set is applied at once, as before; the choice of one picture per genre
     (never the same one twice) is made in order afterwards, exactly as the shared function does."""
@@ -354,14 +354,28 @@ def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda
     for gid, url in photos.items():
         if url:set_property(portrait.GENRE_PHOTO + gid, url)
     if fresh:return photos
+    waited = 0
     while busy():
+        if waited % 5 == 0:
+            log('Kodi Windows genre pictures: waiting, Kodi is busy (a video, a dialog or a Search in progress), %d s so far' % (waited * 2))
+        waited += 1
         if wait(2):return photos
+    stats = {'ok': 0, 'empty': 0, 'error': 0, 'slowest': 0.0, 'errors': {}}
     def look(gid):
+        began = time.monotonic()
         try:
-            return (rpc('Files.GetDirectory', {'directory': portrait.genre_photo_path(gid), 'media': 'video', 'properties': ['art'], 'limits': {'start': 0, 'end': 6}}) or {}).get('files')
-        except Exception:
+            files = (rpc('Files.GetDirectory', {'directory': portrait.genre_photo_path(gid), 'media': 'video', 'properties': ['art'], 'limits': {'start': 0, 'end': 6}}) or {}).get('files')
+            stats['ok' if files else 'empty'] += 1
+            return files
+        except Exception as error:
+            stats['error'] += 1
+            stats['errors'][type(error).__name__] = stats['errors'].get(type(error).__name__, 0) + 1
             return None
+        finally:
+            stats['slowest'] = max(stats['slowest'], time.monotonic() - began)
+    log('Kodi Windows genre pictures: asking TMDb Helper for %d genres, %d at a time' % (len(categories), workers))
     found = daemon_map(look, [gid for _, gid in categories], workers, wait)
+    log('Kodi Windows genre pictures: lookups done: %(ok)d with pictures, %(empty)d empty, %(error)d failed %(errors)s, slowest %(slowest).1f s' % stats)
     if found is None:return photos        # Kodi is closing: nothing is waited for
     used = set()
     for (_, gid), files in zip(categories, found):
@@ -418,7 +432,7 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
                 began = clock()
                 say = lambda text: log(text)   # PC #102: no line at all, so nothing showed whether this thread ran
                 say('Kodi Windows genre pictures: started (saved set %s)' % ('found' if os.path.isfile(store) else 'none'))
-                found = fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort)
+                found = fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort, log=say)
                 try:
                     say('Kodi Windows genre pictures: %d of %d tiles have an address after %.1f s' % (sum(1 for v in (found or {}).values() if v), len(found or {}), clock() - began))
                 except Exception:
