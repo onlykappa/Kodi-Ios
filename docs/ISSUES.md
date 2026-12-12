@@ -10222,3 +10222,9 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 
 - Cause (from the page's own navigation): Up from the first poster row went to the hero's Play button, which is hidden while the hero has no items (still loading, or none for that tab); Kodi cannot focus a hidden control, so Up did nothing.
 - Change: Up from the first row goes to the Play button only when `Container(<hero>).NumItems > 0`, else to the tab bar (`home.py`). Down from the tab bar already had the matching condition. Not seen on the PC (the rig has no rows). If Up still sticks, the `trail` log lines show which control had focus.
+
+## ISSUE-WIN-94: the highlight stays on the first Search result while the pointer is on another (owner photo, The Tonight Show posters)
+
+- What the photo shows: the pointer on one poster of the Search results grid, the white rim on the first poster. Kodi only reselects the item under the pointer when the pointer moves (`CGUIBaseContainer::OnMouseOver`), and a grid that fills or reloads puts its selection back on the first item; a pointer that sits still never takes it back. (The panel's hit test itself matches its layout, so this is not an offset.)
+- Change: `pointer_nudge.py` (Windows service thread): when the result counts of the Search page's lists change and there was input within 6 s, the pointer is moved one pixel and back with `user32.mouse_event`, which Kodi counts as movement. Logged: "Kodi Windows pointer nudge: results changed A -> B ..." (first 5 times).
+- Not proven on the PC; the rig has no Windows pointer. If the highlight still lands on the wrong poster after a reload, send the nudge lines and the `trail` lines. Same cause may apply on Home after its rows refill; not changed there.

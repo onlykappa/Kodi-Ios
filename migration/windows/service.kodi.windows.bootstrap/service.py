@@ -276,6 +276,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         import threading
         import trail
         threading.Thread(target=trail.run, args=(xbmc, monitor, log), name='kodi-windows-trail', daemon=True).start()
+        import pointer_nudge
+        threading.Thread(target=pointer_nudge.run, args=(xbmc, monitor, log), name='kodi-windows-pointer-nudge', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows trail not started: ' + type(error).__name__, xbmc.LOGWARNING)
     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
