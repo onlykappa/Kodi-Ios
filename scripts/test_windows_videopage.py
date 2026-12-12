@@ -22,6 +22,11 @@ class VideoPage(unittest.TestCase):
         self.assertEqual(vp.level_from_setting('C:/x/saturation_+15.3dlut'), 15)
         self.assertEqual(vp.level_from_setting(''), 0)
 
+    def test_a_click_on_a_stepper_row_resets_it(self):
+        self.assertEqual(vp.RESET[ui.ZOOM], ('zoom', 1.0))
+        self.assertEqual(vp.RESET[ui.SHIFT], ('verticalshift', 0.0))
+        self.assertEqual(vp.RESET[ui.PAR], ('pixelratio', 1.0))
+
     def test_stream_text(self):
         self.assertEqual(vp.stream_text({'codec': 'h264', 'width': 1920, 'height': 1080}), 'h264, 1920×1080')
         self.assertEqual(vp.stream_text(None), '')

@@ -309,14 +309,14 @@ def home_xml(fixture=False, hubs=None, previews=None):
         ids = [base + 1001 + n for n in range(len(rows))]
         def toward(tag, order, end):
             return ''.join('<%s condition="%s">%d</%s>' % (tag, seen(i), i, tag) for i in order) + '<%s>%d</%s>' % (tag, end, tag)
-        out = hero(key, key != 'tv', toward('ondown', ids, tab_id))
+        out = hero(key, key != 'tv', toward('ondown', ids, base + 1))   # no rows: Down stays on the hero (it never wraps to the top)
         for n, (title, target, source, style) in enumerate(rows):
             ident = ids[n]
             wide = style == STYLE_CARD
             if fixture:
                 source = preview + ('continue' if wide else 'popular')
             up = toward('onup', ids[:n][::-1], base + 1)
-            down = toward('ondown', ids[n + 1:], tab_id)
+            down = toward('ondown', ids[n + 1:], ident)   # the last row: Down stays on it (PC #102: three more Downs wrapped back to the hero)
             # Kodi sends the mouse only to a column child that lies WHOLLY inside the column (CGUIControlGroupList::IsControlOnScreen: pos + size <= scroll + height).
             # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click
             # until the page is scrolled (PC test: "poster clicks, hover rim and right-click do nothing"; found on the rig, the row was 519 high). 74 + 420 = 494.

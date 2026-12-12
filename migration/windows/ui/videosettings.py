@@ -97,15 +97,15 @@ def _saturation(y, above, below):
     body += _label(PAD + INNER - 28 - 200, 200, y + 8, 52, _prop('vs.sat'), 'wd_body', INK, 'right', hot)
     body += _label(PAD + INNER - 28 - 200, 200, y + 8, 52, _prop('vs.sat'), 'wd_body', p.GREY, 'right', cold)
     bx, bw, by = PAD + 28, INNER - 56, y + 66
-    body += p.image(bx, by, bw, 8, p.MEDIA + 'dot.png', '33FFFFFF', '<visible>%s</visible>' % cold, border=4)
-    body += p.image(bx, by, bw, 8, p.MEDIA + 'dot.png', '33000000', '<visible>%s</visible>' % hot, border=4)
+    body += p.image(bx, by, bw, 8, p.MEDIA + 'white.png', '33FFFFFF', '<visible>%s</visible>' % cold)
+    body += p.image(bx, by, bw, 8, p.MEDIA + 'white.png', '33000000', '<visible>%s</visible>' % hot)
     # Kodi's slider draws no filled part and its knob texture is too large, so the fill and the knob are drawn for each of the 21 stops (every 5 from -50 to +50); video_page.py sets vs.step.
     for k in range(21):
         at = 'String.IsEqual(Window.Property(vs.step),%d)' % k
         x = bx + bw * k // 20
         if k:
-            body += p.image(bx, by, x - bx, 8, p.MEDIA + 'dot.png', 'FFFFFFFF', '<visible>%s + %s</visible>' % (at, cold), border=4)
-            body += p.image(bx, by, x - bx, 8, p.MEDIA + 'dot.png', 'FF000000', '<visible>%s + %s</visible>' % (at, hot), border=4)
+            body += p.image(bx, by, x - bx, 8, p.MEDIA + 'white.png', 'FFFFFFFF', '<visible>%s + %s</visible>' % (at, cold))
+            body += p.image(bx, by, x - bx, 8, p.MEDIA + 'white.png', 'FF000000', '<visible>%s + %s</visible>' % (at, hot))
         body += p.image(x - 14, by - 10, 28, 28, p.MEDIA + 'dot.png', 'FFFFFFFF', '<visible>%s + %s</visible>' % (at, cold), border=14)
         body += p.image(x - 14, by - 10, 28, 28, p.MEDIA + 'dot.png', 'FF000000', '<visible>%s + %s</visible>' % (at, hot), border=14)
     body += ('<control type="slider" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>40</height><orientation>horizontal</orientation>'

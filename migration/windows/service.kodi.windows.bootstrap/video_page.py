@@ -11,6 +11,7 @@ NAMES = {'normal': 'Normal', 'zoom': 'Zoom', 'stretch4x3': 'Stretch 4:3', 'widez
 ROWS = {9940: ('zoom', 'zoom'), 9950: ('verticalshift', 'shift'), 9960: ('pixelratio', 'par')}   # id -> (Kodi's name, property)
 STEP = {'zoom': 0.01, 'verticalshift': 0.01, 'pixelratio': 0.01}
 SAT_STEP = 5
+RESET = {9940: ('zoom', 1.0), 9950: ('verticalshift', 0.0), 9960: ('pixelratio', 1.0)}   # what a click on the row sets
 
 
 def next_mode(current):
@@ -101,6 +102,14 @@ def show():
         def onClick(self, control):
             if control == 9900:
                 self.close()
+            elif control == 9920:   # Video stream: the next video stream, when the file has more than one
+                pid = player()
+                if pid is not None:
+                    rpc('Player.SetVideoStream', {'playerid': pid, 'stream': 'next'})
+                self.draw()
+            elif control in RESET:   # a click on Zoom amount, Vertical shift or Pixel ratio puts it back to its normal value
+                rpc('Player.SetViewMode', {'viewmode': {RESET[control][0]: RESET[control][1]}})
+                self.draw()
             elif control == 9930:
                 mode = (rpc('Player.GetViewMode', {}) or {}).get('viewmode')
                 rpc('Player.SetViewMode', {'viewmode': next_mode(mode)})

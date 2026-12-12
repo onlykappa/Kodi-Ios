@@ -1795,7 +1795,7 @@ class PhoneHubs(unittest.TestCase):
         row = [n for n in root.iter('control') if n.get('id') == '15002'][0]
         conditions = [d.get('condition') for d in row.findall('ondown')]
         self.assertIn('Integer.IsGreater(Container(15003).NumItems,0)', conditions)
-        self.assertEqual(row.findall('ondown')[-1].text, '102')      # the last choice is the Movies tab
+        self.assertEqual(row.findall('ondown')[-1].text, '15002')      # the last choice is the row itself: Down never wraps round to the hero (PC #102)
         first = [n for n in root.iter('control') if n.get('id') == '15001'][0]
         self.assertEqual(first.findall('onup')[-1].text, '14001')
 
