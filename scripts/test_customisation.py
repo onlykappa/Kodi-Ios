@@ -261,7 +261,7 @@ class InfoRowsAndGrid(unittest.TestCase):
   for key,_,info,setting,_,_ in portrait.INFO_ROWS:
    self.assertIn('<variable name="Portrait_Info_%s"><value condition="%s'%(key,portrait.info_shown(key,setting)),v);self.assertIn('info=%s&amp;'%info,v)
   # Owner 2026-12-12: Starring, Crew and More Like This are off until switched on; the other rows are on until switched off.
-  self.assertEqual(set(portrait.INFO_OPT_IN),{'cast','crew','similar'});self.assertTrue(all(portrait.info_shown(k,'x').startswith('Skin.HasSetting(KodiIOS.Info.') for k in portrait.INFO_OPT_IN))
+  self.assertEqual(set(portrait.INFO_OPT_IN),{'cast','crew','similar','videos'});self.assertTrue(all(portrait.info_shown(k,'x').startswith('Skin.HasSetting(KodiIOS.Info.') for k in portrait.INFO_OPT_IN))
   page=portrait.video_info('<window type="dialog" id="2003"><controls/></window>')
   for n in range(len(portrait.INFO_ROWS)):self.assertIn('id="%d"'%(portrait.INFO_ID+n),page)
   self.assertIn('id="4"',page)   # Kodi's plot textbox stays
