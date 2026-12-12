@@ -277,3 +277,26 @@ Provider detail page
 - "Use for streaming" row has small square stubs sticking out at left and right edges: FAIL (cosmetic)
 
 File manager: still empty under "Files / Root" although it says "2 Objects": FAIL (same as #94)
+
+## RESULTS: build #96 (commit 0eb6f49)
+
+To fix
+1. Normal launch still not instant: 1 s black; 2-3 s tabs plus first row peeking at the bottom, rest blank; 4 s hero; 5 s correct.
+2. Exit hang, seen once (closed about 17 s after Home appeared on first run). Log said "Application stopped" but the process was alive 2.5 min later with no window; force-closed. Did not stop in 5 s: service.kodi.windows.bootstrap\service.py and themoviedb.helper plugin.py. A second close (normal run) worked but took 15 s; service.kodi.ios.bootstrap\default.py did not stop in 5 s, twice.
+3. "TO" initials (Torrentio) still invisible: letters #FFFFFF on a #F7F6FF circle.
+4. Cosmetic: File manager highlights a row in both panes, so the active pane is unclear.
+5. Cosmetic: provider page rows have slightly pointed ends.
+6. Cosmetic: plain red dot on "Available updates" in the Add-ons root.
+
+Timing, normal launch
+- 11:21:24.148 Starting Kodi
+- 11:21:24.997 Home.xml loading (+0.8 s)
+- 11:21:26.570 Kodi iOS watch plugin: started (+2.4 s)
+- 11:21:26.945 listing cache: asked for hero.home, served at once (+2.8 s)
+- 11:21:27.843 Kodi Windows timing: service entered (+3.7 s)
+- 11:21:29.967 Kodi Windows timing: workers started, 2.11 s after service entered (+5.8 s)
+The watch plugin and first cache request come before the service. Hero data is served at +2.8 s; the hero shows at about 4 s.
+
+PASS: "Find something to watch" gone on first and normal launch; first launch shows full Home 5 s after Skip; File manager panes fill, left/right switches, Back goes up then closes; Add-ons Back goes to the "Add-ons" root then closes; provider page square stubs gone.
+
+Not rechecked: Event log half-width rows, Information "Privacy policy" chip.
