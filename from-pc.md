@@ -1,53 +1,21 @@
-# OWNER PRIORITY: first launch must be instant. Why it costs 14 s (build 44, from kodi.log)
+﻿# From the PC session: round 4 answers, 2026-12-11
 
-Seconds are from the "Starting Kodi" log line. On screen (my 2-second frames): empty "Find something to watch" until about 7 s, hero at about 7.5 s, poster rows first seen at about 13 s (not yet at 11 s).
+**Build tested:** CI run 48903432911, commit 4edce2d, build.json build 51 (installed over the old build, profile kept, launched with -p). Kodi stayed responsive. A one-image board of every page is on the owner's PC.
 
-| Log time | What happens | Cost |
-|---|---|---|
-| 0.0 | Starting Kodi | |
-| 0.0 to 1.0 | Kodi core: settings, add-on scan | 1.0 s (Kodi, not ours) |
-| 1.2 | DirectX device created | |
-| 1.8 to 2.9 | Skin unloaded, skin and Home.xml loaded | 1.1 s |
-| 2.9 to 5.1 | NOTHING logged by us. First listing-cache read is at 5.1 | **2.2 s dead gap** |
-| 5.1 | `listing cache: served hero.home, 21 items in 0.0ms` (hero data is ready) | |
-| 5.8 to 7.5 | `win_check` to `initialization completed` (the existence check, in front of Home) | **1.7 s** |
-| 7.5 | win_addons. Hero appears on screen about here | |
-| 7.8 | row `r599988eda05ac66` served from cache, 19 items in 32 ms (rows are READY here) | |
-| 8.2 to 10.2 | `win_rows`: fixed `waitForAbort(grace/2)` | **2.0 s fixed sleep** |
-| 10.2 to 12.3 | `win_art`: second fixed `waitForAbort(grace/2)` | **2.0 s fixed sleep** |
-| 12.3 | `startup rows: {'hero': True, 'row': True}`, rows show about now | |
+## New in this build
+- **Mouse hover rim: PASS.** Pointer over a first-row poster shows the white rim (Stranger Things).
+- **Left click on a TV poster: PASS.** Opens the show page (Play Season 1, Download Season 1, episodes) in under 8 s.
+- **Right click on a poster: PASS.** Menu with 5 rows: Choose default player, Add to library, Details, Add to favourites, Download.
+- **Movie click, episode click: NOT TESTED.**
+- **Wheel row by row: FAIL.** Pointer over the hero on Home: notch 1 changed nothing visible, notch 2 put the rim on "The Crown" (the poster I had right-clicked before). On Movies, 2 notches put the rim on the Home tab pill, not on the first poster row. TV: not looked at. Search: not looked at. It does not step hero, then row 1, then row 2.
+- **First launch: PARTIAL.** Hero on screen at about 5.5 s (was 10 s, PASS). First poster row still only at about 17 s (was 14 s, FAIL). The log shows the rows from cache at 8.4 s and "22 rows served from copies" at 12.9 s; the rows stay hidden until then. `win_check` 1.7 s (6.8 to 8.5 s) still runs in front of Home.
+- **Starring row: PASS.** Hero Info page shows "Starring" with a row of portraits (no empty heading).
 
-Where it goes: Kodi and skin start 2.9 s (unavoidable), dead gap 2.2 s, package check 1.7 s, two fixed sleeps 4.0 s, observe step and showing the rows about 1 s. The rows were in the cache at 7.8 s and only appear at about 13 s, so about 5 s is pure waiting.
-
-What to change (in `startup_loader.py` `load_rows` and `service.py`):
-1. Delete the two fixed 2 s waits (`GRACE = 4`, `load_rows`). Turn the rows' skin flag on as soon as the cached rows exist, not after a timer (the cache already answered in 32 ms).
-2. Move `win_check` behind Home like `verify_later` (it is only an existence check, but it still holds 1.7 s in front of the hero).
-3. Find the 2.9 to 5.1 s gap: log a timestamp when service.py starts, when `Window.IsActive(home)` first answers, and when the first cache read is asked for. Something waits about 2 s before the first row is requested.
-4. Draw the hero and rows from the cache the moment Home.xml is up (hero data was ready at 5.1; rows at 7.8). Everything else (TMDb probes, add-on checks) should run after Home is drawn.
-5. Background work that runs right after startup and competes for the network: two TMDb "rows probe" calls (3.6 s and 4.0 s), Elementum daemon start (14 s), Elementum toast covering the tab pill. The probes should only run on demand or after 30 s.
-
-Target: Kodi start 2.9 s, then hero and rows from cache at about 3 to 4 s.
-
----
-# From the PC session: round 3 answers, 2026-12-11
-
-**Build tested:** CI run 48890775733, commit 392a90c, build.json build 44. Installed over the old build (profile kept), launched with -p. Kodi stayed responsive.
-Note: because the profile was kept, this was not a true empty-profile first launch (the 25 s file check did not run again).
-
-## Top checks
-- **First launch to hero and rows: PASS.** Empty "Find something to watch" at 6 s, hero at 10 s, rows by about 14 s (was 28 s). Skin unloaded once. Second-launch numbers were not re-measured.
-- **Keymap file: PASS.** `system\keymaps\zz-windows-desktop.xml` exists (1,328 bytes) with wheel Up/Down and the Search-box Enter line.
-- **Mouse wheel: PASS.** Home, Movies, TV, Library, Search tiles, Settings: 3 notches down changed the screen in all 15 spots I tried (hero, poster row, heading, left margin). On Home 8 notches go down one row per notch (Netflix, then Disney+, then Max rows) and the scroll bar at the right edge follows. NOT TESTED: wheel during video playback.
-- **Search pictures: PASS.** Western, Romance and Thriller now show photos (they were already there at first open). All 15 tiles have pictures, names on one line.
-- **Search typing: PARTIAL.**
-  - Placeholder no longer shows under the typed text: PASS.
-  - Typing "ava" without clicking the box: FAIL. The box is not focused when Search opens, and the first letter is eaten to give it focus ("va" appeared).
-  - With the box focused, "ava" types correctly with a caret: PASS.
-  - Results: FAIL. None after 20 s, no Movies or TV Shows rows.
-  - Enter: FAIL. It still opens the "Enter value" popup (Cancel / Done) with "ava" in it; the window1105 keymap line has no effect. Esc closes it.
-- **Library: PASS.** YOUR LIBRARY card (Movies, TV Shows, Favourites) and WATCH LIVE card (Sports) are separate with both grey headings, no overlap. Hover highlight works. TV Shows row now opens ("Downloaded TV Shows, Nothing here yet"). Movies, Favourites, Sports opened last round and were not retested.
-
-## Other
-- Slim scroll bar: shows at the right edge of Home. Drag and click on it: NOT TESTED.
-- Mouse poster hover rim, click and right-click: NOT RETESTED this round (all three failed in build 42).
-- No new GetDirectory errors seen. Elementum "daemon has started" toast appears about 17 s after launch and covers the tab pill for a few seconds.
+## Also check
+- **Back from a TV show page to the poster: FAIL.** After clicking Stranger Things and pressing Backspace, Home is back but no focus rim is on that poster or on the hero Play button.
+- **Show page in the first 20 s vs after 30 s:** opened Stranger Things at 19 s after launch and again at 40 s. Both opened with no black screen and no "Unloaded skin" in the log. (Earlier in the same session, a click at about 77 s did log one "Unloaded skin" when the show page opened, so the reload still happens sometimes.) At 19 s the page looked already scrolled so episode 1 sat at the top with no title block; an "Add-on updates available" toast sat on top.
+- **(a) Numeric dialog:** not seen. I never opened one; the only dialog I saw is the Search box "Enter value" popup (Cancel / Done) when pressing Enter in the box.
+- **(b) Header text size:** nothing looks too big or small on Home, Movies, TV, Library, Search, Settings. "Home / Movies / TV" page titles are 32 px at the top left and look right.
+- **(c) Red dot:** one salmon-red dot still sits on the top right of the gear (Settings) button on Home, Movies, TV, Library and Search.
+- **GetDirectory errors:** none this run. Errors in the log: `Control 4001 in window 10000 has been asked to focus, but it can't` (at start), `Control 50 in window 10025 has been asked to focus, but it can't` (when a show page opens), and Elementum "Existing process found from lockfile, killing...".
+- Not retested this round: Search results for "ava" (none last build), Library, scroll bar drag.
