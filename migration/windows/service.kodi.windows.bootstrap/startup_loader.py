@@ -341,7 +341,24 @@ def daemon_map(job, items, workers, wait=lambda seconds: False):
     return results
 
 
-def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6, log=lambda text: None):
+def seed_genre_photos(portrait, seeds):
+    """One picture per genre from the lists that ship with the app (the listing cache's seeds: the same TMDb Helper discover paths the lookups use, with each title's art), so the Search
+    tiles have pictures at once, with no request. Genres with no shipped list are left out (the live lookup fills them). Returns {genre id as text: address}."""
+    lists = (seeds or {}).get('lists') or {}
+    found, used = {}, set()
+    for _, gid, _, _ in portrait.CATEGORIES:
+        for key in (portrait.genre_photo_path(gid), portrait.genre_photo_path(gid).replace('with_genres=%d&' % gid, 'with_genres=%d&with_original_language=ja&' % gid)):
+            items = lists.get(key)
+            if items:
+                url = portrait.pick_photo(items, used)
+                if url:
+                    found[str(gid)] = url
+                    used.add(url)
+                    break
+    return found
+
+
+def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda: False, wait=lambda seconds: False, workers=6, log=lambda text: None, seeds=None):
     """portrait.genre_photos, with the 24 TMDb Helper lookups run a few at a time instead of one after another (first launch: the sequential run took 15 to 30 s before a
     single tile had a picture; owner 2026-12-12 "search photos should be instant"). The saved set is applied at once, as before; the choice of one picture per genre
     (never the same one twice) is made in order afterwards, exactly as the shared function does."""
@@ -351,6 +368,9 @@ def fast_genre_photos(portrait, rpc, set_property, read, write, now, busy=lambda
     categories = [(name, gid) for name, gid, _, _ in portrait.CATEGORIES]
     fresh = now() - cache.get('time', 0) < portrait.WEEK and all(str(gid) in cache.get('photos', {}) for _, gid in categories)
     photos = dict(cache.get('photos', {}))
+    for gid, url in seed_genre_photos(portrait, seeds).items():     # nothing saved yet (a first launch): the shipped lists give the tiles a picture before any request
+        if not photos.get(gid):
+            photos[gid] = url
     for gid, url in photos.items():
         if url:set_property(portrait.GENRE_PHOTO + gid, url)
     if fresh:return photos
@@ -428,11 +448,19 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             busy = lambda: xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog | '
                                                   '!String.IsEmpty(Window(Home).Property(Portrait.Search.Query))')
             def both():
+                try:   # the tiles get their pictures from the shipped lists straight away, before the first-launch wait and before any request
+                    with open(str(Path(root) / 'addons/plugin.video.kodi.ios.watch/resources/seeds/listings.json'), encoding='utf-8') as handle:
+                        for gid, url in seed_genre_photos(portrait, json.load(handle)).items():put_photo(portrait.GENRE_PHOTO + gid, url)
+                except (OSError, ValueError):pass
                 if not os.path.isfile(store):photos['go'].wait(PHOTO_DELAY)      # a saved set is applied at once; the first ever fetch waits a moment for Home, or until Search is opened
                 began = clock()
                 say = lambda text: log(text)   # PC #102: no line at all, so nothing showed whether this thread ran
                 say('Kodi Windows genre pictures: started (saved set %s)' % ('found' if os.path.isfile(store) else 'none'))
-                found = fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort, log=say)
+                seeds = None
+                try:
+                    with open(str(Path(root) / 'addons/plugin.video.kodi.ios.watch/resources/seeds/listings.json'), encoding='utf-8') as handle:seeds = json.load(handle)
+                except (OSError, ValueError):pass
+                found = fast_genre_photos(portrait, rpc, put_photo, read, write, time.time, busy, monitor.waitForAbort, log=say, seeds=seeds)
                 try:
                     say('Kodi Windows genre pictures: %d of %d tiles have an address after %.1f s' % (sum(1 for v in (found or {}).values() if v), len(found or {}), clock() - began))
                 except Exception:

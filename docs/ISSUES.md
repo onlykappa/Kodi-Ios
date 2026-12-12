@@ -10252,3 +10252,8 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 ## ISSUE-WIN-98: AirPlay test: "The AirPlay library did not load: ImportError" (owner photo, #114)
 
 - Cause (probable): the spike packed pyatv and its compiled parts for Python 3.8 (`cp38` wheels), but Kodi 21 ships Python 3.11 (Kodi's own `tools/depends/target/python3` pins 3.11.7); a cp38 extension cannot be imported by 3.11. Change: `windows_airplay_libs.py` now packs both, `lib_airplay/py311` (the newest pyatv, 0.18.0, cp311 wheels) and `lib_airplay/py38` (pyatv 0.14.5), 62 MB unpacked; `airplay_spike.py` loads the folder for the Python it runs in, logs "Python X, looking for pyNN", and shows the real error text in the dialog if the import still fails. Not proven on the PC.
+
+## ISSUE-WIN-99: Search genre pictures not instant (owner, #114)
+
+- The live lookups (12 TMDb Helper listings through JSON-RPC) never finished in the PC log (no "lookups done" line in over three minutes), so a first launch had plain tiles for as long as Kodi ran. The cause of the hang is still unknown.
+- Change: the lists that ship with the app already hold, for 7 of the 12 genres, the same discover listings with each title's art. `startup_loader.seed_genre_photos` takes one distinct backdrop per genre from them (Drama, Comedy, Crime, Sci-Fi and Fantasy, Action and Adventure, Animation, Family) and sets the tiles' properties the moment the thread starts, before the first-launch wait and before any request; the pictures are then saved to disk by the existing downloader. A saved picture is never replaced by a shipped one. The other five (Mystery, Documentary, Reality, Kids, War and Politics) still depend on the live lookup. Test: `test_windows_genreseed.py`. Not proven on the PC.
