@@ -1588,9 +1588,14 @@ class PlayerControlsDesktop(unittest.TestCase):
     def ctl(self, ident):
         return next(c for c in self.root.iter('control') if c.get('id') == str(ident))
 
-    def test_play_on_tv_is_gone_and_the_rest_is_wired(self):
-        self.assertNotIn('airplay.png', self.text)
-        self.assertFalse([c for c in self.root.iter('control') if c.get('id') == '7102'])
+    def test_play_on_tv_is_in_the_corner_only_when_sending_works(self):
+        button = self.ctl(7102)
+        self.assertIn('KodiWindows.PlayOnTV', button.findtext('visible'))
+        self.assertEqual(button.findtext('onclick'), 'RunScript(service.kodi.windows.bootstrap,playontv)')
+        self.assertIn('airplay.png', self.text)
+        slides = [c for c in self.root.iter('control') if c.get('id') in ('7123', '7122', '7121', '7124') and c.find("animation[@effect='slide']") is not None]
+        self.assertEqual(len(slides), 4)    # when the button is not drawn the others take its slot
+    def test_the_rest_is_wired(self):
         self.assertFalse(self.ctl(7123).findall('onright'))
         self.assertEqual(self.ctl(7113).find('onup').text, '7123')
         for ident in (7101, 7111, 7112, 7113, 7121, 7122, 7123, 7124, 7131, 7132, 7141, 7142):

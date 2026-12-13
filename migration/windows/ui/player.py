@@ -19,6 +19,8 @@ MARGIN = 90
 ICON_STEP = 207                      # the freed Play on TV slot: the other icons move this far to the right
 MUTE, QUIETER, LOUDER = 7151, 7152, 7153
 ROW_TOP = 947
+PLAY_ON_TV = 'String.IsEqual(Window(Home).Property(KodiWindows.PlayOnTV),true) + !VideoPlayer.Content(livetv)'   # when the corner button is drawn
+NO_PLAY_ON_TV = '!String.IsEqual(Window(Home).Property(KodiWindows.PlayOnTV),true) | VideoPlayer.Content(livetv)'
 STEP = 5                             # one tap on quieter / louder moves the volume this many of Kodi's steps
 
 
@@ -77,19 +79,23 @@ def place(osd_xml=None):
     right = next((g for g in controls.findall('control') if g.get('type') == 'group' and g.findtext('right') == '0' and g.find('.//control[@id="7102"]') is not None), None)
     if right is None:
         raise ValueError('The video controls have no Play on TV icon to take out')
+    # Play on TV (AirPlay sending, approved mockup 2026-12-13: a simple round button in the top right corner, in the row with the other icons). The button stays where the phone has it and
+    # opens the Windows flow (service.kodi.windows.bootstrap playontv). It is drawn only when the service says sending works on this PC (window property KodiWindows.PlayOnTV, set once the
+    # AirPlay helper is packed and proven) and the video is not live TV. When it is not drawn the other icons slide right into its slot, so the row has no gap.
     kids = list(right)
     for node in kids:
         if node.get('id') == '7102':
             at = kids.index(node)
-            right.remove(node)
             glyph = kids[at + 1] if at + 1 < len(kids) else None
-            if glyph is not None and 'airplay.png' in (glyph.findtext('texture') or ''):
-                right.remove(glyph)
-            break
-    for node in right.findall('control'):
-        left = _num(node, 'left')
-        if left is not None:
-            _set(node, 'left', left + ICON_STEP)
+            for each in [node] + ([glyph] if glyph is not None and 'airplay.png' in (glyph.findtext('texture') or '') else []):
+                for old in each.findall('visible'):
+                    each.remove(old)
+                ET.SubElement(each, 'visible').text = PLAY_ON_TV
+            for old in node.findall('onclick'):
+                node.remove(old)
+            ET.SubElement(node, 'onclick').text = 'RunScript(service.kodi.windows.bootstrap,playontv)'
+        else:
+            ET.SubElement(node, 'animation', {'effect': 'slide', 'end': '%d,0' % ICON_STEP, 'time': '0', 'condition': NO_PLAY_ON_TV}).text = 'Conditional'
     controls.append(_volume())
     for node in controls.iter('control'):
         if node.get('id') == '7142':
