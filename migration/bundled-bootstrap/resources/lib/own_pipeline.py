@@ -32,6 +32,10 @@ AUDIO = re.compile(r'(?i)atmos|truehd|dts[-. ]?(hd|x)|ddp|dd\+|eac3|e-ac-3|ac3|d
 SINGLE = re.compile(r'(?i)\bS\d{1,2}[ ._-]?E\d{1,3}\b|\b\d{1,2}x\d{2,3}\b')
 DISC = re.compile(r'(?i)\b(m2ts|bdmv|iso|bd25|bd50|bd66|bd100|disc)\b|complete[ .]u?hd[ .]?blu[ .-]?ray|uhd[ .]bd')
 GUESS_SECONDS = {'movie': 110 * 60, 'episode': 45 * 60}      # a typical length when the title's own is not known (as the version page does)
+# A release named for another language (a French / Castellano dub) plays its first audio track in that language: it goes after the releases that are not (PC #124: a French 1080p led for an
+# English viewer). "VOSTFR" / "SUBFRENCH" keep the original audio and are not penalised. A name that also says English / ENG keeps its place.
+FOREIGN = re.compile(r'(?i)(?<![a-z])(true[ ._-]?french|french|vff|vfq|vf2|german|ita(?:lian)?|castellano|latino|spanish|russian|hindi|polish|portuguese|dublado)(?![a-z])')
+ENGLISH = re.compile(r'(?i)(?<![a-z])(english|eng|dual[ ._-]?audio)(?![a-z])|vostfr|sub[ ._-]?(french|german|ita|spanish)')
 HDR = re.compile(r'(?i)\bhdr10\+?\b|\bhdr\b|\bdv\b|dolby[ .-]?vision')
 
 PLAY, NO_SERVICE, NONE, FAILED, CANCELED = 'play', 'no_service', 'none', 'failed', 'canceled'
@@ -348,7 +352,8 @@ def rank_key(item, episode=False, fit=None):
     speed = (fit or {}).get('speed')
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
-    return (order.get(item.get('cache'), 2), pack, bad, heavy(item, fit) if fit else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+    foreign = 1 if FOREIGN.search(name) and not ENGLISH.search(name) else 0
+    return (order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), learned, -(item.get('seeders') or 0))
 
 
