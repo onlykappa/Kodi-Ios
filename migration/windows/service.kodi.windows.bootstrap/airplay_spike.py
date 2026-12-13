@@ -162,14 +162,24 @@ def run():
         name = str(reply.get('error') or '')
         if not reply.get('ok') and ('auth' in name.lower() or 'credential' in name.lower() or 'pair' in name.lower() or 'pair' in str(reply.get('text')).lower()):
             log('first try failed: %s' % name)
+            began = time.monotonic()
             begun = helper.call({'cmd': 'pair_begin', 'id': device['id']})
-            pin = dialog.numeric(0, 'Enter the PIN the TV shows') if begun.get('ok') else ''
+            log('pair begin: %s' % ('ok, the TV should show a PIN' if begun.get('ok') else '%s %s' % (begun.get('error'), str(begun.get('text'))[:160])))
+            pin = dialog.numeric(0, 'PIN from the TV') if begun.get('ok') else ''
             if pin:
-                done = helper.call({'cmd': 'pair_pin', 'pin': int(pin)})
-                log('pairing %s' % ('worked' if done.get('paired') else 'did not work'))
+                waited = time.monotonic() - began
+                log('PIN entered after %.0f s (%d digits)' % (waited, len(str(pin))))
+                done = helper.call({'cmd': 'pair_pin', 'pin': str(pin)})
                 if done.get('paired'):
+                    log('pairing worked')
                     save_key(device['id'], done.get('credentials'))
                     reply = attempt()
+                else:
+                    log('pairing did not work: %s %s' % (done.get('error'), str(done.get('text'))[:160]))
+                    reply = done
+            elif begun.get('ok'):
+                helper.call({'cmd': 'pair_cancel'})
+                log('PIN keypad closed without a PIN')
         if reply.get('ok'):
             log('finished after %s s' % reply.get('seconds'))
             dialog.notification('AirPlay test', 'Finished. Please tell the tester what the TV showed.', xbmcgui.NOTIFICATION_INFO, 5000)

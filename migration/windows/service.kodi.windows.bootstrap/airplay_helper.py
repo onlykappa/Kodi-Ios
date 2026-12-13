@@ -39,6 +39,7 @@ async def main():
     send({'event': 'ready', 'ok': True, 'pyatv': getattr(pyatv, '__version__', '?'), 'python': sys.version.split()[0]})
     found = {}
     pairing = None
+    paired_at = time.monotonic()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
         if not line:
@@ -82,20 +83,44 @@ async def main():
                 if conf is None:
                     send({'ok': False, 'error': 'UnknownDevice', 'text': 'scan again'})
                     continue
+                if pairing is not None:
+                    await pairing.close()
+                    pairing = None
+                try:
+                    service = conf.get_service(Protocol.AirPlay)
+                    info = getattr(conf, 'device_info', None)
+                    say('pair: model %s, os %s, airplay port service %s, properties %s' % (getattr(info, 'raw_model', '') or getattr(info, 'model', ''), getattr(info, 'version', '') or '?', 'yes' if service else 'no',
+                        ','.join(sorted(k for k in (service.properties if service else {}) if k in ('acl', 'features', 'flags', 'pk', 'pi', 'am', 'osvers')))))
+                except Exception as error:   # diagnostics only; never stop a pairing for them
+                    say('pair: details unavailable (%s)' % type(error).__name__)
                 pairing = await pyatv.pair(conf, Protocol.AirPlay, loop)
+                say('pair: airplay version %s' % getattr(pairing, 'airplay_version', '?'))
                 await pairing.begin()
+                paired_at = time.monotonic()
                 send({'ok': True})
             elif cmd == 'pair_pin':
                 if pairing is None:
                     send({'ok': False, 'error': 'NotPairing', 'text': ''})
                     continue
                 pairing.pin(int(message['pin']))
-                await pairing.finish()
+                say('pair: PIN given %.0f s after the TV showed it' % (time.monotonic() - paired_at))
+                try:
+                    await pairing.finish()
+                except Exception as error:
+                    say('pair: finish failed with %s (%s), cause %s' % (type(error).__name__, str(error)[:120], type(error.__cause__).__name__ if error.__cause__ else 'none'))
+                    await pairing.close()
+                    pairing = None
+                    raise
                 paired = bool(pairing.has_paired)
                 credentials = pairing.service.credentials if paired else None
                 await pairing.close()
                 pairing = None
                 send({'ok': True, 'paired': paired, 'credentials': credentials})
+            elif cmd == 'pair_cancel':
+                if pairing is not None:
+                    await pairing.close()
+                    pairing = None
+                send({'ok': True})
             else:
                 send({'ok': False, 'error': 'UnknownCommand', 'text': str(cmd)[:40]})
         except Exception as error:

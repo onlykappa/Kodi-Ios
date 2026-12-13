@@ -10455,3 +10455,10 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 ## ISSUE-WIN-125: Windows game page says "Play best source" (owner approval 2026-12-13, "approved get it built")
 - Source rows already match the approved mockup (picture size with HD, speed bars and Mb/s under it, no provider, language or tags); the shared data layer is unchanged. The only change: `wide.center_play` relabels the Play capsule "Play best source" (Windows only; "Play anyway" stays).
 - Not proven: no Kodi render and not on the PC. Regression protection: `test_windows_ui.py` `SportsPlayCentred.test_play_says_best_source`.
+
+## ISSUE-WIN-126: AirPlay PIN pairing with an Apple TV fails with AuthenticationError (PC #127 test G)
+- Seen: scan finds the TV, the TV shows a PIN, the owner types it, 13 s later "pairing did not work". Nothing played.
+- Found in our code: the pairing error itself was never logged (the logged "AuthenticationError not authenticated" was the first play attempt's reply), the PIN keypad title was cut off, and a keypad left open for 33 min kept a dead pairing session. The PIN path is otherwise right: same helper process and same pairing object for begin and finish, and pyatv pads the PIN to 4 digits itself.
+- Change (diagnostics, cause not yet proven): the helper logs the model, tvOS version, AirPlay version, the seconds between the TV showing the PIN and the PIN arriving, and the real exception and its cause at finish; the spike logs the pair_begin result and the pairing error text; the keypad title is "PIN from the TV"; closing the keypad cancels the session.
+- Candidates to read from the next log: PIN typed too late (the TV drops the session), HTTP 403 from the TV (Settings > AirPlay and HomeKit > Allow Access must be Everyone or Anyone on the Same Network), or a tvOS needing another pairing type.
+- Not proven on the PC or the TV.
