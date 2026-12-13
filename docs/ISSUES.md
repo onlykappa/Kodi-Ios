@@ -10444,3 +10444,10 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Game page Play capsule centred on the wide page (`wide.center_play`).
 - Not done: the game page's 5.6 to 8.3 s draw time (no profile yet); Trakt "because you watched" rows still fail with "Invalid params" (cause unknown: needs the exact JSON-RPC error from the PC); the early-Enter case (test 38) cannot be forced from the app (Always pick for me skips the sheet; see to-pc.md for how to test it); Delete of a finished download not proven.
 - Not proven on the PC. Regression protection: `test_own_sources.py` `WindowsLateAnswers`, `test_windows_initialize.py` (exit guard on quit notice), `test_windows_ui.py` `SportsPlayCentred`.
+
+## ISSUE-WIN-124: AirPlay sending cannot load pyatv in Kodi's Python 3.8 (PC #125, owner request 2026-12-13)
+- Root cause (tester): Kodi's folder has `python3.8.dll` and `python3.dll` but no `python38.dll`; the cp38 `.pyd` files link to `python38.dll` ("DLL load failed while importing _cache", then `_miniaudio`). A renamed copy is refused ("Module use of python38.dll conflicts with this version of Python").
+- Fix: pyatv now runs in its own embeddable Python 3.11 shipped in `lib_airplay/python311` (wheels in `lib_airplay/py311`), started by `airplay_client.Helper` and driven over JSON lines (`airplay_helper.py`: scan, play, pair_begin, pair_pin). Kodi's Python never imports pyatv. Build: `scripts/windows_airplay_libs.py`, workflow step renamed. AirPlay receiving stays out of scope.
+- Also: the AirPlay test (`airplay_spike.py`) uses the helper; pairing key stays in add-on data, never logged.
+- Not built yet: the real "Play on TV" button (player, download and Library pages), waiting for the library to load on the PC.
+- Not proven on the PC or on a real TV. Regression protection: `test_windows_airplay.py` (stub pyatv, protocol, missing-library and missing-python errors).

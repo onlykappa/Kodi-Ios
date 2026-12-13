@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
 import airplay_spike as spike  # noqa: E402
+import airplay_client  # noqa: E402
 
 
 class Range(unittest.TestCase):
@@ -38,6 +39,93 @@ class Serve(unittest.TestCase):
                     self.assertEqual(answer.headers['Content-Range'], 'bytes 10-19/%d' % len(data))
             finally:
                 server.shutdown()
+
+
+STUB = """
+import asyncio
+class _Conf:
+    def __init__(self, ident, name): self.identifier, self.name, self.device_info, self.creds = ident, name, None, None
+    def set_credentials(self, protocol, value): self.creds = value
+class _Atv:
+    class stream:
+        @staticmethod
+        async def play_url(url): pass
+    class remote_control:
+        @staticmethod
+        async def stop(): pass
+    def close(self): pass
+class _Pairing:
+    has_paired = False
+    class service: credentials = 'key-1'
+    async def begin(self): pass
+    def pin(self, n): self.has_paired = n == 1234
+    async def finish(self): pass
+    async def close(self): pass
+async def scan(loop, timeout=5, protocol=None): return [_Conf('id-1', 'Living room')]
+async def connect(conf, loop):
+    if conf.creds is None: raise RuntimeError('AuthenticationError: no credentials')
+    return _Atv()
+async def pair(conf, protocol, loop): return _Pairing()
+__version__ = 'stub'
+"""
+CONST = "class Protocol:\n    AirPlay = 'airplay'\n"
+
+
+class Helper(unittest.TestCase):
+    """The helper and its client talk in JSON lines; pyatv is a stub here (the real one is a Windows-only package)."""
+    def setUp(self):
+        import stat
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        (root / 'lib_airplay' / 'python311').mkdir(parents=True)
+        launcher = root / 'lib_airplay' / 'python311' / 'python.exe'
+        launcher.write_text('#!/bin/sh\nexec %s "$@"\n' % sys.executable)
+        launcher.chmod(launcher.stat().st_mode | stat.S_IEXEC)
+        stub = root / 'lib_airplay' / 'py311' / 'pyatv'
+        stub.mkdir(parents=True)
+        (stub / '__init__.py').write_text(STUB)
+        (stub / 'const.py').write_text(CONST)
+        import shutil
+        shutil.copy(str(Path(spike.__file__).with_name('airplay_helper.py')), str(root / 'airplay_helper.py'))
+        self.root = str(root)
+        self.old = os.environ.get('PYTHONPATH')
+        os.environ['PYTHONPATH'] = str(root / 'lib_airplay' / 'py311')
+        self.addCleanup(lambda: os.environ.pop('PYTHONPATH') if self.old is None else os.environ.__setitem__('PYTHONPATH', self.old))
+
+    def test_scan_pair_and_play(self):
+        h = airplay_client.Helper(self.root)
+        self.assertTrue(h.start(wait=20), h.ready)
+        self.assertEqual(h.ready['pyatv'], 'stub')
+        scan = h.call({'cmd': 'scan', 'timeout': 1})
+        self.assertEqual([d['name'] for d in scan['devices']], ['Living room'])
+        device = scan['devices'][0]['id']
+        first = h.call({'cmd': 'play', 'id': device, 'url': 'http://x/y.m3u8', 'credentials': None, 'seconds': 0})
+        self.assertFalse(first['ok'])
+        self.assertIn('Authentication', first['text'])
+        self.assertTrue(h.call({'cmd': 'pair_begin', 'id': device})['ok'])
+        wrong = h.call({'cmd': 'pair_pin', 'pin': 1})
+        self.assertFalse(wrong['paired'])
+        self.assertTrue(h.call({'cmd': 'pair_begin', 'id': device})['ok'])
+        right = h.call({'cmd': 'pair_pin', 'pin': 1234})
+        self.assertEqual((right['paired'], right['credentials']), (True, 'key-1'))
+        played = h.call({'cmd': 'play', 'id': device, 'url': 'http://x/y.m3u8', 'credentials': 'key-1', 'seconds': 0})
+        self.assertTrue(played['ok'], played)
+        h.stop()
+        self.assertEqual(h.call({'cmd': 'scan'})['error'], 'NotRunning')
+
+    def test_a_library_that_does_not_load_says_why(self):
+        os.environ['PYTHONPATH'] = self.root          # no pyatv on the path
+        h = airplay_client.Helper(self.root)
+        self.assertFalse(h.start(wait=20))
+        self.assertEqual(h.ready['error'], 'ModuleNotFoundError')
+        h.stop()
+
+    def test_no_python_in_the_package(self):
+        with tempfile.TemporaryDirectory() as empty:
+            h = airplay_client.Helper(empty)
+            self.assertFalse(h.start())
+            self.assertEqual(h.ready['error'], 'NoHelper')
 
 
 if __name__ == '__main__':

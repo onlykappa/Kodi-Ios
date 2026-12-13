@@ -1,21 +1,26 @@
-"""Download the AirPlay sender libraries (pyatv and what it needs) as Windows wheels for Kodi's own Python 3.8 and unpack them into the Windows bootstrap add-on's lib_airplay folder.
+"""Download the AirPlay sender libraries for the Windows package: a normal embeddable Python 3.11 and pyatv with its Windows cp311 wheels, unpacked into the Windows bootstrap add-on's
+lib_airplay folder (python311 and py311).
 
-Run by the package workflow before the package is built; it needs only pip and the network. Nothing is written into Git: the folder is ignored. The wheels are pure Python or have
-win_amd64 / cp38 builds, so nothing is compiled. Usage: python scripts/windows_airplay_libs.py [--target DIR]
+Why not Kodi's own Python: its DLL is python3.8.dll, and the compiled parts of the wheels (zeroconf, cryptography, cffi, aiohttp, _miniaudio ...) are linked to python38.dll, so they cannot
+load in it (PC #125). airplay_client.py starts `lib_airplay/python311/python.exe airplay_helper.py` instead and talks to it over pipes. Run by the package workflow; needs pip and the
+network. Nothing is written into Git: the folder is ignored. Usage: python scripts/windows_airplay_libs.py [--target DIR]
 """
 import argparse
+import io
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'migration/windows/service.kodi.windows.bootstrap/lib_airplay'
-# Kodi 21 ships Python 3.11 on Windows (tools/depends/target/python3 says 3.11.7); the first build of the spike carried only 3.8 wheels and failed with an ImportError. Both are packed, in one
-# folder per Python minor version; airplay_spike.py picks the folder that matches the interpreter it runs in. pyatv 0.14.5 is the last release that supports 3.8.
-VERSIONS = (('py311', '3.11.7', 'cp311', 'pyatv'), ('py38', '3.8.10', 'cp38', 'pyatv==0.14.5'))
+PYTHON = '3.11.9'
+EMBED = 'https://www.python.org/ftp/python/%s/python-%s-embed-amd64.zip' % (PYTHON, PYTHON)
+# The embeddable Python ignores PYTHONPATH and reads python311._pth: the standard library zip, its own folder and the pyatv wheels' folder (relative to that file).
+PTH = 'python311.zip\n.\n../py311\n'
 
 
 def main():
@@ -25,17 +30,21 @@ def main():
     if args.target.exists():
         shutil.rmtree(args.target)
     args.target.mkdir(parents=True)
+    with urllib.request.urlopen(EMBED, timeout=120) as answer:
+        data = answer.read()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        archive.extractall(args.target / 'python311')
+    (args.target / 'python311' / 'python311._pth').write_text(PTH, encoding='utf-8')
     count = 0
-    for folder, python, abi, requirement in VERSIONS:
-        with tempfile.TemporaryDirectory() as wheels:
-            subprocess.check_call([sys.executable, '-m', 'pip', 'download', requirement, '--dest', wheels, '--platform', 'win_amd64', '--python-version', python,
-                                   '--implementation', 'cp', '--abi', abi, '--only-binary=:all:', '--quiet'])
-            for wheel in sorted(Path(wheels).glob('*.whl')):
-                with zipfile.ZipFile(wheel) as archive:
-                    archive.extractall(args.target / folder)
-                count += 1
+    with tempfile.TemporaryDirectory() as wheels:
+        subprocess.check_call([sys.executable, '-m', 'pip', 'download', 'pyatv', '--dest', wheels, '--platform', 'win_amd64', '--python-version', '3.11',
+                               '--implementation', 'cp', '--abi', 'cp311', '--only-binary=:all:', '--quiet'])
+        for wheel in sorted(Path(wheels).glob('*.whl')):
+            with zipfile.ZipFile(wheel) as archive:
+                archive.extractall(args.target / 'py311')
+            count += 1
     size = sum(f.stat().st_size for f in args.target.rglob('*') if f.is_file())
-    print('lib_airplay: %d wheels, %.1f MB, in %s' % (count, size / 1e6, args.target))
+    print('lib_airplay: Python %s + %d wheels, %.1f MB, in %s' % (PYTHON, count, size / 1e6, args.target))
 
 
 if __name__ == '__main__':

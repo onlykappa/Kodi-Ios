@@ -1,0 +1,109 @@
+"""AirPlay sender helper: runs in its OWN Python 3.11 (shipped in lib_airplay/python311), never in Kodi's Python.
+
+Kodi's Python on Windows is built with the DLL name python3.8.dll, so the compiled parts of pyatv (cp38 wheels, linked to python38.dll) cannot load in it (PC #125). This file is started by
+airplay_client.py as `python.exe airplay_helper.py`; they talk in JSON lines over stdin / stdout (no network port, no firewall question). One message per line.
+
+Requests  {"cmd": "scan", "timeout": 6}
+          {"cmd": "play", "id": "...", "url": "...", "credentials": "..." | null, "seconds": 20}
+          {"cmd": "pair_begin", "id": "..."}      {"cmd": "pair_pin", "pin": 1234}      {"cmd": "quit"}
+Replies   {"event": "ready", "pyatv": "...", "python": "3.11.9"}  once, then one {"ok": true|false, ...} per request (and {"event": "log", "text": ...} lines in between).
+Errors    {"ok": false, "error": "<exception name>", "text": "<first 160 characters>"}. Nothing private is logged: no addresses, names or keys go in log events.
+"""
+import asyncio
+import json
+import sys
+import time
+
+
+def send(message):
+    sys.stdout.write(json.dumps(message) + '\n')
+    sys.stdout.flush()
+
+
+def say(text):
+    send({'event': 'log', 'text': text})
+
+
+def failure(error):
+    return {'ok': False, 'error': type(error).__name__, 'text': str(error)[:160]}
+
+
+async def main():
+    try:
+        import pyatv
+        from pyatv.const import Protocol
+    except Exception as error:   # the whole point: say which module would not load
+        send({'event': 'ready', 'ok': False, 'error': type(error).__name__, 'text': str(error)[:200], 'python': sys.version.split()[0]})
+        return
+    loop = asyncio.get_running_loop()
+    send({'event': 'ready', 'ok': True, 'pyatv': getattr(pyatv, '__version__', '?'), 'python': sys.version.split()[0]})
+    found = {}
+    pairing = None
+    while True:
+        line = await loop.run_in_executor(None, sys.stdin.readline)
+        if not line:
+            break
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        cmd = message.get('cmd')
+        try:
+            if cmd == 'quit':
+                break
+            elif cmd == 'scan':
+                began = time.monotonic()
+                devices = await pyatv.scan(loop, timeout=float(message.get('timeout') or 6), protocol={Protocol.AirPlay})
+                found = {str(c.identifier): c for c in devices}
+                say('scan: %d AirPlay devices in %.1f s' % (len(devices), time.monotonic() - began))
+                send({'ok': True, 'devices': [{'id': str(c.identifier), 'name': str(c.name), 'model': str(getattr(getattr(c, 'device_info', None), 'model', '') or '')} for c in devices]})
+            elif cmd == 'play':
+                conf = found.get(str(message.get('id')))
+                if conf is None:
+                    send({'ok': False, 'error': 'UnknownDevice', 'text': 'scan again'})
+                    continue
+                if message.get('credentials'):
+                    conf.set_credentials(Protocol.AirPlay, message['credentials'])
+                atv = await pyatv.connect(conf, loop)
+                try:
+                    began = time.monotonic()
+                    await atv.stream.play_url(str(message['url']))
+                    say('play_url sent')
+                    await asyncio.sleep(float(20 if message.get('seconds') is None else message['seconds']))
+                    try:
+                        await atv.remote_control.stop()
+                    except Exception as error:
+                        say('stop: %s' % type(error).__name__)
+                    send({'ok': True, 'seconds': round(time.monotonic() - began, 1)})
+                finally:
+                    atv.close()
+            elif cmd == 'pair_begin':
+                conf = found.get(str(message.get('id')))
+                if conf is None:
+                    send({'ok': False, 'error': 'UnknownDevice', 'text': 'scan again'})
+                    continue
+                pairing = await pyatv.pair(conf, Protocol.AirPlay, loop)
+                await pairing.begin()
+                send({'ok': True})
+            elif cmd == 'pair_pin':
+                if pairing is None:
+                    send({'ok': False, 'error': 'NotPairing', 'text': ''})
+                    continue
+                pairing.pin(int(message['pin']))
+                await pairing.finish()
+                paired = bool(pairing.has_paired)
+                credentials = pairing.service.credentials if paired else None
+                await pairing.close()
+                pairing = None
+                send({'ok': True, 'paired': paired, 'credentials': credentials})
+            else:
+                send({'ok': False, 'error': 'UnknownCommand', 'text': str(cmd)[:40]})
+        except Exception as error:
+            send(failure(error))
+
+
+if __name__ == '__main__':
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

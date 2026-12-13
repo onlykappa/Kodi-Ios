@@ -1,11 +1,10 @@
 """AirPlay sending, a spike (not the finished feature): can the Windows edition send a video to an Apple TV or another AirPlay TV?
 
 Runs from Settings > Tools and help > AirPlay test (RunScript(service.kodi.windows.bootstrap,airplayspike)). It uses pyatv, unpacked by scripts/windows_airplay_libs.py into lib_airplay
-(Windows wheels for Kodi's Python 3.8). Steps: load the library, look for AirPlay devices on the network, let the person pick one, pair with a PIN if the TV asks (the key is kept
+(Windows wheels for the add-on's own Python 3.11, lib_airplay/python311; see airplay_client.py). Steps: load the library, look for AirPlay devices on the network, let the person pick one, pair with a PIN if the TV asks (the key is kept
 in this add-on's data folder, never logged), then send either Apple's public sample stream or a video file from this PC (served over the local network with byte ranges). Every step
 writes one log line ("Kodi Windows airplay spike: ...") with counts, timings and error names only: no device names, addresses or keys. Compatible with Kodi's embedded Python 3.8.
 """
-import asyncio
 import json
 import os
 import socket
@@ -98,29 +97,18 @@ def run():
     import xbmcgui
     import xbmcaddon
     import xbmcvfs
+    import airplay_client
     log = lambda text: xbmc.log('Kodi Windows airplay spike: ' + text, xbmc.LOGINFO)
     dialog = xbmcgui.Dialog()
     here = xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.windows.bootstrap').getAddonInfo('path'))
-    folder = 'py%d%d' % sys.version_info[:2]          # the libraries are packed per Python minor version (windows_airplay_libs.py)
-    lib = os.path.join(here, 'lib_airplay', folder)
-    log('Python %s, looking for %s' % (sys.version.split()[0], folder))
-    if not os.path.isdir(lib):
-        log('no AirPlay library for this Python in the package (have: %s)' % ', '.join(sorted(os.listdir(os.path.join(here, 'lib_airplay')))) if os.path.isdir(os.path.join(here, 'lib_airplay')) else 'no lib_airplay folder')
-        dialog.ok('AirPlay test', 'This build has no AirPlay library for Python %d.%d.' % sys.version_info[:2])
-        return
-    if lib not in sys.path:
-        sys.path.insert(0, lib)
+    helper = airplay_client.Helper(here, log=log)
     began = time.monotonic()
-    try:
-        import pyatv
-        from pyatv.const import Protocol
-        log('library loaded: pyatv %s in %.1f s, Python %s' % (getattr(pyatv, '__version__', '?'), time.monotonic() - began, sys.version.split()[0]))
-    except Exception as error:   # the whole point of the spike: say which module could not load
-        log('library did not load: %s %s' % (type(error).__name__, str(error)[:300]))
-        dialog.ok('AirPlay test', 'The AirPlay library did not load: %s %s' % (type(error).__name__, str(error)[:160]))
+    if not helper.start():
+        said = helper.ready or {}
+        log('library did not load: %s %s' % (said.get('error'), str(said.get('text'))[:200]))
+        dialog.ok('AirPlay test', 'The AirPlay library did not load: %s %s' % (said.get('error'), str(said.get('text'))[:160]))
         return
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
+    log('library loaded: pyatv %s in %.1f s, helper Python %s (Kodi Python %s)' % (helper.ready.get('pyatv'), time.monotonic() - began, helper.ready.get('python'), sys.version.split()[0]))
     profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')
     keys_file = os.path.join(profile, 'airplay_keys.json')
 
@@ -138,90 +126,60 @@ def run():
         with open(keys_file, 'w', encoding='utf-8') as handle:
             json.dump(found, handle)
 
-    began = time.monotonic()
-    try:
-        found = loop.run_until_complete(pyatv.scan(loop, timeout=SCAN_SECONDS, protocol={Protocol.AirPlay}))
-    except Exception as error:
-        log('scan failed: %s %s' % (type(error).__name__, str(error)[:160]))
-        dialog.ok('AirPlay test', 'Looking for TVs failed: %s' % type(error).__name__)
-        return
-    models = [str(getattr(getattr(c, 'device_info', None), 'model', '?')) for c in found]
-    log('scan: %d AirPlay devices in %.1f s, models %s' % (len(found), time.monotonic() - began, ', '.join(models)))
-    if not found:
-        dialog.ok('AirPlay test', 'No AirPlay TV was found on this network. The TV and this PC must be on the same network (not a guest network).')
-        return
-    picked = dialog.select('Send to which TV?', [c.name for c in found])
-    if picked < 0:
-        return
-    conf = found[picked]
-    what = dialog.select('What to send?', ['Apple sample stream (needs internet on the TV)', 'A video file from this PC'])
-    if what < 0:
-        return
     server = None
-    if what == 0:
-        url = SAMPLE
-    else:
-        path = dialog.browse(1, 'Choose a video (an .mp4 with H.264 video and AAC audio works best)', 'video')
-        if not path:
-            return
-        server, url = serve_file(path)
-        log('serving a file of %.0f MB on this PC' % (os.path.getsize(path) / 1e6))
-
-    async def attempt(paired):
-        identifier = str(conf.identifier)
-        saved = keys().get(identifier)
-        if saved:
-            conf.set_credentials(Protocol.AirPlay, saved)
-        atv = await pyatv.connect(conf, loop)
-        try:
-            started = time.monotonic()
-            await atv.stream.play_url(url)
-            log('play_url sent, playing for %d s' % PLAY_SECONDS)
-            await asyncio.sleep(PLAY_SECONDS)
-            try:
-                await atv.remote_control.stop()
-            except Exception as error:
-                log('stop: %s' % type(error).__name__)
-            log('finished after %.1f s' % (time.monotonic() - started))
-        finally:
-            atv.close()
-
-    async def pair():
-        pairing = await pyatv.pair(conf, Protocol.AirPlay, loop)
-        await pairing.begin()
-        pin = dialog.numeric(0, 'Enter the PIN the TV shows')
-        if not pin:
-            await pairing.close()
-            return False
-        pairing.pin(int(pin))
-        await pairing.finish()
-        ok = bool(pairing.has_paired)
-        if ok:
-            save_key(str(conf.identifier), pairing.service.credentials)
-        await pairing.close()
-        log('pairing %s' % ('worked' if ok else 'did not work'))
-        return ok
-
     try:
-        try:
-            loop.run_until_complete(attempt(False))
-        except Exception as error:
-            name = type(error).__name__
-            log('first try failed: %s %s' % (name, str(error)[:160]))
-            if name in ('AuthenticationError', 'PairingError', 'NoCredentialsError', 'BackOffError') or 'auth' in name.lower() or 'credential' in name.lower() or 'pair' in str(error).lower():
-                if loop.run_until_complete(pair()):
-                    loop.run_until_complete(attempt(True))
-            else:
-                dialog.ok('AirPlay test', 'Sending failed: %s' % name)
+        began = time.monotonic()
+        scan = helper.call({'cmd': 'scan', 'timeout': SCAN_SECONDS}, wait=SCAN_SECONDS + 20)
+        if not scan.get('ok'):
+            log('scan failed: %s %s' % (scan.get('error'), str(scan.get('text'))[:160]))
+            dialog.ok('AirPlay test', 'Looking for TVs failed: %s' % scan.get('error'))
+            return
+        devices = scan.get('devices') or []
+        log('scan: %d AirPlay devices in %.1f s, models %s' % (len(devices), time.monotonic() - began, ', '.join(d.get('model') or '?' for d in devices)))
+        if not devices:
+            dialog.ok('AirPlay test', 'No AirPlay TV was found on this network. The TV and this PC must be on the same network (not a guest network).')
+            return
+        picked = dialog.select('Send to which TV?', [d['name'] for d in devices])
+        if picked < 0:
+            return
+        device = devices[picked]
+        what = dialog.select('What to send?', ['Apple sample stream (needs internet on the TV)', 'A video file from this PC'])
+        if what < 0:
+            return
+        if what == 0:
+            url = SAMPLE
         else:
+            path = dialog.browse(1, 'Choose a video (an .mp4 with H.264 video and AAC audio works best)', 'video')
+            if not path:
+                return
+            server, url = serve_file(path)
+            log('serving a file of %.0f MB on this PC' % (os.path.getsize(path) / 1e6))
+
+        def attempt():
+            return helper.call({'cmd': 'play', 'id': device['id'], 'url': url, 'credentials': keys().get(device['id']), 'seconds': PLAY_SECONDS}, wait=PLAY_SECONDS + 60)
+
+        reply = attempt()
+        name = str(reply.get('error') or '')
+        if not reply.get('ok') and ('auth' in name.lower() or 'credential' in name.lower() or 'pair' in name.lower() or 'pair' in str(reply.get('text')).lower()):
+            log('first try failed: %s' % name)
+            begun = helper.call({'cmd': 'pair_begin', 'id': device['id']})
+            pin = dialog.numeric(0, 'Enter the PIN the TV shows') if begun.get('ok') else ''
+            if pin:
+                done = helper.call({'cmd': 'pair_pin', 'pin': int(pin)})
+                log('pairing %s' % ('worked' if done.get('paired') else 'did not work'))
+                if done.get('paired'):
+                    save_key(device['id'], done.get('credentials'))
+                    reply = attempt()
+        if reply.get('ok'):
+            log('finished after %s s' % reply.get('seconds'))
             dialog.notification('AirPlay test', 'Finished. Please tell the tester what the TV showed.', xbmcgui.NOTIFICATION_INFO, 5000)
+        else:
+            log('failed: %s %s' % (reply.get('error'), str(reply.get('text'))[:160]))
+            dialog.ok('AirPlay test', 'Sending failed: %s' % reply.get('error'))
     except Exception as error:
         log('failed: %s %s' % (type(error).__name__, str(error)[:160]))
         dialog.ok('AirPlay test', 'Sending failed: %s' % type(error).__name__)
     finally:
         if server is not None:
             server.shutdown()
-        try:
-            loop.close()
-        except Exception:
-            pass
+        helper.stop()
