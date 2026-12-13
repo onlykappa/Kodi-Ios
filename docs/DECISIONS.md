@@ -976,3 +976,12 @@ Supported behaviour and explicit limitations, kept in one table (`migration/wind
 - **Notifications while Kodi is closed: yes.** Wanted. Needs a small background component (scheduled toast) that is separate from Kodi; design and installer impact to be written up before building. Capability stays `unsupported` until it exists and is tested.
 - **Strip the red-italic formatting on unreleased titles: no.** Leave the shared title styling as it is.
 - **Merge and release stay with the owner**, separately, as before. Nothing here authorises either.
+
+## DEC-WIN-005: Playing on TV page, round 2 approved (2026-12-13)
+
+- **Owner approved** `docs/design/windows-airplay-now-v2-mockups.html`, boards A to F (relayed by the advisor session). It replaces board 5 of `windows-airplay-mockups.html` for the Now page only; the card (search, choose, PIN, connect, errors) stays as approved.
+- The bar can be dragged and clicked (Kodi's own slider control over a track and a progress fill); time played on the left, "-time left" on the right, both from the TV's position. With no length yet the bar slides and dragging is off (board F).
+- One round pause button drawn from a real circle texture (`pill_128.png` at its own size), plain "10" arrows with a soft round highlight only on focus.
+- Watch on this PC and Stop show their busy face ("Moving to this PC" / "Stopping" with a sliding mini bar) at once, before any call to the TV; Stop closes when the TV confirms or after 3 s; Watch on this PC resumes the PC player at the TV's position while the TV is told to stop in parallel.
+- Keys: Space pause or play, Left and Right 10 s (on the round button; on the bar the slider steps 10 s itself), Esc stops and goes back. The hint line shows them.
+- Implementation: `migration/windows/ui/playontv.py`, `playontv_ui.py`, helper `seek` command. Issue: WIN-142. Not proven on the PC.

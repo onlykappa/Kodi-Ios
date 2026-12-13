@@ -119,6 +119,13 @@ class Helper(unittest.TestCase):
         h.stop()
         self.assertEqual(h.call({'cmd': 'scan'})['error'], 'NotRunning')
 
+    def test_seek_without_a_video_says_not_playing(self):
+        h = airplay_client.Helper(self.root)
+        self.assertTrue(h.start(wait=20), h.ready)
+        self.assertEqual(h.call({'cmd': 'seek', 'position': 10})['error'], 'NotPlaying')
+        self.assertTrue(h.call({'cmd': 'end'})['ok'])
+        h.stop()
+
     def test_a_library_that_does_not_load_says_why(self):
         os.environ['PYTHONPATH'] = self.root          # no pyatv on the path
         h = airplay_client.Helper(self.root)
@@ -231,6 +238,167 @@ class TvOS26(unittest.TestCase):
         known = pt.now_props(65, 3600, 'playing', 'Facts')
         self.assertEqual((known['pt.bar'], known['pt.at'], known['pt.left'], known['pt.facts']), ('1', '1:05', '-58:55', 'Facts'))
         self.assertEqual(pt.now_props(None, None, 'playing', 'Facts')['pt.facts'], 'Facts')
+
+    def test_board_f_shows_the_time_played_before_the_length_is_known(self):
+        self.assertEqual(tv26.progress({'position': 4.0, 'duration': None, 'at': 1.0, 'state': 'playing'}, 3.0), (4.0, None))
+        early = pt.now_props(4, None, 'playing', 'Facts')
+        self.assertEqual((early['pt.bar'], early['pt.at'], early['pt.left'], early['pt.facts']), ('0', '0:04', '', 'Facts'))
+        self.assertEqual(pt.LENGTH_UNKNOWN, 'Getting the length\u2026')
+
+    def test_drag_step_and_bubble(self):
+        self.assertEqual(pt.drag_props(3980, 6420), {'pt.drag': '1', 'pt.target': '1:06:20', 'pt.at': '1:06:20', 'pt.left': '-40:40'})
+        self.assertEqual(pt.step(2292, 6420, 10), 2302.0)
+        self.assertEqual(pt.step(5, 6420, -10), 0.0)
+        self.assertEqual(pt.step(6415, 6420, 10), 6420.0)
+        self.assertEqual(pt.bubble_x(820, 940, 170, 0, 100), 735)
+        self.assertEqual(pt.bubble_x(820, 940, 170, 50, 100), 1205)
+        self.assertEqual(pt.bubble_x(820, 940, 170, 500, 100), 1675)
+
+    def test_seek_is_the_scrub_request(self):
+        self.assertEqual(tv26.scrub_path(2302), '/scrub?position=2302.000')
+        self.assertEqual(tv26.scrub_path(-3), '/scrub?position=0.000')
+
+
+class NowPage(unittest.TestCase):
+    """The Playing on TV page's script with a fake Kodi: Stop and Watch on this PC show their busy face before the TV is called, Stop closes within 3 s even when the TV
+    does not answer, Watch on this PC resumes the PC player at the TV's position, the bar's drag is sent once when the handle stops."""
+    def run_page(self, press, end_seconds=0.0, playing=True, hold=0.0):
+        import threading
+        import time
+        import types
+        events = []
+        closed = threading.Event()
+
+        class Control(object):
+            def __init__(self, ident):
+                self.ident = ident
+
+            def getFloat(self):
+                return 3980.0
+
+            def setFloat(self, *args):
+                events.append(('setFloat', args))
+
+            def setPercent(self, value):
+                pass
+
+            def setPosition(self, x, y):
+                events.append(('bubble', x, y))
+
+        class Dialog(object):
+            def __init__(self, *args):
+                self.props = {}
+
+            def setProperty(self, key, value):
+                events.append(('prop', key, value))
+                self.props[key] = value
+
+            def getControl(self, ident):
+                return Control(ident)
+
+            def getFocusId(self):
+                return pt.PAUSE
+
+            def doModal(self):
+                time.sleep(1.3)   # the poll has said where the TV is
+                press(self)
+                closed.wait(8)
+
+            def close(self):
+                events.append(('close', time.monotonic()))
+                closed.set()
+
+        class Player(object):
+            def isPlayingVideo(self):
+                return playing
+
+            def pause(self):
+                events.append(('pc', 'pause'))
+
+            def seekTime(self, seconds):
+                events.append(('pc', 'seek', seconds))
+
+            def play(self, item, listitem=None):
+                events.append(('pc', 'play', item))
+
+        paused = {'on': False}
+
+        def cond(text):
+            return paused['on']
+
+        def pc_pause():
+            paused['on'] = not paused['on']
+            events.append(('pc', 'pause'))
+        player = Player()
+        player.pause = pc_pause
+        xbmc = types.SimpleNamespace(Player=lambda: player, getCondVisibility=cond, getInfoLabel=lambda text: '', log=lambda *a: None, LOGINFO=1)
+        xbmcgui = types.SimpleNamespace(WindowXMLDialog=Dialog, ListItem=lambda name: types.SimpleNamespace(setProperty=lambda k, v: events.append(('item', k, v))))
+
+        class FakeHelper(object):
+            def call(self, request, wait=60):
+                events.append(('tv', request.get('cmd'), request.get('position'), time.monotonic()))
+                if request.get('cmd') == 'end':
+                    time.sleep(end_seconds)
+                if request.get('cmd') == 'state':
+                    return {'ok': True, 'position': 2292.0, 'total': 6420.0, 'device_state': 'playing'}
+                return {'ok': True}
+        old = {name: sys.modules.get(name) for name in ('xbmc', 'xbmcgui')}
+        sys.modules['xbmc'], sys.modules['xbmcgui'] = xbmc, xbmcgui
+        try:
+            began = time.monotonic()
+            pt.now_page(FakeHelper(), {'name': 'Bedroom'}, 'Fall', '', '2022', '', '', lambda text: events.append(('log', text)), '/films/fall.mp4')
+            took = time.monotonic() - began
+        finally:
+            for name, module in old.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
+        return events, took
+
+    def test_stop_shows_stopping_before_the_tv_is_called_and_closes_within_3_s(self):
+        events, took = self.run_page(lambda page: page.onClick(pt.END), end_seconds=10)
+        busy = next(i for i, e in enumerate(events) if e[:3] == ('prop', 'pt.busy', 'stop'))
+        end = next(i for i, e in enumerate(events) if e[:2] == ('tv', 'end'))
+        self.assertLess(busy, end)
+        self.assertIn(('prop', 'pt.status', 'Stopping on Bedroom'), events)
+        closed = next(e[1] for e in events if e[0] == 'close')
+        sent = events[end][3]
+        self.assertLess(closed - sent, pt.STOP_LIMIT + 0.5)
+        self.assertLess(took, 1.3 + pt.STOP_LIMIT + 2.5)
+
+    def test_watch_on_this_pc_resumes_the_pc_player_at_the_tv_position(self):
+        events, took = self.run_page(lambda page: page.onClick(pt.WATCH))
+        self.assertEqual(events.count(('pc', 'pause')), 2)   # paused when the page opened, resumed by Watch on this PC
+        self.assertIn(('pc', 'seek', 2292.0), events)
+        busy = next(i for i, e in enumerate(events) if e[:3] == ('prop', 'pt.busy', 'watch'))
+        self.assertLess(busy, next(i for i, e in enumerate(events) if e[:2] == ('tv', 'end')))
+        self.assertIn(('prop', 'pt.status', 'Opening at 38:12 on this PC'), events)
+
+    def test_watch_on_this_pc_without_a_pc_video_opens_the_file_at_the_position(self):
+        events, took = self.run_page(lambda page: page.onClick(pt.WATCH), playing=False)
+        self.assertIn(('pc', 'play', '/films/fall.mp4'), events)
+        self.assertIn(('item', 'StartOffset', '2292'), events)
+
+    def test_a_drag_is_sent_once_when_the_handle_stops_and_keys_skip_10_s(self):
+        import time
+
+        def press(page):
+            for _ in range(3):
+                page.onClick(pt.BAR)
+                time.sleep(0.1)
+            time.sleep(1.0)
+            page.onAction(type('A', (), {'getId': lambda self: pt.MOVE_RIGHT})())
+            time.sleep(0.5)
+            page.onAction(type('A', (), {'getId': lambda self: 12})())
+            time.sleep(0.5)
+            page.onClick(pt.END)
+        events, took = self.run_page(press)
+        seeks = [e[2] for e in events if e[:2] == ('tv', 'seek')]
+        self.assertEqual(seeks, [3980.0, 3990.0])
+        self.assertIn(('prop', 'pt.target', '1:06:20'), events)
+        self.assertTrue(any(e[0] == 'bubble' for e in events))
+        self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 
 class RelayTests(unittest.TestCase):

@@ -3,7 +3,9 @@
 Two windows, both written by install(skin) and opened by playontv_ui.py in the Windows bootstrap add-on:
   IOSWinPlayOnTV.xml     a centred dark card (820 wide) whose content follows Window.Property(pt.state):
                          search (looking for TVs) | choose (the TVs found, "Ready" / "Needs PIN") | pin (four boxes) | connect (the iPhone's ring and three steps) | error (icon, title, text, two buttons).
-  IOSWinPlayOnTVNow.xml  the full "playing on <TV>" page: a large poster, the title, a progress bar with both times, round -10 / pause / +10 buttons, "Watch on this PC" and "Stop".
+  IOSWinPlayOnTVNow.xml  the full "playing on <TV>" page, round 2 (docs/design/windows-airplay-now-v2-mockups.html, boards A-F, owner approved 2026-12-13): a large poster, the title,
+                         a bar that can be dragged or clicked (Kodi's slider) with time played and time left, plain -10 / +10 arrows, one round pause button, "Watch on this PC" and
+                         "Stop" that show at once that they are working (pt.busy), and the key hint.
 The loader is the one the iPhone has: a grey ring with a blue arc that turns, and a full blue ring when the picture starts. Colours are the shared tokens; the Now page is tinted from the
 poster (Window.Property(pt.tint), a dark ARGB colour the script works out). Nothing here is shown until the script opens it, and the corner button stays hidden until AirPlay is proven.
 """
@@ -28,6 +30,7 @@ PIN_CANCEL = 9720
 STOP = 9730
 PRIMARY, SECONDARY = 9741, 9742
 BAR, BACK, PAUSE, FORWARD, WATCH, END = 9801, 9811, 9812, 9813, 9821, 9822
+FILL = 9804                       # the played part of the bar (a progress control under the slider)
 ROW = 96
 
 
@@ -165,54 +168,138 @@ def card_window():
             '<controls>%s%s</controls></window>\n') % (p.MARKER, SEARCH_CANCEL, dim, cards)
 
 
-def _round_button(ident, x, y, size, body, nav, fill='2EFFFFFF', fill_hot=None):
-    hot = 'Control.HasFocus(%d)' % ident
-    out = p.surface(x, y, size, size, 'pill_72.png', fill, size // 2)
-    out += p.surface(x, y, size, size, 'pill_72.png', fill_hot or p.WHITE, size // 2, '<visible>%s</visible>' % hot)
-    out += body
+BUSY = 'Window.Property(pt.busy)'
+IDLE = 'String.IsEmpty(%s)' % BUSY
+KNOWN = 'String.IsEqual(Window.Property(pt.bar),1)'
+DRAG = 'String.IsEqual(Window.Property(pt.drag),1)'
+PAUSED = 'String.IsEqual(Window.Property(pt.paused),1)'
+RX, RW = 820, 940                 # the right column (board A: 410 and 470 at half size)
+CX = RX + RW // 2
+BAR_Y, BAR_H, TRACK_H = 470, 34, 10
+BUBBLE, BUBBLE_W = 9803, 170      # the time bubble over the handle while dragging (moved by the script)
+PILL_H, PILL_GAP, MINI_W = 96, 28, 140
+BUTTONS = {'watch': 440, 'stop': 220, 'watch_busy': 600, 'stop_busy': 420}
+
+
+def _skip(ident, x, cy, flip, nav):
+    """A plain '10' arrow (board A): no disc behind it, a soft round highlight only while focused; the hit area is 112."""
+    size = 112
+    out = p.surface(x, cy - size // 2, size, size, 'pill_112.png', '29FFFFFF', 0, '<visible>Control.HasFocus(%d)</visible>' % ident)
+    out += p.image(x + 18, cy - size // 2 + 18, size - 36, size - 36, p.MEDIA + 'skip_arrow.png', p.WHITE, flip, '>keep')
+    out += p.label(x, cy - size // 2, size, size, '[B]10[/B]', 'wd_caption', p.WHITE, 'center', '<aligny>center</aligny>')
     return out + ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />%s</control>'
-                  % (ident, x, y, size, size, nav))
+                  % (ident, x, cy - size // 2, size, size, nav))
+
+
+def _pause(cy, nav):
+    """One clean round button (board A): a drawn 128 disc (a real circle texture, not a stretched capsule), the ink glyph, a thin ring while focused; hit area 144."""
+    disc, hit = 128, 144
+    x = CX - hit // 2
+    out = p.surface(CX - hit // 2, cy - hit // 2, hit, hit, 'pill_150.png', '59FFFFFF', 0, '<visible>Control.HasFocus(%d)</visible>' % PAUSE)
+    out += p.surface(CX - hit // 2 + 6, cy - hit // 2 + 6, hit - 12, hit - 12, 'pill_150.png', '99000000', 0, '<visible>Control.HasFocus(%d)</visible>' % PAUSE)
+    out += p.surface(CX - disc // 2, cy - disc // 2, disc, disc, 'pill_128.png', p.WHITE)
+    out += p.icon(CX - 26, cy - 26, 52, 'pause.png', INK, '<visible>!%s</visible>' % PAUSED)
+    out += p.icon(CX - 22, cy - 26, 52, 'play.png', INK, '<visible>%s</visible>' % PAUSED)
+    return out + ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />%s</control>'
+                  % (PAUSE, x, cy - hit // 2, hit, hit, nav))
+
+
+def _pill_face(x, y, w, fill, text, ink, mini='', extra=''):
+    """A capsule with its text (and a sliding mini bar after it while busy, boards D and E). Not a button: the busy faces take no input."""
+    out = p.surface(x, y, w, PILL_H, 'pill_96.png', fill, 48)
+    if not mini:
+        return '<control type="group">%s%s%s</control>' % (extra, out, p.label(x, y, w, PILL_H, '[B]%s[/B]' % text, 'wd_action', ink, 'center', '<aligny>center</aligny>'))
+    text_w = w - 2 * 52 - MINI_W - 24
+    out += p.label(x + 52, y, text_w, PILL_H, '[B]%s[/B]' % text, 'wd_action', ink, 'left', '<aligny>center</aligny>')
+    bx, seg = x + 52 + text_w + 24, 48
+    out += p.image(bx, y + PILL_H // 2 - 4, MINI_W, 8, p.MEDIA + 'dot.png', mini[0], border='4')
+    out += ('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>8</height>'
+            '<animation effect="slide" start="0,0" end="%d,0" time="900" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>%s</control>'
+            % (bx, y + PILL_H // 2 - 4, seg, MINI_W - seg, p.image(0, 0, seg, 8, p.MEDIA + 'dot.png', mini[1], border='4')))
+    return '<control type="group">%s%s</control>' % (extra, out)
+
+
+def _buttons(y):
+    """Watch on this PC and Stop, centred as a pair. pt.busy=watch or stop swaps in the busy face at once (the script sets it before any network call); the other one dims."""
+    def row(left_w, right_w):
+        x0 = CX - (left_w + PILL_GAP + right_w) // 2
+        return x0, x0 + left_w + PILL_GAP
+    wx, sx = row(BUTTONS['watch'], BUTTONS['stop'])
+    out = ''
+    for ident, x, w, fill, hot, text, ink_hot, nav in (
+            (WATCH, wx, BUTTONS['watch'], '2EFFFFFF', p.WHITE, 'Watch on this PC', INK, '<onright>%d</onright><onleft>%d</onleft><onup>%d</onup><ondown>%d</ondown>' % (END, WATCH, PAUSE, WATCH)),
+            (END, sx, BUTTONS['stop'], '38FF453A', RED, 'Stop', p.WHITE, '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown>' % (WATCH, END, PAUSE, END))):
+        out += ('<control type="button" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label>[B]%s[/B]</label><font>wd_action</font>'
+                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
+                '<texturefocus border="48" colordiffuse="%s">%spill_96.png</texturefocus><texturenofocus border="48" colordiffuse="%s">%spill_96.png</texturenofocus>%s</control>'
+                % (ident, IDLE, x, y, w, PILL_H, text, 'FFFF6961' if ident == END else p.WHITE, ink_hot, hot, p.MEDIA, fill, p.MEDIA, nav))
+    dim = '<animation effect="fade" start="100" end="35" time="0" condition="true">Conditional</animation>'
+    wx, sx = row(BUTTONS['watch_busy'], BUTTONS['stop'])
+    face = _pill_face(wx, y, BUTTONS['watch_busy'], '2EFFFFFF', 'Moving to this PC', p.WHITE, ('40FFFFFF', p.WHITE))
+    face += _pill_face(sx, y, BUTTONS['stop'], '38FF453A', 'Stop', 'FFFF6961', '', dim)
+    out += '<control type="group"><visible>String.IsEqual(%s,watch)</visible>%s</control>' % (BUSY, face)
+    wx, sx = row(BUTTONS['watch'], BUTTONS['stop_busy'])
+    face = _pill_face(wx, y, BUTTONS['watch'], '2EFFFFFF', 'Watch on this PC', p.WHITE, '', dim)
+    face += _pill_face(sx, y, BUTTONS['stop_busy'], '38FF453A', 'Stopping', 'FFFF6961', ('4DFF6961', 'FFFF6961'))
+    out += '<control type="group"><visible>String.IsEqual(%s,stop)</visible>%s</control>' % (BUSY, face)
+    return out
+
+
+def _scrubber():
+    """Boards A, B and F. The bar: a track, the played part (progress control 9804) and Kodi's own slider on top (9801), whose handle is dragged or clicked with the mouse and
+    stepped 10 s by the arrows (the script sets its range to the length with setFloat(position, 0, 10, length)). While dragging (pt.drag) the handle's bubble shows the target time.
+    With no length yet (pt.bar 0) a slim segment slides along the track and the slider is hidden, so nothing can be dragged."""
+    ty = BAR_Y + (BAR_H - TRACK_H) // 2
+    out = p.image(RX, ty, RW, TRACK_H, p.MEDIA + 'dot.png', '38FFFFFF', border='5')
+    out += ('<control type="progress" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturebg />'
+            '<lefttexture /><midtexture border="5" colordiffuse="%s">%sdot.png</midtexture><righttexture /><overlaytexture /></control>' % (FILL, KNOWN, RX, ty, RW, TRACK_H, p.WHITE, p.MEDIA))
+    seg = 170
+    out += ('<control type="group"><visible>!%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+            '<animation effect="slide" start="0,0" end="%d,0" time="1400" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>%s</control>'
+            % (KNOWN, RX, ty, seg, TRACK_H, RW - seg, p.image(0, 0, seg, TRACK_H, p.MEDIA + 'dot.png', 'B3FFFFFF', border='5')))
+    out += ('<control type="slider" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+            '<texturesliderbar>%sclear48.png</texturesliderbar><textureslidernib colordiffuse="FFE5E5EA">%sknob.png</textureslidernib>'
+            '<textureslidernibfocus colordiffuse="%s">%sknob.png</textureslidernibfocus><onup>%d</onup><ondown>%d</ondown></control>'
+            % (BAR, KNOWN, RX, BAR_Y, RW, BAR_H, p.MEDIA, p.MEDIA, p.WHITE, p.MEDIA, BAR, PAUSE))
+    bubble = p.surface(0, 0, BUBBLE_W, 56, 'pill_56.png', p.WHITE, 28) + p.label(0, 0, BUBBLE_W, 56, '[B]%s[/B]' % prop('pt.target'), 'wd_body', INK, 'center', '<aligny>center</aligny>')
+    out += ('<control type="group" id="%d"><visible>%s + %s</visible><left>%d</left><top>%d</top><width>%d</width><height>56</height>%s</control>'
+            % (BUBBLE, KNOWN, DRAG, RX - BUBBLE_W // 2, BAR_Y - 72, BUBBLE_W, bubble))
+    ly = BAR_Y + BAR_H + 14
+    out += p.label(RX, ly, 400, 40, prop('pt.at'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
+    out += p.label(RX + RW - 520, ly, 520, 40, prop('pt.left'), 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>%s</visible>' % KNOWN)
+    out += p.label(RX + RW - 520, ly, 520, 40, 'Getting the length…', 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>!%s</visible>' % KNOWN)
+    return out
 
 
 def now_window():
+    """The Playing on TV page, round 2 (docs/design/windows-airplay-now-v2-mockups.html, boards A to F, owner approved 2026-12-13)."""
     px, py, pw, ph = 170, 150, 540, 780
-    rx, rw = 800, 940
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', prop('pt.tint'))
     body += p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', '99000000')
     body += p.image(px, py, pw, ph, '$INFO[Window.Property(pt.poster)]', p.WHITE, aspect='>scale')
-    body += p.icon(rx, 190, 36, 'tv.png', p.ACCENT)
-    body += p.label(rx + 52, 184, 700, 48, '[B]Playing on %s[/B]' % prop('pt.tv'), 'wd_body', p.ACCENT, 'left', '<aligny>center</aligny>')
-    body += p.label(rx, 252, rw, 120, '[B]%s[/B]' % prop('pt.name'), 'wd_title', p.WHITE, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
-    body += p.label(rx, 400, rw, 44, prop('pt.facts'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
-    by = 500
-    body += p.image(rx, by, rw, 8, p.MEDIA + 'white.png', '33FFFFFF', '<visible>String.IsEqual(Window.Property(pt.bar),1)</visible>')
-    body += ('<control type="progress" id="%d"><visible>String.IsEqual(Window.Property(pt.bar),1)</visible><left>%d</left><top>%d</top><width>%d</width><height>8</height><texturebg />'
-             '<lefttexture /><midtexture colordiffuse="%s">%swhite.png</midtexture><righttexture /><overlaytexture /></control>' % (BAR, rx, by, rw, p.WHITE, p.MEDIA))
-    body += p.label(rx, by + 20, 300, 36, prop('pt.at'), 'wd_caption', p.GREY, 'left', '<aligny>center</aligny>')
-    body += p.label(rx + rw - 300, by + 20, 300, 36, prop('pt.left'), 'wd_caption', p.GREY, 'right', '<aligny>center</aligny>')
-    cy, gap = 650, 150
-    cx = rx + rw // 2
-    for ident, ox, flip, nav in ((BACK, -gap, '', '<onright>%d</onright><onup>%d</onup><ondown>%d</ondown>' % (PAUSE, BACK, WATCH)),
-                                 (FORWARD, gap, '<flipx>true</flipx>', '<onleft>%d</onleft><onup>%d</onup><ondown>%d</ondown>' % (PAUSE, FORWARD, END))):
-        s = 76
-        x = cx + ox - s // 2
-        inner = p.image(x + 16, cy - s // 2 + 16, s - 32, s - 32, p.MEDIA + 'skip_arrow.png', p.WHITE, flip, '>keep')
-        inner += p.label(x, cy - s // 2, s, s, '10', 'wd_caption', p.WHITE, 'center', '<aligny>center</aligny>')
-        body += _round_button(ident, x, cy - s // 2, s, inner, nav)
-    big = 112
-    pause_nav = '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown>' % (BACK, FORWARD, PAUSE, WATCH)
-    glyph = p.icon(cx - 28, cy - 28, 56, 'pause.png', INK, '<visible>!String.IsEqual(Window.Property(pt.paused),1)</visible>')
-    glyph += p.icon(cx - 24, cy - 28, 56, 'play.png', INK, '<visible>String.IsEqual(Window.Property(pt.paused),1)</visible>')
-    body += _round_button(PAUSE, cx - big // 2, cy - big // 2, big, glyph, pause_nav, p.WHITE, 'FFE5E5EA')
-    wy = 800
-    for ident, x, fill, text, ink, nav in ((WATCH, rx, '2EFFFFFF', 'Watch on this PC', p.WHITE, '<onright>%d</onright><onup>%d</onup><ondown>%d</ondown>' % (END, PAUSE, WATCH)),
-                                           (END, rx + 410, RED, 'Stop', p.WHITE, '<onleft>%d</onleft><onup>%d</onup><ondown>%d</ondown>' % (WATCH, FORWARD, END))):
-        w = 380 if ident == WATCH else 190
-        body += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>72</height><label>[B]%s[/B]</label><font>wd_button</font>'
-                 '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny>'
-                 '<texturefocus border="36" colordiffuse="%s">%spill_72.png</texturefocus><texturenofocus border="36" colordiffuse="%s">%spill_72.png</texturenofocus>%s</control>'
-                 % (ident, x, wy, w, text, p.WHITE, INK if ident == WATCH else p.WHITE, p.WHITE if ident == WATCH else 'FFFF6961', p.MEDIA, fill, p.MEDIA, nav))
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop Play on TV now-playing page -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+    # "Playing on <TV>" and the Paused chip right after the name (board C): a horizontal grouplist, so the chip follows any name length
+    chip = ('<control type="group"><visible>%s</visible><width>150</width><height>48</height>%s%s</control>'
+            % (PAUSED, p.surface(18, 4, 132, 40, 'pill_56.png', '29FFFFFF', 20), p.label(18, 4, 132, 40, '[B]Paused[/B]', 'wd_caption', p.WHITE, 'center', '<aligny>center</aligny>')))
+    body += p.icon(RX, 182, 36, 'tv.png', p.ACCENT)
+    body += ('<control type="grouplist"><left>%d</left><top>176</top><width>%d</width><height>48</height><orientation>horizontal</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
+             '<control type="label"><width>auto</width><height>48</height><font>wd_body</font><textcolor>%s</textcolor><aligny>center</aligny><label>[B]Playing on %s[/B]</label></control>%s</control>'
+             % (RX + 52, RW - 52, p.ACCENT, prop('pt.tv'), chip))
+    body += p.label(RX, 236, RW, 160, '[B]%s[/B]' % prop('pt.name'), 'wd_title', p.WHITE, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+    body += p.label(RX, 400, RW, 44, prop('pt.facts'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
+    cy = 690
+    nav_bar = '<onup>%d</onup><ondown>%d</ondown>' % (BAR, WATCH)
+    controls = _scrubber()
+    controls += _skip(BACK, CX - 200 - 56, cy, '', '<onright>%d</onright><onleft>%d</onleft>%s' % (PAUSE, BACK, nav_bar))
+    controls += _pause(cy, '<onleft>%d</onleft><onright>%d</onright>%s' % (PAUSE, PAUSE, nav_bar))
+    controls += _skip(FORWARD, CX + 200 - 56, cy, '<flipx>true</flipx>', '<onleft>%d</onleft><onright>%d</onright>%s' % (PAUSE, FORWARD, nav_bar))
+    body += ('<control type="group"><animation effect="fade" start="100" end="35" time="150" tween="cubic" easing="out" condition="!%s">Conditional</animation>%s</control>'
+             % (IDLE, controls))
+    body += _buttons(820)
+    body += p.label(RX, 936, RW, 40, prop('pt.status'), 'wd_body', p.GREY, 'center', '<aligny>center</aligny><visible>!%s</visible>' % IDLE)
+    hint = '%s · ← → 10 seconds · Esc back'
+    body += p.label(RX, 1010, RW, 40, hint % 'Space pause', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + !%s</visible>' % (IDLE, PAUSED))
+    body += p.label(RX, 1010, RW, 40, hint % 'Space play', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + %s</visible>' % (IDLE, PAUSED))
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop Play on TV now-playing page (round 2) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="140">WindowClose</animation>'
             '<controls>%s</controls></window>\n') % (p.MARKER, PAUSE, body)
 

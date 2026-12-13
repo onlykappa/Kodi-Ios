@@ -45,10 +45,13 @@ def event_progress(plist):
 
 
 def progress(active, now, playing=None):
-    """(position, total) to show, or (None, None) when the TV never said. While playing the last position is carried forward with the clock."""
+    """(position, total) to show: (None, None) when the TV never said, (position, None) while it named a position but no length yet (board F). While playing the last position is
+    carried forward with the clock."""
     position, duration, at = active.get('position'), active.get('duration'), active.get('at')
-    if position is None or not duration:
+    if position is None:
         return None, None
+    if not duration:
+        return position, None
     if (playing if playing is not None else active.get('state') == 'playing') and at is not None:
         position += max(0.0, now - at)
     return min(position, duration), duration
@@ -80,7 +83,11 @@ def event_state(plist):
     return str((params or {}).get('playbackState') or plist.get('name') or '') or None
 
 
+SAY = [lambda text: None]
+
+
 def apply(say=lambda text: None):
+    SAY[0] = say
     from pyatv.protocols.airplay import channels, player
     from pyatv.protocols.airplay.utils import decode_plist_body
     from pyatv.protocols.raop.protocols import airplayv2
@@ -189,6 +196,26 @@ def apply(say=lambda text: None):
                     return
                 await asyncio.sleep(1.0)
     player.AirPlayPlayer.play_url = play
+    return True
+
+
+def scrub_path(position):
+    """The AirPlay request that moves the video to `position` seconds (POST /scrub?position=..., what an iPhone sends a receiver to seek)."""
+    return '/scrub?position=%.3f' % max(0.0, float(position))
+
+
+async def seek(position):
+    """Move the playing video to `position` seconds. True when the TV accepted it (the position shown jumps there at once); False when it refused or nothing plays.
+    Which request a tvOS 26 TV takes for a seek in the queue flow is not proven: the answer code is logged so the PC log shows it."""
+    protocol = ACTIVE.get('protocol')
+    if protocol is None:
+        return False
+    headers = {'User-Agent': USER_AGENT, 'X-Apple-Session-ID': SESSION_ID, 'Content-Length': '0', 'CSeq': '1'}
+    reply = await protocol.rtsp.connection.post(scrub_path(position), headers=headers, body=b'', allow_error=True)
+    SAY[0]('seek answered %s' % reply.code)
+    if reply.code >= 300:
+        return False
+    ACTIVE['position'], ACTIVE['at'] = float(position), time.monotonic()
     return True
 
 

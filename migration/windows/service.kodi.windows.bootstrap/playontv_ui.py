@@ -18,10 +18,16 @@ SCAN_SECONDS = 6
 CARD_FILE, NOW_FILE = 'IOSWinPlayOnTV.xml', 'IOSWinPlayOnTVNow.xml'
 SEARCH_CANCEL, CHOOSE_CANCEL, ROWS, PIN_CANCEL, STOP, PRIMARY, SECONDARY = 9701, 9710, (9711, 9712, 9713, 9714), 9720, 9730, 9741, 9742
 BAR, BACK, PAUSE, FORWARD, WATCH, END = 9801, 9811, 9812, 9813, 9821, 9822
+BUBBLE, FILL = 9803, 9804
+BAR_LEFT, BAR_WIDTH, BAR_TOP, BUBBLE_W = 820, 940, 470, 170   # migration/windows/ui/playontv.py RX, RW, BAR_Y, BUBBLE_W
 CANCELS = (SEARCH_CANCEL, CHOOSE_CANCEL, PIN_CANCEL, STOP, SECONDARY)
 NUMBER_0 = 58          # ACTION_NUMBER_0 .. ACTION_NUMBER_9
 BACKSPACE = 80
 ACTIONS_BACK = (9, 10, 92)
+MOVE_LEFT, MOVE_RIGHT = 1, 2
+ACTIONS_PAUSE = (12, 68, 229)   # Pause (the Space key), Play, PlayPause (media keys)
+STOP_LIMIT = 3.0               # Stop closes when the TV confirms or after this long (board E)
+SETTLE = 0.45                  # a drag is sent to the TV this long after the handle last moved
 DEFAULT_TINT = 'FF3A2A10'
 
 ERRORS = {
@@ -53,12 +59,33 @@ def percent(position, total):
 PREPARING = 'Preparing the video for the TV'
 
 
+LENGTH_UNKNOWN = 'Getting the length…'
+
+
 def now_props(position, total, device_state, facts):
-    """The Now page's text and the bar: the bar and times only when the TV said where it is (pt.bar), else hidden; 'Preparing the video for the TV' in place of the facts while it loads."""
+    """The Now page's text: pt.bar 1 with time played and '-time left' once the TV named the length (boards A-C); without a length the bar slides and only the time played shows
+    (board F); 'Preparing the video for the TV' in place of the facts while it loads and nothing is known."""
     known = bool(total) and position is not None
     loading = str(device_state or '') in ('loading', '')
-    return {'pt.bar': '1' if known else '0', 'pt.at': clock(position) if known else '',
-            'pt.left': '-' + clock(max(0, total - position)) if known else '', 'pt.facts': PREPARING if loading and not known else facts}
+    return {'pt.bar': '1' if known else '0', 'pt.at': clock(position) if position is not None else '',
+            'pt.left': '-' + clock(max(0, total - position)) if known else '', 'pt.facts': PREPARING if loading and position is None else facts}
+
+
+def drag_props(target, total):
+    """Board B: while the handle is dragged the bubble and the left time show where the TV will jump to, the right time what will be left."""
+    return {'pt.drag': '1', 'pt.target': clock(target), 'pt.at': clock(target), 'pt.left': '-' + clock(max(0, total - target))}
+
+
+def step(position, total, seconds):
+    """The position 10 s on or back (never before 0, never past the end)."""
+    position = float(position or 0) + seconds
+    return max(0.0, min(position, float(total))) if total else max(0.0, position)
+
+
+def bubble_x(left, width, bubble, target, total):
+    """Where the time bubble goes so its middle sits over the handle (kept on the bar)."""
+    fraction = max(0.0, min(1.0, float(target) / float(total))) if total else 0.0
+    return int(round(left + fraction * width - bubble / 2.0))
 
 
 def device_props(devices, saved):
@@ -90,7 +117,7 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
-def run(url, name, poster='', facts='', tint='', log=None, web=False):
+def run(url, name, poster='', facts='', tint='', log=None, web=False, local=''):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
     import xbmcgui
@@ -281,67 +308,196 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False):
     if device is None:
         helper.stop()
         return
-    now_page(helper, device, name, poster, facts, tint, skin_path, log)
+    now_page(helper, device, name, poster, facts, tint, skin_path, log, local)
     helper.stop()
 
 
-def now_page(helper, device, name, poster, facts, tint, skin_path, log):
+def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''):
+    """The Playing on TV page (round 2, boards A-F). Every press is put on a worker thread, so the page answers at once; Watch on this PC and Stop show their busy state before any
+    call to the TV. The PC player is paused while the TV plays and resumed at the TV's position by Watch on this PC."""
     import xbmc
     import xbmcgui
-    state = {'paused': False, 'run': True}
+    state = {'paused': False, 'run': True, 'position': None, 'total': None, 'drag_at': 0.0, 'target': None, 'busy': ''}
+    jobs = queue.Queue()
+    player = xbmc.Player()
+    if player.isPlayingVideo() and not xbmc.getCondVisibility('Player.Paused'):
+        player.pause()   # one picture at a time: the PC waits while the TV plays
+        log('PC player paused while the TV plays')
 
     class Now(xbmcgui.WindowXMLDialog):
         def onClick(self, control):
-            if control == PAUSE:
-                action = 'play' if state['paused'] else 'pause'
-                if helper.call({'cmd': 'remote', 'action': action}).get('ok'):
-                    state['paused'] = not state['paused']
-                    self.setProperty('pt.paused', '1' if state['paused'] else '0')
+            if state['busy']:
+                return
+            if control == BAR:
+                dragged(self)
+            elif control == PAUSE:
+                jobs.put(('pause', None))
             elif control in (BACK, FORWARD):
-                reply = helper.call({'cmd': 'remote', 'action': 'skip_backward' if control == BACK else 'skip_forward'})
-                if not reply.get('ok'):
-                    log('skip failed: %s' % reply.get('error'))
-            elif control in (WATCH, END):
-                helper.call({'cmd': 'end'})
-                self.close()
+                jobs.put(('skip', -10 if control == BACK else 10))
+            elif control == WATCH:
+                busy('watch', 'Opening at %s on this PC' % (clock(state['position']) if state['position'] is not None else 'the same point'))
+            elif control == END:
+                busy('stop', 'Stopping on %s' % device['name'])
 
         def onAction(self, action):
-            if action.getId() in ACTIONS_BACK:
-                helper.call({'cmd': 'end'})
-                self.close()
+            aid = action.getId()
+            if state['busy']:
+                return
+            if aid in ACTIONS_BACK:
+                busy('stop', 'Stopping on %s' % device['name'])
+            elif aid in ACTIONS_PAUSE:
+                jobs.put(('pause', None))
+            elif aid in (MOVE_LEFT, MOVE_RIGHT) and self.getFocusId() == PAUSE:   # on the bar the slider steps 10 s itself; on the round button the arrows skip
+                jobs.put(('skip', -10 if aid == MOVE_LEFT else 10))
 
     page = Now(NOW_FILE, skin_path, 'Default', '1080i')
-    for key, value in (('pt.tv', device['name']), ('pt.name', name), ('pt.poster', poster), ('pt.facts', facts), ('pt.tint', tint or xbmc.getInfoLabel('Window(Home).Property(Fanart_Color1)') or DEFAULT_TINT),
-                       ('pt.paused', '0'), ('pt.at', ''), ('pt.left', ''), ('pt.bar', '0')):
-        page.setProperty(key, value)
-
     shown_props = {}
+    lock = threading.Lock()
+
+    def show(props):
+        with lock:
+            for key, value in props.items():
+                if shown_props.get(key) != value:   # a setProperty takes Kodi's graphics lock: write only what changed
+                    shown_props[key] = value
+                    page.setProperty(key, value)
+
+    show({'pt.tv': device['name'], 'pt.name': name, 'pt.poster': poster, 'pt.facts': facts, 'pt.paused': '0', 'pt.at': '', 'pt.left': '', 'pt.bar': '0', 'pt.drag': '0',
+          'pt.busy': '', 'pt.status': '', 'pt.target': '',
+          'pt.tint': tint or xbmc.getInfoLabel('Window(Home).Property(Fanart_Color1)') or DEFAULT_TINT})
+
+    def busy(kind, status):
+        """Boards D and E: the busy face and its line at once (before anything is sent), then the work on the worker thread."""
+        state['busy'] = kind
+        show({'pt.status': status, 'pt.busy': kind})
+        jobs.put((kind, None))
+
+    def dragged(window):
+        total = state['total']
+        if not total:
+            return
+        try:
+            target = window.getControl(BAR).getFloat()
+        except Exception:
+            return
+        state['target'], state['drag_at'] = target, time.monotonic()
+        show(drag_props(target, total))
+        try:
+            window.getControl(BUBBLE).setPosition(bubble_x(BAR_LEFT, BAR_WIDTH, BUBBLE_W, target, total), BAR_TOP - 72)
+        except Exception:
+            pass
+
+    def seek_to(position, how):
+        began = time.monotonic()
+        reply = helper.call({'cmd': 'seek', 'position': round(position, 1)}, wait=8)
+        if reply.get('ok'):
+            state['position'] = position
+            log('%s: the TV moved in %.1f s' % (how, time.monotonic() - began))
+            return True
+        log('%s: seek not taken (%s)' % (how, reply.get('error')))
+        return False
+
+    def watch_here():
+        """Board D: the PC player opens at the TV's position while the TV is told to stop, in parallel."""
+        began = time.monotonic()
+        position = state['position']
+        stopper = threading.Thread(target=lambda: helper.call({'cmd': 'end'}, wait=6), name='kodi-windows-play-on-tv-end')
+        stopper.daemon = True
+        stopper.start()
+        try:
+            if player.isPlayingVideo():
+                if position is not None:
+                    player.seekTime(float(position))
+                if xbmc.getCondVisibility('Player.Paused'):
+                    player.pause()
+            elif local:
+                item = xbmcgui.ListItem(name)
+                if position:
+                    item.setProperty('StartOffset', str(int(position)))
+                player.play(local, item)
+            log('watch on this PC: the PC player resumed in %.1f s' % (time.monotonic() - began))
+        except Exception as err:
+            log('watch on this PC: %s' % type(err).__name__)
+        page.close()
+        stopper.join(STOP_LIMIT)
+        log('watch on this PC: the TV was told to stop (%.1f s)' % (time.monotonic() - began))
+
+    def stop_here():
+        """Board E: close when the TV confirms the stop, or after 3 s at the most."""
+        began = time.monotonic()
+        stopper = threading.Thread(target=lambda: helper.call({'cmd': 'end'}, wait=6), name='kodi-windows-play-on-tv-end')
+        stopper.daemon = True
+        stopper.start()
+        stopper.join(STOP_LIMIT)
+        log('stop: %s after %.1f s' % ('the TV confirmed' if not stopper.is_alive() else 'closed without the TV', time.monotonic() - began))
+        page.close()
+
+    def worker():
+        while state['run']:
+            try:
+                kind, value = jobs.get(timeout=0.2)
+            except queue.Empty:
+                target = state['target']
+                if target is not None and time.monotonic() - state['drag_at'] >= SETTLE:   # the handle stopped: the TV jumps there
+                    state['target'] = None
+                    seek_to(target, 'drag')
+                    show({'pt.drag': '0'})
+                continue
+            if kind == 'pause':
+                action = 'play' if state['paused'] else 'pause'
+                if helper.call({'cmd': 'remote', 'action': action}, wait=8).get('ok'):
+                    state['paused'] = not state['paused']
+                    show({'pt.paused': '1' if state['paused'] else '0'})
+            elif kind == 'skip':
+                if state['position'] is not None and state['total']:
+                    if seek_to(step(state['position'], state['total'], value), 'skip %+d' % value):
+                        continue
+                reply = helper.call({'cmd': 'remote', 'action': 'skip_backward' if value < 0 else 'skip_forward'}, wait=8)
+                if not reply.get('ok'):
+                    log('skip failed: %s' % reply.get('error'))
+            elif kind == 'watch':
+                watch_here()
+                return
+            elif kind == 'stop':
+                stop_here()
+                return
 
     def poll():
         while state['run']:
-            reply = helper.call({'cmd': 'state'}, wait=10)
-            if reply.get('ok') and reply.get('ended'):
-                page.close()
-                return
-            if reply.get('ok'):
-                position, total = reply.get('position'), reply.get('total')
-                for key, value in now_props(position, total, reply.get('device_state'), facts).items():
-                    if shown_props.get(key) != value:   # a setProperty takes Kodi's graphics lock: write only what changed
-                        shown_props[key] = value
-                        page.setProperty(key, value)
-                if total:
-                    try:
-                        page.getControl(BAR).setPercent(percent(position, total))
-                    except Exception:
-                        pass
+            if not state['busy']:
+                reply = helper.call({'cmd': 'state'}, wait=10)
+                if state['busy']:
+                    continue
+                if reply.get('ok') and reply.get('ended'):
+                    log('the TV ended the video')
+                    page.close()
+                    return
+                if reply.get('ok'):
+                    position, total = reply.get('position'), reply.get('total')
+                    dragging = state['target'] is not None or time.monotonic() - state['drag_at'] < SETTLE + 1.0
+                    state['total'] = total or None
+                    if not dragging:
+                        state['position'] = position
+                        show(now_props(position, total, reply.get('device_state'), facts))
+                        if total and position is not None:
+                            try:
+                                page.getControl(BAR).setFloat(float(position), 0.0, 10.0, float(total))
+                                page.getControl(FILL).setPercent(percent(position, total))
+                            except Exception:
+                                pass
+                    if str(reply.get('device_state')) in ('paused', 'playing'):
+                        paused = str(reply.get('device_state')) == 'paused'
+                        if paused != state['paused']:
+                            state['paused'] = paused
+                            show({'pt.paused': '1' if paused else '0'})
             time.sleep(1)
 
-    thread = threading.Thread(target=poll, name='kodi-windows-play-on-tv-now')
-    thread.daemon = True
-    thread.start()
+    threads = [threading.Thread(target=worker, name='kodi-windows-play-on-tv-do'), threading.Thread(target=poll, name='kodi-windows-play-on-tv-now')]
+    for thread in threads:
+        thread.daemon = True
+        thread.start()
     page.doModal()
     state['run'] = False
-    thread.join(3)
+    threads[0].join(STOP_LIMIT + 1)
     del page
 
 
@@ -367,7 +523,8 @@ def start():
     if not xbmc.Player().isPlayingVideo():
         test()
         return
-    kind, where = classify(xbmc.Player().getPlayingFile())
+    playing = xbmc.Player().getPlayingFile()
+    kind, where = classify(playing)
     xbmc.log('Kodi Windows play on TV: stream kind=%s%s' % (kind, '' if kind != 'none' else ' (not sendable: ' + _why_not(xbmc.Player().getPlayingFile()) + ')'), xbmc.LOGINFO)
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
@@ -376,18 +533,18 @@ def start():
         from airplay_spike import serve_file
         server, url = serve_file(where)
         try:
-            run(url, name, poster, facts)
+            run(url, name, poster, facts, local=playing)
         finally:
             server.shutdown()
     elif kind == 'relay':
         import airplay_relay
         relay = airplay_relay.Relay(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
         try:
-            run(relay.start, name, poster, facts)
+            run(relay.start, name, poster, facts, local=playing)
         finally:
             relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'))
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing)
 
 
 def _why_not(path):
@@ -462,6 +619,6 @@ def test():
             return
     server, url = serve_file(path)
     try:
-        run(url, os.path.splitext(os.path.basename(path))[0], '', 'From this PC')
+        run(url, os.path.splitext(os.path.basename(path))[0], '', 'From this PC', local=path)
     finally:
         server.shutdown()

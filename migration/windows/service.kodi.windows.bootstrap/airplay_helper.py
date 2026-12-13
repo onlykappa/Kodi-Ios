@@ -292,18 +292,31 @@ async def main():
                 if not handled:
                     await getattr(session.remote_control, action)()
                 send({'ok': True})
+            elif cmd == 'seek':   # the Now page's bar and its 10 s steps: move the video on the TV to this many seconds
+                if session is None:
+                    send({'ok': False, 'error': 'NotPlaying', 'text': ''})
+                    continue
+                try:
+                    moved = tvos26 is not None and await asyncio.wait_for(tvos26.seek(float(message.get('position') or 0)), 5)
+                except Exception as error:
+                    say('seek: %s' % type(error).__name__)
+                    moved = False
+                send({'ok': bool(moved), 'error': '' if moved else 'SeekRefused'})
             elif cmd == 'end':
+                began = time.monotonic()
                 if play_task is not None and not play_task.done():
                     play_task.cancel()
                 play_task = None
                 if session is not None:
-                    try:
-                        if not (tvos26 is not None and await tvos26.remote('stop')):
-                            await session.remote_control.stop()
+                    try:   # the TV gets 2.5 s to answer the stop; the page never waits longer than 3 s in all (PC #138: Stop looked dead for seconds)
+                        if not (tvos26 is not None and await asyncio.wait_for(tvos26.remote('stop'), 2.5)):
+                            await asyncio.wait_for(session.remote_control.stop(), 2.5)
                     except Exception as error:
                         say('end: stop %s' % type(error).__name__)
+                    answered = time.monotonic() - began
                     session.close()
                     session = None
+                    say('end: the TV answered the stop in %.1f s, closed in %.1f s' % (answered, time.monotonic() - began))
                 send({'ok': True})
             elif cmd == 'pair_begin':
                 conf = found.get(str(message.get('id')))
