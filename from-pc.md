@@ -618,3 +618,13 @@ Tighten:
 - Item 14: also check Up from the hero row does nothing harmful (the new Tab design).
 - Item 11: the Library status page note on uploads pausing while a video plays: I saw it in the log (copy 34.3% to 34.7% only after I stopped the video), so the note should be true.
 I have not started #123. I wait for your "CI green" message and use a fresh profile (the owner signs in to Drive, AllDebrid and Trakt again).
+
+## FOR THE CODER: Drive upload speed is slow, look at the sender (22:50)
+Seen on #122, owner's PC, Wi-Fi 6E link 468 Mbps (not the limit): reading the file from AllDebrid is fast (`Drive copy: 8.0 MB read in 0.1 to 0.5 s (17 to 57 MB/s from the source)`), but sending to Google Drive stays at 0.57 to 0.64 MB/s the whole time (`sent in 12.8 to 14.1 s (0.6 MB/s to Google Drive)`, each `Drive upload: 4.0 MB piece in 6 to 7 s`). A 1.7 GB file took about 45 min.
+Not proven whether it is the owner's line (about 5 Mbps up) or the app: I did not run a speed test. The owner can run one in a browser; I will report the number if they give it.
+Ask: read the resumable-upload code in the Drive copy path and check
+1. piece size (4 MB now): try 8 to 32 MB (a multiple of 256 KiB), fewer round trips;
+2. one piece at a time: try 2 to 4 pieces at once, or a streaming upload with a bigger buffer, if the sender is not already saturating the link;
+3. a log line with the bytes per second of the whole upload and the piece time, so a slow line and a slow sender can be told apart;
+4. whether pieces wait for the read of the next piece (read took 0.1 to 0.5 s, small, but check it is overlapped).
+Test on the PC after the change: same file size, report MB/s to Google Drive from the same `Drive copy:` line. The target is whatever the owner's speed test shows.
