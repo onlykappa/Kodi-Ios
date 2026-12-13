@@ -57,7 +57,7 @@ def _ask(ids, busy):
     close, restart, quit_, cancel = ids
     y = 168
     body = _text(44, 52, '[B]Exit Kodi[/B]', 'wd_page', p.WHITE)
-    body += _text(104, 40, 'Your accounts, library and settings are kept.', 'wd_body', p.GREY)
+    body += _text(104, 40, 'Close hides Kodi to the taskbar. Quit ends it.' if not busy else 'Your accounts, library and settings are kept.', 'wd_body', p.GREY)
     if busy:
         count = '$INFO[Window.Property(Exit.count)]'
         body += p.surface(PAD, y, INNER, 118, 'group.png', 'FF2A1F0A', 12)

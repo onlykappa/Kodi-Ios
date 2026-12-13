@@ -9,7 +9,7 @@ from pathlib import Path
 SCHEMA=1
 PRIVATE=re.compile(r'(?i)(?:authorization|cookie|password|passwd|secret|token|api[_-]?key|client[_-]?secret|signed[_-]?url|refresh|magnet|session[_-]?url)')
 URL=re.compile(r'(?i)\b(?:https?|plugin|ftp|smb)://[^\s\]<>"\']+(?:\|[^\s\]<>"\']+)?')
-_SECRET_VALUE=re.compile(r'''(?ix)(["']?(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|access_token|refresh_token|token|api[_-]?key|client_secret|alldebridtoken|github_token)["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)''')
+_SECRET_VALUE=re.compile(r'''(?ix)(["']?(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|access_token|refresh_token|id_token|device_code|token|api[_-]?key|client_secret|alldebridtoken|github_token)["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)''')
 _BEARER=re.compile(r'(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*')
 _HEADER=re.compile(r'(?im)(\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*:\s*)[^\r\n]+')
 _MAGNET=re.compile(r'(?i)magnet:\?[^\s"\']+')
