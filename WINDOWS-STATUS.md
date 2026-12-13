@@ -282,3 +282,26 @@ Details, log lines and diffs are in `from-pc.md` (same branch). Nothing here was
 
 
 (See NEXT-ROUND.md on this branch for the full list of what to do next, written 2026-12-12 after build #119.)
+
+## PC build #122: hot fixes to make permanent (tester, 2026-12-12 evening)
+All were applied to the installed copy of #122 and verified on the PC. A new build overwrites them, so each needs the repo change. Details, diffs and logs are in from-pc.md (headings "bottom-row", "show-page speed", "precompile", "AUDIO / SUBTITLE SHEETS", "download").
+
+| # | Problem seen | Installed file changed | Fix to put in the repo | Verified |
+|---|---|---|---|---|
+| 1 | Home/Movies/TV: mouse dead on the row second from the bottom when scrolled to the end | skin `Home.xml`: all 37 row wrapper groups | each wrapper 24 px shorter (494 to 470, 366 to 342) so the last two rows plus the 20 px gap fit the 960 column; in `migration/windows/ui/home.py` use `ROW_GAP + height - 24` | real pointer: upper row 5009/15011/25010, last row 5010/15012/25011 |
+| 2 | Audio and Subtitle sheets need 3 Back presses, 4th leaves the picture, 5th stops the video | skin `VideoOSD.xml`, buttons 7122 and 7123 | each has 3 `<onclick>` running the same `RunScript(service.kodi.windows.bootstrap,audiosettings or subtitlesettings)` (2 conditional copies plus the plain one): delete the 2 conditional copies (fix the generator that adds them). One Enter opened 3 stacked sheets | fresh start, video playing: sheet opens once, one Backspace or Esc closes it, video keeps playing |
+| 3 | Show page 7 to 15 s for big shows (Running Man, 830 episodes) | `service.kodi.windows.bootstrap/show_watch.py` | `WAIT = 3.0` to `20.0` (3 s made the show be fetched twice) | Running Man 15 s to 7.5 s |
+| 4 | Every TMDb Helper call recompiled its Python (Kodi never writes .pyc): 1.8 to 7 s per call | `service.kodi.windows.bootstrap/service.py` | add a thread in `settle()` that runs `compileall` for `plugin.video.themoviedb.helper` and `script.module.*`, log `Kodi Windows precompile: N add-ons compiled in S s` (or ship the `__pycache__` in the build) | calls 0.5 s |
+| 5 | Show pages still 2 to 5 s cold | `plugin.video.themoviedb.helper/resources/plugin.py` plus new `showcache.py` | saved-listing prototype in `hotfix-pack/showcache/` (HANDOFF.md lists the gaps: watched state, cold first open, stale after sign-in) | real click on Home poster 0.6 s |
+| 6 | (optional) track_pages.py `onAction` | `service.kodi.windows.bootstrap/track_pages.py` | I added action ids 13 and 110 to the close list and a log line `Kodi Windows track sheet: action N`. Not needed once fix 2 is in; drop both | n/a |
+
+Open bugs found on #122 that I could NOT fix with a hot fix (need code):
+- Subtitles: "Download and apply" does nothing on a fresh profile: log `tracks: search ... via ` (empty source list), `auto: nothing found`. It needs a free SubDL or OpenSubtitles key in `addon_data/service.kodi.ios.bootstrap/subtitle-keys.json`, and the sheet stays silent. Ask: show "Add a subtitle key first" (or open the key page). Not proven on the PC: downloading a subtitle, or switching an embedded subtitle stream (the test file had none).
+- "Playback failed" box appears after every queued download (`Playlist Player: skipping unplayable item ... info=play&tmdb_type=movie`): the app tries to play the title it just queued.
+- Download sheet: "Started" shows the current time each time it is opened; the Cancel confirm text is cut off ("What has been copied so far is").
+- Library status page: the job stays on "AllDebrid is fetching it" at 0% for 12+ minutes when the quality is not cached (SD); no timeout or hint.
+- Drive upload speed on this connection about 0.6 MB/s (1.7 GB takes about 45 min), so converter and Delete are not yet tested.
+- Export diagnostic log: the Windows user name is in 199 lines as part of C:\Users\<name>\ paths; mask it.
+- Keyboard: no key path from the hero row up to the top pills (Up on the hero does nothing; Home key goes to the hero).
+- `show warm:` log lines never appear; listing cache logs "0 copies made or refreshed, 2 failed (Invalid params)" at each launch.
+- Debug and test tools I used are in the tester's scratch folder only, nothing private was committed.
