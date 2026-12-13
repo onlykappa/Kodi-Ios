@@ -495,3 +495,27 @@ Diff (migration/windows/ui/home.py, in the row builder, the group line):
 (the installed XML change was the same: every row group 494 to 470 and 366 to 342, 37 groups, in 1080i/Home.xml). Note for 3 short rows (the 366 wide rows 5011-5013): three do not fit 960 even at 342, so the top one can still be dead at the very bottom; if you want it airtight, a better rule is a row group of 300 with itemgap = the rest, or a column that scrolls by whole rows. Not tested.
 Also: Home key on Movies (15007 to 14001) PASS, Home tab PASS. TV Home key not pressed yet.
 Installed edit stays in place (Home.xml only).
+
+## SHOW-PAGE OPENING SPEED (#122, deep dive for the coder). Result: ONE cause found and fixed on the installed copy: the 3 s watcher WAIT. Big shows 15 s to 7.5 s.
+Method: real clicks on Home posters and JSON-RPC (`Files.GetDirectory` timings, `GetInfoLabels` polled every 0.15 s: window, Container(50)/(60) counts, ListItem tmdb id, control visibility). Times are seconds from the click.
+Per-call floor: TMDb Helper's plugin start. Its ROOT menu (no network, no episodes) costs 1.1 to 1.3 s per call on first use, 0.5 s later. A show page needs two calls (seasons, then the season).
+Directory timings (JSON-RPC, seconds; seasons call / season-1 call), cold then warm:
+- NCIS (26 seasons): 4.0 / 3.9 then 0.9 / 1.8
+- Stranger Things: 1.5 / 3.5 then 0.5 / 0.6
+- Hacks (4 seasons): 7.0 / 4.4 then 1.4 / 1.5
+- Game of Thrones: 5.0 / 3.4 then 1.6 / 1.4
+- Running Man 2010 (season 1 holds 830 episodes, not 200): 0.5 / 6.3 then 0.5 / 4.9 (so for a big season warm does NOT help: about 6 ms per episode to build, even with every cache hit).
+Clicks on a Home poster (Stranger Things, cold, first open): window switched 1.6 s after click, seasons chips 2.8 s, episodes 5.1 s. Same show warm: seasons and episodes at about 2.5 s. So normal shows are 2.5 s warm, 5 s cold: close to your "about 2 s" target, not the 15 to 32 s of #119.
+Where the time went for a BIG show (Running Man, opened by GUI.ActivateWindow with the seasons path): seasons visible 1.2 s, then Kodi's own episode list (control 60) had not filled when show_watch.py's WAIT = 3.0 s ran out, so the watcher called Files.GetDirectory itself (log: `season folder returned 200 items in 4.7 s`) and then `Container.Update(...,replace)` which builds the same 830-item season AGAIN. Episodes on screen at about 15 s. That is two full builds where Kodi's one build (about 7 s) was already running.
+Experiment (d), the coder's "remove the 3 s WAIT": set WAIT = 90 (watcher never recovers), restarted, opened Running Man cold: seasons visible at 1.5 s after activation, Kodi's own list 60 filled with 830 episodes at 7.5 s, no watcher call. 15 s to 7.5 s. Installed now: WAIT = 20.0 (recovery still exists for a list that is truly stuck like NCIS #102, but only after 20 s). NCIS stuck case NOT re-tested (it did not reproduce on #122: NCIS opened its list normally by JSON-RPC).
+Diff (migration/windows/..., show_watch.py):
+```
+-WAIT = 3.0              # seconds the list gets after the seasons are there
++WAIT = 20.0             # seconds the list gets after the seasons are there (3 s made a slow BIG season, 830 episodes, be fetched twice: 15 s instead of 7.5 s; PC #122)
+```
+Other findings from the same run:
+1. The warm-up pass did not run this session: no `show warm:` line at all after launch (profile has show-warm.json, TTL 6 h) and the listing cache says `0 copies made or refreshed, 2 failed (ra423d164f8b62eb: Invalid params.; r4509474c3cd197e: Invalid params.)` at each launch. `after=warm` seems to run only when copies are made, so with copies already present the warm never runs; and two Home rows fail every time with "Invalid params" (a fetch with a bad parameter: worth a look, those rows are never refreshed).
+2. A big season costs about 6 ms per episode in TMDb Helper no matter what is cached, so (a) "limit to 30 first" cannot help through Files.GetDirectory limits (the plugin builds all of them first); only a list of our own (your (c), listing_cache for the season) or a TMDb Helper that honours a limit would. Not tried: needs your code, not a hot fix.
+3. My earlier "Container(60) never fills" reading was wrong: the JSON-RPC activation from inside a Videos page leaves control 60 stale (shows the previous show). Only use real clicks or a restart to time a show page.
+4. Search-opened and Library-opened shows (a show not on any Home row) not timed. Drive show pages not timed.
+Installed edits now: Home.xml (row groups 24 shorter), show_watch.py (WAIT 20), plus nothing else. Nothing reverted.
