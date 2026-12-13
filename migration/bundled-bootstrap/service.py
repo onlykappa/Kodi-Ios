@@ -1430,7 +1430,7 @@ def drive_uploads(monitor,home,profile):
     download_file=lambda *args:prepare_downloads.download(*args,context=tls_context()),
     notify=lambda kind,title,text:notices.add(profile,kind,title,text),stream=stream,log=log)
  # Start automatically after 5 s; discover new idle work within 20 s without opening Library status.
- delay=5;last_schedule=None;upload_note=['']
+ delay=5;last_schedule=None;upload_note=[''];windows_listed=[0.0]
  import scan_calm   # a new scan waits for a calm phone (owner log 3d2571b0: it delayed a stream's opening to 17 s and the Sports hub's first frame to 4 s)
  scan_gate=scan_calm.Calm(lambda:xbmc.getCondVisibility('Player.HasMedia'),xbmc.getGlobalIdleTime,time.time)
  def scan_gate_poll():
@@ -1498,6 +1498,16 @@ def drive_uploads(monitor,home,profile):
                               lambda:driveupload.invalidate_library(state_dir),seeding,driveupload.remove_torrent,
                               remote=lambda:library_scan.remote_files(drive,idle),pace=1,
                               notify=lambda title,text:notices.add(profile,'drive',title,text))
+    if os.name=='nt' and not xbmcaddon.Addon().getSettingBool('prepare_downloads') and (time.time()-windows_listed[0]>=300 or prepare_downloads.check_requested(profile)):
+     # PC #127/#130/#132 (found in the code): the PC's own settings file says prepare_downloads=false, and the Drive listing that fills the Library lives inside that gate, so after sign-in nothing was
+     # ever listed (index 'checked 0.0', no scan line, the loop alive and silent). Converting stays off on the PC (it would rewrite files on Drive); only the listing runs, every 5 minutes and when Check now asks.
+     windows_listed[0]=time.time()
+     if preparation is None:preparation=preparation_queue()
+     try:
+      preparation.scan(idle,force=True,listing_only=True)
+      log('library scan result: listing only (converting is off on this PC)')
+     except driveupload.Stop:pass
+     except Exception as error:diagnostics.log_exception(xbmc,'library_listing',error)
     if xbmcaddon.Addon().getSettingBool('prepare_downloads'):
      if preparation is None:
       preparation=preparation_queue()
