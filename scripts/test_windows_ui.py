@@ -2263,6 +2263,14 @@ class CustomisePages(unittest.TestCase):
         self.assertTrue(customise.sp.is_on(sw, lambda name: False))
         self.assertFalse(customise.sp.is_on(sw, lambda name: True))
 
+    def test_the_settings_home_fits_the_screen_with_every_row(self):
+        root = ET.fromstring(settings.xml({}).split('\n', 1)[1])
+        bottom = 0
+        for group in root.find('controls').findall('control'):
+            if group.get('type') == 'group':
+                bottom = max(bottom, int(group.findtext('top')) + int(group.findtext('height')))
+        self.assertLessEqual(bottom, 1080, bottom)
+
     def test_settings_lists_the_pages(self):
         labels = [r[0] for r in settings.KODI]
         for name in ('Customisation', 'Streaming'):

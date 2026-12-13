@@ -22,7 +22,7 @@ W, H = 1920, 1080
 M = 72
 GAP = 24
 ROW_W = W - 2 * M                      # 1776: margin to margin
-ROW_H, ROW_GAP = 68, 10
+ROW_H, ROW_GAP = 60, 10                # 60: with Customisation and Streaming the home has 13 rows and 68 ran past the bottom of the 1080 screen (1166)
 LIST_Y = 124
 TILE = 42
 GROUP_GAP = 30
@@ -106,8 +106,8 @@ def row(ident, y, spec, first, up, down, sub=False):
         out += p.image(96, y, w - 96 - 24, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % ident)
     out += p.surface(24, y + (ROW_H - TILE) // 2, TILE, TILE, 'tile84.png', tint, 21) + p.icon(24 + 5, y + (ROW_H - TILE) // 2 + 5, TILE - 10, glyph, p.WHITE)
     if sub:
-        out += p.label(96, y + 7, w - 200, 32, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
-        out += p.label(96, y + 36, w - 200, 26, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+        out += p.label(96, y + 4, w - 200, 32, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
+        out += p.label(96, y + 31, w - 200, 26, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
     else:
         out += p.label(96, y, 700, ROW_H, '[B]%s[/B]' % label, 'wd_button', p.WHITE, 'left', '<aligny>center</aligny><scroll>false</scroll>')
         out += p.label(w - 700 - 64, y, 700, ROW_H, text, 'wd_caption', p.GREY, 'right', '<aligny>center</aligny><scroll>false</scroll>')
