@@ -216,3 +216,24 @@ T168 PARTIAL: log has "trail" (342 Kodi Windows lines), "skin includes", "librar
 T169 FAIL: one crash (kodi.exe 0xc0000409, 16:34:45, 25 s after two Backs on a loading show page). No other crash dialogs.
 T126 SKIP: Trakt sign-in is the owner's. T124/T125 SKIP: AllDebrid already signed in; TorBox not tried.
 T158-T163 SKIP: no AirPlay TV. T164 SKIP. T165 SKIP (not left 1 hour). T170 SKIP (the Wi-Fi switch at about 16:57 happened during a playing video: stalled, recovered on its own, see T097 correction). T171, T172 SKIP.
+
+## HOT FIX 1: NEW-back-keeps-playing (T097), build #119
+T097 attempt 1: in `FullscreenVideo` map Backspace and Esc to `Stop` -> FIXED. Installed copies edited: portable_data/userdata/keymaps/windows-desktop.xml and system/keymaps/zz-windows-desktop.xml (same text), Kodi restarted.
+Retest (Drive title Ava, 17:22): Backspace in fullscreen video -> log "VideoPlayer: waiting for threads to exit / finished waiting", back on Downloaded Movies, no mini player. Played again, opened the Audio sheet and pressed Backspace: video kept playing (sheet not closed, see below); opened the Subtitle sheet and pressed Backspace: sheet closed, video kept playing; a second Backspace then stopped the video and returned to the page. So dialogs still take Back first.
+Neighbours: T084 Space still pauses, T087 controls still hide/show.
+Open, not fixed: the Audio sheet ignores Backspace and Esc (focus is on the Volume slider 9910; the Subtitle sheet closes). Video settings sheet has the same slider as default focus and Esc closed it before. Not investigated further.
+Not pushed to git (per your message: diff only). Repo file changes (migration/windows/keymaps/desktop.xml; the repo copy is LF, the installed one CRLF):
+```diff
+--- a/migration/windows/keymaps/desktop.xml
++++ b/migration/windows/keymaps/desktop.xml
+@@ -17,6 +17,9 @@
+     </mouse>
+     <keyboard>
+       <f8>ActivateWindow(osdvideosettings)</f8>
++      <!-- PC #119 T097: Back / Esc in a video only left full screen and the video kept playing in the background. They stop it, like the iPhone. -->
++      <backspace>Stop</backspace>
++      <escape>Stop</escape>
+     </keyboard>
+   </FullscreenVideo>
+   <FullscreenLiveTV>
+```
