@@ -278,6 +278,10 @@ class Sheet(object):
             self.art = art
         self.meta = meta or self.meta
         self.state['searching'] = False
+        if self.state.pop('early', False) and not self.state['tapped']:
+            best = next((c for c in arrange(cards) if c.get('top') and c['found']), next((c for c in arrange(cards) if c['found']), None))
+            if best:
+                self.state['tapped'] = self.state['answer'] = best['key']
         self.apply()
         try:
             order = arrange(cards)
@@ -367,6 +371,9 @@ class Sheet(object):
                     self.close()
                     return
                 if state['tapped']:
+                    return
+                if state.get('searching') and os.name == 'nt' and ROW0 <= control < ROW0 + len(me.cards):
+                    state['early'] = True      # PC (#122): an Enter before the sources are ranked is kept and answered with the best fit the moment they are
                     return
                 if ROW0 <= control < ROW0 + len(me.cards):
                     card = arrange(me.cards)[control - ROW0]

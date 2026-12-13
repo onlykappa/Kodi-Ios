@@ -670,7 +670,7 @@ def run():
             if monitor.waitForAbort(.25):return
 
 
-EXIT_LIMIT = 6           # seconds Kodi gets to leave after it starts closing
+EXIT_LIMIT = 4           # seconds Kodi gets to leave after it starts closing
 
 
 def guard_command(pid, seconds=EXIT_LIMIT):
@@ -696,6 +696,14 @@ def exit_guard(xbmc, monitor, popen=None, pid=None):
                 import threading as _t
                 names = sorted(t.name for t in _t.enumerate() if t is not _t.current_thread() and not t.name.startswith('Dummy'))
                 xbmc.log('Kodi Windows exit: %.1f s after Kodi began closing, %d threads of this add-on still alive: %s' % (time.monotonic() - began, len(names), ', '.join(names)[:300]), xbmc.LOGINFO)
+                try:   # #122: 11 threads were alive at 3 s and their names were cut off; say where each one waits (file:line:function, no data)
+                    import sys
+                    frames = sys._current_frames()
+                    where = sorted('%s@%s:%d' % (t.name, os.path.basename(frames[t.ident].f_code.co_filename), frames[t.ident].f_lineno) for t in _t.enumerate()
+                                   if t.ident in frames and t is not _t.current_thread() and not t.name.startswith('Dummy'))
+                    xbmc.log('Kodi Windows exit waiting: ' + ' | '.join(where)[:1500], xbmc.LOGINFO)
+                except Exception:
+                    pass
             for delay in (2, 3):
                 threading.Timer(delay, threads_left).start()
         except Exception:

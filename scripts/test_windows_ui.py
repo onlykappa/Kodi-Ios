@@ -355,8 +355,10 @@ class DesktopGrid(unittest.TestCase):
             inner = layout.find('control[@type="group"]')                         # the poster and title sit in a group that hides ".." rows
             self.assertEqual(inner.find('control/width').text, '231')            # the shared poster, scaled to 3/4
             title = [n for n in inner.findall('control') if n.get('type') == 'textbox']
-            self.assertEqual(len(title), 1)                                      # a textbox wraps whole lines, never "..."
+            self.assertEqual(len(title), 2)                                      # a textbox wraps whole lines, never "..."; the first is the no-poster placeholder
+            self.assertIn('String.IsEmpty(ListItem.Art(poster))', title[0].findtext('visible'))
             self.assertEqual(title[0].findtext('label'), '$INFO[ListItem.Label]')
+            self.assertEqual(title[1].findtext('label'), '$INFO[ListItem.Label]')
 
 
 class DesktopStartup(unittest.TestCase):

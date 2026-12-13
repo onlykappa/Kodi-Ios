@@ -71,6 +71,8 @@ HAS_RESUME = ('!String.IsEmpty(Window(Home).Property(KodiIOS.ShowContinueEpisode
 def variables():
     """Windows-only variables for this page (Includes_WindowsShow.xml): the primary button says where you stopped, and the rows under the episodes ask TMDb Helper by the show's id."""
     out = ('<variable name="Windows_Season_Chip"><value condition="String.IsEqual(ListItem.Season,0)">Specials</value><value condition="!String.IsEmpty(ListItem.Season)">$INFO[ListItem.Season,Season ,]</value><value>$INFO[ListItem.Label]</value></variable>')
+    out += ('<variable name="Windows_Show_Seasons"><value condition="Container.Content(seasons) + Integer.IsGreater(Container.NumItems,0)">  \u00b7  $INFO[Container.NumItems] Seasons</value>'
+            '<value condition="!Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,0)">  \u00b7  $INFO[Container(50).NumItems] Seasons</value><value></value></variable>')
     out += ('<variable name="Windows_Show_Play_Label"><value condition="%s">%s</value><value>$VAR[Portrait_Show_Play_Label]</value></variable>' % (HAS_RESUME, RESUME))
     tmdb = 'plugin://plugin.video.themoviedb.helper/?info=%s&amp;tmdb_type=tv&amp;tmdb_id=$INFO[Container(50).ListItem.Property(tvshow.tmdb_id)]'
     for key, info in SHOW_ROWS:
@@ -108,7 +110,7 @@ def hero(shared):
            p.image(0, 0, 1000, HERO, 'special://skin/extras/windows/hero_left.png') +
            p.image(0, HERO - 260, W, 260, p.MEDIA + 'hero_fade.png') +
            p.label(X, 130, 1200, 150, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left', '<aligny>bottom</aligny><wrapmultiline>false</wrapmultiline><scroll>false</scroll>') +
-           p.label(X, 320, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$INFO[Container(50).NumItems,  \u00b7  , Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
+           p.label(X, 320, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Windows_Show_Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
                    'wd_body', p.GREY, 'left') +
            p.label(X, 452, 900, 32, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % HAS_RESUME))
     group = parse('<control type="group"><width>%d</width><height>%d</height>%s</control>' % (W, HERO, xml))[0]

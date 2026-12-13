@@ -201,5 +201,23 @@ class WatchStop(unittest.TestCase):
         self.assertIn('2 saved episode lists', lines[0])
 
 
+class QueuedBox(unittest.TestCase):
+    def test_only_a_fresh_stamp_closes_a_box(self):
+        import queued_box
+        self.assertTrue(queued_box.due('100.0', 105.0))
+        self.assertFalse(queued_box.due('100.0', 200.0))
+        self.assertFalse(queued_box.due('', 105.0))
+        self.assertFalse(queued_box.due('x', 105.0))
+
+
+class ShowSeasonsHeader(unittest.TestCase):
+    def test_no_zero_seasons(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import show
+        text = show.variables()
+        self.assertIn('Windows_Show_Seasons', text)
+        self.assertIn('Integer.IsGreater(Container.NumItems,0)', text)
+
+
 if __name__ == '__main__':
     unittest.main()

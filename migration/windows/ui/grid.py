@@ -36,6 +36,11 @@ def restyle_layout(layout, title):
             font.text = 'wd_caption'
     layout.set('width', str(ITEM[0]))
     layout.set('height', str(ITEM[1]))
+    # A title with no poster (many search results have none) shows its name on the card instead of a blank (#122).
+    layout.append(ET.fromstring(
+        '<control type="textbox"><left>16</left><top>0</top><width>%d</width><height>%d</height><font>wd_caption</font><textcolor>99EBEBF5</textcolor>'
+        '<align>center</align><aligny>center</aligny><label>%s</label><autoscroll>false</autoscroll>'
+        '<visible>String.IsEmpty(ListItem.Art(poster)) + String.IsEmpty(ListItem.Art(thumb)) + !String.IsEmpty(ListItem.Label)</visible></control>' % (POSTER[0] - 32, POSTER[1], title)))
     layout.append(ET.fromstring(
         '<control type="textbox"><left>0</left><top>%d</top><width>%d</width><height>84</height><font>wd_caption</font>'
         '<textcolor>FFFFFFFF</textcolor><label>%s</label><autoscroll>false</autoscroll></control>' % (POSTER[1] + 8, POSTER[0], title)))
@@ -78,6 +83,8 @@ def place(page_xml):
                 hide_parent_row(node.find(name))
             empty_state(root, node)
         elif kind == 'label' and (node.findtext('label') or '').startswith('$VAR[Portrait_Page_Title]') and 'movies' in (node.findtext('visible') or ''):
+            # While the plugin has not answered, Kodi's heading is the add-on's name ("TMDb Helper") over a spinner: show no heading until the list has its own title (#122).
+            node.find('visible').text = '[%s] + [!String.IsEqual(Container.FolderName,TMDb Helper) | !String.IsEmpty(Container.PluginCategory) | !String.IsEmpty(Window(Home).Property(Portrait.Title))]' % node.findtext('visible')
             node.find('left').text = str(SIDE + 90 - COLUMN)
             node.find('height').text = '80'
             node.find('top').text = str(BAR_CENTRE - 40)

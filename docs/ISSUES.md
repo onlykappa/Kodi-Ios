@@ -10335,3 +10335,13 @@ All five were verified by the tester on the installed #122; each is now in the r
 - Showcache: invalidated by a sign-in or language change (`sig`), and capped at 200 folders (`prune`).
 - NOT done in this pass (still open): quality sheet early Enter, Breaking Bad "0 Seasons" header, "TMDb Helper" heading with a spinner while a list loads, Close (X) slow exit (11 add-on threads at 3 s), the cause of "Invalid params" (diagnostic only).
 - Regression protection: `test_windows_showwarm.py`. Not proven on the PC.
+
+## ISSUE-WIN-110: PC #122 open items, second pass (after #123 was built)
+- Quality sheet early Enter (`stream_quality.py`, Windows only): an Enter on a row while the sheet is still searching is kept and answered with the best-fit quality when the real cards arrive.
+- Show page header "0 Seasons": the Windows hero now uses `Windows_Show_Seasons` (the season count only when above 0, from the seasons list itself, else the old list 50 count).
+- "TMDb Helper" heading with a spinner: the Windows grid heading is hidden until the list has its own title (plugin category, or the Home `Portrait.Title`).
+- Search cards with no poster show the title on the card (grid placeholder, no art in `poster` and `thumb`).
+- Close (X): cause NOT found (the log cut the thread names off). The exit log now says where each live thread waits (`Kodi Windows exit waiting: name@file:line`), and the exit guard's limit is 4 s (was 6; the tester measured Application stopped at 8.2 s with a guard that arms about 3 s after the close request). Read the new log line on the next close.
+- "Invalid params" Home rows: still diagnosis only (the #123 `fetch()` message). Read the `[kind, N chars]` text in the log.
+- `show warm:` lines: only the PC log can show them (the loader hook is in #123).
+- Regression protection: `test_windows_showwarm.py` (QueuedBox, ShowSeasonsHeader), `test_windows_ui.py` grid placeholder. Not proven on the PC.
