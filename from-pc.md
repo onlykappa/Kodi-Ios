@@ -170,3 +170,25 @@ T097 PASS: Backspace stops and returns to the Movies page where I started.
 T098 PASS: log "DXVA::CContext::CreateContext: creating discrete d3d11va device ... Intel(R) Iris(R) Xe Graphics", conversion P010 (10 bit HEVC).
 T099 SKIP: one monitor.
 N4 (mouse on sheets): mouse clicks on the quality tiles (1080p) and on "Download and apply" and on the Subtitles row did NOT activate them (focus only moved, the tile click ended up as Cancel once: "quality sheet answer=cancel"). Keyboard Return/Down works. Same for the tile at 930,408 after hover steps. Mouse click works on the gear / audio / CC icons and the X button.
+
+## F (more), G, I, J: owner now signed in to AllDebrid and Google Drive; Wi-Fi was switched mid-run (about 16:57 to 17:01: a stalled stream and "timeout waiting for buffer" lines were the network dropping, not an app bug)
+T080 PASS: Google Drive title (Ava) from Library > Movies: click 17:09:32 -> fullscreen video 17:09:36.8 (about 5 s), no buffering over 30 s, d3d11va hardware decoding. Log: "Drive copy opened through the app proxy", range reads 206 in 0.25 to 0.5 s.
+T097 PASS: Backspace from the Drive video returns to the Downloaded Movies page.
+T100 PASS (keyboard only): Download on Operation Kabul card shows "Tap a quality to download" (4K 1.5 GB, 1080p 2.2 GB, 720p 0.8 GB with "4 seeders", SD 1.5 GB). The card showed "Finding sources..." and the highlight did not move on screen when I used Down (log focus 9821 -> 9822 -> 9811 shows it did move): the card does not redraw the focus rim while the spinner shows (new NEW-card-rim-lag). Mouse hover/click on card buttons does nothing (see N4).
+T101 PASS: picked 720p: "download result=queued quality=720p took=17.3s" (17:04:57 -> 17:05:14). No confirmation message on screen that I could see.
+T102 PASS (partial): Notifications page (bell) > "Running now: Operation Kabul, AllDebrid is fetching it", "Queued for Google Drive". Library status page: "0 of 1 ready, 1 working: AllDebrid is fetching it". Still fetching at 17:10 (5 min), the torrent had 4 seeders.
+T103/T104/T105 SKIP: not finished yet / not tried.
+T106-T108 PARTIAL: Notifications has All / General / Downloads / Problems tabs; Downloads tab opens. Problems tab not opened.
+T109 FAIL (slow): Downloaded Movies page: posters of the owner's Drive titles show only for some (Ava, Fall at first; Avengers, Buddy, Fall 2, Hell House about 30 s later); the second row (Inception, Interstellar, Iron Man, Man of Steel ...) stays dark tiles with titles. Counts as ISSUE-WIN-96 still open.
+T111 PASS (see T080).
+T112-T115 SKIP.
+T123 PASS: Accounts page lists AllDebrid (Signed in), Add a service, Add a playlist, Google Drive (signed in), Trakt (Not signed in, Sign in button), Profiles & Login Screen.
+T128 PARTIAL: Drive accounts page shows the account with "Downloads go here" and "Add an account".
+T129 FAIL: Providers page (22 providers): wheel (20, 50, 30 ticks) and Down key (8 presses) do not scroll past the first rows; only "Torrentio" gets the rim.
+T130 PASS: "Check all" ran ("Checking 7 of 20", then 10 of 20, providers show Working and source counts, e.g. Torrentio 26 sources); a provider detail page opens (Working, Covers Movies and TV, last check, sources found, first source in, Use for streaming switch).
+T131 PASS: provider tiles show "TO", "KN", "ME" initials readable.
+T132 PASS (partial): Profiles page shows Master user (signed in now) and Add Profile; not added.
+T136 PASS: Library status page opens (counts, Working now list, Check now button).
+T137 PARTIAL: Favourites page opens, empty state "No favourites yet" with Import a List.
+T138 PASS: Notifications page opens (All / General / Downloads / Problems).
+T140 PARTIAL: Sports page opens (Live now 12 live, Upcoming 75 games, Leagues 18, Up next). Live TV not found in the tabs.
