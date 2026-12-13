@@ -352,6 +352,18 @@ class FirstFrame(unittest.TestCase):
         self.assertEqual(asked, [ctl._offline])             # never the network
         self.assertEqual(page.p.get('state'), 'ok');self.assertTrue(page.drawn)
         self.assertTrue(page.p.get('g.1.id'))
+        self.assertFalse(hasattr(page, 'getControl'))       # no control is asked for before the window opens (PC #137: 30 "Non-Existent Control" lines)
+        self.assertEqual(page.bars_pending.get('g.1.id'), page.p.get('g.1.id'))   # onInit fills the bars from these
+
+    def test_on_init_fills_the_bars_once(self):
+        import inspect
+        source = inspect.getsource(ctl)
+        start = source.index('def onInit(self):')
+        body = source[start:source.index('self.busy = threading.Lock()', start)]
+        self.assertIn("lp.fill_bars(self, pending)", body)
+        self.assertIn("self.bars_pending = None", body)
+        first = inspect.getsource(ctl.first_frame)
+        self.assertNotIn('fill_bars', first.split('"""')[2])
 
     def test_nothing_saved_leaves_the_page_to_the_normal_load(self):
         page = self.Page()

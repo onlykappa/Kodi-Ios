@@ -229,12 +229,30 @@ def run(game, provider=None, clock=time.time, search=False):
             if os.name == 'nt':   # PC #134: the page was black for about 6 s after it loaded; this says how long the first frame itself took and whether its facts were known
                 log('sports: game page: first frame drawn in %d ms (teams %s, saved detail %s)' % ((time.monotonic() - began_frame) * 1000, bool(self.data), bool(self.detail)))
             start_worker(self.load_crests, log=log)
-            self.load_detail()
-            if search:
-                self.find_sources()
-            self.draw()
-            if os.name == 'nt':log('sports: game page: set up in %d ms after the first frame' % ((time.monotonic() - began_frame) * 1000))
-            self.refresh(reload=False)
+            if os.name == 'nt':
+                # PC #137 (Rams v 49ers): "set up in 4796 ms after the first frame". onInit waited for the source search request (provider.request_game) and a second draw
+                # before the refresh that reads the sources the service already published could even start. On Windows the request runs on a worker and each step is timed.
+                steps = []
+                lap = lambda name, since: steps.append('%s %d' % (name, (time.monotonic() - since) * 1000))
+                at = time.monotonic();self.load_detail();lap('detail', at)
+                if search:
+                    def asked():
+                        at = time.monotonic()
+                        self.find_sources()
+                        log('sports: game page: source search asked in %d ms' % ((time.monotonic() - at) * 1000))
+                    if start_worker(asked, log=log) is None:
+                        asked()   # no thread to spare: ask here, as before
+                at = time.monotonic();self.refresh(reload=False);lap('refresh', at)
+                at = time.monotonic()
+                with self.lock:self.draw()
+                lap('draw', at)
+                log('sports: game page: set up in %d ms after the first frame (ms: %s)' % ((time.monotonic() - began_frame) * 1000, ', '.join(steps)))
+            else:
+                self.load_detail()
+                if search:
+                    self.find_sources()
+                self.draw()
+                self.refresh(reload=False)
             def tick():
                 monitor=xbmc.Monitor()
                 last=clock()

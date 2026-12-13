@@ -293,6 +293,27 @@ class Controller(unittest.TestCase):
         self.assertFalse(writes_after_close)
         return windows[0],played
 
+    def test_windows_set_up_does_not_wait_for_the_search_request(self):
+        """PC #137: "set up in 4796 ms after the first frame". On Windows the source search request runs on a worker; the published sources are read at once."""
+        import time as _time
+        provider=sm.Sample(now=NOW);calls=[]
+        def slow(ident):
+            _time.sleep(1.5);calls.append('asked');return 'token'
+        provider.request_game=slow
+        provider.searching_game=lambda ident,token:True
+        provider.cancel_game_search=lambda token:None
+        lines=[]
+        timing={}
+        def scenario(window):
+            timing['returned']=_time.monotonic()
+            self.assertEqual(calls,[])                      # onInit came back before the slow request finished
+            until(lambda:calls)
+        began=_time.monotonic()
+        with patch.object(game_page.os,'name','nt'):
+            self.exercise(provider,scenario,search=True)
+        self.assertLess(timing['returned']-began,1.2)
+        self.assertEqual(calls,['asked'])
+
     def test_focused_search_opens_loading_and_cancels_with_page(self):
         provider=sm.Sample(now=NOW);calls=[]
         provider.request_game=lambda ident:calls.append(('request',ident)) or 'token'

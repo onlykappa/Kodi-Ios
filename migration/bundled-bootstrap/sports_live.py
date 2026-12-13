@@ -295,7 +295,8 @@ def first_frame(page, provider_module, chosen, profile, clock=None):
             clock.lap('crests on the phone')
         for key, value in props.items():
             page.setProperty(key, value)
-        lp.fill_bars(page, props)
+        # The progress bars are controls, and the window has no controls until it opens: onInit fills them (PC #137: 30 "Non-Existent Control 9801..9830" lines before Live Now)
+        page.bars_pending = props
         page.chosen, page.slots, page.drawn = chosen_now, slots, True
         return True
     except Exception:
@@ -327,6 +328,10 @@ def run(args=()):
             home = xbmcgui.Window(10000)
             initial_owner = home.getProperty('KodiIOS.SportsNativeOwner')
             threading.Thread(target=watch_handoff,args=(self.stop,home,initial_owner,self.finish),daemon=True).start()
+            pending = getattr(self, 'bars_pending', None)
+            if pending is not None:
+                self.bars_pending = None
+                lp.fill_bars(self, pending)   # now the bars exist
             if not getattr(self, 'drawn', False):
                 self.chosen, self.codes, self.slots = (args[0] if args else 'All'), [], {}   # a league page starts on its chip
                 self.setProperty('sub', 'Updating')
