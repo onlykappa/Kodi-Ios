@@ -72,3 +72,18 @@ Genre tiles page (T051): window "-", focus 5101 at 16:22:00.8, then focus 5100 a
 Around opening a genre/show from search: "Control 51 in window 10025 has been asked to focus, but it can't" at 16:20:39.4 and 16:21:38.9, and "Control 9002 in window 10025 has been asked to focus, but it can't" at 16:21:42.9 (then focus "-" at 16:21:43.0).
 Right-edge poster (T022) around 16:13: no pointer/trail line for the click itself; the trail shows window "Home", focus 5004 at 16:13:49.6 (rim position on Home), then "Control 51 in window 10025 ... can't focus" at 16:14:04.5 and Videos focus 50 at 16:14:14.4 (the Witcher page).
 Home key (T033): done at the bottom row of Home just before 16:17; the trail has no line for it (no focus change logged); at 16:17:01 focus was 104 then 24001 (tab clicks).
+
+## E. Show page
+T064 PASS: NCIS (from Search) opened with Play Season 1, Download, season chips and episodes with thumbnails within 20 s of the click (16:27:43).
+T065 SKIP: Naruto not tried yet.
+T066 SKIP: Star Wars: Visions not tried yet.
+T067 PASS (partial): from Search (Avatar, NCIS) and from Home (Lucifer, The Witcher); not from Movies/TV page or Favourites.
+T068 PASS: Season 3 chip click turned it white and the list switched to season 3 episodes (Kill Ari, Mind Games) within 10 s. Chips with a menu not tried.
+T069 SKIP: season sheet not tried.
+T070 SKIP: Play needs owner accounts.
+T071 PASS: right click on an episode opens a menu (Select player, Choose default player, Add to library, Play, Play next, Queue item, Details, Mark as watched, Add to favourites, Download, Choose source).
+T072 FAIL (not proven): chose Mark as watched on episode 3; no tick or other visible change on the row within 4 s. Season-level and unwatched not tried.
+T073 PASS: wheel moves the highlighted episode row by row (20 ticks = 3 rows down, 40 ticks up back); the Season 3 chip stayed selected.
+T074 SKIP: not tried.
+T075 FAIL: Back from a show page lands on the raw "TMDb Helper" menu first (Lucifer, The Witcher, Avatar); second Back returns.
+T076 PASS: "show page state" line is in the log (also "opened the season as the page itself").
