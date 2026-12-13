@@ -656,7 +656,8 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
     if (rend == R_VCOPY) {
         int v = gm_stream_selected_video(S.gm);
         if (v < 0) { snprintf(err, (size_t)errlen, "no video track"); return -1; }
-        double at=now_ms(),io=kr_source_io_ms(S.src);
+        double at=now_ms(),io=kr_source_io_ms(S.src),wait0=kr_source_wait_ms(S.src);
+        struct timespec cpu0;clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu0);
         void *ticket=(void *)(uintptr_t)atomic_load(&S.ticket);
         if(ahead)kr_source_set_interrupt(S.src,copied_read_interrupted,ticket);
         int result=gm_stream_track_unit(S.gm, v, seg, out, &split, err, errlen);
@@ -665,6 +666,11 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
             if(atomic_load(&copy_canceled)){gm_stream_clear_read_error(S.gm);return KR_VIDEO_CANCELLED;}
         }
         if(now_ms()-at>1000)log_line("copy: video segment %d in %.0f ms, source I/O %.0f ms, result %d",seg,now_ms()-at,kr_source_io_ms(S.src)-io,result);
+        // r82 (owner log 4006b5ff: a segment copy took 17.8 s with 0 ms of source I/O, at random): where a slow copy's time goes, so the next log names it.
+        // thread CPU near the wall time: the phone is computing or starved of CPU; near 0 with a source wait: the shared source; near 0 with neither: a lock or the scheduler.
+        if(now_ms()-at>4000){struct timespec cpu1;clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu1);
+            log_line("copy: video segment %d detail: wall %.0f ms, thread CPU %.0f ms, source wait %.0f ms, source I/O %.0f ms, bytes %d",seg,now_ms()-at,
+                     (cpu1.tv_sec-cpu0.tv_sec)*1000.0+(cpu1.tv_nsec-cpu0.tv_nsec)/1e6,kr_source_wait_ms(S.src)-wait0,kr_source_io_ms(S.src)-io,(int)out->len);}
         return result;
     }
     if (rend == R_VCOMPAT) {
