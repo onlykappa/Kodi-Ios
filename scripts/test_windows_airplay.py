@@ -193,7 +193,7 @@ class TvOS26(unittest.TestCase):
         folder = Path(__file__).resolve().parents[1] / 'migration' / 'windows' / 'service.kodi.windows.bootstrap'
         code = ("import runpy,sys; m = runpy.run_path(%r, run_name='helper_test'); "
                 "sys.path[:] = [p for p in sys.path if p != %r]; m['own_folder_on_path'](); import airplay_tvos26; print('ok')" % (str(folder / 'airplay_helper.py'), str(folder)))
-        done = subprocess.run([sys.executable, '-I', '-c', code], cwd=tempfile.gettempdir(), capture_output=True, text=True)
+        done = subprocess.run([sys.executable, '-B', '-I', '-c', code], cwd=tempfile.gettempdir(), capture_output=True, text=True)
         self.assertEqual(done.stdout.strip(), 'ok', done.stderr)
         text = (folder / 'airplay_helper.py').read_text(encoding='utf-8')
         self.assertLess(text.index('own_folder_on_path()\n        import airplay_tvos26'), text.index('airplay_tvos26.apply'))
@@ -333,6 +333,23 @@ class RelayTests(unittest.TestCase):
         import socket
         with self.assertRaises(OSError):
             socket.create_connection((host, int(port)), timeout=2)
+
+    def test_a_block_is_read_from_the_source_once_when_two_requests_ask(self):
+        import threading
+        import time
+        calls = []
+
+        def slow(a, b):
+            calls.append(a)
+            time.sleep(0.3)
+            return b'y' * (b - a + 1)
+        cache = relay.BlockCache(slow, 100 * 1024 * 1024)
+        threads = [threading.Thread(target=cache.block_bytes, args=(40,)) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(calls), 1)
 
     def test_block_cache_is_bounded(self):
         cache = relay.BlockCache(lambda a, b: b'x' * (b - a + 1), 100 * 1024 * 1024)

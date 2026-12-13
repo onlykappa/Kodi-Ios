@@ -56,6 +56,7 @@ class BlockCache(object):
         self.pinned = set(range(min(pinned, self.count))) | set(range(max(0, self.count - pinned), self.count))
         self.fixed, self.recent = {}, OrderedDict()
         self.lock = threading.Lock()
+        self.flying = {}   # block number -> Event of the fetch in progress, so Drive is read once
         self.hits = self.misses = 0
 
     def _get(self, number):
@@ -72,6 +73,26 @@ class BlockCache(object):
         if data is not None:
             self.hits += 1
             return data
+        with self.lock:
+            waiting = self.flying.get(number)
+            if waiting is None:
+                self.flying[number] = threading.Event()
+        if waiting is not None:   # another request is reading this block: wait for it, then take it from the cache
+            waiting.wait(120)
+            data = self._get(number)
+            if data is not None:
+                self.hits += 1
+                return data
+            return self._load(number)
+        try:
+            return self._load(number)
+        finally:
+            with self.lock:
+                done = self.flying.pop(number, None)
+            if done is not None:
+                done.set()
+
+    def _load(self, number):
         self.misses += 1
         start = number * self.block
         data = self.fetch(start, min(start + self.block, self.size) - 1)
@@ -97,7 +118,7 @@ class BlockCache(object):
         number = start // self.block
         while number * self.block <= end:
             data = self.block_bytes(number)
-            if ahead and number + 1 < self.count and self._get(number + 1) is None:
+            if ahead and number + 1 < self.count and self._get(number + 1) is None and (number + 1) not in self.flying:
                 threading.Thread(target=self._quiet, args=(number + 1,), daemon=True).start()
             base = number * self.block
             yield data[max(0, start - base):end - base + 1]
