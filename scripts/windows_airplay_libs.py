@@ -20,6 +20,7 @@ TARGET = ROOT / 'migration/windows/service.kodi.windows.bootstrap/lib_airplay'
 PYTHON = '3.11.9'
 EMBED = 'https://www.python.org/ftp/python/%s/python-%s-embed-amd64.zip' % (PYTHON, PYTHON)
 # The embeddable Python ignores PYTHONPATH and reads python311._pth: the standard library zip, its own folder and the pyatv wheels' folder (relative to that file).
+# srptools 2.0 changed SRPClientSession (PC #130: pairing failed with "takes 2 positional arguments but 3 were given"); pyatv 0.18 calls the 1.x form, so 1.0.1 is pinned below.
 PTH = 'python311.zip\n.\n../py311\n'
 
 
@@ -37,7 +38,7 @@ def main():
     (args.target / 'python311' / 'python311._pth').write_text(PTH, encoding='utf-8')
     count = 0
     with tempfile.TemporaryDirectory() as wheels:
-        subprocess.check_call([sys.executable, '-m', 'pip', 'download', 'pyatv', '--dest', wheels, '--platform', 'win_amd64', '--python-version', '3.11',
+        subprocess.check_call([sys.executable, '-m', 'pip', 'download', 'pyatv', 'srptools==1.0.1', '--dest', wheels, '--platform', 'win_amd64', '--python-version', '3.11',
                                '--implementation', 'cp', '--abi', 'cp311', '--only-binary=:all:', '--quiet'])
         for wheel in sorted(Path(wheels).glob('*.whl')):
             with zipfile.ZipFile(wheel) as archive:
