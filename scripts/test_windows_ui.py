@@ -2333,6 +2333,67 @@ class LiveNowKeys(unittest.TestCase):
         self.assertIn('SetFocus(9740)', [n.text for n in up])
 
 
+class SportsSourcesDesktop(unittest.TestCase):
+    """The game page's sources as the approved Windows mockup draws them (docs/design/windows-sports-sources-mockups.html, 2026-12-13)."""
+    def view(self):
+        import sports_source_check as check
+        import sports_source_view as v
+        srcs = [{'id': 'id%d' % i, 'addon': 'own', 'quality': '720p', 'viewers': 0, 'play': '{}'} for i in range(5)]
+        res = {check.source_key(srcs[0]): {'state': check.WORKING, 'height': 720, 'ratio': 6.0, 'mbps': 12.5, 'at': 1.0},
+               check.source_key(srcs[1]): {'state': check.WORKING, 'height': 720, 'ratio': 3.0, 'mbps': 5.1, 'at': 1.0},
+               check.source_key(srcs[2]): {'state': check.WORKING, 'height': 480, 'ratio': 2.5, 'mbps': 4.8, 'at': 1.0},
+               check.source_key(srcs[3]): {'state': check.DEAD, 'at': 1.0}}
+        return v, check, srcs, res
+
+    def test_counter_more_line_and_no_note_under_play(self):
+        v, check, srcs, res = self.view()
+        srcs = srcs[:4]
+        done = v.build(srcs, res, 100.0, 1.0, False, True, finished=True, desktop=True)
+        self.assertEqual(done['head'], '4 found · 3 work')
+        self.assertEqual(done['more'], '1 more did not start. Show it')
+        self.assertEqual(len(done['shown']), 3)
+        self.assertEqual(done['action'], 'play')
+        self.assertEqual(done['note'], '')
+        opened = v.build(srcs, res, 100.0, 1.0, False, True, expanded=True, finished=True, desktop=True)
+        self.assertEqual([r['pill'] for r in opened['shown']], ['ready', 'ready', 'ready', 'dead'])
+        self.assertEqual(opened['shown'][-1]['meta'], 'Did not start')
+        self.assertEqual(len(opened['rows']), 4)                    # a tap on the dead row opens its own sheet
+        self.assertEqual(len(opened['order']), 3)                   # Play never picks it
+        self.assertEqual(opened['more'], 'Hide the ones that did not start')
+        phone = v.build(srcs, res, 100.0, 1.0, False, True, finished=True)
+        self.assertNotIn('work', phone['head'])                    # the phone keeps its own wording
+
+    def test_while_checking_the_counter_says_found(self):
+        v, check, srcs, res = self.view()
+        loading = v.build(srcs, res, 2.0, 1.0, True, True, desktop=True)
+        self.assertEqual(loading['head'], '5 found')
+        self.assertIn('checking', [r['pill'] for r in loading['shown']])
+
+    def test_rows_are_cards_with_a_checking_chip(self):
+        import portrait, sports_game_page as g
+        text = g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode()
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        root = ET.fromstring(wide.compact(text, finish=wide.game_page))
+        lst = next(c for c in root.iter('control') if c.get('id') == '9300')
+        row = next(c for c in lst.findall('control') if (c.findtext('visible') or '').startswith('!String.IsEmpty(Window().Property(source.0.pill))'))
+        kids = row.findall('control')
+        self.assertIn('row_only.png', kids[0].findtext('texture'))
+        flat = ET.tostring(row, encoding='unicode')
+        self.assertIn('Measuring speed…', flat)
+        self.assertIn('>Checking…<', flat)
+        self.assertNotIn('ring.png', flat)                        # no spinner, no faint ring
+        self.assertNotIn('source.0.pos', flat)                    # no hairlines
+        self.assertNotIn('source.0.pill),waiting)</visible></control><control type="image"><left>', flat.split('Checking')[0][-200:])
+        self.assertFalse([c for c in kids if c.get('type') == 'image' and c.findtext('visible') == 'String.IsEqual(Window().Property(source.0.pill),waiting)'])
+        self.assertIn('condition="String.IsEqual(Window().Property(source.0.pill),dead)"', flat)
+        more = next(c for c in root.iter('control') if c.get('id') == '9012')
+        self.assertEqual((more.findtext('left'), more.findtext('width')), ('54', '972'))
+        header = ET.tostring(lst.findall('control')[0], encoding='unicode')
+        self.assertIn('$INFO[Window().Property(away.name)] v $INFO[Window().Property(home.name)]', header)
+        self.assertIn('info.title', header)
+
+
 if __name__ == '__main__':
     unittest.main()
-

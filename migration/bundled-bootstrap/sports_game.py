@@ -88,7 +88,7 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     if wanted:   # a page whose sources can only be judged by playing them has nothing to wait for
         import sports_source_probe as probe_mod
         wanted = any(probe_mod.checkable(x) for x in sources)
-    view = source_view.build(sources, checks, now, found_at, checking, wanted, searching, expanded, records, bool((check or {}).get('finished')))
+    view = source_view.build(sources, checks, now, found_at, checking, wanted, searching, expanded, records, bool((check or {}).get('finished')), desktop=(os.name == 'nt'))   # Windows: its approved sources mockup
     sources = [row['source'] for row in view['rows']]
     props['sources.head'] = view['head'] if sources else ''
     # Approved streams mockup (2026-12-05): a thin blue bar under the heading while streams are being found and checked, tenths of the work done; gone when it is done.

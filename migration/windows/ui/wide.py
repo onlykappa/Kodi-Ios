@@ -307,6 +307,92 @@ def center_play(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
+CARD_PAD = 30               # the text and the play disc sit this far inside each source card
+MEDIA, SURFACE, WHITE, GREY, ACCENT = 'special://skin/extras/portrait/', 'FF1C1C1E', 'FFFFFFFF', '99EBEBF5', 'FF4FA8FF'   # portrait.py tokens
+
+
+def source_cards(page_xml):
+    """The game page's source rows as the approved Windows sources mockup draws them (docs/design/windows-sports-sources-mockups.html, 2026-12-13): each row on its own rounded
+    SURFACE card (no hairlines), titled by its picture size; a row still being checked shows its size, "Measuring speed…" and a blue "Checking…" chip (no grey placeholder bars, no
+    spinner); a row that did not start (pill 'dead', listed after "Show it") is dimmed and says so. The "1 more did not start. Show it" link spans the column so it is never cut
+    off, and "Team v Team" with the league sits beside the back arrow. Runs after compact()'s place(), on the row's own phone coordinates (54 to 1026, ROW_H high)."""
+    root = ET.fromstring(page_xml)
+    lst = next(c for c in root.iter('control') if c.get('id') == '9300')
+    for row in list(lst.iter('control')):
+        visible = row.findtext('visible') or ''
+        if row.get('type') != 'group' or not visible.startswith('!String.IsEmpty(Window().Property(source.') or not visible.split('source.')[1].split('.')[1].startswith('pill)'):
+            continue
+        key = 'source.%s.' % visible.split('source.')[1].split('.')[0]
+        pill = lambda value: 'String.IsEqual(Window().Property(%spill),%s)' % (key, value)
+        busy = '[%s | %s]' % (pill('checking'), pill('waiting'))
+        height = _num(row, 'height') or 140
+        kept = []
+        for c in row.findall('control'):
+            v = c.findtext('visible') or ''
+            tex = c.findtext('texture') or ''
+            if (key + 'pos)') in v or v == pill('waiting') or 'ring.png' in tex:
+                row.remove(c)                                   # hairlines, grey placeholders, the spinner and the faint ring
+                continue
+            if c.get('type') == 'grouplist' and v == pill('checking'):
+                row.remove(c)                                   # the dimmed title: the white one shows for every row now
+                continue
+            if c.get('type') == 'grouplist' and v == pill('ready'):
+                c.find('visible').text = '!String.IsEmpty(Window().Property(%spill))' % key
+            if c.get('type') == 'label' and (c.findtext('label') or '') == 'Checking\u2026':
+                c.find('label').text = 'Measuring speed\u2026'
+                c.find('visible').text = busy
+            if 'pill_96.png' in tex and '!String.IsEqual' in v or ('play.png' in tex and '!String.IsEqual' in v):
+                c.find('visible').text = '[%s | %s] + !String.IsEqual(Window().Property(%sbest),true)' % (pill('ready'), busy, key)   # the go button on every live row
+            kept.append(c)
+        disc_left = None
+        for c in row.findall('control'):
+            if c.get('type') == 'button':
+                continue
+            left = _num(c, 'left')
+            if left is None:
+                continue
+            if 'pill_96.png' in (c.findtext('texture') or '') or 'play.png' in (c.findtext('texture') or ''):
+                _set(c, 'left', left - CARD_PAD)
+                if 'pill_96.png' in (c.findtext('texture') or ''):
+                    disc_left = left - CARD_PAD
+            else:
+                _set(c, 'left', left + CARD_PAD)
+        dead = pill('dead')
+        for c in row.findall('control'):   # a row that did not start: its title and "Did not start", dimmed
+            if c.get('type') == 'label' and 'meta)' in (c.findtext('label') or '') and c.findtext('visible', '').startswith(pill('ready') + ' + String.IsEqual'):
+                c.find('visible').text = '[%s | %s] + String.IsEqual(Window().Property(%sbars),0)' % (pill('ready'), dead, key)
+        card = ET.fromstring('<control type="image"><left>54</left><top>8</top><width>972</width><height>%d</height>'
+                             '<texture border="43" colordiffuse="%s">%srow_only.png</texture></control>' % (height - 16, SURFACE, MEDIA))
+        row.insert(0, card)
+        if disc_left is not None:
+            chip_w, chip_h = 220, 56
+            chip = ET.fromstring('<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><visible>%s</visible>'
+                                 '<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="28" colordiffuse="330A84FF">%spill_56.png</texture></control>'
+                                 '<control type="label"><left>0</left><top>0</top><width>%d</width><height>%d</height><font>p_foot_b</font><textcolor>%s</textcolor><align>center</align>'
+                                 '<aligny>center</aligny><label>Checking\u2026</label></control></control>'
+                                 % (disc_left - 24 - chip_w, (height - chip_h) // 2, chip_w, chip_h, busy, chip_w, chip_h, MEDIA, chip_w, chip_h, ACCENT))
+            row.append(chip)
+        row.append(ET.fromstring('<animation effect="fade" start="100" end="55" time="0" condition="%s">Conditional</animation>' % dead))
+    for c in lst.iter('control'):           # "1 more did not start. Show it" / "Hide the ones that did not start": the whole column wide
+        if c.get('id') == '9012':
+            _set(c, 'left', 54)
+            _set(c, 'width', 972)
+    header = lst.findall('control')[0]
+    title = ('<control type="label"><left>150</left><top>12</top><width>900</width><height>60</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny>'
+             '<label>[B]%s[/B]</label><visible>%s</visible></control>')
+    header.append(ET.fromstring(title % (WHITE, '$INFO[Window().Property(away.name)] v $INFO[Window().Property(home.name)]',
+                                         '!String.IsEqual(Window().Property(event),true) + !String.IsEmpty(Window().Property(home.name))')))
+    header.append(ET.fromstring(title % (WHITE, '$INFO[Window().Property(away.name)]', 'String.IsEqual(Window().Property(event),true)')))
+    header.append(ET.fromstring('<control type="label"><left>150</left><top>72</top><width>900</width><height>46</height><font>p_sub</font><textcolor>%s</textcolor><aligny>center</aligny>'
+                                '<label>$INFO[Window().Property(info.title)]</label></control>' % GREY))
+    return ET.tostring(root, encoding='unicode')
+
+
+def game_page(page_xml):
+    """The game page's own finish: the centred Play, then the source cards and the title row."""
+    return source_cards(center_play(page_xml))
+
+
 HERO_SCALE = 0.78
 COMPACT = 0.62              # the game page is laid out on a canvas 1 / 0.75 larger and drawn at 75 %: the phone's type and buttons are too big for a desktop window
 
@@ -570,7 +656,7 @@ def install(skin, pages=PAGES, lists=LISTS):
         if name == 'IOSSportsLive.xml':
             new = live_now(place(text, stretch=True, header=True))       # the Live cards keep the 1920 layout (their pictures are placed by live_now); zoom is for the other pages
         else:
-            new = compact(text, finish=center_play) if name in ('IOSSportsGame.xml', 'IOSSportsGameFacts.xml') else compact(text)
+            new = compact(text, finish=game_page if name == 'IOSSportsGame.xml' else center_play) if name in ('IOSSportsGame.xml', 'IOSSportsGameFacts.xml') else compact(text)
         new = add_scrollbar(new)
         if new != text:
             target.write_text(new, encoding='utf-8')
