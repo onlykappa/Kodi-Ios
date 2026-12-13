@@ -84,6 +84,13 @@ class SettingsPages(unittest.TestCase):
   action=self.clicks(self.read('Settings.xml'),9101)[0]
   self.assertEqual(action,'RunScript(service.kodi.ios.bootstrap,accounts_page)')
   self.assertTrue((BOOT/'accounts_page.py').is_file())
+ def test_streaming_is_its_own_row_on_the_settings_home_not_in_customisation(self):
+  """Owner 2026-12-13: "move streaming out of customisation, that should be its own tab"."""
+  root=self.read('Settings.xml')
+  self.assertEqual(self.clicks(root,9119),['SetProperty(Settings.Page,streaming,10004)','SetFocus(9601)'])
+  self.assertFalse([c for c in root.iter('control') if c.get('id')=='9415'])
+  src=(BOOT/'resources/lib/settings_page.py').read_text()
+  self.assertIn("(ON_STREAM,'ClearProperty(Settings.Page,%s)'%WINDOW)",src)   # back goes to the Settings home, not Customisation
  def test_customisation_page_uses_fuse_actions(self):
   root=self.read('Settings.xml')
   self.assertEqual(self.clicks(root,9113),['SetProperty(Settings.Page,custom,10004)','SetFocus(9401)','RunScript(service.kodi.ios.bootstrap,customise_counts)','RunScript(service.kodi.ios.bootstrap,tabs_sync)'])

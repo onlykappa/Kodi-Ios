@@ -213,6 +213,11 @@ void kr_remux_player(unsigned ticket,int route_selected) {
 // whatever the worker has, else an empty cue file: never a 503 loop. Real cues are served as soon as the worker has them. Counted per
 // subtitle stream, per play.
 #define SUB_GIVE_UP 3
+// r82 (owner log 3d284197, Dog Days, 17:21): the TV asked for the cue files of every segment from 156 to 938 within seconds (596 requests); each one queued
+// the subtitle worker, which read the movie from Drive at those far places for up to 45 s apiece (segment 399: 45 s) on a third connection, beside the picture
+// and the sound. Video and audio waited 14 to 39 s for the shared source and the TV paused for about 90 s. A cue file more than SUB_AHEAD segments past the
+// one the TV is playing is now answered empty at once and never queued (after the give-up above it was empty anyway, only the Drive reads were wasted).
+#define SUB_AHEAD 8
 #define SUB_STRIKE_SLOTS 32
 static atomic_int sub_strikes[SUB_STRIKE_SLOTS];
 // r79: a downloaded .srt/.vtt Kodi has applied is served to the TV as WebVTT segments of this subtitle stream number.
@@ -651,7 +656,8 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
     if (rend == R_VCOPY) {
         int v = gm_stream_selected_video(S.gm);
         if (v < 0) { snprintf(err, (size_t)errlen, "no video track"); return -1; }
-        double at=now_ms(),io=kr_source_io_ms(S.src);
+        double at=now_ms(),io=kr_source_io_ms(S.src),wait0=kr_source_wait_ms(S.src);
+        struct timespec cpu0;clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu0);
         void *ticket=(void *)(uintptr_t)atomic_load(&S.ticket);
         if(ahead)kr_source_set_interrupt(S.src,copied_read_interrupted,ticket);
         int result=gm_stream_track_unit(S.gm, v, seg, out, &split, err, errlen);
@@ -660,6 +666,11 @@ static int produce_unit(int rend, int seg,int ahead, gm_buf *out, char *err, int
             if(atomic_load(&copy_canceled)){gm_stream_clear_read_error(S.gm);return KR_VIDEO_CANCELLED;}
         }
         if(now_ms()-at>1000)log_line("copy: video segment %d in %.0f ms, source I/O %.0f ms, result %d",seg,now_ms()-at,kr_source_io_ms(S.src)-io,result);
+        // r82 (owner log 4006b5ff: a segment copy took 17.8 s with 0 ms of source I/O, at random): where a slow copy's time goes, so the next log names it.
+        // thread CPU near the wall time: the phone is computing or starved of CPU; near 0 with a source wait: the shared source; near 0 with neither: a lock or the scheduler.
+        if(now_ms()-at>4000){struct timespec cpu1;clock_gettime(CLOCK_THREAD_CPUTIME_ID,&cpu1);
+            log_line("copy: video segment %d detail: wall %.0f ms, thread CPU %.0f ms, source wait %.0f ms, source I/O %.0f ms, bytes %d",seg,now_ms()-at,
+                     (cpu1.tv_sec-cpu0.tv_sec)*1000.0+(cpu1.tv_nsec-cpu0.tv_nsec)/1e6,kr_source_wait_ms(S.src)-wait0,kr_source_io_ms(S.src)-io,(int)out->len);}
         return result;
     }
     if (rend == R_VCOMPAT) {
@@ -1405,6 +1416,11 @@ static void serve(int fd, const char *method, const char *path, const char *rang
             char *body=NULL;int blen=0;
             if(kr_extsub_segment(a,z,&body,&blen)==0){respond(fd,head,range,"text/vtt",(const uint8_t *)body,(size_t)blen);free(body);return;}
         }
+        {int now_seg=atomic_load(&last_video_seg);
+         if(now_seg>=0 && seg>now_seg+SUB_AHEAD && idx!=EXT_SUB_IDX && subtitle_track(idx)){
+            static atomic_int far_logged;
+            if(atomic_fetch_add(&far_logged,1)<3)log_line("subs: stream %d segment %d is %d segments ahead of the TV; empty cue file, not queued (the movie is read for what plays now)",idx,seg,seg-now_seg);
+            respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;}}
         int slot=idx>=0&&idx<SUB_STRIKE_SLOTS?idx:-1;
         int gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP;
         r=subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf);

@@ -73,6 +73,12 @@ class QuietConnection(unittest.TestCase):
 
 class SubtitleCueFile(unittest.TestCase):
  """Owner log 74b16a87: a subtitle worker that needed 26 s answered 503 every 5 s and froze the Apple TV's player at 3.2 s."""
+ def test_cue_files_far_ahead_of_the_tv_are_never_queued(self):
+  """ISSUE-771 (owner log 3d284197): 596 cue-file requests for segments 156-938 sent the worker reading Drive at far places for up to 45 s each."""
+  self.assertIn('#define SUB_AHEAD 8',REMUX)
+  self.assertIn('seg>now_seg+SUB_AHEAD && idx!=EXT_SUB_IDX && subtitle_track(idx)',REMUX)
+  self.assertLess(REMUX.index('seg>now_seg+SUB_AHEAD'),REMUX.index('r=subtitle_part(idx,seg,gave_up'))
+
  def test_a_slow_cue_file_gives_up_after_three_not_ready_answers(self):
   self.assertIn('#define SUB_GIVE_UP 3',REMUX)
   self.assertIn('gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP',REMUX)
