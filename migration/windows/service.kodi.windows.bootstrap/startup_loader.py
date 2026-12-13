@@ -611,7 +611,7 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
             import details_warm
             heroes = [(copies.load(key) or {}).get('items') for key, _ in current if key.startswith('hero.')]
             details_warm.run(details_warm.collect(heroes, []), str(profile), lambda url: xbmc.executebuiltin('RunPlugin(%s)' % url), monitor.waitForAbort,
-                             lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'), log=lambda text: log('Kodi Windows ' + text))
+                             lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog'), log=lambda text: log('Kodi Windows ' + text))
             rows = [(copies.load(key) or {}).get('items') for key, _ in current if not key.startswith('hero.')]
             warm_shows(heroes + rows)
 

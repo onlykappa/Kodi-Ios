@@ -224,12 +224,16 @@ def run(game, provider=None, clock=time.time, search=False):
             self.detail = gd.saved(profile,str((game or {}).get('path') or ''),game_id.rsplit(':',1)[-1])   # last time's details at once, fresh ones a moment later
             # Owner log 62675475 (iPhone 7, build 1074): the page stayed black (only the tab line) for about 7 s while the crest, detail and source-search threads
             # started and ran ahead of the first draw. The first frame comes from what is already known; the workers start after it.
+            began_frame = time.monotonic()
             self.draw()
+            if os.name == 'nt':   # PC #134: the page was black for about 6 s after it loaded; this says how long the first frame itself took and whether its facts were known
+                log('sports: game page: first frame drawn in %d ms (teams %s, saved detail %s)' % ((time.monotonic() - began_frame) * 1000, bool(self.data), bool(self.detail)))
             start_worker(self.load_crests, log=log)
             self.load_detail()
             if search:
                 self.find_sources()
             self.draw()
+            if os.name == 'nt':log('sports: game page: set up in %d ms after the first frame' % ((time.monotonic() - began_frame) * 1000))
             self.refresh(reload=False)
             def tick():
                 monitor=xbmc.Monitor()

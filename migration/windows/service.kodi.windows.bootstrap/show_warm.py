@@ -8,6 +8,7 @@ import json
 import os
 import time
 
+WAIT_FOR_PAGE = 300
 MARKER = 'addon_data/service.kodi.windows.bootstrap/show-warm.json'
 TTL = 6 * 3600
 LIMIT = 12              # shows per pass
@@ -55,10 +56,18 @@ def run(ids, profile, rpc, wait, busy, now=time.time, pause=4.0, log=lambda text
     began_all = now()
     for tmdb in ids:
         asked_for += 1
-        if busy() or tmdb in asked:
-            if busy():
-                break
+        if tmdb in asked:
             continue
+        gave_up = False
+        for _ in range(int(WAIT_FOR_PAGE / 5)):   # PC #134: a sports page opened in the middle of a warm pass took 11 s; a page, a dialog or a video is open: wait, then go on
+            if not busy():
+                break
+            if wait(5):
+                return count
+        else:
+            gave_up = True
+        if gave_up:
+            break
         began = now()
         try:
             season = first_season(rpc(SEASONS % tmdb))
