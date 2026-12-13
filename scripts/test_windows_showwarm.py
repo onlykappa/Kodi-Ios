@@ -95,6 +95,35 @@ class Precompile(unittest.TestCase):
         self.assertIn('failed', lines[0])
 
 
+class TabKey(unittest.TestCase):
+    def test_tab_goes_to_the_pill_of_the_shown_tab_and_back_to_the_hero(self):
+        class X:
+            def __init__(self, tab, on_pill):
+                self.tab, self.on_pill, self.done = tab, on_pill, []
+
+            def getCondVisibility(self, c):
+                return self.on_pill
+
+            def getInfoLabel(self, label):
+                return self.tab
+
+            def executebuiltin(self, command):
+                self.done.append(command)
+        for tab, want in (('', 'SetFocus(101)'), ('movies', 'SetFocus(102)'), ('tv', 'SetFocus(104)')):
+            x = X(tab, False)
+            hometop.tabkey(x)
+            self.assertEqual(x.done, [want])
+        x = X('tv', True)
+        hometop.tabkey(x)
+        self.assertEqual(x.done, ['SetFocus(24001)'])           # from a pill: back to the hero
+
+    def test_the_keymap_maps_tab_on_home_only(self):
+        import xml.etree.ElementTree as ET
+        root = ET.parse(Path(__file__).resolve().parents[1] / 'migration/windows/keymaps/desktop.xml').getroot()
+        tabs = [(section.tag, key.text) for section in root for key in section.iter('tab')]
+        self.assertEqual(tabs, [('Home', 'RunScript(service.kodi.windows.bootstrap,hometab)')])
+
+
 class ShowCache(unittest.TestCase):
     def load(self):
         import importlib.util

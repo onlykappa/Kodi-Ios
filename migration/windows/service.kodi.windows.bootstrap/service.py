@@ -757,6 +757,10 @@ def main(argv):
         import hometop
         hometop.run()
         return
+    if len(argv) > 1 and argv[1] == 'hometab':
+        import hometop
+        hometop.tabkey()
+        return
     if len(argv) > 1 and argv[1] == 'showtop':
         import showtop
         showtop.run()

@@ -97,6 +97,8 @@
     <keyboard>
       <!-- PC #119 T033: SetFocus(101) only moved focus to the Home tab pill. The script focuses the hero's Play of the tab shown (Home, Movies or TV). -->
       <home>RunScript(service.kodi.windows.bootstrap,hometop)</home>
+      <!-- PC #122: Up on the hero stays inert (the wheel is the Up action and must never reach the tab pills); Tab is the keyboard's way to the pills, and Tab again goes back to the hero. -->
+      <tab>RunScript(service.kodi.windows.bootstrap,hometab)</tab>
     </keyboard>
   </Home>
   <Videos>
