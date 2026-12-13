@@ -306,6 +306,21 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log):
 
 
 def test():
-    """Settings > Tools and help > AirPlay test: Apple's public sample stream through the real pages."""
-    from airplay_spike import SAMPLE
-    run(SAMPLE, 'Apple sample stream', '', 'Test video')
+    """Settings > Tools and help > AirPlay test: Apple's public sample stream, or a video file from this PC served on this PC's address (the TV then needs no internet: PC #133, the TV drops Apple's
+    sample within 0.2 s), through the real pages."""
+    import xbmcgui
+    from airplay_spike import SAMPLE, serve_file
+    picked = xbmcgui.Dialog().select('Send what?', ['A video file from this PC (served on this network)', 'Apple sample stream (needs internet on the TV)'])
+    if picked < 0:
+        return
+    if picked == 1:
+        run(SAMPLE, 'Apple sample stream', '', 'Test video')
+        return
+    path = xbmcgui.Dialog().browse(1, 'Choose a video (an .mp4 with H.264 video and AAC audio works best)', 'video')
+    if not path:
+        return
+    server, url = serve_file(path)
+    try:
+        run(url, os.path.splitext(os.path.basename(path))[0], '', 'From this PC')
+    finally:
+        server.shutdown()
