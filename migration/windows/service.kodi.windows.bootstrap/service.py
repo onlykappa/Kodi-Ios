@@ -598,6 +598,35 @@ def settled_later(xbmc, xbmcgui, monitor, seconds=10):
         xbmcgui.Window(10000).setProperty('KodiWindows.Settled', '1')
 
 
+def start_live(xbmc, monitor, root, profile, log):
+    """The phone's service sets Live up a few seconds after launch (tabs_sync: the Live tab and Portrait.HasLive; live_ahead: the saved answer so the first opening draws at once). The PC runs
+    only the workers of runtime.py, not that service, so neither ran and the Windows Home never showed Live although the free channels (Pluto, Plex, Samsung, Roku, Tubi, Xumo, the news
+    streams and local stations) are in the shared code. Same two steps, same wait. Each failure is one log line, never a stop."""
+    import sys
+    if monitor.waitForAbort(8):
+        return
+    xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,tabs_sync)')
+    log('Kodi Windows live: tab sync asked')
+    if monitor.waitForAbort(4):
+        return
+    try:
+        shared = Path(root) / 'addons/service.kodi.ios.bootstrap'
+        for folder in (shared / 'resources/lib', shared):
+            if str(folder) not in sys.path:
+                sys.path.insert(0, str(folder))
+        import live_view, live_tv, live_snapshot
+        tvp = str(profile / 'addon_data/service.kodi.ios.bootstrap') + os.sep
+        if not live_tv.sources(tvp):
+            log('Kodi Windows live: no channel sources')
+            return
+        began = time.time()
+        data = live_view.build(tvp, now=time.time(), tz_offset=(-time.timezone if not time.localtime().tm_isdst else -time.altzone), details=live_tv.tmdb_details(tvp), network=False)
+        if live_snapshot.save(tvp, live_tv.load(tvp), data):
+            log('Kodi Windows live: saved answer ready in %.1f s' % (time.time() - began))
+    except Exception as error:
+        log('Kodi Windows live: saved answer not made (%s)' % type(error).__name__)
+
+
 def run():
     import xbmc, xbmcgui, xbmcvfs
     import time as _time
@@ -649,6 +678,7 @@ def run():
             threading.Thread(target=settled_later, args=(xbmc, xbmcgui, monitor), daemon=True).start()
             xbmc.log('Kodi Windows timing: workers started %.2f s after the service entered' % (_time.monotonic() - _began), xbmc.LOGINFO)
             threading.Thread(target=verify_later, args=(xbmc, monitor, root, profile), daemon=True).start()
+            threading.Thread(target=start_live, args=(xbmc, monitor, root, profile, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-live-start', daemon=True).start()
             try:
                 import updater
                 threading.Thread(target=updater.background, args=(xbmc, monitor), daemon=True).start()

@@ -799,4 +799,26 @@ class IndentShim(unittest.TestCase):
             self.assertEqual(ET.tostring(mine), ET.tostring(real))
 
 
+class LiveStart(unittest.TestCase):
+    def test_the_pc_sets_live_up_like_the_phone_does(self):
+        import types
+        asked, said = [], []
+        xbmc = types.SimpleNamespace(executebuiltin=asked.append)
+        monitor = types.SimpleNamespace(waitForAbort=lambda seconds: False)
+        with tempfile.TemporaryDirectory() as tmp:
+            service.start_live(xbmc, monitor, Path(tmp), Path(tmp), said.append)
+        self.assertEqual(asked, ['RunScript(service.kodi.ios.bootstrap,tabs_sync)'])   # the Live tab and Portrait.HasLive
+        self.assertTrue(said and all(line.startswith('Kodi Windows live:') for line in said), said)   # whatever happens in a bare folder is said, never raised
+
+    def test_it_stops_at_once_when_kodi_closes(self):
+        import types
+        asked = []
+        service.start_live(types.SimpleNamespace(executebuiltin=asked.append), types.SimpleNamespace(waitForAbort=lambda seconds: True), Path('.'), Path('.'), lambda text: None)
+        self.assertEqual(asked, [])
+
+    def test_run_starts_it(self):
+        text = (win.ROOT / 'migration/windows/service.kodi.windows.bootstrap/service.py').read_text(encoding='utf-8')
+        self.assertIn('target=start_live', text)
+
+
 if __name__ == '__main__':unittest.main()
