@@ -10628,3 +10628,11 @@ WIN-126 update 15 (owner confirmations, build #137 with the tester's import fix)
 5. Stop on the card ends the send and returns to the Tools page: works.
 6. The Choose-a-TV card appears after the four-choice "Send what?" sheet and waits for a tap on a TV name (no auto-pick with two TVs): as designed.
 - Next from the tester: send a Drive movie (Library > Movies, player's Play on TV icon) to the Bedroom TV.
+
+### WIN-140: a Drive movie in the Library takes about 30 s to start (build #137, owner: "took forever to open, it opened and plays")
+
+- PC evidence (tester, 14:25): tap 14:25:31.05; `Library: Drive copy opened through the app proxy` 14:25:32.38; `VideoPlayer::OpenFile` 14:25:32.98; `Creating Demuxer` 14:25:34.75; `Opening stream: 0 source: 256` (HEVC + AAC) only at 14:26:05.10. About 30.4 s sit between Creating Demuxer and Opening stream. File: "Night of the Living Dead", HEVC, 3.1 GB, a Drive copy.
+- Log pattern: 59 `Kodi iOS Drive range: start=N` requests, each `Drive read: kind=range status=206 headers_ms=266-766` (about 0.5 s each), with start offsets walking up through the file in hops of 30 to 100 MB (0, 0, 38198937, 133618529, 215054218, … 1065617671, … 2063774344, … 3023063968, 3073588946, 3096812188 at 14:26:05.05, about the end of the file) and then back to the head (49887, 38198921), after which playback starts.
+- Reading: the demuxer scans the whole container before it can start, which fits an mp4 whose `moov` index is at the END (no faststart) or an mkv without cues; every hop costs one Drive round trip. The container type is not known yet (the log shows only the plugin path).
+- Ideas for the coder (none done): (a) have the Drive proxy read the last 8 to 16 MB and the first 16 MB first, cache them, and answer the hops from the cache; (b) fetch ahead in big chunks over 4 to 6 parallel ranges on a forward skip; (c) show a "Preparing" state during these 30 s; (d) prefer a faststart remux for prepared Library items if converting is ever turned on (here `listing only (converting is off on this PC)`). Check the phone path before touching the shared proxy code (`os.name == 'nt'` guard or phone-safe).
+- Not fixed. Needs PC proof after any change.
