@@ -192,13 +192,11 @@ def auto_flow(Menu, xbmc, xbmcgui, log, lang, lang_name):
     if os.name == 'nt':
         import xbmcvfs
         if keys_tag(xbmcvfs) == 'NOT SET':
-            # PC (#124 test 8): with no key the search only fails. Say so, and ask for the key right here (the keyboard box; the key never reaches the log).
-            if not xbmcgui.Dialog().yesno('Add a subtitle key first', 'Subtitles need a free key from subdl.com (or opensubtitles.com). Enter your SubDL key now?', yeslabel='Enter key', nolabel='Not now'):
-                log('auto: no subtitle key, not asked')
-                return False
-            set_key(xbmcgui, xbmcvfs, 'subdl', log)
-            if keys_tag(xbmcvfs) == 'NOT SET':
-                return False
+            # PC (#124 test 8): with no key the search only fails. Open the Add a subtitle key card (the key is copied once; it never reaches the log).
+            xbmcgui.Dialog().notification('Add a subtitle key first', 'Opening the key card', xbmcgui.NOTIFICATION_INFO, 3000, False)
+            log('auto: no subtitle key, opening the key card')
+            xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,subtitlekey)')
+            return False
     auto.lang, auto.lang_name, auto.added, auto.paths, auto.track_evidence, auto.episode = lang, lang_name, set(), {}, {}, (None, None)
     try:
         results = auto.search()

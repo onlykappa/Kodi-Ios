@@ -208,6 +208,12 @@ def page_properties(view, checking=False, index=None):
         counts = {'ready': c['ready'], 'working': c['working'], 'next': 0,
                   'kept': c['kept']}
         view = dict(view, ready=c['ready'], total=c['total'], pct=round(100 * c['ready'] / max(1, c['total'])))
+        try:   # PC #124: "0 of 0 ready" with a finished movie on Drive: say what the index held
+            import xbmc
+            xbmc.log('Kodi iOS Library index: total=%d ready=%d working=%d kept=%d problems=%d videos=%d' % (
+                c['total'], c['ready'], c['working'], c['kept'], c['problems'], len((index or {}).get('videos', []))), xbmc.LOGINFO)
+        except Exception:
+            pass
     total = sum(counts.values())
     eta = sum(float(r.get('eta_s') or 0) for group in rows.values() for r in group)
     props = {'sub': 'Kodi Downloads on Google Drive · '+(('waiting for videos to finish…' if checking == 'waiting' else 'checking now…') if checking else view['checked']),

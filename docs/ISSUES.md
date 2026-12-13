@@ -10374,3 +10374,12 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Not rendered in the desktop Kodi rig (custom windows need a script to open); layout checked by tests and the mockup only. Visual verification pending on the PC.
 - Open: the exact SubDL key page address is from memory (subdl.com/panel/api); the tester must confirm it opens the right page. OpenSubtitles stays a second key reachable from the phone's menu only; no Manage page yet.
 - Regression protection: `test_windows_showwarm.py` `SubtitleKeyFlow`, `test_windows_ui.py` `FirstRunDesktop`. Not proven on the PC.
+
+## ISSUE-WIN-115: log gaps found in the #124 PC run (diagnostics added, no behaviour change)
+- Play timeline: `Kodi iOS own: quality sheet answer=...` and `hand-over: ...` lines now end with `[play +N.N s]`, seconds since that play's first own line (a 90 s quiet stretch starts a new play). Other own lines are unchanged.
+- `Kodi Windows show warm pass: N of M shows, E episodes, S s` after each warm pass (the tester saw per-show lines but no total).
+- `showcache: miss, built live (reason)`: no saved file, stale (age), empty, sign-in or language changed, unreadable. Only hits were logged before.
+- `Kodi Windows precompile: ... (N .pyc files before, M after: wrote K new | nothing new, only checked)` to show whether the 7.5 s second-launch run writes anything.
+- `Kodi iOS Library index: total= ready= working= kept= problems= videos=` whenever Library status draws from the index ("0 of 0 ready" with a finished movie on Drive; cause unknown).
+- The player's Download and apply with no key now opens the Add a subtitle key card (`tracks.auto_flow`) instead of the older keyboard prompt.
+- Not proven on the PC. Sports: the tester is asked to time source finding on the Sports tab (the `source check:` lines); no code change yet.

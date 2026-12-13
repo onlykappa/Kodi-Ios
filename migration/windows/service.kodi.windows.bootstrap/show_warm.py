@@ -51,8 +51,10 @@ def run(ids, profile, rpc, wait, busy, now=time.time, pause=4.0, log=lambda text
         asked = {k: v for k, v in asked.items() if isinstance(v, (int, float)) and now() - v < TTL} if isinstance(asked, dict) else {}
     except (OSError, ValueError):
         asked = {}
-    count = 0
+    count, episodes, asked_for = 0, 0, 0
+    began_all = now()
     for tmdb in ids:
+        asked_for += 1
         if busy() or tmdb in asked:
             if busy():
                 break
@@ -66,10 +68,12 @@ def run(ids, profile, rpc, wait, busy, now=time.time, pause=4.0, log=lambda text
             seen = 0
         asked[tmdb] = now()
         count += 1
+        episodes += seen
         log('show warm: seasons and season 1 (%d episodes) ready in %.1f s' % (seen, now() - began))
         if wait(pause):
             break
     if count:
+        log('Kodi Windows show warm pass: %d of %d shows, %d episodes, %.1f s' % (count, len(list(ids)) if hasattr(ids, '__len__') else asked_for, episodes, now() - began_all))
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w', encoding='utf-8') as f:

@@ -12,6 +12,15 @@ def names(addons):
     return sorted(n for n in os.listdir(addons) if n == 'plugin.video.themoviedb.helper' or n.startswith('script.module.'))
 
 
+def pyc_count(addons):
+    """How many .pyc files the add-on folders hold (a before / after count shows whether a run wrote anything new or only checked)."""
+    total = 0
+    for name in names(addons):
+        for _, _, files in os.walk(os.path.join(addons, name)):
+            total += sum(1 for f in files if f.endswith('.pyc'))
+    return total
+
+
 def run(addons, abort, log, clock=time.time, compile_dir=None):
     """Compile each add-on folder; stops when abort() says Kodi is closing. Returns how many were compiled. Never raises."""
     try:
@@ -19,12 +28,15 @@ def run(addons, abort, log, clock=time.time, compile_dir=None):
             import compileall
             compile_dir = lambda folder: compileall.compile_dir(folder, quiet=2, workers=1)
         began, done = clock(), 0
+        before = pyc_count(addons)
         for name in names(addons):
             folder = os.path.join(addons, name)
             if os.path.isdir(folder) and not abort():
                 compile_dir(folder)
                 done += 1
-        log('Kodi Windows precompile: %d add-ons compiled in %.1f s' % (done, clock() - began))
+        after = pyc_count(addons)
+        log('Kodi Windows precompile: %d add-ons compiled in %.1f s (%d .pyc files before, %d after: %s)' % (
+            done, clock() - began, before, after, 'wrote %d new' % (after - before) if after > before else 'nothing new, only checked'))
         return done
     except Exception as error:
         log('Kodi Windows precompile failed: ' + type(error).__name__)

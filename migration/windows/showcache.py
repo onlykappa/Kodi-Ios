@@ -53,6 +53,15 @@ def _window():
     return xbmcgui.Window(10000)
 
 
+def _miss(reason):
+    """Why a cacheable list was built live (PC #124: only hits were logged, so a slow open could not be explained)."""
+    try:
+        import xbmc
+        xbmc.log('showcache: miss, built live (%s)' % reason, xbmc.LOGINFO)
+    except Exception:
+        pass
+
+
 def serve(argv):
     """True when the saved listing was handed to Kodi (the plugin is then done). argv is sys.argv of the plugin."""
     try:
@@ -69,6 +78,7 @@ def serve(argv):
             data = json.load(f)
         age = time.time() - data['t']
         if age > KEEP or not data.get('items') or data.get('sig') != _sig():
+            _miss('stale (age %.0f s)' % age if age > KEEP else 'empty' if not data.get('items') else 'sign-in or language changed')
             return False
         t0 = time.perf_counter()
         replay(handle, data)
@@ -79,7 +89,8 @@ def serve(argv):
             import xbmc
             xbmc.executebuiltin('RunPlugin(plugin://plugin.video.themoviedb.helper/?%s)' % paramstring)
         return True
-    except Exception:
+    except Exception as error:
+        _miss('no saved file' if isinstance(error, (IOError, OSError)) else 'unreadable (%s)' % type(error).__name__)
         return False
 
 

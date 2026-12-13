@@ -55,8 +55,25 @@ class Result(object):
         self.quality, self.wanted = quality, wanted      # the quality that plays, and the one asked for (they differ only when it had to be dropped)
 
 
+_PLAY = {'start': 0.0, 'last': 0.0}
+TIMED = ('quality sheet', 'hand-over', 'rank', 'check')   # check services, rank, sheet answer, hand-over: the stages of one play
+PLAY_GAP = 90.0          # seconds of quiet that start a new play's timeline
+
+
+def stamp(now=None):
+    """Seconds since this play's first line (a quiet stretch of PLAY_GAP seconds starts a new play). PC #124: the stages of one play were five separate log lines with no total."""
+    now = time.monotonic() if now is None else now
+    if not _PLAY['last'] or now - _PLAY['last'] > PLAY_GAP:
+        _PLAY['start'] = now
+    _PLAY['last'] = now
+    return now - _PLAY['start']
+
+
 def line(log, text):
     try:
+        mark = stamp()
+        if text.startswith(TIMED):       # only the stages a person waits on, so the other lines (and what reads them) stay as they were
+            text = '%s [play +%.1f s]' % (text, mark)
         if log is None:
             import xbmc
             xbmc.log('Kodi iOS own: ' + text, xbmc.LOGINFO)
