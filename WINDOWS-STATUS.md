@@ -256,7 +256,7 @@ Details, log lines and diffs are in `from-pc.md` (same branch). Nothing here was
 - **T129 Providers page does not scroll (Down, Up, Return, wheel do nothing; only Back works):** tried calling `xbmcgui.WindowXMLDialog.onAction(self, action)` for non-Back keys in `service.kodi.ios.bootstrap/providers_page.py` (shared iPhone file) -> no change, reverted. Log shows focus stays on row 1 (control 9611). Theory: the dialog gets key actions but navigation is not handled; compare with Settings, whose list scrolls. Not solved.
 
 ### Open bugs (need a code change or a rebuild)
-- T022 the rightmost poster on a row opens its neighbour (hit area).
+- T022 the rightmost poster on a row opens its neighbour (hit area). NOT PROVEN: the chat window overlapped the right edge of Kodi during that test; recheck.
 - T051 wheel does nothing on the genre list and tiles page.
 - T075 / N1 first Back from a show page lands on the raw TMDb Helper menu (log: folder changed to the plugin root after the watcher's `Container.Update(...,replace)`).
 - T020 / T072 not proven.
@@ -266,8 +266,8 @@ Details, log lines and diffs are in `from-pc.md` (same branch). Nothing here was
 - T157 AirPlay: ImportError DLL load failed while importing `_cache` (ISSUE-WIN-98), needs a rebuild.
 - T057 YouTube add-on missing, trailers do not play, needs a rebuild.
 - T169 one crash (kodi.exe 0xc0000409 in ucrtbase) about 25 s after two Backspaces on a loading show page, during TMDb Helper sync; not reproduced.
-- N3 slow wheel on movie pages; N4 mouse clicks do not activate card and sheet buttons (keyboard works); card rim does not redraw while "Finding sources" spins.
+- N3 slow wheel on movie pages; card rim does not redraw while "Finding sources" spins (focus does move, see log). N4 (mouse clicks on cards/sheets) is CLOSED: not a bug, it was the tester's click tool and the chat window covering Kodi's top-right corner.
 - Audio sheet ignores Backspace/Esc (only its X closes it); Subtitle sheet closes.
-- Keyboard and clicks are often applied 3 to 10 s late while Kodi is busy (Drive copy, TMDb sync); the gear sometimes ignores the first click.
+- Keyboard and clicks are often applied 3 to 10 s late while Kodi is busy (Drive copy, TMDb sync); (the gear ignoring clicks was the chat window covering it, not a bug).
 - Download via the Continue Watching card menu: "This item has no TMDb id, so Elementum cannot look it up."
 - Not run: T008 to T018 (relaunch/close timing), T065/T066, T093, T103 to T108 (download cancel/pause/etc.).
