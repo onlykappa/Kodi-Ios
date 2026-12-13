@@ -413,3 +413,16 @@ T049 PASS (as a note): the Search page has 15 genre tiles (not 12). 7 show pictu
 T058 NOT PROVEN: the title page shows Starring (faces and names), Crew and Collection rows. A wheel tick right over the cast row moved nothing, and a mouse click on the first cast member did nothing visible in 25 s. Keyboard Down moved the page past the cast row to Crew. Cast click needs a retest with keys.
 T067 PARTIAL: opened a movie from Search (Night of the Living Dead, 1968) fine. A show from Search, from the Movies/TV page and from Favourites (empty) not done.
 Slowness note: during this run every screen change took 8 to 25 s to show; the Home pill click on Search needed a second wait, and stacked Backspaces opened the Exit Kodi dialog once (cancelled with Cancel).
+
+## T008 to T018 (build #119, 19:17)
+T008 PASS: second launch (19:05:52) went straight to Home; no setup sheet.
+T009: about 22 s from launch to the hero (Avengers: Doomsday) on screen (not on screen at 10 s, on screen at about 22 s; the skin loaded at 9.8 s, Elementum etc. keep starting after that).
+T010: about 25 s to Continue Watching and the Netflix Originals row; poster tiles of the first rows already showed at 10 s (cached).
+T011 SKIP: needs the PC offline; not changing the owner's network.
+T012 SKIP: needs changing Windows display scaling; not done.
+T013 NOT PROVEN: F11 gave no visible change (the window already fills the 2880x1920 screen, "Use fullscreen window" is on); I did not resize or maximise the window.
+T014 FAIL: closing the window like the X button (CloseMainWindow) took 17.3 s to fully exit (target under 15 s).
+T015 FAIL (as a quit): Exit card > "Close": the window vanished at once but kodi.exe kept running (3+ min, CPU still used; services, Library refresh and Drive checks keep running in the log). It looks like Close only hides the window and keeps the background app alive. Only "Quit Kodi" would end it. I did not press Quit Kodi. If that is the design, the card should say so; if not, it is a bug. Also, after Close there was no way back to the window except starting kodi.exe again.
+T016 PASS: after the X-style close (T014) no kodi.exe or elementum.exe was left. (After the Exit card Close one is, see T015.)
+T017 PASS (current build only): Check for updates says "You have the newest build (build 119)." An update-in-place was not tested (no newer package).
+T018 PASS: Export diagnostic log wrote "Kodi Logs\Kodi-build-119-<date>.log" (460 KB) under the install folder and the file opens. Problems: (1) the OK dialog says "Files -> On My iPhone -> Kodi -> Kodi Logs" on a PC (wrong text for Windows); (2) it saved to the install folder, not somewhere easy to find; (3) the OK dialog closed itself after about 6 s so the file name could not be read; (4) the file has 28 lines containing the words token/api_key/access_token. I did NOT read their contents; the coder should check they are redacted before anyone shares this file.
