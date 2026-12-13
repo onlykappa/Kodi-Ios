@@ -293,3 +293,9 @@ Library status > tap a working download (The Odyssey) opens the download sheet. 
 Same class of bug probably affects other generated sheets built for H = 2090 (IOSLibraryFiles, IOSLibraryFreeUp, IOSLibrarySelect, IOSQueueList, IOSDownloadProblems, IOSUpscale all contain controls 9200 to 9203): check their buttons' top values against 1080.
 Working on that sheet: Backspace closes it (returns to Library status).
 Side effect: The Odyssey 720p (queued by the quality test) is still uploading (about 3 h left) and could not be cancelled from the UI; the owner can remove it later.
+
+## Drive library: how long the data took to populate (Drive signed in; #119, 18:14; log read, no ids)
+- Kodi started 17:55:52. First "Library lists refreshed from Google Drive: movie, tv" at 17:56:45 = about 53 s after launch. It then refreshes every few minutes (18:01:52, 18:07:03, 18:12:14, 18:12:28), each time a movie and/or tv refresh.
+- Library TV Shows page (click 18:10:50): "tv page" built in 0.41 s and 0.53 s; titles' details for 6 shows in 2.1 s ("Library details: 6 asked, 0 failed"); posters were on screen about 6 s after the click. Second open of a show (Lanterns, 2 asked): details 1.7 s, page 0.9 to 1.9 s. All 13 page builds in this run: 0.17 to 1.95 s (median about 1.0 s).
+- Drive video start: click/Enter to picture about 40 s (Lanterns episode 1, 18:12:22 Enter, "Drive copy opened through the app proxy" 18:12:23, hardware decoder created 18:12:56, picture about 18:13:05), while two uploads were running at about 0.3 MB/s. Earlier Ava from Drive with no upload running: about 5 s.
+- Note: the upload to Drive (0.3 MB/s, two titles) competes with playback and page loads; the numbers above are with that load.
