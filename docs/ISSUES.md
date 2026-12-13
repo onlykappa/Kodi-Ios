@@ -10417,3 +10417,10 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Fix: `shows()` now skips the same entries, so such a show is not listed until something real is on Drive, copying, or a problem the owner can act on.
 - Retest: `scripts/test_library_index.py` `ShowWithOnlyHiddenFailures`; `test_library_status.py` and `test_work_state.py` still pass. The redesign of both pages (mockup `windows-library-transfers-mockups.html`) still needs the owner's approval.
 - Not proven on the PC.
+
+## ISSUE-WIN-121: Windows Live Now rebuilt as one wide column (owner approval 2026-12-13, "that's nicer")
+- Before: the phone's Live Now page spread over 1920 px by `wide.live_now`, with cards in the middle and text hanging off them.
+- Change: `migration/windows/ui/sportslive.py` draws `IOSSportsLive.xml` for the desktop: league headings with game counts, one full-width row per game (away team, red LIVE, score, clock and bar, home team, chevron), a lit focused row, "Starting soon" rows when nothing is live, and the error state. Same properties and ids as the phone page, so `sports_live.py` is unchanged. `windows_apply_ui.py` installs it after `wide`.
+- Not drawn: the mockup's "N sources" per game: the page has no such count (sources are on the game page).
+- Not proven: no Kodi render yet (rig not run) and not on the PC. Regression protection: `test_windows_ui.py` `LiveNowDesktop` (ids, full width, inside the screen, properties).
+- Still to build from the approved set: Library status, transfer sheet, Library TV/Movies grid, show page, movie page.

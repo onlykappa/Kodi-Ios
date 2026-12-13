@@ -1997,6 +1997,38 @@ class KodiSettingsChips(unittest.TestCase):
                 settingscat.install(skin)
 
 
+class LiveNowDesktop(unittest.TestCase):
+    """Windows Live Now (owner-approved mockup 2026-12-13, Board 1): one wide column of full-width game rows."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('windows_sportslive', ROOT / 'migration/windows/ui/sportslive.py')
+        cls.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.m)
+        cls.root = ET.fromstring(cls.m.xml())
+
+    def test_every_id_the_page_script_uses_exists(self):
+        import sports_live_page as sl
+        ids = {n.get('id') for n in self.root.iter('control') if n.get('id')}
+        wanted = {str(sl.BACK), str(sl.LIST), str(sl.RETRY)}
+        wanted |= {str(sl.CARD0 + g - 1) for g in range(1, sl.GAMES + 1)} | {str(sl.PG0 + g) for g in range(1, sl.GAMES + 1)}
+        self.assertEqual(wanted - ids, set())
+
+    def test_rows_are_full_width_and_inside_the_screen(self):
+        taps = [n for n in self.root.iter('control') if n.get('type') == 'button' and 9740 <= int(n.get('id') or 0) < 9770]
+        self.assertEqual(len(taps), 30)
+        for n in taps:
+            self.assertEqual((n.findtext('left'), n.findtext('width')), ('72', '1776'))
+        for n in self.root.iter('control'):
+            left, width = n.findtext('left'), n.findtext('width')
+            if left and width and left.lstrip('-').isdigit() and width.isdigit() and n.get('type') != 'progress':
+                self.assertLessEqual(int(left) + int(width), 1920 + 1, ET.tostring(n, encoding='unicode')[:120])
+
+    def test_page_reads_the_phone_properties(self):
+        text = self.m.xml()
+        for key in ('g.1.a.short', 'g.1.h.short', 'g.1.a.rec', 'g.1.a.score', 'g.1.h.score', 'g.1.clock', 'g.1.gn', 'g.1.gc'):
+            self.assertIn('Property(%s)' % key, text)
+
+
 if __name__ == '__main__':
     unittest.main()
 

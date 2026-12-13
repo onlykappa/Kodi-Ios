@@ -72,6 +72,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
     wide = importlib.util.module_from_spec(spec);spec.loader.exec_module(wide)
     print('Wide pages:', ', '.join(wide.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_sportslive', ROOT / 'migration/windows/ui/sportslive.py')
+    sportslive = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportslive)
+    print('Live Now:', ', '.join(sportslive.install(skin)))   # after wide: the desktop page replaces the spread phone column
     spec = importlib.util.spec_from_file_location('windows_tabbar', ROOT / 'migration/windows/ui/tabbar.py')
     tabbar = importlib.util.module_from_spec(spec);spec.loader.exec_module(tabbar)
     print('Settings home:', ', '.join(settings.install(skin)))
