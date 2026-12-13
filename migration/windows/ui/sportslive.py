@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+sys.path.insert(0, str(HERE))
 import portrait as p
 import status_ui as u
 import sports_page as sp
@@ -136,7 +137,17 @@ def xml():
     for node in root.iter('control'):
         if node.get('id') == str(sl.BACK):
             ET.SubElement(node, 'ondown').text = str(sl.CARD0)
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode')
+        elif node.get('id', '').isdigit() and sl.CARD0 <= int(node.get('id')) < sl.CARD0 + GAMES:
+            # PC #139: Down and the wheel stayed on the first cards (a button inside a group of a grouplist does not find the next one by itself): each card names the next
+            # and the one before; past the last game the scroll bar takes over (wide.wheel_to_bar).
+            g = int(node.get('id')) - sl.CARD0 + 1
+            if g < GAMES:
+                down = ET.SubElement(node, 'ondown')
+                down.set('condition', u.has('g.%d.a.name' % (g + 1)))
+                down.text = 'SetFocus(%d)' % (sl.CARD0 + g)
+            ET.SubElement(node, 'onup').text = 'SetFocus(%d)' % (sl.CARD0 + g - 2) if g > 1 else str(sl.BACK)
+    import wide
+    return wide.add_scrollbar('<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode'))
 
 
 def install(skin):

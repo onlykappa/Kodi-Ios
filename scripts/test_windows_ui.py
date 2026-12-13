@@ -2198,6 +2198,65 @@ class SportsSourceCardsInstalled(unittest.TestCase):
             self.assertLessEqual(int(label.findtext('top')) + int(label.findtext('height')), bottom - 8, label.findtext('label'))
 
 
+class SportsAdvisorRound2(unittest.TestCase):
+    """Owner photos of #139 (relayed by the advisor): rows titled "Stream", the loading words, the wheel."""
+    def test_rows_are_titled_by_size_or_say_why_not(self):
+        import sports_source_check as check
+        import sports_source_view as v
+        srcs = [{'id': 'id%d' % i, 'addon': 'own', 'quality': '', 'viewers': 0, 'play': '{}'} for i in range(3)]
+        res = {check.source_key(srcs[0]): {'state': check.WORKING, 'height': 1080, 'ratio': 6.0, 'mbps': 9.0, 'at': 1.0},
+               check.source_key(srcs[1]): {'state': check.WORKING, 'height': 0, 'ratio': 6.0, 'mbps': 9.0, 'at': 1.0}}
+        out = v.build(srcs, res, 2.0, 1.0, True, True, desktop=True)
+        titles = [r['title'] for r in out['shown']]
+        self.assertEqual(titles[0], '1080p')
+        self.assertIn('Size unknown', titles)
+        self.assertIn('Checking size\u2026', titles)
+        self.assertNotIn('Stream', titles)
+        self.assertIn('Stream', [r['title'] for r in v.build(srcs, res, 2.0, 1.0, True, True)['rows']])   # the phone is unchanged
+        self.assertEqual(out['action_text'], 'Play')                      # a fast one is measured: Play, and no line under it
+        self.assertEqual(out['note'], '')
+        waiting = v.build(srcs, {}, 2.0, 1.0, True, True, desktop=True)    # nothing measured yet
+        self.assertEqual((waiting['action_text'], waiting['note']), ('Finding sources\u2026', 'Still looking. New ones are added as they arrive.'))
+        first = v.build([], {}, 2.0, None, False, True, searching=True, desktop=True)
+        self.assertEqual((first['action_text'], first['note']), ('Finding sources\u2026', ''))
+
+    def test_the_wheel_reaches_the_scroll_bar_when_nothing_below_takes_focus(self):
+        import portrait, sports_game_page as g
+        text = column.wrap(g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode())
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        out = wide.add_scrollbar(wide.compact(text, finish=wide.game_page))
+        root = ET.fromstring(out.split('\n', 1)[1] if out.startswith('<?xml') else out)
+        self.assertIn('Looking for sources', out)
+        self.assertIn('This usually takes a few seconds. They appear here as they are found.', out)
+        lst = next(c for c in root.iter('control') if c.get('id') == '9300')
+        for node in lst.iter('control'):
+            if node.get('type') == 'button' and node.get('id'):
+                plain = [d.text for d in node.findall('ondown') if not d.get('condition')]
+                self.assertTrue(plain, node.get('id'))                      # Down always goes somewhere
+        quarter = next(c for c in root.iter('control') if c.get('id') == '9035')
+        self.assertEqual(quarter.findall('ondown')[-1].text, '9399')
+        bar = next(c for c in root.iter('control') if c.get('id') == '9399')
+        self.assertEqual((bar.findtext('onup'), bar.findtext('onleft')), ('9300', '9300'))
+
+    def test_live_now_cards_link_down_and_up(self):
+        import sports_live_page as sl
+        spec = importlib.util.spec_from_file_location('windows_sportslive', ROOT / 'migration/windows/ui/sportslive.py')
+        live = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(live)
+        root = ET.fromstring(live.xml().split('\n', 1)[1])
+        card = lambda g: next(c for c in root.iter('control') if c.get('id') == str(sl.CARD0 + g - 1))
+        self.assertEqual([(d.get('condition'), d.text) for d in card(1).findall('ondown')],
+                         [('!String.IsEmpty(Window().Property(g.2.a.name))', 'SetFocus(%d)' % (sl.CARD0 + 1)), (None, '9399')])
+        self.assertEqual(card(1).findtext('onup'), str(sl.BACK))
+        self.assertEqual(card(4).findtext('onup'), 'SetFocus(%d)' % (sl.CARD0 + 2))
+        bar = next(c for c in root.iter('control') if c.get('id') == '9399')
+        self.assertEqual(bar.findtext('onup'), str(sl.LIST))
+        lst = next(c for c in root.iter('control') if c.get('id') == str(sl.LIST))
+        self.assertEqual(lst.findtext('pagecontrol'), '9399')
+
+
 class PlayOnTVPages(unittest.TestCase):
     """The approved Play on TV card and now-playing page (docs/design/windows-airplay-mockups.html)."""
     def roots(self):

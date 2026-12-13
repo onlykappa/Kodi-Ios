@@ -21,6 +21,8 @@ SLOW_AFTER = 20                               # seconds after the first stream w
 SETTLE = SLOW_AFTER                           # (kept for sports_game's found_at note)
 TOP = 3                                       # rows shown before "Show N more"
 HD_FROM = 720                                 # the small HD mark from this picture height
+FINDING, STILL_LOOKING = 'Finding sources\u2026', 'Still looking. New ones are added as they arrive.'   # Windows mockup, frames 1 to 3
+SIZE_CHECKING, SIZE_UNKNOWN = 'Checking size\u2026', 'Size unknown'   # the Windows row title while the size is not known yet / when it cannot be measured
 _HEIGHT = re.compile(r'^(\d{3,4})p$')
 
 
@@ -88,6 +90,8 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
     if not sources:
         if searching:
             out.update(action='finding', action_text='Finding a good stream', note='Play turns on as soon as a good one is ready', head='Looking…', bar=1)
+            if desktop:   # the Windows mockup's first frame: "Finding sources…" over the "Looking for sources" card (drawn by the page), nothing under the button
+                out.update(action_text=FINDING, note='', head='')
         return out
     results = results or {}
     import sports_source_probe as probe_mod
@@ -149,6 +153,9 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
     out['count'] = out['head']
     out['more'] = '' if len(rows) <= TOP else 'Show fewer' if expanded else 'Show %d more' % (len(rows) - TOP)
     if desktop:
+        for row in rows + dead:   # PC #139: rows said "Stream"; every row is titled by its picture size, or says why it has none (approved Windows sources mockup)
+            if not row['height']:
+                row['title'] = SIZE_CHECKING if row['pill'] in ('checking', 'waiting') else SIZE_UNKNOWN
         found = len(rows) + len(dead)
         out['head'] = out['count'] = ('%d found' % found) if pending else '%d found · %d work' % (found, len(rows))
         out['shown'] = rows + (dead if expanded else [])
@@ -156,4 +163,6 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         out['more'] = '' if not dead else 'Hide the ones that did not start' if expanded else '%d more did not start. Show %s' % (len(dead), 'it' if len(dead) == 1 else 'them')
         if out['action'] == 'play':
             out['note'] = ''                           # no speed line under Play: the rows say it
+        elif out['action'] == 'finding':
+            out.update(action_text=FINDING, note=STILL_LOOKING)
     return out

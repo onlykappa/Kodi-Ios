@@ -383,6 +383,19 @@ def source_cards(page_xml):
         if c.get('id') == '9012':
             _set(c, 'left', 54)
             _set(c, 'width', 972)
+    for parent in lst.iter('control'):   # the Windows mockup's loading card: "Looking for sources" and what happens next (frame 1)
+        for c in list(parent.findall('control')):
+            if c.get('type') == 'label' and (c.findtext('label') or '') == 'Searching for sources':
+                c.find('label').text = 'Looking for sources'
+                _set(c, 'top', 22)
+                _set(c, 'height', 70)
+                sub = ET.fromstring(ET.tostring(c, encoding='unicode'))
+                sub.find('label').text = 'This usually takes a few seconds. They appear here as they are found.'
+                sub.find('font').text = 'p_sub'
+                sub.find('textcolor').text = GREY
+                _set(sub, 'top', 96)
+                _set(sub, 'height', 60)
+                parent.insert(list(parent).index(c) + 1, sub)
     header = lst.findall('control')[0]
     title = ('<control type="label"><left>150</left><top>12</top><width>900</width><height>60</height><font>p_h3</font><textcolor>%s</textcolor><aligny>center</aligny>'
              '<label>[B]%s[/B]</label><visible>%s</visible></control>')
@@ -647,9 +660,36 @@ def add_scrollbar(text):
     bar = ('<control type="scrollbar" id="%d"><left>1902</left><top>130</top><width>10</width><height>940</height>%s%s%s<textureslidernib /><textureslidernibfocus />'
            '<orientation>vertical</orientation><showonepage>false</showonepage></control>'
            % (SCROLL_BAR, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF')))
+    list_id = opener.split('id="')[1].split('"')[0]
+    bar = bar.replace('<orientation>', '<onup>%s</onup><onleft>%s</onleft><orientation>' % (list_id, list_id), 1)
     text = text.replace(opener, opener + '<pagecontrol>%d</pagecontrol>' % SCROLL_BAR, 1)
     at = text.rfind('</controls>')
-    return text[:at] + bar + text[at:] if at >= 0 else text
+    text = text[:at] + bar + text[at:] if at >= 0 else text
+    return wheel_to_bar(text, list_id)
+
+
+FOCUSABLE = ('button', 'togglebutton', 'radiobutton', 'edit', 'slider')
+
+
+def wheel_to_bar(text, list_id):
+    """The wheel is Up / Down (keymaps/desktop.xml), so a page stopped scrolling where nothing below could take focus: the game page's stats and plays, Live Now's
+    last cards (owner and tester, PC #139). Every control in the scrolling column whose Down has no plain target gets the scroll bar as its last Down: once
+    nothing below takes focus, the bar does, and Kodi's bar scrolls its list on Up / Down (and the wheel) itself. Up at the top of the bar goes back into the list."""
+    head = ''
+    if text.startswith('<?xml'):
+        head, text = text.split('\n', 1)
+        head += '\n'
+    root = ET.fromstring(text)
+    lst = next((c for c in root.iter('control') if c.get('id') == list_id), None)
+    if lst is None:
+        return head + text
+    for node in lst.iter('control'):
+        if node.get('type') not in FOCUSABLE or not node.get('id'):
+            continue
+        if any(not d.get('condition') for d in node.findall('ondown')):
+            continue                                     # it already goes somewhere when nothing else is on screen
+        ET.SubElement(node, 'ondown').text = str(SCROLL_BAR)
+    return head + ET.tostring(root, encoding='unicode')
 
 
 def install(skin, pages=PAGES, lists=LISTS):
