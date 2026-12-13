@@ -133,8 +133,17 @@ def xml():
                 ET.SubElement(node, 'onleft').text = str(tools[i - 1])
             if i < len(tools) - 1:
                 ET.SubElement(node, 'onright').text = str(tools[i + 1])
-        elif lp.MOVIE <= ident < lp.MOVIE + COLS:
-            ET.SubElement(node, 'onup').text = str(first_row[ident - lp.MOVIE])
+        elif lp.MOVIE <= ident < lp.MOVIE + lp.SLOTS:
+            # PC #127: Left, Right and Down did nothing from a poster (rows sit in separate groups of a list); every move is linked by hand.
+            n = ident - lp.MOVIE
+            column = n % COLS
+            ET.SubElement(node, 'onup').text = str(first_row[column] if n < COLS else lp.MOVIE + n - COLS)
+            if n + COLS < lp.SLOTS:
+                ET.SubElement(node, 'ondown').text = str(lp.MOVIE + n + COLS)
+            if column > 0:
+                ET.SubElement(node, 'onleft').text = str(lp.MOVIE + n - 1)
+            if column < COLS - 1 and n + 1 < lp.SLOTS:
+                ET.SubElement(node, 'onright').text = str(lp.MOVIE + n + 1)
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode')
 
 

@@ -10462,3 +10462,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Change (diagnostics, cause not yet proven): the helper logs the model, tvOS version, AirPlay version, the seconds between the TV showing the PIN and the PIN arriving, and the real exception and its cause at finish; the spike logs the pair_begin result and the pairing error text; the keypad title is "PIN from the TV"; closing the keypad cancels the session.
 - Candidates to read from the next log: PIN typed too late (the TV drops the session), HTTP 403 from the TV (Settings > AirPlay and HomeKit > Allow Access must be Everyone or Anyone on the Same Network), or a tvOS needing another pairing type.
 - Not proven on the PC or the TV.
+
+## ISSUE-WIN-127: Windows Library shows 0 episodes: the Drive scan never ran on the PC; grid keys (PC #127)
+- Seen (owner photo, tester files): every show reads "0 ep"; the show page says "Nothing from this show is on Google Drive yet". `library-index.json` has 0 videos and `checked` 0.0 (never scanned), no prepare-downloads state file exists, the minute line says "0 of 0 ready". The show list comes from `drive-library.json` (7 shows), the counts from the empty index.
+- Cause not proven: the scan lives in the background loop of `service.py` (needs the `prepare_downloads` setting, a Google account, no video playing and 8 s of no mouse or keys, `scan_calm`). Asked the tester for the preparation / scheduler log lines and the setting.
+- Fixed now: the account name is dropped from the Windows storage line; Left, Right, Up and Down are linked by hand between all 30 posters (they did nothing from a poster).
+- Not proven on the PC. Regression protection: `test_windows_ui.py` `LibraryGridDesktop.test_posters_link_left_right_up_and_down`.

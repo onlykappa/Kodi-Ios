@@ -2045,6 +2045,17 @@ class LibraryGridDesktop(unittest.TestCase):
         wanted |= {str(lp.MOVIE + n) for n in range(lp.SLOTS)}
         self.assertEqual(wanted - ids, set())
 
+    def test_posters_link_left_right_up_and_down(self):
+        import library_files_page as lp
+        byid = {int(n.get('id')): n for n in self.root.iter('control') if n.get('id', '').isdigit()}
+        mid = byid[lp.MOVIE + 7]
+        self.assertEqual(mid.findtext('onleft'), str(lp.MOVIE + 6))
+        self.assertEqual(mid.findtext('onright'), str(lp.MOVIE + 8))
+        self.assertEqual(mid.findtext('onup'), str(lp.MOVIE + 1))
+        self.assertEqual(mid.findtext('ondown'), str(lp.MOVIE + 13))
+        self.assertIsNone(byid[lp.MOVIE + 5].findtext('onright'))
+        self.assertIsNone(byid[lp.MOVIE].findtext('onleft'))
+
     def test_six_across_inside_the_screen_and_whole_titles(self):
         import library_files_page as lp
         cells = [n for n in self.root.iter('control') if n.get('type') == 'button' and n.get('id') and lp.MOVIE <= int(n.get('id')) < lp.MOVIE + lp.SLOTS]
