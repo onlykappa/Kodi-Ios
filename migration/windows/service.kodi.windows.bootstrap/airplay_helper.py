@@ -40,7 +40,7 @@ def failure(error):
 
 
 def trace_http():
-    """What the TV is asked and what it answers during a send (PC #133: it answers HTTP 500 at once): the first words of pyatv's http and player log lines, at most 60 lines, never a body
+    """What the TV is asked and what it answers during a send (PC #133: it answers HTTP 500 at once): the first words of pyatv's http and player log lines, at most 160 lines, never a body
     (pairing keys travel in bodies, so a line that mentions one is dropped)."""
     import logging
     count = [0]
@@ -50,7 +50,7 @@ def trace_http():
             try:
                 text = record.getMessage().replace('\r', ' ').replace('\n', ' ')
                 low = text.lower()
-                if count[0] >= 60 or any(word in low for word in ('credential', 'password', 'key', 'token', 'pin', 'secret')):
+                if count[0] >= 160 or any(word in low for word in ('credential', 'password', 'key', 'token', 'pin', 'secret')):
                     return
                 count[0] += 1
                 say('trace %s: %s' % (record.name.rsplit('.', 1)[-1], text[:110]))
@@ -63,23 +63,53 @@ def trace_http():
 
 
 def patch_poll():
-    """The TV answers HTTP 500 to the first GET /playback-info right after it accepted the video (PC #134), and pyatv gives up on it. Retry that poll for up to 20 s, saying what the TV answers."""
+    """The TV answers HTTP 500 to the first GET /playback-info right after it accepted the video (PC #134), and pyatv gives up on it. Retry that poll for up to 60 s (the TV started the video but answered 500 for 20 s, PC #134), saying what it answers."""
     from pyatv.support import http
     from pyatv import exceptions
     original = http.HttpConnection.get
+
+    shown = [False]
 
     async def get(self, path, allow_error=False):
         tries = 0
         while True:
             try:
-                return await original(self, path, allow_error)
+                reply = await original(self, path, allow_error)
+                if 'playback-info' in str(path) and not shown[0]:
+                    shown[0] = True
+                    keys = ''
+                    try:
+                        import plistlib
+                        parsed = plistlib.loads(reply.body) if reply.body else {}
+                        keys = ' ' + ', '.join('%s=%s' % (k, str(parsed[k])[:24]) for k in sorted(parsed) if k in ('duration', 'rate', 'error', 'readyToPlay', 'playbackBufferEmpty', 'position'))
+                    except Exception:
+                        keys = ' (body not a plist)'
+                    say('poll: first answer after %d tries: %s, body %d bytes%s' % (tries, reply.code, len(reply.body or b''), keys))
+                return reply
             except exceptions.HttpError as error:
                 tries += 1
-                if 'playback-info' not in str(path) or tries > 20:
+                if 'playback-info' not in str(path) or tries > 60:
                     raise
-                say('poll: GET %s answered %s (try %d), asking again' % (str(path)[:40], str(error)[-60:], tries))
+                say('poll %d: %s' % (tries, str(error)[-40:]))   # compact: the trace cap must not hide the later polls
                 await asyncio.sleep(1.0)
     http.HttpConnection.get = get
+    original_post = http.HttpConnection.post
+
+    async def post(self, path, headers=None, body=None, allow_error=False):
+        """What the TV answers to POST /play (PC #134: nothing ever reached the screen and no answer to the play request was in the trace): code, message, body size and the plist's keys."""
+        reply = await original_post(self, path, headers, body, allow_error)
+        if str(path).startswith('/play'):
+            keys = ''
+            try:
+                import plistlib
+                if reply.body:
+                    parsed = plistlib.loads(reply.body if isinstance(reply.body, bytes) else str(reply.body).encode('latin-1'))
+                    keys = ' keys ' + ','.join(sorted(str(k) for k in parsed)[:12]) if isinstance(parsed, dict) else ' plist ' + type(parsed).__name__
+            except Exception:
+                keys = ' (body not a plist)'
+            say('poll: POST %s answered %s %s, body %d bytes%s' % (str(path)[:20], reply.code, str(reply.message)[:30], len(reply.body or b''), keys))
+        return reply
+    http.HttpConnection.post = post
 
 
 async def main():

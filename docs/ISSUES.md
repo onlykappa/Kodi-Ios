@@ -10561,3 +10561,8 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Cause (tester, confirmed by their hot-fix): a source check that stops early (enough good sources) left the rows with no result as "waiting", and the head counted them as checking for ever. Now nothing is pending once the check has finished and is not running.
 - Live Now (grouplist 9099) got no scroll bar because the bar was only added to grouplist 9300; it now gets bar 9399 and a pagecontrol too.
 - Still open: the wheel and PageDown do nothing on a game page, because everything under the stream rows cannot take focus, so the list never scrolls. Not proven on the PC.
+
+### WIN-126 update 6: the TV reacts to the play request, but playback-info stays at 500 for 20 s (#134 retest at the TV)
+
+- Evidence (tester + owner): with a 20 s retry of the poll, "something started on the TV, it was close", then the send failed on the PC. A 500 poll is therefore not proof that the TV refused.
+- Change: the helper polls for 60 s, logs every poll compactly (`poll n: …`), logs the first answer's code and its duration/rate/error keys, and logs the answer to POST /play (code, message, body size, plist keys). The log cap is 160 lines. Not proven on the PC.
