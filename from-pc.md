@@ -399,3 +399,9 @@ T147 PASS (No only): "Reset above settings to default" opens a Yes / No dialog w
 T148 SKIP: no volume/progress dialog came up during this run (nothing triggered it); not proven.
 T155 PASS (search box only): in Search, once the box was clicked with the mouse, the PC keyboard typed "Night of the Living Dead" and Enter ran the search. Not checked in other keyboard dialogs.
 New finding (low): on Settings > Player > Videos, keyboard Up/Down moved focus (log trail changed) but the focused row showed no highlight on Skip steps, Skip delay, Adjust refresh rate and Sync playback rows (only "Play next video automatically" and the mouse hover highlight showed); Right on Skip delay did nothing visible. The same rows highlight fine under the mouse.
+
+## T150, T151, T156 (build #119, 18:58)
+T150 PASS: Settings > Tools and help > Add-ons > Video add-ons > Elementum > Settings opens the add-on settings dialog (categories General, Kodi library, Appearance, BitTorrent, Tracking, Providers, Proxy, Subtitles; toggles, sliders and values shown; Apply / Close / Standard buttons). Close by mouse returned to the add-on page, nothing applied.
+T151 PASS (this PC): the add-on information page opened for Elementum (v0.1.119, summary, description, Versions / Dependencies / Settings / Open buttons) with no crash. Cosmetic: the button label "Dependencies" wraps to "Dependencie s".
+T156 PASS on one page only: right-click on an add-on row shows an opaque, readable menu (Details, Settings, Add to favourites). Not checked on every page.
+Also seen: Add-ons list shows "Google Drive 1.6.8 - Update available".
