@@ -10570,3 +10570,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 ### WIN-126 update 7: the video DID load on the TV; the 500 poll is not a failure (#134 retest, owner: "it loaded")
 
 - The TV answers HTTP 500 to GET /playback-info while it loads or plays. The helper no longer treats that as a failure: it asks again every 2.5 s until the send is stopped, so the PC card stays "Playing on <TV>". Other errors still fail the send. Not proven on the PC.
+
+### WIN-126 update 8: the TV accepts POST /play (200, empty body) but only spins (#134 retest with f211759)
+
+- Evidence (tester + owner): after POST /play the helper stays connected and the TV answers 500 to every poll for 48 s; the TV shows only a loading circle. The connection is no longer dropped, so the earlier "instantly stopped" was the poll's raise.
+- Suspects, none proven: the TV cannot fetch Apple's HLS sample; or tvOS 26 needs something pyatv's play request lacks.
+- Change: the AirPlay test now offers four things to send: a test picture made on the PC with ffmpeg (served on this network), a video file from the PC, a plain .mp4 web link, and Apple's sample. The file server logs its first 12 requests (HEAD/GET and Range, no address), so the log shows whether the TV reaches the PC. Not proven on the PC.

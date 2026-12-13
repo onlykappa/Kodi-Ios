@@ -54,10 +54,23 @@ def serve_file(path):
     kind = 'video/mp4' if path.lower().endswith(('.mp4', '.m4v')) else 'video/x-matroska' if path.lower().endswith('.mkv') else 'application/octet-stream'
 
     class Handler(BaseHTTPRequestHandler):
+        count = [0]
+
         def log_message(self, *args):
             pass
 
+        def note(self, what):
+            # Does the TV reach this PC at all? (PC #134: the TV spins after POST /play): the first 12 requests are logged, without the address.
+            if count[0] < 12:
+                count[0] += 1
+                try:
+                    import xbmc
+                    xbmc.log('Kodi Windows airplay file server: %s range=%s' % (what, self.headers.get('Range')), xbmc.LOGINFO)
+                except Exception:
+                    pass
+
         def do_HEAD(self):
+            self.note('HEAD')
             self.send_response(200)
             self.send_header('Content-Type', kind)
             self.send_header('Content-Length', str(size))
@@ -65,6 +78,7 @@ def serve_file(path):
             self.end_headers()
 
         def do_GET(self):
+            self.note('GET')
             span = parse_range(self.headers.get('Range'), size)
             start, end = span if span else (0, size - 1)
             self.send_response(206 if span else 200)

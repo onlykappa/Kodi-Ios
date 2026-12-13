@@ -344,20 +344,55 @@ def start():
         run(where if kind == 'url' else None, name, poster, facts)
 
 
+def make_test_video():
+    """A 20 s test picture with a tone made with the ffmpeg of this install (H.264 + AAC in an .mp4, the plainest thing a TV plays), or '' when ffmpeg or the encoder is missing."""
+    import subprocess
+    import tempfile
+    import xbmcvfs
+    from windows_convert import find
+    exe = find(xbmcvfs.translatePath)
+    if not exe:
+        return ''
+    out = os.path.join(tempfile.gettempdir(), 'kodi-windows-test-pattern.mp4')
+    source = ['-f', 'lavfi', '-i', 'testsrc=duration=20:size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20']
+    for video in (['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high'], ['-c:v', 'h264_mf', '-pix_fmt', 'yuv420p'], ['-c:v', 'mpeg4']):
+        try:
+            done = subprocess.run([exe, '-y', '-loglevel', 'error'] + source + video + ['-c:a', 'aac', '-shortest', '-movflags', '+faststart', out], capture_output=True, timeout=60,
+                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        except Exception:
+            continue
+        if done.returncode == 0 and os.path.isfile(out):
+            return out
+    return ''
+
+
+PLAIN_MP4 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
+
+
 def test():
-    """Settings > Tools and help > AirPlay test: Apple's public sample stream, or a video file from this PC served on this PC's address (the TV then needs no internet: PC #133, the TV drops Apple's
-    sample within 0.2 s), through the real pages."""
+    """Settings > Tools and help > AirPlay test through the real pages. Four things to send, so the tester can tell which one a TV starts (PC #134: the TV spins on Apple's HLS sample): a test picture made
+    on this PC and served on this network, a video file from this PC, a plain .mp4 web link, Apple's sample stream."""
     import xbmcgui
     from airplay_spike import SAMPLE, serve_file
-    picked = xbmcgui.Dialog().select('Send what?', ['A video file from this PC (served on this network)', 'Apple sample stream (needs internet on the TV)'])
+    picked = xbmcgui.Dialog().select('Send what?', ['Test picture made on this PC (served on this network)', 'A video file from this PC (served on this network)',
+                                                    'Plain .mp4 web link (needs internet on the TV)', 'Apple sample stream (needs internet on the TV)'])
     if picked < 0:
         return
-    if picked == 1:
+    if picked == 3:
         run(SAMPLE, 'Apple sample stream', '', 'Test video')
         return
-    path = xbmcgui.Dialog().browse(1, 'Choose a video (an .mp4 with H.264 video and AAC audio works best)', 'video')
-    if not path:
+    if picked == 2:
+        run(PLAIN_MP4, 'Plain mp4 sample', '', 'Test video')
         return
+    if picked == 0:
+        path = make_test_video()
+        if not path:
+            xbmcgui.Dialog().ok('AirPlay test', 'This PC could not make a test picture. Choose a video file instead.')
+            return
+    else:
+        path = xbmcgui.Dialog().browse(1, 'Choose a video (an .mp4 with H.264 video and AAC audio works best)', 'video')
+        if not path:
+            return
     server, url = serve_file(path)
     try:
         run(url, os.path.splitext(os.path.basename(path))[0], '', 'From this PC')
