@@ -150,6 +150,16 @@ class PlayOnTVFlow(unittest.TestCase):
         self.assertEqual(pt.pin_step(digits, ('back', None)), '123')
         self.assertEqual(pt.pin_step('', ('back', None)), '')
 
+    def test_what_can_be_sent_of_the_playing_file(self):
+        self.assertEqual(pt.classify('http://127.0.0.1:8123/x.mp4'), ('none', ''))
+        self.assertEqual(pt.classify('plugin://plugin.video.x/?a=1'), ('none', ''))
+        self.assertEqual(pt.classify('https://example.com/a.mp4'), ('url', 'https://example.com/a.mp4'))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'a.mp4')
+            open(path, 'wb').close()
+            self.assertEqual(pt.classify(path), ('file', path))
+        self.assertEqual(pt.classify(''), ('none', ''))
+
     def test_which_failures_ask_for_a_pin(self):
         self.assertTrue(pt.needs_pin({'ok': False, 'error': 'AuthenticationError'}))
         self.assertTrue(pt.needs_pin({'ok': False, 'error': 'X', 'text': 'device needs pairing'}))

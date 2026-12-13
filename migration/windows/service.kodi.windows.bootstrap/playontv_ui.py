@@ -28,6 +28,7 @@ ERRORS = {
     'notv': ('No TV found', 'The TV must be on and on the same Wi-Fi as this PC (not a guest network). If Windows asks, choose Allow.', 'Search again', 'Close'),
     'badpin': ('That PIN did not work', 'Check the 4 digits on the TV and try again.', 'Enter PIN', 'Cancel'),
     'failed': ('Could not play on %s', 'The TV did not start the video. It keeps playing on this PC.', 'Try again', 'Close'),
+    'unsupported': ('This video cannot be sent yet', 'It comes through the app, which a TV cannot reach. Videos downloaded to this PC and web links can be sent.', 'Close', 'Close'),
     'nohelper': ('AirPlay is not ready', 'This build could not start its AirPlay part. Please tell the tester what it says in the log.', 'Close', 'Close'),
 }
 
@@ -90,6 +91,7 @@ def run(url, name, poster='', facts='', tint='', log=None):
     profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')
     keys_file = os.path.join(profile, 'airplay_keys.json')
     helper = airplay_client.Helper(here, log=lambda text: log(text))
+    served = []
     events = queue.Queue()
     shown = {}
 
@@ -199,6 +201,9 @@ def run(url, name, poster='', facts='', tint='', log=None):
     def flow():
         picked = None
         try:
+            if url is None:
+                error('unsupported')
+                return
             if not helper.start():
                 said = helper.ready or {}
                 log('library did not load: %s' % said.get('error'))
@@ -303,6 +308,40 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log):
     state['run'] = False
     thread.join(3)
     del page
+
+
+def classify(path):
+    """What can be sent of the file Kodi is playing: ('file', path) a file on this PC, ('url', address) a web link a TV can reach, or ('none', '') anything else (the app's own loopback proxy,
+    plugin routes, special:// and library addresses)."""
+    path = str(path or '')
+    low = path.lower()
+    if low.startswith(('http://', 'https://')):
+        host = low.split('/')[2].split('@')[-1].split(':')[0]
+        return ('none', '') if host in ('127.0.0.1', 'localhost', '::1', '[::1]') else ('url', path)
+    if '://' in path:
+        return ('none', '')
+    return ('file', path) if os.path.isfile(path) else ('none', '')
+
+
+def start():
+    """The player's Play on TV icon: send the video playing now. Without a video playing it is the AirPlay test."""
+    import xbmc
+    if not xbmc.Player().isPlayingVideo():
+        test()
+        return
+    kind, where = classify(xbmc.Player().getPlayingFile())
+    name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
+    facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
+    poster = xbmc.getInfoLabel('Player.Art(poster)') or xbmc.getInfoLabel('VideoPlayer.Cover')
+    if kind == 'file':
+        from airplay_spike import serve_file
+        server, url = serve_file(where)
+        try:
+            run(url, name, poster, facts)
+        finally:
+            server.shutdown()
+    else:
+        run(where if kind == 'url' else None, name, poster, facts)
 
 
 def test():

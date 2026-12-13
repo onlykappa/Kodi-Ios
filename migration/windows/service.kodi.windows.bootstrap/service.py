@@ -659,6 +659,12 @@ def run():
             initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon), hash_files=False)
             xbmc.log('Kodi Windows timing: set-up files checked in %.2f s' % (_time.monotonic() - _step), xbmc.LOGINFO)
             xbmcgui.Window(10000).setProperty('KodiWindows.Initialized', 'true')
+            try:   # the Play on TV icon of the player's top row is drawn when this package carries the AirPlay Python (owner 2026-12-13: it must be there to start AirPlay from a video)
+                import airplay_client
+                if airplay_client.paths(str(Path(__file__).resolve().parent))[0]:
+                    xbmcgui.Window(10000).setProperty('KodiWindows.PlayOnTV', 'true')
+            except Exception as error:
+                xbmc.log('Kodi Windows play on TV button not set: ' + type(error).__name__, xbmc.LOGWARNING)
             import threading
 
             def publish_capabilities():   # a diagnostics file and one property: off the start path (the PC log put about 2 s between "service entered" and "workers started")
@@ -813,7 +819,7 @@ def main(argv):
         return
     if len(argv) > 1 and argv[1] == 'playontv':
         import playontv_ui
-        playontv_ui.test()   # until AirPlay is proven the corner button is hidden and this is the way in (Tools > AirPlay test): Apple's sample stream through the real pages
+        playontv_ui.start()   # the corner button of the player and Tools > AirPlay test
         return
     if len(argv) > 1 and argv[1] == 'airplayspike':
         import airplay_spike
