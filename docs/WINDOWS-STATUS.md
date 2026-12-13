@@ -1,6 +1,6 @@
 # Windows edition: full status (read this first)
 
-Branch `feature/windows-desktop`, draft PR #102. One page for the owner, the coder and the tester. Last updated with package **#119 (green, untested on the PC)**, 2026-12-12.
+Branch `feature/windows-desktop`, draft PR #102. One page for the owner, the coder and the tester. Last updated 2026-12-13 with the PC results for package **#119** (tester run up to T172, `from-pc.md`) and the coder's fixes after it (ISSUE-WIN-100, -101; not yet in a package).
 Detail lives in `docs/ISSUES.md` (one entry per problem, ISSUE-WIN-n, newest at the bottom), `docs/DECISIONS.md` (DEC-WIN-001 to 004), `migration/windows/README.md` and the mockups in `migration/windows/mockups/`.
 
 ## How to read the status
@@ -64,7 +64,7 @@ After the run: Export diagnostic log.
 | First launch: loading screen, setup sheet, no empty Home | PROVEN | ISSUE-WIN-64, -69; #95 first launch passed |
 | First launch after "Skip for now": hero and rows present | BUILT | reload moved behind the loading screen (ISSUE-WIN-75); #95 PASS, recheck on #119 |
 | Normal launch is instant | BROKEN | hero at about 4 s, rows about 5 s; about 1.6 s is Kodi itself before our service runs, cause not found (open item 1) |
-| Close time under 15 s | BUILT | exit guard now 6 s (ISSUE-WIN-90); #105 measured 21 s |
+| Close time under 15 s | BUILT (#119 not timed) | exit guard now 6 s (ISSUE-WIN-90); #105 measured 21 s |
 | Skin views built before the first library window opens | BUILT | ISSUE-WIN-95; this was why show pages broke (skin reloaded under them) |
 | Windows 200 % scaling (2880 x 1920 tester PC) | UNTESTED beyond layout looking right | |
 | Code signing / SmartScreen warning | NO | unsigned test build; options discussed, nothing set up |
@@ -78,7 +78,7 @@ After the run: Export diagnostic log.
 | Search results: highlight under the pointer after a reload | BUILT | pointer nudge works (log lines seen); the highlight effect itself not rechecked |
 | Mouse wheel on Home, Movies, TV | PROVEN scrolls; BUILT no longer selects the tab pills | ISSUE-WIN-45, -95. The wheel is mapped to Up/Down; Up no longer leaves the page for the pills (Home key or a click does) |
 | Wheel on Settings | PROVEN | #105 |
-| Wheel on Providers | BROKEN | list stays on row 2 (needs the slot properties from the PC) |
+| Wheel on Providers | BROKEN (#119 still) | list stays on row 2 (needs the slot properties from the PC) |
 | Wheel on Search, Library hub, show pages, Add-ons, File manager, Event log, Information, Downloaded pages, Favourites, Profiles, Drive accounts | UNTESTED | |
 | Wheel in a video = volume | PROVEN | #105 (the muted volume bar then stayed on screen; fix BUILT, ISSUE-WIN-90) |
 | Arrow keys on Home, Movies, TV (no wrap at the ends) | PROVEN | #105 |
@@ -100,14 +100,14 @@ After the run: Export diagnostic log.
 | Search genre tiles with pictures | BUILT (7 of 12) | 7 genres get a picture at once from the shipped lists (ISSUE-WIN-99); the live lookup for the other 5 never returns, cause unknown |
 | Search keyboard: Esc cancels | BROKEN | does not close; Cancel does |
 | Live TV, Sports (Windows adapters) | UNTESTED | |
-| Notifications / Library activity / Queue pages | UNTESTED | |
+| Notifications / Library activity / Queue pages | Notifications PROVEN opens (T138); a running download shows no percent or bar (T102 FAIL) | |
 
 ### Title pages
 | Item | Status | Notes |
 |---|---|---|
 | Movie details page (board 1 to 3) | PROVEN (layout) | ISSUE-WIN-48, -50 |
-| Show page: chips and episodes appear | BROKEN | episodes missing on NCIS, Naruto, Star Wars: Visions in #105/#114; skin reload under the page was the cause in the #114 log; fix BUILT (ISSUE-WIN-95), retest on #119. The "show page state" log line is now written every 10 s |
-| Back from a show page keeps the TV page | PROVEN | |
+| Show page: chips and episodes appear | BROKEN (#119: they appear but slowly: 32 s cold, 15-20 s later; TMDb Helper builds a 200-episode season in 19.7 s; `show_warm` BUILT after #119, ISSUE-WIN-101) | episodes missing on NCIS, Naruto, Star Wars: Visions in #105/#114; skin reload under the page was the cause in the #114 log; fix BUILT (ISSUE-WIN-95), retest on #119. The "show page state" log line is now written every 10 s |
+| Back from a show page keeps the TV page | PROVEN, but #119 N1: Back first lands on a raw "TMDb Helper" menu; one kodi.exe crash (0xc0000409) 25 s after two Backs on a loading show page (T169, ISSUE-WIN-101) | |
 | Quality picker, "How would you like to get it" card | UNTESTED recently | ISSUE-WIN-55 |
 | Season sheets (quality, ready, episodes, menu), chips white with menu open | BUILT | chips fix (ISSUE-WIN-90); FAIL on #90, not rechecked |
 | Cast, crew, More Like This, trailers (Details) | PROVEN stepped wheel | collection lookup logs a harmless error |
@@ -116,6 +116,7 @@ After the run: Export diagnostic log.
 ### Playback
 | Item | Status | Notes |
 |---|---|---|
+| Back / Esc in a full-screen video stops it | BUILT after #119 | #119: it left the video playing in the background (T097 FAIL); keymap hot fix retested by the tester on the PC, in the repo now (ISSUE-WIN-101) |
 | Play a link through the app's own source search (own_play, debrid link) | PROVEN plays | a test episode played; start took about 12 s (5 s to find the link) |
 | Slow start / "Buffering" with an AV1 file | BROKEN | Kodi decodes AV1 in software (log "timeout waiting for buffer"). Try Microsoft's AV1 Video Extension; the app does not yet prefer H.264 on the PC (ISSUE-WIN-97) |
 | Drive-stored ("downloaded") title opens instantly | BROKEN | owner reports a long start and buffering; not diagnosed from a log yet |
@@ -124,9 +125,9 @@ After the run: Export diagnostic log.
 | Google Drive playback | UNTESTED | |
 | Resume points, Continue Watching, Up Next, Still watching | UNTESTED | |
 | Player controls (desktop layout), seek bar, back, 10 s skips | PROVEN layout | |
-| Gear icon (Video settings) | UNTESTED | tester could not find it in #105; layout puts it left of the speed icon; `trail` logs "player controls visible ... 7124" |
+| Gear icon (Video settings) | see #119 report; own Video settings sheet BUILT after #119 (ISSUE-WIN-84) | tester could not find it in #105; layout puts it left of the speed icon; `trail` logs "player controls visible ... 7124" |
 | Video settings sheet (F8), Saturation | PROVEN opens, saturation steps | #105; the +/- steppers with Left/Right fixed in BUILT (ISSUE-WIN-90) |
-| Audio and Subtitle sheets (board 9) from the player buttons | BUILT | #118/#119 route the buttons to them; Download and apply = the app's own subtitle download |
+| Audio and Subtitle sheets (board 9) from the player buttons | PROVEN opens (#119); Audio sheet ignores Back and Esc (focus on the volume slider), NOT fixed | #118/#119 route the buttons to them; Download and apply = the app's own subtitle download |
 | Playback speed sheet | UNTESTED | phone sheet, no Windows board |
 | Subtitle delay, audio delay, volume slider in the new sheets | BUILT | |
 | Hardware decoding of H.264/HEVC | UNTESTED | |
@@ -185,6 +186,7 @@ After the run: Export diagnostic log.
 | Debug logging | off | the tester can switch it on if a plugin call must be seen |
 
 ## Open work, in the owner's order
+0. **Show-page speed (owner: MAJOR)**: `show_warm` (BUILT, unmeasured) must bring episodes to 1-2 s; measure on the next package. Also open from #119: Home key on Movies/TV tabs (script BUILT), wheel on Drama/genre tiles (focus rescue BUILT), AirPlay test needs a rebuild of the compiled part (T157), download progress not shown (T102), Audio sheet Back.
 1. **Instant launch**: find what Kodi does between loading Home and starting its first plugin (about 1.6 s), then load rows in parallel and refresh visible rows first.
 2. **Show pages** retest (#119) with the new skin-build timing; **right click, wheel and Up** retest.
 3. **Downloads**: run one on the PC and read the "windows download" lines; then Elementum/P2P and debrid playback tests.
