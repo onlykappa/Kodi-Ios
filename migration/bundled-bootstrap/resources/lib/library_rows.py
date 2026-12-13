@@ -456,7 +456,7 @@ def speed_card_text(live, history_job, size=0, bar=0):
             'card.done': ('%.1f of %.1f GB' % (done / GB, float(size) / GB)) if size and done else '%d%%' % int(float(bar or 0)),
             # PC #122: the old fallback, the first point of the speed history, is a rolling window, so "Started" read the time the sheet was opened. A start time the job or the live row
             # really carries is used; otherwise a dash.
-            'card.started': clock12(j.get('start') or live.get('started_at') or live.get('start')) if (j.get('start') or live.get('started_at') or live.get('start')) else '—'}   # board 3's third step label
+            'card.started': clock12(j.get('start') or live.get('started_at') or live.get('start') or live.get('added')) if (j.get('start') or live.get('started_at') or live.get('start') or live.get('added')) else '—'}   # board 3's third step label
 
 
 def name_quality(name):

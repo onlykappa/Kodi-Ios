@@ -688,7 +688,7 @@ def run():
 
         def onAction(self, action):
             # The phone sends a long press on a row as action 10 too (build 347): only a real Back closes the sheet.
-            if action.getId() in (9, 10, 92, 110) and not (action.getId() == 10 and select_page.ROW <= self.getFocusId() < select_page.ROW + select_page.SLOTS):
+            if action.getId() in (9, 10, 92, 110) and not (action.getId() == 10 and os.name != 'nt' and select_page.ROW <= self.getFocusId() < select_page.ROW + select_page.SLOTS):
                 self.close()
 
         def onClick(self, control):
@@ -846,7 +846,7 @@ def run():
 
         def onAction(self, action):
             # The phone sends a long press on a row as action 10 too (build 347): only a real Back closes the sheet.
-            if action.getId() in (9, 10, 92, 110) and not (action.getId() == 10 and freeup_page.ROW <= self.getFocusId() < freeup_page.ROW + freeup_page.SLOTS):
+            if action.getId() in (9, 10, 92, 110) and not (action.getId() == 10 and os.name != 'nt' and freeup_page.ROW <= self.getFocusId() < freeup_page.ROW + freeup_page.SLOTS):
                 self.close()
 
         def onClick(self, control):
@@ -1102,7 +1102,7 @@ def run():
                 focus = self.getFocusId()
                 if self.getProperty('menu'):
                     self.close_menu()
-                elif code == 10 and (show_page.EP <= focus < show_page.EP + show_page.SLOTS or show_page.REPAIR <= focus < show_page.REPAIR + show_page.SLOTS):
+                elif code == 10 and os.name != 'nt' and (show_page.EP <= focus < show_page.EP + show_page.SLOTS or show_page.REPAIR <= focus < show_page.REPAIR + show_page.SLOTS):
                     return
                 else:
                     self.finish()
