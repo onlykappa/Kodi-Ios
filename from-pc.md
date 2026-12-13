@@ -192,3 +192,16 @@ T136 PASS: Library status page opens (counts, Working now list, Check now button
 T137 PARTIAL: Favourites page opens, empty state "No favourites yet" with Import a List.
 T138 PASS: Notifications page opens (All / General / Downloads / Problems).
 T140 PARTIAL: Sports page opens (Live now 12 live, Upcoming 75 games, Leagues 18, Up next). Live TV not found in the tabs.
+
+## K and corrections
+T097 CORRECTION (FAIL for "Stop"): Backspace from a fullscreen video (Clayface, then Ava from Drive) goes back to the page but the video KEEPS PLAYING in the background: the Player Settings page later showed an "Ava" mini player with a play icon until I pressed X (stop). Earlier "stop and play again resumes" (T094) was therefore a resume of the same still-running player or a resume point; the stalled-stream log lines at 16:56 to 17:00 came from a player left running while the Wi-Fi dropped. NEW-back-keeps-playing: Back/Esc in fullscreen video should stop playback (iPhone behaviour) or at least show a clear way to stop.
+T142 PARTIAL: Settings home lists Accounts, Profiles, Skin, Interface, Player, Media, Providers, Library status, System, Services, Tools and help; Profiles, Providers, Library status, Tools and help, Player opened by mouse click.
+T143 PASS: Tools and help lists Google Drive, Favourites, Check for updates, How it works, Add-ons, File manager, Event log, Export diagnostic log, AirPlay test, Information.
+T144 PARTIAL: Player settings is Kodi's own page (tabs Videos, Music, Discs, Pictures, Language, one card, black background). Others not opened.
+T149 PASS: Add-ons: tabs My add-ons / Install from repository / Install from zip file / Search; root rows incl. "Available updates" with a red count badge; All lists add-ons with version and Enabled.
+T151 PASS: Add-on information dialog (Black) opens with summary, description, Versions and Use buttons; no crash.
+T152 PARTIAL: File manager opens with two panes (Profile directory, Add source); no copy tested.
+T153 PASS: Event log opens ("Kodi successfully started").
+T154 PASS: Information page chips (Summary, Storage, Network, Video, Hardware, Live TV / PVR, Privacy policy) are visible and not clipped; memory 75%, free space shown.
+T157 FAIL: Tools > AirPlay test: "AirPlay test failed while importing _cache: The specified module could not be found." (log: "airplay spike: library did not load: ImportError DLL load failed while importing _cache", Python 3.8.15). Still ISSUE-WIN-98 on #119: the compiled part is not loading; needs a rebuild (wheel/DLL), not a hot fix.
+T116 PASS: log shows Elementum daemon starting ("starting elementumd", jsonrpc service 127.0.0.1:18221, "Service started in 1.05 s"), plus a WARN "Unable to acquire lock" at 16:36 (the daemon from the crashed run was still alive).
