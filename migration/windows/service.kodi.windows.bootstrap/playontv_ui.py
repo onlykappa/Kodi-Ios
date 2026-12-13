@@ -214,7 +214,9 @@ def run(url, name, poster='', facts='', tint='', log=None):
                     if error('notv'):
                         continue
                     return
-                say(pt_count=len(devices), pt_state='choose', **device_props(devices, keys()))
+                say(pt_count=len(devices), **device_props(devices, keys()))
+                say(pt_state='choose')   # the names first, then the card: it never draws empty rows (PC #133 photo)
+                xbmc.sleep(150)
                 card.setFocusId(ROWS[0])
                 got = wait(lambda k, v: ('row', ROWS.index(v)) if k == 'click' and v in ROWS and ROWS.index(v) < len(devices) else (('cancel', None) if k == 'click' and v == CHOOSE_CANCEL else None))
                 if got is None or got[0] == 'cancel':

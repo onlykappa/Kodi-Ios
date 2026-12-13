@@ -96,13 +96,13 @@ def _choose(rows, cond):
         body += p.icon(PAD + 30, y + 24, 40, 'tv.png', p.GREY, '<visible>%s + %s</visible>' % (here, cold))
         body += p.icon(PAD + 30, y + 24, 40, 'tv.png', INK, '<visible>%s + %s</visible>' % (here, hot))
         for color, vis in ((p.WHITE, cold), (INK, hot)):
-            body += p.label(PAD + 94, 420, y, ROW - 8, '[B]%s[/B]' % prop('pt.n%d' % k), 'wd_body', color, 'left', '<aligny>center</aligny><visible>%s + %s</visible>' % (here, vis))
+            body += p.label(PAD + 94, y, 420, ROW - 8, '[B]%s[/B]' % prop('pt.n%d' % k), 'wd_body', color, 'left', '<aligny>center</aligny><visible>%s + %s</visible>' % (here, vis))
         ready = 'String.IsEqual(Window.Property(pt.s%d),ready)' % k
         pin = 'String.IsEqual(Window.Property(pt.s%d),pin)' % k
-        body += p.label(PAD + INNER - 30 - 200, 200, y, ROW - 8, 'Ready', 'wd_caption', p.GREEN, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, ready, cold))
-        body += p.label(PAD + INNER - 30 - 200, 200, y, ROW - 8, 'Ready', 'wd_caption', INK, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, ready, hot))
-        body += p.label(PAD + INNER - 30 - 200, 200, y, ROW - 8, 'Needs PIN', 'wd_caption', AMBER, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, pin, cold))
-        body += p.label(PAD + INNER - 30 - 200, 200, y, ROW - 8, 'Needs PIN', 'wd_caption', INK, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, pin, hot))
+        body += p.label(PAD + INNER - 30 - 200, y, 200, ROW - 8, 'Ready', 'wd_caption', p.GREEN, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, ready, cold))
+        body += p.label(PAD + INNER - 30 - 200, y, 200, ROW - 8, 'Ready', 'wd_caption', INK, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, ready, hot))
+        body += p.label(PAD + INNER - 30 - 200, y, 200, ROW - 8, 'Needs PIN', 'wd_caption', AMBER, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, pin, cold))
+        body += p.label(PAD + INNER - 30 - 200, y, 200, ROW - 8, 'Needs PIN', 'wd_caption', INK, 'right', '<aligny>center</aligny><visible>%s + %s + %s</visible>' % (here, pin, hot))
         body += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
                  '<onup>%d</onup><ondown>%d</ondown><visible>%s</visible></control>' % (ident, PAD, y, INNER, ROW - 8, up, down, here))
         y += ROW

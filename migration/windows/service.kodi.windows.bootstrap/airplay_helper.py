@@ -113,6 +113,11 @@ async def main():
                     error = playing.exception()
                     if error is not None:
                         say('start: the TV stopped the stream after %.1f s' % waited)
+                        try:   # what does the TV say it is doing? (PC #133: it answers HTTP 500 to the poll at once; is anything playing, paused or idle?)
+                            seen = await asyncio.wait_for(session.metadata.playing(), 4)
+                            say('start: the TV reports %s, position %s of %s' % (str(getattr(seen, 'device_state', '?')), getattr(seen, 'position', None), getattr(seen, 'total_time', None)))
+                        except Exception as probe:
+                            say('start: the TV could not say what it is doing (%s)' % type(probe).__name__)
                         session.close()
                         session = None
                         send(failure(error))

@@ -2210,6 +2210,18 @@ class PlayOnTVPages(unittest.TestCase):
         for text in ('Watch on this PC', 'Stop', 'Playing on', 'pt.tint', 'pt.poster'):
             self.assertIn(text, now)
 
+    def test_nothing_is_drawn_outside_its_card(self):
+        """PC #133 photo: the TV names were drawn at the bottom (a swapped position and size); every control must lie inside the card that holds it."""
+        root = self.roots()[playontv.CARD_FILE]
+        for card in root.iter('control'):
+            if card.get('type') != 'group' or card.findtext('width') != str(playontv.CARD_W):
+                continue
+            height = int(card.findtext('height'))
+            for child in card.findall('control'):
+                if child.get('type') in ('label', 'image', 'button'):
+                    top, h = int(float(child.findtext('top') or 0)), int(float(child.findtext('height') or 0))
+                    self.assertLessEqual(top + h, height, (child.get('type'), child.findtext('label'), top, h, height))
+
     def test_installs_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / '1080i').mkdir()
