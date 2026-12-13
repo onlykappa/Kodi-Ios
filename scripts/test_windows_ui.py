@@ -2029,6 +2029,92 @@ class LiveNowDesktop(unittest.TestCase):
             self.assertIn('Property(%s)' % key, text)
 
 
+class LibraryGridDesktop(unittest.TestCase):
+    """Windows Library (owner-approved mockup 2026-12-13, Board C): a six-across poster grid under one toolbar row."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('windows_librarymanager', ROOT / 'migration/windows/ui/librarymanager.py')
+        cls.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.m)
+        cls.root = ET.fromstring(cls.m.xml().split('?>', 1)[1])
+
+    def test_every_id_the_page_script_uses_exists(self):
+        import library_files_page as lp
+        ids = {n.get('id') for n in self.root.iter('control') if n.get('id')}
+        wanted = {str(x) for x in (lp.BACK, lp.TAB_SHOWS, lp.TAB_MOVIES, lp.SEARCH, lp.SORT, lp.STORE, lp.STORE_BAR, lp.STORE_USED, lp.STORE_OURS, lp.LIST)}
+        wanted |= {str(lp.MOVIE + n) for n in range(lp.SLOTS)}
+        self.assertEqual(wanted - ids, set())
+
+    def test_six_across_inside_the_screen_and_whole_titles(self):
+        import library_files_page as lp
+        cells = [n for n in self.root.iter('control') if n.get('type') == 'button' and n.get('id') and lp.MOVIE <= int(n.get('id')) < lp.MOVIE + lp.SLOTS]
+        lefts = sorted({int(n.findtext('left')) for n in cells})
+        self.assertEqual(len(lefts), 6)
+        self.assertLessEqual(max(int(n.findtext('left')) + int(n.findtext('width')) for n in cells), 1920)
+        titles = [n for n in self.root.iter('control') if n.get('type') == 'textbox' and 'mov.0.title' in (n.findtext('label') or '') and n.findtext('font') == 'wd_button']
+        self.assertTrue(titles)                  # a textbox wraps; a one-line label would cut a long title
+
+    def test_windows_always_uses_the_grid(self):
+        text = (ROOT / 'migration/bundled-bootstrap/library_manager.py').read_text(encoding='utf-8')
+        self.assertIn("if os.name == 'nt':", text.split('def load_view')[1].split('def save_view')[0])
+
+
+class LibraryShowDesktop(unittest.TestCase):
+    """Windows Library show page (owner-approved mockup 2026-12-13, Board D): wide, three number cards that do not overlap, slim episode rows."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('windows_libraryshow', ROOT / 'migration/windows/ui/libraryshow.py')
+        cls.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.m)
+        cls.root = ET.fromstring(cls.m.xml().split('?>', 1)[1])
+
+    def test_every_id_the_page_script_uses_exists(self):
+        import library_show_page as sp
+        ids = {n.get('id') for n in self.root.iter('control') if n.get('id')}
+        wanted = {str(x) for x in (sp.BACK, sp.MORE, sp.SELECT, sp.CHOOSE, sp.LIST, sp.MENU_DIM)}
+        wanted |= {str(sp.SEASON + n) for n in range(sp.SEASONS)} | {str(sp.EP + n) for n in range(sp.SLOTS)}
+        wanted |= {str(sp.REPAIR + n) for n in range(sp.SLOTS)} | {str(sp.BAR + n) for n in range(sp.SLOTS)} | {str(sp.MENU + n) for n in range(sp.MENU_ITEMS)}
+        self.assertEqual(wanted - ids, set())
+
+    def test_number_cards_do_not_overlap_and_fit(self):
+        m = self.m
+        xs = [m.M + i * (m.CARD_W + m.CARD_GAP) for i in range(3)]
+        for a, b in zip(xs, xs[1:]):
+            self.assertGreaterEqual(b - (a + m.CARD_W), m.CARD_GAP)
+        self.assertLessEqual(xs[-1] + m.CARD_W, 1920 - m.M)
+
+    def test_empty_state_says_what_is_empty(self):
+        text = self.m.xml()
+        self.assertIn('Nothing from this show is on Google Drive yet', text)
+
+
+class LibrarySheetDesktop(unittest.TestCase):
+    """Windows transfer / movie sheet (owner-approved mockup 2026-12-13, Boards B and E)."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('windows_libraryitem', ROOT / 'migration/windows/ui/libraryitem.py')
+        cls.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.m)
+        cls.root = ET.fromstring(cls.m.xml().split('?>', 1)[1])
+
+    def test_every_id_the_page_script_uses_exists(self):
+        import library_page as lp
+        ids = {n.get('id') for n in self.root.iter('control') if n.get('id')}
+        wanted = {'9099', '9200', '9201', '9202', '9203', '9004', str(lp.PEAK)} | {str(lp.STEP_BARS + i) for i in range(3)}
+        self.assertEqual(wanted - ids, set())
+
+    def test_title_wraps_and_panel_fits_the_screen(self):
+        title = next(n for n in self.root.iter('control') if n.get('type') == 'textbox' and (n.findtext('label') or '').endswith('Property(title)]'))
+        self.assertEqual(title.findtext('font'), 'wd_page')       # a textbox: a long title wraps whole, never "..."
+        self.assertLessEqual(self.m.PX + self.m.PW, 1920)
+        self.assertLessEqual(self.m.PY + self.m.PH, 1080)
+
+    def test_actions_sit_in_one_row(self):
+        row = [n for n in self.root.iter('control') if n.get('type') == 'grouplist' and any(c.get('id') == '9201' for c in n)]
+        self.assertEqual(len(row), 1)
+        self.assertEqual([c.get('id') for c in row[0] if c.get('id')], ['9201', '9202', '9203'])
+
+
 if __name__ == '__main__':
     unittest.main()
 

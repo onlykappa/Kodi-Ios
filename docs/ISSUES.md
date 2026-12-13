@@ -10424,3 +10424,13 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Not drawn: the mockup's "N sources" per game: the page has no such count (sources are on the game page).
 - Not proven: no Kodi render yet (rig not run) and not on the PC. Regression protection: `test_windows_ui.py` `LiveNowDesktop` (ids, full width, inside the screen, properties).
 - Still to build from the approved set: Library status, transfer sheet, Library TV/Movies grid, show page, movie page.
+
+## ISSUE-WIN-122: Windows Library grid, show page and transfer sheet rebuilt (owner approval 2026-12-13, "ok build it")
+- Before (owner PC screenshots): the Library, the show page and the transfer sheet were the phone's 1080-wide pages drawn small in a wide window, with stat tiles overlapping and the sheet title cut ("Night of the Living ...").
+- Change: three Windows-only generators, installed by `windows_apply_ui.py` after the shared pages, with the same ids and properties so the page scripts are unchanged:
+  `librarymanager.py` (Board C: toolbar with TV Shows / Movies, one slim storage bar, Sort, Search over a six-across poster grid, whole wrapped titles, one state chip each),
+  `libraryshow.py` (Board D: art banner, three evenly spaced number cards, season chips, slim episode rows, a real empty state; the ••• menu moved to the right of the canvas),
+  `libraryitem.py` (Boards B and E: centred panel, whole two-line title, three-step line, Right now / Average / Done / Started tiles, facts when ready, needs-you card, actions in one row).
+- Shared file touched (Windows-guarded): `library_manager.load_view` returns "grid" when `os.name == 'nt'` (the Windows page draws the grid only; the phone keeps its list/grid choice).
+- Not built yet: Board A (Library status, the transfers list), which is still the phone column. The sheet drops the speed graph (the mockup has none); its "peak" label is parked off screen because the page script moves it.
+- Not proven: no Kodi render yet and not on the PC. Regression protection: `test_windows_ui.py` `LibraryGridDesktop`, `LibraryShowDesktop`, `LibrarySheetDesktop`.

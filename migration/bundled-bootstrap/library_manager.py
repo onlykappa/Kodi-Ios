@@ -233,6 +233,8 @@ def _views(state_dir):
 
 def load_view(state_dir, tab='movie'):
     """The view the owner chose last for a side ('movie' or 'tv'): 'list' (the default, owner's choice) or 'grid'."""
+    if os.name == 'nt':   # the Windows page draws the poster grid only (docs/design/windows-library-transfers-mockups.html, Board C)
+        return 'grid'
     view = _views(state_dir).get('movies' if tab == 'movie' else 'tv')
     return view if view in ('list', 'grid') else 'list'
 
