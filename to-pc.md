@@ -1,4 +1,6 @@
-# PC test list for build #124 (commit a340088; includes everything from #123 00e167f)
+# PC test list for build #125 (commit ccd3106; includes everything from #123 and #124)
+
+Test #125. Tests 1-43 below still apply; read the #125 section at the end first.
 
 Test #124, not #123. Items 12, 15, 16, 17 and 33 below now have fixes (see the #124 section at the end).
 
@@ -61,3 +63,18 @@ Send results to from-pc.md. No private data in the file.
 41. Search results with no poster: the title is written on the card instead of a blank.
 42. Close (X): time to Application stopped and to process gone (guard is now 4 s). Copy the log line `Kodi Windows exit waiting:` (thread name@file:line); it says what holds the exit.
 43. Home launch log: copy any "failed (Invalid params)" line, now with `[kind, N chars]`.
+
+## #125 additions (commit ccd3106)
+44. First launch (fresh profile): "Set up Kodi" shows RECOMMENDED (Google Drive, Streaming) and OPTIONAL (Trakt, Subtitles, Notifications). Rows reachable with keys and mouse; the white button names the next recommended step and reads Done when both are signed in; Skip for now works. Report anything cut off.
+45. Accounts page: Trakt is under OPTIONAL with a Subtitles row ("No key yet. Videos play without subtitles"); Up/Down reach every row; Enter on Subtitles opens the card.
+46. Add a subtitle key card: Open key page opens the browser (confirm it is the SubDL API page: write down what it shows, not the key); Paste key opens the keyboard, Ctrl+V works; after saving the Subtitles row reads "Subtitle key saved". Not now and Esc close it. Log line: `Kodi Windows subtitle key: saved (subdl)`; the key must appear nowhere in the log.
+47. Subtitle sheet in a video, no key: Download and apply opens the key card. With a key: it finds and applies subtitles; report the time.
+48. Library manager (Movies / TV Shows tabs, `RunScript(service.kodi.ios.bootstrap,library_manager)`): the whole page is visible, rows are reachable with keys and mouse, a row opens its sheet, Delete of a finished download works (use a test item).
+49. Export log: the box path shows `<user>` and the saved file has no Windows user name (also none with doubled backslashes).
+50. Home top pills: Right and Left step between the shown pills; Tab still goes hero <-> pill; wheel and Up on the hero still must not reach the pills.
+51. Audio sheet: volume Left/Right; read `Kodi Windows audio sheet: volume A -> B` for each press and report whether one press makes several changes.
+52. Source ranking: an episode or movie that has French/Castellano releases: the best fit must not be a French audio release unless it also says English. Report the title and the picked release name.
+53. Close (X): report `exit waiting:` lines and the time to process gone (guard is 3 s now).
+54. Upload after restart: `Drive copy: resuming an earlier upload session` appears when a copy continues after a restart.
+55. New log lines, copy them: `[play +N.N s]` on `quality sheet answer` and `hand-over`; `show warm pass:`; `showcache: miss, built live (reason)`; `precompile: ... .pyc files before, ... after`; `Kodi iOS Library index: total=...` after opening Library status with a finished download (does it say ready=0 although a movie is on Drive?).
+56. SPORTS (tester, deep dive): finding a source takes a long time. Open the Sports tab, pick a live or upcoming game, and time: tap to sources list, sources list to first picture. Copy every `source check:` line and its timing, the number of sources tried and which add-on finally played. Report which step is slow (listing sources, checking each source one by one, opening the stream) and whether checks run one after another or together. Try two games. No private data.
