@@ -1,0 +1,13 @@
+--- C:/Users/Balla/AppData/Local/Temp/claude/s/433348802772/scratchpad/orig/airplay_helper.137.py	2026-12-13 14:17:15.947654600 -0800
++++ C:/Users/Balla/Kodi-Reimagined-137/addons/service.kodi.windows.bootstrap/airplay_helper.py	2026-12-13 14:17:16.451681300 -0800
+@@ -124,6 +124,10 @@
+         return
+     trace_http()
+     try:
++        import os as _os   # PC hot fix: the helper's own folder is not on sys.path (python311 is started isolated)
++        _here = _os.path.dirname(_os.path.abspath(__file__))
++        if _here not in sys.path:
++            sys.path.insert(0, _here)
+         import airplay_tvos26
+         airplay_tvos26.apply(say)
+         tvos26 = airplay_tvos26

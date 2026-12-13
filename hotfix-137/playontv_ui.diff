@@ -1,0 +1,98 @@
+--- C:/Users/Balla/AppData/Local/Temp/claude/s/433348802772/scratchpad/orig/playontv_ui.137.py	2026-12-13 14:30:27.477383900 -0800
++++ C:/Users/Balla/Kodi-Reimagined-137/addons/service.kodi.windows.bootstrap/playontv_ui.py	2026-12-13 14:36:01.213475100 -0800
+@@ -317,12 +317,81 @@
+     low = path.lower()
+     if low.startswith(('http://', 'https://')):
+         host = low.split('/')[2].split('@')[-1].split(':')[0]
+-        return ('none', '') if host in ('127.0.0.1', 'localhost', '::1', '[::1]') else ('url', path)
++        if host in ('127.0.0.1', 'localhost', '::1', '[::1]'):
++            return ('relay', path) if '/drive/' in path else ('none', '')   # PC hot fix: the Drive proxy is relayed to the LAN
++        return ('url', path)
+     if '://' in path:
+         return ('none', '')
+     return ('file', path) if os.path.isfile(path) else ('none', '')
+ 
+ 
++def serve_relay(target):
++    """PC hot fix: a LAN-facing relay in front of the app's loopback Drive proxy, so a TV can fetch the video (Range requests are passed on, the body is streamed)."""
++    import http.client
++    import threading
++    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++    from urllib.parse import urlsplit
++    from airplay_spike import local_address
++    parts = urlsplit(target)
++    upstream_port = parts.port
++    path = parts.path + ('?' + parts.query if parts.query else '')
++
++    class Handler(BaseHTTPRequestHandler):
++        count = [0]
++        protocol_version = 'HTTP/1.1'
++
++        def log_message(self, *args):
++            pass
++
++        def note(self, what, extra=''):
++            if self.count[0] < 400:
++                self.count[0] += 1
++                try:
++                    import xbmc
++                    xbmc.log('Kodi Windows airplay relay: %s range=%s %s' % (what, self.headers.get('Range'), extra), xbmc.LOGINFO)
++                except Exception:
++                    pass
++
++        def forward(self, method):
++            self.note(method)
++            try:
++                connection = http.client.HTTPConnection('127.0.0.1', upstream_port, timeout=60)
++                headers = {}
++                if self.headers.get('Range'):
++                    headers['Range'] = self.headers.get('Range')
++                connection.request(method, path, headers=headers)
++                reply = connection.getresponse()
++                self.send_response(reply.status)
++                for name in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
++                    if reply.getheader(name):
++                        self.send_header(name, reply.getheader(name))
++                if not reply.getheader('Accept-Ranges'):
++                    self.send_header('Accept-Ranges', 'bytes')
++                self.end_headers()
++                if method == 'GET':
++                    sent = 0
++                    while True:
++                        chunk = reply.read(65536)
++                        if not chunk:
++                            break
++                        self.wfile.write(chunk)
++                        sent += len(chunk)
++                    self.note('done', 'status=%s bytes=%d' % (reply.status, sent))
++                connection.close()
++            except Exception as error:
++                self.note('error', type(error).__name__)
++
++        def do_HEAD(self):
++            self.forward('HEAD')
++
++        def do_GET(self):
++            self.forward('GET')
++
++    server = ThreadingHTTPServer(('0.0.0.0', 0), Handler)
++    threading.Thread(target=server.serve_forever, name='kodi-windows-airplay-relay', daemon=True).start()
++    return server, 'http://%s:%d/video.mp4' % (local_address(), server.server_address[1])
++
++
+ def start():
+     """The player's Play on TV icon: send the video playing now. Without a video playing it is the AirPlay test."""
+     import xbmc
+@@ -339,6 +408,12 @@
+         try:
+             run(url, name, poster, facts)
+         finally:
++            server.shutdown()
++    elif kind == 'relay':
++        server, url = serve_relay(where)
++        try:
++            run(url, name, poster, facts)
++        finally:
+             server.shutdown()
+     else:
+         run(where if kind == 'url' else None, name, poster, facts)

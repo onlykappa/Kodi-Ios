@@ -778,3 +778,40 @@ Library (tests 31/32): poster keys PASS: Down from the toolbar reaches the first
 AirPlay (test 34) PARTLY: keypad title "PIN from the TV" in full; owner typed the PIN after 33 s: `pairing worked` (srptools 1.0.1 fix confirmed). Then `failed: HttpError ... code 500`; card "Sending failed: HttpError"; nothing plays on the TV. Second run (TV already paired, no PIN) with a hot-fixed installed helper (failure() logs frames): `failed in: http.py:495 send_and_receive <- http.py:422 get <- player.py:84 _wait_for_media_to_end <- player.py:68 play_url <- __init__.py:137 play_url`, again HTTP 500. So pairing + play request work; the TV drops/never loads Apple's sample. File route not tested (no .mp4; owner says streams and downloads matter, not a local file). Firewall prompt for the helper python appeared again and was allowed (owner pre-approved).
 Audio sheet line: not captured (no video running at the time; #130 and #132).
 LIVE TV (coder question): (1) no Live tab on Home (tabs: Home, Movies, TV, Library, Search) and none in the top icons; (2) Skin.HasSetting(Portrait.HasLive) and Portrait.Live both false; (3) log has no `tabs_sync` and no `Kodi iOS live:` line at start; no live_* file in addon_data; 0 Tracebacks; (4) opening it with RunScript service.kodi.ios.bootstrap,live (via openlib) WORKS: page "Live", "Live channels . 50 of 1,606 channels", tabs For you / Local / News / Movies / Kids / Docs / Shows, a "Local news" card "See your local stations / Choose your area", a News row with LIVE cards (logos and stills); log: `live: page built in 0.8 s (from what is saved, 50 channels shown of 1606)` and `page built in 5.7 s (with the guide fetched)`, `logos saved 24 of 24`. A click on the first News card (mouse) gave no picture within 30 s (not proven that it plays; click may have missed). (5) raw.githubusercontent.com and github.com both answer HTTP 200 from this PC.
+
+## BUILD #133 / #134 / #137 PC RESULTS (Windows PC, 2026-12-13)
+
+Seen on this PC only. No private data. Hot fixes were made to the installed copies only; diffs are in `hotfix-137/`.
+
+### #133: 3 PASS, 2 FAIL
+- PASS Drive scan (125 ready / 128 videos). PASS Live tab sync. PASS Settings. PASS show page (episodes ~26 s).
+- FAIL Live Now page does not scroll. FAIL AirPlay (HttpError 500 on /playback-info).
+
+### #134: 2 PASS, 3 FAIL, 1 fixed by hotfix
+- PASS Customisation sheet (owner: Live pill a little buggy, not reproduced by me). PASS AirPlay pairing.
+- FAIL Settings home ~90 px too tall. FAIL AirPlay: TV accepted POST /play then only spun. FAIL game-page / Live Now scrolling (wheel and PageDown do nothing on the game page; Live Now had no scrollbar).
+- Fixed by hotfix: stale "ready / checking" counter on the sports game page (`pending = 0 if finished and not checking` in sports_source_view.build; now in 44d0bf6).
+- Sports lag: tap to game page ~11 s, first content ~14 s after first tap, page XML loaded 3 times from re-taps, 30 "Non-Existent Control 9801..9830" exceptions before Live Now loads.
+
+### #137: 8 PASS, 3 FAIL, 1 SKIP, 1 fixed by hotfix
+- PASS Drive scan. PASS Settings home fits. PASS Customisation + Tabs/Live (pill flips, tab bar follows, buggy pill not reproduced).
+- PASS AirPlay PC test picture (TV played it, pause and skip worked, stopped at clip end). PASS Apple HLS sample (played, pause/skip worked).
+- PASS Play on TV icon is in the player overlay.
+- FAIL plain https .mp4 web link: TV asks `FCUP_Response_URL` (type=unhandledURL), never plays, "never reported playing in 45 s".
+- FAIL Drive movie, Play on TV icon: card "This video cannot be sent" (Drive proxy is 127.0.0.1 only). Card has two Close buttons.
+- FAIL Drive movie opens slowly: ~34 s from tap to video. Between `Creating Demuxer` and `Opening stream` there are 59 Drive range requests (~0.5 s each) walking the whole 3-5 GB file (offsets 0, 38 MB, 133 MB ... up to the end, then back to the head).
+- SKIP game page `first frame drawn` lines, scroll-bar drag, Live Now scroll bar (not tested on #137).
+- Fixed by hotfix (needed for any AirPlay): helper cannot import `airplay_tvos26` (its folder is not on sys.path), so the TV spun. Fix = insert helper folder in sys.path before the import. Diff: `hotfix-137/airplay_helper.diff`. With it the picture and sample play.
+
+### NEW: Drive movie cast works with a LAN relay (hot fix, PC-proven)
+- `hotfix-137/playontv_ui.diff`: `classify()` returns `relay` for a loopback `/drive/` URL; `serve_relay()` is a 0.0.0.0 HTTP server that forwards GET/HEAD plus Range to the loopback Drive proxy and streams the body; the TV gets `http://<PC LAN ip>:<port>/video.mp4`.
+- First try (45 s timeout): TV fetched through the relay (log `airplay relay: GET range=bytes=N-end`), scanned the file with many ranges that it abandoned (ConnectionResetError), and the helper gave up at 45 s.
+- Second try: `hotfix-137/airplay_tvos26.diff` raises the wait 45 s to 240 s. **The movie played on the TV** (owner: "MOVIE PLAYED"). Relay log shows the TV read the file's tail (5141495808-5141505421), then head, then 7 MB chunks; started playing ~4 min after send (14:34:27 first request, last scan lines 14:37:58). Not proven: how long until the picture appeared; sound; pause/skip on the movie.
+- Root problem is still the slow start: the TV and Kodi both walk the file with small ranges at ~0.5 s each through the Drive proxy. Suggest: cache the file's head and tail (16 MB each) in the relay and read ahead in big chunks, remux with faststart if converting is ever on, and show "Getting ready" instead of a timeout. Replace the fixed 6 s loader wait with the first `playbackState` event; the card progress bar never moves; log the reason when the icon says cannot be sent.
+
+### Open issues
+1. Ship the three hot fixes (sys.path, relay, 240 s wait).
+2. Drive file start-up time (both on the PC player and on the TV).
+3. Plain web link cast (`FCUP_Response_URL`).
+4. Game page / Live Now scroll, sports lag, game-page timing lines untested on #137.
+5. Loader delay (6 s), progress bar stuck, duplicate Close buttons.

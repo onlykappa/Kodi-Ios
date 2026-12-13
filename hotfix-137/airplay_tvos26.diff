@@ -1,0 +1,13 @@
+--- C:/Users/Balla/AppData/Local/Temp/claude/s/433348802772/scratchpad/orig/airplay_tvos26.137.py	2026-12-13 14:36:00.730690800 -0800
++++ C:/Users/Balla/Kodi-Reimagined-137/addons/service.kodi.windows.bootstrap/airplay_tvos26.py	2026-12-13 14:36:00.943265600 -0800
+@@ -127,8 +127,8 @@
+                 if state == 'stopped' and (started or asyncio.get_event_loop().time() - began > 3):
+                     say('the TV reports stopped')
+                     return
+-                if not started and asyncio.get_event_loop().time() - began > 45:
+-                    say('the TV never reported playing in 45 s (last state %s)' % state)
++                if not started and asyncio.get_event_loop().time() - began > 240:
++                    say('the TV never reported playing in 240 s (last state %s)' % state)
+                     return
+                 await asyncio.sleep(1.0)
+     player.AirPlayPlayer.play_url = play
