@@ -293,7 +293,7 @@ class ConnectCard(Banner):
   if not video_on_screen(xbmc):return
   home=xbmcgui.Window(10000)
   def stop():
-   home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','stop':'','dot1':'','dot2':'','dot3':''})
+   home.setProperty(TV_STOP,'1');self.apply({'title':'Stopping…','sub':'','note':'','stop':'','dot1':'','dot2':'','dot3':''})
    xbmc.log('Kodi iOS Play on TV: Stop tapped on the connecting card',xbmc.LOGINFO)
   try:
    Win=airplay_flow.make_card(xbmc,xbmcgui,stop);here=os.path.dirname(os.path.abspath(__file__))
@@ -326,8 +326,8 @@ class ConnectCard(Banner):
   if self.win is None:return
   import time
   slow=time.monotonic()-self.shown_at>=self.flow.SLOW_AFTER
-  view=self.flow.card_view(self.phase,tv=self.tv,slow=slow)
-  self.apply({k:v for k,v in view.items() if k in ('sub','dot1','dot2','dot3') and view[k]!=getattr(self.win,'props',{}).get(k)})
+  view=self.flow.card_view(self.phase,tv=self.tv,slow=slow,elapsed=time.monotonic()-self.shown_at)
+  self.apply({k:v for k,v in view.items() if k in ('sub','note','dot1','dot2','dot3') and view[k]!=getattr(self.win,'props',{}).get(k)})
  def done(self,at=None):
   if self.win is None:return   # no TV was ever chosen here: nothing to turn green
   self.apply(self.flow.card_done(at,tv=self.tv));self.xbmc.sleep(2000);self.close()
@@ -484,6 +484,15 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
   import library_tools,xbmcvfs
   profile=xbmcvfs.translatePath('special://profile/');library_tools.begin_airplay(profile,title)
  except Exception:profile=None
+ # ISSUE-769 (owner, build 1349, log 4ffbc67a): Drive uploads and library preparation ran at 0.3-0.8 MB/s on the same link while the movie
+ # was fetched (0.13-0.4 MB/s), so the TV starved ("No response for media file in 14.89 s"). Uploads and conversion now wait for the whole of
+ # AirPlay and start again on their own 2 minutes after it ends (release_airplay). The owner's own Pause is never overwritten.
+ if profile:
+  try:
+   import transfer_control
+   for kind in transfer_control.KINDS:
+    if not transfer_control.paused(profile,kind):transfer_control.set_paused(profile,kind,True,why='airplay')
+  except Exception as error:diagnostics.log_exception(xbmc,'airplay_pause_background',error)
  import time,xbmcgui
  # Build 186 (owner: "airplay stops out of nowhere"): the copies, uploads and conversion step aside from now on.
  home=xbmcgui.Window(10000);airplay.mark_busy(home,time.time())
