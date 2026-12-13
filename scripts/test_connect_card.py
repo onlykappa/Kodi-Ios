@@ -16,7 +16,10 @@ class Page(unittest.TestCase):
     def test_views(self):
         self.assertEqual(flow.card_view('connecting')['dot3'], '1')
         self.assertEqual(flow.card_view('opening')['dot2'], '')
-        self.assertEqual(flow.card_view('ready', slow=True)['sub'], flow.SLOW_WORDS)
+        v = flow.card_view('ready', slow=True, elapsed=23.7)
+        self.assertEqual(v['sub'], 'Getting the first seconds ready')   # ISSUE-769: the real step stays; slow words go to the note
+        self.assertEqual(v['note'], 'Step 2 of 3 \u00b7 23 s \u00b7 slow to reach this iPhone')
+        self.assertEqual(flow.card_view('opening', elapsed=4)['note'], 'Step 1 of 3 \u00b7 4 s')
         self.assertEqual(flow.card_view('opening', tv='Den')['title'], 'Connecting to Den')
         d = flow.card_done(1452)
         self.assertEqual((d['sub'], d['done'], d['stop']), ('From 24:12', '1', ''))

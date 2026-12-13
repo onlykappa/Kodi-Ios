@@ -424,12 +424,15 @@ CARD_STEPS = {'opening': ('Getting the movie ready', 1), 'inspecting': ('Getting
               'connecting': ('Waiting for the TV to start playing', 3)}
 
 
-def card_view(phase='', tv='', slow=False):
-    """Properties of the card for the native phase ('' before the native side says one). `slow`: the card has been up for SLOW_AFTER seconds."""
+def card_view(phase='', tv='', slow=False, elapsed=0):
+    """Properties of the card for the native phase ('' before the native side says one). `slow`: the card has been up for SLOW_AFTER seconds.
+    ISSUE-769 (owner, build 1349): the line never changed and the slow words replaced what was really happening. `sub` now always says what the
+    phone is doing, `note` says which step of 3 and how long it has taken, and the slow words join the note instead of replacing the step."""
     words, step = CARD_STEPS.get(phase, CARD_STEPS['opening'])
+    note = 'Step %d of 3 \u00b7 %d s' % (step, max(0, int(elapsed)))
     if slow:
-        words = SLOW_WORDS
-    return {'title': 'Connecting to %s' % (tv or 'your TV'), 'sub': words, 'dot1': '1' if step >= 1 else '', 'dot2': '1' if step >= 2 else '', 'dot3': '1' if step >= 3 else '',
+        note = '%s \u00b7 slow to reach this iPhone' % note
+    return {'title': 'Connecting to %s' % (tv or 'your TV'), 'sub': words, 'note': note, 'dot1': '1' if step >= 1 else '', 'dot2': '1' if step >= 2 else '', 'dot3': '1' if step >= 3 else '',
             'stop': 'Stop', 'done': ''}
 
 
@@ -439,7 +442,7 @@ def card_done(at=None, tv=''):
     if at:
         at = int(at)
         sub = 'From %d:%02d:%02d' % (at // 3600, at // 60 % 60, at % 60) if at >= 3600 else 'From %d:%02d' % (at // 60, at % 60)
-    return {'title': 'Playing on %s' % (tv or 'your TV'), 'sub': sub, 'dot1': '', 'dot2': '', 'dot3': '', 'stop': '', 'done': '1'}
+    return {'title': 'Playing on %s' % (tv or 'your TV'), 'sub': sub, 'note': '', 'dot1': '', 'dot2': '', 'dot3': '', 'stop': '', 'done': '1'}
 
 
 def card_page():
@@ -465,7 +468,8 @@ def card_page():
             '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="160">WindowClose</animation>' +
             _img(0, 0, CW, CH, MEDIA + 'qc_card.png', 'F51C1C1E', border='96') + track + spin + done_ring + glyph_tv + glyph_ok +
             _lab(40, 300, CW - 80, 70, _p('title'), 'font_main_bold', WHITE, 'center') +
-            _lab(40, 376, CW - 80, 56, _p('sub'), 'font_mini', GREY, 'center') + dots +
+            _lab(40, 376, CW - 80, 56, _p('sub'), 'font_mini', GREY, 'center') +
+            _lab(40, 440, CW - 80, 50, _p('note'), 'font_mini', GREY, 'center', '<visible>%s</visible>' % _has('note')) + dots +
             '<control type="group"><left>%d</left><top>%d</top>' % ((CW - 220) // 2, 566) +
             _capsule(CARD_STOP, 220, _p('stop'), False, _has('stop'), h=96) + '</control></control>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Play on TV connecting card (ISSUE-747, mockup board 2) -->\n'
