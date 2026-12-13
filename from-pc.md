@@ -280,3 +280,5 @@ Side finding (T102): the Library status page now shows "Operation Kabul, Uploadi
 - The gear, bell, refresh and power buttons not reacting to the mouse: the owner confirmed the Claude chat window was covering the top-right of Kodi, so the clicks never reached Kodi. Not a bug. Two skin experiments I tried for it (button size/texture, and removing the focus fade animation on 9206 to 9209) were both reverted; Home.xml is back to the original.
 - Side effect to know: the test queued a 720p download of "The Odyssey" (about 3.8 GB) on the owner's AllDebrid/Drive; it is in the Library status queue behind Operation Kabul.
 - T022 (rightmost poster opens its neighbour) and the earlier "click near the right edge opened Settings" may also come from the chat window overlapping, so T022 is not proven either; recheck with the chat window off Kodi.
+
+## Confirmed (17:57): header icons work with the original skin once the chat window is moved. Bell click opened Notifications at once (Running now: Operation Kabul uploading, The Odyssey uploading). Home.xml is back to the original; nothing to fix.
