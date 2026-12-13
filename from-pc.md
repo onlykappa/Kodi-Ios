@@ -265,3 +265,8 @@ Installed copies edited: portable_data/userdata/keymaps/windows-desktop.xml and 
    </Home>
    <Videos>
 ```
+
+## HOT FIX 3: show-page opening time (build #119): NOT FIXED, reverted
+Attempt 1 (service.py): switched the 45 s rows probe off (it only feeds the log). Result (17:32, Running Man from TV tab, Kodi up 2 minutes, probe absent from the log): seasons list 8.3 s after the click, then "the season folder returned 200 items in 19.7 s". No faster than before, so the probe is not the cause. Reverted to the original service.py (timing patch in show_watch.py is still installed, log only).
+Finding: the slow part is TMDb Helper building the 200-episode season folder (19.7 s), not start-up contention. Speed-up ideas that need a code change (coder): cache season-1 episodes in the listing cache after the first open, or ask for only the first ~30 episodes (limits) before the full list. Shows with few episodes are ~5 s.
+Not committed to git.
