@@ -33,7 +33,7 @@ class Pauses(unittest.TestCase):
  def test_wiring(self):
   self.assertIn("set_paused(profile,kind,True,why='airplay')",(BOOT/'cast.py').read_text())
   svc=(BOOT/'service.py').read_text()
-  self.assertIn('transfer_control.reset_once(profile)',svc);self.assertIn('transfer_control.release_airplay(profile,airplay_busy(),quiet_since=quiet)',svc)
+  self.assertIn('transfer_control.reset_once(profile)',svc);self.assertIn('transfer_control.release_airplay(profile,airplay_busy() or airplay.starting(_w) or airplay.busy(_w,time.time()),quiet_since=quiet)',svc)
 
 class PausedCard(unittest.TestCase):
  def test_card_and_resume_page(self):
