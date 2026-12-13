@@ -11,3 +11,29 @@ T004 SKIP: not tested (no uninstall run).
 T005 PASS: first launch shows "Getting Kodi ready" cover with progress, then the Set up sheet at about 55 s after launch (skin views took 16.0 s on first launch: "views and shortcuts built in 16.0 s, skin reloaded once").
 T006 PASS: Skip for now (pressed 16:11:51) -> cover again, then Home with hero and Netflix Originals row within about 14 s. No empty Home.
 T007 SKIP: needs the owner to sign in (Drive, AllDebrid/TorBox, Trakt).
+
+## B. Mouse and keyboard on Home, Movies, TV
+T019 PASS: hover rim follows the pointer when moved in small steps (Blue Eye Samurai > Lucifer).
+T020 FAIL (not proven either way): after three big pointer jumps (one event each, 430>700>1000>570 px) the rim stayed on the first poster; 10 px steps followed. My tool moves in single jumps, so this may be tool-made; the rim sticks on the old poster until the pointer moves a little more (ISSUE-WIN-92/94 style).
+T021 PASS: left click on Lucifer (cold, first show page of the session) opened its page, but only after 32 s of spinner (click 16:12:50, page 16:13:22); episodes were then empty and the watcher logged "show page: 8 seasons, the episode list is empty; the season folder returned 13 items in 6.9 s" then "opened the season as the page itself" (16:13:33). Episodes then showed; the page had jumped to a season view by itself.
+T022 FAIL: clicking the rightmost, partly visible poster (BoJack, at the screen edge) opened The Witcher, the highlighted neighbour, not the poster under the pointer; the rim never moved onto it. Middle and first poster clicks not tried separately beyond Lucifer.
+T023 PASS: right click on the poster under the pointer (Blue Eye Samurai) opens its menu (Choose default player, Add to library, Episodes, Add to favourites, Download).
+T024 PASS: right click on a poster that was NOT highlighted (The Loud House) moved the rim to it and opened its menu beside it.
+T025 PASS: right click on empty space does nothing.
+T026 PASS: wheel scrolls rows down and up on Home (slow: about 1 row per 70-100 ticks).
+T027 PASS: wheel never highlighted a tab pill.
+T028 PASS: wheel at the top stays on the page (hero Play).
+T029 PASS: wheel at the bottom stops cleanly on the last row (Max Originals) after 500+ ticks, no wrap.
+T030 PASS: Home, Movies, TV, Library, Search pills all switch page on click.
+T031 PASS: Down at the last row does not wrap (10 presses stay on Max Originals).
+T032 PASS: Up from the first row reaches the hero Play; 6 more Up presses stay on the hero.
+T033 FAIL: Home key did NOT jump to the top; pressed at the bottom row the page stayed on the bottom row. Esc/Backspace goes back fine (see T075 for the odd Back from a show page).
+T034 SKIP: not tested yet.
+T035 PASS: Settings gear click opened Settings 10 of 10 times.
+T036 PASS: Search tab click opened Search 5 of 5 times (alternating with Home).
+T037 SKIP: no touchpad on this rig.
+T038 SKIP: a slim bar is at the right edge on Home; not checked that it follows the wheel.
+
+## Extra findings so far
+N1 (T075): Back from a show page lands first on a raw "TMDb Helper" menu (Movies, TV shows, People, Search), a second Back reaches Home. Seen on Lucifer and The Witcher.
+N2 (T064/T066): first show page of a session is slow: 32 s (Lucifer); The Witcher, opened later, filled its episodes in under 20 s.
