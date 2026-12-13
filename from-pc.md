@@ -237,3 +237,31 @@ Not pushed to git (per your message: diff only). Repo file changes (migration/wi
    </FullscreenVideo>
    <FullscreenLiveTV>
 ```
+
+## HOT FIX 2: T033 Home key does not go to the top (build #119)
+Cause (log): the keymap's `<home>SetFocus(101)</home>` in the Home window does fire (trail "focus 101" at 17:24:57) but 101 is the "Home" tab pill in the header, so focus moves up there and the page stays scrolled where it was (nothing visible changes).
+T033 attempt 1: `SetFocus(4001)` (hero Play button of the Home tab; Home.xml: grouplist 9000 > list 4000, buttons 4001 Play / 4002 Info) -> FIXED on the Home tab: from the bottom rows the page jumps to the hero (17:27). NOT fixed on the Movies and TV tabs: they live in the same window (10000) but their hero Play buttons are 14001 (Movies, grouplist 9010) and 24001 (TV, grouplist 9020), and a keymap entry takes one action, so on those tabs the key does nothing (before the change it moved focus to the pill with no scroll, also no visible effect). Suggestion for the coder: a skin-side fix (e.g. an `<onaction>`/hidden button per tab) or a script that checks which tab is visible; or map Home to `SetFocus(4001)` and add `<onclick>`-free hidden buttons in 9010/9020 that forward.
+Installed copies edited: portable_data/userdata/keymaps/windows-desktop.xml and system/keymaps/zz-windows-desktop.xml. Neighbours: wheel, Up/Down, tab clicks unchanged. Not pushed. Cumulative diff against the repo copy (includes hot fix 1):
+```diff
+--- a/migration/windows/keymaps/desktop.xml
++++ b/migration/windows/keymaps/desktop.xml
+@@ -17,6 +17,9 @@
+     </mouse>
+     <keyboard>
+       <f8>ActivateWindow(osdvideosettings)</f8>
++      <!-- PC #119 T097: Back / Esc in a video only left full screen and the video kept playing in the background. They stop it, like the iPhone. -->
++      <backspace>Stop</backspace>
++      <escape>Stop</escape>
+     </keyboard>
+   </FullscreenVideo>
+   <FullscreenLiveTV>
+@@ -92,7 +95,7 @@
+       <rightclick>rightclick</rightclick>
+     </mouse>
+     <keyboard>
+-      <home>SetFocus(101)</home>
++      <home>SetFocus(4001)</home>
+     </keyboard>
+   </Home>
+   <Videos>
+```
