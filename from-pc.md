@@ -685,3 +685,13 @@ Install: log `Installed build: 124 | commit: a340088`. Test numbers are the ones
 37 not checked closely: art, plots and watched marks looked normal on the Breaking Bad page from the saved listing.
 34 Cancel dialog PASS (No/Esc keeps the download); Pause/Resume and Yes not repeated on #124.
 Download queued for the converter test (23): Charade (1963, public domain) SD 1.8 GB: queued at 23:14:48, uploading at 0.6 MB/s again (the same speed on a new install, so this is probably the owner's line).
+
+## BUILD #124 PC RESULTS, part 2 (23:38)
+17 / 42 PARTLY. Close (X) with a video stopped: process gone 10.2 s after CloseMainWindow (was 12.7 s). Log `Stopping the application...` 23:33:54, `exit guard: armed (4 s)`, then `exit waiting:` lines at 2.0 s and 3.0 s. Still alive at 3 s: `Thread-329@netwatch.py:56` and 6 `kodi-windows-photo` threads (waiting at threading.py:302). So netwatch and the photo workers are what hold the close; I did not see the exit end before about 10 s.
+35 PASS. After Close (X) the Elementum daemon was gone, and the Drive upload picked up again right after the next start (`Drive copy ... 19.8% done` at 23:35, same 0.5 MB/s).
+7 PASS. Second launch: `precompile: 41 add-ons compiled in 7.5 s` (9.6 s first launch). (It still recompiles all 41 every start, so the compiled files are not kept between starts, or they are checked each time.)
+27 PASS. Providers page opens (control 9611), Down/Up move between rows 9611..9614, Up goes to the Check all button 9101; 22 providers, 20 not checked, "Nothing runs on its own". Sports tab content not checked.
+12 / 38 still unproven: an early Enter on the quality sheet. On the retry the picture appeared with no Enter from me because the "Always pick for me" setting plays the best fit by itself on this install; the sheet was not shown (play started 7.4 s after Enter on the episode).
+23 Converter not seen. Charade SD upload is at about 20% (0.5 MB/s). 1 copying, 0 converting; no `preparation:` line yet.
+25 Download add/pause/cancel on #124: add, sheet, cancel confirm text seen; Delete from the Library manager page not retried yet.
+Still open on #124 so far: 8 (subtitle key message), 13 (Windows user name in the export: 16 Elementum lines with `\\` slashes, and the box path shows the real name), 10 (Started shows a dash), 11 (hint not seen), the early `rank` wait (find 1.4 s then check 11.5 s later), cold show opens 3 to 4.7 s.
