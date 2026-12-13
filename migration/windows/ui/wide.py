@@ -266,6 +266,19 @@ def live_now(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
+PLAY_IDS = ('9005', '9007')           # the game page's Play and Play anyway capsules (sports_game_page.AUTO, AUTO_SLOW)
+
+
+def center_play(page_xml):
+    """The Sports game page's Play capsule was left at the phone's 54 margin while the rest of the page spans the wide canvas (owner photo 2026-12-13: "the play button aint center").
+    Its group (972 wide) is centred on the page; its inner centring of icon and label is unchanged. Runs inside compact(), so FRAME_W is the virtual canvas width."""
+    root = ET.fromstring(page_xml)
+    for node in root.iter('control'):
+        if node.get('type') == 'group' and _num(node, 'width') == 972 and any(c.get('id') in PLAY_IDS for c in node.findall('control')):
+            _set(node, 'left', (FRAME_W - 972) // 2)
+    return ET.tostring(root, encoding='unicode')
+
+
 HERO_SCALE = 0.78
 COMPACT = 0.62              # the game page is laid out on a canvas 1 / 0.75 larger and drawn at 75 %: the phone's type and buttons are too big for a desktop window
 
@@ -509,7 +522,7 @@ def install(skin, pages=PAGES, lists=LISTS):
         if name == 'IOSSportsLive.xml':
             new = live_now(place(text, stretch=True, header=True))       # the Live cards keep the 1920 layout (their pictures are placed by live_now); zoom is for the other pages
         else:
-            new = compact(text)
+            new = compact(text, finish=center_play) if name == 'IOSSportsGame.xml' else compact(text)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)

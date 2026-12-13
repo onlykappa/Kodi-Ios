@@ -2115,6 +2115,22 @@ class LibrarySheetDesktop(unittest.TestCase):
         self.assertEqual([c.get('id') for c in row[0] if c.get('id')], ['9201', '9202', '9203'])
 
 
+class SportsPlayCentred(unittest.TestCase):
+    """Owner photo 2026-12-13: the game page's Play capsule sat at the left of the wide page; it is centred on the page now."""
+    def test_play_capsules_are_centred(self):
+        import portrait, sports_game_page as g
+        text = g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode()
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        root = ET.fromstring(wide.compact(text, finish=wide.center_play))
+        width = round(1920 / wide.COMPACT)
+        found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9007') for c in n.findall('control'))]
+        self.assertEqual(len(found), 2)
+        for n in found:
+            self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
+
+
 if __name__ == '__main__':
     unittest.main()
 
