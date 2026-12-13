@@ -205,3 +205,14 @@ T153 PASS: Event log opens ("Kodi successfully started").
 T154 PASS: Information page chips (Summary, Storage, Network, Video, Hardware, Live TV / PVR, Privacy policy) are visible and not clipped; memory 75%, free space shown.
 T157 FAIL: Tools > AirPlay test: "AirPlay test failed while importing _cache: The specified module could not be found." (log: "airplay spike: library did not load: ImportError DLL load failed while importing _cache", Python 3.8.15). Still ISSUE-WIN-98 on #119: the compiled part is not loading; needs a rebuild (wheel/DLL), not a hot fix.
 T116 PASS: log shows Elementum daemon starting ("starting elementumd", jsonrpc service 127.0.0.1:18221, "Service started in 1.05 s"), plus a WARN "Unable to acquire lock" at 16:36 (the daemon from the crashed run was still alive).
+
+## G (progress), M, L at 17:16
+T102 FAIL (partial): after 10 minutes Notifications still says "Running now: Operation Kabul, AllDebrid is fetching it" with no percent or bar, while the log already says "1 working (1 copying)" since 17:09. No progress is visible to the user (iPhone shows progress).
+T103 NOT YET: Operation Kabul 720p still copying to Drive at 17:16 (about 11 min). Will report when it finishes.
+T127 PASS: log "Kodi iOS Library artwork: TMDb key found".
+T166 PASS: 21 rapid tab/Settings clicks and Backs in a row: no freeze, ends on Home (Continue Watching now shows Ava and Clayface).
+T167 PARTIAL: kodi.exe working set 618 MB after about 40 minutes of use; Information page shows system memory 75%.
+T168 PARTIAL: log has "trail" (342 Kodi Windows lines), "skin includes", "library watch", "Library artwork", "genre pictures" (started, "asking TMDb Helper for 12 genres, 6 at a time", no finished line), "windows download", "airplay spike". "pointer nudge": 0 lines.
+T169 FAIL: one crash (kodi.exe 0xc0000409, 16:34:45, 25 s after two Backs on a loading show page). No other crash dialogs.
+T126 SKIP: Trakt sign-in is the owner's. T124/T125 SKIP: AllDebrid already signed in; TorBox not tried.
+T158-T163 SKIP: no AirPlay TV. T164 SKIP. T165 SKIP (not left 1 hour). T170 SKIP (the Wi-Fi switch at about 16:57 happened during a playing video: stalled, recovered on its own, see T097 correction). T171, T172 SKIP.
