@@ -87,3 +87,59 @@ T073 PASS: wheel moves the highlighted episode row by row (20 ticks = 3 rows dow
 T074 SKIP: not tried.
 T075 FAIL: Back from a show page lands on the raw "TMDb Helper" menu first (Lucifer, The Witcher, Avatar); second Back returns.
 T076 PASS: "show page state" line is in the log (also "opened the season as the page itself").
+
+## Show page timing (hot-fix task, build #119, debug logging off)
+MEASURED. No fix attempted that helps yet; one diagnostic patch below (logging only).
+
+Probe: a temporary thread ran Files.GetDirectory on TMDb Helper's seasons and season-1 episodes routes about 75 s after launch, cold then warm, three shows:
+- NCIS seasons 2.67 s cold / 2.01 s warm; episodes 2.24 / 1.89 s
+- Lucifer seasons 1.59 / 2.03; episodes 1.42 / 2.12
+- Witcher seasons 1.48 / 1.44; episodes 1.59 / 1.25
+So warm is NOT faster than cold: every plugin listing costs about 1.5 to 2.5 s no matter what TMDb Helper has cached. That is the floor for any approach that calls the plugin (pre-warming TMDb Helper's cache would not help; only serving the listing from our own cache, like the Home rows served in 15 to 30 ms, would).
+
+Real clicks (log clock):
+1. Steady state (Kodi up about 4 min, Witcher): click 16:40:53.9 -> seasons list 16:40:56.8 (2.9 s) -> episodes appeared 2.67 s after the seasons (16:40:59.5). Total about 5.6 s. Two plugin calls in series (seasons, then season 1 episodes) = the floor above. The watcher recovery did not fire.
+2. Cold, 40 s after launch (Lucifer): click 16:33:45.5 -> seasons 16:33:59.0 (13.5 s) -> episodes never filled by themselves; watcher recovery RPC took 19.2 s (16:34:21.4). Total about 36 s.
+3. First click of the first session (Lucifer, 2.5 min after launch): click 16:12:50.5 -> page 16:13:22.9 (32 s) -> recovery RPC 6.9 s. 
+Start-up contention is what makes 2 and 3 slow: in the same minutes TMDb Helper's own Trakt sync logs 5.8 s / 15.4 s ("SyncWatched get_response_sync watched movie ... sec", HTTP 401 from Trakt because no sign-in), the Home rows probe logs 2.2 to 17.4 s per call, Elementum is starting. At 4 min the same call costs 2 s. So: (a) plugin calls are serialized/slowed by TMDb Helper's own Trakt sync and our rows probe; (b) in the first minutes the list on the show page does not fill by itself.
+Ideas, in the order I would try (NOT tried, need your call because they change shared behaviour): 1) hold the "rows probe" and the Trakt 401 sync back until the first show page has loaded (or skip the sync while Trakt is not signed in); 2) cache the seasons + season-1 episodes listings in the existing listing cache (copies served in 15 to 30 ms) for the shows in the hero and the first row, refreshed in the background (needs a patch to the loader, not a hot fix); 3) once the seasons listing is there, ask the season-1 folder at once instead of waiting 3 s (WAIT) and then recovering.
+
+N1 (Back lands on raw TMDb Helper menu), log view (no debug, so builtins are not logged): after the watcher's "opened the season as the page itself" (Container.Update(...,replace)), the next lines are:
+  16:20:54 Kodi iOS page: folder changed from "plugin.video.themoviedb.helper" to "plugin.video.themoviedb.helper season=1" (episodes)
+  Back (16:21:00.5): folder changed from "plugin.video.themoviedb.helper season=1" to "plugin.video.themoviedb.helper" (-)
+  i.e. the history entry under the season page is the plugin ROOT folder (the TMDb Helper menu with Movies, TV shows, People, Search), not Search/Home. The show page was opened as a folder of that plugin and its parent is the root.
+
+NEW crash: Kodi (kodi.exe 21.3, faulting module ucrtbase.dll, exception 0xc0000409) crashed at 16:34:45, about 25 s after two Backspaces on the Lucifer page (Back was still spinning). The last log lines were TMDb Helper "SyncWatched ... 15.442 sec", an XFILE::CDirectory::GetDirectory error for a trakt_becauseyouwatched listing, and "Kodi Windows rows probe ... 5 items in 17.4s". No shutdown lines. Not reproduced yet. NEW-crash-back-on-slow-listing.
+
+Diagnostic patch I left on the installed copy (log lines only, polls every 0.25 s instead of 1 s; safe to keep):
+```diff
+--- a/migration/windows/service.kodi.windows.bootstrap/show_watch.py
++++ b/migration/windows/service.kodi.windows.bootstrap/show_watch.py
+@@ -35,7 +35,8 @@
+         return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}))).get('result') or {}
+ 
+     last_state = [0.0]
+-    while not monitor.waitForAbort(1.0):
++    arrived = [False]
++    while not monitor.waitForAbort(0.25):
+         try:
+             # PC #105: this watcher never logged anything, so its test (the page's content being "seasons" from a service thread) was never true. It now looks at the two lists
+             # by id, whichever container Kodi counts as the current one, and says what it sees every 10 s while a show page is open (counts and flags only).
+@@ -47,10 +48,16 @@
+                 episodes = 0        # the list has items but nothing shows them: the same as empty for the person looking
+             if seasons <= 0:
+                 state['since'] = None
++                arrived[0] = False
+                 continue
+             updating = xbmc.getCondVisibility('Container.IsUpdating')
+             if state['since'] is None:
+                 state['since'] = clock()
++                arrived[0] = False
++                log('Kodi Windows show page timing: seasons list appeared (%d seasons, %d episodes)' % (seasons, episodes))
++            if episodes > 0 and not arrived[0]:
++                arrived[0] = True
++                log('Kodi Windows show page timing: episodes appeared %.2f s after the seasons' % (clock() - state['since']))
+             if clock() - last_state[0] >= 10:
+                 last_state[0] = clock()
+                 import re
+```
