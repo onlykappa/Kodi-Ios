@@ -36,6 +36,20 @@ def main():
                 shutil.copyfileobj(source, target)
     size = (args.target / 'ffmpeg.exe').stat().st_size
     print('ffmpeg.exe: %.1f MB in %s' % (size / 1e6, args.target))
+    make_test_pattern(args.target)
+
+
+def make_test_pattern(target):
+    """A 15 s test picture with a tone (H.264 + AAC, about 0.5 MB) next to ffmpeg.exe, for the AirPlay test (Settings > Tools and help). It is made here, never stored in Git. Where ffmpeg.exe cannot run
+    (a Linux machine) there is no file and the add-on makes one itself when the test is used."""
+    out = target / 'test-pattern.mp4'
+    source = ['-f', 'lavfi', '-i', 'testsrc=duration=15:size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=15']
+    try:
+        subprocess.run([str(target / 'ffmpeg.exe'), '-y', '-loglevel', 'error'] + source + ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-b:v', '300k', '-c:a', 'aac', '-b:a', '64k',
+                        '-shortest', '-movflags', '+faststart', str(out)], check=True, timeout=120)
+        print('test-pattern.mp4: %.0f KB' % (out.stat().st_size / 1e3))
+    except Exception as error:
+        print('test-pattern.mp4 not made here (%s); the add-on makes one when the test is used' % type(error).__name__)
 
 
 if __name__ == '__main__':

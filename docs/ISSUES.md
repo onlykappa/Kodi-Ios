@@ -10576,3 +10576,5 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Evidence (tester + owner): after POST /play the helper stays connected and the TV answers 500 to every poll for 48 s; the TV shows only a loading circle. The connection is no longer dropped, so the earlier "instantly stopped" was the poll's raise.
 - Suspects, none proven: the TV cannot fetch Apple's HLS sample; or tvOS 26 needs something pyatv's play request lacks.
 - Change: the AirPlay test now offers four things to send: a test picture made on the PC with ffmpeg (served on this network), a video file from the PC, a plain .mp4 web link, and Apple's sample. The file server logs its first 12 requests (HEAD/GET and Range, no address), so the log shows whether the TV reaches the PC. Not proven on the PC.
+
+WIN-126 update 9 (owner, "have a small test mp4 be included with build"): the package step that unpacks ffmpeg.exe now also makes `bin/test-pattern.mp4` (15 s, H.264 + AAC, about 0.5 MB, never in Git); the AirPlay test's first choice uses it. Not proven on the PC.

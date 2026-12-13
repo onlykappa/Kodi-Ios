@@ -353,6 +353,9 @@ def make_test_video():
     exe = find(xbmcvfs.translatePath)
     if not exe:
         return ''
+    packed = os.path.join(os.path.dirname(exe), 'test-pattern.mp4')   # made when the package was built (scripts/windows_ffmpeg.py)
+    if os.path.isfile(packed) and os.path.getsize(packed) > 10000:
+        return packed
     out = os.path.join(tempfile.gettempdir(), 'kodi-windows-test-pattern.mp4')
     source = ['-f', 'lavfi', '-i', 'testsrc=duration=20:size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20']
     for video in (['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high'], ['-c:v', 'h264_mf', '-pix_fmt', 'yuv420p'], ['-c:v', 'mpeg4']):
