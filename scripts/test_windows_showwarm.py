@@ -1,3 +1,4 @@
+import json
 import re
 import sys
 import tempfile
@@ -6,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
 import hometop  # noqa: E402
+import precompile  # noqa: E402,F401
 import show_warm as sw  # noqa: E402
 
 
@@ -71,6 +73,92 @@ class DownloadSheet(unittest.TestCase):
         out = column.wrap(xml, fit=True)
         self.assertIn('effect="zoom"', out)
         self.assertLessEqual((1932 + 134) * float(re.search(r'start="([\d.]+)"', out).group(1)) / 100, 1080.5)
+
+
+class Precompile(unittest.TestCase):
+    def test_compiles_only_tmdb_helper_and_script_modules_and_stops_on_exit(self):
+        import os
+        import precompile
+        with tempfile.TemporaryDirectory() as addons:
+            for name in ('plugin.video.themoviedb.helper', 'script.module.requests', 'plugin.video.other', 'skin.x'):
+                os.mkdir(os.path.join(addons, name))
+            seen, lines = [], []
+            self.assertEqual(precompile.run(addons, lambda: False, lines.append, compile_dir=seen.append), 2)
+            self.assertEqual([os.path.basename(x) for x in seen], ['plugin.video.themoviedb.helper', 'script.module.requests'])
+            self.assertIn('2 add-ons compiled', lines[0])
+            self.assertEqual(precompile.run(addons, lambda: True, lines.append, compile_dir=seen.append), 0)    # Kodi is closing
+
+    def test_a_failure_is_logged_not_raised(self):
+        import precompile
+        lines = []
+        self.assertEqual(precompile.run('/does/not/exist', lambda: False, lines.append), 0)
+        self.assertIn('failed', lines[0])
+
+
+class ShowCache(unittest.TestCase):
+    def load(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('showcache', Path(__file__).resolve().parents[1] / 'migration/windows/showcache.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_only_tv_seasons_and_episodes_are_cached(self):
+        sc = self.load()
+        self.assertTrue(sc.cacheable('?info=seasons&tmdb_type=tv&tmdb_id=12'))
+        self.assertTrue(sc.cacheable('?info=episodes&tmdb_type=tv&tmdb_id=12&season=1'))
+        self.assertFalse(sc.cacheable('?info=trakt_calendar&tmdb_type=tv&tmdb_id=12'))
+        self.assertFalse(sc.cacheable('?info=seasons&tmdb_type=movie&tmdb_id=12'))
+        self.assertFalse(sc.cacheable('?info=seasons&tmdb_type=tv'))
+
+    def test_forget_episodes_keeps_the_seasons(self):
+        sc = self.load()
+        with tempfile.TemporaryDirectory() as base:
+            for name, kind in (('a.json', 'episodes'), ('b.json', 'seasons'), ('c.json', 'episodes')):
+                (Path(base) / name).write_text(json.dumps({'kind': kind}))
+            (Path(base) / 'bad.json').write_text('{')
+            self.assertEqual(sc.forget_episodes(base), 3)             # two episode lists and the unreadable one
+            self.assertEqual(sorted(p.name for p in Path(base).iterdir()), ['b.json'])
+            self.assertEqual(sc.forget_episodes(base + '/missing'), 0)
+
+    def test_the_package_hooks_tmdb_helper_once_and_ships_the_module(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('windows_payload', Path(__file__).resolve().parent / 'windows_payload.py')
+        payload = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        spec.loader.exec_module(payload)
+        with tempfile.TemporaryDirectory() as addons:
+            res = Path(addons) / 'plugin.video.themoviedb.helper/resources'
+            res.mkdir(parents=True)
+            (res / 'plugin.py').write_text("if __name__ == '__main__':\n    import sys\n    from tmdbhelper.lib.items.router import Router\n    Router(int(sys.argv[1]), sys.argv[2][1:]).run()\n")
+            payload.add_showcache(Path(addons))
+            text = (res / 'plugin.py').read_text()
+            self.assertLess(text.index('showcache.serve'), text.index('from tmdbhelper'))
+            self.assertTrue((res / 'showcache.py').is_file())
+            (res / 'plugin.py').write_text('print(1)\n')
+            with self.assertRaises(ValueError):
+                payload.add_showcache(Path(addons))
+
+
+class WatchStop(unittest.TestCase):
+    def test_a_stopped_video_drops_the_episode_lists(self):
+        class Monitor:
+            def __init__(self):
+                self.n = 0
+
+            def waitForAbort(self, t):
+                self.n += 1
+                return self.n > 4
+
+        states = iter([True, True, False, False])
+
+        class Xbmc:
+            def getCondVisibility(self, c):
+                return next(states)
+        calls, lines = [], []
+        sw.watch_stop(Xbmc(), Monitor(), 'base', lambda b: calls.append(b) or 2, lines.append)
+        self.assertEqual(calls, ['base'])
+        self.assertIn('2 saved episode lists', lines[0])
 
 
 if __name__ == '__main__':

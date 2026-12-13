@@ -95,7 +95,13 @@ def place(osd_xml=None):
         if node.get('id') == '7142':
             ET.SubElement(node, 'onright').text = str(MUTE)
         if node.get('id') in ('7122', '7123'):    # Audio and Subtitles open the approved Windows sheets (board 9), not the phone's side menus (owner photo 2026-12-12)
-            for click in node.findall('onclick'):
+            # PC #122: the phone's button carries three onclicks (two with an OSD_Timeout / Player.Paused condition, one plain). Every one was pointed at the Windows sheet, so one Enter
+            # opened three stacked sheets and Back needed three presses. One plain onclick is kept.
+            clicks = node.findall('onclick')
+            for extra in clicks[:-1]:
+                node.remove(extra)
+            for click in clicks[-1:]:
+                click.attrib.pop('condition', None)
                 click.text = 'RunScript(service.kodi.windows.bootstrap,%s)' % ('audiosettings' if node.get('id') == '7122' else 'subtitlesettings')
         if node.get('id') == '7123':
             for old in node.findall('onright'):

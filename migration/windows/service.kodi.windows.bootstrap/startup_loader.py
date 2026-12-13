@@ -604,13 +604,27 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
             heroes = [(copies.load(key) or {}).get('items') for key, _ in current if key.startswith('hero.')]
             details_warm.run(details_warm.collect(heroes, []), str(profile), lambda url: xbmc.executebuiltin('RunPlugin(%s)' % url), monitor.waitForAbort,
                              lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'), log=lambda text: log('Kodi Windows ' + text))
-            # PC #119: the show pages' seasons and first-season episodes too (TMDb Helper needed up to 20 s to build them at the first open).
+            rows = [(copies.load(key) or {}).get('items') for key, _ in current if not key.startswith('hero.')]
+            warm_shows(heroes + rows)
+
+        def warm_shows(rows):
+            # PC #119 / #122: the show pages' seasons and first-season episodes too. TMDb Helper's own call both builds them and (showcache.py) saves the listing, so the first click draws at once.
             import json
             import show_warm
-            rows = [(copies.load(key) or {}).get('items') for key, _ in current if not key.startswith('hero.')]
-            show_warm.run(show_warm.shows(heroes + rows), str(profile), lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({
+            show_warm.run(show_warm.shows(rows), str(profile), lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({
                 'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
                           monitor.waitForAbort, lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'), log=lambda text: log('Kodi Windows ' + text))
+
+        def warm_at_launch():
+            # PC #122 (log): `warm` above runs only when the listing cache MADE copies, so with copies already saved it never ran. This runs once a launch, after the rows have settled.
+            if monitor.waitForAbort(45):
+                return
+            try:
+                warm_shows([(copies.load(key) or {}).get('items') for key in copies.keys()])
+            except Exception as error:
+                log('Kodi Windows show warm: not run (%s)' % type(error).__name__)
+        import threading
+        threading.Thread(target=warm_at_launch, name='kodi-windows-show-warm', daemon=True).start()
 
         portrait.listing_cache(
             after=warm, cache=cache, store=copies, flags=flags, log=lambda text: log('Kodi Windows listing cache: ' + text),

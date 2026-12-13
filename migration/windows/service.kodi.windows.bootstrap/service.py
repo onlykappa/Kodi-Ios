@@ -279,6 +279,18 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=trail.run, args=(xbmc, monitor, log), name='kodi-windows-trail', daemon=True).start()
         import pointer_nudge
         threading.Thread(target=pointer_nudge.run, args=(xbmc, monitor, log), name='kodi-windows-pointer-nudge', daemon=True).start()
+        import show_warm
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('showcache_forget', os.path.join(str(root), 'addons', 'plugin.video.themoviedb.helper', 'resources', 'showcache.py'))
+        forgetting = importlib.util.module_from_spec(spec)
+        base = os.path.join(str(profile), 'addon_data', 'plugin.video.themoviedb.helper', 'showcache')
+        try:
+            spec.loader.exec_module(forgetting)
+            threading.Thread(target=show_warm.watch_stop, args=(xbmc, monitor, base, forgetting.forget_episodes, log), name='kodi-windows-show-listings', daemon=True).start()
+        except Exception as error:
+            log('Kodi Windows show listings: watcher not started (%s)' % type(error).__name__)
+        import precompile
+        threading.Thread(target=precompile.run, args=(os.path.join(str(root), 'addons'), monitor.abortRequested, log), name='kodi-windows-precompile', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows trail not started: ' + type(error).__name__, xbmc.LOGWARNING)
     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)

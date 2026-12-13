@@ -73,6 +73,18 @@ def desktop_resolutions(extension):
     return kept[0]
 
 
+def add_showcache(addons):
+    """PC #122: show pages from a saved listing (migration/windows/showcache.py): two lines in TMDb Helper's plugin entry point. Windows package only; the phone keeps its own caches."""
+    helper = addons / 'plugin.video.themoviedb.helper' / 'resources'
+    entry = helper / 'plugin.py'
+    text = entry.read_text(encoding='utf-8')
+    old = "    from tmdbhelper.lib.items.router import Router\n"
+    if text.count(old) != 1:
+        raise ValueError('TMDb Helper plugin.py changed: the saved show listing hook needs a new anchor')
+    entry.write_text(text.replace(old, "    import showcache    # PC #122: seasons / episodes from a saved listing\n    if showcache.serve(sys.argv):\n        sys.exit()\n    showcache.install(sys.argv[2][1:])\n" + old, 1), encoding='utf-8')
+    shutil.copy2(ROOT / 'migration/windows/showcache.py', helper / 'showcache.py')
+
+
 def build(output):
     output = Path(output).resolve()
     if ROOT == output or ROOT in output.parents or output.exists():raise ValueError('New outside-checkout output required')
@@ -107,6 +119,7 @@ def build(output):
     patch_drive(addons)
     add_drive_direct(addons,os.environ.get('GOOGLE_DESKTOP_CLIENT_ID',''),os.environ.get('GOOGLE_DESKTOP_CLIENT_SECRET',''))
     patch_trakt(addons)
+    add_showcache(addons)
     shutil.copy2(ROOT/'migration/windows/native_open.py',boot/'resources/lib/native_open.py')
     shutil.copy2(ROOT/'migration/windows/app_state.py',boot/'resources/lib/app_state.py')   # DEC-WIN-003: no UIKit state on Windows
     # The complete upstream Windows client owns its callback and native daemon.

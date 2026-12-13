@@ -10,8 +10,8 @@ import time
 
 MARKER = 'addon_data/service.kodi.windows.bootstrap/show-warm.json'
 TTL = 6 * 3600
-LIMIT = 6               # shows per pass
-PER_ROW = 3             # first items of each row
+LIMIT = 12              # shows per pass
+PER_ROW = 4             # first items of each row
 SEASONS = 'plugin://plugin.video.themoviedb.helper/?info=seasons&tmdb_type=tv&tmdb_id=%s'
 
 
@@ -77,3 +77,18 @@ def run(ids, profile, rpc, wait, busy, now=time.time, pause=4.0, log=lambda text
         except OSError:
             pass
     return count
+
+
+def watch_stop(xbmc, monitor, base, forget, log):
+    """When a video stops, the saved episode listings are dropped (watched marks and resume points change). Runs for the life of Kodi on its own thread. Never raises."""
+    playing = False
+    while not monitor.waitForAbort(2.0):
+        try:
+            now = bool(xbmc.getCondVisibility('Player.HasVideo'))
+            if playing and not now:
+                gone = forget(base)
+                if gone:
+                    log('Kodi Windows show listings: %d saved episode lists dropped after playback' % gone)
+            playing = now
+        except Exception:
+            pass

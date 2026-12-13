@@ -114,6 +114,7 @@ HEROES = {'home': 4000, 'movies': 14000, 'tv': 24000}      # the phone's own ids
 TAB_IDS = {'home': 101, 'movies': 102, 'tv': 104}          # the tab buttons (Home, Movies, Live, TV, ...)
 STYLE_CARD = 'card'
 PAGED = re.compile(r'[&?]page=\d+$')
+ROW_FIT = 24                # see the row group below
 ROW_GAP = 74                # a row's list sits this far under its title (title 54 high plus the column's 20 gap)
 ICON = '[COLOR'
 
@@ -331,7 +332,9 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # no watch history and no library the empty rows (5001-5003) pushed the first row with items below the bottom of the screen: hero, then black
             # (owner PC 2026-12-11: rows 5001-5003 = 0 items, 5004 = 21, screenshot with nothing under the hero). While a row is loading it counts as shown, as
             # the phone's own rows do (portrait.row), so Kodi keeps loading it.
-            out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
+            # PC #122 (real pointer): 24 shorter, so two rows and the gap (470 + 20 + 470) fit the 960 column at the bottom stop. A group that sticks out of the top of the column gets no
+            # mouse (IsControlOnScreen wants the whole group inside), and the row above the last one was dead. The list inside is untouched; it overflows by 24 px of empty margin.
+            out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - ROW_FIT) +
                     '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
