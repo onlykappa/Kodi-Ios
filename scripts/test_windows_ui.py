@@ -2215,6 +2215,18 @@ class PlayOnTVPages(unittest.TestCase):
             (Path(tmp) / '1080i').mkdir()
             self.assertEqual(sorted(playontv.install(tmp)), sorted([playontv.CARD_FILE, playontv.NOW_FILE]))
             self.assertEqual(playontv.install(tmp), [])
+class PageScrollBar(unittest.TestCase):
+    def test_a_page_with_a_scrolling_column_gets_one_slim_bar_linked_to_it(self):
+        text = '<window><controls><control type="grouplist" id="9300"><top>0</top></control></controls></window>'
+        new = wide.add_scrollbar(text)
+        root = ET.fromstring(new)
+        bars = [c for c in root.iter('control') if c.get('type') == 'scrollbar']
+        self.assertEqual(len(bars), 1)
+        column = next(c for c in root.iter('control') if c.get('id') == '9300')
+        self.assertEqual(column.findtext('pagecontrol'), bars[0].get('id'))
+        self.assertEqual(bars[0].findtext('left'), '1902')
+        self.assertEqual(wide.add_scrollbar(new), new)           # once only
+        self.assertEqual(wide.add_scrollbar('<window><controls /></window>'), '<window><controls /></window>')   # nothing to scroll: untouched
 
 
 if __name__ == '__main__':

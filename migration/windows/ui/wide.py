@@ -532,6 +532,25 @@ def fav_pages(page_xml, pick=False):
     return ET.tostring(root, encoding='unicode')
 
 
+SCROLL_BAR = 9399
+SCROLL_OPEN = '<control type="grouplist" id="9300">'
+
+
+def add_scrollbar(text):
+    """A slim scroll bar at the right edge for a page whose content runs below the screen (owner 2026-12-13: "you just cant scroll, we need a scroll wheel or scroll bar, whatever is applied to
+    home"). The wheel is mapped to Up / Down, which only scrolls when something focusable lies below; the bar can be dragged or clicked and shows only when the page is longer than the screen
+    (the same bar as the Home hubs: home.scrollbar). It is linked from the page's scrolling column (grouplist 9300) with `pagecontrol`."""
+    if SCROLL_OPEN not in text or ('id="%d"' % SCROLL_BAR) in text:
+        return text
+    tex = lambda tag, colour: '<%s colordiffuse="%s">special://skin/extras/portrait/white.png</%s>' % (tag, colour, tag)
+    bar = ('<control type="scrollbar" id="%d"><left>1902</left><top>130</top><width>10</width><height>940</height>%s%s%s<textureslidernib /><textureslidernibfocus />'
+           '<orientation>vertical</orientation><showonepage>false</showonepage></control>'
+           % (SCROLL_BAR, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF')))
+    text = text.replace(SCROLL_OPEN, SCROLL_OPEN + '<pagecontrol>%d</pagecontrol>' % SCROLL_BAR, 1)
+    at = text.rfind('</controls>')
+    return text[:at] + bar + text[at:] if at >= 0 else text
+
+
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
     for name in lists:
@@ -543,6 +562,7 @@ def install(skin, pages=PAGES, lists=LISTS):
             new = live_now(place(text, stretch=True, header=True))       # the Live cards keep the 1920 layout (their pictures are placed by live_now); zoom is for the other pages
         else:
             new = compact(text, finish=center_play) if name in ('IOSSportsGame.xml', 'IOSSportsGameFacts.xml') else compact(text)
+        new = add_scrollbar(new)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)
@@ -560,7 +580,7 @@ def install(skin, pages=PAGES, lists=LISTS):
         if not target.is_file():
             raise ValueError('Place the shared page first (column.install): ' + name)
         text = target.read_text(encoding='utf-8')
-        new = place(text)
+        new = add_scrollbar(place(text))
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)
