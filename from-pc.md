@@ -519,3 +519,35 @@ Other findings from the same run:
 3. My earlier "Container(60) never fills" reading was wrong: the JSON-RPC activation from inside a Videos page leaves control 60 stale (shows the previous show). Only use real clicks or a restart to time a show page.
 4. Search-opened and Library-opened shows (a show not on any Home row) not timed. Drive show pages not timed.
 Installed edits now: Home.xml (row groups 24 shorter), show_watch.py (WAIT 20), plus nothing else. Nothing reverted.
+
+## SHOW PAGES, round 2: WHAT EACH SECOND IS FOR, and the first big hot fix (precompile). Owner wants under 1 s.
+FOUND (profiled inside the plugin with cProfile + timers in plugin.py, then reverted):
+1. **Kodi never writes .pyc files.** `addons/` had no `__pycache__` at all, so EVERY TMDb Helper call (a show page makes two: seasons, then the season) recompiled its Python from source (371 files, 12 MB) before doing anything. 
+2. After the fix the plugin call is import 0.09 s + run 0.2 to 0.5 s. A BIG season (Running Man, 830 episodes) is run 4.9 s: 52,600 sqlite executes (63 per episode, 2.0 s of the 4.96 s) plus the per-item Python around them. That is TMDb Helper's own design (a cache lookup per episode, a new connection per lookup). Tried: dropping `PRAGMA journal_mode=WAL` from the per-connection set_pragmas: no gain (5.4 s vs 4.6 s), reverted. Not fixable by a hot fix; only a list of our own helps there.
+3. Kodi's own cache: a show opened a SECOND time from a Home poster draws in 0.4 s (Crown: click, seasons AND episodes on screen in 0.4 s). Files.GetDirectory warm-ups through JSON-RPC do NOT fill that cache (a JSON-warmed show still takes about 2.5 s on its first click). So warming through JSON-RPC (show_warm.py) only saves TMDb Helper's own cache work, not the Kodi window cache. Idea for you: warm by really opening the page invisibly is not possible from a service; a plugin of ours that serves the saved listing (cacheToDisc) is.
+4. Trakt: two 401 calls at launch (Trakt not signed in), not per page. Not a page cost.
+FIX 1 (installed, in service.py, `settle()` after the pointer_nudge thread): compile TMDb Helper and every script.module.* in the background with Kodi's own interpreter (explicit compileall works although Kodi does not write bytecode). Log: `Kodi Windows precompile: 41 add-ons compiled in 22.4 s` the first time, 7 s when pyc exist (it recompiles stale ones). Result:
+- plugin call (JSON-RPC, per call): root menu 1.1-1.3 s to 0.32-0.45 s; NCIS seasons / season 1: 1.8 / 3.9 s to 0.6 / 0.7 s; Stranger Things 1.5 / 3.5 to 0.5 / 0.5; Game of Thrones 5.0 / 3.4 to 0.5 / 0.5; Hacks 7.0 / 4.4 to 0.5 / 0.5 (the "cold" numbers earlier were mostly compile time).
+- real click on a Home poster, cold (first open this session): Crown seasons chips at 1.9 s and episodes at 2.8 s; Lucifer seasons at 3.1 s (one slow one, window sat blank for 3 s: not explained; next to look at: the window load + plugin start under debug logging).
+- Running Man (830): still about 7 s, all of it TMDb Helper building 830 items.
+Diff (migration/windows/ ... service.py, right after the `pointer_nudge` thread line; Kodi's embedded Python is 3.8, so compileall with workers=1):
+```
++        # PC #122: Kodi never writes .pyc files, so every plugin call (each show page opens two) recompiled the add-on's Python from source first.
++        def precompile():
++            try:
++                import compileall
++                began = time.time()
++                done = 0
++                for name in sorted(n for n in os.listdir(os.path.join(root, 'addons')) if n == 'plugin.video.themoviedb.helper' or n.startswith('script.module.')):
++                    folder = os.path.join(root, 'addons', name)
++                    if os.path.isdir(folder) and not monitor.abortRequested():
++                        compileall.compile_dir(folder, quiet=2, workers=1)
++                        done += 1
++                log('Kodi Windows precompile: %d add-ons compiled in %.1f s' % (done, time.time() - began))
++            except Exception as error:
++                log('Kodi Windows precompile failed: ' + type(error).__name__)
++        threading.Thread(target=precompile, name='kodi-windows-precompile', daemon=True).start()
+```
+Better still for the package (the coder's call): ship the __pycache__ folders (compile at build time with CPython 3.8: the same bytecode magic as Kodi's python38.dll), so even the first launch has them and the 22 s background compile disappears.
+NOT under 1 s yet for a first open (2 to 3 s for a normal show, 7 s for an 830-episode season). Under 1 s needs our own saved season listing, served by a small plugin of ours with cacheToDisc, and Home posters pointed at it; that is a code change, not a hot fix. I can prototype it next if the owner wants.
+Installed edits now: Home.xml (rows 24 shorter), show_watch.py (WAIT 20), service.py (precompile). TMDb Helper files restored to the original (dbdata.py, plugin.py).
