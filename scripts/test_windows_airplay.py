@@ -5,6 +5,7 @@ import unittest
 import urllib.request
 from pathlib import Path
 
+sys.dont_write_bytecode = True   # never leave __pycache__ in the add-on folder (test_windows_package.py checks it)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
 import airplay_spike as spike  # noqa: E402
 import airplay_client  # noqa: E402
@@ -350,6 +351,46 @@ class RelayTests(unittest.TestCase):
         for t in threads:
             t.join()
         self.assertEqual(len(calls), 1)
+
+    def test_after_a_failed_read_one_waiter_retries_and_the_rest_share_it(self):
+        import threading
+        import time
+        calls = []
+
+        def flaky(a, b):
+            calls.append(a)
+            time.sleep(0.3)
+            if len(calls) == 1:
+                raise OSError('drive hiccup')
+            return b'z' * (b - a + 1)
+        cache = relay.BlockCache(flaky, 100 * 1024 * 1024)
+        results = []
+
+        def ask():
+            try:
+                results.append(len(cache.block_bytes(40)))
+            except OSError:
+                results.append('error')
+        threads = [threading.Thread(target=ask) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(results.count('error'), 1)
+        self.assertEqual(cache.flying, {})
+
+    def test_read_ahead_skips_a_block_already_in_flight(self):
+        import threading
+        cache = relay.BlockCache(lambda a, b: b'x' * (b - a + 1), 100 * 1024 * 1024)
+        cache.flying[41] = threading.Event()
+        started = []
+        cache._quiet = lambda n: started.append(n)
+        list(cache.read(40 * cache.block, 40 * cache.block + 10))
+        self.assertEqual(started, [])
+        self.assertFalse(cache._idle(40))
+        self.assertFalse(cache._idle(41))
+        self.assertTrue(cache._idle(42))
 
     def test_block_cache_is_bounded(self):
         cache = relay.BlockCache(lambda a, b: b'x' * (b - a + 1), 100 * 1024 * 1024)

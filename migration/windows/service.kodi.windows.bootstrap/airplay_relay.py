@@ -69,31 +69,36 @@ class BlockCache(object):
         return data
 
     def block_bytes(self, number):
-        data = self._get(number)
-        if data is not None:
-            self.hits += 1
-            return data
-        with self.lock:
-            waiting = self.flying.get(number)
+        """The block's bytes. Each block is read from the source once: a request for a block
+        that is already being read waits for that read; after a failed read one waiter retries."""
+        while True:
+            with self.lock:
+                data = self.fixed.get(number)
+                if data is None:
+                    data = self.recent.get(number)
+                    if data is not None:
+                        self.recent.move_to_end(number)
+                if data is not None:
+                    self.hits += 1
+                    return data
+                waiting = self.flying.get(number)
+                if waiting is None:
+                    mine = self.flying[number] = threading.Event()
             if waiting is None:
-                self.flying[number] = threading.Event()
-        if waiting is not None:   # another request is reading this block: wait for it, then take it from the cache
-            waiting.wait(120)
-            data = self._get(number)
-            if data is not None:
-                self.hits += 1
-                return data
-            return self._load(number)
+                break
+            if not waiting.wait(120):
+                raise OSError('block %d: the read in progress did not finish' % number)
         try:
             return self._load(number)
         finally:
             with self.lock:
-                done = self.flying.pop(number, None)
-            if done is not None:
-                done.set()
+                if self.flying.get(number) is mine:
+                    del self.flying[number]
+            mine.set()
 
     def _load(self, number):
-        self.misses += 1
+        with self.lock:
+            self.misses += 1
         start = number * self.block
         data = self.fetch(start, min(start + self.block, self.size) - 1)
         with self.lock:
@@ -118,11 +123,16 @@ class BlockCache(object):
         number = start // self.block
         while number * self.block <= end:
             data = self.block_bytes(number)
-            if ahead and number + 1 < self.count and self._get(number + 1) is None and (number + 1) not in self.flying:
+            if ahead and number + 1 < self.count and self._idle(number + 1):
                 threading.Thread(target=self._quiet, args=(number + 1,), daemon=True).start()
             base = number * self.block
             yield data[max(0, start - base):end - base + 1]
             number += 1
+
+    def _idle(self, number):
+        """True when the block is neither cached nor being read (so a read-ahead thread is worth starting)."""
+        with self.lock:
+            return number not in self.fixed and number not in self.recent and number not in self.flying
 
     def _quiet(self, number):
         try:
