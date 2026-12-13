@@ -289,6 +289,9 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
             threading.Thread(target=show_warm.watch_stop, args=(xbmc, monitor, base, forgetting.forget_episodes, log), name='kodi-windows-show-listings', daemon=True).start()
         except Exception as error:
             log('Kodi Windows show listings: watcher not started (%s)' % type(error).__name__)
+        import xbmcvfs
+        import windows_alerts
+        threading.Thread(target=windows_alerts.run, args=(xbmc, xbmcvfs, monitor, root, log), name='kodi-windows-alerts', daemon=True).start()
         import queued_box
         threading.Thread(target=queued_box.run, args=(xbmc, xbmcgui, monitor, log), name='kodi-windows-queued-box', daemon=True).start()
         import precompile

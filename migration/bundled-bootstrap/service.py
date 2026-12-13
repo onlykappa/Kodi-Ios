@@ -1264,6 +1264,12 @@ def drive_uploads(monitor,home,profile):
    try:
     def done(job):
      remember_shows([job])
+     if os.name=='nt':   # PC: "download finished" as a Windows notice (native_notify is the PC's own sender here)
+      try:
+       import native_notify
+       name=str(job.get('title') or job.get('name') or job.get('file') or 'Your download')
+       native_notify.send('Download finished',name[:120]+' is on Google Drive.',0,native_notify.ident_for('download-done',name))
+      except Exception:pass
      try:   # DEC-047 board D: a Better Version saved; the old file goes to Drive's Trash
       import better_version,drivelibrary
       better_version.finished(profile,job,lambda i:drivelibrary.trash(drive,i),lambda ids:prepare_downloads.forget(profile,ids),

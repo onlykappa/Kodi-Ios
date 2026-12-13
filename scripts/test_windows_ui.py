@@ -1298,11 +1298,11 @@ class FirstRunDesktop(unittest.TestCase):
         return {c.get('id') for c in root.iter('control') if c.get('id')}
 
     def test_checklist_keeps_its_ids_and_fills_the_window_in_two_panes(self):
-        self.assertTrue({'9100', '9101', '9102', '9103', '9200', '9201'} <= self.ids(self.root))
+        self.assertTrue({'9100', '9101', '9102', '9103', '9104', '9200', '9201'} <= self.ids(self.root))
         self.assertLess(onboarding.MARGIN + onboarding.LEFT_W, onboarding.CARD_L)
         self.assertLessEqual(onboarding.CARD_L + onboarding.CARD_W, 1920 - onboarding.MARGIN)
-        # RECOMMENDED (2 rows) and OPTIONAL (2 rows), each with a heading, fit the 1080 window
-        total = onboarding.TOP + 2 * (onboarding.HEAD_H + 6) + 4 * onboarding.ROW_H + onboarding.GROUP_GAP
+        # RECOMMENDED (2 rows) and OPTIONAL (3 rows), each with a heading, fit the 1080 window
+        total = onboarding.TOP + 2 * (onboarding.HEAD_H + 6) + 5 * onboarding.ROW_H + onboarding.GROUP_GAP
         self.assertLessEqual(total, 1080 - 40)
 
     def test_checklist_keyboard_walks_steps_and_buttons(self):

@@ -2,7 +2,7 @@
 WINDOW = 'IOSOnboarding.xml'
 KEYS = ('drive', 'alldebrid', 'trakt', 'notify')
 # Windows (owner-approved mockup 2026-12-13): Trakt, Subtitles and Notifications are OPTIONAL; only the first RECOMMENDED keys decide the button and Done.
-KEYS_WINDOWS = ('drive', 'alldebrid', 'trakt', 'subtitles')   # no Notifications on the PC: Windows asks for no permission and the alerts are the phone's
+KEYS_WINDOWS = ('drive', 'alldebrid', 'trakt', 'subtitles', 'notify')   # Notifications on the PC: a Windows notice; the row sends a test one (windows_toast)
 RECOMMENDED = ('drive', 'alldebrid')
 
 

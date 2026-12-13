@@ -10402,3 +10402,12 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Change: a new stage `win_final` (95 %, "Finishing up") is set when the skin reloads after the sheet and in the second wait (`load_rows(..., again=True)`), so the screen moves forward instead of sitting at 81 %. A log line `Kodi Windows first launch: the cover stayed N s after the first-run sheet closed` says how long it is.
 - Open: if that time is long (more than about 6 s) the next step is to skip the reload when the rows are already filled, which needs a way to see Home's rows without closing the cover.
 - Not proven on the PC.
+
+## ISSUE-WIN-119: Windows notifications built (owner request 2026-12-13: "when a game is live, when a download is done")
+- Cause of the old behaviour: every alert went through `native_notify`, the iPhone's native library; on Windows it returned False and did nothing (see ISSUE-WIN-117).
+- Change: `native_notify` is Windows-aware (`os.name == 'nt'`). `send` shows a toast through PowerShell's own toast API (`windows_toast.py`; title and text travel in environment variables, never in the command text; no permission, nothing installed). `send(..., when)` with a future time keeps the notice in `addon_data/service.kodi.ios.bootstrap/win-alerts.json`; a Windows service thread (`windows_alerts.py`, every 20 s) shows what is due and drops anything more than 6 h late. `cancel` removes a kept notice. So the existing callers work on the PC unchanged: a game's "source is ready" and "starts in 15 minutes", an episode's air date.
+- New: a Windows notice "Download finished: <title> is on Google Drive" when a copy to Drive completes (`service.py` `done`, Windows only).
+- The first-run card has its Notifications row back (OPTIONAL, "Try it ›"): it sends a test notice and turns green after that (`native_notify.status()` is "not asked" until the test notice was sent).
+- Limits: alerts arrive while Kodi runs, including hidden by Close; not after Quit. Windows Focus Assist or the person's own Windows settings can hide a toast. The toast shows as "Windows PowerShell" (PowerShell's app id), not as Kodi, since the app has no registered Windows app id.
+- "Game is live": the app only knows when a source appears (it already alerts on that) and 15 minutes before the start; there is no separate "kick-off" alert.
+- Not proven on the PC (the Linux container has no PowerShell). Regression protection: `test_windows_toast.py`, `test_windows_showwarm.py`, `test_windows_ui.py`.

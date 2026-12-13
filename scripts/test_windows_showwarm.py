@@ -270,12 +270,12 @@ class SubtitleKeyFlow(unittest.TestCase):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
         from ui import onboarding
         text = onboarding.navigate(onboarding.page())
-        for ident in range(9100, 9104):
+        for ident in range(9100, 9105):
             self.assertIn('id="%d"' % ident, text)
         self.assertIn('RECOMMENDED', text)
         self.assertIn('OPTIONAL', text)
         self.assertIn('Subtitles', text)
-        self.assertNotIn('Notifications', text)
+        self.assertIn('Notifications', text)
 
 
 class TraktCodeInAddress(unittest.TestCase):
