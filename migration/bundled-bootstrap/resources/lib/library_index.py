@@ -239,8 +239,8 @@ def shows(index):
     """Every show with episodes on Drive or on their way: [{'key', 'title', 'tmdb', 'seasons': {n: counts}}]."""
     out = {}
     for e in (index or {}).get('videos', []):
-        if e['kind'] != 'episode' or e['state'] == CANCELLED:
-            continue
+        if e['kind'] != 'episode' or e['state'] == CANCELLED or (e['state'] == PROBLEM and e.get('hidden') and not e.get('id')):
+            continue   # the same entries show_rows() and episode_rows() leave out: a show with only those read "0 episodes"
         s = out.setdefault(e['show_key'], {'key': e['show_key'], 'title': e['show'], 'tmdb': e['tmdb'], 'seasons': {}})
         s['tmdb'] = s['tmdb'] or e['tmdb']
         s['seasons'].setdefault(e['season'], None)

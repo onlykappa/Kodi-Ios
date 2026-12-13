@@ -10411,3 +10411,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Limits: alerts arrive while Kodi runs, including hidden by Close; not after Quit. Windows Focus Assist or the person's own Windows settings can hide a toast. The toast shows as "Windows PowerShell" (PowerShell's app id), not as Kodi, since the app has no registered Windows app id.
 - "Game is live": the app only knows when a source appears (it already alerts on that) and 15 minutes before the start; there is no separate "kick-off" alert.
 - Not proven on the PC (the Linux container has no PowerShell). Regression protection: `test_windows_toast.py`, `test_windows_showwarm.py`, `test_windows_ui.py`.
+
+## ISSUE-WIN-120: TV Shows list and show page read "0 episodes" (owner screenshots 2026-12-13, "Crime in Progress")
+- Cause: `library_index.shows()` listed a show if it had any episode that was not cancelled, but `show_rows()` and `episode_rows()` leave out failed copies that are hidden and never reached Drive. A show whose only episodes were those got a row and a page with 0 episodes, 0 MB and "No episodes of this show on Google Drive yet."
+- Fix: `shows()` now skips the same entries, so such a show is not listed until something real is on Drive, copying, or a problem the owner can act on.
+- Retest: `scripts/test_library_index.py` `ShowWithOnlyHiddenFailures`; `test_library_status.py` and `test_work_state.py` still pass. The redesign of both pages (mockup `windows-library-transfers-mockups.html`) still needs the owner's approval.
+- Not proven on the PC.
