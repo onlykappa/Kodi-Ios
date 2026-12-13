@@ -41,6 +41,11 @@ def wrap(xml, fit=False, heights=None, top=None):
     for ident, height in (heights or {}).items():
         for node in root.iter('control'):
             if node.get('id') == str(ident):
+                if node.find('height') is None:      # a grouplist sized by `bottom`: give it a height instead
+                    bottom = node.find('bottom')
+                    if bottom is not None:
+                        node.remove(bottom)
+                    ET.SubElement(node, 'height')
                 node.find('height').text = str(height)
     children = list(controls)
     for child in children:
@@ -102,6 +107,8 @@ KODI_WINDOWS = ('SettingsSystemInfo.xml',)
 # IOSLibraryItem (PC #119 T103-T108): the download sheet's Pause / Cancel capsules sit at the bottom of the 2090-high phone sheet, off a 1080 screen, so it is drawn whole at 52 %.
 PAGES = {**{name: {} for name in ACCOUNT_PAGES}, **{name: {} for name in KODI_WINDOWS},
          'IOSLibraryItem.xml': {'fit': True},
+         # Library manager (PC #122: only the top of the first row showed at the screen's bottom edge, no key or pointer reached a row): the whole 2090 page at 52 %, its list 450 to the page end.
+         'IOSLibraryFiles.xml': {'fit': True, 'heights': {9300: PORTRAIT_HEIGHT - 450}},
          'MyVideoNav.xml': {'heights': {9900: CANVAS[1], 60: CANVAS[1], 52: CANVAS[1]}, 'top': 9002}}   # show tap: seasons and episodes
 
 

@@ -219,5 +219,16 @@ class ShowSeasonsHeader(unittest.TestCase):
         self.assertIn('Integer.IsGreater(Container.NumItems,0)', text)
 
 
+class LibraryManagerFit(unittest.TestCase):
+    def test_list_sized_by_bottom_gets_a_height_and_the_page_is_drawn_whole(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import column
+        xml = '<window><controls><control type="grouplist" id="9300"><top>450</top><width>1080</width><bottom>0</bottom></control></controls></window>'
+        out = column.wrap(xml, **column.PAGES['IOSLibraryFiles.xml'])
+        self.assertIn('<height>1640</height>', out)
+        self.assertNotIn('<bottom>', out)
+        self.assertIn('zoom', out)
+
+
 if __name__ == '__main__':
     unittest.main()

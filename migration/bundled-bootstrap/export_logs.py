@@ -18,7 +18,7 @@ def run():
  try:
   dest=diagnostics.export(root,profile,xbmcvfs.translatePath('special://logpath/'),destination)
   if os.name=='nt':
-   xbmcgui.Dialog().textviewer('Diagnostic log saved','Build '+diagnostics.build_info(root)['build']+'\n\nSaved as:\n'+str(dest)+'\n\nSend this .log file when reporting a problem. Accounts, passwords and links are removed from it.')
+   xbmcgui.Dialog().textviewer('Diagnostic log saved','Build '+diagnostics.build_info(root)['build']+'\n\nSaved as:\n'+diagnostics.redact(str(dest),0)+'\n(your Documents folder, Kodi Logs)'+'\n\nSend this .log file when reporting a problem. Accounts, passwords and links are removed from it.')
    return
   xbmcgui.Dialog().ok('Diagnostic log saved','Build '+diagnostics.build_info(root)['build']+' · '+dest.name+'\nFiles → On My iPhone → Kodi → Kodi Logs. Share this .log when reporting a problem.')
  except Exception as error:

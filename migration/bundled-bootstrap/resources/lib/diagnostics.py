@@ -12,7 +12,7 @@ URL=re.compile(r'(?i)\b(?:https?|plugin|ftp|smb)://[^\s\]<>"\']+(?:\|[^\s\]<>"\'
 _SECRET_VALUE=re.compile(r'''(?ix)(["']?(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|access_token|refresh_token|id_token|device_code|token|api[_-]?key|client_secret|alldebridtoken|github_token)["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)''')
 _BEARER=re.compile(r'(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/-]+=*')
 _HEADER=re.compile(r'(?im)(\b(?:authorization|proxy-authorization|cookie|set-cookie)\s*:\s*)[^\r\n]+')
-_WINUSER=re.compile(r'(?i)\b([A-Z]:[\\/]Users[\\/])(?:[^\\/\r\n"\'<>|:*?]+(?=[\\/])|[^\\/\s"\'<>|:*?]+)')   # PC #122: the Windows user name is in every path under C:\Users\<name>\ (a name with a space is cut at the next separator)
+_WINUSER=re.compile(r'(?i)\b([A-Z]:[\\/]{1,2}Users[\\/]{1,2})(?:[^\\/\r\n"\'<>|:*?]+(?=[\\/])|[^\\/\s"\'<>|:*?]+)')   # PC #122: the Windows user name is in every path under C:\Users\<name>\ (a name with a space is cut at the next separator)
 _MAGNET=re.compile(r'(?i)magnet:\?[^\s"\']+')
 _context={'build':'unknown','commit':'unknown','session':uuid.uuid4().hex[:12]}
 _lock=threading.Lock()
