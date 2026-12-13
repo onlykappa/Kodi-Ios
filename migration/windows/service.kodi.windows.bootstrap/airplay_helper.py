@@ -24,7 +24,18 @@ def say(text):
     send({'event': 'log', 'text': text})
 
 
+def where(error):
+    """The last frames of an error as file:line function (pyatv's own files and ours; no data): PC #132 said only "GET failed with code 500", not which step."""
+    import traceback
+    try:
+        frames = traceback.extract_tb(error.__traceback__)[-6:]
+        return ' <- '.join('%s:%s %s' % (frame.filename.replace('\\', '/').split('/')[-1], frame.lineno, frame.name) for frame in reversed(frames))
+    except Exception:
+        return ''
+
+
 def failure(error):
+    say('failed in: ' + where(error))
     return {'ok': False, 'error': type(error).__name__, 'text': str(error)[:160]}
 
 
