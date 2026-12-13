@@ -459,3 +459,6 @@ Diff of the Python part (repo-relative path):
 Skin diff: for each id N in 9611..9638 insert after `<control type="button" id="N">` the text `<onup>N-1</onup><ondown>N+1</ondown>` (9611: onup 9101; 9638: no ondown); and after `<control type="button" id="9101">` and `id="9102"` insert `<ondown>9611</ondown>`. Both changes are still installed on this PC (originals saved).
 Side finding: the screen (screenshots) often shows a frame several seconds to a minute old while the log/JSON-RPC are current, so highlight checks by eye are unreliable on this PC.
 Items 2 to 7 of round 2: NOT started yet.
+
+## STATUS 19:55: paused for the new build
+Owner says the coder is pushing a new build, so I stopped hot-fixing. Edits still on the installed #119 (will be replaced by the new build): keymaps (both copies), `show_watch.py` timing lines, `service.py` poster prefetch, `providers_page.py` (focus hand-off) + `IOSProviders.xml` (row up/down targets): both tested, `IOSLibraryItem.xml`: action buttons 9201/9202 moved to top 940 and 9203 to top 810, height 134 to 110 (UNTESTED, never opened the sheet). Round 2 items 2 to 7 not started. When the new build is installed I will retest: the off-screen buttons (T103 to T108, T112), Providers keys/wheel (T129), audio sheet Back/Esc, Home key on all three tabs (T033), then the remaining failed tests.
