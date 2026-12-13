@@ -64,8 +64,11 @@ def show(kind):
                 self.close()
                 return
             if audio:
-                volume = int(round(float((rpc('Application.GetProperties', {'properties': ['volume']}) or {}).get('volume', 0))))
+                props = rpc('Application.GetProperties', {'properties': ['volume', 'muted']})
+                volume = int(round(float((props or {}).get('volume', 0))))
                 self.drawn_volume = volume
+                # PC #127: the sheet opened at 0 while the tester believed 100; what Kodi really answered is logged (volume, muted, the volume info label) so the next log settles it.
+                xbmc.log('Kodi Windows audio sheet: opened with %s (Player.Volume label %s)' % (props if props is not None else 'no answer', xbmc.getInfoLabel('Player.Volume')), xbmc.LOGINFO)
                 self.setProperty('au.volume', '%d%%' % volume)
                 self.setProperty('au.step', str(volume_step(volume)))
                 props = rpc('Player.GetProperties', {'playerid': pid, 'properties': ['currentaudiostream']}) or {}

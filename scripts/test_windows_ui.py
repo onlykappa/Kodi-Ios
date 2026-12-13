@@ -2136,8 +2136,21 @@ class SportsPlayCentred(unittest.TestCase):
         spec.loader.exec_module(wide)
         root = ET.fromstring(wide.compact(text, finish=wide.center_play))
         width = round(1920 / wide.COMPACT)
-        found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9007') for c in n.findall('control'))]
-        self.assertEqual(len(found), 2)
+        found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9006', '9007', '9008') for c in n.findall('control'))]
+        self.assertEqual(len(found), 4)   # Play, Remind me, Reminder on, Play anyway
+        for n in found:
+            self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
+
+    def test_facts_page_capsule_is_centred_too(self):
+        import portrait, sports_game_facts_page as g
+        text = g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode()
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        root = ET.fromstring(wide.compact(text, finish=wide.center_play))
+        width = round(1920 / wide.COMPACT)
+        found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9006', '9008') for c in n.findall('control'))]
+        self.assertTrue(found)
         for n in found:
             self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
 

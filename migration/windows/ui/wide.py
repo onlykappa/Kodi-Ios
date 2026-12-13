@@ -266,7 +266,7 @@ def live_now(page_xml):
     return ET.tostring(root, encoding='unicode')
 
 
-PLAY_IDS = ('9005', '9007')           # the game page's Play and Play anyway capsules (sports_game_page.AUTO, AUTO_SLOW)
+PLAY_IDS = ('9005', '9006', '9007', '9008')           # the game page's Play and Play anyway capsules (sports_game_page.AUTO, AUTO_SLOW)
 
 
 def center_play(page_xml):
@@ -274,8 +274,8 @@ def center_play(page_xml):
     Its group (972 wide) is centred on the page; its inner centring of icon and label is unchanged. Runs inside compact(), so FRAME_W is the virtual canvas width."""
     root = ET.fromstring(page_xml)
     for node in root.iter('control'):
-        if node.get('type') == 'group' and _num(node, 'width') == 972 and any(c.get('id') in PLAY_IDS for c in node.findall('control')):
-            _set(node, 'left', (FRAME_W - 972) // 2)
+        if node.get('type') == 'group' and any(c.get('id') in PLAY_IDS for c in node.findall('control')):   # the game page's 972-wide capsule and the facts page's 640-wide one
+            _set(node, 'left', (FRAME_W - (_num(node, 'width') or 972)) // 2)
             for label in node.iter('label'):    # approved sources mockup (2026-12-13): the capsule says "Play best source"
                 if (label.text or '') == 'Play' and any(c.get('id') == '9005' for c in node.findall('control')):
                     label.text = 'Play best source'
@@ -525,7 +525,7 @@ def install(skin, pages=PAGES, lists=LISTS):
         if name == 'IOSSportsLive.xml':
             new = live_now(place(text, stretch=True, header=True))       # the Live cards keep the 1920 layout (their pictures are placed by live_now); zoom is for the other pages
         else:
-            new = compact(text, finish=center_play) if name == 'IOSSportsGame.xml' else compact(text)
+            new = compact(text, finish=center_play) if name in ('IOSSportsGame.xml', 'IOSSportsGameFacts.xml') else compact(text)
         if new != text:
             target.write_text(new, encoding='utf-8')
             done.append(name)
