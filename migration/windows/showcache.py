@@ -19,6 +19,7 @@ MAX_ITEMS = 300         # a bigger season (830 episodes = 16 MB, a 13 s first wr
 KEEP = 3 * 86400        # seconds: older than this it is not used at all
 BYPASS = 'ShowCache.Bypass'
 FOLDER = 'showcache'
+MAX_FILES = 200         # the folder is trimmed to this many saved listings (oldest first)
 
 
 def _params(paramstring):
@@ -41,6 +42,12 @@ def _path(paramstring):
     return os.path.join(base, hashlib.sha1(paramstring.encode('utf-8')).hexdigest()[:20] + '.json')
 
 
+def _sig():
+    """What a saved listing depends on besides its address: whether Trakt is signed in (watched marks, ratings) and Kodi's language. A change makes saved listings stale at once."""
+    import xbmc
+    return '%s|%s' % (_window().getProperty('TraktIsAuth') or '', xbmc.getLanguage(xbmc.ISO_639_1))
+
+
 def _window():
     import xbmcgui
     return xbmcgui.Window(10000)
@@ -61,7 +68,7 @@ def serve(argv):
         with open(path, encoding='utf-8') as f:
             data = json.load(f)
         age = time.time() - data['t']
-        if age > KEEP or not data.get('items'):
+        if age > KEEP or not data.get('items') or data.get('sig') != _sig():
             return False
         t0 = time.perf_counter()
         replay(handle, data)
@@ -127,12 +134,13 @@ def install(paramstring):
             if getattr(self, '_showcache', None) and len(self._showcache) <= MAX_ITEMS and not (self.container_update or self.container_refresh):
                 path = _path(paramstring)
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                data = {'t': time.time(), 'kind': _params(paramstring).get('info'), 'items': self._showcache, 'category': self.plugin_category, 'content': self.container_content,
+                data = {'t': time.time(), 'sig': _sig(), 'kind': _params(paramstring).get('info'), 'items': self._showcache, 'category': self.plugin_category, 'content': self.container_content,
                         'sort': self.sort_methods, 'update': self.update_listing, 'props': self.property_params}
                 tmp = path + '.tmp'
                 with open(tmp, 'w', encoding='utf-8') as f:
                     json.dump(data, f)
                 os.replace(tmp, path)
+                prune(os.path.dirname(path))
         except Exception:
             pass
 
@@ -155,6 +163,19 @@ def forget_episodes(base):
             if kind == 'episodes':
                 os.remove(path)
                 gone += 1
+    except OSError:
+        pass
+    return gone
+
+
+def prune(base, keep=MAX_FILES):
+    """Keep only the `keep` newest saved listings in `base`. Returns how many were removed."""
+    gone = 0
+    try:
+        files = sorted((os.path.getmtime(os.path.join(base, n)), n) for n in os.listdir(base) if n.endswith('.json'))
+        for _, name in files[:max(0, len(files) - keep)]:
+            os.remove(os.path.join(base, name))
+            gone += 1
     except OSError:
         pass
     return gone

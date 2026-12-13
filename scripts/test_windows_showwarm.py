@@ -150,6 +150,17 @@ class ShowCache(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(base).iterdir()), ['b.json'])
             self.assertEqual(sc.forget_episodes(base + '/missing'), 0)
 
+    def test_prune_keeps_the_newest_listings(self):
+        import os
+        sc = self.load()
+        with tempfile.TemporaryDirectory() as base:
+            for n in range(5):
+                path = Path(base) / ('%d.json' % n)
+                path.write_text('{}')
+                os.utime(path, (1000 + n, 1000 + n))
+            self.assertEqual(sc.prune(base, keep=2), 3)
+            self.assertEqual(sorted(p.name for p in Path(base).iterdir()), ['3.json', '4.json'])
+
     def test_the_package_hooks_tmdb_helper_once_and_ships_the_module(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location('windows_payload', Path(__file__).resolve().parent / 'windows_payload.py')

@@ -584,7 +584,10 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
             answer = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory',
                                                                'params': {'directory': url, 'media': 'video', 'properties': cache.PROPERTIES}})))
             if 'error' in answer:
-                raise RuntimeError(str(answer['error'].get('message') or answer['error'])[:120])
+                # PC #122: two Home rows failed with "Invalid params" at every launch and the log could not say which; the kind of list (info=...) and the address length are added (no ids).
+                import re
+                kind = re.search(r'info=(\w+)', url or '')
+                raise RuntimeError('%s [%s, %d chars]' % (str(answer['error'].get('message') or answer['error'])[:90], kind.group(0) if kind else 'no info', len(url or '')))
             return answer.get('result')
 
         copies = cache.Store(str(Path(profile) / 'addon_data' / WATCH_ADDON / 'listings'))
@@ -612,7 +615,7 @@ def run_listing_cache(xbmc, xbmcgui, monitor, root, profile, log):
             import json
             import show_warm
             show_warm.run(show_warm.shows(rows), str(profile), lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({
-                'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
+                'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'properties': ['season', 'episode'], 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
                           monitor.waitForAbort, lambda: xbmc.getSkinDir() != FUSE or xbmc.getCondVisibility('Player.HasVideo'), log=lambda text: log('Kodi Windows ' + text))
 
         def warm_at_launch():

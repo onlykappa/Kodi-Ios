@@ -863,7 +863,13 @@ def run(mode):
                     self.pick(n)
             elif control == CTA:
                 if self.getProperty('cta_state') != 'busy':
-                    threading.Thread(target=self.download_and_apply, daemon=True).start()
+                    if os.name == 'nt' and keys_tag(xbmcvfs) == 'NOT SET':
+                        # PC: with no key the search can only fail; say so and open the key page (#122 tester).
+                        xbmcgui.Dialog().notification('Add a subtitle key first', 'Opening the key page', xbmcgui.NOTIFICATION_INFO, 3500, False)
+                        self.state('nokey')
+                        self.more('keys')
+                    else:
+                        threading.Thread(target=self.download_and_apply, daemon=True).start()
             elif control == MORE:
                 self.more()
             elif control == SYNC:

@@ -16,7 +16,8 @@ SHOWN = {'ready': ('ready',), 'waiting': ('waiting',), 'kept': ('kept',),
 TITLES = {'all': 'Library status', 'ready': 'Ready', 'waiting': 'Waiting', 'kept': 'Kept as it is', 'todo': 'To do',
           'downloading': 'Downloading'}
 DOT = '[COLOR %s]●[/COLOR]'
-NOTE = 'Kodi prepares one video at a time; it slows down while a video plays.'
+FETCH_HINT = 'Rarely cached quality: can take a long time. Cancel and pick another if it stays at 0%.'
+NOTE = 'Kodi prepares one video at a time. Uploads and preparation pause or slow down while a video plays.'
 
 
 def ring_name(pct):
@@ -341,7 +342,7 @@ def details(row, view):
         fetching = row.get('stage') == 'fetching'
         debrid = state == 'uploading'
         sheet.update(status=('AllDebrid is fetching it' if fetching else 'Downloading') + ' · %s%%' % row.get('pct', 0),
-                     tone='down', quality='Straight to Google Drive, not the phone' if debrid else 'To this iPhone, then to Google Drive',
+                     tone='down', quality=(FETCH_HINT if fetching and not row.get('pct') else 'Straight to Google Drive, not the phone' if debrid else 'To this iPhone, then to Google Drive'),
                      card='up' if debrid else 'down',
                      facts=[f for f in (('Downloaded', '%.1f of %.1f GB' % (sent / GB, total / GB)) if total and not fetching else None,
                                         ('Done around', clock_text(row.get('eta_s')) or 'working it out'),
@@ -447,8 +448,9 @@ def speed_card_text(live, history_job, size=0, bar=0):
             'card.left': prepare_downloads.eta_text(live.get('eta_s')).replace('about ', '') if moving and live.get('eta_s') else '',
             'card.avg': th.mb(avg) if avg > 0 else '—',
             'card.done': ('%.1f of %.1f GB' % (done / GB, float(size) / GB)) if size and done else '%d%%' % int(float(bar or 0)),
-            'card.started': clock12(j['start']) if j.get('start') else clock12(float(live['speed_history'][0][0]))
-                            if live.get('speed_history') else '—'}   # board 3's third step label
+            # PC #122: the old fallback, the first point of the speed history, is a rolling window, so "Started" read the time the sheet was opened. A start time the job or the live row
+            # really carries is used; otherwise a dash.
+            'card.started': clock12(j.get('start') or live.get('started_at') or live.get('start')) if (j.get('start') or live.get('started_at') or live.get('start')) else '—'}   # board 3's third step label
 
 
 def name_quality(name):

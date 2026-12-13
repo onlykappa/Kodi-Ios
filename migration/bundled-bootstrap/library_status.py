@@ -17,6 +17,12 @@ LONG=(101,117)   # right click, context menu (a long press on the phone; it can 
 ADDON='service.kodi.ios.bootstrap'
 FILTER_BASE=9101
 
+
+def cancel_words(title):
+ """The Cancel download question. PC #122: the Windows dialog cut the long second sentence off, so there it is one short line."""
+ if os.name=='nt':return 'Stop copying %s? What was copied is dropped.'%title
+ return 'Stop copying %s from AllDebrid to Google Drive? What has been copied so far is dropped.'%title
+
 def folder_size(path):
  total=0
  for root,_,names in os.walk(str(path)):
@@ -458,7 +464,7 @@ def run(args=()):
     dialog.notification('Kodi iOS','Uploads paused' if now else 'Uploads resumed',xbmcgui.NOTIFICATION_INFO,2500)
    elif action=='cancel_all':
     self.cancel_all();return
-   elif action=='cancel' and dialog.yesno('Cancel download','Stop copying %s from AllDebrid to Google Drive? What has been copied so far is dropped.'%title,
+   elif action=='cancel' and dialog.yesno('Cancel download',cancel_words(title),
                                          nolabel='Keep',yeslabel='Stop'):
     transfer_control.cancel_copy(profile,item['hash'])
    self.refresh(force=True)
@@ -574,7 +580,7 @@ def run(args=()):
      channel='conv' if kind in ('conv','repack') else 'up'
      transfer_control.set_paused(profile,channel,not transfer_control.paused(profile,channel))
     elif kind=='copy' and live.get('hash'):
-     if dialog.yesno('Cancel download','Stop copying %s from AllDebrid to Google Drive? What has been copied so far is dropped.'%live.get('title','this video')):
+     if dialog.yesno('Cancel download',cancel_words(live.get('title','this video'))):
       transfer_control.cancel_copy(profile,live['hash'])
     self.refresh(force=True);return
    if chosen and chosen[1]=='quicker':

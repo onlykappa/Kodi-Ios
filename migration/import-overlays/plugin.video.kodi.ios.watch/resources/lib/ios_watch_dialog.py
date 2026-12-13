@@ -294,7 +294,12 @@ def windows_download(player,info,log):
           'year':str(info.get('year') or '') if not (tv and season and episode) else '','tmdb':str(getattr(player,'tmdb_id','') or ''),
           'season':season if tv else '','episode':episode if tv else ''}
   log('windows download: own route for a %s'%values['type'])
-  if own_download.start_one(values):return None
+  if own_download.start_one(values):
+   try:
+    import time
+    xbmcgui.Window(10000).setProperty('KodiIOS.DownloadQueuedAt',str(time.time()))   # the PC's queued_box closes the "Playback failed" box TMDb Helper shows next
+   except Exception as error:_quiet('ios_watch_dialog:queued_at',error)
+   return None
   log('windows download: no service could take it')
  except Exception as error:
   _quiet('ios_watch_dialog:windows_download',error)
