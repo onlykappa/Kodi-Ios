@@ -361,8 +361,14 @@ def source_cards(page_xml):
         for c in row.findall('control'):   # a row that did not start: its title and "Did not start", dimmed
             if c.get('type') == 'label' and 'meta)' in (c.findtext('label') or '') and c.findtext('visible', '').startswith(pill('ready') + ' + String.IsEqual'):
                 c.find('visible').text = '[%s | %s] + String.IsEqual(Window().Property(%sbars),0)' % (pill('ready'), dead, key)
-        card = ET.fromstring('<control type="image"><left>54</left><top>8</top><width>972</width><height>%d</height>'
-                             '<texture border="43" colordiffuse="%s">%srow_only.png</texture></control>' % (height - 16, SURFACE, MEDIA))
+        tap = next((c for c in row.findall('control') if c.get('type') == 'button'), None)
+        card_left, card_w = (_num(tap, 'left'), _num(tap, 'width')) if tap is not None else (54, 972)   # the row as placed: stretched over the page (PC #139: the card stayed 972 at the left)
+        for c in row.findall('control'):   # the line under the size sat on the card's bottom edge (PC #139): it and the speed bars move up
+            top = _num(c, 'top')
+            if c.get('type') != 'button' and top is not None and top >= 80 and 'pill_96.png' not in (c.findtext('texture') or '') and 'play.png' not in (c.findtext('texture') or ''):
+                _set(c, 'top', top - 10)
+        card = ET.fromstring('<control type="image"><left>%d</left><top>4</top><width>%d</width><height>%d</height>'
+                             '<texture border="43" colordiffuse="%s">%srow_only.png</texture></control>' % (card_left or 54, card_w or 972, height - 8, SURFACE, MEDIA))
         row.insert(0, card)
         if disc_left is not None:
             chip_w, chip_h = 220, 56

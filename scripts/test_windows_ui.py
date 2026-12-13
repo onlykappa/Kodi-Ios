@@ -2177,6 +2177,27 @@ class SportsPlayCentred(unittest.TestCase):
         self.assertIn('Play anyway', out)
 
 
+class SportsSourceCardsInstalled(unittest.TestCase):
+    """PC #139: the cards stayed 972 wide at the left while the play buttons sat at the right edge; the real install wraps the page in the column first."""
+    def test_card_spans_the_placed_row_and_the_line_under_the_size_clears_its_edge(self):
+        import portrait, sports_game_page as g
+        text = column.wrap(g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode())
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        root = ET.fromstring(wide.compact(text, finish=wide.game_page))
+        lst = next(c for c in root.iter('control') if c.get('id') == '9300')
+        row = next(c for c in lst.iter('control') if (c.findtext('visible') or '').startswith('!String.IsEmpty(Window().Property(source.0.pill))'))
+        card = row.findall('control')[0]
+        tap = next(c for c in row.findall('control') if c.get('type') == 'button')
+        self.assertEqual((card.findtext('left'), card.findtext('width')), (tap.findtext('left'), tap.findtext('width')))
+        disc = next(c for c in row.findall('control') if 'pill_96.png' in (c.findtext('texture') or ''))
+        self.assertEqual(int(disc.findtext('left')) + int(disc.findtext('width')), int(card.findtext('left')) + int(card.findtext('width')) - wide.CARD_PAD)
+        bottom = int(card.findtext('top')) + int(card.findtext('height'))
+        for label in (c for c in row.findall('control') if c.get('type') == 'label'):
+            self.assertLessEqual(int(label.findtext('top')) + int(label.findtext('height')), bottom - 8, label.findtext('label'))
+
+
 class PlayOnTVPages(unittest.TestCase):
     """The approved Play on TV card and now-playing page (docs/design/windows-airplay-mockups.html)."""
     def roots(self):
