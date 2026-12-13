@@ -213,6 +213,11 @@ void kr_remux_player(unsigned ticket,int route_selected) {
 // whatever the worker has, else an empty cue file: never a 503 loop. Real cues are served as soon as the worker has them. Counted per
 // subtitle stream, per play.
 #define SUB_GIVE_UP 3
+// r82 (owner log 3d284197, Dog Days, 17:21): the TV asked for the cue files of every segment from 156 to 938 within seconds (596 requests); each one queued
+// the subtitle worker, which read the movie from Drive at those far places for up to 45 s apiece (segment 399: 45 s) on a third connection, beside the picture
+// and the sound. Video and audio waited 14 to 39 s for the shared source and the TV paused for about 90 s. A cue file more than SUB_AHEAD segments past the
+// one the TV is playing is now answered empty at once and never queued (after the give-up above it was empty anyway, only the Drive reads were wasted).
+#define SUB_AHEAD 8
 #define SUB_STRIKE_SLOTS 32
 static atomic_int sub_strikes[SUB_STRIKE_SLOTS];
 // r79: a downloaded .srt/.vtt Kodi has applied is served to the TV as WebVTT segments of this subtitle stream number.
@@ -1405,6 +1410,11 @@ static void serve(int fd, const char *method, const char *path, const char *rang
             char *body=NULL;int blen=0;
             if(kr_extsub_segment(a,z,&body,&blen)==0){respond(fd,head,range,"text/vtt",(const uint8_t *)body,(size_t)blen);free(body);return;}
         }
+        {int now_seg=atomic_load(&last_video_seg);
+         if(now_seg>=0 && seg>now_seg+SUB_AHEAD && idx!=EXT_SUB_IDX && subtitle_track(idx)){
+            static atomic_int far_logged;
+            if(atomic_fetch_add(&far_logged,1)<3)log_line("subs: stream %d segment %d is %d segments ahead of the TV; empty cue file, not queued (the movie is read for what plays now)",idx,seg,seg-now_seg);
+            respond(fd,head,range,"text/vtt",(const uint8_t *)empty_vtt,sizeof empty_vtt-1);return;}}
         int slot=idx>=0&&idx<SUB_STRIKE_SLOTS?idx:-1;
         int gave_up=slot>=0&&atomic_load(&sub_strikes[slot])>=SUB_GIVE_UP;
         r=subtitle_part(idx,seg,gave_up?0:SUB_WAIT_SECONDS,&buf);
