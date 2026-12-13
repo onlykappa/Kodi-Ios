@@ -10271,3 +10271,10 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - T169: kodi.exe 0xc0000409 about 25 s after two Backs on a loading show page, near when `show_watch` finishes its season-folder call (up to 20 s). Cause not proven. `show_watch` now opens the season as the page only when the same season is still on screen and the Videos window is still active.
 - Regression protection: `scripts/test_windows_showwarm.py` (show choice, first season, once-per-TTL, stops while a video plays, Home key per tab).
 - Not proven on the PC.
+
+## ISSUE-WIN-102: PC #119: the download sheet's Pause / Cancel buttons are below the screen (T103-T108, T112)
+- Cause (tester, from the installed skin): `IOSLibraryItem.xml` is the phone sheet, built for a 1080 x 2090 page (`portrait.HEIGHT`); its action capsules (9201 / 9202 / 9203) sit at the bottom (top 1771 and 1932), and the Windows canvas is 1920 x 1080, so the page showed the title, the three step bars and the speed card, then ended. Down moved focus off screen. Downloads could not be paused, cancelled or deleted from the UI (T112 only worked through the back-end call).
+- Fix: `column.PAGES['IOSLibraryItem.xml']` now uses the existing `fit` placement (the whole page drawn at 51.7 %, as the Stream / Download page is), so every control is on screen and the mouse still reaches it (Kodi applies the zoom to hit tests).
+- Not changed: the Transfers page (bell > Running now) has no pause or cancel buttons at all (tester); the other generated sheets with 9200-9203 ids were checked in the source: only the Library item sheet pins its buttons to the bottom edge of the phone page; the Upscale sheets are removed on Windows.
+- Regression protection: `test_windows_showwarm.py` (`DownloadSheet`) checks the page is placed with `fit` and the lowest button lands inside 1080.
+- Not proven on the PC. The page will be small (about half size); a desktop-sized sheet needs a board.

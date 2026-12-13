@@ -1,4 +1,4 @@
-import json
+import re
 import sys
 import tempfile
 import unittest
@@ -57,6 +57,20 @@ class HomeTop(unittest.TestCase):
             x = X(tab)
             hometop.run(x)
             self.assertEqual(x.done, [want])
+
+
+class DownloadSheet(unittest.TestCase):
+    def test_the_download_sheet_is_drawn_whole_so_its_buttons_are_on_screen(self):
+        """PC #119 T103-T108: Pause / Cancel were below the 1080 screen."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('column', Path(__file__).resolve().parents[1] / 'migration/windows/ui/column.py')
+        column = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(column)
+        self.assertTrue(column.PAGES['IOSLibraryItem.xml'].get('fit'))
+        xml = ('<window><controls><control type="button" id="9201"><left>0</left><top>1932</top><width>10</width><height>134</height></control></controls></window>')
+        out = column.wrap(xml, fit=True)
+        self.assertIn('effect="zoom"', out)
+        self.assertLessEqual((1932 + 134) * float(re.search(r'start="([\d.]+)"', out).group(1)) / 100, 1080.5)
 
 
 if __name__ == '__main__':

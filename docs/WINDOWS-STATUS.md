@@ -74,7 +74,7 @@ After the run: Export diagnostic log.
 |---|---|---|
 | Hover highlight follows the pointer (Home rows, Movies, TV) | BROKEN/BUILT | works on movement; stays on the old item when the pointer does not move (touchpad tap, reloaded grid). ISSUE-WIN-92, -94 |
 | Right click opens the menu of the poster under the pointer | BUILT | Home, Videos, Library hub, Search use Kodi's own right click now (ISSUE-WIN-92); a tap without movement needs two right clicks |
-| Left click on poster tiles | BROKEN/BUILT | reported "sometimes does nothing until hovered" (ISSUE-WIN-43, #105 note); rightmost poster could not be hit, rows now reach the screen edge (ISSUE-WIN-95) |
+| Left click on poster tiles | rightmost poster PROVEN (T022 recheck, #119); other | reported "sometimes does nothing until hovered" (ISSUE-WIN-43, #105 note); rightmost poster could not be hit, rows now reach the screen edge (ISSUE-WIN-95) |
 | Search results: highlight under the pointer after a reload | BUILT | pointer nudge works (log lines seen); the highlight effect itself not rechecked |
 | Mouse wheel on Home, Movies, TV | PROVEN scrolls; BUILT no longer selects the tab pills | ISSUE-WIN-45, -95. The wheel is mapped to Up/Down; Up no longer leaves the page for the pills (Home key or a click does) |
 | Wheel on Settings | PROVEN | #105 |
@@ -83,7 +83,7 @@ After the run: Export diagnostic log.
 | Wheel in a video = volume | PROVEN | #105 (the muted volume bar then stayed on screen; fix BUILT, ISSUE-WIN-90) |
 | Arrow keys on Home, Movies, TV (no wrap at the ends) | PROVEN | #105 |
 | Up never dead-ends on a hidden hero button | BUILT | ISSUE-WIN-93, -95 |
-| Header (Settings gear, Search tab) clicks | BROKEN | sometimes ignored; `trail` log lines added to explain it (ISSUE-WIN-90 follow-up) |
+| Header (Settings gear, Search tab) clicks | PROVEN working (#119): the earlier failures were the tester's chat window over Kodi (N4 closed) | sometimes ignored; `trail` log lines added to explain it (ISSUE-WIN-90 follow-up) |
 | Click opens a folder in File manager, Backspace goes up | BUILT | keymap `FileManager` (ISSUE-WIN-90) |
 | Scrollbars (Home slim bar, lists) | PROVEN on Home | other pages UNTESTED |
 
@@ -92,7 +92,7 @@ After the run: Export diagnostic log.
 |---|---|---|
 | Home hero and rows (from the listing cache) | PROVEN | row cache answers in about 16 ms |
 | Long-press / right-click menu content | PROVEN (board 07 menu) | ISSUE-WIN-28/29/47 |
-| Library hub page (sectioned list) | UNTESTED recently | ISSUE-WIN-37, -39 |
+| Library hub page (sectioned list) | PROVEN opens Movies, TV Shows, Favourites, Sports (T135); one wheel tick drops focus until a click | ISSUE-WIN-37, -39 |
 | Downloaded Movies / Shows page | BROKEN | cards with no posters; the poster job was never started on Windows (ISSUE-WIN-96), fixed in #116+ (BUILT); needs a TMDb key in TMDb Helper |
 | Library status page (desktop) | BUILT | compared with board 2 (ISSUE-WIN-80), no PC check |
 | Favourites page (stretched phone page) | UNTESTED | manager pages not redrawn |
@@ -119,8 +119,8 @@ After the run: Export diagnostic log.
 | Back / Esc in a full-screen video stops it | BUILT after #119 | #119: it left the video playing in the background (T097 FAIL); keymap hot fix retested by the tester on the PC, in the repo now (ISSUE-WIN-101) |
 | Play a link through the app's own source search (own_play, debrid link) | PROVEN plays | a test episode played; start took about 12 s (5 s to find the link) |
 | Slow start / "Buffering" with an AV1 file | BROKEN | Kodi decodes AV1 in software (log "timeout waiting for buffer"). Try Microsoft's AV1 Video Extension; the app does not yet prefer H.264 on the PC (ISSUE-WIN-97) |
-| Drive-stored ("downloaded") title opens instantly | BROKEN | owner reports a long start and buffering; not diagnosed from a log yet |
-| **P2P streaming (Elementum, torrents)** | UNTESTED | the Elementum daemon starts and listens on the PC (log), but no torrent stream has been tested; no router port map (UPnP "no router found") |
+| Drive-stored ("downloaded") title opens instantly | BROKEN | measured #119: a front-moov MP4 (Ava) opens in about 5 s with one read; the iPhone-prepared fragmented MP4 episodes and an MKV take 32-40 s (Kodi reads the file at 50+ offsets over Drive). A Windows converter writing a plain MP4 with the index at the front (ffmpeg `-c copy -movflags +faststart`) is needed; not built |
+| **P2P streaming (Elementum, torrents)** | daemon PROVEN to start; firewall rules exist (T116, T121); a public-domain film streamed and seeked, about 22 s tap to picture (T117-T119), not shown to be the torrent path; cleanup untested | the Elementum daemon starts and listens on the PC (log), but no torrent stream has been tested; no router port map (UPnP "no router found") |
 | Debrid streaming (AllDebrid, TorBox) | UNTESTED for playback | sign-in PROVEN, cached-link playback not reported |
 | Google Drive playback | UNTESTED | |
 | Resume points, Continue Watching, Up Next, Still watching | UNTESTED | |
@@ -136,14 +136,14 @@ After the run: Export diagnostic log.
 ### Downloads and the library
 | Item | Status | Notes |
 |---|---|---|
-| **Own downloads** (search, quality card, queue, Drive upload) | UNTESTED | no download attempt has ever been in a PC log; the log will show "windows download: own route ..." |
+| **Own downloads** (search, quality card, queue, Drive upload) | PROVEN: AllDebrid to Drive copy finished (T113) and uploads show speed and time left (T141); "Running now" in Notifications showed no percent (T102) | no download attempt has ever been in a PC log; the log will show "windows download: own route ..." |
 | Download from the movie page, from the get-it card, from the context menu | UNTESTED | guarded Windows route in `ios_watch_dialog.windows_download` |
 | Elementum's own downloads | UNTESTED | |
-| Download queue / history / problems pages | UNTESTED | |
+| Download queue / history / problems pages | Library status PROVEN lists working downloads with progress (T139); download sheet Pause / Cancel / Delete were off screen (T103-T108 FAIL), fit placement BUILT after #119 (ISSUE-WIN-102); Transfers page has no pause / cancel | |
 | Convert / prepare downloads (ffmpeg) | NO | DEC-WIN-003 says unsupported; DEC-WIN-004 allows bundling ffmpeg later, not done |
 | AI Upscale | NO | removed from the Windows rows (capability `preparation_conversion`) |
 | Downloaded library refresh when a download finishes | BUILT | library watch started on Windows (ISSUE-WIN-96) |
-| Poster art for downloaded titles | BUILT | needs a TMDb key; log "TMDb key found|missing" |
+| Poster art for downloaded titles | BUILT; grey boxes on new Drive titles until the page had been open 15 s: the tester's background prefetch worked on the PC (log "Library posters fetched ahead") but is a diff to the shared iPhone `service.py`, NOT applied yet | needs a TMDb key; log "TMDb key found|missing" |
 | Notifications when the app is closed | NO | |
 
 ### Accounts, providers, profiles
