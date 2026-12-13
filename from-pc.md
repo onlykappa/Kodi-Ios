@@ -357,3 +357,9 @@ Not tested yet: Lanterns ep 2 (an MP4) to confirm it opens in about 5 s; I expec
 Tested Lanterns ep 3 (a 2.5 GB `.mp4`, prepared by the iPhone converter): Enter 18:23:51, hardware decoder created 18:24:23 = 32 s, 53 range reads in the same strided pattern (offsets about 35 MB apart over the whole file). So it is NOT only the MKV: the converter's own OUTPUT (a fragmented MP4 with its index at the end, built for the iPhone's native player) makes Kodi's ffmpeg demuxer walk every fragment over Drive. Ava (an ordinary MP4 with its index at the front) opened with ONE read in about 5 s.
 So a Windows converter must NOT copy the iPhone output format. It should write a plain, non-fragmented MP4 with the moov box at the FRONT (ffmpeg `-c copy -movflags +faststart`), which Kodi opens in one read. The existing phone-converted episodes (2 to 8 of Lanterns) would still be slow on PC unless they are re-written the same way (or Kodi's file is opened through a small local index the app builds once). `fast_open.inspect` already tells the two layouts apart ("front_moov" vs fragmented), so it can pick the files to fix.
 Also correct the line in WINDOWS-STATUS: MP4 is not automatically fast, only a front-moov, non-fragmented MP4 is.
+
+## More never-run tests (build #119, 18:31)
+T135 PASS: Library hub rows Movies, TV Shows, Favourites (empty state "No favourites yet" with an Import a List button) and Sports (live now / upcoming / leagues with scores) all open with the mouse. 
+T135 note (low priority): one mouse-wheel tick on the hub page drops focus (trail "focus -") and Up/Down then do nothing until a row is clicked with the mouse; same "no focus" quirk logged earlier.
+T139 PASS: Library status lists the working downloads with progress.
+T141 PASS: Notifications "Running now" shows upload speed and time left.
