@@ -10366,3 +10366,11 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Upload resume: `debrid_drive` logs `Drive copy: resuming an earlier upload session (<file>)` when a copy starts from a saved session.
 - "0 of 0 ready" after a finished download: NOT changed, no cause shown. The headline comes from the Library index, which counted nothing although the movie was on Drive. Needs the log of a Library status open after a finished copy (`library index` lines) before a fix.
 - Regression protection: `test_windows_showwarm.py` `HomePillsSideways` (source check only). Not proven on the PC.
+
+## ISSUE-WIN-114: Windows first-run card and Accounts page rebuilt (owner-approved mockup `docs/design/windows-accounts-subtitles-mockups.html`, 2026-12-13)
+- First launch ("Set up Kodi"): two groups. RECOMMENDED: Google Drive, Streaming. OPTIONAL: Trakt, Subtitles ("A free key, copied once"), Notifications. The white button names the next recommended step, then reads Done; optional rows never block it (`onboarding.py`, Windows only; the phone keeps its four steps). Ids 9100-9104.
+- Accounts page: Trakt moved from Storage & History to a new OPTIONAL section with a Subtitles row (id 9631). The row reads the Home property `Windows.SubKey` (set by `subtitlekeystate`, which the page runs on load).
+- New card "Add a subtitle key" (`IOSSubtitleKey.xml`, `subtitle_key.py`): Open key page (browser, subdl.com/panel/api), Paste key (Kodi's keyboard, Ctrl+V works), Not now. SubDL has no sign-in link, so the key is copied once. Saved through `subtitle_sources.save_keys`; the key is never logged (`Kodi Windows subtitle key: saved (subdl)`). The player's "Download and apply" with no key still asks first (`tracks.auto_flow`); it can be pointed at this card next.
+- Not rendered in the desktop Kodi rig (custom windows need a script to open); layout checked by tests and the mockup only. Visual verification pending on the PC.
+- Open: the exact SubDL key page address is from memory (subdl.com/panel/api); the tester must confirm it opens the right page. OpenSubtitles stays a second key reachable from the phone's menu only; no Manage page yet.
+- Regression protection: `test_windows_showwarm.py` `SubtitleKeyFlow`, `test_windows_ui.py` `FirstRunDesktop`. Not proven on the PC.

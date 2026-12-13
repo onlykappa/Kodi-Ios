@@ -21,6 +21,7 @@ def run():
     import setup_state, tool_windows, page_wait
     folder = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/')
     home = xbmcgui.Window(10000)
+    KEYS = page.KEYS_WINDOWS if os.name == 'nt' else page.KEYS
     if home.getProperty('KodiIOS.OnboardingOpen'):return
     if 'auto' in sys.argv and not state.pending(folder):return
     home.setProperty('KodiIOS.OnboardingOpen', 'true')
@@ -40,13 +41,21 @@ def run():
             self.states = setup_state.gather(xbmc, xbmcgui, xbmcaddon, xbmcvfs,
                 lambda:setup_state.drive_accounts(xbmcaddon, xbmcvfs), setup_state.own_signed)
             if self.stop.is_set():return
-            for n, key in enumerate(page.KEYS):
+            if os.name == 'nt':
+                self.states['subtitles'] = 'done' if self.subtitle_key() else 'todo'
+            for n, key in enumerate(KEYS):
                 self.setProperty('done.%d' % n, 'true' if self.states.get(key) == 'done' else '')
                 self.setProperty('sub.%d' % n, 'true' if self.states.get(key) == 'subscribe' else '')   # signed in but AllDebrid has no subscription: the row says so and the button moves on
-            self.next_key = next((key for key in page.KEYS if self.states.get(key) not in ('done', 'subscribe')), None)
-            name = {'drive':'Google Drive', 'alldebrid':'Streaming', 'trakt':'Trakt', 'notify':'Notifications'}
+            self.next_key = next((key for key in (page.RECOMMENDED if os.name == 'nt' else page.KEYS) if self.states.get(key) not in ('done', 'subscribe')), None)
+            name = {'drive':'Google Drive', 'alldebrid':'Streaming', 'trakt':'Trakt', 'notify':'Notifications', 'subtitles':'Subtitles'}
             self.setProperty('primary', 'Start with Google Drive' if self.next_key == 'drive' else
-                             'Continue with ' + name[self.next_key] if self.next_key else 'Start watching')
+                             'Continue with ' + name[self.next_key] if self.next_key else ('Done' if os.name == 'nt' else 'Start watching'))
+
+        def subtitle_key(self):
+            try:
+                import subtitle_sources
+                return any(subtitle_sources.load_keys(folder).values())
+            except Exception:return False
 
         def watch(self):
             monitor = xbmc.Monitor()
@@ -65,7 +74,7 @@ def run():
 
         def onClick(self, ident):
             if ident == 9201:self.finish();return
-            key = self.next_key if ident == 9200 else page.KEYS[ident - 9100] if 9100 <= ident < 9104 else None
+            key = self.next_key if ident == 9200 else KEYS[ident - 9100] if 9100 <= ident < 9100 + len(KEYS) else None
             if key is None:
                 if ident == 9200:self.finish()
                 return
@@ -75,7 +84,9 @@ def run():
                 shown['clicked'] = True
                 xbmc.executebuiltin(setup_items.SUBSCRIBE_ACTION);return
             shown['clicked'] = True
-            if key == 'notify':
+            if key == 'subtitles':
+                xbmc.executebuiltin('RunScript(service.kodi.windows.bootstrap,subtitlekey)')
+            elif key == 'notify':
                 import native_notify
                 native_notify.ask()  # explanatory row precedes the real system permission prompt
             else:

@@ -743,6 +743,14 @@ def video_settings_watch(xbmc, monitor):
 
 def main(argv):
     """One file is both the service and the script entry: a page name on the command line opens that page, nothing runs the service twice."""
+    if len(argv) > 1 and argv[1] in ('subtitlekey', 'subtitlekeystate'):
+        import subtitle_key
+        if argv[1] == 'subtitlekey':
+            subtitle_key.show()
+        else:
+            import xbmc, xbmcgui, xbmcaddon, xbmcvfs
+            subtitle_key.publish(xbmc, xbmcgui, xbmcaddon, xbmcvfs)
+        return
     if len(argv) > 1 and argv[1] == 'exit':
         import exit_page
         exit_page.show()

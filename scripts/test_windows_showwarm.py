@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/
 import hometop  # noqa: E402
 import precompile  # noqa: E402,F401
 import show_warm as sw  # noqa: E402
+import subtitle_key  # noqa: E402,F401
 
 
 def show(tmdb):
@@ -237,6 +238,43 @@ class HomePillsSideways(unittest.TestCase):
         from ui import home
         self.assertIn('def sideways', inspect.getsource(home))
         self.assertIn("sideways(index, 1, 'onright')", inspect.getsource(home))
+
+
+class SubtitleKeyFlow(unittest.TestCase):
+    def test_decide(self):
+        import subtitle_key as sk
+        self.assertEqual(sk.decide('later', None, False)[0], 'closing')
+        self.assertEqual(sk.decide('open', None, False)[0], 'ask')
+        self.assertEqual(sk.decide('paste', '  abc  ', False)[0], 'saved')
+        self.assertEqual(sk.decide('paste', '', False)[0], 'ask')
+        self.assertEqual(sk.decide('paste', None, False)[0], 'ask')
+
+    def test_card_has_three_buttons_and_no_key_text(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import subtitlekey
+        text = subtitlekey.window()
+        for ident in (9831, 9832, 9833):
+            self.assertIn('id="%d"' % ident, text)
+        self.assertIn('Window.Property(SubKey.note)', text)
+
+    def test_accounts_page_has_optional_with_trakt_and_subtitles(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import accountspage
+        text = accountspage.page()
+        self.assertIn('OPTIONAL', text)
+        self.assertIn('id="9631"', text)
+        self.assertIn('subtitlekey', text)
+        self.assertLess(text.index('STORAGE'), text.index('OPTIONAL'))
+
+    def test_first_run_has_five_steps_in_two_groups(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import onboarding
+        text = onboarding.navigate(onboarding.page())
+        for ident in range(9100, 9105):
+            self.assertIn('id="%d"' % ident, text)
+        self.assertIn('RECOMMENDED', text)
+        self.assertIn('OPTIONAL', text)
+        self.assertIn('Subtitles', text)
 
 
 if __name__ == '__main__':

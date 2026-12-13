@@ -1,6 +1,9 @@
 """The first-open checklist page, "Set up Kodi" (owner-approved simple version, 2026-12-03)."""
 WINDOW = 'IOSOnboarding.xml'
 KEYS = ('drive', 'alldebrid', 'trakt', 'notify')
+# Windows (owner-approved mockup 2026-12-13): Trakt, Subtitles and Notifications are OPTIONAL; only the first RECOMMENDED keys decide the button and Done.
+KEYS_WINDOWS = ('drive', 'alldebrid', 'trakt', 'subtitles', 'notify')
+RECOMMENDED = ('drive', 'alldebrid')
 
 
 def page(p):

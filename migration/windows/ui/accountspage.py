@@ -132,15 +132,38 @@ def storage_row(n, y, first, moves):
     return out + '</control>'
 
 
+SUBTITLES_ID = 9631
+SUBTITLES_ACTION = 'RunScript(service.kodi.windows.bootstrap,subtitlekey)'
+
+
+def subtitles_row(y, moves):
+    """Subtitles (optional): the state comes from the Home property Windows.SubKey ('' = no key, 'subdl', 'opensubtitles', 'both'); a click opens the Add a subtitle key card."""
+    have = '!String.IsEmpty(Window(Home).Property(Windows.SubKey))'
+    none = 'String.IsEmpty(Window(Home).Property(Windows.SubKey))'
+    out = '<control type="group"><left>0</left><top>%d</top><width>%d</width><height>%d</height>' % (y, W, ROW)
+    out += _button(SUBTITLES_ID, moves, '<onclick>%s</onclick>' % SUBTITLES_ACTION)
+    out += p.image(96, 0, W - 96 - 24, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % SUBTITLES_ID)
+    out += _tile('FF5E5CE6', 'closed-captioning.png')
+    out += p.label(96, 7, 800, 32, '[B]Subtitles[/B]', 'wd_button', p.WHITE, 'left', '<scroll>false</scroll>')
+    out += p.label(96, 36, 1000, 26, 'No key yet. Videos play without subtitles', 'wd_caption', p.GREY, 'left', '<scroll>false</scroll><visible>%s</visible>' % none)
+    out += p.label(96, 36, 1000, 26, 'Subtitle key saved', 'wd_caption', GREEN, 'left', '<scroll>false</scroll><visible>%s + !String.IsEqual(Window(Home).Property(Windows.SubKey),both)</visible>' % have)
+    out += p.label(96, 36, 1000, 26, 'Two keys saved', 'wd_caption', GREEN, 'left', '<scroll>false</scroll><visible>String.IsEqual(Window(Home).Property(Windows.SubKey),both)</visible>')
+    out += ('<control type="group"><left>%d</left><top>%d</top><visible>%s</visible>' % (W - 24 - 150, (ROW - 40) // 2, none) +
+            p.surface(0, 0, 150, 40, 'round_s.png', 'FFFFFFFF', 20) + p.label(0, 0, 150, 40, 'Add key', 'wd_caption', 'FF000000', 'center', '<aligny>center</aligny>') + '</control>')
+    out += p.icon(W - 52, (ROW - 22) // 2, 22, 'chevron-right.png', p.GREY, '<visible>%s</visible>' % have)
+    return out + '</control>'
+
+
 def page():
     P = lambda k: '$INFO[Window().Property(%s)]' % k
     services, links = shared_accounts.SERVICES, shared_accounts.LINKS
     stream = [n for n, svc in enumerate(services, 1) if svc['section'] == shared_accounts.STREAM]
-    storage = [n for n, svc in enumerate(services, 1) if svc['section'] == shared_accounts.STORAGE]
+    storage = [n for n, svc in enumerate(services, 1) if svc['section'] == shared_accounts.STORAGE and svc['key'] != 'trakt']
+    optional = [n for n, svc in enumerate(services, 1) if svc['key'] == 'trakt']      # Trakt moves under OPTIONAL with Subtitles (owner, 2026-12-13)
     order = [(9600 + n, '[!String.IsEmpty(Window().Property(acct.%d.signed)) | !String.IsEmpty(Window().Property(acct.%d.attention))]' % (n, n)) for n in stream]
     order += [(sp.ADD_SERVICE_ID, '!String.IsEmpty(Window().Property(stream.add))')]
     order += [(sp.PLAYLIST_BASE + i, '!String.IsEmpty(Window().Property(src.%d.name))' % i) for i in range(1, shared_accounts.PLAYLISTS + 1)] + [(sp.ADD_PLAYLIST_ID, '')]
-    order += [(9600 + n, '') for n in storage] + [(9611 + i, '') for i in range(len(links))]
+    order += [(9600 + n, '') for n in storage + optional] + [(SUBTITLES_ID, '')] + [(9611 + i, '') for i in range(len(links))]
     moves = sp.nav(order)
     note = lambda prop, color: ('<control type="group"><width>%d</width><height>56</height><visible>!String.IsEmpty(Window().Property(%s))</visible>' % (W, prop) +
                                 p.label(24, 4, W - 48, 48, P(prop), 'wd_caption', color, 'left', '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>') + '</control>')
@@ -155,6 +178,10 @@ def page():
     h = ROW * len(storage)
     inner = ''.join(storage_row(n, i * ROW, i == 0, moves[9600 + n]) for i, n in enumerate(storage))
     body += ('<control type="group"><width>%d</width><height>%d</height>' % (W, h) + p.surface(0, 0, W, h, 'round_s.png', p.SURFACE, CARD_R) + inner + '</control>' + _gap(GAP))
+    body += _heading('Optional')
+    h = ROW * (len(optional) + 1)
+    inner = ''.join(storage_row(n, i * ROW, i == 0, moves[9600 + n]) for i, n in enumerate(optional)) + subtitles_row(ROW * len(optional), moves[SUBTITLES_ID])
+    body += ('<control type="group"><width>%d</width><height>%d</height>' % (W, h) + p.surface(0, 0, W, h, 'round_s.png', p.SURFACE, CARD_R) + inner + '</control>' + _gap(GAP))
     link_rows = ''.join(
         '<control type="group"><width>%d</width><height>%d</height>' % (W, ROW) + p.surface(0, 0, W, ROW, 'round_s.png', p.SURFACE, CARD_R) + _button(9611 + i, moves[9611 + i]) +
         _tile(c, g) + p.label(96, 0, 800, ROW, '[B]%s[/B]' % t, 'wd_button', p.WHITE, 'left', '<aligny>center</aligny>') + p.icon(W - 52, (ROW - 22) // 2, 22, 'chevron-right.png', p.GREY) + '</control>'
@@ -164,7 +191,7 @@ def page():
     title = p.label(M + 90, 32, 900, 76, 'Accounts', 'wd_page', p.WHITE, 'left')
     lead = p.label(M + 24, 108, 1400, 34, P('summary'), 'wd_caption', p.GREY, 'left', '<aligny>center</aligny>')
     page_body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG) + _list(9300, body) + title + lead + arrow
-    root = ET.fromstring('<window><defaultcontrol always="true">9601</defaultcontrol><animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><controls>%s</controls></window>' % page_body)
+    root = ET.fromstring('<window><defaultcontrol always="true">9601</defaultcontrol><onload>RunScript(service.kodi.windows.bootstrap,subtitlekeystate)</onload><animation effect="fade" start="0" end="100" time="180">WindowOpen</animation><controls>%s</controls></window>' % page_body)
     # The first row of the list has no Up of its own: Up goes to the back arrow (last, so the rows' own conditional Ups win).
     for node in root.iter('control'):
         ident = node.get('id') or ''
