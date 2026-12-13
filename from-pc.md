@@ -368,3 +368,8 @@ T112 SKIP: deleting a downloaded title removes real files from the owner's Googl
 T113 SKIP: not finished yet: 2 downloads are still copying to Drive ("0 of 2 ready, 2 copying" at 18:32), about 3 h left on the big one. Will check later.
 T114 SKIP: cannot fill the disk on this PC to see the low-space message; not proven.
 T115 SKIP: needs a real torrent download through Elementum; not started, not proven.
+
+## T112 / T113 update (18:36, owner said: delete The Odyssey)
+The Odyssey 720p copy (queued by my own click test) is cancelled. The Cancel buttons on the Transfers page and the title sheet are off-screen on this 1080p window (same layout bug as T103 to T108; the Transfers page also cuts off at the bottom), so I wrote the cancel request exactly as the Cancel button does (`transfer_control.cancel_copy`, the `cancel-up` list). Result: Drive upload lines stopped at 18:34:05, job status "failed", Library status "0 working", the cancel list cleared by the app. Nothing of it appears in the Library. Not checked: whether a half-uploaded temp file is left in the owner's Drive.
+T112 NOT PROVEN through the screen: the delete worked only through the back-end call; no on-screen Delete was possible. Counts as FAIL for the same off-screen buttons (see T103 to T108); a finished title was not deleted.
+T113 PASS for Operation Kabul: its AllDebrid to Drive copy reached "done" and Library status shows 0 working (Drive ok). (The Odyssey was cancelled, so it did not finish.)
