@@ -548,13 +548,14 @@ def add_scrollbar(text):
     """A slim scroll bar at the right edge for a page whose content runs below the screen (owner 2026-12-13: "you just cant scroll, we need a scroll wheel or scroll bar, whatever is applied to
     home"). The wheel is mapped to Up / Down, which only scrolls when something focusable lies below; the bar can be dragged or clicked and shows only when the page is longer than the screen
     (the same bar as the Home hubs: home.scrollbar). It is linked from the page's scrolling column (grouplist 9300) with `pagecontrol`."""
-    if SCROLL_OPEN not in text or ('id="%d"' % SCROLL_BAR) in text:
+    opener = SCROLL_OPEN if SCROLL_OPEN in text else ('<control type="grouplist" id="9099">' if '<control type="grouplist" id="9099">' in text else '')
+    if not opener or ('id="%d"' % SCROLL_BAR) in text:
         return text
     tex = lambda tag, colour: '<%s colordiffuse="%s">special://skin/extras/portrait/white.png</%s>' % (tag, colour, tag)
     bar = ('<control type="scrollbar" id="%d"><left>1902</left><top>130</top><width>10</width><height>940</height>%s%s%s<textureslidernib /><textureslidernibfocus />'
            '<orientation>vertical</orientation><showonepage>false</showonepage></control>'
            % (SCROLL_BAR, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF')))
-    text = text.replace(SCROLL_OPEN, SCROLL_OPEN + '<pagecontrol>%d</pagecontrol>' % SCROLL_BAR, 1)
+    text = text.replace(opener, opener + '<pagecontrol>%d</pagecontrol>' % SCROLL_BAR, 1)
     at = text.rfind('</controls>')
     return text[:at] + bar + text[at:] if at >= 0 else text
 

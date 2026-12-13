@@ -10555,3 +10555,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Evidence (tester): `source check: done, 8 of 8 checked, 3 working` at 12:48:58, but the screen 77 s later still showed `2 ready . 3 checking`. A live game that already has a source never re-read what the service published.
 - Fix (Windows only): for the first 120 s after opening, the page re-reads the published sources every 5 s. Not proven on the PC.
 - Open, reported by the tester and not fixed yet: the blank game page for about 6 s before the first content (a hero/skeleton from the snapshot is wanted); the feed rebuild is logged about 14 times in 100 s (rows are written only where they changed); the hub waits about 4 s for ESPN on first open; 30 "Non-Existent Control 98xx" errors before Live Now loads; the clock showed 0:21 then 0:23.
+
+### WIN-138 update: the counter stayed at "N ready · M checking" and Live Now had no scroll bar (tester hot-fix, #134)
+
+- Cause (tester, confirmed by their hot-fix): a source check that stops early (enough good sources) left the rows with no result as "waiting", and the head counted them as checking for ever. Now nothing is pending once the check has finished and is not running.
+- Live Now (grouplist 9099) got no scroll bar because the bar was only added to grouplist 9300; it now gets bar 9399 and a pagecontrol too.
+- Still open: the wheel and PageDown do nothing on a game page, because everything under the stream rows cannot take focus, so the list never scrolls. Not proven on the PC.

@@ -110,7 +110,7 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
     out['rows'], out['order'] = rows, [r['source'] for r in rows]
     if not rows:
         return out
-    pending = sum(1 for r in rows if r['pill'] in ('checking', 'waiting'))
+    pending = 0 if (finished and not checking) else sum(1 for r in rows if r['pill'] in ('checking', 'waiting'))   # PC #134: a check that stops early (enough good ones) left 'N ready · M checking' for ever
     ready = sum(1 for r in rows if r['pill'] == 'ready')
     done = ready + len([1 for s in ordered if (results.get(check.source_key(s)) or {}).get('state') == check.DEAD])
     out['bar'] = 10 if not pending else int(round(10.0 * done / max(1, len(ordered))))
