@@ -44,14 +44,43 @@ h1{font-size:30px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-
 .p1{background:#fff;color:#000}.p2{background:var(--s2);color:#fff}
 .note{color:var(--grey);font-size:11.5px;line-height:1.4;margin-top:12px}
 .two{display:flex;gap:20px;flex-wrap:wrap}
+
+.fr{position:absolute;inset:0}.fl{position:absolute;left:56px;top:120px;width:360px}
+.mark{width:54px;height:54px;border-radius:14px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px}
+.fl h3{font-size:34px;margin-top:22px}.fl p{color:var(--grey);font-size:14px;line-height:1.5;margin:8px 0 22px}
+.fr2{position:absolute;left:470px;right:48px;top:56px}
+.fr2 .hd{margin-top:14px}.fr2 .row{height:46px}.fr2 .row b{width:auto;flex:1}
+.fr2 .row small{display:block;color:var(--grey);font-size:11.5px;font-weight:400;margin-top:1px}
+.skip{color:var(--grey);font-size:13px;text-align:center;width:200px;margin-top:14px}
 </style></head><body>
 <div class="intro">
 <div class="mk">MOCKUP · not a Kodi render</div>
 <h1>Windows Accounts: Subtitles under Optional</h1>
-<p>Subtitles are not needed to watch, so they get their own small section at the bottom of Accounts, under Trakt, headed OPTIONAL. The sign-in is a short sheet: open the key page, copy the key, paste it once. Nothing happens at launch and nothing nags.</p>
+<p>The first screen after install is Board 0. Subtitles are not needed to watch, so they get their own small section at the bottom of Accounts, headed OPTIONAL, together with Trakt. The sign-in is a short sheet: open the key page, copy the key, paste it once. Nothing happens at launch and nothing nags.</p>
 </div>
 
 <div class="board">
+<div class="n">BOARD 0</div><h2>First launch: Set up Kodi (the first screen after install)</h2>
+<div class="win"><div class="fr">
+ <div class="fl"><div class="mark">K</div><h3>Set up Kodi</h3>
+  <p>Two things make it work: a place for your library and a streaming account. The rest is optional and can wait.</p>
+  <div class="pill p1" style="width:200px">Sign in to Google Drive</div>
+  <div class="skip">Skip for now</div></div>
+ <div class="fr2">
+  <div class="hd">NEEDED</div>
+  <div class="card">
+   <div class="row focus"><span class="tile" style="background:#1a9e5c"></span><b>Google Drive<small>Your media library</small></b><span class="act">Sign in ›</span></div>
+   <div class="row"><span class="tile" style="background:#e8a317"></span><b>Streaming<small>AllDebrid or TorBox</small></b><span class="act">Add ›</span></div>
+  </div>
+  <div class="hd">OPTIONAL</div>
+  <div class="card">
+   <div class="row"><span class="tile" style="background:#ed1c24"></span><b>Trakt<small>History and picks</small></b><span class="act">Sign in ›</span></div>
+   <div class="row"><span class="tile" style="background:#5e5ce6"></span><b>Subtitles<small>A free key, copied once</small></b><span class="act">Add key ›</span></div>
+   <div class="row"><span class="tile" style="background:#8e8e93"></span><b>Notifications<small>Episodes and games</small></b><span class="act">Allow ›</span></div>
+  </div>
+ </div></div></div>
+<p class="cap"><b>Reused:</b> the existing Set up Kodi page (two panes: mark, title, note and the white button on the left, one card of steps on the right; the same Skip for now). <b>Changed:</b> four equal steps become two groups. NEEDED holds Google Drive and Streaming. OPTIONAL holds Trakt, Subtitles and Notifications. The white button always names the next needed step, then reads Done. Each step shows a green check when finished. Nothing optional blocks Done.</p>
+
 <div class="n">BOARD 1</div><h2>Accounts, with the new Optional section</h2>
 <div class="win">
  <div class="top"><span class="back">‹</span><h3>Accounts</h3></div>
@@ -64,16 +93,16 @@ h1{font-size:30px;font-weight:800;margin-bottom:8px}.intro p{color:#b4b4ba;font-
   <div class="hd">STORAGE &amp; HISTORY</div>
   <div class="card">
    <div class="row"><span class="tile" style="background:#1a9e5c"></span><b>Google Drive</b><span class="st ok">1 account</span><span class="act">Manage</span></div>
-   <div class="row"><span class="tile" style="background:#ed1c24"></span><b>Trakt</b><span class="st">Not signed in</span><span class="act">Sign in</span></div>
   </div>
   <div class="hd">OPTIONAL</div>
   <div class="card">
+   <div class="row"><span class="tile" style="background:#ed1c24"></span><b>Trakt</b><span class="st">Not signed in. History and picks</span><span class="act">Sign in</span></div>
    <div class="row focus"><span class="tile" style="background:#5e5ce6"></span><b>Subtitles</b><span class="st">No key yet. Videos play without subtitles</span><span class="act">Add key</span></div>
   </div>
  </div>
- <div class="foot">Subtitles are optional. Add a free key when you want them.</div>
+ <div class="foot">Trakt and Subtitles are optional. Add them when you want them.</div>
 </div>
-<p class="cap"><b>Reused:</b> the Accounts page's section heading, 68-high row, tile, status text and blue action. <b>New:</b> one section, OPTIONAL, with one row. The row shows what is missing in plain words, not "NOT SET".</p>
+<p class="cap"><b>Reused:</b> the Accounts page's section heading, 68-high row, tile, status text and blue action. <b>New:</b> one section, OPTIONAL, with two rows: Trakt (moved here from Storage &amp; History) and Subtitles. The row shows what is missing in plain words, not "NOT SET".</p>
 
 <div class="n">BOARD 2</div><h2>Add key: one short sheet (opened by Add key, or by Download and apply in the player with no key)</h2>
 <div class="win"><div class="dim"></div>
