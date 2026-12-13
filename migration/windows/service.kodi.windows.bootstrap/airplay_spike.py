@@ -61,8 +61,8 @@ def serve_file(path):
 
         def note(self, what):
             # Does the TV reach this PC at all? (PC #134: the TV spins after POST /play): the first 12 requests are logged, without the address.
-            if count[0] < 12:
-                count[0] += 1
+            if self.count[0] < 12:
+                self.count[0] += 1
                 try:
                     import xbmc
                     xbmc.log('Kodi Windows airplay file server: %s range=%s' % (what, self.headers.get('Range')), xbmc.LOGINFO)
