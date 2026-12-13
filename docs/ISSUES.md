@@ -10359,3 +10359,10 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Cause: `own_pipeline.rank_key` knew cache, resolution, size, audio format and seeders, never the language named in the release.
 - Change: a release named French / Castellano / Latino / German / Italian and similar, without English, dual audio or VOSTFR, sorts after the others at the same cache state (`FOREIGN`, `ENGLISH`). Shared with the phone (the ranking is one code path); a foreign-language film is only moved relative to its own other releases.
 - Not proven on the PC. `test_source_offline_restore.py` fails the same without this change (preserved archives, baseline).
+
+## ISSUE-WIN-113: PC #124 small items: volume steps, "0 of 0 ready", upload resume log, Right between the top pills
+- Right / Left between the top pills (Home, Movies, TV, ...): each pill sits in its own group in a grouplist, so Kodi did not step between them. Each pill now has `onright` / `onleft` to the next pill that is shown (`home.sideways`).
+- Volume steps (3 Left presses took 100 to 0, 3 Right presses back to only 8): cause NOT found; the code steps 5 per press. The audio sheet now logs `Kodi Windows audio sheet: volume A -> B (step S)` for each press, so the next test shows whether one press makes several changes or something else moves the volume.
+- Upload resume: `debrid_drive` logs `Drive copy: resuming an earlier upload session (<file>)` when a copy starts from a saved session.
+- "0 of 0 ready" after a finished download: NOT changed, no cause shown. The headline comes from the Library index, which counted nothing although the movie was on Drive. Needs the log of a Library status open after a finished copy (`library index` lines) before a fix.
+- Regression protection: `test_windows_showwarm.py` `HomePillsSideways` (source check only). Not proven on the PC.

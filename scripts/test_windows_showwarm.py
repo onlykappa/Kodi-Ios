@@ -230,5 +230,14 @@ class LibraryManagerFit(unittest.TestCase):
         self.assertIn('zoom', out)
 
 
+class HomePillsSideways(unittest.TestCase):
+    def test_right_and_left_step_between_the_pills(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        import inspect
+        from ui import home
+        self.assertIn('def sideways', inspect.getsource(home))
+        self.assertIn("sideways(index, 1, 'onright')", inspect.getsource(home))
+
+
 if __name__ == '__main__':
     unittest.main()

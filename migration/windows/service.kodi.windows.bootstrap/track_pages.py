@@ -85,6 +85,7 @@ def show(kind):
                 volume = int((rpc('Application.GetProperties', {'properties': ['volume']}) or {}).get('volume', 0))
                 if direction:
                     rpc('Application.SetVolume', {'volume': max(0, min(100, volume + VOLUME_STEP * direction))})
+                    xbmc.log('Kodi Windows audio sheet: volume %d -> %d (step %d)' % (volume, max(0, min(100, volume + VOLUME_STEP * direction)), VOLUME_STEP * direction), xbmc.LOGINFO)   # PC #124: 3 Left presses went 100 -> 0
                 else:   # a click or a drag on the bar
                     try:
                         rpc('Application.SetVolume', {'volume': int(round(self.getControl(9910).getPercent()))})

@@ -376,10 +376,21 @@ def home_xml(fixture=False, hubs=None, previews=None):
         nav += p.surface((1920 - width) // 2, 18, width, 88, 'glass_96.png', border=44, extra='<visible>%s</visible>' % cond)
     tabs = ''
     below = ''.join('<ondown condition="%s">%d</ondown>' % (SHOWN[k], HEROES[k] + 1) for k in ('movies', 'tv')) + '<ondown>4001</ondown>'
+    keys = [k for k, _, _ in p.ios_tabs.ALL]
+
+    def sideways(index, step, tag):
+        """Right / Left from a pill to the next pill that is shown (PC #124: Right on a pill did nothing). The pills sit one per group, so Kodi does not step between them itself."""
+        out = ''
+        for other in range(index + step, len(keys) if step > 0 else -1, step):
+            if keys[other] in on:
+                out += '<%s condition="%s">%d</%s>' % (tag, on[keys[other]], 101 + other, tag)
+            else:
+                return out + '<%s>%d</%s>' % (tag, 101 + other, tag)
+        return out
     for index, (key, title, glyph) in enumerate(p.ios_tabs.ALL):
         ident = 101 + index
         group = ET.fromstring(p.pill_button(ident, 0, 0, 154, 72, '', actions[key], 'glass',
-            extra=below + ('<visible>%s</visible>' % on[key] if key in on else '')).replace('p_btn', 'wd_button'))
+            extra=below + sideways(index, 1, 'onright') + sideways(index, -1, 'onleft') + ('<visible>%s</visible>' % on[key] if key in on else '')).replace('p_btn', 'wd_button'))
         for control in group.iter('control'):
             if control.get('type') == 'button':
                 tex = control.find('texturenofocus')

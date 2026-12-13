@@ -1706,6 +1706,8 @@ def step(profile, api, drive, notify=lambda kind, title, text: None, open_url=de
                 # Each lane works on its own copy of the resumable session, copied back when it is saved.
                 with guard:
                     session = dict(entry.get('session') or {})
+                if session.get('url'):   # PC #124: nothing said a copy was picked up again after a restart, so a stuck job looked like a working one
+                    log('Drive copy: resuming an earlier upload session (%s)' % os.path.basename(str(name)))
 
                 def keep():
                     with guard:
