@@ -1331,6 +1331,33 @@ def drive_uploads(monitor,home,profile):
     drive_health.update(ok=False,error="Can't reach Google Drive")
     diagnostics.log_exception(xbmc,'library_lists',error)
  threading.Thread(target=defer(25,library_lists),daemon=True).start()
+ # PC #119 hot fix 5 (Windows only): posters of new Drive titles were grey until the Library page had been open 15 s or more (the page asks TMDb 6 titles per 15 s, and only while
+ # it is open). This fetches them in the background as soon as a title is in the saved Drive lists, so the page opens with its posters. Not while a video plays. The iPhone is unchanged.
+ def library_art_prefetch():
+  import drivelibrary,urllib.request
+  state_dir=str(profile/'addon_data/service.kodi.ios.bootstrap')
+  art_path=os.path.join(state_dir,'drive-library-art.json')
+  def get(url):
+   with urllib.request.urlopen(url,timeout=5) as response:return response.read(1024*1024)
+  while not calm.waitForAbort(12):
+   try:
+    if not accounts.get_accounts() or xbmc.Player().isPlayingVideo():continue
+    lib=drivelibrary.load_json(os.path.join(state_dir,'drive-library.json'),{})
+    cache=drivelibrary.load_json(art_path,{});before=dict(cache);began=time.time();asked=0
+    key=drivelibrary.tmdb_key(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.themoviedb.helper').getAddonInfo('path')))
+    if not key:continue
+    for slot,kind in (('movie:','movie'),('tv:','tv')):
+     for entry in (lib.get(slot) or {}).get('entries') or []:
+      title=entry.get('title') or '';year=(entry.get('year') or '') if kind=='movie' else ''
+      if not title or '%s:%s:%s'%(kind,title.lower(),year) in cache:continue
+      if time.time()-began>30 or xbmc.Player().isPlayingVideo() or calm.waitForAbort(0):break
+      asked+=1;drivelibrary.artwork(kind,title,year,key,cache,get)
+    updates={k:v for k,v in cache.items() if k not in before or before[k]!=v}
+    if updates:
+     latest=drivelibrary.load_json(art_path,{});latest.update(updates);drivelibrary.save_json(art_path,latest)
+     xbmc.log('Kodi iOS Library posters fetched ahead: %d asked, %d stored, %.1f s'%(asked,len(updates),time.time()-began),xbmc.LOGINFO)
+   except Exception as error:diagnostics.log_exception(xbmc,'library_art_prefetch',error)
+ if os.name=='nt':threading.Thread(target=defer(40,library_art_prefetch),daemon=True).start()
  # Owner (2026-11-25): tapping outside the Resume / Play from beginning menu took them out of the show. One line whenever the page's folder changes, with what was going on (page_watch.py).
  def page_watch_loop():
   import page_watch

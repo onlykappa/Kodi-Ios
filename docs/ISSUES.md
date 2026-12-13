@@ -10278,3 +10278,10 @@ Triage: code bug / needs a log / design question. Nothing here is proven on the 
 - Not changed: the Transfers page (bell > Running now) has no pause or cancel buttons at all (tester); the other generated sheets with 9200-9203 ids were checked in the source: only the Library item sheet pins its buttons to the bottom edge of the phone page; the Upscale sheets are removed on Windows.
 - Regression protection: `test_windows_showwarm.py` (`DownloadSheet`) checks the page is placed with `fit` and the lowest button lands inside 1080.
 - Not proven on the PC. The page will be small (about half size); a desktop-sized sheet needs a board.
+
+## ISSUE-WIN-103: PC #119: posters of new Drive titles were grey until the Library page had been open for a while (hot fix 5)
+- Cause (tester, code): `library_watch.hydrate_artwork` fetches 6 posters per 15 s and only while the Library page is open.
+- Fix: the tester's background thread, now in the shared `service.py` right after `library_lists`, guarded by `os.name == 'nt'` so the iPhone is unchanged: every 12 s (not while a video plays, not before the Drive lists exist) it fetches the poster and details of every title in the saved Drive lists that is not yet in `drive-library-art.json` (TMDb key from TMDb Helper, 5 s timeout, at most 30 s a round) and stores them as the page does. Logs `Library posters fetched ahead: N asked, M stored, S s`.
+- The tester's PC check of the same code: 2 asked, 2 stored in 0.6 s, 67 s after launch, with the Library page never opened. Not covered: the first seconds after a download finishes (up to 12 s), and show episode stills.
+- Shared iPhone file touched (flagged to the owner): `migration/bundled-bootstrap/service.py`, one added thread, started on Windows only.
+- Not proven on the PC in this form (the PC test ran the tester's identical code as a hot fix).
