@@ -88,10 +88,13 @@ def patch_poll():
                 return reply
             except exceptions.HttpError as error:
                 tries += 1
-                if 'playback-info' not in str(path) or tries > 60:
+                if 'playback-info' not in str(path) or getattr(error, 'status_code', 500) != 500:
                     raise
-                say('poll %d: %s' % (tries, str(error)[-40:]))   # compact: the trace cap must not hide the later polls
-                await asyncio.sleep(1.0)
+                # The TV answers 500 to this poll for as long as it loads or plays the video (PC #134 retest: the video loaded on the TV while the PC reported failure): that is not an error. Ask again
+                # gently until the send is stopped (cancelled) or the TV answers differently.
+                if tries <= 5 or tries % 10 == 0:
+                    say('poll %d: the TV answers 500 (it is loading or playing), asking again' % tries)
+                await asyncio.sleep(2.5)
     http.HttpConnection.get = get
     original_post = http.HttpConnection.post
 

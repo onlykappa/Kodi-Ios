@@ -10566,3 +10566,7 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 
 - Evidence (tester + owner): with a 20 s retry of the poll, "something started on the TV, it was close", then the send failed on the PC. A 500 poll is therefore not proof that the TV refused.
 - Change: the helper polls for 60 s, logs every poll compactly (`poll n: …`), logs the first answer's code and its duration/rate/error keys, and logs the answer to POST /play (code, message, body size, plist keys). The log cap is 160 lines. Not proven on the PC.
+
+### WIN-126 update 7: the video DID load on the TV; the 500 poll is not a failure (#134 retest, owner: "it loaded")
+
+- The TV answers HTTP 500 to GET /playback-info while it loads or plays. The helper no longer treats that as a failure: it asks again every 2.5 s until the send is stopped, so the PC card stays "Playing on <TV>". Other errors still fail the send. Not proven on the PC.
