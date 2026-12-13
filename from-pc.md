@@ -426,3 +426,36 @@ T015 FAIL (as a quit): Exit card > "Close": the window vanished at once but kodi
 T016 PASS: after the X-style close (T014) no kodi.exe or elementum.exe was left. (After the Exit card Close one is, see T015.)
 T017 PASS (current build only): Check for updates says "You have the newest build (build 119)." An update-in-place was not tested (no newer package).
 T018 PASS: Export diagnostic log wrote "Kodi Logs\Kodi-build-119-<date>.log" (460 KB) under the install folder and the file opens. Problems: (1) the OK dialog says "Files -> On My iPhone -> Kodi -> Kodi Logs" on a PC (wrong text for Windows); (2) it saved to the install folder, not somewhere easy to find; (3) the OK dialog closed itself after about 6 s so the file name could not be read; (4) the file has 28 lines containing the words token/api_key/access_token. I did NOT read their contents; the coder should check they are redacted before anyone shares this file.
+
+## ROUND 2, ITEM 1: Providers page (T129): PARTLY DONE, stopped at the owner's request (19:40)
+Cause (measured with JSON-RPC `System.CurrentControlID`, not the stale screenshots): the keyboard and the wheel (mapped to Up/Down in desktop.xml) never moved focus at all. Two things:
+1. The rows (9611 to 9638) sit in groups whose `<visible>` is "prov.N.name is not empty". Those properties are only written by `fill()` in `onInit`, so at open the default control 9611 is invisible and takes no focus; nothing holds focus (no row highlighted) and Up/Down have nothing to move from. The mouse hover is what focused rows.
+2. Even with a row focused, Up/Down moved nothing (focus stayed on 9612): the rows are one button per child group of the vertical grouplist 9300 and Kodi's automatic navigation does not step between them.
+Fix A (Python, small): in `Page.watch`, when nothing has focus (`getFocusId()==0`) and a row exists, `setFocusId` the first row. After it, the page opens with 9611 focused.
+Fix B (skin, generated file `skin.arctic.fuse.3/1080i/IOSProviders.xml`, 1080i only): explicit navigation on each row button: `<onup>`/`<ondown>` to the previous/next row id (9611 up goes to tab button 9101), and `<ondown>9611</ondown>` on tab buttons 9101 and 9102. The file is generated, so the generator (which writes the desktop 1080i Providers window) needs the same lines; I did not find which Python builds it.
+Retest after both: Down 9611 to 9612 to 9613 (read back by JSON-RPC), one wheel tick down moved 9613 to 9614. NOT tested: Up from the first row to the tabs, reaching the last row and the list scrolling, the Sports tab (rows not contiguous: heading groups), Return on a row. 
+Diff of the Python part (repo-relative path):
+```diff
+--- a/migration/bundled-bootstrap/service.kodi.ios.bootstrap/providers_page.py
++++ b/migration/bundled-bootstrap/service.kodi.ios.bootstrap/providers_page.py
+@@ -282,6 +282,16 @@
+                         self.fill()
+                     except Exception:
+                         pass
++                # PC #119 round 2, T129: the rows are invisible until fill() has written their properties, so the default control (9611)
++                # could not take focus when the page opened, no control held focus, and Up, Down and the wheel (which is mapped to them) did nothing.
++                # Hand focus to the first row as soon as there is one and nothing is focused.
++                try:
++                    if not self.stopped and self.getFocusId() == 0:
++                        first = next((9611 + i for i, k in enumerate(self.slots) if k), None) if not key else 9611
++                        if first and (self.shown.get('prov.%d.name' % (first - 9610)) or key):
++                            self.setFocusId(first)
++                except Exception:
++                    pass
+                 xbmc.sleep(500)
+ 
+         def fill(self):
+```
+Skin diff: for each id N in 9611..9638 insert after `<control type="button" id="N">` the text `<onup>N-1</onup><ondown>N+1</ondown>` (9611: onup 9101; 9638: no ondown); and after `<control type="button" id="9101">` and `id="9102"` insert `<ondown>9611</ondown>`. Both changes are still installed on this PC (originals saved).
+Side finding: the screen (screenshots) often shows a frame several seconds to a minute old while the log/JSON-RPC are current, so highlight checks by eye are unreliable on this PC.
+Items 2 to 7 of round 2: NOT started yet.
