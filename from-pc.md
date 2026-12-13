@@ -479,3 +479,19 @@ Home fast scroll, first look (keys, not wheel): 40 Down presses from the Home pi
 - Home key on the Home tab: 5009 to 4001 (hero Play). PASS. Movies/TV tabs: NOT proven yet (see next point).
 - Mouse/wheel on #122: NOT proven. The tool's wheel (30 down, 30 up, then 1 to 3 ticks) and clicks on the Movies/Library pills gave no focus change at all (no trail line, GetInfoLabels unchanged) while keys work. Hover did not move focus either. On #119 the same tool worked with a stepwise hover. Could be this PC session (real pointer needed) or a real mouse regression in #122; asked the owner to try the real mouse once.
 - Side finding: from the hero (4001) Up does nothing and Right/Return goes to Info, so there is no KEY path to the top pills (Home/Movies/TV/Library/Search) from the hero; Home key goes to 4001 not to the pill. Keyboard-only users cannot reach the tabs (needs onup of 4001 to 101 when no row above).
+
+## HOME / MOVIES / TV: mouse dead on the second row from the bottom (owner report + log, #122) : CAUSE FOUND, FIX TESTED
+Symptom (owner photo): scrolled to the bottom, the row above the last one (Sesame Street ... on Home) takes no hover, click or right-click; same on Movies and TV. Wheel/keys scroll fine.
+Reproduced with REAL pointer events (SetCursorPos + mouse_event; the computer-use tool's synthetic wheel/clicks do not reach Kodi on this PC, so ignore my earlier "mouse unproven"): Movies, 30 Down to the bottom (focus 15012), pointer at 7 heights over the upper row: `System.CurrentControlID` = empty every time; over the last row = 15012. Before the fix: upper row dead on Home, Movies and TV.
+Cause: exactly the rule in your own comment in home.py (CGUIControlGroupList::IsControlOnScreen: pos + size <= scroll + height, the child must lie WHOLLY inside the 960 column). Each row group is 494 high (74 + 420); at the bottom stop two groups need 494 + 20 + 494 = 1008 > 960, so the upper group sticks out of the top of the column by 48 px and its whole list stops taking the mouse (the list inside it is fully visible, but the GROUP is what is tested). The first row had the same bug and you fixed it by fitting the hero; the bottom pair was never checked.
+Fix tested on the installed copy: make the row group 24 px shorter (children untouched; the list overflows the group by 24 px of empty margin, harmless): two rows + the gap = 470 + 20 + 470 = 960, which fits exactly.
+Result on #122 + this change: Movies bottom: pointer at 250/350/450/520 over the upper row = 15011 (was empty), over the last row = 15012. TV: 25010 / 25011 the same. Home: 5009 / 5010 the same. Looks unchanged on screen (two rows with their headings at the bottom). Keys and Home key unaffected (Home key on Movies 15007 to 14001).
+Diff (migration/windows/ui/home.py, in the row builder, the group line):
+```
+-            out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height) +
++            # 24 shorter so two rows + the 20 gap (470 + 20 + 470) fit the 960 column at the bottom stop: a group sticking out of the top gets no mouse.
++            out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - 24) +
+```
+(the installed XML change was the same: every row group 494 to 470 and 366 to 342, 37 groups, in 1080i/Home.xml). Note for 3 short rows (the 366 wide rows 5011-5013): three do not fit 960 even at 342, so the top one can still be dead at the very bottom; if you want it airtight, a better rule is a row group of 300 with itemgap = the rest, or a column that scrolls by whole rows. Not tested.
+Also: Home key on Movies (15007 to 14001) PASS, Home tab PASS. TV Home key not pressed yet.
+Installed edit stays in place (Home.xml only).
