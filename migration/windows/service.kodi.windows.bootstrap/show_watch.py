@@ -8,7 +8,7 @@ import json
 import time
 
 WINDOW = 10025          # Videos (MyVideoNav.xml)
-WAIT = 20.0             # seconds the list gets after the seasons are there (PC #122: 3 s made a slow big season, 830 episodes, be fetched twice: 15 s instead of 7.5 s)
+WAIT = 8.0             # seconds the list gets after the seasons are there (PC #122: 3 s made a slow big season, 830 episodes, be fetched twice: 15 s instead of 7.5 s; PC #133: the season folder answers in 0.5 s but list 60 stayed empty, so 20 s was a 20 s wait for nothing)
 LIMIT = 200
 
 

@@ -16,8 +16,9 @@ class Decide(unittest.TestCase):
         self.assertEqual(sw.decide(9, 3, 0, True, False), 'wait')
 
     def test_recovers_once_after_the_wait(self):
-        self.assertEqual(sw.decide(4, 3, 0, False, False), 'wait')          # PC #122: a big season gets 20 s, not 3
-        self.assertEqual(sw.decide(25, 3, 0, False, False), 'recover')
+        self.assertEqual(sw.decide(4, 3, 0, False, False), 'wait')          # PC #122: a big season gets longer than 3 s (it fills in 7.5 s)
+        self.assertEqual(sw.decide(7, 3, 0, False, False), 'wait')
+        self.assertEqual(sw.decide(9, 3, 0, False, False), 'recover')    # PC #133: was 20 s of nothing
         self.assertEqual(sw.decide(30, 3, 0, False, True), 'wait')
 
 
