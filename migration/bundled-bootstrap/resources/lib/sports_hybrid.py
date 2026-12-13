@@ -159,7 +159,7 @@ class HybridProvider:
         with self.lock:
             first = game_id not in self.asked_own
             self.asked_own.add(game_id)
-        if not first:   # already asked for this game: nothing more to wait for
+        if not first and not fresh:   # already asked for this game: nothing more to wait for ("Check now" asks again: PC #132, a repeat open or Check now never searched)
             self._finish(token, game_id, True)
             return token
 

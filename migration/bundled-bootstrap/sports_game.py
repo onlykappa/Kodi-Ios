@@ -244,6 +244,8 @@ def run(game, provider=None, clock=time.time, search=False):
                             try:self.search_failed = self.search_failed or getattr(provider,'game_search_failed',lambda value:False)(token)
                             except Exception:self.search_failed = True
                             self.search_token = None
+                            if not self.sources and not self.search_failed:   # PC #132: a finished search that found nothing kept "Searching for sources" for the whole 180 s; now 20 s, then "No sources available yet" with Check now
+                                self.auto_until = min(self.auto_until, clock() + 20)
                         self.refresh(reload=False)
                     if auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed):
                         if auto_due(time.monotonic(), self.auto_asked, bool(self.search_token), AUTO_ASK):
