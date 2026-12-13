@@ -637,3 +637,22 @@ Test on the PC after the change: same file size, report MB/s to Google Drive fro
 - Search results: cards without a poster show a dark box with red title (seen 3 of 21 in "Night of the Living Dead" results). Red title = in my Library / not available?; ask the coder.
 - Delete: NOT proven. The Library manager page (Movies and TV Shows tabs, opened with `RunScript(service.kodi.ios.bootstrap,library_manager)`) draws the storage card and the search box and then only the TOP of the first row at the bottom edge of the screen. Down from the pills (9101/9102) never leaves the pills; a real pointer click on the row gives no focus (CurrentControlID empty) and no sheet. Same fault class as the Home bottom row: rows that stick out of the visible area get no mouse and no key. So an item's Play / Play on TV / Delete Movie sheet cannot be reached on this PC. Please fix the page height (header and storage card too tall) and I will test Delete on #123/#124. The owner's other Drive items (about 100 GB) were not touched.
 - Cancel (earlier): the sheet's Cancel → Yes removed the queued item (verified).
+
+## #122 DOWNLOAD AND CONVERSION: everything seen, and the finished download opened (23:05)
+Correction first: at 22:53 I opened the wrong poster (Night of the Living Dead 2015, tmdb 363890, streamed through Elementum). That was not the download. The real check is below.
+Opening the finished download (Night of the Living Dead 1968, tmdb 10331, 720p MKV, Drive copy):
+- Search poster for a title already in the Library opens a small menu "Resume from ... / Play from beginning" instead of the Stream/Download sheet. Play from beginning: Enter to picture 2.96 s. Log: `Kodi iOS Library: Drive copy opened through the app proxy`, `Kodi iOS watch: fast path played a drive copy of movie (TMDb Helper skipped)`, then `Drive read: kind=range status=206` (headers 0.25 to 0.4 s). PASS, and it is 4x faster than a stream (6 to 13 s).
+- It plays smoothly: Right key moved from 0:21 to 10:33, a seek to 50% resumed in 1.2 s (landed at 47:57, 98% cache level), no stall in 15 s.
+- Not checked: audio track and subtitle names of this file; metadata (the owner earlier reported "downloaded movies don't show metadata": the card in Search shows the poster, title, year; I did not check the plot/cast page for it).
+Issues seen with downloads, all of them:
+1. After queueing a download a "Playback failed" box pops up (`Playlist Player: skipping unplayable item ... info=play`). (#123 test 9)
+2. The download sheet "Started" shows the current time on each open; the Cancel confirm text is cut off. (tests 10)
+3. A quality that is not cached (SD 2.8 GB) sat at "AllDebrid is fetching it" 0% for 12+ min; no timeout or hint. (test 11)
+4. Uploads pause while a video plays and resume afterwards (34.3% to 34.7% only after I stopped; the 720p copy was 89 min wall time). The page should say so.
+5. Upload speed: 0.57 to 0.64 MB/s with 4 MB pieces, 0.27 to 0.33 MB/s with 2.2 MB pieces at the end: not a fixed cap, see the sender note above.
+6. A copy keeps going after Kodi is closed and started again (resumes at the same percent); good. But there is no log line for the restart resume, so a stuck job cannot be told from a working one: add one.
+7. The converter never ran for this item: `0 converting` all the time, no `preparation:` line, flag `plain: true`. A plain x264 MKV is copied as is. Which file triggers the converter? I need such a title to test the 5 s target.
+8. Library manager (Movies and TV Shows tabs) page: rows sit at the bottom edge, no key or mouse reaches them, so Delete of a finished download cannot be tested (details in the section above).
+9. Search: cards without a poster (3 of 21) draw a dark box with a red title.
+10. After a download finishes Library status shows "0 of 0 ready" (the finished movie is not counted); is "ready" meant to count finished downloads?
+11. Exported log: Windows user name in paths (test 13).
