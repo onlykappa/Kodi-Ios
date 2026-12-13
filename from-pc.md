@@ -551,3 +551,9 @@ Diff (migration/windows/ ... service.py, right after the `pointer_nudge` thread 
 Better still for the package (the coder's call): ship the __pycache__ folders (compile at build time with CPython 3.8: the same bytecode magic as Kodi's python38.dll), so even the first launch has them and the 22 s background compile disappears.
 NOT under 1 s yet for a first open (2 to 3 s for a normal show, 7 s for an 830-episode season). Under 1 s needs our own saved season listing, served by a small plugin of ours with cacheToDisc, and Home posters pointed at it; that is a code change, not a hot fix. I can prototype it next if the owner wants.
 Installed edits now: Home.xml (rows 24 shorter), show_watch.py (WAIT 20), service.py (precompile). TMDb Helper files restored to the original (dbdata.py, plugin.py).
+
+## PROTOTYPE FOR THE CODER: `hotfix-pack/showcache/` (showcache.py, plugin.py, HANDOFF.md) = show pages under 1 s
+Real click on a Home poster to seasons on screen: 0.6 s, episodes 0.15 s later (was 2.5 s warm, 5 s cold, 15 s for a big show). Plugin call through JSON-RPC 0.2 s (was 0.5 to 7 s). Installed on this PC now (TMDb Helper resources/plugin.py + showcache.py), refresh verified. Read HANDOFF.md for the gaps (watched state, warm pass must run and write, 830-episode file is 16 MB).
+
+## NEW BUG for the list (found while testing): synthetic clicks go to the CLAUDE window, and key presses too, when Kodi is not the foreground window
+At 21:00 `GetForegroundWindow` was the Claude app, not kodi.exe, so my hover/click did nothing and looked like a dead mouse. A real user cannot cause this, but if Kodi loses foreground (a toast, another app) it does not take it back: worth a `SetForegroundWindow`/focus-on-click guard? Not proven as an app bug; noting it because "mouse dead" reports should check the foreground window first. Also: the earlier "mouse unproven" note is closed, real pointer events work (see the bottom-row item).
