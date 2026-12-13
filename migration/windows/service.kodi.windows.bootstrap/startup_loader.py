@@ -12,6 +12,7 @@ STAGES = {   # percent, words: the shared screen's own words, in the order Windo
     'win_addons': (30, 'Setting up add-ons'),
     'win_rows': (45, 'Loading your first rows'),
     'win_art': (80, 'Loading posters and details'),
+    'win_final': (95, 'Finishing up'),   # after the first-run sheet: the skin reloads behind the screen; it must not step back to 45 / 80 again
 }
 HERO = 4000                  # Windows Home: the hero list (home.py)
 ROWS = tuple(range(5001, 5010))   # its rows, numbered after the Trakt rows are left out. Row 5002 is NOT always the same list (the owner's PC: Recently Added Movies, empty with an empty library), so "has the first row loaded" means any row has items (ISSUE-WIN-24)
@@ -66,10 +67,14 @@ def stage(screen, name, log):
     if screen is not None:screen.set_stage(name)
 
 
-def load_rows(xbmc, monitor, screen, log, grace=GRACE):
+def load_rows(xbmc, monitor, screen, log, grace=GRACE, again=False):
     """Stages 3 and 4 while the Getting ready screen is up. The screen is a dialog, and with a dialog on top Kodi answers every Container(id) question with
     an empty string, so the rows cannot be counted until it is closed (rig, 2026-12-10: the old wait for items could only run out its limit). The rows' skin
     setting is already off, so they load behind the screen; this gives them `grace` seconds, then the caller closes the screen and `observe_rows` counts."""
+    if again:   # the same wait after the first-run sheet, on the reloaded Home: one honest "Finishing up" step instead of replaying the first two (PC #125 photo: stuck at 81 % every time)
+        stage(screen, 'win_final', log)
+        monitor.waitForAbort(grace)
+        return
     stage(screen, 'win_rows', log)
     monitor.waitForAbort(grace / 2.0)
     stage(screen, 'win_art', log)

@@ -576,12 +576,15 @@ def early_welcome(xbmc, xbmcgui, root, profile, monitor, ready=None, screen=None
             if screen is not None and not monitor.abortRequested():
                 # PC build 94 log: after the sheet the rows still had no items and the Home watch reloaded the skin about 3 s later, in plain sight ("Find something to watch" for a moment).
                 # The same reload now happens here, while the Getting ready screen is still up, and the rows get their usual wait on the fresh Home.
+                after = time.monotonic()
+                startup_loader.stage(screen, 'win_final', log)
                 xbmc.executebuiltin('ReloadSkin()')
                 monitor.waitForAbort(1)
                 for _ in range(48):
                     if xbmc.getCondVisibility('Window.IsActive(home)') or monitor.waitForAbort(0.25):break
                 log('Kodi Windows first launch: skin reloaded behind the screen once the sheet was closed')
-                startup_loader.load_rows(xbmc, monitor, screen, log)
+                startup_loader.load_rows(xbmc, monitor, screen, log, again=True)
+                log('Kodi Windows first launch: the cover stayed %.1f s after the first-run sheet closed' % (time.monotonic() - after))
             startup_loader.finish(screen, log)
         except Exception:pass
 

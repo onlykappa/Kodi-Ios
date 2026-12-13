@@ -10395,3 +10395,10 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Change: the Windows first-run card no longer offers Notifications (OPTIONAL now holds Trakt and Subtitles; ids 9100-9103; `KEYS_WINDOWS`). The phone's card is unchanged. Mockup updated.
 - Open: real PC alerts (Windows toasts) are not built; that would be a feature, not a fix.
 - Regression protection: `test_windows_showwarm.py` (no Notifications row), `test_windows_ui.py` `FirstRunDesktop`. Not proven on the PC.
+
+## ISSUE-WIN-118: PC #125 photo: "Getting Kodi ready" comes back at 81 % after the first-run sheet, however long the sheet was open
+- Cause (read from the code, not from a log): the first launch runs the stages Checking (10), Add-ons (30), First rows (45), Posters and details (80) behind the cover, then opens the first-run sheet. When the sheet closes, `early_welcome` reloads the skin behind the cover again (PC build 94: Home had no items right after the sheet) and calls `load_rows`, which replays the stages 45 and 80. The screen's progress never goes backwards (`getting_ready.progress`), so it shows the old 81 % and the old words ("Loading posters and details") for the whole second wait. The time spent on the sheet changes nothing: the percent comes from stage names, not from time or from what is loaded.
+- By design: the reload and the second wait (about 1 s + up to 12 s for Home + 4 s grace). Not removed: a dialog on top makes Kodi answer every Container question with an empty string, so nothing can tell whether the rows already loaded.
+- Change: a new stage `win_final` (95 %, "Finishing up") is set when the skin reloads after the sheet and in the second wait (`load_rows(..., again=True)`), so the screen moves forward instead of sitting at 81 %. A log line `Kodi Windows first launch: the cover stayed N s after the first-run sheet closed` says how long it is.
+- Open: if that time is long (more than about 6 s) the next step is to skip the reload when the rows are already filled, which needs a way to see Home's rows without closing the cover.
+- Not proven on the PC.
