@@ -282,6 +282,15 @@ def run(key=''):
                         self.fill()
                     except Exception:
                         pass
+                # PC #119 T129 (Windows only): the rows are invisible until fill() has written their properties, so the default control (9611) could not take focus when the page opened,
+                # no control held focus, and Up, Down and the wheel (mapped to them) did nothing. Focus goes to the first row as soon as there is one and nothing is focused.
+                try:
+                    if os.name == 'nt' and not self.stopped and self.getFocusId() == 0:
+                        first = 9611 if key else next((9611 + i for i, k in enumerate(self.slots) if k), None)
+                        if first and (key or self.shown.get('prov.%d.name' % (first - 9610))):
+                            self.setFocusId(first)
+                except Exception:
+                    pass
                 xbmc.sleep(500)
 
         def fill(self):

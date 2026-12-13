@@ -103,7 +103,54 @@ def page():
     body_xml = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG) + shell + title + lead + check + arrow
     root = ET.fromstring('<window><defaultcontrol always="true">9611</defaultcontrol><animation effect="fade" start="0" end="100" time="180">WindowOpen</animation>'
                          '<controls>%s</controls></window>' % body_xml)
+    navigate(root)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Kodi-iOS player controls: Providers page, desktop -->\n' + ET.tostring(root, encoding='unicode') + '\n'
+
+
+def _named(n):
+    return '!String.IsEmpty(Window().Property(prov.%d.name))' % n
+
+
+def _empty(n):
+    return 'String.IsEmpty(Window().Property(prov.%d.name))' % n
+
+
+def navigate(root, slots=None, reach=3):
+    """PC #119 T129 (tester, measured): Up, Down and the wheel (mapped to them) never moved between the rows: each row is a button in its own child group of a vertical grouplist, and Kodi's
+    automatic navigation does not step between them. Each row now says where Up and Down go: the nearest row with a name within `reach` slots (a Sports heading takes a slot but is no row),
+    Up from the first row goes to the tab buttons, the tabs go Down to the first row."""
+    slots = slots or sp.PROV_SLOTS
+
+    def add(button, element, text, condition=''):
+        node = ET.SubElement(button, element)
+        node.text = text
+        if condition:
+            node.set('condition', condition)
+
+    def chain(button, element, candidates, fallback=None):
+        """candidates: slot numbers in order of preference; the first with a name wins."""
+        earlier = []
+        for n in candidates:
+            add(button, element, 'SetFocus(%d)' % (9610 + n), ' + '.join(earlier + [_named(n)]))
+            earlier.append(_empty(n))
+        if fallback:
+            add(button, element, 'SetFocus(%d)' % fallback, ' + '.join(earlier) if earlier else '')
+
+    for button in root.iter('control'):
+        ident = int(button.get('id') or 0)
+        if button.get('type') != 'button':
+            continue
+        if 9611 <= ident <= 9610 + slots:
+            n = ident - 9610
+            chain(button, 'onup', [m for m in range(n - 1, max(0, n - reach - 1), -1)], 9101)
+            down = [m for m in range(n + 1, min(slots, n + reach) + 1)]
+            if down:
+                chain(button, 'ondown', down, ident)
+            else:
+                add(button, 'ondown', 'SetFocus(%d)' % ident)
+        elif ident in (9101, 9102):
+            chain(button, 'ondown', list(range(1, min(slots, reach + 1) + 1)))
+    return root
 
 
 def install(skin):

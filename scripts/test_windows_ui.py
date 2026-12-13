@@ -1511,6 +1511,22 @@ class ProvidersWide(unittest.TestCase):
         arrow = next(c for c in self.root.iter('control') if c.get('id') == '9001')
         self.assertEqual(arrow.findtext('ondown'), '9101')
 
+    def button(self, ident):
+        return next(c for c in self.root.iter('control') if c.get('id') == str(ident))
+
+    def test_rows_step_to_the_next_named_row_and_the_tabs_lead_down_to_the_first(self):
+        """PC #119 T129: Up, Down and the wheel never moved between the rows."""
+        row = self.button(9612)
+        downs = [(e.get('condition'), e.text) for e in row.findall('ondown')]
+        self.assertEqual(downs[0], ('!String.IsEmpty(Window().Property(prov.3.name))', 'SetFocus(9613)'))
+        self.assertIn('String.IsEmpty(Window().Property(prov.3.name))', downs[1][0])          # a heading slot is skipped
+        ups = [(e.get('condition'), e.text) for e in row.findall('onup')]
+        self.assertEqual(ups[0][1], 'SetFocus(9611)')
+        self.assertEqual(self.button(9611).findall('onup')[-1].text, 'SetFocus(9101)')         # Up from the first row reaches the tabs
+        self.assertEqual(self.button(9101).findall('ondown')[0].text, 'SetFocus(9611)')
+        last = self.button(9610 + self.pp.sp.PROV_SLOTS)
+        self.assertEqual([e.text for e in last.findall('ondown')], ['SetFocus(%d)' % (9610 + self.pp.sp.PROV_SLOTS)])   # no wrap past the end
+
 
 class DriveAccountsWide(unittest.TestCase):
     """The Google Drive accounts page as the approved wide mockup (board 5): the shared page's ids and properties, desktop sizes."""
