@@ -1,0 +1,43 @@
+--- C:/Users/Balla/AppData/Local/Temp/claude/s/433348802772/scratchpad/orig/windows_service.122b.py	2026-12-12 22:06:25.015734500 -0800
++++ "C:/Users/Balla/AppData/Local/Programs/Kodi Reimagined/addons/service.kodi.windows.bootstrap/service.py"	2026-12-12 22:08:42.787566300 -0800
+@@ -295,6 +295,40 @@
+             except Exception as error:
+                 log('Kodi Windows precompile failed: ' + type(error).__name__)
+         threading.Thread(target=precompile, name='kodi-windows-precompile', daemon=True).start()
++        # PC #122: a show page opened cold took 2-5 s (TMDb Helper builds the seasons and the first season). show_warm only ran after the listing cache made copies, which it
++        # never does ("0 copies"). This warms the seasons and season 1 of the shows on the Home rows by itself, from the live rows, when Home is on top and no video plays;
++        # the PC's showcache (plugin.video.themoviedb.helper/resources/showcache.py) then keeps them, so the first open is a saved listing (0.6 s).
++        def warm_shows():
++            try:
++                import json
++                import show_warm
++                profile_path = xbmc.translatePath('special://profile') if hasattr(xbmc, 'translatePath') else str(profile)
++                if monitor.waitForAbort(40):
++                    return
++                busy = lambda: xbmc.getSkinDir() != 'skin.arctic.fuse.3' or xbmc.getCondVisibility('Player.HasVideo')
++                rpc = lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {
++                    'directory': path, 'media': 'video', 'properties': ['season', 'episode'], 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or []
++                while not monitor.abortRequested():
++                    ids = []
++                    if xbmc.getCondVisibility('Window.IsActive(home) + !Player.HasVideo'):
++                        for row in range(5004, 5014):
++                            count = int(xbmc.getInfoLabel('Container(%d).NumItems' % row) or 0)
++                            for i in range(min(count, 5)):
++                                base = 'Container(%d).ListItemAbsolute(%d)' % (row, i)
++                                tmdb = xbmc.getInfoLabel(base + '.Property(tmdb_id)')
++                                if xbmc.getInfoLabel(base + '.DBType') == 'tvshow' and tmdb.isdigit() and tmdb not in ids:
++                                    ids.append(tmdb)
++                    if ids:
++                        began = time.time()
++                        done = show_warm.run(ids[:12], str(profile_path), rpc, monitor.waitForAbort, busy, pause=1.5, log=log)
++                        log('Kodi Windows show warm pass: %d of %d shows in %.0f s' % (done, len(ids[:12]), time.time() - began))
++                        if monitor.waitForAbort(600):
++                            return
++                    elif monitor.waitForAbort(15):
++                        return
++            except Exception as error:
++                log('Kodi Windows show warm failed: %s %s' % (type(error).__name__, str(error)[:100]))
++        threading.Thread(target=warm_shows, name='kodi-windows-show-warm', daemon=True).start()
+     except Exception as error:
+         xbmc.log('Kodi Windows trail not started: ' + type(error).__name__, xbmc.LOGWARNING)
+     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)
