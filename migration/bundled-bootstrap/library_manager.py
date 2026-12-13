@@ -142,7 +142,7 @@ def room_props(store):
     ours = int(store['total'])
     other = max(0, used - ours)
     free = max(0, limit - used)
-    name = str(store.get('name') or '')
+    name = '' if os.name == 'nt' else str(store.get('name') or '')   # the PC page has no room for the account name and does not need it (owner 2026-12-13)
     out.update({'store.quota': '1', 'store.low': '1' if free < drive_storage.LOW else '',
                 'store.line': '%s of %s' % (_size(ours) or '0 MB', _size(limit)),
                 'store.legend': 'Kodi %s · Other files %s' % (_size(ours) or '0 MB', _size(other) or '0 MB'),
