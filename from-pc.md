@@ -382,3 +382,12 @@ T119 SKIP: depends on T117.
 T120 SKIP: depends on T117.
 T121 PASS (seen in the system, not as a prompt): Windows Firewall already has allow rules for kodi.exe and elementum.exe (Enabled: Yes), so no prompt came up and Elementum's daemon started. The first-run prompt itself was not seen on this PC.
 T122 SKIP: needs a title with no seeders and a torrent stream attempt; not done.
+
+## T117 to T122 redo with a public-domain film (owner said do whatever: Night of the Living Dead, 1968; the copyrighted titles were not used)
+T117 PASS (but NOT the Elementum torrent path): Search > "Night of the Living Dead" > 1968 poster > Stream > quality sheet (4K 7.1 GB best fit, 1080p, 720p 1.8 GB, SD) > 720p. Black and white film played. Log: "Kodi iOS own: done: handle=yes resolved=yes", i.e. the app's own source resolver handed Kodi the stream; Elementum logged "OnPlay. No active player found". So a torrent stream through Elementum itself was not exercised, not proven.
+T118 PASS with note: Stream pressed 18:41:13, Kodi told to open at 18:41:30.8 ("trace open +17390 ms" = 17 s of finding/resolving the source), hardware decoder created 18:41:35.2 = about 22 s from the tap to a picture. No buffering warning seen during about 1 min of play.
+T119: seek PASS (3 x Right moved the picture to a clearly different scene within 8 s). Pause: not proven (Space pressed, no on-screen pause indicator seen in my screenshots).
+T120: not proven. Stopped with Backspace (closed streams 18:42:29, back to the page). No video file appeared under the Elementum folder (72 MB of add-on data), but a torrent was never used, so cleanup after a torrent is untested.
+T121 PASS (see above, firewall rules exist). T122 SKIP.
+Other finding (T123 area, low): clicking the Search pill from the Library hub did nothing three times (and Right+Return from the Library pill did nothing); from the Home page the same click opened Search at once. Retest: Library hub then Search pill.
+Also: in Search, pressing Return on the box did not open the keyboard until the box was clicked with the mouse; then typing worked.
