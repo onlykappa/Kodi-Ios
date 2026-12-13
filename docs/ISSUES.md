@@ -10526,3 +10526,8 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 ## ISSUE-WIN-135: TV show page shows no episodes for about 26 s (tester, PC #133)
 - Seen (real click on a Home > TV poster, window polled every 0.15 s): 5.4 s with the Home window unchanged, Videos window with the season list at ~5.9 s, then no episodes: `show page state: 40 seasons, 0 episodes in list 60` at 0, 10 and 20 s; the page's recovery (`Files.GetDirectory` of the season folder, 0.3-0.5 s) only started after the 20 s wait (`WAIT`), so episodes came at about 26 s. NCIS and a second show the same. The season list itself is cached (0.04 s).
 - Fixed (partly): `show_watch.WAIT` 20 s -> 8 s (the big-season case of PC #122 fills in 7.5 s, so it is still left alone). Not fixed: the 5.4 s between the click and the Videos window, and why list 60 does not fill by itself (not understood: `Control 51 ... asked to focus but can't` appears first). Not proven on the PC. Regression protection: `test_windows_showwatch.py`.
+
+## ISSUE-WIN-136: Live page: Down and the wheel from Back go nowhere (tester, PC #133)
+- Seen: on Live > For you the News cards are cut by the bottom edge; Down (4 presses) and the wheel (5 notches, mapped to Down) never moved focus off Back (9001). Live itself plays (ABC News Live: picture in ~6 s, opened in 8.2 s).
+- Cause: Back (9001) had no `ondown` on the Windows page (only 9003, Edit, pointed down to the tab list 9210).
+- Fixed: `livetabs.place` gives Back `ondown` 9210. The slim scroll bar (33ef03e) also covers this page. Not proven on the PC. Regression protection: `test_windows_ui.py` `LiveTabs`.

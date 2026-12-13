@@ -47,6 +47,9 @@ def place(page_xml):
             nodes = button.findall('onright') or [ET.SubElement(button, 'onright')]
             for n in nodes:
                 n.text = '9003'
+            down = button.findall('ondown') or [ET.SubElement(button, 'ondown')]   # PC #133: Down and the wheel (mapped to Down) from Back went nowhere, so the cards of For you could not be reached
+            for n in down:
+                n.text = '9210'
     _centre_local_empty(root)
     return ET.tostring(root, encoding='unicode')
 

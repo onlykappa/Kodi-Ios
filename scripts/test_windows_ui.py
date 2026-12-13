@@ -1647,6 +1647,7 @@ class LiveTabs(unittest.TestCase):
         self.assertIsNotNone(self.ctl(9210))
         self.assertEqual(self.ctl(9210).get('type'), 'list')
         self.assertEqual(self.ctl(9003).find('ondown').text, '9210')
+        self.assertEqual(self.ctl(9001).find('ondown').text, '9210')     # PC #133: Down from Back went nowhere
         self.assertIsNone(self.ctl(9211))              # no per-category buttons any more
 
     def test_the_tab_ids_are_the_shared_pages(self):
