@@ -49,11 +49,12 @@ def page():
     # Left pane: the mark, the title, what this is, the no-streaming note, the main button and Skip.
     body += p.image(MARGIN, 200, 110, 109, p.MEDIA + 'kodi_k.png')
     body += p.label(MARGIN, 340, LEFT_W, 90, 'Set up Kodi', 'wd_title')
-    body += p.textbox(MARGIN, 430, LEFT_W, 90, 'Two things are recommended: a place for your library and a streaming account. The rest is optional and can wait.', 'wd_body', p.GREY)
-    body += p.textbox(MARGIN, 540, LEFT_W, 90, '[B]No streaming service?[/B] A P2P VPN works too. Sources start a little slower.', 'wd_body', p.GREY)
-    body += p.pill_button(9200, MARGIN, 690, LEFT_W, BUTTON_H, '$INFO[Window.Property(primary)]', [], 'primary')
-    body += p.label(MARGIN, 800, LEFT_W, SKIP_H, 'Skip for now', 'wd_body', p.GREY, 'center')
-    body += u.tap(p, 9201, MARGIN, 800, LEFT_W, SKIP_H)
+    body += p.textbox(MARGIN, 430, LEFT_W, 124, 'Two things are recommended: a place for your library and a streaming account. The rest is optional and can wait.', 'wd_body', p.GREY)
+    body += p.textbox(MARGIN, 560, LEFT_W, 90, '[B]No streaming service?[/B] A P2P VPN works too. Sources start a little slower.', 'wd_body', p.GREY)
+    body += p.textbox(MARGIN, 660, LEFT_W, 80, 'Windows may ask to let Kodi use the network. Choose Allow.', 'wd_caption', p.GREY)
+    body += p.pill_button(9200, MARGIN, 760, LEFT_W, BUTTON_H, '$INFO[Window.Property(primary)]', [], 'primary')
+    body += p.label(MARGIN, 870, LEFT_W, SKIP_H, 'Skip for now', 'wd_body', p.GREY, 'center')
+    body += u.tap(p, 9201, MARGIN, 870, LEFT_W, SKIP_H)
     # Right pane: RECOMMENDED card, then OPTIONAL card.
     y = TOP
     for title, first, last in GROUPS:
