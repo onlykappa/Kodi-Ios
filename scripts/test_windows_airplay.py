@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/
 import airplay_spike as spike  # noqa: E402
 import airplay_client  # noqa: E402
 import playontv_ui as pt  # noqa: E402
+import airplay_tvos26 as tv26  # noqa: E402
+import plistlib  # noqa: E402
 
 
 class Range(unittest.TestCase):
@@ -165,6 +167,24 @@ class PlayOnTVFlow(unittest.TestCase):
         self.assertTrue(pt.needs_pin({'ok': False, 'error': 'X', 'text': 'device needs pairing'}))
         self.assertFalse(pt.needs_pin({'ok': False, 'error': 'Timeout'}))
         self.assertFalse(pt.needs_pin({'ok': True}))
+
+
+class TvOS26(unittest.TestCase):
+    def test_command_body_nests_the_command_as_a_plist(self):
+        outer = plistlib.loads(tv26.command_body({'type': 'setRate', 'rate': 1.0}))
+        self.assertEqual(plistlib.loads(outer['params']['data']), {'type': 'setRate', 'rate': 1.0})
+
+    def test_play_commands_queue_then_set_properties_then_rate(self):
+        commands = tv26.play_commands('http://tv/video.mp4', 0, 'ID')
+        self.assertEqual([c['type'] for c in commands], ['insertPlayQueueItem', 'setProperty', 'setProperty', 'setRate'])
+        self.assertEqual(commands[0]['item'], {'uuid': 'ID', 'mediaType': 'file', 'Content-Location': 'http://tv/video.mp4'})
+        self.assertEqual(tv26.play_commands('u', 12, 'ID')[0]['item']['Start-Position-Seconds'], 12)
+
+    def test_event_state(self):
+        self.assertEqual(tv26.event_state({'type': 'playbackState', 'params': {'playbackState': 'playing'}}), 'playing')
+        self.assertEqual(tv26.event_state({'type': 'playbackState', 'name': 'stopped'}), 'stopped')
+        self.assertIsNone(tv26.event_state({'type': 'other'}))
+        self.assertIsNone(tv26.event_state(None))
 
 
 if __name__ == '__main__':

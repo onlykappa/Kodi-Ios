@@ -124,6 +124,13 @@ async def main():
         return
     trace_http()
     try:
+        import airplay_tvos26
+        airplay_tvos26.apply(say)
+        tvos26 = airplay_tvos26
+    except Exception as error:   # the old way still works for older TVs
+        tvos26 = None
+        say('tvos26 flow not applied: %s %s' % (type(error).__name__, str(error)[:80]))
+    try:
         patch_poll()
     except Exception as error:
         say('poll patch not applied: %s' % type(error).__name__)
@@ -215,6 +222,9 @@ async def main():
                 if play_task is not None and play_task.done():   # the video ended, or the TV stopped it: the page closes
                     send({'ok': True, 'ended': True, 'position': None, 'total': None, 'device_state': 'ended'})
                     continue
+                if tvos26 is not None and tvos26.ACTIVE.get('protocol') is not None:   # tvOS 26 flow: what the TV said on the event channel
+                    send({'ok': True, 'position': None, 'total': None, 'device_state': str(tvos26.ACTIVE.get('state') or 'loading')})
+                    continue
                 now = await session.metadata.playing()
                 send({'ok': True, 'position': getattr(now, 'position', None), 'total': getattr(now, 'total_time', None), 'device_state': str(getattr(now, 'device_state', ''))})
             elif cmd == 'remote':
@@ -225,7 +235,13 @@ async def main():
                 if action not in ('pause', 'play', 'skip_forward', 'skip_backward', 'stop'):
                     send({'ok': False, 'error': 'UnknownAction', 'text': action[:20]})
                     continue
-                await getattr(session.remote_control, action)()
+                try:
+                    handled = tvos26 is not None and await tvos26.remote(action)
+                except Exception as error:
+                    say('remote %s: %s' % (action, type(error).__name__))
+                    handled = False
+                if not handled:
+                    await getattr(session.remote_control, action)()
                 send({'ok': True})
             elif cmd == 'end':
                 if play_task is not None and not play_task.done():
@@ -233,7 +249,8 @@ async def main():
                 play_task = None
                 if session is not None:
                     try:
-                        await session.remote_control.stop()
+                        if not (tvos26 is not None and await tvos26.remote('stop')):
+                            await session.remote_control.stop()
                     except Exception as error:
                         say('end: stop %s' % type(error).__name__)
                     session.close()
