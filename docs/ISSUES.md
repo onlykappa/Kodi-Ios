@@ -10585,3 +10585,5 @@ WIN-126 update 9 (owner, "have a small test mp4 be included with build"): the pa
 - Blank page: the Windows log now says how long the first frame took and whether the teams and a saved detail were known (`game page: first frame drawn in N ms …`, `set up in N ms …`). The cause is not known yet; the next log decides the fix.
 - Scrolling: NOT fixed. Everything under the stream rows cannot take focus, and the wheel is mapped to Up/Down, so the list never moves. A safe fix needs focus anchors in each feed row plus a check in the real skin; it is not written blind. The scroll bar at the right edge is the thing to try (drag it).
 - Customisation > Tabs "Live" switch "a little buggy" (owner): not investigated yet, no detail on what it did.
+
+WIN-126 update 10 (tester): the test picture crashed with `No module named 'windows_convert'` (a RunScript process does not have the shared folder on its path); `make_test_video` now adds it. On the PC-served file the TV never requested it (no file server log line in 60 s) and spun, as it did on Apple's sample, so reachability alone does not explain the spinner. Not proven on the PC.

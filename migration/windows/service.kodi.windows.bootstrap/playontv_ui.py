@@ -349,6 +349,14 @@ def make_test_video():
     import subprocess
     import tempfile
     import xbmcvfs
+    import sys
+    for base in ('special://home/addons/service.kodi.ios.bootstrap/resources/lib', 'special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib'):   # PC #134: a script run by RunScript does not have the shared folder on its path
+        try:
+            folder = xbmcvfs.translatePath(base)
+        except Exception:
+            continue
+        if os.path.isdir(folder) and folder not in sys.path:
+            sys.path.insert(0, folder)
     from windows_convert import find
     exe = find(xbmcvfs.translatePath)
     if not exe:
