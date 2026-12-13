@@ -279,3 +279,6 @@ Details, log lines and diffs are in `from-pc.md` (same branch). Nothing here was
 - HOT FIX 5 WORKED: Drive posters are fetched in the background (service.kodi.ios.bootstrap/service.py, new `library_art_prefetch`), so no grey boxes; log "Library posters fetched ahead: 2 asked, 2 stored, 0.6 s". Diff in from-pc.md (shared iPhone file, coder to apply).
 - NEEDS A WINDOWS CONVERTER (rebuild): Drive titles that are MKV (or MP4 with the index at the end) take 30 to 40 s to open every time (59 range reads across the whole file); only a plain MP4 with the index at the FRONT opens in about 5 s (Ava); the phone-converted fragmented MP4s (Lanterns ep 2 to 8) also take about 32 s (53 range reads), so a Windows converter must write front-moov, non-fragmented MP4, not the phone format. The converter that fixes this is a native iPhone library (`kodi_airplay_prepare*`), absent on Windows, so nothing is converted here ("0 converting"). Plan in from-pc.md: ffmpeg.exe remux (`-c copy -movflags +faststart`) behind the same `Native` interface.
 - Uploads are NOT the cause of slow opens: they already pause while a video opens.
+
+
+(See NEXT-ROUND.md on this branch for the full list of what to do next, written 2026-12-12 after build #119.)
