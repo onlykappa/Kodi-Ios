@@ -1,7 +1,7 @@
 """Windows-only first-run checklist "Set up Kodi" (IOSOnboarding.xml), drawn to fit a 1080-high desktop window.
 
 The phone's page (onboarding_page.py) is a 1500 units tall column: a 216-high row for each of four steps, a note, a white button and Skip pinned to the bottom of
-a 2090-high canvas. In a wide 1080-high window it landed on top of itself, and in a centred column it left black bars. This draws the same page (five rows in two groups (Recommended, Optional), ids 9100-9104, button 9200,
+a 2090-high canvas. In a wide 1080-high window it landed on top of itself, and in a centred column it left black bars. This draws the same page (four rows in two groups (Recommended, Optional), ids 9100-9103, button 9200,
 Skip 9201, same window properties done.N, sub.N and primary) as two panes across the whole window: the mark, title, note and buttons on the left, the four steps
 in one wide card on the right.
 """
@@ -16,14 +16,13 @@ import portrait as p
 import status_ui as u
 
 NAME = 'IOSOnboarding.xml'
-# Recommended: Google Drive, Streaming. Optional: Trakt, Subtitles, Notifications (owner-approved mockup docs/design/windows-accounts-subtitles-mockups.html, board 0, 2026-12-13).
-# Ids 9100-9104 follow KEYS_WINDOWS in the shared onboarding_page.py: drive, alldebrid, trakt, subtitles, notify.
+# Recommended: Google Drive, Streaming. Optional: Trakt, Subtitles (Notifications are not offered on the PC: Windows has no permission to ask for and the app's alerts are the phone's, PC #125) (owner-approved mockup docs/design/windows-accounts-subtitles-mockups.html, board 0, 2026-12-13).
+# Ids 9100-9103 follow KEYS_WINDOWS in the shared onboarding_page.py: drive, alldebrid, trakt, subtitles.
 ROWS = (('Google Drive', 'Your media library', 'Sign in ›'),
         ('Streaming', 'AllDebrid or TorBox', 'Add ›'),
         ('Trakt', 'History and picks', 'Sign in ›'),
-        ('Subtitles', 'A free key, copied once', 'Add key ›'),
-        ('Notifications', 'Episodes and games', 'Allow ›'))
-GROUPS = (('RECOMMENDED', 0, 2), ('OPTIONAL', 2, 5))
+        ('Subtitles', 'A free key, copied once', 'Add key ›'))
+GROUPS = (('RECOMMENDED', 0, 2), ('OPTIONAL', 2, 4))
 MARGIN = 90
 LEFT_W = 640                                   # the title, note and buttons
 CARD_L, CARD_W, ROW_H, TILE = 860, 970, 140, 92
@@ -36,9 +35,9 @@ def _tile(n, tx, ty):
         return p.image(tx, ty, TILE, TILE, p.MEDIA + 'brand_drive.png')
     if n == 2:
         return p.image(tx, ty, TILE, TILE, p.MEDIA + 'brand_trakt.png')
-    tint = {1: 'FFFF9F0A', 3: 'FF5E5CE6', 4: 'FF30B0C7'}[n]
+    tint = {1: 'FFFF9F0A', 3: 'FF5E5CE6'}[n]
     out = p.surface(tx, ty, TILE, TILE, 'tile84.png', tint, 24)
-    glyph = {1: None, 3: 'closed-captioning.png', 4: 'bell.png'}[n]
+    glyph = {1: None, 3: 'closed-captioning.png'}[n]
     if glyph is None:
         return out + p.image(tx + 30, ty + 24, 38, 44, p.MEDIA + 'play.png', 'FF000000')
     return out + p.icon(tx + 22, ty + 22, 48, p.ICONS + glyph, p.WHITE)
@@ -82,13 +81,13 @@ def page():
             '<window type="dialog"><defaultcontrol always="true">9100</defaultcontrol><controls>' + body + '</controls></window>')
 
 
-ORDER = (9100, 9101, 9102, 9103, 9104, 9200, 9201)
+ORDER = (9100, 9101, 9102, 9103, 9200, 9201)
 
 
 def navigate(xml):
-    """Up and Down walk the five steps, and the main button and Skip; Left from a step goes to the main button, Right from either button to the first step."""
+    """Up and Down walk the four steps, and the main button and Skip; Left from a step goes to the main button, Right from either button to the first step."""
     import xml.etree.ElementTree as ET
-    steps, buttons = ORDER[:5], ORDER[5:]
+    steps, buttons = ORDER[:4], ORDER[4:]
     root = ET.fromstring(xml)
     for node in root.iter('control'):
         ident = node.get('id')

@@ -10389,3 +10389,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Change: on Windows, Open link on the Trakt card opens `https://trakt.tv/activate/$INFO[Control.GetLabel(204)]` (the label that shows the code). If the label is empty the address ends in a slash and Trakt shows the usual page.
 - Not proven on the PC: whether Trakt fills the box from that address, and whether the skin resolves the label inside the RunScript text. If it does not, the card still works as before (code typed by hand).
 - Regression protection: `test_windows_ui.py` (Trakt card).
+
+## ISSUE-WIN-117: PC #125: Allow on the Notifications step does nothing
+- Cause: the step called `native_notify.ask()`, the iPhone's "Allow notifications?" question (a native library). On Windows there is no such library and no permission to ask for, so the tap did nothing and the row could never turn green. The app's alerts (episodes, games) are sent through the same phone-only library.
+- Change: the Windows first-run card no longer offers Notifications (OPTIONAL now holds Trakt and Subtitles; ids 9100-9103; `KEYS_WINDOWS`). The phone's card is unchanged. Mockup updated.
+- Open: real PC alerts (Windows toasts) are not built; that would be a feature, not a fix.
+- Regression protection: `test_windows_showwarm.py` (no Notifications row), `test_windows_ui.py` `FirstRunDesktop`. Not proven on the PC.
