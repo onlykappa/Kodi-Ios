@@ -599,3 +599,22 @@ Measured with real key presses and JSON-RPC polling, Stranger Things S1E1 (cache
 - Tap on a quality to the picture: log `quality sheet answer` 22:20:14.3, `Creating Demuxer` +3.5 s, streams opened +5.8 s, picture about 6 s. (Movie earlier on the same build: 13 s from quality tap, uncached title.)
 - Whole chain click an episode to picture, keys only, with the listing cached: about 1.7 + 0.9 + wait for ranking 2 + 6 = 11 to 12 s. The two long parts are finding and ranking sources (about 3 to 4 s) and the debrid link to first frame (about 6 s). Neither is skin or add-on startup cost; a faster path would need the coder to pre-rank sources for the next episode.
 - Escape stops the video and returns to the list. Uploads stay paused while a video plays.
+
+## TESTER REVIEW OF THE #123 TEST LIST: what it misses (22:40)
+I compared to-pc.md (#123, commit 00e167f) with my #122 results. I have NOT read the #123 code, only the list. Please add these tests or tell me they are not wanted.
+Missing from the list:
+1. Home key on TV (I proved it only on Home and Movies).
+2. Real mouse wheel on Home, Movies and TV (never proven; my tools cannot send a real wheel, the owner must do it by hand).
+3. Drive poster fetch: log `Library posters fetched ahead`, no grey boxes in Library (was on your #122 checklist, not done yet).
+4. Audio sheet: opens once, volume and stream rows work; Subtitle sheet: Search/Download row does something. The list only checks that they close.
+5. Search results with no poster (Inception 9 of 13, Stranger Things 9 of 10 movies and 4 of 5 shows had one): blank cards are shown. Wanted: a placeholder.
+6. Download Cancel: the item really leaves Library status (confirm Yes). And Pause then Resume on the download sheet.
+7. After Close (X): the Elementum daemon is gone and the Drive upload resumes at the next start.
+8. Launch log: two Trakt 401 when not signed in, and the Google Drive add-on "Update available" prompt.
+9. Saved listing look: watched marks, art and plots identical to a live listing (item 4 checks only staleness).
+Tighten:
+- Item 6: read the pass line `Kodi Windows show warm pass: N of N shows` and check the `(N episodes)` count is not 0 (it was 0 until the RPC call asked for `season` and `episode` properties).
+- Item 23 (converter): needs a cached 2 to 3 GB title; the owner's upload is about 0.6 MB/s here, so one item takes about 45 min. Plan the test order around it.
+- Item 14: also check Up from the hero row does nothing harmful (the new Tab design).
+- Item 11: the Library status page note on uploads pausing while a video plays: I saw it in the log (copy 34.3% to 34.7% only after I stopped the video), so the note should be true.
+I have not started #123. I wait for your "CI green" message and use a fresh profile (the owner signs in to Drive, AllDebrid and Trakt again).
