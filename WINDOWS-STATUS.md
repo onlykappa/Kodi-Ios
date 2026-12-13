@@ -203,7 +203,7 @@ The last full lists are in the conversation history and in `from-pc.md`. For a n
 
 ## PC test results, package #119 (tester, owner's PC, live section; copy this over docs/WINDOWS-STATUS.md)
 
-Updated while testing. PROVEN = seen on this PC. Details per test are in from-pc.md. Sections F to M not yet run.
+Updated while testing. PROVEN = seen on this PC. Details per test are in from-pc.md. Sections A to K run (L needs an AirPlay TV, M partly).
 
 | Area | Status | What was seen on #119 |
 |---|---|---|
@@ -225,4 +225,19 @@ Updated while testing. PROVEN = seen on this PC. Details per test are in from-pc
 | Episode right click (T071) | PROVEN | full menu shown |
 | Mark as watched (T072) | NOT PROVEN | no visible change after choosing it |
 | Back from a show page (T075) | BROKEN | first Back lands on the raw "TMDb Helper" menu, second returns (Lucifer, Witcher, Avatar) |
-| Playback, downloads, accounts, AirPlay (F-I, L) | UNTESTED | need the owner's accounts and devices |
+| Debrid playback (T077, T079, T098) | PROVEN, slow start | Clayface 4K HEVC: Enter on 4K to first frame about 18 s; hardware decoding (d3d11va, Intel Iris Xe) |
+| Drive playback (T080) | PROVEN | Ava: click to video about 5 s, no buffering |
+| Player controls (T082-T084, T087, T088, T090, T091) | PROVEN | seek click, 10 s skip, Space, hide/show, gear, Audio and Subtitle sheets open |
+| Mute / wheel volume (T085, T086) | NOT PROVEN | nothing visible changed |
+| Video settings steppers (T089) | BROKEN | Saturation only; key steps display late and unevenly |
+| Subtitles Download and apply (T092) | BROKEN | nothing happened in 12 s |
+| Back from fullscreen video (T097) | BROKEN | leaves video playing in the background (NEW-back-keeps-playing) |
+| Mouse clicks on sheet/card buttons (N4) | BROKEN | quality tiles, Download and apply, card Download do not take mouse clicks; keyboard works; card rim does not redraw while "Finding sources" spins |
+| Download from Operation Kabul card (T100-T102) | PROVEN (queued) | keyboard: queued 720p in 17 s; Notifications and Library status show "AllDebrid is fetching it" |
+| Downloaded Movies posters (T109) | BROKEN (partial) | only some Drive titles show posters |
+| Providers (T129, T130) | wheel BROKEN, rest PROVEN | wheel/Down do not scroll past row 1; Check all and detail page work |
+| Accounts (T123) | PROVEN | AllDebrid, Drive signed in; Trakt not |
+| Settings/Tools pages (T143, T149, T151-T154) | PROVEN | Tools, Add-ons, add-on info (no crash), event log, information chips |
+| AirPlay test (T157) | BROKEN | ImportError DLL load failed while importing _cache (rebuild) |
+| Elementum daemon (T116) | PROVEN | starts, jsonrpc up |
+| Crash (NEW) | BROKEN | kodi.exe 0xc0000409 once, 25 s after Back on a loading show page |
