@@ -65,6 +65,11 @@ def run(xbmc, monitor, log, clock=time.monotonic):
             began = clock()
             files = rpc('Files.GetDirectory', {'directory': path, 'media': 'video', 'limits': {'start': 0, 'end': LIMIT}}).get('files') or []
             log('Kodi Windows show page: %d seasons, the episode list is empty; the season folder returned %d items in %.1f s' % (seasons, len(files), clock() - began))
+            # PC #119 T169: kodi.exe crashed (0xc0000409) 25 s after two Backs on a loading show page, about when this call returns. The folder takes up to 20 s, so the person may
+            # have left; the page is only replaced when the same season is still the one on screen.
+            if files and (not xbmc.getCondVisibility('Window.IsActive(videos)') or xbmc.getInfoLabel('Container(50).ListItem.FolderPath') != path):
+                log('Kodi Windows show page: the page was left while the season folder loaded, nothing opened')
+                continue
             if files:
                 xbmc.executebuiltin('Container.Update(%s,replace)' % path)
                 log('Kodi Windows show page: opened the season as the page itself')

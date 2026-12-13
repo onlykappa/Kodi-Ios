@@ -741,6 +741,10 @@ def main(argv):
         import saturation
         saturation.run(argv[2:])
         return
+    if len(argv) > 1 and argv[1] == 'hometop':
+        import hometop
+        hometop.run()
+        return
     if len(argv) > 1 and argv[1] == 'showtop':
         import showtop
         showtop.run()

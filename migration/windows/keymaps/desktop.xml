@@ -17,6 +17,9 @@
     </mouse>
     <keyboard>
       <f8>ActivateWindow(osdvideosettings)</f8>
+      <!-- PC #119 T097: Back / Esc in a video only left full screen and the video kept playing in the background. They stop it, like the iPhone. -->
+      <backspace>Stop</backspace>
+      <escape>Stop</escape>
     </keyboard>
   </FullscreenVideo>
   <FullscreenLiveTV>
@@ -92,7 +95,8 @@
       <rightclick>rightclick</rightclick>
     </mouse>
     <keyboard>
-      <home>SetFocus(101)</home>
+      <!-- PC #119 T033: SetFocus(101) only moved focus to the Home tab pill. The script focuses the hero's Play of the tab shown (Home, Movies or TV). -->
+      <home>RunScript(service.kodi.windows.bootstrap,hometop)</home>
     </keyboard>
   </Home>
   <Videos>
