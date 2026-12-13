@@ -1436,8 +1436,21 @@ def drive_uploads(monitor,home,profile):
  def scan_gate_poll():
   while not monitor.waitForAbort(1):scan_gate.poll()
  threading.Thread(target=scan_gate_poll,daemon=True).start()
+ # PC #130: after sign-in this loop never logged again and never scanned, so something in a tick blocks. A watchdog names the line it is stuck on (no data, only file, function and line).
+ tick=[time.time(),threading.get_ident()]
+ def loop_watchdog():
+  import sys,traceback
+  said=0
+  while not monitor.waitForAbort(30):
+   if time.time()-tick[0]<90 or time.time()-said<300:continue
+   frame=sys._current_frames().get(tick[1])
+   if frame is None:continue
+   said=time.time()
+   where=' <- '.join('%s:%s %s'%(os.path.basename(x.filename),x.lineno,x.name) for x in reversed(traceback.extract_stack(frame)[-5:]))
+   log('background loop: no pass for %d s, stuck at %s'%(time.time()-tick[0],where))
+ threading.Thread(target=loop_watchdog,name='kodi-loop-watchdog',daemon=True).start()
  while not monitor.waitForAbort(delay):
-  delay=20
+  delay=20;tick[0]=time.time()
   if not idle() or not scan_gate.ok():
    waiting_why='busy' if not idle() else 'not calm'   # PC #127: a scan that never started said nothing; now the reason is logged when it changes
    if waiting_why!=getattr(preparation_queue,'why',None):preparation_queue.why=waiting_why;diagnostics.event(log,'preparation','scheduler',reason='waiting_'+waiting_why.replace(' ','_'))
