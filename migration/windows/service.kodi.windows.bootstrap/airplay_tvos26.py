@@ -7,11 +7,51 @@ The requests follow the pull request; where the TV's answer is not known yet the
 """
 import asyncio
 import plistlib
+import time
 from uuid import uuid4
 
 SESSION_ID = str(uuid4()).upper()
 USER_AGENT = 'AirPlay/870.14.1'
-ACTIVE = {'protocol': None, 'state': None, 'events': 0}
+ACTIVE = {'protocol': None, 'state': None, 'events': 0, 'command_error': None, 'position': None, 'duration': None, 'at': None}
+WAIT_SECONDS = 240      # a big file is scanned by the TV through the relay: minutes (PC #137), so the wait for the first 'playing' is long; Stop cancels it at any time
+FALLBACK_SECONDS = 15   # `start` is answered after this long even when the TV said nothing yet (the video is then shown as 'preparing')
+
+
+def reset():
+    ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None)
+
+
+def start_decision(state, command_error, elapsed, fallback=FALLBACK_SECONDS):
+    """What the helper's `start` does now: 'failed' (a command was refused or the TV stopped), 'playing' (the TV reported loading or playing), 'fallback' (nothing heard for `fallback` s), else 'wait'."""
+    if command_error or state == 'stopped':
+        return 'failed'
+    if state in ('loading', 'playing'):
+        return 'playing'
+    return 'fallback' if elapsed >= fallback else 'wait'
+
+
+def event_progress(plist):
+    """(position, duration) in seconds named by an event message (top level or in params), None for what it does not name."""
+    found = {}
+    for source in (plist, (plist or {}).get('params') if isinstance(plist, dict) else None):
+        if not isinstance(source, dict):
+            continue
+        for key, names in (('position', ('position', 'currentTime', 'elapsedTime')), ('duration', ('duration', 'totalTime', 'total_time'))):
+            for name in names:
+                value = source.get(name)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 and key not in found:
+                    found[key] = float(value)
+    return found.get('position'), found.get('duration')
+
+
+def progress(active, now, playing=None):
+    """(position, total) to show, or (None, None) when the TV never said. While playing the last position is carried forward with the clock."""
+    position, duration, at = active.get('position'), active.get('duration'), active.get('at')
+    if position is None or not duration:
+        return None, None
+    if (playing if playing is not None else active.get('state') == 'playing') and at is not None:
+        position += max(0.0, now - at)
+    return min(position, duration), duration
 
 
 def command_body(data):
@@ -58,7 +98,16 @@ def apply(say=lambda text: None):
                     plist = decode_plist_body(plist['params']['data'])
                 if ACTIVE['events'] < 6:
                     ACTIVE['events'] += 1
+                    inner = plist.get('params') if isinstance(plist, dict) else None
                     say('event: %s' % (', '.join('%s=%s' % (k, str(plist[k])[:30]) for k in sorted(plist)[:8]) if isinstance(plist, dict) else type(plist).__name__))
+                    if isinstance(inner, dict):   # the fields that carry the position (PC #137 did not show them yet): names only, no values of links
+                        say('event params: %s' % ', '.join(sorted(str(k) for k in inner)[:12]))
+                position, duration = event_progress(plist)
+                if position is not None or duration is not None:
+                    if position is not None:
+                        ACTIVE['position'], ACTIVE['at'] = position, time.monotonic()
+                    if duration is not None:
+                        ACTIVE['duration'] = duration
                 state = event_state(plist)
                 if state:
                     ACTIVE['state'] = state
@@ -79,10 +128,13 @@ def apply(say=lambda text: None):
                    'X-Apple-StreamID': str(getattr(self, 'kodi_stream_id', '1')), 'CSeq': '1'}
         reply = await self.rtsp.connection.post('/command', headers=headers, body=command_body(data), allow_error=True)
         say('command %s answered %s' % (data.get('type'), reply.code))
+        if reply.code >= 300:
+            ACTIVE['command_error'] = '%s %s' % (data.get('type'), reply.code)
         return reply
 
     async def play_url(self, timing_server_port, url, position=0.0):
-        ACTIVE.update(protocol=self, state=None, events=0)
+        reset()
+        ACTIVE['protocol'] = self
         original_setup = self.rtsp.setup
 
         async def setup(body=None, **more):
@@ -127,8 +179,8 @@ def apply(say=lambda text: None):
                 if state == 'stopped' and (started or asyncio.get_event_loop().time() - began > 3):
                     say('the TV reports stopped')
                     return
-                if not started and asyncio.get_event_loop().time() - began > 45:
-                    say('the TV never reported playing in 45 s (last state %s)' % state)
+                if not started and asyncio.get_event_loop().time() - began > WAIT_SECONDS:
+                    say('the TV never reported playing in %d s (last state %s)' % (WAIT_SECONDS, state))
                     return
                 await asyncio.sleep(1.0)
     player.AirPlayPlayer.play_url = play

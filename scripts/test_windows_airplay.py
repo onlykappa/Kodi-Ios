@@ -187,5 +187,49 @@ class TvOS26(unittest.TestCase):
         self.assertIsNone(tv26.event_state(None))
 
 
+    def test_helper_puts_its_own_folder_on_sys_path_before_the_import(self):
+        import subprocess
+        folder = Path(__file__).resolve().parents[1] / 'migration' / 'windows' / 'service.kodi.windows.bootstrap'
+        code = ("import runpy,sys; m = runpy.run_path(%r, run_name='helper_test'); "
+                "sys.path[:] = [p for p in sys.path if p != %r]; m['own_folder_on_path'](); import airplay_tvos26; print('ok')" % (str(folder / 'airplay_helper.py'), str(folder)))
+        done = subprocess.run([sys.executable, '-I', '-c', code], cwd=tempfile.gettempdir(), capture_output=True, text=True)
+        self.assertEqual(done.stdout.strip(), 'ok', done.stderr)
+        text = (folder / 'airplay_helper.py').read_text(encoding='utf-8')
+        self.assertLess(text.index('own_folder_on_path()\n        import airplay_tvos26'), text.index('airplay_tvos26.apply'))
+
+    def test_start_decision(self):
+        d = tv26.start_decision
+        self.assertEqual(d(None, None, 0.2), 'wait')
+        self.assertEqual(d('loading', None, 0.3), 'playing')
+        self.assertEqual(d('playing', None, 0.3), 'playing')
+        self.assertEqual(d('stopped', None, 0.3), 'failed')
+        self.assertEqual(d(None, 'setRate 500', 0.3), 'failed')
+        self.assertEqual(d('loading', 'setRate 500', 0.3), 'failed')
+        self.assertEqual(d(None, None, 15.0), 'fallback')
+        self.assertEqual(d(None, None, 9, fallback=8), 'fallback')
+
+    def test_the_wait_for_the_tv_is_long_and_the_answer_is_not(self):
+        self.assertGreaterEqual(tv26.WAIT_SECONDS, 240)
+        self.assertLessEqual(tv26.FALLBACK_SECONDS, 15)
+        self.assertEqual(tv26.reset.__name__, 'reset')
+
+    def test_event_progress_and_progress(self):
+        self.assertEqual(tv26.event_progress({'type': 'timeJumped', 'position': 12.5, 'duration': 600}), (12.5, 600.0))
+        self.assertEqual(tv26.event_progress({'params': {'currentTime': 3, 'totalTime': 90}}), (3.0, 90.0))
+        self.assertEqual(tv26.event_progress({'position': True}), (None, None))
+        self.assertEqual(tv26.event_progress(None), (None, None))
+        self.assertEqual(tv26.progress({'position': 10.0, 'duration': 100.0, 'at': 50.0, 'state': 'playing'}, 55.0), (15.0, 100.0))
+        self.assertEqual(tv26.progress({'position': 10.0, 'duration': 100.0, 'at': 50.0, 'state': 'paused'}, 55.0), (10.0, 100.0))
+        self.assertEqual(tv26.progress({'position': 99.0, 'duration': 100.0, 'at': 0.0, 'state': 'playing'}, 50.0), (100.0, 100.0))
+        self.assertEqual(tv26.progress({'position': None, 'duration': None}, 1.0), (None, None))
+
+    def test_now_page_hides_the_bar_when_the_position_is_unknown(self):
+        unknown = pt.now_props(None, None, 'loading', 'Facts')
+        self.assertEqual((unknown['pt.bar'], unknown['pt.at'], unknown['pt.left'], unknown['pt.facts']), ('0', '', '', pt.PREPARING))
+        known = pt.now_props(65, 3600, 'playing', 'Facts')
+        self.assertEqual((known['pt.bar'], known['pt.at'], known['pt.left'], known['pt.facts']), ('1', '1:05', '-58:55', 'Facts'))
+        self.assertEqual(pt.now_props(None, None, 'playing', 'Facts')['pt.facts'], 'Facts')
+
+
 if __name__ == '__main__':
     unittest.main()

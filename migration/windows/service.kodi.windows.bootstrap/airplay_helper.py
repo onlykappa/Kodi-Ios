@@ -11,8 +11,17 @@ Errors    {"ok": false, "error": "<exception name>", "text": "<first 160 charact
 """
 import asyncio
 import json
+import os
 import sys
 import time
+
+
+def own_folder_on_path():
+    """The embeddable Python 3.11 runs this file without its folder on sys.path (PC #137), so sibling modules (airplay_tvos26) would not import. Returns the folder."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    return here
 
 
 def send(message):
@@ -124,6 +133,7 @@ async def main():
         return
     trace_http()
     try:
+        own_folder_on_path()
         import airplay_tvos26
         airplay_tvos26.apply(say)
         tvos26 = airplay_tvos26
@@ -192,11 +202,33 @@ async def main():
                 session = await pyatv.connect(conf, loop)
                 # pyatv's play_url() returns only when the video has ENDED (it polls the TV's playback info), so it runs as a task: the page must not wait for the end of the film. A failure inside
                 # the first seconds is the TV refusing or dropping the stream (PC #132: the poll got HTTP 500 0.3 s after pairing); after that the video is playing.
+                if tvos26 is not None:
+                    tvos26.reset()   # nothing of an earlier video may answer this start
                 playing = asyncio.ensure_future(session.stream.play_url(str(message['url'])))
                 waited = 0.0
-                while not playing.done() and waited < float(message.get('settle') or 6):
-                    await asyncio.sleep(0.25)
-                    waited += 0.25
+                if tvos26 is not None:
+                    # tvOS 26 flow: answer at the first loading / playing event of the TV (about 0.3 s), at once on a refused command or a stop, else after the fallback time
+                    limit = float(message.get('settle') or tvos26.FALLBACK_SECONDS)
+                    verdict = 'wait'
+                    while not playing.done():
+                        verdict = tvos26.start_decision(tvos26.ACTIVE.get('state'), tvos26.ACTIVE.get('command_error'), waited, limit)
+                        if verdict != 'wait':
+                            break
+                        await asyncio.sleep(0.1)
+                        waited += 0.1
+                    if verdict == 'failed' and not playing.done():
+                        playing.cancel()
+                        say('start: the TV refused (%s)' % (tvos26.ACTIVE.get('command_error') or tvos26.ACTIVE.get('state')))
+                        session.close()
+                        session = None
+                        send({'ok': False, 'error': 'TvRefused', 'text': str(tvos26.ACTIVE.get('command_error') or tvos26.ACTIVE.get('state'))[:60]})
+                        continue
+                    if verdict != 'wait':
+                        say('start: answered after %.1f s (%s, state %s)' % (waited, verdict, tvos26.ACTIVE.get('state')))
+                else:
+                    while not playing.done() and waited < float(message.get('settle') or 6):
+                        await asyncio.sleep(0.25)
+                        waited += 0.25
                 if playing.done():
                     error = playing.exception()
                     if error is not None:
@@ -223,7 +255,8 @@ async def main():
                     send({'ok': True, 'ended': True, 'position': None, 'total': None, 'device_state': 'ended'})
                     continue
                 if tvos26 is not None and tvos26.ACTIVE.get('protocol') is not None:   # tvOS 26 flow: what the TV said on the event channel
-                    send({'ok': True, 'position': None, 'total': None, 'device_state': str(tvos26.ACTIVE.get('state') or 'loading')})
+                    position, total = tvos26.progress(tvos26.ACTIVE, time.monotonic())
+                    send({'ok': True, 'position': position, 'total': total, 'device_state': str(tvos26.ACTIVE.get('state') or 'loading')})
                     continue
                 now = await session.metadata.playing()
                 send({'ok': True, 'position': getattr(now, 'position', None), 'total': getattr(now, 'total_time', None), 'device_state': str(getattr(now, 'device_state', ''))})

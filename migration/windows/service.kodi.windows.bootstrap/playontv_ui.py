@@ -49,6 +49,17 @@ def percent(position, total):
         return 0.0
 
 
+PREPARING = 'Preparing the video for the TV'
+
+
+def now_props(position, total, device_state, facts):
+    """The Now page's text and the bar: the bar and times only when the TV said where it is (pt.bar), else hidden; 'Preparing the video for the TV' in place of the facts while it loads."""
+    known = bool(total) and position is not None
+    loading = str(device_state or '') in ('loading', '')
+    return {'pt.bar': '1' if known else '0', 'pt.at': clock(position) if known else '',
+            'pt.left': '-' + clock(max(0, total - position)) if known else '', 'pt.facts': PREPARING if loading and not known else facts}
+
+
 def device_props(devices, saved):
     """The window properties of the choose list: names in pt.n1.. (at most four), 'ready' when a key is saved for the TV, else 'pin'."""
     props = {}
@@ -282,8 +293,10 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log):
 
     page = Now(NOW_FILE, skin_path, 'Default', '1080i')
     for key, value in (('pt.tv', device['name']), ('pt.name', name), ('pt.poster', poster), ('pt.facts', facts), ('pt.tint', tint or xbmc.getInfoLabel('Window(Home).Property(Fanart_Color1)') or DEFAULT_TINT),
-                       ('pt.paused', '0'), ('pt.at', ''), ('pt.left', '')):
+                       ('pt.paused', '0'), ('pt.at', ''), ('pt.left', ''), ('pt.bar', '0')):
         page.setProperty(key, value)
+
+    shown_props = {}
 
     def poll():
         while state['run']:
@@ -293,12 +306,15 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log):
                 return
             if reply.get('ok'):
                 position, total = reply.get('position'), reply.get('total')
-                page.setProperty('pt.at', clock(position))
-                page.setProperty('pt.left', '-' + clock(max(0, (total or 0) - (position or 0))) if total else '')
-                try:
-                    page.getControl(BAR).setPercent(percent(position, total))
-                except Exception:
-                    pass
+                for key, value in now_props(position, total, reply.get('device_state'), facts).items():
+                    if shown_props.get(key) != value:   # a setProperty takes Kodi's graphics lock: write only what changed
+                        shown_props[key] = value
+                        page.setProperty(key, value)
+                if total:
+                    try:
+                        page.getControl(BAR).setPercent(percent(position, total))
+                    except Exception:
+                        pass
             time.sleep(1)
 
     thread = threading.Thread(target=poll, name='kodi-windows-play-on-tv-now')

@@ -185,8 +185,8 @@ def now_window():
     body += p.label(rx, 252, rw, 120, '[B]%s[/B]' % prop('pt.name'), 'wd_title', p.WHITE, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
     body += p.label(rx, 400, rw, 44, prop('pt.facts'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
     by = 500
-    body += p.image(rx, by, rw, 8, p.MEDIA + 'white.png', '33FFFFFF')
-    body += ('<control type="progress" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>8</height><texturebg />'
+    body += p.image(rx, by, rw, 8, p.MEDIA + 'white.png', '33FFFFFF', '<visible>String.IsEqual(Window.Property(pt.bar),1)</visible>')
+    body += ('<control type="progress" id="%d"><visible>String.IsEqual(Window.Property(pt.bar),1)</visible><left>%d</left><top>%d</top><width>%d</width><height>8</height><texturebg />'
              '<lefttexture /><midtexture colordiffuse="%s">%swhite.png</midtexture><righttexture /><overlaytexture /></control>' % (BAR, rx, by, rw, p.WHITE, p.MEDIA))
     body += p.label(rx, by + 20, 300, 36, prop('pt.at'), 'wd_caption', p.GREY, 'left', '<aligny>center</aligny>')
     body += p.label(rx + rw - 300, by + 20, 300, 36, prop('pt.left'), 'wd_caption', p.GREY, 'right', '<aligny>center</aligny>')
