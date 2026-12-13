@@ -270,15 +270,32 @@ PLAY_IDS = ('9005', '9006', '9007', '9008')           # the game page's Play and
 
 
 def center_play(page_xml):
-    """The Sports game page's Play capsule was left at the phone's 54 margin while the rest of the page spans the wide canvas (owner photo 2026-12-13: "the play button aint center").
-    Its group (972 wide) is centred on the page; its inner centring of icon and label is unchanged. Runs inside compact(), so FRAME_W is the virtual canvas width."""
+    """The Sports game pages' Play / Remind me capsules sat at the phone's left margin on the wide canvas (owner photos 2026-12-13: "the play button aint center").
+    place() stretches their group over the whole canvas (a real build showed the group at 72 and 2953 wide, the 972-wide button at its left edge), so moving the group does nothing:
+    the capsule's own parts (the button, the icon and label list) are shifted so the button is centred in the group. Runs inside compact(), so the group is as wide as the virtual canvas."""
     root = ET.fromstring(page_xml)
     for node in root.iter('control'):
-        if node.get('type') == 'group' and any(c.get('id') in PLAY_IDS for c in node.findall('control')):   # the game page's 972-wide capsule and the facts page's 640-wide one
-            _set(node, 'left', (FRAME_W - (_num(node, 'width') or 972)) // 2)
-            for label in node.iter('label'):    # approved sources mockup (2026-12-13): the capsule says "Play best source"
-                if (label.text or '') == 'Play' and any(c.get('id') == '9005' for c in node.findall('control')):
-                    label.text = 'Play best source'
+        if node.get('type') != 'group':
+            continue
+        buttons = [c for c in node.findall('control') if c.get('id') in PLAY_IDS]
+        if not buttons:
+            continue
+        group_w, button_w = _num(node, 'width'), _num(buttons[0], 'width')
+        if not group_w or not button_w:
+            continue
+        shift = (group_w - button_w) // 2 - (_num(buttons[0], 'left') or 0)
+        for c in node.findall('control'):
+            if c.find('left') is None:
+                ET.SubElement(c, 'left').text = '0'
+            _set(c, 'left', (_num(c, 'left') or 0) + shift)
+        for label in node.iter('label'):    # approved sources mockup (2026-12-13): the capsule says "Play best source"
+            if (label.text or '') == 'Play' and any(c.get('id') == '9005' for c in buttons):
+                label.text = 'Play best source'
+    # The checking bar under "Sources" came out broken on the wide page (pieces drawn apart: owner photo 2026-12-13) and the approved sources mockup has none: "N ready, M checking" says it.
+    for parent in root.iter('control'):
+        for child in list(parent.findall('control')):
+            if child.get('type') == 'group' and 'sources.bar' in (child.findtext('visible') or ''):
+                parent.remove(child)
     return ET.tostring(root, encoding='unicode')
 
 

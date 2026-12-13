@@ -2139,7 +2139,8 @@ class SportsPlayCentred(unittest.TestCase):
         found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9006', '9007', '9008') for c in n.findall('control'))]
         self.assertEqual(len(found), 4)   # Play, Remind me, Reminder on, Play anyway
         for n in found:
-            self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
+            button = next(c for c in n.findall('control') if c.get('id') in ('9005', '9006', '9007', '9008'))
+            self.assertAlmostEqual(int(button.findtext('left') or 0) * 2 + int(button.findtext('width')), int(n.findtext('width')), delta=1)   # the button sits in the middle of its (stretched) group
 
     def test_facts_page_capsule_is_centred_too(self):
         import portrait, sports_game_facts_page as g
@@ -2152,7 +2153,8 @@ class SportsPlayCentred(unittest.TestCase):
         found = [n for n in root.iter('control') if n.get('type') == 'group' and any(c.get('id') in ('9005', '9006', '9008') for c in n.findall('control'))]
         self.assertTrue(found)
         for n in found:
-            self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
+            button = next(c for c in n.findall('control') if c.get('id') in ('9005', '9006', '9007', '9008'))
+            self.assertAlmostEqual(int(button.findtext('left') or 0) * 2 + int(button.findtext('width')), int(n.findtext('width')), delta=1)   # the button sits in the middle of its (stretched) group
 
     def test_play_says_best_source(self):
         import portrait, sports_game_page as g
@@ -2162,6 +2164,7 @@ class SportsPlayCentred(unittest.TestCase):
         spec.loader.exec_module(wide)
         out = wide.compact(text, finish=wide.center_play)
         self.assertIn('Play best source', out)
+        self.assertNotIn('sources.bar', out)   # the broken checking bar is gone
         self.assertIn('Play anyway', out)
 
 
