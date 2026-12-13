@@ -776,6 +776,10 @@ def main(argv):
         import video_page
         video_page.show()
         return
+    if len(argv) > 1 and argv[1] == 'playontv':
+        import playontv_ui
+        playontv_ui.test()   # until AirPlay is proven the corner button is hidden and this is the way in (Tools > AirPlay test): Apple's sample stream through the real pages
+        return
     if len(argv) > 1 and argv[1] == 'airplayspike':
         import airplay_spike
         airplay_spike.run()

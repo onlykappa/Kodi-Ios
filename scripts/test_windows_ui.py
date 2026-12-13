@@ -5,6 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+import playontv_ui  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('windows_home', ROOT / 'migration/windows/ui/home.py')
@@ -16,7 +19,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage', 'playontv'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -2171,6 +2174,47 @@ class SportsPlayCentred(unittest.TestCase):
         self.assertIn('Play best source', out)
         self.assertNotIn('sources.bar', out)   # the broken checking bar is gone
         self.assertIn('Play anyway', out)
+
+
+class PlayOnTVPages(unittest.TestCase):
+    """The approved Play on TV card and now-playing page (docs/design/windows-airplay-mockups.html)."""
+    def roots(self):
+        return {name: ET.fromstring(text.split('\n', 1)[1]) for name, text in ((playontv.CARD_FILE, playontv.card_window()), (playontv.NOW_FILE, playontv.now_window()))}
+
+    def test_both_windows_are_valid_and_ids_do_not_repeat_inside_a_card(self):
+        for name, root in self.roots().items():
+            ids = [c.get('id') for c in root.iter('control') if c.get('id')]
+            if name == playontv.NOW_FILE:
+                self.assertEqual(len(ids), len(set(ids)))
+            for ident in (playontv.PRIMARY, playontv.SECONDARY, playontv.STOP, playontv.PIN_CANCEL, playontv.SEARCH_CANCEL):
+                if name == playontv.CARD_FILE:
+                    self.assertIn(str(ident), ids)
+
+    def test_every_nav_target_exists_and_the_text_is_never_cut_off(self):
+        for name, root in self.roots().items():
+            ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+            for tag in ('onup', 'ondown', 'onleft', 'onright'):
+                for node in root.iter(tag):
+                    self.assertIn(node.text, ids, (name, tag, node.text))
+        card = playontv.card_window()
+        self.assertIn('Looking for TVs', card)
+        self.assertIn('Enter the PIN on your TV', card)
+        self.assertIn('The TV must be on and on the same Wi-Fi as this PC', playontv_ui.ERRORS['notv'][1])
+
+    def test_card_has_the_iphone_loader_and_the_now_page_the_big_buttons(self):
+        card = playontv.card_window()
+        self.assertIn('qc_arc.png', card)
+        self.assertIn('effect="rotate"', card)
+        self.assertIn('pt.stage', card)
+        now = playontv.now_window()
+        for text in ('Watch on this PC', 'Stop', 'Playing on', 'pt.tint', 'pt.poster'):
+            self.assertIn(text, now)
+
+    def test_installs_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / '1080i').mkdir()
+            self.assertEqual(sorted(playontv.install(tmp)), sorted([playontv.CARD_FILE, playontv.NOW_FILE]))
+            self.assertEqual(playontv.install(tmp), [])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,306 @@
+"""Play on TV, the pages and the flow (IOSWinPlayOnTV.xml and IOSWinPlayOnTVNow.xml, drawn by migration/windows/ui/playontv.py). Compatible with Kodi's embedded Python 3.8.
+
+Flow: look for TVs (airplay_client.Helper, pyatv in the add-on's own Python 3.11) -> choose one -> PIN when the TV has none saved -> connecting (ring, three steps) -> the Now page that plays,
+pauses and skips on the TV -> Stop or Watch on this PC. Window properties pt.* carry the text the skin shows; the card follows pt.state (search, choose, pin, connect, error).
+Nothing is logged but counts, timings and error names (no TV names, addresses, PINs or keys). Unproven on a real TV until the PC tester confirms it (docs/ISSUES.md ISSUE-WIN-130).
+"""
+import json
+import os
+import threading
+import time
+
+try:
+    import queue
+except ImportError:   # pragma: no cover (Python 2 names are never used by Kodi 21)
+    import Queue as queue
+
+SCAN_SECONDS = 6
+CARD_FILE, NOW_FILE = 'IOSWinPlayOnTV.xml', 'IOSWinPlayOnTVNow.xml'
+SEARCH_CANCEL, CHOOSE_CANCEL, ROWS, PIN_CANCEL, STOP, PRIMARY, SECONDARY = 9701, 9710, (9711, 9712, 9713, 9714), 9720, 9730, 9741, 9742
+BAR, BACK, PAUSE, FORWARD, WATCH, END = 9801, 9811, 9812, 9813, 9821, 9822
+CANCELS = (SEARCH_CANCEL, CHOOSE_CANCEL, PIN_CANCEL, STOP, SECONDARY)
+NUMBER_0 = 58          # ACTION_NUMBER_0 .. ACTION_NUMBER_9
+BACKSPACE = 80
+ACTIONS_BACK = (9, 10, 92)
+DEFAULT_TINT = 'FF3A2A10'
+
+ERRORS = {
+    'notv': ('No TV found', 'The TV must be on and on the same Wi-Fi as this PC (not a guest network). If Windows asks, choose Allow.', 'Search again', 'Close'),
+    'badpin': ('That PIN did not work', 'Check the 4 digits on the TV and try again.', 'Enter PIN', 'Cancel'),
+    'failed': ('Could not play on %s', 'The TV did not start the video. It keeps playing on this PC.', 'Try again', 'Close'),
+    'nohelper': ('AirPlay is not ready', 'This build could not start its AirPlay part. Please tell the tester what it says in the log.', 'Close', 'Close'),
+}
+
+
+def clock(seconds):
+    """'38:12', or '1:02:53' from an hour up; blank for an unknown time."""
+    if seconds is None:
+        return ''
+    seconds = max(0, int(seconds))
+    hours, rest = divmod(seconds, 3600)
+    return '%d:%02d:%02d' % (hours, rest // 60, rest % 60) if hours else '%d:%02d' % (rest // 60, rest % 60)
+
+
+def percent(position, total):
+    try:
+        return max(0.0, min(100.0, 100.0 * float(position) / float(total))) if total else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def device_props(devices, saved):
+    """The window properties of the choose list: names in pt.n1.. (at most four), 'ready' when a key is saved for the TV, else 'pin'."""
+    props = {}
+    for k in range(1, 5):
+        item = devices[k - 1] if k <= len(devices) else None
+        props['pt.n%d' % k] = item['name'] if item else ''
+        props['pt.s%d' % k] = ('ready' if item['id'] in saved else 'pin') if item else ''
+    return props
+
+
+def pin_step(digits, action):
+    """The PIN so far after a key: ('digit', 0-9) adds one (at most four), ('back', None) removes the last one."""
+    kind, value = action
+    if kind == 'digit' and len(digits) < 4:
+        return digits + str(value)
+    if kind == 'back':
+        return digits[:-1]
+    return digits
+
+
+def needs_pin(reply):
+    name = str(reply.get('error') or '').lower()
+    return not reply.get('ok') and ('auth' in name or 'credential' in name or 'pair' in name or 'pair' in str(reply.get('text')).lower())
+
+
+def facts_line(year, quality):
+    return ' · '.join(str(x) for x in (year, quality) if x)
+
+
+def run(url, name, poster='', facts='', tint='', log=None):
+    """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
+    import xbmc
+    import xbmcgui
+    import xbmcaddon
+    import xbmcvfs
+    import airplay_client
+    log = log or (lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
+    here = xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.windows.bootstrap').getAddonInfo('path'))
+    skin_path = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
+    profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')
+    keys_file = os.path.join(profile, 'airplay_keys.json')
+    helper = airplay_client.Helper(here, log=lambda text: log(text))
+    events = queue.Queue()
+    shown = {}
+
+    def keys():
+        try:
+            with open(keys_file, encoding='utf-8') as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return {}
+
+    def save_key(identifier, credentials):
+        found = keys()
+        found[identifier] = credentials
+        os.makedirs(profile, exist_ok=True)
+        with open(keys_file, 'w', encoding='utf-8') as handle:
+            json.dump(found, handle)
+
+    class Card(xbmcgui.WindowXMLDialog):
+        def onClick(self, control):
+            events.put(('click', control))
+
+        def onAction(self, action):
+            aid = action.getId()
+            if aid in ACTIONS_BACK:
+                events.put(('cancel', None))
+            elif NUMBER_0 <= aid <= NUMBER_0 + 9:
+                events.put(('pin', ('digit', aid - NUMBER_0)))
+            elif aid == BACKSPACE:
+                events.put(('pin', ('back', None)))
+
+    card = Card(CARD_FILE, skin_path, 'Default', '1080i')
+
+    def say(**props):
+        for key, value in props.items():
+            card.setProperty(key.replace('_', '.'), str(value))
+
+    def wait(match):
+        """The next event for which match(kind, value) returns something; ('cancel', None) always wins."""
+        while True:
+            kind, value = events.get()
+            if kind == 'cancel':
+                return None
+            found = match(kind, value)
+            if found is not None:
+                return found
+
+    def error(kind, tv=''):
+        title, text, primary, secondary = ERRORS[kind]
+        say(pt_title=title % tv if '%s' in title else title, pt_text=text, pt_primary=primary, pt_secondary=secondary, pt_state='error')
+        card.setFocusId(PRIMARY)
+        return wait(lambda k, v: ('primary' if v == PRIMARY else 'secondary') if k == 'click' and v in (PRIMARY, SECONDARY) else None) == 'primary'
+
+    def stage(number, title, text):
+        say(pt_stage=number, pt_title=title, pt_text=text, pt_state='connect')
+        card.setFocusId(STOP)
+
+    def ask_pin(device):
+        begun = helper.call({'cmd': 'pair_begin', 'id': device['id']})
+        log('pair begin: %s' % ('ok' if begun.get('ok') else '%s' % begun.get('error')))
+        if not begun.get('ok'):
+            return False
+        digits = ''
+        say(pt_d1='', pt_d2='', pt_d3='', pt_d4='', pt_pos=0, pt_state='pin')
+        card.setFocusId(PIN_CANCEL)
+        began = time.monotonic()
+        while len(digits) < 4:
+            got = wait(lambda k, v: v if k == 'pin' else (('cancel', None) if k == 'click' and v == PIN_CANCEL else None))
+            if got is None or got == ('cancel', None):
+                helper.call({'cmd': 'pair_cancel'})
+                return None
+            digits = pin_step(digits, got)
+            say(pt_d1=digits[0:1], pt_d2=digits[1:2], pt_d3=digits[2:3], pt_d4=digits[3:4], pt_pos=min(len(digits), 3))
+        log('PIN entered after %.0f s' % (time.monotonic() - began))
+        done = helper.call({'cmd': 'pair_pin', 'pin': digits})
+        if done.get('paired'):
+            save_key(device['id'], done.get('credentials'))
+            log('pairing worked')
+            return True
+        log('pairing did not work: %s' % done.get('error'))
+        return False
+
+    def start(device):
+        """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
+        stage(1, 'Connecting to your TV', 'Please wait.')
+        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': url, 'credentials': keys().get(device['id'])}, wait=60)
+        tried_pin = False
+        while needs_pin(reply):
+            if tried_pin and not error('badpin'):
+                return None
+            tried_pin = True
+            paired = ask_pin(device)
+            if paired is None:
+                return None
+            if not paired:
+                continue
+            stage(2, 'Sending to %s' % device['name'], 'Please wait.')
+            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': url, 'credentials': keys().get(device['id'])}, wait=60)
+        if not reply.get('ok'):
+            log('start failed: %s' % reply.get('error'))
+            return False
+        stage(2, 'Sending to %s' % device['name'], 'Please wait.')
+        time.sleep(0.6)
+        stage(3, 'Starting on %s' % device['name'], 'The picture is coming up.')
+        time.sleep(0.9)
+        return True
+
+    def flow():
+        picked = None
+        try:
+            if not helper.start():
+                said = helper.ready or {}
+                log('library did not load: %s' % said.get('error'))
+                error('nohelper')
+                return
+            while picked is None:
+                say(pt_state='search')
+                card.setFocusId(SEARCH_CANCEL)
+                scan = helper.call({'cmd': 'scan', 'timeout': SCAN_SECONDS}, wait=SCAN_SECONDS + 20)
+                devices = (scan.get('devices') or []) if scan.get('ok') else []
+                log('scan: %d TVs' % len(devices))
+                if not devices:
+                    if error('notv'):
+                        continue
+                    return
+                say(pt_count=len(devices), pt_state='choose', **device_props(devices, keys()))
+                card.setFocusId(ROWS[0])
+                got = wait(lambda k, v: ('row', ROWS.index(v)) if k == 'click' and v in ROWS and ROWS.index(v) < len(devices) else (('cancel', None) if k == 'click' and v == CHOOSE_CANCEL else None))
+                if got is None or got[0] == 'cancel':
+                    return
+                device = devices[got[1]]
+                result = start(device)
+                if result is None:
+                    return
+                if result:
+                    picked = device
+                elif not error('failed', device['name']):
+                    return
+            shown['device'] = picked
+        except Exception as err:
+            log('failed: %s' % type(err).__name__)
+        finally:
+            card.close()
+
+    thread = threading.Thread(target=flow, name='kodi-windows-play-on-tv')
+    thread.daemon = True
+    thread.start()
+    card.doModal()
+    events.put(('cancel', None))
+    thread.join(5)
+    del card
+    device = shown.get('device')
+    if device is None:
+        helper.stop()
+        return
+    now_page(helper, device, name, poster, facts, tint, skin_path, log)
+    helper.stop()
+
+
+def now_page(helper, device, name, poster, facts, tint, skin_path, log):
+    import xbmc
+    import xbmcgui
+    state = {'paused': False, 'run': True}
+
+    class Now(xbmcgui.WindowXMLDialog):
+        def onClick(self, control):
+            if control == PAUSE:
+                action = 'play' if state['paused'] else 'pause'
+                if helper.call({'cmd': 'remote', 'action': action}).get('ok'):
+                    state['paused'] = not state['paused']
+                    self.setProperty('pt.paused', '1' if state['paused'] else '0')
+            elif control in (BACK, FORWARD):
+                reply = helper.call({'cmd': 'remote', 'action': 'skip_backward' if control == BACK else 'skip_forward'})
+                if not reply.get('ok'):
+                    log('skip failed: %s' % reply.get('error'))
+            elif control in (WATCH, END):
+                helper.call({'cmd': 'end'})
+                self.close()
+
+        def onAction(self, action):
+            if action.getId() in ACTIONS_BACK:
+                helper.call({'cmd': 'end'})
+                self.close()
+
+    page = Now(NOW_FILE, skin_path, 'Default', '1080i')
+    for key, value in (('pt.tv', device['name']), ('pt.name', name), ('pt.poster', poster), ('pt.facts', facts), ('pt.tint', tint or xbmc.getInfoLabel('Window(Home).Property(Fanart_Color1)') or DEFAULT_TINT),
+                       ('pt.paused', '0'), ('pt.at', ''), ('pt.left', '')):
+        page.setProperty(key, value)
+
+    def poll():
+        while state['run']:
+            reply = helper.call({'cmd': 'state'}, wait=10)
+            if reply.get('ok'):
+                position, total = reply.get('position'), reply.get('total')
+                page.setProperty('pt.at', clock(position))
+                page.setProperty('pt.left', '-' + clock(max(0, (total or 0) - (position or 0))) if total else '')
+                try:
+                    page.getControl(BAR).setPercent(percent(position, total))
+                except Exception:
+                    pass
+            time.sleep(1)
+
+    thread = threading.Thread(target=poll, name='kodi-windows-play-on-tv-now')
+    thread.daemon = True
+    thread.start()
+    page.doModal()
+    state['run'] = False
+    thread.join(3)
+    del page
+
+
+def test():
+    """Settings > Tools and help > AirPlay test: Apple's public sample stream through the real pages."""
+    from airplay_spike import SAMPLE
+    run(SAMPLE, 'Apple sample stream', '', 'Test video')

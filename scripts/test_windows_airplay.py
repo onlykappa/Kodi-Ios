@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
 import airplay_spike as spike  # noqa: E402
 import airplay_client  # noqa: E402
+import playontv_ui as pt  # noqa: E402
 
 
 class Range(unittest.TestCase):
@@ -126,6 +127,34 @@ class Helper(unittest.TestCase):
             h = airplay_client.Helper(empty)
             self.assertFalse(h.start())
             self.assertEqual(h.ready['error'], 'NoHelper')
+
+
+class PlayOnTVFlow(unittest.TestCase):
+    def test_clock_and_percent(self):
+        self.assertEqual(pt.clock(2292), '38:12')
+        self.assertEqual(pt.clock(3773), '1:02:53')
+        self.assertEqual(pt.clock(None), '')
+        self.assertEqual(pt.percent(30, 120), 25.0)
+        self.assertEqual(pt.percent(5, 0), 0.0)
+        self.assertEqual(pt.percent(500, 100), 100.0)
+
+    def test_choose_list_says_ready_only_for_a_saved_key(self):
+        props = pt.device_props([{'id': 'a', 'name': 'Bedroom'}, {'id': 'b', 'name': 'Living Room'}], {'a': 'key'})
+        self.assertEqual((props['pt.s1'], props['pt.s2'], props['pt.n3']), ('ready', 'pin', ''))
+
+    def test_pin_takes_four_digits_and_backspace(self):
+        digits = ''
+        for k in (1, 2, 3, 4, 5):
+            digits = pt.pin_step(digits, ('digit', k))
+        self.assertEqual(digits, '1234')
+        self.assertEqual(pt.pin_step(digits, ('back', None)), '123')
+        self.assertEqual(pt.pin_step('', ('back', None)), '')
+
+    def test_which_failures_ask_for_a_pin(self):
+        self.assertTrue(pt.needs_pin({'ok': False, 'error': 'AuthenticationError'}))
+        self.assertTrue(pt.needs_pin({'ok': False, 'error': 'X', 'text': 'device needs pairing'}))
+        self.assertFalse(pt.needs_pin({'ok': False, 'error': 'Timeout'}))
+        self.assertFalse(pt.needs_pin({'ok': True}))
 
 
 if __name__ == '__main__':

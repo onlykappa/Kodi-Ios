@@ -39,6 +39,7 @@ async def main():
     send({'event': 'ready', 'ok': True, 'pyatv': getattr(pyatv, '__version__', '?'), 'python': sys.version.split()[0]})
     found = {}
     pairing = None
+    session = None   # the connection of a video that is playing (start .. end)
     paired_at = time.monotonic()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -78,6 +79,45 @@ async def main():
                     send({'ok': True, 'seconds': round(time.monotonic() - began, 1)})
                 finally:
                     atv.close()
+            elif cmd == 'start':   # send the video and keep the connection, for the Play on TV page (state, remote, end)
+                conf = found.get(str(message.get('id')))
+                if conf is None:
+                    send({'ok': False, 'error': 'UnknownDevice', 'text': 'scan again'})
+                    continue
+                if session is not None:
+                    session.close()
+                    session = None
+                if message.get('credentials'):
+                    conf.set_credentials(Protocol.AirPlay, message['credentials'])
+                session = await pyatv.connect(conf, loop)
+                await session.stream.play_url(str(message['url']))
+                say('start: play_url sent')
+                send({'ok': True})
+            elif cmd == 'state':
+                if session is None:
+                    send({'ok': False, 'error': 'NotPlaying', 'text': ''})
+                    continue
+                now = await session.metadata.playing()
+                send({'ok': True, 'position': getattr(now, 'position', None), 'total': getattr(now, 'total_time', None), 'device_state': str(getattr(now, 'device_state', ''))})
+            elif cmd == 'remote':
+                if session is None:
+                    send({'ok': False, 'error': 'NotPlaying', 'text': ''})
+                    continue
+                action = str(message.get('action'))
+                if action not in ('pause', 'play', 'skip_forward', 'skip_backward', 'stop'):
+                    send({'ok': False, 'error': 'UnknownAction', 'text': action[:20]})
+                    continue
+                await getattr(session.remote_control, action)()
+                send({'ok': True})
+            elif cmd == 'end':
+                if session is not None:
+                    try:
+                        await session.remote_control.stop()
+                    except Exception as error:
+                        say('end: stop %s' % type(error).__name__)
+                    session.close()
+                    session = None
+                send({'ok': True})
             elif cmd == 'pair_begin':
                 conf = found.get(str(message.get('id')))
                 if conf is None:
