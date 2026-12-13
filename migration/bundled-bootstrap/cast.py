@@ -484,6 +484,12 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
   import library_tools,xbmcvfs
   profile=xbmcvfs.translatePath('special://profile/');library_tools.begin_airplay(profile,title)
  except Exception:profile=None
+ import time,xbmcgui
+ # Build 186 (owner: "airplay stops out of nowhere"): the copies, uploads and conversion step aside from now on.
+ home=xbmcgui.Window(10000);airplay.mark_busy(home,time.time())
+ airplay.remember_kodi(home,player)
+ # Roadmap 1G.3: while AirPlay starts, the app's Drive proxy holds Kodi's own read-ahead so the converter has the line.
+ airplay.mark_starting(home,time.time())
  # ISSUE-769 (owner, build 1349, log 4ffbc67a): Drive uploads and library preparation ran at 0.3-0.8 MB/s on the same link while the movie
  # was fetched (0.13-0.4 MB/s), so the TV starved ("No response for media file in 14.89 s"). Uploads and conversion now wait for the whole of
  # AirPlay and start again on their own 2 minutes after it ends (release_airplay). The owner's own Pause is never overwritten.
@@ -493,12 +499,6 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
    for kind in transfer_control.KINDS:
     if not transfer_control.paused(profile,kind):transfer_control.set_paused(profile,kind,True,why='airplay')
   except Exception as error:diagnostics.log_exception(xbmc,'airplay_pause_background',error)
- import time,xbmcgui
- # Build 186 (owner: "airplay stops out of nowhere"): the copies, uploads and conversion step aside from now on.
- home=xbmcgui.Window(10000);airplay.mark_busy(home,time.time())
- airplay.remember_kodi(home,player)
- # Roadmap 1G.3: while AirPlay starts, the app's Drive proxy holds Kodi's own read-ahead so the converter has the line.
- airplay.mark_starting(home,time.time())
  # Owner-approved card (airplay_flow): the steps at once, with Cancel. A direct link has nothing to open first.
  ui=FlowUI(xbmc,xbmcgui,dialog,title)
  ui.show('opening' if converting else 'connecting',() if converting else ('opening','waiting_tv'))

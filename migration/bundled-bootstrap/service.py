@@ -1231,7 +1231,8 @@ def drive_uploads(monitor,home,profile):
   while not nap(delay):
    delay=20
    try:
-    lifted=transfer_control.release_airplay(profile,airplay_busy(),quiet_since=quiet)
+    # ISSUE-770: the native lib is not active until the TV plays, so the pause set at the start was lifted 9 s in (log 7dbb806d); a start in progress counts as busy
+    _w=xbmcgui.Window(10000);lifted=transfer_control.release_airplay(profile,airplay_busy() or airplay.starting(_w) or airplay.busy(_w,time.time()),quiet_since=quiet)
     if lifted:
      xbmc.log('Kodi iOS transfers: AirPlay is over, resumed %s'%', '.join(lifted),xbmc.LOGINFO)
      notices.note('info','Uploads running again','AirPlay is over, so downloads and uploads to Google Drive continue.')
