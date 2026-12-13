@@ -1083,6 +1083,10 @@ def pick(game, events, now=None):
     return found
 
 
+def _windows():
+    return os.name == 'nt'
+
+
 class Breaker:
     """Per-site circuit breaker: after FAILS failures in a row (a listing that errors, times out, or answers 403/429/5xx) the site is left alone for REST seconds, doubling
     up to REST_MAX, so a blocked or dead site is never hammered. A listing that answered (even with no match) closes it."""
@@ -1104,6 +1108,9 @@ class Breaker:
             count, _, rest = self.state.get(key, (0, 0.0, self.REST / 2))
             count += 1
             rate = getattr(error, 'code', None) in (403, 429)        # an answer that says no: rest at once
+            if _windows() and not rate:                                # Windows (PC #125): a site that answers with something unreadable or cannot be reached rests at once too
+                import urllib.error
+                rate = isinstance(error, (json.JSONDecodeError, urllib.error.URLError))
             if count >= self.FAILS or rate:
                 rest = min(self.REST_MAX, rest * 2)
                 self.state[key] = (count, self.clock() + rest, rest)
@@ -1155,7 +1162,8 @@ def source_of(game, stream, key, n):
 
 
 WORKERS_MIN = 4       # scrapers running at once, at least
-WORKERS_MAX = 8       # ... and at most (the iPhone 7 refused new threads at about 38 alive)
+WORKERS_MAX = 16 if os.name == 'nt' else 8   # ... and at most (the iPhone 7 refused new threads at about 38 alive; Windows has room: PC #125 hot fix 1, all 14 at once)
+LATE = 25.0           # Windows: how long to keep listening for slow scrapers when fewer than 3 sources came by the cut, and how long a late answer is still added to the list (PC #125 hot fix 2)
 THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
 
 
@@ -1246,8 +1254,10 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
                     emit(ranked)
                 except Exception:
                     pass
-        while pending and time.time() < end:
-            done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
+        late = LATE if _windows() else 0.0
+        while pending and (time.time() < end or (late and len(ranked) < 3 and time.time() < end + late)):
+            limit = end if (len(ranked) >= 3 or not late) else end + late
+            done, pending = wait(pending, timeout=max(0.0, limit - time.time()), return_when=FIRST_COMPLETED)
             for f in done:
                 finished[futures[f].key] = f.result()
                 done_with(futures[f].key)
@@ -1259,13 +1269,55 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
                     except Exception:
                         pass
         for f in pending:
-            note('%s: timed out' % futures[f].key)
+            note('%s: %s' % (futures[f].key, 'late, still listening' if late and emit is not None else 'timed out'))
+        if late and emit is not None and pending:
+            keep_open = True
+            _late_answers(pool, set(pending), futures, finished, done_with, build, emit, late, note)
     finally:
-        try:
-            pool.shutdown(wait=False, cancel_futures=True)
-        except TypeError:   # Python 3.8 (Kodi on Windows) has no cancel_futures
-            pool.shutdown(wait=False)
+        if not locals().get('keep_open'):
+            _shutdown(pool)
     return ranked
+
+
+def _shutdown(pool):
+    try:
+        pool.shutdown(wait=False, cancel_futures=True)
+    except TypeError:   # Python 3.8 (Kodi on Windows) has no cancel_futures
+        pool.shutdown(wait=False)
+
+
+def _late_answers(pool, pending, futures, finished, done_with, build, emit, seconds, note):
+    """Windows (PC #125: 'h/d/j/g: 1 streams, c: 2, p: 3, l: 3' arrived 7 to 20 s after the cut and were thrown away): the scrapers still running when find() returns are
+    listened to for `seconds` more; each answer is added to the list through emit(), so the page lists it and its source check picks it up. One daemon thread; never raises."""
+    def listen():
+        try:
+            stop = time.time() + seconds
+            left = set(pending)
+            while left and time.time() < stop:
+                done, left = wait(left, timeout=max(0.0, stop - time.time()), return_when=FIRST_COMPLETED)
+                for f in done:
+                    try:
+                        finished[futures[f].key] = f.result()
+                    except Exception:
+                        continue
+                    done_with(futures[f].key)
+                    note('%s: late answer added' % futures[f].key)
+                if done:
+                    ranked = build(finished)
+                    if ranked:
+                        try:
+                            emit(ranked)
+                        except Exception:
+                            pass
+            for f in left:
+                note('%s: timed out' % futures[f].key)
+        finally:
+            _shutdown(pool)
+    try:
+        t = threading.Thread(target=listen, name='kodi-own-late-answers', daemon=True)
+        t.start()
+    except RuntimeError:
+        _shutdown(pool)
 
 
 def sources_for(game, fetch=None, env=None, setting=None, **kw):

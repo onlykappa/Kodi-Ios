@@ -310,9 +310,15 @@ def run(game, provider=None, clock=time.time, search=False):
                 try:
                     if xbmc.Player().isPlaying():return
                 except Exception:return
-            elif self.check_thread is not None or not self.sources or self.stop.is_set() or not self.checks_wanted():return
+            elif not self.sources or self.stop.is_set() or not self.checks_wanted():return
             import sports_source_probe as probe_mod
+            if only is None and self.check_thread is not None:
+                # Windows (PC #125): a source that arrives after the first check began (a slow provider) is checked too: the finished checker runs again over the longer list
+                # (sources already checked keep their result). The phone keeps one run per page.
+                if os.name != 'nt' or self.check_thread.is_alive() or self.stop.is_set() or len([s for s in self.sources if probe_mod.checkable(s)]) <= getattr(self,'check_count',0):return
+                self.check_thread = None
             sources = [only] if only is not None else [s for s in self.sources if probe_mod.checkable(s)]
+            if only is None:self.check_count = len(sources)
             if not sources:return   # Crew and Loop sources are only judged when played: nothing to check, no bar
             home = xbmcgui.Window(10000)
             running = home.getProperty('KodiIOS.SourceChecking')   # one check at a time on the phone: there is one player (owner log 96635bbe: pages opened in a row each started their own)

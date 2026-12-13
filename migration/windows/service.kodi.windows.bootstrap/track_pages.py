@@ -65,6 +65,7 @@ def show(kind):
                 return
             if audio:
                 volume = int(round(float((rpc('Application.GetProperties', {'properties': ['volume']}) or {}).get('volume', 0))))
+                self.drawn_volume = volume
                 self.setProperty('au.volume', '%d%%' % volume)
                 self.setProperty('au.step', str(volume_step(volume)))
                 props = rpc('Player.GetProperties', {'playerid': pid, 'properties': ['currentaudiostream']}) or {}
@@ -82,10 +83,20 @@ def show(kind):
             if pid is None:
                 return
             if audio and control == 9910:
-                volume = int((rpc('Application.GetProperties', {'properties': ['volume']}) or {}).get('volume', 0))
+                reading = (rpc('Application.GetProperties', {'properties': ['volume']}) or {}).get('volume')
+                shown = getattr(self, 'drawn_volume', None)
+                # PC #125 test 51: one Left press at 100 logged "volume 0 -> 0 (step -5)": the reading just before the press came back as 0 (or none) while the sheet showed 100.
+                # The step is taken from the number the sheet is showing unless the live reading is a real, different number; an odd 0 does not mute anything.
+                try:
+                    volume = int(round(float(reading)))
+                except (TypeError, ValueError):
+                    volume = shown if shown is not None else 0
+                if direction and volume == 0 and shown:
+                    xbmc.log('Kodi Windows audio sheet: volume read as 0 but the sheet shows %d; using %d' % (shown, shown), xbmc.LOGINFO)
+                    volume = shown
                 if direction:
                     rpc('Application.SetVolume', {'volume': max(0, min(100, volume + VOLUME_STEP * direction))})
-                    xbmc.log('Kodi Windows audio sheet: volume %d -> %d (step %d)' % (volume, max(0, min(100, volume + VOLUME_STEP * direction)), VOLUME_STEP * direction), xbmc.LOGINFO)   # PC #124: 3 Left presses went 100 -> 0
+                    xbmc.log('Kodi Windows audio sheet: volume %d -> %d (step %d, reading %s, sheet %s)' % (volume, max(0, min(100, volume + VOLUME_STEP * direction)), VOLUME_STEP * direction, reading, shown), xbmc.LOGINFO)   # PC #124: 3 Left presses went 100 -> 0
                 else:   # a click or a drag on the bar
                     try:
                         rpc('Application.SetVolume', {'volume': int(round(self.getControl(9910).getPercent()))})

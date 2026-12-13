@@ -38,6 +38,31 @@ class ExitGuard(unittest.TestCase):
             thread.join(5)
         self.assertEqual(started, [service.guard_command(77)])
 
+    def test_it_arms_at_once_on_kodi_s_quit_notice(self):
+        """PC #125 test 53: Kodi told services to stop 5 s after "Stopping the application"; System.OnQuit comes at the start."""
+        started, made = [], []
+
+        class Monitor:
+            def __init__(self):made.append(self)
+            def onNotification(self, sender, method, data):pass
+
+        class Xbmc:
+            LOGINFO = LOGWARNING = 0
+            def log(self, *a):pass
+        Xbmc.Monitor = Monitor
+
+        class Quiet:
+            def waitForAbort(self, seconds):
+                import time
+                time.sleep(min(seconds, 0.05))
+                return False
+        with patch('os.name', 'nt'):
+            thread = service.exit_guard(Xbmc(), Quiet(), popen=lambda *a, **k: started.append(a[0]), pid=78)
+            self.assertEqual(started, [])
+            made[0].onNotification('System', 'System.OnQuit', '{}')
+            thread.join(5)
+        self.assertEqual(started, [service.guard_command(78)])
+
     def test_it_does_nothing_off_windows(self):
         self.assertIsNone(service.exit_guard(None, None))
 

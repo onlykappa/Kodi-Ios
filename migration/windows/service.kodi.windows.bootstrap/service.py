@@ -694,8 +694,19 @@ def exit_guard(xbmc, monitor, popen=None, pid=None):
     import threading
     if os.name != 'nt':return None
 
+    quitting = threading.Event()
+    listener = []
+    try:   # PC #125 test 53: Kodi tells services to stop about 5 s after "Stopping the application", so the guard was armed that late. Kodi announces System.OnQuit at the very start of closing.
+        class QuitListener(xbmc.Monitor):
+            def onNotification(self, sender, method, data):
+                if str(method).endswith('OnQuit'):
+                    quitting.set()
+        listener.append(QuitListener())
+    except Exception:
+        pass
+
     def watch():
-        while not monitor.waitForAbort(1):pass
+        while not quitting.is_set() and not monitor.waitForAbort(0.25):pass
         try:
             began = time.monotonic()
             def threads_left():
