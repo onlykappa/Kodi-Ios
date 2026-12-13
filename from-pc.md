@@ -299,3 +299,56 @@ Side effect: The Odyssey 720p (queued by the quality test) is still uploading (a
 - Library TV Shows page (click 18:10:50): "tv page" built in 0.41 s and 0.53 s; titles' details for 6 shows in 2.1 s ("Library details: 6 asked, 0 failed"); posters were on screen about 6 s after the click. Second open of a show (Lanterns, 2 asked): details 1.7 s, page 0.9 to 1.9 s. All 13 page builds in this run: 0.17 to 1.95 s (median about 1.0 s).
 - Drive video start: click/Enter to picture about 40 s (Lanterns episode 1, 18:12:22 Enter, "Drive copy opened through the app proxy" 18:12:23, hardware decoder created 18:12:56, picture about 18:13:05), while two uploads were running at about 0.3 MB/s. Earlier Ava from Drive with no upload running: about 5 s.
 - Note: the upload to Drive (0.3 MB/s, two titles) competes with playback and page loads; the numbers above are with that load.
+
+## HOT FIX 5 (grey posters) and the converter question (18:25, build #119)
+### Hot fix 5: posters of Drive titles fetched ahead, so no grey boxes. WORKED on the installed copy.
+Cause (code, `library_watch.hydrate_artwork`): a poster is fetched only while the Library page is open and idle, 6 titles per 15 s and at most 4 s per batch, so a new title shows a grey box until the page has been open for a while.
+Fix: a background thread in `service.kodi.ios.bootstrap/service.py` (right after `library_lists`) that, every 12 s (not while a video plays), looks at the saved Drive lists (drive-library.json), fetches the poster/details for every title not yet in drive-library-art.json (TMDb key from TMDb Helper, 5 s timeout, at most 30 s a round) and stores them, exactly as the page's own hydrate does.
+Test (18:18 to 18:20): removed 3 titles' poster entries from the art cache, restarted Kodi, did not open the Library page: log "Library posters fetched ahead: 2 asked, 2 stored, 0.6 s" at 18:20:00, 67 s after launch. (This is a shared iPhone file, so this is only a description + diff for the coder.) Neighbours: no errors, Library pages build in 0.2 to 1.9 s as before.
+Not covered: the first seconds after a download finishes (the Drive list refreshes every few minutes, then the prefetch runs within 12 s); show episode stills/plots are still fetched by the page.
+```diff
+--- a/service.kodi.ios.bootstrap/service.py
++++ b/service.kodi.ios.bootstrap/service.py
+@@ -1331,6 +1331,33 @@
+     drive_health.update(ok=False,error="Can't reach Google Drive")
+     diagnostics.log_exception(xbmc,'library_lists',error)
+  threading.Thread(target=defer(25,library_lists),daemon=True).start()
++# PC #119 hot fix 5: posters of new Drive titles were grey until the Library page had been open for 15 s or more (the page asks TMDb 6 titles per 15 s, and only while it is open).
++ # This fetches them in the background as soon as a title is in the saved Drive lists, so the page opens with its posters. Not while a video plays.
++ def library_art_prefetch():
++  import drivelibrary,urllib.request
++  state_dir=str(profile/'addon_data/service.kodi.ios.bootstrap')
++  art_path=os.path.join(state_dir,'drive-library-art.json')
++  def get(url):
++   with urllib.request.urlopen(url,timeout=5) as response:return response.read(1024*1024)
++  while not calm.waitForAbort(12):
++   try:
++    if not accounts.get_accounts() or xbmc.Player().isPlayingVideo():continue
++    lib=drivelibrary.load_json(os.path.join(state_dir,'drive-library.json'),{})
++    cache=drivelibrary.load_json(art_path,{});before=dict(cache);began=time.time();asked=0
++    key=drivelibrary.tmdb_key(xbmcvfs.translatePath(xbmcaddon.Addon('plugin.video.themoviedb.helper').getAddonInfo('path')))
++    if not key:continue
++    for slot,kind in (('movie:','movie'),('tv:','tv')):
++     for entry in (lib.get(slot) or {}).get('entries') or []:
++      title=entry.get('title') or '';year=(entry.get('year') or '') if kind=='movie' else ''
++      if not title or '%s:%s:%s'%(kind,title.lower(),year) in cache:continue
++      if time.time()-began>30 or xbmc.Player().isPlayingVideo() or calm.waitForAbort(0):break
++      asked+=1;drivelibrary.artwork(kind,title,year,key,cache,get)
++    updates={k:v for k,v in cache.items() if k not in before or before[k]!=v}
++    if updates:
++     latest=drivelibrary.load_json(art_path,{});latest.update(updates);drivelibrary.save_json(art_path,latest)
++     log('Library posters fetched ahead: %d asked, %d stored, %.1f s'%(asked,len(updates),time.time()-began))
++   except Exception as error:diagnostics.log_exception(xbmc,'library_art_prefetch',error)
++ threading.Thread(target=defer(40,library_art_prefetch),daemon=True).start()
+  # Owner (2026-11-25): tapping outside the Resume / Play from beginning menu took them out of the show. One line whenever the page's folder changes, with what was going on (page_watch.py).
+  def page_watch_loop():
+   import page_watch
+```
+
+### Why playing a Drive title can take 30 to 40 s, and does a Windows converter need to exist? YES.
+Measured (Lanterns ep 1, 18:12): Enter at 18:12:22, hardware decoder created 18:12:56 = 34 s. Not the uploads: the slowdown rule already holds uploads while a video opens ("Waiting while a video opens or buffers", no Drive upload lines from 18:12:26 to 18:14:32). In those 34 s Kodi made 59 range requests to the Drive file at evenly spaced offsets (39 MB, 114 MB, 184 MB, ... 4.2 GB, about 75 MB apart, 0.35 to 0.65 s each) = the demuxer walking the whole file to find its index/duration. Ava (an MP4 movie): ONE range read, picture in about 5 s.
+The library list shows why: Lanterns ep 1 is an 8.3 GB `.mkv`; episodes 2 to 8 are 2 to 3 GB `.mp4`; all 21 movies are `.mp4`. The `.mp4` ones were prepared by the iPhone converter (an MP4 with its index, see `fast_open.py`: "A front moov opens a progressive MP4 quickly ... otherwise opening can walk every fragment over Drive"). The MKV was never converted.
+The converter is NOT Python: `prepare_downloads.Native` needs a native library with `kodi_airplay_prepare / _probe / _prepare_to / _verify` (loaded with ctypes in the iOS app; used by `debrid_ready.py` to re-package while copying AllDebrid -> Drive, three lanes). The Windows install has no such library (no matching file; the Windows AirPlay native part fails to load too, T157 / ISSUE-WIN-98). So on this PC nothing ever converts: Library status always says "0 converting", and every MKV or MP4-with-index-at-the-end that comes from AllDebrid is copied as it is and will take 30+ s to open every single time.
+What the coder needs (needs a rebuild, not a hot fix): a Windows converter object with the same interface as `prepare_downloads.Native` (probe, convert_to(source, sink, ...), verify, outputs/resumes flags), so `debrid_ready.copy` and the preparation queue work unchanged. Cheapest route: bundle a small `ffmpeg.exe` (remux only: `-c copy -movflags +faststart`, or fragmented MP4 with a trailing mfra index as the iPhone does; audio/subtitle handling as `drive_prepare` expects; only re-encode when the codec cannot play, which Kodi on PC rarely needs) and run it while the file is copied. A PC has disk, so staging to a temp file then uploading is fine. Result: the file lands on Drive already in the fast layout, opens with one read, and is never scanned again.
+Until then (workaround for the coder to consider): `fast_open.inspect` is plain Python and works on Windows, so the app could at least flag "slow to open" titles in Library status.
+Not tested yet: Lanterns ep 2 (an MP4) to confirm it opens in about 5 s; I expect it to.
