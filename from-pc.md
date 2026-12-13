@@ -143,3 +143,30 @@ Diagnostic patch I left on the installed copy (log lines only, polls every 0.25 
                  last_state[0] = clock()
                  import re
 ```
+
+## F. Playback (AllDebrid and Drive now signed in by the owner; Clayface, 4K HEVC, debrid)
+T060 PASS: quality picker (4K best fit, 1080p, 720p, SD with sizes) appears about 3 s after Stream is pressed ("find total=73 took=1.5s", rank in the log).
+T077 PASS: debrid title: Enter on 4K at 16:52:03, "play result=play took=12.0s", fullscreen video 16:52:21 = about 18 s to first frame. Slow compared to the iPhone but worked, no buffering seen.
+T078 SKIP: no H.264 / AV1 file tried.
+T079 PASS: video settings sheet shows "hevc, 3840x1396"; plays smoothly in screenshots.
+T080 SKIP: no Drive title tried yet.
+T081 SKIP: local file not tried yet.
+T082 PASS (partial): click on the seek bar jumped to the middle (00:57:05). Arrow seeks not tried.
+T083 PASS: the 10 s forward button moved the time on.
+T084 PASS (partial): Space pauses (frame frozen 5 s) and resumes. F and Esc not tried.
+T085 NOT PROVEN: wheel and M were pressed but the volume bar looked unchanged (full) in the screenshots and nothing showed on mute.
+T086 NOT PROVEN (see T085).
+T087 PASS: controls hide within about 5 s and return on mouse move.
+T088 PASS: gear icon visible top right next to speed, audio, subtitles; opens "Video settings".
+T089 FAIL (partial): the sheet has Saturation only (no brightness or contrast). Right/Left key steps display late (up to 3 s) and unevenly: three Right presses showed +16, three Left presses showed +15, then Left showed -1 then -7. I put it back to 0.
+T090 PASS: Audio sheet opens (volume 99%, stream, delay). Note: default audio stream was "pol Polski lektor DDP5.1", a Polish dub, not the original/English one. Escape did not close this sheet; the X button and Backspace did (T-note ISSUE: Escape closes Video settings but not Audio).
+T091 PASS: Subtitle sheet opens (switch, stream "pol Napisy PL", delay, Download and apply).
+T092 FAIL: "Download and apply" pressed with Return: nothing shown and no subtitle download line in the log within 12 s.
+T093 SKIP: speed sheet not tried.
+T094 PASS: stopped at about 59 min, played again: no picker, resumed at 1:00:12.
+T095 PASS: Continue Watching row on Home shows Clayface after stopping.
+T096 SKIP: needs an episode to the end.
+T097 PASS: Backspace stops and returns to the Movies page where I started.
+T098 PASS: log "DXVA::CContext::CreateContext: creating discrete d3d11va device ... Intel(R) Iris(R) Xe Graphics", conversion P010 (10 bit HEVC).
+T099 SKIP: one monitor.
+N4 (mouse on sheets): mouse clicks on the quality tiles (1080p) and on "Download and apply" and on the Subtitles row did NOT activate them (focus only moved, the tile click ended up as Cancel once: "quality sheet answer=cancel"). Keyboard Return/Down works. Same for the tile at 930,408 after hover steps. Mouse click works on the gear / audio / CC icons and the X button.
