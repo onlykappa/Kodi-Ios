@@ -52,3 +52,16 @@ T050 PASS: Drama genre tile opened a poster list in under 6 s.
 T051 FAIL: mouse wheel does nothing on the Drama list (30 ticks, no movement) and on the genre tiles page (20 ticks).
 T052 PASS: nonsense search shows "No results for ..." after about 15 s; old results stay on screen for the first ~8 s with a faint "Searching" overlay.
 T053 SKIP/PARTIAL: plain letters work ("amelie" finds Amelie). My tool could not type the accented letter (the box ignored it), so accents not proven.
+
+## D. Movie page
+T054 PASS: movie page (opened with hero Info on Avengers: Doomsday) shows logo, rating, genres, runtime, plot, studio, release, poster, then Starring / Crew / Collection / More Like This / Videos & Trailers rows. Note: clicking a poster on Movies opens the "How would you like to get it" card, not the page; the page opens from hero Info.
+T055 SKIP: Play needs the owner's accounts and would start a stream; not pressed.
+T056 PASS (partial): favourite star toggles (filled, then back). Watched and More (...) buttons not pressed.
+T057 FAIL: clicking "Final Trailer" shows "Add-on required: YouTube. Would you like to download this add-on?" The package has no YouTube add-on, so no trailer can play. Needs a rebuild (bundle plugin.video.youtube); not a hot fix. I answered No.
+T058 PASS (partial): cast/crew rows show; wheel scrolls the page down (but see N3). Cast member click not tried.
+T059 PASS: More Like This row shows; click on Avengers: Infinity War opened the get-it card.
+T060 SKIP: quality picker needs sources.
+T061 PASS: "How would you like to get it" card (Stream / Download / Cancel) opens and Cancel closes it. "Finding sources..." spinner stays while it searches.
+T062 SKIP: Download is covered in section G.
+T063 PASS: Back from the movie page returns straight to the Movies page.
+N3: wheel on the movie page is slow: 10 ticks moved nothing visible, about 40 ticks moved two rows.
