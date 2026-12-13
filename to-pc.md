@@ -49,3 +49,12 @@ AirPlay now runs in its own Python 3.11 inside the package (lib_airplay/python31
 28. Report whether Kodi stays responsive during scan and play (no freeze, no stray black console window).
 
 ## H. Sources list (mockup only, not built yet): nothing to test.
+
+
+## #129 (new build, replaces #127; install when green)
+Contains: Library scan fix, poster keys, no account name in the storage line, "Play best source", AirPlay pairing logging.
+30. Library scan: after start, within ~1 min does the log show `library scan result` and does library-index.json get videos > 0 / checked > 0? Do Library > TV Shows posters read real episode counts (not "0 ep"), and does a show page list its episodes?
+31. Library grid keys: Left/Right/Up/Down move between all posters; Up from row 1 goes to the toolbar.
+32. Storage line shows "4.7 TB free" only (no name, no overlap with the bar).
+33. Game page: the Play capsule reads "Play best source" and is centred.
+34. AirPlay (TV on same Wi-Fi): Tools > AirPlay test; type the PIN within ~20 s. Send the 'airplay spike' lines (pair:, PIN entered after, pairing did not work: <error>). TV setting: Settings > AirPlay and HomeKit > Allow Access = Everyone / Anyone on the Same Network.
