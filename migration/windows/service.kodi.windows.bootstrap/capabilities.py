@@ -11,9 +11,12 @@ TABLE = {
     'free_space': ('supported', 'Free disk space comes from the operating system for the drive that holds the data.', ''),
     'network_transport': ('supported', 'Uploads and media reads use Python networking; the iOS system-networking accelerator is absent.',
                           'Throughput on a real PC is not measured yet.'),
-    'preparation_conversion': ('unsupported', 'iOS prepares and converts downloads with a native converter inside the app. '
-                               'The Windows edition has no converter and does not bundle ffmpeg in this version.',
-                               'Downloads are kept as downloaded. A pinned, checksummed ffmpeg build needs a licence and size review first.'),
+    'preparation_remux': ('supported', 'Downloads that open slowly (an MKV, or the iPhone converter\'s fragmented MP4) are rewritten as a plain MP4 with the index first, using the ffmpeg '
+                          'packed with the Windows edition (windows_convert.py). The picture is copied, never re-encoded.',
+                          'Only video the PC can already play is touched; DTS / TrueHD audio becomes AAC, picture subtitles are left out.'),
+    'preparation_conversion': ('unsupported', 'iOS converts downloads (re-encode, AI upscale) with a native converter inside the app. '
+                               'The Windows edition only remuxes (see preparation_remux): no re-encode, no AI upscale.',
+                               'Downloads are kept as downloaded unless a remux makes them open faster.'),
     'airplay': ('unsupported', 'Apple AirPlay sending is an iOS framework; Kodi for Windows has no AirPlay sender.',
                 'None built in. Windows can mirror the whole screen to a TV (Win+K, Miracast) outside the app; not tested.'),
     'notifications_when_closed': ('unsupported', 'iOS schedules lock-screen notifications that fire with the app closed. '

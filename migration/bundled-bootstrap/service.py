@@ -1394,9 +1394,14 @@ def drive_uploads(monitor,home,profile):
  import library_scan,prepare_downloads,work_state
  preparation=None
  def preparation_queue():
-  path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
-  if not path:raise RuntimeError('AirPlay preparation framework is missing')
-  native=prepare_downloads.Native(airplay.load(path))
+  if os.name=='nt':
+   # PC #119: Windows has no native iPhone converter; ffmpeg (packed by scripts/windows_ffmpeg.py) writes a plain MP4 with the index first, which Kodi opens in one read.
+   import windows_convert
+   native=windows_convert.load(xbmcvfs.translatePath,os.path.join(str(profile),'addon_data','service.kodi.ios.bootstrap','prepare-tmp'))
+  else:
+   path=airplay.library_path(xbmcvfs.translatePath('special://xbmc/'))
+   if not path:raise RuntimeError('AirPlay preparation framework is missing')
+   native=prepare_downloads.Native(airplay.load(path))
   # r25 (owner, build 178): "keep our audio only and original if different": Kodi's audio language (or Kodi's own).
   def setting(name):
    try:return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'Settings.GetSettingValue','params':{'setting':name}}))).get('result',{}).get('value','')

@@ -42,6 +42,8 @@ jobs:
           echo $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: "AirPlay sender libraries, spike: pyatv for Kodi Python 3.8 as Windows wheels"
         run: python -B scripts/windows_airplay_libs.py
+      - name: "Converter: ffmpeg.exe for the Windows add-on (plain MP4 with the index first)"
+        run: python -B scripts/windows_ffmpeg.py
       - run: python -B scripts/windows_package_probe.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -83,3 +83,4 @@ build/
 !docs/images/setup-drive.png
 !docs/images/setup-alldebrid.png
 migration/windows/service.kodi.windows.bootstrap/lib_airplay/
+migration/windows/service.kodi.windows.bootstrap/bin/
