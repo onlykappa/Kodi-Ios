@@ -363,3 +363,8 @@ T135 PASS: Library hub rows Movies, TV Shows, Favourites (empty state "No favour
 T135 note (low priority): one mouse-wheel tick on the hub page drops focus (trail "focus -") and Up/Down then do nothing until a row is clicked with the mouse; same "no focus" quirk logged earlier.
 T139 PASS: Library status lists the working downloads with progress.
 T141 PASS: Notifications "Running now" shows upload speed and time left.
+
+T112 SKIP: deleting a downloaded title removes real files from the owner's Google Drive; waiting for the owner's OK on which title.
+T113 SKIP: not finished yet: 2 downloads are still copying to Drive ("0 of 2 ready, 2 copying" at 18:32), about 3 h left on the big one. Will check later.
+T114 SKIP: cannot fill the disk on this PC to see the low-space message; not proven.
+T115 SKIP: needs a real torrent download through Elementum; not started, not proven.
