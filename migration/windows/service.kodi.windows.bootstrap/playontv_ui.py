@@ -281,6 +281,9 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log):
     def poll():
         while state['run']:
             reply = helper.call({'cmd': 'state'}, wait=10)
+            if reply.get('ok') and reply.get('ended'):
+                page.close()
+                return
             if reply.get('ok'):
                 position, total = reply.get('position'), reply.get('total')
                 page.setProperty('pt.at', clock(position))

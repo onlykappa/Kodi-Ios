@@ -51,6 +51,7 @@ async def main():
     found = {}
     pairing = None
     session = None   # the connection of a video that is playing (start .. end)
+    play_task = None
     paired_at = time.monotonic()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -101,12 +102,32 @@ async def main():
                 if message.get('credentials'):
                     conf.set_credentials(Protocol.AirPlay, message['credentials'])
                 session = await pyatv.connect(conf, loop)
-                await session.stream.play_url(str(message['url']))
-                say('start: play_url sent')
+                # pyatv's play_url() returns only when the video has ENDED (it polls the TV's playback info), so it runs as a task: the page must not wait for the end of the film. A failure inside
+                # the first seconds is the TV refusing or dropping the stream (PC #132: the poll got HTTP 500 0.3 s after pairing); after that the video is playing.
+                playing = asyncio.ensure_future(session.stream.play_url(str(message['url'])))
+                waited = 0.0
+                while not playing.done() and waited < float(message.get('settle') or 6):
+                    await asyncio.sleep(0.25)
+                    waited += 0.25
+                if playing.done():
+                    error = playing.exception()
+                    if error is not None:
+                        say('start: the TV stopped the stream after %.1f s' % waited)
+                        session.close()
+                        session = None
+                        send(failure(error))
+                        continue
+                    say('start: the video ended after %.1f s' % waited)
+                else:
+                    say('start: play_url sent, still playing after %.1f s' % waited)
+                play_task = playing
                 send({'ok': True})
             elif cmd == 'state':
                 if session is None:
                     send({'ok': False, 'error': 'NotPlaying', 'text': ''})
+                    continue
+                if play_task is not None and play_task.done():   # the video ended, or the TV stopped it: the page closes
+                    send({'ok': True, 'ended': True, 'position': None, 'total': None, 'device_state': 'ended'})
                     continue
                 now = await session.metadata.playing()
                 send({'ok': True, 'position': getattr(now, 'position', None), 'total': getattr(now, 'total_time', None), 'device_state': str(getattr(now, 'device_state', ''))})
@@ -121,6 +142,9 @@ async def main():
                 await getattr(session.remote_control, action)()
                 send({'ok': True})
             elif cmd == 'end':
+                if play_task is not None and not play_task.done():
+                    play_task.cancel()
+                play_task = None
                 if session is not None:
                     try:
                         await session.remote_control.stop()
