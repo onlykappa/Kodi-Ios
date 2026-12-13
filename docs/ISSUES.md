@@ -10383,3 +10383,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - `Kodi iOS Library index: total= ready= working= kept= problems= videos=` whenever Library status draws from the index ("0 of 0 ready" with a finished movie on Drive; cause unknown).
 - The player's Download and apply with no key now opens the Add a subtitle key card (`tracks.auto_flow`) instead of the older keyboard prompt.
 - Not proven on the PC. Sports: the tester is asked to time source finding on the Sports tab (the `source check:` lines); no code change yet.
+
+## ISSUE-WIN-116: PC #125 photo: Trakt sign-in page opens empty (the code is not filled in)
+- AllDebrid and TorBox open their page with the code in the address; the Trakt card's Open link opened only `trakt.tv/activate`, so the person typed the code. Trakt accepts `trakt.tv/activate/<code>`.
+- Change: on Windows, Open link on the Trakt card opens `https://trakt.tv/activate/$INFO[Control.GetLabel(204)]` (the label that shows the code). If the label is empty the address ends in a slash and Trakt shows the usual page.
+- Not proven on the PC: whether Trakt fills the box from that address, and whether the skin resolves the label inside the RunScript text. If it does not, the card still works as before (code typed by hand).
+- Regression protection: `test_windows_ui.py` (Trakt card).

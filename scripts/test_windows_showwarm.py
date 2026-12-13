@@ -277,5 +277,14 @@ class SubtitleKeyFlow(unittest.TestCase):
         self.assertIn('Subtitles', text)
 
 
+class TraktCodeInAddress(unittest.TestCase):
+    def test_open_link_carries_the_code(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows'))
+        from ui import signin
+        text = signin.window(signin.sd.TRAKT)
+        self.assertIn('trakt.tv/activate/$INFO[Control.GetLabel(204)]', text)
+        self.assertNotIn('trakt.tv/activate)', text)
+
+
 if __name__ == '__main__':
     unittest.main()

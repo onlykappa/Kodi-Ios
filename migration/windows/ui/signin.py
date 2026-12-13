@@ -56,7 +56,10 @@ def window(spec):
 
     def click(ident):
         if ident == spec['open'] and spec.get('open_action'):
-            return '<onclick>SetProperty(KodiIOS.opened,true)</onclick><onclick>%s</onclick>' % spec['open_action']
+            action = spec['open_action']
+            if spec.get('code_control') and action.endswith('trakt.tv/activate)'):   # Trakt takes the code in the address (trakt.tv/activate/<code>), so the page opens with it filled in (PC #125 photo)
+                action = action[:-1] + '/$INFO[Control.GetLabel(%d)])' % spec['code_control']
+            return '<onclick>SetProperty(KodiIOS.opened,true)</onclick><onclick>%s</onclick>' % action
         if ident == spec['cancel'] and spec.get('cancel_action'):
             return '<onclick>%s</onclick>' % spec['cancel_action']
         return ''
