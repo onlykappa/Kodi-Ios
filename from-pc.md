@@ -391,3 +391,11 @@ T120: not proven. Stopped with Backspace (closed streams 18:42:29, back to the p
 T121 PASS (see above, firewall rules exist). T122 SKIP.
 Other finding (T123 area, low): clicking the Search pill from the Library hub did nothing three times (and Right+Return from the Library pill did nothing); from the Home page the same click opened Search at once. Retest: Library hub then Search pill.
 Also: in Search, pressing Return on the box did not open the keyboard until the box was clicked with the mouse; then typing worked.
+
+## T145 to T148, T155 (build #119, 18:50)
+T145 PASS: Settings > Player > Videos > "Sync playback to display": mouse click turned it on (green), Enter turned it off again (left off, as found).
+T146 PASS: Settings > System > Audio > Volume slider: a mouse click moved it 100% to 47%, Left x3 gave 44% (1% a step), a click at the right end then Right x3 restored 100%.
+T147 PASS (No only): "Reset above settings to default" opens a Yes / No dialog with the buttons under the text and No focused; the mouse click on No closed it and changed nothing. Yes was not pressed (it would reset the owner's audio settings).
+T148 SKIP: no volume/progress dialog came up during this run (nothing triggered it); not proven.
+T155 PASS (search box only): in Search, once the box was clicked with the mouse, the PC keyboard typed "Night of the Living Dead" and Enter ran the search. Not checked in other keyboard dialogs.
+New finding (low): on Settings > Player > Videos, keyboard Up/Down moved focus (log trail changed) but the focused row showed no highlight on Skip steps, Skip delay, Adjust refresh rate and Sync playback rows (only "Play next video automatically" and the mouse hover highlight showed); Right on Skip delay did nothing visible. The same rows highlight fine under the mouse.
