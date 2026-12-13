@@ -10,6 +10,7 @@ import airplay_spike as spike  # noqa: E402
 import airplay_client  # noqa: E402
 import playontv_ui as pt  # noqa: E402
 import airplay_tvos26 as tv26  # noqa: E402
+import airplay_relay as relay  # noqa: E402
 import plistlib  # noqa: E402
 
 
@@ -229,6 +230,133 @@ class TvOS26(unittest.TestCase):
         known = pt.now_props(65, 3600, 'playing', 'Facts')
         self.assertEqual((known['pt.bar'], known['pt.at'], known['pt.left'], known['pt.facts']), ('1', '1:05', '-58:55', 'Facts'))
         self.assertEqual(pt.now_props(None, None, 'playing', 'Facts')['pt.facts'], 'Facts')
+
+
+class RelayTests(unittest.TestCase):
+    DATA = bytes(range(256)) * 40000   # 10.24 MB, so the 4 MB blocks are 3
+
+    def setUp(self):
+        import http.server
+        import threading
+        data = self.DATA
+        seen = self.seen = []
+
+        class Upstream(http.server.BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                span = relay.parse_range(self.headers.get('Range'), len(data))
+                seen.append(self.headers.get('Range'))
+                start, end = span if isinstance(span, tuple) else (0, len(data) - 1)
+                body = data[start:end + 1]
+                self.send_response(206)
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, len(data)))
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Content-Type', 'video/mp4')
+                self.end_headers()
+                self.wfile.write(body)
+        self.upstream = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Upstream)
+        threading.Thread(target=self.upstream.serve_forever, daemon=True).start()
+        logged = self.logged = []
+        self.relay = relay.Relay('http://127.0.0.1:%d/drive/abc123secret' % self.upstream.server_address[1], log=logged.append, address='127.0.0.1')
+        self.url = self.relay.start()
+
+    def tearDown(self):
+        self.relay.stop()
+        self.upstream.shutdown()
+        self.upstream.server_close()
+
+    def get(self, url, headers=None, method='GET'):
+        request = urllib.request.Request(url, headers=headers or {}, method=method)
+        return urllib.request.urlopen(request, timeout=10)
+
+    def test_range_returns_206_and_the_right_bytes(self):
+        reply = self.get(self.url, {'Range': 'bytes=5000000-5000099'})
+        self.assertEqual(reply.status, 206)
+        self.assertEqual(reply.read(), self.DATA[5000000:5000100])
+        self.assertEqual(reply.headers['Content-Range'], 'bytes 5000000-5000099/%d' % len(self.DATA))
+
+    def test_full_get_and_head(self):
+        self.assertEqual(self.get(self.url).read(), self.DATA)
+        head = self.get(self.url, method='HEAD')
+        self.assertEqual((head.status, head.headers['Content-Length'], head.headers['Accept-Ranges']), (200, str(len(self.DATA)), 'bytes'))
+        self.assertEqual(head.read(), b'')
+
+    def test_open_ended_and_suffix_ranges(self):
+        self.assertEqual(self.get(self.url, {'Range': 'bytes=-100'}).read(), self.DATA[-100:])
+        self.assertEqual(self.get(self.url, {'Range': 'bytes=10239000-'}).read(), self.DATA[10239000:])
+
+    def test_bad_token_is_refused_and_unsatisfiable_range(self):
+        import urllib.error
+        base = self.url.rsplit('/', 2)[0]
+        for path in ('/video.mp4', '/wrong/video.mp4', '/'):
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                self.get(base + path)
+            self.assertEqual(caught.exception.code, 404)
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            self.get(self.url, {'Range': 'bytes=99999999-'})
+        self.assertEqual(caught.exception.code, 416)
+
+    def test_small_ranges_are_answered_from_the_cache(self):
+        import time
+        time.sleep(0.5)   # the head and the tail are filled when the relay starts
+        before = len(self.seen)
+        for start in (0, 1000, 10239000, 5):
+            self.get(self.url, {'Range': 'bytes=%d-%d' % (start, start + 50)}).read()
+        self.assertEqual(len(self.seen), before)
+
+    def test_reset_by_the_tv_does_not_break_the_relay(self):
+        import socket
+        host, port = self.url.split('/')[2].split(':')
+        path = '/' + self.url.split('/', 3)[3]
+        sock = socket.create_connection((host, int(port)))
+        sock.sendall(('GET %s HTTP/1.1\r\nHost: x\r\n\r\n' % path).encode())
+        sock.recv(10)
+        sock.close()   # abandoned in the middle of the body
+        self.assertEqual(self.get(self.url, {'Range': 'bytes=0-9'}).read(), self.DATA[:10])
+
+    def test_nothing_private_is_logged_and_one_token_per_play(self):
+        text = ' '.join(self.logged)
+        self.assertNotIn(self.relay.token, text)
+        self.assertNotIn('abc123secret', text)
+        self.assertNotIn('127.0.0.1', text)
+        other = relay.Relay('http://127.0.0.1:1/drive/x', address='127.0.0.1')
+        self.assertNotEqual(other.token, self.relay.token)
+        self.assertGreaterEqual(len(self.relay.token), 20)
+
+    def test_stop_closes_the_port(self):
+        host, port = self.url.split('/')[2].split(':')
+        self.relay.stop()
+        import socket
+        with self.assertRaises(OSError):
+            socket.create_connection((host, int(port)), timeout=2)
+
+    def test_block_cache_is_bounded(self):
+        cache = relay.BlockCache(lambda a, b: b'x' * (b - a + 1), 100 * 1024 * 1024)
+        for number in range(30, 60):
+            cache.block_bytes(number)
+        self.assertLessEqual(len(cache.recent), relay.LOOSE_BLOCKS)
+
+    def test_classify(self):
+        self.assertEqual(pt.classify('http://127.0.0.1:51500/drive/abc')[0], 'relay')
+        self.assertEqual(pt.classify('http://localhost:51500/other')[0], 'none')
+        self.assertEqual(pt.classify('https://example.com/a.mp4'), ('url', 'https://example.com/a.mp4'))
+        self.assertEqual(pt.classify('plugin://x')[0], 'none')
+        self.assertTrue(relay.is_drive_url('http://[::1]:51500/drive/x'))
+        self.assertFalse(relay.is_drive_url('http://192.168.1.5:51500/drive/x'))
+
+    def test_one_close_control_on_the_cards(self):
+        for kind in ('unsupported', 'weblink', 'nohelper'):
+            self.assertEqual(pt.ERRORS[kind][3], '')
+        self.assertIn('web link cannot be sent', pt.ERRORS['weblink'][0])
+
+    def test_unhandled_url_is_remembered_and_reset(self):
+        tv26.ACTIVE['unhandled_url'] = True
+        tv26.reset()
+        self.assertFalse(tv26.ACTIVE['unhandled_url'])
 
 
 if __name__ == '__main__':

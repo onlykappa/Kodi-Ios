@@ -151,7 +151,7 @@ def _error():
     body += _text(176, 52, '[B]%s[/B]' % prop('pt.title'), 'wd_page', p.WHITE)
     body += _text(244, 120, prop('pt.text'), 'wd_body', p.GREY, '<height>120</height>')
     body += _pill(PRIMARY, 392, p.WHITE, prop('pt.primary'), SECONDARY, SECONDARY, True)
-    body += _link(SECONDARY, 480, prop('pt.secondary'), PRIMARY, PRIMARY)
+    body += _link(SECONDARY, 480, prop('pt.secondary'), PRIMARY, PRIMARY, '<visible>!String.IsEmpty(Window.Property(pt.secondary))</visible>')
     return _card(600, state('error'), body)
 
 

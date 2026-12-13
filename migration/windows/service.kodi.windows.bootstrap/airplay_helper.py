@@ -225,6 +225,22 @@ async def main():
                         continue
                     if verdict != 'wait':
                         say('start: answered after %.1f s (%s, state %s)' % (waited, verdict, tvos26.ACTIVE.get('state')))
+                    if verdict in ('playing', 'fallback') and message.get('link') and not playing.done():
+                        grace = 0.0   # a web link: the TV may ask this PC to fetch it for it right after 'loading' (not supported yet), so it is given 3 s to say so
+                        while grace < 3.0 and not tvos26.ACTIVE.get('unhandled_url') and not playing.done():
+                            await asyncio.sleep(0.1)
+                            grace += 0.1
+                        if tvos26.ACTIVE.get('unhandled_url'):
+                            playing.cancel()
+                            say('start: the TV asked for the web link to be fetched (unsupported)')
+                            try:
+                                await tvos26.remote('stop')
+                            except Exception:
+                                pass
+                            session.close()
+                            session = None
+                            send({'ok': False, 'error': 'WebLink', 'text': ''})
+                            continue
                 else:
                     while not playing.done() and waited < float(message.get('settle') or 6):
                         await asyncio.sleep(0.25)

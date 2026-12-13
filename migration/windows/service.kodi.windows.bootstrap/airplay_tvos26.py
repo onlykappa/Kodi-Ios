@@ -12,13 +12,13 @@ from uuid import uuid4
 
 SESSION_ID = str(uuid4()).upper()
 USER_AGENT = 'AirPlay/870.14.1'
-ACTIVE = {'protocol': None, 'state': None, 'events': 0, 'command_error': None, 'position': None, 'duration': None, 'at': None}
+ACTIVE = {'protocol': None, 'state': None, 'events': 0, 'command_error': None, 'position': None, 'duration': None, 'at': None, 'unhandled_url': False}
 WAIT_SECONDS = 240      # a big file is scanned by the TV through the relay: minutes (PC #137), so the wait for the first 'playing' is long; Stop cancels it at any time
 FALLBACK_SECONDS = 15   # `start` is answered after this long even when the TV said nothing yet (the video is then shown as 'preparing')
 
 
 def reset():
-    ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None)
+    ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None, unhandled_url=False)
 
 
 def start_decision(state, command_error, elapsed, fallback=FALLBACK_SECONDS):
@@ -108,6 +108,11 @@ def apply(say=lambda text: None):
                         ACTIVE['position'], ACTIVE['at'] = position, time.monotonic()
                     if duration is not None:
                         ACTIVE['duration'] = duration
+                if isinstance(plist, dict) and (plist.get('type') == 'unhandledURL' or 'FCUP_Response_URL' in str(plist.get('request', ''))[:400]):
+                    # The TV asks this sender to fetch a web link for it (PC #137, https .mp4). Answering it is not understood yet: remember it, log the shape (keys, no addresses).
+                    ACTIVE['unhandled_url'] = True
+                    request = plist.get('request')
+                    say('event: unhandledURL, keys %s, request keys %s' % (','.join(sorted(str(k) for k in plist)[:10]), ','.join(sorted(str(k) for k in request)[:10]) if isinstance(request, dict) else type(request).__name__))
                 state = event_state(plist)
                 if state:
                     ACTIVE['state'] = state

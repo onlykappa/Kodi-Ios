@@ -28,8 +28,9 @@ ERRORS = {
     'notv': ('No TV found', 'The TV must be on and on the same Wi-Fi as this PC (not a guest network). If Windows asks, choose Allow.', 'Search again', 'Close'),
     'badpin': ('That PIN did not work', 'Check the 4 digits on the TV and try again.', 'Enter PIN', 'Cancel'),
     'failed': ('Could not play on %s', 'The TV did not start the video. It keeps playing on this PC.', 'Try again', 'Close'),
-    'unsupported': ('This video cannot be sent yet', 'It comes through the app, which a TV cannot reach. Videos downloaded to this PC and web links can be sent.', 'Close', 'Close'),
-    'nohelper': ('AirPlay is not ready', 'This build could not start its AirPlay part. Please tell the tester what it says in the log.', 'Close', 'Close'),
+    'unsupported': ('This video cannot be sent yet', 'It comes through the app in a way a TV cannot reach. Videos downloaded to this PC and Drive movies can be sent.', 'Close', ''),
+    'weblink': ('This web link cannot be sent yet', 'The TV asked this PC to fetch the link for it, which is not supported yet. Videos on this PC, Drive movies and Apple streams can be sent.', 'Close', ''),
+    'nohelper': ('AirPlay is not ready', 'This build could not start its AirPlay part. Please tell the tester what it says in the log.', 'Close', ''),
 }
 
 
@@ -89,7 +90,7 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
-def run(url, name, poster='', facts='', tint='', log=None):
+def run(url, name, poster='', facts='', tint='', log=None, web=False):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
     import xbmcgui
@@ -184,10 +185,24 @@ def run(url, name, poster='', facts='', tint='', log=None):
         log('pairing did not work: %s' % done.get('error'))
         return False
 
+    cache = []
+
+    def link_for():
+        """The address the TV gets: `url` itself, or what it returns (the relay starts only now, after a TV was chosen; one per play)."""
+        if not callable(url):
+            return url
+        if not cache:
+            cache.append(url())
+        return cache[0]
+
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
         stage(1, 'Connecting to your TV', 'Please wait.')
-        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': url, 'credentials': keys().get(device['id'])}, wait=60)
+        link = link_for()
+        if link is None:
+            log('start: no address to send')
+            return False
+        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'credentials': keys().get(device['id'])}, wait=60)
         tried_pin = False
         while needs_pin(reply):
             if tried_pin and not error('badpin'):
@@ -199,9 +214,12 @@ def run(url, name, poster='', facts='', tint='', log=None):
             if not paired:
                 continue
             stage(2, 'Sending to %s' % device['name'], 'Please wait.')
-            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': url, 'credentials': keys().get(device['id'])}, wait=60)
+            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'credentials': keys().get(device['id'])}, wait=60)
         if not reply.get('ok'):
             log('start failed: %s' % reply.get('error'))
+            if reply.get('error') == 'WebLink':
+                error('weblink')
+                return None
             return False
         stage(2, 'Sending to %s' % device['name'], 'Please wait.')
         time.sleep(0.6)
@@ -213,6 +231,7 @@ def run(url, name, poster='', facts='', tint='', log=None):
         picked = None
         try:
             if url is None:
+                log('not sendable (see the line before)')
                 error('unsupported')
                 return
             if not helper.start():
@@ -333,7 +352,10 @@ def classify(path):
     low = path.lower()
     if low.startswith(('http://', 'https://')):
         host = low.split('/')[2].split('@')[-1].split(':')[0]
-        return ('none', '') if host in ('127.0.0.1', 'localhost', '::1', '[::1]') else ('url', path)
+        if host in ('127.0.0.1', 'localhost', '::1', '[::1]'):
+            import airplay_relay
+            return ('relay', path) if airplay_relay.is_drive_url(path) else ('none', '')
+        return ('url', path)
     if '://' in path:
         return ('none', '')
     return ('file', path) if os.path.isfile(path) else ('none', '')
@@ -346,6 +368,7 @@ def start():
         test()
         return
     kind, where = classify(xbmc.Player().getPlayingFile())
+    xbmc.log('Kodi Windows play on TV: stream kind=%s%s' % (kind, '' if kind != 'none' else ' (not sendable: ' + _why_not(xbmc.Player().getPlayingFile()) + ')'), xbmc.LOGINFO)
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
     poster = xbmc.getInfoLabel('Player.Art(poster)') or xbmc.getInfoLabel('VideoPlayer.Cover')
@@ -356,8 +379,25 @@ def start():
             run(url, name, poster, facts)
         finally:
             server.shutdown()
+    elif kind == 'relay':
+        import airplay_relay
+        relay = airplay_relay.Relay(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
+        try:
+            run(relay.start, name, poster, facts)
+        finally:
+            relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts)
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'))
+
+
+def _why_not(path):
+    """The reason a stream is not sendable, for the log: the kind only, never the address (it can carry ids)."""
+    path = str(path or '').lower()
+    if path.startswith(('http://', 'https://')):
+        return 'loopback address that is not the Drive proxy'
+    if '://' in path:
+        return 'scheme %s' % path.split('://')[0][:20]
+    return 'file not found on this PC'
 
 
 def make_test_video():
