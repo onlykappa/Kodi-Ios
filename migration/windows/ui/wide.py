@@ -276,6 +276,9 @@ def center_play(page_xml):
     for node in root.iter('control'):
         if node.get('type') == 'group' and _num(node, 'width') == 972 and any(c.get('id') in PLAY_IDS for c in node.findall('control')):
             _set(node, 'left', (FRAME_W - 972) // 2)
+            for label in node.iter('label'):    # approved sources mockup (2026-12-13): the capsule says "Play best source"
+                if (label.text or '') == 'Play' and any(c.get('id') == '9005' for c in node.findall('control')):
+                    label.text = 'Play best source'
     return ET.tostring(root, encoding='unicode')
 
 

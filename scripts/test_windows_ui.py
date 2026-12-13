@@ -2130,6 +2130,16 @@ class SportsPlayCentred(unittest.TestCase):
         for n in found:
             self.assertAlmostEqual(int(n.findtext('left')) * 2 + int(n.findtext('width')), width, delta=1)
 
+    def test_play_says_best_source(self):
+        import portrait, sports_game_page as g
+        text = g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode()
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        out = wide.compact(text, finish=wide.center_play)
+        self.assertIn('Play best source', out)
+        self.assertIn('Play anyway', out)
+
 
 if __name__ == '__main__':
     unittest.main()

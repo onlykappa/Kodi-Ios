@@ -10451,3 +10451,7 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Also: the AirPlay test (`airplay_spike.py`) uses the helper; pairing key stays in add-on data, never logged.
 - Not built yet: the real "Play on TV" button (player, download and Library pages), waiting for the library to load on the PC.
 - Not proven on the PC or on a real TV. Regression protection: `test_windows_airplay.py` (stub pyatv, protocol, missing-library and missing-python errors).
+
+## ISSUE-WIN-125: Windows game page says "Play best source" (owner approval 2026-12-13, "approved get it built")
+- Source rows already match the approved mockup (picture size with HD, speed bars and Mb/s under it, no provider, language or tags); the shared data layer is unchanged. The only change: `wide.center_play` relabels the Play capsule "Play best source" (Windows only; "Play anyway" stays).
+- Not proven: no Kodi render and not on the PC. Regression protection: `test_windows_ui.py` `SportsPlayCentred.test_play_says_best_source`.
