@@ -263,6 +263,14 @@ def live_now(page_xml):
         elif node.get('id') == '9099':
             _set(node, 'top', 170)
             _set(node, 'height', FRAME_H - 170)
+    # PC #119 T129 (the Providers rows) and #133 (these rows: Down and Up stayed on the first card): a row that is a button inside its own child group of a vertical grouplist does not take a
+    # plain control id as the place Up / Down go; SetFocus(id) in the same tag does (providerspage.navigate). The conditions already written stay.
+    for node in root.iter('control'):
+        if node.get('type') == 'button' and node.get('id') and (9740 <= int(node.get('id')) <= 9769 or node.get('id') == '9001'):
+            for tag in ('onup', 'ondown'):
+                for target in node.findall(tag):
+                    if (target.text or '').isdigit():
+                        target.text = 'SetFocus(%s)' % target.text
     return ET.tostring(root, encoding='unicode')
 
 

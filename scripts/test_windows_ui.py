@@ -2279,6 +2279,23 @@ class CustomisePages(unittest.TestCase):
         self.assertEqual(customise.sp.info_value('$INFO[Skin.String(OSD_Timeout),, s]', lambda label: ''), '')
 
 
+class LiveNowKeys(unittest.TestCase):
+    def test_the_game_rows_go_up_and_down_with_set_focus(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap'))
+        import portrait, sports_live_page
+        files = sports_live_page.files(portrait)
+        page = next(v for k, v in files.items() if k.endswith('IOSSportsLive.xml')).decode('utf-8')
+        root = ET.fromstring(wide.live_now(wide.place(page, stretch=True, header=True)))
+        row = next(c for c in root.iter('control') if c.get('id') == '9740')
+        downs = [n.text for n in row.findall('ondown')]
+        self.assertTrue(downs)
+        self.assertTrue(all(t.startswith('SetFocus(97') for t in downs), downs)
+        up = next(c for c in root.iter('control') if c.get('id') == '9741').findall('onup')
+        self.assertIn('SetFocus(9740)', [n.text for n in up])
+
+
 if __name__ == '__main__':
     unittest.main()
 

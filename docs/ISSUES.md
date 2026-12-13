@@ -10531,3 +10531,7 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Seen: on Live > For you the News cards are cut by the bottom edge; Down (4 presses) and the wheel (5 notches, mapped to Down) never moved focus off Back (9001). Live itself plays (ABC News Live: picture in ~6 s, opened in 8.2 s).
 - Cause: Back (9001) had no `ondown` on the Windows page (only 9003, Edit, pointed down to the tab list 9210).
 - Fixed: `livetabs.place` gives Back `ondown` 9210. The slim scroll bar (33ef03e) also covers this page. Not proven on the PC. Regression protection: `test_windows_ui.py` `LiveTabs`.
+
+## ISSUE-WIN-137: Live Now rows: Up, Down and the wheel stay on the first card (tester, PC #133, 3 presses)
+- The rows are buttons inside child groups of a vertical grouplist, the same shape as the Providers rows (PC #119 T129) where a plain control id in `onup` / `ondown` did not move focus but `SetFocus(id)` did. `wide.live_now` now writes `SetFocus(id)` into the Up / Down targets of Back and the 30 rows (the visibility conditions stay). Not proven on the PC. Regression protection: `test_windows_ui.py` `LiveNowKeys`.
+- Not fixed from the same report: the game page takes 8-12 s to draw after the tap (was 5 s); the Live Now crests were empty rings once (logos not loaded; drawn earlier at 11:50); the first 300 px at the left of a row are empty.
