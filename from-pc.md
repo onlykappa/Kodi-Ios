@@ -373,3 +373,12 @@ T115 SKIP: needs a real torrent download through Elementum; not started, not pro
 The Odyssey 720p copy (queued by my own click test) is cancelled. The Cancel buttons on the Transfers page and the title sheet are off-screen on this 1080p window (same layout bug as T103 to T108; the Transfers page also cuts off at the bottom), so I wrote the cancel request exactly as the Cancel button does (`transfer_control.cancel_copy`, the `cancel-up` list). Result: Drive upload lines stopped at 18:34:05, job status "failed", Library status "0 working", the cancel list cleared by the app. Nothing of it appears in the Library. Not checked: whether a half-uploaded temp file is left in the owner's Drive.
 T112 NOT PROVEN through the screen: the delete worked only through the back-end call; no on-screen Delete was possible. Counts as FAIL for the same off-screen buttons (see T103 to T108); a finished title was not deleted.
 T113 PASS for Operation Kabul: its AllDebrid to Drive copy reached "done" and Library status shows 0 working (Drive ok). (The Odyssey was cancelled, so it did not finish.)
+
+## T116 to T122 (build #119, 18:40)
+T116 PASS (log): Elementum add-on loaded and its daemon started at 18:19:06 ("starting jsonrpc service on 127.0.0.1:18221", "JSON-RPC service is available"); "Prepared in 1.8 s".
+T117 SKIP: playing a torrent source for a movie means streaming a real, probably copyrighted, film from a torrent. Not done without the owner choosing a title they are happy to stream (a public-domain one would be best).
+T118 SKIP: depends on T117.
+T119 SKIP: depends on T117.
+T120 SKIP: depends on T117.
+T121 PASS (seen in the system, not as a prompt): Windows Firewall already has allow rules for kodi.exe and elementum.exe (Enabled: Yes), so no prompt came up and Elementum's daemon started. The first-run prompt itself was not seen on this PC.
+T122 SKIP: needs a title with no seeders and a torrent stream attempt; not done.
