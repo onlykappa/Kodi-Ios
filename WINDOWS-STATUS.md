@@ -256,7 +256,8 @@ Details, log lines and diffs are in `from-pc.md` (same branch). Nothing here was
 - **T129 Providers page does not scroll (Down, Up, Return, wheel do nothing; only Back works):** tried calling `xbmcgui.WindowXMLDialog.onAction(self, action)` for non-Back keys in `service.kodi.ios.bootstrap/providers_page.py` (shared iPhone file) -> no change, reverted. Log shows focus stays on row 1 (control 9611). Theory: the dialog gets key actions but navigation is not handled; compare with Settings, whose list scrolls. Not solved.
 
 ### Open bugs (need a code change or a rebuild)
-- T022 the rightmost poster on a row opens its neighbour (hit area). NOT PROVEN: the chat window overlapped the right edge of Kodi during that test; recheck.
+- T022 RESOLVED (PASS on recheck): rightmost poster opens the right title; the earlier fail was the chat window covering Kodi's right edge.
+- Low: after a card closes (focus "-") mouse hover/click on posters does nothing until a key press restores focus to a row.
 - T051 wheel does nothing on the genre list and tiles page.
 - T075 / N1 first Back from a show page lands on the raw TMDb Helper menu (log: folder changed to the plugin root after the watcher's `Container.Update(...,replace)`).
 - T020 / T072 not proven.

@@ -282,3 +282,8 @@ Side finding (T102): the Library status page now shows "Operation Kabul, Uploadi
 - T022 (rightmost poster opens its neighbour) and the earlier "click near the right edge opened Settings" may also come from the chat window overlapping, so T022 is not proven either; recheck with the chat window off Kodi.
 
 ## Confirmed (17:57): header icons work with the original skin once the chat window is moved. Bell click opened Notifications at once (Running now: Operation Kabul uploading, The Odyssey uploading). Home.xml is back to the original; nothing to fix.
+
+## T022 recheck (18:02, chat window moved off Kodi): PASS
+Movies tab, row "Popular Movies": hover then click on the rightmost full poster (The Hunger Games: Sunrise on the Reaping) opened the card for that title. Rightmost full poster of the next row (The Gospel of Christmas) also opened correctly. The earlier T022 FAIL was the chat window overlapping Kodi's right edge, not an app bug.
+One small quirk seen: when no control has focus (log "focus -", e.g. right after a card closes) hovering and clicking posters in the page does nothing until a key press puts focus back in a row (Up/Down). After the key press, mouse hover and click work. Cosmetic/low priority; not reproduced on demand.
+Header icons note: confirmed fine (see above).
