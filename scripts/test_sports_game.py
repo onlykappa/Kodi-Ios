@@ -314,6 +314,27 @@ class Controller(unittest.TestCase):
         self.assertLess(timing['returned']-began,1.2)
         self.assertEqual(calls,['asked'])
 
+    def test_return_after_play_waits_for_the_video_to_start_and_stop(self):
+        class Player:
+            def __init__(self, states):self.states=list(states)
+            def isPlayingVideo(self):return self.states.pop(0) if len(self.states)>1 else self.states[0]
+        class Monitor:
+            def waitForAbort(self, seconds):return False
+            def abortRequested(self):return False
+        self.assertTrue(game_page.return_after_play(Player([False, False, True, True, False]), Monitor()))
+        self.assertFalse(game_page.return_after_play(Player([False]), Monitor(), start_wait=1))   # nothing started: the page stays closed
+        class Closing(Monitor):
+            def waitForAbort(self, seconds):return True
+            def abortRequested(self):return True
+        self.assertFalse(game_page.return_after_play(Player([True, True]), Closing()))
+
+    def test_the_page_comes_back_only_on_windows_after_a_handoff(self):
+        import inspect
+        source = inspect.getsource(game_page.run)
+        self.assertIn("handoff['on']=True", source)
+        self.assertIn("if os.name == 'nt' and handoff['on']:", source)
+        self.assertIn('run(again,provider=provider,clock=clock,search=False)', source)
+
     def test_focused_search_opens_loading_and_cancels_with_page(self):
         provider=sm.Sample(now=NOW);calls=[]
         provider.request_game=lambda ident:calls.append(('request',ident)) or 'token'

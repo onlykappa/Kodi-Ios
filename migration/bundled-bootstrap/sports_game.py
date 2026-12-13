@@ -172,6 +172,20 @@ def auto_due(now, last, searching, every=AUTO_EVERY):
     return not searching and now - last >= every
 
 
+def return_after_play(player, monitor, start_wait=90, log=lambda text:None):
+    """True when a video started within `start_wait` seconds and has stopped since (Esc, Stop or its end); False when none started or Kodi is closing."""
+    waited = 0.0
+    while not player.isPlayingVideo():
+        if waited >= start_wait or monitor.waitForAbort(0.5):
+            log('sports: game page: no video started, the page stays closed')
+            return False
+        waited += 0.5
+    while player.isPlayingVideo():
+        if monitor.waitForAbort(1):
+            return False
+    return not monitor.abortRequested()
+
+
 def run(game, provider=None, clock=time.time, search=False):
     import xbmc
     import xbmcgui
@@ -439,7 +453,9 @@ def run(game, provider=None, clock=time.time, search=False):
             props,self.sources = model(self.data,clock(),sm.device_offset(clock()),'error' if error else 'ready',searching,
                                        sr.get(xbmcvfs.translatePath('special://profile/'),game_id),self.checked,self.crests,self.health(),self.check_results,self.check_snap,self.checking,
                                        getattr(provider,'search_progress',lambda *args:None)(game_id),self.found_at,self.checks_wanted(),self.expanded)
-            if self.sources and self.found_at is None:self.found_at = clock()
+            if self.sources and self.found_at is None:
+                self.found_at = clock()
+                if os.name == 'nt':log('sports: game page: first %d sources shown %.1f s after opening' % (len(self.sources), clock() - self.opened))   # PC #139: listed about 30 s after opening; is it the search or the page?
             keep_hero(props, self.__dict__.setdefault('_hero', {}))
             props.update(__import__('sports_glow_file').glow_props(props))   # the colour baked into a picture per team (no tint at draw time, so no white frame)
             if self.search_failed and not self.sources:
@@ -794,6 +810,7 @@ def run(game, provider=None, clock=time.time, search=False):
                 xbmc.sleep(250)
                 import sports_jet
                 handed=True
+                handoff['on']=True   # Windows: the page comes back when this video stops (return_after_play)
                 try:
                     for args in pending:sports_jet._launch(*args)
                 except Exception as error:
@@ -836,6 +853,7 @@ def run(game, provider=None, clock=time.time, search=False):
                     except Exception:pass
                 self.close()
 
+    handoff={'on':False}
     try:window=Game(page.WINDOW,HERE,'Default','1080i')
     except RuntimeError:
         xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'),'portrait')+'/')
@@ -849,6 +867,17 @@ def run(game, provider=None, clock=time.time, search=False):
         home=xbmcgui.Window(10000);until=time.monotonic()+12
         while home.getProperty('KodiIOS.SportsOpeningEarly') and time.monotonic()<until:xbmc.sleep(100)
     except Exception:pass
+    if os.name == 'nt' and handoff['on']:
+        # PC #139: Esc or Stop in a game's video went back to the Library (the page closes before the player opens, so Kodi showed the window under it). On Windows
+        # this script waits for that video and opens the game page again when it stops.
+        try:
+            if return_after_play(xbmc.Player(),xbmc.Monitor(),log=log):
+                try:again=provider.game(game_id) or game
+                except Exception:again=game
+                log('sports: game page: back after the video')
+                run(again,provider=provider,clock=clock,search=False)
+        except Exception as error:
+            log('sports: game page: return after the video failed (%s)' % type(error).__name__)
 
 
 def main(args):
