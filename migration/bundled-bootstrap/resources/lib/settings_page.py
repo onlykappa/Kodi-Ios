@@ -29,8 +29,10 @@ ON_VIEWS='String.IsEqual(%s,views)'%PAGE
 ON_STREAM='String.IsEqual(%s,streaming)'%PAGE
 # Customisation's own pages: (page, condition, first row, the Customisation row it came from, title).
 SUBPAGES=(('badges',ON_BADGES,9501,9414,'Poster Badges'),('osd',ON_OSD,9531,9411,'Video Controls'),('tabs',ON_TABS,9551,9401,'Tabs'),
-          ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'),('streaming',ON_STREAM,9601,9415,'Streaming'))
+          ('info',ON_INFO,9561,9412,'Info Page'),('views',ON_VIEWS,9581,9413,'View Types'),('streaming',ON_STREAM,9601,9119,'Streaming'))   # owner 2026-12-13: Streaming is its own row on the Settings home (9119), not in Customisation
 ON_SUBPAGE=' | '.join('[%s]'%c for _,c,_,_,_ in SUBPAGES)
+ON_CUSTOMSUB=' | '.join('[%s]'%c for n,c,_,_,_ in SUBPAGES if n!='streaming')   # the pages that go back to Customisation
+HOME_SUBPAGES=('streaming',)                                              # the pages that go back to the Settings home
 COUNTS='RunScript(service.kodi.ios.bootstrap,customise_counts)'
 UPDATES='!String.IsEmpty(System.AddonUpdateCount) + !String.IsEqual(System.AddonUpdateCount,0)'
 import xml.etree.ElementTree as ET
@@ -62,6 +64,7 @@ def textures(p):
 def R(id,text,actions,glyph='',tint=SILVER,value='',badge=''):return (id,text,actions,glyph,tint,value,badge)
 CUSTOM_PAGE='SetProperty(Settings.Page,custom,%s)\x00SetFocus(9401)\x00RunScript(service.kodi.ios.bootstrap,customise_counts)\x00RunScript(service.kodi.ios.bootstrap,tabs_sync)'%WINDOW   # tabs_sync: the Live row's playlist name and the bar's tab count
 LIBRARY_PAGE='SetProperty(Settings.Page,library,%s)\x00SetFocus(9453)'%WINDOW
+STREAM_HOME='SetProperty(Settings.Page,streaming,%s)\x00SetFocus(9601)'%WINDOW   # same as subpage('streaming'), defined before ROOT
 LIBRARY_SCAN='RunScript(service.kodi.ios.bootstrap,library_scan)'
 LIBRARY_STATUS='RunScript(service.kodi.ios.bootstrap,library_status)'
 LIBRARY_REFRESH='RunPlugin(plugin://plugin.video.kodi.ios.watch/?action=library_refresh&all=1)'
@@ -70,6 +73,7 @@ ROOT=[
   R(9112,'Interface','RunScript(service.kodi.ios.bootstrap,section_page,interface)','palette.png',BLUE),
   R(9113,'Customisation',CUSTOM_PAGE,'sliders.png','FFD1D1D6'),
   R(9114,'Player','RunScript(service.kodi.ios.bootstrap,section_page,player)','circle-play.png',GREEN),
+  R(9119,'Streaming',STREAM_HOME,'film.png',TEAL),
   R(9115,'Media','RunScript(service.kodi.ios.bootstrap,section_page,media)','film.png',ORANGE),
   R(9118,'Providers','RunScript(service.kodi.ios.bootstrap,providers_page)','tower-broadcast.png',TEAL),
   R(9116,'Library',LIBRARY_PAGE,'folder.png',BLUE),
@@ -110,8 +114,7 @@ CUSTOM=[
  ('Pages',[R(9411,'Video Controls',OSD_PAGE,'circle-play.png',GREEN,COUNT('osd')),
   R(9412,'Info Page',INFO_PAGE,'circle-info.png',SILVER,COUNT('info')),
   R(9413,'View Types',VIEWS_PAGE,'grip.png',PURPLE,COUNT('views')),
-  R(9414,'Poster Badges',BADGES_PAGE,'circle-check.png',ORANGE,COUNT('badges')),
-  R(9415,'Streaming',STREAM_PAGE,'film.png',TEAL)],''),
+  R(9414,'Poster Badges',BADGES_PAGE,'circle-check.png',ORANGE,COUNT('badges'))],''),
  ('',[R(9421,'Skin Settings','RunScript(service.kodi.ios.bootstrap,skin_settings_page)','paintbrush.png',PURPLE),
   R(9422,'TMDb Helper','Addon.OpenSettings(plugin.video.themoviedb.helper)','film.png','FF01B4E4')],
   'TMDb Helper fills the Home rows. Sign in to Trakt from Accounts.'),
@@ -473,8 +476,8 @@ def settings_window(p,original):
        (ON_LIBRARY,'ClearProperty(Settings.Page,%s)'%WINDOW),(ON_LIBRARY,'SetFocus(9116)'),
        # A Customisation page goes back to Customisation (its rows' values counted again).
        # Kodi checks every condition first and then runs the actions in order, so the page changes before the focus.
-       (ON_SUBPAGE,'SetProperty(Settings.Page,custom,%s)'%WINDOW)]+[(c,'SetFocus(%d)'%row) for _,c,_,row,_ in SUBPAGES]+[
-       (ON_SUBPAGE,COUNTS),(ON_ROOT,'Action(Back)')]
+       (ON_CUSTOMSUB,'SetProperty(Settings.Page,custom,%s)'%WINDOW),(ON_STREAM,'ClearProperty(Settings.Page,%s)'%WINDOW)]+[(c,'SetFocus(%d)'%row) for _,c,_,row,_ in SUBPAGES]+[
+       (ON_CUSTOMSUB,COUNTS),(ON_ROOT,'Action(Back)')]
  body=('<controls>'+p.backdrop()+lst(9300,ON_ROOT,root_list(p),SETTINGS_TOP)+lst(9310,ON_CUSTOM,custom_list(p),SETTINGS_TOP)+
        lst(9320,ON_LIBRARY,library_list(p),SETTINGS_TOP)+
        lst(9330,ON_BADGES,switch_list(p,BADGES,top=badges_preview(p)),SETTINGS_TOP)+lst(9340,ON_OSD,switch_list(p,OSD),SETTINGS_TOP)+
