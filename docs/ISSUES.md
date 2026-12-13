@@ -10543,3 +10543,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 
 ## ISSUE-WIN-134 update: the Settings home would have run past the screen
 - With Customisation and Streaming the Settings home has 13 rows; at 68 px each its bottom was at 1166 on a 1080 screen (the tester's #133 check saw 11 rows fit). Rows are now 60 px (the Accounts row's two lines moved up to fit). Test `CustomisePages.test_the_settings_home_fits_the_screen_with_every_row`. This is NOT in build #134 (it was dispatched before): ships with the next build. Not proven on the PC.
+
+### WIN-126 update 5: the TV answers the first playback-info poll with HTTP 500 (build #134)
+
+- Evidence (tester, owner's PC): after pairing everything answers 200 (pair-verify, SETUP, RECORD, feedback, both setProperty), then the first `GET /playback-info` answers 500 within 30 ms and pyatv aborts. Nothing plays on the TV.
+- Change: the helper now retries that poll for up to 20 s and logs each answer (`poll: GET … answered …`). A cancelled PIN keypad on the old test route now reports "Cancelled" instead of an authentication error.
+- Not proven on the PC.

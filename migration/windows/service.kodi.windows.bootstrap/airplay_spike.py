@@ -180,6 +180,7 @@ def run():
             elif begun.get('ok'):
                 helper.call({'cmd': 'pair_cancel'})
                 log('PIN keypad closed without a PIN')
+                reply = {'ok': False, 'error': 'Cancelled', 'text': 'the PIN window was closed'}
         if reply.get('ok'):
             log('finished after %s s' % reply.get('seconds'))
             dialog.notification('AirPlay test', 'Finished. Please tell the tester what the TV showed.', xbmcgui.NOTIFICATION_INFO, 5000)

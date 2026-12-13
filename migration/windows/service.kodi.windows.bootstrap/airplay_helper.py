@@ -62,6 +62,26 @@ def trace_http():
         logger.addHandler(Tap())
 
 
+def patch_poll():
+    """The TV answers HTTP 500 to the first GET /playback-info right after it accepted the video (PC #134), and pyatv gives up on it. Retry that poll for up to 20 s, saying what the TV answers."""
+    from pyatv.support import http
+    from pyatv import exceptions
+    original = http.HttpConnection.get
+
+    async def get(self, path, allow_error=False):
+        tries = 0
+        while True:
+            try:
+                return await original(self, path, allow_error)
+            except exceptions.HttpError as error:
+                tries += 1
+                if 'playback-info' not in str(path) or tries > 20:
+                    raise
+                say('poll: GET %s answered %s (try %d), asking again' % (str(path)[:40], str(error)[-60:], tries))
+                await asyncio.sleep(1.0)
+    http.HttpConnection.get = get
+
+
 async def main():
     try:
         import pyatv
@@ -70,6 +90,10 @@ async def main():
         send({'event': 'ready', 'ok': False, 'error': type(error).__name__, 'text': str(error)[:200], 'python': sys.version.split()[0]})
         return
     trace_http()
+    try:
+        patch_poll()
+    except Exception as error:
+        say('poll patch not applied: %s' % type(error).__name__)
     loop = asyncio.get_running_loop()
     send({'event': 'ready', 'ok': True, 'pyatv': getattr(pyatv, '__version__', '?'), 'python': sys.version.split()[0]})
     found = {}
