@@ -1,0 +1,24 @@
+--- own_sources.py (125 original)	2026-12-13 08:13:03.135423400 -0800
++++ own_sources.py (installed)	2026-12-13 08:26:06.352176000 -0800
+@@ -1155,7 +1155,7 @@
+ 
+ 
+ WORKERS_MIN = 4       # scrapers running at once, at least
+-WORKERS_MAX = 8       # ... and at most (the iPhone 7 refused new threads at about 38 alive)
++WORKERS_MAX = 16      # ... and at most (the iPhone 7 refused new threads at about 38 alive)
+ THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
+ 
+ 
+@@ -1246,8 +1246,10 @@
+                     emit(ranked)
+                 except Exception:
+                     pass
+-        while pending and time.time() < end:
+-            done, pending = wait(pending, timeout=max(0.0, end - time.time()), return_when=FIRST_COMPLETED)
++        LATE = 25.0    # PC hot fix: fewer than 3 sources at the timeout -> keep listening for the slow scrapers (their answers arrived 15 to 30 s late and were thrown away)
++        while pending and (time.time() < end or (len(ranked) < 3 and time.time() < end + LATE)):
++            limit = end if len(ranked) >= 3 else end + LATE
++            done, pending = wait(pending, timeout=max(0.0, limit - time.time()), return_when=FIRST_COMPLETED)
+             for f in done:
+                 finished[futures[f].key] = f.result()
+                 done_with(futures[f].key)
