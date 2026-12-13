@@ -39,6 +39,29 @@ def failure(error):
     return {'ok': False, 'error': type(error).__name__, 'text': str(error)[:160]}
 
 
+def trace_http():
+    """What the TV is asked and what it answers during a send (PC #133: it answers HTTP 500 at once): the first words of pyatv's http and player log lines, at most 60 lines, never a body
+    (pairing keys travel in bodies, so a line that mentions one is dropped)."""
+    import logging
+    count = [0]
+
+    class Tap(logging.Handler):
+        def emit(self, record):
+            try:
+                text = record.getMessage().replace('\r', ' ').replace('\n', ' ')
+                low = text.lower()
+                if count[0] >= 60 or any(word in low for word in ('credential', 'password', 'key', 'token', 'pin', 'secret')):
+                    return
+                count[0] += 1
+                say('trace %s: %s' % (record.name.rsplit('.', 1)[-1], text[:110]))
+            except Exception:
+                pass
+    for name in ('pyatv.support.http', 'pyatv.protocols.airplay.player', 'pyatv.protocols.airplay.airplayv2'):
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.DEBUG)
+        logger.addHandler(Tap())
+
+
 async def main():
     try:
         import pyatv
@@ -46,6 +69,7 @@ async def main():
     except Exception as error:   # the whole point: say which module would not load
         send({'event': 'ready', 'ok': False, 'error': type(error).__name__, 'text': str(error)[:200], 'python': sys.version.split()[0]})
         return
+    trace_http()
     loop = asyncio.get_running_loop()
     send({'event': 'ready', 'ok': True, 'pyatv': getattr(pyatv, '__version__', '?'), 'python': sys.version.split()[0]})
     found = {}
