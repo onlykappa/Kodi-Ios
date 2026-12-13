@@ -10549,3 +10549,9 @@ Tester's #124 part 1 and 2 (23:35 and 23:38): PASS for 1, 2, 4, 6, 7, 9, 14, 15,
 - Evidence (tester, owner's PC): after pairing everything answers 200 (pair-verify, SETUP, RECORD, feedback, both setProperty), then the first `GET /playback-info` answers 500 within 30 ms and pyatv aborts. Nothing plays on the TV.
 - Change: the helper now retries that poll for up to 20 s and logs each answer (`poll: GET … answered …`). A cancelled PIN keypad on the old test route now reports "Cancelled" instead of an authentication error.
 - Not proven on the PC.
+
+### WIN-138: game page source list stays stale after late sources and checks (build #134)
+
+- Evidence (tester): `source check: done, 8 of 8 checked, 3 working` at 12:48:58, but the screen 77 s later still showed `2 ready . 3 checking`. A live game that already has a source never re-read what the service published.
+- Fix (Windows only): for the first 120 s after opening, the page re-reads the published sources every 5 s. Not proven on the PC.
+- Open, reported by the tester and not fixed yet: the blank game page for about 6 s before the first content (a hero/skeleton from the snapshot is wanted); the feed rebuild is logged about 14 times in 100 s (rows are written only where they changed); the hub waits about 4 s for ESPN on first open; 30 "Non-Existent Control 98xx" errors before Live Now loads; the clock showed 0:21 then 0:23.

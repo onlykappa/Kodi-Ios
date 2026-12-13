@@ -193,6 +193,7 @@ def run(game, provider=None, clock=time.time, search=False):
             self.search_failed = False
             self.checked = clock()   # when the sources were last looked for (the Sources card says so)
             self.auto_until = clock() + AUTO_SEARCH   # a live game keeps looking for sources by itself for this long (auto_wanted)
+            self.opened = clock()
             self.auto_last = 0.0
             self.auto_asked = time.monotonic()   # the page's own first search (find_sources at open) counts as the first ask
             self.sources = []
@@ -254,6 +255,11 @@ def run(game, provider=None, clock=time.time, search=False):
                         elif auto_due(time.monotonic(), self.auto_last, bool(self.search_token)):
                             self.auto_last = time.monotonic()
                             self.refresh(reload=False)   # only reads what the service's search has published for this game
+                    elif os.name == 'nt' and self.sources and clock() < self.opened + 120 and auto_due(time.monotonic(), self.auto_last, False, 5):
+                        # PC #134: sources the service found after the first ones (and the checks that followed) never reached the list of a game that already had some: the page now reads
+                        # what the service has published every 5 s for its first two minutes.
+                        self.auto_last = time.monotonic()
+                        self.refresh(reload=False)
                     # Every second: the clock and "in 1 h 14 min" are worked out again (only what changed is written). A live game asks for fresh
                     # scores every 5 s, any other every 30 s (owner: scores and times must be live).
                     with self.lock:
