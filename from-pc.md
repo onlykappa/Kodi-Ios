@@ -37,3 +37,18 @@ T038 SKIP: a slim bar is at the right edge on Home; not checked that it follows 
 ## Extra findings so far
 N1 (T075): Back from a show page lands first on a raw "TMDb Helper" menu (Movies, TV shows, People, Search), a second Back reaches Home. Seen on Lucifer and The Witcher.
 N2 (T064/T066): first show page of a session is slow: 32 s (Lucifer); The Witcher, opened later, filled its episodes in under 20 s.
+
+## C. Search
+T041 PASS: opening Search puts the cursor in the box (blue ring, blinking cursor) with genre tiles below.
+T042 PASS: "ava" + Enter showed results in about 3 s and a full set in about 7 s.
+T043 PASS: rim follows the pointer across results.
+T044 PASS: click on a movie result (Infrared Dreams) opens the Stream / Download / Cancel card; "Finding sources" spinner shown (not pressed Stream; needs the owner's accounts).
+T045 PASS: click on a TV result (Avatar) opened the show page, episodes in about 15 s.
+T046 PASS with note: Cancel returns to Search with text and results kept. From a show page it needs Back twice (first Back lands on the raw TMDb Helper menu, N1).
+T047 PASS: Esc in the box leaves Search for Home.
+T048 PASS: Movies filter pill narrows to movies only.
+T049 SKIP: TV pill not pressed.
+T050 PASS: Drama genre tile opened a poster list in under 6 s.
+T051 FAIL: mouse wheel does nothing on the Drama list (30 ticks, no movement) and on the genre tiles page (20 ticks).
+T052 PASS: nonsense search shows "No results for ..." after about 15 s; old results stay on screen for the first ~8 s with a faint "Searching" overlay.
+T053 SKIP/PARTIAL: plain letters work ("amelie" finds Amelie). My tool could not type the accented letter (the box ignored it), so accents not proven.
