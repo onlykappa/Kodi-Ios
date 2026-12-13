@@ -806,6 +806,11 @@ def main(argv):
         import video_page
         video_page.show()
         return
+    if len(argv) > 2 and argv[1] == 'custom':
+        import switch_pages
+        if argv[2] in switch_pages.PAGES:
+            switch_pages.show(argv[2])
+        return
     if len(argv) > 1 and argv[1] == 'playontv':
         import playontv_ui
         playontv_ui.test()   # until AirPlay is proven the corner button is hidden and this is the way in (Tools > AirPlay test): Apple's sample stream through the real pages

@@ -19,7 +19,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage', 'playontv'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage', 'playontv', 'customise'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -2227,6 +2227,43 @@ class PageScrollBar(unittest.TestCase):
         self.assertEqual(bars[0].findtext('left'), '1902')
         self.assertEqual(wide.add_scrollbar(new), new)           # once only
         self.assertEqual(wide.add_scrollbar('<window><controls /></window>'), '<window><controls /></window>')   # nothing to scroll: untouched
+class CustomisePages(unittest.TestCase):
+    def test_every_page_has_a_switch_per_row_and_valid_navigation(self):
+        for kind in customise.sp.PAGES:
+            root = ET.fromstring(customise.window(kind).split('\n', 1)[1])
+            ids = {c.get('id') for c in root.iter('control') if c.get('id')}
+            rows = customise.sp.flat(kind)
+            self.assertTrue(rows)
+            for n in range(len(rows)):
+                self.assertIn(str(customise.FIRST + n), ids)
+            for tag in ('onup', 'ondown'):
+                for node in root.iter(tag):
+                    self.assertIn(node.text, ids)
+
+    def test_the_rows_are_the_phones_own_switches(self):
+        texts = [s['text'] for s in customise.sp.flat('streaming')]
+        self.assertIn('Auto select quality', texts)
+        self.assertEqual([s['text'] for s in customise.sp.flat('tabs')], ['Movies', 'Live', 'TV Shows', 'Home Rows', 'Movies Rows', 'TV Shows Rows'])
+
+    def test_inverted_settings_show_on_while_the_skin_setting_is_off(self):
+        sw = {'setting': 'Stream.NoSeasonKeep', 'inverted': True}
+        self.assertTrue(customise.sp.is_on(sw, lambda name: False))
+        self.assertFalse(customise.sp.is_on(sw, lambda name: True))
+
+    def test_settings_lists_the_pages(self):
+        labels = [r[0] for r in settings.KODI]
+        for name in ('Customisation', 'Streaming'):
+            self.assertIn(name, labels)
+
+    def test_the_customisation_list_is_the_phones(self):
+        rows = [r['text'] for r in customise.sp.flat('custom')]
+        self.assertEqual(rows, ['Tabs', 'Video controls', 'Info page', 'View types', 'Poster badges', 'Skin settings', 'TMDb Helper'])
+        for kind in ('tabs', 'controls', 'views'):
+            self.assertTrue(customise.sp.flat(kind), kind)
+
+    def test_a_value_label_reads_like_the_skin_does(self):
+        self.assertEqual(customise.sp.info_value('$INFO[Skin.String(OSD_Timeout),, s]', lambda label: '5'), '5 s')
+        self.assertEqual(customise.sp.info_value('$INFO[Skin.String(OSD_Timeout),, s]', lambda label: ''), '')
 
 
 if __name__ == '__main__':
