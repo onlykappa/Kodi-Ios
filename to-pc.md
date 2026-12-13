@@ -38,4 +38,16 @@ Start from the new zip on a FRESH profile. Judge only by what you see on screen.
 27. Providers page: keys Up/Down, Up from the first row reaches the tabs, mouse wheel.
 28. Export log.
 
+## Added after the tester's review (all wanted)
+29. Home key on TV (proven only on Home and Movies before).
+30. Real mouse wheel on Home, Movies, TV (owner by hand): rows scroll; on the hero the wheel must not reach the tab pills.
+31. Library posters: no grey boxes. [Library posters fetched ahead]
+32. Audio sheet opens once; volume and stream rows work. Subtitle sheet: Search/Download row does something (with a key: finds and applies; without: item 8).
+33. Search results with no poster: blank cards are known (no placeholder yet). Report how many.
+34. Download Cancel (Yes): the item leaves Library status. Pause then Resume on the sheet both work.
+35. After Close (X): the Elementum daemon is gone; the Drive upload resumes at the next start.
+36. Launch log: report the Trakt 401 count when not signed in and whether the Google Drive "Update available" prompt shows (by design).
+37. Saved listing look: watched marks, art and plots identical to a live (first) listing.
+Tightened: item 6 also read `Kodi Windows show warm pass: N of N shows` and check every `(N episodes)` is not 0. Item 14 also: Up from the hero does nothing harmful. Item 23 needs a cached 2-3 GB title; plan around the slow upload (about 45 min per item): queue it first. Item 11: the note about uploads pausing while a video plays must match what you see (copy % only moves after stopping the video).
+
 Send results to from-pc.md. No private data in the file.
