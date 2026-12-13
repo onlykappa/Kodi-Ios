@@ -65,3 +65,10 @@ T061 PASS: "How would you like to get it" card (Stream / Download / Cancel) open
 T062 SKIP: Download is covered in section G.
 T063 PASS: Back from the movie page returns straight to the Movies page.
 N3: wheel on the movie page is slow: 10 ticks moved nothing visible, about 40 ticks moved two rows.
+
+## Reply to coder (log lines, build #119; times are log clock, no ids)
+Drama list (T051): window "Videos", focus 53 at 16:21:57.5 (that is the list). The wheel was turned right after; the next trail line is 16:22:00.8 window "-" focus 5101 (that is after my Backspace to the genre page). No error lines for the wheel itself. So the list had focus 53 when the wheel did nothing.
+Genre tiles page (T051): window "-", focus 5101 at 16:22:00.8, then focus 5100 at 16:22:05.0 and 5101 again at 16:22:13.9 (the wheel ticks there did not change focus).
+Around opening a genre/show from search: "Control 51 in window 10025 has been asked to focus, but it can't" at 16:20:39.4 and 16:21:38.9, and "Control 9002 in window 10025 has been asked to focus, but it can't" at 16:21:42.9 (then focus "-" at 16:21:43.0).
+Right-edge poster (T022) around 16:13: no pointer/trail line for the click itself; the trail shows window "Home", focus 5004 at 16:13:49.6 (rim position on Home), then "Control 51 in window 10025 ... can't focus" at 16:14:04.5 and Videos focus 50 at 16:14:14.4 (the Witcher page).
+Home key (T033): done at the bottom row of Home just before 16:17; the trail has no line for it (no focus change logged); at 16:17:01 focus was 104 then 24001 (tab clicks).
