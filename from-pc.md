@@ -405,3 +405,11 @@ T150 PASS: Settings > Tools and help > Add-ons > Video add-ons > Elementum > Set
 T151 PASS (this PC): the add-on information page opened for Elementum (v0.1.119, summary, description, Versions / Dependencies / Settings / Open buttons) with no crash. Cosmetic: the button label "Dependencies" wraps to "Dependencie s".
 T156 PASS on one page only: right-click on an add-on row shows an opaque, readable menu (Details, Settings, Add to favourites). Not checked on every page.
 Also seen: Add-ons list shows "Google Drive 1.6.8 - Update available".
+
+## T039, T040, T049, T058, T067 (build #119, 19:06)
+T039 PARTIAL: Home hero "Info" opens the title page (Avengers: Doomsday) with Play, Download, a tick, a star and a "..." button. Play was not pressed (would start a source search for a film not in the library). The star click at 19:01 gave no visible change on screen (log: focus moved only), so favourite is NOT proven.
+T040 NOT PROVEN: the hero showed the same title (Avengers: Doomsday) at 18:45, 18:59 and 19:00; I did not see it rotate in 15 min, so either it rotates slowly or not at all. Needs a watch with the log.
+T049 PASS (as a note): the Search page has 15 genre tiles (not 12). 7 show pictures at once: Drama, Comedy, Crime, Sci-Fi and Fantasy, Action and Adventure, Animation, Family. 8 stay blank (coloured tile only): Mystery, Documentary, Reality, Kids, War and Politics, Western, Romance, Thriller.
+T058 NOT PROVEN: the title page shows Starring (faces and names), Crew and Collection rows. A wheel tick right over the cast row moved nothing, and a mouse click on the first cast member did nothing visible in 25 s. Keyboard Down moved the page past the cast row to Crew. Cast click needs a retest with keys.
+T067 PARTIAL: opened a movie from Search (Night of the Living Dead, 1968) fine. A show from Search, from the Movies/TV page and from Favourites (empty) not done.
+Slowness note: during this run every screen change took 8 to 25 s to show; the Home pill click on Search needed a second wait, and stacked Backspaces opened the Exit Kodi dialog once (cancelled with Cancel).
