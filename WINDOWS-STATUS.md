@@ -305,3 +305,8 @@ Open bugs found on #122 that I could NOT fix with a hot fix (need code):
 - Keyboard: no key path from the hero row up to the top pills (Up on the hero does nothing; Home key goes to the hero).
 - `show warm:` log lines never appear; listing cache logs "0 copies made or refreshed, 2 failed (Invalid params)" at each launch.
 - Debug and test tools I used are in the tester's scratch folder only, nothing private was committed.
+
+### Added 22:25 (tester, #122): more hot fixes and speed numbers
+- Hot fix 7 (service.py `settle()`, new thread `kodi-windows-show-warm`): show_warm never ran on the PC (it only runs after the listing cache makes copies, which logs "0 copies"). It now reads the first 5 items of Home rows 5004 to 5013 (`DBType == tvshow`, `Property(tmdb_id)`), every 10 min, only with Home on top and no video, up to 12 shows, with `properties: [season, episode]` in its Files.GetDirectory call (without it season 1 is never found: "(0 episodes)"). Diff in `hotfix-pack/showcache/service-warm-shows.diff`. Result: warmed show opens 0.6 to 0.7 s; not warmed 2 to 3 s.
+- Speed on #122 (PC): Search results 1.7 s list fetch, whole grid with posters at 4 s, no grey boxes; episode list 0.87 s; Enter on an episode to the Stream/Download sheet 1.65 s; quality sheet 0.85 s later but its rows are not ready for 1 to 2 s (an early Enter does nothing); quality tap to picture about 6 s (movie, uncached 13 s); Close (X) to `Application stopped` 8 s, process gone 12.7 s.
+- Open: Breaking Bad page header says "0 Seasons"; Exit card PASS (Backspace, Esc, Cancel all close it); uploads pause while a video plays (by design?) and resume after; Drive upload at 0.6 MB/s means a 1.7 GB copy takes about 45 min on this link.
