@@ -1438,7 +1438,11 @@ def drive_uploads(monitor,home,profile):
  threading.Thread(target=scan_gate_poll,daemon=True).start()
  while not monitor.waitForAbort(delay):
   delay=20
-  if not idle() or not scan_gate.ok():continue
+  if not idle() or not scan_gate.ok():
+   waiting_why='busy' if not idle() else 'not calm'   # PC #127: a scan that never started said nothing; now the reason is logged when it changes
+   if waiting_why!=getattr(preparation_queue,'why',None):preparation_queue.why=waiting_why;diagnostics.event(log,'preparation','scheduler',reason='waiting_'+waiting_why.replace(' ','_'))
+   continue
+  if getattr(preparation_queue,'why',None):preparation_queue.why=None;diagnostics.event(log,'preparation','scheduler',reason='calm_now')
   if not accounts.get_accounts():
    schedule={'reason':'drive_account_missing'}
    if schedule!=last_schedule:
