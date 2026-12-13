@@ -1,4 +1,6 @@
-# PC test list for build #123 (commit 00e167f)
+# PC test list for build #124 (commit a340088; includes everything from #123 00e167f)
+
+Test #124, not #123. Items 12, 15, 16, 17 and 33 below now have fixes (see the #124 section at the end).
 
 Start from the new zip on a FRESH profile. Judge only by what you see on screen. One line per test; log line to read in [brackets].
 
@@ -51,3 +53,11 @@ Start from the new zip on a FRESH profile. Judge only by what you see on screen.
 Tightened: item 6 also read `Kodi Windows show warm pass: N of N shows` and check every `(N episodes)` is not 0. Item 14 also: Up from the hero does nothing harmful. Item 23 needs a cached 2-3 GB title; plan around the slow upload (about 45 min per item): queue it first. Item 11: the note about uploads pausing while a video plays must match what you see (copy % only moves after stopping the video).
 
 Send results to from-pc.md. No private data in the file.
+
+## #124 additions (commit a340088)
+38. Quality sheet: press Enter early, before the cards are ready: the best-fit quality starts by itself once ranked. Report the delay.
+39. Show page header (Breaking Bad): no "0 Seasons"; it shows the real count (7) or no count.
+40. Search and show lists loading: no "TMDb Helper" heading with a spinner; the heading shows only once the list has its own title.
+41. Search results with no poster: the title is written on the card instead of a blank.
+42. Close (X): time to Application stopped and to process gone (guard is now 4 s). Copy the log line `Kodi Windows exit waiting:` (thread name@file:line); it says what holds the exit.
+43. Home launch log: copy any "failed (Invalid params)" line, now with `[kind, N chars]`.
