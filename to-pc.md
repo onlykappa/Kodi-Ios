@@ -1,8 +1,8 @@
-# PC test list for build #126 (commit f30a4ba; includes everything from #123 to #125)
+# PC test list for build #127 (commit f30a4ba; includes everything from #123 to #125)
 
 Start from the new zip on a FRESH profile (or the installer over your copy). Judge only by what you see on screen. One line per test (PASS / FAIL / PARTLY / SKIP and what you saw). Log lines to read are in [brackets]. No private data in the results.
 
-New in #126 (UI rebuilt from the approved mockups, none of it rendered on a PC before): Live Now, Library, show page, download / movie sheet. Please LOOK at each and say what is cut off, overlapping, off-centre or unreachable by keys.
+New in #127 (UI rebuilt from the approved mockups, none of it rendered on a PC before): Live Now, Library, show page, download / movie sheet. Please LOOK at each and say what is cut off, overlapping, off-centre or unreachable by keys.
 
 ## A. Pages rebuilt in this build (look at them, then use keys, then the mouse)
 1. Sports > Live Now: one wide column. League heading with a game count, then one full-width row per game (away team and record at the left, red LIVE, score, clock and a thin bar in the middle, home team at the right, a ">" at the end). Down / Up move a lit row; Enter opens the game; the wheel scrolls; Back (arrow, Esc) leaves. Nothing cut off. With no live games: "Starting soon" rows or the empty message.
@@ -38,3 +38,14 @@ New in #126 (UI rebuilt from the approved mockups, none of it rendered on a PC b
 21. "0 of 0 ready" on Library status with a finished movie: still wrong? [log `Kodi iOS Library index: total= ready= ...`]
 22. Subtitles Download and apply with NO key saved: it should open the key card [was wrong on #124].
 23. AirPlay: does the AirPlay button show a device list now? (last seen failing on #114)
+
+
+## G. AirPlay sending (new in #127; needs an AirPlay TV on the same Wi-Fi)
+AirPlay now runs in its own Python 3.11 inside the package (lib_airplay/python311), not in Kodi's Python 3.8.
+24. Run Tools > AirPlay test. In the log find `Kodi Windows airplay spike: library loaded: pyatv ... helper Python ...`. If it says library failed, copy the exact error line (no private data) and stop.
+25. Same test: does the scan list your TV? Report how many devices it found and their kinds (names ok).
+26. Pick the TV. If it asks for a PIN, type the PIN shown on the TV; report whether pairing worked.
+27. Does the short sample stream play on the TV? Report yes/no and how long until picture.
+28. Report whether Kodi stays responsive during scan and play (no freeze, no stray black console window).
+
+## H. Sources list (mockup only, not built yet): nothing to test.
