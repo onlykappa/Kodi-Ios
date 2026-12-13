@@ -656,3 +656,32 @@ Issues seen with downloads, all of them:
 9. Search: cards without a poster (3 of 21) draw a dark box with a red title.
 10. After a download finishes Library status shows "0 of 0 ready" (the finished movie is not counted); is "ready" meant to count finished downloads?
 11. Exported log: Windows user name in paths (test 13).
+
+## BUILD #124 PC RESULTS, part 1 (23:35). Fresh install from the CI zip (sha256 matches), Drive and AllDebrid signed in by the owner.
+Install: log `Installed build: 124 | commit: a340088`. Test numbers are the ones in to-pc.md. No private data below.
+1 PASS. Home: 100 Down presses stop on the last row (5010), Up goes to 5009; real pointer: last row 5010, second row from the bottom 5009, a third row 5009. Movies: 15012 / 15011. TV: 25011 / 25010. (Keys and real pointer. The real wheel is for the owner by hand.)
+2 PASS. Audio sheet during a video opens ONCE (control 9910); one Backspace closes it and the video keeps playing. One Esc closes it too. (Same on the Subtitle sheet, opened once at 9920.)
+3 PASS-ish. Cold show open: Friends 4.74 s, The Office 3.64 s, Breaking Bad 2.99 s to the seasons list (slower than #122's 2 to 3 s for the first open).
+4 PASS. After playing an episode and stopping it: `Kodi Windows show listings: 24 saved episode lists dropped after playback` (first stop), `1 ...` (second), the next open of season 1 rebuilt (1.0 s) with all 8 episodes.
+5 NOT DONE (Trakt sign out/in is the owner's).
+6 PASS. `show warm: seasons and season 1 (N episodes)` 24 lines, none with 0 episodes, first 40 s after start. (I saw no `show warm pass:` summary line.)
+7 first launch `precompile: 41 add-ons compiled in 9.6 s`; second launch not done yet.
+8 FAIL. Subtitle sheet, no key, Download and apply: the sheet just closes, log `tracks: search en 'Stranger Things' None S1E1 via ` then `auto: nothing found`. No "Add a subtitle key first", no key page.
+9 PASS. After queueing a download: `Kodi Windows queued box: closed a "Playback failed" box after a queued download (1)`; no box left on screen.
+10 PARTLY. Download sheet "Started" shows a dash "—" now (not the current time). Cancel confirm text fully visible: "Stop copying Charade? What was copied is dropped." PASS. Sheet drawn whole, Pause and Cancel on screen.
+11 NOT SEEN. Library status for a cached SD: "Uploading to Google Drive · 599 KB/s · 51 min left". I did not see the "Rarely cached quality" hint or the note about uploads pausing while a video plays (no uncached title tried; I played a video while it uploaded).
+12 / 38 NOT RESULT YET. The quality sheet showed its cards 0.9 s after Stream for an episode, but the ranking (best-fit and focus moving to 1080p) finished only about 13 s later: log `find ... took 1.4 s`, then `check services` 11.5 s later (23:22:50 to 23:23:02, it was 2 s on #122), then `rank`. My early-Enter script did not fire (I matched the wrong window name); will retry.
+13 FAIL. Export diagnostic log box shows the real Windows user name in the path (`C:\Users\<name>\Documents\Kodi Logs\Kodi-build-124-...log`), not <user>. The saved file: 16 lines still contain the name (was 199), 67 are masked. All 16 are Elementum lines with ESCAPED backslashes (`C:\\Users\\<name>\\...`: elementumd start args, TorrentsPath, LibraryPath, Profile, Home, Path, TempPath...), so the mask for single backslashes misses `\\`. No upload_id URLs, no alldebrid.com/f links, no emails.
+14 PASS. Movies hero 14001: Tab goes to the Movies pill (102), Tab again back to 14001, Up x3 on the hero stays 14001. Found: on the pill Right does nothing (arrows cannot move between the top pills), Down from the pill goes to the hero.
+15 / 39 PASS. Breaking Bad header: "8.4 2008 7 Seasons Drama / Crime". Seen: the first frame of the page (under 1 s) is drawn scrolled (Episodes and the season chips at the top, hero missing) and fills in after about 1 s.
+16 / 40 PASS. Search results load: only a spinner and the back arrow, no "TMDb Helper" heading.
+17 / 42 not yet.
+18 Search list fetch 1.8 to 2.6 s (grid with posters about 4 s as before). 19 show page: saved (repeat) 0.75 s; warmed 1.2 s; cold 3 to 4.7 s. 20 episode list on screen 0.68 s (was 0.87). 21 episode click to Stream sheet 1.48 s (was 1.65). 22 quality tap to picture about 6 to 8 s (log: quality answer 23:24:32.7, Creating Demuxer 4 s later). 23 not exercised yet (see below).
+26 PASS (Exit card text, buttons, Esc closes). 29 PASS (Home key: TV 24001, Movies 14001).
+31 PASS. `Library posters fetched ahead: 28 asked, 28 stored, 5.6 s`.
+32 PASS. Volume row and the audio stream row work (stream 0 to 1 by Enter). Odd: 3 Left presses took volume from 100 to 0 and 3 Right presses back to only 8 (too coarse, not symmetrical). Audio sheet lists a French track first (a French/Castellano release was picked as best-fit 1080p for Stranger Things S1E1; English is stream 2): the source ranker does not prefer English audio.
+33 / 41 PASS-ish. In "Night of the Living Dead" results 2 of the first 21 cards have no poster (3 in #122); the title is now written on the card (centered, red italic, the title also repeats below, cut as "Night of the Livin..."): readable but ugly.
+36 Two Trakt 401 lines at launch (account not signed in at that moment). Invalid params: `2 failed (ra423d164f8b62eb: Invalid params. [info=trakt_becauseyouwatched, 103 chars]; r4509474c3cd197e: Invalid params. [info=trakt_becauseyouwatched, ...]` (28 copies made): so it is the two Trakt "because you watched" rows that fail, while Trakt is not signed in.
+37 not checked closely: art, plots and watched marks looked normal on the Breaking Bad page from the saved listing.
+34 Cancel dialog PASS (No/Esc keeps the download); Pause/Resume and Yes not repeated on #124.
+Download queued for the converter test (23): Charade (1963, public domain) SD 1.8 GB: queued at 23:14:48, uploading at 0.6 MB/s again (the same speed on a new install, so this is probably the owner's line).
