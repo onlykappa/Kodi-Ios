@@ -10618,3 +10618,13 @@ WIN-126 update 11: root cause found upstream. pyatv 0.18.0 plays a video the pre
 - Note: the 82 s between `scan: 2 TVs` and `stream set up` was the Choose-a-TV card waiting for the tap; not a bug.
 
 WIN-126 update 15 (owner confirmations, build #137 with the tester's import fix): the Apple HLS sample and the PC test picture "worked, connected nearly instantly after I pressed enter"; "pausing and skipping worked" from the PC card. The plain https .mp4 link: "just loading, nothing is making it through" (the unhandled FCUP request in update 14). Next test by the tester: a Drive video from the player's Play on TV icon (it goes through the Drive proxy on the PC, a LAN URL).
+
+### WIN-126 update 16: consolidated list of AirPlay fixes for build 138 (from the tester, build #137)
+
+1. MUST FIX: `airplay_helper.py` cannot import `airplay_tvos26` in the packaged Python 3.11 (its own folder is not on `sys.path`). Insert `os.path.dirname(os.path.abspath(__file__))` into `sys.path` before the import (the tester's 4-line fix), with a test.
+2. The "Sending to <TV>, please wait" card stays about 6 s after the video is on the TV (fixed `settle` timer). Answer `start` on the first `playbackState` `loading` or `playing` event instead (update 13).
+3. The "Playing on <TV>" card's progress bar never moves (stuck at 0 for the 20 s test picture and the Apple sample). Pause, resume and skip work (`setRate` answered 200; after pause the centre icon shows play). Position and duration are not read for the tvOS 26 flow (`state` returns none): read them from the event channel (`timeJumped` and playbackState events carry a position) or ask with `playbackInfo` over `/command`.
+4. A plain https .mp4 link never plays: the unanswered `unhandledURL` / `FCUP_Response_URL` request (update 14).
+5. Stop on the card ends the send and returns to the Tools page: works.
+6. The Choose-a-TV card appears after the four-choice "Send what?" sheet and waits for a tap on a TV name (no auto-pick with two TVs): as designed.
+- Next from the tester: send a Drive movie (Library > Movies, player's Play on TV icon) to the Bedroom TV.
