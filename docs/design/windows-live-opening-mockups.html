@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Windows: opening a live channel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;padding:32px 0 60px}
+.wrap{width:960px;margin:0 auto}
+h1{font-size:26px;margin-bottom:10px}
+.tag{display:inline-block;border:1px solid #ff9f0a;color:#ff9f0a;border-radius:6px;padding:2px 8px;font-size:13px}
+.note{color:#aaa;font-size:15px;line-height:1.45;margin:12px 0 8px}
+.cap{color:#bbb;font-size:15px;margin:34px 0 8px}.cap b{color:#fff}
+.win{position:relative;width:960px;height:540px;border-radius:12px;overflow:hidden;background:#000}
+/* the game page behind, dimmed */
+.behind{position:absolute;inset:0;opacity:.38;filter:blur(1px)}
+.behind .glow{position:absolute;width:300px;height:300px;border-radius:50%;top:20px}
+.behind .t{position:absolute;top:60px;left:0;right:0;text-align:center;font-size:40px;font-weight:800}
+.behind .rows{position:absolute;left:22px;right:22px;top:330px}
+.behind .rows i{display:block;height:44px;border-radius:10px;background:#1c1c1e;margin-bottom:8px}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.62)}
+/* the card */
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;background:#1c1c1e;border-radius:26px;padding:26px 30px 22px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.live{text-align:center;font-size:14px;font-weight:800;color:#ff453a;letter-spacing:.04em;display:flex;justify-content:center;align-items:center;gap:7px}
+.live:before{content:"";width:9px;height:9px;border-radius:50%;background:#ff453a}
+.lg{text-align:center;font-size:13px;color:rgba(235,235,245,.6);margin-top:4px}
+.teams{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;margin-top:18px}
+.team{text-align:center}
+.crest{width:84px;height:84px;margin:0 auto;display:flex;align-items:center;justify-content:center}.crest svg{width:84px;height:84px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45))}
+.nm{font-size:18px;font-weight:700;margin-top:10px}
+.at{text-align:center;font-size:15px;color:rgba(235,235,245,.6)}
+.ring{width:44px;height:44px;margin:22px auto 0;border-radius:50%;border:4px solid rgba(255,255,255,.18);border-top-color:#0a84ff}
+.stage{text-align:center;font-size:18px;font-weight:700;margin-top:12px}
+.sub{text-align:center;font-size:14px;color:rgba(235,235,245,.6);margin-top:4px}
+.marks{display:flex;gap:9px;justify-content:center;margin-top:12px}
+.marks i{width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+.marks i.d{background:#0a84ff}.marks i.on{background:linear-gradient(90deg,#0a84ff 50%,rgba(255,255,255,.2) 50%)}
+.btns{display:flex;justify-content:center;gap:12px;margin-top:20px}
+.b{height:44px;border-radius:22px;padding:0 30px;display:flex;align-items:center;font-weight:700;font-size:16px;background:#2c2c2e;white-space:nowrap}
+.b.w{background:#fff;color:#000}
+.b.f{outline:3px solid rgba(255,255,255,.5);outline-offset:3px}
+.icon{width:64px;height:64px;margin:6px auto 0;border-radius:50%;background:rgba(255,69,58,.16);display:flex;align-items:center;justify-content:center}
+.logo{width:96px;height:96px;margin:16px auto 0;border-radius:22px;background:linear-gradient(145deg,#2f6fed,#1b3f9a);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.ch{text-align:center;font-size:22px;font-weight:800;margin-top:12px}
+.now{text-align:center;font-size:14px;color:rgba(235,235,245,.6);margin-top:3px}
+.behind .list{position:absolute;left:22px;right:22px;top:70px}
+.behind .list i{display:block;height:52px;border-radius:10px;background:#1c1c1e;margin-bottom:9px}
+.behind .hd{position:absolute;top:24px;left:22px;font-size:30px;font-weight:800}
+</style></head><body><div class="wrap">
+<h1>Windows: opening a live channel</h1>
+<span class="tag">MOCKUP (evidence class: mockup, not a Kodi render)</span>
+<div class="note">Owner, 2026-12-14: pressing a channel in Live TV shows the Library page with nothing saying a stream is opening. This is the missing opening card, in the same family as the approved sports opening card (docs/design/windows-sports-opening-mockups.html): one centred card over the dimmed channel list, LIVE, the channel's own logo, its name and the programme on now, one turning ring, a stage line, three marks (found, connecting, starting) and Cancel. It appears at once on the tap, and Back or Cancel returns to the channel list, never to Library. Drawn 960 &times; 540 (half of 1920 &times; 1080). The logo and names are stand-ins; the app loads the real channel logo and guide data.</div>
+<div class="cap"><b>A. Opening.</b> Shown at once when a channel is pressed. Esc or Cancel stops and returns to the channel list.</div>
+<div class="win">
+ <div class="behind"><div class="hd">Live TV</div><div class="list"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+ <div class="shade"></div>
+ <div class="card">
+  <div class="live">LIVE</div>
+  <div class="logo">7</div><div class="ch">Channel 7</div><div class="now">Evening News &middot; 6:00 &ndash; 7:00 PM</div>
+  <div class="ring"></div><div class="stage">Opening your channel</div><div class="sub">Finding a stream</div>
+  <div class="marks"><i class="on"></i><i></i><i></i></div>
+  <div class="btns"><span class="b f">Cancel</span></div>
+ </div></div>
+<div class="cap"><b>B. Connecting.</b> Same card, the stage line moves on and the marks fill. The card closes by itself when the first picture shows.</div>
+<div class="win">
+ <div class="behind"><div class="hd">Live TV</div><div class="list"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+ <div class="shade"></div>
+ <div class="card">
+  <div class="live">LIVE</div>
+  <div class="logo">7</div><div class="ch">Channel 7</div><div class="now">Evening News &middot; 6:00 &ndash; 7:00 PM</div>
+  <div class="ring"></div><div class="stage">Starting playback</div><div class="sub">1080p &middot; live</div>
+  <div class="marks"><i class="d"></i><i class="d"></i><i class="on"></i></div>
+  <div class="btns"><span class="b f">Cancel</span></div>
+ </div></div>
+<div class="cap"><b>C. A stream did not start: the next one is tried by itself.</b> "Stream 2 of 3" appears only after one failed.</div>
+<div class="win">
+ <div class="behind"><div class="hd">Live TV</div><div class="list"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+ <div class="shade"></div>
+ <div class="card">
+  <div class="live">LIVE</div>
+  <div class="logo">7</div><div class="ch">Channel 7</div><div class="now">Evening News &middot; 6:00 &ndash; 7:00 PM</div>
+  <div class="ring"></div><div class="stage">Trying another stream</div><div class="sub">Stream 2 of 3</div>
+  <div class="marks"><i class="on"></i><i></i><i></i></div>
+  <div class="btns"><span class="b f">Cancel</span></div>
+ </div></div>
+<div class="cap"><b>D. Nothing started.</b> The ring and marks give way to one message and two buttons. Back returns to the channel list.</div>
+<div class="win">
+ <div class="behind"><div class="hd">Live TV</div><div class="list"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+ <div class="shade"></div>
+ <div class="card">
+  <div class="live">LIVE</div>
+  <div class="logo">7</div><div class="ch">Channel 7</div><div class="now">Evening News &middot; 6:00 &ndash; 7:00 PM</div>
+  <div class="icon"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#ff453a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 27 25H3Z"/><path d="M15 12v6M15 22v.5"/></svg></div>
+  <div class="stage">This channel did not start</div><div class="sub">Channels can be off air for a few minutes.</div>
+  <div class="btns"><span class="b w f">Try again</span><span class="b">Back</span></div>
+ </div></div>
+</div></body></html>
