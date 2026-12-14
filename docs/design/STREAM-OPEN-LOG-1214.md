@@ -86,3 +86,35 @@ log is quoted. No file was edited.
   `$INFO[Window(home).Property(KodiIOS.WatchHold.Foot)]`, set `Foot` to "Opening…" at the answer. Either is a Kodi skin XML change, so it needs a rig render and
   the owner's eyes (policy sections 7 and 9). Risk: the hold exists so the show page never flashes between Stream and the sheet; clear it only **after** the sheet is
   on screen (which `make_chooser.begin` does at once), so that gap is not reopened.
+
+---
+
+# Ranking against the owner baseline (streams 10 s, downloads 3 s, sports/live 5 s, pages 1 s, Continue under 5 s)
+
+The two phone opens in the log both fail: Black Clover Continue 14.4 s (target under 5 s), Punisher 11.8 s (target 10 s). Gaps are computed from the
+advisor's numbers for that log (from code and quoted logs, not measured by me). I have no phone log for downloaded films, sports, live or pages in this
+conversation, so those four baselines are **unknown** on the phone: I cannot say they pass or fail.
+
+## What each failing open must lose
+- **Punisher 11.8 s -> under 10 s needs about 2 s.** The hand-over wait is 3.7 s (item 2 below saves 2.7-3.7 s on this link). That alone passes.
+- **Black Clover Continue 14.4 s -> under 5 s needs about 9.5 s.** Two pieces: "streams ready" 7.9 s and 6.6 s to the picture.
+  - The 6.6 s is three cold 4 MiB blocks (about 2.3 s each). Keeping the blocks Kodi really reads (item 1) takes it to about 1.3 s (the ISSUE-707 figure for a
+    cache-route open). That is the biggest single saving, about 5 s.
+  - The 7.9 s "streams ready" for a Continue with resolve 0.0 s is **not explained by code I read**. `link_warm.link_answers`/`continue_guard.Probe` run
+    off the main path (a thread, once per 2 s). I cannot say what the 7.9 s is made of without the `Kodi iOS trace open` lines (each step with its
+    `+ms`). Until that is seen, the under-5 s Continue target is not reachable by reasoning alone: 1.3 s picture plus an unexplained 7.9 s is still 9 s.
+
+## Ranking (needed for the baseline first)
+1. **Continue opening: keep the blocks Kodi actually read** (`resume_cache.wanted` + a record of the opening's first reads in `remote_media`). Needed for Continue
+   under 5 s. About 5 s saved on Black Clover. Phone-safe: same 12 blocks x 4 MiB per title, Wi-Fi only. Evidence first: a replay of the same episode whose `cache read`
+   offsets repeat; Kodi debug log optional.
+2. **Hand-over: decide by speed, early** (`remote_media.answered`/`hopeless`, or a per-host remembered block time). Needed for streams under 10 s (Punisher)
+   and helps every fresh stream on a slow CDN. 2.7-3.7 s saved. Phone-safe (only changes when the app gives up waiting).
+3. **Find what the 7.9 s is** (trace lines). Needed for Continue under 5 s; a measurement step, no code change. Ask for `Kodi iOS trace open` and
+   `Kodi iOS open summary` for that Continue.
+4. **Log the cause of `link warm: 0 blocks`** (`link_warm.warm`: exception class or HTTP status). Log-only. It tells whether the remembered Continue link is
+   already dead or refused at the time of the warm-up, which would also explain slow Continue opens.
+5. **The stale get-it card after the pick** (`pages.busy_dialog` `held`, `IOSOpen.*`). Needed for the owner's UI complaint, not for any time baseline;
+   it affects how long the wait feels, not its length. UI work: policy and rig render first.
+
+## Already met on the phone (from the log): none of the two. Not known: downloads (3 s), sports/live (5 s), pages (1 s).
