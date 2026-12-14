@@ -40,3 +40,19 @@ Machine: PC test rig, Kodi portable. Times are seconds from Player.Open to first
 - Why the warm open reads that region at all: the fragment map covers moof offsets, not these reads.
 - Which Kodi reader issues the 3.1-3.9 GB reads during open (probably an audio/subtitle track or the index); not confirmed.
 - Suggested for the coder: log which block indexes each read needs and whether the filler has them, on the first open.
+
+## HOTFIX 2: Night first open (13.3 s cold)
+- Try 1: head prefetch 24 -> 256 MB (drive_cache.py HEAD_BLOCKS). Not measured: the Night prefetch did not run after the restart and the play click missed the start dialog. Reverted to 24 MB, so the installed copy has no change for this idea.
+- Night's own numbers: cold 13.3 s; demuxer 1.8 s; stream open 11.6 s; 10 hops at 27-204 MB (0.3-1.0 s each); fragment map 5.1 s.
+- Not tried: 3 tries not used; no fix found.
+
+## HOTFIX 3: Search and show page
+- Not finished. The log line "Kodi Windows show page: ... the season folder returned 11 items in 5.0 s" is the slow call: the season folder listing from the TMDb helper, not the Drive path.
+- Search: results after roughly 25-30 s (screen timing only); the log did not yet show the URL or call behind the search.
+- Show page: page-parts line at +0.07 s after the click; season list at about +13 s.
+
+## Handoff (for the fresh session)
+- Installed copy: `C:\Users\Balla\Kodi-Reimagined-141\Kodi-Reimagined-Windows-x64-TEST` (build #141 + hot fixes 1 tries 1-3). Backups: `*.orig-142` next to drive_proxy.py, drive_cache.py, drive_stream.py.
+- Test scripts (PC scratchpad, not in git): t141_diag.ps1 (Player.Open or click, timing, hop breakdown), t141_fall.ps1, click.ps1, shot.ps1, front.ps1.
+- Owner sign-ins: copied from build 140 into 141 `portable_data\userdata`.
+- Still to test: HOTFIX 2 (Night, 3 tries), HOTFIX 3 (search and season call, 3 tries), HOTFIX 4 (debrid 4K), sports, Home/wheel/Back (Back stops playback: FAIL).
