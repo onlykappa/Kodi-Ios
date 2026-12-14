@@ -256,3 +256,10 @@ run the Windows build. `P` = present, `Pt` = partial, `A` = absent, `?` = I cann
   `Drive read: kind=range` lines that precede the press).
 - Row 9: after Stop, check the cache folder size for the played file.
 - Open with `Kodi iOS Drive range:` lines on and list `start=` offsets in order for Fall: stepping by a fragment size means the walk.
+
+## 11. Addendum: why a Windows warm reopen can still read Drive at 3.1-3.9 GB
+
+From code on `feature/windows-desktop` (diff against main of `drive_proxy.py`: +190 lines, WIN-150/154). See `IOS-SPEED-PATH-SUMMARY.md` section B.
+The cache key `(file_id, size, index)` and the URL do not change per open; the token is a header. Four candidates, none measured:
+`FRAGMENT_BLOCKS` was 256 before WIN-154 (129 moofs x up to 2 blocks truncates the far region), partial mid-block reads store nothing, the
+128-entry write queue drops blocks, and LRU eviction against `store.cap`.
