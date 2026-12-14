@@ -26,6 +26,7 @@ HOST = 'www.googleapis.com'
 PIECE = 256 * 1024
 TIMEOUT = 30
 PROPERTY = 'KodiIOS.DriveProxy'   # Home window property: the port while the proxy runs
+LOCAL = None                      # WIN-152 (Windows only): the runtime's local_copy.Store; None everywhere else
 CURRENT = []                      # roadmap 3.5: the running server, so the one-minute summary can read its stats
 WARM_HEAD = 4 * 1024 * 1024       # roadmap 1A.4: bytes from the start kept ready when a title's page opens
 WARM_TAIL = (4 if os.name == 'nt' else 1) * 1024 * 1024   # ... and from the end (an MP4's fragment index sits there; WIN-150: the PC reads the whole mfra)
@@ -722,6 +723,45 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
         return True
 
+    def _from_local(self, file_id, rng, started):
+        """WIN-152 (Windows): answer a ranged read from the title's copy on disk for as long as the copy has the bytes; a gap is asked of Drive
+        (and the copy is told to fetch it next). False when the copy does not have the first byte, so the ordinary path runs."""
+        size = LOCAL.size(file_id)
+        match = re.fullmatch(r'bytes=(\d+)-(\d*)', rng)
+        if not size or not match:
+            return False
+        first = int(match.group(1))
+        last = min(int(match.group(2)), size - 1) if match.group(2) else size - 1
+        if first > last or not LOCAL.covered(file_id, first, last + 1):
+            return False
+        self.send_response(206)
+        self.send_header('Content-Length', str(last - first + 1))
+        self.send_header('Content-Range', 'bytes %d-%d/%d' % (first, last, size))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Type', self._type(self.path, (self.sizes.get(file_id) or (0, 'video/mp4'))[1]))
+        self.end_headers()
+        pos, step = first, 4 << 20
+        try:
+            while pos <= last:
+                n = LOCAL.covered(file_id, pos, min(last + 1, pos + step))
+                if not n:
+                    break
+                self.wfile.write(LOCAL.read(file_id, pos, n))
+                pos += n
+            if pos <= last:
+                rest = self.upstream.get(file_id, 'bytes=%d-%d' % (pos, last))
+                if rest.status != 206:
+                    rest.read()
+                    self.close_connection = True
+                else:
+                    for piece in self._stream(rest):
+                        self.wfile.write(piece)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.upstream.drop()
+            self.close_connection = True
+        self.upstream.log('Kodi iOS Drive range: start=%d cached=%d local' % (first, pos - first))
+        return True
+
     def _small_miss(self, file_id, rng, started):
         """WIN-150 (Windows): a small ranged read nothing has cached (Kodi's moof hops, 0.2 MB) is fetched as its whole aligned blocks, stored, and
         the asked part sent, so the next open of the file is warm."""
@@ -818,6 +858,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         parts = urllib.parse.urlsplit(self.path).path.split('/')
         file_id = urllib.parse.unquote(parts[2]) if len(parts) >= 3 else ''
         state = self.warm.start(self.upstream, self.sizes, file_id) if (file_id and self.warm) else 'unavailable'
+        if file_id and os.name == 'nt' and LOCAL is not None:
+            LOCAL.start(file_id, os.path.splitext(urllib.parse.unquote(parts[3] if len(parts) > 3 else ''))[0][:60])
         self.send_response(202 if state != 'unavailable' else 404)
         self.send_header('Content-Length', '0')
         self.end_headers()
@@ -849,6 +891,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         rng = self.headers.get('Range')
+        if os.name == 'nt' and LOCAL is not None:
+            LOCAL.start(file_id, os.path.splitext(urllib.parse.unquote(self.path.split('/')[3] if self.path.count('/') >= 3 else ''))[0][:60])
+            if rng and self._from_local(file_id, rng, started):
+                return
         if rng and self._from_warm(file_id, rng, started):
             return
         if rng and self.blocks and self._from_blocks(file_id, rng, started):
