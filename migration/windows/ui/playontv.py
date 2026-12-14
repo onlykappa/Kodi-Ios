@@ -256,6 +256,7 @@ def _scrubber():
     """Boards A, B and F. The bar: a track, the played part (image 9804, its width set from the script) and Kodi's own slider on top (9801), whose handle is dragged or clicked with the mouse and
     stepped 10 s by the arrows (the script sets its range to the length with setFloat(position, 0, 10, length)). While dragging (pt.drag) the handle's bubble shows the target time.
     With no length yet (pt.bar 0) a slim segment slides along the track and the slider is hidden, so nothing can be dragged."""
+    live = 'String.IsEqual(Window.Property(pt.live),1)'
     ty = BAR_Y + (BAR_H - TRACK_H) // 2
     out = p.image(RX, ty, RW, TRACK_H, p.MEDIA + 'dot.png', '38FFFFFF', border='5')
     # A progress control drew this part with its texture's own size and offset (owner screenshot 2026-12-14: a fat white pill under the thin track, away from the knob). An image
@@ -263,9 +264,9 @@ def _scrubber():
     out += ('<control type="image" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>0</width><height>%d</height><texture border="5" colordiffuse="%s">%sdot.png</texture></control>'
             % (FILL, KNOWN, RX, ty, TRACK_H, p.WHITE, p.MEDIA))
     seg = 170
-    out += ('<control type="group"><visible>!%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
+    out += ('<control type="group"><visible>!%s + !%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
             '<animation effect="slide" start="0,0" end="%d,0" time="1400" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>%s</control>'
-            % (KNOWN, RX, ty, seg, TRACK_H, RW - seg, p.image(0, 0, seg, TRACK_H, p.MEDIA + 'dot.png', 'B3FFFFFF', border='5')))
+            % (KNOWN, live, RX, ty, seg, TRACK_H, RW - seg, p.image(0, 0, seg, TRACK_H, p.MEDIA + 'dot.png', 'B3FFFFFF', border='5')))
     out += ('<control type="slider" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
             '<texturesliderbar>%sclear48.png</texturesliderbar><textureslidernib colordiffuse="FFE5E5EA">%sknob.png</textureslidernib>'
             '<textureslidernibfocus colordiffuse="%s">%sknob.png</textureslidernibfocus><onup>%d</onup><ondown>%d</ondown></control>'
@@ -276,7 +277,8 @@ def _scrubber():
     ly = BAR_Y + BAR_H + 14
     out += p.label(RX, ly, 400, 40, prop('pt.at'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
     out += p.label(RX + RW - 520, ly, 520, 40, prop('pt.left'), 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>%s</visible>' % KNOWN)
-    out += p.label(RX + RW - 520, ly, 520, 40, 'Getting the length…', 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>!%s</visible>' % KNOWN)
+    out += p.label(RX + RW - 520, ly, 520, 40, 'Getting the length…', 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>!%s + !%s</visible>' % (KNOWN, live))
+    out += p.label(RX, ly, 400, 40, '[B]Live[/B]', 'wd_body', p.ACCENT, 'left', '<aligny>center</aligny><visible>%s</visible>' % live)
     return out
 
 

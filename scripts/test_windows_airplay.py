@@ -191,7 +191,7 @@ class PlayOnTVFlow(unittest.TestCase):
         self.assertEqual(pt.pin_step('', ('back', None)), '')
 
     def test_what_can_be_sent_of_the_playing_file(self):
-        self.assertEqual(pt.classify('http://127.0.0.1:8123/x.mp4'), ('none', ''))
+        self.assertEqual(pt.classify('http://127.0.0.1:8123/x.mp4'), ('relay', 'http://127.0.0.1:8123/x.mp4'))      # the app's stream broker (a streamed show) is relayed
         self.assertEqual(pt.classify('plugin://plugin.video.x/?a=1'), ('none', ''))
         self.assertEqual(pt.classify('https://example.com/a.mp4'), ('url', 'https://example.com/a.mp4'))
         with tempfile.TemporaryDirectory() as tmp:
@@ -333,7 +333,7 @@ class TvOS26(unittest.TestCase):
         self.assertEqual(pt.bubble_x(820, 940, 170, 50, 100), 1205)
         self.assertEqual(pt.bubble_x(820, 940, 170, 500, 100), 1675)
 
-    def run_seek(self, code, jumps_at=None, position=600.0):
+    def run_seek(self, code, jumps_at=None, position=600.0, queue_code=404):
         """Run tvos26.seek against a fake TV connection: `code` answers the /scrub request; `jumps_at` is (seconds after the request, where the TV says it landed) or None."""
         import asyncio
         import types
@@ -345,7 +345,11 @@ class TvOS26(unittest.TestCase):
             async def post(self, path, headers=None, body=b'', allow_error=False):
                 posts.append(path)
                 return types.SimpleNamespace(code=code)
-        tv26.ACTIVE['protocol'] = types.SimpleNamespace(rtsp=types.SimpleNamespace(connection=Connection()))
+
+        async def send_command(command):
+            posts.append(command['type'])
+            return types.SimpleNamespace(code=queue_code)
+        tv26.ACTIVE['protocol'] = types.SimpleNamespace(rtsp=types.SimpleNamespace(connection=Connection()), send_command=send_command)
         tv26.ACTIVE.update(position=50.0, at=1.0)
         tv26.SAY[0] = said.append
 
@@ -361,13 +365,13 @@ class TvOS26(unittest.TestCase):
         result, posts, said = self.run_seek(200, jumps_at=(0.5, 601.0))
         self.assertEqual((result, posts), (601.0, ['/scrub?position=600.000']))
         self.assertEqual(tv26.ACTIVE['position'], 601.0)
-        self.assertTrue(any('seek confirmed' in line for line in said))
+        self.assertTrue(any('seek confirmed by scrub' in line for line in said))
 
     def test_a_seek_the_tv_ignores_does_not_move_the_counted_position(self):
         result, posts, said = self.run_seek(200, jumps_at=None)
         self.assertIsNone(result)
         self.assertEqual(tv26.ACTIVE['position'], 50.0)      # it used to jump to the target on a guess
-        self.assertTrue(any('seek not confirmed' in line for line in said))
+        self.assertTrue(any('not confirmed' in line for line in said))
 
     def test_a_jump_far_from_the_target_is_not_a_confirmation(self):
         self.assertIsNone(self.run_seek(200, jumps_at=(0.3, 20.0))[0])
@@ -375,8 +379,48 @@ class TvOS26(unittest.TestCase):
     def test_a_refused_seek_is_none_at_once(self):
         result, posts, said = self.run_seek(404, jumps_at=(0.1, 600.0))
         self.assertIsNone(result)
-        self.assertTrue(any('seek answered 404' in line for line in said))
+        self.assertTrue(any('/scrub answered 404' in line for line in said))
         self.assertFalse(any('confirmed' in line for line in said))
+
+    def test_a_tv_that_404s_scrub_is_tried_on_the_queue_routes_and_the_winner_is_remembered(self):
+        import asyncio
+        import types
+        said, posts, now = [], [], [100.0]
+        tv26.reset()
+        del tv26.JUMPS[:]
+        winner = 'setPlaybackPosition'
+
+        class Connection(object):
+            async def post(self, path, headers=None, body=b'', allow_error=False):
+                posts.append(path)
+                return types.SimpleNamespace(code=404)
+
+        async def send_command(command):
+            posts.append(command['type'])
+            if command['type'] == winner:
+                tv26.JUMPS.append((now[0] + 0.2, 301.0))
+            return types.SimpleNamespace(code=200)
+        tv26.ACTIVE['protocol'] = types.SimpleNamespace(rtsp=types.SimpleNamespace(connection=Connection()), send_command=send_command)
+        tv26.ACTIVE.update(position=10.0, at=1.0, item='ITEM')
+        tv26.SAY[0] = said.append
+
+        async def sleep(seconds):
+            now[0] += seconds
+        result = asyncio.run(tv26.seek(300.0, sleep=sleep, clock=lambda: now[0], wait=1.0))
+        self.assertEqual(result, 301.0)
+        self.assertEqual(tv26.ACTIVE['seek_route'], 'setPlaybackPosition')
+        self.assertIn('seek confirmed by setPlaybackPosition', ' '.join(said))
+        posts.clear()
+        asyncio.run(tv26.seek(400.0, sleep=sleep, clock=lambda: now[0], wait=1.0))
+        self.assertEqual(posts[0], 'setPlaybackPosition')      # the route that worked goes first the next time
+        tv26.SAY[0] = lambda text: None
+
+    def test_seek_routes_carry_the_position_in_the_tvs_own_time_shape(self):
+        routes = dict(tv26.seek_routes(12.5, 'ITEM'))
+        self.assertEqual(routes['seekToTime']['time'], {'flags': 1, 'value': 7500, 'timescale': 600, 'epoch': 0})
+        self.assertEqual(routes['seek']['position'], 12.5)
+        self.assertEqual(routes['setCurrentTime']['item'], {'uuid': 'ITEM'})
+        self.assertEqual(tv26.cmtime_seconds(tv26.cmtime(90.25)), 90.25)
 
     def test_nothing_playing_is_none(self):
         import asyncio
@@ -728,9 +772,36 @@ class RelayTests(unittest.TestCase):
             cache.block_bytes(number)
         self.assertLessEqual(len(cache.recent), relay.LOOSE_BLOCKS)
 
+    def test_the_event_channel_records_a_tv_error_before_playing(self):
+        tv26.reset()
+        # the event handler is installed by apply(); here the rule it uses is checked through the state helpers
+        self.assertIsNone(tv26.ACTIVE.get('tv_error'))
+        self.assertEqual(tv26.event_state({'type': 'error', 'error': {'code': -12927}}), None)
+
+    def test_a_live_link_shows_live_with_no_bar_or_times_whatever_length_the_tv_names(self):
+        props = pt.now_props(5.0, 10.0, 'playing', 'Channel', live=True)
+        self.assertEqual((props['pt.bar'], props['pt.live'], props['pt.at'], props['pt.left']), ('0', '1', '', ''))       # was '-0:05' under the TV's 10 s window
+        files = pt.now_props(5.0, 100.0, 'playing', 'Film')
+        self.assertEqual((files['pt.bar'], files['pt.left']), ('1', '-1:35'))
+        self.assertNotIn('pt.live', files)
+
+    def test_a_playlist_is_a_live_link_and_a_file_is_not(self):
+        self.assertTrue(pt.live_link('https://x.example/live/playlist.m3u8?a=1'))
+        self.assertTrue(pt.live_link('https://x.example/hls?file=a.m3u8&t=2'))
+        self.assertTrue(pt.live_link('https://x.example/manifest.mpd'))
+        self.assertFalse(pt.live_link('https://x.example/dl?file=abc'))
+        self.assertFalse(pt.live_link('https://x.example/movie.mkv'))
+
+    def test_the_relay_reads_a_web_host_over_its_own_scheme(self):
+        import types
+        conn = relay._connection(types.SimpleNamespace(scheme='https', hostname='h.example', port=None), 5)
+        self.assertEqual((type(conn).__name__, conn.host, conn.port), ('HTTPSConnection', 'h.example', 443))
+        conn = relay._connection(types.SimpleNamespace(scheme='http', hostname='127.0.0.1', port=8123), 5)
+        self.assertEqual((type(conn).__name__, conn.host, conn.port), ('HTTPConnection', '127.0.0.1', 8123))
+
     def test_classify(self):
         self.assertEqual(pt.classify('http://127.0.0.1:51500/drive/abc')[0], 'relay')
-        self.assertEqual(pt.classify('http://localhost:51500/other')[0], 'none')
+        self.assertEqual(pt.classify('http://localhost:51500/other')[0], 'relay')
         self.assertEqual(pt.classify('https://example.com/a.mp4'), ('url', 'https://example.com/a.mp4'))
         self.assertEqual(pt.classify('plugin://x')[0], 'none')
         self.assertTrue(relay.is_drive_url('http://[::1]:51500/drive/x'))

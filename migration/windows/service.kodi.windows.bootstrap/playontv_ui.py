@@ -78,9 +78,11 @@ def heartbeat_line(since_playing, device_state, kind, now, last, seconds):
 LENGTH_UNKNOWN = 'Getting the length…'
 
 
-def now_props(position, total, device_state, facts):
+def now_props(position, total, device_state, facts, live=False):
     """The Now page's text: pt.bar 1 with time played and '-time left' once the TV named the length (boards A-C); without a length the bar slides and only the time played shows
     (board F); 'Preparing the video for the TV' in place of the facts while it loads and nothing is known."""
+    if live:      # a live link has no length (the TV names a short window as one): no bar, no times, the page says Live
+        return {'pt.bar': '0', 'pt.live': '1', 'pt.at': '', 'pt.left': '', 'pt.facts': facts}
     known = bool(total) and position is not None
     loading = str(device_state or '') in ('loading', '')
     return {'pt.bar': '1' if known else '0', 'pt.at': clock(position) if position is not None else '',
@@ -465,7 +467,7 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
 
     def seek_to(position, how):
         began = time.monotonic()
-        reply = helper.call({'cmd': 'seek', 'position': round(position, 1)}, wait=8)
+        reply = helper.call({'cmd': 'seek', 'position': round(position, 1)}, wait=16)
         if reply.get('ok'):
             landed = reply.get('position')
             state['position'] = landed if isinstance(landed, (int, float)) else position      # the TV's own answer when it gave one
@@ -552,10 +554,10 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                 if reply.get('ok'):
                     position, total = reply.get('position'), reply.get('total')
                     dragging = state['target'] is not None or time.monotonic() - state['drag_at'] < SETTLE + 1.0
-                    state['total'] = total or None
+                    state['total'] = None if kind == 'live' else (total or None)
                     if not dragging:
                         state['position'] = position
-                        show(now_props(position, total, reply.get('device_state'), facts))
+                        show(now_props(position, total, reply.get('device_state'), facts, live=(kind == 'live')))
                         if total and position is not None:
                             try:
                                 page.getControl(BAR).setFloat(float(position), 0.0, 10.0, float(total))
@@ -563,6 +565,11 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                             except Exception:
                                 pass
                     now = time.monotonic()
+                    if str(reply.get('device_state')) == 'failed' and not state.get('failed'):
+                        state['failed'] = True
+                        state['reason'] = 'the TV could not play the video'
+                        log('the TV took the video but cannot play it')
+                        show({'pt.status': 'This TV could not play the video. Press Stop to go back.'})
                     if str(reply.get('device_state')) == 'playing' and beat['since'] is None:
                         beat['since'] = beat['last'] = now
                         log('timeline %s: playing' % stamp())
@@ -596,12 +603,17 @@ def classify(path):
     if low.startswith(('http://', 'https://')):
         host = low.split('/')[2].split('@')[-1].split(':')[0]
         if host in ('127.0.0.1', 'localhost', '::1', '[::1]'):
-            import airplay_relay
-            return ('relay', path) if airplay_relay.is_drive_url(path) else ('none', '')
+            return ('relay', path)      # the app's own loopback servers (the Drive proxy, the stream broker): the relay reads them with Range requests and the TV reads the relay
         return ('url', path)
     if '://' in path:
         return ('none', '')
     return ('file', path) if os.path.isfile(path) else ('none', '')
+
+
+def live_link(address):
+    """True for a link that is a stream, not a file: an HLS or DASH playlist has no size to relay, the TV reads it itself."""
+    path = str(address or '').lower().split('?')[0]
+    return path.endswith(('.m3u8', '.mpd')) or '.m3u8' in str(address or '').lower()
 
 
 def start():
@@ -617,6 +629,15 @@ def start():
         length = float(xbmc.Player().getTotalTime())   # the TV names no length; Kodi's own player knows the film's
     except Exception:
         length = 0
+    if kind == 'url' and not live_link(where):
+        try:      # an ordinary web link goes through this PC when its host answers Range requests: the TV asks the sender to fetch a web link itself (PC #137), a relay it can read
+            import airplay_relay
+            size, _ = airplay_relay.upstream_head(where, timeout=8)
+        except Exception:
+            size = None
+        if size:
+            kind = 'relay'
+            xbmc.log('Kodi Windows play on TV: web link answers ranges (%d MB): sent through this PC' % (size // 1048576), xbmc.LOGINFO)
     xbmc.log('Kodi Windows play on TV: stream kind=%s%s' % (kind, '' if kind != 'none' else ' (not sendable: ' + _why_not(xbmc.Player().getPlayingFile()) + ')'), xbmc.LOGINFO)
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
@@ -636,7 +657,7 @@ def start():
         finally:
             relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind='url' if kind == 'url' else 'unsupported', pressed=pressed)
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind=('live' if live_link(where) else 'url') if kind == 'url' else 'unsupported', pressed=pressed)
 
 
 def _why_not(path):

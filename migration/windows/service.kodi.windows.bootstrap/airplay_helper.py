@@ -274,7 +274,8 @@ async def main():
                     continue
                 if tvos26 is not None and tvos26.ACTIVE.get('protocol') is not None:   # tvOS 26 flow: what the TV said on the event channel
                     position, total = tvos26.progress(tvos26.ACTIVE, time.monotonic())
-                    send({'ok': True, 'position': position, 'total': total, 'device_state': str(tvos26.ACTIVE.get('state') or 'loading')})
+                    shown = 'failed' if tvos26.ACTIVE.get('tv_error') is not None and tvos26.ACTIVE.get('state') != 'playing' else str(tvos26.ACTIVE.get('state') or 'loading')
+                    send({'ok': True, 'position': position, 'total': total, 'device_state': shown})
                     continue
                 now = await session.metadata.playing()
                 send({'ok': True, 'position': getattr(now, 'position', None), 'total': getattr(now, 'total_time', None), 'device_state': str(getattr(now, 'device_state', ''))})
@@ -300,7 +301,7 @@ async def main():
                     continue
                 try:
                     moved = tvos26.seek(float(message.get('position') or 0)) if tvos26 is not None else None
-                    moved = await asyncio.wait_for(moved, 6) if moved is not None else None
+                    moved = await asyncio.wait_for(moved, 14) if moved is not None else None
                 except Exception as error:
                     say('seek: %s' % type(error).__name__)
                     moved = None

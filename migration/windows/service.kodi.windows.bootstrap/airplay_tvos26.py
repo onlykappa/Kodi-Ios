@@ -23,7 +23,7 @@ LENGTH = [None]   # the film's length in seconds, from Kodi's own player (PC #13
 
 
 def reset():
-    ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None, unhandled_url=False)
+    ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None, unhandled_url=False, item=None, url=None, tv_error=None, seek_route=None, seek_failed=0, scrub_dead=False, params_logged=False)
 
 
 def start_decision(state, command_error, elapsed, fallback=FALLBACK_SECONDS):
@@ -142,6 +142,10 @@ def apply(say=lambda text: None):
                     if isinstance(inner, dict):   # the fields that carry the position (PC #137 did not show them yet): names only, no values of links
                         say('event params: %s' % ', '.join(sorted(str(k) for k in inner)[:12]))
                 position, duration = event_progress(plist)
+                fields = plist.get('params') if isinstance(plist, dict) else None
+                if isinstance(fields, dict) and not ACTIVE.get('params_logged') and 'readyToPlay' in fields:
+                    ACTIVE['params_logged'] = True      # what a playing event carries: names, and numbers only (no links, no ids)
+                    say('event fields: ' + ', '.join('%s=%s' % (k, fields[k]) if isinstance(fields[k], (int, float)) and not isinstance(fields[k], bool) else str(k) for k in sorted(fields, key=str)[:30]))
                 if isinstance(plist, dict) and plist.get('name') == 'timeJumped' and position is not None:
                     JUMPS.append((time.monotonic(), position))      # the TV's own proof that a seek landed (seek waits for it)
                     del JUMPS[:-20]
@@ -156,6 +160,10 @@ def apply(say=lambda text: None):
                     ACTIVE['unhandled_url'] = True
                     request = plist.get('request')
                     say('event: unhandledURL, keys %s, request keys %s' % (','.join(sorted(str(k) for k in plist)[:10]), ','.join(sorted(str(k) for k in request)[:10]) if isinstance(request, dict) else type(request).__name__))
+                if isinstance(plist, dict) and plist.get('type') == 'error' and isinstance(plist.get('error'), dict) and ACTIVE.get('state') != 'playing':
+                    code = plist['error'].get('code')
+                    ACTIVE['tv_error'] = code if isinstance(code, (int, float)) and not isinstance(code, bool) else 0      # the TV took the video but cannot play it (a Roku sent -12927 for a web link)
+                    say('the TV could not play the video (error %s)' % ACTIVE['tv_error'])
                 state = event_state(plist)
                 if state:
                     if state != ACTIVE.get('state'):
@@ -211,6 +219,7 @@ def apply(say=lambda text: None):
         self.kodi_stream_id = streams[0].get('streamID', 1)
         say('stream set up: id %s' % self.kodi_stream_id)
         item = str(uuid4()).upper()
+        ACTIVE['item'], ACTIVE['url'] = item, url
         for command in play_commands(url, position, item):
             await send_command(self, command)
         return None
@@ -244,7 +253,7 @@ def scrub_path(position):
     return '/scrub?position=%.3f' % max(0.0, float(position))
 
 
-SEEK_CONFIRM_SECONDS = 2.0   # how long a seek waits for the TV's own timeJumped before it says the TV did not move
+SEEK_CONFIRM_SECONDS = 1.5   # how long a seek waits for the TV's own timeJumped before it says the TV did not move
 SEEK_NEAR_SECONDS = 4.0      # a timeJumped this close to the target counts as the TV having landed there
 
 
@@ -256,31 +265,94 @@ def confirmed_jump(jumps, since, target, near=SEEK_NEAR_SECONDS):
     return None
 
 
+def cmtime(seconds):
+    """Seconds as an Apple CMTime, the shape the TV uses in its own events."""
+    return {'flags': 1, 'value': int(round(float(seconds) * 600)), 'timescale': 600, 'epoch': 0}
+
+
+def reinsert_commands(url, position, item):
+    """Put the video in the queue again at `position` (the start message with a Start-Position-Seconds), the one way of moving that uses only messages the TV already took at the start."""
+    return play_commands(url, position, item)
+
+
+def seek_routes(position, item, url=''):
+    """The seek requests tried in turn when /scrub is refused (a Roku TV answers it 404). Each is (name, queue command or list of commands): the first one the TV confirms with its own
+    timeJumped is remembered for the rest of the video. The last re-inserts the video at the position, which uses only messages the play start already proved."""
+    routes = []
+    if url:
+        routes.append(('reinsert', reinsert_commands(url, position, str(uuid4()).upper())))
+    return routes + [
+        ('seekToTime', {'type': 'seekToTime', 'time': cmtime(position), 'item': {'uuid': item}}),
+        ('setCurrentTime', {'type': 'setProperty', 'property': 'currentTime', 'value': cmtime(position), 'item': {'uuid': item}}),
+        ('setPlaybackPosition', {'type': 'setPlaybackPosition', 'position': float(position)}),
+        ('seek', {'type': 'seek', 'position': float(position)}),
+        ('setRateTime', {'type': 'setRate', 'rate': 1.0, 'time': cmtime(position)}),
+        ('seekToSeconds', {'type': 'seekToTime', 'position': float(position), 'item': {'uuid': item}}),
+        ('setCurrentSeconds', {'type': 'setProperty', 'property': 'currentTime', 'value': float(position), 'item': {'uuid': item}}),
+    ]
+
+
+async def _confirm(position, since, sleep, clock, wait):
+    waited = 0.0
+    while True:
+        landed = confirmed_jump(JUMPS, since, float(position))
+        if landed is not None or waited >= wait:
+            return landed
+        await sleep(0.1)
+        waited += 0.1
+
+
 async def seek(position, sleep=asyncio.sleep, clock=time.monotonic, wait=SEEK_CONFIRM_SECONDS):
-    """Move the playing video to `position` seconds. Returns the seconds the TV says it is at (its own timeJumped event, near the target) when it landed; None when the request was
-    refused, nothing plays, or the TV sent no timeJumped within `wait` s (the position counted here is then left alone, never moved on a guess: a seek that did nothing used to move the bar).
-    Which request a tvOS 26 TV takes for a seek in the queue flow is not proven: the answer code and the verdict are logged so the PC log shows it."""
+    """Move the playing video to `position` seconds. Returns the seconds the TV says it is at (its own timeJumped event, near the target) when it landed; None when every route
+    failed, nothing plays, or the TV sent no timeJumped (the position counted here is then left alone, never moved on a guess: a seek that did nothing used to move the bar).
+    Routes: the one that worked before, then /scrub (what an iPhone sends a receiver), then the queue messages of seek_routes. The answer code and the verdict of each are logged."""
     protocol = ACTIVE.get('protocol')
     if protocol is None:
         return None
     headers = {'User-Agent': USER_AGENT, 'X-Apple-Session-ID': SESSION_ID, 'Content-Length': '0', 'CSeq': '1'}
-    sent = clock()
-    reply = await protocol.rtsp.connection.post(scrub_path(position), headers=headers, body=b'', allow_error=True)
-    SAY[0]('seek answered %s' % reply.code)
-    if reply.code >= 300:
-        return None
-    waited = 0.0
-    while True:
-        landed = confirmed_jump(JUMPS, sent, float(position))
+
+    async def scrub():
+        reply = await protocol.rtsp.connection.post(scrub_path(position), headers=headers, body=b'', allow_error=True)
+        SAY[0]('seek /scrub answered %s' % reply.code)
+        if reply.code == 404:
+            ACTIVE['scrub_dead'] = True      # this TV has no /scrub: it is not asked again for this video
+        return reply.code < 300
+
+    async def queue(name, command):
+        ok = True
+        for one in (command if isinstance(command, list) else [command]):
+            reply = await protocol.send_command(one)
+            code = getattr(reply, 'code', 0)
+            ok = ok and code < 300
+            if name != 'reinsert':
+                SAY[0]('seek route %s answered %s' % (name, code))
+        if name == 'reinsert':
+            SAY[0]('seek route reinsert sent, last answer %s' % code)
+            if ok and isinstance(command, list) and command and command[0].get('item', {}).get('uuid'):
+                ACTIVE['item'] = command[0]['item']['uuid']
+        return ok
+    attempts = [] if ACTIVE.get('scrub_dead') else [('scrub', scrub)]
+    item = ACTIVE.get('item') or ''
+    for name, command in seek_routes(position, item, ACTIVE.get('url') or ''):
+        attempts.append((name, lambda n=name, c=command: queue(n, c)))
+    known = ACTIVE.get('seek_route')
+    attempts.sort(key=lambda a: 0 if a[0] == known else 1)      # the route that worked before goes first; the rest follow in order if it stops working
+    for name, send in attempts:
+        sent = clock()
+        try:
+            if not await send():
+                continue
+        except Exception as error:
+            SAY[0]('seek route %s: %s' % (name, type(error).__name__))
+            continue
+        landed = await _confirm(position, sent, sleep, clock, wait)
         if landed is not None:
-            ACTIVE['position'], ACTIVE['at'] = landed, clock()
-            SAY[0]('seek confirmed: the TV is at %.1f s after %.1f s' % (landed, clock() - sent))
+            ACTIVE['position'], ACTIVE['at'], ACTIVE['seek_route'], ACTIVE['seek_failed'] = landed, clock(), name, 0
+            SAY[0]('seek confirmed by %s: the TV is at %.1f s after %.1f s' % (name, landed, clock() - sent))
             return landed
-        if waited >= wait:
-            SAY[0]('seek not confirmed: no timeJumped near %.0f s in %.1f s' % (float(position), wait))
-            return None
-        await sleep(0.1)
-        waited += 0.1
+        SAY[0]('seek route %s not confirmed: no timeJumped near %.0f s in %.1f s' % (name, float(position), wait))
+    ACTIVE['seek_failed'] = ACTIVE.get('seek_failed', 0) + 1
+    return None
 
 
 async def remote(action):

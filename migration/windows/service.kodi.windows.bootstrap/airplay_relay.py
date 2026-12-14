@@ -149,12 +149,20 @@ class BlockCache(object):
             pass
 
 
+def _connection(parts, timeout):
+    """A connection to the host of `parts` (the app's own loopback servers, or a web link's host over https)."""
+    host = parts.hostname or '127.0.0.1'
+    if parts.scheme == 'https':
+        return http.client.HTTPSConnection(host, parts.port or 443, timeout=timeout)
+    return http.client.HTTPConnection(host, parts.port or 80, timeout=timeout)
+
+
 def upstream_fetcher(url):
     parts = urlsplit(url)
     path = parts.path + ('?' + parts.query if parts.query else '')
 
     def fetch(start, end):
-        connection = http.client.HTTPConnection('127.0.0.1', parts.port, timeout=60)
+        connection = _connection(parts, 60)
         try:
             connection.request('GET', path, headers={'Range': 'bytes=%d-%d' % (start, end)})
             reply = connection.getresponse()
@@ -169,11 +177,11 @@ def upstream_fetcher(url):
     return fetch
 
 
-def upstream_head(url):
-    """(size, content type) of the file behind the proxy, or (None, None)."""
+def upstream_head(url, timeout=30):
+    """(size, content type) of the file behind the proxy or web link, or (None, None)."""
     parts = urlsplit(url)
     path = parts.path + ('?' + parts.query if parts.query else '')
-    connection = http.client.HTTPConnection('127.0.0.1', parts.port, timeout=30)
+    connection = _connection(parts, timeout)
     try:
         connection.request('GET', path, headers={'Range': 'bytes=0-0'})
         reply = connection.getresponse()
