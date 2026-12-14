@@ -247,7 +247,36 @@ class Preparing(object):
             self.box = None
 
 
-def connection_fit(request):
+def start_runtime_lookup(values):
+    """-> (thread, box). Windows (owner-approved recommendation work, 2026-12-14): the film's or the episode's real length from TMDb, read beside the search (cached a week), so the
+    bitrate test in the ranking no longer guesses 45 or 110 minutes. box['seconds'] is set when it was found. Other systems: nothing started, the ranking keeps its guess."""
+    box = {}
+    if _os_name.name != 'nt' or not values.get('tmdb'):
+        return None, box
+
+    def work():
+        try:
+            import source_match
+            key = source_match.tmdb_key()
+            if not key:
+                return
+            tmdb = urllib.parse.quote(str(values['tmdb']), safe='')
+            if values.get('type') == 'episode':
+                path = '/tv/%s/season/%d/episode/%d' % (tmdb, int(values.get('season') or 0), int(values.get('episode') or 0))
+            else:
+                path = '/movie/%s' % tmdb
+            minutes = (source_match.tmdb_get(path, {}, key) or {}).get('runtime')
+            if isinstance(minutes, (int, float)) and 5 <= minutes <= 600:
+                box['seconds'] = int(minutes * 60)
+        except Exception:
+            pass
+    import threading
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    return thread, box
+
+
+def connection_fit(request, runtime=0):
     """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
     import own_pipeline
     limit, speed = 0.0, None
@@ -263,7 +292,7 @@ def connection_fit(request):
         speed = source_speed.open_store()
     except Exception:
         pass
-    return own_pipeline.make_fit(request, limit, speed)
+    return own_pipeline.make_fit(request, limit, speed, runtime=runtime)
 
 
 def keeper(values):
@@ -692,6 +721,7 @@ def _main(argv, deps=None):
         except Exception as error:
             own_pipeline.line(deps.get('log'), 'quality card: not opened early (%s)' % type(error).__name__)
     try:
+        runtime_thread, runtime_box = start_runtime_lookup(values) if values.get('action') in ('own_play', 'play') else (None, {})
         request = (own_pipeline.request_from_params(values, enrich=deps.get('enrich', tv_details if values.get('type') == 'episode' else None),
                                                     offset=deps.get('offset', season_offset))
                    if values.get('action') in ('own_play', 'play') else None)
@@ -740,7 +770,9 @@ def _main(argv, deps=None):
             deps['pool'] = debrid_pick.services(alldebrid_token=deps['token'])
         cancel = deps.get('cancel') or xbmc.Monitor().abortRequested
         if 'fit' not in deps:
-            deps['fit'] = connection_fit(request)
+            if runtime_thread is not None:
+                runtime_thread.join(1.5)      # the lookup ran beside the search; a slow TMDb only costs the guess
+            deps['fit'] = connection_fit(request, runtime=runtime_box.get('seconds', 0))
         stop = cancel
 
         def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
