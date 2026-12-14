@@ -1,5 +1,7 @@
 # Kodi-iOS master roadmap
 
+Agent guidance (2026-12-13): [AGENTS.md](AGENTS.md) carries Ponytail-inspired implementation guidance for Codex and Claude Code. The [advisor guide](docs/ADVISOR.md) defines the review and second-opinion workflow.
+
 Live, Accounts and tabs (2026-12-04, branch claude/torbox-debrid, DEC-082): Live page, sports "Live channels", TMDb details, Add a playlist sheet, Tabs switches, six-tab skin bar, TorBox as second debrid with backup retry and Drive downloads are built and rig-checked; the native six-tab bar is built (kodi-glassbar-r10, kodi-ios-portrait-r37) in IPA build 1009 and not yet tried on a phone; Real-Debrid is not built. Nothing is proven on an iPhone. See [progress](docs/PROGRESS.md) and [source evidence](docs/SPORTS-SOURCE-EVIDENCE.md). No IPA, release or merge without owner approval.
 
 Reimagined testing candidate (2026-12-02, PR #78): owner deferred the internal skin-ID rename; reuse the supported Fuse ID and pinned r36 executable, keep packaged defaults/dependencies and Umbrella-independent source routing. Native recompilation is no longer a candidate requirement. Owner explicitly dropped the new checklist; retain existing approved sign-in pages and setup reminders. One testing IPA authorized; no main merge. See docs/REIMAGINED-STARTUP-PROGRESS.md and ISSUE-575/576.
