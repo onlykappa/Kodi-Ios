@@ -2257,6 +2257,24 @@ class SportsAdvisorRound2(unittest.TestCase):
         self.assertEqual(lst.findtext('pagecontrol'), '9399')
 
 
+class SportsRowPlayButton(unittest.TestCase):
+    """Advisor, #139 item 9: the row body opens "what was checked"; the round play button is its own focus target and plays."""
+    def test_each_row_has_its_own_play_button(self):
+        import portrait, sports_game_page as g
+        text = column.wrap(g.files(portrait)[portrait.FOLDER + '/' + g.WINDOW].decode())
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        out = wide.add_scrollbar(wide.compact(text, finish=wide.game_page))
+        root = ET.fromstring(out.split('\n', 1)[1] if out.startswith('<?xml') else out)
+        ids = {c.get('id'): c for c in root.iter('control') if c.get('id')}
+        for row, play in ((50000, 51000), (50023, 51023), (50100, 51100)):
+            self.assertEqual(ids[str(row)].findtext('onright'), str(play))
+            self.assertEqual(ids[str(play)].findtext('onleft'), str(row))
+            self.assertTrue(ids[str(play)].findall('ondown'))
+            self.assertIn('pill),dead)', ids[str(play)].findtext('visible'))
+
+
 class SportsOpeningCard(unittest.TestCase):
     """PC #139: the card that opens a game's video was drawn low and cut off at the bottom (centred in the phone's 2090 high page)."""
     def test_the_card_is_centred_on_the_window_and_whole(self):

@@ -349,6 +349,16 @@ class Controller(unittest.TestCase):
             _,played=self.exercise(provider,scenario)
         self.assertEqual(played.call_count,0)
 
+    def test_on_windows_the_round_play_button_plays(self):
+        provider=sm.Sample(now=NOW)
+        def scenario(window):
+            until(lambda:not window.fetching)
+            window.onClick(game_page.PLAY_SOURCE)
+            until(lambda:self.events.count('play')==1)
+        with patch.object(game_page.os,'name','nt'):
+            _,played=self.exercise(provider,scenario)
+        self.assertEqual(played.call_count,1)
+
     def test_focused_search_opens_loading_and_cancels_with_page(self):
         provider=sm.Sample(now=NOW);calls=[]
         provider.request_game=lambda ident:calls.append(('request',ident)) or 'token'

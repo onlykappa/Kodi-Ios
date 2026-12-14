@@ -23,6 +23,7 @@ import sports_f1_map as fmap
 import sports_reminders as sr
 
 BACK_KEYS = (9,10,92,110)
+PLAY_SOURCE, SCROLL_PLAY = 51000, 51100   # Windows only: the round play button of source row n (drawn by migration/windows/ui/wide.py source_cards)
 LIVE_EVERY = 5   # seconds between score refreshes while a game is live
 
 
@@ -747,6 +748,14 @@ def run(game, provider=None, clock=time.time, search=False):
                 self.start_checks(only=source)
                 if self.check_thread is None or not self.check_thread.is_alive():
                     self.sheet_again = False;self.show_sheet(source)
+            elif os.name == 'nt' and (PLAY_SOURCE<=ident<PLAY_SOURCE+page.SLOTS or SCROLL_PLAY<=ident<SCROLL_PLAY+page.SLOTS):
+                # Windows: the round play button of a row (its own focus target, windows/ui/wide.py source_cards) plays that source; the row itself opens its sheet
+                n=ident-PLAY_SOURCE if ident<SCROLL_PLAY else ident-SCROLL_PLAY
+                with self.lock:source=self.sources[n] if n<len(self.sources) else None
+                if source is not None:
+                    import sports_loop_router
+                    with self.lock:every=list(self.sources)
+                    self.start_play(sports_loop_router.tapped_source(source,every))
             elif page.SOURCE<=ident<page.SOURCE+page.SLOTS or page.SCROLL_SOURCE<=ident<page.SCROLL_SOURCE+page.SLOTS:
                 n=ident-page.SOURCE if ident<page.SCROLL_SOURCE else ident-page.SCROLL_SOURCE
                 with self.lock:source=self.sources[n] if n<len(self.sources) else None

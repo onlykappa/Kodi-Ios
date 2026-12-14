@@ -10735,3 +10735,9 @@ WIN-143 update 5 (tester, #139):
 - A tap on a source row played at once, no detail card (the phone's rule, owner 2026-12-05). The approved Windows mockup opens "what was checked" first. Fix (Windows only, `os.name == 'nt'` in shared `sports_game.py`): the row opens its sheet (the shared sheet: the checks, Play this source, Check again, Close) with focus on Play this source; the sheet's title is the size or "Size unknown", never "Stream". Test: `test_on_windows_a_row_tap_opens_its_sheet_and_does_not_play`. How the shared sheet looks on the wide page is not checked yet (rig render).
 - The pre-play card ("LIVE · NFL · Chargers at Raiders" with the ring) was drawn low and cut off: it is centred in the phone's 2090 high page (605 to 1484), and the window is 1080 high. Fix (Windows only, `wide.opening_card` in `wide.install`): the page's column moves up so the card is centred on the window (100 to 979), size kept, the dimmed backdrop still covers the window; running it again changes nothing. Test: `SportsOpeningCard`.
 Not proven on the PC.
+
+WIN-143 update 6 (advisor items 9 and 10, #139):
+- 9: the row body and its round play button are two focus targets now. Windows XML (`wide.source_cards`): a 92 button over each row's play disc (ids 51000 + n, 51100 + n in the scrolling copy; hidden on a row that did not start), with a soft ring on focus; Right from the row moves to it, Left goes back, Up / Down as the row. Script (`sports_game.py`, inside `os.name == 'nt'`): those ids play the row's source; the row itself opens its sheet (update 5). Tests: `SportsRowPlayButton`, `test_on_windows_the_round_play_button_plays`.
+- 10: Esc from sports playback to the Library on #139 again: #139 does not hold the fix (833d0e8, update 3).
+- The interim fix for the pre-play card (fb2edad: the phone card moved up so it is whole) stays until the advisor's Windows opening mockup is approved; that redesign is not started.
+Not proven on the PC.

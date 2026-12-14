@@ -308,6 +308,7 @@ def center_play(page_xml):
 
 
 CARD_PAD = 30               # the text and the play disc sit this far inside each source card
+PLAY_SOURCE, SCROLL_PLAY = 51000, 51100   # the round play button of source row n (sports_game.py PLAY_SOURCE / SCROLL_PLAY)
 MEDIA, SURFACE, WHITE, GREY, ACCENT = 'special://skin/extras/portrait/', 'FF1C1C1E', 'FFFFFFFF', '99EBEBF5', 'FF4FA8FF'   # portrait.py tokens
 
 
@@ -378,6 +379,22 @@ def source_cards(page_xml):
                                  '<aligny>center</aligny><label>Checking\u2026</label></control></control>'
                                  % (disc_left - 24 - chip_w, (height - chip_h) // 2, chip_w, chip_h, busy, chip_w, chip_h, MEDIA, chip_w, chip_h, ACCENT))
             row.append(chip)
+        if disc_left is not None and tap is not None and (tap.get('id') or '').isdigit():
+            # The round play button is a focus target of its own (advisor, #139 item 9): the row opens "what was checked", this plays. Right from the row reaches it.
+            ident = int(tap.get('id'))
+            n = ident - 50000 if ident < 50100 else ident - 50100
+            play_id = (PLAY_SOURCE if ident < 50100 else SCROLL_PLAY) + n
+            button = ET.fromstring('<control type="button" id="%d"><left>%d</left><top>%d</top><width>92</width><height>92</height><label></label>'
+                                   '<texturefocus border="46" colordiffuse="4DFFFFFF">%spill_96.png</texturefocus><texturenofocus />'
+                                   '<visible>![%s | %s]</visible><onleft>%d</onleft></control>'
+                                   % (play_id, disc_left, (height - 92) // 2, MEDIA, pill('dead'), 'String.IsEmpty(Window().Property(%spill))' % key, ident))
+            for tag in ('onup', 'ondown'):
+                for d in tap.findall(tag):
+                    button.append(ET.fromstring(ET.tostring(d, encoding='unicode')))
+            for d in tap.findall('onright'):
+                tap.remove(d)
+            ET.SubElement(tap, 'onright').text = str(play_id)
+            row.append(button)
         row.append(ET.fromstring('<animation effect="fade" start="100" end="55" time="0" condition="%s">Conditional</animation>' % dead))
     for c in lst.iter('control'):           # "1 more did not start. Show it" / "Hide the ones that did not start": the whole column wide
         if c.get('id') == '9012':
