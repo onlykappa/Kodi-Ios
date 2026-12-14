@@ -244,19 +244,43 @@ def scrub_path(position):
     return '/scrub?position=%.3f' % max(0.0, float(position))
 
 
-async def seek(position):
-    """Move the playing video to `position` seconds. True when the TV accepted it (the position shown jumps there at once); False when it refused or nothing plays.
-    Which request a tvOS 26 TV takes for a seek in the queue flow is not proven: the answer code is logged so the PC log shows it."""
+SEEK_CONFIRM_SECONDS = 2.0   # how long a seek waits for the TV's own timeJumped before it says the TV did not move
+SEEK_NEAR_SECONDS = 4.0      # a timeJumped this close to the target counts as the TV having landed there
+
+
+def confirmed_jump(jumps, since, target, near=SEEK_NEAR_SECONDS):
+    """The seconds of the first timeJumped after `since` that lands within `near` s of `target`, else None."""
+    for when, seconds in jumps:
+        if when >= since and abs(seconds - target) <= near:
+            return seconds
+    return None
+
+
+async def seek(position, sleep=asyncio.sleep, clock=time.monotonic, wait=SEEK_CONFIRM_SECONDS):
+    """Move the playing video to `position` seconds. Returns the seconds the TV says it is at (its own timeJumped event, near the target) when it landed; None when the request was
+    refused, nothing plays, or the TV sent no timeJumped within `wait` s (the position counted here is then left alone, never moved on a guess: a seek that did nothing used to move the bar).
+    Which request a tvOS 26 TV takes for a seek in the queue flow is not proven: the answer code and the verdict are logged so the PC log shows it."""
     protocol = ACTIVE.get('protocol')
     if protocol is None:
-        return False
+        return None
     headers = {'User-Agent': USER_AGENT, 'X-Apple-Session-ID': SESSION_ID, 'Content-Length': '0', 'CSeq': '1'}
+    sent = clock()
     reply = await protocol.rtsp.connection.post(scrub_path(position), headers=headers, body=b'', allow_error=True)
     SAY[0]('seek answered %s' % reply.code)
     if reply.code >= 300:
-        return False
-    ACTIVE['position'], ACTIVE['at'] = float(position), time.monotonic()
-    return True
+        return None
+    waited = 0.0
+    while True:
+        landed = confirmed_jump(JUMPS, sent, float(position))
+        if landed is not None:
+            ACTIVE['position'], ACTIVE['at'] = landed, clock()
+            SAY[0]('seek confirmed: the TV is at %.1f s after %.1f s' % (landed, clock() - sent))
+            return landed
+        if waited >= wait:
+            SAY[0]('seek not confirmed: no timeJumped near %.0f s in %.1f s' % (float(position), wait))
+            return None
+        await sleep(0.1)
+        waited += 0.1
 
 
 async def remote(action):

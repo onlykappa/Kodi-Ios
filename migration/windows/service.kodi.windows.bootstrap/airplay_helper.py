@@ -299,11 +299,12 @@ async def main():
                     send({'ok': False, 'error': 'NotPlaying', 'text': ''})
                     continue
                 try:
-                    moved = tvos26 is not None and await asyncio.wait_for(tvos26.seek(float(message.get('position') or 0)), 5)
+                    moved = tvos26.seek(float(message.get('position') or 0)) if tvos26 is not None else None
+                    moved = await asyncio.wait_for(moved, 6) if moved is not None else None
                 except Exception as error:
                     say('seek: %s' % type(error).__name__)
-                    moved = False
-                send({'ok': bool(moved), 'error': '' if moved else 'SeekRefused'})
+                    moved = None
+                send({'ok': moved is not None, 'error': '' if moved is not None else 'SeekRefused', 'position': moved})
             elif cmd == 'end':
                 began = time.monotonic()
                 if play_task is not None and not play_task.done():

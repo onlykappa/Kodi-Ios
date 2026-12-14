@@ -304,6 +304,60 @@ class TvOS26(unittest.TestCase):
         self.assertEqual(pt.bubble_x(820, 940, 170, 50, 100), 1205)
         self.assertEqual(pt.bubble_x(820, 940, 170, 500, 100), 1675)
 
+    def run_seek(self, code, jumps_at=None, position=600.0):
+        """Run tvos26.seek against a fake TV connection: `code` answers the /scrub request; `jumps_at` is (seconds after the request, where the TV says it landed) or None."""
+        import asyncio
+        import types
+        posts, said, now = [], [], [100.0]
+        tv26.reset()
+        del tv26.JUMPS[:]
+
+        class Connection(object):
+            async def post(self, path, headers=None, body=b'', allow_error=False):
+                posts.append(path)
+                return types.SimpleNamespace(code=code)
+        tv26.ACTIVE['protocol'] = types.SimpleNamespace(rtsp=types.SimpleNamespace(connection=Connection()))
+        tv26.ACTIVE.update(position=50.0, at=1.0)
+        tv26.SAY[0] = said.append
+
+        async def sleep(seconds):
+            now[0] += seconds
+            if jumps_at is not None and now[0] - 100.0 >= jumps_at[0] and not tv26.JUMPS:
+                tv26.JUMPS.append((now[0], jumps_at[1]))
+        result = asyncio.run(tv26.seek(position, sleep=sleep, clock=lambda: now[0], wait=2.0))
+        tv26.SAY[0] = lambda text: None
+        return result, posts, said
+
+    def test_seek_is_confirmed_by_the_tvs_own_time_jumped(self):
+        result, posts, said = self.run_seek(200, jumps_at=(0.5, 601.0))
+        self.assertEqual((result, posts), (601.0, ['/scrub?position=600.000']))
+        self.assertEqual(tv26.ACTIVE['position'], 601.0)
+        self.assertTrue(any('seek confirmed' in line for line in said))
+
+    def test_a_seek_the_tv_ignores_does_not_move_the_counted_position(self):
+        result, posts, said = self.run_seek(200, jumps_at=None)
+        self.assertIsNone(result)
+        self.assertEqual(tv26.ACTIVE['position'], 50.0)      # it used to jump to the target on a guess
+        self.assertTrue(any('seek not confirmed' in line for line in said))
+
+    def test_a_jump_far_from_the_target_is_not_a_confirmation(self):
+        self.assertIsNone(self.run_seek(200, jumps_at=(0.3, 20.0))[0])
+
+    def test_a_refused_seek_is_none_at_once(self):
+        result, posts, said = self.run_seek(404, jumps_at=(0.1, 600.0))
+        self.assertIsNone(result)
+        self.assertTrue(any('seek answered 404' in line for line in said))
+        self.assertFalse(any('confirmed' in line for line in said))
+
+    def test_nothing_playing_is_none(self):
+        import asyncio
+        tv26.reset()
+        self.assertIsNone(asyncio.run(tv26.seek(10.0)))
+
+    def test_confirmed_jump_only_counts_jumps_after_the_request(self):
+        self.assertIsNone(tv26.confirmed_jump([(90.0, 600.0)], 100.0, 600.0))
+        self.assertEqual(tv26.confirmed_jump([(90.0, 600.0), (101.0, 603.0)], 100.0, 600.0), 603.0)
+
     def test_seek_is_the_scrub_request(self):
         self.assertEqual(tv26.scrub_path(2302), '/scrub?position=2302.000')
         self.assertEqual(tv26.scrub_path(-3), '/scrub?position=0.000')

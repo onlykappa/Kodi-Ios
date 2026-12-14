@@ -412,7 +412,8 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
         began = time.monotonic()
         reply = helper.call({'cmd': 'seek', 'position': round(position, 1)}, wait=8)
         if reply.get('ok'):
-            state['position'] = position
+            landed = reply.get('position')
+            state['position'] = landed if isinstance(landed, (int, float)) else position      # the TV's own answer when it gave one
             log('%s: the TV moved in %.1f s' % (how, time.monotonic() - began))
             return True
         log('%s: seek not taken (%s)' % (how, reply.get('error')))
