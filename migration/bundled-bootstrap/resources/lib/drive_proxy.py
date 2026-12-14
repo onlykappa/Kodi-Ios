@@ -17,6 +17,7 @@ import queue
 import re
 import socketserver
 import threading
+import struct
 import time
 import urllib.parse
 import urllib.request
@@ -27,7 +28,9 @@ TIMEOUT = 30
 PROPERTY = 'KodiIOS.DriveProxy'   # Home window property: the port while the proxy runs
 CURRENT = []                      # roadmap 3.5: the running server, so the one-minute summary can read its stats
 WARM_HEAD = 4 * 1024 * 1024       # roadmap 1A.4: bytes from the start kept ready when a title's page opens
-WARM_TAIL = 1024 * 1024           # ... and from the end (an MP4's fragment index sits there)
+WARM_TAIL = (4 if os.name == 'nt' else 1) * 1024 * 1024   # ... and from the end (an MP4's fragment index sits there; WIN-150: the PC reads the whole mfra)
+FRAGMENT_BLOCKS = 256             # WIN-150 (Windows): most blocks the fragment map prefetches for one file
+FRAGMENT_THREADS = 16             # ... read this many at once
 WARM_FILES = 2                    # at most this many titles are kept warm (about 10 MB)
 WARM_MAX_AGE = 600                # seconds a warmed title stays usable
 SPARE_MAX_AGE = 45                # seconds a pre-opened connection is trusted (Drive closes idle ones)
@@ -52,6 +55,40 @@ def url(port, file_id, name):
     return 'http://127.0.0.1:%d/drive/%s/%s' % (int(port), urllib.parse.quote(file_id, safe=''), urllib.parse.quote(name or 'video'))
 
 
+def fragment_offsets(tail, tail_start, total):
+    """WIN-150: byte offsets of every moof in a fragmented MP4, from the mfra box at the end of the file (mfro in the last 16 bytes, tfra entries
+    inside). `tail` is the file's last bytes starting at tail_start. [] when the file has no mfra or it is not all inside the tail."""
+    try:
+        if len(tail) < 16 or tail[-12:-8] != b'mfro':
+            return []
+        mfra = struct.unpack('>I', tail[-4:])[0]
+        begin = len(tail) - mfra
+        if mfra < 16 or begin < 0 or tail[begin + 4:begin + 8] != b'mfra':
+            return []
+        offsets, pos = set(), begin + 8
+        while pos + 8 <= len(tail) - 16:
+            size, kind = struct.unpack('>I4s', tail[pos:pos + 8])
+            if size < 8:
+                break
+            if kind == b'tfra':
+                version = tail[pos + 8]
+                lengths = struct.unpack('>I', tail[pos + 16:pos + 20])[0]
+                traf, trun, sample = ((lengths >> 4) & 3) + 1, ((lengths >> 2) & 3) + 1, (lengths & 3) + 1
+                count = struct.unpack('>I', tail[pos + 20:pos + 24])[0]
+                width = 8 if version == 1 else 4
+                step = width * 2 + traf + trun + sample
+                at = pos + 24
+                for _ in range(count):
+                    if at + step > pos + size:
+                        break
+                    offsets.add(int.from_bytes(tail[at + width:at + width * 2], 'big'))
+                    at += step
+            pos += size
+        return sorted(o for o in offsets if 0 <= o < total)
+    except Exception:
+        return []
+
+
 class Warm(object):
     """Roadmap 1A.4: the first and last megabytes of the title whose page is open, read from Drive before Play is tapped,
     so Kodi's first requests (start of the file, the index at its end) are answered locally."""
@@ -61,6 +98,7 @@ class Warm(object):
         self.lock = threading.Lock()
         self.files = collections.OrderedDict()   # file id -> {'size', 'type', 'at', 'chunks': [(start, bytes)]}
         self.running = set()
+        self.blocks = None   # WIN-150: where the fragment map's blocks go (the proxy sets it on Windows)
 
     def get(self, file_id):
         with self.lock:
@@ -96,24 +134,70 @@ class Warm(object):
         finally:
             resp.close()
 
+    def _fragments(self, upstream, file_id, total, tail_start, tail):
+        """WIN-150: Kodi opens a fragmented MP4 by hopping moof to moof (0.2 MB reads, never a whole block, so nothing was cached). Read the block at
+        every moof offset in parallel into the disk cache so those hops are answered locally."""
+        began = time.monotonic()
+        wanted = []
+        for offset in fragment_offsets(tail, tail_start, total):
+            for index in {offset // BLOCK, (offset + 262143) // BLOCK}:
+                if index * BLOCK < total and index not in wanted and not self.blocks.has(file_id, total, index):
+                    wanted.append(index)
+        wanted = wanted[:FRAGMENT_BLOCKS]
+        if not wanted:
+            return
+        todo = collections.deque(wanted)
+
+        def work():
+            try:
+                while True:
+                    try:
+                        index = todo.popleft()
+                    except IndexError:
+                        return
+                    first = index * BLOCK
+                    last = min(total, first + BLOCK) - 1
+                    resp = upstream.get(file_id, 'bytes=%d-%d' % (first, last))
+                    try:
+                        data = resp.read() if resp.status == 206 else b''
+                    finally:
+                        resp.close()
+                    if len(data) == last - first + 1:
+                        self.blocks.put(file_id, total, index, data)
+                    while self.blocks.queue.qsize() > 96:   # the disk writer's queue is 128 deep: do not overflow it
+                        time.sleep(0.05)
+            except Exception:
+                pass
+            finally:
+                upstream.drop()
+        workers = [threading.Thread(target=work, daemon=True) for _ in range(FRAGMENT_THREADS)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+        upstream.log('Kodi iOS Drive fragment map: %d fragments, prefetch took %.1f s' % (len(wanted), time.monotonic() - began))
+
     def _fill(self, upstream, sizes, file_id):
         try:
             head = self._read(upstream, file_id, 'bytes=0-%d' % (WARM_HEAD - 1))
             if not head or head[0] is None:
                 return
             _, data, total, ctype = head
-            chunks = [(0, data)]
+            chunks, mfra = [(0, data)], None
             sizes.setdefault(file_id, (total, ctype))
             if total > len(data):
                 tail_start = max(len(data), total - WARM_TAIL)
                 tail = self._read(upstream, file_id, 'bytes=%d-%d' % (tail_start, total - 1))
                 if tail and tail[0] is not None:
                     chunks.append((tail[0], tail[1]))
+                    mfra = (tail[0], tail[1])
             with self.lock:
                 self.files[file_id] = {'size': total, 'type': ctype, 'at': self.clock(), 'chunks': chunks}
                 self.files.move_to_end(file_id)
                 while len(self.files) > WARM_FILES:
                     self.files.popitem(last=False)
+            if mfra and os.name == 'nt' and getattr(self.blocks, 'queue', None) is not None:   # after the entry is usable: the map takes a while
+                self._fragments(upstream, file_id, total, mfra[0], mfra[1])
         except Exception:
             pass
         finally:
@@ -598,8 +682,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pos += len(part)
         if not pieces:
             return False
-        rest = None
-        if pos <= last:
+        rest, later = None, pos <= last and os.name == 'nt'   # WIN-150: the PC sends the cached part first and asks Drive only if Kodi is still reading
+        if pos <= last and not later:
             try:
                 rest = self.upstream.get(file_id, 'bytes=%d-%d' % (pos, last))
             except Exception:
@@ -615,12 +699,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Type', self._type(self.path, (self.sizes.get(file_id) or (0, ''))[1]))
         self.end_headers()
-        self.upstream.log('Kodi iOS Drive range: start=%d cached=%d%s' % (first, pos - first, ' then Drive' if rest is not None else ''))
+        self.upstream.log('Kodi iOS Drive range: start=%d cached=%d%s' % (first, pos - first, ' then Drive' if (rest is not None or later) else ''))
         if self.stats:
             self.stats.add(seek=(time.time() - started) if first else None, warm=True)
         try:
             for part in pieces:
                 self.wfile.write(part)
+            if later:
+                self.wfile.flush()
+                rest = self.upstream.get(file_id, 'bytes=%d-%d' % (pos, last))
+                if rest.status != 206:
+                    rest.read()
+                    rest = None
+                    self.close_connection = True
             if rest is not None:
                 tee = Tee(self.blocks, file_id, size, pos)
                 for piece in self._stream(rest):
@@ -628,6 +719,45 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(piece)
         except (BrokenPipeError, ConnectionResetError, OSError):
             self.upstream.drop()
+            self.close_connection = True
+        return True
+
+    def _small_miss(self, file_id, rng, started):
+        """WIN-150 (Windows): a small ranged read nothing has cached (Kodi's moof hops, 0.2 MB) is fetched as its whole aligned blocks, stored, and
+        the asked part sent, so the next open of the file is warm."""
+        match = re.fullmatch(r'bytes=(\d+)-(\d+)', rng)
+        if not match or getattr(self.blocks, 'queue', None) is None:
+            return False
+        first, last = int(match.group(1)), int(match.group(2))
+        try:
+            info = self._size(file_id)
+            if not info or last < first or last - first >= BLOCK:
+                return False
+            size = info[0]
+            last = min(last, size - 1)
+            begin, end = first // BLOCK * BLOCK, min(size, (last // BLOCK + 1) * BLOCK) - 1
+            resp = self.upstream.get(file_id, 'bytes=%d-%d' % (begin, end))
+            try:
+                data = resp.read() if resp.status == 206 else b''
+            finally:
+                resp.close()
+            if len(data) != end - begin + 1:
+                self.upstream.drop()
+                return False
+        except Exception:
+            return False
+        for at in range(0, len(data), BLOCK):
+            self.blocks.put(file_id, size, (begin + at) // BLOCK, data[at:at + BLOCK])
+        self.send_response(206)
+        self.send_header('Content-Length', str(last - first + 1))
+        self.send_header('Content-Range', 'bytes %d-%d/%d' % (first, last, size))
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Type', self._type(self.path, info[1]))
+        self.end_headers()
+        self.upstream.log('Kodi iOS Drive range: start=%d cached=0 block' % first)
+        try:
+            self.wfile.write(data[first - begin:last - begin + 1])
+        except (BrokenPipeError, ConnectionResetError, OSError):
             self.close_connection = True
         return True
 
@@ -723,6 +853,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if rng and self.blocks and self._from_blocks(file_id, rng, started):
             return
+        if os.name == 'nt' and self.warm:
+            self.warm.start(self.upstream, self.sizes, file_id)   # WIN-150: the first request of a file also starts its fragment map
+            if rng and self._small_miss(file_id, rng, started):
+                return
         try:
             if self.indices:
                 meta=self._index_meta(file_id,front=not rng or bool(re.match(r'bytes=0-',rng)))
@@ -842,8 +976,10 @@ def start(token, connect=None, port=0, hold=None, state_dir=None, log=lambda tex
         blocks = drive_cache.DiskBlocks(cache_dir, BLOCK, log=log)
         filler = drive_cache.Filler(blocks, Upstream(token, connect, log=log), BLOCK, Tee, allowed=wifi_ok or (lambda: True), log=log)
         filler.pace = pace   # cast_cache.Pacing: rests while a TV is fed and its cushion is full
+    warm = Warm()
+    warm.blocks = blocks
     handler = type('DriveProxyHandler', (Handler,), {'upstream': upstream, 'sizes': {}, 'filler': filler,
-                                                     'warm': Warm(), 'blocks': blocks, 'stats': stats, 'hold': staticmethod(hold) if hold else None,
+                                                     'warm': warm, 'blocks': blocks, 'stats': stats, 'hold': staticmethod(hold) if hold else None,
                                                      'indices': indices})
     server = Server(('127.0.0.1', port), handler)
     server.stats = stats

@@ -52,7 +52,7 @@ class Supervisor:
                     self.mark(name,'retrying',retries=failures,error_type=type(error).__name__,
                         frames=[{'file':Path(f.filename).name,'line':f.lineno,'function':f.name}
                                 for f in traceback.extract_tb(error.__traceback__)[-4:]])
-                    self.log('Windows worker %s failed: %s'%(name,type(error).__name__))
+                    self.log('Windows worker %s failed: %s%s'%(name,type(error).__name__,''.join(' %s:%d'%(Path(f.filename).name,f.lineno) for f in traceback.extract_tb(error.__traceback__)[-3:])))
                     if self.monitor.waitForAbort(min(300,30*2**min(failures-1,4))):break
             self.mark(name,'stopped')
         thread=threading.Thread(target=loop,name='Windows '+name,daemon=True)
@@ -109,7 +109,8 @@ def run(root,profile,monitor,report):
                 else:window.clearProperty(drive_proxy.PROPERTY)
             try:
                 drive_proxy.supervise(lambda port:drive_proxy.start(drive.token,port=port,
-                    state_dir=Path(profile)/'addon_data/service.kodi.ios.bootstrap',log=log),
+                    state_dir=Path(profile)/'addon_data/service.kodi.ios.bootstrap',log=log,
+                    cache_dir=xbmcvfs.translatePath('special://temp/drive-playback-cache'),wifi_ok=lambda:True),
                     monitor.waitForAbort,publish,log)
             finally:publish(None)
             return

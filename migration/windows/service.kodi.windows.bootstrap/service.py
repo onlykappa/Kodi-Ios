@@ -126,6 +126,12 @@ def initialize(root, profile, enabled, hash_files=True):
         raise
 
 
+def where(error):
+    """WIN-151: the last frames of an error as 'file:line function', so a log line says where it came from (no paths, no values)."""
+    import traceback
+    return ' at ' + ' < '.join('%s:%d %s' % (Path(f.filename).name, f.lineno, f.name) for f in traceback.extract_tb(error.__traceback__)[-3:][::-1])
+
+
 def verify_later(xbmc, monitor, root, profile, delay=25):
     """Reading every file of the package (about 25 s on the first launch of an install, 71 s on the PC's older build) used to stand in front of Home. Start-up now
     only checks that each file is there, and this reads the bytes after Home has been up for `delay` seconds, as the old check did: a changed program file is
@@ -135,7 +141,7 @@ def verify_later(xbmc, monitor, root, profile, delay=25):
         initialize(root, profile, lambda addon: xbmc.getCondVisibility('System.HasAddon(%s)' % addon))
         xbmc.log('Kodi Windows package check finished (in the background)', xbmc.LOGINFO)
     except Exception as error:
-        xbmc.log('Kodi Windows package check failed: ' + type(error).__name__, xbmc.LOGERROR)
+        xbmc.log('Kodi Windows package check failed: ' + type(error).__name__ + where(error), xbmc.LOGERROR)
 
 
 def finish_startup(xbmc, xbmcgui, root, profile):
@@ -646,6 +652,7 @@ def run():
         threading.Thread(target=show_watch.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-watch', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows show page watcher unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
+    retried = False
     while not monitor.abortRequested():
         screen = None
         try:
@@ -705,7 +712,11 @@ def run():
                 import startup_loader
                 startup_loader.finish(screen, lambda text: None)
             except Exception:pass
-            xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__, xbmc.LOGERROR)
+            xbmc.log('Kodi Windows initialization failed: ' + type(error).__name__ + where(error), xbmc.LOGERROR)
+            if not retried:   # WIN-151: after a restart the old process can still hold a file for a moment: one quiet retry before the dialog
+                retried = True
+                if not monitor.waitForAbort(3):continue
+                return
             finish_startup(xbmc, xbmcgui, root, profile)   # a failed set-up must not leave Home with no hero and no rows (old log afa0cd24: ValueError, empty Home for two hours)
             if not xbmcgui.Dialog().yesno('Kodi Reimagined', 'Setup could not finish. Your accounts and library are kept. Retry setup?', nolabel='Close', yeslabel='Retry'):
                 return
