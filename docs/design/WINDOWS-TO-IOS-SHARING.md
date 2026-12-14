@@ -55,3 +55,63 @@ Not ranked: D (diagnostic only), queue, warm tail, fragment map, keep-after-stop
 ## What to ask the owner for (log lines, one open each)
 `Kodi iOS Drive cache: filling|not filling`, `Kodi iOS Drive range:` (first 20 after an open), `Drive read: kind=range ... headers_ms`,
 `own: hand-over:`, `quality sheet answer=`, `prepare state=preparing`, `Kodi iOS open timing:` and `first picture (playback clock moving)`.
+
+---
+
+# Addendum: streams only (debrid, e.g. Breaking Bad), phone versus PC
+
+Owner clarification: the comparison is about **streams**, not Drive films. Phone numbers below are quoted from owner iPhone logs in
+`docs/ISSUES.md` (ISSUE-704, 707, 709; builds 1087-1090; the fixes named there are "not device-proven"). Windows numbers are the advisor's
+(owner's build 142 log). Anything else is from code. The owner's current phone build and a recent phone log are not in the docs.
+
+## The two timelines side by side
+| Stage | PC (build 142 log) | Phone (quoted logs) |
+|---|---|---|
+| tap -> find sources + quality sheet | pick -> stream pick +3.7 / +5.6 s | 2.5-3.8 s (0.7 s of it the person) |
+| person choosing | 4.4-7.2 s | about 0.7 s |
+| quality answer -> link resolved | 3.3-4.5 s | resolve 1.0 s (when it reuses the page's unlock; before ISSUE-704 it unlocked twice) |
+| link -> Kodi `OpenFile` | +1.8-1.9 s | hand-over 3.4-4.0 s plus a 0.8 s preflight when the cache gave up; about 0 s when the cache route is not used |
+| `OpenFile` -> first picture | demuxer about 4.8 s, first picture 5 s (ep 3), 12 s (4K) | 5.1-5.2 s on the raw link (2 TLS opens 0.6 + 0.7 s, Matroska tail seek 1.65 s, restart 0.8 s, picture 0.9 s); about 1.3 s expected from the cache route |
+| total, tap to picture | roughly 14-20 s with the choosing time (about 14 s without it) | play 1: 12.1 s and 13.15 s; play 2: 4.1 s and 4.5 s; mobile data 8.9-11.5 s |
+
+So from these quotes the phone is **not clearly slower than the PC**. The first open on the phone (12-13 s) is about the same as the PC without
+choosing time. What the phone adds that the PC does not is in the hand-over step, and on mobile data. I cannot say why the owner feels the
+phone is slower without a current log: the numbers above are from builds 1087-1090.
+
+## Where the phone path adds time (from the quoted logs; the code is the shared `own_play.py`, `remote_media.py`)
+1. **Hand-over cache waiting then giving up** (`own_play.cached` -> `remote_media.for_kodi` -> `answered`). The cache must hold 3 opening blocks
+   (`BLOCK` 4 MiB, 12 MiB) read with `SERIAL_PIECES` = 2 connections for debrid hosts. Budget `OWN_FIRST_ANSWER` 4.0 s, early give-up
+   `OWN_EARLY_LOOK` 3.0 s, grace `OWN_GRACE` 2.0 s. Build 1090: blocks took 2.0-2.3 s each, so it gave up at 4.028 s with all 3 blocks arriving
+   70 ms later, then a 0.8 s preflight, then Kodi opened the raw link (5.1 s). That is 4.8 s lost on the first open. After a give-up
+   `note_slow` skips the cache for `OWN_SLOW_SKIP` = 120 s, so the next open goes direct at once (play 2: 4.1-4.5 s). **PC:** the link is fast, so
+   the same step probably succeeds in 1-2 s (the +1.8-1.9 s); unknown whether the PC takes the cache route or the raw link. Evidence: the PC log
+   line `own: hand-over: cache|direct in N s`.
+2. **The page's own reads competing with the play** (ISSUE-704/707): a 12 MiB opening read by the page, block 0 read twice, and a second unlock
+   of the same file. The fixes (`own_prefetch.wait_link`, the read yielding to a play, `OWN_EARLY_LOOK`) are in main but not device-proven.
+3. **Kodi's own open of a Matroska stream** (about 5 s): two TLS handshakes, the tail seek for the Cues, a restart. The PC's demuxer time of
+   4.8 s is the same shape. The phone's Kodi has the MKV attachment skip (`migration/airplay-ios/ffmpeg-mkv-skip-attachments.patch`, applied via
+   `kodi-21.3-portrait.patch`, docs say "MKV opens drop the 24-30 s attachment read"); stock Windows Kodi does not.
+4. **Mobile data** (ISSUE-704, 8.9-11.5 s): no PC equivalent; cellular guards skip the resume cache and prefetch (`resume_cache`, `link_warm`).
+5. **TMDb Helper player step** (1.7 s in build 1074, before `details_warm`): the same code on both; not a phone-only cost.
+6. **Not time:** the "Opening" card and `linger` (`own_play.linger`, up to 20 s) hold the card until the picture; they do not delay it.
+   Thread limits (`own_sources.WORKERS_MAX` 8 vs 16) affect the find step only, and the phone's find step (2.5-3.8 s) is on par with the PC's.
+
+## What could be shared from Windows to the phone (streams)
+- **Nothing in the Windows tree speeds Kodi's open or the hand-over.** The Windows-only code is in the Drive proxy and the Library, not the stream path.
+- **The probe/race change** (`own_pipeline._start_probe(only=)`, `RACE_STORED_SECONDS`, from the earlier table, item A) only helps when the chosen
+  quality is not stored; it is in the find/resolve step, which on the phone is 2.5-3.8 s plus 1.0 s resolve. Useful, not the main gap.
+- **Correction to my earlier ranking:** item B (`own_pipeline.stamp`, `[play +N s]`) is redundant for streams. The phone already has a
+  millisecond timeline: `flow_trace.py` (`Kodi iOS trace open +<ms> (+<ms>) <step>`) and `open_trace.py` (`Kodi iOS open summary: N s to first
+  frame | finding the link | handing over | Kodi starting | route | link ...`). Ask for those lines, not a new one.
+
+## The other direction (phone to Windows): the actual finding
+- Windows stock Kodi has no `use_mfra_for` and no MKV attachment skip. A patched `avformat-60.dll` (option C2 from the earlier question) would take
+  both `kodi-21.3-portrait.patch`'s `use_mfra_for` default and `ffmpeg-mkv-skip-attachments.patch`. The attachment skip likely explains part of
+  the PC's 4.8 s demuxer on MKV; from code only, not measured.
+- The cache hand-over (`remote_media`) and `own_prefetch.wait_link` are shared and already run on Windows if its service starts them; the log
+  line `own: hand-over:` tells.
+
+## Evidence to ask the owner for (one Breaking Bad episode, first open, then a second)
+`Kodi iOS open summary:` (all fields), `Kodi iOS trace open` lines, `own: hand-over: cache|direct in N s`, `route direct|cache N/3 wait N s`,
+`resolve: used the link the page already unlocked`, `prefetch: link unlocked in N s`, `resume cache: kept ...`, and whether Wi-Fi or mobile
+data. The build number, because the fixes in ISSUE-704/707/709 may not be in the owner's current build.
