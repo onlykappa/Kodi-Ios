@@ -123,6 +123,8 @@ STEADY_TICKS = 8   # 8 x 0.2 s of steady playback
 EARLY='KodiIOS.SportsOpeningEarly'     # '1' while a card opened by the game page's tap waits for the play script to take it over
 CANCEL='KodiIOS.SportsOpeningCancel'   # '1' when that early card was cancelled before the play script started
 CARD='KodiIOS.SportsOpeningWindow'
+AFTER='KodiIOS.SportsOpeningAfter'   # 'game' or 'again': the button that closed a failed card (Windows reopens the game page with it)
+LOOK=9004                          # Look again, only on the Windows card
 
 
 def open_early(game,home):
@@ -181,7 +183,10 @@ class Opening:
                 parent.ready.set()
             def onClick(self,control):
                 if control==page.CANCEL:parent.cancel()
-                elif control==page.BACK:parent.dismissed.set()
+                elif control in (page.BACK,LOOK):   # Windows card (migration/windows/ui/sportsopening.py): Back to the game / Look again; the game page reads which (sports_game)
+                    try:parent.home.setProperty(AFTER,'again' if control==LOOK else 'game')
+                    except Exception:pass
+                    parent.dismissed.set()
             def onAction(self,action):
                 if action.getId() in (9,10,92,110):parent.cancel()
         class Observer(xbmc.Player):
@@ -295,8 +300,8 @@ class Opening:
         if self.closed.is_set() or self.cancelled or not hasattr(self,'window'):return False
         self.failed=True
         try:
-            self.window.setProperty('stage',FAILED_STAGE);self.window.setProperty('sub',FAILED_SUB);self.window.setProperty('failed','1')
-            try:self.window.setFocusId(page.BACK)
+            self.window.setProperty('stage',FAILED_STAGE);self.window.setProperty('sub',FAILED_SUB);self.window.setProperty('tried',str(self.total));self.window.setProperty('failed','1')
+            try:self.window.setFocusId(LOOK if os.name=='nt' else page.BACK)   # Windows: Look again is the first button (approved Windows card, board C)
             except Exception:pass
         except Exception:return False
         self.dismissed.wait(wait)

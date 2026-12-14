@@ -985,3 +985,9 @@ Supported behaviour and explicit limitations, kept in one table (`migration/wind
 - Watch on this PC and Stop show their busy face ("Moving to this PC" / "Stopping" with a sliding mini bar) at once, before any call to the TV; Stop closes when the TV confirms or after 3 s; Watch on this PC resumes the PC player at the TV's position while the TV is told to stop in parallel.
 - Keys: Space pause or play, Left and Right 10 s (on the round button; on the bar the slider steps 10 s itself), Esc stops and goes back. The hint line shows them.
 - Implementation: `migration/windows/ui/playontv.py`, `playontv_ui.py`, helper `seek` command. Issue: WIN-142. Not proven on the PC.
+
+## DEC-WIN-006: Windows sports opening card approved (2026-12-14)
+
+- **Owner approved** `docs/design/windows-sports-opening-mockups.html`, boards A to D (relayed by the advisor session): the phone's portrait opening card is replaced on Windows by one centred card 1040 wide on 1920 x 1080, everything inside it, the game page dimmed behind with no team glow; LIVE with its dot; long team names wrap to two lines; "Source 2 of 4" only after a source failed; when every source failed, Look again and Back to the game, both back to the game page.
+- **Owner rule: team logos only, never a circle or a box round them**; a missing logo shows the team's short code as plain text.
+- Implementation: `migration/windows/ui/sportsopening.py` (registered in `scripts/windows_apply_ui.py` after the wide pages). The phone card is unchanged. Issue: WIN-145. Not proven on the PC.

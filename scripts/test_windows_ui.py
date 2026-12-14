@@ -2276,22 +2276,44 @@ class SportsRowPlayButton(unittest.TestCase):
 
 
 class SportsOpeningCard(unittest.TestCase):
-    """PC #139: the card that opens a game's video was drawn low and cut off at the bottom (centred in the phone's 2090 high page)."""
-    def test_the_card_is_centred_on_the_window_and_whole(self):
-        import portrait, sports_opening_page as op
-        text = op.files(portrait)[portrait.FOLDER + '/' + op.WINDOW]
-        text = text.decode() if isinstance(text, bytes) else text
-        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
-        wide = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(wide)
-        placed = wide.opening_card(column.wrap(text))
-        self.assertEqual(wide.opening_card(placed), placed)                   # once is enough
-        root = ET.fromstring(placed.split('?>', 1)[1])
-        group = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
-        card = next(c for c in group.iter('control') if 'round_s.png' in (c.findtext('texture') or ''))
-        top = int(group.findtext('top')) + int(card.findtext('top'))
-        self.assertGreaterEqual(top, 0)
-        self.assertLessEqual(top + int(card.findtext('height')), 1080)
+    """Approved docs/design/windows-sports-opening-mockups.html (boards A to D): the Windows card replaces the phone's portrait one (PC #139: crests outside the card,
+    glow behind it, LIVE apart from its dot, cut at the bottom)."""
+    def load(self):
+        spec = importlib.util.spec_from_file_location('windows_sportsopening', ROOT / 'migration/windows/ui/sportsopening.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_one_centred_card_with_everything_inside(self):
+        mod = self.load()
+        text = mod.xml()
+        root = ET.fromstring(text.split('\n', 1)[1])
+        card = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][0]
+        left, top, w, h = (int(card.findtext(k)) for k in ('left', 'top', 'width', 'height'))
+        self.assertEqual((w, left * 2 + w, top * 2 + h), (1040, 1920, 1080 - (1080 - h) % 2))
+        for node in card.iter('control'):
+            if node is card or node.findtext('left') is None or node.get('type') == 'group':
+                continue
+            x, y = int(node.findtext('left')), int(node.findtext('top'))
+            nw, nh = int(node.findtext('width')), int(node.findtext('height'))
+            if 'pill_96.png' in (node.findtext('texture') or '') and nw > 0:
+                continue                                                  # the focus ring may reach 8 past a button
+            self.assertTrue(0 <= x and x + nw <= w and 0 <= y and y + nh <= h, (node.get('type'), node.findtext('label'), x, y, nw, nh))
+        self.assertNotIn('glow', text)                                    # no team glow
+        self.assertNotIn('ring_20.png', text)                             # no circle round a logo
+        self.assertIn('Window.Property(away.code)', text)                 # a missing logo: the code as plain text
+        self.assertIn('<wrapmultiline>true</wrapmultiline>', text)        # long names wrap (board D)
+        self.assertIn('None of the $INFO[Window.Property(tried)] sources started', text)
+        for ident, words in ((mod.CANCEL, 'Cancel'), (mod.LOOK, 'Look again'), (mod.BACK, 'Back to the game')):
+            button = next(c for c in root.iter('control') if c.get('id') == str(ident))
+            self.assertIn(words, button.findtext('label'))
+
+    def test_installs_once(self):
+        mod = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / '1080i').mkdir()
+            self.assertEqual(mod.install(tmp), [mod.WINDOW])
+            self.assertEqual(mod.install(tmp), [])
 
 
 class PlayOnTVPages(unittest.TestCase):

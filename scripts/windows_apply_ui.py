@@ -72,6 +72,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
     wide = importlib.util.module_from_spec(spec);spec.loader.exec_module(wide)
     print('Wide pages:', ', '.join(wide.install(skin)))
+    spec = importlib.util.spec_from_file_location('windows_sportsopening', ROOT / 'migration/windows/ui/sportsopening.py')
+    sportsopening = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsopening)
+    print('Sports opening card:', ', '.join(sportsopening.install(skin)) or 'already placed')   # after wide: the approved Windows card replaces the phone's portrait one
     spec = importlib.util.spec_from_file_location('windows_sportslive', ROOT / 'migration/windows/ui/sportslive.py')
     sportslive = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportslive)
     spec = importlib.util.spec_from_file_location('windows_librarymanager', ROOT / 'migration/windows/ui/librarymanager.py')

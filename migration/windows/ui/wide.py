@@ -709,39 +709,8 @@ def wheel_to_bar(text, list_id):
     return head + ET.tostring(root, encoding='unicode')
 
 
-OPENING = 'IOSSportsOpening.xml'
-
-
-def opening_card(page_xml):
-    """The "LIVE · NFL · Chargers at Raiders" card that opens a game's video is centred in the phone's 2090 high page, so on the 1080 high window it started at 605 and
-    its lower half (the stage line, Cancel) was cut off (PC #139). The page's column moves up so the card is centred on the window; its size is kept (the dimmed
-    backdrop is 2090 high, so it still covers the window)."""
-    root = ET.fromstring(page_xml.split('?>', 1)[1] if page_xml.lstrip().startswith('<?xml') else page_xml)
-    column = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
-    card = next((c for c in column.iter('control') if 'round_s.png' in (c.findtext('texture') or '')), None)
-    if card is None or column.find('top') is None and column.find('left') is None:
-        return page_xml
-    top, height = _num(card, 'top') or 0, _num(card, 'height') or 0
-    shift = int(top - max(0, (FRAME_H - height) // 2))
-    if shift <= 0:
-        return page_xml
-    node = column.find('top')
-    if node is None:
-        node = ET.SubElement(column, 'top')
-        node.text = '0'
-    node.text = str(-shift)                       # absolute (column.wrap puts the column at 0), so running this again changes nothing
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode')
-
-
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
-    target = Path(skin) / '1080i' / OPENING
-    if target.is_file() and 'round_s.png' in target.read_text(encoding='utf-8'):
-        text = target.read_text(encoding='utf-8')
-        new = opening_card(text)
-        if new != text:
-            target.write_text(new, encoding='utf-8')
-            done.append(OPENING)
     for name in lists:
         target = Path(skin) / '1080i' / name
         if not target.is_file():

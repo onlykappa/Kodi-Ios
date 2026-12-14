@@ -173,18 +173,23 @@ def auto_due(now, last, searching, every=AUTO_EVERY):
     return not searching and now - last >= every
 
 
-def return_after_play(player, monitor, start_wait=90, log=lambda text:None):
-    """True when a video started within `start_wait` seconds and has stopped since (Esc, Stop or its end); False when none started or Kodi is closing."""
+def return_after_play(player, monitor, start_wait=90, log=lambda text:None, after=lambda:'', busy=lambda:False):
+    """What to do once a game's video was handed to the player: 'video' when one started and has stopped since (Esc, Stop or its end), 'game' or 'again' when the
+    opening card closed on Back to the game / Look again (every source failed), '' when nothing started within `start_wait` seconds of the card being gone, or Kodi is closing."""
     waited = 0.0
     while not player.isPlayingVideo():
+        choice = after()
+        if choice:
+            return choice
+        if not busy():
+            waited += 0.5
         if waited >= start_wait or monitor.waitForAbort(0.5):
             log('sports: game page: no video started, the page stays closed')
-            return False
-        waited += 0.5
+            return ''
     while player.isPlayingVideo():
         if monitor.waitForAbort(1):
-            return False
-    return not monitor.abortRequested()
+            return ''
+    return '' if monitor.abortRequested() else 'video'
 
 
 def run(game, provider=None, clock=time.time, search=False):
@@ -890,11 +895,19 @@ def run(game, provider=None, clock=time.time, search=False):
         # PC #139: Esc or Stop in a game's video went back to the Library (the page closes before the player opens, so Kodi showed the window under it). On Windows
         # this script waits for that video and opens the game page again when it stops.
         try:
-            if return_after_play(xbmc.Player(),xbmc.Monitor(),log=log):
+            import sports_opening
+            home=xbmcgui.Window(10000);home.clearProperty(sports_opening.AFTER)
+            def after():
+                value=home.getProperty(sports_opening.AFTER)
+                if value:home.clearProperty(sports_opening.AFTER)
+                return value
+            busy=lambda:bool(home.getProperty(sports_opening.CARD) or home.getProperty(sports_opening.EARLY))   # the opening card is still trying sources
+            why=return_after_play(xbmc.Player(),xbmc.Monitor(),log=log,after=after,busy=busy)
+            if why:
                 try:again=provider.game(game_id) or game
                 except Exception:again=game
-                log('sports: game page: back after the video')
-                run(again,provider=provider,clock=clock,search=False)
+                log('sports: game page: back after %s' % {'video':'the video','game':'Back to the game','again':'Look again'}.get(why,why))
+                run(again,provider=provider,clock=clock,search=(why=='again'))
         except Exception as error:
             log('sports: game page: return after the video failed (%s)' % type(error).__name__)
 

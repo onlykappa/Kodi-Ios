@@ -108,5 +108,8 @@ class Card(unittest.TestCase):
         lib=ROOT/'migration/bundled-bootstrap/resources/lib'
         self.assertIn("home.setProperty('KodiIOS.SportsOpeningChoice'",(lib/'sports_loop_router.py').read_text())
         jet=(lib/'sports_jet.py').read_text();self.assertIn('shown = bool(opening and opening.fail())',jet);self.assertIn("stage('Opening your game')",jet)
-        self.assertIn("elif control==page.BACK:parent.dismissed.set()",(lib/'sports_opening.py').read_text())
+        text=(lib/'sports_opening.py').read_text()
+        self.assertIn("elif control in (page.BACK,LOOK):",text)                        # Back (and Look again on the Windows card) closes the failed card
+        self.assertIn("parent.home.setProperty(AFTER,'again' if control==LOOK else 'game')",text)
+        self.assertIn("parent.dismissed.set()",text)
 if __name__=='__main__':unittest.main()

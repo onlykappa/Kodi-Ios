@@ -321,8 +321,14 @@ class Controller(unittest.TestCase):
         class Monitor:
             def waitForAbort(self, seconds):return False
             def abortRequested(self):return False
-        self.assertTrue(game_page.return_after_play(Player([False, False, True, True, False]), Monitor()))
-        self.assertFalse(game_page.return_after_play(Player([False]), Monitor(), start_wait=1))   # nothing started: the page stays closed
+        self.assertEqual(game_page.return_after_play(Player([False, False, True, True, False]), Monitor()), 'video')
+        self.assertEqual(game_page.return_after_play(Player([False]), Monitor(), start_wait=1), '')   # nothing started: the page stays closed
+        self.assertEqual(game_page.return_after_play(Player([False]), Monitor(), start_wait=1, after=lambda:'again'), 'again')   # Look again on the failed card
+        ticks=[]
+        def busy():
+            ticks.append(1);return len(ticks)<5          # the card keeps trying sources for a while: that time is not counted
+        self.assertEqual(game_page.return_after_play(Player([False]), Monitor(), start_wait=1, busy=busy), '')
+        self.assertGreaterEqual(len(ticks), 6)
         class Closing(Monitor):
             def waitForAbort(self, seconds):return True
             def abortRequested(self):return True
@@ -333,7 +339,7 @@ class Controller(unittest.TestCase):
         source = inspect.getsource(game_page.run)
         self.assertIn("handoff['on']=True", source)
         self.assertIn("if os.name == 'nt' and handoff['on']:", source)
-        self.assertIn('run(again,provider=provider,clock=clock,search=False)', source)
+        self.assertIn("run(again,provider=provider,clock=clock,search=(why=='again'))", source)
 
     def test_on_windows_a_row_tap_opens_its_sheet_and_does_not_play(self):
         """Approved Windows sources mockup ("Tap a source: what was checked"); PC #139: a tap played at once. Play this source in the sheet plays it."""
