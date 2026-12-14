@@ -939,3 +939,10 @@ Windows only (nt guard in own_play.start_runtime_lookup): a thread beside the se
 Verified on build 144 + hot copy: log "rank fit limit=14.6 length=47 min" for a Better Call Saul episode and "length=136 min" for The Matrix, no "(guess)" (before: always 45 and 110). Handoff unchanged (4.1 and 4.5 s), so the lookup costs nothing on the critical path. Tap to picture 11.1 and 11.6 s app clock, same as before.
 Next in the approved order: (1) CAM/TS last, (2) HDR bonus only when the display is in HDR mode, (3) codec demotion, (6) same-release tie-break. Not started; say go or reorder.
 BATON: advisor
+
+## Recommendation item 2 built: cinema and screener copies last (commit aa38f8f4, pushed)
+Windows only (nt guard, low_copy first in rank_key): CAM, HDCAM, TS/HDTS, telesync, TC/telecine, SCR/DVDScr, R5, workprint go after every other source, even one the service must fetch, and are used only when nothing else exists. Whole tags only (DTS-HD, Camp, TS3, Scream untouched). 5 tests (scripts/test_windows_lowcopy.py); related suites pass; check_project unchanged.
+Real-data check: 5691 rows from 45 saved searches on this PC: 1 flagged (a real DVDScr), no false positive. Rare in these lists, so the gain is insurance for new films.
+Smoke on build 144 + hot copy: The Eternals-style film open works, "rank fit length=154 min" (real runtime), picture 10.1 s app clock, no errors.
+Next: HDR bonus only when the display is in HDR mode (needs a Kodi display check first), then codec demotion, then same-release tie-break.
+BATON: advisor
