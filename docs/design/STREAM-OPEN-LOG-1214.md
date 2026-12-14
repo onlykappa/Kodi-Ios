@@ -118,3 +118,55 @@ conversation, so those four baselines are **unknown** on the phone: I cannot say
    it affects how long the wait feels, not its length. UI work: policy and rig render first.
 
 ## Already met on the phone (from the log): none of the two. Not known: downloads (3 s), sports/live (5 s), pages (1 s).
+
+---
+
+# Why Continue does not use the remembered link (owner: re-entering a played stream must open in under 5 s)
+
+Owner rule from the advisor: a NEW stream open is 10 s or under; RE-ENTERING a played stream (exit and back in, Continue) is under 5 s, reusing the
+remembered link, the hand-over route and the resume cache. From code only; I have not seen the log, only the two lines the advisor quotes
+(`Continue did not use the remembered link: no remembered Umbrella link (player none/own)` twice, and `link warm: 0 blocks`).
+
+## Where the link is stored, and when it is dropped
+- **File:** the Continue Watching JSON written by `ios_continue` (`ios_continue.save/load`): one item per title, `key = kind + tmdb_id + season + episode`. An item
+  holds `player` ('umbrella', 'own', 'elementum', 'local') and `stream = {url, at}`.
+- **`player` is set** by `ios_continue.record(..., choice=)` when a play starts: `own_play.remember` -> `record(choice='own')`; the TMDb Helper chooser records
+  'umbrella'/'elementum'/'local'. A title never played through either has no `player` ("player none").
+- **`stream` is set** only by `ios_continue.update()`, called every 10 s by the progress tracker (`portrait.progress_tracker`, `playing_link()` =
+  `player.getPlayingFile()`). `update()` keeps a URL only if `player` is umbrella/own, it starts with http(s), and it **does not start with
+  `http://127.0.0.1` or `http://localhost`** ("never the phone's own proxy").
+- **Dropped when:** `record()` runs again with a different `player` (a stream saved for 'umbrella' is not kept for 'own', `ios_continue.py:78`); the link is
+  older than `STREAM_FRESH` = 72 h; the title is finished (92 % or more); the link is refused (`_link_alive`); the guard's second try (`ios_fast=0`) or
+  `ios_choose=1` (a different version wanted); or `fast_stream` is not called at all (below).
+
+## Why it was not used (candidate causes, most likely first)
+1. **A title with no entry is a normal decline, not a bug.** `fast_stream` runs on every play from the TMDb Helper route. A first-time title (Punisher
+   S01E01) has no entry and logs `no remembered Umbrella link (player none)`. That is expected. Ask which titles the two lines were for.
+2. **A link played through the cache route is never remembered (strong suspect, from code).** When the hand-over succeeds, Kodi plays
+   `http://127.0.0.1:<port>/...`. `playing_link()` returns that address and `update()` rejects it as the phone's own proxy, so no `stream` is saved. The tracker does
+   not translate it back: `remote_media.original(playing, home)` exists for exactly this (it asks the cache for the real source) but is used only for subtitles
+   (`portrait.py:2797`), not by `playing_link()`. The next Continue then has `player own` and no URL: the same message. This fits a stream that
+   plays through the cache and is re-entered. **Needs the log to confirm:** the `hand-over: cache` line for the earlier play of the same title, and the
+   `player own` variant of the message.
+3. **Re-entry through the Stream button never looks at the remembered link.** Only the TMDb Helper route (`default.py:42` -> `fast_stream`) and Continue use it.
+   The app's own Stream button goes `own_play.main` -> `own_prefetch.take` -> `own_pipeline`, which searches, checks and resolves again (it can reuse the page's
+   unlock via `own_prefetch.wait_link`, not the previous play's link). So "exit and back in" from a show page is a new open (10 s class), not under 5 s.
+4. **Another player recorded last** (e.g. 'umbrella' then 'own'): `record()` drops `stream` when `player` changes.
+
+## What Continue does when the link is found (so what the under-5 s path costs today)
+`fast_stream`: `_link_alive` (a request to the server), then the cache route only when `_opening_kept(url)` (resume_cache holds the opening of that link), else
+the raw link (build 622: the cache race made opens fail). Open 1 in the log did use it ("continued episode from its last Umbrella link (Umbrella skipped)",
+`route=cache wait_ms=37`), and then Kodi read 3 more cold blocks (about 6.6 s). So even when the link is remembered, the 5 s target fails at the blocks (item 1
+of the ranking) and at the unexplained 7.9 s before streams ready.
+
+## How to make re-entry reuse the link (proposals, not made)
+- **A. Save the real link.** In `portrait.playing_link()` pass the playing file through `remote_media.original()` so a cache-route play stores the source
+  address, not the proxy's. One function, one import; falls back to today's value on any error. Phone-safe. Evidence: the next `ios_continue` item for a
+  cache-route play has `stream.url` set (log line `continue:`/trace), and Continue then logs `continued ... from its last Umbrella link`.
+- **B. Use the remembered link from the Stream button.** In `own_play._main`, before the search, ask `ios_continue` for the title's entry; when it has a fresh
+  `stream` (72 h) with `player == 'own'` and `_link_alive` passes, skip find/resolve and go to the hand-over with that link (and `resume_cache`). On refusal fall back to
+  the normal way once (the guard already does that for Continue). This is the "no re-search/re-resolve unless expired" rule. Risk: a link that dies mid-play
+  (the guard and `stream_recovery` cover it) and a quality the person no longer wants (`ios_choose` must bypass it).
+- **C. Keep the opening blocks Kodi actually read** (item 1 of the ranking) so the re-entry's three cold blocks come from disk.
+- **D. Log why `link warm` read 0 blocks** (`link_warm.warm`: exception class or HTTP status). A warm-up that fails 3.1 s in suggests the remembered link
+  is refused or expiring; if so A and B would also fail, and a fresh unlock is the right path.
