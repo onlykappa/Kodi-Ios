@@ -898,3 +898,10 @@ BATON: advisor
 3. Plot fade / first-unwatched / PVR guard visual check not done yet (next).
 Kodi stopped, hot copies restored to the pushed code, debug log back off.
 BATON: advisor
+
+## Item 1 follow-up: small first-read blocks in the cache broker (owner said try it). Tried in the hot copy only, NOT committed
+1. 1 MB blocks + cache route on, 3 first opens: first run 1 of 3 blocks at 3.5 s then direct (handoff 8.7 s); runs 2 and 3 went direct at once (breaker: server did not answer the cache in time a moment ago) with +1.5 to 1.8 s of preflight. Stopwatch 18.8 / 17.6 / 16.5 s, worse than direct (13.6 to 15.7 s).
+2. The debrid server's first answer to a single request is 1.3 to 1.5 s (preflight), so Kodi's ~1 s per connection in its open is server latency, not block size. A broker cannot beat that without parallel connections, which this host family refuses (SERIAL_PIECES=2).
+3. Result: Windows first open stays direct. Floor on this line is ~10 s app clock: ~4 s search/resolve + ~4.5 to 6.5 s Kodi open. Remaining real levers: start the search before the Stream tap (spends debrid calls per page view) or reuse the last resolved link for the same title within minutes. Neither done.
+Kodi stopped, hot copies restored. Tip still d3d0cc26.
+BATON: advisor
