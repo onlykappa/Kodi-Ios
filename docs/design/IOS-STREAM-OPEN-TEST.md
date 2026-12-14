@@ -3,7 +3,7 @@
 Owner script (5 lines, for a test IPA built from commit a131723 or later; nothing here is device-proven yet):
 1. Turn Kodi's debug log on (System > Logging) before starting. Use Wi-Fi.
 2. Black Clover S2E9: press Continue, let it play 20 s, exit. Press Continue again. The second open should be under 5 s (target); note the time.
-3. Open a stream you have not played: after you pick the quality the screen must say "Opening <title>" (with the quality line), never "Finding sources...".
+3. Open a stream you have not played: after you pick the quality the quality sheet stays on screen, the pressed row shows its spinner and "Opening", and it closes when the picture plays. The "How would you like to get it? ... Finding sources" card must never show after the pick.
 4. Open one more new stream and note the time from tap to picture (target 10 s or less).
 5. Send the log (kodi.log) and the build number.
 
@@ -19,8 +19,8 @@ All five files are shared (`migration/bundled-bootstrap/resources/lib`); nothing
 - `remote_media.answered(marks=)` first-block give-up: same condition (own opens, `grace` > 0).
 - `Foreground._observe` and `resume_cache.observe` / `plan(observed=)`: run when Kodi reads through the cache source, then on a stop with a remembered stream (`capture_later`). Writes a small file in `special://profile/addon_data/service.kodi.ios.bootstrap/umbrella-opening-observed` (hashes and block numbers).
 - `link_warm.warm` failure text: runs where the watch loop runs (`service.py`); only a log line.
-- `own_play.make_chooser` `opening()` and `busy_hold.opening`: set `IOSOpen.Title/Source` and clear `KodiIOS.WatchHold` on the Home window at the quality answer. On Windows they act only if its loading dialog is the shared `pages.busy_dialog`; if the PC draws its own opening UI the properties are ignored.
+- `own_play.make_chooser` `opening()`, `busy_hold.sheet_holds/foot` and the `pages.busy_dialog` conditions: set `KodiIOS.SheetHolds` or `KodiIOS.WatchHold.Foot`, clear `KodiIOS.WatchHold`, close the loading dialog and, in `own_play.linger`, close one that comes back. On Windows they act only if its loading dialog is the shared `pages.busy_dialog` and its quality sheet is `IOSStreamQuality.xml`; otherwise the properties are ignored (the `Dialog.Close` of the loading dialog still runs when a sheet exists).
 
 ## Follow-ups (not in this branch)
-- `IOSOpen.Stage` is never set, so the opening card has no stage rows and a gap under the sub line (advisor's rig render).
+- The opening card (`IOSOpen.*`) is still never set by the app; the owner wants the sheet, not that card (2026-12-14).
 - Continue still plays the remembered link without the link-speed fit; a link played through the cache route is not remembered (`portrait.playing_link`).

@@ -157,36 +157,80 @@ class OpeningBlocks(unittest.TestCase):
             self.assertNotIn(14, fake.observed)
 
 
-class OpeningCard(unittest.TestCase):
-    def test_the_get_it_copy_goes_and_the_title_is_named(self):
-        home = Home()
+class SheetStaysOnScreen(unittest.TestCase):
+    """Owner, 2026-12-14: after a quality is chosen the quality sheet stays (its row turns and says Opening) until the picture; the get-it copy with "Finding sources..." never covers it."""
+    def test_choosing_a_quality_removes_the_get_it_copy_and_silences_the_loading_dialog(self):
+        home, closed = Home(), []
         busy_hold.hold(home)
         home.setProperty(busy_hold.WATCH, '1')
-        self.assertTrue(busy_hold.opening(home, 'Black Clover', 'S02 · E09'))
+        busy_hold.sheet_holds(home, closed.append)
         self.assertEqual(home.getProperty(busy_hold.WATCH), '')
-        self.assertEqual(home.getProperty('IOSOpen.Title'), 'Black Clover')
-        self.assertEqual(home.getProperty('IOSOpen.Source'), 'S02 · E09')
-        self.assertTrue(busy_hold.held(home))   # the loading circle's hold stays
+        self.assertEqual(home.getProperty(busy_hold.SHEET), '1')
+        self.assertEqual(closed, ['busydialognocancel', 'busydialog'])
+        self.assertTrue(busy_hold.held(home))   # the loading circle's own hold is left alone
+        busy_hold.sheet_free(home)
+        self.assertEqual(home.getProperty(busy_hold.SHEET), '')
+        busy_hold.sheet_holds(home)
         busy_hold.release(home)
-        for name in busy_hold.OPEN_KEYS + (busy_hold.KEY, busy_hold.WATCH):
+        for name in (busy_hold.SHEET, busy_hold.FOOT, busy_hold.KEY, busy_hold.WATCH):
             self.assertEqual(home.getProperty(name), '')
 
-    def test_no_title_changes_nothing(self):
+    def test_without_a_sheet_the_get_it_copy_says_opening_instead_of_finding_sources(self):
         home = Home()
+        self.assertFalse(busy_hold.foot(home, 'Opening\u2026'))   # no copy on screen: nothing to change
         home.setProperty(busy_hold.WATCH, '1')
-        self.assertFalse(busy_hold.opening(home, ''))
-        self.assertEqual(home.getProperty(busy_hold.WATCH), '1')
+        self.assertTrue(busy_hold.foot(home, 'Opening\u2026'))
+        self.assertEqual(home.getProperty(busy_hold.FOOT), 'Opening\u2026')
+        busy_hold.hold(home)   # a new wait starts from the old words
+        self.assertEqual(home.getProperty(busy_hold.FOOT), '')
 
-    def test_the_skin_shows_the_opening_card_once_the_get_it_copy_is_off(self):
+    def test_a_new_stream_press_starts_clean(self):
+        import watch_get
+        home = Home()
+        home.setProperty(busy_hold.FOOT, 'Opening')
+        home.setProperty(busy_hold.SHEET, '1')
+        watch_get.keep_page({'title': 'T', 'sub': '', 'poster': ''}, home)
+        self.assertEqual((home.getProperty(busy_hold.FOOT), home.getProperty(busy_hold.SHEET)), ('', ''))
+        self.assertEqual(home.getProperty('KodiIOS.WatchHold'), '1')
+
+    def test_the_loading_dialog_draws_and_swallows_nothing_while_the_sheet_holds(self):
         import pages
         xml = pages.busy_dialog('t', 'font13')
-        self.assertIn('IOSOpen.Title', xml)
-        self.assertIn('KodiIOS.WatchHold', xml)
+        self.assertIn('KodiIOS.SheetHolds', xml)
+        # the get-it copy, the opening card, the ring and the tap-anywhere button (9851) all carry the condition
+        for control in ('KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold)) + String.IsEmpty(Window(home).Property(KodiIOS.SheetHolds))',):
+            self.assertIn(control, xml)
+        self.assertIn('id="9851"', xml)
+        tail = xml[xml.index('id="9851"'):]
+        self.assertIn('KodiIOS.SheetHolds', tail[:tail.index('</control>')])
+        self.assertIn('KodiIOS.WatchHold.Foot', xml)   # the last line follows the property, with "Finding sources" as the default
 
-    def test_the_chooser_names_the_opening_at_every_way_a_quality_gets_settled(self):
+    def test_the_chooser_settles_the_state_at_every_way_a_quality_gets_chosen(self):
         source = (ROOT / 'migration/bundled-bootstrap/resources/lib/own_play.py').read_text(encoding='utf-8')
         body = source[source.index('def make_chooser'):source.index('def announce')]
         self.assertEqual(len(re.findall(r'^\s+opening\(\)', body, re.M)), 4)   # held auto page, auto sheet, kept quality, the sheet's answer
+        self.assertIn('sheet_holds', body)
+        self.assertIn('sheet_free', body)   # the closer gives the screen back
+
+    def test_linger_closes_a_loading_dialog_that_comes_back_over_the_sheet(self):
+        import own_play
+        calls, now = [], [0.0]
+        class Sheet:
+            def cancelled(self): return False
+        fake = mock.MagicMock()
+        fake.executebuiltin = lambda text: calls.append(text)
+        fake.getCondVisibility = lambda condition: True
+        fake.sleep = lambda ms: now.__setitem__(0, now[0] + ms / 1000.0)
+        def visible(condition):
+            if condition.startswith('Player.HasVideo'):
+                return now[0] > 0.4
+            if condition.startswith('Window.IsActive'):
+                return False
+            return True
+        with mock.patch.dict(sys.modules, {'xbmc': fake}):
+            own_play.linger({'sheet': Sheet()}, lambda: calls.append('closed'), sleep=lambda ms: now.__setitem__(0, now[0] + ms / 1000.0), visible=visible, clock=lambda: now[0])
+        self.assertIn('Dialog.Close(busydialognocancel,true)', calls)
+        self.assertEqual(calls[-1], 'closed')
 
 
 class WarmFailure(unittest.TestCase):

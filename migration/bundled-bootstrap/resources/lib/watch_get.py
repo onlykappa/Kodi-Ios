@@ -62,6 +62,8 @@ def keep_page(spec, window):
     for key, value in (('Title', spec.get('title')), ('Sub', spec.get('sub')), ('Poster', spec.get('poster'))):
         window.setProperty('KodiIOS.WatchHold.' + key, str(value or ''))
     window.setProperty('KodiIOS.WatchHold.Glow', glow_of(spec.get('poster')))
+    for stale in ('KodiIOS.WatchHold.Foot', 'KodiIOS.SheetHolds'):      # a new Stream press starts from "Finding sources…", with no quality sheet holding the screen yet
+        window.setProperty(stale, '')
     window.setProperty('KodiIOS.WatchHold', '1')
 
 
