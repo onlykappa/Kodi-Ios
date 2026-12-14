@@ -46,6 +46,10 @@ def run(xbmc, monitor, log, clock=time.monotonic):
                 if window_seen.get('osd') is None or now - window_seen['osd'] > 30:
                     window_seen['osd'] = now
                     extra = ' | player controls visible: ' + ','.join('%d=%s' % (i, 1 if xbmc.getCondVisibility('Control.IsVisible(%d)' % i) else 0) for i in PLAYER_CONTROLS)
+            if xbmc.getCondVisibility('Window.IsActive(videos)'):
+                # PC #139: "the grid starts Fall whatever tile is clicked": which position of how many the focused item is, and whether it is playable (numbers only, no title, no path)
+                extra += ' | item %s of %s, playable %s' % (xbmc.getInfoLabel('Container.CurrentItem') or '-', xbmc.getInfoLabel('Container.NumItems') or '-',
+                                                          1 if xbmc.getCondVisibility('!String.IsEmpty(ListItem.FileNameAndPath) + !ListItem.IsFolder') else 0)
             log('Kodi Windows trail: window "%s"%s, focus %s%s' % (state[0], ' + a dialog on top' if state[1] else '', state[2], extra))
         except Exception as error:
             log('Kodi Windows trail: ' + type(error).__name__)

@@ -17,6 +17,7 @@ WAIT_SECONDS = 240      # a big file is scanned by the TV through the relay: min
 FALLBACK_SECONDS = 15   # `start` is answered after this long even when the TV said nothing yet (the video is then shown as 'preparing')
 
 
+PRESSED = [None]   # when Play on TV was pressed, on this process's clock (set from the start message), for the timeline lines
 LENGTH = [None]   # the film's length in seconds, from Kodi's own player (PC #139: the TV event carries no length and no position)
 
 
@@ -139,7 +140,7 @@ def apply(say=lambda text: None):
                 state = event_state(plist)
                 if state:
                     if state != ACTIVE.get('state'):
-                        say('state change: %s -> %s' % (ACTIVE.get('state'), state))   # the log gives each line its time: the timeline from Play to picture (PC #139)
+                        say('timeline %s: state change %s -> %s' % ('+%.1f s' % (time.monotonic() - PRESSED[0]) if PRESSED[0] else '', ACTIVE.get('state'), state))   # the log gives each line its time: the timeline from Play to picture (PC #139)
                         track(ACTIVE, state, time.monotonic())
                     ACTIVE['state'] = state
                     ACTIVE['last'] = plist

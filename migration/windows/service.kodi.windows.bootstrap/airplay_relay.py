@@ -194,12 +194,16 @@ def upstream_head(url):
 class Relay(object):
     """One relay per play: start() returns the address for the TV (or None), stop() ends it."""
 
-    def __init__(self, target, log=None, address=None, fetch=None, head=None):
+    def __init__(self, target, log=None, address=None, fetch=None, head=None, since=None):
         self.target, self.log = target, log or (lambda text: None)
+        self.began = time.monotonic()
+        self.since = since or (lambda: time.monotonic() - self.began)   # seconds since Play on TV was pressed (the page passes its clock), else since the relay started
+        self.served = self.errors = self.last_start = 0
         self.address, self.fetch, self.head = address, fetch, head
         self.token = secrets.token_urlsafe(18)
         self.server = None
         self.requests = 0
+        self.first = False
 
     def start(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -240,14 +244,22 @@ class Relay(object):
                 self.end_headers()
                 if send_body:
                     began, sent, first = time.monotonic(), 0, None
+                    relay.last_start = start
+                    if number == 1:
+                        relay.log('timeline +%.1f s: relay: first request' % relay.since())
                     relay.log('relay: request %d start: bytes %d-%d' % (number, start, end))
                     try:
                         for chunk in cache.read(start, end):
                             if first is None:
                                 first = time.monotonic() - began
+                                if not relay.first:
+                                    relay.first = True
+                                    relay.log('timeline +%.1f s: relay: first bytes' % relay.since())
                             self.wfile.write(chunk)
                             sent += len(chunk)
+                            relay.served += len(chunk)
                     except (ConnectionError, OSError):
+                        relay.errors += 1
                         relay.log('relay: request %d reset after %.1f MB in %.1f s' % (number, sent / 1048576.0, time.monotonic() - began))
                         raise
                     relay.log('relay: request %d finished: %.1f MB, first byte %.1f s, total %.1f s' % (number, sent / 1048576.0, first or 0.0, time.monotonic() - began))
@@ -258,6 +270,7 @@ class Relay(object):
                 except (ConnectionError, OSError):   # the TV abandons requests while it scans the file
                     self.close_connection = True
                 except Exception as error:
+                    relay.errors += 1
                     relay.log('relay: request failed (%s)' % type(error).__name__)
                     self.close_connection = True
 
@@ -275,8 +288,12 @@ class Relay(object):
         threading.Thread(target=self.server.serve_forever, name='kodi-windows-airplay-relay', daemon=True).start()
         threading.Thread(target=cache.warm, name='kodi-windows-airplay-relay-warm', daemon=True).start()
         self.cache = cache
-        self.log('relay: started for a %d MB file' % (size // (1024 * 1024)))
+        self.log('timeline +%.1f s: relay up, a %d MB file' % (self.since(), size // (1024 * 1024)))
         return 'http://%s:%d/%s/video.mp4' % (self.address, self.server.server_address[1], self.token)
+
+    def stats(self):
+        """Counts for the heartbeat line: bytes served, requests, where the last request started, errors (resets and failures)."""
+        return {'bytes': self.served, 'requests': self.requests, 'last': self.last_start, 'errors': self.errors}
 
     def stop(self):
         server, self.server = self.server, None

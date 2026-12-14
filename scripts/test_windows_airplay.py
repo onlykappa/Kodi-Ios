@@ -232,6 +232,13 @@ class TvOS26(unittest.TestCase):
         self.assertEqual(tv26.progress({'position': 99.0, 'duration': 100.0, 'at': 0.0, 'state': 'playing'}, 50.0), (100.0, 100.0))
         self.assertEqual(tv26.progress({'position': None, 'duration': None}, 1.0), (None, None))
 
+    def test_heartbeat_line_has_the_state_the_relay_counts_and_nothing_private(self):
+        now = {'bytes': 300 * 1048576, 'requests': 12, 'last': 52428800, 'errors': 3}
+        last = {'bytes': 240 * 1048576, 'requests': 9, 'last': 0, 'errors': 1}
+        text = pt.heartbeat_line(90, 'loading', 'relay', now, last, 30)
+        self.assertEqual(text, 'heartbeat: 90 s since playing, buffering, source relay, relay served 300 MB, 12 requests, last range from byte 52428800, 2.0 MB/s, 2 errors since the last line')
+        self.assertEqual(pt.heartbeat_line(30, 'paused', 'file', None, None, 30), 'heartbeat: 30 s since playing, paused, source file')
+
     def test_the_position_is_counted_here_when_the_tv_names_none(self):
         """PC #139: no event carried a position, so the page showed no time for the whole film."""
         a = {'state': None, 'position': None, 'duration': 5753.0, 'at': None}
@@ -396,6 +403,8 @@ class NowPage(unittest.TestCase):
         end = next(i for i, e in enumerate(events) if e[:2] == ('tv', 'end'))
         self.assertLess(busy, end)
         self.assertIn(('prop', 'pt.status', 'Stopping on Bedroom'), events)
+        last = [e[1] for e in events if e[0] == 'log' and e[1].startswith('timeline')][-1]
+        self.assertTrue(last.endswith('reason: Stop pressed'), last)   # the last line of every send says why it ended
         closed = next(e[1] for e in events if e[0] == 'close')
         sent = events[end][3]
         self.assertLess(closed - sent, pt.STOP_LIMIT + 0.5)
@@ -491,6 +500,10 @@ class RelayTests(unittest.TestCase):
     def test_each_request_is_logged_with_timings_and_nothing_private(self):
         self.get(self.url, {'Range': 'bytes=100-199'}).read()
         text = '\n'.join(self.logged)
+        self.assertRegex(text, r'timeline \+[0-9.]+ s: relay up')
+        self.assertRegex(text, r'timeline \+[0-9.]+ s: relay: first request')
+        self.assertRegex(text, r'timeline \+[0-9.]+ s: relay: first bytes')
+        self.assertEqual(self.relay.stats(), {'bytes': 100, 'requests': 1, 'last': 100, 'errors': 0})
         self.assertRegex(text, r'relay: request 1 start: bytes 100-199')
         self.assertRegex(text, r'relay: request 1 finished: 0\.0 MB, first byte [0-9.]+ s, total [0-9.]+ s')
         self.assertNotIn(self.relay.token, text)

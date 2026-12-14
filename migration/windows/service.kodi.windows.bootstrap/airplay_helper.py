@@ -204,7 +204,8 @@ async def main():
                 # the first seconds is the TV refusing or dropping the stream (PC #132: the poll got HTTP 500 0.3 s after pairing); after that the video is playing.
                 if tvos26 is not None:
                     tvos26.reset()   # nothing of an earlier video may answer this start
-                    tvos26.LENGTH[0] = float(message.get('length') or 0) or None   # Kodi knows the film's length; the TV does not say it
+                    tvos26.LENGTH[0] = float(message.get('length') or 0) or None
+                    tvos26.PRESSED[0] = time.monotonic() - float(message.get('since') or 0)   # Kodi knows the film's length; the TV does not say it
                 playing = asyncio.ensure_future(session.stream.play_url(str(message['url'])))
                 waited = 0.0
                 if tvos26 is not None:

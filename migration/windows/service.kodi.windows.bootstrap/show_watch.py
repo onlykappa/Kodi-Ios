@@ -57,6 +57,11 @@ def run(xbmc, monitor, log, clock=time.monotonic):
                 kind = re.search(r'info=(\w+)', xbmc.getInfoLabel('Container.FolderPath') or '')
                 log('Kodi Windows show page state: %d seasons, %d episodes in list 60, list 60 visible %s, list 52 %d items, updating %s, %.0f s on this page, listing kind %s' % (
                     seasons, episodes, xbmc.getCondVisibility('Control.IsVisible(60)'), number('Container(52).NumItems'), updating, clock() - state['since'], kind.group(1) if kind else '-'))
+                # PC #139: the page stayed blank with a visible list. Which of the page's own parts are drawn (flags and counts only; 9002 is Play, 9003 Download)
+                log('Kodi Windows show page parts: play %s, download %s, list 50 visible %s, list 52 visible %s, title set %s, poster set %s, focus %s' % (
+                    xbmc.getCondVisibility('Control.IsVisible(9002)'), xbmc.getCondVisibility('Control.IsVisible(9003)'), xbmc.getCondVisibility('Control.IsVisible(50)'),
+                    xbmc.getCondVisibility('Control.IsVisible(52)'), bool(xbmc.getInfoLabel('Container.ShowTitle') or xbmc.getInfoLabel('ListItem.TVShowTitle')),
+                    bool(xbmc.getInfoLabel('Container(50).ListItem.Art(poster)') or xbmc.getInfoLabel('ListItem.Art(poster)')), xbmc.getInfoLabel('System.CurrentControlID') or '-'))
             path = xbmc.getInfoLabel('Container(50).ListItem.FolderPath')
             verdict = decide(clock() - state['since'], seasons, episodes, updating, path == state['tried'])
             if verdict != 'recover' or not path:

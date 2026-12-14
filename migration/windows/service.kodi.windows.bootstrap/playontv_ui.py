@@ -57,6 +57,19 @@ def percent(position, total):
 
 
 PREPARING = 'Preparing the video for the TV'
+HEARTBEAT = 30      # seconds between two heartbeat lines while a video plays
+
+
+def heartbeat_line(since_playing, device_state, kind, now, last, seconds):
+    """One line for the log every HEARTBEAT seconds while the TV plays: time since playing, state, the kind of source ('relay', 'file', 'url'; never a title, address or name), and for the
+    relay the bytes served so far, the requests, where the last one started, the speed since the last line and the errors since then (counts and timings only)."""
+    state = {'loading': 'buffering', 'playing': 'playing', 'paused': 'paused'}.get(str(device_state), str(device_state or 'unknown'))
+    text = 'heartbeat: %d s since playing, %s, source %s' % (since_playing, state, kind or 'unknown')
+    if now:
+        last = last or {}
+        text += ', relay served %.0f MB, %d requests, last range from byte %d, %.1f MB/s, %d errors since the last line' % (
+            now['bytes'] / 1048576.0, now['requests'], now['last'], (now['bytes'] - last.get('bytes', 0)) / 1048576.0 / max(seconds, 1), now['errors'] - last.get('errors', 0))
+    return text
 
 
 LENGTH_UNKNOWN = 'Getting the length…'
@@ -117,7 +130,7 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
-def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0):
+def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0, stats=None, kind='', pressed=None):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
     import xbmcgui
@@ -125,6 +138,9 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
     import xbmcvfs
     import airplay_client
     log = log or (lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
+    pressed = pressed or time.monotonic()
+    stamp = lambda: '+%.1f s' % (time.monotonic() - pressed)   # every timeline line says how long after the press it is (owner: the whole life of a send in the log)
+    log('timeline %s: pressed, source %s' % (stamp(), kind or 'unknown'))
     here = xbmcvfs.translatePath(xbmcaddon.Addon('service.kodi.windows.bootstrap').getAddonInfo('path'))
     skin_path = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
     profile = xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')
@@ -179,6 +195,7 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
 
     def error(kind, tv=''):
         title, text, primary, secondary = ERRORS[kind]
+        log('timeline %s: failed (%s)' % (stamp(), kind))
         say(pt_title=title % tv if '%s' in title else title, pt_text=text, pt_primary=primary, pt_secondary=secondary, pt_state='error')
         card.setFocusId(PRIMARY)
         return wait(lambda k, v: ('primary' if v == PRIMARY else 'secondary') if k == 'click' and v in (PRIMARY, SECONDARY) else None) == 'primary'
@@ -225,14 +242,13 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
         stage(1, 'Connecting to your TV', 'Please wait.')
-        began = time.monotonic()
-        log('timeline: TV picked, sending')   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
+        log('timeline %s: TV picked, sending' % stamp())   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
         link = link_for()
-        log('timeline: address ready after %.1f s' % (time.monotonic() - began))
+        log('timeline %s: relay or address ready' % stamp())
         if link is None:
             log('start: no address to send')
             return False
-        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'credentials': keys().get(device['id'])}, wait=60)
+        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'since': time.monotonic() - pressed, 'credentials': keys().get(device['id'])}, wait=60)
         tried_pin = False
         while needs_pin(reply):
             if tried_pin and not error('badpin'):
@@ -244,14 +260,14 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
             if not paired:
                 continue
             stage(2, 'Sending to %s' % device['name'], 'Please wait.')
-            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'credentials': keys().get(device['id'])}, wait=60)
+            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'since': time.monotonic() - pressed, 'credentials': keys().get(device['id'])}, wait=60)
         if not reply.get('ok'):
             log('start failed: %s' % reply.get('error'))
             if reply.get('error') == 'WebLink':
                 error('weblink')
                 return None
             return False
-        log('timeline: the TV took the video after %.1f s' % (time.monotonic() - began))
+        log('timeline %s: connected, the TV took the video' % stamp())
         stage(2, 'Sending to %s' % device['name'], 'Please wait.')
         time.sleep(0.6)
         stage(3, 'Starting on %s' % device['name'], 'The picture is coming up.')
@@ -276,6 +292,7 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
                 scan = helper.call({'cmd': 'scan', 'timeout': SCAN_SECONDS}, wait=SCAN_SECONDS + 20)
                 devices = (scan.get('devices') or []) if scan.get('ok') else []
                 log('scan: %d TVs' % len(devices))
+                log('timeline %s: TV found' % stamp()) if devices else None
                 if not devices:
                     if error('notv'):
                         continue
@@ -312,16 +329,16 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
     if device is None:
         helper.stop()
         return
-    now_page(helper, device, name, poster, facts, tint, skin_path, log, local)
+    now_page(helper, device, name, poster, facts, tint, skin_path, log, local, stats, kind, stamp)
     helper.stop()
 
 
-def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''):
+def now_page(helper, device, name, poster, facts, tint, skin_path, log, local='', stats=None, kind='', stamp=lambda: ''):
     """The Playing on TV page (round 2, boards A-F). Every press is put on a worker thread, so the page answers at once; Watch on this PC and Stop show their busy state before any
     call to the TV. The PC player is paused while the TV plays and resumed at the TV's position by Watch on this PC."""
     import xbmc
     import xbmcgui
-    state = {'paused': False, 'run': True, 'position': None, 'total': None, 'drag_at': 0.0, 'target': None, 'busy': ''}
+    state = {'paused': False, 'run': True, 'position': None, 'total': None, 'drag_at': 0.0, 'target': None, 'busy': '', 'reason': 'page closed'}
     jobs = queue.Queue()
     player = xbmc.Player()
     if player.isPlayingVideo() and not xbmc.getCondVisibility('Player.Paused'):
@@ -372,6 +389,7 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
     def busy(kind, status):
         """Boards D and E: the busy face and its line at once (before anything is sent), then the work on the worker thread."""
         state['busy'] = kind
+        state['reason'] = {'watch': 'Watch on this PC pressed', 'stop': 'Stop pressed'}.get(kind, kind)
         show({'pt.status': status, 'pt.busy': kind})
         jobs.put((kind, None))
 
@@ -462,6 +480,8 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                 stop_here()
                 return
 
+    beat = {'since': None, 'last': 0.0, 'stats': stats() if stats else None}
+
     def poll():
         while state['run']:
             if not state['busy']:
@@ -469,6 +489,7 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                 if state['busy']:
                     continue
                 if reply.get('ok') and reply.get('ended'):
+                    state['reason'] = 'the TV ended the video'
                     log('the TV ended the video')
                     page.close()
                     return
@@ -485,6 +506,14 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                                 page.getControl(FILL).setPercent(percent(position, total))
                             except Exception:
                                 pass
+                    now = time.monotonic()
+                    if str(reply.get('device_state')) == 'playing' and beat['since'] is None:
+                        beat['since'] = beat['last'] = now
+                        log('timeline %s: playing' % stamp())
+                    if beat['since'] is not None and now - beat['last'] >= HEARTBEAT:
+                        seen = stats() if stats else None
+                        log('timeline %s: %s' % (stamp(), heartbeat_line(now - beat['since'], reply.get('device_state'), kind, seen, beat['stats'], now - beat['last'])))
+                        beat['last'], beat['stats'] = now, seen
                     if str(reply.get('device_state')) in ('paused', 'playing'):
                         paused = str(reply.get('device_state')) == 'paused'
                         if paused != state['paused']:
@@ -499,6 +528,7 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
     page.doModal()
     state['run'] = False
     threads[0].join(STOP_LIMIT + 1)
+    log('timeline %s: ended after %s, reason: %s' % (stamp(), ('%d s of playing' % (time.monotonic() - beat['since'])) if beat['since'] is not None else 'never playing', state['reason']))   # the last line of every send
     del page
 
 
@@ -524,6 +554,7 @@ def start():
     if not xbmc.Player().isPlayingVideo():
         test()
         return
+    pressed = time.monotonic()
     playing = xbmc.Player().getPlayingFile()
     kind, where = classify(playing)
     try:
@@ -538,18 +569,18 @@ def start():
         from airplay_spike import serve_file
         server, url = serve_file(where)
         try:
-            run(url, name, poster, facts, local=playing, length=length)
+            run(url, name, poster, facts, local=playing, length=length, kind='file', pressed=pressed)
         finally:
             server.shutdown()
     elif kind == 'relay':
         import airplay_relay
-        relay = airplay_relay.Relay(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
+        relay = airplay_relay.Relay(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed)
         try:
-            run(relay.start, name, poster, facts, local=playing, length=length)
+            run(relay.start, name, poster, facts, local=playing, length=length, stats=relay.stats, kind='relay', pressed=pressed)
         finally:
             relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length)
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind='url' if kind == 'url' else 'unsupported', pressed=pressed)
 
 
 def _why_not(path):
