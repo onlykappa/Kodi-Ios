@@ -95,8 +95,11 @@ class Page(unittest.TestCase):
         self.assertNotIn('FF545456', pages.stream_quality_sheet(self.p))
         for prop in ('title', 'sub', 'poster'):
             self.assertIn('Window().Property(%s)' % prop, self.xml)
-        for prop in ('head', 'hint', 'foot', 'foot_state'):
+        for prop in ('head', 'hint'):
             self.assertIn('Window().Property(%s)' % prop, self.xml)
+        for prop in ('foot', 'foot_state'):      # owner, 2026-12-14: the page is static, no searching line or loader
+            self.assertNotIn('Window().Property(%s)' % prop, self.xml)
+        self.assertNotIn('Finding sources', self.xml)
 
     def test_stream_is_the_one_primary_action(self):
         self.assertEqual(self.xml.count('>FFFFFFFF</') >= 1, True)
@@ -231,7 +234,8 @@ class Hold(unittest.TestCase):
         ET.fromstring(xml)
         self.assertIn('KodiIOS.WatchHold.Poster', xml)
         self.assertIn('How would you like to get it?', xml)
-        self.assertIn('Finding sources', xml)
+        self.assertNotIn('Finding sources', xml)      # owner, 2026-12-14: the page and its held copy are static, no loader and no searching line
+        self.assertNotIn('qc_arc.png', xml.split('How would you like to get it?')[1].split('Cancel')[0])
         # the plain circle and the opening card are hidden while the page is held, so they never draw over it
         self.assertEqual(xml.count('String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'), xml.count('+ [String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]'))
 
