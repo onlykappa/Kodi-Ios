@@ -135,6 +135,13 @@ def run(root,profile,monitor,report):
     def setup():
         import setup_state
         setup_state.loop(xbmc,xbmcgui,xbmcaddon,xbmcvfs,monitor)
+    def timing():
+        # Item H (owner baseline 2026-12-14: Windows must log the same open line as the phone): 'Kodi iOS open timing' / 'open record' with the first picture, tap to playback clock moving.
+        import open_timing
+        open_timing.watch(window,lambda:xbmc.getCondVisibility('Player.HasVideo + Player.Playing'),log,monitor.waitForAbort,
+                          moving=lambda:xbmc.getCondVisibility('Player.Playing + !Player.Caching') and xbmc.Player().getTime()>0.4,
+                          alive=lambda:xbmc.getCondVisibility('Player.HasVideo'),
+                          probe=lambda:{'media':xbmc.getCondVisibility('Player.HasMedia'),'video':xbmc.getCondVisibility('Player.HasVideo')})
     def notifications():
         notices.publish(window,Path(profile),monitor.waitForAbort,lambda:xbmc.Player().isPlayingVideo())
     slowdown.configure(lambda:slowdown.play_reason(False,xbmc.getCondVisibility('Player.Caching'),
@@ -142,7 +149,7 @@ def run(root,profile,monitor,report):
     try:
         for name,work in [('transfers',uploads),('drive_proxy',proxy),('continue_watching',history),
                           ('episode_watch',episodes),('setup_status',setup),
-                          ('notifications',notifications),('playback_pacing',lambda:slowdown.watch(monitor.waitForAbort,log=log))]:
+                          ('open_timing',timing),('notifications',notifications),('playback_pacing',lambda:slowdown.watch(monitor.waitForAbort,log=log))]:
             workers.start(name,work)
         workers.run()
     finally:workers.close()
