@@ -38,3 +38,4 @@ Bedroom (2) only for AirPlay, none tonight. Keep owner sign-in data. Private dat
 - Task: Windows must log the same line as iPhone: `Kodi iOS open timing: ... first picture ... after the tap` (same format), so every open is measured the same way. Put it in its own commit. Until it exists, use stopwatch or log timestamps and say so.
 - Each release candidate gets one table: case, target, median, worst, PASS or FAIL, log line. A FAIL stays on the list.
 - Shared code (migration/bundled-bootstrap) changes need measurement on both editions or a guard that keeps the other edition unchanged.
+- Added by the owner: CONTINUATION opens (Continue or resume a show or film) must be under 5 s, streams and downloads alike. Measure Continue as its own case on Windows (docs/PERFORMANCE-BASELINE.md was updated).
