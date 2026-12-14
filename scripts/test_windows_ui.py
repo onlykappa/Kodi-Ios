@@ -2333,6 +2333,18 @@ class PlayOnTVPages(unittest.TestCase):
     def roots(self):
         return {name: ET.fromstring(text.split('\n', 1)[1]) for name, text in ((playontv.CARD_FILE, playontv.card_window()), (playontv.NOW_FILE, playontv.now_window()))}
 
+    def test_the_bar_fill_is_an_image_the_height_of_the_track_and_the_list_shows_five(self):
+        roots = self.roots()
+        now = roots[playontv.NOW_FILE]
+        fills = [c for c in now.iter('control') if c.get('id') == str(playontv.FILL)]
+        self.assertEqual(len(fills), 1)
+        self.assertEqual((fills[0].get('type'), fills[0].findtext('height'), fills[0].findtext('width')), ('image', str(playontv.TRACK_H), '0'))      # a progress control drew a fat pill off the track
+        self.assertFalse([c for c in now.iter('control') if c.get('type') == 'progress'])
+        card = roots[playontv.CARD_FILE]
+        ids = {c.get('id') for c in card.iter('control')}
+        self.assertEqual(len(playontv.CHOOSE_ROWS), 5)
+        self.assertTrue(all(str(i) in ids for i in playontv.CHOOSE_ROWS + (playontv.CHOOSE_TRACK, playontv.CHOOSE_THUMB)))
+
     def test_both_windows_are_valid_and_ids_do_not_repeat_inside_a_card(self):
         for name, root in self.roots().items():
             ids = [c.get('id') for c in root.iter('control') if c.get('id')]

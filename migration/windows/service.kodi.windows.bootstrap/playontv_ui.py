@@ -104,6 +104,13 @@ def bubble_x(left, width, bubble, target, total):
     return int(round(left + fraction * width - bubble / 2.0))
 
 
+def fill_width(position, total, width=BAR_WIDTH):
+    """Pixels of the played part of the bar: the share of the length played, clamped to the track, 0 when the length or the position is not known."""
+    if not total or position is None:
+        return 0
+    return int(round(max(0.0, min(1.0, float(position) / float(total))) * width))
+
+
 def scrolled(offset, step, total, size=5):
     """The first row shown after moving the list `step` rows (-1 up, +1 down): never before the first TV, never past the last one, and 0 when everything fits."""
     return max(0, min(offset + step, max(0, total - size)))
@@ -447,6 +454,10 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
             return
         state['target'], state['drag_at'] = target, time.monotonic()
         show(drag_props(target, total))
+        try:      # the played part follows the handle while it is dragged
+            window.getControl(FILL).setWidth(fill_width(target, total))
+        except Exception:
+            pass
         try:
             window.getControl(BUBBLE).setPosition(bubble_x(BAR_LEFT, BAR_WIDTH, BUBBLE_W, target, total), BAR_TOP - 72)
         except Exception:
@@ -548,7 +559,7 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                         if total and position is not None:
                             try:
                                 page.getControl(BAR).setFloat(float(position), 0.0, 10.0, float(total))
-                                page.getControl(FILL).setPercent(percent(position, total))
+                                page.getControl(FILL).setWidth(fill_width(position, total))
                             except Exception:
                                 pass
                     now = time.monotonic()

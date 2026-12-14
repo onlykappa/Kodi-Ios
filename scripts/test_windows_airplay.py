@@ -166,6 +166,11 @@ class PlayOnTVFlow(unittest.TestCase):
         two = pt.device_props(tvs[:2], {})
         self.assertEqual((two['pt.n3'], two['pt.n5'], two['pt.more']), ('', '', '0'))
 
+    def test_the_played_part_is_as_wide_as_the_share_played(self):
+        self.assertEqual([pt.fill_width(0, 100), pt.fill_width(50, 100), pt.fill_width(100, 100), pt.fill_width(150, 100), pt.fill_width(-5, 100)], [0, 470, 940, 940, 0])
+        self.assertEqual([pt.fill_width(None, 100), pt.fill_width(10, 0), pt.fill_width(10, None)], [0, 0, 0])
+        self.assertEqual(pt.fill_width(1, 4, width=100), 25)
+
     def test_the_list_scrolls_one_tv_and_stops_at_both_ends(self):
         self.assertEqual([pt.scrolled(0, 1, 8), pt.scrolled(3, 1, 8), pt.scrolled(1, -1, 8), pt.scrolled(0, -1, 8), pt.scrolled(0, 1, 5), pt.scrolled(0, 1, 2)], [1, 3, 0, 0, 0, 0])
 
@@ -409,6 +414,9 @@ class NowPage(unittest.TestCase):
 
             def setPercent(self, value):
                 pass
+
+            def setWidth(self, value):
+                events.append(('fill', value))
 
             def setPosition(self, x, y):
                 events.append(('bubble', x, y))
