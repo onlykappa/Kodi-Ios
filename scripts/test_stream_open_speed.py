@@ -172,25 +172,15 @@ class SheetStaysOnScreen(unittest.TestCase):
         self.assertEqual(home.getProperty(busy_hold.SHEET), '')
         busy_hold.sheet_holds(home)
         busy_hold.release(home)
-        for name in (busy_hold.SHEET, busy_hold.FOOT, busy_hold.KEY, busy_hold.WATCH):
+        for name in (busy_hold.SHEET, busy_hold.KEY, busy_hold.WATCH):
             self.assertEqual(home.getProperty(name), '')
-
-    def test_without_a_sheet_the_get_it_copy_says_opening_instead_of_finding_sources(self):
-        home = Home()
-        self.assertFalse(busy_hold.foot(home, 'Opening\u2026'))   # no copy on screen: nothing to change
-        home.setProperty(busy_hold.WATCH, '1')
-        self.assertTrue(busy_hold.foot(home, 'Opening\u2026'))
-        self.assertEqual(home.getProperty(busy_hold.FOOT), 'Opening\u2026')
-        busy_hold.hold(home)   # a new wait starts from the old words
-        self.assertEqual(home.getProperty(busy_hold.FOOT), '')
 
     def test_a_new_stream_press_starts_clean(self):
         import watch_get
         home = Home()
-        home.setProperty(busy_hold.FOOT, 'Opening')
         home.setProperty(busy_hold.SHEET, '1')
         watch_get.keep_page({'title': 'T', 'sub': '', 'poster': ''}, home)
-        self.assertEqual((home.getProperty(busy_hold.FOOT), home.getProperty(busy_hold.SHEET)), ('', ''))
+        self.assertEqual(home.getProperty(busy_hold.SHEET), '')
         self.assertEqual(home.getProperty('KodiIOS.WatchHold'), '1')
 
     def test_the_loading_dialog_draws_and_swallows_nothing_while_the_sheet_holds(self):
@@ -203,12 +193,32 @@ class SheetStaysOnScreen(unittest.TestCase):
         self.assertIn('id="9851"', xml)
         tail = xml[xml.index('id="9851"'):]
         self.assertIn('KodiIOS.SheetHolds', tail[:tail.index('</control>')])
-        self.assertIn('KodiIOS.WatchHold.Foot', xml)   # the last line follows the property, with "Finding sources" as the default
+
+    def test_the_get_it_page_and_its_held_copy_are_static(self):
+        """Owner, 2026-12-14: no loader on Stream, no "Finding sources..." line; both buttons ready at once."""
+        import pages
+        import portrait
+        page = pages.watch_get_page(portrait) if hasattr(pages, 'watch_get_page') else None
+        held = pages.busy_dialog('t', 'font13')
+        self.assertNotIn('Finding sources', held)
+        self.assertNotIn('KodiIOS.WatchHold.Foot', held)
+        held_card = held[held.index('How would you like to get it?'):held.index('id="10"')]
+        self.assertNotIn('qc_arc.png', held_card)      # no spinner in the Stream capsule or the foot
+        self.assertNotIn('4DFFFFFF', held_card)        # Download is not greyed out
+        if page:
+            self.assertNotIn('Finding sources', page)
+            self.assertNotIn('foot_state', page)
+
+    def test_best_match_and_a_kept_quality_also_open_the_sheet(self):
+        source = (ROOT / 'migration/bundled-bootstrap/resources/lib/own_play.py').read_text(encoding='utf-8')
+        body = source[source.index('    def begin():'):source.index('    def choose(ranked):')]
+        self.assertNotIn('held()', body)
+        self.assertNotIn('if earlier or', body)
 
     def test_the_chooser_settles_the_state_at_every_way_a_quality_gets_chosen(self):
         source = (ROOT / 'migration/bundled-bootstrap/resources/lib/own_play.py').read_text(encoding='utf-8')
         body = source[source.index('def make_chooser'):source.index('def announce')]
-        self.assertEqual(len(re.findall(r'^\s+opening\(\)', body, re.M)), 4)   # held auto page, auto sheet, kept quality, the sheet's answer
+        self.assertEqual(len(re.findall(r'^\s+opening\(\)', body, re.M)), 3)   # auto sheet, kept quality, the sheet's answer
         self.assertIn('sheet_holds', body)
         self.assertIn('sheet_free', body)   # the closer gives the screen back
 

@@ -241,11 +241,12 @@ class EarlyCard(Chooser):
         closer()
         self.assertTrue(sheet.closed)
 
-    def test_no_early_card_for_auto_select_or_a_kept_season(self):
+    def test_the_card_opens_early_for_a_kept_season_too(self):
+        # owner, 2026-12-14: from Stream to the picture the quality sheet is the one screen, a kept quality included (its row turns when found)
         for kwargs in ({'remembered': '1080p'},):
             choose, _, state = self.make(**kwargs)
             state['begin']()
-            self.assertEqual(self.FakeSheet.shown, [])
+            self.assertEqual(len(self.FakeSheet.shown), 1)
 
     def test_the_greyed_boxes_say_searching(self):
         out = q.props(q.model([]), 'Show', 'S01 \u00b7 E02', searching=True)
@@ -411,9 +412,11 @@ class HeldPage(unittest.TestCase):
             answer = result[0](ranked([row('a', '1080p', 4)])) if auto else None
         return result, answer
 
-    def test_auto_on_the_held_page_opens_no_second_page(self):
+    def test_auto_on_the_held_page_opens_the_sheet_and_picks_the_best_row(self):
+        # owner, 2026-12-14: Best match too keeps the quality sheet on screen (the chosen row turns), never the get-it page
         (choose, closer, state), answer = self.chooser(held=True, auto=True)
-        self.assertEqual((self.Sheet.shown, answer), ([], None))
+        self.assertEqual((len(self.Sheet.shown), answer), (1, None))
+        self.assertEqual(self.Sheet.shown[0].picked, '1080p')
 
     def test_auto_without_the_held_page_still_shows_the_card(self):
         self.chooser(held=False, auto=True)

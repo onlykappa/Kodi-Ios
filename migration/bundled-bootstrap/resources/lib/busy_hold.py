@@ -11,7 +11,6 @@ MAX = 90
 def hold(window, now=None):
     window.clearProperty(WATCH)
     window.clearProperty(SHEET)
-    window.clearProperty(FOOT)
     window.setProperty(KEY, str(time.time() if now is None else now))
 
 
@@ -19,11 +18,9 @@ def release(window):
     window.clearProperty(KEY)
     window.clearProperty(WATCH)
     window.clearProperty(SHEET)
-    window.clearProperty(FOOT)
 
 
 SHEET = 'KodiIOS.SheetHolds'        # while set, the loading dialog draws nothing: the quality sheet is the screen (pages.busy_dialog)
-FOOT = 'KodiIOS.WatchHold.Foot'      # the get-it copy's last line; empty = "Finding sources…"
 NAMES = ('busydialognocancel', 'busydialog')
 
 
@@ -31,7 +28,6 @@ def sheet_holds(window, close=None):
     """A quality was chosen and the quality sheet stays on screen until the picture (owner, 2026-12-14: its pressed row turns and says Opening; no other card): the get-it copy goes
     (WatchHold), the loading dialog draws nothing (SHEET) and is closed (`close(name)`), so nothing covers the sheet. `release` and `sheet_free` undo it."""
     window.clearProperty(WATCH)
-    window.clearProperty(FOOT)
     window.setProperty(SHEET, '1')
     for name in NAMES:
         try:
@@ -43,14 +39,6 @@ def sheet_holds(window, close=None):
 
 def sheet_free(window):
     window.clearProperty(SHEET)
-
-
-def foot(window, text):
-    """The get-it copy's last line (no quality sheet to show the state: Best match plays by itself): "Opening…" instead of "Finding sources…". False when there is no copy on screen."""
-    if not window.getProperty(WATCH):
-        return False
-    window.setProperty(FOOT, str(text))
-    return True
 
 
 def held(window, now=None):
