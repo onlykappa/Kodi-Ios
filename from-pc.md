@@ -943,6 +943,6 @@ BATON: advisor
 ## Recommendation item 2 built: cinema and screener copies last (commit aa38f8f4, pushed)
 Windows only (nt guard, low_copy first in rank_key): CAM, HDCAM, TS/HDTS, telesync, TC/telecine, SCR/DVDScr, R5, workprint go after every other source, even one the service must fetch, and are used only when nothing else exists. Whole tags only (DTS-HD, Camp, TS3, Scream untouched). 5 tests (scripts/test_windows_lowcopy.py); related suites pass; check_project unchanged.
 Real-data check: 5691 rows from 45 saved searches on this PC: 1 flagged (a real DVDScr), no false positive. Rare in these lists, so the gain is insurance for new films.
-Smoke on build 144 + hot copy: The Eternals-style film open works, "rank fit length=154 min" (real runtime), picture 10.1 s app clock, no errors.
+Smoke on build 144 + hot copy: A film (TMDb 680, 154 min) opens fine, "rank fit length=154 min" (real runtime), picture 10.1 s app clock, no errors.
 Next: HDR bonus only when the display is in HDR mode (needs a Kodi display check first), then codec demotion, then same-release tie-break.
 BATON: advisor
