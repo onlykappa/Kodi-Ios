@@ -905,3 +905,13 @@ BATON: advisor
 3. Result: Windows first open stays direct. Floor on this line is ~10 s app clock: ~4 s search/resolve + ~4.5 to 6.5 s Kodi open. Remaining real levers: start the search before the Stream tap (spends debrid calls per page view) or reuse the last resolved link for the same title within minutes. Neither done.
 Kodi stopped, hot copies restored. Tip still d3d0cc26.
 BATON: advisor
+
+## Items 3, A and B (build 144 + hot-copied 5121832f)
+3. Visual check by screenshot: scroll bar visible on the episodes page, focused row is a card, text crisp at 1600 px. PVR guard PASS: Live TV, Radio and Guide each closed the stock box (log count 3), no dialog left. Plot fade NOT visible (the plots on that page are short, the fade only bites long ones). First-unwatched NOT testable (needs watched data in the owner's account).
+A. Source-list cache already exists in shared code (own_prefetch Store, 48 h, keep/take in own_play) and works on Windows: open, back out of the sheet, open again: log "find: used the saved search (N sources, 11 s old)". 3 runs, handoff cold 4.0 to 4.6 s vs cached 2.4 to 2.8 s; app-clock first picture 9.1 / 9.6 / 8.6 s cached (stopwatch 11.2 / 10.9 / 9.6). Resolve (~1 s) and Kodi open remain. No commit needed. Same-season next episode is a different search, not cached; not done.
+B. Commit 5121832f pushed: Windows ranks the best 1080p before 4K (rank_key; Best match and the BEST FIT tag read ranked[0]); stored sources still lead; 4K stays listed; no 1080p means 4K leads. Tests: scripts/test_windows_rank.py (5), three existing ranking tests pinned to the posix order.
+   1080p, app-clock first picture, 13 runs on build 144: 9.1 / 8.9 / 9.6 / 8.5 / 10.4 / 11.0 / 11.5 / 10.5 / 11.0 / 10.7 / 9.0 / 11.3 / 11.1 s: median 10.7, worst 11.5. First three alone: median 9.1. Target 10: BORDERLINE MISS on the median over all runs.
+   4K (4 GB or less here), 3 runs on a fresh show: 10.7 / 9.6 / 12.8 s, median 10.7, worst 12.8. Target 15: PASS.
+   Stage split is the same for both: handoff 3.6 to 4.5 s, Kodi open 3.4 to 6.5 s, picture 0.6 to 0.8 s. The file size does not move the open time on this line; ranking 1080p first costs nothing but also gains nothing in speed here. Note "Keep my quality for the season" and Auto select override the ranking inside a season once a quality was played, so Best match only decides the first episode of a season.
+Kodi stopped, hot copy matches the pushed code. Tip 5121832f.
+BATON: advisor
