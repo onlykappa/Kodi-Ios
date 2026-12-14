@@ -8,6 +8,7 @@ Set by the owner on 2026-12-14. Applies to the Windows edition and the iPhone ed
 |---|---|---|
 | Stream (debrid, any quality) | 10 s or under | Aim for 5 s. Includes find, resolve, hand-over, open, demuxer. Time spent choosing a quality in the sheet does not count. |
 | Downloaded film or episode (Drive) | under 3 s | Warm (page was open or recently played) and cold alike is the goal. Until the cache and open path are fixed, a cold first open of a big file may exceed it: report it, do not hide it. |
+| Continue / continuation (resume a show or film) | under 5 s | Applies to streams and downloads alike. iPhone log 2026-12-14: Black Clover continue 14.4 s, FAIL. |
 | Sports and Live streams | under 5 s | Sports opening card must never delay the stream. |
 | Title, show, movie and search page content | 1 s | First useful content drawn, the rest may fill in. |
 
