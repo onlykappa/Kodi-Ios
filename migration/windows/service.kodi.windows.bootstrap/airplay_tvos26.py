@@ -17,6 +17,9 @@ WAIT_SECONDS = 240      # a big file is scanned by the TV through the relay: min
 FALLBACK_SECONDS = 15   # `start` is answered after this long even when the TV said nothing yet (the video is then shown as 'preparing')
 
 
+LENGTH = [None]   # the film's length in seconds, from Kodi's own player (PC #139: the TV event carries no length and no position)
+
+
 def reset():
     ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None, unhandled_url=False)
 
@@ -28,6 +31,19 @@ def start_decision(state, command_error, elapsed, fallback=FALLBACK_SECONDS):
     if state in ('loading', 'playing'):
         return 'playing'
     return 'fallback' if elapsed >= fallback else 'wait'
+
+
+def track(active, state, now):
+    """The position counted here when the TV names none (PC #139: no event carried one). It runs from the first 'playing' (from 0, a video is always sent from its start),
+    stops when the TV stops playing and goes on when it plays again; a position the TV does name replaces it (handle_received)."""
+    old, position, at = active.get('state'), active.get('position'), active.get('at')
+    if old == 'playing' and position is not None and at is not None:
+        position += max(0.0, now - at)
+        active['position'] = min(position, active['duration']) if active.get('duration') else position
+    elif position is None and state == 'playing':
+        active['position'] = 0.0
+    if state == 'playing' or active.get('position') is not None:
+        active['at'] = now
 
 
 def event_progress(plist):
@@ -122,6 +138,9 @@ def apply(say=lambda text: None):
                     say('event: unhandledURL, keys %s, request keys %s' % (','.join(sorted(str(k) for k in plist)[:10]), ','.join(sorted(str(k) for k in request)[:10]) if isinstance(request, dict) else type(request).__name__))
                 state = event_state(plist)
                 if state:
+                    if state != ACTIVE.get('state'):
+                        say('state change: %s -> %s' % (ACTIVE.get('state'), state))   # the log gives each line its time: the timeline from Play to picture (PC #139)
+                        track(ACTIVE, state, time.monotonic())
                     ACTIVE['state'] = state
                     ACTIVE['last'] = plist
                 headers = {'Content-Length': '0', 'Audio-Latency': '0'}
@@ -147,6 +166,7 @@ def apply(say=lambda text: None):
     async def play_url(self, timing_server_port, url, position=0.0):
         reset()
         ACTIVE['protocol'] = self
+        ACTIVE['duration'] = LENGTH[0]
         original_setup = self.rtsp.setup
 
         async def setup(body=None, **more):
@@ -220,12 +240,14 @@ async def seek(position):
 
 
 async def remote(action):
-    """pause / play / stop of the video that is playing, as queue messages (the remote control of pyatv does not reach this stream). Returns True when sent."""
+    """pause / play / toggle / stop of the video that is playing, as queue messages (the remote control of pyatv does not reach this stream). Returns the action sent ('pause' or 'play' for a toggle), False when nothing was sent."""
     protocol = ACTIVE.get('protocol')
     if protocol is None:
         return False
+    if action == 'toggle':   # one press, decided from what the TV last said, so a stale button state cannot send 'pause' to a paused TV (PC #139: Space did nothing the first time)
+        action = 'play' if ACTIVE.get('state') == 'paused' else 'pause'
     command = {'pause': {'type': 'setRate', 'rate': 0.0}, 'play': {'type': 'setRate', 'rate': 1.0}, 'stop': {'type': 'stop'}}.get(action)
     if command is None:
         return False
     await protocol.send_command(command)
-    return True
+    return action

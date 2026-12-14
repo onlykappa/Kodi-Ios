@@ -25,7 +25,7 @@ NUMBER_0 = 58          # ACTION_NUMBER_0 .. ACTION_NUMBER_9
 BACKSPACE = 80
 ACTIONS_BACK = (9, 10, 92)
 MOVE_LEFT, MOVE_RIGHT = 1, 2
-ACTIONS_PAUSE = (12, 68, 229)   # Pause (the Space key), Play, PlayPause (media keys)
+ACTIONS_PAUSE = (12, 68, 79, 229)   # Pause (the Space key), Play, Player Play, PlayPause (media keys)
 STOP_LIMIT = 3.0               # Stop closes when the TV confirms or after this long (board E)
 SETTLE = 0.45                  # a drag is sent to the TV this long after the handle last moved
 DEFAULT_TINT = 'FF3A2A10'
@@ -117,7 +117,7 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
-def run(url, name, poster='', facts='', tint='', log=None, web=False, local=''):
+def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
     import xbmcgui
@@ -225,11 +225,14 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local=''):
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
         stage(1, 'Connecting to your TV', 'Please wait.')
+        began = time.monotonic()
+        log('timeline: TV picked, sending')   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
         link = link_for()
+        log('timeline: address ready after %.1f s' % (time.monotonic() - began))
         if link is None:
             log('start: no address to send')
             return False
-        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'credentials': keys().get(device['id'])}, wait=60)
+        reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'credentials': keys().get(device['id'])}, wait=60)
         tried_pin = False
         while needs_pin(reply):
             if tried_pin and not error('badpin'):
@@ -241,13 +244,14 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local=''):
             if not paired:
                 continue
             stage(2, 'Sending to %s' % device['name'], 'Please wait.')
-            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'credentials': keys().get(device['id'])}, wait=60)
+            reply = helper.call({'cmd': 'start', 'id': device['id'], 'url': link, 'link': web, 'length': length, 'credentials': keys().get(device['id'])}, wait=60)
         if not reply.get('ok'):
             log('start failed: %s' % reply.get('error'))
             if reply.get('error') == 'WebLink':
                 error('weblink')
                 return None
             return False
+        log('timeline: the TV took the video after %.1f s' % (time.monotonic() - began))
         stage(2, 'Sending to %s' % device['name'], 'Please wait.')
         time.sleep(0.6)
         stage(3, 'Starting on %s' % device['name'], 'The picture is coming up.')
@@ -443,17 +447,14 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                     show({'pt.drag': '0'})
                 continue
             if kind == 'pause':
-                action = 'play' if state['paused'] else 'pause'
-                if helper.call({'cmd': 'remote', 'action': action}, wait=8).get('ok'):
-                    state['paused'] = not state['paused']
+                reply = helper.call({'cmd': 'remote', 'action': 'toggle'}, wait=8)   # the helper decides from the TV's own state (PC #139: a stale button state sent 'pause' to a paused TV)
+                if reply.get('ok'):
+                    state['paused'] = reply.get('did') == 'pause'
                     show({'pt.paused': '1' if state['paused'] else '0'})
             elif kind == 'skip':
-                if state['position'] is not None and state['total']:
-                    if seek_to(step(state['position'], state['total'], value), 'skip %+d' % value):
-                        continue
-                reply = helper.call({'cmd': 'remote', 'action': 'skip_backward' if value < 0 else 'skip_forward'}, wait=8)
-                if not reply.get('ok'):
-                    log('skip failed: %s' % reply.get('error'))
+                if state['position'] is not None and state['total'] and seek_to(step(state['position'], state['total'], value), 'skip %+d' % value):
+                    continue
+                log('skip %+d: the position or the length is not known yet, nothing sent' % value)   # the old remote skip paused the TV (PC #139), so there is no fallback
             elif kind == 'watch':
                 watch_here()
                 return
@@ -525,6 +526,10 @@ def start():
         return
     playing = xbmc.Player().getPlayingFile()
     kind, where = classify(playing)
+    try:
+        length = float(xbmc.Player().getTotalTime())   # the TV names no length; Kodi's own player knows the film's
+    except Exception:
+        length = 0
     xbmc.log('Kodi Windows play on TV: stream kind=%s%s' % (kind, '' if kind != 'none' else ' (not sendable: ' + _why_not(xbmc.Player().getPlayingFile()) + ')'), xbmc.LOGINFO)
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
@@ -533,18 +538,18 @@ def start():
         from airplay_spike import serve_file
         server, url = serve_file(where)
         try:
-            run(url, name, poster, facts, local=playing)
+            run(url, name, poster, facts, local=playing, length=length)
         finally:
             server.shutdown()
     elif kind == 'relay':
         import airplay_relay
         relay = airplay_relay.Relay(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO))
         try:
-            run(relay.start, name, poster, facts, local=playing)
+            run(relay.start, name, poster, facts, local=playing, length=length)
         finally:
             relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing)
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length)
 
 
 def _why_not(path):

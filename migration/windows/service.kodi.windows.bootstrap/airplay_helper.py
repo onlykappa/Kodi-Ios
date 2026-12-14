@@ -204,6 +204,7 @@ async def main():
                 # the first seconds is the TV refusing or dropping the stream (PC #132: the poll got HTTP 500 0.3 s after pairing); after that the video is playing.
                 if tvos26 is not None:
                     tvos26.reset()   # nothing of an earlier video may answer this start
+                    tvos26.LENGTH[0] = float(message.get('length') or 0) or None   # Kodi knows the film's length; the TV does not say it
                 playing = asyncio.ensure_future(session.stream.play_url(str(message['url'])))
                 waited = 0.0
                 if tvos26 is not None:
@@ -281,7 +282,7 @@ async def main():
                     send({'ok': False, 'error': 'NotPlaying', 'text': ''})
                     continue
                 action = str(message.get('action'))
-                if action not in ('pause', 'play', 'skip_forward', 'skip_backward', 'stop'):
+                if action not in ('pause', 'play', 'toggle', 'skip_forward', 'skip_backward', 'stop'):
                     send({'ok': False, 'error': 'UnknownAction', 'text': action[:20]})
                     continue
                 try:
@@ -290,8 +291,8 @@ async def main():
                     say('remote %s: %s' % (action, type(error).__name__))
                     handled = False
                 if not handled:
-                    await getattr(session.remote_control, action)()
-                send({'ok': True})
+                    await getattr(session.remote_control, 'play_pause' if action == 'toggle' else action)()
+                send({'ok': True, 'did': handled or action})
             elif cmd == 'seek':   # the Now page's bar and its 10 s steps: move the video on the TV to this many seconds
                 if session is None:
                     send({'ok': False, 'error': 'NotPlaying', 'text': ''})

@@ -2,19 +2,22 @@
 
 The Drive proxy listens on 127.0.0.1 only. The relay listens on the PC's LAN address, answers only paths that carry a random per-play token (`/<token>/video.mp4`), passes GET and HEAD with Range
 to the proxy and streams the body. The TV (and the PC player) scan a big file with many small Range requests, each about 0.5 s through the proxy (WIN-140), so the relay keeps the first and the
-last 16 MB and 4 MB blocks of whatever was read last, and fetches the next block ahead while one is sent. Memory is bounded (pinned 32 MB + 8 blocks of 4 MB).
+last 32 MB and 8 MB blocks of whatever was read last, and fetches the next 4 blocks ahead in parallel while one is sent. Memory is bounded (pinned 64 MB + 8 blocks of 8 MB).
 Nothing private is logged: no token, no address, no path, no Drive id; only counts and timings.
 """
 import hmac
 import http.client
 import secrets
 import threading
+import time
 from collections import OrderedDict
 from urllib.parse import urlsplit
 
-BLOCK = 4 * 1024 * 1024
-PIN = 16 * 1024 * 1024        # the head and the tail of the file stay in memory
+BLOCK = 8 * 1024 * 1024       # one Drive read: the proxy's first byte takes 0.3 to 0.7 s, so big blocks (PC #139: 36 s from Play to picture at one block at a time)
+PIN = 32 * 1024 * 1024        # the head and the tail of the file stay in memory
 LOOSE_BLOCKS = 8              # other blocks, least recently used go first
+AHEAD = 4                     # blocks fetched in parallel ahead of the one being sent
+WARM_WORKERS = 4
 DRIVE_PATH = '/drive/'
 LOOPBACK = ('127.0.0.1', 'localhost', '::1', '[::1]')
 
@@ -111,20 +114,25 @@ class BlockCache(object):
         return data
 
     def warm(self):
-        """Fill the pinned head and tail (run in a thread when the relay starts)."""
-        for number in sorted(self.pinned):
+        """Fill the pinned head and tail, several blocks at a time (run in a thread when the relay starts: the head is what the TV asks for first)."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(number):
             try:
                 self.block_bytes(number)
             except Exception:
-                return
+                pass
+        with ThreadPoolExecutor(max_workers=WARM_WORKERS) as pool:
+            list(pool.map(one, sorted(self.pinned)))
 
     def read(self, start, end, ahead=True):
         """Yield the bytes of the inclusive range block by block; the next block is fetched while this one is sent."""
         number = start // self.block
         while number * self.block <= end:
             data = self.block_bytes(number)
-            if ahead and number + 1 < self.count and self._idle(number + 1):
-                threading.Thread(target=self._quiet, args=(number + 1,), daemon=True).start()
+            for later in range(number + 1, min(number + 1 + AHEAD, self.count)) if ahead else ():
+                if self._idle(later):
+                    threading.Thread(target=self._quiet, args=(later,), daemon=True).start()
             base = number * self.block
             yield data[max(0, start - base):end - base + 1]
             number += 1
@@ -211,6 +219,7 @@ class Relay(object):
 
             def serve(self, send_body):
                 relay.requests += 1
+                number = relay.requests
                 if not hmac.compare_digest(self.path.encode('utf-8', 'replace'), wanted.encode('utf-8')):
                     self.send_error(404)
                     return
@@ -230,8 +239,18 @@ class Relay(object):
                     self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
                 self.end_headers()
                 if send_body:
-                    for chunk in cache.read(start, end):
-                        self.wfile.write(chunk)
+                    began, sent, first = time.monotonic(), 0, None
+                    relay.log('relay: request %d start: bytes %d-%d' % (number, start, end))
+                    try:
+                        for chunk in cache.read(start, end):
+                            if first is None:
+                                first = time.monotonic() - began
+                            self.wfile.write(chunk)
+                            sent += len(chunk)
+                    except (ConnectionError, OSError):
+                        relay.log('relay: request %d reset after %.1f MB in %.1f s' % (number, sent / 1048576.0, time.monotonic() - began))
+                        raise
+                    relay.log('relay: request %d finished: %.1f MB, first byte %.1f s, total %.1f s' % (number, sent / 1048576.0, first or 0.0, time.monotonic() - began))
 
             def guarded(self, send_body):
                 try:

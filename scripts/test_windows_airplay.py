@@ -232,6 +232,40 @@ class TvOS26(unittest.TestCase):
         self.assertEqual(tv26.progress({'position': 99.0, 'duration': 100.0, 'at': 0.0, 'state': 'playing'}, 50.0), (100.0, 100.0))
         self.assertEqual(tv26.progress({'position': None, 'duration': None}, 1.0), (None, None))
 
+    def test_the_position_is_counted_here_when_the_tv_names_none(self):
+        """PC #139: no event carried a position, so the page showed no time for the whole film."""
+        a = {'state': None, 'position': None, 'duration': 5753.0, 'at': None}
+        tv26.track(a, 'loading', 100.0)
+        a['state'] = 'loading'
+        self.assertEqual(tv26.progress(a, 105.0), (None, None))            # nothing played yet
+        tv26.track(a, 'playing', 110.0)
+        a['state'] = 'playing'
+        self.assertEqual(tv26.progress(a, 130.0), (20.0, 5753.0))         # 20 s after the picture came
+        tv26.track(a, 'paused', 130.0)
+        a['state'] = 'paused'
+        self.assertEqual(tv26.progress(a, 200.0), (20.0, 5753.0))         # paused: it stands still
+        tv26.track(a, 'playing', 200.0)
+        a['state'] = 'playing'
+        self.assertEqual(tv26.progress(a, 210.0), (30.0, 5753.0))
+        a.update(position=3000.0, at=210.0)                                # a seek (or a position the TV names) replaces the count
+        self.assertEqual(tv26.progress(a, 215.0), (3005.0, 5753.0))
+
+    def test_toggle_is_decided_from_the_tvs_own_state(self):
+        import asyncio
+        sent = []
+
+        class Protocol:
+            async def send_command(self, command):
+                sent.append(command['rate'])
+        tv26.ACTIVE.update(protocol=Protocol(), state='paused')
+        try:
+            self.assertEqual(asyncio.run(tv26.remote('toggle')), 'play')
+            tv26.ACTIVE['state'] = 'playing'
+            self.assertEqual(asyncio.run(tv26.remote('toggle')), 'pause')
+        finally:
+            tv26.reset()
+        self.assertEqual(sent, [1.0, 0.0])
+
     def test_now_page_hides_the_bar_when_the_position_is_unknown(self):
         unknown = pt.now_props(None, None, 'loading', 'Facts')
         self.assertEqual((unknown['pt.bar'], unknown['pt.at'], unknown['pt.left'], unknown['pt.facts']), ('0', '', '', pt.PREPARING))
@@ -453,6 +487,26 @@ class RelayTests(unittest.TestCase):
         head = self.get(self.url, method='HEAD')
         self.assertEqual((head.status, head.headers['Content-Length'], head.headers['Accept-Ranges']), (200, str(len(self.DATA)), 'bytes'))
         self.assertEqual(head.read(), b'')
+
+    def test_each_request_is_logged_with_timings_and_nothing_private(self):
+        self.get(self.url, {'Range': 'bytes=100-199'}).read()
+        text = '\n'.join(self.logged)
+        self.assertRegex(text, r'relay: request 1 start: bytes 100-199')
+        self.assertRegex(text, r'relay: request 1 finished: 0\.0 MB, first byte [0-9.]+ s, total [0-9.]+ s')
+        self.assertNotIn(self.relay.token, text)
+        self.assertNotIn('abc123secret', text)
+
+    def test_the_next_four_blocks_are_read_ahead_and_the_head_is_warmed_in_parallel(self):
+        import time
+        size = 10 * relay.BLOCK
+        asked = []
+        cache = relay.BlockCache(lambda a, b: asked.append(a // relay.BLOCK) or b'z' * (b - a + 1), size)
+        list(cache.read(3 * relay.BLOCK, 3 * relay.BLOCK + 9))
+        time.sleep(0.5)
+        self.assertEqual(sorted(set(asked)), [3, 4, 5, 6, 7])             # the block asked for and the four after it, each once
+        asked.clear()
+        relay.BlockCache(lambda a, b: asked.append(a // relay.BLOCK) or b'z' * (b - a + 1), size).warm()
+        self.assertEqual(sorted(asked), sorted(set(range(4)) | set(range(6, 10))))   # head and tail pinned (32 MB each)
 
     def test_open_ended_and_suffix_ranges(self):
         self.assertEqual(self.get(self.url, {'Range': 'bytes=-100'}).read(), self.DATA[-100:])
