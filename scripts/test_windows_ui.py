@@ -2257,6 +2257,25 @@ class SportsAdvisorRound2(unittest.TestCase):
         self.assertEqual(lst.findtext('pagecontrol'), '9399')
 
 
+class SportsOpeningCard(unittest.TestCase):
+    """PC #139: the card that opens a game's video was drawn low and cut off at the bottom (centred in the phone's 2090 high page)."""
+    def test_the_card_is_centred_on_the_window_and_whole(self):
+        import portrait, sports_opening_page as op
+        text = op.files(portrait)[portrait.FOLDER + '/' + op.WINDOW]
+        text = text.decode() if isinstance(text, bytes) else text
+        spec = importlib.util.spec_from_file_location('windows_wide', ROOT / 'migration/windows/ui/wide.py')
+        wide = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wide)
+        placed = wide.opening_card(column.wrap(text))
+        self.assertEqual(wide.opening_card(placed), placed)                   # once is enough
+        root = ET.fromstring(placed.split('?>', 1)[1])
+        group = [c for c in root.find('controls').findall('control') if c.get('type') == 'group'][-1]
+        card = next(c for c in group.iter('control') if 'round_s.png' in (c.findtext('texture') or ''))
+        top = int(group.findtext('top')) + int(card.findtext('top'))
+        self.assertGreaterEqual(top, 0)
+        self.assertLessEqual(top + int(card.findtext('height')), 1080)
+
+
 class PlayOnTVPages(unittest.TestCase):
     """The approved Play on TV card and now-playing page (docs/design/windows-airplay-mockups.html)."""
     def roots(self):

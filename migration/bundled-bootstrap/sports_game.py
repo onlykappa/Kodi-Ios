@@ -418,7 +418,7 @@ def run(game, provider=None, clock=time.time, search=False):
             import sports_source_check as sc
             import sports_source_view as sv
             height = sv._height(source,self.check_results.get(sc.source_key(source)))
-            return '%dp' % height if height else 'Stream'
+            return '%dp' % height if height else (sv.SIZE_UNKNOWN if os.name == 'nt' else 'Stream')   # Windows: never "Stream" (approved Windows sources mockup)
 
         def show_sheet(self,source):
             """The tap-a-source sheet: what was checked for this source (sports_source_rows.sheet_rows)."""
@@ -750,7 +750,12 @@ def run(game, provider=None, clock=time.time, search=False):
             elif page.SOURCE<=ident<page.SOURCE+page.SLOTS or page.SCROLL_SOURCE<=ident<page.SCROLL_SOURCE+page.SLOTS:
                 n=ident-page.SOURCE if ident<page.SCROLL_SOURCE else ident-page.SCROLL_SOURCE
                 with self.lock:source=self.sources[n] if n<len(self.sources) else None
-                if source is not None:   # the round play button on a row plays that stream at once (owner, 2026-12-05); if it fails the next ones follow by themselves
+                if source is not None and os.name == 'nt':
+                    # Windows (approved sources mockup, "Tap a source: what was checked"; PC #139: a tap played at once): the row opens its sheet; "Play this source" plays it
+                    self.show_sheet(source)
+                    try:self.setFocusId(page.SHEET_PLAY)
+                    except Exception:pass
+                elif source is not None:   # the round play button on a row plays that stream at once (owner, 2026-12-05); if it fails the next ones follow by themselves
                     import sports_loop_router
                     with self.lock:every=list(self.sources)
                     self.start_play(sports_loop_router.tapped_source(source,every))

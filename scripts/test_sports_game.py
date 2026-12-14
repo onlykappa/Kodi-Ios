@@ -335,6 +335,20 @@ class Controller(unittest.TestCase):
         self.assertIn("if os.name == 'nt' and handoff['on']:", source)
         self.assertIn('run(again,provider=provider,clock=clock,search=False)', source)
 
+    def test_on_windows_a_row_tap_opens_its_sheet_and_does_not_play(self):
+        """Approved Windows sources mockup ("Tap a source: what was checked"); PC #139: a tap played at once. Play this source in the sheet plays it."""
+        provider=sm.Sample(now=NOW)
+        def scenario(window):
+            until(lambda:not window.fetching)
+            window.setFocusId=lambda ident:window.props.__setitem__('_focus',ident)
+            window.onClick(page.SOURCE)
+            self.assertEqual(window.props.get('sheet.on'),'true')
+            self.assertEqual(window.props.get('_focus'),page.SHEET_PLAY)
+            self.assertNotEqual(window.props.get('sheet.title'),'Stream')
+        with patch.object(game_page.os,'name','nt'):
+            _,played=self.exercise(provider,scenario)
+        self.assertEqual(played.call_count,0)
+
     def test_focused_search_opens_loading_and_cancels_with_page(self):
         provider=sm.Sample(now=NOW);calls=[]
         provider.request_game=lambda ident:calls.append(('request',ident)) or 'token'
