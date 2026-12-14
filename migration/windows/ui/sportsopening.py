@@ -104,7 +104,7 @@ def card():
     failed += label(x, at['stage'] + 12, INNER, 48, '[B]None of the %s sources started[/B]' % prop('tried'), 'wd_action', p.WHITE, 'center', '<visible>%s</visible>' % several)
     failed += label(x, at['stage'] + 12, INNER, 48, '[B]The source did not start[/B]', 'wd_action', p.WHITE, 'center', '<visible>!%s</visible>' % several)
     failed += label(x, at['sub'] + 12, INNER, 40, 'Games often get new sources in a few minutes.', 'wd_body', p.GREY)
-    look_w, back_w, gap = 260, 340, 24
+    look_w, back_w, gap = 260, 460, 24   # 'Back to the game' in the bold 32 point font needs about 380 plus the capsule's padding (the advisor's rig cut it off at 340)
     bx = cx - (look_w + gap + back_w) // 2
     failed += capsule_button(LOOK, bx, at['buttons'], look_w, 'Look again', True, '<onright>%d</onright><onleft>%d</onleft>' % (BACK, LOOK))
     failed += capsule_button(BACK, bx + look_w + gap, at['buttons'], back_w, 'Back to the game', False, '<onleft>%d</onleft><onright>%d</onright>' % (LOOK, BACK))

@@ -2307,6 +2307,10 @@ class SportsOpeningCard(unittest.TestCase):
         for ident, words in ((mod.CANCEL, 'Cancel'), (mod.LOOK, 'Look again'), (mod.BACK, 'Back to the game')):
             button = next(c for c in root.iter('control') if c.get('id') == str(ident))
             self.assertIn(words, button.findtext('label'))
+        back = next(c for c in root.iter('control') if c.get('id') == str(mod.BACK))
+        look = next(c for c in root.iter('control') if c.get('id') == str(mod.LOOK))
+        self.assertGreaterEqual(int(back.findtext('width')), 24 * len('Back to the game'))     # the whole label fits its capsule (it was cut to "Back to the ga…" at 340)
+        self.assertLessEqual(int(back.findtext('left')) + int(back.findtext('width')) - int(look.findtext('left')), mod.INNER)   # and the pair fits the card
 
     def test_installs_once(self):
         mod = self.load()
