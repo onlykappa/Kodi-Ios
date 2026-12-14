@@ -946,3 +946,11 @@ Real-data check: 5691 rows from 45 saved searches on this PC: 1 flagged (a real 
 Smoke on build 144 + hot copy: A film (TMDb 680, 154 min) opens fine, "rank fit length=154 min" (real runtime), picture 10.1 s app clock, no errors.
 Next: HDR bonus only when the display is in HDR mode (needs a Kodi display check first), then codec demotion, then same-release tie-break.
 BATON: advisor
+
+## Recommendation item 3 built: Dolby Vision without HDR10 last, HDR bonus only in HDR mode (commit 1f4874ba, pushed)
+Windows only (nt guard). (a) dv_risk in rank_key, after "heavy": a file named DV / DoVi / Dolby Vision with no HDR10 or HDR tag goes after every file that shows right colours (profile 5 WEB-DL rips are purple and green without Dolby Vision hardware). (b) hdr_bonus: the HDR/DV tiebreak is given only when Kodi says the display is in HDR mode (own_play.display_hdr reads System.HasHDR / System.SupportsHDR into fit['hdr']); unknown keeps the bonus, other systems unchanged.
+Tests: scripts/test_windows_hdr.py (7); related suites pass; check_project unchanged.
+Honest limits: this PC's display reports no HDR (both infos false, 2880x1920 SDR), so the HDR-on branch and whether those two Kodi info names exist are unit-tested only, not seen on an HDR screen; if a name is wrong the failure direction is losing a small tiebreak bonus, never a worse pick. Replay over 46 saved real source lists (5.7k rows, 38 DV-only rows, 130 HDR/DV-tagged): no top pick changes today, so this is insurance, like the CAM/TS rule.
+Smoke on build 144 + hot copy: episode opens, "rank fit length=43 min", picture 10.7 s app clock, no errors.
+Next: codec demotion (AV1, 10-bit H.264), then the same-release tie-break. Say go.
+BATON: advisor
