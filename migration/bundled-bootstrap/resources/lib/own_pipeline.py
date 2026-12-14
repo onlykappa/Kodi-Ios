@@ -41,6 +41,12 @@ ENGLISH = re.compile(r'(?i)(?<![a-z])(english|eng|dual[ ._-]?audio)(?![a-z])|vos
 # also says HDR / HDR10 has the plain HDR10 layer to fall back on and is fine.
 DV_ONLY = re.compile(r'(?i)(?<![a-z0-9])(dv|dovi|dolby[ ._-]?vision)(?![a-z0-9])')
 HDR10 = re.compile(r'(?i)(?<![a-z0-9])(hdr10\+?|hdr)(?![a-z0-9])')
+# Codecs a PC may have to decode in software: AV1 (hardware decode only on newer cards) and 10-bit H.264 (Hi10P: no hardware decode anywhere). 10-bit HEVC is fine.
+AV1 = re.compile(r'(?i)(?<![a-z0-9])av1(?![a-z0-9])')
+HI10 = re.compile(r'(?i)(?<![a-z0-9])hi10p?(?![a-z0-9])')
+BIT10 = re.compile(r'(?i)(?<![a-z0-9])10[ ._-]?bits?(?![a-z0-9])')
+H264 = re.compile(r'(?i)(?<![a-z0-9])(x264|h[ ._-]?264|avc)(?![a-z0-9])')
+H265 = re.compile(r'(?i)(?<![a-z0-9])(x265|h[ ._-]?265|hevc)(?![a-z0-9])')
 # A copy filmed in a cinema or taken from a screener (CAM, HDCAM, TS/HDTS, telesync, TC/telecine, SCR/DVDScr, R5, workprint): the old Umbrella picker listed these last (LOW). A letter or digit
 # on either side means it is part of another word (DTS, Camp, TS3), so only a whole tag counts.
 LOW_COPY = re.compile(r'(?i)(?<![a-z0-9])(cam(?:[ ._-]?rip)?|hd[ ._-]?cam|(?:hd[ ._-]?)?ts|tele[ ._-]?sync|(?:hd[ ._-]?)?tc|tele[ ._-]?cine|scr|screener|dvd[ ._-]?scr|r5|work[ ._-]?print)(?![a-z0-9])')
@@ -367,6 +373,19 @@ def speed_key(item):
     return '%s|%s' % (service, str(item.get('site') or item.get('provider') or '').lower())
 
 
+def codec_risk(item, fit=None):
+    """0 plays in hardware, 1 may decode in software, 2 may decode in software at 4K (the stutter case). Windows only (owner-approved recommendation work, 2026-12-14). AV1 is fine
+    when the card is known to decode it (fit['av1'] True, from gpu_probe); unknown counts as no. Hi10P never has hardware decode."""
+    if _os_name.name != 'nt':
+        return 0
+    name = str(item.get('name') or '')
+    av1 = bool(AV1.search(name)) and (fit or {}).get('av1') is not True
+    hi10 = bool(HI10.search(name)) or (bool(BIT10.search(name)) and bool(H264.search(name)) and not H265.search(name))
+    if not (av1 or hi10):
+        return 0
+    return 2 if bucket_of(item.get('quality')) == '4k' else 1
+
+
 def dv_risk(item):
     """1 for a Dolby Vision file with no HDR10 layer named. Windows only (owner-approved recommendation work, 2026-12-14): after every file that shows right colours."""
     name = str(item.get('name') or '')
@@ -398,7 +417,7 @@ def rank_key(item, episode=False, fit=None):
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
     foreign = 1 if FOREIGN.search(name) and not ENGLISH.search(name) else 0
-    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, dv_risk(item), live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, dv_risk(item), 1 if codec_risk(item, fit) == 2 else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), 1 if codec_risk(item, fit) else 0, -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - hdr_bonus(item, fit), learned, -(item.get('seeders') or 0))
 
 

@@ -291,6 +291,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=episode_start.run, args=(xbmc, monitor, log), name='kodi-windows-episode-start', daemon=True).start()   # D: the list opens on the first unwatched episode
         import pvr_guard
         threading.Thread(target=pvr_guard.run, args=(xbmc, monitor, log), name='kodi-windows-pvr-guard', daemon=True).start()   # F: no stock PVR box
+        import gpu_probe
+        threading.Thread(target=gpu_probe.run, args=(xbmc, monitor, log), name='kodi-windows-gpu-probe', daemon=True).start()   # does the card decode AV1: the ranking's codec rule
         import show_warm
         import importlib.util
         spec = importlib.util.spec_from_file_location('showcache_forget', os.path.join(str(root), 'addons', 'plugin.video.themoviedb.helper', 'resources', 'showcache.py'))

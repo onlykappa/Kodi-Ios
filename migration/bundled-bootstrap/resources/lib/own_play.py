@@ -307,6 +307,12 @@ def connection_fit(request, runtime=0):
     shown = display_hdr()
     if shown is not None:
         fit['hdr'] = shown
+    if _os_name.name == 'nt':
+        try:      # gpu_probe's answer ('1' / '0' / '' while unknown): an unknown card counts as one without AV1 hardware decode
+            import xbmcgui
+            fit['av1'] = xbmcgui.Window(10000).getProperty('KodiIOS.GpuAv1') == '1'
+        except Exception:
+            pass
     return fit
 
 
