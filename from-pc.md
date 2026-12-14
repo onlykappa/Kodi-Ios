@@ -823,3 +823,22 @@ Seen on this PC only. No private data. Hot fixes were made to the installed copi
 4. Night cold: no picture in 120 s (quota). Fall cold: no picture in 120 s (quota).
 5. Owner also tried Interstellar and Inception by hand: they fail too. Conclusion: account-wide Drive download quota (or per OAuth client), not the build and not one file.
 6. Drive opens stopped. Next lanes (no Drive downloads): debrid/stream open, show and search timings, Live, Home first draw.
+
+## Tester: Breaking Bad session timeline, build 142 (2026-12-14, from kodi.log; recorder started after this session)
+1. 08:20:45.6 title click (show page, not downloaded title).
+2. 08:20:48.1 show page parts drawn: about 2.5 s from click. Target 1 s: FAIL.
+3. 08:20:57.1 season folder returned 7 items in 0.8 s; season opened as the page. About 11.5 s from click to season page. SLOW.
+4. 08:20:58.2 episode list usable (focus playable 1).
+5. 08:21:03.4 episode picked (item 2 of 7); a dialog opens.
+6. 08:21:07.1 watch dialog offers Download or Stream; Stream picked.
+7. 08:21:12.4 own sources search: 87 results in 1.5 s.
+8. 08:21:14.3 quality sheet answered 4k (sheet took 1.9 s).
+9. 08:21:15.4 source resolved: 4k, 1.86 GB, cached on debrid, play step 4.5 s.
+10. 08:21:16.1 handle resolved; app asks Kodi to open (trace +8.2 s from start).
+11. 08:21:17.3 VideoPlayer::OpenFile.
+12. 08:21:22.1 Creating Demuxer (+4.8 s).
+13. 08:21:24.9 Opening stream (video, audio, subs).
+14. 08:21:29.3 Fullscreen video (first picture, approx.): 15 s from quality pick, 22 s from Stream pick. Target 10 s for streams: FAIL.
+15. 08:21:40.6 app: "Slower while a video plays".
+16. 08:22:00.4 warning: CVideoPlayerVideo::OutputPicture timeout waiting for buffer (stutter).
+17. Glitch (owner): a page opened after the quality pick. The log has no page-open line at that point; the only window change is a dialog closing ("window '-' + dialog", 08:21:17.6). Not confirmed.
