@@ -29,7 +29,7 @@ PROPERTY = 'KodiIOS.DriveProxy'   # Home window property: the port while the pro
 CURRENT = []                      # roadmap 3.5: the running server, so the one-minute summary can read its stats
 WARM_HEAD = 4 * 1024 * 1024       # roadmap 1A.4: bytes from the start kept ready when a title's page opens
 WARM_TAIL = (4 if os.name == 'nt' else 1) * 1024 * 1024   # ... and from the end (an MP4's fragment index sits there; WIN-150: the PC reads the whole mfra)
-FRAGMENT_BLOCKS = 256             # WIN-150 (Windows): most blocks the fragment map prefetches for one file
+FRAGMENT_BLOCKS = 1024            # was 256 (WIN-154: the first 256 cover only the start of a long film, the far stretch stayed uncached)             # WIN-150 (Windows): most blocks the fragment map prefetches for one file
 FRAGMENT_THREADS = 16             # ... read this many at once
 WARM_FILES = 2                    # at most this many titles are kept warm (about 10 MB)
 WARM_MAX_AGE = 600                # seconds a warmed title stays usable
@@ -143,6 +143,7 @@ class Warm(object):
             for index in {offset // BLOCK, (offset + 262143) // BLOCK}:
                 if index * BLOCK < total and index not in wanted and not self.blocks.has(file_id, total, index):
                     wanted.append(index)
+        left_out = max(0, len(wanted) - FRAGMENT_BLOCKS)
         wanted = wanted[:FRAGMENT_BLOCKS]
         if not wanted:
             return
@@ -175,7 +176,8 @@ class Warm(object):
             worker.start()
         for worker in workers:
             worker.join()
-        upstream.log('Kodi iOS Drive fragment map: %d fragments, prefetch took %.1f s' % (len(wanted), time.monotonic() - began))
+        upstream.log('Kodi iOS Drive fragment map: %d fragments, prefetch took %.1f s%s' % (len(wanted), time.monotonic() - began,
+                     ' (%d more left out, last offset read %d MB)' % (left_out, max(wanted) * BLOCK >> 20) if left_out else ''))
 
     def _fill(self, upstream, sizes, file_id):
         try:
@@ -699,7 +701,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Type', self._type(self.path, (self.sizes.get(file_id) or (0, ''))[1]))
         self.end_headers()
-        self.upstream.log('Kodi iOS Drive range: start=%d cached=%d%s' % (first, pos - first, ' then Drive' if (rest is not None or later) else ''))
+        self.upstream.log('Kodi iOS Drive range: start=%d cached=%d%s%s' % (first, pos - first, ' then Drive' if (rest is not None or later) else '',
+                          ' asked=%d' % (last - first + 1) if os.name == 'nt' else ''))   # WIN-154: how much Kodi asked for, to see who reads the far stretch
         if self.stats:
             self.stats.add(seek=(time.time() - started) if first else None, warm=True)
         try:
