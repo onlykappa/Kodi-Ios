@@ -2386,20 +2386,24 @@ class PlayOnTVPages(unittest.TestCase):
                     top, h = int(float(child.findtext('top') or 0)), int(float(child.findtext('height') or 0))
                     self.assertLessEqual(top + h, height, (child.get('type'), child.findtext('label'), top, h, height))
 
-    def test_now_page_round_2_boards(self):
-        """docs/design/windows-airplay-now-v2-mockups.html (owner approved 2026-12-13): a draggable bar, both times, one round pause button, plain 10 arrows, busy faces."""
+    def test_now_page_round_3(self):
+        """docs/design/windows-airplay-now-v3-mockups.html (owner approved 2026-12-14): a display-only bar, the round pause button kept, no 10 s buttons, the remote line, busy faces."""
         now = playontv.now_window()
         root = self.roots()[playontv.NOW_FILE]
-        slider = next(c for c in root.iter('control') if c.get('type') == 'slider')
-        self.assertEqual(slider.get('id'), str(playontv.BAR))
-        self.assertIn('knob.png', slider.findtext('textureslidernib'))
-        self.assertIn('clear48.png', slider.findtext('texturesliderbar'))
-        self.assertEqual(slider.findtext('visible'), playontv.KNOWN)
+        self.assertEqual([c for c in root.iter('control') if c.get('type') == 'slider'], [])    # nothing to grab or click on the bar
+        self.assertNotIn('skip_arrow.png', now)
+        self.assertNotIn('pt.target', now)                 # no bubble
+        self.assertNotIn('10 seconds', now)                # no arrow-key hint either
         self.assertIn('Getting the length\u2026', now)
         self.assertIn('Window.Property(pt.left)', now)
-        self.assertIn('Window.Property(pt.target)', now)
-        self.assertNotIn('pill_72.png', now)            # the old blob: a 72 capsule stretched to a 112 square
-        self.assertIn('pill_128.png', now)              # a real circle drawn at its own size
+        self.assertIn('Control playback with the TV remote', now)
+        self.assertIn('Seek and skip work from the remote', now)
+        self.assertIn('remote.png', now)
+        self.assertIn('pill_128.png', now)                 # the round pause disc is still a real circle (drawn at 108)
+        pause = next(c for c in root.iter('control') if c.get('id') == str(playontv.PAUSE))
+        self.assertEqual((pause.findtext('width'), pause.findtext('height')), ('120', '120'))
+        track = [c for c in root.iter('control') if c.get('type') == 'image' and c.findtext('height') == '6' and 'pill_6.png' in (c.findtext('texture') or '')]      # drawn with the 6 px round-cap capsule, not a stretched rectangle
+        self.assertGreaterEqual(len(track), 2)             # the slim 6 px track and its played part
         for kind, text in (('watch', 'Moving to this PC'), ('stop', 'Stopping')):
             group = next(c for c in root.iter('control') if c.findtext('visible') == 'String.IsEqual(Window.Property(pt.busy),%s)' % kind)
             self.assertIn(text, ET.tostring(group, encoding='unicode'))
@@ -2407,13 +2411,10 @@ class PlayOnTVPages(unittest.TestCase):
         for ident in (playontv.WATCH, playontv.END):
             button = next(c for c in root.iter('control') if c.get('id') == str(ident))
             self.assertEqual(button.findtext('visible'), playontv.IDLE)
-        self.assertIn('Space pause · ← → 10 seconds · Esc back', now)
-        self.assertIn('Space play · ← → 10 seconds · Esc back', now)
+        self.assertEqual(pause.findtext('ondown'), str(playontv.WATCH))          # focus order: pause, Watch on this PC, Stop
+        self.assertIn('Space pause \u00b7 Esc back', now)
+        self.assertIn('Space play \u00b7 Esc back', now)
         self.assertNotIn('\u2014', now)
-        for ident in (playontv.BACK, playontv.FORWARD):   # no disc behind the 10 arrows; only a soft round highlight while focused
-            fills = [c for c in root.iter('control') if c.get('type') == 'image' and 'pill_112.png' in (c.findtext('texture') or '')
-                     and c.findtext('visible') == 'Control.HasFocus(%d)' % ident]
-            self.assertEqual(len(fills), 1)
 
     def test_installs_once(self):
         with tempfile.TemporaryDirectory() as tmp:

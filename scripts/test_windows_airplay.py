@@ -562,24 +562,19 @@ class NowPage(unittest.TestCase):
         self.assertIn(('pc', 'play', '/films/fall.mp4'), events)
         self.assertIn(('item', 'StartOffset', '2292'), events)
 
-    def test_a_drag_is_sent_once_when_the_handle_stops_and_keys_skip_10_s(self):
+    def test_the_page_has_no_bar_or_skip_control_and_space_still_pauses(self):
         import time
 
         def press(page):
-            for _ in range(3):
-                page.onClick(pt.BAR)
-                time.sleep(0.1)
-            time.sleep(1.0)
-            page.onAction(type('A', (), {'getId': lambda self: pt.MOVE_RIGHT})())
+            for control in (9801, 9811, 9813):         # the old bar and skip buttons are gone: a click on them does nothing
+                page.onClick(control)
+            page.onAction(type('A', (), {'getId': lambda self: pt.MOVE_RIGHT})())      # the arrows no longer skip
             time.sleep(0.5)
             page.onAction(type('A', (), {'getId': lambda self: 12})())
             time.sleep(0.5)
             page.onClick(pt.END)
         events, took = self.run_page(press)
-        seeks = [e[2] for e in events if e[:2] == ('tv', 'seek')]
-        self.assertEqual(seeks, [3980.0, 3990.0])
-        self.assertIn(('prop', 'pt.target', '1:06:20'), events)
-        self.assertTrue(any(e[0] == 'bubble' for e in events))
+        self.assertEqual([e for e in events if e[:2] == ('tv', 'seek')], [])
         self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 

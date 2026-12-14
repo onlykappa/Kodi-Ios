@@ -20,9 +20,9 @@ SEARCH_CANCEL, CHOOSE_CANCEL, ROWS, PIN_CANCEL, STOP, PRIMARY, SECONDARY = 9701,
 TRACK, THUMB = 9717, 9718      # the scroll bar of the TV list (migration/windows/ui/playontv.py)
 TRACK_TOP, TRACK_HEIGHT, TRACK_X = 180, 5 * 96 - 8, 820 - 28
 WHEEL_UP, WHEEL_DOWN, MOVE_UP, MOVE_DOWN = 104, 105, 3, 4
-BAR, BACK, PAUSE, FORWARD, WATCH, END = 9801, 9811, 9812, 9813, 9821, 9822
-BUBBLE, FILL = 9803, 9804
-BAR_LEFT, BAR_WIDTH, BAR_TOP, BUBBLE_W = 820, 940, 470, 170   # migration/windows/ui/playontv.py RX, RW, BAR_Y, BUBBLE_W
+PAUSE, WATCH, END = 9812, 9821, 9822
+FILL = 9804
+BAR_LEFT, BAR_WIDTH = 820, 940   # migration/windows/ui/playontv.py RX, RW
 CANCELS = (SEARCH_CANCEL, CHOOSE_CANCEL, PIN_CANCEL, STOP, SECONDARY)
 NUMBER_0 = 58          # ACTION_NUMBER_0 .. ACTION_NUMBER_9
 BACKSPACE = 80
@@ -110,7 +110,8 @@ def fill_width(position, total, width=BAR_WIDTH):
     """Pixels of the played part of the bar: the share of the length played, clamped to the track, 0 when the length or the position is not known."""
     if not total or position is None:
         return 0
-    return int(round(max(0.0, min(1.0, float(position) / float(total))) * width))
+    share = max(0.0, min(1.0, float(position) / float(total)))
+    return 0 if share == 0 else max(6, int(round(share * width)))      # at least the two 3 px round ends of the 6 px track, so the cap never draws squashed
 
 
 def scrolled(offset, step, total, size=5):
@@ -402,12 +403,8 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
         def onClick(self, control):
             if state['busy']:
                 return
-            if control == BAR:
-                dragged(self)
-            elif control == PAUSE:
+            if control == PAUSE:
                 jobs.put(('pause', None))
-            elif control in (BACK, FORWARD):
-                jobs.put(('skip', -10 if control == BACK else 10))
             elif control == WATCH:
                 busy('watch', 'Opening at %s on this PC' % (clock(state['position']) if state['position'] is not None else 'the same point'))
             elif control == END:
@@ -421,8 +418,6 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                 busy('stop', 'Stopping on %s' % device['name'])
             elif aid in ACTIONS_PAUSE:
                 jobs.put(('pause', None))
-            elif aid in (MOVE_LEFT, MOVE_RIGHT) and self.getFocusId() == PAUSE:   # on the bar the slider steps 10 s itself; on the round button the arrows skip
-                jobs.put(('skip', -10 if aid == MOVE_LEFT else 10))
 
     page = Now(NOW_FILE, skin_path, 'Default', '1080i')
     shown_props = {}
@@ -445,36 +440,6 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
         state['reason'] = {'watch': 'Watch on this PC pressed', 'stop': 'Stop pressed'}.get(kind, kind)
         show({'pt.status': status, 'pt.busy': kind})
         jobs.put((kind, None))
-
-    def dragged(window):
-        total = state['total']
-        if not total:
-            return
-        try:
-            target = window.getControl(BAR).getFloat()
-        except Exception:
-            return
-        state['target'], state['drag_at'] = target, time.monotonic()
-        show(drag_props(target, total))
-        try:      # the played part follows the handle while it is dragged
-            window.getControl(FILL).setWidth(fill_width(target, total))
-        except Exception:
-            pass
-        try:
-            window.getControl(BUBBLE).setPosition(bubble_x(BAR_LEFT, BAR_WIDTH, BUBBLE_W, target, total), BAR_TOP - 72)
-        except Exception:
-            pass
-
-    def seek_to(position, how):
-        began = time.monotonic()
-        reply = helper.call({'cmd': 'seek', 'position': round(position, 1)}, wait=16)
-        if reply.get('ok'):
-            landed = reply.get('position')
-            state['position'] = landed if isinstance(landed, (int, float)) else position      # the TV's own answer when it gave one
-            log('%s: the TV moved in %.1f s' % (how, time.monotonic() - began))
-            return True
-        log('%s: seek not taken (%s)' % (how, reply.get('error')))
-        return False
 
     def watch_here():
         """Board D: the PC player opens at the TV's position while the TV is told to stop, in parallel."""
@@ -516,21 +481,12 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
             try:
                 kind, value = jobs.get(timeout=0.2)
             except queue.Empty:
-                target = state['target']
-                if target is not None and time.monotonic() - state['drag_at'] >= SETTLE:   # the handle stopped: the TV jumps there
-                    state['target'] = None
-                    seek_to(target, 'drag')
-                    show({'pt.drag': '0'})
                 continue
             if kind == 'pause':
                 reply = helper.call({'cmd': 'remote', 'action': 'toggle'}, wait=8)   # the helper decides from the TV's own state (PC #139: a stale button state sent 'pause' to a paused TV)
                 if reply.get('ok'):
                     state['paused'] = reply.get('did') == 'pause'
                     show({'pt.paused': '1' if state['paused'] else '0'})
-            elif kind == 'skip':
-                if state['position'] is not None and state['total'] and seek_to(step(state['position'], state['total'], value), 'skip %+d' % value):
-                    continue
-                log('skip %+d: the position or the length is not known yet, nothing sent' % value)   # the old remote skip paused the TV (PC #139), so there is no fallback
             elif kind == 'watch':
                 watch_here()
                 return
@@ -553,17 +509,14 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
                     return
                 if reply.get('ok'):
                     position, total = reply.get('position'), reply.get('total')
-                    dragging = state['target'] is not None or time.monotonic() - state['drag_at'] < SETTLE + 1.0
                     state['total'] = None if kind == 'live' else (total or None)
-                    if not dragging:
-                        state['position'] = position
-                        show(now_props(position, total, reply.get('device_state'), facts, live=(kind == 'live')))
-                        if total and position is not None:
-                            try:
-                                page.getControl(BAR).setFloat(float(position), 0.0, 10.0, float(total))
-                                page.getControl(FILL).setWidth(fill_width(position, total))
-                            except Exception:
-                                pass
+                    state['position'] = position
+                    show(now_props(position, total, reply.get('device_state'), facts, live=(kind == 'live')))
+                    if total and position is not None:
+                        try:
+                            page.getControl(FILL).setWidth(fill_width(position, total))
+                        except Exception:
+                            pass
                     now = time.monotonic()
                     if str(reply.get('device_state')) == 'failed' and not state.get('failed'):
                         state['failed'] = True
