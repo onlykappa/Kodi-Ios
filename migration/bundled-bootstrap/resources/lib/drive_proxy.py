@@ -707,6 +707,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(part)
             if later:
                 self.wfile.flush()
+                if last - pos < 8 * BLOCK and getattr(self.blocks, 'queue', None) is not None:
+                    # WIN-153: Kodi hangs up after the 0.2 MB it wants, so the streamed blocks never completed and every reopen asked Drive again (reads of
+                    # 'cached=1 MB then Drive' at 0.15 s each). A short rest is read whole, aligned, stored, then the asked part is sent.
+                    finish = min(size, (last // BLOCK + 1) * BLOCK) - 1
+                    resp = self.upstream.get(file_id, 'bytes=%d-%d' % (pos, finish))
+                    try:
+                        data = resp.read() if resp.status == 206 else b''
+                    finally:
+                        resp.close()
+                    if len(data) != finish - pos + 1:
+                        self.upstream.drop()
+                        self.close_connection = True
+                        return True
+                    for at in range(0, len(data), BLOCK):
+                        self.blocks.put(file_id, size, (pos + at) // BLOCK, data[at:at + BLOCK])
+                    self.wfile.write(data[:last - pos + 1])
+                    return True
                 rest = self.upstream.get(file_id, 'bytes=%d-%d' % (pos, last))
                 if rest.status != 206:
                     rest.read()
@@ -956,6 +973,11 @@ def clear_cache():
         if handler.filler:
             handler.filler.stop_all()
         if hasattr(handler.blocks, 'clear'):
+            if os.name == 'nt' and hasattr(handler.blocks, 'pin'):   # WIN-153: a film just played stays on disk for the next open (a PC has the room; the cap still applies)
+                with handler.blocks.lock:
+                    played = {k[0] for k in handler.blocks.order}
+                for fid in played:
+                    handler.blocks.pin(fid, time.time() + 3600)
             handler.blocks.clear(keep_pins=True)   # a prefetched next video stays
         elif handler.blocks:
             handler.blocks.data.clear()
