@@ -888,3 +888,13 @@ Cherry-picked the iOS ISSUE-774 commits (a1317230, db9669e0, d7204183, 25cf21a1,
 5. Re-entry (kept opening served from disk, 25 s after the stop so the capture finished): 4.3 / 3.8 / 4.3 s tap to picture (target 5: PASS). Immediately re-opening after stop while the capture still runs: 10.5 / 19.3 / 13.1 s (capture contends).
 6. No Drive downloads. Kodi stopped.
 BATON: advisor
+
+## Advisor list after build 144: items 1 and 2 (no new commits on windows-pc-speed; tip still d3d0cc26)
+1. FIRST OPEN stage timeline, 3 fresh runs, app clock tap to picture 12.2 / 10.5 / 10.3 s (stopwatch 13.6 / 15.2 / 15.3 s; the stopwatch adds ~3 s of get-it page and sheet before the tap). Per run: plugin entry to link ready 3.5 to 4.2 s (find 1.1 to 1.4 s on 20 sites, rank 0.6 s, resolve 0.9 s, TMDb request build ~0.8 s), 0.9 s Kodi hands over, Kodi open 4.5 to 7.2 s, picture 0.6 to 0.8 s. 4K picked was 1.4 GB, so file size is not the cost.
+   Kodi debug log of the open: five serial HTTP setups of ~0.9 s each (type probe, open, second open by the file cache, Cues at the end of the file, back to the start), then 0.35 s stream probe.
+   Tried, no gain, NOT committed: (a) cache route on for first opens: the broker read the first 4 MB block in 2.2 s and gave up at 3.1 s (1 of 3 blocks), so the hand-over still went direct and cost 1.5 to 4.8 s extra; DIRECT_ONLY stays. (b) setContentLookup(False) on the web link: Kodi still logs the type probe on every open (the resolve goes through TMDb Helper), so no effect. (c) season counts file cache: written, but the entry to first-check gap stayed ~2.0 s, no measurable gain. IPv6 off: no advancedsettings and no IPv6 address on this PC, so not the cause.
+   What would cut the Kodi open: a broker first read of small blocks (e.g. 256 KB for the file start and Cues, in parallel, ~1 s) instead of 4 MB blocks that take 2 s each on this line, then the cache route is worth turning on for first opens. That is a change in remote_media block size and its first-answer wait, shared with iOS, so I want your go before touching it. Pre-resolving at the get-it page would save the ~4 s handoff but spends debrid requests on every page view.
+2. CAPTURE CONTENTION does not reproduce. The capture stops 0.16 s after the plugin enters (log: stopped early). With the opening kept, immediate re-open after Stop reached the picture in 1.7 / 2.9 / 3.1 s (lock wait, old-source close and factory ~0 s per probe). The 10 to 19 s seen earlier was the very first capture of that link plus my driver's blind Select presses. No change needed.
+3. Plot fade / first-unwatched / PVR guard visual check not done yet (next).
+Kodi stopped, hot copies restored to the pushed code, debug log back off.
+BATON: advisor
