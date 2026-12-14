@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Windows: Playing on TV page, round 3</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#fff;font-family:Inter,"Segoe UI",system-ui,sans-serif;padding:32px 0 60px}
+.wrap{width:960px;margin:0 auto}
+h1{font-size:26px;margin-bottom:10px}
+.tag{display:inline-block;border:1px solid #ff9f0a;color:#ff9f0a;border-radius:6px;padding:2px 8px;font-size:13px}
+.note{color:#aaa;font-size:15px;line-height:1.45;margin:12px 0 8px}
+.cap{color:#bbb;font-size:15px;margin:34px 0 8px}
+.cap b{color:#fff}
+/* 960 x 540 board = 1920 x 1080 at half size */
+.win{position:relative;width:960px;height:540px;border-radius:12px;overflow:hidden;
+ background:radial-gradient(ellipse at 20% 30%,#3a2614 0%,#1a120b 55%,#120d08 100%)}
+.poster{position:absolute;left:85px;top:75px;width:270px;height:390px;border-radius:10px;
+ background:linear-gradient(160deg,#c7853f 0%,#7a3f1c 45%,#2b160b 100%);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.poster span{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:13px;color:rgba(255,255,255,.55)}
+.r{position:absolute;left:410px;top:88px;width:470px}
+.on{color:#f0b36a;font-size:17px;font-weight:600;display:flex;align-items:center;gap:10px}
+.title{font-size:44px;font-weight:800;margin:12px 0 6px;line-height:1.05}
+.facts{font-size:17px;color:rgba(255,235,210,.62)}
+/* scrubber */
+.scrub{position:relative;margin-top:40px;height:22px}
+.track{position:absolute;left:0;right:0;top:9px;height:5px;border-radius:3px;background:rgba(255,235,210,.22)}
+.fill{position:absolute;left:0;top:9px;height:5px;border-radius:3px;background:#fff7ec}
+.knob{position:absolute;top:3px;width:17px;height:17px;margin-left:-8px;border-radius:50%;background:#fff7ec;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.scrub.drag .track,.scrub.drag .fill{top:8px;height:7px}
+.scrub.drag .knob{top:0;width:23px;height:23px;margin-left:-11px}
+.bubble{position:absolute;top:-40px;transform:translateX(-50%);background:#fff7ec;color:#2a170b;font-weight:700;font-size:15px;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.times{display:flex;justify-content:space-between;margin-top:8px;font-size:15px;color:rgba(255,235,210,.62);font-variant-numeric:tabular-nums}
+.times .mid{color:rgba(255,235,210,.45)}
+/* controls */
+.ctl{display:flex;gap:44px;align-items:center;justify-content:center;margin-top:28px}
+.skip{width:56px;height:56px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.skip.f{background:rgba(255,247,236,.16)}
+.pp{width:72px;height:72px;border-radius:50%;background:#fff7ec;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.pp.f{outline:3px solid rgba(255,247,236,.55);outline-offset:4px}
+.btns{display:flex;gap:14px;margin-top:34px;justify-content:center}
+.b{height:46px;border-radius:23px;padding:0 26px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;white-space:nowrap}
+.b.w{background:rgba(255,247,236,.14);color:#fff7ec}
+.b.d{background:rgba(255,69,58,.22);color:#ff6a5f}
+.b.dim{opacity:.35}
+.b .mini{width:70px;height:4px;border-radius:2px;background:rgba(255,247,236,.25);overflow:hidden;position:relative}
+.b .mini i{position:absolute;left:10%;width:35%;height:100%;background:#fff7ec;border-radius:2px}
+.b.d .mini{background:rgba(255,106,95,.3)}.b.d .mini i{background:#ff6a5f}
+.keys{position:absolute;left:410px;bottom:22px;width:470px;text-align:center;font-size:13px;color:rgba(255,235,210,.42)}
+.chip{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:9px;background:rgba(255,247,236,.14);color:#fff7ec;font-size:13px;font-weight:600}
+.status{text-align:center;margin-top:12px;font-size:15px;color:rgba(255,235,210,.62)}
+.scrub.static{height:12px;margin-top:44px}
+.scrub.static .track{top:3px;height:6px}.scrub.static .fill{top:3px;height:6px}
+.remote{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:40px;color:#fff7ec}
+.remote .ic{width:44px;height:44px;border-radius:14px;background:rgba(255,247,236,.14);display:flex;align-items:center;justify-content:center}
+.remote .t{font-size:22px;font-weight:700}
+.remote2{text-align:center;color:rgba(255,235,210,.62);font-size:15px;margin-top:10px}
+</style></head><body><div class="wrap">
+<body><div class="wrap"><h1>Windows: Playing on TV page, round 3 (remote-controlled)</h1>
+<span class="tag">MOCKUP (evidence class: mockup, not a Kodi render)</span>
+<div class="note">Owner, 2026-12-14: the TV remote controls playback perfectly, so the PC page no longer needs to. Changes from round 2: the bar is only a progress display (no handle to grab, cannot be dragged or clicked); the pause button and the two 10-second buttons are gone; one line tells the person to use the TV remote. Watch on this PC and Stop stay. Page tint still comes from the poster. Drawn 960 &times; 540 (half of 1920 &times; 1080). The poster is a drawn stand-in, never film artwork. Times are examples and the TV name is generic.</div>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="tv" viewBox="0 0 26 20"><g fill="none" stroke="#f0b36a" stroke-width="2.2" stroke-linecap="round"><rect x="2" y="2" width="22" height="13" rx="2.5"/><path d="M8 18.5h10"/></g></symbol>
+<symbol id="remote" viewBox="0 0 24 24"><g fill="none" stroke="#fff7ec" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="20" rx="3"/><circle cx="12" cy="8" r="1.6"/><path d="M10.5 13h3M10.5 16.5h3"/></g></symbol>
+</defs></svg><div class="cap"><b>A. Playing.</b> A slim, static progress bar with time played and time left. No handle, nothing to grab. One line says to use the TV remote.</div>
+<div class="win"><div class="poster"><span>poster</span></div><div class="r">
+<div class="on"><svg width="26" height="20"><use href="#tv"/></svg>Playing on your TV</div>
+<div class="title">Fall</div><div class="facts">2022 &middot; 4K &middot; 1 h 47 min</div>
+<div class="scrub static"><div class="track"></div><div class="fill" style="width:36%"></div></div><div class="times"><span>38:12</span><span>-1:08:48</span></div><div class="remote"><span class="ic"><svg width="26" height="26"><use href="#remote"/></svg></span><span class="t">Control playback with the TV remote</span></div><div class="remote2">Play, pause, skip and seek all work from the remote</div><div class="btns"><span class="b w">Watch on this PC</span><span class="b d">Stop</span></div>
+</div><div class="keys">Esc back</div></div>
+<div class="cap"><b>B. Paused</b> (from the TV remote). The Paused chip follows the name; the bar stops moving.</div>
+<div class="win"><div class="poster"><span>poster</span></div><div class="r">
+<div class="on"><svg width="26" height="20"><use href="#tv"/></svg>Playing on your TV<span class="chip">Paused</span></div>
+<div class="title">Fall</div><div class="facts">2022 &middot; 4K &middot; 1 h 47 min</div>
+<div class="scrub static"><div class="track"></div><div class="fill" style="width:36%"></div></div><div class="times"><span>38:12</span><span>-1:08:48</span></div><div class="remote"><span class="ic"><svg width="26" height="26"><use href="#remote"/></svg></span><span class="t">Control playback with the TV remote</span></div><div class="remote2">Play, pause, skip and seek all work from the remote</div><div class="btns"><span class="b w">Watch on this PC</span><span class="b d">Stop</span></div>
+</div><div class="keys">Esc back</div></div>
+<div class="cap"><b>C. Watch on this PC pressed.</b> The bar and the remote line dim; the button says it is working.</div>
+<div class="win"><div class="poster"><span>poster</span></div><div class="r">
+<div class="on"><svg width="26" height="20"><use href="#tv"/></svg>Playing on your TV</div>
+<div class="title">Fall</div><div class="facts">2022 &middot; 4K &middot; 1 h 47 min</div>
+<div class="scrub static" style="opacity:.35"><div class="track"></div><div class="fill" style="width:36%"></div></div><div class="times" style="opacity:.35"><span>38:12</span><span>-1:08:48</span></div><div class="remote" style="opacity:.35"><span class="ic"><svg width="26" height="26"><use href="#remote"/></svg></span><span class="t">Control playback with the TV remote</span></div><div class="remote2" style="opacity:.35">Play, pause, skip and seek all work from the remote</div><div class="btns"><span class="b w">Moving to this PC<span class="mini"><i></i></span></span><span class="b d dim">Stop</span></div><div class="status">Opening at 38:12 on this PC</div>
+</div></div>
+<div class="cap"><b>D. Length not known yet</b> (first seconds, or a live stream): a slim sliding segment, times say what is known.</div>
+<div class="win"><div class="poster"><span>poster</span></div><div class="r">
+<div class="on"><svg width="26" height="20"><use href="#tv"/></svg>Playing on your TV</div>
+<div class="title">Fall</div><div class="facts">2022 &middot; 4K &middot; 1 h 47 min</div>
+<div class="scrub static"><div class="track"></div><div class="fill" style="left:30%;width:18%"></div></div><div class="times"><span>0:04</span><span class="mid">Getting the length&hellip;</span></div><div class="remote"><span class="ic"><svg width="26" height="26"><use href="#remote"/></svg></span><span class="t">Control playback with the TV remote</span></div><div class="remote2">Play, pause, skip and seek all work from the remote</div><div class="btns"><span class="b w">Watch on this PC</span><span class="b d">Stop</span></div>
+</div><div class="keys">Esc back</div></div>
+</div></body></html>
