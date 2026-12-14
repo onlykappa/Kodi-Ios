@@ -520,7 +520,7 @@ class Loader(unittest.TestCase):
         self.assertEqual(photo_calls, [8])                                   # the parallel version of the phone's function, once (the module and its seven arguments)
         self.assertIn('Skin.SetString(Windows.Search.Text,"ava")', builtins)
         self.assertEqual((props['Portrait.Search.Query'], props['Portrait.Search.Path']), ('ava', 'PATH:ava:'))
-        self.assertEqual([line for line in logged if 'genre pictures' not in line], [])     # the two timing lines (PC #102) are the only output
+        self.assertEqual([line for line in logged if 'genre pictures' not in line and 'search: results path set' not in line], [])     # the two timing lines (PC #102) are the only output
 
     def test_the_search_page_starts_empty_after_a_visit_to_another_tab(self):
         """PC 2026-12-12: the box kept its old text on reopening. Back from a title page keeps it; Home / Library in between clears it."""

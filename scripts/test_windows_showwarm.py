@@ -287,5 +287,46 @@ class TraktCodeInAddress(unittest.TestCase):
         self.assertNotIn('trakt.tv/activate)', text)
 
 
+class FocusWarm(unittest.TestCase):
+    """WIN-155: the cursor resting on a show warms it; moving on before the dwell, a video, or a movie does not."""
+    class Kodi:
+        def __init__(self, stream):
+            self.stream = iter(stream); self.now = ('', '')
+        def next(self):
+            self.now = next(self.stream)
+        def getInfoLabel(self, label):
+            kind, tmdb = self.now
+            return kind if label == 'ListItem.DBType' else tmdb
+        def getCondVisibility(self, text):
+            return False
+
+    class Monitor:
+        def __init__(self, kodi):
+            self.kodi = kodi
+        def waitForAbort(self, seconds):
+            try:
+                self.kodi.next()
+            except StopIteration:
+                return True
+            return False
+
+    def run_with(self, stream):
+        asked = []
+        kodi = self.Kodi(stream)
+        ticks = iter(range(1000))
+        with tempfile.TemporaryDirectory() as profile:
+            sw.focus_warm(kodi, self.Monitor(kodi), profile, lambda path: asked.append(path) or ([{'season': 1, 'file': 'S1'}] if 'seasons' in path else []), lambda t: None,
+                          dwell=2, clock=lambda: next(ticks) * 0.5)
+        return asked
+
+    def test_a_show_under_the_cursor_is_warmed_once(self):
+        show_ = ('tvshow', '55')
+        asked = self.run_with([show_] * 12)
+        self.assertEqual(len(asked), 2)   # seasons, then season 1
+
+    def test_a_cursor_that_moves_on_or_a_movie_warms_nothing(self):
+        self.assertEqual(self.run_with([('tvshow', '1'), ('tvshow', '2'), ('tvshow', '3'), ('movie', '4')] * 3), [])
+
+
 if __name__ == '__main__':
     unittest.main()

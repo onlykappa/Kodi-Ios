@@ -450,7 +450,10 @@ def watch_search(xbmc, xbmcgui, monitor, root, profile, log, clock=time.monotoni
             xbmc.executebuiltin('Skin.SetString(Windows.Search.Text,"%s")' % query)
             kind = home.getProperty('Portrait.Search.Type')
             home.setProperty('Portrait.Search.Query', query)
-            home.setProperty('Portrait.Search.Path', search_results_path(query, kind, searchbar.results_path))
+            path = search_results_path(query, kind, searchbar.results_path)
+            home.setProperty('Portrait.Search.Path', path)
+            if path:   # WIN-155: the PC's search took 25-30 s and no line said when the request started; its log lines now bracket it (no query text)
+                log('Kodi Windows search: results path set (%d letters, kind %s, window %s)' % (len(query), kind or '-', xbmc.getInfoLabel('System.CurrentWindow') or '-'))
 
         import threading
         watch = SearchWatch(send)

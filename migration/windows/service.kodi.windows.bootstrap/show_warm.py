@@ -105,3 +105,32 @@ def watch_stop(xbmc, monitor, base, forget, log):
             playing = now
         except Exception:
             pass
+
+
+def focused_show(xbmc):
+    """TMDb id of the show under the cursor ('' when the focused item is not a show with a TMDb id)."""
+    if xbmc.getInfoLabel('ListItem.DBType') != 'tvshow':
+        return ''
+    tmdb = xbmc.getInfoLabel('ListItem.Property(tmdb_id)') or xbmc.getInfoLabel('ListItem.UniqueID(tmdb)')
+    return tmdb if tmdb.isdigit() else ''
+
+
+def focus_warm(xbmc, monitor, profile, rpc, log, dwell=0.7, clock=time.monotonic):
+    """WIN-155: a show reached from search or any page other than Home's rows was never warmed, so its page took 13 s (8 s wait + the 5 s season folder).
+    The cursor resting on a show for `dwell` seconds warms its seasons and first season now (the same folders the page opens; TMDb Helper keeps what it builds),
+    so the click that follows draws from the saved listing. One show at a time, never while a video plays or a dialog is up. Runs for the life of Kodi. Never raises."""
+    current, since = '', 0.0
+    while not monitor.waitForAbort(0.25):
+        try:
+            tmdb = '' if xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog') else focused_show(xbmc)
+            if tmdb != current:
+                current, since = tmdb, clock()
+                continue
+            if tmdb and clock() - since >= dwell:
+                began = clock()
+                if run([tmdb], str(profile), rpc, monitor.waitForAbort, lambda: bool(xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog')), pause=0.1,
+                       log=lambda text: log('Kodi Windows ' + text)):
+                    log('Kodi Windows show warm: focused show warmed %.1f s after the cursor stopped on it' % (clock() - since))
+                current = ''   # asked (run() keeps its own once-per-TTL list): wait for the cursor to move to another show
+        except Exception as error:
+            log('Kodi Windows show warm: focus watcher %s' % type(error).__name__)
