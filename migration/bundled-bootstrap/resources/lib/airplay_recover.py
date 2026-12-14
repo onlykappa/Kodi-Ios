@@ -12,7 +12,7 @@ STALL = 25.0     # seconds the position may stay still while the TV is waiting t
 GRACE = 30.0     # after a restart: how long it has to start moving again before it counts as stuck again
 HEALTHY = 60.0   # moving this long after a restart: the restart worked, a later stall may be restarted once more
 TEXT = 'The TV is not receiving the video fast enough. Move closer to the router or put the Apple TV on Ethernet, then try Play on TV again.'
-PRODUCING = 15.0   # a segment (video or audio) finished this recently: the phone is still making the movie, not hung
+PRODUCING = 40.0   # a segment (video or audio) finished this recently: the phone is still making the movie, not hung (15 -> 40: owner log a048629b, a slow stream took 8 to 26 s a segment, so the cast was started again at 25 s with segments still arriving)
 PATIENCE = 90.0    # then the stall limit is this long (owner log 474232a6: a restart at 25 s threw away the segment being made and the cast took 54 s to start again)
 MADE = re.compile(r'copy: video segment \d+ in \d+ ms.*result 0|audio: copy segment=\d+ .*result=0')
 MOVED = 0.25     # seconds of position that count as movement

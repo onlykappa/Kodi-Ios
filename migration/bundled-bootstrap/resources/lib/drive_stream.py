@@ -81,7 +81,7 @@ class _Blocks(object):
                 self.waits += 1
             waiting.wait(120)   # another reader is fetching it: use theirs (or fetch it ourselves if that failed)
         else:
-            raise TimeoutError('Drive block was not read in time')
+            raise TimeoutError('%s block was not read in time' % self.label)
         try:
             body, total = self.fetch(item, index * self.block_size, index * self.block_size + self.block_size - 1)
             with self.lock:
@@ -137,6 +137,7 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 class DriveStream(object):
+    label = 'Drive'   # who answers: 'Drive' for the Drive proxy; remote_media.Foreground says 'The stream server' (owner log a048629b: an AllDebrid stream was reported as Drive)
     def __init__(self, token, context=None, open_url=None, block_size=BLOCK, keep=KEEP, playback=False,refresh_token=None):
         """token() -> a Drive access token (driveupload.Drive.token); open_url(request, timeout) for tests."""
         self.token = token
@@ -203,7 +204,7 @@ class DriveStream(object):
                         self.end_headers()
                         return
                 except urllib.error.HTTPError as error:
-                    stream.last_problem = 'Drive media request failed: HTTP %d' % error.code
+                    stream.last_problem = '%s media request failed: HTTP %d' % (stream.label, error.code)
                     self.send_error(error.code if error.code in (404, 416) else 502)
                     return
                 except Exception as error:
@@ -340,11 +341,11 @@ class DriveStream(object):
                     if status == 206 and span:
                         total = int(span.group(3))
                         if int(span.group(1))!=start or int(span.group(2))!=min(end,total-1):
-                            raise ConnectionError('Drive returned the wrong byte range')
+                            raise ConnectionError('%s returned the wrong byte range' % self.label)
                     elif status == 200 and start == 0:
                         total = int(upstream.headers.get('Content-Length') or 0)
                     else:
-                        raise RangeRefused('Drive answered without the asked byte range')
+                        raise RangeRefused('%s answered without the asked byte range' % self.label)
                     want = min(end, total - 1) - start + 1
                     parts = []
                     got = 0
@@ -357,7 +358,7 @@ class DriveStream(object):
                         self.bytes_read += len(data)
                         self.last_read = time.time()
                     if got < want:
-                        raise ConnectionError('Drive ended a block early')
+                        raise ConnectionError('%s ended a block early' % self.label)
                 finally:
                     try:
                         upstream.close()
