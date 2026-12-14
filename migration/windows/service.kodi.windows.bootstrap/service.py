@@ -287,6 +287,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=pointer_nudge.run, args=(xbmc, monitor, log), name='kodi-windows-pointer-nudge', daemon=True).start()
         import back_guard
         threading.Thread(target=back_guard.run, args=(xbmc, monitor, log), name='kodi-windows-back-guard', daemon=True).start()   # B: Back never lands on the TMDb Helper root menu
+        import episode_start
+        threading.Thread(target=episode_start.run, args=(xbmc, monitor, log), name='kodi-windows-episode-start', daemon=True).start()   # D: the list opens on the first unwatched episode
         import show_warm
         import importlib.util
         spec = importlib.util.spec_from_file_location('showcache_forget', os.path.join(str(root), 'addons', 'plugin.video.themoviedb.helper', 'resources', 'showcache.py'))

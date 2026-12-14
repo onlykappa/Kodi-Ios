@@ -229,7 +229,20 @@ def episode(focused):
             p.label(tx, 20, w - tx, 40, '$INFO[ListItem.Title]', 'wd_button', p.GREY, 'left', '<scroll>false</scroll>' + dimmed) +
             p.label(tx, 64, w - tx, 30, '$INFO[ListItem.Duration(mins),,m]$INFO[ListItem.Premiered,  \u00b7  ]$INFO[ListItem.Property(KodiIOS.EpisodeNote),  \u00b7  ]', 'wd_caption', p.GREY) +
             p.label(tx, 94, w - tx, 30, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.ACCENT, 'left', '<visible>%s</visible>' % p.SHOW_CONTINUE) +
-            p.textbox(tx, 112, w - tx - 40, 96, '$INFO[ListItem.Plot]', 'wd_caption', p.GREY) + '</control>')
+            plot(tx, w - tx - 40, focused) + '</control>')
+
+
+PLOT_TOP, PLOT_H, FADE_H = 112, 96, 30
+
+
+def plot(x, width, focused):
+    """The plot in a box of fixed height (every row the same size). Item D (owner 2026-12-14: "the plot is cut in the middle of a sentence"): a text box shows whole lines only, so a long plot
+    ended mid-sentence with nothing to say more was there. Now the last line fades into the row, so the cut reads as an edge, and the focused row scrolls through the whole plot (autoscroll)."""
+    box = ('<control type="textbox"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>wd_caption</font><textcolor>%s</textcolor><label>$INFO[ListItem.Plot]</label>'
+           '<autoscroll delay="2500" time="2500" repeat="4000">%s</autoscroll></control>' % (x, PLOT_TOP, width, PLOT_H, p.GREY, 'true' if focused else 'false'))
+    shade = p.SURFACE if focused else p.BG
+    fade = p.image(x, PLOT_TOP + PLOT_H - FADE_H, width, FADE_H, p.MEDIA + 'fade_up.png', shade, '<visible>%s</visible>' % ('!Control.HasFocus(60) + !Control.HasFocus(52)' if focused else 'true'))
+    return box + (fade if not focused else '')
 
 
 def restyle_list(node):
