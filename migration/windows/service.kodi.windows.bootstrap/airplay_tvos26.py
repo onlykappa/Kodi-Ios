@@ -17,6 +17,7 @@ WAIT_SECONDS = 240      # a big file is scanned by the TV through the relay: min
 FALLBACK_SECONDS = 15   # `start` is answered after this long even when the TV said nothing yet (the video is then shown as 'preparing')
 
 
+JUMPS = []   # (when, seconds) of each timeJumped event the TV sent; a seek is confirmed by one that lands near its target
 PRESSED = [None]   # when Play on TV was pressed, on this process's clock (set from the start message), for the timeline lines
 LENGTH = [None]   # the film's length in seconds, from Kodi's own player (PC #139: the TV event carries no length and no position)
 
@@ -47,8 +48,20 @@ def track(active, state, now):
         active['at'] = now
 
 
+def cmtime_seconds(value):
+    """Seconds in an Apple CMTime ({'flags': 1, 'value': 90000, 'timescale': 600, 'epoch': 0}, what the TV's timeJumped event carries as `position`), None when it is not a valid time."""
+    if not isinstance(value, dict):
+        return None
+    number, scale, flags = value.get('value'), value.get('timescale'), value.get('flags', 1)
+    if isinstance(number, bool) or isinstance(scale, bool) or not isinstance(number, (int, float)) or not isinstance(scale, (int, float)):
+        return None
+    if scale <= 0 or number < 0 or not (int(flags) & 1 if isinstance(flags, (int, float)) and not isinstance(flags, bool) else True):
+        return None
+    return float(number) / float(scale)
+
+
 def event_progress(plist):
-    """(position, duration) in seconds named by an event message (top level or in params), None for what it does not name."""
+    """(position, duration) in seconds named by an event message (top level or in params), None for what it does not name. A position or duration may be a plain number or a CMTime."""
     found = {}
     for source in (plist, (plist or {}).get('params') if isinstance(plist, dict) else None):
         if not isinstance(source, dict):
@@ -56,6 +69,8 @@ def event_progress(plist):
         for key, names in (('position', ('position', 'currentTime', 'elapsedTime')), ('duration', ('duration', 'totalTime', 'total_time'))):
             for name in names:
                 value = source.get(name)
+                if isinstance(value, dict):
+                    value = cmtime_seconds(value)
                 if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 and key not in found:
                     found[key] = float(value)
     return found.get('position'), found.get('duration')
@@ -127,6 +142,10 @@ def apply(say=lambda text: None):
                     if isinstance(inner, dict):   # the fields that carry the position (PC #137 did not show them yet): names only, no values of links
                         say('event params: %s' % ', '.join(sorted(str(k) for k in inner)[:12]))
                 position, duration = event_progress(plist)
+                if isinstance(plist, dict) and plist.get('name') == 'timeJumped' and position is not None:
+                    JUMPS.append((time.monotonic(), position))      # the TV's own proof that a seek landed (seek waits for it)
+                    del JUMPS[:-20]
+                    say('timeJumped: the TV is at %.1f s' % position)
                 if position is not None or duration is not None:
                     if position is not None:
                         ACTIVE['position'], ACTIVE['at'] = position, time.monotonic()

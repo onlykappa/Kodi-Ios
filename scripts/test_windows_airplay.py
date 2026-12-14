@@ -222,6 +222,15 @@ class TvOS26(unittest.TestCase):
         self.assertLessEqual(tv26.FALLBACK_SECONDS, 15)
         self.assertEqual(tv26.reset.__name__, 'reset')
 
+    def test_cmtime_position_from_the_tvs_time_jumped_event(self):
+        jumped = {'type': 'notification', 'name': 'timeJumped', 'position': {'flags': 1, 'value': 90000, 'timescale': 600, 'epoch': 0}}
+        self.assertEqual(tv26.event_progress(jumped), (150.0, None))
+        self.assertEqual(tv26.event_progress({'params': {'position': {'flags': 1, 'value': 3, 'timescale': 1}, 'duration': {'flags': 1, 'value': 6000, 'timescale': 10}}}), (3.0, 600.0))
+        self.assertEqual(tv26.cmtime_seconds({'flags': 1, 'value': 0, 'timescale': 600}), 0.0)
+        for bad in ({'flags': 0, 'value': 5, 'timescale': 1}, {'flags': 1, 'value': 5, 'timescale': 0}, {'flags': 1, 'value': -5, 'timescale': 1}, {'value': True, 'timescale': 1},
+                    {'flags': 1, 'value': 'x', 'timescale': 1}, {}, None, 7):
+            self.assertIsNone(tv26.cmtime_seconds(bad), bad)
+
     def test_event_progress_and_progress(self):
         self.assertEqual(tv26.event_progress({'type': 'timeJumped', 'position': 12.5, 'duration': 600}), (12.5, 600.0))
         self.assertEqual(tv26.event_progress({'params': {'currentTime': 3, 'totalTime': 90}}), (3.0, 90.0))
