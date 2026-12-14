@@ -12,6 +12,7 @@ import http.server
 import collections
 import json
 import mimetypes
+import os
 import queue
 import re
 import socketserver
@@ -758,16 +759,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.filler.want(file_id, int(total.group(2)), int(total.group(1)))
         elif self.blocks and resp.status == 200 and (resp.getheader('Content-Length') or '').isdigit():
             tee = Tee(self.blocks, file_id, int(resp.getheader('Content-Length')), 0)
-        self.upstream.log('Kodi iOS Drive range: start=%s cached=0' % (re.match(r'bytes=(\d+)-', rng or '') or [0, 0])[1])
+        begin = (re.match(r'bytes=(\d+)-', rng or '') or [0, 0])[1]
+        self.upstream.log('Kodi iOS Drive range: start=%s cached=0' % begin)
+        sent, kind, opened = 0, '', time.monotonic()
         try:
             for piece in self._stream(resp):
                 if tee:
                     tee.feed(piece)
+                if os.name == 'nt' and not sent and str(begin) == '0':
+                    kind = container_kind(piece)
                 self.wfile.write(piece)
+                sent += len(piece)
         except (BrokenPipeError, ConnectionResetError, OSError):
             # Kodi closed the request (a seek): the upstream response is half read, so its connection is not reused.
             self.upstream.drop()
             self.close_connection = True
+        if os.name == 'nt':   # PC #139: 69 hops to open one film; what each hop read, and what the file is, says why Kodi hops
+            self.upstream.log('Kodi iOS Drive hop: start=%s sent=%.1f MB in %.1f s%s' % (begin, sent / 1048576.0, time.monotonic() - opened, ' container=' + kind if kind else ''))
+
+
+def container_kind(head):
+    """What the first bytes of a file say it is: 'mp4' (ftyp), 'mkv' (EBML), 'avi', 'ts' or 'other' (no names, no content, only the kind)."""
+    head = bytes(head[:12])
+    if head[4:8] in (b'ftyp', b'moov', b'mdat', b'free', b'wide'):
+        return 'mp4'
+    if head[:4] == b'\x1a\x45\xdf\xa3':
+        return 'mkv'
+    if head[:4] == b'RIFF':
+        return 'avi'
+    if head[:1] == b'\x47':
+        return 'ts'
+    return 'other'
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
