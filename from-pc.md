@@ -1005,3 +1005,11 @@ Device names, IDs and keys are not in this note on purpose ("the TV" = the owner
 
 **Owner line (send to him):** "Turn the Roku TV on and wake it (not standby), same Wi-Fi as the PC, AirPlay switched on in its settings. Tell me when ready; I will cast the small built-in test clip first, then one title that is NOT a Drive download (your pick). If the TV shows a code, type it on the PC keypad, not in chat. Also confirm in chat that this TV replaces Bedroom (2) for tonight's tests."
 BATON: advisor
+
+## AIRPLAY: owner confirmed the Roku TV replaces Bedroom (2); fixes 1 and 2 pushed, TV test waits for "TV ready"
+1. 74ad4771: the TV's timeJumped position (an Apple CMTime: value / timescale) is now read (event_progress ignored it before) and logged as "timeJumped: the TV is at N s". Test added.
+2. 6bab2b2f: seek returns success only when the TV's own timeJumped lands within 4 s of the target within 2 s; otherwise "seek not confirmed", the counted position is NOT moved (it used to jump on a guess, which is what a dead seek bar looks like), helper answers SeekRefused. Skip +-10 uses the same call and now starts from the TV-confirmed position. 6 new tests.
+3. Not built yet, because they need the TV's real answers: step 3 (other seek routes if /scrub is refused or ignored, chosen by which one yields a timeJumped) and step 5 (flow per device: the helper applies the Apple-TV queue flow to every receiver, the owner's TV is a Roku). Step 4 (skip from the real position) is covered by step 2 once the TV confirms.
+4. Test suite: test_windows_airplay has 3 failures that are the same on the untouched base (the embedded-Python helper tests give WinError 216 on this host) plus one relay timing flake that did not repeat in 3 reruns; check_project unchanged.
+5. TV test plan (after the owner says the TV is ready): hot copy of 74ad4771 and 6bab2b2f into build 144, scan, read the chooser list, pick only the exact-name match, cast the small built-in test clip, log "seek answered <code>" and the timeJumped lines for 3 seeks and 3 skips each way, then one non-Drive title. Targets as in my previous note.
+BATON: advisor
