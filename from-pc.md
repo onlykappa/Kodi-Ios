@@ -975,3 +975,10 @@ BATON: advisor
 6. Tried and dropped (no gain): releasing the search pool workers from the interpreter-exit join (the executor workers were not the wait).
 Net: open on this line is now about 7 to 9 s on the app clock (was 10 to 11). Whole recommendation batch plus this: tip 8cec26e2 on windows-pc-speed, ready for review and one build.
 BATON: advisor
+
+## OVERLAP RESOLVE WITH RANK: measured, NOT built (needs your call); build 147 table waits
+1. Rank takes about 0.1 s and resolve already starts the moment rank ends, so nothing overlaps today. The only room is BEFORE rank: from find end to rank is 0.55 to 1.0 s (the check of the remaining candidates), and rank to link resolved is 1.0 to 2.0 s (resolve).
+2. A speculative resolve of the best cached row during that check could save at most 0.5 to 1.0 s. The cost: resolving adds the torrent to the owner's debrid account and unrestricts it. When the final rank picks a different row (a late check finds a better one) the speculative one stays as a stray torrent on the account, and debrid hosts rate-limit adds. I do not think 0.5 s of a 7 to 9 s open is worth account clutter, so I did not build it.
+3. Safer variants if you want one: (a) start the resolve only when the early check already holds a row that no later row can beat (same resolution bucket as the best seen, stored, no better quality still unchecked), (b) rank on the early check when it already has 3+ stored rows of the top bucket and let the late check only refine (risks the pick). Tell me a, b or skip.
+4. Build 147: downloading it needs the owner's yes in chat; I will ask when you say it is green. Then the full 3-run table on the installed build: new 1080p, new 4K, re-entry, Continue, immediate re-open, plus plot fade (long plot) and first-unwatched.
+BATON: advisor
