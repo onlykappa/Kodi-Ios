@@ -34,6 +34,13 @@ class Scrollbars(unittest.TestCase):
         root = ET.fromstring(libraryshow.xml().split('?>', 1)[1])
         self.assertEqual(list(bound(root).values()), [str(libraryshow.BAR)])
 
+    def test_focus_alarms_do_not_run_again_when_a_video_stops(self):
+        page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'), heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
+        loads = [n for n in ET.fromstring(show.place(page)).findall('onload') if 'KodiWinTop' in (n.text or '') or 'showtop' in (n.text or '')]
+        self.assertEqual(len(loads), 3)
+        for n in loads:
+            self.assertIn('Window.Previous(fullscreenvideo)', n.get('condition'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -361,7 +361,9 @@ def place(page_xml):
     # puts focus on the episode list after the folder has loaded. So at 3 s focus goes to Back (outside the list), at 4 s to Play: the page jumps to its title block.
     for text in ('AlarmClock(KodiWinTopA,SetFocus(9001),00:03,silent)', 'AlarmClock(KodiWinTopB,SetFocus(9002),00:04,silent)',
                  'RunScript(service.kodi.windows.bootstrap,showtop)'):   # the script waits for the page to load: from Home it loads after 4 s (PC 2026-12-12)
-        ET.SubElement(root, 'onload').text = text
+        # Item E (log 2026-12-14 08:22:04: focus 52, 9002, 52, 9002 in 2.4 s): the window loads again when a video stops, and these ran again 3 and 4 s later over the person's own focus.
+        # They are for opening the page only, so they are skipped when the page comes back from the player.
+        ET.SubElement(root, 'onload', {'condition': '!Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)'}).text = text
     # The window-level fade at the top drew a black bar over the first episode row while an episode list had focus.
     for holder in root.iter():
         for child in list(holder):

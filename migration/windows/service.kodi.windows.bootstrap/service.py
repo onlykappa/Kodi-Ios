@@ -305,6 +305,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
             'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'properties': ['season', 'episode'], 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
             log), name='kodi-windows-show-focus-warm', daemon=True).start()   # WIN-155
         import xbmcvfs
+        import players_dir
+        players_dir.ensure(xbmcvfs.translatePath('special://home/'), log)   # E: no 'Error getting ...resources/players/' on every play
         import windows_alerts
         threading.Thread(target=windows_alerts.run, args=(xbmc, xbmcvfs, monitor, root, log), name='kodi-windows-alerts', daemon=True).start()
         import queued_box
