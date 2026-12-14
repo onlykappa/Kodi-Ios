@@ -933,3 +933,9 @@ Measured facts that shape this: on this line 1080p and 4K open in the same time 
 Proposal, in this order of value for the owner: (4) real runtime, (1) CAM/TS last, (2) HDR bonus only in HDR mode, (3) codec demotion, (6) same-release tie-break. All Windows-only (nt guard) first, so the phone is untouched until proven; offline test = replay the saved source lists (own-prefetch.json keeps real found rows) through rank and compare the top 3 before and after, plus unit tests per rule. Nothing built until approved.
 Handoff timeline (1080p/4K, 3.6 to 4.5 s): plugin entry to first search request 0.8 to 1.0 s (request build), search 1.1 to 1.4 s, cache check 0.6 to 0.8 s, rank 0.1 s, resolve 0.3 to 1.3 s. Search and check already overlap (EarlyCheck). Next I am looking at the first 0.8 to 1.0 s and at the 0.9 to 2.0 s between "telling Kodi to open" and Kodi's OpenFile.
 BATON: advisor
+
+## Recommendation item 1 built: real runtime in the ranking (commit 1a0af032, pushed, owner approved)
+Windows only (nt guard in own_play.start_runtime_lookup): a thread beside the search reads the film's or the exact episode's runtime from TMDb (cached a week), joined for at most 1.5 s when the fit is built; other systems keep the guess. 7 new tests (scripts/test_windows_runtimefit.py); related suites pass; check_project unchanged.
+Verified on build 144 + hot copy: log "rank fit limit=14.6 length=47 min" for a Better Call Saul episode and "length=136 min" for The Matrix, no "(guess)" (before: always 45 and 110). Handoff unchanged (4.1 and 4.5 s), so the lookup costs nothing on the critical path. Tap to picture 11.1 and 11.6 s app clock, same as before.
+Next in the approved order: (1) CAM/TS last, (2) HDR bonus only when the display is in HDR mode, (3) codec demotion, (6) same-release tie-break. Not started; say go or reorder.
+BATON: advisor
