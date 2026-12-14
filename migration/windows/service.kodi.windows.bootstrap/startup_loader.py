@@ -346,6 +346,11 @@ def daemon_map(job, items, workers, wait=lambda seconds: False):
     return results
 
 
+GENRE_NAMES = ((9648, ('Mystery', 'Thriller', 'Crime')), (99, ('Documentary', 'History')), (10764, ('Reality', 'Talk', 'Documentary')),
+               (10762, ('Kids', 'Animation', 'Family')), (10768, ('War & Politics', 'War', 'History', 'Drama')), (37, ('Western', 'Action', 'Adventure')),
+               (10749, ('Romance', 'Drama', 'Comedy')), (53, ('Thriller', 'Mystery', 'Crime')))   # a tile's genre id: its own TMDb genre name first, then the nearest ones
+
+
 def seed_genre_photos(portrait, seeds):
     """One picture per genre from the lists that ship with the app (the listing cache's seeds: the same TMDb Helper discover paths the lookups use, with each title's art), so the Search
     tiles have pictures at once, with no request. Genres with no shipped list are left out (the live lookup fills them). Returns {genre id as text: address}."""
@@ -356,6 +361,21 @@ def seed_genre_photos(portrait, seeds):
             items = lists.get(key)
             if items:
                 url = portrait.pick_photo(items, used)
+                if url:
+                    found[str(gid)] = url
+                    used.add(url)
+                    break
+    # PC #139: 8 of 15 tiles (Mystery, Documentary, Reality, Kids, War & Politics, Western, Romance, Thriller) stayed plain gradients: no shipped list is theirs and the
+    # live lookup never finishes on the PC. Any shipped title tagged with the genre gives its backdrop; with none, the nearest genre does (a stand-in until the lookup).
+    titles = [item for items in lists.values() for item in (items or []) if isinstance(item, dict)]
+    def tagged(name):
+        return [item for item in titles if name in ((item.get('info') or {}).get('genre') or [])]
+    for strict in (True, False):
+        for gid, names in GENRE_NAMES:
+            if str(gid) in found:
+                continue
+            for name in (names[:1] if strict else names[1:]):
+                url = portrait.pick_photo(tagged(name), used)
                 if url:
                     found[str(gid)] = url
                     used.add(url)

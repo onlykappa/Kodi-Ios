@@ -18,6 +18,21 @@ class GenreSeed(unittest.TestCase):
         self.assertEqual(len(set(found.values())), len(found))          # never the same picture on two tiles
         self.assertTrue(all(url.startswith(('image://', 'http')) for url in found.values()))
 
+    def test_every_tile_has_a_picture_at_once_from_the_shipped_titles(self):
+        """PC #139: Mystery, Documentary, Reality, Kids, War & Politics, Western, Romance and Thriller stayed plain gradients."""
+        seeds = json.loads((ROOT / 'migration/import-overlays/plugin.video.kodi.ios.watch/resources/seeds/listings.json').read_text(encoding='utf-8'))
+        found = sl.seed_genre_photos(portrait, seeds)
+        wanted = {str(gid) for _, gid, _, _ in portrait.CATEGORIES} | {str(gid) for gid, _ in sl.EXTRA_TILES}
+        self.assertEqual(set(found), wanted)
+        self.assertEqual(len(set(found.values())), len(found))          # never the same picture on two tiles
+
+    def test_a_genre_takes_its_own_titles_first_then_the_nearest(self):
+        item = lambda url, *genres: {'info': {'genre': list(genres)}, 'art': {'fanart': url}}
+        seeds = {'lists': {'a': [item('http://x/kids.jpg', 'Kids'), item('http://x/anim.jpg', 'Animation'), item('http://x/romcom.jpg', 'Comedy')]}}
+        found = sl.seed_genre_photos(portrait, seeds)
+        self.assertEqual(found['10762'], 'http://x/kids.jpg')          # Kids: its own title
+        self.assertEqual(found['10749'], 'http://x/romcom.jpg')        # Romance: none of its own, Drama none, then Comedy
+
     def test_no_seeds_no_pictures(self):
         self.assertEqual(sl.seed_genre_photos(portrait, None), {})
         self.assertEqual(sl.seed_genre_photos(portrait, {'lists': {}}), {})
