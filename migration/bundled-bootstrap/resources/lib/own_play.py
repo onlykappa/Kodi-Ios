@@ -196,6 +196,14 @@ def play_item(url, values, offset=0):
             item.setContentLookup(False)
         except Exception:
             pass
+    if _os_name.name == 'nt' and str(url).lower().startswith(('http://', 'https://')) and not str(url).startswith('http://127.0.0.1'):
+        try:      # a direct link on Windows (owner-approved speed work, 2026-12-14): Kodi asks the host "what type are you" before it starts the player, about 1.1 s with a debrid host.
+            # It skips that when the item has a video type and no lookup; application/octet-stream is thrown away and asked again, so a real one is set. The stream's own answer still wins
+            # when it opens, so the demuxer is unchanged.
+            item.setContentLookup(False)
+            item.setMimeType('video/x-matroska')
+        except Exception:
+            pass
     tag = item.getVideoInfoTag()
     episode = values.get('type') == 'episode'
     tag.setMediaType('episode' if episode else 'movie')
