@@ -100,7 +100,6 @@ class Tests(unittest.TestCase):
   self.assertIn("if self.early and not self.home.getProperty(EARLY)",src)
   self.assertLess(src.index("if taking:self.home.clearProperty(EARLY)   # now"),src.index("threading.Thread(target=tick"))   # cleared only after the new card is ready
 
-if __name__=='__main__':unittest.main()
 
 
 class WindowsCrests(unittest.TestCase):
@@ -138,3 +137,6 @@ class WindowsCrests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as profile:
             so.fetch_crests(profile, {'away': 'https://a.espncdn.com/a.png', 'home': 'https://a3.espncdn.com/b.png'}, lambda *a: None, lines.append, get=lambda u: png)
         self.assertEqual(lines, ['sports: opening crests: away ok, home ok'])
+
+
+if __name__=='__main__':unittest.main()
