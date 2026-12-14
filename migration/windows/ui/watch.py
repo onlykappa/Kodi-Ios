@@ -73,19 +73,20 @@ def watch_xml():
             '<animation effect="fade" start="100" end="0" time="160" condition="String.IsEmpty(Window.Property(instant))">WindowClose</animation>')
     outside = ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus /></control>' % (OUTSIDE, W, H))
     body = (p.image(0, 0, W, H, p.MEDIA + 'white.png', 'FF000000') + glow + p.image(0, 0, W, H, p.MEDIA + 'white.png', '66000000') +
-            outside + card + poster + text + buttons + foot(right, CARD_Y + CARD_H - PAD - 24, inner_w))
+            outside + card + poster + text + buttons)   # static (owner 2026-12-14): no spinner, no "Finding sources" line; the quality sheet that follows shows the search
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>'
             '<control type="group">%s%s</control></controls></window>\n') % (STREAM, anim, body)
 
 
-HOLD = '!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'     # pages.busy_dialog: the hand-over after Stream
-HOLD_LINES = {'head': 'How would you like to get it?', 'hint': 'Stream it now, or keep it to watch any time', 'foot': 'Finding sources\u2026'}
+HOLD = '!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'     # pages.busy_dialog: the hand-over after Stream (start of its condition)
+SHEET = ' + String.IsEmpty(Window(home).Property(KodiIOS.SheetHolds))'    # pages.busy_dialog adds this: nothing is drawn while the quality sheet holds the screen
+HOLD_LINES = {'head': 'How would you like to get it?', 'hint': 'Stream it now, or keep it to watch any time'}
 
 
-def hold_xml():
+def hold_xml(visible=HOLD + SHEET):
     """The wide card for the hand-over after Stream (`KodiIOS.WatchHold`). The shared busy dialog draws it as the phone's portrait card, which on this wide window sat in the top left
     corner over the poster (owner, PC 2026-12-12: "when a video opens this opens again in the corner and it's awful"). This is the same wide card as IOSWatchGet.xml, filled from the
-    hold's own Window(home) properties, with the Stream capsule turning, no taps and no focus."""
+    hold's own Window(home) properties, no loader, no taps and no focus. `visible` is the shared dialog's own condition for this card (it also says "not while the quality sheet is held")."""
     text = watch_xml()
     start, end = text.index('<control type="group">'), text.rindex('</control></controls>')
     body = text[start:end + len('</control>')]
@@ -93,7 +94,6 @@ def hold_xml():
         body = body.replace('Window().Property(%s)' % key, 'Window(home).Property(KodiIOS.WatchHold.%s)' % name)
     for key, line in HOLD_LINES.items():
         body = body.replace('$INFO[Window().Property(%s)]' % key, line)
-    body = body.replace('String.IsEqual(Window().Property(foot_state),busy)', 'true').replace('String.IsEqual(Window().Property(foot_state),ready)', 'false')
     root = ET.fromstring('<g>' + body + '</g>')
     for node in list(root.iter('control')):
         if node.get('id') == str(OUTSIDE):
@@ -103,7 +103,7 @@ def hold_xml():
         elif node.get('id'):
             del node.attrib['id']                     # not a button the busy dialog can focus or tap
     group = root.find('control')
-    group.insert(0, ET.fromstring('<visible>%s</visible>' % HOLD))
+    group.insert(0, ET.fromstring('<visible>%s</visible>' % visible.replace('&', '&amp;')))
     for tag in ('animation',):
         for old in group.findall(tag):
             group.remove(old)
@@ -119,10 +119,10 @@ def patch_busy(target):
     root = tree.getroot()
     for parent in root.iter():
         for child in list(parent):
-            if child.tag == 'control' and child.get('type') == 'group' and (child.findtext('visible') or '').strip() == HOLD:
+            if child.tag == 'control' and child.get('type') == 'group' and (child.findtext('visible') or '').strip().startswith(HOLD):
                 position = list(parent).index(child)
                 parent.remove(child)
-                parent.insert(position, ET.fromstring(hold_xml()))
+                parent.insert(position, ET.fromstring(hold_xml((child.findtext('visible') or '').strip())))
                 tree.write(path, encoding='utf-8', xml_declaration=True)
                 return True
     return False

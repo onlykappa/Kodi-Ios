@@ -198,7 +198,7 @@ class TapTargets(unittest.TestCase):
         ids = lambda root: {n.get('id') for n in root.iter('control') if n.get('id')}
         self.assertEqual(ids(wide), ids(shared))                                  # Stream, Download, Cancel, outside tap
         text = watch.watch_xml()
-        for key in ('title', 'sub', 'poster', 'head', 'hint', 'foot', 'foot_state', 'glow'):
+        for key in ('title', 'sub', 'poster', 'head', 'hint', 'glow'):
             self.assertIn('Window().Property(%s)' % key, text)                    # every property watch_get.props fills
         self.assertEqual(wide.findtext('defaultcontrol'), '9821')
 
@@ -1978,6 +1978,14 @@ class HandOverCard(unittest.TestCase):
         self.assertNotIn('Window().Property', text)
         self.assertNotIn('id="9821"', text)                           # nothing in it can take focus or a tap
         self.assertNotIn('<left>-460</left>', text)                   # the portrait card's own glow and poster are gone
+        # Owner 2026-12-14 (build 143): after a quality is picked the get-it page came back with a loader and "Finding sources". Static now, and drawn by nothing while the sheet holds the screen.
+        self.assertNotIn('Finding sources', text)
+        self.assertNotIn('qc_arc.png', text)
+        self.assertIn('KodiIOS.SheetHolds', text)
+        page = watch.watch_xml()
+        self.assertNotIn('Finding sources', page)
+        self.assertNotIn('qc_arc.png', page)
+        self.assertNotIn('foot_state', page)
         ET.fromstring(text.split('?>', 1)[1])                         # still well formed
 
 
