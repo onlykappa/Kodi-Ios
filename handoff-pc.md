@@ -39,3 +39,7 @@ Bedroom (2) only for AirPlay, none tonight. Keep owner sign-in data. Private dat
 - Each release candidate gets one table: case, target, median, worst, PASS or FAIL, log line. A FAIL stays on the list.
 - Shared code (migration/bundled-bootstrap) changes need measurement on both editions or a guard that keeps the other edition unchanged.
 - Added by the owner: CONTINUATION opens (Continue or resume a show or film) must be under 5 s, streams and downloads alike. Measure Continue as its own case on Windows (docs/PERFORMANCE-BASELINE.md was updated).
+
+## H: re-entering a stream (owner clarification, baseline commit 5e38c78)
+- A NEW stream open is 10 s or under. RE-ENTERING a stream already played (exit and go back in, or Continue) must be under 5 s: reuse the remembered link, the remembered route and the resume cache; no new search or resolve unless the link expired.
+- Known miss on Windows (build 142, Breaking Bad episode 3, 08:22:08.7): log line "Kodi iOS watch: Continue did not use the remembered link: no remembered Umbrella". Task: find why the link is not remembered (not saved after the first play, saved under a different key, or lost on restart) and fix it. Measure Continue as its own case.
