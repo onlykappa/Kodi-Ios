@@ -10,27 +10,46 @@ MAX = 90
 
 def hold(window, now=None):
     window.clearProperty(WATCH)
+    window.clearProperty(SHEET)
+    window.clearProperty(FOOT)
     window.setProperty(KEY, str(time.time() if now is None else now))
 
 
 def release(window):
     window.clearProperty(KEY)
     window.clearProperty(WATCH)
-    for name in OPEN_KEYS:
-        window.clearProperty(name)
+    window.clearProperty(SHEET)
+    window.clearProperty(FOOT)
 
 
-OPEN_KEYS = ('IOSOpen.Title', 'IOSOpen.Source', 'IOSOpen.Stage', 'IOSOpen.Slow')   # what the "Opening <title>" card of the loading dialog reads (pages.busy_dialog)
+SHEET = 'KodiIOS.SheetHolds'        # while set, the loading dialog draws nothing: the quality sheet is the screen (pages.busy_dialog)
+FOOT = 'KodiIOS.WatchHold.Foot'      # the get-it copy's last line; empty = "Finding sources…"
+NAMES = ('busydialognocancel', 'busydialog')
 
 
-def opening(window, title, source=''):
-    """A quality was chosen and the play is opening (owner, 2026-12-14: after the quality pick the screen was still the get-it page saying "Finding sources..."): drop the get-it
-    copy and name the title, so the loading dialog draws its "Opening <title>" card. Nothing sets IOSOpen.* before this. `release` clears it again. False when there is no title."""
-    if not title:
-        return False
+def sheet_holds(window, close=None):
+    """A quality was chosen and the quality sheet stays on screen until the picture (owner, 2026-12-14: its pressed row turns and says Opening; no other card): the get-it copy goes
+    (WatchHold), the loading dialog draws nothing (SHEET) and is closed (`close(name)`), so nothing covers the sheet. `release` and `sheet_free` undo it."""
     window.clearProperty(WATCH)
-    window.setProperty('IOSOpen.Title', str(title))
-    window.setProperty('IOSOpen.Source', str(source or ''))
+    window.clearProperty(FOOT)
+    window.setProperty(SHEET, '1')
+    for name in NAMES:
+        try:
+            if close:
+                close(name)
+        except Exception:
+            pass
+
+
+def sheet_free(window):
+    window.clearProperty(SHEET)
+
+
+def foot(window, text):
+    """The get-it copy's last line (no quality sheet to show the state: Best match plays by itself): "Opening…" instead of "Finding sources…". False when there is no copy on screen."""
+    if not window.getProperty(WATCH):
+        return False
+    window.setProperty(FOOT, str(text))
     return True
 
 

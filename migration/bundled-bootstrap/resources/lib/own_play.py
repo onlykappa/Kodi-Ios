@@ -360,13 +360,19 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             return False
 
     def opening():
-        """The quality is settled: the loading dialog behind the sheet stops showing the get-it page ("Finding sources...") and says "Opening <title>" (busy_hold.opening)."""
+        """The quality is settled. With the quality sheet on screen it stays there (its pressed row turns and says Opening) and nothing may cover it: the get-it copy goes and the loading dialog
+        is told to draw nothing (busy_hold.sheet_holds). Without a sheet (Best match plays by itself) the get-it copy stays but its last line says Opening… instead of Finding sources…."""
         try:
             import busy_hold
+            import xbmc
             import xbmcgui
-            busy_hold.opening(xbmcgui.Window(10000), str(values.get('title') or ''), stream_quality.sub_line(values))
+            window = xbmcgui.Window(10000)
+            if state['sheet'] is not None:
+                busy_hold.sheet_holds(window, lambda name: xbmc.executebuiltin('Dialog.Close(%s,true)' % name))
+            else:
+                busy_hold.foot(window, 'Opening\u2026')
         except Exception as error:
-            own_pipeline.line(log, 'opening card: not named (%s)' % type(error).__name__)
+            own_pipeline.line(log, 'opening state: not shown (%s)' % type(error).__name__)
 
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
@@ -475,6 +481,12 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         state['closed'] = True
         if state['sheet'] is not None:
             state['sheet'].close()
+            try:
+                import busy_hold
+                import xbmcgui
+                busy_hold.sheet_free(xbmcgui.Window(10000))
+            except Exception:
+                pass
     state['begin'] = begin
     return choose, closer, state
 
@@ -616,6 +628,12 @@ def linger(how, close_sheet, log=None, seconds=LINGER_SECONDS, sleep=None, visib
                 break
             if visible('Player.HasVideo + !Player.Caching + !Player.Paused') or visible('Window.IsActive(fullscreenvideo)'):
                 break
+            try:      # Kodi raises its loading dialog again when the player opens: it must not cover the sheet
+                if xbmc.getCondVisibility('Window.IsVisible(busydialognocancel) | Window.IsVisible(busydialog)'):
+                    for name in ('busydialognocancel', 'busydialog'):
+                        xbmc.executebuiltin('Dialog.Close(%s,true)' % name)
+            except Exception:
+                pass
             sleep(150)
     except Exception as error:
         own_line = __import__('own_pipeline').line

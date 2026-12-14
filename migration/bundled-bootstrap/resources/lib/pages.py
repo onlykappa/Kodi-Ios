@@ -889,9 +889,12 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
  circle in the middle of the screen, no card and no Cancel (owner, 2026-11-12, DEC-037: "I miss my white loading circle")."""
  w=720;pad=48;inner=w-2*pad;icons='special://skin/extras/icons/'
  title='Window(home).Property(IOSOpen.Title)'
- hold='!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))'
+ # Owner, 2026-12-14: after a quality is chosen the quality sheet stays on screen (its pressed row turns and says Opening); this dialog, drawn above it (zorder 1000), then shows nothing at all
+ # (KodiIOS.SheetHolds, set by busy_hold.sheet_holds until the sheet closes), so the stale get-it copy with "Finding sources…" can never cover the sheet.
+ sheet='String.IsEmpty(Window(home).Property(KodiIOS.SheetHolds))'
+ hold='!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) + !String.IsEmpty(Window(home).Property(KodiIOS.BusyHold)) + %s'%sheet
  not_hold='[String.IsEmpty(Window(home).Property(KodiIOS.WatchHold)) | String.IsEmpty(Window(home).Property(KodiIOS.BusyHold))]'
- has='!String.IsEmpty(%s) + %s'%(title,not_hold);no='String.IsEmpty(%s) + %s'%(title,not_hold)
+ has='!String.IsEmpty(%s) + %s + %s'%(title,not_hold,sheet);no='String.IsEmpty(%s) + %s + %s'%(title,not_hold,sheet)
  stage=lambda n:'Window(home).Property(IOSOpen.Stage)'
  def only(cond,body):return '<control type="group"><visible>%s</visible>%s</control>'%(cond,body)
  L=lambda x,y,wd,h,text,f,color,align='left',extra='':('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font>'
@@ -960,7 +963,8 @@ def busy_dialog(marker,font,media='special://skin/extras/portrait/'):
   pill(454,'4D1C1C1E',0)+L(430,454,400,219,'[B]Download[/B]','p_h2','4DFFFFFF','left')+
   '<control type="image"><left>55</left><top>714</top><width>874</width><height>137</height><texture border="68" colordiffuse="FF1C1C1E">%sqc_btn.png</texture></control>'%media+
   L(55,714,874,137,'[B]Cancel[/B]','p_h3','FFFFFFFF','center')+
-  spin(360,896+4,34,'FFFFFFFF')+L(412,896,520,46,'Finding sources…','p_foot','FF8E8E93','left')+
+  spin(360,896+4,34,'FFFFFFFF')+L(412,896,520,46,'Finding sources…','p_foot','FF8E8E93','left','<visible>String.IsEmpty(Window(home).Property(KodiIOS.WatchHold.Foot))</visible>')+
+  L(412,896,520,46,'$INFO[Window(home).Property(KodiIOS.WatchHold.Foot)]','p_foot','FF8E8E93','left','<visible>!String.IsEmpty(Window(home).Property(KodiIOS.WatchHold.Foot))</visible>')+
   '</control></control>')
  return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s: Kodi busy dialog as the opening card -->\n<window><zorder>1000</zorder><controls>'
   '<control type="group"><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'
