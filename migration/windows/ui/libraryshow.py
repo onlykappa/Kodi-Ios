@@ -25,6 +25,7 @@ CARD_W, CARD_H, CARD_GAP = 360, 128, 24
 ROW_H, ROW_GAP = 130, 8
 THUMB_W, THUMB_H = 160, 90
 LIST_TOP = 470
+BAR = 9398            # the scroll bar of the show page's rows (item C): the same slim bar as Home
 
 
 def numbers():
@@ -137,7 +138,7 @@ def xml():
              '<control type="group"><width>%d</width><height>100</height><visible>%s</visible>%s</control>' % (W, u.neg(u.has('empty')) + ' + ' + u.has('season.1'), seasons()) +
              choice() + rows() + empty_state() + '<control type="group"><width>%d</width><height>160</height></control>' % W)
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-           '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>' % (sp.LIST, LIST_TOP - CARD_H - 32 + 112, W, H - (LIST_TOP - CARD_H - 32 + 112), items))
+           '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime tween="cubic" easing="out">220</scrolltime><pagecontrol>%d</pagecontrol>%s</control>' % (sp.LIST, LIST_TOP - CARD_H - 32 + 112, W, H - (LIST_TOP - CARD_H - 32 + 112), BAR, items))
     pair_w = 360
     px = W - M - pair_w
     pair = (p.image(px, 40, pair_w, 96, p.MEDIA + 'pill_134.png', 'E01C1C1E', border=48) + p.image(px + pair_w - 130, 56, 3, 64, p.MEDIA + 'white.png', '24FFFFFF') +
@@ -145,7 +146,10 @@ def xml():
             u.glyph(p, px + pair_w - 65 - 20, 40 + 28, 40, 'ellipsis.png', p.WHITE) +
             '<control type="button" id="%d"><left>%d</left><top>40</top><width>130</width><height>96</height><label></label><texturefocus colordiffuse="22FFFFFF" border="48">%spill_134.png</texturefocus><texturenofocus /></control>' % (sp.MORE, px + pair_w - 130, p.MEDIA))
     back = sp._round(p, u, sp.BACK, M, 'chevron-left.png')
-    controls = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + hero + head + lst + back + pair + menu()
+    tex = lambda tag, colour: '<%s colordiffuse="%s">%swhite.png</%s>' % (tag, colour, p.MEDIA, tag)
+    bar = ('<control type="scrollbar" id="%d"><left>1902</left><top>130</top><width>10</width><height>940</height>%s%s%s<textureslidernib /><textureslidernibfocus />'
+           '<orientation>vertical</orientation><showonepage>false</showonepage></control>' % (BAR, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF')))
+    controls = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + hero + head + lst + bar + back + pair + menu()
     text = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Library show page, Windows desktop (mockup of 2026-12-13, Board D) -->\n'
             '<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>' % (sp.EP, controls))
     ET.fromstring(text.split('?>', 1)[1])

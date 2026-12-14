@@ -304,6 +304,35 @@ def mouse_door():
         '<visible>[Container.Content(seasons) | Container.Content(episodes)] + [%s]</visible></control>' % (DOOR_ID, DOOR_TOP, W, H - DOOR_TOP, HEADER_FOCUS))
 
 
+BARS = ((9900, 9990), (51, 9991), (53, 9992))     # (scrolling control, its scroll bar)
+
+
+def scroll_bar(ident, visible):
+    """A slim vertical bar at the right edge, as on Home and the other wide pages (home.scrollbar): the mouse drags or clicks it, the wheel scrolls the list it is linked to."""
+    tex = lambda tag, colour: '<%s colordiffuse="%s">%swhite.png</%s>' % (tag, colour, p.MEDIA, tag)
+    return ET.fromstring('<control type="scrollbar" id="%d"><left>1902</left><top>130</top><width>10</width><height>940</height>%s%s%s<textureslidernib /><textureslidernibfocus />'
+                         '<orientation>vertical</orientation><showonepage>false</showonepage><visible>%s</visible></control>'
+                         % (ident, tex('texturesliderbackground', '12FFFFFF'), tex('texturesliderbar', '55FFFFFF'), tex('texturesliderbarfocus', 'CCFFFFFF'), visible.replace('&', '&amp;')))
+
+
+def add_bars(root):
+    """Item C (owner 2026-12-14: "a scroll bar for fluid scrolling"): the show page (episodes), the plain list 51 (search results, Library lists) and the poster grid 53 (genre grid,
+    results) each get a bar bound to them with `pagecontrol`, shown with the control, and a smooth scroll time. Returns how many were added."""
+    holder, added = root.find('controls'), 0
+    for target, bar in BARS:
+        node = next((n for n in root.iter('control') if n.get('id') == str(target)), None)
+        if node is None or holder is None or any(n.get('id') == str(bar) for n in root.iter('control')):
+            continue
+        for old in node.findall('pagecontrol'):
+            node.remove(old)
+        ET.SubElement(node, 'pagecontrol').text = str(bar)
+        if node.find('scrolltime') is None:
+            ET.SubElement(node, 'scrolltime', {'tween': 'cubic', 'easing': 'out'}).text = '300'
+        holder.append(scroll_bar(bar, node.findtext('visible') or 'true'))
+        added += 1
+    return added
+
+
 def place(page_xml):
     """The column.py-placed MyVideoNav page with its show scroller replaced by the wide show page."""
     root = ET.fromstring(page_xml)
@@ -330,6 +359,7 @@ def place(page_xml):
             node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)
     column[list(column).index(old)] = new
     root.find('controls').append(mouse_door())
+    add_bars(root)
     return ET.tostring(root, encoding='unicode')
 
 
