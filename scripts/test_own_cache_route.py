@@ -91,9 +91,17 @@ class Switch(unittest.TestCase):
         with mock.patch.object(own_play, 'CACHE_ROUTE', False):
             self.assertEqual(own_play.cached(BARE), BARE)
 
+    def test_windows_goes_direct_without_asking_the_cache(self):
+        import types
+        with mock.patch.object(own_play, '_os_name', types.SimpleNamespace(name='nt')), mock.patch.object(rm, 'for_kodi') as ask:
+            lines = []
+            self.assertEqual(own_play.cached(BARE, lines.append), BARE)
+            ask.assert_not_called()
+            self.assertTrue(any('Windows' in l for l in lines))
+
     def test_turned_on_it_asks_the_cache(self):
-        with mock.patch.object(own_play, 'CACHE_ROUTE', True), mock.patch.object(rm, 'for_kodi', return_value='http://127.0.0.1:1/x') as ask:
-            import types
+        import types
+        with mock.patch.object(own_play, '_os_name', types.SimpleNamespace(name='posix')), mock.patch.object(own_play, 'CACHE_ROUTE', True), mock.patch.object(rm, 'for_kodi', return_value='http://127.0.0.1:1/x') as ask:
             gui = types.SimpleNamespace(Window=lambda _id: Home())
             with mock.patch.dict(sys.modules, {'xbmcgui': gui}):
                 self.assertEqual(own_play.cached(BARE), 'http://127.0.0.1:1/x')

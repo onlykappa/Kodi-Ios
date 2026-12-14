@@ -1,6 +1,7 @@
 """Kodi side of the own movie pipeline: read the plugin URL, run own_pipeline, hand the link to Kodi, so TMDb Helper, Trakt and Continue Watching see a normal play.
 Words shown to the person never name a source. `deps` lets the desktop rig replace the network pieces (search, services, resolver, peer stream) and nothing else."""
 from file_lock import replace as atomic_replace
+import os as _os_name
 import time
 import urllib.parse
 
@@ -548,6 +549,11 @@ def cached(url, log=None, route=None):
     and anything that goes wrong gives the link back untouched. `route(url, home, bare=True)` is for tests."""
     import own_pipeline
     if route is None and not CACHE_ROUTE:
+        return url
+    if route is None and _os_name.name == 'nt':
+        # Windows only (item H, PC log 2026-12-14: "hand-over: direct in 0.6 s (file .none, cache service up, route says nothing)" on both opens): the cache never took a link on the PC,
+        # so asking cost 0.6 to 0.7 s of every stream open for nothing. Kodi gets the raw link at once.
+        own_pipeline.line(log, 'hand-over: direct (Windows, no cache route)')
         return url
     began = time.monotonic()
     try:
