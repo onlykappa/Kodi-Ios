@@ -1,9 +1,7 @@
 """stream_quality (DEC-096): the four cards, their tags and lines, the window properties, the switches, the season memory, the banner and the own_play chooser. No Kodi."""
 import sys
 import tempfile
-import types
 import unittest
-from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,11 +22,6 @@ def ranked(rows, fit=None):
 
 
 class Cards(unittest.TestCase):
-    def setUp(self):      # the order of the other systems (Windows puts 1080p before 4K: test_windows_rank.py)
-        patcher = mock.patch.object(p, '_os_name', types.SimpleNamespace(name='posix'))
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
     def test_four_cards_in_order_with_best_fit_on_what_best_match_plays(self):
         cards = q.model(ranked([row('a', '1080p', 4.4), row('b', '720p', 1.9), row('c', '4k', 21)]))
         self.assertEqual([c['label'] for c in cards], ['4K', '1080p', '720p', 'SD'])
