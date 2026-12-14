@@ -386,6 +386,16 @@ def codec_risk(item, fit=None):
     return 2 if bucket_of(item.get('quality')) == '4k' else 1
 
 
+def same_release(item, fit=None):
+    """0 when the file is from the release group that last played for this show (fit['last'], from last_release), 1 otherwise; 0 for all when no group is known. Windows only
+    (owner-approved recommendation work, 2026-12-14): between two otherwise equal files the next episode comes from the same encode, so audio, subtitles and picture stay alike."""
+    last = (fit or {}).get('last')
+    if _os_name.name != 'nt' or not last:
+        return 0
+    import last_release
+    return 0 if last_release.group_of(item.get('name')) == last else 1
+
+
 def dv_risk(item):
     """1 for a Dolby Vision file with no HDR10 layer named. Windows only (owner-approved recommendation work, 2026-12-14): after every file that shows right colours."""
     name = str(item.get('name') or '')
@@ -417,7 +427,7 @@ def rank_key(item, episode=False, fit=None):
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
     foreign = 1 if FOREIGN.search(name) and not ENGLISH.search(name) else 0
-    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, dv_risk(item), 1 if codec_risk(item, fit) == 2 else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), 1 if codec_risk(item, fit) else 0, -min(size_gb(item), SIZE_CAP_GB),
+    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, dv_risk(item), 1 if codec_risk(item, fit) == 2 else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), 1 if codec_risk(item, fit) else 0, same_release(item, fit), -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - hdr_bonus(item, fit), learned, -(item.get('seeders') or 0))
 
 

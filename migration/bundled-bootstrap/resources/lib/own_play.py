@@ -287,7 +287,7 @@ def display_hdr():
         return None
 
 
-def connection_fit(request, runtime=0):
+def connection_fit(request, runtime=0, last=''):
     """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
     import own_pipeline
     limit, speed = 0.0, None
@@ -307,6 +307,8 @@ def connection_fit(request, runtime=0):
     shown = display_hdr()
     if shown is not None:
         fit['hdr'] = shown
+    if last and _os_name.name == 'nt':
+        fit['last'] = last      # the release group that last played for this show (last_release)
     if _os_name.name == 'nt':
         try:      # gpu_probe's answer ('1' / '0' / '' while unknown): an unknown card counts as one without AV1 hardware decode
             import xbmcgui
@@ -793,7 +795,14 @@ def _main(argv, deps=None):
         if 'fit' not in deps:
             if runtime_thread is not None:
                 runtime_thread.join(1.5)      # the lookup ran beside the search; a slow TMDb only costs the guess
-            deps['fit'] = connection_fit(request, runtime=runtime_box.get('seconds', 0))
+            last = ''
+            if _os_name.name == 'nt' and values.get('type') == 'episode':
+                try:
+                    import last_release
+                    last = last_release.get(profile_dir(), values.get('tmdb'))
+                except Exception:
+                    last = ''
+            deps['fit'] = connection_fit(request, runtime=runtime_box.get('seconds', 0), last=last)
         stop = cancel
 
         def cancel():       # the picture is not wanted any more: Kodi is quitting, or Back / Cancel on the quality sheet while a source is being found
@@ -820,6 +829,12 @@ def _main(argv, deps=None):
         result = own_pipeline.Result(own_pipeline.FAILED, why='error')
     if result.kind == own_pipeline.PLAY:
         announce(values, result, how)
+        if _os_name.name == 'nt' and values.get('type') == 'episode' and result.item:
+            try:      # the release group that plays now is preferred for the next episode of this show (last_release)
+                import last_release
+                last_release.put(profile_dir(), values.get('tmdb'), result.item.get('name'))
+            except Exception:
+                pass
         done(result.url, remember(values, deps.get('log')))
         (deps.get('linger') or linger)(how, close_sheet, deps.get('log'))      # the card keeps saying Opening… until the picture is up (owner, build 1098: it jumped back to the show page)
         return result
