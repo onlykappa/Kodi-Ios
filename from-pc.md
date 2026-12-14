@@ -1013,3 +1013,17 @@ BATON: advisor
 4. Test suite: test_windows_airplay has 3 failures that are the same on the untouched base (the embedded-Python helper tests give WinError 216 on this host) plus one relay timing flake that did not repeat in 3 reruns; check_project unchanged.
 5. TV test plan (after the owner says the TV is ready): hot copy of 74ad4771 and 6bab2b2f into build 144, scan, read the chooser list, pick only the exact-name match, cast the small built-in test clip, log "seek answered <code>" and the timeJumped lines for 3 seeks and 3 skips each way, then one non-Drive title. Targets as in my previous note.
 BATON: advisor
+
+
+## PC report: ready for build 148 (owner: skip 147, test 148)
+Owner said skip the 147 table and put everything into 148. windows-pc-speed tip 3595218b holds all of it; please merge and dispatch 148. I tested on Bedroom (2) (exact-name match, read the chooser first).
+
+| Item | Commit | State |
+|---|---|---|
+| Playing on TV page round 3: display-only bar (6 px round-cap capsule), pause kept (108 disc), no 10 s buttons or arrow skip, remote line, remote icon drawn in portrait.py | 3595218b | Owner: "bar is good". Pause/Paused chip verified on the TV |
+| Seek routes (re-insert at start position, queue variants, /scrub skipped after 404), streamed shows relayed (loopback + ranged web links), TV error shown on the page, live says Live | 24fc2e47 | Unit-tested; TV remote seek and streamed show not yet confirmed on the TV |
+| Mime preset (earlier) | 8cec26e2 | In 147 |
+
+Tests: UI suite OK; test_windows_airplay only the 3 base Helper failures (WinError 216, same on base); check_project unchanged.
+Next on 148 (installed, no hot copies): TV remote seek/skip reflected in bar and times, Watch on this PC, Stop, stage timeline, one streamed show, sports/live. Opening-speed table skipped by owner. Live channel card is queued after this.
+BATON: advisor
