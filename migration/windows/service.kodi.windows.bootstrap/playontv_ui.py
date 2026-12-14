@@ -16,7 +16,10 @@ except ImportError:   # pragma: no cover (Python 2 names are never used by Kodi 
 
 SCAN_SECONDS = 6
 CARD_FILE, NOW_FILE = 'IOSWinPlayOnTV.xml', 'IOSWinPlayOnTVNow.xml'
-SEARCH_CANCEL, CHOOSE_CANCEL, ROWS, PIN_CANCEL, STOP, PRIMARY, SECONDARY = 9701, 9710, (9711, 9712, 9713, 9714), 9720, 9730, 9741, 9742
+SEARCH_CANCEL, CHOOSE_CANCEL, ROWS, PIN_CANCEL, STOP, PRIMARY, SECONDARY = 9701, 9710, (9711, 9712, 9713, 9714, 9715), 9720, 9730, 9741, 9742
+TRACK, THUMB = 9717, 9718      # the scroll bar of the TV list (migration/windows/ui/playontv.py)
+TRACK_TOP, TRACK_HEIGHT, TRACK_X = 180, 5 * 96 - 8, 820 - 28
+WHEEL_UP, WHEEL_DOWN, MOVE_UP, MOVE_DOWN = 104, 105, 3, 4
 BAR, BACK, PAUSE, FORWARD, WATCH, END = 9801, 9811, 9812, 9813, 9821, 9822
 BUBBLE, FILL = 9803, 9804
 BAR_LEFT, BAR_WIDTH, BAR_TOP, BUBBLE_W = 820, 940, 470, 170   # migration/windows/ui/playontv.py RX, RW, BAR_Y, BUBBLE_W
@@ -101,10 +104,24 @@ def bubble_x(left, width, bubble, target, total):
     return int(round(left + fraction * width - bubble / 2.0))
 
 
-def device_props(devices, saved):
-    """The window properties of the choose list: names in pt.n1.. (at most four), 'ready' when a key is saved for the TV, else 'pin'."""
-    props = {}
-    for k in range(1, 5):
+def scrolled(offset, step, total, size=5):
+    """The first row shown after moving the list `step` rows (-1 up, +1 down): never before the first TV, never past the last one, and 0 when everything fits."""
+    return max(0, min(offset + step, max(0, total - size)))
+
+
+def thumb_box(offset, total, size=5, top=180, height=5 * 96 - 8, minimum=40):
+    """(top, height) of the scroll bar's thumb inside the track: its size is the share of the list on screen, its place is how far down the list is."""
+    if total <= size:
+        return top, height
+    thumb = max(minimum, int(height * size / float(total)))
+    return top + int((height - thumb) * offset / float(total - size)), thumb
+
+
+def device_props(devices, saved, offset=0, size=5):
+    """The window properties of the choose list: the `size` TVs from row `offset` in pt.n1.. , 'ready' when a key is saved for the TV, else 'pin'; pt.more is 1 when the list scrolls."""
+    props = {'pt.more': '1' if len(devices) > size else '0'}
+    devices = devices[offset:offset + size]
+    for k in range(1, size + 1):
         item = devices[k - 1] if k <= len(devices) else None
         props['pt.n%d' % k] = item['name'] if item else ''
         props['pt.s%d' % k] = ('ready' if item['id'] in saved else 'pin') if item else ''
@@ -170,6 +187,10 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
 
         def onAction(self, action):
             aid = action.getId()
+            if aid in (WHEEL_UP, WHEEL_DOWN):
+                events.put(('scroll', 1 if aid == WHEEL_DOWN else -1))
+            elif aid in (MOVE_UP, MOVE_DOWN) and self.getFocusId() == (ROWS[-1] if aid == MOVE_DOWN else ROWS[0]):
+                events.put(('scroll', 1 if aid == MOVE_DOWN else -1))      # on the last or first row the list moves one TV (the focus is put back by the flow)
             if aid in ACTIONS_BACK:
                 events.put(('cancel', None))
             elif NUMBER_0 <= aid <= NUMBER_0 + 9:
@@ -297,11 +318,34 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
                     if error('notv'):
                         continue
                     return
-                say(pt_count=len(devices), **device_props(devices, keys()))
+                top = [0]
+
+                def rows_shown():
+                    say(pt_count=len(devices), **device_props(devices, keys(), top[0]))
+                    if len(devices) > len(ROWS):
+                        at, height = thumb_box(top[0], len(devices))
+                        try:
+                            card.getControl(THUMB).setPosition(TRACK_X, at)
+                            card.getControl(THUMB).setHeight(height)
+                        except Exception:
+                            pass
+                rows_shown()
                 say(pt_state='choose')   # the names first, then the card: it never draws empty rows (PC #133 photo)
                 xbmc.sleep(150)
                 card.setFocusId(ROWS[0])
-                got = wait(lambda k, v: ('row', ROWS.index(v)) if k == 'click' and v in ROWS and ROWS.index(v) < len(devices) else (('cancel', None) if k == 'click' and v == CHOOSE_CANCEL else None))
+
+                def pick(k, v):
+                    if k == 'scroll':
+                        moved = scrolled(top[0], v, len(devices))
+                        if moved != top[0]:
+                            top[0] = moved
+                            rows_shown()
+                        card.setFocusId(ROWS[-1] if v > 0 else ROWS[0])
+                        return None
+                    if k == 'click' and v in ROWS and top[0] + ROWS.index(v) < len(devices):
+                        return ('row', top[0] + ROWS.index(v))
+                    return ('cancel', None) if k == 'click' and v == CHOOSE_CANCEL else None
+                got = wait(pick)
                 if got is None or got[0] == 'cancel':
                     return
                 device = devices[got[1]]

@@ -25,7 +25,9 @@ INK = 'FF000000'
 AMBER, RED = 'FFFF9F0A', 'FFFF453A'
 SEARCH_CANCEL = 9701
 CHOOSE_CANCEL = 9710
-CHOOSE_ROWS = (9711, 9712, 9713, 9714)
+CHOOSE_ROWS = (9711, 9712, 9713, 9714, 9715)      # five TVs show at once (the list showed four and hid a fifth); more scroll under a bar
+CHOOSE_TRACK, CHOOSE_THUMB = 9717, 9718      # the scroll bar of the TV list, drawn only when more than five TVs answered (the script sizes the thumb)
+TRACK_X, TRACK_W = CARD_W - 28, 6
 PIN_CANCEL = 9720
 STOP = 9730
 PRIMARY, SECONDARY = 9741, 9742
@@ -109,6 +111,11 @@ def _choose(rows, cond):
         body += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><texturefocus /><texturenofocus />'
                  '<onup>%d</onup><ondown>%d</ondown><visible>%s</visible></control>' % (ident, PAD, y, INNER, ROW - 8, up, down, here))
         y += ROW
+    if rows == len(CHOOSE_ROWS):
+        more = '<visible>String.IsEqual(Window.Property(pt.more),1)</visible>'
+        for ident, color in ((CHOOSE_TRACK, '33FFFFFF'), (CHOOSE_THUMB, 'CCFFFFFF')):
+            body += ('<control type="image" id="%d"><left>%d</left><top>180</top><width>%d</width><height>%d</height>%s<texture colordiffuse="%s">%swhite.png</texture></control>'
+                     % (ident, TRACK_X, TRACK_W, rows * ROW - 8, more, color, p.MEDIA))
     body += _link(CHOOSE_CANCEL, y + 16, 'Cancel', CHOOSE_ROWS[rows - 1], CHOOSE_ROWS[0])
     return _card(y + 16 + 60 + 40, cond, body)
 
@@ -160,7 +167,7 @@ def _error():
 
 def card_window():
     dim = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', '99000000')
-    cards = _search() + _choose(2, state('choose') + ' + String.IsEmpty(Window.Property(pt.n3))') + _choose(4, state('choose') + ' + !String.IsEmpty(Window.Property(pt.n3))')
+    cards = _search() + _choose(2, state('choose') + ' + String.IsEmpty(Window.Property(pt.n3))') + _choose(4, state('choose') + ' + !String.IsEmpty(Window.Property(pt.n3)) + String.IsEmpty(Window.Property(pt.n5))') + _choose(5, state('choose') + ' + !String.IsEmpty(Window.Property(pt.n5))')
     cards += _pin() + _connect() + _error()
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop Play on TV card -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<onload>SetFocus(9701)</onload>'

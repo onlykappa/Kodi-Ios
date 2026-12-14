@@ -153,6 +153,30 @@ class PlayOnTVFlow(unittest.TestCase):
         props = pt.device_props([{'id': 'a', 'name': 'Bedroom'}, {'id': 'b', 'name': 'Living Room'}], {'a': 'key'})
         self.assertEqual((props['pt.s1'], props['pt.s2'], props['pt.n3']), ('ready', 'pin', ''))
 
+    def test_five_tvs_show_and_more_scroll_under_a_bar(self):
+        tvs = [{'id': str(i), 'name': 'TV %d' % i} for i in range(1, 9)]
+        first = pt.device_props(tvs, {})
+        self.assertEqual([first['pt.n%d' % k] for k in range(1, 6)], ['TV 1', 'TV 2', 'TV 3', 'TV 4', 'TV 5'])
+        self.assertEqual(first['pt.more'], '1')
+        self.assertNotIn('pt.n6', first)
+        last = pt.device_props(tvs, {}, offset=3)
+        self.assertEqual([last['pt.n%d' % k] for k in range(1, 6)], ['TV 4', 'TV 5', 'TV 6', 'TV 7', 'TV 8'])
+        five = pt.device_props(tvs[:5], {})
+        self.assertEqual((five['pt.n5'], five['pt.more']), ('TV 5', '0'))       # exactly five: all show, no bar
+        two = pt.device_props(tvs[:2], {})
+        self.assertEqual((two['pt.n3'], two['pt.n5'], two['pt.more']), ('', '', '0'))
+
+    def test_the_list_scrolls_one_tv_and_stops_at_both_ends(self):
+        self.assertEqual([pt.scrolled(0, 1, 8), pt.scrolled(3, 1, 8), pt.scrolled(1, -1, 8), pt.scrolled(0, -1, 8), pt.scrolled(0, 1, 5), pt.scrolled(0, 1, 2)], [1, 3, 0, 0, 0, 0])
+
+    def test_the_scroll_bar_thumb_follows_the_list(self):
+        top, height = pt.thumb_box(0, 8)
+        self.assertEqual((top, height), (180, int(472 * 5 / 8.0)))
+        bottom_top, bottom_height = pt.thumb_box(3, 8)
+        self.assertEqual(bottom_top + bottom_height, 180 + 472)      # the thumb ends at the bottom of the track on the last page
+        self.assertEqual(pt.thumb_box(0, 3), (180, 472))
+        self.assertGreaterEqual(pt.thumb_box(0, 500)[1], 40)
+
     def test_pin_takes_four_digits_and_backspace(self):
         digits = ''
         for k in (1, 2, 3, 4, 5):
