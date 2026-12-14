@@ -30,3 +30,11 @@
 
 ## Owner rules (short)
 Bedroom (2) only for AirPlay, none tonight. Keep owner sign-in data. Private data never in Git or chat. No em dashes. Targets: Drive 3 s warm / 5 s cold; streams 10 s; page content 1 s.
+
+## G: owner performance baseline (added 2026-12-14, advisor)
+- Doc: docs/PERFORMANCE-BASELINE.md on branch claude/optimistic-dirac-hax7au (commit 43870a5). Applies to both editions and every future build.
+- Targets, tap to first picture: streams 10 s or under (aim 5); downloaded film or episode under 3 s; sports and live under 5 s; page content 1 s. Quality-sheet time does not count for streams.
+- Method: at least 3 runs per case; the median must meet the target and the worst run must be within 1.5x. Cases: stream 1080p and 4K, Continue of a stream, downloaded film (warm and cold), downloaded episode, a live channel, a live sports game. Use titles that were not hammered (Drive per-file quota).
+- Task: Windows must log the same line as iPhone: `Kodi iOS open timing: ... first picture ... after the tap` (same format), so every open is measured the same way. Put it in its own commit. Until it exists, use stopwatch or log timestamps and say so.
+- Each release candidate gets one table: case, target, median, worst, PASS or FAIL, log line. A FAIL stays on the list.
+- Shared code (migration/bundled-bootstrap) changes need measurement on both editions or a guard that keeps the other edition unchanged.
