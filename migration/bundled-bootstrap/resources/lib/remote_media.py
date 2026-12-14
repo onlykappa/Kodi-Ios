@@ -154,6 +154,7 @@ class _Response:
 
 
 class Foreground(drive_stream.DriveStream):
+ label='The stream server'   # not Drive: a debrid or other HTTPS stream (owner log a048629b)
  def __init__(self,source,context=None,open_url=None,clock=time.monotonic):
   raw,_,extra=source.partition('|');p=urllib.parse.urlsplit(raw)
   if p.scheme not in ('http','https') or not p.hostname:raise ValueError('Not an HTTP media source')

@@ -46,6 +46,23 @@ class Preflight(unittest.TestCase):
         self.assertIsNone(cp.check('', HOUR, probe(MB, 1.0, 10 * 1024 * MB)))
 
 
+class Position(unittest.TestCase):
+    def test_it_measures_where_the_film_will_play_and_says_why_it_cannot_judge(self):
+        """ISSUE-773 (owner log a048629b): an AllDebrid film resumed at 27:26 left no link-check line and read only the file's cached start."""
+        asked = []
+        def probe(url, at=0):
+            asked.append(at)
+            return (int(2.5 * MB), 3.0, 7000 * MB) if at else (3 * MB, 0.01, 7000 * MB)   # the start is cached (fast); the middle is the real link
+        said = []
+        r = cp.check('http://x/a.mkv', 5700, probe, position=1646, note=said.append)
+        self.assertEqual(len(asked), 2)
+        self.assertGreater(asked[1], 1000 * MB)
+        self.assertTrue(r['slow'])   # 0.8 MB/s for a 1.2 MB/s film
+        self.assertIsNone(cp.check('http://x/a.mkv', 30, probe, note=said.append))
+        self.assertIsNone(cp.check('http://x/a.mkv', 5700, lambda url, at=0: (1000, 1.0, 0), note=said.append))
+        self.assertTrue(any('running time' in t for t in said) and any('did not say how big' in t for t in said))
+
+
 class Wired(unittest.TestCase):
     def test_the_card_and_the_flow_use_it(self):
         import airplay_flow
@@ -53,7 +70,7 @@ class Wired(unittest.TestCase):
         self.assertEqual((props['b1.action'], props['link.action']), ('go', 'watch'))
         self.assertIn('go', airplay_flow.GLYPHS)
         src = (ROOT / 'migration/bundled-bootstrap/cast.py').read_text()
-        self.assertIn('cast_preflight.check(source,duration)', src)
+        self.assertIn('cast_preflight.check(source,duration,position=resume_at', src)
         self.assertIn("problem_view('too_slow'", src)
         self.assertIn("if action!='go':", src)
 

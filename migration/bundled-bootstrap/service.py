@@ -1059,10 +1059,34 @@ def run():
     xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_FAILED,xbmcgui.NOTIFICATION_WARNING,10000)
    def cast_reconnecting(position,number):
     xbmcgui.Dialog().notification('AirPlay',airplay_recover.RECONNECT_TEXT,xbmcgui.NOTIFICATION_INFO,6000)
-   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO),reconnecting=cast_reconnecting,dropped=cast_dropped)
+   recover=airplay_recover.Recover(lambda position:airplay.restart(lib,xbmcgui.Window(10000),position,log=lambda m:xbmc.log('Kodi iOS '+m,xbmc.LOGINFO)),cast_stuck,lambda m:(xbmc.log('Kodi iOS '+m,xbmc.LOGINFO),__import__('airplay_timeline').event(m)),reconnecting=cast_reconnecting,dropped=cast_dropped)
    threading.Thread(target=airplay_diagnostics.watch,args=(lib,profile,xbmcgui.Window(10000),lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),kwargs={'recover':recover},daemon=True).start()
+   # One line a second from pressing TV to the end of an AirPlay, in one section of the log (airplay_timeline.py; owner 2026-12-13).
+   import airplay_timeline,remote_media
+   def _tv_starting(home,now):
+    try:return 0<=now-float((home.getProperty('KodiIOS.TV.Starting') or '').split('|',1)[0] or 0)<180
+    except ValueError:return False
+   def _timeline_facts():
+    home=xbmcgui.Window(10000);now=time.time()
+    try:pressed=now-float(home.getProperty('KodiIOS.AirPlay.Pressed') or 0)
+    except ValueError:pressed=None
+    if pressed is not None and not 0<=pressed<86400:pressed=None
+    player=airplay_diagnostics.selected(airplay.health(lib),airplay_diagnostics.PLAYER)
+    net=airplay_diagnostics.selected(airplay.network(lib,home) or {},airplay_diagnostics.NETWORK)
+    live=bool(player.get('active')) or airplay.starting(home) or airplay.busy(home,now) or _tv_starting(home,now) or (pressed is not None and pressed<60)
+    try:source=airplay_diagnostics.selected(remote_media.stats(home),airplay_diagnostics.SOURCE) if live else {}
+    except Exception:source={}
+    import transfer_control
+    paused={'up':transfer_control.paused(profile,'up'),'conv':transfer_control.paused(profile,'conv')} if live else {}
+    return {'active':live,'pressed':pressed,'stage':home.getProperty('KodiIOS.AirPlay.Stage'),'card':home.getProperty('KodiIOS.AirPlay.Card'),'player':player,'network':net,'source':source,'paused':paused}
+   _timeline=airplay_timeline.Timeline(_timeline_facts,lambda text:xbmc.log(text,xbmc.LOGINFO),ended=lambda:(xbmcgui.Window(10000).clearProperty('KodiIOS.AirPlay.Pressed'),xbmcgui.Window(10000).clearProperty('KodiIOS.AirPlay.Card')))
+   def _timeline_loop():
+    while not monitor.waitForAbort(1):
+     try:_timeline.step()
+     except Exception as _e:__import__('quiet').note('airplay timeline',_e)
+   threading.Thread(target=_timeline_loop,name='airplay timeline',daemon=True).start()
    threading.Thread(target=airplay.relay,args=(lib,lambda m:xbmc.log(m,xbmc.LOGINFO),monitor.waitForAbort),
-                    kwargs={'keep':lambda lines:(recover.made(lines),library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
+                    kwargs={'keep':lambda lines:(recover.made(lines),airplay_timeline.native(lines),library_tools.note_airplay(profile,lines),airplay.activity(lines,xbmcgui.Window(10000),time.time()),
                                                   slow_note(lines))},daemon=True).start()
  except Exception as error:xbmc.log('Kodi iOS AirPlay log unavailable: '+type(error).__name__,xbmc.LOGWARNING);diagnostics.log_exception(xbmc,'service',error)
  # Stays running for the rest of the session: Apple's AirPlay button in the top-right corner during playback.

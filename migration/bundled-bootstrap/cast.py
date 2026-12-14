@@ -72,6 +72,9 @@ def slow_on_airplay_ok(xbmc,dialog,playing):
 def run_owned():
  import threading,time,xbmc,xbmcaddon,xbmcgui,xbmcvfs
  xbmc.log('Kodi iOS Play on TV: opened',xbmc.LOGINFO)
+ try:
+  import airplay_timeline;xbmcgui.Window(10000).setProperty('KodiIOS.AirPlay.Pressed','%.0f'%time.time());airplay_timeline.event('Play on TV pressed: the TV list opened')   # the press starts the timeline (airplay_timeline.py)
+ except Exception:pass
  dialog=xbmcgui.Dialog();addon=xbmcaddon.Addon('service.kodi.ios.bootstrap');player=xbmc.Player()
  # ISSUE-255 (owner: a plain Stop while the TV starts, with no loading screen): Play on TV tapped again while a start is
  # under way stops it.
@@ -247,6 +250,8 @@ class Banner:
    try:self.win.apply(props)
    except Exception:pass
  def stage(self,stage,converting=False):
+  try:self.xbmcgui.Window(10000).setProperty('KodiIOS.AirPlay.Stage',str(stage))
+  except Exception:pass
   self.group,self.converting_now=stage,converting
   self.apply(self.flow.banner_view(stage,converting,tv=self.tv,phase=getattr(self,'lastphase','')))
  def progress(self,group,seconds,phase=''):
@@ -305,6 +310,8 @@ class ConnectCard(Banner):
    import time;self.shown_at=time.monotonic()
    self.win.props=airplay_flow.card_view(self.phase,tv=self.tv);self.win.show()
    xbmc.log('Kodi iOS Play on TV: connecting card shown (a TV was chosen)',xbmc.LOGINFO)
+   try:__import__('airplay_timeline').event('connecting card shown (a TV was chosen)')
+   except Exception:pass
   except Exception as error:
    self.win=None;xbmc.log('Kodi iOS Play on TV: connecting card unavailable (%s)'%type(error).__name__,getattr(xbmc,'LOGWARNING',2))
  # ISSUE-763 (owner, log 29dc0855): with a TV already chosen the native side goes opening -> connecting and never says waiting_tv, so a card that waited for
@@ -316,6 +323,8 @@ class ConnectCard(Banner):
   if self.win is not None:self.close()
   self.shown_at=None
  def stage(self,stage,converting=False):
+  try:self.xbmcgui.Window(10000).setProperty('KodiIOS.AirPlay.Stage',str(stage))
+  except Exception:pass
   if stage=='waiting_tv':self._side()
   elif stage in ('opening','connecting') and self.win is None and self.shown_at is None:self._open()   # 'opening' is the tap: the 5 s before the first progress tick (link check, cushion) were blank too
  def progress(self,group,seconds,phase=''):
@@ -327,6 +336,8 @@ class ConnectCard(Banner):
   import time
   slow=time.monotonic()-self.shown_at>=self.flow.SLOW_AFTER
   view=self.flow.card_view(self.phase,tv=self.tv,slow=slow,elapsed=time.monotonic()-self.shown_at)
+  try:self.xbmcgui.Window(10000).setProperty('KodiIOS.AirPlay.Card','%s · %s'%(view.get('sub',''),view.get('note','')))
+  except Exception:pass
   self.apply({k:v for k,v in view.items() if k in ('sub','note','dot1','dot2','dot3') and view[k]!=getattr(self.win,'props',{}).get(k)})
  def done(self,at=None):
   if self.win is None:return   # no TV was ever chosen here: nothing to turn green
@@ -510,8 +521,12 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
    import cast_preflight
    try:duration=player.getTotalTime()
    except Exception:duration=0
-   slow=cast_preflight.check(source,duration)
-   if slow:xbmc.log('Kodi iOS Play on TV: link check %.1f MB/s, the film needs %.1f MB/s%s'%(slow['rate']/1048576,slow['need']/1048576,' (too slow)' if slow['slow'] else ''),xbmc.LOGINFO)
+   try:resume_at=player.getTime()
+   except Exception:resume_at=0
+   slow=cast_preflight.check(source,duration,position=resume_at,note=lambda text:(xbmc.log('Kodi iOS Play on TV: '+text,xbmc.LOGINFO),__import__('airplay_timeline').event(text)))
+   if slow:
+    _said='link check %.1f MB/s, the film needs %.1f MB/s%s'%(slow['rate']/1048576,slow['need']/1048576,' (too slow)' if slow['slow'] else '')
+    xbmc.log('Kodi iOS Play on TV: '+_said,xbmc.LOGINFO);__import__('airplay_timeline').event(_said)
   except Exception as error:diagnostics.log_exception(xbmc,'airplay_preflight',error);slow=None
  if slow and slow['slow']:
   import airplay_flow
@@ -523,6 +538,8 @@ def _send_airplay(xbmc,dialog,player,library,url,title,playing,lib=None,source_o
    return
   ui.show('opening',())
  # Reset evidence before starting; the service may drain native log lines before this script sees them.
+ try:__import__('airplay_timeline').event('start: the TV is asked to play (%s)'%('converted on the phone' if converting else 'direct'))
+ except Exception:pass
  for key in (airplay.STARTED,airplay.LISTENING,airplay.TV_REQUEST):home.clearProperty(key)
  if converting and cast.format_name(source)!='M3U8':home.setProperty(airplay.STARTED,str(time.time()))
  started=[0.0];monitor=xbmc.Monitor();budget=airplay.startup_budget(lib);last_diagnostic=[-5.0]
