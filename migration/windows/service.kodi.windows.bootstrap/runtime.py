@@ -107,13 +107,6 @@ def run(root,profile,monitor,report):
             def publish(port):
                 if port:window.setProperty(drive_proxy.PROPERTY,str(port))
                 else:window.clearProperty(drive_proxy.PROPERTY)
-            try:   # WIN-152: a copy of each Drive title on disk; a failure here only means no copy
-                if drive_proxy.LOCAL is None:
-                    drive_proxy.LOCAL=load('windows_local_copy',Path(__file__).with_name('local_copy.py')).Store(
-                        xbmcvfs.translatePath('special://profile/drive-local-copy'),drive_proxy.Upstream(drive.token,log=log),
-                        drive_proxy.fragment_offsets,log=log)
-            except Exception as error:
-                log('Kodi Windows local copy not started: %s'%type(error).__name__)
             try:
                 drive_proxy.supervise(lambda port:drive_proxy.start(drive.token,port=port,
                     state_dir=Path(profile)/'addon_data/service.kodi.ios.bootstrap',log=log,
