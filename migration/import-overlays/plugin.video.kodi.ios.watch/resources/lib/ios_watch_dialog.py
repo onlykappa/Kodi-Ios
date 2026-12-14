@@ -514,6 +514,17 @@ def _link_alive(url,timeout=6):
  except urllib.error.URLError as error:return isinstance(getattr(error,'reason',None),(socket.timeout,TimeoutError))
  except Exception:return False
 
+WINDOWS_CHECK_CAP=1.0      # seconds the link check may hold a Windows re-entry (a link younger than WINDOWS_YOUNG hours)
+WINDOWS_YOUNG=6
+
+def _alive_capped(url,cap=WINDOWS_CHECK_CAP):
+ """Windows only (item H, PC log 2026-12-14: the check took 3.3 to 4.9 s inside Kodi's Python, 0.9 s outside it: certificate loading and the first connection): the
+ answer is waited for at most `cap` seconds; no answer in time counts as alive, as a timeout already does in _link_alive. A refusal that comes back in time still says no."""
+ import threading
+ box=[]
+ worker=threading.Thread(target=lambda:box.append(_link_alive(url)),daemon=True);worker.start();worker.join(cap)
+ return box[0] if box else True
+
 def _opening_kept(url):
  """True when the service has this link's opening on the phone."""
  try:
@@ -557,6 +568,7 @@ def fast_stream(handle,params,read=None,alive=None,play=None,now=None,route=None
  try:
   import time,ios_continue
   now=now or time.time
+  marks=[('start',time.time())]   # Windows only: where the seconds of a re-entry go (item H)
   if read is None:
    import xbmcvfs
    def read(location):
@@ -575,7 +587,10 @@ def fast_stream(handle,params,read=None,alive=None,play=None,now=None,route=None
   # a title stopped before 5 s has no place to resume, and every re-open took the whole way again (details, a 5-13 s scrape, the version list, the pick). Its remembered
   # link is as good as one with a resume point: it starts again from the beginning, and the continue guard (service) plays the normal way if the link does not open.
   if position<5:position=0.0
-  if not (alive or _link_alive)(url):return _declined('the remembered link was refused')
+  marks.append(('loaded',time.time()))
+  young=__import__('os').name=='nt' and now()-float(stream.get('at') or 0)<WINDOWS_YOUNG*3600   # a link seen playing in the last hours: do not hold the open for the check
+  if not (alive or (_alive_capped if young else _link_alive))(url):return _declined('the remembered link was refused')
+  marks.append(('link check',time.time()))
   # Step 2 (owner, build 620 log 80ea6c76: Continue took 12.3 s to the first picture; Kodi read the debrid link itself over one connection: 2.8 s to
   # connect, 5.1 s for the file's start, 3.6 s for the resume seek). Umbrella's own path hands Kodi the service's cache (several connections, the
   # start, the end and now the resume point asked for at once: remote_media.for_kodi); Continue skipped Umbrella and with it the cache. It uses it
@@ -589,10 +604,16 @@ def fast_stream(handle,params,read=None,alive=None,play=None,now=None,route=None
   if route is None and _opening_kept(url):route=_cache_route
   remembered=url
   if route is not None:url=route(url,position/total if total else None)
+  marks.append(('route',time.time()))
   if play is None:
    import ios_library
    play=ios_library.play_stream
   play(handle if handle is not None else -1,entry,url,position,total)
+  marks.append(('hand to Kodi',time.time()))
+  if __import__('os').name=='nt':
+   try:
+    import xbmc;xbmc.log('Kodi iOS watch: re-entry stages: '+', '.join('%s %.2f s'%(name,at-before) for (_,before),(name,at) in zip(marks,marks[1:])),xbmc.LOGINFO)
+   except Exception:pass
   try:   # leave a note for the continue guard (service): if this link does not open it plays the title the normal way (continue_guard.py)
    import xbmcgui,xbmcvfs,ios_library
    ios_library.boot_path(xbmcvfs);import continue_guard
