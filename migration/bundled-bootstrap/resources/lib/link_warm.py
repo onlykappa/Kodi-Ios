@@ -24,6 +24,15 @@ EVERY = 10 * 60       # how often the service looks
 
 _lock = threading.Lock()
 _running = [False]
+FAILED = ['']   # why the last warm-up read failed ('http 403', 'URLError', 'timeout'): a class or a status, never an address (owner log 2026-12-14: `link warm: 0 blocks in 3.1 s` said nothing about the cause)
+
+
+def why(error):
+    """The failure named without any part of the link: 'http 403' for an HTTP status, else the exception's class."""
+    code = getattr(error, 'code', None)
+    if isinstance(code, int):
+        return 'http %d' % code
+    return type(error).__name__
 
 
 def _vint(data, at, keep_marker=False):
@@ -143,6 +152,7 @@ def warm(url, size, urlopen=urllib.request.urlopen, fraction=None, seconds=None)
     """Blocking: read the start and the end of url, and the place Continue resumes at: the cluster Kodi seeks to when `seconds` is given and the file is Matroska
     (its Cues are in the end that was just read), else a guess from `fraction` (0-1). Returns the number of requests made."""
     made = 0
+    FAILED[0] = ''
     try:
         head, tail = [], []
         found = _read(url, 'bytes=0-%d' % (HEAD - 1), urlopen, keep=head)
@@ -161,8 +171,8 @@ def warm(url, size, urlopen=urllib.request.urlopen, fraction=None, seconds=None)
             if at > HEAD:
                 _read(url, 'bytes=%d-%d' % (at, at + RESUME - 1), urlopen, RESUME)
                 made += 1
-    except Exception:
-        pass
+    except Exception as error:
+        FAILED[0] = why(error)
     return made
 
 
@@ -238,9 +248,10 @@ def watch(rows_now, busy, wait, log, now=time.time, warm_it=warm, allowed=lambda
                         continue
                     done[url] = now()
                     began = time.time()
+                    FAILED[0] = ''
                     made = warm_it(url, 0, fraction=fraction, seconds=seconds)
                     count += 1
-                    log('link warm: %d blocks in %.1f s' % (made, time.time() - began))
+                    log('link warm: %d blocks in %.1f s%s' % (made, time.time() - began, ' (stopped: %s)' % FAILED[0] if FAILED[0] else ''))
                 for old in [u for u in done if now() - done[u] > KEEP]:
                     del done[old]
         except Exception as error:

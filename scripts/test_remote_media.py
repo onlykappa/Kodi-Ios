@@ -428,7 +428,7 @@ class Preflight(unittest.TestCase):
   for text in lines:self.assertNotIn('http',text);self.assertNotIn('example-debrid',text)
  def test_the_direct_routes_of_for_kodi_go_through_the_check(self):
   text=(ROOT/'migration/bundled-bootstrap/resources/lib/remote_media.py').read_text()
-  self.assertEqual(text.count('return _direct(source,home)')+text.count('return _direct(source,home,proven=origin_proven(sample))'),2)         # the slow-server shortcut and the cache that did not answer (skipped when the server just answered the cache)
+  self.assertEqual(text.count('return _direct(source,home)')+text.count('return _direct(source,home,proven=origin_proven(sample))'),3)         # the slow-server shortcut, the slow first block shortcut (2026-12-14) and the cache that did not answer (skipped when the server just answered the cache)
   self.assertIn('except ImportError:return source',text)                  # outside Kodi nothing is asked of the network
 
 class OwnSlow(unittest.TestCase):

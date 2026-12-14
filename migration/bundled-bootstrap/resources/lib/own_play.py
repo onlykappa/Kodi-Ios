@@ -349,21 +349,25 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     profile = profile_dir()
     earlier = '' if auto else stream_quality.recall(profile, values) if keep and stream_quality.keep_on(visible) else ''      # keep=False: a whole season's download always asks (build 1081: a streamed episode's quality silently queued all ten)
 
-    def held():
-        """True while the get-it page's held copy is on screen (watch_get.keep_page sets the property): the Stream capsule is the progress."""
+    def opening():
+        """The quality is settled (tapped, auto-picked or kept): the quality sheet stays on screen, its chosen row turning and saying Opening, until the picture (owner, 2026-12-14). Nothing may
+        cover it: the get-it copy goes and the loading dialog is told to draw nothing and is closed (busy_hold.sheet_holds)."""
         try:
+            import busy_hold
+            import xbmc
             import xbmcgui
-            return bool(xbmcgui.Window(10000).getProperty('KodiIOS.WatchHold'))
-        except Exception:
-            return False
+            if state['sheet'] is not None:
+                busy_hold.sheet_holds(xbmcgui.Window(10000), lambda name: xbmc.executebuiltin('Dialog.Close(%s,true)' % name))
+        except Exception as error:
+            own_pipeline.line(log, 'opening state: not shown (%s)' % type(error).__name__)
 
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
         picture comes from the cache now, or from a thread that may wait for the network and fills it in."""
-        if earlier or state['sheet'] is not None or (auto and held()):
+        if state['sheet'] is not None:      # also for Best match and a kept quality: the sheet is the one screen from Stream to the picture (owner, 2026-12-14)
             return
         import threading
-        state['how'] = 'auto' if auto else 'picked'
+        state['how'] = 'auto' if auto else 'kept' if earlier else 'picked'
         art, meta = page_art(values, cached_only=True)
         sheet = (sheet_factory or stream_quality.Sheet)([], str(values.get('title') or ''), stream_quality.sub_line(values), art, meta=meta, **extra)
         sheet.open()
@@ -380,8 +384,6 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
 
     def choose(ranked):
         cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
-        if auto and state['sheet'] is None and held():       # the held get-it page (Stream capsule turning) already says it is working: no second page; Best match plays
-            return None
         if auto:       # board 1: the same card opens at once and says it is picking; Best match plays (no tap needed) and the best fit's box shows the spinner
             sheet = state['sheet']
             if sheet is None:
@@ -394,11 +396,21 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             top = next((c['key'] for c in cards if c.get('top') and c['found']), '')
             if top and getattr(sheet, 'pick', None):
                 sheet.pick(top)
+            opening()
             return None
         if earlier:
             state['how'] = 'kept'
             own_pipeline.line(log, 'quality kept for the season')
-            return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
+            kept = earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
+            sheet = state['sheet']
+            if sheet is not None:       # the card is open (begin): the kept quality's box, or Best match when it was not found, turns and says Opening
+                art, meta = page_art(values, cached_only=True)
+                sheet.fill(cards, art, meta)
+                key = kept or next((c['key'] for c in cards if c.get('top') and c['found']), '')
+                if key and getattr(sheet, 'pick', None):
+                    sheet.pick(key)
+            opening()
+            return kept
         state['how'] = 'picked'
         sheet = state['sheet']
         if sheet is not None:       # opened early: the real boxes replace the greyed ones
@@ -413,6 +425,8 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
+        if answer:
+            opening()
         return answer if answer else own_pipeline.CANCEL
 
     def seeders_later(sheet, ranked, cards_fn):
@@ -459,6 +473,12 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         state['closed'] = True
         if state['sheet'] is not None:
             state['sheet'].close()
+            try:
+                import busy_hold
+                import xbmcgui
+                busy_hold.sheet_free(xbmcgui.Window(10000))
+            except Exception:
+                pass
     state['begin'] = begin
     return choose, closer, state
 
@@ -595,6 +615,12 @@ def linger(how, close_sheet, log=None, seconds=LINGER_SECONDS, sleep=None, visib
                 break
             if visible('Player.HasVideo + !Player.Caching + !Player.Paused') or visible('Window.IsActive(fullscreenvideo)'):
                 break
+            try:      # Kodi raises its loading dialog again when the player opens: it must not cover the sheet
+                if xbmc.getCondVisibility('Window.IsVisible(busydialognocancel) | Window.IsVisible(busydialog)'):
+                    for name in ('busydialognocancel', 'busydialog'):
+                        xbmc.executebuiltin('Dialog.Close(%s,true)' % name)
+            except Exception:
+                pass
             sleep(150)
     except Exception as error:
         own_line = __import__('own_pipeline').line

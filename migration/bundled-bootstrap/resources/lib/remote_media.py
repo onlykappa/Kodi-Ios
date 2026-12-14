@@ -57,6 +57,7 @@ INTEGRITY=('wrong byte range','different file','complete range')   # ISSUE-344: 
 REFUSED_FOR,REFUSED_PLACES=60,2   # ISSUE-344: after a ranged request answered with the whole file
 CALM_FOR=30      # ISSUE-321: seconds of half the request places after an upstream failure
 BLOCK_RETRIES=2  # ISSUE-317: more tries for a block a reader waits on (each try is up to 3 requests per piece)
+OBSERVE_SECONDS=30;OBSERVE_MAX=16   # Kodi's own opening: the reads in its first 30 s name the blocks the next Continue needs (resume_cache.observe)
 OPEN_BLOCKS=2    # ISSUE-317: leading blocks a Kodi source must hold before Kodi is handed it (with the last block)
 LOOP_WINDOW=90   # ISSUE-306: seconds in which a second hand-off after one Kodi never read means Umbrella is cycling its sources
 _LAST=[0.0]
@@ -161,7 +162,7 @@ class Foreground(drive_stream.DriveStream):
   self.remote_url=raw
   # ISSUE-300: the file's size as soon as the link's first answer arrives (its Content-Range), not after the whole first
   # 4 MB block: at ~0.7 MB/s that block takes ~6 s, longer than for_kodi's FIRST_ANSWER, so Kodi always fell back.
-  self.answered_size=0
+  self.answered_size=0;self.observed=[]   # the blocks Kodi read while it opened this link (resume_cache.observe)
   self.cancelled=threading.Event();self.response_lock=threading.Lock();self.responses=set()
   # Build 653 log d63069c3: Continue played through this cache and every block after the opening was refused ("Drive answered without the asked byte range",
   # 4-30 s each, Kodi's reads waited up to 28 s): the debrid server answers one or two connections and refuses a crowd. Its links are read one request at a time
@@ -335,10 +336,22 @@ class Foreground(drive_stream.DriveStream):
    except Exception:pass
   return sent
 
+ def _observe(self,start,end):
+  """The blocks Kodi's own opening of this link asks for (its first OBSERVE_SECONDS): kept by resume_cache so the next Continue has them on the phone (owner log 2026-12-14)."""
+  try:
+   first=start//BLOCK;last=min(end//BLOCK,first+1)   # a read that streams on names its first two blocks
+   new=[i for i in range(first,last+1) if i not in self.observed]
+   if not new or len(self.observed)>=OBSERVE_MAX:return
+   self.observed.extend(new[:OBSERVE_MAX-len(self.observed)])
+   import resume_cache
+   if len(self.observed)>=3:resume_cache.observe(self.remote_url,self.observed)   # three blocks or more: a play that stops at once leaves the last good list alone
+  except Exception as _e:__import__('quiet').note('opening blocks note',_e)
+
  def on_read(self,start,end,sent,took,waited,waits):
   """ISSUE-317: two lines per read Kodi makes through the cache: as it asks (sent is None) and as it ends."""
   at=time.monotonic()-took-self.born
   if sent is None:
+   if at<=OBSERVE_SECONDS:self._observe(start,end)
    self._log('Kodi iOS cache read: at=+%.2fs offset=%d asked=%d'%(at,start,end-start+1));return
   self.reads.append((round(at,3),start,end,sent,round(took,3),round(waited,3)))
   self._log('Kodi iOS cache read done: at=+%.2fs offset=%d sent=%d took=%.2fs waited=%.2fs%s'%(
@@ -853,6 +866,11 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
    __import__('flow_trace').mark('open','route: direct (the cache was slow a moment ago)')
    opening_log('direct',0,{},reason='this server did not answer the cache in time a moment ago')
    return _direct(source,home)
+  # Owner log 2026-12-14: the first opening block took 2.0-2.5 s last time, so the cache would lose to Kodi's own open of the raw link; play it directly at once (unless this link's opening is on the phone).
+  if bare and slow_first_block(home,source) and not _kept(source):
+   __import__('flow_trace').mark('open','route: direct (the first block was slow a moment ago)')
+   opening_log('direct',0,{},reason='the first opening block took %.1f s a moment ago, Kodi opens the link faster itself'%(first_block_recently(home,source) or 0))
+   return _direct(source,home)
   # ISSUE-306: the source handed over last time is still here and Kodi took nothing from it, a moment ago: Umbrella went on
   # to its next source without playing this one. Whatever stops the cache route playing, more of it will not help: this
   # source (and the rest of the cycle) is played directly, as in the builds that played.
@@ -871,8 +889,11 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   target=urllib.parse.urlsplit(answer['url'])
   if target.scheme!='http' or target.hostname!='127.0.0.1':return source
   # A Content-Range header is not video data. Admit only completed opening probes; otherwise preserve direct play.
-  if not answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
-                  limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK,grace=OWN_GRACE if bare else 0.0):
+  marks={}
+  took=answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
+                  limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK,grace=OWN_GRACE if bare else 0.0,marks=marks)
+  if bare and marks.get('first_block') is not None:note_first_block(home,source,marks['first_block'])
+  if not took:
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception as _e:__import__('quiet').note('broker drop',_e)
    __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
@@ -967,9 +988,41 @@ LATE_READY=0.08   # seconds past the budget that a ready reply is still taken (t
 OWN_GRACE=2.0   # the app's own opens: when the budget runs out with over half the opening bytes in, the blocks get this much longer (build 1090 log b47118c8: the budget ended 70 ms before the last of three blocks arrived, the link was handed over directly and Kodi then needed 5.1 s instead of the cache's 1.3 s)
 
 
-def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None,early=EARLY_LOOK,grace=0.0):
+# Owner log 2026-12-14 (two own-route opens on a link that gave 4 MiB blocks at 2.0-2.5 s each, about 1.7 MB/s): the cache needs two rounds of two blocks for its opening (about 5 s) and
+# then Kodi opens from it in about 1.3 s, while Kodi's own open of the raw link took 4.0-5.1 s, so the wait for the cache (3.7 s, then a fallback) was the slowest way. The time the FIRST
+# opening block took is remembered per server family for FIRST_BLOCK_KEEP seconds: when it was between SLOW_FIRST and SLOW_CEIL and no opening of this link is kept on the phone, the
+# link is played directly at once. Below SLOW_FIRST the cache is quick enough to win; above SLOW_CEIL the link is so slow (ISSUE-300: 0.7 MB/s, Kodi's own open 20-29 s) that the cache's
+# parallel read still beats Kodi's single connection. Only the app's own links (bare=True) use it; Umbrella's own path is unchanged.
+SLOW_FIRST=1.8
+SLOW_CEIL=4.0
+FIRST_BLOCK_KEEP=180
+FIRST_BLOCK_PROPERTY='KodiIOS.CacheFirstBlock'
+
+def note_first_block(home,source,seconds,now=time.time):
+ """Remember how long the first opening block of this server family took (Home window only: a restart forgets it)."""
+ try:
+  host=_host(source)
+  if host and seconds is not None:home.setProperty(FIRST_BLOCK_PROPERTY,'%s|%.2f|%d'%(host,float(seconds),now()))
+ except Exception as _e:__import__('quiet').note('first block note',_e)
+
+def first_block_recently(home,source,now=time.time,window=FIRST_BLOCK_KEEP):
+ """Seconds the first opening block took the last time this server family was asked, or None (never asked, too long ago, other family)."""
+ try:
+  host=_host(source)
+  mine,took,at=(home.getProperty(FIRST_BLOCK_PROPERTY) or '').split('|')
+  if host and mine==host and 0<=now()-float(at)<window:return float(took)
+ except Exception:pass
+ return None
+
+def slow_first_block(home,source,now=time.time):
+ """True when the cache's opening is known to be slower than Kodi's own open on this link (see SLOW_FIRST)."""
+ took=first_block_recently(home,source,now)
+ return took is not None and SLOW_FIRST<=took<=SLOW_CEIL
+
+
+def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=None,early=EARLY_LOOK,grace=0.0,marks=None,pieces=SERIAL_PIECES):
  """True only when this source's first/second/tail probes contain validated bytes within the opening budget (plus `grace` when most of the bytes are already in)."""
- wait=wait or time.sleep;limit=FIRST_ANSWER if limit is None else limit
+ wait=wait or time.sleep;limit=FIRST_ANSWER if limit is None else limit;limit0=limit
  began=clock();extended=False
  while True:
   remaining=limit-(clock()-began)
@@ -977,8 +1030,12 @@ def answered(endpoint,ident,wait=None,clock=time.monotonic,limit=None,sample=Non
   try:
    st=_call(endpoint,{'action':'stats','id':ident},timeout=min(1,max(.2,remaining))).get('stats') or {}
    if sample:sample(st)
+   if marks is not None and 'first_block' not in marks and int(st.get('opening_complete') or 0)>=1:marks['first_block']=clock()-began   # when the first opening block was in
    if st.get('source_id')==fingerprint(ident) and st.get('opening_ready') and clock()-began<=limit+LATE_READY:return True   # ready is checked before the budget: blocks that arrive on the last poll count, a reply that took longer than the budget does not
    if st.get('source_id')!=fingerprint(ident):return False
+   if grace and not st.get('opening_ready') and (marks or {}).get('first_block'):   # the app's own opens: the first block's time says when the rest can be in (the blocks come `pieces` at a time)
+    need=int(st.get('opening_blocks') or 0)
+    if need>int(st.get('opening_complete') or 0) and marks['first_block']*(-(-need//max(1,pieces)))>limit0+grace:return False
    if clock()-began>=limit:
     need=int(st.get('opening_blocks') or 0)*BLOCK
     if grace and not extended and need and int(st.get('read_bytes') or 0)*2>=need:limit+=grace;extended=True
