@@ -126,7 +126,14 @@ def run(root,profile,monitor,report):
             handle=xbmcvfs.File(path,'w')
             try:handle.write(text)
             finally:handle.close()
-        tick=portrait.progress_tracker(xbmc.Player(),module,read,write,time.monotonic,log=log)
+        def keep_opening(entry):
+            # Item H: a stream that stopped keeps its opening (the blocks Kodi reads to open it and the ones around the resume point) on disk, so playing it again opens from disk, as on the phone.
+            # A PC has no cellular link to spare: it counts as 'wifi'. The capture stops the moment a title is asked for or a video plays.
+            import resume_cache,remote_media
+            home=xbmcgui.Window(10000);began=home.getProperty('KodiIOS.OpenWanted')
+            resume_cache.capture_later(entry,lambda link:remote_media.Foreground(link),kind=lambda:'wifi',log=lambda text:log('Kodi iOS '+text),
+                                       stop=lambda:home.getProperty('KodiIOS.OpenWanted')!=began or xbmc.Player().isPlayingVideo(),idle=lambda:xbmc.getGlobalIdleTime()>=resume_cache.IDLE_SECONDS)
+        tick=portrait.progress_tracker(xbmc.Player(),module,read,write,time.monotonic,log=log,on_stop=keep_opening)
         while not monitor.waitForAbort(1):tick()
         tick()
     def episodes():

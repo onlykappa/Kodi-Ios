@@ -853,7 +853,8 @@ def preflight(source,home,limit=PREFLIGHT,check=None,renew=None,log=None):
 def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
  """ISSUE-280: the address Kodi's own player should open for a link Umbrella just resolved: the service's cache when
  the link is a remote MKV / AVI / WebM and the service answers, else the link itself (nothing changes then)."""
- if not KODI_PLAYBACK or DIRECT_ONLY:return source
+ # Windows plays the link itself at once (DIRECT_ONLY), except when this link's opening was kept on disk when it last stopped (resume_cache): then the cache answers Kodi's open from disk (item H).
+ if not KODI_PLAYBACK or (DIRECT_ONLY and not _kept(source)):return source
  if not eligible(source,bare):
   _note_route(home,source);return source   # the open record names why this open did not use the cache (an .mp4 link, for one)
  began=clock();sample={}
