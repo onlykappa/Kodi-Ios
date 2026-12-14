@@ -12,6 +12,7 @@ Order of play: rows marked cached, then unchecked ones (a short wait), then, onl
 row by resolution, size and seeders, so the caller can offer a peer stream (behind the existing torrent prompt, after a VPN notice).
 """
 from file_lock import replace as atomic_replace
+import os as _os_name
 import re
 import time
 
@@ -359,6 +360,15 @@ def speed_key(item):
     return '%s|%s' % (service, str(item.get('site') or item.get('provider') or '').lower())
 
 
+def _resolution_value(item):
+    """Bigger sorts first. Windows (owner, 2026-12-14): the recommended pick is the best 1080p when one is found (a 4K opens slower on this PC's line); a 4K stays in the
+    list and leads only when no 1080p exists. Every other system keeps 4K first."""
+    quality = item.get('quality')
+    if _os_name.name == 'nt' and bucket_of(quality) == '1080p':
+        return RESOLUTION['4k'] + 1
+    return RESOLUTION.get(quality, 0)
+
+
 def rank_key(item, episode=False, fit=None):
     """Smaller sorts first: cached, then (with a `fit`: files that never opened on this phone last, then ones too heavy for the connection after the lighter ones),
     resolution, then size (a bitrate proxy, capped), then audio and HDR, then the sources that opened fast before, then seeders."""
@@ -370,7 +380,7 @@ def rank_key(item, episode=False, fit=None):
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
     foreign = 1 if FOREIGN.search(name) and not ENGLISH.search(name) else 0
-    return (order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+    return (order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, live_tier(item), -_resolution_value(item), -min(size_gb(item), SIZE_CAP_GB),
             -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), learned, -(item.get('seeders') or 0))
 
 

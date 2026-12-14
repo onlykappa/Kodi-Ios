@@ -1,7 +1,9 @@
 """own_pipeline (movies, cached torrents): find -> check -> rank -> resolve, on saved fixtures. No site, no Kodi."""
 import json
 import sys
+import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +76,11 @@ class Check(unittest.TestCase):
 
 
 class Fit(unittest.TestCase):
+    def setUp(self):      # the order of the other systems (Windows puts 1080p before 4K: test_windows_rank.py)
+        patcher = mock.patch.object(p, '_os_name', types.SimpleNamespace(name='posix'))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     """The automatic ranking knows the connection and what opened fast on this phone (gap 3 of docs/DEPENDENCIES.md). With no fit nothing changes."""
     def cached(self, *rows):
         for r in rows:
@@ -550,6 +557,11 @@ class Entry(unittest.TestCase):
 
 
 class SwarmRank(unittest.TestCase):
+    def setUp(self):      # the order of the other systems (Windows puts 1080p before 4K: test_windows_rank.py)
+        patcher = mock.patch.object(p, '_os_name', types.SimpleNamespace(name='posix'))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     """Peers count, not only quality: a source with a thin swarm waits behind one with a healthy swarm (owner, 2026-12-08)."""
     def test_a_thin_1080p_waits_behind_a_healthy_720p(self):
         thin, healthy = row('a', '1080p', 3, 2), row('b', '720p', 1, 40)
