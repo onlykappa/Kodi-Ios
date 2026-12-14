@@ -37,6 +37,10 @@ GUESS_SECONDS = {'movie': 110 * 60, 'episode': 45 * 60}      # a typical length 
 # English viewer). "VOSTFR" / "SUBFRENCH" keep the original audio and are not penalised. A name that also says English / ENG keeps its place.
 FOREIGN = re.compile(r'(?i)(?<![a-z])(true[ ._-]?french|french|vff|vfq|vf2|german|ita(?:lian)?|castellano|latino|spanish|russian|hindi|polish|portuguese|dublado)(?![a-z])')
 ENGLISH = re.compile(r'(?i)(?<![a-z])(english|eng|dual[ ._-]?audio)(?![a-z])|vostfr|sub[ ._-]?(french|german|ita|spanish)')
+# Dolby Vision with no HDR10 base layer (WEB-DL rips are often profile 5): without Dolby Vision hardware its colours are wrong (purple and green), and Kodi on a PC does not map it. A name that
+# also says HDR / HDR10 has the plain HDR10 layer to fall back on and is fine.
+DV_ONLY = re.compile(r'(?i)(?<![a-z0-9])(dv|dovi|dolby[ ._-]?vision)(?![a-z0-9])')
+HDR10 = re.compile(r'(?i)(?<![a-z0-9])(hdr10\+?|hdr)(?![a-z0-9])')
 # A copy filmed in a cinema or taken from a screener (CAM, HDCAM, TS/HDTS, telesync, TC/telecine, SCR/DVDScr, R5, workprint): the old Umbrella picker listed these last (LOW). A letter or digit
 # on either side means it is part of another word (DTS, Camp, TS3), so only a whole tag counts.
 LOW_COPY = re.compile(r'(?i)(?<![a-z0-9])(cam(?:[ ._-]?rip)?|hd[ ._-]?cam|(?:hd[ ._-]?)?ts|tele[ ._-]?sync|(?:hd[ ._-]?)?tc|tele[ ._-]?cine|scr|screener|dvd[ ._-]?scr|r5|work[ ._-]?print)(?![a-z0-9])')
@@ -363,6 +367,20 @@ def speed_key(item):
     return '%s|%s' % (service, str(item.get('site') or item.get('provider') or '').lower())
 
 
+def dv_risk(item):
+    """1 for a Dolby Vision file with no HDR10 layer named. Windows only (owner-approved recommendation work, 2026-12-14): after every file that shows right colours."""
+    name = str(item.get('name') or '')
+    return 1 if _os_name.name == 'nt' and DV_ONLY.search(name) and not HDR10.search(name) else 0
+
+
+def hdr_bonus(item, fit=None):
+    """The HDR / Dolby Vision tiebreak (1, else 0). Windows only: when the display is known not to be in HDR mode (fit['hdr'] is False) there is no bonus, as HDR on an SDR screen needs
+    tone mapping. Unknown (None) and every other system keep the bonus."""
+    if not HDR.search(str(item.get('name') or '')):
+        return 0
+    return 0 if _os_name.name == 'nt' and (fit or {}).get('hdr') is False else 1
+
+
 def low_copy(item):
     """1 for a cinema or screener copy. Windows only (owner-approved recommendation work, 2026-12-14): such a copy goes after every other source, even one the service must still fetch,
     and plays only when nothing else exists. Other systems keep the old order."""
@@ -380,8 +398,8 @@ def rank_key(item, episode=False, fit=None):
     bad = 1 if speed is not None and speed.is_bad(speed_fingerprint(item)) else 0
     learned = -speed.score(speed_key(item), item.get('cache') == CACHED) if speed is not None else 0
     foreign = 1 if FOREIGN.search(name) and not ENGLISH.search(name) else 0
-    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
-            -(1 if AUDIO.search(name) else 0) - (1 if HDR.search(name) else 0), learned, -(item.get('seeders') or 0))
+    return (low_copy(item), order.get(item.get('cache'), 2), pack, bad, foreign, heavy(item, fit) if fit else 0, dv_risk(item), live_tier(item), -RESOLUTION.get(item.get('quality'), 0), -min(size_gb(item), SIZE_CAP_GB),
+            -(1 if AUDIO.search(name) else 0) - hdr_bonus(item, fit), learned, -(item.get('seeders') or 0))
 
 
 HEALTHY_PEERS = 5

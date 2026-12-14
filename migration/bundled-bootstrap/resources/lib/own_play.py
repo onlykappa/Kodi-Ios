@@ -276,6 +276,17 @@ def start_runtime_lookup(values):
     return thread, box
 
 
+def display_hdr():
+    """True / False: is the display in HDR mode (Kodi's System.HasHDR / System.SupportsHDR); None when Kodi cannot be asked. Windows only, read once per play."""
+    if _os_name.name != 'nt':
+        return None
+    try:
+        import xbmc
+        return bool(xbmc.getCondVisibility('System.HasHDR') or xbmc.getCondVisibility('System.SupportsHDR'))
+    except Exception:
+        return None
+
+
 def connection_fit(request, runtime=0):
     """What the ranking knows: how heavy a version may be for this connection (connection_speed, as the version page of Umbrella judged it), and the source-speed memory."""
     import own_pipeline
@@ -292,7 +303,11 @@ def connection_fit(request, runtime=0):
         speed = source_speed.open_store()
     except Exception:
         pass
-    return own_pipeline.make_fit(request, limit, speed, runtime=runtime)
+    fit = own_pipeline.make_fit(request, limit, speed, runtime=runtime)
+    shown = display_hdr()
+    if shown is not None:
+        fit['hdr'] = shown
+    return fit
 
 
 def keeper(values):
