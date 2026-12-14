@@ -866,3 +866,6 @@ Glitches (window or path, timestamp):
 18. 08:22:00.4 warning: CVideoPlayerVideo timeout waiting for buffer (stutter while Fullscreen OSD is up).
 19. 08:21:40.6 app: "Slower while a video plays" (ep 1).
 20. Both episodes: the TMDb helper plugin runs during the stream pick; check whether its player lookup adds to the 5 to 6 s of pick-to-open.
+
+## 2026-12-14 fresh engineer: branch windows-pc-speed pushed (8348cf7 + 5 commits)
+B back_guard (Back never lands on TMDb root, logs it). C scroll bars: episodes page, list 51, grid 53, Library show. D plot fades, focused row autoscrolls, list cursor on first unwatched. E focus alarms skipped on return from player, players folder made. F pvr_guard. G local fmp4: 32.0 s / 99 requests vs faststart 2.3 s / 2 (docs/design/WINDOWS-FMP4-OPEN-TEST.md). H not started. UI items need a rig render.
