@@ -842,3 +842,27 @@ Seen on this PC only. No private data. Hot fixes were made to the installed copi
 15. 08:21:40.6 app: "Slower while a video plays".
 16. 08:22:00.4 warning: CVideoPlayerVideo::OutputPicture timeout waiting for buffer (stutter).
 17. Glitch (owner): a page opened after the quality pick. The log has no page-open line at that point; the only window change is a dialog closing ("window '-' + dialog", 08:21:17.6). Not confirmed.
+
+## Tester: Breaking Bad episodes 1 and 3, build 142 (from kodi.log, 2026-12-14)
+Timings (ep 1 / ep 3):
+1. Episode pick: 08:21:03.4 / about 08:22:08 (dialog opens).
+2. Stream pick: 08:21:07.1 / 08:22:13.7 (+3.7 s / +5.6 s).
+3. Quality answer: 08:21:14.3 (4k) / 08:22:18.1 (quality wanted, 4k, no sheet line logged) (+7.2 s / +4.4 s from the stream pick).
+4. Resolved (play step 4.5 s / 3.3 s): 08:21:15.4 / 08:22:19.2.
+5. Kodi OpenFile: 08:21:17.3 / 08:22:21.0 (+1.9 s / +1.8 s after resolved).
+6. First picture (Fullscreen video): 08:21:29.3 / 08:22:25.9 (about 12 s / 5 s after OpenFile). From stream pick: 22 s / 12 s. Targets: stream 10 s, picture: FAIL on ep 1 and ep 3.
+Glitches (window or path, timestamp):
+7. 08:22:01.6 error: "Control 52 in window 10025 has been asked to focus, but it can't".
+8. 08:22:04.2 to 08:22:06.6 Videos: focus 52, 9002, 52, 9002, 52 with item 3, 2, 4, 7 in 2.4 s (focus jumping).
+9. 08:22:08.6 Videos + dialog, then 08:22:08.9 dialog on "-" (dialog opened twice in 0.3 s).
+10. 08:22:08.7 "Continue did not use the remembered link: no remembered Umbrella" (watch path, not an error, but the Continue step falls through).
+11. 08:22:08.9 to 08:22:13.8 plugin.video.themoviedb.helper: 14 info lines and 2 errors "XFILE::CDirectory::GetDirectory - Error getting special://home/addons/plugin.video.themoviedb.helper/resources/players/" (player list lookup, 08:22:08.89).
+12. 08:22:10.6 Loading skin file (LOAD_ON_GUI_INIT): skin reload in the middle of the episode flow.
+13. 08:22:13.746 EXCEPTION: Window id does not exist (add-on or skin window).
+14. 08:22:03.2 to 08:22:03.8 Fullscreen OSD closes to "-" dialog, then Videos: video close and page return.
+15. Ep 1 (08:21:05 to 08:21:10): "System + dialog" focus 9821, 9812, 9821, 9802, 9801 (busy dialog flashing between buttons for 5 s).
+16. Ep 1: 08:21:17.6 "- + dialog, focus 0" right after OpenFile, then 08:21:25.4 "-" dialog focus 9851 (dialog during open).
+17. Owner's "stream/download page after the quality pick": ep 1 has a "-" dialog at 08:21:17.6 right after the quality and open lines; no page-open line is logged there, so the page is not confirmed in the log.
+18. 08:22:00.4 warning: CVideoPlayerVideo timeout waiting for buffer (stutter while Fullscreen OSD is up).
+19. 08:21:40.6 app: "Slower while a video plays" (ep 1).
+20. Both episodes: the TMDb helper plugin runs during the stream pick; check whether its player lookup adds to the 5 to 6 s of pick-to-open.
