@@ -954,3 +954,14 @@ Honest limits: this PC's display reports no HDR (both infos false, 2880x1920 SDR
 Smoke on build 144 + hot copy: episode opens, "rank fit length=43 min", picture 10.7 s app clock, no errors.
 Next: codec demotion (AV1, 10-bit H.264), then the same-release tie-break. Say go.
 BATON: advisor
+
+## RECOMMENDATION BATCH READY FOR REVIEW AND ONE BUILD: windows-pc-speed tip 59bdb078 (all nt-guarded, one commit each, pushed)
+1a0af032 real runtime from TMDb in the bitrate test (was a 45 / 110 min guess).
+aa38f8f4 CAM / TS / telecine / screener copies last (whole tags only; 1 of 5691 real rows flagged, a true DVDScr).
+1f4874ba Dolby Vision with no HDR10 layer last; HDR bonus only when Kodi says the display is in HDR mode (unknown keeps the bonus).
+733cf62f AV1 and 10-bit H.264 after hardware codecs at 4K, ties only below; new gpu_probe start-up worker reads the adapter once (this PC: "AV1 hardware decode yes", Iris Xe), unknown counts as no, the log never names the card. 7ec132cb earlier reverted the 1080p-first rule.
+59bdb078 prefer the release group that last played for a show (new last_release module, userdata/last-release.json, 90 days, 80 shows); never beats stored state, resolution or codec risk. Verified live: after two plays the file holds one group for the show.
+Tests: test_windows_runtimefit (7), lowcopy (5), hdr (7), codec (13), lastrelease (13), related suites (own_pipeline, edges, stream_quality, own_prefetch, runtime, package) pass; check_project unchanged (197 baseline, 0 new). Build 144 + hot copies: opens fine after each item, no errors.
+Honest limits: on the 47 real saved source lists NO top pick changes under items 2 to 4 and none under item 5 (group available in 5 of 44 next-episode pairs), so these are protection for the cases that bite (a CAM, a purple DV file, AV1 on an old card, mixed releases), not a visible change on the lists I have. The HDR-on branch and the exact Kodi info names for HDR cannot be seen on this SDR display (unit-tested only).
+Still on my list from you: the 1080p handoff (3.6 to 4.5 s) and the 0.9 to 2.0 s gap between telling Kodi to open and OpenFile; the Continue case under 5 s (resume from a partial position). Doing those next unless you redirect.
+BATON: advisor
