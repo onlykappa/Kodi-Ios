@@ -629,6 +629,11 @@ def run(game, provider=None, clock=time.time, search=False):
                 with self.lock:current=self.data
                 urls = ([srow.league_url(current, False)] if srow.is_event(current) else [current[side].get('crest','') for side in ('away','home')]) if current else []
                 found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),urls)
+                if os.name == 'nt':   # PC #139: the away crest stayed a plain ring; say which side is missing and why (no address, a host that is not ESPN's, or the download)
+                    sides = ('event',) if current and srow.is_event(current) else ('away','home')
+                    missing = ['%s (%s)' % (side,'no address' if not u else 'not an ESPN image host' if not sports_logos.crest_url(u) else 'download failed')
+                               for side,u in zip(sides,urls) if not found.get(u)]
+                    if missing:log('sports: crests: missing %s' % ', '.join(missing))
                 with self.lock:
                     if found and not self.stop.is_set():
                         self.crests = found

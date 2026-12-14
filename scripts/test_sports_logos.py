@@ -106,5 +106,22 @@ class Crests(unittest.TestCase):
             self.assertEqual(sorted(found), sorted([self.URL, other]))
 
 
+class CrestHosts(unittest.TestCase):
+    """PC #139: the away crest ("LV") stayed a plain ring; an address on another ESPN image host or over http was refused before it was asked for."""
+    def test_every_espn_image_host_is_fetched_over_https(self):
+        self.assertEqual(sl.crest_url('http://a1.espncdn.com/i/teamlogos/nfl/500/lv.png'), 'https://a1.espncdn.com/i/teamlogos/nfl/500/lv.png')
+        self.assertEqual(sl.crest_url('https://a.espncdn.com/i/teamlogos/nfl/500/lac.png'), 'https://a.espncdn.com/i/teamlogos/nfl/500/lac.png')
+        for bad in ('', 'https://example.com/a.espncdn.com/x.png', 'https://a9.espncdn.com/x.png', 'file:///tmp/x.png'):
+            self.assertEqual(sl.crest_url(bad), '', bad)
+
+    def test_a_crest_on_a1_is_kept(self):
+        png = b'\x89PNG' + b'x' * 200
+        asked = []
+        with tempfile.TemporaryDirectory() as profile:
+            got = sl.crests(profile, ['http://a1.espncdn.com/i/teamlogos/nfl/500/lv.png'], get=lambda url: asked.append(url) or png)
+        self.assertEqual(asked, ['https://a1.espncdn.com/i/teamlogos/nfl/500/lv.png'])
+        self.assertEqual(list(got), ['http://a1.espncdn.com/i/teamlogos/nfl/500/lv.png'])   # keyed by the address the game carries
+
+
 if __name__ == '__main__':
     unittest.main()

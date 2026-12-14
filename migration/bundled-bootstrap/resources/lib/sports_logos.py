@@ -106,10 +106,22 @@ def crest_file(profile, url):
     return os.path.join(folder(profile), 'crests', hashlib.sha1(str(url).encode()).hexdigest()[:20] + '.png')
 
 
+ESPN_IMAGES = re.compile(r'^https?://a[1-4]?\.espncdn\.com/')   # ESPN's image hosts: a.espncdn.com and a1..a4 (a team logo can come from any of them)
+
+
+def crest_url(url):
+    """The address a crest is fetched from: ESPN's image hosts only, always over https; '' for anything else."""
+    url = str(url or '').strip()
+    if not ESPN_IMAGES.match(url):
+        return ''
+    return 'https://' + url.split('://', 1)[1]
+
+
 def crest(profile, url, get=download):
-    """The crest's file (downloaded once), or '' for no address, a host other than ESPN's image host, or a failed download."""
-    url = str(url or '')
-    if not os.path.isabs(str(profile)) or not url.startswith(CREST_HOST):
+    """The crest's file (downloaded once), or '' for no address, a host other than ESPN's image hosts, or a failed download. PC #139: an away crest ("LV") stayed a
+    plain ring while the home one showed; an address on a1..a4.espncdn.com or over http was refused here before it was ever asked for."""
+    url = crest_url(url)
+    if not os.path.isabs(str(profile)) or not url:
         return ''
     target = crest_file(profile, url)
     if os.path.isfile(target) and os.path.getsize(target) > 100:
@@ -145,7 +157,7 @@ def _keep(data, target):
 
 def cached_crest(profile, url):
     """The crest's saved file, or '' (nothing is downloaded)."""
-    target = crest_file(profile, url)
+    target = crest_file(profile, crest_url(url) or url)
     return target if os.path.isfile(target) and os.path.getsize(target) > 100 else ''
 
 
