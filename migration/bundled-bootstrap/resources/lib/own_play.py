@@ -359,6 +359,15 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
         except Exception:
             return False
 
+    def opening():
+        """The quality is settled: the loading dialog behind the sheet stops showing the get-it page ("Finding sources...") and says "Opening <title>" (busy_hold.opening)."""
+        try:
+            import busy_hold
+            import xbmcgui
+            busy_hold.opening(xbmcgui.Window(10000), str(values.get('title') or ''), stream_quality.sub_line(values))
+        except Exception as error:
+            own_pipeline.line(log, 'opening card: not named (%s)' % type(error).__name__)
+
     def begin():
         """Open the card now, greyed and saying Searching…, before anything is found: the tap on Stream is answered at once (build 1057 left the page alone for ~8 s). The title's
         picture comes from the cache now, or from a thread that may wait for the network and fills it in."""
@@ -383,6 +392,7 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
     def choose(ranked):
         cards = stream_quality.model(ranked, fit() if callable(fit) else fit)
         if auto and state['sheet'] is None and held():       # the held get-it page (Stream capsule turning) already says it is working: no second page; Best match plays
+            opening()       # ... but its "Finding sources..." is over: the sources are found
             return None
         if auto:       # board 1: the same card opens at once and says it is picking; Best match plays (no tap needed) and the best fit's box shows the spinner
             sheet = state['sheet']
@@ -396,10 +406,12 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             top = next((c['key'] for c in cards if c.get('top') and c['found']), '')
             if top and getattr(sheet, 'pick', None):
                 sheet.pick(top)
+            opening()
             return None
         if earlier:
             state['how'] = 'kept'
             own_pipeline.line(log, 'quality kept for the season')
+            opening()
             return earlier if any(c['key'] == earlier and c['found'] for c in cards) else None
         state['how'] = 'picked'
         sheet = state['sheet']
@@ -415,6 +427,8 @@ def make_chooser(values, fit, request, log=None, sheet_factory=None, visible=Non
             seeders_later(sheet, ranked, lambda: stream_quality.model(ranked, fit() if callable(fit) else fit))
             answer = sheet.ask()
         own_pipeline.line(log, 'quality sheet answer=%s' % (answer or 'cancel'))
+        if answer:
+            opening()
         return answer if answer else own_pipeline.CANCEL
 
     def seeders_later(sheet, ranked, cards_fn):

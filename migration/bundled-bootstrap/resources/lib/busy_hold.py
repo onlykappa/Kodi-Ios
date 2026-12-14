@@ -16,6 +16,22 @@ def hold(window, now=None):
 def release(window):
     window.clearProperty(KEY)
     window.clearProperty(WATCH)
+    for name in OPEN_KEYS:
+        window.clearProperty(name)
+
+
+OPEN_KEYS = ('IOSOpen.Title', 'IOSOpen.Source', 'IOSOpen.Stage', 'IOSOpen.Slow')   # what the "Opening <title>" card of the loading dialog reads (pages.busy_dialog)
+
+
+def opening(window, title, source=''):
+    """A quality was chosen and the play is opening (owner, 2026-12-14: after the quality pick the screen was still the get-it page saying "Finding sources..."): drop the get-it
+    copy and name the title, so the loading dialog draws its "Opening <title>" card. Nothing sets IOSOpen.* before this. `release` clears it again. False when there is no title."""
+    if not title:
+        return False
+    window.clearProperty(WATCH)
+    window.setProperty('IOSOpen.Title', str(title))
+    window.setProperty('IOSOpen.Source', str(source or ''))
+    return True
 
 
 def held(window, now=None):

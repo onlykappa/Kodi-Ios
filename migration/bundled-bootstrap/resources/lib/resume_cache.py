@@ -44,7 +44,53 @@ def key(link):
     return hashlib.sha256(('kodi-ios-opening:' + str(link or '')).encode()).hexdigest()[:24]
 
 
-def plan(size, fraction, block=BLOCK, cue_offset=None, head_blocks=None, limit=None):
+OBSERVED_MAX = 16             # blocks Kodi's own opening of a link may name (the log of 2026-12-14 showed ten: 0, 4, 5, 10, 14, 15, 16, the last and the resume region)
+
+
+def _observed_path(link, root=None):
+    """The list of blocks Kodi read while it opened `link`, in a folder NEXT TO the blocks (a sibling: `_prune` clears loose files and unknown folders inside the blocks' own folder)."""
+    base = root or folder()
+    if not base:
+        return None
+    return os.path.join(str(base).rstrip('/\\') + '-observed', key(str(link).partition('|')[0]) + '.json')
+
+
+def observe(link, blocks, root=None, now=time.time):
+    """Remember which blocks Kodi's own opening of `link` read (owner log 2026-12-14: two Continue opens of one 4K episode read the same blocks 4, 5, 10, 14, 15, 16, 426 and 427 cold, 1.5-2.9 s
+    each, because the capture kept a guess from the resume time instead of what Kodi really asks for). The list replaces the last one. Never the link itself, only a hash and block numbers."""
+    path = _observed_path(link, root)
+    if not path:
+        return False
+    try:
+        keep = list(dict.fromkeys(int(i) for i in blocks if int(i) >= 0))[:OBSERVED_MAX]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as out:
+            json.dump({'blocks': keep, 'at': int(now())}, out)
+        folder_ = os.path.dirname(path)
+        names = sorted(os.listdir(folder_), key=lambda n: os.path.getmtime(os.path.join(folder_, n)), reverse=True)
+        for old in names[TITLES * 4:]:
+            os.remove(os.path.join(folder_, old))
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def observed(link, root=None, now=time.time):
+    """The block numbers Kodi read at its last opening of `link`, in the order it asked (empty: none known, or older than KEEP_SECONDS)."""
+    path = _observed_path(link, root)
+    if not path:
+        return []
+    try:
+        with open(path, encoding='utf-8') as handle:
+            data = json.load(handle)
+        if now() - float(data.get('at') or 0) > KEEP_SECONDS:
+            return []
+        return [int(i) for i in data.get('blocks') or [] if int(i) >= 0][:OBSERVED_MAX]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return []
+
+
+def plan(size, fraction, block=BLOCK, cue_offset=None, head_blocks=None, limit=None, observed=None):
     """The block indexes worth keeping for a file of `size` bytes resumed at `fraction`: its start, its last block and the blocks at the resume point. `cue_offset` is the byte Kodi
     will seek to (link_warm.resume_offset reads it from the Matroska Cues); without it the point is a guess from time, which a variable bitrate throws a few blocks off (owner log
     94a6a00c: Kodi read block 97, the guess had kept others, and the first picture waited 3 s for it). Never more than MAX_BLOCKS: the resume point and the end are kept first."""
@@ -64,8 +110,9 @@ def plan(size, fraction, block=BLOCK, cue_offset=None, head_blocks=None, limit=N
         if 0 < fraction < 1:
             at = int(fraction * size) // block
             resume = [i for i in range(at - 1, at - 1 + AROUND) if 0 <= i <= last]
+    seen = [i for i in (observed or ()) if 0 <= i <= last]   # what Kodi really read the last time it opened this link comes before a guessed run of the file's start
     order = []
-    for i in [0, last] + resume + head:
+    for i in [0, last] + resume + seen + head:
         if i not in order:
             order.append(i)
     return sorted(order[:MAX_BLOCKS if limit is None else limit])
@@ -235,11 +282,12 @@ def capture(link, fraction, make_source, root=None, log=lambda text: None, clock
                 raise
             except Exception:
                 cue = None
-        wanted = plan(size, fraction, cue_offset=cue)
+        seen = observed(link, root)
+        wanted = plan(size, fraction, cue_offset=cue, observed=seen)
         if light and size > 0:
             # Mobile data (owner, 2026-12-07, log ee23c441: on cellular nothing was kept, the cache missed its 4 s and the open took 25 s): the two leading blocks and the last (what the cache needs before it
             # hands Kodi the link, remote_media.OPEN_BLOCKS) and, for a stopped video, the blocks at the resume point: 6 blocks, 24 MiB at most, not the 48 MiB of a Wi-Fi capture.
-            wanted = plan(size, fraction, cue_offset=cue, head_blocks=2, limit=LIGHT_BLOCKS)
+            wanted = plan(size, fraction, cue_offset=cue, head_blocks=2, limit=LIGHT_BLOCKS, observed=seen)
         base = root or folder()
         meta = _meta(_dir(base, link)) if base else None
         if meta and meta.get('key') == key(link) and meta.get('size') == size and set(wanted) <= set(meta.get('blocks') or ()):
