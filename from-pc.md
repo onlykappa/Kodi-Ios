@@ -815,3 +815,11 @@ Seen on this PC only. No private data. Hot fixes were made to the installed copi
 3. Plain web link cast (`FCUP_Response_URL`).
 4. Game page / Live Now scroll, sports lag, game-page timing lines untested on #137.
 5. Loader delay (6 s), progress bar stuck, duplicate Close buttons.
+
+## Tester, build 142 (commit 82fc1275): Drive download quota (2026-12-14)
+1. All Drive range reads on Fall and Night failed with HTTP 403, reason downloadQuotaExceeded (17 logged 403s, all that reason). Build 142 logs the reason line as "Kodi iOS Drive 403 reason".
+2. First failing request: Fall at 08:09:22 (local). Night range 403s from 08:11:14.
+3. Night first byte through the proxy (one Range bytes=0-0 request): HTTP 206. The limit bites on larger reads, not the first byte.
+4. Night cold: no picture in 120 s (quota). Fall cold: no picture in 120 s (quota).
+5. Owner also tried Interstellar and Inception by hand: they fail too. Conclusion: account-wide Drive download quota (or per OAuth client), not the build and not one file.
+6. Drive opens stopped. Next lanes (no Drive downloads): debrid/stream open, show and search timings, Live, Home first draw.
