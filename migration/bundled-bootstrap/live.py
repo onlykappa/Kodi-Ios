@@ -117,7 +117,7 @@ def _walk(card, profile, xbmc, notify, xbmcgui=None, ring=None):
             xbmc.Player().play(url, item)
         start = time.time()
         while time.time() - start < ((WAIT_PICKED if card.get('picked') else WAIT_PLAY) if not n else WAIT_ALT):
-            if monitor.waitForAbort(1):
+            if monitor.waitForAbort(0.2 if os.name == 'nt' else 1):      # Windows: the card closes within 0.2 s of the picture, not up to 1 s later
                 live_opening_ring.close(ring, xbmc)
                 return 'abort'
             if live_opening_ring.cancelled(ring):      # Back or Cancel on the opening card: stop (watch closes the card and brings the channel list back)
@@ -206,6 +206,7 @@ def drop_old_stills(profile, xbmc, now=None):
 
 
 def run(args):
+    ran = time.time()
     import xbmc
     import xbmcgui
     import xbmcvfs
@@ -218,6 +219,7 @@ def run(args):
 
     class Page(xbmcgui.WindowXMLDialog):
         def onInit(self):
+            inited = time.time()
             self.data = {}
             self.stop = threading.Event()
             self.filled = {}
@@ -230,6 +232,7 @@ def run(args):
             except Exception as error:
                 xbmc.log('Kodi iOS live: old stills (%s)' % type(error).__name__, xbmc.LOGWARNING)
             self.setProperty('tabi', '0')
+            xbmc.log('Kodi iOS live: stages: run() to onInit %.2f s, onInit set-up %.2f s' % (inited - ran, time.time() - inited), xbmc.LOGINFO)
             self.load()
             self.watch_stills()
 
@@ -242,6 +245,7 @@ def run(args):
             def work():
                 # Two passes: the channels draw at once with whatever guide is already saved, then the guide is fetched (it can be 4-5 MB) and the page is drawn again if it
                 # changed. A slow guide never keeps the page on "Loading".
+                worked = time.time()
                 guided = any(pl.get('guide') for pl in lt.sources(profile))
                 before = None
                 if guided and lt.guides_fresh(profile):
@@ -250,6 +254,7 @@ def run(args):
                     try:   # the last answer, drawn at once: the first opening after a launch no longer waits for the lists to be read
                         import live_snapshot
                         kept = live_snapshot.load(profile, lt.load(profile))
+                        xbmc.log('Kodi iOS live: stages: sources+snapshot read %.2f s' % (time.time() - worked), xbmc.LOGINFO)
                         if kept:
                             began = time.time()
                             before = kept
