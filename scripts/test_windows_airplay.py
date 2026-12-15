@@ -578,6 +578,41 @@ class NowPage(unittest.TestCase):
         self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 
+class StreamedCast(unittest.TestCase):
+    """A streamed show or movie is a Matroska file the TV cannot read (build 148: loaded 240 s, never played); the same picture remuxed into an MP4 played in 2 s."""
+    def setUp(self):
+        import airplay_convert
+        self.c = airplay_convert
+
+    def test_matroska_avi_and_ts_are_converted_and_mp4_and_mov_are_not(self):
+        mkv = bytes.fromhex('1a45dfa3') + b'\x9f' * 12
+        mp4 = b'\x00\x00\x00\x20ftypisom' + b'\x00' * 4
+        self.assertTrue(self.c.needs_convert('x', read=lambda s: mkv))
+        self.assertFalse(self.c.needs_convert('x', read=lambda s: mp4))
+        self.assertFalse(self.c.needs_convert('x', read=lambda s: b'\x00\x00\x00\x08wide' + b'\x00' * 4))
+        self.assertTrue(self.c.needs_convert('x', read=lambda s: b'RIFF\x00\x00\x00\x00AVI LIST'))
+        self.assertFalse(self.c.needs_convert('x', read=lambda s: b''))      # unreadable: sent as it was before
+
+    def test_picture_is_copied_when_the_tv_reads_it_and_hevc_gets_the_hvc1_tag(self):
+        streams = lambda v, a: {'streams': [{'kind': 'video', 'codec': v}, {'kind': 'audio', 'codec': a}, {'kind': 'subtitle', 'codec': 'ass'}]}
+        args, says, ok = self.c.plan(streams('hevc', 'aac'))
+        self.assertTrue(ok)
+        self.assertEqual(args, ['-map', '0:v:0', '-c:v', 'copy', '-tag:v', 'hvc1', '-map', '0:a:0', '-c:a', 'copy'])
+        args, _, _ = self.c.plan(streams('h264', 'dts'))
+        self.assertIn('copy', args[args.index('-c:v') + 1])
+        self.assertNotIn('-tag:v', args)
+        self.assertEqual(args[args.index('-c:a') + 1], 'aac')             # DTS, AC3, TrueHD: made into stereo AAC
+        args, _, _ = self.c.plan(streams('av1', 'aac'))
+        self.assertEqual(args[args.index('-c:v') + 1], 'libx264')        # a picture the TV cannot decode is encoded
+        self.assertFalse(self.c.plan({'streams': [{'kind': 'audio', 'codec': 'aac'}]})[2])
+
+    def test_the_play_on_tv_start_routes_relay_and_file_through_the_converter(self):
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf8')
+        self.assertIn("if kind in ('relay', 'file'):", text)
+        self.assertIn("kind='convert'", text)
+        self.assertIn('Preparing for your TV', text)
+
+
 class SportsPrefetchGate(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 

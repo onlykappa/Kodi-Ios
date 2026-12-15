@@ -6,6 +6,7 @@ Nothing is logged but counts, timings and error names (no TV names, addresses, P
 """
 import json
 import os
+import sys
 import threading
 import time
 
@@ -272,7 +273,10 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
 
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
-        stage(1, 'Connecting to your TV', 'Please wait.')
+        if kind == 'convert':
+            stage(1, 'Preparing for your TV', 'Making the video TV friendly. This can take a minute.')
+        else:
+            stage(1, 'Connecting to your TV', 'Please wait.')
         log('timeline %s: TV picked, sending' % stamp())   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
         link = link_for()
         log('timeline %s: relay or address ready' % stamp())
@@ -563,6 +567,31 @@ def classify(path):
     return ('file', path) if os.path.isfile(path) else ('none', '')
 
 
+def _converter(source, playing, pressed):
+    """A Converter when the source is not an MP4 / MOV and the packaged ffmpeg is there, else None (the old direct route)."""
+    import xbmc
+    import xbmcvfs
+    try:
+        for base in ('special://home/addons/service.kodi.ios.bootstrap/resources/lib', 'special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib'):
+            folder = xbmcvfs.translatePath(base)
+            if os.path.isdir(folder) and folder not in sys.path:
+                sys.path.insert(0, folder)
+        import airplay_convert
+        from windows_convert import find
+        exe = find(xbmcvfs.translatePath)
+        if not exe or not airplay_convert.needs_convert(source):
+            xbmc.log('Kodi Windows play on TV: container ok for the TV, sent as it is' if exe else 'Kodi Windows play on TV: no ffmpeg, sent as it is', xbmc.LOGINFO)
+            return None
+        xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
+        video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
+        facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the link
+        return airplay_convert.Converter(source, exe, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed,
+                                         info=facts if video else None)
+    except Exception as error:
+        xbmc.log('Kodi Windows play on TV: convert not available (%s)' % type(error).__name__, xbmc.LOGWARNING)
+        return None
+
+
 def live_link(address):
     """True for a link that is a stream, not a file: an HLS or DASH playlist has no size to relay, the TV reads it itself."""
     path = str(address or '').lower().split('?')[0]
@@ -595,6 +624,15 @@ def start():
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
     poster = xbmc.getInfoLabel('Player.Art(poster)') or xbmc.getInfoLabel('VideoPlayer.Cover')
+    converter = None
+    if kind in ('relay', 'file'):      # a streamed link or a file the TV cannot read as it is (Matroska, AVI, TS) is remuxed into an MP4 first (airplay_convert)
+        converter = _converter(where, playing, pressed)
+    if converter is not None:
+        try:
+            run(converter.start, name, poster, facts, local=playing, length=length, kind='convert', pressed=pressed)
+        finally:
+            converter.stop()
+        return
     if kind == 'file':
         from airplay_spike import serve_file
         server, url = serve_file(where)
