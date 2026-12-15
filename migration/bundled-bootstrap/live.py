@@ -78,18 +78,50 @@ def mark_opening(xbmcgui, now=None):
         pass
 
 
+def _trimmed(card, read, xbmc):
+    """Path of a one-quality copy of the channel's master playlist (live_hls.trim), or ''. Kodi opens it as a local file; the pictures still come from the channel's own servers."""
+    try:
+        text = live_hls.trim(read[0], read[1])
+        if not text:
+            return ''
+        import xbmcvfs
+        folder = xbmcvfs.translatePath('special://temp/')
+        path = os.path.join(folder, 'live-%s.m3u8' % ''.join(c for c in str(card.get('key', 'channel')) if c.isalnum())[:40])
+        with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+            handle.write(text)
+        xbmc.log('Kodi iOS live: %s: playing a one-quality copy of the playlist' % card.get('label', ''), xbmc.LOGINFO)
+        return path
+    except Exception as err:  # noqa: BLE001 - the channel simply plays from its own address
+        xbmc.log('Kodi iOS live: one-quality copy failed: %s' % err, xbmc.LOGWARNING)
+        return ''
+
+
 def play(card, profile, xbmc, xbmcgui, notify, note):
     """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
     while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
     mark_opening(xbmcgui)
     # A master playlist (a menu of qualities) takes Kodi's player about ten seconds to open; one quality of it opens in about one (ISSUE-762). The original
     # address stays the card's address (health, favourites, fallback); `picked` is only what plays first.
-    picked, took, why = live_hls.pick(card['url'])
+    seen = []
+    picked, took, why = live_hls.pick(card['url'], seen=seen)
+    if not picked and os.name == 'nt' and not seen and why == 'not an HLS address':
+        found = live_hls.sniff(card['url'])       # a redirect address (no .m3u8 in it) that answers with a playlist
+        if found:
+            seen.append(found)
+            picked = live_hls.choose(*found)
+            xbmc.log('Kodi iOS live: %s: the address answers with a playlist' % card.get('label', ''), xbmc.LOGINFO)
+    if not picked and os.name == 'nt' and seen:
+        picked = _trimmed(card, seen[0], xbmc)      # Windows: a master with separate sound tracks is cut to one quality and one sound track (8 playlists became 2)
     xbmc.log('Kodi iOS live: %s: playlist read in %.1f s (%s)' % (card.get('label', ''), took, why), xbmc.LOGINFO)
     item = xbmcgui.ListItem(card['label'], path=picked or card['url'])
     item.setArt({'thumb': card['logo']})
     item.setInfo('video', {'title': card['label']})
-    xbmc.Player().play(picked or card['url'], item)
+    if picked and os.path.isfile(picked):
+        # A local playlist file starts through the player's own open call: play(path, listitem) did nothing for it on build 152 (no OpenFile in the log for 12 s).
+        import json
+        xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Player.Open', 'params': {'item': {'file': picked}}}))
+    else:
+        xbmc.Player().play(picked or card['url'], item)
     return dict(card, picked=picked) if picked else card
 
 
