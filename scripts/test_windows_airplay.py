@@ -1245,5 +1245,82 @@ class RelayTests(unittest.TestCase):
         self.assertFalse(tv26.ACTIVE['unhandled_url'])
 
 
+class ParallelFetch(unittest.TestCase):
+    """airplay_fetch: a streamed link read over several connections into one whole local file."""
+
+    def serve(self, data, ranged=True, break_at=None):
+        import http.server
+        import threading
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                span = self.headers.get('Range')
+                if not span or not ranged:
+                    self.send_response(200)
+                    self.send_header('Content-Length', str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                a, b = span.split('=')[1].split('-')
+                a, b = int(a), min(int(b), len(data) - 1)
+                if break_at is not None and a >= break_at:
+                    self.send_response(500)
+                    self.end_headers()
+                    return
+                self.send_response(206)
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b, len(data)))
+                self.send_header('Content-Length', str(b - a + 1))
+                self.end_headers()
+                self.wfile.write(data[a:b + 1])
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        return 'http://127.0.0.1:%d/v.mkv' % server.server_port
+
+    def setUp(self):
+        import airplay_fetch
+        self.f = airplay_fetch
+        self.dir = tempfile.mkdtemp()
+        self.dest = os.path.join(self.dir, 'source.dat')
+        self.said = []
+
+    def test_a_ranged_link_comes_down_whole_and_identical(self):
+        data = os.urandom(5 * 1024 * 1024 + 123)
+        url = self.serve(data)
+        self.assertTrue(self.f.fetch(url, self.dest, self.said.append, workers=4, piece=1024 * 1024, minimum=1024, local_ok=True))
+        self.assertEqual(open(self.dest, 'rb').read(), data)
+        self.assertTrue(any('fetch: whole' in x for x in self.said))
+
+    def test_a_link_without_ranges_or_a_small_one_is_left_to_ffmpeg(self):
+        data = os.urandom(300000)
+        self.assertFalse(self.f.fetch(self.serve(data, ranged=False), self.dest, minimum=1024, local_ok=True))
+        self.assertFalse(self.f.fetch(self.serve(data), self.dest, minimum=10 * 1024 * 1024, local_ok=True))
+        self.assertFalse(os.path.exists(self.dest))
+
+    def test_a_failing_piece_removes_the_partial_file(self):
+        data = os.urandom(3 * 1024 * 1024)
+        self.assertFalse(self.f.fetch(self.serve(data, break_at=1024 * 1024), self.dest, self.said.append, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
+        self.assertFalse(os.path.exists(self.dest))
+
+    def test_only_plain_web_links_qualify(self):
+        self.assertTrue(self.f.eligible('https://cdn.example.com/a.mkv'))
+        self.assertFalse(self.f.eligible('http://127.0.0.1:9999/a.mkv'))
+        self.assertFalse(self.f.eligible('https://cdn.example.com/a.mkv|Referer=x'))
+        self.assertFalse(self.f.eligible('C:/video/a.mkv'))
+        self.assertFalse(self.f.eligible(''))
+
+    def test_a_cancelled_fetch_stops(self):
+        import threading
+        stop = threading.Event()
+        stop.set()
+        data = os.urandom(3 * 1024 * 1024)
+        self.assertFalse(self.f.fetch(self.serve(data), self.dest, cancelled=stop, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
+        self.assertFalse(os.path.exists(self.dest))
+
+
 if __name__ == '__main__':
     unittest.main()

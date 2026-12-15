@@ -143,6 +143,7 @@ class Converter(object):
         self.began = time.monotonic()
         self.since = since or (lambda: time.monotonic() - self.began)
         self.address, self.info = address, info
+        self.parallel = False      # set by the page for a video the app's own stream route made (a loopback broker link): several connections are fine there, never for the Drive proxy (quota)
         self.h264 = False          # set by the page: this receiver gets an H.264 picture (third-party model, or it did not play the copied one before)
         self.adopt = adopt         # a folder the service already started the remux in (airplay_prewarm): start() waits for it instead of running ffmpeg again
         if folder:
@@ -206,6 +207,32 @@ class Converter(object):
         if not playable:
             return None
         out = os.path.join(self.folder, 'video.mp4')
+        self._fetch_local()
+        try:
+            return self._finish(args, out, want)
+        finally:
+            self._drop_local()
+
+    def _fetch_local(self):
+        """A streamed link is read over several connections into the folder first (airplay_fetch); ffmpeg then remuxes the local copy. A link that cannot be read that way is remuxed from the link."""
+        self.local = None
+        try:
+            import airplay_fetch
+            dest = os.path.join(self.folder, 'source.dat')
+            if airplay_fetch.fetch(self.source, dest, log=self.log, cancelled=self.cancelled, since=self.since, local_ok=self.parallel):
+                self.local = dest
+        except Exception as error:
+            self.log('fetch: %s, the remux reads the link itself' % type(error).__name__)
+
+    def _drop_local(self):
+        if getattr(self, 'local', None):
+            try:
+                os.remove(self.local)
+            except OSError:
+                pass
+            self.local = None
+
+    def _finish(self, args, out, want):
         if not self._run(args, out):
             if self.cancelled.is_set() or not self.refused:
                 return None
@@ -227,7 +254,7 @@ class Converter(object):
     def _run(self, args, out):
         """One ffmpeg run to `out`; True when the file is whole. self.refused says a subtitle track was the reason it stopped."""
         self.refused = False
-        command = [self.ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', self.source] + args + ['-dn', '-movflags', '+faststart', out]
+        command = [self.ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', getattr(self, 'local', None) or self.source] + args + ['-dn', '-movflags', '+faststart', out]
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         deadline = time.monotonic() + LIMIT
         while self.process.poll() is None:

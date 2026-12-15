@@ -1,0 +1,116 @@
+"""Gets a streamed video onto the disk over several connections at once, for the AirPlay remux (owner, 2026-12-15: "it needs to be soooo much faster").
+
+Measured on build 152 with a 1.9 GB Better Call Saul episode: ffmpeg reading the link over one connection took 236 s (7.7 MB/s) before the TV could start, 216 s from the tap
+to the picture on the TV. A debrid server limits each connection, not the whole line, so the same file is read here in 8 MB pieces by 8 connections and written in place; ffmpeg then
+remuxes the local copy in seconds. Falls back (returns False) when the link does not answer ranges, is small, or fails: the remux then reads the link itself as before.
+Never logs the address."""
+import os
+import threading
+import time
+import urllib.request
+
+WORKERS = 8
+PIECE = 8 * 1024 * 1024
+MINIMUM = 64 * 1024 * 1024      # a smaller file is quicker to read straight from the link
+SAY_EVERY = 10.0
+
+
+def size_of(source, timeout=15):
+    """-> (bytes, True) when the link answers a Range request and says how big the file is, else (0, False)."""
+    try:
+        request = urllib.request.Request(source, headers={'Range': 'bytes=0-0', 'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            span = answer.headers.get('Content-Range') or ''
+            if getattr(answer, 'status', 200) == 206 and '/' in span:
+                total = int(span.rsplit('/', 1)[1])
+                return (total, True) if total > 0 else (0, False)
+    except Exception:
+        pass
+    return 0, False
+
+
+def eligible(source, local_ok=False):
+    """A plain web link. Loopback (the app's own Drive and relay paths) is not one, unless a test says so."""
+    low = str(source or '').lower()
+    return low.startswith(('http://', 'https://')) and '|' not in low and (local_ok or ('127.0.0.1' not in low and 'localhost' not in low))
+
+
+def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, piece=PIECE, minimum=MINIMUM, since=lambda: 0.0, local_ok=False):
+    """Downloads the whole link to `dest`. True when the file is whole; False (and `dest` removed) on any failure, a cancel, or a link that cannot be read in pieces."""
+    if not eligible(source, local_ok):
+        return False
+    total, ranged = size_of(source)
+    if not ranged or total < minimum:
+        return False
+    cancelled = cancelled or threading.Event()
+    pieces = (total + piece - 1) // piece
+    state = {'next': 0, 'done': 0, 'bytes': 0, 'failed': False}
+    lock = threading.Lock()
+    began = time.monotonic()
+    try:
+        with open(dest, 'wb') as handle:
+            handle.truncate(total)
+    except OSError as error:
+        log('fetch: no room or no access for the local copy (%s)' % type(error).__name__)
+        return False
+
+    def worker():
+        try:
+            handle = open(dest, 'r+b')
+        except OSError:
+            state['failed'] = True
+            return
+        with handle:
+            while not state['failed'] and not cancelled.is_set():
+                with lock:
+                    index = state['next']
+                    state['next'] += 1
+                if index >= pieces:
+                    return
+                start, end = index * piece, min(total, (index + 1) * piece) - 1
+                for attempt in range(3):
+                    try:
+                        request = urllib.request.Request(source, headers={'Range': 'bytes=%d-%d' % (start, end), 'User-Agent': 'Mozilla/5.0'})
+                        with urllib.request.urlopen(request, timeout=30) as answer:
+                            if getattr(answer, 'status', 200) != 206:
+                                raise OSError('not a partial answer')
+                            at = start
+                            while at <= end:
+                                block = answer.read(min(1 << 20, end - at + 1))
+                                if not block:
+                                    raise OSError('short read')
+                                handle.seek(at)
+                                handle.write(block)
+                                at += len(block)
+                                with lock:
+                                    state['bytes'] += len(block)
+                        break
+                    except Exception:
+                        if attempt == 2 or cancelled.is_set():
+                            state['failed'] = True
+                            return
+                        time.sleep(0.5 + attempt)
+                with lock:
+                    state['done'] += 1
+
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(max(1, min(workers, pieces)))]
+    for thread in threads:
+        thread.start()
+    last = began
+    while any(thread.is_alive() for thread in threads):
+        time.sleep(0.25)
+        now = time.monotonic()
+        if now - last >= SAY_EVERY:
+            last = now
+            log('timeline +%.1f s: fetch: %d of %d MB, %.1f MB/s so far' % (since(), state['bytes'] // 1048576, total // 1048576, state['bytes'] / 1048576 / max(0.1, now - began)))
+    ok = state['done'] == pieces and not state['failed'] and not cancelled.is_set()
+    took = time.monotonic() - began
+    if ok:
+        log('timeline +%.1f s: fetch: whole, %d MB in %.1f s (%.1f MB/s, %d connections)' % (since(), total // 1048576, took, total / 1048576 / max(0.1, took), len(threads)))
+        return True
+    log('fetch: %s after %.1f s' % ('cancelled' if cancelled.is_set() else 'failed', took))
+    try:
+        os.remove(dest)
+    except OSError:
+        pass
+    return False

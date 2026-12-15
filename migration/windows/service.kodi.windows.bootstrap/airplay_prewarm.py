@@ -98,9 +98,9 @@ def eligible(source):
 
 
 def room(size, free):
-    """True when the disk has space for the file (about the source's size, plus a margin)."""
+    """True when the disk has space for the file (the local copy of the source plus the MP4, plus a margin)."""
     if size:
-        return size <= MAX_BYTES and free >= size * 1.3 + 2 * 1024 ** 3
+        return size <= MAX_BYTES and free >= size * 2.3 + 2 * 1024 ** 3
     return free >= 20 * 1024 ** 3
 
 

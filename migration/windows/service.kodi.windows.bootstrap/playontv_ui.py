@@ -665,9 +665,13 @@ def _converter(source, playing, pressed, background=False):
         video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
         facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the file
 
+        own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')      # the app's own stream route (never a Drive library film): its loopback link takes several connections
+
         def make(folder=None):
-            return airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
-                                             since=lambda: time.monotonic() - pressed, info=facts if video else None, folder=folder, adopt=ready)
+            converter = airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
+                                                  since=lambda: time.monotonic() - pressed, info=facts if video else None, folder=folder, adopt=ready)
+            converter.parallel = own
+            return converter
         return make if background else make()
     except Exception as error:
         xbmc.log('Kodi Windows play on TV: convert not available (%s)' % type(error).__name__, xbmc.LOGWARNING)
