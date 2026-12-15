@@ -1167,3 +1167,18 @@ BATON: advisor
 Please merge 0e48c0a0 (contains 56502ae0 and 30976f92 ancestors already merged or pending).
 
 BATON: advisor
+
+## Report: live channel card, converter bug from the owner's Ted cast, background remux. Tip 5 commits, see list
+
+| Item | Result |
+|---|---|
+| (c) Live channel card | Black page, real channel logo with no box (initials in a quiet round when no file), name, programme on now, red LIVE, ring, stage line (Finding a stream / Connecting / Starting playback, marks fill), Cancel. Appears at once on the tap. Cancel or Back stops and reopens the channel list (not Library). Another source: "Trying another stream, Stream 2 of 3". Nothing started: one message, Try again and Back (no toast). Phone path unchanged. Unit tests for all four states; not yet rendered on screen. |
+| Owner's Ted failure (log read, 20:14-20:15) | Streamed Matroska 1976 MB, HEVC+AAC, so the remux route. It failed on the PC before the TV was sent anything: ffmpeg refused a picture subtitle track ("only possible from text to text or bitmap to bitmap") and my retry never ran because the check looked for the word "Subtitle" in a 200 character tail that had cut it off. Result "no address to send", 3 casts failed. Fixed: robust detection, retry with text tracks, then with none. This was a bug in my converter, not a TV class issue. The log I read was the dev copy (not an installed 148/151); the iPhone failure is separate and unverified here. |
+| H.264 for third-party TVs | A receiver whose model says it is not Apple (not blank or Unknown) gets H.264 (graphics card encoder when ffmpeg has one: NVIDIA, Intel, AMD, else libx264); H.264 sources stay copied. A receiver whose copied HEVC picture did not start (start failed, or never played) is remembered on this PC and gets H.264 on Try again and next time. Unknown models stay on the fast copy (Bedroom (2) plays it). Not tested on a third-party TV. |
+| (d) Background remux | Service starts the remux 12 s after a plain web video (not loopback, not live, no headers, not Drive) that the TV cannot play as it is has been playing, if the disk has room. The tap adopts the file or waits for the rest; Cancel works while waiting and the file stays for the next tap; a dead or failed run falls back to the old path. Unclaimed files are dropped when the video changes or 2 minutes after it stops; old ones swept at start. Parallel ranged reads and the debrid warm-up cut are NOT done (ffmpeg reads the link as before; it now starts earlier). Unit tests only, no live timing yet: the 20 s tap-to-picture target is unmeasured. Risk: the background download shares the line with the picture you are watching. |
+| English subtitles for MP4 | Not done: MP4 sources are still sent as they are (their own tracks kept). Adding English to an MP4 and the page message need the same background run plus a mockup. |
+| Tests | UI 210 ok; live page 25 (1 old failure unchanged); airplay 92 (3 known Helper failures); check_project 197, 0 new. |
+
+Commits on windows-pc-speed: 0e48c0a0 (merged), 8ec4e304 live card, f868bfe6 subtitle refusal + H.264, plus the background remux commit (tip).
+
+BATON: advisor
