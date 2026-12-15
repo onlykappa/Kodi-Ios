@@ -1122,3 +1122,17 @@ BATON: advisor
 Needs from you: merge 0c6a4cc5, beec525e, bceff82e, 1c58e9fb for the next build. The owner is away: no TV tests were run after the subtitle work except one cast he watched (English is listed on the TV).
 
 BATON: advisor
+
+## Report: sports no-source state, instant-source check, proxy opening
+
+| Item | Result |
+|---|---|
+| No-source message (d9ee6ff7, merged by you) | Windows page shows the approved "No streams yet" state 10 s after opening (2 s after an empty search ended). Checked in the dev copy: N Colorado v Stanford showed it at 13 s from the click. The search itself listened for late answers up to 37 s, which kept "Finding sources" up; that is now ignored after 10 s and sources that arrive later still appear. |
+| Instant source from sports channels | Not viable. The 150 sports channels are 24/7 free channels (Pluto, Plex, Samsung, Roku, Tubi: NFL Channel, NBA Channel, MLB, NHL, FOX Sports, CBS Sports HQ...). Of 14 live games today, 0 were on any of them: carriers were ESPN/ESPN+, DAZN, MW+, ACCNX, team apps and regional networks. Coverage about 0 percent, so no first row built. |
+| Proxy-route opening | Dispatch to first picture 7.6 s and 6.25 s (target 5 s). The gap between "playing via the local proxy" and Kodi's OpenFile is 4.5 s both times and the log shows 73 "timeout waiting for buffer" lines in it: the previous game's video is still being torn down by Kodi's player. The proxy walk itself is under 1 s. A clean first play (nothing playing before) was not measured, so I did not change code. |
+| Side finding | Back from the fullscreen sports video returned to Home with the video still playing in the background (player active, Home on screen). Worth a look; not fixed. |
+| Elementum | A stale Elementum from my earlier stopped 148 session held its port and made the 144 copy restart its own 92 times (extra CPU and threads, "76 threads alive"). Not a product bug; my measurements before this were taken with that noise. |
+
+Next, per your order: start the streamed-cast remux in the background, then the opening matrix on the next installed build, then the live card.
+
+BATON: advisor
