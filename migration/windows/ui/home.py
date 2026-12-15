@@ -358,8 +358,8 @@ def home_xml(fixture=False, hubs=None, previews=None):
         return [('', 'SetFocus(%d)' % tab_id), (ready, 'AlarmClock(wdtabfocus,SetFocus(%d),00:00,silent)' % hero_play)]
     actions = {
         'home': [('', 'ClearProperty(Portrait.Tab,home)')] + to_hero(101, 4001, 4000),
-        'movies': [('', 'SetProperty(Portrait.Tab,movies,home)')] + to_hero(102, 14001, 14000),
-        'tv': [('', 'SetProperty(Portrait.Tab,tv,home)')] + to_hero(104, 24001, 24000),
+        'movies': [('', 'SetProperty(Portrait.Seen.movies,1,home)'), ('', 'SetProperty(Portrait.Tab,movies,home)')] + to_hero(102, 14001, 14000),
+        'tv': [('', 'SetProperty(Portrait.Seen.tv,1,home)'), ('', 'SetProperty(Portrait.Tab,tv,home)')] + to_hero(104, 24001, 24000),
         'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
         'library': [('', 'ActivateWindow(1103)')],
         'search': [('', 'ActivateWindow(1105)')]}
@@ -467,6 +467,19 @@ def top_nav(active, down=None):
     return nav
 
 
+LAZY = re.compile(r'(<variable name="Portrait_Cache_(?:Hero|Row)_(movies|tv)(?:_\d+)?">)(?!<value condition="[^"]*Portrait\.Seen)')
+
+
+def lazy_tab_rows(text):
+    """Owner 2026-12-15: after a stream stops Kodi reloads every Home row, 0.4 s each, about 23 of them, and 9 or 10 belong to the Movies and TV tabs that are not showing. Those rows take
+    no source (an empty first value, as the first-run cover does) until the tab has been opened once in this session (Portrait.Seen.<tab>, set by the tab's pill)."""
+    def first(match):
+        tab = match.group(2)
+        gate = '!String.IsEqual(Window(Home).Property(Portrait.Tab),%s) + String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))' % (tab, tab)
+        return '%s<value condition="%s"></value>' % (match.group(1), gate)
+    return LAZY.sub(first, text)
+
+
 def install(skin, fixture=False):
     skin = Path(skin)
     if not (skin / 'extras/portrait/white.png').exists():
@@ -500,6 +513,12 @@ def install(skin, fixture=False):
     if not original.exists():
         original.write_bytes((target / 'Home.xml').read_bytes())
     (target / 'Home.xml').write_text(xml)
+    includes = target / 'Includes_Portrait.xml'
+    if includes.is_file() and not fixture:
+        old = includes.read_text(encoding='utf-8')
+        new = lazy_tab_rows(old)
+        if new != old:
+            includes.write_text(new, encoding='utf-8')
     # Fuse's separate top-menu overlay otherwise draws a second navigation bar
     # over the Windows Home. Disable only that overlay on Home in this skin copy.
     overlay_path = target / 'Custom_1182_Dialog_Topmenu_Overlay.xml'
