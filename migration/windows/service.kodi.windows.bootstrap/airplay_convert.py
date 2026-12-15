@@ -61,6 +61,12 @@ def refused_subtitles(said):
     return 'subtitle' in low or 'text to text' in low or 'bitmap to bitmap' in low or 'mov_text' in low or 'codec none' in low or 'tag mov_text' in low
 
 
+def bad_duration(said):
+    """True when the MP4 muxer stopped on a stream with an invalid duration ("Application provided duration ... in stream N is invalid": Severance, 2026-12-15). It is retried without subtitle tracks."""
+    low = str(said or '').lower()
+    return 'application provided duration' in low or ('duration' in low and 'invalid' in low)
+
+
 APPLE = ('appletv', 'homepod', 'mac', 'iphone', 'ipad')
 
 
@@ -264,7 +270,7 @@ class Converter(object):
             time.sleep(0.25)
         if self.process.returncode != 0 or not os.path.isfile(out) or os.path.getsize(out) < 1000:
             said = self._error()
-            self.refused = refused_subtitles(said) and any('-c:s' == x for x in args)
+            self.refused = (refused_subtitles(said) or bad_duration(said)) and any('-c:s' == x for x in args)
             self.log('convert: ffmpeg stopped (code %s): %s' % (self.process.returncode, said))
             return False
         return True

@@ -44,7 +44,7 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
         return False
     cancelled = cancelled or threading.Event()
     pieces = (total + piece - 1) // piece
-    state = {'next': 0, 'done': 0, 'bytes': 0, 'failed': False}
+    state = {'next': 0, 'done': 0, 'bytes': 0, 'failed': False, 'allowed': max(1, min(workers, pieces)), 'refusals': 0, 'retry': []}
     lock = threading.Lock()
     began = time.monotonic()
     try:
@@ -54,7 +54,7 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
         log('fetch: no room or no access for the local copy (%s)' % type(error).__name__)
         return False
 
-    def worker():
+    def worker(number):
         try:
             handle = open(dest, 'r+b')
         except OSError:
@@ -63,37 +63,55 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
         with handle:
             while not state['failed'] and not cancelled.is_set():
                 with lock:
-                    index = state['next']
-                    state['next'] += 1
-                if index >= pieces:
-                    return
+                    if number >= state['allowed']:      # the link refused too many at once: this connection stands down
+                        return
+                    if state['retry']:
+                        index = state['retry'].pop()
+                    else:
+                        index = state['next']
+                        state['next'] += 1
+                if index >= pieces:      # nothing new to take: wait in case another connection hands a piece back
+                    with lock:
+                        finished = state['done'] >= pieces
+                    if finished:
+                        return
+                    time.sleep(0.2)
+                    continue
                 start, end = index * piece, min(total, (index + 1) * piece) - 1
-                for attempt in range(3):
-                    try:
-                        request = urllib.request.Request(source, headers={'Range': 'bytes=%d-%d' % (start, end), 'User-Agent': 'Mozilla/5.0'})
-                        with urllib.request.urlopen(request, timeout=30) as answer:
-                            if getattr(answer, 'status', 200) != 206:
-                                raise OSError('not a partial answer')
-                            at = start
-                            while at <= end:
-                                block = answer.read(min(1 << 20, end - at + 1))
-                                if not block:
-                                    raise OSError('short read')
-                                handle.seek(at)
-                                handle.write(block)
-                                at += len(block)
-                                with lock:
-                                    state['bytes'] += len(block)
-                        break
-                    except Exception:
-                        if attempt == 2 or cancelled.is_set():
+                got = 0
+                try:
+                    request = urllib.request.Request(source, headers={'Range': 'bytes=%d-%d' % (start, end), 'User-Agent': 'Mozilla/5.0'})
+                    with urllib.request.urlopen(request, timeout=30) as answer:
+                        if getattr(answer, 'status', 200) != 206:
+                            raise OSError('not a partial answer')
+                        at = start
+                        while at <= end:
+                            block = answer.read(min(1 << 20, end - at + 1))
+                            if not block:
+                                raise OSError('short read')
+                            handle.seek(at)
+                            handle.write(block)
+                            at += len(block)
+                            got += len(block)
+                            with lock:
+                                state['bytes'] += len(block)
+                    with lock:
+                        state['done'] += 1
+                except Exception as error:   # noqa: BLE001
+                    with lock:
+                        state['bytes'] -= got
+                        state['retry'].append(index)
+                        state['refusals'] += 1
+                        code = getattr(error, 'code', None)
+                        if state['allowed'] > 1:      # a refusal (429, 403, 5xx, a closed connection): half the connections, and the piece goes back
+                            state['allowed'] = max(1, state['allowed'] // 2)
+                            log('fetch: refused (%s), down to %d connection(s)' % (code or type(error).__name__, state['allowed']))
+                        elif state['refusals'] > 6 + 2 * pieces // 100:      # one connection and still failing: give up, ffmpeg reads the link itself
                             state['failed'] = True
                             return
-                        time.sleep(0.5 + attempt)
-                with lock:
-                    state['done'] += 1
+                    time.sleep(1.0)
 
-    threads = [threading.Thread(target=worker, daemon=True) for _ in range(max(1, min(workers, pieces)))]
+    threads = [threading.Thread(target=worker, args=(n,), daemon=True) for n in range(max(1, min(workers, pieces)))]
     for thread in threads:
         thread.start()
     last = began
@@ -106,7 +124,7 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
     ok = state['done'] == pieces and not state['failed'] and not cancelled.is_set()
     took = time.monotonic() - began
     if ok:
-        log('timeline +%.1f s: fetch: whole, %d MB in %.1f s (%.1f MB/s, %d connections)' % (since(), total // 1048576, took, total / 1048576 / max(0.1, took), len(threads)))
+        log('timeline +%.1f s: fetch: whole, %d MB in %.1f s (%.1f MB/s, %d connections to start, %d at the end, %d refusals)' % (since(), total // 1048576, took, total / 1048576 / max(0.1, took), len(threads), state['allowed'], state['refusals']))
         return True
     log('fetch: %s after %.1f s' % ('cancelled' if cancelled.is_set() else 'failed', took))
     try:

@@ -7,8 +7,24 @@ import json
 import os
 import subprocess
 import threading
+import time
 
 NO_WINDOW = 0x08000000      # CREATE_NO_WINDOW
+
+
+def warm(add_on_folder, log=lambda text: None, wait=120):
+    """Starts the helper once and stops it again, so its Python and libraries are read from the disk (and scanned by antivirus) before the first cast. The first Play on TV after a
+    restart answered nothing for 30 s ("AirPlay is not ready", build 152, 2026-12-15); the next one was fine. Never raises."""
+    try:
+        helper = Helper(add_on_folder, log)
+        began = time.monotonic()
+        ok = helper.start(wait=wait)
+        log('helper warm-up: %s in %.1f s' % ('ready' if ok else 'did not load (%s)' % ((helper.ready or {}).get('error') or '?'), time.monotonic() - began))
+        helper.stop()
+        return ok
+    except Exception as error:   # noqa: BLE001
+        log('helper warm-up: %s' % type(error).__name__)
+        return False
 
 
 def paths(add_on_folder):

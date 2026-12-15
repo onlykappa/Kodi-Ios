@@ -85,13 +85,14 @@ def existing(source, root=None):
     return None
 
 
-def eligible(source):
-    """A web link worth remuxing ahead of the tap: not loopback, not a live playlist, no headers, not a Drive host."""
+def eligible(source, own=False):
+    """A web link worth remuxing ahead of the tap: not loopback, not a live playlist, no headers, not a Drive host. `own`: the video was started by the app's own stream route
+    (action=own_play), so its loopback link is the stream broker, which is fine to read ahead; the Drive proxy is never an own_play link (quota)."""
     low = str(source or '').lower()
     if not low.startswith(('http://', 'https://')) or '|' in low:
         return False
     host = low.split('//', 1)[1].split('/', 1)[0].split('@')[-1].split(':')[0]
-    if host in ('127.0.0.1', 'localhost', '::1', '[::1]') or any(x in host for x in BLOCKED_HOSTS):
+    if (host in ('127.0.0.1', 'localhost', '::1', '[::1]') and not own) or any(x in host for x in BLOCKED_HOSTS):
         return False
     path = low.split('?')[0]
     return not (path.endswith(('.m3u8', '.mpd')) or '.m3u8' in low)
@@ -215,7 +216,11 @@ def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
                         log('prewarm: dropped (playback ended)')
                     current['run'] = None
                 continue
-            if current['run'] is not None or source in current['tried'] or now - current['since'] < STEADY or not eligible(source):
+            try:
+                own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')
+            except Exception:   # noqa: BLE001
+                own = False
+            if current['run'] is not None or source in current['tried'] or now - current['since'] < STEADY or not eligible(source, own):
                 continue
             current['tried'].add(source)
             folder = folder_for(source)

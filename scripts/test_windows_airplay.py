@@ -1306,6 +1306,48 @@ class ParallelFetch(unittest.TestCase):
         self.assertFalse(self.f.fetch(self.serve(data, break_at=1024 * 1024), self.dest, self.said.append, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
         self.assertFalse(os.path.exists(self.dest))
 
+    def test_a_refusing_link_halves_the_connections_and_still_finishes(self):
+        import http.server
+        import threading
+        data = os.urandom(4 * 1024 * 1024)
+        busy = {'now': 0, 'peak': 0}
+        lock = threading.Lock()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                a, b = self.headers['Range'].split('=')[1].split('-')
+                a, b = int(a), min(int(b), len(data) - 1)
+                with lock:
+                    busy['now'] += 1
+                    busy['peak'] = max(busy['peak'], busy['now'])
+                    refuse = busy['now'] > 2 and a > 0      # more than 2 at once: refused (like AllDebrid)
+                try:
+                    if refuse:
+                        self.send_response(429)
+                        self.end_headers()
+                        return
+                    self.send_response(206)
+                    self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b, len(data)))
+                    self.send_header('Content-Length', str(b - a + 1))
+                    self.end_headers()
+                    import time as _t
+                    _t.sleep(0.05)
+                    self.wfile.write(data[a:b + 1])
+                finally:
+                    with lock:
+                        busy['now'] -= 1
+
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = 'http://127.0.0.1:%d/v.mkv' % server.server_port
+        self.assertTrue(self.f.fetch(url, self.dest, self.said.append, workers=8, piece=256 * 1024, minimum=1024, local_ok=True))
+        self.assertEqual(open(self.dest, 'rb').read(), data)
+        self.assertTrue(any('refused' in x for x in self.said))
+
     def test_only_plain_web_links_qualify(self):
         self.assertTrue(self.f.eligible('https://cdn.example.com/a.mkv'))
         self.assertFalse(self.f.eligible('http://127.0.0.1:9999/a.mkv'))
@@ -1320,6 +1362,43 @@ class ParallelFetch(unittest.TestCase):
         data = os.urandom(3 * 1024 * 1024)
         self.assertFalse(self.f.fetch(self.serve(data), self.dest, cancelled=stop, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
         self.assertFalse(os.path.exists(self.dest))
+
+
+class LaterFixes(unittest.TestCase):
+    def test_the_duration_error_is_recognised(self):
+        import airplay_convert as ac
+        self.assertTrue(ac.bad_duration('[mp4 @ 0000] Application provided duration: 18200436000 in stream 8 is invalid'))
+        self.assertFalse(ac.bad_duration('Subtitle encoding currently only possible from text to text'))
+
+    def test_prewarm_takes_an_own_stream_loopback_link_but_never_without_the_flag(self):
+        import airplay_prewarm as pw
+        self.assertFalse(pw.eligible('http://127.0.0.1:5000/abc'))
+        self.assertTrue(pw.eligible('http://127.0.0.1:5000/abc', own=True))
+        self.assertFalse(pw.eligible('http://127.0.0.1:5000/abc|Referer=x', own=True))
+        self.assertTrue(pw.eligible('https://cdn.example.com/a.mkv'))
+
+    def test_warm_starts_and_stops_the_helper(self):
+        import airplay_client as ac
+
+        class Fake(object):
+            def __init__(self, folder, log=None):
+                self.ready = {'ok': True}
+                self.stopped = False
+
+            def start(self, wait=30):
+                return True
+
+            def stop(self):
+                Fake.stopped = True
+        original = ac.Helper
+        ac.Helper = Fake
+        try:
+            said = []
+            self.assertTrue(ac.warm('x', said.append))
+            self.assertTrue(Fake.stopped)
+            self.assertTrue(any('ready' in x for x in said))
+        finally:
+            ac.Helper = original
 
 
 if __name__ == '__main__':

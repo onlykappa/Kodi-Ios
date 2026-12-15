@@ -299,6 +299,14 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
             import playontv_ui
             return playontv_ui._converter(source, source, time.monotonic(), background=True)
         threading.Thread(target=airplay_prewarm.run, args=(xbmc, None, monitor, log, prewarm_maker), name='kodi-windows-airplay-prewarm', daemon=True).start()   # a streamed video the TV cannot play as it is is made TV-friendly in the background, so Play on TV is near instant
+        import airplay_client
+
+        def warm_airplay():
+            if monitor.waitForAbort(40):      # after the start-up work, so the first Home is not slowed
+                return
+            import os as _os
+            airplay_client.warm(_os.path.dirname(_os.path.abspath(__file__)), lambda text: log('Kodi Windows play on TV: ' + text))
+        threading.Thread(target=warm_airplay, name='kodi-windows-airplay-warm', daemon=True).start()
         import gpu_probe
         threading.Thread(target=gpu_probe.run, args=(xbmc, monitor, log), name='kodi-windows-gpu-probe', daemon=True).start()   # does the card decode AV1: the ranking's codec rule
         import show_warm
