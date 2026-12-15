@@ -1027,3 +1027,27 @@ Owner said skip the 147 table and put everything into 148. windows-pc-speed tip 
 Tests: UI suite OK; test_windows_airplay only the 3 base Helper failures (WinError 216, same on base); check_project unchanged.
 Next on 148 (installed, no hot copies): TV remote seek/skip reflected in bar and times, Watch on this PC, Stop, stage timeline, one streamed show, sports/live. Opening-speed table skipped by owner. Live channel card is queued after this.
 BATON: advisor
+
+
+## PC report: opening speeds on INSTALLED build 148 (no hot copies, userdata kept)
+Build 148 (3595218b) from run 49417703113, extracted fresh, owner userdata copied in. Method: Player.Open of the app's own play route, tap to first picture with time advancing, quality sheet auto-accepted (its time is about 0.2 s, so effectively excluded). Titles chosen by the owner. 1 run each (3 different titles per class); the first run was a cold first open of the session.
+
+| Class | Title | Quality | Tap to picture | Find (took) | Play result (took) | vs target |
+|---|---|---|---|---|---|---|
+| New show | Black Clover S2E10 | 4K | 14.0 s | 1.5 s | 4.0 s | OK (4K 15) |
+| New show | Black Clover S2E11 | 4K | 10.5 s | 1.1 s | 3.0 s | OK |
+| New show | Black Clover S2E12 | n/a in log | 13.0 s | 2.7 s | 5.0 s | slow stage below |
+| New movie | Diary of a Wimpy Kid (2010) | 1080p | 7.0 s | 1.3 s | 4.1 s | OK (10) |
+| New movie | Rodrick Rules (2011) | 1080p | 10.5 s | 1.7 s | 4.5 s | 0.5 s over |
+| New movie | Dog Days (2012) | 1080p | 10.3 s | 1.4 s | 3.7 s | 0.3 s over |
+
+Show median 13.0 s, worst 14.0 s (4K target 15, passes; vs 1080p target 10 it would not). Movie median 10.3 s, worst 10.5 s vs 10 s: marginal fail, 2 of 3 over by under 0.6 s.
+Slow stages: (1) the plugin start before the open begins, about 2.7 s on the cold first run; (2) the gap between the quality sheet and the first find on E12 (find finished +6.1 s after begin vs +2.6 s on E11: the cache-check stage before the search); (3) the find itself 1.1 to 2.7 s; (4) play result (rank + resolve) 3.0 to 5.0 s, the largest part.
+
+### Sports (own section)
+Opened Sports, Live Now (3 live college basketball games), a game page: the source search starts by itself at once ("source search asked in 0 ms"). Game 1 (N'Western St v UT Martin): 16 providers all answered "no match"; it gave up in about 15 s (search start to last provider). So: finding streams for a low-profile college game fails after about 15 s, no opening card reached. Games 2 and 3 NOT measured (my navigation slipped back to the Sports page). NBA games at 4 PM were not live yet. Median vs 5 s: not measurable, no game found a stream. What is slow: the whole search (about 15 s to say none); a game with no source should say so sooner.
+Live channel: NOT measured. The Live channels page (150 sports channels) opened, but remote input did not move focus into the channel grid (Down did nothing, focus stayed on Back), so no channel could be pressed without the mouse. Flag: needs a mouse tap on a channel or a better test hook.
+
+### Also
+Streamed-show cast bug: suspect that the PC relay (24fc2e47) passes raw MKV bytes through; an AirPlay TV cannot play Matroska, hence "loads forever". Not yet reproduced on 148 (next). Live channel opening card is queued after.
+BATON: advisor
