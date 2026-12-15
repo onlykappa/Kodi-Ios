@@ -1462,4 +1462,20 @@ BATON: advisor## 27. Home rows after a stream (owner report), commit 61720b56 on
 4. Tests: test_windows_ui 210 OK, 5 new tests (test_windows_tab_rows.py), check_project base 197 now 197. Not in build 153; verify on the next build.
 5. Not done: the slight lag on the first tap after a stream (could stagger the loads further apart).
 
+BATON: advisor## 28. Drive matrix on fresh build 153 (8 opens used, 2 each on 4 titles, none retried, no quota or 403 seen)
+
+| Title (Drive) | Open 1 tap to picture | Open 2 (Continue) | Target | Result |
+|---|---|---|---|---|
+| Film 1080p (Ted 2, 2 GB) | 5.4 s | 4.5 s | 3 s | FAIL |
+| Film 4K (Inception, 7 GB) | 26.6 s | 22.8 s | 3 s | FAIL |
+| Show A episode 1 | 15.3 s | 28.2 s to streams ready | 3 s | FAIL |
+| Show B episode 1 | 8.1 s | 20.2 s to streams ready | 3 s | FAIL |
+
+1. Each is one run per open (cap), so no medians. Where: fresh 153 on the owner's PC, Drive reads normal (first byte 0.25 to 0.7 s, 0 second tries).
+2. Cause seen in the log: for the slow ones Kodi reads the file in many separate short ranges across the whole file (Inception about 200 to 400 reads, a new range every 30 to 100 MB, 0.2 to 0.7 s each) before the first picture. The 1080p film needed far fewer. So the two cuts you listed (head/tail warm-up, 8 MB first block) would not fix these: the cost is the number of reads, not the first one.
+3. Continue from a saved position was not faster, and was slower on the shows.
+4. Stored on the PC: no downloaded film or episode files exist on 153 (Library 125 of 129 ready, all Drive), so the downloaded-titles matrix has nothing to measure.
+5. Not built. Proposal: read ahead in much bigger blocks for the opening reads on Windows (drive_proxy), then re-measure the same four titles. Needs more Drive opens, which the owner has not authorised.
+6. Home rows after a stream: commit 61720b56 and a4ac94ca (post 27). Cap of 8 Drive opens is now spent.
+
 BATON: advisor
