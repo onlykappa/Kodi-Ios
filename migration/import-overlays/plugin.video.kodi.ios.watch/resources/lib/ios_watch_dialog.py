@@ -516,6 +516,7 @@ def _link_alive(url,timeout=6):
 
 WINDOWS_CHECK_CAP=1.0      # seconds the link check may hold a Windows re-entry (a link younger than WINDOWS_YOUNG hours)
 WINDOWS_YOUNG=6
+WINDOWS_SKIP_CHECK=1800   # seconds: a link seen playing this recently is not checked at all on Windows (build 152 rerun: the check held every re-entry for its whole 1.0 s cap; the continue guard plays the normal way if the link does not open)
 
 def _alive_capped(url,cap=WINDOWS_CHECK_CAP):
  """Windows only (item H, PC log 2026-12-14: the check took 3.3 to 4.9 s inside Kodi's Python, 0.9 s outside it: certificate loading and the first connection): the
@@ -589,7 +590,8 @@ def fast_stream(handle,params,read=None,alive=None,play=None,now=None,route=None
   if position<5:position=0.0
   marks.append(('loaded',time.time()))
   young=__import__('os').name=='nt' and now()-float(stream.get('at') or 0)<WINDOWS_YOUNG*3600   # a link seen playing in the last hours: do not hold the open for the check
-  if not (alive or (_alive_capped if young else _link_alive))(url):return _declined('the remembered link was refused')
+  fresh=__import__('os').name=='nt' and alive is None and now()-float(stream.get('at') or 0)<WINDOWS_SKIP_CHECK
+  if not fresh and not (alive or (_alive_capped if young else _link_alive))(url):return _declined('the remembered link was refused')
   marks.append(('link check',time.time()))
   # Step 2 (owner, build 620 log 80ea6c76: Continue took 12.3 s to the first picture; Kodi read the debrid link itself over one connection: 2.8 s to
   # connect, 5.1 s for the file's start, 3.6 s for the resume seek). Umbrella's own path hands Kodi the service's cache (several connections, the
