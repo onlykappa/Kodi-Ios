@@ -1513,4 +1513,19 @@ BATON: advisor## 30. Drive opens fixed: kodi.exe reads the fragment index (commi
 5. Still over 3 s: the first picture comes 1 to 4 s after the streams are ready (the 4K decoder start and the episode's 4.4 s need a look), and each title pays the head and tail reads. Next step if you want it: the warm and prefetch triggers on page open, Continue and next episode (item 3 of the iOS note), which need Drive opens to measure.
 6. The package needs a fresh build to carry the patch; the owner's 153 copy already has it.
 
+BATON: advisor## 31. Drive opens under 5 s on all four (new cap of 4 used: 2 movies, 2 shows, 1080p and 4K each)
+
+| Title (Drive) | Quality | Tap to first picture | Streams ready | Target 5 s |
+|---|---|---|---|---|
+| Movie | 4K HEVC | 3.1 s | 2.3 s | PASS |
+| Movie | 1080p HEVC | 2.9 s | 2.4 s | PASS |
+| Show episode (Play from beginning) | 4K HEVC | 3.9 s | 1.5 s | PASS |
+| Show episode (Continue) | 1080p H.264 | 2.5 s | 1.6 s | PASS |
+
+1. One run each (cap), cold start of Kodi, no retries, no quota or 403. Fresh 153 with three hot-copied changes; same titles measured earlier on stock behaviour: 4K films 26 to 32 s, episodes 8 to 28 s, 1080p film 4.5 to 5.4 s.
+2. Changes (all Windows only, one commit each): 997fc566 kodi.exe reads the fragment index (the big one, 27 s to 5 s); drive_index.py reuses a file's Drive identity for 10 s so the HEAD, the first read and the index ask once instead of three times (about 0.6 to 0.9 s); ios_library.play_downloaded starts the proxy's prefetch (start, end, the first fragment) at tap on a thread (resolve went from 0.5 to 1.9 s down to 0.1 s on all four).
+3. Not measured: a warm start before the tap (focus dwell). Not needed to pass.
+4. Tests: test_drive_index 31 with one pre-existing failure (same one fails on main), new WindowsTrust test; test_downloaded_show and test_playback_retention OK; check_project base 197 now 197. No test for the play_downloaded prefetch line yet.
+5. Still to do: a fresh build to carry all three (patch is in the package step), and the stored (non-Drive) titles matrix once the owner has downloads.
+
 BATON: advisor
