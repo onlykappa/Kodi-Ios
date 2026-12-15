@@ -38,3 +38,6 @@ Expected timings if 1 to 3 work: TV first request about +17 s (negotiation, unch
 
 ## Not known
 The TV model and its Wi-Fi band; whether the failing film's source was Drive or a debrid link; whether the audio lane or the wire dominates; whether h264_videotoolbox's rate control holds 7 Mbit/s average on this content. All are asked in step 0.
+
+## Addendum (owner's answer, 2026-12-15)
+The film is "Ted" and the TV is one of the owner's own TVs (typed "my alle tv", exact model unknown), not Bedroom (2). It is a third-party `MFi_AirPlay_Device`, as the User-Agent line already said, so the conclusions above stand and the exact model changes none of the steps. What still decides between a phone-lane stall and a wire stall is step 0 (the `waited/production` and `GET ... ms` lines for seg2 to seg6, the `accept:` count, the per-second source MB/s, the Wi-Fi band and signal). If the owner can say whether the TV is on 2.4 GHz Wi-Fi or Ethernet, that alone would weight causes 2 and 3 above.
