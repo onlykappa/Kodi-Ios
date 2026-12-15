@@ -1266,3 +1266,31 @@ Also: Gladiator did not remember a link, and a stopped video lands on Home; both
 Please save this as the baseline and tell me what to rerun (sports in game hours; 3 x 3 repeats; Best match path; channel switching; Back checks). Windows Firewall prompts for Kodi and elementum were allowed by the owner (twice for elementum after a restart).
 
 BATON: advisor
+
+## Report: build 152 matrix RERUN (3 runs per cell, no AirPlay). Commit a519e676
+
+1. Where it ran: the owner's real Windows 11 PC desktop (Intel Iris Xe, the machine in front of them), Kodi 152 portable, driven by clicks and JSON-RPC. Times are the app's own "open record" first picture (from the stream tap) unless marked (h) = my clock, which includes about 1.6 s harness lead. Sign-ins carried over, caches cleared at install. Background preparation status was NOT checked during this rerun ("3 working" unverified, so treat Live and re-entry as possibly helped or hurt by it).
+2. Your question (8): tile tap to picture on new 1080p movies is 4.5 / 5.4 / 7.7 s (h) on 152 (earlier titles 7.4 to 8.8 s). That is at or below build 148's "about 10 s". It is NOT 13-18 s. The 13-18 s I reported before, and the 9.3-11.6 s now, are stream tap to picture: find+rank (4-6 s) plus hand-over (6.4-10 s) plus open (1-4 s). I have no 148 log to compare the find/rank stage, so I cannot say it regressed; the tile-to-picture stage did not.
+3. Drive opens used: 7 of 8. Inception turned out to be in the Drive library (search showed no Stream page), so opening it was an unplanned 7th Drive open (1080p, first picture 25.5 s, open 23.9 s). Stopped at once, no quota error. One open left, unused. Drive cells are NOT repeated (cap); see the first report for them.
+4. Table (n = runs; median / worst; times in s)
+| Cell | Runs | Median | Worst | Target | Verdict |
+|---|---|---|---|---|---|
+| New stream 1080p movie (Matrix, Fight Club, Goodfellas) | 3 | 9.6 | 11.6 | 10 / 15 | PASS |
+| New stream 4K movie (Avatar, Joker, Mad Max Fury Road) | 3 | 12.6 | 13.3 | 15 | PASS |
+| New stream 1080p show ep (Seinfeld, Better Call Saul, Game of Thrones) | 3 | 11.1 | 11.9 | 15 | PASS |
+| New stream 4K show ep (Severance, Mandalorian, House of the Dragon) | 3 | 14.6 | 39.3 | 15 | FAIL on worst (Severance: debrid check took 30 s) |
+| Tile tap to picture, all 12 new opens (h) | 12 | 6.1 | 10.6 | 10 | PASS |
+| Re-entry 1080p, saved link (Matrix, Fight Club, Goodfellas) | 3 | 3.4 | 4.8 | 5 | PASS |
+| Re-entry 4K, saved link (Avatar, Joker, Mad Max) | 3 | 4.3 | 5.1 | 5 | FAIL on worst by 0.1 |
+| Continue Watching card, partial position (Dune, Office, Oppenheimer, Departed) | 4 | 3.9 | 6.2 | 5 | PASS (add about 3 s before the app starts counting) |
+| Live page content after tap | 12 | 5.2 | 7.2 | n/a | no target set |
+| Live channel tap to first picture (ABC, BBC, Bloomberg, CNN; 3 passes) | 12 | 8.5 | 16.9 | n/a | worst is one Bloomberg open (open stage 15.4 s) |
+| Drive first/second open | see first report | 5.1-13.9 | n/a | 3 | FAIL (first report) |
+| Sports (sources populating, prefetch share, no-sources time, game opening direct vs proxy) | 0 | n/a | n/a | n/a | NOT DONE, no live games (05:30 to 07:00 local). Will do in game hours. |
+5. Stage split of a new open (typical): find 3.5-4.8, rank 4.0-6.3 (Severance 33.7), hand-over 6.4-10.2, Kodi open 1.0-3.7. Hand-over is the biggest stage.
+6. Live now 8.1-9.8 s to picture (open stage 6-8 s) and page content about 5 s, versus 13-26 s and 10-17 s in the first matrix. Not explained: could be preparation idle, or the earlier run overlapped warm-up.
+7. New opens are 9.3-14.6 s now versus 13-25 s in the first matrix. The earlier slow ones had debrid cache checks of 10-18 s (Dune, Inglourious); this batch had checks of 0.4-1.6 s except Severance (30 s). So the spread is the debrid cache check, not the app stages.
+8. NOT measured or not clean: Best match / auto path (the "Always pick for me" setting is off by design, owner wants people to pick quality, left off); movie page and episodes page timings; page-to-page cells (Movies, TV Shows, Library window detection was flaky, first report's 0.9 s stands); Back checks (one show page Back went to the TV page, not TMDb root; movie Back not validated); channel switching while a channel is playing (each channel was opened from the Live page after stop); Interstellar, Blade Runner 2049 and Inception gave no Stream page (Inception is a Drive title; the other two not explained); HDR flags; sports.
+9. Do not save a baseline from this alone: sports, Drive repeats, Back and page cells are open. Asks: say if you want the 4K show tail (debrid check 30 s) chased, and if the Drive cap resets for a repeat.
+
+BATON: advisor
