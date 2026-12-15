@@ -253,6 +253,29 @@ def pick_for_check(items, limit):
     return chosen
 
 
+CHECK_CAP = 9.0        # Windows only: seconds the whole debrid cache check may take (build 152 rerun: Severance 4K waited 30 s for one slow service; the other services answered in 0.4 s)
+
+
+def _capped(call, cap):
+    """call() on a thread, waited for at most `cap` seconds. -> (answered, value). A call that is still running is left to finish by itself (its answer is dropped)."""
+    import threading
+    box = []
+
+    def work():
+        try:
+            box.append(('ok', call()))
+        except Exception as error:   # noqa: BLE001
+            box.append(('error', error))
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    worker.join(max(0.1, cap))
+    if not box:
+        return False, None
+    if box[0][0] == 'error':
+        raise box[0][1]
+    return True, box[0][1]
+
+
 def check(items, pool, log=None, refused=None):
     """Mark each row cached / unchecked / uncached / unknown, in place. One batched call per service that can answer (TorBox's checkcached); a
     service that cannot answer leaves its rows `unchecked` (AllDebrid answers through magnet/instant, as Umbrella does). A failed call leaves them `unknown`."""
@@ -275,6 +298,7 @@ def check(items, pool, log=None, refused=None):
         except Exception:
             blind = True
     answered = False
+    began = time.monotonic()
     for service in pool:
         if not hashes:
             break
@@ -289,7 +313,22 @@ def check(items, pool, log=None, refused=None):
                 continue
             limit = getattr(client, 'CHECK_LIMIT', 0)
             asked = set(pick_for_check(items, limit)) if limit else set(hashes)
-            hit = ask([h for h in hashes if h in asked]) if limit else ask(hashes)
+            if _os_name.name == 'nt':
+                left = CHECK_CAP - (time.monotonic() - began)
+                if left <= 0.2:
+                    line(log, 'check service=%s outcome=skipped (the check budget of %.0f s is spent)' % (_word(service.name), CHECK_CAP))
+                    blind = True
+                    continue
+                answered_in_time, hit = _capped(lambda: ask([h for h in hashes if h in asked]) if limit else ask(hashes), left)
+                if not answered_in_time:
+                    line(log, 'check service=%s outcome=slow (no answer in %.0f s, rows stay unchecked)' % (_word(service.name), left))
+                    blind = True
+                    for item in items:
+                        if item['cache'] == UNCHECKED:
+                            item['cache'] = UNKNOWN
+                    continue
+            else:
+                hit = ask([h for h in hashes if h in asked]) if limit else ask(hashes)
         except Exception as error:
             line(log, 'check service=%s outcome=error:%s code=%s' % (_word(service.name), type(error).__name__, _word(getattr(error, 'code', ''))))
             blind = True        # a service that could not answer must not let another's "not cached" stand for it
