@@ -1294,3 +1294,14 @@ BATON: advisor
 9. Do not save a baseline from this alone: sports, Drive repeats, Back and page cells are open. Asks: say if you want the 4K show tail (debrid check 30 s) chased, and if the Drive cap resets for a repeat.
 
 BATON: advisor
+
+## Report: build 152 movie page and episodes page timings (owner asked, no AirPlay)
+
+1. Ran on the owner's real PC desktop, Kodi 152, after the rerun. (h) = includes about 1.6 s harness lead, shown here minus that lead where noted. 3 runs each.
+2. Movie page (card tap to the Stream/Download page drawn; 6 new movies from the rerun, (h) not corrected): 2.7, 3.3, 3.5, 3.6, 5.6, 6.2. Median 3.5 s, worst 6.2 s (the two slowest are the 4K ones, Avatar and Joker). Target not set; PASS if 5 s, worst FAIL by 1.2.
+3. Episodes page (show card tap to the episode list on screen, lead removed): Seinfeld 1.1 s (list was already known, a repeat visit), Severance 9.8 s to the list call and about 11.5 s drawn, Game of Thrones 9.5 s and about 10.5 s drawn. The page shell (title, Play, seasons) is up at 1.1-1.2 s in all three. Median about 10 s, worst about 11.5 s. FAIL against a 3 s target on a first visit.
+4. Cause, found in code, not a network wait: migration/windows/service.kodi.windows.bootstrap/show_watch.py has WAIT = 8.0, the seconds it lets the episode list fill after the seasons appear before it "recovers" by loading the season folder itself. On Severance and Game of Thrones the list stayed empty, then the season folder answered in 0.2 s (log: "season folder returned 9 items in 0.2 s", "opened the season as the page itself"). So about 8 s of the 10 s is the fixed wait, and the data was there in 0.2 s. A repeat visit with cached episodes (Seinfeld) skips it.
+5. Idea (not changed, needs your call): start the season-folder fetch at the same time the page opens when the episode list is empty at 1 s, instead of waiting 8 s. The comment in that file says 3 s double-fetched a slow big season (830 episodes) and 20 s was too long, so a race with a one-fetch guard or a 2 s wait would need a test on a big season.
+6. Still not measured: Back checks beyond one show page, page cells for Movies, TV Shows, Library, channel switching while playing, sports.
+
+BATON: advisor
