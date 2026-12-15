@@ -1,0 +1,64 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration' / 'windows'))
+import showcache  # noqa: E402
+
+SHOW = {'name': 'Demo', 'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg', 'overview': 'about', 'status': 'Ended', 'genres': [{'name': 'Drama'}], 'networks': [{'name': 'Net'}],
+        'episode_run_time': [45], 'external_ids': {'imdb_id': 'tt1', 'tvdb_id': 9, 'wikidata_id': None}, 'images': {'logos': [{'file_path': '/l.png'}]},
+        'seasons': [{'season_number': 0, 'name': 'Specials', 'episode_count': 2}, {'season_number': 2, 'name': 'Season 2', 'episode_count': 3, 'air_date': '2020-01-02', 'poster_path': '/s2.jpg'},
+                    {'season_number': 1, 'name': 'Season 1', 'episode_count': 4, 'air_date': '2019-05-06'}]}
+SEASON = {'name': 'Season 1', 'poster_path': '/s1.jpg', 'episodes': [
+    {'episode_number': 1, 'name': 'Pilot', 'overview': 'x', 'runtime': 50, 'air_date': '2019-05-06', 'still_path': '/e1.jpg', 'vote_average': 7.5, 'vote_count': 4},
+    {'episode_number': 2, 'name': 'Two', 'air_date': ''}]}
+
+
+def get(url):
+    return SEASON if '/season/' in url else SHOW
+
+
+class Direct(unittest.TestCase):
+    def test_seasons_in_order_with_specials_last(self):
+        data = showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=5', 'k', get)
+        self.assertEqual([i['label'] for i in data['items']], ['Season 1', 'Season 2', 'Specials'])
+        first = data['items'][0]
+        self.assertEqual(first['url'], 'plugin://plugin.video.themoviedb.helper/?info=episodes&tmdb_type=tv&tmdb_id=5&season=1')
+        self.assertTrue(first['is_folder'])
+        self.assertEqual(first['infolabels']['episode'], 4)
+        self.assertEqual(first['art']['tvshow.clearlogo'], 'https://image.tmdb.org/t/p/original/l.png')
+        self.assertEqual(first['unique_ids']['tvshow.imdb'], 'tt1')
+        self.assertNotIn('tvshow.wikidata', first['unique_ids'])
+        self.assertEqual(data['props']['param.tmdb_id'], '5')
+
+    def test_episodes_labelled_and_playable(self):
+        data = showcache.build_direct('info=episodes&tmdb_type=tv&tmdb_id=5&season=1', 'k', get)
+        self.assertEqual([i['label'] for i in data['items']], ['1x01. Pilot', '1x02. Two'])
+        ep = data['items'][0]
+        self.assertEqual(ep['url'], 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=tv&tmdb_id=5&season=1&episode=1')
+        self.assertFalse(ep['is_folder'])
+        self.assertEqual(ep['infolabels']['duration'], 3000)
+        self.assertEqual(ep['art']['thumb'], 'https://image.tmdb.org/t/p/original/e1.jpg')
+        self.assertEqual(data['category'], 'Season 1')
+        self.assertEqual(data['props']['param.season'], '1')
+
+    def test_seasons_also_bring_season_one(self):
+        asked = []
+
+        def counting(url):
+            asked.append(url)
+            return get(url)
+        data = showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=5', 'k', counting)
+        (params, episodes), = data['extra']
+        self.assertEqual(params, 'info=episodes&tmdb_type=tv&tmdb_id=5&season=1')
+        self.assertEqual([i['label'] for i in episodes['items']], ['1x01. Pilot', '1x02. Two'])
+        self.assertEqual(len(asked), 2)     # the show once, season 1 once
+
+    def test_no_key_or_bad_id_gives_none(self):
+        self.assertIsNone(showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=5', '', get))
+        self.assertIsNone(showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=x', 'k', get))
+        self.assertIsNone(showcache.build_direct('info=episodes&tmdb_type=tv&tmdb_id=5', 'k', get))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -324,6 +324,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=show_warm.focus_warm, args=(xbmc, monitor, str(profile), lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({
             'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'properties': ['season', 'episode'], 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
             log), name='kodi-windows-show-focus-warm', daemon=True).start()   # WIN-155
+        threading.Thread(target=show_warm.connection_warm, args=(xbmc, monitor, lambda path: xbmc.executeJSONRPC(json.dumps({
+            'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video'}})), log), name='kodi-windows-tmdb-warm', daemon=True).start()
         threading.Thread(target=show_warm.search_warm, args=(xbmc, monitor, str(profile), lambda path: (json.loads(xbmc.executeJSONRPC(json.dumps({
             'jsonrpc': '2.0', 'id': 1, 'method': 'Files.GetDirectory', 'params': {'directory': path, 'media': 'video', 'properties': ['season', 'episode'], 'limits': {'start': 0, 'end': 60}}}))).get('result') or {}).get('files') or [],
             log), name='kodi-windows-search-warm-watch', daemon=True).start()   # the first TV results of a search are warmed before they are tapped

@@ -66,6 +66,9 @@ def serve(argv):
     """True when the saved listing was handed to Kodi (the plugin is then done). argv is sys.argv of the plugin."""
     try:
         handle, paramstring = int(argv[1]), argv[2][1:]
+        if _params(paramstring).get('info') == WARM_INFO:
+            warm_connection(handle)
+            return True
         if handle < 0 or not cacheable(paramstring):
             return False
         key = hashlib.sha1(paramstring.encode('utf-8')).hexdigest()[:20]
@@ -74,8 +77,30 @@ def serve(argv):
             win.clearProperty(BYPASS)
             return False
         path = _path(paramstring)
-        with open(path, encoding='utf-8') as f:
-            data = json.load(f)
+        built = False
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (IOError, OSError, ValueError):
+            data = direct(paramstring)      # nothing saved: TMDb's own web service answers in 0.3-0.6 s, TMDb Helper's build takes 5-8 s (owner 2026-12-15: a show page took 15 s)
+            if not data:
+                raise
+            built = True
+            for extra_params, extra in data.pop('extra', None) or []:      # season 1 came with the seasons: saved too, the first tap on a season is then instant
+                if extra and extra.get('items'):
+                    extra['t'] = time.time() - REFRESH_EPISODES - 1
+                    try:
+                        with open(_path(extra_params), 'w', encoding='utf-8') as f:
+                            json.dump(extra, f)
+                    except (IOError, OSError):
+                        pass
+            data['t'] = time.time() - REFRESH - 1       # saved as already old: the next open shows it at once and TMDb Helper builds the full one (watched marks, Trakt) behind that open.
+            try:                                        # Not now: TMDb Helper's interpreter is shared, a build started here made the next tap wait 5-8 s behind it.
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f)
+            except (IOError, OSError):
+                pass
         age = time.time() - data['t']
         if age > KEEP or not data.get('items') or data.get('sig') != _sig():
             _miss('stale (age %.0f s)' % age if age > KEEP else 'empty' if not data.get('items') else 'sign-in or language changed')
@@ -84,7 +109,7 @@ def serve(argv):
         replay(handle, data)
         import xbmc
         xbmc.log('showcache: served %d items in %.3f s (age %.0f s)' % (len(data['items']), time.perf_counter() - t0, age), xbmc.LOGINFO)
-        if age > (REFRESH_EPISODES if _params(paramstring).get('info') == 'episodes' else REFRESH):
+        if not built and age > (REFRESH_EPISODES if _params(paramstring).get('info') == 'episodes' else REFRESH):
             win.setProperty(BYPASS, key)
             import xbmc
             xbmc.executebuiltin('RunPlugin(plugin://plugin.video.themoviedb.helper/?%s)' % paramstring)
@@ -92,6 +117,201 @@ def serve(argv):
     except Exception as error:
         _miss('no saved file' if isinstance(error, (IOError, OSError)) else 'unreadable (%s)' % type(error).__name__)
         return False
+
+
+DIRECT_TIMEOUT = 4
+WARM_INFO = 'ios_tls_warm'
+
+
+def warm_connection(handle):
+    """The service asks for this once after Kodi starts: this interpreter then holds its TLS context and an open connection to TMDb, so the first show page does not pay the
+    2-5 s of setting them up (measured in Kodi: first request 2.1-5.5 s, later ones 1.0-1.3 s)."""
+    began = time.perf_counter()
+    try:
+        _get('https://api.themoviedb.org/3/configuration?api_key=%s' % _api_key())
+    except Exception:
+        pass
+    try:
+        import xbmc
+        import xbmcplugin
+        xbmcplugin.endOfDirectory(handle, succeeded=False)
+        xbmc.log('showcache: TMDb connection ready in %.2f s' % (time.perf_counter() - began), xbmc.LOGINFO)
+    except Exception:
+        pass
+IMG = 'https://image.tmdb.org/t/p/'
+
+
+def _api_key():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tmdbhelper', 'lib', 'api', 'api_keys', 'tmdb.py'), encoding='utf-8') as f:   # this file sits in the add-on's resources folder
+            import re
+            found = re.search(r"API_KEY\s*=\s*['\"]([0-9a-f]{20,})['\"]", f.read())
+        return found.group(1) if found else ''
+    except (IOError, OSError):
+        return ''
+
+
+_CONNECTION = {}
+
+
+def _get(url, opener=None):
+    """One GET of a TMDb web address, JSON back. The connection and the TLS context are kept between calls (TMDb Helper's interpreter lives on, reuselanguageinvoker):
+    setting up TLS inside Kodi took about 2 s for one small request, the second request on the same connection 0.1 s."""
+    if opener is not None:
+        with opener(url, timeout=DIRECT_TIMEOUT) as response:
+            return json.loads(response.read().decode('utf-8'))
+    import http.client
+    import ssl
+    from urllib.parse import urlsplit
+    import threading
+    parts = urlsplit(url)
+    slot = (parts.netloc, threading.get_ident())     # a connection is used by one thread at a time
+    target = parts.path + ('?' + parts.query if parts.query else '')
+    for attempt in (0, 1):
+        connection = _CONNECTION.get(slot)
+        if connection is None:
+            context = _CONNECTION.get('context') or _CONNECTION.setdefault('context', ssl.create_default_context())
+            connection = _CONNECTION[slot] = http.client.HTTPSConnection(parts.netloc, timeout=DIRECT_TIMEOUT, context=context)
+        try:
+            connection.request('GET', target, headers={'Accept': 'application/json'})
+            response = connection.getresponse()
+            body = response.read()
+            if response.status != 200:
+                raise IOError('TMDb answered %d' % response.status)
+            return json.loads(body.decode('utf-8'))
+        except Exception:
+            _CONNECTION.pop(slot, None)     # a stale connection: one more try on a fresh one
+            try:
+                connection.close()
+            except Exception:
+                pass
+            if attempt:
+                raise
+
+
+def _image(path, size):
+    return IMG + size + path if path else ''
+
+
+def build_direct(paramstring, key, get, sig='', language='en-US'):
+    """The saved-listing dict for info=seasons / info=episodes of a TV show, built from TMDb's web service (one request for seasons, one per season for episodes) instead of
+    TMDb Helper's own build. None on any failure. No watched marks or Trakt data: the full build runs behind it (serve) and replaces it."""
+    p = _params(paramstring)
+    tmdb, info = p.get('tmdb_id', ''), p.get('info')
+    if not key or not tmdb.isdigit() or info not in KINDS:
+        return None
+    base = 'https://api.themoviedb.org/3/tv/%s' % tmdb
+    season_detail, errors = {}, []
+    waiting = None
+    memo, raw_get = {}, get
+
+    def get(url):
+        if url not in memo:
+            memo[url] = raw_get(url)
+        return memo[url]
+    first = p.get('season', '') if info == 'episodes' else '1'      # the seasons page also asks season 1 now: the first tap on a season is then instant
+    if first.isdigit():
+        import threading
+
+        def fetch_season():
+            try:
+                season_detail.update(get('%s/season/%s?api_key=%s&language=%s' % (base, first, key, language)))
+            except Exception as error:
+                errors.append(error)
+        waiting = threading.Thread(target=fetch_season, daemon=True)
+        waiting.start()     # the season and the show are asked side by side
+    show = get('%s?api_key=%s&language=%s&append_to_response=external_ids,images&include_image_language=en,null' % (base, key, language))
+    title = show.get('name') or ''
+    logos = (show.get('images') or {}).get('logos') or []
+    shared = {'tvshow.poster': _image(show.get('poster_path'), 'w780'), 'tvshow.fanart': _image(show.get('backdrop_path'), 'original'),
+              'tvshow.landscape': _image(show.get('backdrop_path'), 'original'), 'fanart': _image(show.get('backdrop_path'), 'original'),
+              'landscape': _image(show.get('backdrop_path'), 'original')}
+    if logos:
+        shared['clearlogo'] = shared['tvshow.clearlogo'] = _image(logos[0].get('file_path'), 'original')
+    shared = {k: v for k, v in shared.items() if v}
+    ids = {'tmdb': int(tmdb), 'tvshow.tmdb': int(tmdb)}
+    for k, v in (show.get('external_ids') or {}).items():
+        if v:
+            ids['tvshow.' + k.replace('_id', '')] = str(v)
+    genres = [g['name'] for g in show.get('genres') or [] if g.get('name')]
+    studios = [c['name'] for c in show.get('networks') or [] if c.get('name')]
+    runtime = (show.get('episode_run_time') or [0])[0] or 0
+    items = []
+    if info == 'seasons':
+        seasons = sorted((x for x in show.get('seasons') or [] if isinstance(x.get('season_number'), int)), key=lambda x: (x['season_number'] == 0, x['season_number']))
+        for sx in seasons:
+            number = sx['season_number']
+            url = 'plugin://plugin.video.themoviedb.helper/?info=episodes&tmdb_type=tv&tmdb_id=%s&season=%d' % (tmdb, number)
+            art = dict(shared)
+            poster = _image(sx.get('poster_path'), 'w780') or shared.get('tvshow.poster', '')
+            art.update({'poster': poster, 'icon': poster})
+            label = sx.get('name') or ('Specials' if number == 0 else 'Season %d' % number)
+            infolabels = {'mediatype': 'season', 'season': number, 'title': label, 'tvshowtitle': title, 'plot': sx.get('overview') or show.get('overview') or '', 'path': url,
+                          'playcount': 0, 'episode': sx.get('episode_count') or 0, 'status': show.get('status') or '', 'genre': genres, 'studio': studios, 'duration': runtime * 60}
+            if sx.get('air_date'):
+                infolabels['premiered'] = sx['air_date']
+                infolabels['year'] = int(sx['air_date'][:4])
+            if sx.get('vote_average'):
+                infolabels['rating'] = sx['vote_average']
+            items.append({'label': label, 'label2': '', 'url': url, 'art': art, 'infolabels': infolabels, 'unique_ids': ids, 'cast': [], 'stream_details': {}, 'infoproperties': {'dbtype': 'season'},
+                          'context_menu': [], 'is_folder': True})
+        data = {'t': time.time(), 'sig': sig, 'kind': 'seasons', 'items': items, 'category': '', 'content': 'seasons', 'sort': [], 'update': False,
+                'props': {'param.info': 'seasons', 'param.tmdb_type': 'tv', 'param.tmdb_id': tmdb}, 'direct': True}
+        if waiting is not None and any(x['season_number'] == 1 for x in seasons):
+            waiting.join(DIRECT_TIMEOUT + 1)
+            if season_detail and not errors:
+                memo_get = lambda url: memo[url]    # noqa: E731  (both answers are already in hand)
+                episodes = 'info=episodes&tmdb_type=tv&tmdb_id=%s&season=1' % tmdb
+                data['extra'] = [(episodes, build_direct(episodes, key, memo_get, sig, language))]
+        return data
+    season = p.get('season', '')
+    if not season.isdigit():
+        return None
+    waiting.join(DIRECT_TIMEOUT + 1)
+    if errors or not season_detail:
+        return None
+    detail = season_detail
+    poster = _image(detail.get('poster_path'), 'w780') or shared.get('tvshow.poster', '')
+    for ep in detail.get('episodes') or []:
+        number = ep.get('episode_number')
+        if not isinstance(number, int):
+            continue
+        url = 'plugin://plugin.video.themoviedb.helper/?info=play&tmdb_type=tv&tmdb_id=%s&season=%s&episode=%d' % (tmdb, season, number)
+        art = dict(shared)
+        art.update({'poster': poster, 'season.poster': poster, 'icon': poster})
+        if ep.get('still_path'):
+            art['thumb'] = _image(ep['still_path'], 'original')
+        label = '%sx%02d. %s' % (season, number, ep.get('name') or 'Episode %d' % number)
+        infolabels = {'mediatype': 'episode', 'episode': number, 'season': int(season), 'title': ep.get('name') or 'Episode %d' % number, 'plot': ep.get('overview') or '', 'tvshowtitle': title,
+                      'path': url, 'playcount': None, 'duration': (ep.get('runtime') or runtime) * 60, 'genre': genres, 'studio': studios, 'status': show.get('status') or ''}
+        if ep.get('air_date'):
+            infolabels['premiered'] = ep['air_date']
+            infolabels['year'] = int(ep['air_date'][:4])
+        if ep.get('vote_average'):
+            infolabels['rating'] = ep['vote_average']
+            infolabels['votes'] = ep.get('vote_count') or 0
+        items.append({'label': label, 'label2': '', 'url': url, 'art': art, 'infolabels': infolabels, 'unique_ids': ids, 'cast': [], 'stream_details': {}, 'infoproperties': {'dbtype': 'episode'},
+                      'context_menu': [], 'is_folder': False})
+    return {'t': time.time(), 'sig': sig, 'kind': 'episodes', 'items': items, 'category': detail.get('name') or 'Season %s' % season, 'content': 'episodes', 'sort': [], 'update': False,
+            'props': {'param.info': 'episodes', 'param.tmdb_type': 'tv', 'param.tmdb_id': tmdb, 'param.season': season}, 'direct': True}
+
+
+def direct(paramstring):
+    """build_direct for the running plugin (key from TMDb Helper's own folder, the saved sign-in/language signature). None on any failure: TMDb Helper builds it as before."""
+    try:
+        began = time.perf_counter()
+        data = build_direct(paramstring, _api_key(), _get, _sig())
+        if data and data.get('items'):
+            import xbmc
+            xbmc.log('showcache: built %d items from TMDb directly in %.2f s' % (len(data['items']), time.perf_counter() - began), xbmc.LOGINFO)
+            return data
+    except Exception as error:
+        try:
+            import xbmc
+            xbmc.log('showcache: direct build failed (%s: %s)' % (type(error).__name__, str(error)[:80]), xbmc.LOGINFO)
+        except Exception:
+            pass
+    return None
 
 
 def replay(handle, data):

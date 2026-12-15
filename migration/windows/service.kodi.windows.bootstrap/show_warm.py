@@ -176,3 +176,20 @@ def search_warm(xbmc, monitor, profile, rpc, log, settle=0.6, clock=time.monoton
             log('Kodi Windows show warm: %d shows from the search results asked %.1f s after they settled' % (len(ids), clock() - began))
         except Exception as error:
             log('Kodi Windows show warm: search watcher %s' % type(error).__name__)
+
+
+def connection_warm(xbmc, monitor, rpc, log, delay=20.0, wait_idle=300):
+    """Once, `delay` seconds after Kodi starts (and only while no video plays): TMDb Helper's interpreter sets up its connection to TMDb (showcache.warm_connection), so the first show page
+    opens at the speed of the later ones. Never raises."""
+    try:
+        if monitor.waitForAbort(delay):
+            return
+        for _ in range(int(wait_idle / 5)):
+            if not xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog'):
+                break
+            if monitor.waitForAbort(5):
+                return
+        rpc('plugin://plugin.video.themoviedb.helper/?info=ios_tls_warm&tmdb_type=tv&tmdb_id=0')
+        log('Kodi Windows show warm: TMDb connection warmed')
+    except Exception as error:
+        log('Kodi Windows show warm: connection warm %s' % type(error).__name__)
