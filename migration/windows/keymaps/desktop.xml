@@ -99,6 +99,9 @@
       <home>RunScript(service.kodi.windows.bootstrap,hometop)</home>
       <!-- PC #122: Up on the hero stays inert (the wheel is the Up action and must never reach the tab pills); Tab is the keyboard's way to the pills, and Tab again goes back to the hero. -->
       <tab>RunScript(service.kodi.windows.bootstrap,hometab)</tab>
+      <!-- Owner 2026-12-15: Back on the Movies or TV page goes to the Home tab (Back followed the window history before: it did nothing, or showed the tab visited earlier). On Home it does nothing. -->
+      <backspace>ClearProperty(Portrait.Tab,home)</backspace>
+      <escape>ClearProperty(Portrait.Tab,home)</escape>
     </keyboard>
   </Home>
   <Videos>
@@ -110,10 +113,20 @@
     <mouse>
       <rightclick>rightclick</rightclick>
     </mouse>
+    <keyboard>
+      <!-- Back on the Library page goes Home (owner 2026-12-15). -->
+      <backspace>ActivateWindow(home)</backspace>
+      <escape>ActivateWindow(home)</escape>
+    </keyboard>
   </window1103>
   <window1105>
     <mouse>
       <rightclick>rightclick</rightclick>
     </mouse>
+    <keyboard>
+      <!-- Back (not typing in the box: that reads VirtualKeyboard) on the Search page goes Home (owner 2026-12-15). -->
+      <backspace>ActivateWindow(home)</backspace>
+      <escape>ActivateWindow(home)</escape>
+    </keyboard>
   </window1105>
 </keymap>
