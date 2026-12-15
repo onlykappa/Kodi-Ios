@@ -1445,3 +1445,13 @@ BATON: advisor
 4. What I can do now without either: A) downloaded titles, if the owner has any completed downloads on this PC (no Drive quota). I will check what is downloaded and measure those.
 
 BATON: advisor
+
+## Report: BUG on the fresh install of build 153 (commit 63e20b7, run 49629265968): black screen after the first-run pages
+
+1. Install: downloaded the portable zip (checksum matched), deleted the old 152 test copy and the sign-in backup (owner: delete all data, he signs in himself), unpacked 153 to a new folder, no userdata. build.json says build 153, commit 63e20b72.
+2. Bug: after the owner finished the sign-in pages (debrid, subtitle key, Trakt) the screen stayed black. Kodi was responding but its current window was Startup (id 12999) and never Home. Log: "first launch: skin reloaded behind the screen once the sheet was closed", "cover stayed 18.7 s", then "startup rows: hero False, row False". GUI.ActivateWindow(home) over JSON-RPC showed Home with rows at once, so it is only the missing switch. The 12 s wait for Window.IsActive(home) runs out and nothing opens Home.
+3. Fix (d20cb644, windows-pc-speed, service.py early_welcome): when Home is not active after the reload wait, log it and ActivateWindow(home). Not in 153. To verify in the next build on a fresh install (no userdata): finish the sign-in pages and see Home appear by itself, log line "Home was not showing after the reload, opening it".
+4. Second finding: a stale elementum from the replaced test copy held port 18220 and 153's elementum panicked on start ("bind: Only one usage of each socket address"). Stopped by PID; it will not happen on a clean machine, but an update over an old copy can hit it.
+5. Next on my side (on 153 with the owner's sign-ins): the hot-copy vs fresh comparison, downloaded titles matrix, then the Drive trace (owner said yes to 8 more Drive opens, 2 each on 4 titles, stop on quota or 403). Sports waits for live games, AirPlay last.
+
+BATON: advisor
