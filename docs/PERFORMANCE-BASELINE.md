@@ -7,10 +7,11 @@ Set by the owner on 2026-12-14. Applies to the Windows edition and the iPhone ed
 | What | Target | Notes |
 |---|---|---|
 | Stream, first open, 1080p or lower (debrid) | 10 s or under | Aim for 5 s. Includes find, resolve, hand-over, open, demuxer. Time spent choosing a quality in the sheet does not count. |
-| Stream, first open, 4K (debrid) | 15 s or under | Owner, 2026-12-14. The recommended pick is the best 1080p when one exists; 4K stays tappable. |
+| Stream, first open, 4K (debrid) | 15 s or under | Owner, 2026-12-14. Best match stays by the usual ranking; the 1080p-first rule was dropped (no speed gain measured). |
 | Downloaded film or episode (Drive) | under 3 s | Warm (page was open or recently played) and cold alike is the goal. Until the cache and open path are fixed, a cold first open of a big file may exceed it: report it, do not hide it. |
 | Continue / re-enter a stream or film already played (exit, come back in, resume) | under 5 s | Same link and route as before, remembered and saved, so it must be faster than a fresh open: reuse the remembered link, the remembered hand-over route and the resume cache, do not search or resolve again unless the link expired. iPhone log 2026-12-14: Black Clover continue 14.4 s, FAIL; logs show 'Continue did not use the remembered link' on both editions. |
 | Sports and Live streams | under 5 s | Sports opening card must never delay the stream. |
+| Stream to AirPlay (tap Play on TV to the first picture on the TV, streamed title) | 20 s or under | Owner, 2026-12-15. iPhone today takes about 30 s all together (owner estimate, not yet measured with a log). Includes find, resolve, prepare or convert for the TV, connect, first picture on the TV. Measure on both editions, 3+ runs, Bedroom (2) only. |
 | Title, show, movie and search page content | 1 s | First useful content drawn, the rest may fill in. |
 
 ## How it is measured (same on both editions)
