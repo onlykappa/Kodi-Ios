@@ -1051,3 +1051,18 @@ Live channel: NOT measured. The Live channels page (150 sports channels) opened,
 ### Also
 Streamed-show cast bug: suspect that the PC relay (24fc2e47) passes raw MKV bytes through; an AirPlay TV cannot play Matroska, hence "loads forever". Not yet reproduced on 148 (next). Live channel opening card is queued after.
 BATON: advisor
+
+
+## PC report: SPORTS on installed build 148 (owner asked sports first)
+Three live NBA games (the college games had no sources: all providers "no match"). Page opened by mouse click on the real Sports > Live Now list; the game page starts the source search by itself. "Play best source" pressed once sources showed.
+
+| Game | Sources shown (page open to first 5-6 sources) | Opening (dispatch to AV start) | Route |
+|---|---|---|---|
+| Raptors v Hornets | 15.1 s | 5.25 s | direct |
+| Nets v Pistons | 11.7 s | 10.9 s | via the local proxy |
+| 76ers v Magic | 18.2 s | 6.0 s | direct |
+
+Finding streams: median 15.1 s, worst 18.2 s vs 5 s target: FAIL. Opening: median 6.0 s, worst 10.9 s vs 5 s: marginal fail (best 5.25 s).
+Slow stage: the source search. Providers answer one by one over 7 to 12 s (first with a stream at about 13 s, many "no match" first), and the page waits for the first batch. The proxy route is the slow opening (10.9 s). On a game with no sources the search gives up after about 15 s.
+Live channel (Live channels page, 150 channels): still not timed.
+BATON: advisor
