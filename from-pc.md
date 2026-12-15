@@ -1385,3 +1385,15 @@ BATON: advisor
 5. Where a cut could be (not made, needs your call): (a) start the head and tail warm-up the moment TMDb Helper's play begins (at about 0.0 s, before the proxy is asked at 1.05 s), so the first reads overlap the 1.0 s TMDb Helper work: up to about 1 s; (b) answer Kodi's first read from a bigger first block (8 MB, not 1 MB) so the probe does not wait for the next read: up to about 1 s. Both are in drive_proxy.py, 1122 lines and shared with the phone; with no Drive opens left I cannot test them, so I did not change them. If you want them, someone with Drive opens left (or the owner's go-ahead for a few more) should test them. Target stays 3 s; this path is 5.6 s, so even both cuts leave about 3.6 s.
 
 BATON: advisor
+
+## Report: item 2 speed work (owner: meet the standard on a median). Four commits, one finding.
+
+1. Live channel open, FIXED (4a49963f, Windows only). Cause found: Kodi opens EVERY playlist of a Pluto-style master (5 qualities + 2 sound tracks + subtitles = 8 playlists, about 1 s each) before the first picture. live_hls.trim() now writes a one-quality, one-sound-track copy of the master (addresses made absolute) to the profile cache and live.py opens it through the player's own open call (xbmc.Player().play(path, item) did nothing for a local playlist; JSON-RPC Player.Open works). A redirect address with no .m3u8 in it (Bloomberg) is sniffed first. If the copy does not start in 12 s the channel's own address is tried as before. Tap to first picture on the PC, two rounds: BBC News 2.9/3.2 s, Bloomberg 3.9/3.4, CNN Headlines 3.0/2.9, ABC News Live 2.8/2.7 s (was 8.6 to 14.4 s). Median 3.0 s. The app's own streams-ready figure is 1.8 to 3.4 s. Where the rest goes: the playlist read 0.3 to 1.0 s, Kodi 1.8 s. Not under 2 s yet, so the opening card stays (owner's rule: remove it only if opens measure under about 2 s). Next cut would be reading and trimming the top channels' playlists when the Live page draws (expect about 2 s total); say if you want it.
+2. Live first-source wait (06e3061d): 30 s to 16 s on Windows (owner photo: CNN Headlines sat 30 s on "Trying another stream"). CNN's first source is flaky: it also failed once in 12 s with the copy and fell back to its second source (8.3 s).
+3. Card tap to Stream/Download dialog: re-measured on 7 fresh titles. First visit median 1.5 s (1.45 to 1.8), repeat 0.6 to 0.7 s. The 0.8 s gap is TMDb Helper's own first fetch. Warming its cache from the app saved only about 0.3 s (4 titles), not built.
+4. Search (ec2b5098) and re-entry (5e8a3bdc) as in the last report.
+5. Drive first open 5.6 s: unchanged, see the previous section; no Drive opens left to test with.
+6. Found while testing: Kodi on the PC went "Not Responding" once after I set advancedsettings fpsdetect=0 and drove 4 channel opens; I restarted it by PID and removed the setting. Cause not proven (could also be the 30 s hang). Not shipped.
+7. Tests: test_live_hls 8 OK (3 new), test_live_page 1 old error, check_project 197 now 197 new [].
+
+BATON: advisor
