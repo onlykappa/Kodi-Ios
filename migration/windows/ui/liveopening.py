@@ -37,7 +37,9 @@ def _pill(ident, x, y, w, text, fill, ink, onleft, onright, visible, hot):
 
 def xml():
     ok = '!' + FAILED
-    body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', BLACK)
+    # Owner 2026-12-15: a channel opens in about 3 s, so the opening page is gone: only a turning ring over whatever is behind (the Live page) while it opens. The black page with the
+    # channel's logo and name comes back only when nothing started (Try again / Back).
+    body = ('<control type="group"><visible>%s</visible>' % FAILED) + p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', BLACK)
     # LIVE with its red dot
     body += p.image(CX - 44, 232, 16, 16, p.MEDIA + 'dot.png', RED, '', '', '', '8')
     body += p.label(CX - 20, 220, 200, 40, '[B]LIVE[/B]', 'wd_body', RED, 'left', '<aligny>center</aligny>')
@@ -48,23 +50,20 @@ def xml():
     body += p.label(CX - LOGO // 2, 290, LOGO, LOGO, '[B]%s[/B]' % prop('lo.initials'), 'wd_title', p.WHITE, 'center', '<aligny>center</aligny><visible>String.IsEmpty(Window.Property(lo.logo))</visible>')
     body += p.label(460, 516, 1000, 64, '[B]%s[/B]' % prop('lo.name'), 'wd_page', p.WHITE, 'center', '<aligny>center</aligny>')
     body += p.label(460, 584, 1000, 40, prop('lo.now'), 'wd_body', GREY, 'center', '<aligny>center</aligny>')
-    # opening: the turning ring, the stage line, the marks
+    body += '</control>'
+    # opening: only the turning ring, in a dark round so it shows over any page; Back or Esc still cancels (a button with no picture holds the focus)
     size = 72
+    body += p.surface(CX - 70, 540 - 70, 140, 140, 'pill_150.png', 'CC000000', 70, '<visible>%s</visible>' % ok)
+    body += ('<control type="button" id="%d"><visible>%s</visible><left>0</left><top>0</top><width>1</width><height>1</height><onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown></control>'
+             % (CANCEL, ok, CANCEL, CANCEL, CANCEL, CANCEL))
     body += ('<control type="group"><visible>%s</visible>%s%s</control>'
-             % (ok, p.image(CX - size // 2, 650, size, size, p.MEDIA + 'qc_track.png', '33FFFFFF'),
-                '<control type="group"><left>%d</left><top>650</top><width>%d</width><height>%d</height>'
+             % (ok, p.image(CX - size // 2, 504, size, size, p.MEDIA + 'qc_track.png', '33FFFFFF'),
+                '<control type="group"><left>%d</left><top>504</top><width>%d</width><height>%d</height>'
                 '<animation effect="rotate" start="0" end="-360" center="auto" time="1000" loop="true" condition="true">Conditional</animation>%s</control>'
                 % (CX - size // 2, size, size, p.image(0, 0, size, size, p.MEDIA + 'qc_arc.png', p.WHITE))))
-    body += p.label(460, 740, 1000, 52, '[B]%s[/B]' % prop('lo.stage'), 'wd_heading', p.WHITE, 'center', '<aligny>center</aligny>')
-    body += p.label(460, 794, 1000, 40, prop('lo.sub'), 'wd_body', GREY, 'center', '<aligny>center</aligny>')
-    x0, w, gap = CX - (3 * 84 + 2 * 18) // 2, 84, 18
-    for k in range(3):
-        x = x0 + k * (w + gap)
-        reached = ' | '.join('String.IsEqual(Window.Property(lo.step),%d)' % s for s in range(k + 1, 4))
-        body += p.image(x, 858, w, 6, p.MEDIA + 'pill_6.png', '33FFFFFF', '<visible>%s</visible>' % ok, '', '', '3')
-        body += p.image(x, 858, w, 6, p.MEDIA + 'pill_6.png', p.WHITE, '<visible>%s + [%s]</visible>' % (ok, reached), '', '', '3')
-    body += _pill(CANCEL, CX - 130, 920, 260, 'Cancel', '2EFFFFFF', 'FF000000', CANCEL, CANCEL, ok, p.WHITE)
     # nothing started: one message and two buttons
+    body += p.label(460, 740, 1000, 52, '[B]%s[/B]' % prop('lo.stage'), 'wd_heading', p.WHITE, 'center', '<aligny>center</aligny><visible>%s</visible>' % FAILED)
+    body += p.label(460, 794, 1000, 40, prop('lo.sub'), 'wd_body', GREY, 'center', '<aligny>center</aligny><visible>%s</visible>' % FAILED)
     body += p.surface(CX - 36, 650, 72, 72, 'pill_72.png', '29FF453A', 36, '<visible>%s</visible>' % FAILED)
     body += p.label(CX - 36, 650, 72, 72, '[B]![/B]', 'wd_page', RED, 'center', '<aligny>center</aligny><visible>%s</visible>' % FAILED)
     body += _pill(RETRY, CX - 290, 920, 270, 'Try again', 'FFFFFFFF', 'FF000000', RETRY, BACK, FAILED, p.WHITE)

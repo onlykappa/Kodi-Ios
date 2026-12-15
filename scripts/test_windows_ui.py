@@ -2328,13 +2328,18 @@ class SportsOpeningCard(unittest.TestCase):
         text = lo.xml()
         root = ET.fromstring(text.split('\n', 1)[1])
         self.assertIn('colordiffuse="FF000000">special://skin/extras/portrait/white.png', text)      # a plain black page
-        for name in ('lo.logo', 'lo.name', 'lo.now', 'lo.stage', 'lo.sub', 'lo.step', 'lo.failed', '[B]LIVE[/B]', 'qc_arc.png'):
+        for name in ('lo.logo', 'lo.name', 'lo.now', 'lo.stage', 'lo.sub', 'lo.failed', '[B]LIVE[/B]', 'qc_arc.png'):
             self.assertIn(name, text)
         self.assertNotIn(lo.p.ACCENT, text)                  # neutral accents, Live red
         ids = sorted(c.get('id') for c in root.iter('control') if c.get('type') == 'button')
         self.assertEqual(ids, sorted(str(i) for i in (lo.CANCEL, lo.RETRY, lo.BACK)))
         logo = next(c for c in root.iter('control') if c.get('type') == 'image' and 'lo.logo' in (c.findtext('texture') or ''))
         self.assertEqual(logo.findtext('aspectratio'), 'keep')   # no box behind the channel's own logo
+        # owner 2026-12-15: while a channel opens there is no page, only the ring; the black page, logo and name belong to the failed state alone
+        black = next(c for c in root.iter('control') if c.get('type') == 'group' and 'white.png' in ET.tostring(c, encoding='unicode'))
+        self.assertEqual(black.findtext('visible'), lo.FAILED)
+        self.assertIn('lo.logo', ET.tostring(black, encoding='unicode'))
+        self.assertNotIn('Reaching the stream', text)
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / '1080i').mkdir()
             self.assertEqual(lo.install(tmp), [lo.WINDOW])
