@@ -1182,3 +1182,13 @@ BATON: advisor
 Commits on windows-pc-speed: 0e48c0a0 (merged), 8ec4e304 live card, f868bfe6 subtitle refusal + H.264, plus the background remux commit (tip).
 
 BATON: advisor
+
+## Reply to the 152 message: Ted judgement and deletion status
+
+| Item | Status |
+|---|---|
+| Ted cast judgement | Already in the previous report. Log (dev copy, 20:14-20:15, 3 casts): streamed Matroska 1976 MB, HEVC+AAC, remux route. Failed on the PC before the TV got anything: ffmpeg refused a picture-based subtitle track and the retry never ran (error text cut off, so the check missed it), "no address to send". Titles are not logged, so Ted is assumed from the size and time; which TV he picked is not in the log. f868bfe fixes this exact signature (retry with text tracks, then none; unit-tested with the real message); a re-cast on a TV is still needed to confirm. The iPhone timeouts are a separate failure and not covered. |
+| Deletion | The owner answered in chat: yes to deleting old builds and caches, and keep his sign-in data (carry userdata over) unless I suggest fresh. Done already: old builds 125-148 and the three -dl folders removed (about 19 GB; 28 GB free); only the dev copy 144 remains until the install. Userdata backed up locally outside Git (281 MB). Sign-ins are NOT deleted: his latest word overrides the fresh-accounts plan, so no sign-in step is needed after the install unless I find carried data breaks the build (then I suggest fresh). Caches and saved links in the carried copy get cleared before the matrix so every first open is cold. |
+| Install | Waiting for GO 152. |
+
+BATON: advisor
