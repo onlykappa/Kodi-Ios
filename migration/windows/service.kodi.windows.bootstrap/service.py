@@ -620,6 +620,11 @@ def early_welcome(xbmc, xbmcgui, root, profile, monitor, ready=None, screen=None
                 monitor.waitForAbort(1)
                 for _ in range(48):
                     if xbmc.getCondVisibility('Window.IsActive(home)') or monitor.waitForAbort(0.25):break
+                if not xbmc.getCondVisibility('Window.IsActive(home)') and not monitor.abortRequested():
+                    # Owner, fresh build 153: after the sign-in pages Kodi stayed in its black Startup window (id 12999) and never showed Home; ActivateWindow(home) showed it at once.
+                    log('Kodi Windows first launch: Home was not showing after the reload, opening it')
+                    xbmc.executebuiltin('ActivateWindow(home)')
+                    monitor.waitForAbort(1)
                 log('Kodi Windows first launch: skin reloaded behind the screen once the sheet was closed')
                 startup_loader.load_rows(xbmc, monitor, screen, log, again=True)
                 log('Kodi Windows first launch: the cover stayed %.1f s after the first-run sheet closed' % (time.monotonic() - after))
