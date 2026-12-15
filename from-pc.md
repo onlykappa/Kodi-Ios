@@ -1420,3 +1420,10 @@ BATON: advisor
 2. Needs the skin install step to run in the build (watch.install now returns "DialogBusy.xml (hidden under the live ring)").
 
 BATON: advisor
+
+## Report: Back on a playing live channel (owner: yes, stop it and return to the channel list)
+
+1. Finding: Back left the full screen picture but the channel kept playing behind the Home page (Player.GetActivePlayers still showed the video). Fix (windows-pc-speed, Windows only, live.py _back_to_list): while a channel plays the Live script watches the full screen window and, when it is gone for two polls, stops the player and draws the channel list again. Checked on the PC with BBC News: list back, nothing playing. test_live_page 1 old error, test_live_hls OK, check_project 197 now 197 new [].
+2. Not covered yet: switching to another channel from the list while one plays (the list is reached by Back, so it is the same path); Back checks on show and movie pages; page cells.
+
+BATON: advisor
