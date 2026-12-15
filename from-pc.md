@@ -1151,3 +1151,19 @@ BATON: advisor
 Please merge 56502ae0 (it contains 30976f92's neighbour changes only in airplay files plus sports_hls_proxy.py lan option). Next: start the streamed-cast remux in the background, then the opening matrix on the next installed build (needs owner download permission), then the live card.
 
 BATON: advisor
+
+## Report: Part 1 (a) and (b) done, pushed 0e48c0a0
+
+| Item | Result |
+|---|---|
+| (a) Black pages | Playing on TV page and the chooser/connecting cards: plain #000, no poster tint, grey and white accents (blue arcs, dots, links now white or grey), Live red. "Needs PIN" kept amber as a status colour; say if you want it grey. |
+| (b) Game page round 2 | Teams side by side, real logos (fetched at once, code letters until they load), big scores, red LIVE + quarter and clock + league in the middle, red live line, pause, remote line, Watch on this PC, Stop. No feed: just LIVE. Same controls and ids as the movie page (moved by a conditional slide, no duplicates). Game name is the teams, not the link name. |
+| Clock | Dormant until now: the pages already tick clocks with clock_at / clock_running but the ESPN provider never stamped them (only the retired Loop path did). Windows-only: sports_espn.annotate stamps each read, refresh_live() reads only the leagues with a game on every 4 s. Cast page, Live Now rows and game page now count down while the game clock runs and hold at a timeout; no jump back. Checked live: Live Now rows ticking, cast page counting. |
+| Screenshots | Sent to the owner in chat: game page on Bedroom (2) (logos, scores, Q4 clock) and movie page (black, neutral). Movie render used a local 1080p test file with no poster art, so the poster is a video frame. |
+| Casting findings | (1) Header-carrying live links work (56502ae0). (2) A source through the app's loopback proxy (own_proxy) now also goes through the home-network bridge (the old relay sent 0 MB and the TV never played); the bridge serves its segments fine offline, but on the one such source I tried the page had marked it Slow (1.2 Mb/s) and the TV paused; not proven good or bad. (3) A very broken picture seen on the PC on that same slow source (macroblocking, 134 DXVA decoder problem lines): source quality suspected, hardware decode not ruled out. |
+| Tests | UI 209 ok; new tests for the clock, the quick refresh, the bridge (headers and loopback), titles; test_sports_espn ok; only the 3 known Helper failures; check_project 197, 0 new. |
+| Not done | (c) full live channel opening card, (d) background remux-on-play-start, English subtitles for MP4. Part 2 (list then delete caches, fresh build) needs the owner's yes on the deletion list and on the build download; Part 3 needs TV ready. |
+
+Please merge 0e48c0a0 (contains 56502ae0 and 30976f92 ancestors already merged or pending).
+
+BATON: advisor
