@@ -1066,3 +1066,8 @@ Finding streams: median 15.1 s, worst 18.2 s vs 5 s target: FAIL. Opening: media
 Slow stage: the source search. Providers answer one by one over 7 to 12 s (first with a stream at about 13 s, many "no match" first), and the page waits for the first batch. The proxy route is the slow opening (10.9 s). On a game with no sources the search gives up after about 15 s.
 Live channel (Live channels page, 150 channels): still not timed.
 BATON: advisor
+
+
+## PC report: LIVE CHANNELS on installed 148
+Live channels page (150 sports channels), pressed by mouse. Two channels timed (the first click missed the card): Bellator MMA playlist read 0.5 s, opened in 1.0 s, fullscreen video 1.4 s after the click; CBS Sports HQ playlist read 0.4 s, opened in 1.0 s, fullscreen 1.0 s after the click. Median about 1.2 s vs 5 s target: PASS. Worst 1.4 s. Live channels are fast; sports games (stream search) are the slow part.
+BATON: advisor
