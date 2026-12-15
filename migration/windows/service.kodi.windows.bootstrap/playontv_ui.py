@@ -576,6 +576,11 @@ def _converter(source, playing, pressed):
             folder = xbmcvfs.translatePath(base)
             if os.path.isdir(folder) and folder not in sys.path:
                 sys.path.insert(0, folder)
+        root = os.path.dirname(folder)
+        while root and os.path.basename(root) != 'service.kodi.ios.bootstrap' and os.path.dirname(root) != root:
+            root = os.path.dirname(root)
+        if os.path.isdir(root) and root not in sys.path:
+            sys.path.insert(0, root)      # tracks.py (the subtitle downloads' HTTP) sits beside default.py
         import airplay_convert
         from windows_convert import find
         exe = find(xbmcvfs.translatePath)
@@ -585,11 +590,33 @@ def _converter(source, playing, pressed):
         xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
         video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
         facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the link
-        return airplay_convert.Converter(source, exe, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed,
+        return airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed,
                                          info=facts if video else None)
     except Exception as error:
         xbmc.log('Kodi Windows play on TV: convert not available (%s)' % type(error).__name__, xbmc.LOGWARNING)
         return None
+
+
+def _english_subtitle(xbmc, xbmcvfs):
+    """(file name, bytes) of an English subtitle for the video playing, from the app's subtitle source; 'no key' when no source has a key; None when none was found."""
+    import subtitle_sources as ss
+    import tracks as net
+    keys = ss.load_keys(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/'))
+    if not ss.sources(keys):
+        return 'no key'
+    label = xbmc.getInfoLabel
+    show = label('VideoPlayer.TVShowTitle')
+    title = show or label('VideoPlayer.Title')
+    year, season, episode = label('VideoPlayer.Year') or None, label('VideoPlayer.Season') or None, label('VideoPlayer.Episode') or None
+    tmdb = label('VideoPlayer.UniqueID(tmdb)') or None
+    if not show:
+        season = episode = None
+    found = ss.find(net.http_get, keys, 'en', title, year, season, episode, '', tmdb, log=lambda m: xbmc.log('Kodi Windows play on TV: subtitles ' + m, xbmc.LOGINFO))
+    for result in found[:3]:
+        got = ss.fetch(net.http_get, net.http_post, keys, result, season, episode)
+        if got:
+            return got
+    return None
 
 
 def live_link(address):

@@ -597,7 +597,7 @@ class StreamedCast(unittest.TestCase):
         streams = lambda v, a: {'streams': [{'kind': 'video', 'codec': v}, {'kind': 'audio', 'codec': a}, {'kind': 'subtitle', 'codec': 'ass'}]}
         args, says, ok = self.c.plan(streams('hevc', 'aac'))
         self.assertTrue(ok)
-        self.assertEqual(args, ['-map', '0:v:0', '-c:v', 'copy', '-tag:v', 'hvc1', '-map', '0:a:0', '-c:a', 'copy'])
+        self.assertEqual(args[:10], ['-map', '0:v:0', '-c:v', 'copy', '-tag:v', 'hvc1', '-map', '0:a:0', '-c:a', 'copy'])
         args, _, _ = self.c.plan(streams('h264', 'dts'))
         self.assertIn('copy', args[args.index('-c:v') + 1])
         self.assertNotIn('-tag:v', args)
@@ -605,6 +605,31 @@ class StreamedCast(unittest.TestCase):
         args, _, _ = self.c.plan(streams('av1', 'aac'))
         self.assertEqual(args[args.index('-c:v') + 1], 'libx264')        # a picture the TV cannot decode is encoded
         self.assertFalse(self.c.plan({'streams': [{'kind': 'audio', 'codec': 'aac'}]})[2])
+
+    def test_every_text_subtitle_track_is_kept_and_english_is_the_only_default(self):
+        info = {'streams': [{'kind': 'video', 'codec': 'hevc'}, {'kind': 'audio', 'codec': 'aac'}]}
+        args, _, _ = self.c.plan(info)
+        self.assertIn('0:s?', args)
+        self.assertEqual(args[args.index('-c:s') + 1], 'mov_text')
+        self.assertEqual(args[-4:], ['-disposition:s', '0', '-disposition:s:m:language:eng', 'default'])
+        args, _, _ = self.c.plan(dict(info, streams=info['streams'] + [{'kind': 'subtitle', 'codec': 'hdmv_pgs_subtitle', 'index': 3}, {'kind': 'subtitle', 'codec': 'ass', 'index': 4}]), subs='text')
+        self.assertIn('0:4', args)
+        self.assertNotIn('0:3', args)      # a picture-based track cannot become text
+
+    def test_a_file_without_english_gets_one_from_the_subtitle_source_or_says_why_not(self):
+        import os
+        c = self.c.Converter('x', 'ffmpeg-not-used', english=lambda: 'no key')
+        try:
+            c._add_english(os.path.join(c.folder, 'video.mp4'))
+            self.assertEqual(c.english_state, 'no key')
+            c.english = lambda: None
+            c._add_english('x')
+            self.assertEqual(c.english_state, 'none found')
+            c.english = None
+            c._add_english('x')
+            self.assertEqual(c.english_state, 'none found')
+        finally:
+            c.stop()
 
     def test_the_play_on_tv_start_routes_relay_and_file_through_the_converter(self):
         text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf8')
