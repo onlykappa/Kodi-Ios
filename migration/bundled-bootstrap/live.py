@@ -220,6 +220,26 @@ def _walk(card, profile, xbmc, notify, xbmcgui=None, ring=None):
     return 'failed'
 
 
+def _back_to_list(xbmc, monitor, reopen):
+    """Windows: while the channel plays, Back (which leaves the full screen picture) stops it and draws the channel list again; before this the channel kept playing behind the Home page.
+    Ends when the channel stops by itself or another video takes over."""
+    seen, away = False, 0
+    if not hasattr(xbmc, 'getCondVisibility'):
+        return
+    while not monitor.waitForAbort(0.3):
+        if not xbmc.Player().isPlayingVideo():
+            return
+        if xbmc.getCondVisibility('Window.IsVisible(fullscreenvideo)'):
+            seen, away = True, 0
+        elif seen:
+            away += 1
+            if away >= 2:
+                xbmc.log('Kodi iOS live: Back from the channel: stopped, back to the channel list', xbmc.LOGINFO)
+                xbmc.Player().stop()
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,%s)' % reopen)
+                return
+
+
 def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None, reopen=''):
     """Walks the channel's addresses until one plays (_walk). Windows (a ring is shown): "Connecting" while Kodi opens, Cancel or Back stops and returns to the channel list (`reopen`: the
     script that draws it), and when nothing starts the card offers Try again and Back instead of a toast. The phone has no ring and keeps its toast."""
@@ -228,6 +248,9 @@ def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None, reopen=''):
     while True:
         live_opening_ring.stage(ring, 2)
         result = _walk(card, profile, xbmc, notify, xbmcgui, ring)
+        if result == 'played' and ring is not None and reopen:
+            _back_to_list(xbmc, monitor, reopen)
+            return
         if result in ('played', 'abort'):
             return
         if result == 'cancel':
