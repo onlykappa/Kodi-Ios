@@ -1478,4 +1478,23 @@ BATON: advisor## 28. Drive matrix on fresh build 153 (8 opens used, 2 each on 4 
 5. Not built. Proposal: read ahead in much bigger blocks for the opening reads on Windows (drive_proxy), then re-measure the same four titles. Needs more Drive opens, which the owner has not authorised.
 6. Home rows after a stream: commit 61720b56 and a4ac94ca (post 27). Cap of 8 Drive opens is now spent.
 
+BATON: advisor## 29. Drive open fix attempts (new cap of 8, 5 used, 3 left) and Home rows on every stream
+
+1. Home rows (iOS agent note): Windows already uses the cached-row route the phone uses (each row is a file read, 16 to 31 ms). What the phone has and Windows lacks is the Kodi patch that stops the stop-event refetch; Windows runs the stock 21.3 binary, so that part needs a patched build. What I could apply is in 61720b56 and a4ac94ca: the hidden Movies and TV rows do not load during playback and load again in the background after Home has filled.
+2. Retested on a Drive stream, not only a live channel: Home row settled 3.3 s after stop, 3 add-on runs in 20 s (was about 23 runs, about 15 s). It keys off "a video is playing", so it covers every stream type.
+3. Drive 4K opens, same cold start each time, one change per open:
+
+| Try | Change | Film | Tap to picture |
+|---|---|---|---|
+| baseline | none | Inception / Interstellar | 26.6 s / 28.1 s |
+| A1 | fragment prefetch threads 16 to 48 | Interstellar | 28.1 s |
+| A2 | + Nagle off on the proxy sockets | Iron Man | 12.3 s |
+| A3 | + block cache 96 to 256 | Man of Steel | 31.7 s |
+| A4 | Kodi read buffer off (buffermode 3) | Interstellar | 27.6 s |
+| A5 | prefetch threads 8 | Interstellar | 26.7 s |
+
+4. Reading: prefetch time moved from 13.5 s to 20.4 s (48 to 8 threads) and the open did not change, so the proxy's prefetch is not the limit. The open time follows the number of fragments in the file (49 fragments 5 to 8 s, 150 to 200 fragments 25 to 30 s, about 0.12 to 0.15 s per fragment): Kodi's demuxer walks every moof one after another, and each hop costs about 125 ms even when the proxy answers from memory (in a local simulation the proxy answers a cached hop in 5 to 30 ms). The Iron Man 12.3 s run was one outlier I could not repeat the cause of.
+5. No change helped, so none is committed; the proxy file is back to the pushed version.
+6. Real fix needs fewer fragments (longer fragments or a sidx index written when the app converts a title), or a way to stop Kodi walking every moof. That is a conversion change that also touches the phone's files. Not started.
+
 BATON: advisor
