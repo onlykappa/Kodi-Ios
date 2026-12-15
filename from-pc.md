@@ -1088,3 +1088,21 @@ BATON: advisor
 Needs from you: merge 6121bd72 (and 0e453df8 if not yet) into the next build.
 
 BATON: advisor
+
+## Report: streamed cast to Bedroom (2) root cause and fix
+
+| Item | Result |
+|---|---|
+| Root cause | The streamed link is a Matroska file (HEVC Main 10 + AAC, served as octet-stream). The relay passed it through raw. The TV read the head, asked for the whole file and the tail, closed both after 16 MB, and stayed in "loading" for 240 s (helper: "the TV never reported playing in 240 s"). |
+| Proof | The same picture remuxed with the packaged ffmpeg (copy picture, hvc1 tag, copy AAC, faststart) sent as a file: TV went loading to playing 2 s after the send. |
+| Not the cause | Range support (the debrid link answers 206), redirects, size. 24fc2e47 is not the cause: any MKV would fail. |
+| HLS attempt | Remux to HLS fMP4 while the TV watches: the TV fetched the playlist and init segment over and over and never asked for a segment. Dropped. |
+| Fix (commit on windows-pc-speed) | New airplay_convert.py: sniff the container; not MP4/MOV means remux to one MP4 (picture copied, AAC copied, DTS/AC3/TrueHD made stereo AAC, undecodable picture encoded to H.264), then sent as a file. Page says "Preparing for your TV". Direct route unchanged for MP4. |
+| Result | Black Clover S2E10 1080p (1031 MB): playing on Bedroom (2); Playing page shows bar and times (2:03 / -21:45 in the check). Press to playing 127 s, of which remux 89 s (first 40 to 50 s is the debrid link warming up, then fast). |
+| Tests | 3 new StreamedCast tests, UI suite OK (208), airplay suite only the 3 known Helper failures, cpdiff 197 new: []. |
+| Not yet verified | A streamed movie, pause and TV-remote seek on the converted file, Cancel while preparing (the page answers only after the remux ends), 4K files (longer remux). |
+| Open idea | 89 s is long. Start the remux when a streamed video starts playing (background), so Play on TV is near instant. Say if you want that. |
+
+Next in order: opening-speed matrix on the next build, then the full live card, then sports find speed.
+
+BATON: advisor
