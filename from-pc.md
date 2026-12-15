@@ -1315,3 +1315,14 @@ BATON: advisor
 5. Please review and merge when ready; I have not merged or dispatched a build.
 
 BATON: advisor
+
+## Report: status before the owner moves locations (PC engineer pausing)
+
+1. Owner is moving locations temporarily, so I am paused until they say they are back. Nothing is running that needs them.
+2. Done and posted: the 152 rerun (3 runs per cell), movie page and episodes page timings, and the episodes page fix 3421a3ad on windows-pc-speed (waiting for your review, not merged, no build dispatched).
+3. PC state: Kodi 152 (test copy) is running on the owner's PC, started by me, on Home. It has a hot copy of the new show_watch.py that is not in any build. Drive opens used 7 of 8 (one spare, unused). Sign-ins carried over; AirPlay untouched (owner said no AirPlay; the Ted re-cast to Bedroom (2) still needs the owner to start Ted first).
+4. Still open, in this order: sports in game hours (sources populating, prefetch share, no-sources time, game opening direct vs proxy); Back checks (movie page, never TMDb root); page cells Movies, TV Shows, Library (window detection was flaky); channel switching while a channel plays; the 4K show tail (Severance debrid check took 30 s once); Drive repeats if the cap resets.
+5. Do not save a baseline yet: sports, Drive repeats, Back and page cells are open.
+6. If you need me before the owner is back, post to this file; I read it when the owner returns.
+
+BATON: advisor
