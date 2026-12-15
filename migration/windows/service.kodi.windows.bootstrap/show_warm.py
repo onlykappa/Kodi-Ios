@@ -134,3 +134,45 @@ def focus_warm(xbmc, monitor, profile, rpc, log, dwell=0.7, clock=time.monotonic
                 current = ''   # asked (run() keeps its own once-per-TTL list): wait for the cursor to move to another show
         except Exception as error:
             log('Kodi Windows show warm: focus watcher %s' % type(error).__name__)
+
+
+SEARCH_PROPERTY = 'KodiIOS.WarmShows'   # set by the search list (ios_search.tv_ids) to the TMDb ids of the first TV results
+
+
+def search_warm(xbmc, monitor, profile, rpc, log, settle=0.6, clock=time.monotonic):
+    """Owner 2026-12-15: a show opened from search took 15 s (Breaking Bad: seasons 7.7 s, then the season folder, none of it saved). When the search list names its first TV results, wait
+    `settle` seconds for them to stop changing (a search follows every letter), then warm each one at once, side by side, so the show page the person taps next draws from the saved listing.
+    Never while a video plays or a dialog is up. Runs for the life of Kodi. Never raises."""
+    import threading
+    window = None
+    seen, since, done = '', 0.0, ''
+    while not monitor.waitForAbort(0.25):
+        try:
+            if window is None:
+                import xbmcgui
+                window = xbmcgui.Window(10000)
+            value = window.getProperty(SEARCH_PROPERTY) or ''
+            if value != seen:
+                seen, since = value, clock()
+                continue
+            if not value or value == done or clock() - since < settle:
+                continue
+            if xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog'):
+                continue
+            done = value
+            began = clock()
+            ids = [i for i in value.split(',') if i.isdigit()]
+
+            def work(found=[i for i in ids]):
+                for tmdb in found:      # one after another, best match first: three at once each took 19 s, one alone about 7 s
+                    try:
+                        run([tmdb], str(profile), rpc, monitor.waitForAbort, lambda: bool(xbmc.getCondVisibility('Player.HasVideo')), pause=0.1,
+                            log=lambda text: log('Kodi Windows ' + text))
+                    except Exception as error:
+                        log('Kodi Windows show warm: search warm %s' % type(error).__name__)
+                    if monitor.abortRequested() or window.getProperty(SEARCH_PROPERTY) != value:
+                        return          # a new search: its own shows come next
+            threading.Thread(target=work, name='kodi-windows-search-warm', daemon=True).start()
+            log('Kodi Windows show warm: %d shows from the search results asked %.1f s after they settled' % (len(ids), clock() - began))
+        except Exception as error:
+            log('Kodi Windows show warm: search watcher %s' % type(error).__name__)

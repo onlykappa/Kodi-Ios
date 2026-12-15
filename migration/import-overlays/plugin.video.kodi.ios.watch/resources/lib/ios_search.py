@@ -4,6 +4,7 @@ searches run side by side (Files.GetDirectory), and this list hands their items 
 draw a heading between items, so each heading is an item of its own (property header) that the page draws as a
 small grey caption (portrait.search_window)."""
 import json
+import re
 import threading
 from urllib.parse import quote
 
@@ -145,6 +146,25 @@ def fetch(rpc, query, urlopen=None, key=None):
     return [(kind, title, found.get(kind) or []) for kind, title in SECTIONS]
 
 
+WARM_PROPERTY = 'KodiIOS.WarmShows'
+WARM_COUNT = 3
+
+
+def tv_ids(found, count=WARM_COUNT):
+    """TMDb ids (comma separated) of the first `count` TV results, in order. found: [(kind, title, [files])] as fetch() returns."""
+    ids = []
+    for kind, _title, files in found or []:
+        if kind != 'tv':
+            continue
+        for f in files or []:
+            match = re.search(r'tmdb_id=(\d+)', str(f.get('file') or ''))
+            if match and match.group(1) not in ids:
+                ids.append(match.group(1))
+            if len(ids) >= count:
+                return ','.join(ids)
+    return ','.join(ids)
+
+
 def directory(handle, query, kind=''):
     import xbmc
     import xbmcgui
@@ -165,6 +185,7 @@ def directory(handle, query, kind=''):
                 remember(query, found, path, time.time())
         if path:
             xbmc.log('Kodi iOS search: results in %.2f s (%s, %d letters)' % (time.time() - began, 'saved result' if kept else 'searched', len(query)), xbmc.LOGINFO)
+            xbmcgui.Window(10000).setProperty(WARM_PROPERTY, tv_ids(found))   # the service warms these shows' pages while the person looks at the results
     if kind in ('movie', 'tv'):     # a Movies or TV chip: that kind only, without the section header, every result
         entries = [('item', k, f) for k, _, files in found if k == kind for f in files]
     else:
