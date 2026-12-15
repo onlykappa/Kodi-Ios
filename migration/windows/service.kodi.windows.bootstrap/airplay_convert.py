@@ -54,7 +54,53 @@ def needs_convert(source, read=sniff):
     return bool(head) and not is_mp4(head)
 
 
-def plan(info, subs='all'):
+def refused_subtitles(said):
+    """True when ffmpeg stopped because of a subtitle track it cannot turn into text (a picture-based one: PGS, DVD). The first build looked for the word 'Subtitle' in the last 200 characters of the error and missed
+    'only possible from text to text or bitmap to bitmap' (PC log, 2026-12-14: Ted, 1976 MB Matroska: three casts failed on the PC, the TV was never sent anything)."""
+    low = str(said or '').lower()
+    return 'subtitle' in low or 'text to text' in low or 'bitmap to bitmap' in low or 'mov_text' in low or 'codec none' in low or 'tag mov_text' in low
+
+
+APPLE = ('appletv', 'homepod', 'mac', 'iphone', 'ipad')
+
+
+def third_party(model):
+    """True when the receiver says what it is and it is not an Apple device (a TV's own AirPlay receiver). A blank or 'Unknown' model is not enough to say: those play the copied picture or are remembered after a failure (wants_h264)."""
+    low = str(model or '').lower().replace(' ', '').replace('devicemodel.', '')
+    return bool(low) and low != 'unknown' and not low.startswith(APPLE)
+
+
+_ENCODERS = {}
+
+
+def encoder(ffmpeg):
+    """The H.264 encoder to use: this PC's graphics card when ffmpeg has one (NVIDIA, Intel, AMD), else libx264. Found once per run with `ffmpeg -encoders`."""
+    if ffmpeg in _ENCODERS:
+        return _ENCODERS[ffmpeg]
+    found = 'libx264'
+    try:
+        text = subprocess.run([ffmpeg, '-hide_banner', '-encoders'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20, creationflags=NO_WINDOW).stdout or ''
+        for name in ('h264_nvenc', 'h264_qsv', 'h264_amf'):
+            if name in text:
+                found = name
+                break
+    except Exception:
+        pass
+    _ENCODERS[ffmpeg] = found
+    return found
+
+
+def video_args(name):
+    if name == 'h264_nvenc':
+        return ['-c:v', name, '-preset', 'p4', '-rc', 'vbr', '-cq', '23', '-b:v', '0', '-pix_fmt', 'yuv420p']
+    if name == 'h264_qsv':
+        return ['-c:v', name, '-global_quality', '23', '-pix_fmt', 'nv12']
+    if name == 'h264_amf':
+        return ['-c:v', name, '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '22', '-qp_p', '22', '-pix_fmt', 'yuv420p']
+    return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
+
+
+def plan(info, subs='all', h264=None):
     """ffmpeg options for the picture and sound of a file whose `ffmpeg -i` facts (windows_convert.parse_info) are given: (arguments, says, playable)."""
     streams = info.get('streams') or []
     video = next((s for s in streams if s.get('kind') == 'video' and s.get('codec') not in ('mjpeg', 'png', 'bmp')), None)
@@ -63,7 +109,9 @@ def plan(info, subs='all'):
         return [], 'no picture', False
     codec = (video.get('codec') or '').lower()
     args = ['-map', '0:v:0']
-    if codec == 'hevc':
+    if codec == 'hevc' and h264:
+        args += video_args(h264)      # a third-party receiver (or one that did not play the copied picture): H.264, which every receiver plays
+    elif codec == 'hevc':
         args += ['-c:v', 'copy', '-tag:v', 'hvc1']
     elif codec == 'h264':
         args += ['-c:v', 'copy']
@@ -89,13 +137,17 @@ def plan(info, subs='all'):
 class Converter(object):
     """One per play: start() remuxes and returns the address for the TV (or None), stop() ends ffmpeg and removes the file."""
 
-    def __init__(self, source, ffmpeg, log=None, address=None, since=None, info=None, english=None):
+    def __init__(self, source, ffmpeg, log=None, address=None, since=None, info=None, english=None, folder=None, adopt=None):
         self.english = english      # () -> (file name, subtitle bytes) of an English subtitle from the app's subtitle source, or None
         self.source, self.ffmpeg, self.log = source, ffmpeg, log or (lambda text: None)
         self.began = time.monotonic()
         self.since = since or (lambda: time.monotonic() - self.began)
         self.address, self.info = address, info
-        self.folder = tempfile.mkdtemp(prefix='kodi-windows-cast-')
+        self.h264 = False          # set by the page: this receiver gets an H.264 picture (third-party model, or it did not play the copied one before)
+        self.adopt = adopt         # a folder the service already started the remux in (airplay_prewarm): start() waits for it instead of running ffmpeg again
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        self.folder = adopt or folder or tempfile.mkdtemp(prefix='kodi-windows-cast-')
         self.process = self.server = None
         self.says = ''
         self.cancelled = threading.Event()
@@ -108,8 +160,48 @@ class Converter(object):
         return windows_convert.parse_info(done.stderr or '')
 
     def start(self):
+        out = self._wait_prepared() if self.adopt else self.prepare()
+        if not out:
+            return None
+        from airplay_spike import serve_file
+        if self.server is not None:      # a second send of the same play (Try again): the first file server goes first
+            try:
+                self.server.shutdown()
+                self.server.server_close()
+            except Exception:
+                pass
+        self.server, url = serve_file(out)
+        return url
+
+    def _wait_prepared(self):
+        """The file the service is already making (airplay_prewarm). Cancel works while waiting; a service that went quiet or a failed run falls back to making the file here."""
+        import airplay_prewarm
+        airplay_prewarm.claim(self.adopt)
+        deadline = time.monotonic() + LIMIT
+        while True:
+            state = airplay_prewarm.read_state(self.adopt)
+            if state.get('status') == 'done' and os.path.isfile(os.path.join(self.adopt, 'video.mp4')):
+                self.says, self.subtitle_count, self.english_state = state.get('says', ''), state.get('subtitles', 0), state.get('english', self.english_state)
+                self.log('timeline +%.1f s: convert: file was ready from the background run, %d MB' % (self.since(), os.path.getsize(os.path.join(self.adopt, 'video.mp4')) // (1024 * 1024)))
+                return os.path.join(self.adopt, 'video.mp4')
+            if state.get('status') != 'running' or airplay_prewarm.quiet(state) or time.monotonic() > deadline:
+                self.log('convert: the background run is not usable (%s), making the file now' % (state.get('status') or 'gone'))
+                airplay_prewarm.release(self.adopt)
+                self.adopt = None
+                self.folder = tempfile.mkdtemp(prefix='kodi-windows-cast-')
+                return self.prepare()
+            if self.cancelled.is_set():
+                self.log('convert: cancelled while the background run was still going')
+                return None
+            time.sleep(0.25)
+
+    def prepare(self):
+        """Make the MP4 (picture and sound copied when the TV plays them, English subtitles added when the file has none) and return its path, or None. Used by start() and by the service's background run."""
         info = self.info or self.facts()
-        args, self.says, playable = plan(info)
+        want = encoder(self.ffmpeg) if self.h264 else None
+        args, self.says, playable = plan(info, h264=want)
+        hevc = any((x.get('codec') or '').lower() == 'hevc' for x in info.get('streams') or [] if x.get('kind') == 'video')
+        self.encoded, self.copied_hevc = bool(want and hevc), bool(hevc and not want)
         self.log('convert: %s' % self.says)
         if not playable:
             return None
@@ -117,17 +209,20 @@ class Converter(object):
         if not self._run(args, out):
             if self.cancelled.is_set() or not self.refused:
                 return None
-            args, says, playable = plan(self.facts(), subs='text')      # a picture-based subtitle track (PGS, DVD) cannot become text: run again with the text tracks only
+            args, says, playable = plan(self.facts(), subs='text', h264=want)      # a picture-based subtitle track (PGS, DVD) cannot become text: run again with the text tracks only
             self.log('convert: subtitle track refused, again with the text tracks only')
             if not self._run(args, out):
-                return None
+                if self.cancelled.is_set():
+                    return None
+                args, says, playable = plan(self.facts(), subs='none', h264=want)      # the text tracks failed as well: the picture and sound alone still play
+                self.log('convert: subtitle tracks refused again, again with none (English is added from the subtitle source when a key is set)')
+                if not self._run(args, out):
+                    return None
         self.log('timeline +%.1f s: convert: file ready, %d MB' % (self.since(), os.path.getsize(out) // (1024 * 1024)))
         languages = self._report(out)
         if not any(x in ('eng', 'en') for x in languages):
             self._add_english(out)
-        from airplay_spike import serve_file
-        self.server, url = serve_file(out)
-        return url
+        return out
 
     def _run(self, args, out):
         """One ffmpeg run to `out`; True when the file is whole. self.refused says a subtitle track was the reason it stopped."""
@@ -142,14 +237,14 @@ class Converter(object):
             time.sleep(0.25)
         if self.process.returncode != 0 or not os.path.isfile(out) or os.path.getsize(out) < 1000:
             said = self._error()
-            self.refused = 'ubtitle' in said and any('-c:s' == x for x in args)
+            self.refused = refused_subtitles(said) and any('-c:s' == x for x in args)
             self.log('convert: ffmpeg stopped (code %s): %s' % (self.process.returncode, said))
             return False
         return True
 
     def _error(self):
         try:
-            return re.sub(r'https?://\S+', '<link>', (self.process.stderr.read() or b'').decode('utf-8', 'replace')[-200:])
+            return re.sub(r'https?://\S+', '<link>', (self.process.stderr.read() or b'').decode('utf-8', 'replace')[-600:])
         except Exception:
             return ''
 
@@ -202,9 +297,15 @@ class Converter(object):
             self.log('convert: could not add the English subtitles (code %s)' % done.returncode)
 
     stats = None
+    encoded = False       # the picture was encoded to H.264 for this receiver
+    copied_hevc = False
 
     def stop(self):
         self.cancelled.set()
+        if self.adopt and self.server is None:       # backed out while the service was still making the file: it keeps it for the next tap
+            import airplay_prewarm
+            airplay_prewarm.release(self.adopt)
+            return
         process, self.process = self.process, None
         if process is not None and process.poll() is None:
             try:

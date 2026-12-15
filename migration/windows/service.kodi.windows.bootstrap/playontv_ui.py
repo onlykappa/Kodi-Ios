@@ -158,6 +158,40 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
+H264_FILE = 'h264_receivers.json'     # device ids of receivers that did not play a copied HEVC picture (this PC only, never in Git)
+NEVER_PLAYED = []                     # now_page notes here that the TV never started playing
+
+
+def _h264_ids(profile):
+    try:
+        with open(os.path.join(profile, H264_FILE), encoding='utf-8') as handle:
+            return list(json.load(handle))
+    except (OSError, ValueError):
+        return []
+
+
+def wants_h264(profile, device):
+    """This receiver gets an H.264 picture: a third-party model (airplay_convert.third_party) or one remembered after it did not play the copied picture."""
+    if device.get('id') in _h264_ids(profile):
+        return True
+    try:
+        import airplay_convert
+        return airplay_convert.third_party(device.get('model'))
+    except Exception:
+        return False
+
+
+def remember_h264(profile, device_id, log=None):
+    ids = _h264_ids(profile)
+    if device_id and device_id not in ids:
+        ids.append(device_id)
+        os.makedirs(profile, exist_ok=True)
+        with open(os.path.join(profile, H264_FILE), 'w', encoding='utf-8') as handle:
+            json.dump(ids, handle)
+        if log:
+            log('this TV did not play the copied picture: next time it gets H.264')
+
+
 def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0, stats=None, kind='', pressed=None, game=None):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
@@ -278,6 +312,11 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
         else:
             stage(1, 'Connecting to your TV', 'Please wait.')
         log('timeline %s: TV picked, sending' % stamp())   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
+        maker = getattr(url, '__self__', None)       # the converter's start: tell it what this receiver needs
+        if maker is not None and hasattr(maker, 'h264'):
+            maker.h264 = wants_h264(profile, device)
+            if maker.h264:
+                log('this TV gets an H.264 picture')
         link = link_for()
         log('timeline %s: relay or address ready' % stamp())
         if link is None:
@@ -301,6 +340,9 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
             if reply.get('error') == 'WebLink':
                 error('weblink')
                 return None
+            if maker is not None and getattr(maker, 'copied_hevc', False):
+                remember_h264(profile, device['id'], log)       # a copied HEVC picture did not start: "Try again" sends H.264
+                cache[:] = []
             return False
         log('timeline %s: connected, the TV took the video' % stamp())
         stage(2, 'Sending to %s' % device['name'], 'Please wait.')
@@ -387,7 +429,11 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
     if device is None:
         helper.stop()
         return
+    del NEVER_PLAYED[:]
     now_page(helper, device, name, poster, facts, tint, skin_path, log, local, stats, kind, stamp, game)
+    maker = getattr(url, '__self__', None)
+    if NEVER_PLAYED and maker is not None and getattr(maker, 'copied_hevc', False):
+        remember_h264(profile, device.get('id'), log)
     helper.stop()
 
 
@@ -560,6 +606,8 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
     page.doModal()
     state['run'] = False
     threads[0].join(STOP_LIMIT + 1)
+    if beat['since'] is None and 'ressed' not in str(state['reason']):      # the person pressing Stop early is not the TV failing
+        NEVER_PLAYED.append(1)
     log('timeline %s: ended after %s, reason: %s' % (stamp(), ('%d s of playing' % (time.monotonic() - beat['since'])) if beat['since'] is not None else 'never playing', state['reason']))   # the last line of every send
     del page
 

@@ -809,6 +809,63 @@ class StreamedCast(unittest.TestCase):
         self.assertIn('Preparing for your TV', text)
 
 
+    def test_the_real_ffmpeg_refusal_of_a_picture_subtitle_is_recognised(self):
+        said = 'y only possible from text to text or bitmap to bitmap'      # the cut tail of ffmpeg's message in the PC log (Ted, 2026-12-14)
+        self.assertTrue(self.c.refused_subtitles(said))
+        self.assertTrue(self.c.refused_subtitles('Subtitle codec 94213 is not supported'))
+        self.assertFalse(self.c.refused_subtitles('Connection reset by peer'))
+
+    def test_a_refused_subtitle_track_retries_with_text_then_with_none_and_still_sends(self):
+        import os
+        c = self.c.Converter('x', 'ffmpeg-not-used', info={'streams': [{'kind': 'video', 'codec': 'hevc'}, {'kind': 'audio', 'codec': 'aac'}]}, english=lambda: None)
+        runs = []
+        try:
+            def fake_run(args, out):
+                runs.append(args)
+                if len(runs) < 3:
+                    c.refused = True
+                    return False
+                open(out, 'wb').write(b'x' * 2000)
+                return True
+            c._run = fake_run
+            c.facts = lambda: {'streams': [{'kind': 'video', 'codec': 'hevc'}, {'kind': 'audio', 'codec': 'aac'}, {'kind': 'subtitle', 'codec': 'subrip', 'index': 2}]}
+            c._report = lambda out: ['eng']
+            self.assertTrue(c.prepare().endswith('video.mp4'))
+            self.assertEqual(len(runs), 3)
+            self.assertIn('0:s?', runs[0])
+            self.assertIn('0:2', runs[1])
+            self.assertNotIn('-c:s', runs[2])      # the last try carries the picture and sound only
+        finally:
+            c.stop()
+
+    def test_a_third_party_receiver_gets_h264_and_an_apple_tv_keeps_the_copied_picture(self):
+        for model, third in (('AppleTV11,1', False), ('DeviceModel.AppleTV4KGen3', False), ('Unknown', False), ('', False), ('HomePod', False), ('Hisense TV', True), ('MFi_AirPlay_Device', True)):
+            self.assertEqual(self.c.third_party(model), third, model)
+        info = {'streams': [{'kind': 'video', 'codec': 'hevc'}, {'kind': 'audio', 'codec': 'aac'}]}
+        args, says, _ = self.c.plan(info, h264='h264_nvenc')
+        self.assertEqual(args[args.index('-c:v') + 1], 'h264_nvenc')
+        self.assertNotIn('hvc1', args)
+        args, _, _ = self.c.plan(info, h264='libx264')
+        self.assertIn('libx264', args)
+        args, _, _ = self.c.plan(info)
+        self.assertEqual(args[args.index('-tag:v') + 1], 'hvc1')
+        args, _, _ = self.c.plan({'streams': [{'kind': 'video', 'codec': 'h264'}, {'kind': 'audio', 'codec': 'aac'}]}, h264='libx264')
+        self.assertEqual(args[args.index('-c:v') + 1], 'copy')       # H.264 is already what every receiver plays
+
+    def test_a_receiver_that_did_not_play_the_copied_picture_is_remembered_and_gets_h264_next(self):
+        import importlib, tempfile
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        ui = importlib.import_module('playontv_ui')
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(ui.wants_h264(tmp, {'id': 'a', 'model': 'Unknown'}))
+            ui.remember_h264(tmp, 'a')
+            ui.remember_h264(tmp, 'a')
+            self.assertTrue(ui.wants_h264(tmp, {'id': 'a', 'model': 'Unknown'}))
+            self.assertFalse(ui.wants_h264(tmp, {'id': 'b', 'model': 'AppleTV11,1'}))
+            self.assertTrue(ui.wants_h264(tmp, {'id': 'c', 'model': 'Hisense TV'}))
+            self.assertEqual(ui._h264_ids(tmp), ['a'])
+
+
 class SportsPrefetchGate(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
