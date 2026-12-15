@@ -7,6 +7,7 @@ provider fills the contract of sports_model.py: live games (score, clock, how mu
 streams under a game) come from add-ons and are added by sports_provider; here every game starts with none ("No sources yet").
 """
 import json
+import os
 import threading
 import time
 import urllib.request
@@ -266,6 +267,29 @@ def parse(code, name, sport, joiner, cfg, body, now):
     return live, upcoming, finished
 
 
+def annotate(values, previous, now):
+    """Windows: stamps each live countdown game with when its clock was read (clock_at) and whether it is running (it moved since the last answer, or ESPN says in progress), so the pages
+    can tick it every second and stop at a timeout (sports_model.live_clock; only the retired Loop scores path did this before, so an ESPN clock stood still between answers and jumped)."""
+    before = {g.get('id'): g for g in previous or [] if g.get('clock_secs') is not None and g.get('clock_at') is not None}
+    for game in values:
+        if game.get('clock_secs') is None:
+            continue
+        old = before.get(game.get('id'))
+        if old and now - old['clock_at'] >= 3:
+            game['clock_running'] = abs(old['clock_secs'] - game['clock_secs']) >= 1.0
+            game['clock_at'] = now
+        elif old:
+            game['clock_running'] = old.get('clock_running', True)
+            game['clock_at'] = now if game['clock_secs'] != old['clock_secs'] else old['clock_at']
+        else:
+            game['clock_at'] = now
+            game['clock_running'] = game.get('clock_state') == 'STATUS_IN_PROGRESS'
+    return values
+
+
+LIVE_EVERY = 4      # Windows: seconds between the quick reads of the leagues that have a game on (refresh_live)
+
+
 def fetch_json(url, timeout=TIMEOUT):
     """The JSON at url, asked for gzipped (a league's answer is 100-200 KB plain)."""
     request = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json', 'Accept-Encoding': 'gzip'})
@@ -398,7 +422,6 @@ class EspnProvider:
                 remembered = self._read_disk()
                 if remembered:   # the first read after a start: what was true last time, now; the real answer follows in the background
                     try:
-                        import os
                         self.disk_seen = os.path.getmtime(self.snapshot_path)
                     except OSError:
                         pass
@@ -464,6 +487,8 @@ class EspnProvider:
                 if self.snapshot:
                     return self.snapshot   # the last good answer is better than none
                 raise sm.SportsUnavailable('no league answered')
+            if os.name == 'nt':
+                live = annotate(live, (self.snapshot or {}).get('live'), time.time())
             fresh = {'at': now, 'live': live, 'upcoming': upcoming, 'leagues': leagues, 'finished': finished}
             with self.lock:
                 self.snapshot = fresh
@@ -475,6 +500,12 @@ class EspnProvider:
         """Bring the answer up to date. A page (block=False) never waits when an answer is saved: under REFRESH_SKIP old it is current (the service's loop
         keeps it so), under SHOW_SAVED it is drawn now and the newer one is fetched in the background (the pages re-read every second or two). Only with
         nothing usable does a page wait for ESPN. The service's loop (block=True) always fetches."""
+        if os.name == 'nt' and not block:
+            try:
+                if self.refresh_live():
+                    return
+            except Exception:
+                pass
         with self.lock:   # an answer another process wrote a moment ago is as good as asking again
             self._adopt_newer_disk()
             if self.snapshot is None and self.snapshot_path:
@@ -500,6 +531,42 @@ class EspnProvider:
         self._load(force=True)
         if not block:
             self._log('a page waited %.1f s for ESPN (no saved answer)' % (self.clock() - started))
+
+    def refresh_live(self):
+        """Windows: asks only the leagues that have a game on right now (one plain scoreboard each, a few requests) and swaps in their live games with their clocks stamped, so scores and clocks
+        follow the game every few seconds without the full read of every league. At most one read per LIVE_EVERY seconds; True when it read. The snapshot's own age is left alone, so the full
+        read still happens on its normal turn."""
+        with self.lock:
+            snap = self.snapshot
+            if not snap or not snap.get('live') or self.clock() - getattr(self, 'live_read', 0) < LIVE_EVERY:
+                return False
+            self.live_read = self.clock()
+            codes = {g['league'] for g in snap['live']}
+            before = list(snap['live'])
+        entries = [entry for entry in self.league_defs if entry[0] in codes]
+
+        def one(entry):
+            try:
+                return entry, (self.fetch or fetch_json)(BASE % entry[3])
+            except Exception:
+                return entry, None
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            answers = list(pool.map(one, entries))
+        stamp = time.time()
+        now = int(self.clock())
+        replaced, fresh_live = set(), []
+        for (code, name, sport, _path, joiner, cfg), body in answers:
+            if body is None:
+                continue
+            replaced.add(code)
+            fresh_live += parse(code, name, sport, joiner, cfg, body, now)[0]
+        if not replaced:
+            return False
+        kept = [g for g in before if g['league'] not in replaced]
+        merged = annotate(fresh_live, before, stamp) + kept
+        with self.lock:
+            self.snapshot = dict(self.snapshot, live=merged)
+        return True
 
     def live_games(self, league=None):
         return sm.filter_league(sm.order_live(self._load()['live']), league)

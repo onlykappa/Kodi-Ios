@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True   # never leave __pycache__ in the add-on folder (test_windows_package.py checks it)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib'))
 import airplay_spike as spike  # noqa: E402
 import airplay_client  # noqa: E402
 import playontv_ui as pt  # noqa: E402
@@ -578,6 +579,91 @@ class NowPage(unittest.TestCase):
         self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 
+class SportsNowCard(unittest.TestCase):
+    """The game on the Playing on TV page: teams from the remembered game, score and clock from the live feed."""
+    GAME = {'id': 'espn:NFL:1', 'league': 'NFL', 'away': {'name': 'Pittsburgh Steelers', 'short': 'Steelers', 'code': 'PIT'}, 'home': {'name': 'Jacksonville Jaguars', 'short': 'Jaguars', 'code': 'JAX'}}
+
+    def setUp(self):
+        import sports_now
+        self.sn = sports_now
+
+    def test_a_remembered_game_is_used_only_while_it_is_recent(self):
+        import json
+        raw = json.dumps({'at': 1000, 'game': self.GAME})
+        self.assertEqual(self.sn.recent(raw, now=1000 + 60)['id'], 'espn:NFL:1')
+        self.assertIsNone(self.sn.recent(raw, now=1000 + self.sn.FRESH + 1))
+        self.assertIsNone(self.sn.recent(''))
+        self.assertIsNone(self.sn.recent('not json'))
+
+    def test_static_props_name_the_teams_and_start_without_scores(self):
+        props = self.sn.static_props(self.GAME)
+        self.assertEqual((props['pt.sport'], props['pt.s.away'], props['pt.s.home'], props['pt.s.acode'], props['pt.s.ascore'], props['pt.s.clock']), ('1', 'Steelers', 'Jaguars', 'PIT', '', ''))
+
+    def test_score_and_clock_come_from_the_feed_and_vanish_without_it(self):
+        feed = [{'id': 'espn:NFL:1', 'league': 'NFL', 'away': {'name': 'Pittsburgh Steelers', 'score': 21}, 'home': {'name': 'Jacksonville Jaguars', 'score': 17}, 'clock': 'Q3 \u00b7 4:12'}]
+        props = self.sn.live_props(self.GAME, feed)
+        self.assertEqual((props['pt.s.ascore'], props['pt.s.hscore'], props['pt.s.clock']), ('21', '17', 'Q3 4:12'))
+        self.assertEqual(self.sn.live_props(self.GAME, [])['pt.s.clock'], '')            # not in the feed: just LIVE
+        by_names = [dict(feed[0], id='other')]
+        self.assertEqual(self.sn.live_props(self.GAME, by_names)['pt.s.ascore'], '21')   # matched by the two team names when the id differs
+        self.assertEqual(self.sn.live_props(self.GAME, [dict(feed[0], away={'name': 'Pittsburgh Steelers', 'score': 0})])['pt.s.ascore'], '0')   # a 0 score is a score
+
+    FEED = {'id': 'espn:NFL:1', 'state': 'live', 'away': {'name': 'Pittsburgh Steelers', 'score': 7}, 'home': {'name': 'Jacksonville Jaguars', 'score': 3},
+            'clock': 'Q1 \u00b7 9:00', 'clock_secs': 540.0, 'clock_at': 1000.0, 'clock_mark': 'Q1', 'clock_running': True}
+
+    def test_the_clock_counts_down_while_espns_clock_runs_and_stops_when_it_stops(self):
+        self.assertEqual(self.sn.live_props(self.GAME, [self.FEED], now=1008)['pt.s.clock'], 'Q1 8:52')
+        self.assertEqual(self.sn.live_props(self.GAME, [dict(self.FEED, clock_running=False)], now=1008)['pt.s.clock'], 'Q1 9:00')      # a timeout: it holds
+        self.assertEqual(self.sn.live_props(self.GAME, [dict(self.FEED, clock='Half')], now=1008)['pt.s.clock'], 'Q1 8:52')
+
+    def test_the_loop_moves_the_clock_every_second_and_follows_a_new_read(self):
+        shown, reads = [], [[self.FEED], [dict(self.FEED, clock_secs=520.0, clock_at=1004.0, clock='Q1 \u00b7 8:40')]]
+        steps = {'n': 0, 'time': 1000.0}
+
+        def running():
+            return steps['n'] < 24            # six passes of four quarter seconds
+
+        def wait(seconds):
+            steps['n'] += 1
+            steps['time'] += seconds
+        mono = {'v': 0.0}
+
+        def now():
+            mono['v'] += 1.0
+            return mono['v'] * 2.5            # a read about every other pass
+        self.sn.EVERY = 4
+        self.sn.loop(self.GAME, shown.append, running, lambda text: None, get_games=lambda: reads.pop(0) if len(reads) > 1 else reads[0], wait=wait, now=now, clock=lambda: steps['time'])
+        clocks = [p['pt.s.clock'] for p in shown]
+        self.assertEqual(clocks[0], 'Q1 9:00')
+        self.assertTrue(len(set(clocks)) >= 3)                                       # it moved on its own
+
+    def test_the_providers_clock_stamps_follow_the_clock_and_a_timeout(self):
+        import sports_espn
+        first = sports_espn.annotate([{'id': 'a', 'clock_secs': 540.0, 'clock_state': 'STATUS_IN_PROGRESS'}], [], 1000.0)
+        self.assertTrue(first[0]['clock_running'])
+        moved = sports_espn.annotate([{'id': 'a', 'clock_secs': 530.0}], first, 1010.0)
+        self.assertTrue(moved[0]['clock_running'])
+        held = sports_espn.annotate([{'id': 'a', 'clock_secs': 530.0}], moved, 1020.0)
+        self.assertFalse(held[0]['clock_running'])                                   # did not move for 10 s: a timeout
+
+    def test_the_quick_refresh_reads_only_the_leagues_with_a_game_on(self):
+        import sports_espn
+        asked = []
+        body = {'events': [{'id': '1', 'date': '2026-12-15T01:00Z', 'status': {'type': {'state': 'in', 'name': 'STATUS_IN_PROGRESS'}, 'period': 2, 'clock': 400.0, 'displayClock': '6:40'},
+                            'competitions': [{'status': {'type': {'state': 'in', 'name': 'STATUS_IN_PROGRESS'}, 'period': 2, 'clock': 400.0, 'displayClock': '6:40'},
+                                              'competitors': [{'homeAway': 'home', 'score': '40', 'team': {'id': '2', 'displayName': 'Los Angeles Lakers', 'abbreviation': 'LAL'}},
+                                                              {'homeAway': 'away', 'score': '35', 'team': {'id': '1', 'displayName': 'New Orleans Pelicans', 'abbreviation': 'NO'}}]}]}]}
+        provider = sports_espn.EspnProvider(fetch=lambda url: asked.append(url) or body)
+        provider.snapshot = {'at': 1, 'live': [{'id': 'espn:NBA:1', 'league': 'NBA', 'state': 'live', 'away': {}, 'home': {}}], 'upcoming': [], 'leagues': [], 'finished': 0}
+        self.assertTrue(provider.refresh_live())
+        self.assertEqual(len(asked), 1)
+        self.assertTrue(asked[0].endswith('basketball/nba/scoreboard'))
+        live = provider.snapshot['live'][0]
+        self.assertEqual((live['away']['score'], live['home']['score'], live['clock_secs']), (35, 40, 400.0))
+        self.assertIn('clock_at', live)
+        self.assertFalse(provider.refresh_live())                                   # not again within LIVE_EVERY seconds
+
+
 class GuardedLiveCast(unittest.TestCase):
     """A live game's link with web headers reaches the TV through a bridge on this PC that adds them."""
     ROOT = Path(__file__).resolve().parents[1]
@@ -631,6 +717,31 @@ class GuardedLiveCast(unittest.TestCase):
         self.assertEqual(pt.readable_title('kvPzjvkXTrT9Hy0OLEgYkOaF9NJkvYoiCIeLLXK6FhTE_-af1nk'), '')
         self.assertEqual(pt.readable_title('Steelers v Jaguars', True), 'Steelers v Jaguars')
         self.assertEqual(pt.readable_title('Black Clover'), 'Black Clover')
+
+    def test_the_apps_own_loopback_playlist_with_no_headers_is_bridged_too(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        class Up(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                body = b'SEG' if self.path.endswith('.ts') else b'#EXTM3U\n#EXTINF:4,\nhttp://127.0.0.1:%d/seg1.ts\n' % self.server.server_port
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        up = ThreadingHTTPServer(('127.0.0.1', 0), Up)
+        threading.Thread(target=up.serve_forever, daemon=True).start()
+        self.addCleanup(up.shutdown)
+        bridge = self.hls.Bridge('http://127.0.0.1:%d/live/abc.m3u8' % up.server_port, address='127.0.0.1')
+        link = bridge.start()
+        self.addCleanup(bridge.stop)
+        playlist = urllib.request.urlopen(link).read().decode()
+        segment = [l for l in playlist.splitlines() if l and not l.startswith('#')][0]
+        self.assertNotIn(str(up.server_port), segment)                              # the TV is pointed at the bridge, not at the loopback address
+        self.assertEqual(urllib.request.urlopen(segment).read(), b'SEG')
 
     def test_a_stream_that_is_not_hls_gives_no_link(self):
         bridge = self.hls.Bridge('http://127.0.0.1:1/x|Referer=a', address='127.0.0.1')

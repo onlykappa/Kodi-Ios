@@ -23,6 +23,9 @@ CARD_W, PAD = 820, 56
 INNER = CARD_W - 2 * PAD
 INK = 'FF000000'
 AMBER, RED = 'FFFF9F0A', 'FFFF453A'
+QUIET = 'FFA1A1A6'      # neutral grey for the accents the pages had in blue (owner, 2026-12-15: black pages, grey and white accents, Live in red)
+BLACK = 'FF000000'
+SPORT = 'String.IsEqual(Window.Property(pt.sport),1)'
 SEARCH_CANCEL = 9701
 CHOOSE_CANCEL = 9710
 CHOOSE_ROWS = (9711, 9712, 9713, 9714, 9715)      # five TVs show at once (the list showed four and hid a fifth); more scroll under a bar
@@ -64,7 +67,7 @@ def _pill(ident, y, fill, text, onup, ondown, dark=False, show=''):
 def _link(ident, y, text, onup, ondown, show=''):
     return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>60</height><label>%s</label><font>wd_body</font>'
             '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>center</align><aligny>center</aligny><texturefocus /><texturenofocus />'
-            '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (ident, PAD, y, INNER, text, p.ACCENT, p.WHITE, onup, ondown, show))
+            '<onup>%d</onup><ondown>%d</ondown>%s</control>' % (ident, PAD, y, INNER, text, QUIET, p.WHITE, onup, ondown, show))
 
 
 def _round(y, size=96):
@@ -81,7 +84,7 @@ def _search():
     body += p.image(x, 262, track_w, 8, p.MEDIA + 'white.png', '33FFFFFF')
     body += ('<control type="group"><left>%d</left><top>262</top><width>%d</width><height>8</height>'
              '<animation effect="slide" start="0,0" end="%d,0" time="1100" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>%s</control>'
-             % (x, seg, track_w - seg, p.image(0, 0, seg, 8, p.MEDIA + 'white.png', p.ACCENT)))
+             % (x, seg, track_w - seg, p.image(0, 0, seg, 8, p.MEDIA + 'white.png', p.WHITE)))
     body += _link(SEARCH_CANCEL, 330, 'Cancel', SEARCH_CANCEL, SEARCH_CANCEL)
     return _card(430, state('search'), body)
 
@@ -141,8 +144,8 @@ def _connect():
     body = p.image(x, 60, size, size, p.MEDIA + 'qc_track.png', '33FFFFFF')
     body += ('<control type="group"><left>%d</left><top>60</top><width>%d</width><height>%d</height><visible>!String.IsEqual(Window.Property(pt.stage),3)</visible>'
              '<animation effect="rotate" start="0" end="-360" center="auto" time="1200" loop="true" condition="true">Conditional</animation>%s</control>'
-             % (x, size, size, p.image(0, 0, size, size, p.MEDIA + 'qc_arc.png', p.ACCENT)))
-    body += p.image(x, 60, size, size, p.MEDIA + 'qc_track.png', p.ACCENT, '<visible>String.IsEqual(Window.Property(pt.stage),3)</visible>')
+             % (x, size, size, p.image(0, 0, size, size, p.MEDIA + 'qc_arc.png', p.WHITE)))
+    body += p.image(x, 60, size, size, p.MEDIA + 'qc_track.png', p.WHITE, '<visible>String.IsEqual(Window.Property(pt.stage),3)</visible>')
     body += p.icon(x + 45, 105, 60, 'tv.png', p.WHITE)
     body += _text(250, 56, '[B]%s[/B]' % prop('pt.title'), 'wd_page', p.WHITE)
     body += _text(314, 40, prop('pt.text'), 'wd_body', p.GREY)
@@ -151,7 +154,7 @@ def _connect():
     for k in range(1, 4):
         reached = ' | '.join('String.IsEqual(Window.Property(pt.stage),%d)' % s for s in range(k, 4))
         body += p.image(d0 + (k - 1) * (dot + gap), 392, dot, dot, p.MEDIA + 'dot.png', '33FFFFFF', border=7)
-        body += p.image(d0 + (k - 1) * (dot + gap), 392, dot, dot, p.MEDIA + 'dot.png', p.ACCENT, '<visible>%s</visible>' % reached, border=7)
+        body += p.image(d0 + (k - 1) * (dot + gap), 392, dot, dot, p.MEDIA + 'dot.png', p.WHITE, '<visible>%s</visible>' % reached, border=7)
     body += _pill(STOP, 452, p.SURFACE2, 'Stop', STOP, STOP)
     return _card(592, state('connect'), body)
 
@@ -184,6 +187,7 @@ RX, RW = 820, 940                 # the right column (board A: 410 and 470 at ha
 CX = RX + RW // 2
 BAR_Y, TRACK_H = 470, 6          # the bar is a display: a slim track and the played part, nothing to grab (round 3, owner 2026-12-14: the TV remote does the seeking)
 PILL_H, PILL_GAP, MINI_W = 96, 28, 140
+SPORT_DX, SPORT_DY = 960 - CX, 102     # a game's controls: centred on the page (the column's centre moves to 960) and down under the game head
 BUTTONS = {'watch': 440, 'stop': 220, 'watch_busy': 600, 'stop_busy': 420}
 
 
@@ -248,6 +252,7 @@ def _scrubber():
     out = p.image(RX, BAR_Y, RW, TRACK_H, p.MEDIA + 'pill_6.png', '38FFFFFF', border='3')
     out += ('<control type="image" id="%d"><visible>%s</visible><left>%d</left><top>%d</top><width>0</width><height>%d</height><texture border="3" colordiffuse="%s">%spill_6.png</texture></control>'
             % (FILL, KNOWN, RX, BAR_Y, TRACK_H, p.WHITE, p.MEDIA))
+    out += p.image(RX, BAR_Y, RW, TRACK_H, p.MEDIA + 'pill_6.png', 'D9FF453A', '<visible>%s</visible>' % live, border='3')      # a live link: the whole line red
     seg = 170
     out += ('<control type="group"><visible>!%s + !%s</visible><left>%d</left><top>%d</top><width>%d</width><height>%d</height>'
             '<animation effect="slide" start="0,0" end="%d,0" time="1400" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>%s</control>'
@@ -256,7 +261,7 @@ def _scrubber():
     out += p.label(RX, ly, 400, 40, prop('pt.at'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
     out += p.label(RX + RW - 520, ly, 520, 40, prop('pt.left'), 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>%s</visible>' % KNOWN)
     out += p.label(RX + RW - 520, ly, 520, 40, 'Getting the length…', 'wd_body', p.GREY, 'right', '<aligny>center</aligny><visible>!%s + !%s</visible>' % (KNOWN, live))
-    out += p.label(RX, ly, 400, 40, '[B]Live[/B]', 'wd_body', p.ACCENT, 'left', '<aligny>center</aligny><visible>%s</visible>' % live)
+    out += p.label(RX, ly, 400, 40, '[B]Live[/B]', 'wd_body', RED, 'left', '<aligny>center</aligny><visible>%s + !%s</visible>' % (live, SPORT))      # a game's red line needs no word under it
     return out
 
 
@@ -270,33 +275,62 @@ def _remote_line(y):
     return out
 
 
+def _sport_head():
+    """The game, side by side (docs/design/windows-sports-now-mockups.html round 2): each team's logo with its name under it, its big score beside it, and in the middle a red LIVE with the
+    quarter and clock and the league. The scores and the clock are left blank when the live feed has nothing; LIVE stays."""
+    out = ''
+    chip = ('<control type="group"><visible>%s</visible><width>150</width><height>48</height>%s%s</control>'
+            % (PAUSED, p.surface(18, 4, 132, 40, 'pill_56.png', '29FFFFFF', 20), p.label(18, 4, 132, 40, '[B]Paused[/B]', 'wd_caption', p.WHITE, 'center', '<aligny>center</aligny>')))
+    out += ('<control type="grouplist"><left>0</left><top>50</top><width>1920</width><height>48</height><orientation>horizontal</orientation><align>center</align><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
+            '<control type="image"><width>36</width><height>36</height><top>6</top><aspectratio>keep</aspectratio><texture colordiffuse="%s">%stv.png</texture></control>'
+            '<control type="label"><width>auto</width><height>48</height><font>wd_body</font><textcolor>%s</textcolor><aligny>center</aligny><label>[B]Playing on %s[/B]</label></control>%s</control>'
+            % (QUIET, p.ICONS, QUIET, prop('pt.tv'), chip))
+    for cx, logo, code, name, score in ((280, 'pt.s.alogo', 'pt.s.acode', 'pt.s.away', 'pt.s.ascore'), (1640, 'pt.s.hlogo', 'pt.s.hcode', 'pt.s.home', 'pt.s.hscore')):
+        have = '!String.IsEmpty(Window.Property(%s))' % logo
+        out += p.image(cx - 110, 150, 220, 220, '$INFO[Window.Property(%s)]' % logo, p.WHITE, '<visible>%s</visible>' % have, '>keep')
+        out += p.label(cx - 110, 150, 220, 220, '[B]%s[/B]' % prop(code), 'wd_page', p.WHITE, 'center', '<aligny>center</aligny><visible>String.IsEmpty(Window.Property(%s))</visible>' % logo)
+        out += p.label(cx - 220, 384, 440, 50, '[B]%s[/B]' % prop(name), 'wd_heading', p.WHITE, 'center', '<aligny>center</aligny>')
+        sx = 620 if cx < 960 else 1300
+        out += p.label(sx - 160, 160, 320, 200, '[B]%s[/B]' % prop(score), 'wd_score', p.WHITE, 'center', '<aligny>center</aligny>')
+    out += p.image(795, 196, 18, 18, p.MEDIA + 'dot.png', RED, '', '', '', '9')
+    out += p.label(822, 184, 300, 42, '[B]LIVE[/B]', 'wd_body', RED, 'left', '<aligny>center</aligny>')
+    out += p.label(760, 236, 400, 72, '[B]%s[/B]' % prop('pt.s.clock'), 'wd_clock', p.WHITE, 'center', '<aligny>center</aligny>')
+    out += p.label(760, 312, 400, 40, prop('pt.s.league'), 'wd_body', QUIET, 'center', '<aligny>center</aligny>')
+    return '<control type="group"><visible>%s</visible>%s</control>' % (SPORT, out)
+
+
 def now_window():
-    """The Playing on TV page, round 3 (docs/design/windows-airplay-now-v3-mockups.html: display-only bar, round pause button kept, the TV remote seeks and skips)."""
+    """The Playing on TV page, round 3 (docs/design/windows-airplay-now-v3-mockups.html: display-only bar, round pause button kept, the TV remote seeks and skips), on plain black
+    (owner, 2026-12-15) with grey and white accents. A game (pt.sport 1) swaps the poster column for the game head (windows-sports-now-mockups.html) and centres the controls under it."""
     px, py, pw, ph = 170, 150, 540, 780
-    body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', prop('pt.tint'))
-    body += p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', '99000000')
-    body += p.image(px, py, pw, ph, '$INFO[Window.Property(pt.poster)]', p.WHITE, aspect='>scale')
+    body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', BLACK)
+    movie = p.image(px, py, pw, ph, '$INFO[Window.Property(pt.poster)]', p.WHITE, aspect='>scale')
     # "Playing on <TV>" and the Paused chip right after the name (board C): a horizontal grouplist, so the chip follows any name length
     chip = ('<control type="group"><visible>%s</visible><width>150</width><height>48</height>%s%s</control>'
             % (PAUSED, p.surface(18, 4, 132, 40, 'pill_56.png', '29FFFFFF', 20), p.label(18, 4, 132, 40, '[B]Paused[/B]', 'wd_caption', p.WHITE, 'center', '<aligny>center</aligny>')))
-    body += p.icon(RX, 182, 36, 'tv.png', p.ACCENT)
-    body += ('<control type="grouplist"><left>%d</left><top>176</top><width>%d</width><height>48</height><orientation>horizontal</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
-             '<control type="label"><width>auto</width><height>48</height><font>wd_body</font><textcolor>%s</textcolor><aligny>center</aligny><label>[B]Playing on %s[/B]</label></control>%s</control>'
-             % (RX + 52, RW - 52, p.ACCENT, prop('pt.tv'), chip))
-    body += p.label(RX, 236, RW, 160, '[B]%s[/B]' % prop('pt.name'), 'wd_title', p.WHITE, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
-    body += p.label(RX, 400, RW, 44, prop('pt.facts'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
+    movie += p.icon(RX, 182, 36, 'tv.png', QUIET)
+    movie += ('<control type="grouplist"><left>%d</left><top>176</top><width>%d</width><height>48</height><orientation>horizontal</orientation><itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords>'
+              '<control type="label"><width>auto</width><height>48</height><font>wd_body</font><textcolor>%s</textcolor><aligny>center</aligny><label>[B]Playing on %s[/B]</label></control>%s</control>'
+              % (RX + 52, RW - 52, QUIET, prop('pt.tv'), chip))
+    movie += p.label(RX, 236, RW, 160, '[B]%s[/B]' % prop('pt.name'), 'wd_title', p.WHITE, 'left', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline>')
+    movie += p.label(RX, 400, RW, 44, prop('pt.facts'), 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
+    body += '<control type="group"><visible>!%s</visible>%s</control>' % (SPORT, movie)
+    body += _sport_head()
     cy = 596
     controls = _scrubber()
     controls += _pause(cy, '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown>' % (PAUSE, PAUSE, PAUSE, WATCH))
     controls += _remote_line(cy + 76)
-    body += ('<control type="group"><animation effect="fade" start="100" end="35" time="150" tween="cubic" easing="out" condition="!%s">Conditional</animation>%s</control>'
-             % (IDLE, controls))
-    body += _buttons(820)
-    body += p.label(RX, 936, RW, 40, prop('pt.status'), 'wd_body', p.GREY, 'center', '<aligny>center</aligny><visible>!%s</visible>' % IDLE)
+    # a game: the controls slide to the middle of the page and down under the game head (the same controls and ids, moved by a conditional slide)
+    move = '<animation effect="slide" start="0,0" end="%d,%d" time="0" condition="%s">Conditional</animation>' % (SPORT_DX, SPORT_DY, SPORT)
+    body += ('<control type="group">%s<animation effect="fade" start="100" end="35" time="150" tween="cubic" easing="out" condition="!%s">Conditional</animation>%s</control>'
+             % (move, IDLE, controls))
+    body += '<control type="group">%s%s</control>' % (move, _buttons(820))
+    body += p.label(RX, 936, RW, 40, prop('pt.status'), 'wd_body', p.GREY, 'center', '<aligny>center</aligny><visible>!%s + !%s</visible>' % (IDLE, SPORT))
+    body += p.label(460, 1030, 1000, 40, prop('pt.status'), 'wd_body', p.GREY, 'center', '<aligny>center</aligny><visible>!%s + %s</visible>' % (IDLE, SPORT))
     hint = '%s · Esc back'
-    body += p.label(RX, 1010, RW, 40, hint % 'Space pause', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + !%s</visible>' % (IDLE, PAUSED))
-    body += p.label(RX, 1010, RW, 40, hint % 'Space play', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + %s</visible>' % (IDLE, PAUSED))
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop Play on TV now-playing page (round 2) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+    body += p.label(RX, 1010, RW, 40, hint % 'Space pause', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + !%s + !%s</visible>' % (IDLE, PAUSED, SPORT))
+    body += p.label(RX, 1010, RW, 40, hint % 'Space play', 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><visible>%s + %s + !%s</visible>' % (IDLE, PAUSED, SPORT))
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop Play on TV now-playing page (round 3, black) -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
             '<animation effect="fade" start="0" end="100" time="200">WindowOpen</animation><animation effect="fade" start="100" end="0" time="140">WindowClose</animation>'
             '<controls>%s</controls></window>\n') % (p.MARKER, PAUSE, body)
 

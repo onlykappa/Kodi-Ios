@@ -158,7 +158,7 @@ def facts_line(year, quality):
     return ' · '.join(str(x) for x in (year, quality) if x)
 
 
-def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0, stats=None, kind='', pressed=None):
+def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', length=0, stats=None, kind='', pressed=None, game=None):
     """Open the card and walk the flow for one video address. Returns when the person is done (the video keeps playing on the TV only while the Now page is open)."""
     import xbmc
     import xbmcgui
@@ -387,11 +387,11 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
     if device is None:
         helper.stop()
         return
-    now_page(helper, device, name, poster, facts, tint, skin_path, log, local, stats, kind, stamp)
+    now_page(helper, device, name, poster, facts, tint, skin_path, log, local, stats, kind, stamp, game)
     helper.stop()
 
 
-def now_page(helper, device, name, poster, facts, tint, skin_path, log, local='', stats=None, kind='', stamp=lambda: ''):
+def now_page(helper, device, name, poster, facts, tint, skin_path, log, local='', stats=None, kind='', stamp=lambda: '', game=None):
     """The Playing on TV page (round 2, boards A-F). Every press is put on a worker thread, so the page answers at once; Watch on this PC and Stop show their busy state before any
     call to the TV. The PC player is paused while the TV plays and resumed at the TV's position by Watch on this PC."""
     import xbmc
@@ -542,6 +542,18 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
             time.sleep(1)
 
     threads = [threading.Thread(target=worker, name='kodi-windows-play-on-tv-do'), threading.Thread(target=poll, name='kodi-windows-play-on-tv-now')]
+    if game:      # a live game: the teams, logos, score and clock on the page (sports_now; docs/design/windows-sports-now-mockups.html)
+        import sports_now
+        show(sports_now.static_props(game))
+
+        def logos():
+            try:
+                import xbmcvfs
+                sports_now.fetch_logos(game, xbmcvfs.translatePath('special://profile/'), lambda key, path: show({'pt.s.' + key: path}), log)
+            except Exception as err:
+                log('game card: logos failed (%s)' % type(err).__name__)
+        threads.append(threading.Thread(target=logos, name='kodi-windows-play-on-tv-logos'))
+        threads.append(threading.Thread(target=lambda: sports_now.loop(game, show, lambda: state['run'], log), name='kodi-windows-play-on-tv-score'))
     for thread in threads:
         thread.daemon = True
         thread.start()
@@ -676,13 +688,23 @@ def start():
         finally:
             converter.stop()
         return
-    if kind == 'url' and '|' in where:      # a live game's playlist with web headers: through a bridge on this PC that adds them (airplay_hls)
+    game = None
+    streaming = kind in ('url', 'relay') and ('|' in where or live_link(where))      # a live stream: a web playlist, one with headers, or the app's own loopback playlist
+    if streaming:
+        try:
+            _shared_paths()
+            import sports_now
+            import xbmcgui
+            game = sports_now.recent(xbmcgui.Window(10000).getProperty(sports_now.KEY))
+        except Exception:
+            game = None
+    if streaming and (kind == 'relay' or '|' in where):      # a live playlist with web headers, or the app's own loopback playlist: through a bridge on this PC the TV can read (airplay_hls)
         _shared_paths()
         import airplay_hls
-        if airplay_hls.guarded(where):
+        if kind == 'relay' or airplay_hls.guarded(where):
             bridge = airplay_hls.Bridge(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed)
             try:
-                run(bridge.start, name, poster, facts, local=playing, length=length, kind='live', pressed=pressed)
+                run(bridge.start, name, poster, facts, local=playing, length=length, kind='live', pressed=pressed, game=game)
             finally:
                 bridge.stop()
             return
@@ -701,7 +723,7 @@ def start():
         finally:
             relay.stop()
     else:
-        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind=('live' if live_link(where) else 'url') if kind == 'url' else 'unsupported', pressed=pressed)
+        run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind=('live' if live_link(where) else 'url') if kind == 'url' else 'unsupported', pressed=pressed, game=game if live_link(where) else None)
 
 
 def _why_not(path):

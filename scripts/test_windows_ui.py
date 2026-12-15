@@ -2416,8 +2416,22 @@ class PlayOnTVPages(unittest.TestCase):
         self.assertIn('effect="rotate"', card)
         self.assertIn('pt.stage', card)
         now = playontv.now_window()
-        for text in ('Watch on this PC', 'Stop', 'Playing on', 'pt.tint', 'pt.poster'):
+        for text in ('Watch on this PC', 'Stop', 'Playing on', 'pt.poster'):
             self.assertIn(text, now)
+        self.assertNotIn('pt.tint', now)                      # owner, 2026-12-15: plain black pages, no poster tint
+        self.assertIn('colordiffuse="FF000000">special://skin/extras/portrait/white.png', now)
+        self.assertNotIn(playontv.p.ACCENT, now)              # no blue accent on the Now page; Live is red
+        self.assertNotIn(playontv.p.ACCENT, playontv.card_window())
+
+    def test_a_game_swaps_the_poster_for_teams_logos_scores_and_the_live_clock(self):
+        now = playontv.now_window()
+        for text in ('pt.sport', 'pt.s.alogo', 'pt.s.hlogo', 'pt.s.ascore', 'pt.s.hscore', 'pt.s.clock', 'pt.s.league', 'wd_score', 'wd_clock', '[B]LIVE[/B]'):
+            self.assertIn(text, now)
+        self.assertNotIn('!!', now)
+        root = self.roots()[playontv.NOW_FILE]
+        ids = [c.get('id') for c in root.iter('control') if c.get('id')]
+        self.assertEqual(len(ids), len(set(ids)))              # one pause, Watch and Stop: the game moves the same controls, it does not duplicate them
+        self.assertIn('end="%d,%d"' % (playontv.SPORT_DX, playontv.SPORT_DY), now)
 
     def test_nothing_is_drawn_outside_its_card(self):
         """PC #133 photo: the TV names were drawn at the bottom (a swapped position and size); every control must lie inside the card that holds it."""
