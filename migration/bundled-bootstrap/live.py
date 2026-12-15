@@ -92,9 +92,10 @@ def play(card, profile, xbmc, xbmcgui, notify, note):
     return dict(card, picked=picked) if picked else card
 
 
-def watch(card, profile, xbmc, notify, xbmcgui=None):
+def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None):
     """When the channel has not started after WAIT_PLAY seconds the other sources of the same channel are tried in turn (WAIT_ALT seconds each); when none starts
     it counts as failed (a few failures hide it) and the person is told."""
+    import live_opening_ring
     monitor = xbmc.Monitor()
     urls = [card['url']] + [u for u in card.get('alts', []) if u and u != card['url']][:3]
     if card.get('picked'):
@@ -116,8 +117,14 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
         start = time.time()
         while time.time() - start < ((WAIT_PICKED if card.get('picked') else WAIT_PLAY) if not n else WAIT_ALT):
             if monitor.waitForAbort(1):
+                live_opening_ring.close(ring, xbmc)
+                return
+            if live_opening_ring.cancelled(ring):      # Back on the opening ring: stop, and the pages behind close with it
+                xbmc.Player().stop()
+                xbmc.executebuiltin('Dialog.Close(all,true)')
                 return
             if xbmc.Player().isPlayingVideo():
+                live_opening_ring.close(ring, xbmc)
                 xbmc.log('Kodi iOS live: %s opened in %.1f s' % (card.get('label', ''), time.time() - (opened if not n else start)), xbmc.LOGINFO)
                 lt.mark_played(profile, {'id': card['key'], 'url': url})
                 live_health.record(profile, url, True)
@@ -142,6 +149,7 @@ def watch(card, profile, xbmc, notify, xbmcgui=None):
         (xbmcgui or __import__('xbmcgui')).Window(10000).clearProperty('KodiIOS.Open')    # nothing opened: the background work is not kept waiting
     except Exception:    # noqa: BLE001
         pass
+    live_opening_ring.close(ring, xbmc)
     xbmc.Player().stop()
     lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
     notify('This channel isn’t working right now.')
@@ -489,9 +497,13 @@ def run(args):
                     'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
         def watch_now(self, card):
+            if os.name == 'nt':      # Windows: a turning ring at once (a channel opens in about a second, so no full card); it closes at the first picture (watch)
+                import live_opening_ring
+                self.ring = live_opening_ring.show(xbmcgui, HERE)
             self.started = play(card, profile, xbmc, xbmcgui, notify, None)
             self.finish()
-            xbmc.executebuiltin('Dialog.Close(all,true)')
+            if getattr(self, 'ring', None) is None:
+                xbmc.executebuiltin('Dialog.Close(all,true)')
 
         def menu(self, card):
             """A long press on a channel (a tap plays it at once): add it to Your channels (the row at the top of For you) or take it off, or hide it."""
@@ -589,9 +601,10 @@ def run(args):
     if hasattr(page, 'stop'):
         page.stop.set()
     started = getattr(page, 'started', None)
+    ring = getattr(page, 'ring', None)
     del page
     if started:
-        watch(started, profile, xbmc, notify)
+        watch(started, profile, xbmc, notify, ring=ring)
 
 
 if __name__ == '__main__':

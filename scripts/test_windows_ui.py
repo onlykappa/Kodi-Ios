@@ -2320,6 +2320,51 @@ class SportsOpeningCard(unittest.TestCase):
         self.assertGreaterEqual(int(back.findtext('width')), 24 * len('Back to the game'))     # the whole label fits its capsule (it was cut to "Back to the ga…" at 340)
         self.assertLessEqual(int(back.findtext('left')) + int(back.findtext('width')) - int(look.findtext('left')), mod.INNER)   # and the pair fits the card
 
+    def test_the_live_opening_is_a_dimmed_page_with_one_turning_ring_and_no_card(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('liveopening_t', ROOT / 'migration/windows/ui/liveopening.py')
+        lo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lo)
+        text = lo.xml()
+        root = ET.fromstring(text.split('\n', 1)[1])
+        self.assertIn('ring.png', text)
+        self.assertIn('effect="rotate"', text)
+        self.assertNotIn('pill_', text)                       # no card, no capsule, no logo box
+        self.assertNotIn('<label>', text)
+        self.assertEqual(len([c for c in root.iter('control') if c.get('type') == 'button']), 1)   # one invisible control so Back reaches the page
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / '1080i').mkdir()
+            self.assertEqual(lo.install(tmp), [lo.WINDOW])
+            self.assertEqual(lo.install(tmp), [])
+
+    def test_the_ring_helper_never_stops_a_channel_and_back_cancels(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('ring_t', ROOT / 'migration/bundled-bootstrap/resources/lib/live_opening_ring.py')
+        r = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(r)
+        self.assertIsNone(r.show(object(), '.'))              # a missing window class: no ring, no error
+        self.assertFalse(r.cancelled(None))
+        r.close(None)
+
+        class Window(object):
+            def __init__(self, *args):
+                pass
+            def show(self):
+                pass
+            def close(self):
+                self.closed = True
+        fake = type('G', (), {'WindowXMLDialog': Window})
+        calls = []
+        r.close(None, type('X', (), {'executebuiltin': lambda self, c: calls.append(c)})())
+        self.assertEqual(calls, [])                           # no ring, nothing closed
+        ring = r.show(fake, '.')
+        self.assertFalse(r.cancelled(ring))
+        ring.onAction(type('A', (), {'getId': lambda self: 92})())
+        self.assertTrue(r.cancelled(ring))
+        self.assertTrue(ring.closed)
+        r.close(ring, type('X', (), {'executebuiltin': lambda self, c: calls.append(c)})())
+        self.assertEqual(calls, ['Dialog.Close(all,true)'])    # the pages behind close when the ring does, so the picture shows
+
     def test_installs_once(self):
         mod = self.load()
         with tempfile.TemporaryDirectory() as tmp:
