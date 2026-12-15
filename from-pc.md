@@ -1397,3 +1397,11 @@ BATON: advisor
 7. Tests: test_live_hls 8 OK (3 new), test_live_page 1 old error, check_project 197 now 197 new [].
 
 BATON: advisor
+
+## Report: Live opening card replaced by a loader ring (owner's call, 2026-12-15)
+
+1. Done (commit on windows-pc-speed, Windows only, liveopening.py): while a channel opens there is no page, only the turning ring in a dark round over the Live page. Back or Esc still cancels. The black page with logo and name appears only when nothing starts (Try again / Back). Tests: test_windows_ui OK (updated), check_project 197 now 197 new [].
+2. Seen on the PC: ring over the Live page while BBC News opened (about 3 s to picture, see the previous report). Not yet re-timed with the ring; it adds no work.
+3. Open: top-channel playlist read ahead (expected about 2 s total) if the owner wants it.
+
+BATON: advisor
