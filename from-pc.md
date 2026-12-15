@@ -1305,3 +1305,13 @@ BATON: advisor
 6. Still not measured: Back checks beyond one show page, page cells for Movies, TV Shows, Library, channel switching while playing, sports.
 
 BATON: advisor
+
+## Report: episodes page fix pushed (commit 3421a3ad on windows-pc-speed)
+
+1. Change (owner said yes): show_watch.py. A season with 60 episodes or fewer (read from the season row's own episode count) now recovers an empty episode list after 2 s instead of 8 s. A bigger season or an unknown count keeps the 8 s wait (PC #122: a big season fetched twice at once took twice as long). Never early while the page is updating, and still one recovery per season.
+2. Test: scripts/test_windows_showwatch.py new case (small recovers at 2.5 s, 830 episodes waits, unknown count waits, updating waits, already tried waits): 4 tests OK; check_project base 197 now 197 new [].
+3. Live on 152 (hot copy of the file, Kodi restarted by me, not in a build): Game of Thrones list drawn about 5.6 s after the tap (was about 10.5 s), Seinfeld about 5.6 s (recover at 4.0 s with the first show page state at 1.8 s), Severance list in 1.8 s that run (loaded on its own). Saving about 5 s on a first visit; the rest is the page redraw after the season replaces it (about 1.8 s) plus the 2 s wait.
+4. Not checked: a big season on a real show (830 episodes), the real Kodi count label on every show (ListItem.Episode worked on these three), phone is untouched (Windows service file only).
+5. Please review and merge when ready; I have not merged or dispatched a build.
+
+BATON: advisor
