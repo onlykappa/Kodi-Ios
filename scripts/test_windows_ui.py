@@ -2320,18 +2320,21 @@ class SportsOpeningCard(unittest.TestCase):
         self.assertGreaterEqual(int(back.findtext('width')), 24 * len('Back to the game'))     # the whole label fits its capsule (it was cut to "Back to the ga…" at 340)
         self.assertLessEqual(int(back.findtext('left')) + int(back.findtext('width')) - int(look.findtext('left')), mod.INNER)   # and the pair fits the card
 
-    def test_the_live_opening_is_a_dimmed_page_with_one_turning_ring_and_no_card(self):
+    def test_the_live_opening_is_a_black_card_with_the_logo_name_stage_marks_and_buttons(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location('liveopening_t', ROOT / 'migration/windows/ui/liveopening.py')
         lo = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(lo)
         text = lo.xml()
         root = ET.fromstring(text.split('\n', 1)[1])
-        self.assertIn('ring.png', text)
-        self.assertIn('effect="rotate"', text)
-        self.assertNotIn('pill_', text)                       # no card, no capsule, no logo box
-        self.assertNotIn('<label>', text)
-        self.assertEqual(len([c for c in root.iter('control') if c.get('type') == 'button']), 1)   # one invisible control so Back reaches the page
+        self.assertIn('colordiffuse="FF000000">special://skin/extras/portrait/white.png', text)      # a plain black page
+        for name in ('lo.logo', 'lo.name', 'lo.now', 'lo.stage', 'lo.sub', 'lo.step', 'lo.failed', '[B]LIVE[/B]', 'qc_arc.png'):
+            self.assertIn(name, text)
+        self.assertNotIn(lo.p.ACCENT, text)                  # neutral accents, Live red
+        ids = sorted(c.get('id') for c in root.iter('control') if c.get('type') == 'button')
+        self.assertEqual(ids, sorted(str(i) for i in (lo.CANCEL, lo.RETRY, lo.BACK)))
+        logo = next(c for c in root.iter('control') if c.get('type') == 'image' and 'lo.logo' in (c.findtext('texture') or ''))
+        self.assertEqual(logo.findtext('aspectratio'), 'keep')   # no box behind the channel's own logo
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / '1080i').mkdir()
             self.assertEqual(lo.install(tmp), [lo.WINDOW])
@@ -2345,25 +2348,55 @@ class SportsOpeningCard(unittest.TestCase):
         self.assertIsNone(r.show(object(), '.'))              # a missing window class: no ring, no error
         self.assertFalse(r.cancelled(None))
         r.close(None)
+        r.stage(None, 2)
+        r.failed(None)
 
         class Window(object):
             def __init__(self, *args):
-                pass
+                self.p = {}
+
             def show(self):
                 pass
+
             def close(self):
                 self.closed = True
+
+            def setProperty(self, key, value):
+                self.p[key] = value
+
+            def setFocusId(self, ident):
+                self.focus = ident
         fake = type('G', (), {'WindowXMLDialog': Window})
         calls = []
         r.close(None, type('X', (), {'executebuiltin': lambda self, c: calls.append(c)})())
         self.assertEqual(calls, [])                           # no ring, nothing closed
-        ring = r.show(fake, '.')
+        ring = r.show(fake, '.', {'label': 'Channel 7', 'logo': 'C:/x/logo.png', 'show': 'Evening News', 'times': '6:00 - 7:00 PM', 'quality': '1080p'})
+        self.assertEqual((ring.p['lo.name'], ring.p['lo.logo'], ring.p['lo.initials'], ring.p['lo.step']), ('Channel 7', 'C:/x/logo.png', 'C7', '1'))
+        self.assertIn('Evening News', ring.p['lo.now'])
+        r.stage(ring, 1, 'Trying another stream', 'Stream 2 of 3')
+        self.assertEqual((ring.p['lo.stage'], ring.p['lo.sub']), ('Trying another stream', 'Stream 2 of 3'))
+        r.stage(ring, 3)
+        self.assertEqual((ring.p['lo.stage'], ring.p['lo.step']), ('Starting playback', '3'))
+        r.failed(ring)
+        self.assertEqual((ring.p['lo.failed'], ring.focus), ('1', r.RETRY))
+        ring.onClick(r.RETRY)
+        self.assertTrue(r.wants_retry(ring))
+        r.retrying(ring)
+        self.assertEqual((ring.p['lo.failed'], ring.focus, r.wants_retry(ring)), ('', r.CANCEL, False))
         self.assertFalse(r.cancelled(ring))
         ring.onAction(type('A', (), {'getId': lambda self: 92})())
         self.assertTrue(r.cancelled(ring))
         self.assertTrue(ring.closed)
         r.close(ring, type('X', (), {'executebuiltin': lambda self, c: calls.append(c)})())
         self.assertEqual(calls, ['Dialog.Close(all,true)'])    # the pages behind close when the ring does, so the picture shows
+
+    def test_a_channel_with_no_logo_file_shows_its_initials_and_a_web_logo_is_not_drawn_before_it_is_saved(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('ring_t2', ROOT / 'migration/bundled-bootstrap/resources/lib/live_opening_ring.py')
+        r = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(r)
+        self.assertEqual(r.props({'label': 'ABC News Live', 'logo': 'https://x.example/l.png'})['lo.logo'], '')
+        self.assertEqual(r.props({'label': 'ABC News Live'})['lo.initials'], 'AN')
 
     def test_installs_once(self):
         mod = self.load()

@@ -92,8 +92,8 @@ def play(card, profile, xbmc, xbmcgui, notify, note):
     return dict(card, picked=picked) if picked else card
 
 
-def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None):
-    """When the channel has not started after WAIT_PLAY seconds the other sources of the same channel are tried in turn (WAIT_ALT seconds each); when none starts
+def _walk(card, profile, xbmc, notify, xbmcgui=None, ring=None):
+    """One pass over the channel's addresses (see watch). Returns 'played', 'cancel', 'abort' or 'failed'. When the channel has not started after WAIT_PLAY seconds the other sources of the same channel are tried in turn (WAIT_ALT seconds each); when none starts
     it counts as failed (a few failures hide it) and the person is told."""
     import live_opening_ring
     monitor = xbmc.Monitor()
@@ -107,6 +107,7 @@ def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None):
         url = urls[n]
         if n:
             xbmc.log('Kodi iOS live: %s did not open, trying another source (%d of %d)' % (card.get('label', ''), n + 1, len(urls)), xbmc.LOGINFO)
+            live_opening_ring.stage(ring, 1, 'Trying another stream', 'Stream %d of %d' % (n + 1, len(urls)))
             if xbmcgui is None:
                 import xbmcgui
             item = xbmcgui.ListItem(card['label'], path=url)
@@ -118,18 +119,17 @@ def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None):
         while time.time() - start < ((WAIT_PICKED if card.get('picked') else WAIT_PLAY) if not n else WAIT_ALT):
             if monitor.waitForAbort(1):
                 live_opening_ring.close(ring, xbmc)
-                return
-            if live_opening_ring.cancelled(ring):      # Back on the opening ring: stop, and the pages behind close with it
+                return 'abort'
+            if live_opening_ring.cancelled(ring):      # Back or Cancel on the opening card: stop (watch closes the card and brings the channel list back)
                 xbmc.Player().stop()
-                xbmc.executebuiltin('Dialog.Close(all,true)')
-                return
+                return 'cancel'
             if xbmc.Player().isPlayingVideo():
                 live_opening_ring.close(ring, xbmc)
                 xbmc.log('Kodi iOS live: %s opened in %.1f s' % (card.get('label', ''), time.time() - (opened if not n else start)), xbmc.LOGINFO)
                 lt.mark_played(profile, {'id': card['key'], 'url': url})
                 live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
-                return
+                return 'played'
         if n == 0 and card.get('picked'):
             n += 1                       # the address itself was not tried yet, so nothing is recorded against it
             continue
@@ -145,14 +145,46 @@ def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None):
             if new and new not in urls:
                 urls.insert(n + 1, new)
         n += 1
-    try:
-        (xbmcgui or __import__('xbmcgui')).Window(10000).clearProperty('KodiIOS.Open')    # nothing opened: the background work is not kept waiting
-    except Exception:    # noqa: BLE001
-        pass
-    live_opening_ring.close(ring, xbmc)
-    xbmc.Player().stop()
-    lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
-    notify('This channel isn’t working right now.')
+    return 'failed'
+
+
+def watch(card, profile, xbmc, notify, xbmcgui=None, ring=None, reopen=''):
+    """Walks the channel's addresses until one plays (_walk). Windows (a ring is shown): "Connecting" while Kodi opens, Cancel or Back stops and returns to the channel list (`reopen`: the
+    script that draws it), and when nothing starts the card offers Try again and Back instead of a toast. The phone has no ring and keeps its toast."""
+    import live_opening_ring
+    monitor = xbmc.Monitor()
+    while True:
+        live_opening_ring.stage(ring, 2)
+        result = _walk(card, profile, xbmc, notify, xbmcgui, ring)
+        if result in ('played', 'abort'):
+            return
+        if result == 'cancel':
+            live_opening_ring.close(ring)
+            if reopen:
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,%s)' % reopen)      # the channel list, never Library
+            else:
+                xbmc.executebuiltin('Dialog.Close(all,true)')
+            return
+        try:
+            (xbmcgui or __import__('xbmcgui')).Window(10000).clearProperty('KodiIOS.Open')    # nothing opened: the background work is not kept waiting
+        except Exception:    # noqa: BLE001
+            pass
+        xbmc.Player().stop()
+        lt.mark_failed(profile, {'id': card['key'], 'url': card['url']})
+        if ring is None:
+            notify('This channel isn’t working right now.')
+            return
+        live_opening_ring.failed(ring)
+        choice = live_opening_ring.wait_choice(ring, monitor)
+        if choice == 'retry':
+            live_opening_ring.retrying(ring)
+            continue
+        live_opening_ring.close(ring)
+        if choice == 'back' and reopen:
+            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,%s)' % reopen)
+        elif choice == 'back':
+            xbmc.executebuiltin('Dialog.Close(all,true)')
+        return
 
 
 def drop_old_stills(profile, xbmc, now=None):
@@ -497,9 +529,9 @@ def run(args):
                     'cat': item.getProperty('cat'), 'next': item.getProperty('next'), 'ver': item.getProperty('ver')}
 
         def watch_now(self, card):
-            if os.name == 'nt':      # Windows: a turning ring at once (a channel opens in about a second, so no full card); it closes at the first picture (watch)
+            if os.name == 'nt':      # Windows: the opening card at once (the channel's logo, name and programme on now); it closes at the first picture (watch)
                 import live_opening_ring
-                self.ring = live_opening_ring.show(xbmcgui, HERE)
+                self.ring = live_opening_ring.show(xbmcgui, HERE, card)
             self.started = play(card, profile, xbmc, xbmcgui, notify, None)
             self.finish()
             if getattr(self, 'ring', None) is None:
@@ -604,7 +636,7 @@ def run(args):
     ring = getattr(page, 'ring', None)
     del page
     if started:
-        watch(started, profile, xbmc, notify, ring=ring)
+        watch(started, profile, xbmc, notify, ring=ring, reopen=('live,sports' if mode == 'sports' else 'live') if ring is not None else '')
 
 
 if __name__ == '__main__':

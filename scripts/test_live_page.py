@@ -157,4 +157,66 @@ class Stills(unittest.TestCase):
   x=xml_of(lp);a=x.index('Art(fanart)');b=x.index('Art(thumb)')
   self.assertLess(b,a)                                  # the logo is drawn first, the still over it: a still that does not load leaves the logo
 
+class WatchOnWindows(unittest.TestCase):
+ """live.watch with the Windows opening card: Cancel returns to the channel list, a failure offers Try again and Back, and the phone (no card) keeps its toast."""
+ def setUp(self):
+  import live
+  self.live=live
+  self.calls=[];self.notes=[]
+  calls=self.calls
+  class Mon:
+   def waitForAbort(self,t):return False
+  class Player:
+   playing=False
+   def isPlayingVideo(self):return Player.playing
+   def play(self,*a):calls.append('play')
+   def stop(self):calls.append('stop')
+  self.Player=Player
+  self.xbmc=type('X',(),{'Monitor':Mon,'Player':Player,'executebuiltin':staticmethod(lambda c:calls.append(c)),'log':staticmethod(lambda *a:None),'LOGINFO':0,'LOGWARNING':1})
+  self.xbmcgui=type('G',(),{'Window':lambda self,i=0:type('W',(),{'clearProperty':lambda s,k:None,'setProperty':lambda s,k,v:None})(),'ListItem':lambda *a:type('L',(),{'setArt':lambda s,*a:None,'setInfo':lambda s,*a:None})()})()
+  self.card={'label':'Channel 7','url':'http://a.example/x','key':'k','alts':[],'logo':''}
+  live=self.live
+  self.saved=(live.WAIT_PLAY,live.WAIT_ALT,live.lt.mark_failed,live.lt.mark_played,live.live_health.record,live.lv.set_setting,live.mark_opening)
+  live.WAIT_PLAY=live.WAIT_ALT=0.01
+  import live_opening_ring as lor;self.wc=lor.wait_choice
+  live.lt.mark_failed=lambda *a:calls.append('failed');live.lt.mark_played=lambda *a:None;live.live_health.record=lambda *a:None;live.lv.set_setting=lambda *a:None;live.mark_opening=lambda *a:None
+  live.live_providers.refresh_station=lambda *a:''
+ def tearDown(self):
+  live=self.live
+  import live_opening_ring as lor;lor.wait_choice=self.wc
+  live.WAIT_PLAY,live.WAIT_ALT,live.lt.mark_failed,live.lt.mark_played,live.live_health.record,live.lv.set_setting,live.mark_opening=self.saved
+ def ring(self,script):
+  calls=self.calls
+  class Ring:
+   cancelled=False;retry=False;p={}
+   def setProperty(s,k,v):s.p[k]=v
+   def setFocusId(s,i):pass
+   def close(s):calls.append('ring closed')
+  r=Ring();r.p={};script(r);return r
+ def test_cancel_stops_and_brings_the_channel_list_back(self):
+  ring=self.ring(lambda r:setattr(r,'cancelled',True))
+  self.live.watch(self.card,'.',self.xbmc,self.notes.append,self.xbmcgui,ring=ring,reopen='live')
+  self.assertIn('stop',self.calls);self.assertIn('RunScript(service.kodi.ios.bootstrap,live)',self.calls);self.assertNotIn('Dialog.Close(all,true)',self.calls)
+ def test_a_channel_that_never_starts_shows_the_failed_card_and_back_returns_to_the_list(self):
+  ring=self.ring(lambda r:None)
+  import live_opening_ring as lor
+  lor.wait_choice=lambda ring,monitor,pause=0.25:'back'
+  self.live.watch(self.card,'.',self.xbmc,self.notes.append,self.xbmcgui,ring=ring,reopen='live,sports')
+  self.assertEqual(ring.p.get('lo.failed'),'1');self.assertEqual(self.notes,[]);self.assertIn('RunScript(service.kodi.ios.bootstrap,live,sports)',self.calls)
+ def test_try_again_walks_the_addresses_again(self):
+  ring=self.ring(lambda r:None)
+  import live_opening_ring as lor
+  answers=iter(['retry','back'])
+  lor.wait_choice=lambda ring,monitor,pause=0.25:next(answers)
+  self.live.watch(self.card,'.',self.xbmc,self.notes.append,self.xbmcgui,ring=ring,reopen='live')
+  self.assertEqual(self.calls.count('failed'),2)
+ def test_the_phone_has_no_card_and_keeps_its_toast(self):
+  self.live.watch(self.card,'.',self.xbmc,self.notes.append,self.xbmcgui,ring=None,reopen='')
+  self.assertEqual(len(self.notes),1)
+ def test_a_started_channel_closes_the_card_and_the_pages_behind(self):
+  self.Player.playing=True
+  ring=self.ring(lambda r:None)
+  self.live.watch(self.card,'.',self.xbmc,self.notes.append,self.xbmcgui,ring=ring,reopen='live')
+  self.assertIn('Dialog.Close(all,true)',self.calls);self.assertEqual(ring.p.get('lo.stage'),'Connecting')
+
 if __name__=='__main__':unittest.main()
