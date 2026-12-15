@@ -6,8 +6,8 @@ has filled, one tab at a time, so the tabs are ready before they are tapped. The
 import time
 
 TABS = ('movies', 'tv')
-QUIET = 3.0           # seconds Home has been filled and idle before the first tab loads
-GAP = 4.0             # seconds between one tab's load and the next
+QUIET = 6.0           # seconds Home has been filled and idle before the first tab loads
+GAP = 8.0             # seconds between one tab's load and the next
 POLL = 0.5
 
 
