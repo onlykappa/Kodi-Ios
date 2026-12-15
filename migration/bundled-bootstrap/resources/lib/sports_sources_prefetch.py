@@ -6,6 +6,7 @@ games the owner follows (the provider already applies the league filter) that ha
 page does (provider.request_game). Sources found stay with the game (sports_hybrid.found), so its page opens with them listed; a game with none is
 tried again after RETRY seconds while it is live. One search at a time, so Crew's collector is never asked twice.
 """
+import threading
 import time
 
 EVERY = 60          # seconds between looks at the live games
@@ -41,6 +42,7 @@ class Prefetch:
         self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
         self.attempts = {}   # game id -> when it was last searched
         self.fresh = False   # the game the last tick searched had never been searched before (the first pass over the live games)
+        self.lock = threading.Lock()   # several loops may share one Prefetch (the PC searches 3 games at once): each takes a different game
 
     def tick(self):
         """One look. Returns the game id searched, or None."""
@@ -56,17 +58,22 @@ class Prefetch:
         live = {g['id'] for g in games}
         for gone in [gid for gid in self.attempts if gid not in live]:
             del self.attempts[gone]   # it ended: forget it
-        for game in sorted(games, key=lambda g: (LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
-            if game.get('sources'):
-                continue
-            last = self.attempts.get(game['id'])
-            if last is not None and now - last < RETRY:
-                continue
-            self.fresh = game['id'] not in self.attempts
-            self.attempts[game['id']] = now
-            self._search(provider, game)
-            return game['id']
-        return None
+        chosen = None
+        with self.lock:
+            for game in sorted(games, key=lambda g: (LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
+                if game.get('sources'):
+                    continue
+                last = self.attempts.get(game['id'])
+                if last is not None and now - last < RETRY:
+                    continue
+                self.fresh = game['id'] not in self.attempts
+                self.attempts[game['id']] = now
+                chosen = game
+                break
+        if chosen is None:
+            return None
+        self._search(provider, chosen)
+        return chosen['id']
 
     def _search(self, provider, game):
         gid = game['id']
@@ -89,10 +96,10 @@ class Prefetch:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
 
 
-def watch(get_provider, busy, wait, log=lambda text: None, every=EVERY, first=20, poke=lambda: False, paused=lambda: False):
+def watch(get_provider, busy, wait, log=lambda text: None, every=EVERY, first=20, poke=lambda: False, paused=lambda: False, prefetch=None):
     """The service loop; `wait(seconds)` returns True when Kodi is quitting. `poke()` is True once when a Sports page has just been opened: the look
     then happens at once instead of at the next minute (owner, build 618: tapping a live game said "Searching for sources" for a minute)."""
-    prefetch = Prefetch(get_provider, busy, log, paused=paused)
+    prefetch = prefetch or Prefetch(get_provider, busy, log, paused=paused)
     waited, limit = 0, first
     while True:
         if wait(1):

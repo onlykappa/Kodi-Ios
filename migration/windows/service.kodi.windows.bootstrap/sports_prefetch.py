@@ -9,6 +9,7 @@ draws at the display's rate even when nothing moves, so that check would always 
 import os
 import sys
 
+PARALLEL = 3      # games searched at once (each search is 16 providers answering in 3 to 13 s: the wait is the network, so three at once cost little more than one)
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
@@ -44,7 +45,13 @@ def run(xbmc, xbmcgui, monitor, root, log):
             return False
 
         log('Kodi Windows sports prefetch: started')
+        import threading
+        shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home))
+        for number in range(1, PARALLEL):      # the extra loops start a few seconds apart so each finds a different game
+            threading.Thread(target=sports_sources_prefetch.watch, name='kodi-windows-sports-prefetch-%d' % (number + 1), daemon=True,
+                             args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
+                             kwargs={'poke': lambda: False, 'paused': lambda: not sports_presence.is_open(home), 'first': sports_sources_prefetch.WARM_AFTER + 4 * number, 'prefetch': shared}).start()
         sports_sources_prefetch.watch(sports_provider.get, busy, monitor.waitForAbort, log=lambda text: log('Kodi Windows sports ' + text), poke=poke,
-                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER)
+                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER, prefetch=shared)
     except Exception as error:
         log('Kodi Windows sports prefetch: not started (%s)' % type(error).__name__)

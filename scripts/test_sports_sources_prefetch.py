@@ -47,6 +47,20 @@ class Prefetch(unittest.TestCase):
         p=self.make([game('a',100,sources=[])])
         orig=self.provider.game;self.provider.game=lambda gid:dict(orig(gid),sources=['s1','s2'])
         p.tick();self.assertTrue(any('2 source(s) ready' in line for line in self.logs))
+    def test_loops_sharing_one_prefetch_search_different_games_at_the_same_time(self):
+        import threading
+        p=self.make([game('a',100),game('b',200),game('c',300)])
+        gate=threading.Event();started=[]
+        orig=p._search
+        def slow(provider,g):
+            started.append(g['id']);gate.wait(2);orig(provider,g)
+        p._search=slow
+        results=[]
+        threads=[threading.Thread(target=lambda:results.append(p.tick())) for _ in range(3)]
+        [t.start() for t in threads]
+        import time;time.sleep(0.3);gate.set();[t.join() for t in threads]
+        self.assertEqual(sorted(started),['a','b','c'])      # three loops, three games, none twice
+        self.assertEqual(sorted(results),['a','b','c'])
     def test_an_unreachable_provider_is_not_fatal(self):
         p=self.make([])
         p.get_provider=lambda:type('P',(),{'live_games':lambda s,league=None:(_ for _ in ()).throw(RuntimeError('x'))})()
