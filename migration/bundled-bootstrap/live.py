@@ -72,7 +72,14 @@ def mark_opening(xbmcgui, now=None):
     a Live play set no mark and the work saw an idle phone."""
     import json
     try:
-        xbmcgui.Window(10000).setProperty('KodiIOS.Open', json.dumps({'t': time.time() if now is None else now, 'via': 'live'}))
+        home = xbmcgui.Window(10000)
+        try:      # a new open: the last one's facts are not this one's (open_facts)
+            import open_facts
+            open_facts.reset(home)
+            open_facts.note(home, type='live')
+        except Exception:    # noqa: BLE001
+            pass
+        home.setProperty('KodiIOS.Open', json.dumps({'t': time.time() if now is None else now, 'via': 'live'}))
     except Exception:    # noqa: BLE001 - the mark is only a courtesy to the background work
         pass
 

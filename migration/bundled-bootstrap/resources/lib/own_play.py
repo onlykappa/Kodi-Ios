@@ -541,6 +541,11 @@ def main(argv, deps=None):
         return _main(argv, deps)
     finally:
         try:
+            import own_pipeline as _pipeline
+            _pipeline.TRACE[0] = None
+        except Exception:
+            pass
+        try:
             import flow_trace
             flow_trace.mark('open', 'own_play finished')
         except Exception:
@@ -649,7 +654,19 @@ def _main(argv, deps=None):
             open_trace.begin(home) if name == 'tap' else open_trace.mark(home, name)
         except Exception:
             pass
+    def _facts(hit=None, **fields):      # what this open is, for the open record (open_facts); never raises into playback
+        try:
+            import open_facts
+            home = xbmcgui.Window(10000)
+            open_facts.note(home, **fields)
+            if hit:
+                open_facts.hit(home, hit)
+        except Exception:
+            pass
+
     _trace('tap')
+    own_pipeline.TRACE[0] = _trace      # the pipeline's own find / rank / quality lines mark the stage times of the open record
+    _facts(title=values.get('title'), kind=values.get('type'), season=values.get('season'), episode=values.get('episode'), type='debrid stream')
 
     def item_for(url, offset):
         try:
@@ -706,6 +723,8 @@ def _main(argv, deps=None):
                 try:        # the search made when the title's page opened (own_prefetch), or the one still running for it
                     import own_prefetch
                     deps['saved'] = own_prefetch.take(values, own_prefetch.Store(profile_dir()), cancel=xbmc.Monitor().abortRequested, log=deps.get('log'))
+                    if deps['saved']:
+                        _facts(hit='source_list')      # the page's own search answered: the find stage is the saved list
                 except Exception as error:
                     own_pipeline.line(deps.get('log'), 'find: saved search not read (%s)' % type(error).__name__)
         if 'kick' not in deps:
@@ -721,6 +740,7 @@ def _main(argv, deps=None):
                     link = own_prefetch.wait_link(values, own_prefetch.Store(profile_dir()), item, cancel=cancel or (lambda: False))
                     if link:
                         own_pipeline.line(deps.get('log'), 'resolve: used the link the page already unlocked')
+                        _facts(hit='link_cache')
                         return link
                 except Exception as error:
                     own_pipeline.line(deps.get('log'), 'resolve: saved link not read (%s)' % type(error).__name__)
@@ -759,6 +779,11 @@ def _main(argv, deps=None):
         close_sheet()
         result = own_pipeline.Result(own_pipeline.FAILED, why='error')
     if result.kind == own_pipeline.PLAY:
+        try:      # the release as opened: its name, size and quality (the item the pipeline chose)
+            item = result.item or {}
+            _facts(file=item.get('name'), size=int(own_pipeline.size_gb(item) * 1073741824) or None, quality=result.quality or item.get('quality'))
+        except Exception:
+            pass
         announce(values, result, how)
         done(result.url, remember(values, deps.get('log')))
         (deps.get('linger') or linger)(how, close_sheet, deps.get('log'))      # the card keeps saying Opening… until the picture is up (owner, build 1098: it jumped back to the show page)

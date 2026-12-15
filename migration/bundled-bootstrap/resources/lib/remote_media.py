@@ -850,6 +850,15 @@ def preflight(source,home,limit=PREFLIGHT,check=None,renew=None,log=None):
  except Exception as error:log('Kodi iOS stream opening: preflight failed (%s)'%describe(error))
  return source
 
+def _open_note(home,hit=None,**fields):
+ """What this hand-over did, for the open record (open_facts): the route, the first block's time, and whether the kept opening answered. Never raises."""
+ try:
+  if home is None:return
+  import open_facts
+  open_facts.note(home,**fields)
+  if hit:open_facts.hit(home,hit)
+ except Exception:pass
+
 def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
  """ISSUE-280: the address Kodi's own player should open for a link Umbrella just resolved: the service's cache when
  the link is a remote MKV / AVI / WebM and the service answers, else the link itself (nothing changes then)."""
@@ -865,11 +874,13 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   if slow_recently(home,source,window=OWN_SLOW_SKIP if bare else SLOW_SKIP) and not _kept(source):   # unless the opening of this very link is on the phone (resume_cache)
    __import__('flow_trace').mark('open','route: direct (the cache was slow a moment ago)')
    opening_log('direct',0,{},reason='this server did not answer the cache in time a moment ago')
+   _open_note(home,route='direct')
    return _direct(source,home)
   # Owner log 2026-12-14: the first opening block took 2.0-2.5 s last time, so the cache would lose to Kodi's own open of the raw link; play it directly at once (unless this link's opening is on the phone).
   if bare and slow_first_block(home,source) and not _kept(source):
    __import__('flow_trace').mark('open','route: direct (the first block was slow a moment ago)')
    opening_log('direct',0,{},reason='the first opening block took %.1f s a moment ago, Kodi opens the link faster itself'%(first_block_recently(home,source) or 0))
+   _open_note(home,route='direct',first_block=first_block_recently(home,source))
    return _direct(source,home)
   # ISSUE-306: the source handed over last time is still here and Kodi took nothing from it, a moment ago: Umbrella went on
   # to its next source without playing this one. Whatever stops the cache route playing, more of it will not help: this
@@ -893,15 +904,18 @@ def for_kodi(source,home,wait=None,clock=time.monotonic,resume=None,bare=False):
   took=answered(endpoint,answer.get('id',''),wait=wait,clock=clock,
                   limit=max(0,first-(clock()-began)),sample=sample.update,early=OWN_EARLY_LOOK if bare else EARLY_LOOK,grace=OWN_GRACE if bare else 0.0,marks=marks)
   if bare and marks.get('first_block') is not None:note_first_block(home,source,marks['first_block'])
+  _open_note(home,first_block=marks.get('first_block'))
   if not took:
    try:_call(endpoint,{'action':'drop','id':answer.get('id','')})
    except Exception as _e:__import__('quiet').note('broker drop',_e)
    __import__('flow_trace').mark('open','route: direct (the cache was not ready)',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
    opening_log('direct',clock()-began,sample)
+   _open_note(home,route='direct')
    note_slow(home,source)
    return _direct(source,home,proven=origin_proven(sample))
   __import__('flow_trace').mark('open','route: cache ready',wait_ms=int((clock()-began)*1000),blocks='%s/%s'%(sample.get('opening_complete'),sample.get('opening_blocks')))
   opening_log('cache',clock()-began,sample)
+  _open_note(home,hit='resume_cache' if _kept(source) else None,route='cache')
   _LAST[0]=clock()
   return answer['url']
  except Exception as error:

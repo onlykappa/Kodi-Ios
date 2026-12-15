@@ -118,7 +118,7 @@ def del_old(table, keep=8):
         table.pop(old, None)
 
 
-def record(started, via, picture, ready_after, home=None):
+def record(started, via, picture, ready_after, home=None, fields=None):
     """ONE line per open with the same fields every time (owner, 2026-11-24: Umbrella openings were inconsistent and the log showed a different set of lines for each),
     so a table of openings can be read straight from a log: how it was opened (Umbrella/library/Drive), which source, whether the kept first blocks were there,
     and where the time went. Fields not known read '-'."""
@@ -134,11 +134,15 @@ def record(started, via, picture, ready_after, home=None):
             home.clearProperty(TAP)
     except Exception:
         pass
-    return ('Kodi iOS open record: via=%s | source=%s | route=%s | tap=%s | streams ready %s | stages %s | first picture %.1f s' % (
+    line = ('Kodi iOS open record: via=%s | source=%s | route=%s | tap=%s | streams ready %s | stages %s | first picture %.1f s' % (
         via, prop(SOURCE), prop(ROUTE), tap, '%.1f s' % took if took is not None else '-', stages or '-', picture))
+    if fields:      # 2026-12-15: what the open was (open_facts: title, file, source, size, codec, open number, cache layers, stage times, requests): the same line, more fields
+        import open_facts
+        line += open_facts.text(fields)
+    return line
 
 
-def check_moving(log, moving, now=None, home=None, alive=None):
+def check_moving(log, moving, now=None, home=None, alive=None, facts=None):
     """Once a video that was logged as 'streams ready' has its playback clock moving, log the tap-to-picture time (owner, 2026-11-20: the open took about
     4.4 s from tap to first picture in build 615 while the line said 1.3 s). Returns True when something was logged."""
     if not WAITING:
@@ -152,7 +156,14 @@ def check_moving(log, moving, now=None, home=None, alive=None):
     for started, (ready, via) in list(WAITING.items()):
         if running:
             log('Kodi iOS open timing: first picture (playback clock moving) %.1f s after the tap via %s, %.1f s after streams ready' % (now - started, via, now - ready))
-            log(record(started, via, now - started, now - ready, home))
+            fields = _fields(facts, via, ready - started, now - started)
+            log(record(started, via, now - started, now - ready, home, fields))
+            if fields:
+                try:      # the same fields as one JSON diagnostic record
+                    import diagnostics
+                    diagnostics.event(log, 'open', 'record', **fields)
+                except Exception:
+                    pass
             try:
                 import flow_trace
                 flow_trace.mark('open', 'FIRST PICTURE (playback clock moving)', home=home, after_tap_s=round(now - started, 2), after_ready_s=round(now - ready, 2))
@@ -180,6 +191,16 @@ def check_moving(log, moving, now=None, home=None, alive=None):
             del WAITING[started]
             done = True
     return done
+
+
+def _fields(facts, via, ready, picture):
+    """The extra fields of the record: `facts(via, ready, picture)` -> dict (the service's open_collect.fields), {} when there is none or it fails."""
+    if facts is None:
+        return {}
+    try:
+        return facts(via, ready, picture) or {}
+    except Exception:
+        return {}
 
 
 def _safe(fn, default):
@@ -211,7 +232,7 @@ def _finish(home, started):
     home.clearProperty(RESOLVED)
 
 
-def watch(home, playing, log, wait, on_open=None, probe=None, moving=None, alive=None):
+def watch(home, playing, log, wait, on_open=None, probe=None, moving=None, alive=None, facts=None):
     """Service thread: 0.2 s checks while a mark is set, 1 s otherwise. on_open() runs once per new mark, before Kodi
     opens the file (roadmap 1B.3 sets the cache read factor for the current connection there)."""
     seen = None
@@ -227,6 +248,6 @@ def watch(home, playing, log, wait, on_open=None, probe=None, moving=None, alive
         if busy:
             check(home, playing, log, probe=probe)
         if WAITING and moving:
-            check_moving(log, moving, home=home, alive=alive)
+            check_moving(log, moving, home=home, alive=alive, facts=facts)
         if wait(0.2 if busy or WAITING else 1.0):
             return

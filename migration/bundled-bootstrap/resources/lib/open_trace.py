@@ -17,6 +17,9 @@ STAGES=(('tap','link','finding the link'),('link','handover','handing over'),('h
 def begin(home,clock=time.time):
  try:home.setProperty(PROP,'tap@%.3f'%clock())
  except Exception:pass
+ try:
+  import open_facts;open_facts.reset(home)   # a new open: the facts of the last one are not this one's
+ except Exception:pass
 
 def mark(home,name,clock=time.time):
  try:
@@ -50,9 +53,18 @@ def summary(text,facts,now):
  parts.append('p2p '+('yes' if facts.get('p2p') else 'no'))
  return 'Kodi iOS open summary: '+' | '.join(parts)
 
+def stages(text,now):
+ """{mark: seconds since the tap} of a live trace (find, rank, pick, link, handover ...), {} for a stale or missing one: the stage times of the open record (open_facts)."""
+ marks=parse(text)
+ if 'tap' not in marks or not 0<=now-marks['tap']<=STALE:return {}
+ return {name:round(at-marks['tap'],2) for name,at in marks.items() if name!='tap' and at>=marks['tap']}
+
 def finish(home,facts,log,clock=time.time):
  try:
-  text=home.getProperty(PROP);line=summary(text,facts() if callable(facts) else facts,clock())
+  text=home.getProperty(PROP);now=clock();line=summary(text,facts() if callable(facts) else facts,now)
+  try:
+   import open_facts;open_facts.note(home,**{'s_'+k:v for k,v in stages(text,now).items()})   # kept for the open record, written at the first picture
+  except Exception:pass
   home.clearProperty(PROP)
   if line:log(line)
   return line

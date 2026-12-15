@@ -50,11 +50,18 @@ def local_entries(kind,lib):
   out.append(dict(info,path=path))
  return out
 
-def mark_open(via):
- """Roadmap 1C.1: the service logs how long this open takes to a playing picture (open_timing.py)."""
+def mark_open(via,hit=None,**facts):
+ """Roadmap 1C.1: the service logs how long this open takes to a playing picture (open_timing.py). `facts` (title, kind, season, episode, type ...) and `hit` (a cache layer that
+ answered) go to the open record (open_facts): a new open forgets the last one's facts first."""
  try:
   import json,time,xbmcgui
-  xbmcgui.Window(10000).setProperty('KodiIOS.Open',json.dumps({'t':time.time(),'via':via}))
+  home=xbmcgui.Window(10000)
+  try:
+   import xbmcvfs;boot_path(xbmcvfs);import open_facts
+   open_facts.reset(home);open_facts.note(home,**facts)
+   if hit:open_facts.hit(home,hit)
+  except Exception:pass
+  home.setProperty('KodiIOS.Open',json.dumps({'t':time.time(),'via':via}))
  except Exception:pass
 
 def mark_resolved():
@@ -500,7 +507,7 @@ def play_stream(handle,entry,url,position,total):
  if entry.get('art'):li.setArt(entry['art'])
  if entry.get('plot'):tag.setPlot(entry['plot'])   # the Info card's description (ios_continue.record keeps it)
  tag.setResumePoint(position,total);li.setProperty('StartOffset',str(position))
- mark_open('own' if entry.get('player')=='own' else 'umbrella')   # the open record names what played (build 1122 log: a Continue of our own source said "via umbrella")
+ mark_open('own' if entry.get('player')=='own' else 'umbrella',hit='link_cache',title=entry.get('tvshowtitle') or entry.get('title'),kind=entry.get('kind'),season=entry.get('season'),episode=entry.get('episode'),type='debrid stream')   # the open record names what played (build 1122 log: a Continue of our own source said "via umbrella"); the remembered link is a cache layer
  mark_resolved()
  xbmcplugin.setResolvedUrl(handle,True,li)
 
@@ -533,7 +540,7 @@ def play_downloaded(handle,params):
   if choice<0:xbmcplugin.setResolvedUrl(handle,False,xbmcgui.ListItem());return
   if choice==1:position=0
  li=xbmcgui.ListItem(label=params.get('title',''),path=path);li.setProperty('IsPlayable','true')
- mark_open('library')
+ mark_open('library',title=params.get('title'))
  try:
   boot_path(xbmcvfs)
   import drivelibrary as lib

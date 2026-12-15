@@ -49,7 +49,20 @@ class Result(object):
         self.quality, self.wanted = quality, wanted      # the quality that plays, and the one asked for (they differ only when it had to be dropped)
 
 
+TRACE = [None]      # fn(mark name): set by own_play for one play, so the stage marks of the open record (found, ranked, picked) come from the pipeline's own lines
+MARKS = (('find total=', 'found'), ('rank top=', 'ranked'), ('quality wanted=', 'picked'))
+
+
 def line(log, text):
+    try:
+        hook = TRACE[0]
+        if hook is not None:
+            for prefix, name in MARKS:
+                if text.startswith(prefix):
+                    hook(name)
+                    break
+    except Exception:
+        pass
     try:
         if log is None:
             import xbmc
