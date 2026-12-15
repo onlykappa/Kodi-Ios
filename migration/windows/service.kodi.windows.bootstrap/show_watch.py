@@ -84,12 +84,12 @@ def run(xbmc, monitor, log, clock=time.monotonic):
             log('Kodi Windows show page watcher: ' + type(error).__name__)
 
 
-STUCK = 'Window.IsActive(videos) + Control.HasFocus(50) + Control.IsVisible(9002) + !System.HasActiveModalDialog'
+STUCK = 'Window.IsActive(videos) + Control.HasFocus(50) + Control.IsVisible(60) + Integer.IsGreater(Container(60).NumItems,0) + !System.HasActiveModalDialog'   # only once the episodes are on screen: while the page loads focus sits on 50 and must be left alone
 
 
-def top_guard(xbmc, monitor, log, poll=0.1, step=0.15):
+def top_guard(xbmc, monitor, log, poll=0.3, step=0.15):
     """Owner 2026-12-15: on a show page the wheel (Up) from the first episode landed on the page's hidden one pixel season list (50) and stopped there: nothing above the episode list
-    could be reached, so the title picture, Play and Download stayed scrolled away. Up from list 50 goes nowhere. When focus rests on 50 (two checks in a row) it is moved to Back and then Play,
+    could be reached, so the title picture, Play and Download stayed scrolled away. Up from list 50 goes nowhere. When focus rests on 50 (two checks in a row, and only while the episode list is showing) it is moved to Back and then Play,
     the same two steps the page takes when it opens (the grouplist only scrolls when focus moves into it from outside): the page scrolls to its top and the wheel carries on from there.
     A season chip click puts focus on 50 for a moment only, so it is never caught. Runs for the life of Kodi. Never raises."""
     held, fixed = 0, 0

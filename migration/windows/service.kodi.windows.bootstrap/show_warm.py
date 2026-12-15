@@ -146,7 +146,7 @@ def search_warm(xbmc, monitor, profile, rpc, log, settle=0.6, clock=time.monoton
     import threading
     window = None
     seen, since, done = '', 0.0, ''
-    while not monitor.waitForAbort(0.25):
+    while not monitor.waitForAbort(0.5):
         try:
             if window is None:
                 import xbmcgui
