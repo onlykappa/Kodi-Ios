@@ -28,7 +28,8 @@ STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
 WAIT_PICKED = 12  # seconds the one quality gets before the whole menu is tried (it opened in 1.2 s in the rig)
-WAIT_PLAY = 30   # seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
+WAIT_PLAY = 16 if os.name == 'nt' else 30   # Windows (owner photo 2026-12-15: CNN Headlines sat 30 s on its first source before trying the second; good opens take 7-9 s, the slowest seen 14-17 s). Phone: unchanged.
+# seconds a channel gets to start before the app says it is not working (ABC News Live took 12-14 s to open on the phone)
 
 
 SHORT = {'docs': 'Docs', 'ent': 'Shows', 'other': 'Other'}   # tab labels that fit the tab (the full name stays in the page line)
