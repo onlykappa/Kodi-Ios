@@ -128,10 +128,27 @@ def patch_busy(target):
     return False
 
 
+LIVE_RING = 'String.IsEmpty(Window(home).Property(KodiIOS.LiveRing))'
+
+
+def hide_for_live_ring(target):
+    """Kodi's own busy spinner (DialogBusy) opens with the player; while the Live opening ring is up it is hidden, so there is one loader, not two. Returns True when it changed the file."""
+    path = Path(target) / 'DialogBusy.xml'
+    if not path.is_file():
+        return False
+    tree = ET.parse(path)
+    group = tree.getroot().find('controls/control')
+    if group is None or group.get('type') != 'group' or any(LIVE_RING in (v.text or '') for v in group.findall('visible')):
+        return False
+    group.insert(0, ET.fromstring('<visible>%s</visible>' % LIVE_RING))
+    tree.write(path, encoding='utf-8', xml_declaration=True)
+    return True
+
+
 def install(skin):
     skin = Path(skin)
     target = skin / '1080i'
     if not target.is_dir():
         raise ValueError('Stage the generated application skin first')
     (target / 'IOSWatchGet.xml').write_text(watch_xml(), encoding='utf-8')
-    return ['IOSWatchGet.xml'] + (['DialogBusy.xml (hand-over card)'] if patch_busy(target) else [])
+    return ['IOSWatchGet.xml'] + (['DialogBusy.xml (hand-over card)'] if patch_busy(target) else []) + (['DialogBusy.xml (hidden under the live ring)'] if hide_for_live_ring(target) else [])

@@ -49,6 +49,10 @@ def show(xbmcgui, home, card=None):
         for key, value in props(card).items():
             ring.setProperty(key, value)
         ring.show()
+        try:
+            xbmcgui.Window(10000).setProperty('KodiIOS.LiveRing', '1')      # the skin's own busy spinner hides while this ring is up
+        except Exception:
+            pass
         return ring
     except Exception:
         return None
@@ -119,6 +123,11 @@ def close(ring, xbmc=None):
         return
     try:
         ring.close()
+    except Exception:
+        pass
+    try:
+        import xbmcgui
+        xbmcgui.Window(10000).clearProperty('KodiIOS.LiveRing')
     except Exception:
         pass
     if xbmc is not None:
