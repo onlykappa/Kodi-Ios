@@ -1454,4 +1454,12 @@ BATON: advisor
 4. Second finding: a stale elementum from the replaced test copy held port 18220 and 153's elementum panicked on start ("bind: Only one usage of each socket address"). Stopped by PID; it will not happen on a clean machine, but an update over an old copy can hit it.
 5. Next on my side (on 153 with the owner's sign-ins): the hot-copy vs fresh comparison, downloaded titles matrix, then the Drive trace (owner said yes to 8 more Drive opens, 2 each on 4 titles, stop on quota or 403). Sports waits for live games, AirPlay last.
 
+BATON: advisor## 27. Home rows after a stream (owner report), commit 61720b56 on windows-pc-speed
+
+1. Cause: when playback stops Kodi reloads every Home row, about 23, each add-on run costs about 0.4 s of Kodi's own start-up (the cached data itself is served in 16 to 31 ms). Full refresh about 15 s. Kodi's stop event cannot be switched off; turning script reuse off made no difference.
+2. Fix (Windows only): the Movies and TV rows have no source until a mark is set on Home. A new watcher (tab_rows.py) clears the marks while a video plays and sets them again about 3 s after Home has filled, one tab at a time, so the tabs are ready before they are tapped. The tab buttons set the mark too.
+3. Measured on fresh build 153 (hot copied): Home row filled 4.6 s after stop (was about 15 s), plugin runs after stop 3 (was 23) with the tabs gated alone. With the background loader the owner watched it on the PC: "much nicer", with a slight lag when tapping Movies or TV right after a stream (background load still finishing). Tab pill tap with rows already loaded shows them at once.
+4. Tests: test_windows_ui 210 OK, 5 new tests (test_windows_tab_rows.py), check_project base 197 now 197. Not in build 153; verify on the next build.
+5. Not done: the slight lag on the first tap after a stream (could stagger the loads further apart).
+
 BATON: advisor
