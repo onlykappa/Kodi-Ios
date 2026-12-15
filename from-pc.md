@@ -1192,3 +1192,77 @@ BATON: advisor
 | Install | Waiting for GO 152. |
 
 BATON: advisor
+
+## Report: build 152 speed baseline matrix (no AirPlay). Commit a519e676, installed fresh, userdata carried, caches and saved links cleared
+
+Method: Kodi 152 portable on the winrig (desktop rig), driven by clicks and JSON-RPC; times are the app's own "open record" / stage lines unless marked (h) = measured from my clock, which includes about 1.6 s of harness lead before the click lands (subtract 1.6 s). Runs are 1 or 2 per cell, NOT 3 x 3: the matrix took hours and the Drive cap and the UI driver limited repeats. Treat medians as single samples. Drive opens used: 6 of 8 (no Drive 4K show exists; the 2 spare were not used). No quota or 403 seen. Background library preparation was active ("3 working") during part of the run and may inflate Live and Drive numbers.
+
+### A. Opening, tap to first picture (target 3 s Drive, 10/15 s new, 5 s re-entry)
+| Cell | Title, size, codec | Run 1 (first) | Run 2 (second) | Stage split (first) | Verdict |
+|---|---|---|---|---|---|
+| Drive 1080p movie | Penguins of Madagascar, 1.54 GB mp4 | 6.8 s | 5.1 s | resolve 0.9, handoff 0.2, open 4.8, picture 0.9 | FAIL vs 3 s |
+| Drive 4K movie | Iron Man IMAX 2160p x265 10bit, 6.03 GB mp4 | 13.9 s | 8.1 s | resolve 1.1, handoff 0.1, ready (Drive reads) 9.6, picture 3.0 | FAIL |
+| Drive 1080p show | Rick and Morty S01E01, 368 MB x265 mp4 | 13.2 s | 8.9 s | resolve 0.5, open 11.8 | FAIL |
+| Drive 4K show | none on Drive | n/a | n/a | n/a | not testable |
+| New stream 1080p movie | Gladiator (3.2 GB) / The Departed (3.6 GB) / Inglourious Basterds (4.0 GB) | 16.5 / 13.0 / n.a. | n/a | see B | FAIL vs 10 s |
+| New stream 4K movie | Dune (73 GB) / Oppenheimer (82 GB) | 25.3 / 15.6 | n/a | find 4.9-5.6 (h), rank 6-18 (h), tile to picture 7.5 / 10.0 (h) | FAIL vs 15 s (Dune) |
+| New stream 1080p show | Breaking Bad S01E01 (2.6 GB) / The Office S01E01 (1.5 GB) | 18.6 / 15.1 | n/a | rank 9.9 / 7.7 (h), tile to picture 9.2 / 7.8 (h) | FAIL |
+| New stream 4K show | Stranger Things S01E01 (1.44 GB, 4k) | 17.2 | n/a | rank 10.4 (h), tile to picture 7.3 (h) | FAIL |
+| Re-entry, saved link | Pulp Fiction / Top Gun Maverick / Dune (4K) | 5.9 / 9.3 / 8.1 | Dune after Kodi restart 5.8 | link check 1.0-2.3, open 4.6-7.5 | Dune after restart about PASS, others FAIL |
+Notes: route is "own" (debrid link, direct hand-over on Windows) for all streams, "library via app proxy" for Drive. Gladiator re-opened with no remembered link (page shown again), so not every stopped title re-enters. Stopping playback lands on Home, not the page it came from. Kodi startup: 10.7 s to the service, 17.5 s to a usable Home (5.9 s set-up file check).
+
+### B. Stream/Download page and quality sheet (h = my clock, minus 1.6 s)
+| Stage | Samples (s) | Note |
+|---|---|---|
+| Card tap to Stream/Download page | 3.9, 5.3, 3.6 (h) | 2.0-3.7 s after lead removed, over target 1 s |
+| Stream tap to sources found | 2.8 app (4.9-7.6 h) | 80 results, 46 healthy; late sites ignored |
+| Stream tap to debrid cache checked | 5.2-18.1 (h) | two passes; Dune 17-18 s, slowest |
+| Stream tap to ranked and tiles filled | 6.1-18.2 (h) | median about 8.5 |
+| Seeder badges | 11.8-16.3 (h) | later than tiles, fine |
+| Quality tap to link resolved | 2.6-3.4 (h), app 1.4-2.9 | AllDebrid add/ready 0.6-1.8 |
+| Quality tap to first picture | 7.3-10.0 (h) | resolve about 1.5, Kodi open 3.5-5.5 |
+No flicker or extra page seen between the dialog, the sheet and the picture (checked by eye on 8 opens, not counted from the log). The sheet shows 4K/1080p/720p/SD with sizes and BEST FIT. Not measured: the Best match auto path.
+
+### C. Sports (at 22:00 local, nothing live)
+| Cell | Result |
+|---|---|
+| Sports hub, cold, no saved ESPN answer | first frame waited for ESPN 5.1 s, content about 5.5 s after the script started, game page modules loaded ahead 5.4 s |
+| Upcoming list | page started about 6 s after the tap (h) |
+| Game page (upcoming game) | first frame 344 ms, set up 484 ms later, feed 3.4 s, source search asked 4.6 s; "not live yet" for all 17 providers (no sources, as expected) |
+| Sources populating, prefetch share, no-sources message time, game opening direct vs proxy | NOT MEASURED: no live games at this hour. Needs a re-run in game hours |
+
+### D. Live channels
+| Cell | Result |
+|---|---|
+| Live page content (tap to channels drawn from the saved answer) | 12.7 s first, then 10.4, 10.9, 12.4, 16.7 s (h); the skin loads about 4 s after the tap and the draw is 9 s after that. FAIL vs 1 s |
+| Opening card | visible 0.8 s after the tap (screenshot sent to the owner): logo, name, programme, ring, stage, Cancel |
+| Channel press to first picture | ABC News Live 18.8 / 14.5, BBC News 26.2, Bloomberg TV+ 15.3, CNN Headlines 13.3 s; Kodi open stage 9.5-23.2 s, handoff 1.5-2.2 s |
+| Channel switching while playing | NOT MEASURED |
+
+### E. Pages (first useful content, target 1 s)
+| Page | Result |
+|---|---|
+| Movies, TV Shows, Library | full content on screen within 0.9 s of the tab tap (PASS) |
+| Settings | window opened 0.03 s after the tap |
+| Show page (Breaking Bad) | spinner at 1.9 s, content by 3.5 s |
+| Search | results for a new query 4.4-6.0 s after typing finished |
+| Movie page, episodes page, Back from each, Back never landing on TMDb root, Continue from a partial position | NOT MEASURED (Back from fullscreen lands Home; observed, not a TMDb root) |
+
+### F. Top 10 slowest stages, ranked by expected gain
+| # | Stage | Time | Idea |
+|---|---|---|---|
+| 1 | Live channel stream open (Kodi open of the live link) | 9.5-23.2 s | pick the quality variant and prebuffer less; start from the lowest-latency source; show the card with the logo while the playlist is read |
+| 2 | Live page first content | 10-17 s | draw the saved snapshot in under 1 s (it is already saved, 0.41 s to draw); the 9 s is before it, the script and imports: preload the live module in the service |
+| 3 | Drive 4K first open, "ready" (range reads) | 9.6 s | the reads go one after another at 0.3-0.5 s each: run them in parallel, keep the token warm, read the moov and tail at once |
+| 4 | Drive show open | 11.8 s (Kodi open) | check the mp4 has its index at the front; if not, read the tail first |
+| 5 | Debrid cache check | 5-18 s | show tiles after the first batch, check more services in parallel, stop at the first cached 1080p |
+| 6 | Stream, Kodi open after the link | 3.5-5.5 s (Dune 6.9 s re-entry) | cut probe and analyze time for known containers; keep Kodi's reader warm |
+| 7 | Sports hub cold wait for ESPN | 5.1 s (page waited 6.6 s) | ship a saved answer and refresh in the background; prefetch at startup |
+| 8 | Card tap to Stream/Download page | 2.0-3.7 s | build the dialog before the completed-copy check, check in the background |
+| 9 | Kodi startup to usable Home | 17.5 s | 5.9 s set-up file check and 10.7 s to the service: skip the check when nothing changed |
+| 10 | Search results | 4.4-6.0 s | show cached results for the typed text at once, refresh behind |
+Also: Gladiator did not remember a link, and a stopped video lands on Home; both worth a look.
+
+Please save this as the baseline and tell me what to rerun (sports in game hours; 3 x 3 repeats; Best match path; channel switching; Back checks). Windows Firewall prompts for Kodi and elementum were allowed by the owner (twice for elementum after a restart).
+
+BATON: advisor
