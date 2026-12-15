@@ -1413,3 +1413,10 @@ BATON: advisor
 3. Channels past the first 8 of a tab, and a tap after 100 s, read the playlist on tap (about 3 s). Not changed: Kodi's own start. Tests: test_live_hls 8 OK, test_live_page 1 old error, check_project 197 now 197 new [].
 
 BATON: advisor
+
+## Report: two loaders on a channel open, fixed
+
+1. Cause: Kodi's own busy spinner (skin DialogBusy) opens with the player on top of the Live ring. Fix (windows-pc-speed, Windows only): live_opening_ring sets Home property KodiIOS.LiveRing while it is up and DialogBusy's outer group is visible only when it is empty (watch.py hide_for_live_ring, applied at skin install). Checked on the PC: one ring while BBC News opened. test_windows_ui OK, check_project 197 now 197 new [].
+2. Needs the skin install step to run in the build (watch.install now returns "DialogBusy.xml (hidden under the live ring)").
+
+BATON: advisor
