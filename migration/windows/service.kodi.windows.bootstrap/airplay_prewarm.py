@@ -220,7 +220,11 @@ def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
                 own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')
             except Exception:   # noqa: BLE001
                 own = False
-            if current['run'] is not None or source in current['tried'] or now - current['since'] < STEADY or not eligible(source, own):
+            if current['run'] is not None or source in current['tried'] or now - current['since'] < STEADY:
+                continue
+            if not eligible(source, own):
+                current['tried'].add(source)
+                log('prewarm: not started, this link is not eligible (own stream route %s, %s)' % (own, 'loopback' if '127.0.0.1' in str(source) else 'web link'))
                 continue
             current['tried'].add(source)
             folder = folder_for(source)
@@ -237,6 +241,7 @@ def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
                 continue
             maker = make_converter(source)
             if maker is None:
+                log('prewarm: not started, nothing to convert (an MP4 or no ffmpeg)')
                 continue
             shutil.rmtree(folder, ignore_errors=True)
             job = Run(source, maker, folder)
