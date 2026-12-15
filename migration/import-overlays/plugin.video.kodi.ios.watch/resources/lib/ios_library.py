@@ -512,6 +512,8 @@ def play_downloaded(handle,params):
   xbmcplugin.setResolvedUrl(handle,False,xbmcgui.ListItem());return
  position=seconds(params.get('resume'));total=seconds(params.get('total'))
  if total and position>=0.92*total:position=0
+ if drive and os.name=='nt':   # PC 2026-12-15: the proxy reads the file's start and end, and the fragment the video starts at, now, while the rest of this resolves and Kodi opens it (threaded, never waited for)
+  prefetch_copy(path,xbmcvfs,at=position/total if position and total and params.get('ask')!='1' and 0<position<total else 0.0001)
  if position and params.get('kind')=='movie' and params.get('ask')=='1':
   stamp='%d:%02d:%02d'%(int(position)//3600,int(position)//60%60,int(position)%60)
   # Roadmap 2.11/U.1: the approved sheet, not Kodi's select box (its taps could come back as "nothing picked").
