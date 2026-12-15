@@ -10,15 +10,17 @@ import time
 WINDOW = 10025          # Videos (MyVideoNav.xml)
 WAIT = 8.0             # seconds the list gets after the seasons are there (PC #122: 3 s made a slow big season, 830 episodes, be fetched twice: 15 s instead of 7.5 s; PC #133: the season folder answers in 0.5 s but list 60 stayed empty, so 20 s was a 20 s wait for nothing)
 LIMIT = 200
+EARLY = 2.0            # seconds a SMALL season gets: its folder answers in 0.2-0.5 s, so the 8 s wait was 8 s of nothing (rerun of build 152: Severance and Game of Thrones episode list 10-11 s)
+SMALL = 60             # episodes in the season (the season row's own count); above this the full WAIT stays, a big season fetched twice at once took twice as long (PC #122)
 
 
-def decide(seen_for, seasons, episodes, updating, tried):
+def decide(seen_for, seasons, episodes, updating, tried, count=0):
     """'wait', 'recover' or 'ok' from what the page shows. tried: this season folder was already recovered once."""
     if episodes > 0:
         return 'ok'
     if seasons <= 0 or updating or tried:
         return 'wait'
-    return 'recover' if seen_for >= WAIT else 'wait'
+    return 'recover' if seen_for >= (EARLY if 0 < count <= SMALL else WAIT) else 'wait'
 
 
 def run(xbmc, monitor, log, clock=time.monotonic):
@@ -63,7 +65,7 @@ def run(xbmc, monitor, log, clock=time.monotonic):
                     xbmc.getCondVisibility('Control.IsVisible(52)'), bool(xbmc.getInfoLabel('Container.ShowTitle') or xbmc.getInfoLabel('ListItem.TVShowTitle')),
                     bool(xbmc.getInfoLabel('Container(50).ListItem.Art(poster)') or xbmc.getInfoLabel('ListItem.Art(poster)')), xbmc.getInfoLabel('System.CurrentControlID') or '-'))
             path = xbmc.getInfoLabel('Container(50).ListItem.FolderPath')
-            verdict = decide(clock() - state['since'], seasons, episodes, updating, path == state['tried'])
+            verdict = decide(clock() - state['since'], seasons, episodes, updating, path == state['tried'], number('Container(50).ListItem.Episode'))
             if verdict != 'recover' or not path:
                 continue
             state['tried'] = path

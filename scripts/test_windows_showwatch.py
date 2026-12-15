@@ -21,6 +21,15 @@ class Decide(unittest.TestCase):
         self.assertEqual(sw.decide(9, 3, 0, False, False), 'recover')    # PC #133: was 20 s of nothing
         self.assertEqual(sw.decide(30, 3, 0, False, True), 'wait')
 
+    def test_a_small_season_recovers_early_a_big_one_keeps_the_wait(self):
+        self.assertEqual(sw.decide(1, 3, 0, False, False, 9), 'wait')
+        self.assertEqual(sw.decide(2.5, 3, 0, False, False, 9), 'recover')    # build 152 rerun: Severance S1 (9) and Game of Thrones S1 (10) took 8 s for nothing
+        self.assertEqual(sw.decide(2.5, 3, 0, False, False, 830), 'wait')     # PC #122: a big season is not fetched twice at once
+        self.assertEqual(sw.decide(9, 3, 0, False, False, 830), 'recover')
+        self.assertEqual(sw.decide(2.5, 3, 0, False, False, 0), 'wait')       # count unknown: the old wait
+        self.assertEqual(sw.decide(2.5, 3, 0, True, False, 9), 'wait')        # still updating: never early
+        self.assertEqual(sw.decide(2.5, 3, 0, False, True, 9), 'wait')        # already recovered once
+
 
 if __name__ == '__main__':
     unittest.main()
