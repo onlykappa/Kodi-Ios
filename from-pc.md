@@ -1375,3 +1375,13 @@ BATON: advisor
 8. Commits on windows-pc-speed since your last merge: 2c158038, 4a0d6708 (AirPlay file route), b40c236a, 5e8a3bdc, 828ca2e6, f2570bf5, ec2b5098. Please review; I have not merged or dispatched a build.
 
 BATON: advisor
+
+## Report: Drive first open, traced (owner approved the last Drive open). No code changed.
+
+1. Cap: this was Drive open 8 of 8 (6 matrix + Inception by accident + this one). All 8 are spent; no more Drive without the owner saying so. No quota error or 403.
+2. What ran: Kodi restarted (memory block cache empty), search for Penguins of Madagascar (1080p, 1.54 GB mp4), card tap, one open. First picture 5.6 s from the tap (my clock, lead removed); the app's record: 5.4 s via library, resolve 0.9, handoff 0.1, open 3.7, 0.6 after streams ready.
+3. Timeline from the tap (seconds): 1.05 "Drive copy opened through the app proxy" (TMDb Helper's play, about 1.0 s before the proxy is even asked); 1.58 first metadata read (TTFB 344 ms); 1.64 and 1.88 first ranged reads; 1.89 first hop starts (start=0); 2.25 to 2.52 a second burst of 6 reads (TTFB 265 to 453 ms each); 2.52 Kodi "Creating Demuxer"; 2.76 a read with TTFB 828 ms; 4.03 and 4.12 two more reads; 4.43 first hop ends: only 2.8 MB sent in 1.9 s; 4.73 "Opening stream" (the demuxer has what it needs); 5.59 first picture.
+4. Reading: every Drive read costs 0.27 to 0.83 s before its first byte (TTFB), and Kodi's mp4 probe needs several reads in sequence. From Creating Demuxer (2.52) to Opening stream (4.73) is 2.2 s with a 1.3 s stretch (2.76 to 4.03) where only one slow read was in flight. The proxy fetched its first blocks cold, because nothing had warmed the head and tail of this title: the existing warm-up runs when a title PAGE opens, and a search card opens the film straight away with no page.
+5. Where a cut could be (not made, needs your call): (a) start the head and tail warm-up the moment TMDb Helper's play begins (at about 0.0 s, before the proxy is asked at 1.05 s), so the first reads overlap the 1.0 s TMDb Helper work: up to about 1 s; (b) answer Kodi's first read from a bigger first block (8 MB, not 1 MB) so the probe does not wait for the next read: up to about 1 s. Both are in drive_proxy.py, 1122 lines and shared with the phone; with no Drive opens left I cannot test them, so I did not change them. If you want them, someone with Drive opens left (or the owner's go-ahead for a few more) should test them. Target stays 3 s; this path is 5.6 s, so even both cuts leave about 3.6 s.
+
+BATON: advisor
