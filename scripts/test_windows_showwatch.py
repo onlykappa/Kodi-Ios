@@ -31,5 +31,41 @@ class Decide(unittest.TestCase):
         self.assertEqual(sw.decide(2.5, 3, 0, False, True, 9), 'wait')        # already recovered once
 
 
+class TopGuard(unittest.TestCase):
+    def run_guard(self, stuck_pattern):
+        steps, calls = [], []
+
+        class Monitor:
+            def __init__(self):
+                self.n = 0
+
+            def waitForAbort(self, seconds):
+                self.n += 1
+                return self.n > len(stuck_pattern) + 2
+
+        class Xbmc:
+            def __init__(self):
+                self.i = 0
+
+            def getCondVisibility(self, cond):
+                v = stuck_pattern[self.i] if self.i < len(stuck_pattern) else False
+                self.i += 1
+                return v
+
+            def executebuiltin(self, text):
+                calls.append(text)
+        sw.top_guard(Xbmc(), Monitor(), steps.append, poll=0, step=0)
+        return calls, steps
+
+    def test_focus_resting_on_the_hidden_list_moves_to_back_then_play(self):
+        calls, steps = self.run_guard([True, True, False])
+        self.assertEqual(calls, ['SetFocus(9001)', 'SetFocus(9002)'])
+        self.assertEqual(len(steps), 1)
+
+    def test_a_single_check_is_not_enough(self):
+        calls, _ = self.run_guard([True, False, True, False])
+        self.assertEqual(calls, [])
+
+
 if __name__ == '__main__':
     unittest.main()
