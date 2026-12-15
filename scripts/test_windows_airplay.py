@@ -578,6 +578,65 @@ class NowPage(unittest.TestCase):
         self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 
+class GuardedLiveCast(unittest.TestCase):
+    """A live game's link with web headers reaches the TV through a bridge on this PC that adds them."""
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def setUp(self):
+        sys.path[:0] = [str(self.ROOT / 'migration/bundled-bootstrap/resources/lib')]
+        import airplay_hls
+        self.hls = airplay_hls
+
+    def test_split_reads_kodi_headers_and_guarded_tells_files_from_streams(self):
+        address, headers = self.hls.split('https://h.example/live/x|User-Agent=Mozilla%2F5.0&Referer=https%3A%2F%2Fr.example%2F&Origin=https%3A%2F%2Fr.example')
+        self.assertEqual(address, 'https://h.example/live/x')
+        self.assertEqual(headers, {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://r.example/', 'Origin': 'https://r.example'})
+        self.assertTrue(self.hls.guarded('https://h.example/live/x|Referer=a'))
+        self.assertFalse(self.hls.guarded('https://h.example/live/x'))
+        self.assertFalse(self.hls.guarded('https://h.example/film.mp4|Referer=a'))
+
+    def test_the_tv_can_read_what_only_the_headers_unlock(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        class Up(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.headers.get('Referer') != 'https://r.example/':
+                    self.send_error(403)
+                    return
+                body = b'#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:4,\nseg1.ts\n' if not self.path.endswith('.ts') else b'SEGMENT'
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        up = ThreadingHTTPServer(('127.0.0.1', 0), Up)
+        threading.Thread(target=up.serve_forever, daemon=True).start()
+        port = up.server_port
+        self.addCleanup(up.shutdown)
+        self.assertRaises(Exception, urllib.request.urlopen, 'http://127.0.0.1:%d/live/x' % port)      # without the headers the source refuses
+        bridge = self.hls.Bridge('http://127.0.0.1:%d/live/x|Referer=https%%3A%%2F%%2Fr.example%%2F' % port, address='127.0.0.1')
+        link = bridge.start()
+        self.addCleanup(bridge.stop)
+        playlist = urllib.request.urlopen(link).read().decode()
+        self.assertIn('#EXTM3U', playlist)
+        segment = [l for l in playlist.splitlines() if l and not l.startswith('#')][0]
+        self.assertTrue(segment.startswith('http://127.0.0.1:'))
+        self.assertEqual(urllib.request.urlopen(segment).read(), b'SEGMENT')
+
+    def test_a_stream_token_is_not_shown_as_the_title(self):
+        self.assertEqual(pt.readable_title('kvPzjvkXTrT9Hy0OLEgYkOaF9NJkvYoiCIeLLXK6FhTE_-af1nk', True), 'Live game')
+        self.assertEqual(pt.readable_title('kvPzjvkXTrT9Hy0OLEgYkOaF9NJkvYoiCIeLLXK6FhTE_-af1nk'), '')
+        self.assertEqual(pt.readable_title('Steelers v Jaguars', True), 'Steelers v Jaguars')
+        self.assertEqual(pt.readable_title('Black Clover'), 'Black Clover')
+
+    def test_a_stream_that_is_not_hls_gives_no_link(self):
+        bridge = self.hls.Bridge('http://127.0.0.1:1/x|Referer=a', address='127.0.0.1')
+        self.assertIsNone(bridge.start())
+
+
 class StreamedCast(unittest.TestCase):
     """A streamed show or movie is a Matroska file the TV cannot read (build 148: loaded 240 s, never played); the same picture remuxed into an MP4 played in 2 s."""
     def setUp(self):

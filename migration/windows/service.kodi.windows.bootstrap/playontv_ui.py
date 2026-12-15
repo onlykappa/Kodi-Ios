@@ -567,20 +567,27 @@ def classify(path):
     return ('file', path) if os.path.isfile(path) else ('none', '')
 
 
+def _shared_paths():
+    """Puts the shared library folder and the add-on root on the path (a script run by RunScript does not have them): sports_hls_proxy, hls_bridge, tracks.py."""
+    import xbmcvfs
+    folder = ''
+    for base in ('special://home/addons/service.kodi.ios.bootstrap/resources/lib', 'special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib'):
+        folder = xbmcvfs.translatePath(base)
+        if os.path.isdir(folder) and folder not in sys.path:
+            sys.path.insert(0, folder)
+    root = os.path.dirname(folder)
+    while root and os.path.basename(root) != 'service.kodi.ios.bootstrap' and os.path.dirname(root) != root:
+        root = os.path.dirname(root)
+    if os.path.isdir(root) and root not in sys.path:
+        sys.path.insert(0, root)      # tracks.py (the subtitle downloads' HTTP) sits beside default.py
+
+
 def _converter(source, playing, pressed):
     """A Converter when the source is not an MP4 / MOV and the packaged ffmpeg is there, else None (the old direct route)."""
     import xbmc
     import xbmcvfs
     try:
-        for base in ('special://home/addons/service.kodi.ios.bootstrap/resources/lib', 'special://xbmc/addons/service.kodi.ios.bootstrap/resources/lib'):
-            folder = xbmcvfs.translatePath(base)
-            if os.path.isdir(folder) and folder not in sys.path:
-                sys.path.insert(0, folder)
-        root = os.path.dirname(folder)
-        while root and os.path.basename(root) != 'service.kodi.ios.bootstrap' and os.path.dirname(root) != root:
-            root = os.path.dirname(root)
-        if os.path.isdir(root) and root not in sys.path:
-            sys.path.insert(0, root)      # tracks.py (the subtitle downloads' HTTP) sits beside default.py
+        _shared_paths()
         import airplay_convert
         from windows_convert import find
         exe = find(xbmcvfs.translatePath)
@@ -625,6 +632,14 @@ def live_link(address):
     return path.endswith(('.m3u8', '.mpd')) or '.m3u8' in str(address or '').lower()
 
 
+def readable_title(name, live=False):
+    """A stream's token (one long word of letters and digits, how a source names its file) is not a title: say 'Live game' for a live link, else nothing."""
+    name = str(name or '').strip()
+    if len(name) >= 16 and ' ' not in name:
+        return 'Live game' if live else ''
+    return name
+
+
 def start():
     """The player's Play on TV icon: send the video playing now. Without a video playing it is the AirPlay test."""
     import xbmc
@@ -638,7 +653,7 @@ def start():
         length = float(xbmc.Player().getTotalTime())   # the TV names no length; Kodi's own player knows the film's
     except Exception:
         length = 0
-    if kind == 'url' and not live_link(where):
+    if kind == 'url' and not live_link(where) and '|' not in where:
         try:      # an ordinary web link goes through this PC when its host answers Range requests: the TV asks the sender to fetch a web link itself (PC #137), a relay it can read
             import airplay_relay
             size, _ = airplay_relay.upstream_head(where, timeout=8)
@@ -649,6 +664,7 @@ def start():
             xbmc.log('Kodi Windows play on TV: web link answers ranges (%d MB): sent through this PC' % (size // 1048576), xbmc.LOGINFO)
     xbmc.log('Kodi Windows play on TV: stream kind=%s%s' % (kind, '' if kind != 'none' else ' (not sendable: ' + _why_not(xbmc.Player().getPlayingFile()) + ')'), xbmc.LOGINFO)
     name = xbmc.getInfoLabel('VideoPlayer.Title') or xbmc.getInfoLabel('Player.Title') or ''
+    name = readable_title(name, '|' in where)
     facts = ' · '.join(x for x in (xbmc.getInfoLabel('VideoPlayer.Year'), xbmc.getInfoLabel('VideoPlayer.VideoResolution')) if x)
     poster = xbmc.getInfoLabel('Player.Art(poster)') or xbmc.getInfoLabel('VideoPlayer.Cover')
     converter = None
@@ -660,6 +676,16 @@ def start():
         finally:
             converter.stop()
         return
+    if kind == 'url' and '|' in where:      # a live game's playlist with web headers: through a bridge on this PC that adds them (airplay_hls)
+        _shared_paths()
+        import airplay_hls
+        if airplay_hls.guarded(where):
+            bridge = airplay_hls.Bridge(where, log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed)
+            try:
+                run(bridge.start, name, poster, facts, local=playing, length=length, kind='live', pressed=pressed)
+            finally:
+                bridge.stop()
+            return
     if kind == 'file':
         from airplay_spike import serve_file
         server, url = serve_file(where)
