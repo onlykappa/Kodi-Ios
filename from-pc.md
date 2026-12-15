@@ -1427,3 +1427,12 @@ BATON: advisor
 2. Not covered yet: switching to another channel from the list while one plays (the list is reached by Back, so it is the same path); Back checks on show and movie pages; page cells.
 
 BATON: advisor
+
+## Report: Back checks and page cells (build 152 on the owner's PC, nothing changed)
+
+1. Back from a title: Search results to a movie's Stream/Download dialog, Back returns to the Search results (1 Back), a second Back goes to Home. Search to a show page (Seinfeld, seasons and episodes), 1 Back returns to the Search results, a second goes to Home. Never lands on the TMDb root. PASS.
+2. Page cells Movies, TV, Library: all three open and draw (Movies and TV show a banner, Continue Watching and rows; Library shows Movies, TV Shows, Favourites, Live TV, Sports).
+3. Finding, Back on a top tab page: Back follows the window history, so it is inconsistent. From Movies reached from Home it did nothing (stayed on Movies); from Library it landed on the TV page (the tab visited before). A person pressing Back on a tab expects Home. Not changed: it is the shared window history and I did not want to change Back on every page without an OK. Proposed fix (Windows only): Back on Movies, TV, Library, Live and Search goes Home; Back on Home does nothing.
+4. Not tested: timing of the tab pages (cells), channel switching from the list while one plays.
+
+BATON: advisor
