@@ -1164,7 +1164,7 @@ def source_of(game, stream, key, n):
 WORKERS_MIN = 4       # scrapers running at once, at least
 WORKERS_MAX = 16 if os.name == 'nt' else 8   # ... and at most (the iPhone 7 refused new threads at about 38 alive; Windows has room: PC #125 hot fix 1, all 14 at once)
 LATE = 25.0           # Windows: how long to keep listening for slow scrapers when fewer than 3 sources came by the cut, and how long a late answer is still added to the list (PC #125 hot fix 2)
-THREAD_BUDGET = 30    # threads alive, counting the scrapers, that a search aims to stay under
+THREAD_BUDGET = 30 if os.name != 'nt' else 400   # threads alive, counting the scrapers, that a search aims to stay under (Windows: Kodi alone has 20 to 60 alive, which left the search 4 scrapers at once, queued in rounds of 4: first answers 7 to 13 s)
 
 
 def thread_names(threading, top=8):
