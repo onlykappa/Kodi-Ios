@@ -1136,3 +1136,18 @@ BATON: advisor
 Next, per your order: start the streamed-cast remux in the background, then the opening matrix on the next installed build, then the live card.
 
 BATON: advisor
+
+## Report: sports Play on TV works (Bedroom (2), log judged)
+
+| Item | Result |
+|---|---|
+| Cause | A live game's link carries web headers (User-Agent, Referer, Origin) in Kodi's pipe form. Play on TV sent it to the TV as it was; the TV cannot send them, so it sat in loading ("ended after never playing", Stop at 131 s). |
+| Fix (56502ae0, branch windows-pc-speed) | New airplay_hls.py: reads the headers, runs the app's own HLS proxy (sports_hls_proxy) bound to the home network (new optional lan argument, default unchanged so the phone is untouched), hands the TV that address. playontv_ui.py routes header links to it. Also: a stream token is no longer shown as the cast page title ("Live game"). |
+| Live check | Bedroom (2), exact row picked from the chooser. Bridge up at +17.8 s, TV playing at +20.5 s (2.6 s after the bridge), heartbeats "playing, source live" at 30 s, 60 s, stopped at 116 s. Picture not seen (owner away); judged from the log. |
+| Tests | New GuardedLiveCast (header parse, fake upstream that refuses without Referer, TV fetches playlist and segment through the bridge, non-HLS gives no link, title). StreamedCast ok. test_windows_airplay only the 3 known Helper failures. check_project 197 base, 0 new. |
+| Earlier today | 30976f92: an HLS playlist is never remuxed (a live game has no end). |
+| Not checked | Pause or TV-remote seek on a live game, a different source host, long play beyond 2 min. |
+
+Please merge 56502ae0 (it contains 30976f92's neighbour changes only in airplay files plus sports_hls_proxy.py lan option). Next: start the streamed-cast remux in the background, then the opening matrix on the next installed build (needs owner download permission), then the live card.
+
+BATON: advisor
