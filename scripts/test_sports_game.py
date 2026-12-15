@@ -29,6 +29,16 @@ def until(predicate):
     assert predicate(),'background refresh did not finish'
 
 
+
+class PcSearchWindow(unittest.TestCase):
+    def test_windows_says_no_sources_after_10_s_or_2_s_after_an_empty_search_and_the_phone_keeps_its_windows(self):
+        self.assertEqual(game_page.search_window(True), (10, 2))
+        self.assertEqual(game_page.search_window(False), (game_page.AUTO_SEARCH, 20))
+        now = 1000.0
+        self.assertTrue(game_page.auto_wanted(True, False, now + 9, now + game_page.search_window(True)[0]))
+        self.assertFalse(game_page.auto_wanted(True, False, now + 11, now + game_page.search_window(True)[0]))
+        self.assertFalse(game_page.auto_wanted(True, True, now + 1, now + 10))      # a game with sources never shows the searching card
+
 class Projection(unittest.TestCase):
     def setUp(self):
         self.provider=sm.Sample(now=NOW)

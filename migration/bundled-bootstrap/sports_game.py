@@ -157,6 +157,14 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
 
 
 AUTO_SEARCH = 180   # seconds a live game's page keeps looking for sources by itself
+PC_SEARCH, PC_GRACE = 10, 2   # Windows (owner, 2026-12-14): a game with no source says "No sources yet" after 10 s, or 2 s after its search ended with nothing; sources found later (a late answer, the service's prefetch) still appear by themselves
+
+
+def search_window(desktop):
+    """(seconds a live game's page shows "Finding sources" by itself, seconds it keeps that after a finished search found nothing)."""
+    return (PC_SEARCH, PC_GRACE) if desktop else (AUTO_SEARCH, 20)
+
+
 AUTO_EVERY = 5      # seconds between those looks: a cheap read of what the service's own search has found (the page asks the provider for the game again)
 AUTO_ASK = 90       # seconds between real searches while it waits: a search makes Crew walk its menus again, so one is not started every few seconds
 
@@ -212,7 +220,7 @@ def run(game, provider=None, clock=time.time, search=False):
             self.search_token = None
             self.search_failed = False
             self.checked = clock()   # when the sources were last looked for (the Sources card says so)
-            self.auto_until = clock() + AUTO_SEARCH   # a live game keeps looking for sources by itself for this long (auto_wanted)
+            self.auto_until = clock() + search_window(os.name == 'nt')[0]   # a live game keeps looking for sources by itself for this long (auto_wanted)
             self.opened = clock()
             self.auto_last = 0.0
             self.auto_asked = time.monotonic()   # the page's own first search (find_sources at open) counts as the first ask
@@ -288,7 +296,7 @@ def run(game, provider=None, clock=time.time, search=False):
                             except Exception:self.search_failed = True
                             self.search_token = None
                             if not self.sources and not self.search_failed:   # PC #132: a finished search that found nothing kept "Searching for sources" for the whole 180 s; now 20 s, then "No sources available yet" with Check now
-                                self.auto_until = min(self.auto_until, clock() + 20)
+                                self.auto_until = min(self.auto_until, clock() + search_window(os.name == 'nt')[1])
                         self.refresh(reload=False)
                     if auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed):
                         if auto_due(time.monotonic(), self.auto_asked, bool(self.search_token), AUTO_ASK):
@@ -451,6 +459,8 @@ def run(game, provider=None, clock=time.time, search=False):
             searching = bool(self.search_token and getattr(provider,'searching_game',lambda *args:False)(game_id,self.search_token))
             # A live game with no source yet is still being looked for: "Searching for sources", not "None yet" (auto_wanted).
             searching = searching or auto_wanted((self.data or {}).get('state') == 'live', bool(self.sources), clock(), self.auto_until, self.search_failed)
+            if os.name == 'nt' and not self.sources and clock() >= self.opened + PC_SEARCH:
+                searching = False   # the search itself may listen for late answers for 25 s more; the page says "No sources yet" after PC_SEARCH and adds sources when they arrive
             if self.check_snap is None and self.check_results and self.sources:   # saved results from an earlier visit: the count and bar show at once
                 import sports_source_check as sc
                 class _Saved:
