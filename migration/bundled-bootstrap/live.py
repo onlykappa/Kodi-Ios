@@ -96,12 +96,13 @@ def _trimmed(card, read, xbmc):
         return ''
 
 
-def play(card, profile, xbmc, xbmcgui, notify, note):
-    """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
-    while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
-    mark_opening(xbmcgui)
-    # A master playlist (a menu of qualities) takes Kodi's player about ten seconds to open; one quality of it opens in about one (ISSUE-762). The original
-    # address stays the card's address (health, favourites, fallback); `picked` is only what plays first.
+PREPARED = {}            # Windows: address -> (time, what to play instead of it), filled by read_ahead while the Live page is open
+PREPARED_LIFE = 100      # seconds a read-ahead playlist is trusted (its addresses carry a session)
+AHEAD = 8                # channels read ahead, the first ones of the tab
+
+
+def _prepare(card, xbmc):
+    """(address or local playlist file to play first, seconds the read took, why); '' when the channel's own address should play."""
     seen = []
     picked, took, why = live_hls.pick(card['url'], seen=seen)
     if not picked and os.name == 'nt' and not seen and why == 'not an HLS address':
@@ -112,6 +113,44 @@ def play(card, profile, xbmc, xbmcgui, notify, note):
             xbmc.log('Kodi iOS live: %s: the address answers with a playlist' % card.get('label', ''), xbmc.LOGINFO)
     if not picked and os.name == 'nt' and seen:
         picked = _trimmed(card, seen[0], xbmc)      # Windows: a master with separate sound tracks is cut to one quality and one sound track (8 playlists became 2)
+    return picked, took, why
+
+
+def read_ahead(cards, xbmc, stop=None):
+    """Windows: read and cut the playlists of the first channels on the page now, three at a time, so a tap finds its one-quality playlist ready (read 0.3-1.0 s -> 0).
+    A channel is read once per page; failures are silent (the tap reads it as before)."""
+    if os.name != 'nt':
+        return
+    todo = [c for c in cards if c.get('url') and c['url'] not in PREPARED][:AHEAD]
+    lock = threading.Lock()
+
+    def work():
+        while True:
+            with lock:
+                if not todo or (stop is not None and stop.is_set()):
+                    return
+                card = todo.pop(0)
+            try:
+                picked, took, why = _prepare(card, xbmc)
+                if picked:
+                    PREPARED[card['url']] = (time.time(), picked)
+            except Exception:   # noqa: BLE001
+                pass
+    for _ in range(3):
+        threading.Thread(target=work, daemon=True).start()
+
+
+def play(card, profile, xbmc, xbmcgui, notify, note):
+    """Start a channel (the Live page is closed by the caller first: Sports does the same, because a modal page left open sits over the video
+    while it opens and again when it ends; owner log ed915187, 2026-12-05). Returns what watch() needs."""
+    mark_opening(xbmcgui)
+    # A master playlist (a menu of qualities) takes Kodi's player about ten seconds to open; one quality of it opens in about one (ISSUE-762). The original
+    # address stays the card's address (health, favourites, fallback); `picked` is only what plays first.
+    ready = PREPARED.pop(card['url'], None) if os.name == 'nt' else None
+    if ready and time.time() - ready[0] < PREPARED_LIFE and (not ready[1] or os.path.isfile(ready[1]) or ready[1].startswith('http')):
+        picked, took, why = ready[1], 0.0, 'read ahead %d s ago' % (time.time() - ready[0])
+    else:
+        picked, took, why = _prepare(card, xbmc)
     xbmc.log('Kodi iOS live: %s: playlist read in %.1f s (%s)' % (card.get('label', ''), took, why), xbmc.LOGINFO)
     item = xbmcgui.ListItem(card['label'], path=picked or card['url'])
     item.setArt({'thumb': card['logo']})
@@ -372,6 +411,10 @@ def run(args):
                 name = lv.CAT_NAME.get(self.cat, '')
                 self.show({'sub': '%s · %s · %d channel%s' % (data['name'], name, len(cards), '' if len(cards) == 1 else 's')})
                 self.fill(lp.CAT_ALL, cards)
+            ahead = []
+            for ident in sorted(self.filled):
+                ahead += list(self.filled[ident][0] or [])
+            read_ahead(ahead, xbmc, self.stop)      # Windows: the first channels' playlists are cut now, so a tap starts at once
 
         def tab_keys(self, data):
             """Every tab, in order: For you, Local, then each category that has channels (News always)."""
