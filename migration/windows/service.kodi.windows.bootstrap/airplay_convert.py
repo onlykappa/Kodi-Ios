@@ -49,6 +49,8 @@ def sniff(source, timeout=15):
 def needs_convert(source, read=sniff):
     """True when the TV cannot play this source as it is: the first bytes are known and are not an MP4 / MOV."""
     head = read(source)
+    if bytes(head[:7]) == b'#EXTM3U':
+        return False      # an HLS playlist is a stream, not a file: never remuxed (a live game has no end)
     return bool(head) and not is_mp4(head)
 
 

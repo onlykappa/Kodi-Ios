@@ -592,6 +592,7 @@ class StreamedCast(unittest.TestCase):
         self.assertFalse(self.c.needs_convert('x', read=lambda s: b'\x00\x00\x00\x08wide' + b'\x00' * 4))
         self.assertTrue(self.c.needs_convert('x', read=lambda s: b'RIFF\x00\x00\x00\x00AVI LIST'))
         self.assertFalse(self.c.needs_convert('x', read=lambda s: b''))      # unreadable: sent as it was before
+        self.assertFalse(self.c.needs_convert('x', read=lambda s: b'#EXTM3U\n#EXT-X-VERSION:3'))   # an HLS playlist is a live stream: never remuxed
 
     def test_picture_is_copied_when_the_tv_reads_it_and_hevc_gets_the_hvc1_tag(self):
         streams = lambda v, a: {'streams': [{'kind': 'video', 'codec': v}, {'kind': 'audio', 'codec': a}, {'kind': 'subtitle', 'codec': 'ass'}]}
