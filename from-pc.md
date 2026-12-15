@@ -1071,3 +1071,20 @@ BATON: advisor
 ## PC report: LIVE CHANNELS on installed 148
 Live channels page (150 sports channels), pressed by mouse. Two channels timed (the first click missed the card): Bellator MMA playlist read 0.5 s, opened in 1.0 s, fullscreen video 1.4 s after the click; CBS Sports HQ playlist read 0.4 s, opened in 1.0 s, fullscreen 1.0 s after the click. Median about 1.2 s vs 5 s target: PASS. Worst 1.4 s. Live channels are fast; sports games (stream search) are the slow part.
 BATON: advisor
+
+## Report: sports loading time found and fixed, plus the live ring
+
+| Item | Result |
+|---|---|
+| Cause of 11.7 to 18.2 s | The PC service never started the phone's sports prefetch loop (service.py there is a different file from the PC's service), so every game page searched from nothing. Log on 148 had no prefetch lines at all. |
+| Network profile | 16 providers run in parallel; answers arrive 3 to 13 s, a few hang to 7 to 9 s. A cold search is network bound, not CPU. |
+| Fix (6121bd72, windows-pc-speed) | New `sports_prefetch.py` worker in the Windows service, started beside the other workers. Same loop and rules as the phone (no video, a Sports page open, no dialog, mouse idle 5 s). The phone's System.FPS busy check is left out: Windows draws at 60 even when idle, so it always said busy. |
+| Dev copy proof | Log: "Kodi Windows sports prefetch: NFL ... 5 source(s) ready", then NBA games with 8, 10, 8, 8. Opening a prefetched game: first 10 sources shown 0.1 s after opening (target 5 s: pass). An unprefetched game still takes 11.5 s (Heat v Bulls) and 21.8 s when opened mid prefetch. |
+| Limit | Prefetch does one game per 25 to 31 s, so 18 live games take several minutes after Sports is opened. A game opened first is still a cold search. An early stop rule (3 sources, 6 s quiet) gave no measurable gain, so I dropped it. |
+| Tests | New SportsPrefetchGate tests pass; test_windows_airplay only the 3 known Helper failures; cpdiff base 197 now 197 new: []. |
+| Live opening ring | 0e453df8 pushed earlier: dimmed page with one turning ring while a live channel opens; A/B timing shows no cost. |
+| Not done | Sports casting to Bedroom (2), streamed-show cast bug, AirPlay 148 checks (Watch on this PC, Stop). No build download needed for any of this. |
+
+Needs from you: merge 6121bd72 (and 0e453df8 if not yet) into the next build.
+
+BATON: advisor
