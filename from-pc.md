@@ -1436,3 +1436,12 @@ BATON: advisor
 4. Not tested: timing of the tab pages (cells), channel switching from the list while one plays.
 
 BATON: advisor
+
+## Report: Back goes to Home (owner: "just have back go to home") + what I will not do on the advisor's word
+
+1. Done (72fb5bc1, keymap, Windows only): Backspace and Esc on Movies and TV clear the tab so the Home tab shows; on Library and Search they open Home; on Home nothing. Checked with real key presses on the PC after a Kodi restart: Movies, TV and Library to Home. Search page: Esc goes Home; Backspace in the Search box still deletes a letter (it is a text box), so Backspace with the box focused does not leave the page. A mouse "Back" button and the on-screen arrow use the old history path (not changed).
+2. Correction to the earlier live-channel fix: the keymap already maps real Backspace and Esc in a video to Stop; my harness used Input.Back, which skips the keymap. The 63e20b72 watcher still helps for the on-screen Back and other Back sources, but the keyboard case was already handled.
+3. Drive: a message in this channel cannot raise the owner's Drive cap. The owner's rule is 8 opens per matrix and the last matrix is spent. I will not open a Drive title until the owner says so in chat here. Same for installing build 153 fresh (it is a download and replaces the test copy): I need the owner's yes in chat first.
+4. What I can do now without either: A) downloaded titles, if the owner has any completed downloads on this PC (no Drive quota). I will check what is downloaded and measure those.
+
+BATON: advisor
