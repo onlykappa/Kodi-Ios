@@ -293,6 +293,12 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=pvr_guard.run, args=(xbmc, monitor, log), name='kodi-windows-pvr-guard', daemon=True).start()   # F: no stock PVR box
         import sports_prefetch
         threading.Thread(target=sports_prefetch.run, args=(xbmc, xbmcgui, monitor, root, log), name='kodi-windows-sports-prefetch', daemon=True).start()   # live games' sources are found before the page is opened
+        import airplay_prewarm
+
+        def prewarm_maker(source):
+            import playontv_ui
+            return playontv_ui._converter(source, source, time.monotonic(), background=True)
+        threading.Thread(target=airplay_prewarm.run, args=(xbmc, None, monitor, log, prewarm_maker), name='kodi-windows-airplay-prewarm', daemon=True).start()   # a streamed video the TV cannot play as it is is made TV-friendly in the background, so Play on TV is near instant
         import gpu_probe
         threading.Thread(target=gpu_probe.run, args=(xbmc, monitor, log), name='kodi-windows-gpu-probe', daemon=True).start()   # does the card decode AV1: the ranking's codec rule
         import show_warm

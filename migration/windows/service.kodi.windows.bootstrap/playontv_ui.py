@@ -642,23 +642,33 @@ def _shared_paths():
         sys.path.insert(0, root)      # tracks.py (the subtitle downloads' HTTP) sits beside default.py
 
 
-def _converter(source, playing, pressed):
-    """A Converter when the source is not an MP4 / MOV and the packaged ffmpeg is there, else None (the old direct route)."""
+def _converter(source, playing, pressed, background=False):
+    """A Converter when the source is not an MP4 / MOV and the packaged ffmpeg is there, else None (the old direct route). A background run the service already started for this
+    source (airplay_prewarm) is adopted: the tap only waits for the rest. With `background` True it returns a function that makes the Converter for a given folder (the service's run)."""
     import xbmc
     import xbmcvfs
     try:
         _shared_paths()
         import airplay_convert
+        import airplay_prewarm
         from windows_convert import find
         exe = find(xbmcvfs.translatePath)
-        if not exe or not airplay_convert.needs_convert(source):
-            xbmc.log('Kodi Windows play on TV: container ok for the TV, sent as it is' if exe else 'Kodi Windows play on TV: no ffmpeg, sent as it is', xbmc.LOGINFO)
+        ready = None if background else airplay_prewarm.existing(source)
+        if exe and ready:
+            xbmc.log('Kodi Windows play on TV: the video was already being prepared in the background', xbmc.LOGINFO)
+        elif not exe or not airplay_convert.needs_convert(source):
+            if not background:
+                xbmc.log('Kodi Windows play on TV: container ok for the TV, sent as it is' if exe else 'Kodi Windows play on TV: no ffmpeg, sent as it is', xbmc.LOGINFO)
             return None
-        xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
+        elif not background:
+            xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
         video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
-        facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the link
-        return airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO), since=lambda: time.monotonic() - pressed,
-                                         info=facts if video else None)
+        facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the file
+
+        def make(folder=None):
+            return airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
+                                             since=lambda: time.monotonic() - pressed, info=facts if video else None, folder=folder, adopt=ready)
+        return make if background else make()
     except Exception as error:
         xbmc.log('Kodi Windows play on TV: convert not available (%s)' % type(error).__name__, xbmc.LOGWARNING)
         return None

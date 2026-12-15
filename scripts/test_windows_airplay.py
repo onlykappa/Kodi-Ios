@@ -866,6 +866,129 @@ class StreamedCast(unittest.TestCase):
             self.assertEqual(ui._h264_ids(tmp), ['a'])
 
 
+class BackgroundRemux(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_prewarm as pw
+        import airplay_convert as conv
+        self.pw, self.conv = pw, conv
+
+    def test_only_a_plain_web_video_is_started_ahead(self):
+        e = self.pw.eligible
+        self.assertTrue(e('https://cdn.example.com/a/b.mkv?token=1'))
+        self.assertFalse(e('http://127.0.0.1:5000/video'))          # the app's own proxies
+        self.assertFalse(e('https://x.example/live/ch.m3u8'))
+        self.assertFalse(e('https://x.example/v.mkv|User-Agent=a'))
+        self.assertFalse(e('https://drive.google.com/x'))
+        self.assertFalse(e('smb://nas/film.mkv'))
+        self.assertFalse(e(None))
+
+    def test_the_disk_must_have_room(self):
+        g = 1024 ** 3
+        self.assertTrue(self.pw.room(2 * g, 50 * g))
+        self.assertFalse(self.pw.room(40 * g, 45 * g))
+        self.assertFalse(self.pw.room(70 * g, 500 * g))
+        self.assertTrue(self.pw.room(None, 30 * g))
+        self.assertFalse(self.pw.room(None, 5 * g))
+
+    def test_a_run_writes_its_state_and_a_tap_adopts_it_when_done_or_alive(self):
+        import tempfile, time as t, os
+        with tempfile.TemporaryDirectory() as root:
+            folder = self.pw.folder_for('https://x.example/a.mkv', root)
+            self.assertIsNone(self.pw.existing('https://x.example/a.mkv', root))
+            self.pw.write_state(folder, status='running')
+            self.assertEqual(self.pw.existing('https://x.example/a.mkv', root), folder)
+            state = self.pw.read_state(folder)
+            state['beat'] = t.time() - 60
+            open(os.path.join(folder, 'state.json'), 'w').write(__import__('json').dumps(state))
+            self.assertIsNone(self.pw.existing('https://x.example/a.mkv', root))      # a run that went quiet is not waited for
+            open(os.path.join(folder, 'video.mp4'), 'wb').write(b'x')
+            self.pw.write_state(folder, status='done')
+            self.assertEqual(self.pw.existing('https://x.example/a.mkv', root), folder)
+
+    def test_the_tap_waits_for_the_background_file_and_cancel_ends_the_wait(self):
+        import tempfile, threading, time as t, os
+        with tempfile.TemporaryDirectory() as folder:
+            self.pw.write_state(folder, status='running')
+            c = self.conv.Converter('x', 'ffmpeg-not-used', adopt=folder)
+
+            def finish():
+                t.sleep(0.6)
+                open(os.path.join(folder, 'video.mp4'), 'wb').write(b'x' * 2000)
+                self.pw.write_state(folder, status='done', says='copied picture hevc', subtitles=2, english='in the file')
+            threading.Thread(target=finish).start()
+            began = t.monotonic()
+            self.assertEqual(c._wait_prepared(), os.path.join(folder, 'video.mp4'))
+            self.assertLess(t.monotonic() - began, 5)
+            self.assertTrue(self.pw.claimed(folder))
+            self.assertEqual((c.subtitle_count, c.english_state), (2, 'in the file'))
+        with tempfile.TemporaryDirectory() as folder:
+            self.pw.write_state(folder, status='running')
+            c = self.conv.Converter('x', 'ffmpeg-not-used', adopt=folder)
+            threading.Timer(0.5, c.cancelled.set).start()
+            self.assertIsNone(c._wait_prepared())       # Cancel works while the file is still being made
+            c.stop()
+            self.assertTrue(os.path.isdir(folder))      # and the run's folder stays for the next tap
+            self.assertFalse(self.pw.claimed(folder))
+
+    def test_a_failed_background_run_falls_back_to_making_the_file_now(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            self.pw.write_state(folder, status='failed')
+            c = self.conv.Converter('x', 'ffmpeg-not-used', adopt=folder, info={'streams': []})
+            self.assertIsNone(c._wait_prepared())      # no picture to make: the normal path says so
+            self.assertIsNone(c.adopt)
+            c.stop()
+
+    def test_the_service_run_starts_once_per_steady_video_and_drops_an_unclaimed_run(self):
+        import tempfile, time as t, os
+        pw = self.pw
+        with tempfile.TemporaryDirectory() as root:
+            pw.ROOT = root
+            pw.STEADY, pw.GRACE = 0.0, 0.0
+            made = []
+
+            class Conv(object):
+                says, subtitle_count, english_state, process = 'x', 0, 'in the file', None
+                cancelled = type('E', (), {'set': lambda s: None})()
+
+                def prepare(self_):
+                    out = os.path.join(self_.folder, 'video.mp4')
+                    open(out, 'wb').write(b'x' * 10)
+                    return out
+
+            def make(source):
+                def build(folder):
+                    c = Conv()
+                    c.folder = folder
+                    made.append(source)
+                    return c
+                return build
+            state = {'file': 'https://cdn.example.com/a.mkv'}
+            player = type('P', (), {'isPlayingVideo': lambda s: bool(state['file']), 'getPlayingFile': lambda s: state['file']})()
+            xbmc = type('X', (), {'Player': lambda s: player})()
+            ticks = [0]
+
+            class Mon(object):
+                def waitForAbort(self_, t_):
+                    ticks[0] += 1
+                    if ticks[0] == 4:
+                        state['file'] = None
+                    return ticks[0] > 7
+            import airplay_relay
+            old = airplay_relay.upstream_head
+            airplay_relay.upstream_head = lambda *a, **k: (10 * 1024 ** 2, None)
+            logs = []
+            try:
+                pw.run(xbmc, None, Mon(), logs.append, make, clock=lambda: float(ticks[0]))
+            finally:
+                airplay_relay.upstream_head = old
+            self.assertEqual(made, ['https://cdn.example.com/a.mkv'])
+            self.assertTrue(any('started' in x for x in logs))
+            self.assertTrue(any('dropped' in x for x in logs))
+            self.assertFalse(os.path.isdir(pw.folder_for('https://cdn.example.com/a.mkv', root)))
+
+
 class SportsPrefetchGate(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
