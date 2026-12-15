@@ -1,0 +1,50 @@
+"""Windows: find sources for the live games before anyone opens one (owner 2026-12-14: sports streams must populate in about 5 s; measured on build 148: 11.7 to 18.2 s).
+
+The phone's service has a loop for this (service.py sports_prefetch_loop, sports_sources_prefetch.py): while a Sports page is open, the live games without a source are
+searched one after another and their sources stay with the game, so its page opens with them listed. The PC runs its own service (this add-on's service.py), which
+never started that loop, so every game page began its search from nothing. This starts the same loop here, with the same rules: not while a video plays, not
+until a Sports page is open, not while the mouse is moving (System.IdleTime). The phone's "screen is moving" check (System.FPS at 15 or more) is left out: Windows
+draws at the display's rate even when nothing moves, so that check would always say busy.
+"""
+import os
+import sys
+
+OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
+
+
+def blocked(playing, crew_only, pages_open, modal, idle5):
+    """True when no search may start now: a video plays, a one-league search owns the engine, no Sports page is open, a dialog asks for a choice, or the mouse moved in the last 5 s."""
+    return bool(playing or crew_only or not pages_open or modal or not idle5)
+
+
+def run(xbmc, xbmcgui, monitor, root, log):
+    try:
+        shared = os.path.join(str(root), 'addons', 'service.kodi.ios.bootstrap', 'resources', 'lib')
+        if shared not in sys.path:
+            sys.path.insert(0, shared)
+        import sports_presence
+        import sports_provider
+        import sports_sources_prefetch
+        home = xbmcgui.Window(10000)
+
+        def busy():
+            return blocked(xbmc.Player().isPlayingVideo(), home.getProperty(CREW_ONLY), sports_presence.is_open(home),
+                           xbmc.getCondVisibility('System.HasModalDialog'), xbmc.getCondVisibility('System.IdleTime(5)'))
+
+        def poke():
+            if home.getProperty(POKE):
+                try:
+                    opened = __import__('time').time() - float(home.getProperty(SEEN) or 0)
+                except ValueError:
+                    opened = 99
+                if opened < 3:
+                    return False         # a Sports page is opening: it draws first
+                home.clearProperty(POKE)
+                return True
+            return False
+
+        log('Kodi Windows sports prefetch: started')
+        sports_sources_prefetch.watch(sports_provider.get, busy, monitor.waitForAbort, log=lambda text: log('Kodi Windows sports ' + text), poke=poke,
+                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER)
+    except Exception as error:
+        log('Kodi Windows sports prefetch: not started (%s)' % type(error).__name__)

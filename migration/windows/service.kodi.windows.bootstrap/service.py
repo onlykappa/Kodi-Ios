@@ -291,6 +291,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=episode_start.run, args=(xbmc, monitor, log), name='kodi-windows-episode-start', daemon=True).start()   # D: the list opens on the first unwatched episode
         import pvr_guard
         threading.Thread(target=pvr_guard.run, args=(xbmc, monitor, log), name='kodi-windows-pvr-guard', daemon=True).start()   # F: no stock PVR box
+        import sports_prefetch
+        threading.Thread(target=sports_prefetch.run, args=(xbmc, xbmcgui, monitor, root, log), name='kodi-windows-sports-prefetch', daemon=True).start()   # live games' sources are found before the page is opened
         import gpu_probe
         threading.Thread(target=gpu_probe.run, args=(xbmc, monitor, log), name='kodi-windows-gpu-probe', daemon=True).start()   # does the card decode AV1: the ranking's codec rule
         import show_warm

@@ -578,6 +578,27 @@ class NowPage(unittest.TestCase):
         self.assertIn(('tv', 'remote', None), [e[:3] for e in events])
 
 
+class SportsPrefetchGate(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_a_search_runs_only_when_sports_is_open_and_nothing_else_is_busy(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('sports_prefetch_t', self.ROOT / 'migration/windows/service.kodi.windows.bootstrap/sports_prefetch.py')
+        sp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sp)
+        self.assertFalse(sp.blocked(False, '', True, False, True))        # Sports open, idle mouse, no video: go
+        self.assertTrue(sp.blocked(True, '', True, False, True))          # a video plays
+        self.assertTrue(sp.blocked(False, '', False, False, True))        # no Sports page is open
+        self.assertTrue(sp.blocked(False, '1', True, False, True))        # a one-league search owns the engine
+        self.assertTrue(sp.blocked(False, '', True, True, True))          # a dialog is up
+        self.assertTrue(sp.blocked(False, '', True, False, False))        # the mouse moved in the last 5 s
+
+    def test_the_windows_service_starts_the_prefetch_and_does_not_use_the_phones_fps_check(self):
+        text = (self.ROOT / 'migration/windows/service.kodi.windows.bootstrap/service.py').read_text(encoding='utf8')
+        self.assertIn('sports_prefetch.run', text)
+        self.assertNotIn('System.FPS', (self.ROOT / 'migration/windows/service.kodi.windows.bootstrap/sports_prefetch.py').read_text(encoding='utf8').split('"""')[2])
+
+
 class RelayTests(unittest.TestCase):
     DATA = bytes(range(256)) * 40000   # 10.24 MB, so the 4 MB blocks are 3
 
