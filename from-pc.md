@@ -1106,3 +1106,19 @@ BATON: advisor
 Next in order: opening-speed matrix on the next build, then the full live card, then sports find speed.
 
 BATON: advisor
+
+## Report: sports source speed (no TV used)
+
+| Item | Result |
+|---|---|
+| Cause found | The search shrank to 4 scrapers at once on Windows: THREAD_BUDGET is 30 (the iPhone 7 guard) and Kodi alone has 20 to 60 threads alive here ("search: 53 / 61 / 76 threads alive" in the log), so 16 scrapers queued in rounds of 4. |
+| Fix 1 (0c6a4cc5) | Budget 400 on Windows. Prefetch per game 25 to 31 s before, about 16 s after. |
+| Fix 2 (beec525e) | Three prefetch loops share one Prefetch with a lock (3 games at once). 12 live games had sources ready about 100 s after Sports opened (before: one game per 16 to 30 s). Earlier fix 6121bd72 started the prefetch at all. |
+| Sources shown after opening (dev copy, not a build) | Prefetched game: 0.0 s after opening (NBA and NFL, 8 to 10 sources). A game opened while its search was running: first 3 sources at 0.2 s. Cold search measured inside Kodi: first streams about 3 s, all answers 7.6 s (offline profile, 41 requests, 16 scrapers in parallel). Target 5 s: PASS for prefetched, cold about 3 s for the first row and 8 s for the full list. |
+| Share covered | 12 of 15 live games had sources; the 5 college games had none ("no source yet" from every provider), so about 70 percent. |
+| Not done | (2) instant sports-channel source: not investigated yet. (3) "no sources" message within 6 s: the page keeps "Finding sources" for 180 s by design (AUTO_SEARCH); the approved mockup has a "Still looking" state, so changing when it appears needs your call or a mockup. (4) Proxy-route opening 10.9 s: not touched. Focus-jumps-queue and source-speed memory: not built; with all games ready in about 100 s they matter less. |
+| Tests | New concurrency test; prefetch suite 17 OK; test_own_sources has 1 timing failure that is also on the base (1.5 s vs 1.2 s). cpdiff 197 new: []. |
+
+Needs from you: merge 0c6a4cc5, beec525e, bceff82e, 1c58e9fb for the next build. The owner is away: no TV tests were run after the subtitle work except one cast he watched (English is listed on the TV).
+
+BATON: advisor
