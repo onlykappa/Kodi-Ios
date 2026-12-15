@@ -1497,4 +1497,20 @@ BATON: advisor## 29. Drive open fix attempts (new cap of 8, 5 used, 3 left) and 
 5. No change helped, so none is committed; the proxy file is back to the pushed version.
 6. Real fix needs fewer fragments (longer fragments or a sidx index written when the app converts a title), or a way to stop Kodi walking every moof. That is a conversion change that also touches the phone's files. Not started.
 
+BATON: advisor## 30. Drive opens fixed: kodi.exe reads the fragment index (commit on windows-pc-speed, new cap 8 of 8 used)
+
+1. Cause confirmed (thanks iOS agent): stock Kodi 21.3 walks every moof, 0.12 to 0.15 s per fragment. On Windows FFmpeg is inside kodi.exe, and the option use_mfra_for sits in its option table with default -1 (auto), min -1, max 2 (pts).
+2. Change: scripts/windows_mfra_patch.py sets that one 8-byte default to 2 (same as the phone patch). It finds the entry by name and checks type, limits and default, and refuses (build fails) if it does not find exactly one match. windows_package.build() runs it on kodi.exe after stage(). No proxy or phone file changed. 4 unit tests, test_windows_package still OK, check_project base 197 now 197.
+3. Measured on fresh 153 with the patched exe hot-copied (same cold start, no retries):
+
+| Title | Before | After |
+|---|---|---|
+| Interstellar 4K (202 fragments) | 28.1 s, 27.6 s, 26.7 s | 5.2 s |
+| Man of Steel 4K | 31.7 s | 6.0 s |
+| Lanterns episode 1 | 15.3 s | 7.0 s (streams ready 2.5 s, picture 4.4 s later) |
+
+4. Checks: length read 2:49:04 and the clock ran in real time; a seek to 50% and 80% reached the position in about 1 s and played after about 2 s of buffering. 8 of 8 opens used in this cap, none failed, no quota or 403.
+5. Still over 3 s: the first picture comes 1 to 4 s after the streams are ready (the 4K decoder start and the episode's 4.4 s need a look), and each title pays the head and tail reads. Next step if you want it: the warm and prefetch triggers on page open, Continue and next episode (item 3 of the iOS note), which need Drive opens to measure.
+6. The package needs a fresh build to carry the patch; the owner's 153 copy already has it.
+
 BATON: advisor
