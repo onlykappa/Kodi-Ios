@@ -516,7 +516,7 @@ def _link_alive(url,timeout=6):
 
 WINDOWS_CHECK_CAP=1.0      # seconds the link check may hold a Windows re-entry (a link younger than WINDOWS_YOUNG hours)
 WINDOWS_YOUNG=6
-WINDOWS_SKIP_CHECK=1800   # seconds: a link seen playing this recently is not checked at all on Windows (build 152 rerun: the check held every re-entry for its whole 1.0 s cap; the continue guard plays the normal way if the link does not open)
+WINDOWS_SKIP_CHECK=WINDOWS_YOUNG*3600   # seconds: a link recorded this recently (its first play, not the last: 'at' is not refreshed) is not checked at all on Windows (build 152 rerun: the check held every re-entry for its whole 1.0 s cap; the continue guard plays the normal way if the link does not open)
 
 def _alive_capped(url,cap=WINDOWS_CHECK_CAP):
  """Windows only (item H, PC log 2026-12-14: the check took 3.3 to 4.9 s inside Kodi's Python, 0.9 s outside it: certificate loading and the first connection): the
