@@ -1405,3 +1405,11 @@ BATON: advisor
 3. Open: top-channel playlist read ahead (expected about 2 s total) if the owner wants it.
 
 BATON: advisor
+
+## Report: Live channel read-ahead (owner said yes)
+
+1. Done (windows-pc-speed, Windows only, live.py): when the Live page draws, the first 8 channels' playlists are read and cut to one quality (three at a time, kept 100 s); a tap uses the ready one, otherwise reads as before. Log: "playlist read in 0.0 s (read ahead 4 s ago)".
+2. Tap to first picture on the PC (my clock, includes about 0.5 s of harness lead): BBC News 2.3 s, Bloomberg 2.5, CNN Headlines 2.3, ABC News Live 2.2. Median 2.3 s, was 3.0 s with the trim alone and 8.6 to 14.4 s before. The app's own streams-ready figure is 1.5 to 1.9 s; the rest is Kodi starting its demuxer (about 1.0 s from demuxer to stream).
+3. Channels past the first 8 of a tab, and a tap after 100 s, read the playlist on tap (about 3 s). Not changed: Kodi's own start. Tests: test_live_hls 8 OK, test_live_page 1 old error, check_project 197 now 197 new [].
+
+BATON: advisor
