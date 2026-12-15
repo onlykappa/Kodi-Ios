@@ -164,7 +164,7 @@ TITLE_OR_PLAYER = 'Window.IsActive(videos) | Player.HasVideo | Window.IsActive(f
 SEARCH_WINDOW = 1105
 PHOTO_DELAY = 3.0       # seconds after start before the genre tile pictures are fetched (Home's rows come from copies now, so they hardly compete); a visit to Search skips the wait
 SEARCH_BOX = 'Control.GetLabel(5101).index(1)'      # an edit control's typed text is label index 1; Control.GetLabel(5101) alone is empty (rig, 2026-12-11: the search never ran on the PC)
-SEARCH_DELAY = 0.45     # seconds of quiet after the last key before the search runs, as the phone's native field
+SEARCH_DELAY = 0.3      # seconds of quiet after the last key before the search runs, as the phone's native field
 
 
 def typed_text(xbmc):

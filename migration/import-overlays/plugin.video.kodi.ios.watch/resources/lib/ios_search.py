@@ -67,6 +67,47 @@ def _key():
         return ''
 
 
+CACHE_SECONDS = 15 * 60      # Windows only: a query searched in the last 15 minutes is answered from the saved result (build 152: a search takes about 2 s after the last key)
+CACHE_KEEP = 24
+
+
+def _cache_file():
+    try:
+        import xbmcvfs
+        return xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap/search-cache.json')
+    except Exception:
+        return ''
+
+
+def cached(query, path, now, read=None):
+    """[(kind, title, files)] saved for this query lately, or None."""
+    try:
+        data = json.loads((read or (lambda p: open(p, encoding='utf-8').read()))(path))
+        entry = data.get(query.lower())
+        if entry and now - float(entry.get('at') or 0) < CACHE_SECONDS and any(files for _, _, files in entry.get('found') or []):
+            return [(k, t, f) for k, t, f in entry['found']]
+    except Exception:
+        pass
+    return None
+
+
+def remember(query, found, path, now, read=None, write=None):
+    """Keeps the newest CACHE_KEEP queries; a result with nothing in it is not kept. Never raises."""
+    try:
+        if not any(files for _, _, files in found):
+            return
+        try:
+            data = json.loads((read or (lambda p: open(p, encoding='utf-8').read()))(path))
+        except Exception:
+            data = {}
+        data[query.lower()] = {'at': now, 'found': [[k, t, f] for k, t, f in found]}
+        for old in sorted(data, key=lambda q: data[q].get('at', 0))[:-CACHE_KEEP]:
+            del data[old]
+        (write or (lambda p, text: open(p, 'w', encoding='utf-8').write(text)))(path, json.dumps(data))
+    except Exception:
+        pass
+
+
 def fetch(rpc, query, urlopen=None, key=None):
     """Both TMDb Helper searches at once: [(kind, title, files)] in SECTIONS order."""
     found = {}
@@ -110,7 +151,20 @@ def directory(handle, query, kind=''):
     import xbmcplugin
     query = ' '.join(str(query or '').split())
     rows = []
-    found = fetch(xbmc.executeJSONRPC, query) if query else []
+    found = []
+    if query:
+        import os
+        import time
+        path = _cache_file() if os.name == 'nt' else ''
+        began = time.time()
+        found = (cached(query, path, time.time()) if path else None) or []
+        kept = bool(found)
+        if not found:
+            found = fetch(xbmc.executeJSONRPC, query)
+            if path:
+                remember(query, found, path, time.time())
+        if path:
+            xbmc.log('Kodi iOS search: results in %.2f s (%s, %d letters)' % (time.time() - began, 'saved result' if kept else 'searched', len(query)), xbmc.LOGINFO)
     if kind in ('movie', 'tv'):     # a Movies or TV chip: that kind only, without the section header, every result
         entries = [('item', k, f) for k, _, files in found if k == kind for f in files]
     else:

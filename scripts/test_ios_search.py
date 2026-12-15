@@ -75,5 +75,35 @@ class Sections(unittest.TestCase):
         self.assertEqual(len(helper), 2)
 
 
+class SearchCache(unittest.TestCase):
+    def test_a_query_is_kept_and_answered_from_the_saved_result(self):
+        store = {}
+        read = lambda p: store[p]
+        write = lambda p, text: store.__setitem__(p, text)
+        found = [('movie', 'MOVIES', [{'label': 'Casino', 'file': 'a'}]), ('tv', 'TV SHOWS', [])]
+        ios_search.remember('Casino', found, 'f', 1000.0, read=read, write=write)
+        again = ios_search.cached('casino', 'f', 1100.0, read=read)
+        self.assertEqual(again[0][2][0]['label'], 'Casino')
+
+    def test_an_old_or_empty_result_is_not_used(self):
+        store = {}
+        read = lambda p: store[p]
+        write = lambda p, text: store.__setitem__(p, text)
+        ios_search.remember('Casino', [('movie', 'MOVIES', [{'label': 'Casino'}])], 'f', 1000.0, read=read, write=write)
+        self.assertIsNone(ios_search.cached('Casino', 'f', 1000.0 + ios_search.CACHE_SECONDS + 1, read=read))
+        ios_search.remember('Nothing', [('movie', 'MOVIES', []), ('tv', 'TV SHOWS', [])], 'f', 1000.0, read=read, write=write)
+        self.assertIsNone(ios_search.cached('Nothing', 'f', 1001.0, read=read))
+
+    def test_only_the_newest_queries_are_kept(self):
+        store = {}
+        read = lambda p: store[p]
+        write = lambda p, text: store.__setitem__(p, text)
+        for n in range(ios_search.CACHE_KEEP + 5):
+            ios_search.remember('q%d' % n, [('movie', 'MOVIES', [{'label': str(n)}])], 'f', 1000.0 + n, read=read, write=write)
+        import json
+        self.assertEqual(len(json.loads(store['f'])), ios_search.CACHE_KEEP)
+        self.assertIsNone(ios_search.cached('q0', 'f', 1100.0, read=read))
+
+
 if __name__ == '__main__':
     unittest.main()
