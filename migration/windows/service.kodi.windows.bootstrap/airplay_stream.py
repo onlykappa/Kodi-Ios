@@ -69,6 +69,26 @@ def lighter(args):
     return args
 
 
+TARGET = 20            # the target duration the TV is told (ffmpeg raises its own as longer segments come, and a live playlist's target duration must not change)
+
+
+def steady(playlist_text):
+    """The playlist with one fixed EXT-X-TARGETDURATION (never below the longest segment so far). Owner 2026-12-16: the TV took 66 s of segments, asked for no more playlists and stopped after 30 s;
+    ffmpeg's target duration grows with the longest segment, which Apple's players do not accept in a live playlist."""
+    longest = 0.0
+    for line in str(playlist_text or '').splitlines():
+        if line.startswith('#EXTINF:'):
+            try:
+                longest = max(longest, float(line[8:].split(',')[0]))
+            except ValueError:
+                pass
+    target = max(TARGET, int(longest) + 1)
+    out = []
+    for line in str(playlist_text or '').splitlines():
+        out.append('#EXT-X-TARGETDURATION:%d' % target if line.startswith('#EXT-X-TARGETDURATION') else line)
+    return '\n'.join(out) + '\n'
+
+
 def read_playlist(folder):
     try:
         with open(os.path.join(folder, 'index.m3u8'), encoding='utf-8') as handle:
@@ -121,6 +141,18 @@ def serve_folder(folder, log=lambda text: None):
             path = self.target()
             if path is None:
                 self.send_error(404)
+                return
+            if path.endswith('.m3u8'):
+                body = steady(read_playlist(folder)).encode('utf-8')
+                try:
+                    self.send_response(200)
+                    self.send_header('Content-Type', TYPES['.m3u8'])
+                    self.send_header('Cache-Control', 'no-cache')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except (OSError, ConnectionError):
+                    pass
                 return
             size = os.path.getsize(path)
             span = airplay_spike.parse_range(self.headers.get('Range'), size)
@@ -192,10 +224,26 @@ class StreamConverter(airplay_convert.Converter):
                 return None
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
             self.server, port = serve_folder(self.folder, log=self.log)
+            threading.Thread(target=self._watch, name='kodi-windows-hls-watch', daemon=True).start()
             import airplay_spike
             return 'http://%s:%d/index.m3u8' % (airplay_spike.local_address(), port)
         finally:
             unmark()
+
+    def _watch(self):
+        """A line every 10 s about the run (counts and seconds only), and how ffmpeg ended: why a TV stops must be in the log."""
+        process = self.process
+        while process is not None and not self.cancelled.is_set():
+            text = read_playlist(self.folder)
+            made, ended = segments_in(text)
+            alive = process.poll() is None
+            self.log('stream: %d segments, %.0f s made, %s, ffmpeg %s' % (made, made_seconds(text), 'ended' if ended else 'growing', 'running' if alive else 'stopped (code %s)' % process.returncode))
+            if not alive:
+                if process.returncode:
+                    self.log('stream: ffmpeg said: %s' % self._error())
+                return
+            if self.cancelled.wait(10):
+                return
 
     def stop(self):
         self.cancelled.set()

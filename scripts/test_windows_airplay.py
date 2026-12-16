@@ -1454,6 +1454,15 @@ class LiveRemux(unittest.TestCase):
         self.assertAlmostEqual(self.st.made_seconds('#EXTINF:6.0,\na\n#EXTINF:3.5,\nb\n'), 9.5)
         self.assertEqual(self.st.made_seconds(''), 0.0)
 
+    def test_the_playlist_keeps_one_steady_target_duration(self):
+        text = '#EXTM3U\n#EXT-X-TARGETDURATION:8\n#EXTINF:6,\na\n#EXTINF:11.5,\nb\n'
+        out = self.st.steady(text)
+        self.assertIn('#EXT-X-TARGETDURATION:20', out)
+        self.assertNotIn('TARGETDURATION:8', out)
+        self.assertIn('#EXTINF:11.5,', out)
+        longer = self.st.steady('#EXT-X-TARGETDURATION:8\n#EXTINF:30.2,\nz\n')
+        self.assertIn('#EXT-X-TARGETDURATION:31', longer)
+
     def test_the_folder_server_gives_files_ranges_and_404(self):
         import urllib.error
         import urllib.request
