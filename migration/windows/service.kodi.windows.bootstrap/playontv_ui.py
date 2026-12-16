@@ -30,6 +30,7 @@ BACKSPACE = 80
 ACTIONS_BACK = (9, 10, 92)
 MOVE_LEFT, MOVE_RIGHT = 1, 2
 ACTIONS_PAUSE = (12, 68, 79, 229)   # Pause (the Space key), Play, Player Play, PlayPause (media keys)
+PIN_MODELS = ('AppleTV', 'AudioAccessory')    # Apple TV and HomePod ask for a PIN the first time; the PIN is asked before a long preparation, not after it
 STOP_LIMIT = 3.0               # Stop closes when the TV confirms or after this long (board E)
 SETTLE = 0.45                  # a drag is sent to the TV this long after the handle last moved
 DEFAULT_TINT = 'FF3A2A10'
@@ -347,6 +348,17 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
         else:
             stage(1, 'Connecting to your TV', 'Please wait.')
         log('timeline %s: TV picked, sending' % stamp())   # with the relay's and the helper's lines this is the whole way from the pick to the picture (PC #139)
+        if kind == 'convert' and not keys().get(device['id']) and str(device.get('model') or '').startswith(PIN_MODELS):
+            # Owner 2026-12-15, build 154 (fresh data, no saved pairing): the movie was prepared for 25 minutes and only then did the Apple TV ask for its PIN. It is asked first now.
+            log('timeline %s: this TV needs a PIN and none is saved: pairing before the video is prepared' % stamp())
+            paired = ask_pin(device)
+            while paired is False:
+                if not error('badpin'):
+                    return None
+                paired = ask_pin(device)
+            if paired is None:
+                return None
+            stage(1, 'Preparing for your TV', 'Making the video TV friendly. This can take a minute.')
         maker = getattr(url, '__self__', None)       # the converter's start: tell it what this receiver needs
         if maker is not None and hasattr(maker, 'h264'):
             maker.h264 = wants_h264(profile, device)
