@@ -1442,6 +1442,18 @@ class LiveRemux(unittest.TestCase):
         self.assertEqual(cmd[-1], 'index.m3u8')       # relative: it runs in the folder
         self.assertIn('-sn', cmd)
 
+    def test_an_encoded_picture_is_made_lighter_and_a_copied_one_is_left_alone(self):
+        enc = self.st.lighter(['-map', '0:v:0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'])
+        self.assertIn('ultrafast', enc)
+        self.assertNotIn('veryfast', enc)
+        self.assertIn("scale=-2:'min(1080,ih)'", enc)
+        copied = ['-map', '0:v:0', '-c:v', 'copy', '-tag:v', 'hvc1']
+        self.assertEqual(self.st.lighter(copied), copied)
+
+    def test_the_seconds_made_are_summed_from_the_playlist(self):
+        self.assertAlmostEqual(self.st.made_seconds('#EXTINF:6.0,\na\n#EXTINF:3.5,\nb\n'), 9.5)
+        self.assertEqual(self.st.made_seconds(''), 0.0)
+
     def test_the_folder_server_gives_files_ranges_and_404(self):
         import urllib.error
         import urllib.request

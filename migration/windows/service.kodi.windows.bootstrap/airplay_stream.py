@@ -43,6 +43,32 @@ def segments_in(playlist_text):
     return sum(1 for line in text.splitlines() if line.strip() and not line.startswith('#')), '#EXT-X-ENDLIST' in text
 
 
+MIN_SPEED = 1.15       # a re-encoded picture must be made at least this many times faster than it plays
+
+
+def made_seconds(playlist_text):
+    """The seconds of video the playlist lists (the EXTINF lines)."""
+    total = 0.0
+    for line in str(playlist_text or '').splitlines():
+        if line.startswith('#EXTINF:'):
+            try:
+                total += float(line[8:].split(',')[0])
+            except ValueError:
+                pass
+    return total
+
+
+def lighter(args):
+    """A picture that has to be encoded is made at no more than 1080 lines with the fastest x264 preset (4K veryfast ran at 0.5x on this PC, 1080p ultrafast at 1.4x). A copied picture is left alone."""
+    args = list(args)
+    if '-c:v' in args and args[args.index('-c:v') + 1] == 'libx264':
+        at = args.index('-c:v')
+        args[at:at] = ['-vf', "scale=-2:'min(1080,ih)'"]
+        if 'veryfast' in args:
+            args[args.index('veryfast')] = 'ultrafast'
+    return args
+
+
 def read_playlist(folder):
     try:
         with open(os.path.join(folder, 'index.m3u8'), encoding='utf-8') as handle:
@@ -134,12 +160,14 @@ class StreamConverter(airplay_convert.Converter):
             args, self.says, playable = airplay_convert.plan(info, subs='none', h264=want)
             hevc = any((x.get('codec') or '').lower() == 'hevc' for x in info.get('streams') or [] if x.get('kind') == 'video')
             self.encoded, self.copied_hevc = bool(want and hevc), bool(hevc and not want)
+            args = lighter(args)
             self.log('stream: %s (HLS, the TV starts after %d segments)' % (self.says, CUSHION))
             if not playable:
                 return None
             self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=self.folder)
-            deadline = time.monotonic() + WAIT
+            began = time.monotonic()
+            deadline = began + WAIT
             while True:
                 made, ended = segments_in(read_playlist(self.folder))
                 if made >= CUSHION or ended:
@@ -154,6 +182,14 @@ class StreamConverter(airplay_convert.Converter):
                     self.log('stream: no segments after %d s' % WAIT)
                     return None
                 time.sleep(0.25)
+            speed = made_seconds(read_playlist(self.folder)) / max(1.0, time.monotonic() - began)
+            self.log('stream: %d segments made at %.2fx the speed of playing' % (made, speed))
+            if speed < MIN_SPEED and not ended and not self.copied_hevc and 'copied' not in self.says:
+                # Owner 2026-12-15 (a 4K AV1 film, 9.8 GB, re-encoded): 3 segments took 77 s, the TV played 12 s, ran out of picture and stopped. A source that has to be re-encoded
+                # more slowly than it plays can never be fed to the TV without gaps: say so instead of starting it.
+                self.log('stream: this video is re-encoded at %.2fx, slower than it plays: not started' % speed)
+                self.process.kill()
+                return None
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
             self.server, port = serve_folder(self.folder, log=self.log)
             import airplay_spike
