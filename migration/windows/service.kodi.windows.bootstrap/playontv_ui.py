@@ -31,6 +31,7 @@ ACTIONS_BACK = (9, 10, 92)
 MOVE_LEFT, MOVE_RIGHT = 1, 2
 ACTIONS_PAUSE = (12, 68, 79, 229)   # Pause (the Space key), Play, Player Play, PlayPause (media keys)
 PIN_MODELS = ('AppleTV', 'AudioAccessory')    # Apple TV and HomePod ask for a PIN the first time; the PIN is asked before a long preparation, not after it
+LIVE_HOURS = 4      # a live link has no end of its own: the page stops it after this long (the TV is told to stop, the PC goes back)
 STOP_LIMIT = 3.0               # Stop closes when the TV confirms or after this long (board E)
 SETTLE = 0.45                  # a drag is sent to the TV this long after the handle last moved
 DEFAULT_TINT = 'FF3A2A10'
@@ -596,7 +597,13 @@ def now_page(helper, device, name, poster, facts, tint, skin_path, log, local=''
     beat = {'since': None, 'last': 0.0, 'stats': stats() if stats else None}
 
     def poll():
+        opened = time.monotonic()
         while state['run']:
+            if kind == 'live' and time.monotonic() - opened > LIVE_HOURS * 3600 and not state['busy']:
+                state['reason'] = 'the live limit (%d hours) was reached' % LIVE_HOURS
+                log('live: stopped after %d hours (the limit)' % LIVE_HOURS)
+                stop_here()
+                return
             if not state['busy']:
                 reply = helper.call({'cmd': 'state'}, wait=10)
                 if state['busy']:
