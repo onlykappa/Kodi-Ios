@@ -21,7 +21,7 @@ class Scrollbars(unittest.TestCase):
     def test_show_page_results_list_and_grid_have_a_bar(self):
         page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'), heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
         root = ET.fromstring(show.place(page))
-        self.assertEqual(bound(root).get('9900'), '9990')     # episodes page
+        self.assertEqual(bound(root).get('60'), '9990')     # episodes page: the bar follows the episode list, not the page
         self.assertEqual(bound(root).get('51'), '9991')       # search results and Library lists
         self.assertEqual(bound(root).get('53'), '9992')       # poster and genre grid
         for ident in ('9990', '9991', '9992'):

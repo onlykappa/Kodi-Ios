@@ -90,6 +90,18 @@ def title_setting(key):
     return next(r[3] for r in p.INFO_ROWS if r[0] == key)
 
 
+LATE = ' | '.join('Control.HasFocus(%d)' % (5301 + n) for n in range(4)) + ' | String.IsEmpty(Container(60).ListItem(1).Title)'
+
+
+def late_rows(xml, ident):
+    """Owner 2026-12-15 (scrolling 7-14 frames a second on the show page against 47-59 on Home, measured): Kodi's group list draws every child on every frame, also the rows far below the
+    screen, and these four rows hold a dozen masked pictures each. A row with items is drawn only while the cursor is on one of them or on the last episode (the way down to them);
+    while it loads it is drawn as before, and its items stay in memory. Measured with the rows left out: 47-54 frames a second."""
+    old = '[Integer.IsGreater(Container(%d).NumItems,0) | Container(%d).IsUpdating]' % (ident, ident)
+    new = '[[Integer.IsGreater(Container(%d).NumItems,0) + [%s]] | Container(%d).IsUpdating]' % (ident, LATE, ident)
+    return xml.replace(old, new, 1)
+
+
 def below():
     """Starring, Crew, More Like This, Videos & Trailers under the episodes: title.row with this page's own ids (5301 +), shown on the show's page only."""
     out = []
@@ -99,6 +111,7 @@ def below():
         up = ''.join('<onup condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</onup>' % (i, i) for i in ids[:n][::-1]) + '<onup>60</onup>'
         down = ''.join('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (i, i) for i in ids[n + 1:])
         xml = title.row(0, key, row[1], row[5], up, down, movie=True, ident=SHOW_ID + n, source='Windows_Show_%s' % key, where='Container.Content(seasons)')
+        xml = late_rows(xml, SHOW_ID + n)
         out.append(ET.fromstring(xml))
     return out
 
@@ -317,7 +330,11 @@ def mouse_door():
         '<visible>[Container.Content(seasons) | Container.Content(episodes)] + [%s]</visible></control>' % (DOOR_ID, DOOR_TOP, W, H - DOOR_TOP, HEADER_FOCUS))
 
 
-BARS = ((9900, 9990), (51, 9991), (53, 9992))     # (scrolling control, its scroll bar)
+BARS = ((60, 9990), (51, 9991), (53, 9992))     # (scrolling control, its scroll bar)
+# Owner 2026-12-15: the show page's bar was bound to the page (grouplist 9900), whose own scroll is a few hundred pixels while the episodes scroll inside list 60, so the thumb was
+# long, dragging it moved the page a little and the episodes not at all. It follows the episode list now (the page scrolls with the focus, as the keys and the wheel do).
+BAR_VISIBLE = {60: 'Control.IsVisible(60) + Integer.IsGreater(Container(60).NumItems,3)'}
+EASE = {60: '120'}      # a drag of the bar follows the pointer: the 300 ms ease made it trail behind
 
 
 def scroll_bar(ident, visible):
@@ -341,7 +358,10 @@ def add_bars(root):
         ET.SubElement(node, 'pagecontrol').text = str(bar)
         if node.find('scrolltime') is None:
             ET.SubElement(node, 'scrolltime', {'tween': 'cubic', 'easing': 'out'}).text = '300'
-        holder.append(scroll_bar(bar, node.findtext('visible') or 'true'))
+        if str(target) in {str(k) for k in EASE}:
+            for t in node.findall('scrolltime'):
+                t.text = EASE[int(target)]
+        holder.append(scroll_bar(bar, BAR_VISIBLE.get(target) or node.findtext('visible') or 'true'))
         added += 1
     return added
 
