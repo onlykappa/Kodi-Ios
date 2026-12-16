@@ -30,11 +30,23 @@ def enabled(profile):
         return False
 
 
-def command(ffmpeg, source, args, folder):
+def mode(profile):
+    """'ts' when the switch file says so (MPEG-TS segments, for the TV that stops an fMP4 playlist early), else 'fmp4'."""
+    try:
+        with open(os.path.join(profile, FLAG), encoding='utf-8') as handle:
+            return 'ts' if 'ts' in handle.read().lower() else 'fmp4'
+    except (OSError, TypeError):
+        return 'fmp4'
+
+
+def command(ffmpeg, source, args, folder, kind='fmp4'):
     """The ffmpeg command line: the source, the picture/sound options of airplay_convert.plan, and the HLS output into `folder`."""
-    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', source] + args + [
-        '-sn', '-dn', '-f', 'hls', '-hls_time', str(SEGMENT), '-hls_playlist_type', 'event', '-hls_segment_type', 'fmp4',
-        '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8']      # relative: ffmpeg puts the init file beside where it runs, so it runs in `folder`
+    if kind == 'ts':
+        args = [x for n, x in enumerate(args) if x != '-tag:v' and not (n and args[n - 1] == '-tag:v')]
+        tail = ['-hls_segment_type', 'mpegts', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.ts', 'index.m3u8']
+    else:
+        tail = ['-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8']      # relative: ffmpeg puts the init file beside where it runs, so it runs in `folder`
+    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(SEGMENT), '-hls_playlist_type', 'event'] + tail
 
 
 def segments_in(playlist_text):
@@ -180,6 +192,7 @@ class StreamConverter(airplay_convert.Converter):
     """Same surface as Converter (the page calls start(), stop(), reads says / copied_hevc / subtitle_count), but start() returns the playlist address after a few seconds."""
 
     live = True
+    kind = 'fmp4'
 
     def start(self):
         if self.adopt:
@@ -196,7 +209,7 @@ class StreamConverter(airplay_convert.Converter):
             self.log('stream: %s (HLS, the TV starts after %d segments)' % (self.says, CUSHION))
             if not playable:
                 return None
-            self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder, self.kind), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=self.folder)
             began = time.monotonic()
             deadline = began + WAIT

@@ -718,16 +718,20 @@ def _converter(source, playing, pressed, background=False):
 
         def make(folder=None):
             cls = airplay_convert.Converter
+            live_kind = 'fmp4'
             try:
                 import airplay_stream
                 if not background and not ready and airplay_stream.enabled(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')):
                     cls = airplay_stream.StreamConverter      # the test switch is on: the TV starts after a few segments, the rest is made while it plays
+                    live_kind = airplay_stream.mode(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/'))
                     xbmc.log('Kodi Windows play on TV: live remux on (HLS), the TV starts in seconds', xbmc.LOGINFO)
             except Exception:   # noqa: BLE001
                 cls = airplay_convert.Converter
             converter = cls(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
                                                   since=lambda: time.monotonic() - pressed, info=facts if video else None, folder=folder, adopt=ready)
             converter.parallel = own
+            if cls is not airplay_convert.Converter:
+                converter.kind = live_kind
             return converter
         return make if background else make()
     except Exception as error:
