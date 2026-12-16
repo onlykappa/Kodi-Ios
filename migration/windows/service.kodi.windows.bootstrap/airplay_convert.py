@@ -167,6 +167,12 @@ class Converter(object):
         return windows_convert.parse_info(done.stderr or '')
 
     def start(self):
+        if not self.adopt:
+            import airplay_prewarm
+            running = airplay_prewarm.existing(self.source)      # the service's run began after the tap was pressed: wait for that one, do not fetch the file a second time
+            if running:
+                self.adopt = running
+                self.log('convert: the background run began meanwhile, waiting for it')
         if self.adopt:
             out = self._wait_prepared()
         else:

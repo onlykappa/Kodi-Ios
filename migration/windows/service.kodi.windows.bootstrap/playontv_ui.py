@@ -305,6 +305,41 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
             cache.append(url())
         return cache[0]
 
+    def link_for_cancellable(maker):
+        """link_for() on a worker thread, so Stop (or Back) on the card works while the video is being prepared (owner 2026-12-15, build 154: Stop did nothing for as long as the file took,
+        because this thread was the one waiting for it). False when the person backed out: the converter is told to stop and its download and ffmpeg end."""
+        if cache or not callable(url):
+            return link_for()
+        box = {}
+
+        def make():
+            try:
+                box['link'] = link_for()
+            except Exception as err:   # noqa: BLE001
+                box['error'] = err
+        worker = threading.Thread(target=make, name='kodi-windows-play-on-tv-prepare')
+        worker.daemon = True
+        worker.start()
+        while worker.is_alive():
+            try:
+                kind_, value = events.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            if kind_ == 'cancel' or (kind_ == 'click' and value in CANCELS):
+                log('timeline %s: stopped while the video was being prepared' % stamp())
+                if maker is not None and hasattr(maker, 'cancelled'):
+                    maker.cancelled.set()
+                    process = getattr(maker, 'process', None)
+                    if process is not None and process.poll() is None:
+                        try:
+                            process.kill()
+                        except Exception:   # noqa: BLE001
+                            pass
+                return False
+        if 'error' in box:
+            raise box['error']
+        return box.get('link')
+
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
         if kind == 'convert':
@@ -317,7 +352,9 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
             maker.h264 = wants_h264(profile, device)
             if maker.h264:
                 log('this TV gets an H.264 picture')
-        link = link_for()
+        link = link_for_cancellable(maker)
+        if link is False:
+            return None
         log('timeline %s: relay or address ready' % stamp())
         if link is None:
             log('start: no address to send')
