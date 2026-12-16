@@ -36,10 +36,16 @@ def cacheable(paramstring):
     return p.get('info') in KINDS and p.get('tmdb_type') == 'tv' and bool(p.get('tmdb_id')) and '&&' not in (paramstring or '')
 
 
+def _key(paramstring):
+    """The same listing asked with its parameters in another order (the page asks them alphabetically, the seasons list names them as TMDb Helper's own links do) is one saved file."""
+    parts = sorted(x for x in (paramstring or '').lstrip('?').split('&') if x)
+    return hashlib.sha1('&'.join(parts).encode('utf-8')).hexdigest()[:20]
+
+
 def _path(paramstring):
     import xbmcvfs
     base = xbmcvfs.translatePath('special://profile/addon_data/plugin.video.themoviedb.helper/' + FOLDER)
-    return os.path.join(base, hashlib.sha1(paramstring.encode('utf-8')).hexdigest()[:20] + '.json')
+    return os.path.join(base, _key(paramstring) + '.json')
 
 
 def _sig():
@@ -71,7 +77,7 @@ def serve(argv):
             return True
         if handle < 0 or not cacheable(paramstring):
             return False
-        key = hashlib.sha1(paramstring.encode('utf-8')).hexdigest()[:20]
+        key = _key(paramstring)
         win = _window()
         if win.getProperty(BYPASS) == key:      # the background refresh: build it live and save it
             win.clearProperty(BYPASS)
@@ -127,15 +133,26 @@ def warm_connection(handle):
     """The service asks for this once after Kodi starts: this interpreter then holds its TLS context and an open connection to TMDb, so the first show page does not pay the
     2-5 s of setting them up (measured in Kodi: first request 2.1-5.5 s, later ones 1.0-1.3 s)."""
     began = time.perf_counter()
+    steps = []
     try:
+        import socket
+        import ssl
+        t = time.perf_counter()
+        _CONNECTION.get('context') or _CONNECTION.setdefault('context', _context(ssl))
+        steps.append('tls context %.2f s' % (time.perf_counter() - t))
+        t = time.perf_counter()
+        socket.getaddrinfo('api.themoviedb.org', 443)
+        steps.append('lookup %.2f s' % (time.perf_counter() - t))
+        t = time.perf_counter()
         _get('https://api.themoviedb.org/3/configuration?api_key=%s' % _api_key())
+        steps.append('first request %.2f s' % (time.perf_counter() - t))
     except Exception:
         pass
     try:
         import xbmc
         import xbmcplugin
         xbmcplugin.endOfDirectory(handle, succeeded=False)
-        xbmc.log('showcache: TMDb connection ready in %.2f s' % (time.perf_counter() - began), xbmc.LOGINFO)
+        xbmc.log('showcache: TMDb connection ready in %.2f s (%s)' % (time.perf_counter() - began, ', '.join(steps)), xbmc.LOGINFO)
     except Exception:
         pass
 IMG = 'https://image.tmdb.org/t/p/'
@@ -154,6 +171,19 @@ def _api_key():
 _CONNECTION = {}
 
 
+def _context(ssl):
+    """A TLS context that trusts Kodi's own certificate bundle. The default context loads the whole Windows certificate store, which took 2-12 s inside Kodi (measured: the first
+    request of a session); the bundle file loads in a fraction of a second. Falls back to the default context when the file is missing."""
+    try:
+        import xbmcvfs
+        bundle = xbmcvfs.translatePath('special://xbmc/system/certs/cacert.pem')
+        if os.path.isfile(bundle):
+            return ssl.create_default_context(cafile=bundle)
+    except Exception:
+        pass
+    return ssl.create_default_context()
+
+
 def _get(url, opener=None):
     """One GET of a TMDb web address, JSON back. The connection and the TLS context are kept between calls (TMDb Helper's interpreter lives on, reuselanguageinvoker):
     setting up TLS inside Kodi took about 2 s for one small request, the second request on the same connection 0.1 s."""
@@ -170,7 +200,7 @@ def _get(url, opener=None):
     for attempt in (0, 1):
         connection = _CONNECTION.get(slot)
         if connection is None:
-            context = _CONNECTION.get('context') or _CONNECTION.setdefault('context', ssl.create_default_context())
+            context = _CONNECTION.get('context') or _CONNECTION.setdefault('context', _context(ssl))
             connection = _CONNECTION[slot] = http.client.HTTPSConnection(parts.netloc, timeout=DIRECT_TIMEOUT, context=context)
         try:
             connection.request('GET', target, headers={'Accept': 'application/json'})
@@ -314,6 +344,21 @@ def direct(paramstring):
     return None
 
 
+SMALL = {'thumb': ('/original/', '/w300/'), 'poster': ('/w780/', '/w342/'), 'season.poster': ('/w780/', '/w342/'), 'tvshow.poster': ('/w780/', '/w342/'), 'icon': ('/w780/', '/w342/')}
+
+
+def small_art(art):
+    """Episode pictures were TMDb's full size originals (1920 wide, about 8 MB of video memory each once decoded) for a 300 pixel wide row picture, and posters 780 wide for a 340 wide one:
+    scrolling the episode list stalled loading and resizing them (build 153, show page 12-26 frames per second against 47-59 on Home). The same pictures at the size they are drawn."""
+    out = {}
+    for key, value in (art or {}).items():
+        swap = SMALL.get(key)
+        if swap and isinstance(value, str) and value.startswith(IMG) and swap[0] in value:
+            value = value.replace(swap[0], swap[1], 1)
+        out[key] = value
+    return out
+
+
 def replay(handle, data):
     import xbmcgui
     import xbmcplugin
@@ -321,7 +366,7 @@ def replay(handle, data):
     items = []
     for d in data['items']:
         li = xbmcgui.ListItem(label=d['label'], label2=d['label2'], path=d['url'], offscreen=True)
-        li.setArt(d['art'])
+        li.setArt(small_art(d['art']))
         tag = ListItemInfoTag(li)
         tag.set_info(d['infolabels'])
         tag.set_unique_ids(d['unique_ids'])

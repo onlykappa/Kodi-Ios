@@ -54,6 +54,18 @@ class Direct(unittest.TestCase):
         self.assertEqual([i['label'] for i in episodes['items']], ['1x01. Pilot', '1x02. Two'])
         self.assertEqual(len(asked), 2)     # the show once, season 1 once
 
+    def test_parameter_order_does_not_matter_for_the_saved_file(self):
+        self.assertEqual(showcache._key('info=episodes&tmdb_type=tv&tmdb_id=5&season=1'), showcache._key('?info=episodes&season=1&tmdb_id=5&tmdb_type=tv'))
+        self.assertNotEqual(showcache._key('info=episodes&tmdb_type=tv&tmdb_id=5&season=1'), showcache._key('info=episodes&tmdb_type=tv&tmdb_id=5&season=2'))
+
+    def test_pictures_are_drawn_at_their_own_size(self):
+        art = showcache.small_art({'thumb': 'https://image.tmdb.org/t/p/original/e.jpg', 'poster': 'https://image.tmdb.org/t/p/w780/p.jpg', 'fanart': 'https://image.tmdb.org/t/p/original/f.jpg',
+                                   'icon': 'http://other/x/w780/y.jpg'})
+        self.assertEqual(art['thumb'], 'https://image.tmdb.org/t/p/w300/e.jpg')
+        self.assertEqual(art['poster'], 'https://image.tmdb.org/t/p/w342/p.jpg')
+        self.assertEqual(art['fanart'], 'https://image.tmdb.org/t/p/original/f.jpg')
+        self.assertEqual(art['icon'], 'http://other/x/w780/y.jpg')
+
     def test_no_key_or_bad_id_gives_none(self):
         self.assertIsNone(showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=5', '', get))
         self.assertIsNone(showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=x', 'k', get))
