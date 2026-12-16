@@ -101,6 +101,48 @@ def steady(playlist_text):
     return '\n'.join(out) + '\n'
 
 
+def full_length(playlist_text, duration):
+    """The playlist as a COMPLETE video list of the film's real length (PC 2026-12-16: the TV was handed the pieces made so far, took them for the whole video and showed or played only 28 s).
+    The pieces ffmpeg has made stay as they are; the rest are listed ahead at the average length so far, the last one shorter, then PLAYLIST-TYPE:VOD and ENDLIST. The server holds a request for
+    a piece that is not made yet until it is. A playlist that has already ended, or a video of unknown length, is returned as `steady` makes it."""
+    import math
+    import re
+    text = steady(playlist_text)
+    if not duration or float(duration) <= 0 or '#EXT-X-ENDLIST' in text:
+        return text
+    lines = text.splitlines()
+    spans = []
+    for n, line in enumerate(lines):
+        if line.startswith('#EXTINF:'):
+            try:
+                spans.append(float(line[8:].split(',')[0]))
+            except ValueError:
+                return text
+    names = [line.strip() for line in lines if line.strip() and not line.startswith('#')]
+    if not spans or len(spans) != len(names):
+        return text
+    made = sum(spans)
+    remaining = float(duration) - made
+    if remaining < 1.0:
+        return text
+    average = made / len(spans)
+    count = int(math.ceil(remaining / average))
+    match = re.match(r'^(.*?)(\d+)(\.\w+)$', names[-1])
+    if not match:
+        return text
+    prefix, number, suffix = match.group(1), int(match.group(2)), match.group(3)
+    width = len(match.group(2))
+    out = [line for line in lines if not line.startswith('#EXT-X-PLAYLIST-TYPE') and line.strip() != '#EXT-X-ENDLIST']
+    at = max([i for i, line in enumerate(out) if line.startswith(('#EXT-X-MEDIA-SEQUENCE', '#EXT-X-TARGETDURATION'))] or [0]) + 1
+    out.insert(at, '#EXT-X-PLAYLIST-TYPE:VOD')
+    for k in range(count):
+        length = average if k < count - 1 else remaining - average * (count - 1)
+        out.append('#EXTINF:%.3f,' % max(length, 0.1))
+        out.append('%s%0*d%s' % (prefix, width, number + 1 + k, suffix))
+    out.append('#EXT-X-ENDLIST')
+    return '\n'.join(out) + '\n'
+
+
 def read_playlist(folder):
     try:
         with open(os.path.join(folder, 'index.m3u8'), encoding='utf-8') as handle:
@@ -136,7 +178,7 @@ class Activity(object):
         return 'TV asked the playlist %d times (last %s), %d segments (last %s, highest number %d)' % (self.playlists, ago(self.last_playlist), self.segments, ago(self.last_segment), self.top)
 
 
-def serve_folder(folder, log=lambda text: None, activity=None):
+def serve_folder(folder, log=lambda text: None, activity=None, duration=None, ready=None):
     """Serve the HLS folder over HTTP with byte ranges on a free port: (server, base address). server.shutdown() stops it."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import airplay_spike
@@ -150,6 +192,8 @@ def serve_folder(folder, log=lambda text: None, activity=None):
         def target(self):
             name = os.path.basename(self.path.split('?')[0])
             path = os.path.join(folder, name)
+            if duration and ready is not None and name.startswith('seg') and not ready(name):      # a piece listed ahead of ffmpeg: wait for it (or for the end of the run)
+                return None
             return path if name and os.path.isfile(path) else None
 
         def head(self, path, size, start=0, end=None, ranged=False):
@@ -184,7 +228,7 @@ def serve_folder(folder, log=lambda text: None, activity=None):
                 self.send_error(404)
                 return
             if path.endswith('.m3u8'):
-                body = steady(read_playlist(folder)).encode('utf-8')
+                body = (full_length(read_playlist(folder), duration) if duration else steady(read_playlist(folder))).encode('utf-8')
                 try:
                     self.send_response(200)
                     self.send_header('Content-Type', TYPES['.m3u8'])
@@ -266,12 +310,33 @@ class StreamConverter(airplay_convert.Converter):
                 return None
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
             self.activity = Activity()
-            self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity)
+            self.duration = 0.0
+            try:
+                self.duration = float((info or {}).get('duration') or 0)
+            except (TypeError, ValueError):
+                pass
+            if self.duration > 0:
+                self.log('stream: the TV is told the whole length (%d min), the pieces not made yet are listed ahead' % int(self.duration // 60))
+            self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity, duration=self.duration or None, ready=self.piece_ready)
             threading.Thread(target=self._watch, name='kodi-windows-hls-watch', daemon=True).start()
             import airplay_spike
             return 'http://%s:%d/index.m3u8' % (airplay_spike.local_address(), port)
         finally:
             unmark()
+
+    def piece_ready(self, name, timeout=180):
+        """True when the piece `name` is whole: listed by ffmpeg's own playlist (it lists a piece when it is finished), or ffmpeg has ended and the file is there. Waits for a piece the TV asked for ahead of ffmpeg."""
+        end = time.monotonic() + timeout
+        while not self.cancelled.is_set():
+            if any(line.strip() == name for line in read_playlist(self.folder).splitlines()):
+                return True
+            process = self.process
+            if process is None or process.poll() is not None:
+                return os.path.isfile(os.path.join(self.folder, name))
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.25)
+        return False
 
     def _watch(self):
         """A line every 10 s about the run (counts and seconds only), and how ffmpeg ended: why a TV stops must be in the log."""

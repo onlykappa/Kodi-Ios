@@ -1448,6 +1448,61 @@ class LiveRemux(unittest.TestCase):
         self.assertIn('2 segments (last 18 s ago, highest number 7)', said)
         self.assertNotIn('seg0', said)
 
+    def test_the_playlist_tells_the_whole_length_of_a_film(self):
+        made = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:EVENT\n' + ''.join('#EXTINF:6.000000,\nseg%05d.ts\n' % n for n in range(5))
+        full = self.st.full_length(made, 100.0)
+        self.assertIn('#EXT-X-PLAYLIST-TYPE:VOD', full)
+        self.assertNotIn('EVENT', full)
+        self.assertTrue(full.rstrip().endswith('#EXT-X-ENDLIST'))
+        names = [line for line in full.splitlines() if line.startswith('seg')]
+        self.assertEqual(names[:5], ['seg%05d.ts' % n for n in range(5)])      # what ffmpeg made is untouched
+        self.assertEqual(names[-1], 'seg00016.ts')                              # 70 s left at 6 s a piece: 12 more pieces (5 to 16)
+        self.assertAlmostEqual(self.st.made_seconds(full), 100.0, places=1)
+        self.assertEqual(self.st.segments_in(full), (17, True))
+
+    def test_a_finished_playlist_or_an_unknown_length_is_left_alone(self):
+        done = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:6.0,\nseg00000.ts\n#EXT-X-ENDLIST\n'
+        self.assertEqual(self.st.full_length(done, 100.0), self.st.steady(done))
+        growing = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:6.0,\nseg00000.ts\n'
+        self.assertEqual(self.st.full_length(growing, 0), self.st.steady(growing))
+        self.assertEqual(self.st.full_length(growing, 6.2), self.st.steady(growing))      # under a second to go: nothing to list ahead
+
+    def test_a_playlist_is_described_without_its_address(self):
+        import airplay_hls
+        live = '#EXTM3U\n#EXT-X-TARGETDURATION:6\n' + ''.join('#EXTINF:6.0,\nhttps://secret.example/a%d.ts\n' % n for n in range(6))
+        said = airplay_hls.describe(live)
+        self.assertEqual(said, 'media, live, 6 pieces of about 6 s (36 s in all)')
+        self.assertNotIn('secret', said)
+        vod = '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:10.0,\na.ts\n#EXT-X-ENDLIST\n'
+        self.assertEqual(airplay_hls.describe(vod), 'media, ENDS (not live), type VOD, 1 pieces of about 10 s (10 s in all)')
+        self.assertEqual(airplay_hls.describe('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2\nhigh.m3u8\n'), 'master, 2 variants')
+        self.assertEqual(airplay_hls.describe('<html>'), 'not a playlist')
+
+    def test_the_server_holds_a_piece_that_is_not_made_yet(self):
+        import threading
+        import urllib.request
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'index.m3u8').write_text('#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:6.0,\nseg00000.ts\n')
+            Path(folder, 'seg00000.ts').write_bytes(b'a' * 10)
+            made = threading.Event()
+            asked = []
+
+            def ready(name):
+                asked.append(name)
+                return made.wait(3) and os.path.isfile(os.path.join(folder, name))
+            server, port = self.st.serve_folder(folder, duration=30.0, ready=ready)
+            try:
+                base = 'http://127.0.0.1:%d/' % port
+                body = urllib.request.urlopen(base + 'index.m3u8').read().decode()
+                self.assertIn('seg00004.ts', body)                       # 30 s long: four more pieces listed ahead
+                timer = threading.Timer(0.5, lambda: (Path(folder, 'seg00001.ts').write_bytes(b'b' * 20), made.set()))
+                timer.start()
+                self.assertEqual(urllib.request.urlopen(base + 'seg00001.ts').read(), b'b' * 20)      # waited for it
+                timer.join()
+            finally:
+                server.shutdown()
+            self.assertEqual(asked, ['seg00001.ts'])
+
     def test_the_command_copies_into_fmp4_segments_in_its_own_folder(self):
         cmd = self.st.command('ffmpeg', 'https://x/y.mkv', ['-map', '0:v:0', '-c:v', 'copy'], 'C:/f')
         self.assertIn('-hls_segment_type', cmd)

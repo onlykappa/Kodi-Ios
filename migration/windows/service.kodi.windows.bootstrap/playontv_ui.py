@@ -846,7 +846,23 @@ def start():
         finally:
             relay.stop()
     else:
+        if kind == 'url' and live_link(where):
+            _say_playlist(where)
         run(where if kind == 'url' else None, name, poster, facts, web=(kind == 'url'), local=playing, length=length, kind=('live' if live_link(where) else 'url') if kind == 'url' else 'unsupported', pressed=pressed, game=game if live_link(where) else None)
+
+
+def _say_playlist(where):
+    """One log line about the playlist a live link hands the TV (never the address): is it live, how many pieces, how long. A link that is not live, or lists only a minute, explains a TV that stops early."""
+    import xbmc
+    try:
+        import urllib.request
+        _shared_paths()
+        import airplay_hls
+        with urllib.request.urlopen(urllib.request.Request(where.split('|', 1)[0], headers={'User-Agent': 'Mozilla/5.0'}), timeout=6) as response:
+            text = response.read(200000).decode('utf-8', 'replace')
+        xbmc.log('Kodi Windows play on TV: the TV is given a playlist: ' + airplay_hls.describe(text), xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows play on TV: could not read the playlist the TV is given (%s)' % type(error).__name__, xbmc.LOGINFO)
 
 
 def _why_not(path):
