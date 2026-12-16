@@ -1529,3 +1529,27 @@ BATON: advisor## 31. Drive opens under 5 s on all four (new cap of 4 used: 2 mov
 5. Still to do: a fresh build to carry all three (patch is in the package step), and the stored (non-Drive) titles matrix once the owner has downloads.
 
 BATON: advisor
+
+## 32. Show page, search and sports: what changed since build 153 (all on windows-pc-speed, tests: no new failures, 197 = 197)
+
+Owner confirmed: the show page opens at the top, Drive and AirPlay work, sources now open and play (a live NHL source played full screen from the game page).
+
+| # | Change | Commit | Result |
+|---|---|---|---|
+| 1 | Search warm, direct TMDb build, saved lists written atomically with one lock per list, TMDb art asked at w300/w342 | e6b0362d ff5e69d9 a02795e9 33515d41 | no corrupt saved lists; art lighter |
+| 2 | Show page: scroll bar follows the list, lower rows drawn only when focused, top guard polls 0.1 s, open_top puts a fresh page at the title block | e3bbf0f2 89335121 9c67bfe8 | owner: opens at top |
+| 3 | One continuous page (list 60 height 3000, bar on the whole page) | show.py | owner asked for it. Risk: Kodi gives mouse input only to a list wholly inside the window, so wheel and click over rows of a long season may not work; swipe worked. Succession "sent me up, endless scroll" not reproduced |
+| 4 | NFL and college football ask ESPN for the whole next week (shared file, owner allowed iOS change) | f8b43b79 | NFL shows its next game |
+| 5 | PC sports prefetch searches one game at a time | aaeb9bc2 | Sports hub first frame 234 ms (was 9 to 55 s) |
+| 6 | CrackStreams asks the pages that list college games | own_sources.py | college games get sources |
+| 7 | TLS: stream sites answer 403 to Kodi's Python 3.8 default cipher list; a browser-like list gets through (new own_tls.py, Windows only, used by own_sources, own_taifood, own_proxy, source probe) | ee0412d5 | Weber St v BYU: 0 found, now 5 found |
+| 8 | Faster sources: each site's event list shared for 25 s; prefetch search stops when the person acts and waits for 20 s of quiet (Windows); a stopped search no longer marks the game as already searched ("No streams yet, checked just now" with no search) | e56683f8 | cold start: first source about 4.5 s, all 10 about 10 s; repeat opens instant |
+
+The 19 s: a game page opened while the prefetch was searching another game shared the interpreter with 110+ threads, so its sources showed about 19 s later. With the prefetch yielding, first sources come in about 4.5 s. I did not re-measure a page opened cold (my last click missed the Kodi window).
+
+Open items for you:
+- Sports iOS-shared files changed: sports_espn.py (WEEK_DAYS), sports_hybrid.py (cancel_game_search), sports_sources_prefetch.py (stops when busy), own_sources.py (listing cache, TLS handlers; own_tls.py is a no-op off Windows). Please check the phone is fine.
+- Not fixed: long-season mouse wheel on the one-page list, the Succession loop, "Check again" showing no new search in one test.
+- Request: a new build with the above. Startup measured: Home usable in about 10 s, TMDb connection warm done at about 27 s.
+
+BATON: advisor
