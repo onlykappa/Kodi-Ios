@@ -85,6 +85,43 @@ def existing(source, root=None):
     return None
 
 
+def tap_busy(source, root=None):
+    """True while a tap (not the background run) is making the file for this source: the service must not start a second run beside it. Owner 2026-12-15, build 153: a 5 GB episode
+    was fetched twice at once (the tap's convert and the background run 8 s later), 16 connections made the link refuse, each copy crawled at 1.3 MB/s and the TV never got it."""
+    state = read_state(folder_for(source, root))
+    return state.get('status') == 'tap' and not quiet(state)
+
+
+def tap_mark(source, root=None):
+    """The tap's heartbeat for as long as it is making the file; returns a function that stops it and removes the mark. Never raises."""
+    folder = folder_for(source, root)
+    stop = threading.Event()
+
+    def mark():
+        try:
+            if read_state(folder).get('status') in (None, 'tap', 'failed'):
+                write_state(folder, status='tap')
+        except Exception:
+            pass
+
+    def beat():
+        while not stop.wait(BEAT):
+            mark()
+    mark()      # at once: the service's next look must already see it
+    thread = threading.Thread(target=beat, name='kodi-windows-tap-mark', daemon=True)
+    thread.start()
+
+    def done():
+        stop.set()
+        thread.join(3)
+        try:
+            if read_state(folder).get('status') == 'tap':
+                shutil.rmtree(folder, ignore_errors=True)
+        except Exception:
+            pass
+    return done
+
+
 def eligible(source, own=False):
     """A web link worth remuxing ahead of the tap: not loopback, not a live playlist, no headers, not a Drive host. `own`: the video was started by the app's own stream route
     (action=own_play), so its loopback link is the stream broker, which is fine to read ahead; the Drive proxy is never an own_play link (quota)."""
@@ -229,6 +266,9 @@ def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
             current['tried'].add(source)
             folder = folder_for(source)
             if existing(source):
+                continue
+            if tap_busy(source):
+                log('prewarm: not started, the tap is already making this file')
                 continue
             try:
                 import airplay_relay

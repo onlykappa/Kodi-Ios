@@ -167,7 +167,15 @@ class Converter(object):
         return windows_convert.parse_info(done.stderr or '')
 
     def start(self):
-        out = self._wait_prepared() if self.adopt else self.prepare()
+        if self.adopt:
+            out = self._wait_prepared()
+        else:
+            import airplay_prewarm
+            unmark = airplay_prewarm.tap_mark(self.source)      # the service's background run keeps off this source while the tap makes the file
+            try:
+                out = self.prepare()
+            finally:
+                unmark()
         if not out:
             return None
         from airplay_spike import serve_file

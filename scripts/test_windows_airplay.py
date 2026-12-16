@@ -1401,5 +1401,42 @@ class LaterFixes(unittest.TestCase):
             ac.Helper = original
 
 
+class TapAndBackgroundShareOneRun(unittest.TestCase):
+    """Build 153: the tap and the service's background run both fetched the same 5 GB episode (16 connections, each copy 1.3 MB/s, never reached the TV)."""
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_prewarm as pw
+        self.pw = pw
+
+    def test_the_background_run_keeps_off_a_source_the_tap_is_making(self):
+        with tempfile.TemporaryDirectory() as root:
+            src = 'https://cdn.example.com/ep.mkv?t=1'
+            self.assertFalse(self.pw.tap_busy(src, root))
+            done = self.pw.tap_mark(src, root)
+            try:
+                self.assertTrue(self.pw.tap_busy(src, root))
+                self.assertFalse(self.pw.existing(src, root))      # not a run a tap could adopt
+            finally:
+                done()
+            self.assertFalse(self.pw.tap_busy(src, root))
+            self.assertFalse(os.path.isdir(self.pw.folder_for(src, root)))
+
+    def test_a_dead_tap_mark_goes_stale(self):
+        with tempfile.TemporaryDirectory() as root:
+            src = 'https://cdn.example.com/ep2.mkv'
+            self.pw.write_state(self.pw.folder_for(src, root), status='tap')
+            self.assertTrue(self.pw.tap_busy(src, root))
+            state = self.pw.read_state(self.pw.folder_for(src, root))
+            self.assertTrue(self.pw.quiet(state, now=float(state['beat']) + self.pw.QUIET + 1))
+
+    def test_a_running_background_run_is_never_overwritten_by_the_mark(self):
+        with tempfile.TemporaryDirectory() as root:
+            src = 'https://cdn.example.com/ep3.mkv'
+            self.pw.write_state(self.pw.folder_for(src, root), status='running')
+            done = self.pw.tap_mark(src, root)
+            done()
+            self.assertEqual(self.pw.read_state(self.pw.folder_for(src, root)).get('status'), 'running')
+
+
 if __name__ == '__main__':
     unittest.main()
