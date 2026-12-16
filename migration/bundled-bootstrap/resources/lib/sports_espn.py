@@ -21,6 +21,11 @@ BASE = 'https://site.api.espn.com/apis/site/v2/sports/%s/scoreboard'
 # while that day's games (4:00 PM onwards) were on Apple Sports (ISSUE-399). So each league is asked three times: the plain scoreboard, today's date and
 # tomorrow's (the answers are merged by event id). The feed's days are US Eastern days: a game that starts at 01:00 UTC belongs to the previous day.
 EXTRA_DAYS = (0, 1)
+# (owner 2026-12-15, a Tuesday: "nfl says none coming up", and a college game could not be opened): ESPN's plain scoreboard of a weekly league is the week just played
+# (all FINAL) and the two days asked for above hold nothing until the weekend, so NFL showed no game until Thursday's kickoff day was one day away. The two football leagues ask for the
+# next week day by day, on the phone too (the owner allowed the change to the shared file so iOS is not left without it).
+WEEK_DAYS = tuple(range(7))
+WEEKLY = ('football/nfl', 'football/college-football')
 FEED_DAY_SHIFT = 5 * 3600   # seconds from UTC to the feed's day (US Eastern, standard time)
 TTL = 45           # seconds a fetched answer is reused (a page asks three or four things in a row)
 TIMEOUT = 8        # seconds for one league
@@ -447,8 +452,9 @@ class EspnProvider:
             with self.lock:   # an answer that arrived while this call waited for its turn is as good as asking again
                 if not force and self.snapshot and not self.snapshot.get('remembered') and now - self.snapshot['at'] < self.ttl:
                     return self.snapshot
-            days = [_date(now - FEED_DAY_SHIFT + d * 86400) for d in EXTRA_DAYS]
-            jobs = [(entry, [BASE % entry[3]] + ['%s?dates=%s' % (BASE % entry[3], day) for day in days]) for entry in self.league_defs]
+            def days_for(entry):
+                return [_date(now - FEED_DAY_SHIFT + d * 86400) for d in (WEEK_DAYS if entry[3] in WEEKLY else EXTRA_DAYS)]
+            jobs = [(entry, [BASE % entry[3]] + ['%s?dates=%s' % (BASE % entry[3], day) for day in days_for(entry)]) for entry in self.league_defs]
 
             def one(job):
                 entry, urls = job

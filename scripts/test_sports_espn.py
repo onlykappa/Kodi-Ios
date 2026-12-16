@@ -212,6 +212,21 @@ class Provider(unittest.TestCase):
         nba = [u.split('dates=')[-1] for u in asked if 'basketball/nba' in u and 'dates=' in u]
         self.assertEqual(nba, ['20261120', '20261121'])
 
+    def test_the_football_leagues_ask_for_the_whole_next_week(self):
+        # owner 2026-12-15 (a Tuesday): the plain NFL feed was last week and today plus tomorrow held nothing, so the NFL page said no game was coming up
+        import time as _t
+        now = int(_t.mktime((2026, 12, 15, 15, 0, 0, 0, 0, 0))) - _t.timezone
+        asked = []
+        p = se.EspnProvider(fetch=lambda url: asked.append(url) or body(), clock=lambda: now)
+        try:
+            p.live_games()
+        except Exception:
+            pass
+        days = lambda league: [u.split('dates=')[-1] for u in asked if league in u and 'dates=' in u]
+        self.assertEqual(days('football/nfl'), ['2026121%d' % d if d < 10 else '202612%d' % d for d in range(15, 22)])
+        self.assertEqual(len(days('football/college-football')), 7)
+        self.assertEqual(len(days('basketball/nba')), 2)
+
     def test_tomorrow_failing_keeps_the_first_answer(self):
         answers = self.answers()
         calls = []
