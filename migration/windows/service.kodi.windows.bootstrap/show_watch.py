@@ -84,6 +84,37 @@ def run(xbmc, monitor, log, clock=time.monotonic):
             log('Kodi Windows show page watcher: ' + type(error).__name__)
 
 
+
+ON_EPISODES = 'Window.IsActive(videos) + Control.HasFocus(60) + Integer.IsGreater(Container(60).NumItems,0) + !System.HasActiveModalDialog'
+ON_HEADER = 'Control.HasFocus(9001) | Control.HasFocus(9002) | Control.HasFocus(9003) | Control.HasFocus(9111) | Control.HasFocus(9112) | Control.HasFocus(9005) | Control.HasFocus(61)'
+
+
+def open_top(xbmc, monitor, log, poll=0.1, step=0.05):
+    """Owner 2026-12-15 (photo): a show page opened with the first episode at the top of the screen and no Play button until the person scrolled up. Kodi puts focus on the episode list once its
+    folder has loaded (3 to 15 s), and the page scrolls to the focused list; the timed jump to Play (3 s and 4 s after the window opens) is long over by then. A page that has just opened (its folder path is
+    new) and whose focus has not yet been on the title block is sent to Back and then Play the moment focus first lands on the episodes: the page scrolls to its top. After that, or once the person has
+    moved to the title block themselves, nothing is touched. Runs for the life of Kodi. Never raises."""
+    path, fresh = None, False
+    while not monitor.waitForAbort(poll):
+        try:
+            now = xbmc.getInfoLabel('Container.FolderPath') if xbmc.getCondVisibility('Window.IsActive(videos)') else path
+            if now != path:
+                path, fresh = now, bool(now)
+            if not fresh:
+                continue
+            if xbmc.getCondVisibility(ON_HEADER):
+                fresh = False
+            elif xbmc.getCondVisibility(ON_EPISODES):
+                fresh = False
+                xbmc.executebuiltin('SetFocus(9001)')
+                if monitor.waitForAbort(step):
+                    return
+                xbmc.executebuiltin('SetFocus(9002)')
+                log('Kodi Windows show page: opened on the episodes, moved to the title block')
+        except Exception:
+            fresh = False
+
+
 STUCK = 'Window.IsActive(videos) + Control.HasFocus(50) + Control.IsVisible(60) + Integer.IsGreater(Container(60).NumItems,0) + !System.HasActiveModalDialog'   # only once the episodes are on screen: while the page loads focus sits on 50 and must be left alone
 
 

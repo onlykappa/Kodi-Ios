@@ -67,5 +67,48 @@ class TopGuard(unittest.TestCase):
         self.assertEqual(calls, [])
 
 
+class OpenTop(unittest.TestCase):
+    def run_open(self, steps):
+        """steps: one (path, window, header, episodes) per poll"""
+        calls, logs, it = [], [], iter(steps)
+        cur = [None]
+
+        class Monitor:
+            n = 0
+
+            def waitForAbort(self, seconds):
+                Monitor.n += 1
+                if Monitor.n > len(steps):
+                    return True
+                cur[0] = steps[Monitor.n - 1]
+                return False
+
+        class Xbmc:
+            def getInfoLabel(self, label):
+                return cur[0][0]
+
+            def getCondVisibility(self, cond):
+                path, window, header, episodes = cur[0]
+                if cond == 'Window.IsActive(videos)':
+                    return window
+                return header if 'Control.HasFocus(9001)' in cond else episodes
+
+            def executebuiltin(self, text):
+                calls.append(text)
+        sw.open_top(Xbmc(), Monitor(), logs.append, poll=0, step=0)
+        return calls
+
+    def test_a_page_that_opens_on_the_episodes_is_sent_to_the_title_block_once(self):
+        calls = self.run_open([('a', True, False, False), ('a', True, False, True), ('a', True, False, True), ('a', True, False, True)])
+        self.assertEqual(calls, ['SetFocus(9001)', 'SetFocus(9002)'])
+
+    def test_a_person_who_reached_the_title_block_first_is_left_alone(self):
+        self.assertEqual(self.run_open([('a', True, False, False), ('a', True, True, False), ('a', True, False, True)]), [])
+
+    def test_a_new_page_gets_the_move_again(self):
+        calls = self.run_open([('a', True, False, True), ('a', True, False, False), ('b', True, False, False), ('b', True, False, True), ('b', True, False, True)])
+        self.assertEqual(calls, ['SetFocus(9001)', 'SetFocus(9002)'] * 2)
+
+
 if __name__ == '__main__':
     unittest.main()

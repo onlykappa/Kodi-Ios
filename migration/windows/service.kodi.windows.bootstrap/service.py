@@ -692,6 +692,7 @@ def run():
         threading.Thread(target=focus_rescue.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-focus-rescue', daemon=True).start()
         threading.Thread(target=show_watch.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-watch', daemon=True).start()
         threading.Thread(target=show_watch.top_guard, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-top-guard', daemon=True).start()
+        threading.Thread(target=show_watch.open_top, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-open-top', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows show page watcher unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
     retried = False
