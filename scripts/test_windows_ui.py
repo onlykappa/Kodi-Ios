@@ -290,8 +290,8 @@ class TapTargets(unittest.TestCase):
         loads = ' '.join(o.text for o in wide.findall('onload'))
         self.assertIn('SetFocus(9001),00:03', loads)
         self.assertIn('SetFocus(9002),00:04', loads)
-        for ident in ('60', '52'):
-            self.assertLess(int(nodes[ident].findtext('height')), 1080)      # slack for the grouplist's whole-child mouse rule
+        self.assertLess(int(nodes['52'].findtext('height')), 1080)      # slack for the grouplist's whole-child mouse rule
+        self.assertGreater(int(nodes['60'].findtext('height')), 1080)   # owner 2026-12-15: the episodes are one tall list, the page scrolls as one
         self.assertEqual(nodes['9900'].findtext('width'), '1920')
 
     def test_show_page_starts_at_its_top_and_lists_fit(self):
