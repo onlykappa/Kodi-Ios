@@ -32,6 +32,6 @@ jobs:
           mkdir dl && gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n Kodi-Reimagined-Setup -D dl
           mv dl/Kodi-Reimagined-Setup-x64-TEST.exe Kodi-Reimagined-Setup-x64.exe
           hash=$(sha256sum Kodi-Reimagined-Setup-x64.exe | cut -d' ' -f1)
-          gh release create "windows-${number}" Kodi-Reimagined-Setup-x64.exe --prerelease --target "$sha" \
+          gh release create "windows-${number}" Kodi-Reimagined-Setup-x64.exe -R "$GITHUB_REPOSITORY" --prerelease --target "$sha" \
             --title "Windows build ${number}" \
             --notes "Windows test build ${number}. Installs over the previous one and keeps your accounts and library. sha256: ${hash}"
