@@ -1413,6 +1413,57 @@ class LaterFixes(unittest.TestCase):
             ac.Helper = original
 
 
+class LiveRemux(unittest.TestCase):
+    """airplay_stream: the HLS route that starts the TV after a few segments (off unless the profile has cast_live_remux.on)."""
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib'))
+        import airplay_stream as st
+        self.st = st
+
+    def test_it_is_off_unless_the_switch_file_is_there(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self.assertFalse(self.st.enabled(profile))
+            open(os.path.join(profile, self.st.FLAG), 'w').close()
+            self.assertTrue(self.st.enabled(profile))
+        self.assertFalse(self.st.enabled(None))
+
+    def test_the_playlist_is_counted_and_the_end_seen(self):
+        text = '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:6,\nseg00000.m4s\n#EXTINF:6,\nseg00001.m4s\n'
+        self.assertEqual(self.st.segments_in(text), (2, False))
+        self.assertEqual(self.st.segments_in(text + '#EXT-X-ENDLIST\n'), (2, True))
+        self.assertEqual(self.st.segments_in(''), (0, False))
+
+    def test_the_command_copies_into_fmp4_segments_in_its_own_folder(self):
+        cmd = self.st.command('ffmpeg', 'https://x/y.mkv', ['-map', '0:v:0', '-c:v', 'copy'], 'C:/f')
+        self.assertIn('-hls_segment_type', cmd)
+        self.assertEqual(cmd[cmd.index('-hls_segment_type') + 1], 'fmp4')
+        self.assertEqual(cmd[cmd.index('-hls_playlist_type') + 1], 'event')
+        self.assertEqual(cmd[-1], 'index.m3u8')       # relative: it runs in the folder
+        self.assertIn('-sn', cmd)
+
+    def test_the_folder_server_gives_files_ranges_and_404(self):
+        import urllib.error
+        import urllib.request
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'index.m3u8'), 'w') as handle:
+                handle.write('#EXTM3U\n')
+            with open(os.path.join(folder, 'seg00000.m4s'), 'wb') as handle:
+                handle.write(bytes(range(200)))
+            server, port = self.st.serve_folder(folder)
+            try:
+                base = 'http://127.0.0.1:%d/' % port
+                got = urllib.request.urlopen(base + 'index.m3u8')
+                self.assertEqual(got.headers.get('Content-Type'), 'application/vnd.apple.mpegurl')
+                part = urllib.request.urlopen(urllib.request.Request(base + 'seg00000.m4s', headers={'Range': 'bytes=10-19'}))
+                self.assertEqual((part.status, part.read()), (206, bytes(range(10, 20))))
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(base + 'nope.m4s')
+            finally:
+                server.shutdown()
+                server.server_close()
+
+
 class TapAndBackgroundShareOneRun(unittest.TestCase):
     """Build 153: the tap and the service's background run both fetched the same 5 GB episode (16 connections, each copy 1.3 MB/s, never reached the TV)."""
     def setUp(self):

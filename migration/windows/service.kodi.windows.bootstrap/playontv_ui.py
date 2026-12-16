@@ -717,7 +717,15 @@ def _converter(source, playing, pressed, background=False):
         own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')      # the app's own stream route (never a Drive library film): its loopback link takes several connections
 
         def make(folder=None):
-            converter = airplay_convert.Converter(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
+            cls = airplay_convert.Converter
+            try:
+                import airplay_stream
+                if not background and not ready and airplay_stream.enabled(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/')):
+                    cls = airplay_stream.StreamConverter      # the test switch is on: the TV starts after a few segments, the rest is made while it plays
+                    xbmc.log('Kodi Windows play on TV: live remux on (HLS), the TV starts in seconds', xbmc.LOGINFO)
+            except Exception:   # noqa: BLE001
+                cls = airplay_convert.Converter
+            converter = cls(source, exe, english=lambda: _english_subtitle(xbmc, xbmcvfs), log=lambda text: xbmc.log('Kodi Windows play on TV: ' + text, xbmc.LOGINFO),
                                                   since=lambda: time.monotonic() - pressed, info=facts if video else None, folder=folder, adopt=ready)
             converter.parallel = own
             return converter
