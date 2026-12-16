@@ -1352,7 +1352,8 @@ def sources_for(game, fetch=None, env=None, setting=None, **kw):
 
 
 _JAR = http.cookiejar.CookieJar()          # in memory only, for this Kodi session: some sites bounce through a cookie handoff and loop without one
-_OPENER = urllib.request.build_opener(si.PublicRedirect(), urllib.request.HTTPCookieProcessor(_JAR))
+import own_tls
+_OPENER = urllib.request.build_opener(si.PublicRedirect(), urllib.request.HTTPCookieProcessor(_JAR), *own_tls.handlers())
 PAGE_MAX = 2 * 1024 * 1024    # a few sites' pages are 1.4 MB (streamseast); still capped
 
 

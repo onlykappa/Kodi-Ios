@@ -51,7 +51,8 @@ def default_fetch_bytes(url, headers, timeout, limit):
     """Public addresses only, redirects checked, at most `limit` bytes (+1 so an oversize answer is seen)."""
     import urllib.request
     request = urllib.request.Request(url, headers=dict({'User-Agent': 'Mozilla/5.0'}, **(headers or {})))
-    with urllib.request.build_opener(si.PublicRedirect()).open(request, timeout=timeout) as answer:
+    import own_tls
+    with urllib.request.build_opener(si.PublicRedirect(), *own_tls.handlers()).open(request, timeout=timeout) as answer:
         if not si.public_url(answer.geturl()):
             raise ValueError('invalid redirect')
         return answer.read(limit + 1)

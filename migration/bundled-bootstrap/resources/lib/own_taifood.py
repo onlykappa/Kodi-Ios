@@ -114,7 +114,8 @@ def open_answer(content, key):
 
 def real_post(url, data, headers, timeout=10):
     request = urllib.request.Request(url, data=data, headers=headers, method='POST')
-    with urllib.request.urlopen(request, timeout=timeout) as answer:
+    import own_tls
+    with urllib.request.urlopen(request, timeout=timeout, context=own_tls.context()) as answer:
         return answer.status, {k.lower(): v for k, v in answer.headers.items()}, answer.read(65536)
 
 
