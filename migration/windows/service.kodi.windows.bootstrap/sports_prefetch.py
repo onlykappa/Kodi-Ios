@@ -9,7 +9,7 @@ draws at the display's rate even when nothing moves, so that check would always 
 import os
 import sys
 
-PARALLEL = 3      # games searched at once (each search is 16 providers answering in 3 to 13 s: the wait is the network, so three at once cost little more than one)
+PARALLEL = 1      # one game at a time, as on the phone. Owner 2026-12-15 (build 153): three games at once, each with up to 16 providers, put 100+ threads in Kodi's one interpreter: Sports pages drew their first frame after 9 to 55 s and queued clicks opened three pages at once.
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
