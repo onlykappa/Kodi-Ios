@@ -109,7 +109,34 @@ def read_playlist(folder):
         return ''
 
 
-def serve_folder(folder, log=lambda text: None):
+class Activity(object):
+    """What the TV asks of the HLS server, so a log says who stopped first (PC 2026-12-16: films stop after about 40 s and live after 50 to 54 s; the log kept only the first 14 requests).
+    Counts and seconds only, never an address or a file name."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.began = clock()
+        self.playlists, self.segments, self.last_playlist, self.last_segment, self.top = 0, 0, None, None, -1
+
+    def asked(self, name):
+        now = self.clock()
+        if name.endswith('.m3u8'):
+            self.playlists += 1
+            self.last_playlist = now
+        elif name.startswith('seg'):
+            self.segments += 1
+            self.last_segment = now
+            digits = ''.join(c for c in name.split('.')[0] if c.isdigit())
+            if digits:
+                self.top = max(self.top, int(digits))
+
+    def say(self):
+        now = self.clock()
+        ago = lambda t: 'never' if t is None else '%.0f s ago' % (now - t)
+        return 'TV asked the playlist %d times (last %s), %d segments (last %s, highest number %d)' % (self.playlists, ago(self.last_playlist), self.segments, ago(self.last_segment), self.top)
+
+
+def serve_folder(folder, log=lambda text: None, activity=None):
     """Serve the HLS folder over HTTP with byte ranges on a free port: (server, base address). server.shutdown() stops it."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import airplay_spike
@@ -136,6 +163,8 @@ def serve_folder(folder, log=lambda text: None):
             self.end_headers()
 
         def note(self):
+            if activity is not None:
+                activity.asked(os.path.basename(self.path.split('?')[0]))
             if self.seen[0] < 14:
                 self.seen[0] += 1
                 log('hls server: %s %s' % (self.command, os.path.basename(self.path.split('?')[0])[:16] or '/'))
@@ -236,7 +265,8 @@ class StreamConverter(airplay_convert.Converter):
                 self.process.kill()
                 return None
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
-            self.server, port = serve_folder(self.folder, log=self.log)
+            self.activity = Activity()
+            self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity)
             threading.Thread(target=self._watch, name='kodi-windows-hls-watch', daemon=True).start()
             import airplay_spike
             return 'http://%s:%d/index.m3u8' % (airplay_spike.local_address(), port)
@@ -250,7 +280,8 @@ class StreamConverter(airplay_convert.Converter):
             text = read_playlist(self.folder)
             made, ended = segments_in(text)
             alive = process.poll() is None
-            self.log('stream: %d segments, %.0f s made, %s, ffmpeg %s' % (made, made_seconds(text), 'ended' if ended else 'growing', 'running' if alive else 'stopped (code %s)' % process.returncode))
+            self.log('stream: %d segments, %.0f s made, %s, ffmpeg %s; %s' % (made, made_seconds(text), 'ended' if ended else 'growing', 'running' if alive else 'stopped (code %s)' % process.returncode,
+                                                                                getattr(self, 'activity', None) and self.activity.say() or 'TV not asked yet'))
             if not alive:
                 if process.returncode:
                     self.log('stream: ffmpeg said: %s' % self._error())

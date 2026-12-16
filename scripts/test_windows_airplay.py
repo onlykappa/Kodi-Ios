@@ -1434,6 +1434,20 @@ class LiveRemux(unittest.TestCase):
         self.assertEqual(self.st.segments_in(text + '#EXT-X-ENDLIST\n'), (2, True))
         self.assertEqual(self.st.segments_in(''), (0, False))
 
+    def test_the_activity_counts_what_the_tv_asks_without_names(self):
+        now = [100.0]
+        activity = self.st.Activity(clock=lambda: now[0])
+        self.assertIn('0 times (last never)', activity.say())
+        activity.asked('index.m3u8')
+        now[0] = 112.0
+        activity.asked('seg00007.m4s')
+        activity.asked('seg00003.m4s')
+        now[0] = 130.0
+        said = activity.say()
+        self.assertIn('1 times (last 30 s ago)', said)
+        self.assertIn('2 segments (last 18 s ago, highest number 7)', said)
+        self.assertNotIn('seg0', said)
+
     def test_the_command_copies_into_fmp4_segments_in_its_own_folder(self):
         cmd = self.st.command('ffmpeg', 'https://x/y.mkv', ['-map', '0:v:0', '-c:v', 'copy'], 'C:/f')
         self.assertIn('-hls_segment_type', cmd)
