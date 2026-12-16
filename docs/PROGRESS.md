@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Agent and advisor guidance (2026-12-13)
+
+Adapted Ponytail’s implementation and review practices into [AGENTS.md](../AGENTS.md) and [ADVISOR.md](ADVISOR.md). Claude Code uses the existing shared import. This is a documentation change.
+
 ## Providers end-state mockup, 2026-12-06 (mockup only)
 
 `docs/design/providers-final-mockups.html` (evidence class: mockup): two tabs, Streaming & downloads (22 providers, one list) and Sports (16), a provider page for each, and the in-between page (only the streaming switch) for the build where Umbrella is gone and Elementum is not. Owner's order of work: Umbrella first (to see whether our providers find sources), then Elementum with our own download-to-Drive. Nothing built; needs the rig render before it is final.

@@ -23,6 +23,16 @@ bundled add-ons, Google Drive, AirPlay conversion and a native tab bar. See [REA
 - Private backups, keys, tokens, account state, Drive IDs, logs and media stay outside Git.
   `python3 -B scripts/check_project.py` must pass before committing.
 
+## Keep changes small and complete
+
+- Trace the affected path before editing. Check callers, tests, configuration and packaging where behavior crosses those boundaries.
+- Prefer an existing Kodi helper or pattern, then a platform feature or an existing dependency. Add abstraction or dependencies only when the requested behavior needs them.
+- Fix bugs at their shared cause. Preserve validation, error handling, accessibility and existing caller behavior. Cover risky changes with a focused regression check.
+- Report what verified the change and any material gaps. Follow all project checks, evidence rules and approval gates.
+
+For a review or a second opinion on a plan, use [docs/ADVISOR.md](docs/ADVISOR.md).
+These practices are adapted from [Ponytail](https://github.com/DietrichGebert/ponytail).
+
 ## UI work: mandatory
 
 **Before planning, implementing or reviewing any UI change**, read the canonical policy
