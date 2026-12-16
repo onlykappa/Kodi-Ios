@@ -4,7 +4,9 @@ Measured on build 152 with a 1.9 GB Better Call Saul episode: ffmpeg reading the
 to the picture on the TV. A debrid server limits each connection, not the whole line, so the same file is read here in 8 MB pieces by 8 connections and written in place; ffmpeg then
 remuxes the local copy in seconds. Falls back (returns False) when the link does not answer ranges, is small, or fails: the remux then reads the link itself as before.
 Never logs the address."""
+import errno
 import os
+import shutil
 import threading
 import time
 import urllib.request
@@ -41,6 +43,13 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
         return False
     total, ranged = size_of(source)
     if not ranged or total < minimum:
+        return False
+    try:
+        free = shutil.disk_usage(os.path.dirname(os.path.abspath(dest)) or '.').free
+    except OSError:
+        free = None
+    if free is not None and free < total + 512 * 1024 * 1024:      # owner 2026-12-15, build 154: a full disk (140 MB free) made every write fail, which read as "refused", and the copy crawled for minutes
+        log('fetch: the disk has %d MB free, the copy needs %d MB: not enough room' % (free // 1048576, total // 1048576))
         return False
     cancelled = cancelled or threading.Event()
     pieces = (total + piece - 1) // piece
@@ -98,6 +107,12 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
                     with lock:
                         state['done'] += 1
                 except Exception as error:   # noqa: BLE001
+                    if getattr(error, 'errno', None) == errno.ENOSPC:      # the disk filled up while writing: not the link's fault, no point asking for fewer connections
+                        with lock:
+                            if not state['failed']:
+                                log('fetch: the disk is full')
+                            state['failed'] = True
+                        return
                     with lock:
                         state['bytes'] -= got
                         state['retry'].append(index)

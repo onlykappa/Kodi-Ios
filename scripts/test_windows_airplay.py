@@ -1301,6 +1301,18 @@ class ParallelFetch(unittest.TestCase):
         self.assertFalse(self.f.fetch(self.serve(data), self.dest, minimum=10 * 1024 * 1024, local_ok=True))
         self.assertFalse(os.path.exists(self.dest))
 
+    def test_a_full_disk_is_said_and_nothing_is_started(self):
+        data = os.urandom(3 * 1024 * 1024)
+        url = self.serve(data)
+        real = self.f.shutil.disk_usage
+        self.f.shutil.disk_usage = lambda path: type('U', (), {'free': 100 * 1024 * 1024})()
+        try:
+            self.assertFalse(self.f.fetch(url, self.dest, self.said.append, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
+        finally:
+            self.f.shutil.disk_usage = real
+        self.assertTrue(any('not enough room' in x for x in self.said))
+        self.assertFalse(os.path.exists(self.dest))
+
     def test_a_failing_piece_removes_the_partial_file(self):
         data = os.urandom(3 * 1024 * 1024)
         self.assertFalse(self.f.fetch(self.serve(data, break_at=1024 * 1024), self.dest, self.said.append, workers=2, piece=512 * 1024, minimum=1024, local_ok=True))
