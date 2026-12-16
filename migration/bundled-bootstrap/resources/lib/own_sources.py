@@ -1144,6 +1144,31 @@ BREAKER = Breaker()
 LIVE_SOON = 15 * 60        # a game is walked only when live or starting within this many seconds: a channel that is not on air is not asked for
 
 
+LISTING_KEEP = 25      # seconds a site's list of events is kept for the next game's search
+_LISTINGS, _LISTING_LOCK = {}, threading.Lock()
+
+
+def _listing(extractor, game, fetch):
+    """The extractor's events for this game. With the real network the list is kept for LISTING_KEEP seconds and shared: every game's search asked every site for its whole list (OnDemand
+    330 KB, CdnLive 216 KB, three or four pages for crackstreams) and a page search ran beside the prefetch's, so the same lists were fetched again and again (owner 2026-12-15: sources
+    should be found faster). One fetch at a time per list: a second search waits for the first and reads its answer. Fakes in tests are never cached."""
+    def fresh():
+        return extractor.events_for(game, fetch) if hasattr(extractor, 'events_for') else extractor.events(fetch)
+    if fetch is not real_fetch:
+        return fresh()
+    key = (extractor.key, extractor.page_of(game) if hasattr(extractor, 'page_of') else '')
+    with _LISTING_LOCK:
+        entry = _LISTINGS.setdefault(key, {'lock': threading.Lock(), 'at': 0, 'events': None, 'base': None})
+    with entry['lock']:
+        if entry['events'] is not None and time.time() - entry['at'] < LISTING_KEEP:
+            if entry['base']:
+                extractor.BASE = entry['base']      # listing a site sets its live address on the instance, the stream step reads it
+            return entry['events']
+        events = fresh()
+        entry['events'], entry['at'], entry['base'] = events, time.time(), getattr(extractor, 'BASE', None)
+        return events
+
+
 def one_extractor(extractor, game, fetch, now, note, breaker=None):
     """Sources of one extractor for the game: [] on no match, ambiguity or any failure (a failure is a note, never an exception)."""
     breaker = BREAKER if breaker is None else breaker
@@ -1154,7 +1179,7 @@ def one_extractor(extractor, game, fetch, now, note, breaker=None):
         note('%s: resting' % extractor.key)
         return []
     try:
-        listed = extractor.events_for(game, fetch) if hasattr(extractor, 'events_for') else extractor.events(fetch)
+        listed = _listing(extractor, game, fetch)
         breaker.ok(extractor.key)
         events = pick(game, listed, now)
         if not events:

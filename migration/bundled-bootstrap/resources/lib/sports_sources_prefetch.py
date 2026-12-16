@@ -81,10 +81,10 @@ class Prefetch:
         try:
             token = provider.request_game(gid)
             while provider.searching_game(gid, token) and self.clock() - began < MAX_SEARCH:
-                if self.paused():   # the last Sports page closed: stop here, look again when one opens
+                if self.paused() or self.busy():   # the last Sports page closed, or a video plays / a game page searches / the person is using the screen: stop here, look again later
                     provider.cancel_game_search(token)
                     self.attempts.pop(gid, None)
-                    self.log('prefetch: %s paused, Sports was closed' % gid)
+                    self.log('prefetch: %s paused, %s' % (gid, 'Sports was closed' if self.paused() else 'the person is using the screen'))
                     return
                 self.sleep(1)
             if provider.searching_game(gid, token):

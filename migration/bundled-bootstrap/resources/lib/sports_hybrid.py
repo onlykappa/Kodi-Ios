@@ -270,4 +270,6 @@ class HybridProvider:
 
     def cancel_game_search(self, token):
         with self.lock:
-            self.searches.pop(token, None)
+            search = self.searches.pop(token, None)
+            if search and search['state'] == 'searching' and not self.found.get(search['game']):
+                self.asked_own.discard(search['game'])   # stopped before it found anything: the next page for this game must search (it said "No streams yet, checked just now" without looking)

@@ -10,6 +10,7 @@ import os
 import sys
 
 PARALLEL = 1      # one game at a time, as on the phone. Owner 2026-12-15 (build 153): three games at once, each with up to 16 providers, put 100+ threads in Kodi's one interpreter: Sports pages drew their first frame after 9 to 55 s and queued clicks opened three pages at once.
+QUIET = 20         # seconds without mouse or key before a prefetch search may run, and it stops the moment the person acts: a game page they open has the interpreter to itself for its first 20 s (owner 2026-12-15: sources should be found faster; first sources came after 6 to 25 s beside the prefetch)
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
@@ -30,7 +31,7 @@ def run(xbmc, xbmcgui, monitor, root, log):
 
         def busy():
             return blocked(xbmc.Player().isPlayingVideo(), home.getProperty(CREW_ONLY), sports_presence.is_open(home),
-                           xbmc.getCondVisibility('System.HasModalDialog'), xbmc.getCondVisibility('System.IdleTime(5)'))
+                           xbmc.getCondVisibility('System.HasModalDialog'), xbmc.getCondVisibility('System.IdleTime(%d)' % QUIET))
 
         def poke():
             if home.getProperty(POKE):
