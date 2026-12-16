@@ -15,6 +15,7 @@ WORKERS = 8
 PIECE = 8 * 1024 * 1024
 MINIMUM = 64 * 1024 * 1024      # a smaller file is quicker to read straight from the link
 SAY_EVERY = 10.0
+HALVE_EVERY = 4.0
 
 
 def size_of(source, timeout=15):
@@ -53,7 +54,7 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
         return False
     cancelled = cancelled or threading.Event()
     pieces = (total + piece - 1) // piece
-    state = {'next': 0, 'done': 0, 'bytes': 0, 'failed': False, 'allowed': max(1, min(workers, pieces)), 'refusals': 0, 'retry': []}
+    state = {'next': 0, 'done': 0, 'bytes': 0, 'failed': False, 'allowed': max(1, min(workers, pieces)), 'refusals': 0, 'retry': [], 'halved': 0.0}
     lock = threading.Lock()
     began = time.monotonic()
     try:
@@ -118,10 +119,12 @@ def fetch(source, dest, log=lambda text: None, cancelled=None, workers=WORKERS, 
                         state['retry'].append(index)
                         state['refusals'] += 1
                         code = getattr(error, 'code', None)
-                        if state['allowed'] > 1:      # a refusal (429, 403, 5xx, a closed connection): half the connections, and the piece goes back
+                        stamp = time.monotonic()
+                        if state['allowed'] > 1 and stamp - state['halved'] > HALVE_EVERY:      # a refusal (429, 403, 5xx, a closed connection): half the connections, and the piece goes back. Once per few seconds: the link refuses the connections over its limit all at once, and halving for each of them took 8 down to 1 although it allowed 3 or 4 (build 154: 4 to 5 MB/s on one connection)
+                            state['halved'] = stamp
                             state['allowed'] = max(1, state['allowed'] // 2)
                             log('fetch: refused (%s), down to %d connection(s)' % (code or type(error).__name__, state['allowed']))
-                        elif state['refusals'] > 6 + 2 * pieces // 100:      # one connection and still failing: give up, ffmpeg reads the link itself
+                        elif state['allowed'] == 1 and state['refusals'] > 6 + 2 * pieces // 100:      # one connection and still failing: give up, ffmpeg reads the link itself
                             state['failed'] = True
                             return
                     time.sleep(1.0)
