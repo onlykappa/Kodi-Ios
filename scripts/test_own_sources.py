@@ -212,4 +212,12 @@ class WindowsLateAnswers(unittest.TestCase):
       b=o.Breaker();b.fail('k',json.JSONDecodeError('x','',0));self.assertTrue(b.allow('k'))
 
 
+class CrackStreamsColleges(unittest.TestCase):
+    def test_college_games_ask_for_the_pages_the_site_lists_them_on(self):
+        # owner 2026-12-15: crackstreams.st lists college basketball on /NBA and college football on /NFL; a college game asked for no page and never matched
+        ex = o.CrackStreams()
+        self.assertEqual(ex.page_of({'league': 'NCAAB', 'sport': 'Basketball'}), 'NBA')
+        self.assertEqual(ex.page_of({'league': 'NCAAF', 'sport': 'American football'}), 'NFL')
+
+
 if __name__=='__main__':unittest.main()

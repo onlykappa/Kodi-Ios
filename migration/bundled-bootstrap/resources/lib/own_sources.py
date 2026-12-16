@@ -696,7 +696,9 @@ class CrackStreams:
     time and both teams, so they are matched by those alone (`any_league`)."""
     key = 'n'
     BASE = 'https://crackstreams.st'
-    PAGES = {'NBA': 'NBA', 'NFL': 'NFL', 'MLB': 'MLB', 'NHL': 'NHL', 'F1': 'F1', 'UFC': 'MMA-Boxing', 'PGA': 'Golf', 'LPGA': 'Golf'}
+    # Owner 2026-12-15 ("no sources for college games"): the site has no college pages, it lists college basketball on its NBA page and college football on its NFL page (checked
+    # live: Duke, UConn and Ole Miss on /NBA, Tulsa on /NFL). A college game asked for no page, so the site answered "no match" for every one of them.
+    PAGES = {'NBA': 'NBA', 'NFL': 'NFL', 'MLB': 'MLB', 'NHL': 'NHL', 'F1': 'F1', 'UFC': 'MMA-Boxing', 'PGA': 'Golf', 'LPGA': 'Golf', 'NCAAB': 'NBA', 'NCAAF': 'NFL'}
     MAX_FEEDS = 3
     _EVENT = re.compile(r'<a\b[^>]*href="(/event/[^"#?]+)"[^>]*>', re.S)
 
