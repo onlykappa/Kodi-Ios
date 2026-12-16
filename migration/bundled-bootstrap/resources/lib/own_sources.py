@@ -57,6 +57,15 @@ def enabled(env=None, setting=None):
     return True
 
 
+def _trace(text):
+    """One log line from inside Kodi (counts and error names only, never an address); nothing outside it."""
+    try:
+        import xbmc
+        xbmc.log(text, xbmc.LOGINFO)
+    except Exception:
+        pass
+
+
 def host_of(url):
     return (urlsplit(str(url or '')).hostname or '').lower()
 
@@ -734,18 +743,29 @@ class CrackStreams:
         final, page = fetch(event['ref'], {'Referer': self.BASE + '/'})
         feeds = list(dict.fromkeys(f for f in re.findall(r'href="(https://[^"]+/event/[^"]+/main/\d+)"', page) if si.public_url(f)))[:self.MAX_FEEDS]
         out = []
+        _trace('crackstreams: %d feed page(s) on the event page (%d bytes)' % (len(feeds), len(page or '')))
         for feed in feeds:
             try:
                 ref = self.issuer_ref(feed, final, fetch)
                 if not ref:
+                    _trace('crackstreams: a feed page named no issuer player')
                     continue
                 import own_taifood
                 address = own_taifood.mint(ref)
                 if not address:
                     continue
                 playlist_url, playlist = fetch(address, {'Referer': own_taifood.HOST + '/'})
-            except Exception:
+            except Exception as error:
+                try:
+                    heads = getattr(error, 'headers', None)
+                    seen = ' server=%s cf=%s' % ((heads.get('server') if heads else '') or '-', (heads.get('cf-mitigated') or heads.get('cf-ray') or '-') if heads else '-')
+                    body = (error.read(160) or b'').decode('utf-8', 'replace').replace('\n', ' ')[:100] if hasattr(error, 'read') else ''
+                except Exception:
+                    seen, body = '', ''
+                _trace('crackstreams: a feed failed (%s %s)%s %s' % (type(error).__name__, str(getattr(error, 'reason', '') or error)[:60], seen, body))
                 continue
+            if not is_playlist(playlist):
+                _trace('crackstreams: the minted address answered something that is not a playlist')
             if is_playlist(playlist):
                 out.append({'address': playlist_url, 'referer': own_taifood.HOST + '/', 'body': playlist, 'embed': TAIFOOD + ref, 'embed_referer': own_taifood.HOST + '/',
                             'viewers': 0, 'quality': sports_jet.quality_of(playlist), 'language': ''})

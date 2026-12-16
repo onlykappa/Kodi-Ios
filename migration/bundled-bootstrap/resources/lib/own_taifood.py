@@ -118,6 +118,14 @@ def real_post(url, data, headers, timeout=10):
         return answer.status, {k.lower(): v for k, v in answer.headers.items()}, answer.read(65536)
 
 
+def _note(text):
+    try:
+        import xbmc
+        xbmc.log(text, xbmc.LOGINFO)
+    except Exception:
+        pass
+
+
 def mint(ref, post=real_post, host=HOST, key=INDIANS_KEY):
     """A fresh playlist address for an event reference (the path after /embed/ or /embed-noads/ of the issuer's embed page), or '' when the issuer will not give one."""
     headers = {'indians': key, 'content-type': 'application/octet-stream', 'origin': host, 'referer': host + '/', 'user-agent': DESKTOP_UA,
@@ -127,8 +135,10 @@ def mint(ref, post=real_post, host=HOST, key=INDIANS_KEY):
         exposed = got.get('access-control-expose-headers')
         cipher_key = got.get(str(exposed).lower()) if exposed else None
         if status != 200 or not cipher_key:
+            _note('taifood: no address (answer %s, key %s)' % (status, 'yes' if cipher_key else 'no'))
             return ''
         address = open_answer(body, cipher_key)
-    except Exception:
+    except Exception as error:
+        _note('taifood: no address (%s: %s)' % (type(error).__name__, str(getattr(error, 'reason', '') or error)[:60]))
         return ''
     return address if address.startswith('https://') and '.m3u8' in address and urlsplit(address).hostname else ''
