@@ -10,6 +10,7 @@ Only info=seasons / info=episodes of tmdb_type=tv are cached, nothing with a con
 import hashlib
 import json
 import os
+import threading
 import time
 
 KINDS = ('seasons', 'episodes')
@@ -68,6 +69,30 @@ def _miss(reason):
         pass
 
 
+_LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+
+
+def _lock(key):
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, threading.Lock())
+
+
+def _save(path, data):
+    """Written whole or not at all, under a name of its own. Two opens of the same show built it at the same time (the page and a warm-up) and both wrote the same file: the result was
+    two JSON documents back to back ("Extra data"), unreadable, so the episodes the seasons had saved ahead were never found and TMDb was asked again (LOTR, build 153: 1 s lost)."""
+    tmp = '%s.%d.%d.tmp' % (path, os.getpid(), threading.get_ident())
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except (IOError, OSError):
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def serve(argv):
     """True when the saved listing was handed to Kodi (the plugin is then done). argv is sys.argv of the plugin."""
     try:
@@ -88,25 +113,21 @@ def serve(argv):
             with open(path, encoding='utf-8') as f:
                 data = json.load(f)
         except (IOError, OSError, ValueError):
-            data = direct(paramstring)      # nothing saved: TMDb's own web service answers in 0.3-0.6 s, TMDb Helper's build takes 5-8 s (owner 2026-12-15: a show page took 15 s)
-            if not data:
-                raise
-            built = True
-            for extra_params, extra in data.pop('extra', None) or []:      # season 1 came with the seasons: saved too, the first tap on a season is then instant
-                if extra and extra.get('items'):
-                    extra['t'] = time.time() - REFRESH_EPISODES - 1
-                    try:
-                        with open(_path(extra_params), 'w', encoding='utf-8') as f:
-                            json.dump(extra, f)
-                    except (IOError, OSError):
-                        pass
-            data['t'] = time.time() - REFRESH - 1       # saved as already old: the next open shows it at once and TMDb Helper builds the full one (watched marks, Trakt) behind that open.
-            try:                                        # Not now: TMDb Helper's interpreter is shared, a build started here made the next tap wait 5-8 s behind it.
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, 'w', encoding='utf-8') as f:
-                    json.dump(data, f)
-            except (IOError, OSError):
-                pass
+            with _lock(key):                # a second open of the same listing waits for the first and reads what it saved (the page and a warm-up built the same seasons twice at once)
+                try:
+                    with open(path, encoding='utf-8') as f:
+                        data = json.load(f)
+                except (IOError, OSError, ValueError):
+                    data = direct(paramstring)      # nothing saved: TMDb's own web service answers in 0.3-0.6 s, TMDb Helper's build takes 5-8 s (owner 2026-12-15: a show page took 15 s)
+                    if not data:
+                        raise
+                    built = True
+                    for extra_params, extra in data.pop('extra', None) or []:
+                        if extra and extra.get('items'):
+                            extra['t'] = time.time() - REFRESH_EPISODES - 1       # season 1 came with the seasons: saved too, the first tap on a season is then instant
+                            _save(_path(extra_params), extra)
+                    data['t'] = time.time() - REFRESH - 1       # saved as already old: the next open shows it at once and TMDb Helper builds the full one (watched marks, Trakt) behind that open.
+                    _save(path, data)                           # Not a refresh now: TMDb Helper's interpreter is shared, a build started here made the next tap wait 5-8 s behind it.
         age = time.time() - data['t']
         if age > KEEP or not data.get('items') or data.get('sig') != _sig():
             _miss('stale (age %.0f s)' % age if age > KEEP else 'empty' if not data.get('items') else 'sign-in or language changed')
@@ -333,7 +354,8 @@ def direct(paramstring):
         data = build_direct(paramstring, _api_key(), _get, _sig())
         if data and data.get('items'):
             import xbmc
-            xbmc.log('showcache: built %d items from TMDb directly in %.2f s' % (len(data['items']), time.perf_counter() - began), xbmc.LOGINFO)
+            names = [x.split('=')[0] for x in paramstring.lstrip('?').split('&') if x]
+            xbmc.log('showcache: built %d items from TMDb directly in %.2f s (%s; %d saved with it)' % (len(data['items']), time.perf_counter() - began, ','.join(sorted(names)), len(data.get('extra') or [])), xbmc.LOGINFO)
             return data
     except Exception as error:
         try:
@@ -412,10 +434,7 @@ def install(paramstring):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 data = {'t': time.time(), 'sig': _sig(), 'kind': _params(paramstring).get('info'), 'items': self._showcache, 'category': self.plugin_category, 'content': self.container_content,
                         'sort': self.sort_methods, 'update': self.update_listing, 'props': self.property_params}
-                tmp = path + '.tmp'
-                with open(tmp, 'w', encoding='utf-8') as f:
-                    json.dump(data, f)
-                os.replace(tmp, path)
+                _save(path, data)
                 prune(os.path.dirname(path))
         except Exception:
             pass
