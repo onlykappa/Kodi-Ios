@@ -90,6 +90,18 @@ class UpcomingTile(unittest.TestCase):
             ctl.DESK = old
         self.assertEqual(props['next.0.event.code'], 'F1')
 
+    def test_home_is_static_and_fits_one_screen(self):
+        """Owner 2026-12-17: the home never scrolls. The list's content (every group's height) must fit the visible height, with no scroll time."""
+        root = ET.fromstring(ui.xml().split('\n', 1)[1])
+        lst = next(c for c in root.iter('control') if c.get('id') == str(ctl.sp.LIST))
+        self.assertEqual(lst.findtext('scrolltime'), '0')
+        groups = [g for g in lst if g.tag == 'control']
+        h = lambda g: int(g.findtext('height') or 0)
+        empty = [g for g in groups if g.findtext('visible') == ui.u.has('next.empty')]   # "No more games today" replaces the three cards
+        cards = [g for g in groups if g.findtext('visible') == ui.u.has('next.0.lines')]
+        base = sum(h(g) for g in groups if g not in empty and g not in cards)
+        self.assertLessEqual(base + max(sum(map(h, empty)), sum(map(h, cards))), int(lst.findtext('height')))
+
     def test_page_draws_second_line_and_dim(self):
         text = ui.xml()
         self.assertIn('up.until', text)

@@ -165,8 +165,7 @@ def items():
     spare = ''.join('<control type="button" id="%d"><left>0</left><top>0</top><width>1</width><height>1</height><label></label><texturefocus /><texturenofocus /></control>'
                     % (sp.NEXT + 4 * n + f - 1) for n in range(SHOWN, sp.NEXT_ROWS) for f in FORMS)
     out += grp(0, spare, 'false')   # the phone's other Up next slots keep their ids (the page script and tests expect them); the desktop shows three
-    out += grp(120, '')
-    return out
+    return out   # no trailing space: the content is 886 px tall in a 912 px list, so the page can never scroll
 
 
 def navigation(root):
@@ -241,7 +240,7 @@ def xml():
     head += p.nav_button(sp.REFRESH, W - M - edit_width() - 150, 16, p.MEDIA + 'hdr_refresh.png', 'noop', glyph_size=52)   # the manual Refresh (board 3b), beside Edit
     head += u.text(p, M + 90, 32, 800, 76, 'Sports', 'wd_page') + u.text(p, M + 90, 100, 800, 40, u.P('sub'), 'wd_caption', p.GREY)
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
-           '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>'
+           '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime>0</scrolltime>%s</control>'
            % (sp.LIST, TOP, W, BODY_H, ok, items()))
     err = p.icon((W - 80) // 2, 380, 80, 'triangle-exclamation.png', 'FFFF9F0A')
     err += u.text(p, M, 480, FULL, 80, u.P('err.title'), 'wd_heading', p.WHITE, 'center')
