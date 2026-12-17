@@ -56,7 +56,8 @@ def run(args=()):
             threading.Thread(target=fetch_logos, daemon=True).start()
 
         def draw(self):
-            self.items = sf.sheet_items(rows, state['off'], state['logos'], int(time.time()))
+            build = sf.windows_items if os.name == 'nt' else sf.sheet_items   # Windows: three tiles to a line, no heading slots (windows/ui/sportsleagues.py)
+            self.items = build(rows, state['off'], state['logos'], int(time.time()))
             for key, value in sf.sheet_props(self.items).items():
                 self.setProperty(key, value)
 

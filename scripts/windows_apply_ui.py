@@ -87,6 +87,9 @@ def apply(skin, fixture=None):
     libraryitem = importlib.util.module_from_spec(spec);spec.loader.exec_module(libraryitem)
     print('Library sheet:', ', '.join(libraryitem.install(skin)))
     print('Live Now:', ', '.join(sportslive.install(skin)))   # after wide: the desktop page replaces the spread phone column
+    spec = importlib.util.spec_from_file_location('windows_sportsleagues', ROOT / 'migration/windows/ui/sportsleagues.py')
+    sportsleagues = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsleagues)
+    print('Leagues and League selection:', ', '.join(sportsleagues.install(skin)))   # after wide: the desktop pages replace the spread phone column and the phone sheet
     spec = importlib.util.spec_from_file_location('windows_tabbar', ROOT / 'migration/windows/ui/tabbar.py')
     tabbar = importlib.util.module_from_spec(spec);spec.loader.exec_module(tabbar)
     print('Settings home:', ', '.join(settings.install(skin)))

@@ -6,7 +6,9 @@ ID = 9007
 W, H = 250, 78
 
 
-def xml(p, x, y):
+def xml(p, x, y, w=W):
+    """`w` lets a desktop page draw the longer \"League selection\" label on a wider capsule (default: the phone's)."""
+    W = w
     P = u.P
     off = p.image(0, 0, W, H, p.MEDIA + 'pill_72.png', '2A0A84FF', '<visible>String.IsEmpty(Window().Property(edit.on))</visible>', border=39)
     on = p.image(0, 0, W, H, p.MEDIA + 'pill_72.png', p.WHITE, '<visible>!String.IsEmpty(Window().Property(edit.on))</visible>', border=39)
