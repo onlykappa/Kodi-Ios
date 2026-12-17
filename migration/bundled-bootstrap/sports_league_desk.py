@@ -46,7 +46,8 @@ def in_text(start, now):
         return 'in %d min' % minutes
     if minutes < 24 * 60:
         return 'in %d h %d min' % divmod(minutes, 60)
-    return 'in %d days' % (minutes // (24 * 60))
+    days = minutes // (24 * 60)
+    return 'in %d day%s' % (days, '' if days == 1 else 's')
 
 
 def _badge(team):
