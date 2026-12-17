@@ -37,7 +37,12 @@ def run(args=()):
     began = time.time()
     lap = lambda text: xbmc.log('Kodi iOS Sports: league selection %s at +%.2f s' % (text, time.time() - began), xbmc.LOGINFO)   # where the blank 3-5 s on Windows goes (tester 2026-12-17)
     try:
-        rows = sports_provider.get().all_leagues()
+        provider = sports_provider.get()
+        with sports_provider.saved_only(provider):   # never waits for ESPN: the first open took 2.3 s listing leagues before the window could draw (tester 2026-12-17)
+            rows = provider.all_leagues()
+        if not rows and os.name == 'nt':
+            import sports_leagues
+            rows = sports_leagues.catalog()   # every league the app knows; the switches only need their names
     except Exception as error:
         xbmc.log('Kodi iOS Sports: edit could not list leagues: %s' % type(error).__name__, xbmc.LOGWARNING)
         return False

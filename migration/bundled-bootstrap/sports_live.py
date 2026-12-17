@@ -234,6 +234,12 @@ def load(provider, chosen='All', now=None, offset=None, refresh=False):
     except sm.SportsUnavailable:
         return dict(ERROR), chosen, {}
     props, chosen = props_for(games, chosen, upcoming, now, offset, updated)
+    try:
+        import sports_filter
+        if props.get('state') == 'none' and sports_filter.none_selected(provider):
+            props.update({'none.title': sports_filter.NONE_TITLE, 'none.text': sports_filter.NONE_TEXT})
+    except Exception:
+        pass
     LAST.clear()
     LAST.update({g.get('id'): g for g in games})
     return props, chosen, {}

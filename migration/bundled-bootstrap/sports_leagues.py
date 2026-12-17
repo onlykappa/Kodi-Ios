@@ -152,6 +152,8 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
                     pass
             props,self.rows = model(leagues,updated,clock(),sm.device_offset(clock()),state,logos=self.logos,pad=os.name=='nt')
             props.update(sf.edit_state(provider))
+            if props.get('empty.text') and sf.none_selected(provider):
+                props['empty.text'] = sf.NONE_TITLE + '. ' + sf.NONE_TEXT
             for key,value in props.items():self.setProperty(key,value)
 
         def refresh(self, reload=True):

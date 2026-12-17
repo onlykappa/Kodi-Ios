@@ -225,6 +225,8 @@ def draw_first(page, provider_module, laps=None):
             if props.get('state') != 'ok':
                 return False
             props.update(sf.edit_state(provider))
+            if sf.none_selected(provider):
+                props['fin.count'] = ''   # Windows: with every league off, 'Finished today' would count games the owner turned off
             lap('edit state')
             games = provider.upcoming_games()
             lap('upcoming')
@@ -316,6 +318,8 @@ def run(args=()):
                     provider = sports_provider.get()
                     props = load(provider, refresh=refresh)
                     props.update(sf.edit_state(provider))
+                    if sf.none_selected(provider):
+                        props['fin.count'] = ''
                     if props.get('state') == 'ok':
                         self.games = provider.upcoming_games()
                         props.update(next_props(self.games, time.time(), sm.device_offset(time.time()), getattr(self, 'logos', {})))

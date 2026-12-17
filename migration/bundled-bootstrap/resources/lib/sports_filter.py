@@ -207,6 +207,17 @@ def _detail(row, now, offset):
     return ' · '.join(x for x in (live, nxt) if x) or 'Nothing coming up'
 
 
+NONE_TITLE, NONE_TEXT = 'No leagues selected', 'Turn some on in League selection to see games here.'
+
+
+def none_selected(provider):
+    """Windows: true when League selection has every league switched off, so an empty page says so instead of 'nothing is scheduled'."""
+    if os.name != 'nt':
+        return False
+    state = edit_state(provider)
+    return state.get('edit.on') == 'true' and state.get('edit.count') == '0'
+
+
 def edit_state(provider):
     """The Edit button's window properties and the hub's "Showing …" line, from the provider (a plain one: no filter, no badge)."""
     name = 'League selection' if os.name == 'nt' else 'Edit'   # Windows (owner 2026-12-17): the Edit button is called League selection

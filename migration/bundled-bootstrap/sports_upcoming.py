@@ -187,6 +187,8 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
                 self.bigger = True
                 threading.Thread(target=self.finish,daemon=True).start()
             props.update(sf.edit_state(provider))
+            if props.get('state') == 'empty' and sf.none_selected(provider):   # Windows: every league switched off
+                props.update({'empty.title': sf.NONE_TITLE, 'empty.text': sf.NONE_TEXT, 'empty.text.0': sf.NONE_TEXT, 'empty.text.1': ''})
             for key,value in props.items():
                 if getattr(self,'_shown',{}).get(key)!=value:self.setProperty(key,value)
             self._shown = props.copy()
