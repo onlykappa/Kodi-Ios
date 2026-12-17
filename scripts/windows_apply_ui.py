@@ -90,6 +90,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_sportsupcoming', ROOT / 'migration/windows/ui/sportsupcoming.py')
     sportsupcoming = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsupcoming)
     print('Upcoming:', ', '.join(sportsupcoming.install(skin)))   # after wide: the desktop page (7 days, by day and league, View all) replaces the spread phone column
+    spec = importlib.util.spec_from_file_location('windows_sportsleague', ROOT / 'migration/windows/ui/sportsleague.py')
+    sportsleague = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsleague)
+    print('League page:', ', '.join(sportsleague.install(skin)))   # after wide: the desktop league page (live, then the next 7 days) replaces the phone's filtered Live Now / Upcoming
     spec = importlib.util.spec_from_file_location('windows_tabbar', ROOT / 'migration/windows/ui/tabbar.py')
     tabbar = importlib.util.module_from_spec(spec);spec.loader.exec_module(tabbar)
     print('Settings home:', ', '.join(settings.install(skin)))

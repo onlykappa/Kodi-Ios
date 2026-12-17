@@ -40,8 +40,8 @@ def tap(ident, x, y, w, h):
             '<texturefocus colordiffuse="22FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>') % (ident, x, y, w, h, p.MEDIA)
 
 
-def league_header(g):
-    key = 'g.%d.' % g
+def league_header(g, prefix='g.'):
+    key = prefix + '%d.' % g
     body = u.text(p, M + 16, 34, 900, 56, u.P(key + 'gn'), 'wd_heading', p.WHITE)
     body += u.text(p, M + FULL - 16 - 400, 40, 400, 44, u.P(key + 'gc'), 'wd_caption', p.GREY, 'right')
     return grp(HEAD_H, body, u.has(key + 'gn'))
@@ -72,8 +72,9 @@ def team(key, t):
     return out
 
 
-def row(g):
-    key = 'g.%d.' % g
+def row(g, prefix='g.'):
+    """One live game row. prefix: the property family ('g.' on Live Now, 'l.' on a league page, which reuses the row as it is)."""
+    key = prefix + '%d.' % g
     P = u.P
     mid = sl.row_back(p, key, FULL, ROW_H, M)
     mid += team(key, 'a') + team(key, 'h')
@@ -99,7 +100,7 @@ def row(g):
     event += u.text(p, M + 40, 104, FULL - 80, 40, P(key + 'et'), 'wd_action', p.WHITE, 'center')
     event += u.text(p, M + 40, 144, FULL - 80, 36, u.P(key + 'clock'), 'wd_caption', p.GREY, 'center')   # no LIVE tag (owner 2026-12-17)
     body = grp(ROW_H, mid, both) + grp(ROW_H, event, u.neg(both)) + tap(sl.CARD0 + g - 1, M, 0, FULL, ROW_H)
-    return league_header(g) + grp(ROW_H, body, u.has(key + 'a.name'))
+    return league_header(g, prefix) + grp(ROW_H, body, u.has(key + 'a.name'))
 
 
 def soon():
