@@ -38,13 +38,16 @@ FULL = W - 2 * M                              # 1776
 GAP = 24
 HALF = (FULL - GAP) // 2                      # 876
 TOP = 168
-TILE_H = 176                                  # room for the Upcoming tile's second detail line
-LIVE_H = 220                                  # shorter than the phone's 269: the first row of games should show without scrolling
-CHAN_H = 110
+TILE_H = 250                                  # board 3b: dark cards of equal height, Upcoming's inset row inside
+LIVE_H = 200                                  # shorter than the phone's 269: the first row of games should show without scrolling
+CHAN_H = 104
 HEAD_H = 96
 BODY_H = H - TOP
-CARD_H = up.ROW_H
-ROWS = sp.NEXT_ROWS // 2
+CARD_H = 140                                  # board 3b: three compact cards in one row
+CARD_W = (FULL - 2 * GAP) // 3
+SHOWN = 3
+LOGO = 88
+ROWS = 1
 FORMS = list(up.FORMS)
 
 
@@ -53,58 +56,65 @@ def grp(height, inner, cond='true', left=SHIFT, width=W):
 
 
 def live_card():
-    out = p.image(S, 0, FULL, LIVE_H, p.MEDIA + 'row_only.png', p.SURFACE, '<visible>String.IsEqual(Window().Property(live.mode),idle)</visible>', border=43)
-    out += p.image(S, 0, FULL, LIVE_H, p.MEDIA + 'sports_live.png', p.WHITE, '<visible>String.IsEqual(Window().Property(live.mode),live)</visible>', '>stretch', border=54)   # nine-slice: the corners keep the phone's radius at any width
-    out += u.text(p, S + sp.PAD, 22, 500, 48, 'LIVE NOW', 'p_foot_b', p.GREY)
-    out += u.text(p, S + sp.PAD, 72, FULL - 2 * sp.PAD - 300, 62, u.P('live.title'), 'p_h3')
-    out += p.textbox(S + sp.PAD, 138, FULL - 2 * sp.PAD - 300, 70, u.P('live.detail'), 'p_foot', 'EBFFFFFF')
+    """Board 3b: ONE compact dark box. Live: red "LIVE NOW" label with a dot, the big "8 games on", "Tap to see them all". Nothing live: grey label, the line, when the next game starts."""
+    is_live, idle = 'String.IsEqual(Window().Property(live.mode),live)', 'String.IsEqual(Window().Property(live.mode),idle)'
+    out = p.image(S, 0, FULL, LIVE_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
+    out += p.image(S + sp.PAD, 36, 20, 20, p.MEDIA + 'dot.png', 'FFFF453A', '<visible>%s</visible>' % is_live)
+    out += u.text(p, S + sp.PAD + 32, 22, 500, 48, 'LIVE NOW', 'wd_caption', 'FFFF453A').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % is_live, 1)
+    out += u.text(p, S + sp.PAD, 22, 500, 48, 'LIVE NOW', 'wd_caption', p.GREY).replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % idle, 1)
+    out += u.text(p, S + sp.PAD, 66, FULL - 2 * sp.PAD - 100, 80, u.P('live.title'), 's_title')
+    out += u.text(p, S + sp.PAD, 142, FULL - 2 * sp.PAD - 100, 44, u.P('live.detail'), 'wd_caption', p.GREY)
+    out += p.icon(S + FULL - sp.PAD - 34, (LIVE_H - 34) // 2, 34, 'chevron-right.png', p.DIM)
     out = up.quiet('live', out).replace('<control type="group">', '<control type="group"><animation effect="fade" end="55" time="0" condition="!String.IsEmpty(Window().Property(dim))">Conditional</animation>', 1)
     out += ('<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>'
             '<texturefocus colordiffuse="30FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>' % (sp.LIVE, S, FULL, LIVE_H, p.MEDIA))
     return out
 
 
-def badge():
-    body = p.image(0, 0, 250, 72, p.MEDIA + 'pill_72.png', p.WHITE, border=36)
-    body += p.image(26, 25, 22, 22, p.MEDIA + 'dot.png', 'FFFF453A')
-    body += u.text(p, 62, 0, 170, 72, u.P('live.badge'), 'p_foot_b', 'FF8E1B16')
-    return ('<control type="group"><left>%d</left><top>22</top><width>250</width><height>72</height><visible>%s</visible>%s</control>'
-            % (S + FULL - sp.PAD - 250, u.has('live.badge'), body))
-
-
 def tile_text(key):
-    """Title, then two detail lines (board 3b: "Next: Red Wings v Capitals · 4:00 PM" over "Today 14 games · in 6 h 37 min"); a tile with one line centres it lower."""
-    out = u.text(p, sp.PAD, 22, HALF - 2 * sp.PAD - 50, 58, u.P(key + '.title'), 'p_h3')
-    out += u.text(p, sp.PAD, 82, HALF - 2 * sp.PAD - 50, 40, u.P(key + '.d1'), 'p_foot', 'EBFFFFFF')
-    out += u.text(p, sp.PAD, 122, HALF - 2 * sp.PAD - 50, 40, u.P(key + '.d2'), 'p_foot', 'B3FFFFFF')
-    out += u.glyph(p, HALF - sp.PAD - 8, TILE_H // 2, 36, 'chevron-right.png', 'EBFFFFFF')
+    """Dark card text. Upcoming: title, "Next: A v B · 4:00 PM", then an inset row "Today / 14 games" with a grey pill "in 6 h 37 min". Leagues: title and one line."""
+    if key == 'up':
+        out = u.text(p, 40, 24, HALF - 140, 52, u.P('up.title'), 'wd_heading')
+        out += u.text(p, 40, 76, HALF - 140, 36, u.P('up.d1'), 'wd_caption', p.GREY)
+        inset = (p.image(24, 126, HALF - 48, 100, p.MEDIA + 'row_only.png', '14FFFFFF', border=43) +
+                 u.text(p, 48, 134, 400, 44, u.P('up.day'), 'wd_action') + u.text(p, 48, 176, 400, 36, u.P('up.n'), 'wd_caption', p.GREY) +
+                 p.image(HALF - 48 - 24 - 250, 150, 250, 52, p.MEDIA + 'pill_72.png', '26FFFFFF', border=36) +
+                 u.text(p, HALF - 48 - 24 - 250, 150, 250, 52, u.P('up.until'), 'wd_caption', p.GREY, 'center'))
+        out += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('up.n'), inset)
+    else:
+        out = u.text(p, 40, 84, HALF - 140, 52, u.P(key + '.title'), 'wd_heading')
+        out += u.text(p, 40, 138, HALF - 140, 36, u.P(key + '.d1'), 'wd_caption', p.GREY)
+    out += p.icon(HALF - 40 - 26, 24, 26, 'chevron-right.png', p.DIM)
     return out
 
 
 def tile(ident, key, x, texture):
-    """The shared gradient tile at half width: the gradient image and the focus mask are nine-sliced so the corners stay round."""
-    out = up.quiet('tiles', p.image(0, 0, HALF, TILE_H, p.MEDIA + 'sports_%s.png' % texture, p.WHITE, aspect='>stretch', border=54) + tile_text(key))
+    """A dark flat card (no gradient) at half width; the focus mask is nine-sliced so the corners stay round."""
+    out = up.quiet('tiles', p.image(0, 0, HALF, TILE_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43) + tile_text(key))
     out += ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
-            '<texturefocus colordiffuse="30FFFFFF" border="54">%ssports_half_mask.png</texturefocus><texturenofocus /></control>' % (ident, HALF, TILE_H, p.MEDIA))
+            '<texturefocus colordiffuse="30FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>' % (ident, HALF, TILE_H, p.MEDIA))
     return '<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height>%s</control>' % (x, HALF, TILE_H, out)
 
 
-def channels():
-    row = (p.image(S, 0, FULL, CHAN_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43) +
-           p.surface(S + sp.PAD, (CHAN_H - 72) // 2, 72, 72, 'tile100.png', 'FF8E5BE8', 26) +
-           p.icon(S + sp.PAD - 8, (CHAN_H - 88) // 2, 88, 'tower-broadcast.png', p.WHITE) +
-           u.text(p, S + sp.PAD + 110, 0, 420, CHAN_H, 'Live channels', 'p_body', p.WHITE) +
-           u.text(p, S + FULL - sp.PAD - 70 - 360, 0, 360, CHAN_H, u.P('live.channels'), 'p_foot', p.GREY, 'right') +
-           p.icon(S + FULL - sp.PAD - 34, (CHAN_H - 34) // 2, 34, 'chevron-right.png', p.DIM) +
-           focus_ring(sp.LIVE_CHANNELS, FULL, CHAN_H) + u.tap(p, sp.LIVE_CHANNELS, S, 0, FULL, CHAN_H))
-    return row
+def half_card(text, value, x, ident=None):
+    """Bottom row (board 3b): a half-width dark card, the name at the left, the value and a chevron at the right. Only Live channels opens something."""
+    out = p.image(x, 0, HALF, CHAN_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
+    out += u.text(p, x + 40, 0, 400, CHAN_H, text, 'wd_action', p.WHITE)
+    out += u.text(p, x + HALF - 40 - 50 - 330, 0, 330, CHAN_H, value, 'wd_caption', p.GREY, 'right')
+    out += p.icon(x + HALF - 40 - 26, (CHAN_H - 26) // 2, 26, 'chevron-right.png', p.DIM)
+    if ident:
+        out += focus_ring_at(ident, x, HALF, CHAN_H) + u.tap(p, ident, x, 0, HALF, CHAN_H)
+    return out
 
 
-def finished():
-    """Finished today: a quiet row with the count (no page behind it yet, so no chevron and nothing to tap)."""
-    return (p.image(S, 0, FULL, CHAN_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43) +
-            u.text(p, S + sp.PAD, 0, 700, CHAN_H, 'Finished today', 'p_body', p.WHITE) +
-            u.text(p, S + FULL - sp.PAD - 400, 0, 400, CHAN_H, u.P('fin.count'), 'p_foot', p.GREY, 'right'))
+def focus_ring_at(ident, x, w, h):
+    return p.image(x, 0, w, h, p.MEDIA + 'row_only.png', '33FFFFFF', '<visible>Control.HasFocus(%d)</visible>' % ident, border=43)
+
+
+def bottom_row():
+    channels = '<control type="group"><visible>%s</visible>%s</control>' % (u.has('live.channels'), half_card('Live channels', u.P('live.channels'), S, sp.LIVE_CHANNELS))
+    finished = '<control type="group"><visible>%s</visible>%s</control>' % (u.has('fin.count'), half_card('Finished today', u.P('fin.count'), S + HALF + GAP))
+    return channels + finished
 
 
 def focus_ring(ident, w, h):
@@ -113,67 +123,48 @@ def focus_ring(ident, w, h):
 
 
 def card(slot, col):
-    """One Up next cell: the shared game row at half width, on one rounded card, for each of its forms (two teams / one event)."""
+    """One Up next card (board 3b): a team's logo at the left and the other's at the right, the league small and the start time bold between them."""
     key = 'next.%d.' % slot
     out = ''
-    x = col * (HALF + GAP)
+    x = col * (CARD_W + GAP)
     for form in FORMS:
         ident = sp.NEXT + 4 * slot + form - 1
-        row = ET.fromstring('<g>%s</g>' % up.game_row(p, key, ident, form, HALF))
-        _without_corner_rules(row)
-        _letter_badges(row, key)
-        stripped = ''.join(ET.tostring(c, encoding='unicode') for c in row)
-        back = p.image(S, 0, HALF, CARD_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
-        ring = focus_ring(ident, HALF, CARD_H)
-        out += grp(CARD_H, back + stripped + ring, 'String.IsEqual(Window().Property(%slines),%d)' % (key, form), left=x, width=HALF + S)
+        body = p.image(S, 0, CARD_W, CARD_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
+        if form == 1:
+            for side, lx in (('away', S + 28), ('home', S + CARD_W - 28 - LOGO)):
+                k = key + side + '.'
+                has, gone = u.has(k + 'logo'), u.neg(u.has(k + 'logo'))
+                body += p.image(lx, (CARD_H - LOGO) // 2, LOGO, LOGO, u.P(k + 'logo'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % has)
+                body += p.image(lx, (CARD_H - LOGO) // 2, LOGO, LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % gone)
+                body += u.text(p, lx, (CARD_H - LOGO) // 2, LOGO, LOGO, u.P(k + 'code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
+            body += u.text(p, S + 128, 24, CARD_W - 256, 36, u.P(key + 'tag'), 'wd_caption', p.GREY, 'center')
+            body += u.text(p, S + 128, 58, CARD_W - 256, 56, u.P(key + 'clock'), 'wd_action', p.WHITE, 'center')
+        else:   # an event (a race, a tournament): its league logo or badge at the left, then the title and the time
+            lx = S + 28
+            has, gone = u.has(key + 'event.logo'), u.neg(u.has(key + 'event.logo'))
+            body += p.image(lx, (CARD_H - LOGO) // 2, LOGO, LOGO, u.P(key + 'event.logo'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % has)
+            body += p.image(lx, (CARD_H - LOGO) // 2, LOGO, LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % gone)
+            body += u.text(p, lx, (CARD_H - LOGO) // 2, LOGO, LOGO, u.P(key + 'event.code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
+            body += u.text(p, S + 140, 24, CARD_W - 170, 44, u.P(key + 'title'), 'wd_action', p.WHITE)
+            body += u.text(p, S + 140, 72, CARD_W - 170, 40, u.P(key + 'evline'), 'wd_caption', p.GREY)
+        out += grp(CARD_H, body + focus_ring_at(ident, S, CARD_W, CARD_H) + u.tap(p, ident, S, 0, CARD_W, CARD_H), 'String.IsEqual(Window().Property(%slines),%d)' % (key, form), left=x, width=CARD_W + S)
     return out
 
 
-def _letter_badges(row, key):
-    """The shared row shows a grey ring where a crest has not arrived; here that is a round badge with the team's letters (never an empty ring)."""
-    for parent in list(row.iter()):
-        for child in list(parent):
-            if child.tag == 'control' and child.get('type') == 'image' and 'ring_20.png' in (child.findtext('texture') or ''):
-                parent.remove(child)
-    colw = (HALF - up.TIME_W) // 2
-    extra = ''
-    for side, x in (('away', S), ('home', S + colw + up.TIME_W)):
-        k = key + side + '.'
-        lx = x + (colw - up.LOGO) // 2
-        gone = u.neg(u.has(k + 'logo'))
-        extra += p.image(lx, 28, up.LOGO, up.LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % (gone + ' + ' + u.has(key + 'lines')))
-        extra += u.text(p, lx, 28, up.LOGO, up.LOGO, u.P(k + 'code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
-    elx = S + (HALF - up.LOGO) // 2   # an event (F1, a tournament): its league's letters on a round badge until the league logo arrives
-    egone = u.neg(u.has(key + 'event.logo')) + ' + String.IsEqual(Window().Property(%slines),2)' % key
-    extra += p.image(elx, 28, up.LOGO, up.LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % egone)
-    extra += u.text(p, elx, 28, up.LOGO, up.LOGO, u.P(key + 'event.code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % egone, 1)
-    for c in ET.fromstring('<g>%s</g>' % extra):
-        row.insert(1, c)
-
-
-def _without_corner_rules(row):
-    """The shared row draws a background by `<key>pos` (first / mid / last corners) and a hairline: drop them, each card has its own shape."""
-    for parent in list(row.iter()):
-        for child in list(parent):
-            if child.tag == 'control' and child.get('type') == 'image' and '.pos)' in (child.findtext('visible') or ''):
-                parent.remove(child)
-
-
 def items():
-    live = grp(LIVE_H + GAP, live_card() + up.quiet('live', badge()))
-    tiles = tile(sp.UPCOMING, 'up', S, 'up') + tile(sp.LEAGUES, 'lg', S + HALF + GAP, 'lg')
-    out = live + grp(TILE_H + GAP, tiles)
-    out += grp(CHAN_H + GAP, channels(), u.has('live.channels'))
-    out += grp(CHAN_H + GAP, finished(), u.has('fin.count'))
-    see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label>See all</label><font>p_sub</font>'
+    out = grp(LIVE_H + GAP, live_card())
+    out += grp(TILE_H + GAP, tile(sp.UPCOMING, 'up', S, 'up') + tile(sp.LEAGUES, 'lg', S + HALF + GAP, 'lg'))
+    see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label>See all</label><font>wd_caption</font>'
                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><textoffsetx>0</textoffsetx><scroll>false</scroll>'
                '<texturefocus /><texturenofocus /></control>' % (sp.SEE_ALL, S + FULL - 260, HEAD_H, p.GREY, p.WHITE))
-    out += grp(HEAD_H, u.text(p, S + 10, 12, 600, 70, 'Up next', 'p_h2') + see_all, u.has('next.0.lines') + ' | ' + u.has('next.empty'))
-    for r in range(ROWS):
-        cond = u.has('next.%d.lines' % (2 * r))
-        out += grp(CARD_H + GAP, card(2 * r, 0) + card(2 * r + 1, 1), cond)
-    empty = p.image(S, 0, FULL, 150, p.MEDIA + 'row_only.png', p.SURFACE, border=43) + u.text(p, S + sp.PAD, 0, FULL - 2 * sp.PAD, 150, u.P('next.empty'), 'p_sub', p.GREY, 'center')
+    out += grp(HEAD_H, u.text(p, S + 10, 12, 600, 70, 'Up next', 'wd_heading') + see_all, u.has('next.0.lines') + ' | ' + u.has('next.empty'))
+    out += grp(CARD_H + GAP, ''.join(card(n, n) for n in range(SHOWN)), u.has('next.0.lines'))
+    empty = p.image(S, 0, FULL, 150, p.MEDIA + 'row_only.png', p.SURFACE, border=43) + u.text(p, S + sp.PAD, 0, FULL - 2 * sp.PAD, 150, u.P('next.empty'), 'wd_action', p.GREY, 'center')
     out += grp(150 + GAP, empty, u.has('next.empty'))
+    out += grp(CHAN_H + GAP, bottom_row())
+    spare = ''.join('<control type="button" id="%d"><left>0</left><top>0</top><width>1</width><height>1</height><label></label><texturefocus /><texturenofocus /></control>'
+                    % (sp.NEXT + 4 * n + f - 1) for n in range(SHOWN, sp.NEXT_ROWS) for f in FORMS)
+    out += grp(0, spare, 'false')   # the phone's other Up next slots keep their ids (the page script and tests expect them); the desktop shows three
     out += grp(120, '')
     return out
 
@@ -200,11 +191,10 @@ def navigation(root):
     add(sp.LIST, 'onup', target=sp.BACK)
     add(sp.UPCOMING, 'onright', target=sp.LEAGUES)
     add(sp.LEAGUES, 'onleft', target=sp.UPCOMING)
-    for r in range(ROWS):
-        a, b = 2 * r, 2 * r + 1
+    for a in range(SHOWN - 1):
         for form in FORMS:
-            add(sp.NEXT + 4 * a + form - 1, 'onright', target_slot=b)
-            add(sp.NEXT + 4 * b + form - 1, 'onleft', target_slot=a)
+            add(sp.NEXT + 4 * a + form - 1, 'onright', target_slot=a + 1)
+            add(sp.NEXT + 4 * (a + 1) + form - 1, 'onleft', target_slot=a)
 
 
 def stops():
@@ -213,10 +203,9 @@ def stops():
     lines = lambda n, f: 'String.IsEqual(Window().Property(next.%d.lines),%d)' % (n, f)
     rows = [[[(sp.LIVE, 'true')]],
             [[(sp.UPCOMING, 'true')], [(sp.LEAGUES, 'true')]],
-            [[(sp.LIVE_CHANNELS, u.has('live.channels'))]],
-            [[(sp.SEE_ALL, u.has('next.0.lines') + ' | ' + u.has('next.empty'))]]]
-    for r in range(ROWS):
-        rows.append([[(sp.NEXT + 4 * n + f - 1, lines(n, f)) for f in FORMS] for n in (2 * r, 2 * r + 1)])
+            [[(sp.SEE_ALL, u.has('next.0.lines') + ' | ' + u.has('next.empty'))]],
+            [[(sp.NEXT + 4 * n + f - 1, lines(n, f)) for f in FORMS] for n in range(SHOWN)],
+            [[(sp.LIVE_CHANNELS, u.has('live.channels'))]]]
     return rows
 
 

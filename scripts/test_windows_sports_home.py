@@ -92,7 +92,7 @@ class UpcomingTile(unittest.TestCase):
 
     def test_page_draws_second_line_and_dim(self):
         text = ui.xml()
-        self.assertIn('up.d2', text)
+        self.assertIn('up.until', text)
         self.assertIn('Property(dim)', text)
 
 

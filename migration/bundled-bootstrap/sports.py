@@ -95,6 +95,8 @@ def desk_props(props, overview, now, offset):
     """The desktop wording over the shared properties (the phone's stay as they are)."""
     out = dict(props)
     out['dim'] = ''
+    for key in ('up.day', 'up.n', 'up.until'):
+        out[key] = ''
     live = overview.get('live') or 0
     if live:
         out['live.title'] = '%d game%s on' % (live, '' if live == 1 else 's')
@@ -114,8 +116,10 @@ def desk_props(props, overview, now, offset):
         if left:
             until = sm.until_text(nxt['start'], now)
             out['up.d2'] = 'Today %s%s' % (sm.count_text(left, 'game'), ' \u00b7 ' + until if until else '')
+            out['up.day'], out['up.n'], out['up.until'] = 'Today', sm.count_text(left, 'game'), until
         else:
             out['up.d2'] = 'Next %s' % sm.day_label(nxt['start'], now, offset).lower()
+            out['up.day'], out['up.n'], out['up.until'] = '', '', ''
     seen = overview.get('live') or overview.get('upcoming') or 0
     out['seen'] = 'Last seen %s \u00b7 %s' % (time.strftime('%a %b ', time.gmtime(now + offset)) + str(time.gmtime(now + offset).tm_mday), sm.count_text(seen, 'game')) if seen else ''
     finished = overview.get('finished_today')
