@@ -689,6 +689,8 @@ def run():
     try:
         import threading
         import show_watch
+        import episode_fit
+        threading.Thread(target=episode_fit.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-episode-fit', daemon=True).start()
         import focus_rescue
         threading.Thread(target=focus_rescue.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-focus-rescue', daemon=True).start()
         threading.Thread(target=show_watch.run, args=(xbmc, monitor, lambda text: xbmc.log(text, xbmc.LOGINFO)), name='kodi-windows-show-watch', daemon=True).start()
