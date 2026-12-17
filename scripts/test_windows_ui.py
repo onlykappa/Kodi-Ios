@@ -668,7 +668,7 @@ class DesktopSports(unittest.TestCase):
     def test_keeps_every_shared_control_id_and_adds_none(self):
         shared = {c.get('id') for c in ET.fromstring(sports.sp.page(sports.p)).iter('control') if c.get('id')}
         wide = {c.get('id') for c in ET.fromstring(sports.xml()).iter('control') if c.get('id')}
-        self.assertEqual(shared, wide)
+        self.assertEqual(shared | {'9002'}, wide)   # the desktop home adds the manual Refresh (9002, board 3b); the page script already handles it
 
     def test_up_down_and_left_right_reach_every_stop(self):
         root = ET.fromstring(sports.xml())

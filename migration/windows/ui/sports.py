@@ -80,6 +80,13 @@ def channels():
     return row
 
 
+def finished():
+    """Finished today: a quiet row with the count (no page behind it yet, so no chevron and nothing to tap)."""
+    return (p.image(S, 0, FULL, CHAN_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43) +
+            u.text(p, S + sp.PAD, 0, 700, CHAN_H, 'Finished today', 'p_body', p.WHITE) +
+            u.text(p, S + FULL - sp.PAD - 400, 0, 400, CHAN_H, u.P('fin.count'), 'p_foot', p.GREY, 'right'))
+
+
 def focus_ring(ident, w, h):
     """The shared tap area is invisible; a keyboard or mouse hover needs something to see."""
     return p.image(S, 0, w, h, p.MEDIA + 'row_only.png', '33FFFFFF', '<visible>Control.HasFocus(%d)</visible>' % ident, border=43)
@@ -114,6 +121,7 @@ def items():
     tiles = tile(sp.UPCOMING, 'up', S, 'up') + tile(sp.LEAGUES, 'lg', S + HALF + GAP, 'lg')
     out = live + grp(sp.TILE_H + GAP, tiles)
     out += grp(CHAN_H + GAP, channels(), u.has('live.channels'))
+    out += grp(CHAN_H + GAP, finished(), u.has('fin.count'))
     see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label>See all</label><font>p_sub</font>'
                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><textoffsetx>0</textoffsetx><scroll>false</scroll>'
                '<texturefocus /><texturenofocus /></control>' % (sp.SEE_ALL, S + FULL - 260, HEAD_H, p.GREY, p.WHITE))
@@ -140,9 +148,12 @@ def navigation(root):
                         extra.set('condition', 'String.IsEqual(Window().Property(next.%d.lines),%d)' % (target_slot, form))
                         extra.text = str(sp.NEXT + 4 * target_slot + form - 1)
     add(sp.BACK, 'ondown', target=sp.LIST)
-    add(sp.BACK, 'onright', target=edit_button.ID)
+    add(sp.BACK, 'onright', target=sp.REFRESH)
+    add(sp.REFRESH, 'onleft', target=sp.BACK)
+    add(sp.REFRESH, 'onright', target=edit_button.ID)
+    add(sp.REFRESH, 'ondown', target=sp.LIST)
     add(edit_button.ID, 'ondown', target=sp.LIST)
-    add(edit_button.ID, 'onleft', target=sp.BACK)
+    add(edit_button.ID, 'onleft', target=sp.REFRESH)
     add(sp.LIST, 'onup', target=sp.BACK)
     add(sp.UPCOMING, 'onright', target=sp.LEAGUES)
     add(sp.LEAGUES, 'onleft', target=sp.UPCOMING)
@@ -195,6 +206,7 @@ def xml():
     head = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     head += p.nav_button(sp.BACK, M - 10 + 18, 16, 'chevron-left.png', 'Close')
     head += edit_button.xml(p, W - M - edit_button.W, 31)
+    head += p.nav_button(sp.REFRESH, W - M - edit_button.W - 150, 16, 'hdr_refresh.png', 'noop')   # the manual Refresh (board 3b), beside Edit
     head += u.text(p, M + 90, 32, 800, 76, 'Sports', 'wd_page') + u.text(p, M + 90, 100, 800, 40, u.P('sub'), 'wd_caption', p.GREY)
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>'

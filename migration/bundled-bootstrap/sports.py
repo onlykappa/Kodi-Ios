@@ -87,6 +87,24 @@ def props_for(overview, now, offset):
     return props
 
 
+DESK = os.name == 'nt'   # the Windows desktop home (approved board round 3b): one Live Now box with the count, Leagues a plain tile, Refresh button, Finished today
+
+
+def desk_props(props, overview, now, offset):
+    """The desktop wording over the shared properties (the phone's stay as they are)."""
+    out = dict(props)
+    live = overview.get('live') or 0
+    if live:
+        out['live.title'] = '%d game%s on' % (live, '' if live == 1 else 's')
+        out['live.detail'] = 'Tap to see them all'
+    else:
+        out['live.detail'] = (props.get('live.detail') or '').rstrip() + (' ' if props.get('live.detail') else '') + 'Tap to open anyway.'
+    out['lg.d1'] = '%s \u00b7 pick one to see only its games' % sm.count_text(overview.get('leagues') or 0, 'league')
+    finished = overview.get('finished_today')
+    out['fin.count'] = sm.count_text(finished, 'game') if finished else ''
+    return out
+
+
 KICKOFF_GRACE = 600   # ESPN keeps a game "pre" for a few minutes after kickoff (rig, 2026-11-29: 2:54 after a 1 PM kickoff, four games still pre): it stays in the lists, not gone
 
 
@@ -119,6 +137,8 @@ def props_updating(last=None):
                   'live.title': props.get('live.title') or 'Checking what is on', 'live.detail': props.get('live.detail', '')})
     _lines(props, 'up', 'Checking games')
     _lines(props, 'lg', 'Checking leagues')
+    if DESK:   # the last seen data is not shown as live while the answer is on its way (board 3b)
+        props.update({'sub': 'Updating\u2026', 'live.mode': 'idle', 'live.title': 'Updating\u2026', 'live.detail': 'The last answer is being replaced.'})
     return props
 
 
@@ -139,6 +159,8 @@ def load(provider, now=None, offset=None, refresh=False, lap=None):
         except Exception:
             pass
         found = props_for(overview, now, offset)
+        if DESK:
+            found = desk_props(found, overview, now, offset)
         if lap:lap('load: props')
         return found
     except sm.SportsUnavailable:

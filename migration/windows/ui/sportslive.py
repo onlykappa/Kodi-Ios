@@ -120,6 +120,7 @@ def xml():
     ok, none, bad = ('String.IsEqual(Window().Property(state),%s)' % s for s in ('ok', 'none', 'error'))
     head = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     head += p.nav_button(sl.BACK, M - 10 + 18, 16, 'chevron-left.png', 'Close')
+    head += p.nav_button(sl.REFRESH, W - M - 150, 16, 'hdr_refresh.png', 'noop')   # the manual Refresh (owner 2026-12-17): the page script already handles it
     head += u.text(p, M + 90, 32, 800, 76, 'Live Now', 'wd_page') + u.text(p, M + 90, 100, 800, 40, u.P('sub'), 'wd_caption', p.GREY)
     items = ''.join(row(g) for g in range(1, GAMES + 1))
     items += grp(110, u.text(p, M, 0, FULL, 110, u.P('more'), 'wd_body', p.GREY, 'center'), u.has('more'))
@@ -142,6 +143,7 @@ def xml():
     for node in root.iter('control'):
         if node.get('id') == str(sl.BACK):
             ET.SubElement(node, 'ondown').text = str(sl.CARD0)
+            ET.SubElement(node, 'onright').text = str(sl.REFRESH)
         elif node.get('id', '').isdigit() and sl.CARD0 <= int(node.get('id')) < sl.CARD0 + GAMES:
             # PC #139: Down and the wheel stayed on the first cards (a button inside a group of a grouplist does not find the next one by itself): each card names the next
             # and the one before; past the last game the scroll bar takes over (wide.wheel_to_bar).
