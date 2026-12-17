@@ -179,6 +179,14 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
         def draw(self, error=None):
             if error is not None:self.failed=error
             games, updated = self.data if self.data is not None else ([], 0)
+            if games and not getattr(self,'logos',None):   # saved crests are on the first frame: no letter badge that turns into a crest 1-4 s later (tester 2026-12-17)
+                try:
+                    import sports_logos,xbmcvfs
+                    profile = xbmcvfs.translatePath('special://profile/')
+                    seeded = {u:sports_logos.cached_crest(profile,u) for u in sports_rows.crest_urls([g for g in games if g['state'] == 'upcoming'][:60])}
+                    self.logos = {u:f for u,f in seeded.items() if f}
+                except Exception:
+                    pass
             props, self.rows, self.codes, self.league = model(games,updated,clock(),sm.device_offset(clock()),self.league,
                 'error' if self.failed and not self.data else 'ready' if self.data is not None else 'loading', logos=getattr(self,'logos',{}),slots=self.slots,
                 desk=DESK, view=getattr(self,'view',None))
@@ -212,7 +220,7 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
                         found = sports_logos.crests(xbmcvfs.translatePath('special://profile/'),sports_rows.crest_urls([g for g in data[0] if g['state'] == 'upcoming'][:60]))
                         with self.lock:
                             if not self.stop.is_set():
-                                self.logos = found
+                                self.logos = {**getattr(self,'logos',{}),**found}
                                 self.draw()
                     except Exception as error:
                         log('sports: upcoming crests: %s' % type(error).__name__)

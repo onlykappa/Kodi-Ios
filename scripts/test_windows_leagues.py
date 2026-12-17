@@ -90,5 +90,24 @@ class SelectionSheet(unittest.TestCase):
         self.assertIn('16 of 18 leagues on', props['edit.sub'])
 
 
+class FirstFrameOrder(unittest.TestCase):
+    def test_placeholder_order_follows_the_last_settled_page_and_shows_no_time(self):
+        import sports_model as sm
+        codes = [c for c, *_ in sports_espn.LEAGUES]
+        saved = list(reversed(codes))
+        original = leagues.saved_order
+        leagues.saved_order = lambda: saved
+        try:
+            rows = leagues.catalog()
+            props, shown = leagues.model(rows, 0, 1000, 0, 'ready', pad=False)
+        finally:
+            leagues.saved_order = original
+        order = [r['code'] for r in shown if r.get('code')]
+        for sport in {r['sport'] for r in rows}:
+            mine = [c for c in order if next(r['sport'] for r in rows if r['code'] == c) == sport]
+            self.assertEqual(mine, [c for c in saved if c in mine])
+        self.assertTrue(all('Next' not in r['detail'] for r in shown if r.get('code')))
+
+
 if __name__ == '__main__':
     unittest.main()

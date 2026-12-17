@@ -23,10 +23,44 @@ def _lines(text, width):
     return choice_sheet.lines(words,width)
 
 
+ORDER_FILE = 'leagues-order.json'
+
+
+def _order_path():
+    import xbmcvfs
+    return os.path.join(xbmcvfs.translatePath('special://profile/'), 'addon_data', 'service.kodi.ios.bootstrap', ORDER_FILE)
+
+
+def saved_order():
+    """The league codes in the order the last settled page showed them ([] when none): the first frame uses it so tiles do not reorder 3 s later."""
+    try:
+        import json
+        with open(_order_path(), encoding='utf-8') as handle:
+            codes = json.load(handle)
+        return [str(c) for c in codes] if isinstance(codes, list) else []
+    except Exception:
+        return []
+
+
+def keep_order(rows):
+    try:
+        import json
+        codes = [r['code'] for r in rows if r.get('code')]
+        path = _order_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as handle:
+            json.dump(codes, handle)
+    except Exception:
+        pass
+
+
 def catalog():
-    """Every league the app knows, with no times: what the Windows page draws at once while the real list loads (it opened blank for ~22 s)."""
+    """Every league the app knows, with no times: what the Windows page draws at once while the real list loads (it opened blank for ~22 s).
+    Ordered as the last settled page showed them (a far-future 'next' only carries the rank; no time is shown for a placeholder)."""
     import sports_espn
-    return [{'code':c,'name':n,'sport':sport,'live':0,'next':None,'placeholder':True} for c,n,sport,*_ in sports_espn.LEAGUES]
+    rank = {c: n for n, c in enumerate(saved_order())}
+    return [{'code':c,'name':n,'sport':sport,'live':0,'next':(4000000000 + rank[c]) if c in rank else None,'placeholder':True}
+            for c,n,sport,*_ in sports_espn.LEAGUES]
 
 
 def saved_logos(leagues):
@@ -49,7 +83,7 @@ def model(leagues, updated, now, offset, state='ready', logos=None, pad=False):
     rows = []
     for sport, entries in sm.order_leagues(leagues):
         for n, league in enumerate(entries):
-            live, nxt = sm.league_detail(league,now,offset)
+            live, nxt = ('','') if league.get('placeholder') else sm.league_detail(league,now,offset)
             plain = ' · '.join(s for s in (live,nxt) if s) or ('Updating times…' if league.get('placeholder') else 'Nothing coming up')
             detail = ' · '.join(s for s in ('[COLOR FFFF453A]%s[/COLOR]'%live if live else '',nxt) if s) or plain
             title_lines,detail_lines = _lines(league['name'],22),_lines(plain,30)
@@ -169,6 +203,8 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
                         if self.stop.is_set():return
                         self.data=_CACHE=data
                         self.draw(error=False)
+                        if os.name == 'nt':
+                            keep_order(self.rows)
                     # Real league logos: fetched once, kept on the phone; the rows draw first and gain them a moment later.
                     try:
                         import sports_logos
