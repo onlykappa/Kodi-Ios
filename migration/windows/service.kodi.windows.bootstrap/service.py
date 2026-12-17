@@ -338,7 +338,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         import queued_box
         threading.Thread(target=queued_box.run, args=(xbmc, xbmcgui, monitor, log), name='kodi-windows-queued-box', daemon=True).start()
         import precompile
-        threading.Thread(target=precompile.run, args=(os.path.join(str(root), 'addons'), monitor.abortRequested, log), name='kodi-windows-precompile', daemon=True).start()
+        threading.Thread(target=precompile.run, args=(os.path.join(str(root), 'addons'), monitor.abortRequested, log), kwargs={'marker': str(profile / 'addon_data/service.kodi.windows.bootstrap/precompile.json')}, name='kodi-windows-precompile', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows trail not started: ' + type(error).__name__, xbmc.LOGWARNING)
     start_home_watch(xbmc, monitor, xbmcgui)   # before welcome(): that page is modal and holds this thread until it is closed (owner log, 2026-12-11: nothing after it was logged)

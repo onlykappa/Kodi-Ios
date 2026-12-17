@@ -6,6 +6,9 @@ later ones about 7 s (stale files only). Compatible with Kodi's embedded Python 
 """
 import os
 import time
+import json
+import sys
+import hashlib
 
 
 def names(addons):
@@ -21,22 +24,46 @@ def pyc_count(addons):
     return total
 
 
-def run(addons, abort, log, clock=time.time, compile_dir=None):
+def run(addons, abort, log, clock=time.time, compile_dir=None, marker=None):
     """Compile each add-on folder; stops when abort() says Kodi is closing. Returns how many were compiled. Never raises."""
     try:
+        identity = None
+        if marker:
+            manifest = os.path.join(os.path.dirname(addons), 'windows-manifest.json')
+            try:
+                with open(manifest, 'rb') as stream:
+                    identity = [sys.implementation.cache_tag, hashlib.sha256(stream.read()).hexdigest()]
+                with open(marker, encoding='utf-8') as stream:
+                    if json.load(stream) == identity:
+                        log('Kodi Windows precompile: this package already compiled; skipped directory scan')
+                        return 0
+            except (OSError, ValueError):
+                pass
         if compile_dir is None:
             import compileall
             compile_dir = lambda folder: compileall.compile_dir(folder, quiet=2, workers=1)
-        began, done = clock(), 0
+        began, done, success = clock(), 0, True
         before = pyc_count(addons)
         for name in names(addons):
             folder = os.path.join(addons, name)
-            if os.path.isdir(folder) and not abort():
-                compile_dir(folder)
+            if abort():
+                success = False
+                break
+            if os.path.isdir(folder):
+                if compile_dir(folder) is False:
+                    success = False
                 done += 1
         after = pyc_count(addons)
         log('Kodi Windows precompile: %d add-ons compiled in %.1f s (%d .pyc files before, %d after: %s)' % (
             done, clock() - began, before, after, 'wrote %d new' % (after - before) if after > before else 'nothing new, only checked'))
+        if marker and identity and success and done and not abort():
+            try:
+                os.makedirs(os.path.dirname(marker), exist_ok=True)
+                with open(marker + '.tmp', 'w', encoding='utf-8') as stream:
+                    json.dump(identity, stream)
+                os.replace(marker + '.tmp', marker)
+            except OSError:
+                pass
         return done
     except Exception as error:
         log('Kodi Windows precompile failed: ' + type(error).__name__)
