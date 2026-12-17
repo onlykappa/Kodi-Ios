@@ -79,6 +79,17 @@ class UpcomingTile(unittest.TestCase):
         self.assertTrue(p['live.detail'].endswith('\u00b7 8 games'))
         self.assertEqual(self.props()['dim'], '')
 
+    def test_event_card_has_a_league_badge(self):
+        text = ui.xml()
+        self.assertIn('event.code', text)
+        old = ctl.DESK
+        ctl.DESK = True
+        try:
+            props = ctl.next_props([{'state': 'upcoming', 'start': NOW + 3600, 'league': 'F1', 'away': {'name': 'Grand Prix'}, 'home': {'name': ''}, 'title': 'Grand Prix'}], NOW, 0)
+        finally:
+            ctl.DESK = old
+        self.assertEqual(props['next.0.event.code'], 'F1')
+
     def test_page_draws_second_line_and_dim(self):
         text = ui.xml()
         self.assertIn('up.d2', text)

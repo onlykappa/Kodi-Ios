@@ -153,6 +153,7 @@ def next_props(games, now, offset, crests=None, count=sp.NEXT_ROWS):
         for key in sports_rows.KEYS:
             props['next.%d.%s' % (n, key)] = row.get(key, '')
         if DESK:   # the letters for a team whose crest has not come (a round badge, never an empty ring)
+            props['next.%d.event.code' % n] = str(game.get('league') or '')[:4].upper() if game and row.get('lines') == '2' else ''
             for side in ('away', 'home'):
                 props['next.%d.%s.code' % (n, side)] = _badge_letters(game[side]) if game and row.get('lines') == '1' else ''
     return props

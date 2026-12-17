@@ -143,6 +143,10 @@ def _letter_badges(row, key):
         gone = u.neg(u.has(k + 'logo'))
         extra += p.image(lx, 28, up.LOGO, up.LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % (gone + ' + ' + u.has(key + 'lines')))
         extra += u.text(p, lx, 28, up.LOGO, up.LOGO, u.P(k + 'code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
+    elx = S + (HALF - up.LOGO) // 2   # an event (F1, a tournament): its league's letters on a round badge until the league logo arrives
+    egone = u.neg(u.has(key + 'event.logo'))
+    extra += p.image(elx, 28, up.LOGO, up.LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % egone)
+    extra += u.text(p, elx, 28, up.LOGO, up.LOGO, u.P(key + 'event.code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % egone, 1)
     for c in ET.fromstring('<g>%s</g>' % extra):
         row.insert(1, c)
 
