@@ -76,12 +76,27 @@ def grouped(games):
 
 def _empty_game(g):
     props = {}
-    for k in ('id', 'clock', 'et', 'el', 'pos', 'pg', 'wide', 'gn', 'gc', 'half'):
+    for k in ('id', 'clock', 'et', 'el', 'pos', 'pg', 'wide', 'gn', 'gc', 'half', 'src', 'srcok'):
         props['g.%d.%s' % (g, k)] = ''
     for t in 'ah':
-        for k in ('name', 'short', 'crest', 'rec', 'score'):
+        for k in ('name', 'short', 'crest', 'rec', 'score', 'code'):
             props['g.%d.%s.%s' % (g, t, k)] = ''
     return props
+
+
+def _badge(team):
+    """The letters of the round badge a team shows when its logo is missing or not yet loaded (owner, 2026-12-17: never an empty box or ring)."""
+    code = str(team.get('code') or '').strip()
+    if code and code != '???':
+        return code[:4].upper()
+    words = [w for w in str(team.get('short') or team.get('name') or '').replace('-', ' ').split() if w]
+    return (''.join(w[0] for w in words[:3]) or '?').upper()
+
+
+def sources_text(game):
+    """(text, found) for the right of a Live Now row: "3 sources" in green, or "No sources yet"."""
+    count = len(game.get('sources') or [])
+    return ('%d source%s' % (count, '' if count == 1 else 's'), True) if count else ('No sources yet', False)
 
 
 def game_props(g, game, first=False):
@@ -92,7 +107,7 @@ def game_props(g, game, first=False):
     props['g.%d.id' % g] = game.get('id') or ''
     for t, team in (('a', away), ('h', home)):
         props.update({'g.%d.%s.name' % (g, t): team.get('name') or '', 'g.%d.%s.crest' % (g, t): team.get('crest') or '',
-                      'g.%d.%s.short' % (g, t): team_label(team), 'g.%d.%s.rec' % (g, t): str(team.get('record') or ''),
+                      'g.%d.%s.short' % (g, t): team_label(team), 'g.%d.%s.code' % (g, t): _badge(team), 'g.%d.%s.rec' % (g, t): str(team.get('record') or ''),
                       'g.%d.%s.score' % (g, t): '' if team.get('score') is None or not home.get('name') else str(team.get('score'))})
     if not home.get('name'):   # a race weekend, a tournament: one title, no two teams (Formula 1, golf): the row draws the title and the session
         props['g.%d.et' % g] = game.get('title') or away.get('name') or ''
@@ -101,6 +116,8 @@ def game_props(g, game, first=False):
             props['g.%d.el' % g] = sports_rows.league_url(game)   # the league's logo takes the crests' place (with_crests turns it into the file)
         except Exception:
             pass
+    props['g.%d.src' % g], found = sources_text(game)
+    props['g.%d.srcok' % g] = 'true' if found else ''
     scores = [away.get('score'), home.get('score')]
     props['g.%d.half' % g] = 'true' if str(props['g.%d.clock' % g]).lower() in ('halftime', 'half') else ''   # the tag says HALFTIME, in grey, in place of LIVE
     left = game.get('left')

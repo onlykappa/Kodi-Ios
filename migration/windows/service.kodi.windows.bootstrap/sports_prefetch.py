@@ -11,6 +11,7 @@ import sys
 
 PARALLEL = 1      # one game at a time, as on the phone. Owner 2026-12-15 (build 153): three games at once, each with up to 16 providers, put 100+ threads in Kodi's one interpreter: Sports pages drew their first frame after 9 to 55 s and queued clicks opened three pages at once.
 QUIET = 20         # seconds without mouse or key before a prefetch search may run, and it stops the moment the person acts: a game page they open has the interpreter to itself for its first 20 s (owner 2026-12-15: sources should be found faster; first sources came after 6 to 25 s beside the prefetch)
+LOOK_EVERY = 15   # seconds between looks at the live games (4b, owner 2026-12-17: a game that has just gone live is searched at once; the look is a cached read, only a search costs)
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
@@ -53,6 +54,6 @@ def run(xbmc, xbmcgui, monitor, root, log):
                              args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
                              kwargs={'poke': lambda: False, 'paused': lambda: not sports_presence.is_open(home), 'first': sports_sources_prefetch.WARM_AFTER + 4 * number, 'prefetch': shared}).start()
         sports_sources_prefetch.watch(sports_provider.get, busy, monitor.waitForAbort, log=lambda text: log('Kodi Windows sports ' + text), poke=poke,
-                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER, prefetch=shared)
+                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER, every=LOOK_EVERY, prefetch=shared)
     except Exception as error:
         log('Kodi Windows sports prefetch: not started (%s)' % type(error).__name__)

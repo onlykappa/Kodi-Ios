@@ -17,6 +17,9 @@ AFTER_SEARCH = 3    # seconds before the next game is searched when one search h
 LEAGUE_FIRST = {'NFL': 0, 'NBA': 1, 'NHL': 2, 'MLB': 3, 'NCAAF': 4, 'NCAAB': 5, 'WNBA': 6, 'MLS': 7, 'EPL': 8, 'UCL': 9}   # the leagues people open first are searched first
 
 
+NEW_LIVE_FOR = 600  # a game that has just gone live is a "new" game for this many seconds (owner, 2026-12-17, 4b: "once a game registers as live it should immediately look for sources")
+NEW_LIVE_RETRY = 45  # and while it is new and has no source yet it is searched again after this many seconds, ahead of every other game
+
 WARM_AFTER = 25     # seconds after launch before sources are looked for without Sports having been opened (build 653 log 5ee55982: at 8 s the search's Crew start-up shared the phone with the app's own start-up and a tap on Live Now took 6.5 s to open its page, so it was tapped three times)
 SEEN_FOR = 3 * 3600  # hours after Sports was opened (or after launch, for the warm-up) that sources are kept looked for
 
@@ -41,6 +44,7 @@ class Prefetch:
     def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False):
         self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
         self.attempts = {}   # game id -> when it was last searched
+        self.first_seen = {}  # game id -> when this prefetch first saw it live
         self.fresh = False   # the game the last tick searched had never been searched before (the first pass over the live games)
         self.lock = threading.Lock()   # several loops may share one Prefetch (the PC searches 3 games at once): each takes a different game
 
@@ -58,13 +62,20 @@ class Prefetch:
         live = {g['id'] for g in games}
         for gone in [gid for gid in self.attempts if gid not in live]:
             del self.attempts[gone]   # it ended: forget it
+        for gone in [gid for gid in self.first_seen if gid not in live]:
+            del self.first_seen[gone]
+        for gid in live:
+            self.first_seen.setdefault(gid, now)
         chosen = None
         with self.lock:
-            for game in sorted(games, key=lambda g: (LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
+            def new(g):
+                return now - self.first_seen.get(g['id'], now) < NEW_LIVE_FOR   # a game that has only just gone live goes first, whatever its league
+
+            for game in sorted(games, key=lambda g: (0 if new(g) else 1, LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
                 if game.get('sources'):
                     continue
                 last = self.attempts.get(game['id'])
-                if last is not None and now - last < RETRY:
+                if last is not None and now - last < (NEW_LIVE_RETRY if new(game) else RETRY):
                     continue
                 self.fresh = game['id'] not in self.attempts
                 self.attempts[game['id']] = now

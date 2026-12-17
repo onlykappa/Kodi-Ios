@@ -63,7 +63,10 @@ def team(key, t):
     nx = cx - 24 - NAME_W if away else cx + CREST + 24
     align = 'right' if away else 'left'
     out = p.image(cx, 46, CREST, CREST, u.P(k + 'crest'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(k + 'crest'))
-    out += p.image(cx + 26, 72, CREST - 52, CREST - 52, p.MEDIA + 'ring_20.png', 'FF8E8E93', '<visible>%s</visible>' % u.neg(u.has(k + 'crest')))
+    # No logo (missing or not loaded yet): a round badge with the team's letters, never an empty box or ring (owner 2026-12-17)
+    gone = u.neg(u.has(k + 'crest'))
+    out += p.image(cx, 46, CREST, CREST, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % gone)
+    out += u.text(p, cx, 46, CREST, CREST, u.P(k + 'code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
     out += u.text(p, nx, 38, NAME_W, 54, u.P(k + 'short'), 'wd_action', p.WHITE, align)
     out += u.text(p, nx, 92, NAME_W, 40, u.P(k + 'rec'), 'wd_caption', p.GREY, align)
     return out
@@ -75,7 +78,6 @@ def row(g):
     mid = sl.row_back(p, key, FULL, ROW_H, M)
     mid += team(key, 'a') + team(key, 'h')
     half = 'String.IsEqual(Window().Property(%shalf),true)' % key
-    mid += '<control type="group"><visible>%s</visible>%s</control>' % (u.neg(half), live_tag(key, 14))
     mid += u.text(p, CX - MID_W // 2, 14, MID_W, 40, 'HALFTIME', 'p_cap', p.GREY, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % half, 1)
     wide = 'String.IsEqual(Window().Property(%swide),true)' % key
     gap = 30                                                   # the score is two numbers round a short bar: the condensed font has digits only (no dash)
@@ -86,13 +88,16 @@ def row(g):
         mid += u.text(p, CX + gap, 40, MID_W // 2 - gap, 80, P(key + 'h.score'), font, p.WHITE, 'left').replace('<scroll>false</scroll>', extra, 1)
     mid += u.text(p, CX - MID_W // 2, 110, MID_W, 40, P(key + 'clock'), 'wd_caption', p.GREY, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % u.neg(half), 1)
     mid += '<control type="group"><visible>%s</visible>%s</control>' % (u.has(key + 'pg'), u.id_bar(p, sl.PG0 + g, CX - 110, 156, 220, 10, 'FF0A84FF', '33EBEBF5', 'white.png'))
+    ok = 'String.IsEqual(Window().Property(%ssrcok),true)' % key
+    for color, cond in (('FF30D158', ok), (p.GREY, u.neg(ok))):   # "3 sources" in green, "No sources yet" in grey
+        mid += u.text(p, M + FULL - 90 - 300, 0, 290, ROW_H, P(key + 'src'), 'wd_caption', color, 'right').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % cond, 1)
     mid += u.text(p, M + FULL - 90, 0, 60, ROW_H, '›', 'wd_heading', '66EBEBF5', 'right')
     both = u.has(key + 'h.name')
     # A race or tournament: one centred stack (its picture, name and "LIVE · Qualifying").
     event = sl.row_back(p, key, FULL, ROW_H, M)
     event += p.image(CX - CREST // 2, 16, CREST, CREST, P(key + 'el'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'el'))
     event += u.text(p, M + 40, 104, FULL - 80, 40, P(key + 'et'), 'wd_action', p.WHITE, 'center')
-    event += sl._live_tag(p, key, M, 140, FULL, '· ' + '$INFO[Window().Property(%sclock)]' % key)
+    event += u.text(p, M + 40, 144, FULL - 80, 36, u.P(key + 'clock'), 'wd_caption', p.GREY, 'center')   # no LIVE tag (owner 2026-12-17)
     body = grp(ROW_H, mid, both) + grp(ROW_H, event, u.neg(both)) + tap(sl.CARD0 + g - 1, M, 0, FULL, ROW_H)
     return league_header(g) + grp(ROW_H, body, u.has(key + 'a.name'))
 

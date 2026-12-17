@@ -98,6 +98,16 @@ class Parse(unittest.TestCase):
         self.assertEqual((live, done), ([], 1))
         self.assertIsNone(up[0]['home']['score'])   # no score before the game
 
+    def test_game_moves_to_live_at_its_start_time(self):
+        # 4c (owner 2026-12-17): past its start time and not yet "in progress" at ESPN: Live Now ("Starting"), not Upcoming and not nowhere; dropped after 4 hours
+        events = [event('a', '2025-11-16T17:55Z', 'pre', team('A', 'A', '0', False), team('B', 'B')),
+                  event('b', '2025-11-16T18:30Z', 'pre', team('C', 'C', '0', False), team('D', 'D')),
+                  event('c', '2025-11-16T13:00Z', 'pre', team('E', 'E', '0', False), team('F', 'F'))]
+        live, up, done = self.go('NBA', events)
+        self.assertEqual([g['id'] for g in live], ['espn:NBA:a'])
+        self.assertEqual((live[0]['state'], live[0]['clock'], live[0].get('starting')), ('live', 'Starting', True))
+        self.assertEqual([g['id'] for g in up], ['espn:NBA:b'])
+
     def test_clocks_for_each_sport(self):
         hockey = self.go('NHL', [event('h', '2025-11-16T17:00Z', 'in', team('BOS', 'Boston Bruins', '1', False), team('NYR', 'New York Rangers', '2'), period=2, clock='12:10')])[0][0]
         self.assertEqual(hockey['clock'], 'P2 · 12:10')

@@ -240,11 +240,17 @@ def parse(code, name, sport, joiner, cfg, body, now):
                     except (TypeError, ValueError):
                         out['score'] = None
                 return out
+            # Windows (4c, owner 2026-12-17): a game past its start time that ESPN has not yet flipped to in progress moves to Live Now at its start time (it used to sit in
+            # Upcoming for 600 s and then be in neither list). It stays there, as "Starting", until ESPN says in progress or final (or 4 hours pass).
+            starting = state == 'pre' and now - 4 * 3600 <= start <= now
             game = {'id': 'espn:%s:%s' % (code, event.get('id')), 'league': code, 'league_name': name, 'sport': sport,
-                    'state': 'live' if state == 'in' else 'upcoming', 'away': team(teams['away']), 'home': team(teams['home']),
+                    'state': 'live' if (state == 'in' or starting) else 'upcoming', 'away': team(teams['away']), 'home': team(teams['home']),
                     'joiner': joiner, 'start': start, 'sources': [], 'path': path_of(code),
                     'venue': _venue(comp.get('venue')), 'week': ((event.get('week') or {}).get('number') or 0)}
-            if state == 'in':
+            if starting:
+                game.update({'clock': 'Starting', 'left': None, 'starting': True})
+                live.append(game)
+            elif state == 'in':
                 # Football's situation, drawn under the clock on the Live Now rows (owner, 2026-11-21): the down and distance ("2nd & 10"), the yard line
                 # ("WVU 45"; red inside the 20, ESPN's isRedZone) and the team id that has the ball (the football icon sits on that side).
                 situation = comp.get('situation') or {}
@@ -265,7 +271,7 @@ def parse(code, name, sport, joiner, cfg, body, now):
                     game.update({'clock_secs': float(seconds), 'clock_mark': _mark(code, cfg, status.get('period') or 0),
                                  'clock_state': (status.get('type') or {}).get('name') or ''})
                 live.append(game)
-            elif start >= now - 600:   # a game that should have started a few minutes ago still shows as upcoming
+            elif start > now:
                 upcoming.append(game)
         except (AttributeError, TypeError, KeyError):
             continue   # one odd event never costs the league

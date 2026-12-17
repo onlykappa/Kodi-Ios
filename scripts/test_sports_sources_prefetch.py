@@ -32,7 +32,7 @@ class Prefetch(unittest.TestCase):
         self.assertIsNone(p.tick())                                                   # a and b tried: nothing more to do now
     def test_a_game_with_no_source_is_tried_again_after_the_retry_time_not_before(self):
         p=self.make([game('a',100)])
-        p.tick();self.now[0]+=pf.RETRY-5;self.assertIsNone(p.tick())
+        p.tick();self.now[0]+=pf.NEW_LIVE_FOR+1;p.tick();self.now[0]+=pf.RETRY-5;self.assertIsNone(p.tick());self.provider.asked.pop()   # past its first minutes live the five-minute retry holds
         self.now[0]+=10;self.assertEqual(p.tick(),'a');self.assertEqual(self.provider.asked,['a','a'])
     def test_it_stays_out_of_the_way_while_a_video_plays_or_a_game_page_searches(self):
         p=self.make([game('a',100)],busy=lambda:True)
@@ -126,6 +126,18 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.run_watch([],140)[:3],[20,80,140])
     def test_a_poke_looks_at_once(self):
         self.assertEqual(self.run_watch([False,False,True],10)[0],3)
+
+class NewLive(unittest.TestCase):   # 4b (owner 2026-12-17): a game that has just gone live is searched at once, ahead of the others, and again soon
+    def test_a_game_that_just_flipped_to_live_goes_ahead_of_an_older_game_of_a_bigger_league(self):
+        provider=Provider([dict(game('old',100),league='NFL')]);now=[1000.0]
+        p=pf.Prefetch(lambda:provider,lambda:False,lambda t:None,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s))
+        p.tick();now[0]+=pf.NEW_LIVE_FOR+1
+        provider.games['fresh']=game('fresh',2000)
+        self.assertEqual(p.tick(),'fresh')   # 'old' (NFL) would have gone first before this change
+    def test_a_new_live_game_with_no_source_is_asked_again_within_a_minute(self):
+        provider=Provider([game('a',100)]);now=[1000.0]
+        p=pf.Prefetch(lambda:provider,lambda:False,lambda t:None,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s))
+        p.tick();now[0]+=pf.NEW_LIVE_RETRY+1;self.assertEqual(p.tick(),'a')
 
 class Launch(unittest.TestCase):   # build 639 log fd1d028c: the first game's Play button waited 30 s for Crew's first scan
     def test_after_launch_it_looks_on_wifi_without_sports_having_been_opened(self):

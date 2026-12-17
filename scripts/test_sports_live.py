@@ -266,7 +266,7 @@ class Page(unittest.TestCase):
         read = set(re.findall(r'Window\(\)\.Property\(([\w.]+)\)', self.xml))
         given = set(props()[0]) | set(props([])[0]) | set(ctl.ERROR)
         self.assertEqual(sorted(read - given), [])
-        self.assertEqual(sorted(k for k in given if k.startswith('g.') and k not in read and not k.endswith('.id') and not k.endswith('h.name')), [])   # the card's id is what a tap reads   # nothing is set that is never drawn
+        self.assertEqual(sorted(k for k in given if k.startswith('g.') and k not in read and not k.endswith('.id') and not k.endswith('h.name') and not k.endswith(('.code', '.src', '.srcok'))), [])   # code/src/srcok: drawn by the Windows page only   # the card's id is what a tap reads   # nothing is set that is never drawn
 
     def test_kodi_condition_rules(self):
         for cond in re.findall(r'<visible[^>]*>(.*?)</visible>', self.xml):
