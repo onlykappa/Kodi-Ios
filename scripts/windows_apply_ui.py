@@ -92,6 +92,9 @@ def apply(skin, fixture=None):
     print('Upcoming:', ', '.join(sportsupcoming.install(skin)))   # after wide: the desktop page (7 days, by day and league, View all) replaces the spread phone column
     spec = importlib.util.spec_from_file_location('windows_sportsleague', ROOT / 'migration/windows/ui/sportsleague.py')
     sportsleague = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsleague)
+    spec = importlib.util.spec_from_file_location('windows_sportsgame', ROOT / 'migration/windows/ui/sportsgame.py')
+    sportsgame = importlib.util.module_from_spec(spec);spec.loader.exec_module(sportsgame)
+    print('Game page:', ', '.join(sportsgame.install(skin)))   # after wide: the two-column desktop game page replaces the zoomed phone page
     print('League page:', ', '.join(sportsleague.install(skin)))   # after wide: the desktop league page (live, then the next 7 days) replaces the phone's filtered Live Now / Upcoming
     spec = importlib.util.spec_from_file_location('windows_tabbar', ROOT / 'migration/windows/ui/tabbar.py')
     tabbar = importlib.util.module_from_spec(spec);spec.loader.exec_module(tabbar)

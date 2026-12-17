@@ -216,7 +216,7 @@ def xml():
     head = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     head += p.nav_button(sp.BACK, M - 10 + 18, 16, 'chevron-left.png', 'Close')
     head += edit_xml(W - M - edit_width(), 31)
-    head += p.nav_button(sp.REFRESH, W - M - edit_width() - 150, 16, 'hdr_refresh.png', 'noop')   # the manual Refresh (board 3b), beside Edit
+    head += p.nav_button(sp.REFRESH, W - M - edit_width() - 150, 16, p.MEDIA + 'hdr_refresh.png', 'noop', glyph_size=52)   # the manual Refresh (board 3b), beside Edit
     head += u.text(p, M + 90, 32, 800, 76, 'Sports', 'wd_page') + u.text(p, M + 90, 100, 800, 40, u.P('sub'), 'wd_caption', p.GREY)
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>'

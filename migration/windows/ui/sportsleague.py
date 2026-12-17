@@ -69,7 +69,7 @@ def page():
     head = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     head += p.nav_button(ld.BACK, M - 10 + 18, 16, 'chevron-left.png', 'Close')
     head += title()
-    head += p.nav_button(ld.REFRESH, W - M - 150, 16, 'hdr_refresh.png', 'noop')
+    head += p.nav_button(ld.REFRESH, W - M - 150, 16, p.MEDIA + 'hdr_refresh.png', 'noop', glyph_size=52)
     items = section('sec.live', u.has('sec.live'))
     items += ''.join(live.row(n, 'l.') for n in range(1, ld.LIVE_SLOTS + 1))
     items += message('none.live', 'none.live.text', u.has('none.live'))
