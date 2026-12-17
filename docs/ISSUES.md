@@ -10832,3 +10832,8 @@ WIN-142 update 1 (owner, log of build 155, two short runs ended by the Stop butt
 - Live: for a plain web link the new log line `the TV is given a playlist: media, live|ENDS (not live), N pieces of about S s` says whether the channel's own playlist is live at all. Not changed: if it says "ENDS (not live)" or lists about 50 s, the cure is to send live links through the bridge (`airplay_hls`) so the app serves a live playlist; the owner wants live to run until stopped. Needs one live run of more than a minute (do not press Stop) with this build.
 - Tests: `test_the_playlist_tells_the_whole_length_of_a_film`, `test_a_finished_playlist_or_an_unknown_length_is_left_alone`, `test_the_server_holds_a_piece_that_is_not_made_yet`, `test_a_playlist_is_described_without_its_address`, `test_the_activity_counts_what_the_tv_asks_without_names`.
 - WIN-142 update 2 (owner: "there has to be a cap"): a live run now stops by itself after 4 hours (`LIVE_HOURS` in `playontv_ui.py`; the TV is told to stop, the PC goes back; log line `live: stopped after 4 hours (the limit)`). Nothing else about how live links are sent changed. Not proven on the PC: the 4-hour stop is host-checked for syntax only; whether the TV keeps playing a live channel past a minute still needs one run without pressing Stop.
+
+
+## Windows scrolling and show opening · 2026-12-17
+
+Partial repairs and new failures recorded in WINDOWS-SCROLLING-PROGRESS.md. 255 focused checks pass; all-page 60 fps and large-show acceptance remain open. No commit, push, merge or release.

@@ -1820,3 +1820,8 @@ Cancel (9721, 9731) and the season menu's Done (9761) now draw a dark glass pill
 - ISSUE-764: Play on TV stall lines now say how the source reader behaved (last read, status, errors, IDLE). PR #103 (Season builder BEST FIT wording, glass pill buttons) merged into `claude/continue-open-speed`; not merged on GitHub. Not proven on the phone.
 
 - 2026-12-10: Windows branch merged with `claude/continue-open-speed` (phone Live tabs, logos, Play on TV card, ISSUE-764 logging, PR 103). Windows Live uses the shared tab list; 3.8 guards added (ISSUE-WIN-20). Windows CI not yet run on the merge.
+
+
+## Windows scrolling and show opening · 2026-12-17
+
+Partial repairs and new failures recorded in WINDOWS-SCROLLING-PROGRESS.md. 255 focused checks pass; all-page 60 fps and large-show acceptance remain open. No commit, push, merge or release.

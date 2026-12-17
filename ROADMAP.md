@@ -645,3 +645,6 @@ Source step 3 rig: rebuilt and ran desktop Kodi 21.3; the controlled Crew adapte
 Windows PR102: real pinned payload and Windows background service startup now
 validated in native Kodi21.3 (run48429200837), including fresh/restart and Elementum
 HTTP. Remaining Windows edition acceptance: docs/WINDOWS-ROADMAP.md.
+
+
+Windows scrolling 2026-12-17: partial source/test-overlay repairs; see docs/WINDOWS-SCROLLING-PROGRESS.md. Consistent 60 fps and cold/large-show opens remain IN PROGRESS.
