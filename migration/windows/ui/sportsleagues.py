@@ -44,7 +44,7 @@ def tile(key, c, kind):
     """One tile at column c of its line: the logo tile, the name and the second line; a chevron (Leagues) or a switch (League selection)."""
     x = M + c * (TW + GAP)
     out = '<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height><visible>%s</visible>' % (x, TW, TILE_H, u.has(key + 'title'))
-    body = u.row_back(p, key, TW, TILE_H, 0) if kind == 'leagues' else p.image(0, 0, TW, TILE_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
+    body = p.image(0, 0, TW, TILE_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)   # every tile is a fully rounded card (the phone's row_back squares the top or bottom of stacked rows: owner 2026-12-17, flat tops and bottoms)
     body += p.image(16, 16, LOGO, LOGO, p.MEDIA + 'round.png', 'FFF2F2F7', border=32)
     body += p.image(16 + 8, 16 + 8, LOGO - 16, LOGO - 16, u.P(key + 'logo'), p.WHITE, '<aspectratio>keep</aspectratio><visible>%s</visible>' % u.has(key + 'logo'))
     body += ('<control type="group"><visible>%s</visible>%s</control>' % (u.neg(u.has(key + 'logo')), badge(16, 16, LOGO, u.P(key + 'code'))))
