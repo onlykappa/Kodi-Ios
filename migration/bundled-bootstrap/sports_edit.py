@@ -43,7 +43,12 @@ def run(args=()):
         return False
     lap('leagues listed')
     before = sf.load(profile)
-    state = {'off': set(before), 'logos': {}}
+    try:   # saved logos at once, so no letter badge that turns into a logo later
+        have = {r['code']: sports_logos.cached(profile, r['code']) for r in rows}
+        have = {c: p for c, p in have.items() if p}
+    except Exception:
+        have = {}
+    state = {'off': set(before), 'logos': have}
 
     class Sheet(xbmcgui.WindowXMLDialog):
         def onInit(self):

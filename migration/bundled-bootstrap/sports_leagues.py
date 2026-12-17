@@ -29,6 +29,18 @@ def catalog():
     return [{'code':c,'name':n,'sport':sport,'live':0,'next':None,'placeholder':True} for c,n,sport,*_ in sports_espn.LEAGUES]
 
 
+def saved_logos(leagues):
+    """The league logos already saved on this device (no network), keyed by league code; {} when there are none or anything fails."""
+    try:
+        import sports_logos
+        import xbmcvfs
+        profile = xbmcvfs.translatePath('special://profile/')
+        found = {l['code']: sports_logos.cached(profile, l['code']) for l in leagues}
+        return {code: path for code, path in found.items() if path}
+    except Exception:
+        return {}
+
+
 def model(leagues, updated, now, offset, state='ready', logos=None, pad=False):
     """Flat grouped rows for Kodi; order, live counts and next-game wording remain the shared helpers' decisions."""
     props = {'state':state,'subtitle':'%s · %s' % (sm.count_text(len(leagues),'league'),
@@ -111,7 +123,7 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
             self.fetching = False
             self.failed = False
             self.data = seed if seed is not None else _CACHE
-            self.logos = {}
+            self.logos = saved_logos(self.data[0] if self.data is not None else (catalog() if os.name == 'nt' else []))   # the saved logos are there from the first frame: no letter badge that turns into a logo a moment later (owner: tiles turn to boxes)
             self.draw()
             clock_now.lap('rows drawn')
             clock_now.done('first frame' if self.data is not None else 'opened empty (nothing saved to draw)')
