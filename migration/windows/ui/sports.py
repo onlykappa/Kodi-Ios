@@ -62,7 +62,7 @@ def live_card():
     out += p.image(S + sp.PAD, 36, 20, 20, p.MEDIA + 'dot.png', 'FFFF453A', '<visible>%s</visible>' % is_live)
     out += u.text(p, S + sp.PAD + 32, 22, 500, 48, 'LIVE NOW', 'wd_caption', 'FFFF453A').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % is_live, 1)
     out += u.text(p, S + sp.PAD, 22, 500, 48, 'LIVE NOW', 'wd_caption', p.GREY).replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % idle, 1)
-    out += u.text(p, S + sp.PAD, 66, FULL - 2 * sp.PAD - 100, 80, u.P('live.title'), 's_title')
+    out += u.text(p, S + sp.PAD, 66, FULL - 2 * sp.PAD - 100, 80, u.P('live.title'), 'wd_page')
     out += u.text(p, S + sp.PAD, 142, FULL - 2 * sp.PAD - 100, 44, u.P('live.detail'), 'wd_caption', p.GREY)
     out += p.icon(S + FULL - sp.PAD - 34, (LIVE_H - 34) // 2, 34, 'chevron-right.png', p.DIM)
     out = up.quiet('live', out).replace('<control type="group">', '<control type="group"><animation effect="fade" end="55" time="0" condition="!String.IsEmpty(Window().Property(dim))">Conditional</animation>', 1)
@@ -78,7 +78,7 @@ def tile_text(key):
         out += u.text(p, 40, 76, HALF - 140, 36, u.P('up.d1'), 'wd_caption', p.GREY)
         inset = (p.image(24, 126, HALF - 48, 100, p.MEDIA + 'row_only.png', '14FFFFFF', border=43) +
                  u.text(p, 48, 134, 400, 44, u.P('up.day'), 'wd_action') + u.text(p, 48, 176, 400, 36, u.P('up.n'), 'wd_caption', p.GREY) +
-                 p.image(HALF - 48 - 24 - 250, 150, 250, 52, p.MEDIA + 'pill_72.png', '26FFFFFF', border=36) +
+                 p.image(HALF - 48 - 24 - 250, 150, 250, 52, p.MEDIA + 'pill_72.png', '26FFFFFF', border=26) +
                  u.text(p, HALF - 48 - 24 - 250, 150, 250, 52, u.P('up.until'), 'wd_caption', p.GREY, 'center'))
         out += '<control type="group"><visible>%s</visible>%s</control>' % (u.has('up.n'), inset)
     else:
