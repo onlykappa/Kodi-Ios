@@ -145,7 +145,7 @@ def source_secrets(userdata):
 
 def check(source_userdata=None, git_history=False):
     issues=[];allfiles=files();snapshot=ROOT/'snapshot/userdata'
-    def issue(path,rule):issues.append({'path':str(path.relative_to(ROOT)),'rule':rule})
+    def issue(path,rule):issues.append({'path':path.relative_to(ROOT).as_posix(),'rule':rule})
     needles=source_secrets(source_userdata) if source_userdata else set()
     for p in allfiles:
         rel=p.relative_to(ROOT)
