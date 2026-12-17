@@ -21,6 +21,16 @@ import sports_upcoming_page as up
 import sports_edit_button as edit_button
 
 W, H = 1920, 1080
+
+
+def edit_width():
+    """The capsule's width: 330 for "League selection" once sports_edit_button.xml takes a width (the leagues branch), else the 250 of "Edit"."""
+    import inspect
+    return 330 if 'w' in inspect.signature(edit_button.xml).parameters else edit_button.W
+
+
+def edit_xml(x, y):
+    return edit_button.xml(p, x, y, w=edit_width()) if edit_width() != edit_button.W else edit_button.xml(p, x, y)
 M = 72
 S = p.SIDE                                    # the shared drawings start at x = 54
 SHIFT = M - S                                 # so every shared drawing is placed this far right
@@ -205,8 +215,8 @@ def xml():
     ok, bad = 'String.IsEqual(Window().Property(state),ok)', 'String.IsEqual(Window().Property(state),error)'
     head = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG)
     head += p.nav_button(sp.BACK, M - 10 + 18, 16, 'chevron-left.png', 'Close')
-    head += edit_button.xml(p, W - M - edit_button.W, 31)
-    head += p.nav_button(sp.REFRESH, W - M - edit_button.W - 150, 16, 'hdr_refresh.png', 'noop')   # the manual Refresh (board 3b), beside Edit
+    head += edit_xml(W - M - edit_width(), 31)
+    head += p.nav_button(sp.REFRESH, W - M - edit_width() - 150, 16, 'hdr_refresh.png', 'noop')   # the manual Refresh (board 3b), beside Edit
     head += u.text(p, M + 90, 32, 800, 76, 'Sports', 'wd_page') + u.text(p, M + 90, 100, 800, 40, u.P('sub'), 'wd_caption', p.GREY)
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>'

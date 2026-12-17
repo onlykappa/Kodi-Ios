@@ -32,6 +32,16 @@ TAP0 = 47000               # sports_upcoming.DESK_TAP
 BLUE = 'FF0A84FF'
 
 
+def edit_width():
+    """330 for "League selection" once sports_edit_button.xml takes a width (the leagues branch), else the 250 of "Edit"."""
+    import inspect
+    return 330 if 'w' in inspect.signature(edit_button.xml).parameters else edit_button.W
+
+
+def edit_xml(x, y):
+    return edit_button.xml(p, x, y, w=edit_width()) if edit_width() != edit_button.W else edit_button.xml(p, x, y)
+
+
 def grp(height, body, cond='true'):
     return '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>' % (W, height, cond, body)
 
@@ -103,8 +113,8 @@ def page(slots):
     head += ('<control type="button" id="%d"><left>%d</left><top>40</top><width>190</width><height>78</height><label>Refresh</label><font>wd_action</font>'
              '<textcolor>FF0A84FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor><align>center</align><aligny>center</aligny>'
              '<texturefocus colordiffuse="33FFFFFF" border="39">%spill_72.png</texturefocus><texturenofocus colordiffuse="2A0A84FF" border="39">%spill_72.png</texturenofocus></control>'
-             % (up.REFRESH, W - M - 260 - 20 - 190, p.MEDIA, p.MEDIA))
-    head += edit_button.xml(p, W - M - 260, 40)
+             % (up.REFRESH, W - M - edit_width() - 20 - 190, p.MEDIA, p.MEDIA))
+    head += edit_xml(W - M - edit_width(), 40)
     items = ''.join(slot(n) for n in range(slots)) + grp(160, '')
     lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
            '<itemgap>0</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>'
