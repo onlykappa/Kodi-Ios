@@ -32,10 +32,27 @@ def url_for(code):
     return URLS.get(str(code).upper(), '')
 
 
+def _small_target(profile, code):
+    return os.path.join(folder(profile), str(code).upper() + '-s.png')
+
+
+def _small_url(code):
+    """Windows: the league logo at 128 px on ESPN's image resizer (the 500 px original is decoded in full while a long page scrolls, which showed placeholder boxes), or ''."""
+    from urllib.parse import quote
+    url = url_for(code)
+    if not url.startswith(CREST_HOST):
+        return ''
+    return CREST_HOST + 'combiner/i?img=' + quote(url[len(CREST_HOST) - 1:]) + '&w=128&h=128'
+
+
 def cached(profile, code):
-    """The saved file for a league, or ''."""
+    """The saved file for a league, or ''. On Windows the small copy when there is one."""
     if not SAFE.match(str(code)):
         return ''
+    if os.name == 'nt':
+        small_file = _small_target(profile, code)
+        if os.path.isfile(small_file) and os.path.getsize(small_file) > 100:
+            return small_file
     target = os.path.join(folder(profile), str(code).upper() + '.png')
     return target if os.path.isfile(target) and os.path.getsize(target) > 100 else ''
 
@@ -51,8 +68,20 @@ def fetch(profile, code, get=download):
     if not os.path.isabs(str(profile)):   # an untranslated 'special://…' path (tests, a missing Kodi): never write beside the code
         return ''
     have = cached(profile, code)
-    if have:
+    if have and (os.name != 'nt' or have.endswith('-s.png')):
         return have
+    if os.name == 'nt' and SAFE.match(str(code)) and _small_url(code):   # keep the old big file for now, but fetch the small one
+        try:
+            data = get(_small_url(code))
+            if data and len(data) <= MAX_BYTES and data.startswith(b'\x89PNG'):
+                os.makedirs(folder(profile), exist_ok=True)
+                kept = _keep(data, _small_target(profile, code))
+                if kept:
+                    return kept
+        except Exception:
+            pass
+        if have:
+            return have
     url = url_for(code)
     if not url or not SAFE.match(str(code)):
         return ''

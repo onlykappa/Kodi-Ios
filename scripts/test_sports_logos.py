@@ -123,5 +123,28 @@ class CrestHosts(unittest.TestCase):
         self.assertEqual(list(got), ['http://a1.espncdn.com/i/teamlogos/nfl/500/lv.png'])   # keyed by the address the game carries
 
 
+class WindowsSmallLogos(unittest.TestCase):
+    def test_windows_fetches_the_128_px_copy_and_prefers_it(self):
+        import os
+        import tempfile
+        import sports_logos as sl
+        seen = []
+        png = b'\x89PNG' + b'x' * 200
+        def get(url, timeout=8):
+            seen.append(url)
+            return png
+        real = os.name
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                os.name = 'nt'
+                path = sl.fetch(tmp, 'NBA', get)
+                self.assertTrue(path.endswith('NBA-s.png'))
+                self.assertIn('combiner/i?img=', seen[0])
+                self.assertIn('w=128', seen[0])
+                self.assertEqual(sl.cached(tmp, 'NBA'), path)
+            finally:
+                os.name = real
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -175,7 +175,7 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
                         found=sports_logos.paths(xbmcvfs.translatePath('special://profile/'),[l['code'] for l in data[0]])
                         with self.lock:
                             if not self.stop.is_set():
-                                self.logos=found
+                                self.logos={**self.logos,**{c:p for c,p in found.items() if p}}   # keep a logo already on screen when a refresh could not fetch it (it blanked the tile on the next redraw)
                                 self.draw()
                     except Exception as error:
                         log('sports: league logos: %s'%type(error).__name__)
