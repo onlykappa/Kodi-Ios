@@ -34,17 +34,22 @@ def run(args=()):
     import sports_logos
     import sports_provider
     profile = xbmcvfs.translatePath('special://profile/')
+    began = time.time()
+    lap = lambda text: xbmc.log('Kodi iOS Sports: league selection %s at +%.2f s' % (text, time.time() - began), xbmc.LOGINFO)   # where the blank 3-5 s on Windows goes (tester 2026-12-17)
     try:
         rows = sports_provider.get().all_leagues()
     except Exception as error:
         xbmc.log('Kodi iOS Sports: edit could not list leagues: %s' % type(error).__name__, xbmc.LOGWARNING)
         return False
+    lap('leagues listed')
     before = sf.load(profile)
     state = {'off': set(before), 'logos': {}}
 
     class Sheet(xbmcgui.WindowXMLDialog):
         def onInit(self):
+            lap('window up')
             self.draw()
+            lap('rows drawn')
             def fetch_logos():   # the rows draw first; the real logos arrive a moment later and are kept on the phone
                 try:
                     found = sports_logos.paths(profile, [r['code'] for r in rows])
@@ -87,6 +92,7 @@ def run(args=()):
     except RuntimeError:
         xbmcvfs.listdir(os.path.join(xbmcvfs.translatePath('special://skin/'), 'portrait') + '/')
         sheet = Sheet(page.WINDOW, HERE, 'Default', '1080i')
+    lap('window built')
     sheet.doModal()
     del sheet
     return sf.load(profile) != before
