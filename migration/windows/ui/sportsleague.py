@@ -107,6 +107,18 @@ def chain(root):
             extra.set('condition', cond)
         extra.text = str(target)
 
+    first_live = lambda: [(ld.LIVE_TAP + n - 1, has_live(n)) for n in range(1, ld.LIVE_SLOTS + 1)]
+    for ident in (ld.BACK, ld.REFRESH):   # the header row: Down into the first game on the page, Left / Right along it
+        for target, cond in first_live():
+            add_node = nodes.get(ident, [])
+            for node in add_node:
+                add(node, 'ondown', target, cond)
+        for node in nodes.get(ident, []):
+            add(node, 'ondown', ld.UP_TAP)
+    for node in nodes.get(ld.BACK, []):
+        add(node, 'onright', ld.REFRESH)
+    for node in nodes.get(ld.REFRESH, []):
+        add(node, 'onleft', ld.BACK)
     first_up = ld.UP_TAP
     for n in range(1, ld.LIVE_SLOTS + 1):
         for node in nodes.get(ld.LIVE_TAP + n - 1, []):

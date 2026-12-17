@@ -155,6 +155,16 @@ def page(slots):
                     prev.text = 'SetFocus(%d)' % target
             else:
                 ET.SubElement(node, 'onup').text = str(up.BACK)
+    # The header row (Back, Refresh, League selection): Left / Right along it, Down into the first game (nothing else named a way down, so the keys did nothing: PC test 2026-12-17)
+    by_id = {int(n.get('id')): n for n in root.iter('control') if n.get('id', '').isdigit()}
+    header = [i for i in (up.BACK, up.REFRESH, edit_button.ID) if i in by_id]
+    for k, ident in enumerate(header):
+        if k:
+            ET.SubElement(by_id[ident], 'onleft').text = str(header[k - 1])
+        if k + 1 < len(header):
+            ET.SubElement(by_id[ident], 'onright').text = str(header[k + 1])
+        if TAP0 in by_id:
+            ET.SubElement(by_id[ident], 'ondown').text = str(TAP0)
     import wide
     return wide.add_scrollbar('<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode'))
 
