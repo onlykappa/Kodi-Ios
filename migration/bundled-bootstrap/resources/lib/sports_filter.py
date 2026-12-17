@@ -224,6 +224,8 @@ def edit_state(provider):
     plain = {'edit.label': name, 'edit.on': '', 'edit.summary': '', 'edit.count': ''}
     try:
         off = set(provider.off())
+        if not off:   # nothing switched off: the plain button, without reading the whole saved schedule (that read took 2.3-3.9 s on a page's first draw: tester 2026-12-17)
+            return plain
         rows = known(provider.all_leagues())
     except Exception:
         return plain
