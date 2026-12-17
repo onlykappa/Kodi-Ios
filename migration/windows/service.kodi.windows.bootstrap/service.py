@@ -318,6 +318,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         base = os.path.join(str(profile), 'addon_data', 'plugin.video.themoviedb.helper', 'showcache')
         try:
             spec.loader.exec_module(forgetting)
+            threading.Thread(target=show_warm.idle_refresh, args=(xbmc, monitor, forgetting.refresh_pending, log), name='kodi-windows-show-cache-refresh', daemon=True).start()
             threading.Thread(target=show_warm.watch_stop, args=(xbmc, monitor, base, forgetting.forget_episodes, log), name='kodi-windows-show-listings', daemon=True).start()
         except Exception as error:
             log('Kodi Windows show listings: watcher not started (%s)' % type(error).__name__)

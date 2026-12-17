@@ -72,5 +72,40 @@ class Direct(unittest.TestCase):
         self.assertIsNone(showcache.build_direct('info=episodes&tmdb_type=tv&tmdb_id=5', 'k', get))
 
 
+class DeferredRefresh(unittest.TestCase):
+    def test_cached_foreground_listing_queues_instead_of_reentering_the_provider(self):
+        import json
+        import tempfile
+        import time
+        from unittest.mock import Mock, patch
+        params = 'info=seasons&tmdb_type=tv&tmdb_id=5'
+        win = Mock()
+        win.getProperty.return_value = ''
+        xbmc = Mock()
+        with tempfile.TemporaryDirectory() as folder:
+            saved = Path(folder) / 'listing.json'
+            saved.write_text(json.dumps({'t': time.time() - 700, 'sig': 'test', 'items': [{}]}))
+            with patch.object(showcache, '_path', return_value=str(saved)), patch.object(showcache, '_sig', return_value='test'), patch.object(showcache, '_window', return_value=win), patch.object(showcache, 'replay') as replay, patch.dict(sys.modules, {'xbmc': xbmc}):
+                self.assertTrue(showcache.serve(['plugin', '1', '?' + params]))
+            replay.assert_called_once()
+            win.setProperty.assert_called_once_with(showcache.PENDING, params)
+            xbmc.executebuiltin.assert_not_called()
+
+    def test_refresh_waits_for_idle_home_and_consumes_the_pending_listing_once(self):
+        from unittest.mock import Mock, patch
+        xbmc, win = Mock(), Mock()
+        params = 'info=episodes&tmdb_type=tv&tmdb_id=5&season=1'
+        win.getProperty.return_value = params
+        with patch.object(showcache, '_window', return_value=win):
+            xbmc.getCondVisibility.return_value = False
+            self.assertFalse(showcache.refresh_pending(xbmc))
+            xbmc.executebuiltin.assert_not_called()
+            xbmc.getCondVisibility.return_value = True
+            self.assertTrue(showcache.refresh_pending(xbmc))
+        win.clearProperty.assert_called_once_with(showcache.PENDING)
+        win.setProperty.assert_called_once_with(showcache.BYPASS, showcache._key(params))
+        xbmc.executebuiltin.assert_called_once()
+
+
 if __name__ == '__main__':
     unittest.main()

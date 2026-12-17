@@ -324,8 +324,47 @@ class FocusWarm(unittest.TestCase):
         asked = self.run_with([show_] * 12)
         self.assertEqual(len(asked), 2)   # seasons, then season 1
 
+    def test_unchanged_focus_does_not_reopen_the_disk_marker_every_dwell(self):
+        from unittest.mock import patch
+        show_ = ('tvshow', '55')
+        with patch.object(sw, 'run', return_value=0) as warm:
+            self.run_with([show_] * 60)
+        self.assertEqual(warm.call_count, 1)
+
     def test_a_cursor_that_moves_on_or_a_movie_warms_nothing(self):
         self.assertEqual(self.run_with([('tvshow', '1'), ('tvshow', '2'), ('tvshow', '3'), ('movie', '4')] * 3), [])
+
+
+class PrecompilePackageCache(unittest.TestCase):
+    def test_warm_package_skips_walk_and_compile_but_new_package_runs(self):
+        import json
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            addons = root / 'addons'
+            (addons / 'plugin.video.themoviedb.helper').mkdir(parents=True)
+            manifest = root / 'windows-manifest.json'
+            manifest.write_text(json.dumps({'files': {}}))
+            marker = str(root / 'profile/precompile.json')
+            compiled = []
+            precompile.run(str(addons), lambda: False, lambda text: None, compile_dir=compiled.append, marker=marker)
+            self.assertEqual(len(compiled), 1)
+            with patch.object(precompile, 'pyc_count', side_effect=AssertionError('warm launch walked add-ons')):
+                precompile.run(str(addons), lambda: False, lambda text: None, compile_dir=compiled.append, marker=marker)
+            self.assertEqual(len(compiled), 1)
+            manifest.write_text(json.dumps({'files': {'new.py': 'changed'}}))
+            precompile.run(str(addons), lambda: False, lambda text: None, compile_dir=compiled.append, marker=marker)
+            self.assertEqual(len(compiled), 2)
+
+    def test_failed_compile_does_not_mark_the_package_warm(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            addons = root / 'addons'
+            (addons / 'script.module.test').mkdir(parents=True)
+            (root / 'windows-manifest.json').write_text('{}')
+            marker = root / 'precompile.json'
+            precompile.run(str(addons), lambda: False, lambda text: None, compile_dir=lambda folder: False, marker=str(marker))
+            self.assertFalse(marker.exists())
 
 
 if __name__ == '__main__':

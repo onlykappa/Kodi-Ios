@@ -107,6 +107,16 @@ def watch_stop(xbmc, monitor, base, forget, log):
             pass
 
 
+def idle_refresh(xbmc, monitor, refresh, log):
+    """Keep cache rebuilds out of the foreground show/season opening path."""
+    while not monitor.waitForAbort(2.0):
+        try:
+            if refresh(xbmc):
+                log('Kodi Windows show cache: deferred refresh started on idle Home')
+        except Exception as error:
+            log('Kodi Windows show cache: deferred refresh %s' % type(error).__name__)
+
+
 def focused_show(xbmc):
     """TMDb id of the show under the cursor ('' when the focused item is not a show with a TMDb id)."""
     if xbmc.getInfoLabel('ListItem.DBType') != 'tvshow':
@@ -119,19 +129,19 @@ def focus_warm(xbmc, monitor, profile, rpc, log, dwell=0.7, clock=time.monotonic
     """WIN-155: a show reached from search or any page other than Home's rows was never warmed, so its page took 13 s (8 s wait + the 5 s season folder).
     The cursor resting on a show for `dwell` seconds warms its seasons and first season now (the same folders the page opens; TMDb Helper keeps what it builds),
     so the click that follows draws from the saved listing. One show at a time, never while a video plays or a dialog is up. Runs for the life of Kodi. Never raises."""
-    current, since = '', 0.0
+    current, since, warmed = '', 0.0, False
     while not monitor.waitForAbort(0.25):
         try:
             tmdb = '' if xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog') else focused_show(xbmc)
             if tmdb != current:
-                current, since = tmdb, clock()
+                current, since, warmed = tmdb, clock(), False
                 continue
-            if tmdb and clock() - since >= dwell:
+            if tmdb and not warmed and clock() - since >= dwell:
                 began = clock()
                 if run([tmdb], str(profile), rpc, monitor.waitForAbort, lambda: bool(xbmc.getCondVisibility('Player.HasVideo | System.HasActiveModalDialog')), pause=0.1,
                        log=lambda text: log('Kodi Windows ' + text)):
                     log('Kodi Windows show warm: focused show warmed %.1f s after the cursor stopped on it' % (clock() - since))
-                current = ''   # asked (run() keeps its own once-per-TTL list): wait for the cursor to move to another show
+                warmed = True   # Leave the same focus alone, including its on-disk TTL marker.
         except Exception as error:
             log('Kodi Windows show warm: focus watcher %s' % type(error).__name__)
 

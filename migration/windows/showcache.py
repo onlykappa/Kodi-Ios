@@ -19,6 +19,7 @@ REFRESH_EPISODES = 30   # the episodes carry watched marks and resume points, so
 MAX_ITEMS = 300         # a bigger season (830 episodes = 16 MB, a 13 s first write) is not saved; the live build is used
 KEEP = 3 * 86400        # seconds: older than this it is not used at all
 BYPASS = 'ShowCache.Bypass'
+PENDING = 'KodiWindows.ShowCache.Pending'
 FOLDER = 'showcache'
 MAX_FILES = 200         # the folder is trimmed to this many saved listings (oldest first)
 
@@ -137,13 +138,28 @@ def serve(argv):
         import xbmc
         xbmc.log('showcache: served %d items in %.3f s (age %.0f s)' % (len(data['items']), time.perf_counter() - t0, age), xbmc.LOGINFO)
         if not built and age > (REFRESH_EPISODES if _params(paramstring).get('info') == 'episodes' else REFRESH):
-            win.setProperty(BYPASS, key)
-            import xbmc
-            xbmc.executebuiltin('RunPlugin(plugin://plugin.video.themoviedb.helper/?%s)' % paramstring)
+            # Never start another invocation of this provider from inside the
+            # foreground listing. Its full rebuild can hold the next season
+            # behind it even though endOfDirectory has already returned.
+            win.setProperty(PENDING, paramstring)
         return True
     except Exception as error:
         _miss('no saved file' if isinstance(error, (IOError, OSError)) else 'unreadable (%s)' % type(error).__name__)
         return False
+
+
+def refresh_pending(xbmc):
+    """Refresh one saved listing only after navigation has been idle on Home."""
+    if not xbmc.getCondVisibility('Window.IsActive(home) + System.IdleTime(10) + !Player.HasVideo + !System.HasActiveModalDialog'):
+        return False
+    win = _window()
+    params = win.getProperty(PENDING)
+    if not params or not cacheable(params):
+        return False
+    win.clearProperty(PENDING)
+    win.setProperty(BYPASS, _key(params))
+    xbmc.executebuiltin('RunPlugin(plugin://plugin.video.themoviedb.helper/?%s)' % params)
+    return True
 
 
 DIRECT_TIMEOUT = 4
