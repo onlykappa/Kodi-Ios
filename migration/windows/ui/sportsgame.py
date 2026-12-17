@@ -166,7 +166,9 @@ def sources_block():
     out += grp(24, track + fills, ready_live + ' + ' + u.has('sources.bar'))
     out += ''.join(source_row(n, page.SOURCE + n, PLAY_SOURCE + n, ' + ' + LIVE) for n in range(3))
     show = button(SHOW_ALL, M, 10, LW, 76, u.P('sources.all'), False, extra='<onclick>SetProperty(%s,true)</onclick><onclick>SetFocus(%d)</onclick>' % (ALL, page.SCROLL_SOURCE))
-    out += grp(96, show, u.has('sources.all') + ' + ' + LIVE)
+    bar = p.image(M + LW // 2 - 150, 10 + 76 - 16, 300, 4, p.MEDIA + 'white.png', 'FF4EA1FF', '<visible>Control.HasFocus(%d)</visible>' % SHOW_ALL)
+    arrow = u.text(p, M + LW - 90, 10, 60, 76, '\u203a', 'wd_heading', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>Control.HasFocus(%d)</visible>' % SHOW_ALL, 1)
+    out += grp(96, show + bar + arrow, u.has('sources.all') + ' + ' + LIVE)
     out += grp(50, u.text(p, M, 0, LW, 40, u.P('more.text'), 'wd_caption', p.GREY, 'center'), u.has('more.text') + ' + ' + u.has('sources.all') + ' + ' + LIVE)
     return out
 

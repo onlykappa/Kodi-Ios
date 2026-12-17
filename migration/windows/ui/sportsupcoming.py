@@ -83,8 +83,11 @@ def more_row(key):
 
 
 def tap(ident, height, w=FULL):
-    return ('<control type="button" id="%d"><left>%d</left><top>8</top><width>%d</width><height>%d</height><label></label>'
-            '<texturefocus colordiffuse="22FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>') % (ident, M, w, height - 16, p.MEDIA)
+    button = ('<control type="button" id="%d"><left>%d</left><top>8</top><width>%d</width><height>%d</height><label></label>'
+              '<texturefocus colordiffuse="22FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>') % (ident, M, w, height - 16, p.MEDIA)
+    if height == MORE_H:   # "View all N games" is a text link: while focused a thin accent bar under it makes clear Enter opens it
+        button += p.image(M + 40, MORE_H // 2 + 24, 320, 4, p.MEDIA + 'white.png', 'FF4EA1FF', '<visible>Control.HasFocus(%d)</visible>' % ident)
+    return button
 
 
 def slot(n):

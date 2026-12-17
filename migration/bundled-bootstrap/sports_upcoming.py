@@ -235,6 +235,7 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
                     if row.get('vleague'):
                         self.view = (row['vleague'],row['vday'])   # "View all N games": that league for that day, in place
                         self.draw()
+                        self.to_top()
                         row = {}
                 if row.get('game') is not None: on_game(row['game'],log)
             elif ident == page.edit_button.ID:
@@ -267,8 +268,16 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
                 with self.lock:
                     self.view = None
                     self.draw()
+                    self.to_top()
             else:
                 self.finish()
+
+        def to_top(self):
+            """The rows were redrawn in place: put focus (and with it the list's scroll offset) back on the first row, so the header and the first row show whole (owner 2026-12-17: View all opened scrolled)."""
+            try:
+                self.setFocusId(DESK_TAP)
+            except Exception:
+                pass
 
         def finish(self):
             with self.lock:

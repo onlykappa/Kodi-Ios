@@ -151,12 +151,22 @@ def card(slot, col):
     return out
 
 
+def link_focus(ident, bar_x, bar_y, bar_w, arrow_x, h):
+    """The focus look of a text link: a 4 px accent bar under its label and a small arrow at its right, drawn only while `ident` has focus."""
+    vis = '<visible>Control.HasFocus(%d)</visible>' % ident
+    return (p.image(bar_x, bar_y, bar_w, 4, p.MEDIA + 'white.png', 'FF4EA1FF', vis) +
+            u.text(p, arrow_x - 6, 0, 30, h, '\u203a', 'wd_heading', 'FF4EA1FF', 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll>' + vis, 1))
+
+
 def items():
     out = grp(LIVE_H + GAP, live_card())
     out += grp(TILE_H + GAP, tile(sp.UPCOMING, 'up', S, 'up') + tile(sp.LEAGUES, 'lg', S + HALF + GAP, 'lg'))
-    see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label>See all</label><font>wd_caption</font>'
-               '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><align>right</align><aligny>center</aligny><textoffsetx>0</textoffsetx><scroll>false</scroll>'
-               '<texturefocus /><texturenofocus /></control>' % (sp.SEE_ALL, S + FULL - 260, HEAD_H, p.GREY, p.WHITE))
+    # a text link: plain when idle; focused it gets a thin bar under it and a small arrow at its right, so it is clear Enter opens it (owner 2026-12-17)
+    see_all = (u.text(p, S + FULL - 260, 0, 260 - 40, HEAD_H, 'See all', 'wd_caption', p.GREY, 'right') +
+               u.text(p, S + FULL - 260, 0, 260 - 40, HEAD_H, 'See all', 'wd_caption', p.WHITE, 'right').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>Control.HasFocus(%d)</visible>' % sp.SEE_ALL, 1) +
+               link_focus(sp.SEE_ALL, S + FULL - 40 - 100, HEAD_H // 2 + 22, 100, S + FULL - 34, HEAD_H) +
+               '<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label></label>'
+               '<texturefocus /><texturenofocus /></control>' % (sp.SEE_ALL, S + FULL - 260, HEAD_H))
     out += grp(HEAD_H, u.text(p, S + 10, 12, 600, 70, 'Up next', 'wd_heading') + see_all, u.has('next.0.lines') + ' | ' + u.has('next.empty'))
     out += grp(CARD_H + GAP, ''.join(card(n, n) for n in range(SHOWN)), u.has('next.0.lines'))
     empty = p.image(S, 0, FULL, 150, p.MEDIA + 'row_only.png', p.SURFACE, border=43) + u.text(p, S + sp.PAD, 0, FULL - 2 * sp.PAD, 150, u.P('next.empty'), 'wd_action', p.GREY, 'center')

@@ -264,6 +264,8 @@ def run(args=()):
             try:
                 import sports_warm
                 sports_warm.start(lambda text: xbmc.log('Kodi iOS Sports: ' + text, xbmc.LOGINFO))   # an Up next game opens without waiting for the game page's imports
+                if DESK:   # the first open of Leagues took 2.4 s on a fresh start (a 78 ms reopen): that was the imports and the byte-code compile, so load them while the home is on screen
+                    sports_warm.start(lambda text: xbmc.log('Kodi iOS Sports: ' + text, xbmc.LOGINFO), modules=sports_warm.DESK_MODULES)
             except Exception:
                 pass
             try:   # DEC-082: the Live channels row shows only when a playlist has sports channels
