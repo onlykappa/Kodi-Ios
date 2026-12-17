@@ -209,6 +209,8 @@ def run(game, provider=None, clock=time.time, search=False):
     provider = provider or sports_provider.get()
     log = lambda text:xbmc.log(text,xbmc.LOGINFO)
     game_id = game['id']
+    if os.name == 'nt' and game.get('state') != 'live':
+        search = False   # Windows (owner rule): a game that has not started is not searched for; the page says it has not started
 
     class Game(xbmcgui.WindowXMLDialog):
         def onInit(self):

@@ -220,6 +220,7 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
             threading.Thread(target=work, daemon=True).start()
 
         def onClick(self, ident):
+            log('league page: click on control %s' % ident)   # first-tap-ignored check (PC test 2026-12-17)
             if ident == BACK:
                 self.finish()
             elif ident in (REFRESH, RETRY):

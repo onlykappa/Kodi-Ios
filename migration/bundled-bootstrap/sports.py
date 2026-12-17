@@ -19,6 +19,7 @@ from sports_routes import available  # noqa: E402,F401  (the page tests and the 
 
 ROUTES = {sp.LIVE: 'sports_live', sp.UPCOMING: 'sports_upcoming', sp.LEAGUES: 'sports_leagues', sp.SEE_ALL: 'sports_upcoming'}
 BACK_KEYS = (9, 10, 92, 110)
+DESK_RELOAD_EVERY = 60   # Windows: seconds between real data reloads while the hub is open
 REFRESH_EVERY = 15   # seconds between the hub's own refreshes while it is open
 ERROR = {'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load sports right now',
          'err.text': 'The sports add-ons didn’t answer. Check the connection, then try again.', 'err.button': 'Try again'}
@@ -249,6 +250,7 @@ def run(args=()):
             if sports_fresh.remembered(sports_provider.get()):
                 self.fetch(False)   # last time's answer at once, the real one right behind it
             self.fetch(True)
+            self.reloaded = time.monotonic()
             def refresh_loop():   # the hub keeps itself current: live count, next game, up next (owner: times must be live)
                 import page_wait
                 monitor = xbmc.Monitor()
@@ -256,7 +258,12 @@ def run(args=()):
                 while not page_wait.idle(self.stop, monitor, 1):
                     if time.monotonic() - last >= REFRESH_EVERY:
                         last = time.monotonic()
-                        self.fetch(False)
+                        now = time.monotonic()
+                        if DESK and now - self.reloaded >= DESK_RELOAD_EVERY:   # Windows: the data itself is re-read every minute while the hub is open, so "Updated N min ago" does not age on a page left open (PC test 2026-12-17: 14 min)
+                            self.reloaded = now
+                            self.fetch(True)
+                        else:
+                            self.fetch(False)
             threading.Thread(target=refresh_loop, daemon=True).start()
             if args and args[0] == 'scrolltest':   # started from Settings search ("scroll test"): the hub scrolls itself, part by part (ISSUE-429)
                 def scroll_test():
