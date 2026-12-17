@@ -33,9 +33,9 @@ BLUE = 'FF0A84FF'
 
 
 def edit_width():
-    """330 for "League selection" once sports_edit_button.xml takes a width (the leagues branch), else the 250 of "Edit"."""
+    """360 for "League selection" once sports_edit_button.xml takes a width (the leagues branch), else the 250 of "Edit"."""
     import inspect
-    return 330 if 'w' in inspect.signature(edit_button.xml).parameters else edit_button.W
+    return 360 if 'w' in inspect.signature(edit_button.xml).parameters else edit_button.W
 
 
 def edit_xml(x, y):
