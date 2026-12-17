@@ -28,9 +28,13 @@ class Game(unittest.TestCase):
         shared += list(feed_page.TAB_IDS.values()) + list(feed_page.QTR_IDS.values())
         for ident in shared:
             self.assertIn(str(ident), self.ids, ident)
-        for n in range(page.SLOTS):
+        for n in range(3):   # the three best on the page
             self.assertIn(str(page.SOURCE + n), self.ids)
             self.assertIn(str(sg.PLAY_SOURCE + n), self.ids)
+        for n in range(page.SLOTS):   # all of them in the list that opens over the page (the ids the page script already handles)
+            self.assertIn(str(page.SCROLL_SOURCE + n), self.ids)
+            self.assertIn(str(sg.SCROLL_PLAY + n), self.ids)
+        self.assertIn(str(sg.SHOW_ALL), self.ids)
 
     def test_logos_are_centred_over_the_name_and_record_with_a_letter_badge_fallback(self):
         for side in ('away', 'home'):
@@ -55,6 +59,17 @@ class Game(unittest.TestCase):
         for words in ('Best', 'Also good', 'This game has not started', 'No source for this game yet', 'Remind me', 'Look again', 'Looking for sources'):
             self.assertIn(words, self.text)
         self.assertNotIn('League selection', self.text)
+
+    def test_hd_only_from_720p_and_speed_and_watching_are_separate_properties(self):
+        import sports_source_view as view
+        import sports_source_check as check
+        rows = view.build([{'id': 'a', 'quality': '1080p', 'addon': 'x', 'viewers': 214}, {'id': 'b', 'quality': '480p', 'addon': 'y'}], {}, 1000, None, False, False, desktop=True)['rows']
+        by = {r['source']['id']: r for r in rows}
+        self.assertTrue(by['a']['hd'])
+        self.assertFalse(by['b']['hd'])
+        self.assertEqual(by['a']['watch'], '214 watching')
+        self.assertEqual(by['b']['watch'], '')
+        self.assertIn('speed', by['a'])
 
     def test_two_columns_each_with_a_scroll_bar(self):
         self.assertIn(str(sg.LEFT_BAR), self.ids)

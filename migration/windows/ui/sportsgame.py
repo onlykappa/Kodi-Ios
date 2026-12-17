@@ -30,7 +30,7 @@ RZ = 0.80                         # the shared feed controls (drawn for a 1080 c
 TOP = 130
 LIST, LEFT_BAR, RIGHT_LIST, RIGHT_BAR = page.LIST, 9398, 9301, 9399
 PLAY_SOURCE = 51000               # sports_game.PLAY_SOURCE
-ROW_H = 128
+ROW_H = 104
 SOURCE_SLOTS = page.SLOTS
 BLUE = 'FF0A84FF'
 CARD_H = 330
@@ -107,58 +107,82 @@ def chip(x, y, w, text, tint, ink, cond):
             page.capsule(p, 0, 0, w, 40, tint) + u.text(p, 0, 0, w, 40, text, 'wd_caption', ink, 'center') + '</control>')
 
 
-def source_row(n):
-    """One source: its picture size (a small green HD from 720p), the speed bars and "6.1 Mb/s . 214 watching", Best / Also good, a round play button. A row still being checked
-    says so; a row that did not start is dimmed."""
+SHOW_ALL, CLOSE_ALL, ALL_LIST = 9013, 9014, 9410
+SCROLL_PLAY = 51100              # sports_game.SCROLL_PLAY
+ALL = 'allsources'
+
+
+def source_row(n, row_id, play_id, cond=''):
+    """One source (owner-approved board windows-sports-sources-round-3b.html, 2026-12-17): its picture size with a green HD only when the stream really is 720p or more
+    (source.N.hd), a small grey "N watching" under it when the count is known, the connection speed (signal bars and Mb/s, or "Measuring speed..." until it is measured),
+    Best / Also good, a round play button. A row that did not start is dimmed."""
     key = 'source.%d.' % n
     is_ = lambda value: SHOWN % (key + 'pill', value)
     ready, checking, waiting, dead = is_('ready'), is_('checking'), is_('waiting'), is_('dead')
     best = SHOWN % (key + 'best', 'true')
     b = p.image(M, 4, LW, ROW_H - 8, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
-    b += u.tap(p, page.SOURCE + n, M, 0, LW, ROW_H)
-    b += ('<control type="grouplist"><left>%d</left><top>20</top><width>520</width><height>48</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
-          '<control type="label"><width max="380">auto</width><height>48</height><font>wd_action</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
-          '<control type="label"><width>50</width><height>48</height><font>wd_button</font><textcolor>%s</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
+    b += u.tap(p, row_id, M, 0, LW, ROW_H)
+    b += ('<control type="grouplist"><left>%d</left><top>12</top><width>300</width><height>44</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
+          '<control type="label"><width max="220">auto</width><height>44</height><font>wd_action</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
+          '<control type="label"><width>50</width><height>44</height><font>wd_button</font><textcolor>%s</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
           '<visible>%s</visible></control></control>') % (M + 28, p.WHITE, u.P(key + 'title'), p.GREEN, u.has(key + 'hd'))
+    b += u.text(p, M + 28, ROW_H - 46, 300, 32, u.P(key + 'watch'), 'wd_caption', p.GREY)
+    sx = M + 350
     for level in (1, 2, 3):
         for i in range(3):
             lit = page.BAR_TONES[level] if i < level else '33EBEBF5'
-            b += page.upright(p, M + 28 + i * 13, 84 + 30 - page.BAR_HEIGHTS[i] * 30 // 32, 8, page.BAR_HEIGHTS[i] * 30 // 32, lit, '%s + String.IsEqual(Window().Property(%sbars),%d)' % (ready, key, level))
-    no_bars = SHOWN % (key + 'bars', '0')
-    b += u.text(p, M + 28, 74, 560, 40, u.P(key + 'meta'), 'wd_caption', p.GREY).replace('</control>', '<visible>%s + %s</visible></control>' % (ready, no_bars), 1)
-    b += u.text(p, M + 28 + 52, 74, 520, 40, u.P(key + 'meta'), 'wd_caption', p.GREY).replace('</control>', '<visible>%s + !%s</visible></control>' % (ready, no_bars), 1)
-    b += u.text(p, M + 28, 74, 560, 40, 'Measuring speed…', 'wd_caption', p.GREY).replace('</control>', '<visible>[%s | %s]</visible></control>' % (checking, waiting), 1)
-    b += u.text(p, M + 28, 74, 560, 40, 'Did not start', 'wd_caption', p.GREY).replace('</control>', '<visible>%s</visible></control>' % dead, 1)
-    right = M + LW - 28
-    disc = 80
-    b += chip(right - disc - 20 - 120, (ROW_H - 40) // 2, 120, 'Best', 'FF16324F', p.ACCENT, '%s + %s' % (ready, best))
-    b += chip(right - disc - 20 - 150, (ROW_H - 40) // 2, 150, 'Also good', 'FF3A3A3C', p.GREY, '%s + !%s' % (ready, best))
-    b += chip(right - disc - 20 - 150, (ROW_H - 40) // 2, 150, 'Checking…', 'FF16324F', p.ACCENT, '[%s | %s]' % (checking, waiting))
+            h = page.BAR_HEIGHTS[i] * 30 // 32
+            b += page.upright(p, sx + i * 13, (ROW_H - 30) // 2 + 30 - h, 8, h, lit, '%s + String.IsEqual(Window().Property(%sbars),%d)' % (ready, key, level))
+    b += u.text(p, sx + 52, 0, 200, ROW_H, u.P(key + 'speed'), 'wd_body', p.GREY).replace('</control>', '<visible>%s</visible></control>' % ready, 1)
+    b += u.text(p, sx, 0, 260, ROW_H, 'Measuring speed\u2026', 'wd_caption', p.GREY).replace('</control>', '<visible>[%s | %s]</visible></control>' % (checking, waiting), 1)
+    b += u.text(p, sx, 0, 260, ROW_H, 'Did not start', 'wd_caption', p.GREY).replace('</control>', '<visible>%s</visible></control>' % dead, 1)
+    right, disc = M + LW - 24, 72
+    cw = 140
+    b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Best', 'FF16324F', p.ACCENT, '%s + %s' % (ready, best))
+    b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Also good', 'FF3A3A3C', p.GREY, '%s + !%s' % (ready, best))
+    b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Checking\u2026', 'FF16324F', p.ACCENT, '[%s | %s]' % (checking, waiting))
     y = (ROW_H - disc) // 2
     b += p.image(right - disc, y, disc, disc, p.MEDIA + 'dot.png', '2EEBEBF5', '<visible>%s + !%s</visible>' % (ready, best))
     b += p.image(right - disc, y, disc, disc, p.MEDIA + 'dot.png', p.WHITE, '<visible>%s + %s</visible>' % (ready, best))
-    b += p.image(right - disc + 29, y + 22, 28, 36, p.MEDIA + 'play.png', p.WHITE, '<visible>%s + !%s</visible>' % (ready, best), aspect='>keep')
-    b += p.image(right - disc + 29, y + 22, 28, 36, p.MEDIA + 'play.png', 'FF000000', '<visible>%s + %s</visible>' % (ready, best), aspect='>keep')
-    b += '<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus colordiffuse="4DFFFFFF">%sdot.png</texturefocus><texturenofocus /><visible>%s</visible><onleft>%d</onleft></control>' % (
-        PLAY_SOURCE + n, right - disc, y, disc, disc, p.MEDIA, ready, page.SOURCE + n)
+    b += p.image(right - disc + 26, y + 20, 26, 32, p.MEDIA + 'play.png', p.WHITE, '<visible>%s + !%s</visible>' % (ready, best), aspect='>keep')
+    b += p.image(right - disc + 26, y + 20, 26, 32, p.MEDIA + 'play.png', 'FF000000', '<visible>%s + %s</visible>' % (ready, best), aspect='>keep')
+    b += ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus colordiffuse="4DFFFFFF">%sdot.png</texturefocus>'
+          '<texturenofocus /><visible>%s</visible><onleft>%d</onleft></control>') % (play_id, right - disc, y, disc, disc, p.MEDIA, ready, row_id)
     b += '<animation effect="fade" start="100" end="55" time="0" condition="%s">Conditional</animation>' % dead
-    row = grp(ROW_H, b, u.has(key + 'pill'))
-    node = ET.fromstring(row)
-    row_btn = next(c for c in node.iter('control') if c.get('id') == str(page.SOURCE + n))
-    ET.SubElement(row_btn, 'onright').text = str(PLAY_SOURCE + n)
+    node = ET.fromstring(grp(ROW_H, b, u.has(key + 'pill') + cond))
+    row_btn = next(c for c in node.iter('control') if c.get('id') == str(row_id))
+    ET.SubElement(row_btn, 'onright').text = str(play_id)
     return ET.tostring(node, encoding='unicode')
 
 
 def sources_block():
+    """Sources on the page: the three best, then "Show all N sources" (which opens the whole list over the page); the ones that did not start are noted under it."""
     head = u.text(p, M + 8, 24, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 28, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
     out = grp(90, head, STATE('ready'))
     track = p.image(M, 6, LW, 8, p.MEDIA + 'white.png', '33EBEBF5')
     fills = ''.join(p.image(M, 6, max(16, LW * n // 10), 8, p.MEDIA + 'white.png', p.ACCENT,
                             '<visible>%s + %s + !%s</visible>' % (STATE('ready'), SHOWN % ('sources.bar', n), SHOWN % ('sources.bar.done', 'true'))) for n in range(1, 11))
     out += grp(24, track + fills, STATE('ready') + ' + ' + u.has('sources.bar'))
-    out += ''.join(source_row(n) for n in range(SOURCE_SLOTS))
-    out += grp(90, u.link(p, page.MORE, M, 0, LW, 90, u.P('more.text'), 'center', 'wd_body'), u.has('more.text'))
+    out += ''.join(source_row(n, page.SOURCE + n, PLAY_SOURCE + n) for n in range(3))
+    show = button(SHOW_ALL, M, 10, LW, 76, u.P('sources.all'), False, extra='<onclick>SetProperty(%s,true)</onclick><onclick>SetFocus(%d)</onclick>' % (ALL, page.SCROLL_SOURCE))
+    out += grp(96, show, u.has('sources.all'))
+    out += grp(50, u.text(p, M, 0, LW, 40, u.P('more.text'), 'wd_caption', p.GREY, 'center'), u.has('more.text') + ' + ' + u.has('sources.all'))
     return out
+
+
+def all_sources_overlay():
+    """The full list (best first, the 3 on the page included) over the game page; scrolls only when there are more than six."""
+    rows = ''.join(source_row(n, page.SCROLL_SOURCE + n, SCROLL_PLAY + n) for n in range(SOURCE_SLOTS))
+    top = 110
+    panel = u.card(p, M - 24, 40, LW + 48, H - 80)
+    panel += u.text(p, M + 8, 56, 500, 56, 'All sources', 'wd_heading', p.WHITE) + u.text(p, M + 380, 62, LW - 380 - 170, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
+    panel += button(CLOSE_ALL, M + LW - 150, 52, 150, 64, 'Close', False, extra='<onclick>ClearProperty(%s)</onclick>' % ALL)
+    lst = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>0</itemgap>'
+           '<usecontrolcoords>true</usecontrolcoords><scrolltime tween="cubic" easing="out">200</scrolltime>%s%s</control>') % (
+               ALL_LIST, top + 20, W, H - top - 60, rows,
+               grp(80, u.link(p, page.MORE, M, 0, LW, 80, u.P('more.text'), 'center', 'wd_body'), u.has('more.text')))
+    dim = p.image(0, 0, W, H, p.MEDIA + 'white.png', 'E6000000')
+    return '<control type="group"><visible>%s</visible>%s%s%s</control>' % (u.has(ALL), dim, panel, lst)
 
 
 def empty_block():
@@ -240,15 +264,25 @@ def navigation(root):
             extra.text = str(target)
     put(page.BACK, 'onright', page.REFRESH)
     put(page.REFRESH, 'onleft', page.BACK)
-    for n in range(SOURCE_SLOTS):   # a button inside a group of a grouplist does not find the next row by itself (PC #139): name Down and Up
-        ident = page.SOURCE + n
-        for m in range(n + 1, min(n + 4, SOURCE_SLOTS)):
-            put(ident, 'ondown', page.SOURCE + m, u.has('source.%d.pill' % m))
-            put(PLAY_SOURCE + n, 'ondown', PLAY_SOURCE + m, u.has('source.%d.pill' % m))
-        for m in range(n - 1, max(n - 4, -1), -1):
-            put(ident, 'onup', page.SOURCE + m, u.has('source.%d.pill' % m))
-            put(PLAY_SOURCE + n, 'onup', PLAY_SOURCE + m, u.has('source.%d.pill' % m))
-    below = [page.AUTO, page.AUTO_SLOW, page.REMIND, page.REMIND_ON, page.SEARCH_RETRY, page.RETRY, page.SOURCE, page.MORE]
+    for rows, plays, count in ((page.SOURCE, PLAY_SOURCE, 3), (page.SCROLL_SOURCE, SCROLL_PLAY, SOURCE_SLOTS)):
+        for n in range(count):   # a button inside a group of a grouplist does not find the next row by itself (PC #139): name Down and Up
+            for m in range(n + 1, min(n + 4, count)):
+                put(rows + n, 'ondown', rows + m, u.has('source.%d.pill' % m))
+                put(plays + n, 'ondown', plays + m, u.has('source.%d.pill' % m))
+            for m in range(n - 1, max(n - 4, -1), -1):
+                put(rows + n, 'onup', rows + m, u.has('source.%d.pill' % m))
+                put(plays + n, 'onup', plays + m, u.has('source.%d.pill' % m))
+    for ident in (page.SOURCE + 2, PLAY_SOURCE + 2):
+        put(ident, 'ondown', SHOW_ALL, u.has('sources.all'))
+    put(SHOW_ALL, 'onup', page.SOURCE + 2)
+    put(SHOW_ALL, 'onright', next(iter(feed_page.TAB_IDS.values())))
+    put(CLOSE_ALL, 'ondown', page.SCROLL_SOURCE)
+    put(page.SCROLL_SOURCE, 'onup', CLOSE_ALL)
+    put(SCROLL_PLAY, 'onup', CLOSE_ALL)
+    for n in range(SOURCE_SLOTS):
+        for ident in (page.SCROLL_SOURCE + n, SCROLL_PLAY + n):
+            put(ident, 'ondown', page.MORE, u.has('more.text') + ' + String.IsEmpty(Window().Property(source.%d.pill))' % (n + 1 if n + 1 < SOURCE_SLOTS else n))
+    below = [page.AUTO, page.AUTO_SLOW, page.REMIND, page.REMIND_ON, page.SEARCH_RETRY, page.RETRY, page.SOURCE, SHOW_ALL]
     for top in (page.BACK, page.REFRESH):
         for target in below:
             put(top, 'ondown', target)
@@ -260,9 +294,9 @@ def navigation(root):
     put(page.SOURCE, 'onup', page.BACK)
     for ident in (page.AUTO, page.AUTO_SLOW, page.REMIND, page.REMIND_ON, page.SEARCH_RETRY, page.RETRY):
         put(ident, 'onup', page.BACK)
-    for ident in (page.MORE, page.AUTO, page.AUTO_SLOW, page.REMIND, page.REMIND_ON, page.SEARCH_RETRY):
+    for ident in (page.AUTO, page.AUTO_SLOW, page.REMIND, page.REMIND_ON, page.SEARCH_RETRY):
         put(ident, 'onright', next(iter(feed_page.TAB_IDS.values())))
-    for n in range(SOURCE_SLOTS):
+    for n in range(3):
         put(PLAY_SOURCE + n, 'onright', next(iter(feed_page.TAB_IDS.values())))
     for tab in feed_page.TAB_IDS.values():
         put(tab, 'ondown', RIGHT_BAR)
@@ -272,7 +306,7 @@ def build():
     left = ('<control type="grouplist" id="%d"><left>0</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><itemgap>0</itemgap>'
             '<usecontrolcoords>true</usecontrolcoords><pagecontrol>%d</pagecontrol><scrolltime tween="cubic" easing="out">220</scrolltime>%s</control>') % (
                 LIST, TOP, M + LW + 30, H - TOP, LEFT_BAR, left_column())
-    body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + left + right_column(p) + header() + bar(LEFT_BAR, M + LW + 24, LIST) + bar(RIGHT_BAR, 1902, RIGHT_LIST) + sheet()
+    body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + left + right_column(p) + header() + bar(LEFT_BAR, M + LW + 24, LIST) + bar(RIGHT_BAR, 1902, RIGHT_LIST) + all_sources_overlay() + sheet()
     text = ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- Sports game page, Windows desktop (approved board 2026-12-17, round 3) -->\n'
             '<window><defaultcontrol always="false">%d</defaultcontrol><controls>%s</controls></window>') % (page.BACK, body)
     root = ET.fromstring(text)

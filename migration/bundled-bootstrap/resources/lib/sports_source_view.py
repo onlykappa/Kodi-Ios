@@ -105,7 +105,7 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         if state == check.DEAD:
             if desktop:
                 height = _height(s, result)
-                dead.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': 0, 'meta': 'Did not start',
+                dead.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': 0, 'speed': '', 'watch': '', 'meta': 'Did not start',
                              'pill': 'dead', 'measured': False, 'good': False, 'slow': False})
             continue                                   # a stream that did not answer is not listed: nothing useful to show for it
         measurable = bool(wanted) and probe_mod.checkable(s)
@@ -116,7 +116,7 @@ def build(sources, results, now, found_at, checking, wanted, searching=False, ex
         else:
             pill = 'waiting'
         height = _height(s, result)
-        rows.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': bars_for(result),
+        rows.append({'source': s, 'title': '%dp' % height if height else 'Stream', 'height': height, 'hd': height >= HD_FROM, 'bars': bars_for(result), 'speed': speed_text(result), 'watch': '{:,} watching'.format(rank_mod.viewers(s)) if rank_mod.viewers(s) else '',
                      'meta': _meta(rank_mod.viewers(s), result), 'pill': pill, 'measured': bool(bars_for(result)), 'good': is_good(result), 'slow': state == check.SLOW})
     out['rows'], out['order'] = rows, [r['source'] for r in rows]
     if not rows:

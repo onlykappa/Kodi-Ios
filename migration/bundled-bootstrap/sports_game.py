@@ -145,14 +145,15 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
     if game and not sources and state != 'error' and not reminder and not game.get('state')=='live':
         props['remind.note'] = "No source yet. Tap Remind me for a notification when one is ready."
     shown = view['shown']
+    props['sources.all'] = 'Show all %d sources' % sum(1 for r in view['rows'] if r['pill'] != 'dead') if sum(1 for r in view['rows'] if r['pill'] != 'dead') > 3 else ''   # Windows: the first three are on the page, the rest open over it
     for n in range(page.SLOTS):
         values = {}
         if n < len(shown):
             row = shown[n]
-            values = {'title':row['title'],'hd':'true' if row['hd'] else '','meta':row['meta'],'bars':str(row['bars']),'pill':row['pill'],
+            values = {'title':row['title'],'hd':'true' if row['hd'] else '','meta':row['meta'],'speed':row.get('speed',''),'watch':row.get('watch',''),'bars':str(row['bars']),'pill':row['pill'],
                       'best':'true' if view['best'] >= 0 and row['source'] is view['rows'][view['best']]['source'] else '',
                       'pos':'only' if len(shown)==1 else 'first' if n==0 else 'last' if n==len(shown)-1 else 'mid'}
-        for key in ('title','hd','meta','bars','pill','best','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
+        for key in ('title','hd','meta','speed','watch','bars','pill','best','pos'):props['source.%d.%s' % (n,key)] = values.get(key,'')
     return props,sources
 
 
@@ -873,6 +874,8 @@ def run(game, provider=None, clock=time.time, search=False):
         def onAction(self,action):
             if action.getId() in BACK_KEYS and self.getProperty('sheet.on'):   # Back closes the sheet first, then the page
                 self.close_sheet();return
+            if action.getId() in BACK_KEYS and self.getProperty('allsources'):   # Windows: the full source list is over the page; Back closes it first
+                self.clearProperty('allsources');return
             import gesture_note
             if not hasattr(self,'_gestures'):self._gestures=gesture_note.Tracker(lambda text:__import__('xbmc').log(text,__import__('xbmc').LOGINFO))
             self._gestures.feed(action)

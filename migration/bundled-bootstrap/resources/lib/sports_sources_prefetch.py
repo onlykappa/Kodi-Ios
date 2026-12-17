@@ -64,8 +64,10 @@ class Prefetch:
             del self.attempts[gone]   # it ended: forget it
         for gone in [gid for gid in self.first_seen if gid not in live]:
             del self.first_seen[gone]
-        for gid in live:
-            self.first_seen.setdefault(gid, now)
+        for game in games:
+            if game['id'] not in self.first_seen:
+                self.first_seen[game['id']] = now
+                self.log('prefetch: %s %s went live (seen at tick; start %s s ago; %s)' % (game.get('league'), game['id'], int(now - (game.get('start') or now)), 'has sources' if game.get('sources') else 'no source yet'))
         chosen = None
         with self.lock:
             def new(g):
@@ -89,6 +91,8 @@ class Prefetch:
     def _search(self, provider, game):
         gid = game['id']
         began = self.clock()
+        seen = self.first_seen.get(gid)
+        self.log('prefetch: %s search started (%s s after it went live)' % (gid, int(began - seen) if seen else '?'))
         try:
             token = provider.request_game(gid)
             while provider.searching_game(gid, token) and self.clock() - began < MAX_SEARCH:
@@ -102,7 +106,7 @@ class Prefetch:
                 provider.cancel_game_search(token)
             found = provider.game(gid)
             count = len((found or {}).get('sources') or [])
-            self.log('prefetch: %s %s: %s' % (game.get('league'), gid, ('%d source(s) ready' % count) if count else 'no source yet'))
+            self.log('prefetch: %s %s: %s (search took %d s, %s s after it went live)' % (game.get('league'), gid, ('%d source(s) ready' % count) if count else 'no source yet', self.clock() - began, int(self.clock() - seen) if seen else '?'))
         except Exception as error:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
 
