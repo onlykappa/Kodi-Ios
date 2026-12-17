@@ -38,6 +38,7 @@ FULL = W - 2 * M                              # 1776
 GAP = 24
 HALF = (FULL - GAP) // 2                      # 876
 TOP = 168
+TILE_H = 176                                  # room for the Upcoming tile's second detail line
 LIVE_H = 220                                  # shorter than the phone's 269: the first row of games should show without scrolling
 CHAN_H = 110
 HEAD_H = 96
@@ -57,7 +58,7 @@ def live_card():
     out += u.text(p, S + sp.PAD, 22, 500, 48, 'LIVE NOW', 'p_foot_b', p.GREY)
     out += u.text(p, S + sp.PAD, 72, FULL - 2 * sp.PAD - 300, 62, u.P('live.title'), 'p_h3')
     out += p.textbox(S + sp.PAD, 138, FULL - 2 * sp.PAD - 300, 70, u.P('live.detail'), 'p_foot', 'EBFFFFFF')
-    out = up.quiet('live', out)
+    out = up.quiet('live', out).replace('<control type="group">', '<control type="group"><animation effect="fade" end="55" time="0" condition="!String.IsEmpty(Window().Property(dim))">Conditional</animation>', 1)
     out += ('<control type="button" id="%d"><left>%d</left><top>0</top><width>%d</width><height>%d</height><label></label>'
             '<texturefocus colordiffuse="30FFFFFF" border="43">%srow_only.png</texturefocus><texturenofocus /></control>' % (sp.LIVE, S, FULL, LIVE_H, p.MEDIA))
     return out
@@ -71,12 +72,21 @@ def badge():
             % (S + FULL - sp.PAD - 250, u.has('live.badge'), body))
 
 
+def tile_text(key):
+    """Title, then two detail lines (board 3b: "Next: Red Wings v Capitals · 4:00 PM" over "Today 14 games · in 6 h 37 min"); a tile with one line centres it lower."""
+    out = u.text(p, sp.PAD, 22, HALF - 2 * sp.PAD - 50, 58, u.P(key + '.title'), 'p_h3')
+    out += u.text(p, sp.PAD, 82, HALF - 2 * sp.PAD - 50, 40, u.P(key + '.d1'), 'p_foot', 'EBFFFFFF')
+    out += u.text(p, sp.PAD, 122, HALF - 2 * sp.PAD - 50, 40, u.P(key + '.d2'), 'p_foot', 'B3FFFFFF')
+    out += u.glyph(p, HALF - sp.PAD - 8, TILE_H // 2, 36, 'chevron-right.png', 'EBFFFFFF')
+    return out
+
+
 def tile(ident, key, x, texture):
     """The shared gradient tile at half width: the gradient image and the focus mask are nine-sliced so the corners stay round."""
-    out = up.quiet('tiles', p.image(0, 0, HALF, sp.TILE_H, p.MEDIA + 'sports_%s.png' % texture, p.WHITE, aspect='>stretch', border=54) + sp._text_block(p, HALF, sp.TILE_H, key, False))
+    out = up.quiet('tiles', p.image(0, 0, HALF, TILE_H, p.MEDIA + 'sports_%s.png' % texture, p.WHITE, aspect='>stretch', border=54) + tile_text(key))
     out += ('<control type="button" id="%d"><left>0</left><top>0</top><width>%d</width><height>%d</height><label></label>'
-            '<texturefocus colordiffuse="30FFFFFF" border="54">%ssports_half_mask.png</texturefocus><texturenofocus /></control>' % (ident, HALF, sp.TILE_H, p.MEDIA))
-    return '<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height>%s</control>' % (x, HALF, sp.TILE_H, out)
+            '<texturefocus colordiffuse="30FFFFFF" border="54">%ssports_half_mask.png</texturefocus><texturenofocus /></control>' % (ident, HALF, TILE_H, p.MEDIA))
+    return '<control type="group"><left>%d</left><top>0</top><width>%d</width><height>%d</height>%s</control>' % (x, HALF, TILE_H, out)
 
 
 def channels():
@@ -111,11 +121,30 @@ def card(slot, col):
         ident = sp.NEXT + 4 * slot + form - 1
         row = ET.fromstring('<g>%s</g>' % up.game_row(p, key, ident, form, HALF))
         _without_corner_rules(row)
+        _letter_badges(row, key)
         stripped = ''.join(ET.tostring(c, encoding='unicode') for c in row)
         back = p.image(S, 0, HALF, CARD_H, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
         ring = focus_ring(ident, HALF, CARD_H)
         out += grp(CARD_H, back + stripped + ring, 'String.IsEqual(Window().Property(%slines),%d)' % (key, form), left=x, width=HALF + S)
     return out
+
+
+def _letter_badges(row, key):
+    """The shared row shows a grey ring where a crest has not arrived; here that is a round badge with the team's letters (never an empty ring)."""
+    for parent in list(row.iter()):
+        for child in list(parent):
+            if child.tag == 'control' and child.get('type') == 'image' and 'ring_20.png' in (child.findtext('texture') or ''):
+                parent.remove(child)
+    colw = (HALF - up.TIME_W) // 2
+    extra = ''
+    for side, x in (('away', S), ('home', S + colw + up.TIME_W)):
+        k = key + side + '.'
+        lx = x + (colw - up.LOGO) // 2
+        gone = u.neg(u.has(k + 'logo'))
+        extra += p.image(lx, 28, up.LOGO, up.LOGO, p.MEDIA + 'avatar_s.png', '33EBEBF5', '<aspectratio>stretch</aspectratio><visible>%s</visible>' % (gone + ' + ' + u.has(key + 'lines')))
+        extra += u.text(p, lx, 28, up.LOGO, up.LOGO, u.P(k + 'code'), 'wd_caption', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % gone, 1)
+    for c in ET.fromstring('<g>%s</g>' % extra):
+        row.insert(1, c)
 
 
 def _without_corner_rules(row):
@@ -129,7 +158,7 @@ def _without_corner_rules(row):
 def items():
     live = grp(LIVE_H + GAP, live_card() + up.quiet('live', badge()))
     tiles = tile(sp.UPCOMING, 'up', S, 'up') + tile(sp.LEAGUES, 'lg', S + HALF + GAP, 'lg')
-    out = live + grp(sp.TILE_H + GAP, tiles)
+    out = live + grp(TILE_H + GAP, tiles)
     out += grp(CHAN_H + GAP, channels(), u.has('live.channels'))
     out += grp(CHAN_H + GAP, finished(), u.has('fin.count'))
     see_all = ('<control type="button" id="%d"><left>%d</left><top>0</top><width>260</width><height>%d</height><label>See all</label><font>p_sub</font>'

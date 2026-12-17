@@ -94,6 +94,7 @@ DESK = os.name == 'nt'   # the Windows desktop home (approved board round 3b): o
 def desk_props(props, overview, now, offset):
     """The desktop wording over the shared properties (the phone's stay as they are)."""
     out = dict(props)
+    out['dim'] = ''
     live = overview.get('live') or 0
     if live:
         out['live.title'] = '%d game%s on' % (live, '' if live == 1 else 's')
@@ -101,6 +102,22 @@ def desk_props(props, overview, now, offset):
     else:
         out['live.detail'] = (props.get('live.detail') or '').rstrip() + (' ' if props.get('live.detail') else '') + 'Tap to open anyway.'
     out['lg.d1'] = '%s \u00b7 pick one to see only its games' % sm.count_text(overview.get('leagues') or 0, 'league')
+    nxt = overview.get('next_game')
+    if nxt:
+        import sports_rows
+        if nxt.get('home', {}).get('name'):
+            who = '%s v %s' % (sports_rows.team_name(nxt['away']), sports_rows.team_name(nxt['home']))
+        else:
+            who = str(nxt['away'].get('name') or nxt.get('title') or '')
+        out['up.d1'] = 'Next: %s \u00b7 %s' % (who, sm.clock_text(nxt['start'], offset))
+        left = overview.get('today_left') or 0
+        if left:
+            until = sm.until_text(nxt['start'], now)
+            out['up.d2'] = 'Today %s%s' % (sm.count_text(left, 'game'), ' \u00b7 ' + until if until else '')
+        else:
+            out['up.d2'] = 'Next %s' % sm.day_label(nxt['start'], now, offset).lower()
+    seen = overview.get('live') or overview.get('upcoming') or 0
+    out['seen'] = 'Last seen %s \u00b7 %s' % (time.strftime('%a %b ', time.gmtime(now + offset)) + str(time.gmtime(now + offset).tm_mday), sm.count_text(seen, 'game')) if seen else ''
     finished = overview.get('finished_today')
     out['fin.count'] = sm.count_text(finished, 'game') if finished else ''
     return out
@@ -115,6 +132,14 @@ def up_next(games, now, offset, count=sp.NEXT_ROWS):
                   key=lambda g: g['start'])[:count]
 
 
+def _badge_letters(team):
+    code = str(team.get('code') or '').strip()
+    if code and code != '???':
+        return code[:4].upper()
+    words = [w for w in str(team.get('short') or team.get('name') or '').replace('-', ' ').split() if w]
+    return (''.join(w[0] for w in words[:3]) or '?').upper()
+
+
 def next_props(games, now, offset, crests=None, count=sp.NEXT_ROWS):
     """The Up next rows (sports_rows: logos, short names, records, league tag, time) for today's games still to come. With none left today the
     section says so in one line (next.empty) instead of vanishing."""
@@ -127,6 +152,9 @@ def next_props(games, now, offset, crests=None, count=sp.NEXT_ROWS):
         row = sports_rows.row_props(game, now, offset, crests, pos)
         for key in sports_rows.KEYS:
             props['next.%d.%s' % (n, key)] = row.get(key, '')
+        if DESK:   # the letters for a team whose crest has not come (a round badge, never an empty ring)
+            for side in ('away', 'home'):
+                props['next.%d.%s.code' % (n, side)] = _badge_letters(game[side]) if game and row.get('lines') == '1' else ''
     return props
 
 
@@ -139,7 +167,8 @@ def props_updating(last=None):
     _lines(props, 'up', 'Checking games')
     _lines(props, 'lg', 'Checking leagues')
     if DESK:   # the last seen data is not shown as live while the answer is on its way (board 3b)
-        props.update({'sub': 'Updating\u2026', 'live.mode': 'idle', 'live.title': 'Updating\u2026', 'live.detail': 'The last answer is being replaced.'})
+        props.update({'sub': 'Updating\u2026', 'live.mode': 'idle', 'live.title': 'Updating\u2026', 'dim': 'true',
+                      'live.detail': (props.get('seen') or 'The last answer is being replaced.')})
     return props
 
 
@@ -157,6 +186,10 @@ def load(provider, now=None, offset=None, refresh=False, lap=None):
             if lap:lap('load: upcoming')
             overview['upcoming'] = len([g for g in games if g['start'] >= now - KICKOFF_GRACE])   # the tile says "59 games"
             overview['starting'] = len([g for g in games if now - KICKOFF_GRACE <= g['start'] < now])
+            if DESK:   # board 3b: the Upcoming tile names the next game and counts today's, from the same list (no new request)
+                coming = sorted((g for g in games if g.get('state') == 'upcoming' and g['start'] >= now - KICKOFF_GRACE), key=lambda g: g['start'])
+                overview['next_game'] = coming[0] if coming else None
+                overview['today_left'] = len([g for g in coming if sm.day_label(g['start'], now, offset) == 'Today'])
         except Exception:
             pass
         found = props_for(overview, now, offset)

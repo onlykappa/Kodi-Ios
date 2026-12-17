@@ -49,6 +49,42 @@ class Props(unittest.TestCase):
         self.assertEqual((p['live.mode'], p['sub']), ('idle', 'Updating…'))
 
 
+class UpcomingTile(unittest.TestCase):
+    GAME = {'state': 'upcoming', 'start': NOW + 3600 * 6 + 37 * 60, 'away': {'name': 'Detroit Red Wings', 'short': 'Red Wings', 'code': 'DET'},
+            'home': {'name': 'Washington Capitals', 'short': 'Capitals', 'code': 'WSH'}, 'league': 'NHL', 'sport': 'Hockey'}
+
+    def props(self, **over):
+        overview = dict(OVERVIEW, next_game=self.GAME, today_left=14, **over)
+        return ctl.desk_props(ctl.props_for(overview, NOW, 0), overview, NOW, 0)
+
+    def test_tile_names_the_next_game_and_counts_today(self):
+        p = self.props()
+        self.assertTrue(p['up.d1'].startswith('Next: Red Wings v Capitals \u00b7 '))
+        self.assertEqual(p['up.d2'], 'Today 14 games \u00b7 in 6 h 37 min')
+
+    def test_nothing_left_today_says_when(self):
+        p = ctl.desk_props(ctl.props_for(dict(OVERVIEW, next_game=dict(self.GAME, start=NOW + 86400 + 3600), today_left=0), NOW, 0),
+                           dict(OVERVIEW, next_game=dict(self.GAME, start=NOW + 86400 + 3600), today_left=0), NOW, 0)
+        self.assertEqual(p['up.d2'], 'Next tomorrow')
+
+    def test_updating_dims_and_says_last_seen(self):
+        old = ctl.DESK
+        ctl.DESK = True
+        try:
+            p = ctl.props_updating(self.props())
+        finally:
+            ctl.DESK = old
+        self.assertEqual(p['dim'], 'true')
+        self.assertTrue(p['live.detail'].startswith('Last seen '))
+        self.assertTrue(p['live.detail'].endswith('\u00b7 8 games'))
+        self.assertEqual(self.props()['dim'], '')
+
+    def test_page_draws_second_line_and_dim(self):
+        text = ui.xml()
+        self.assertIn('up.d2', text)
+        self.assertIn('Property(dim)', text)
+
+
 class Page(unittest.TestCase):
     def test_refresh_button_beside_edit_and_finished_row(self):
         text = ui.xml()
