@@ -244,12 +244,38 @@ def header():
 
 
 def sheet():
-    """What was checked for one source, over the page (the desktop opens it from a row): the shared sheet, drawn centred at its own size."""
-    body = page.sheet(p)
-    z = 0.5
-    left = (W - int(p.WIDTH * z)) // 2
-    return ('<control type="group"><visible>%s</visible><left>%d</left><top>0</top>%s'
-            '<animation effect="zoom" start="%d" end="%d" time="0" center="%d,0" condition="true">Conditional</animation></control>') % (u.has('sheet.on'), left, body, z * 100, z * 100, left)
+    """What was checked for one source, over the page (opened from a row, closed with Close or Back): the four checks, the connection speed and, when known, how many are
+    watching, then Play this source and Check again. A desktop-sized panel; the ids and sheet.* properties are the page script's."""
+    pw, ph = 860, 900
+    x0, y0 = (W - pw) // 2, 90
+    body = ('<control type="button" id="%d"><width>%d</width><height>%d</height><texturefocus colordiffuse="B3000000">%swhite.png</texturefocus>'
+            '<texturenofocus colordiffuse="B3000000">%swhite.png</texturenofocus></control>' % (page.SHEET_DIM, W, H, p.MEDIA, p.MEDIA))
+    body += u.card(p, x0, y0, pw, ph, p.SURFACE)
+    body += u.text(p, x0 + 40, y0 + 28, pw - 260, 56, u.P('sheet.title'), 'wd_heading', p.WHITE)
+    body += u.text(p, x0 + 40, y0 + 86, pw - 80, 36, u.P('sheet.when'), 'wd_caption', p.GREY)
+    body += button(page.SHEET_CLOSE, x0 + pw - 40 - 150, y0 + 28, 150, 64, 'Close', False)
+    rowh = 74
+    for n in range(4):
+        k, y = 'sheet.%d.' % n, y0 + 150 + n * rowh
+        body += p.image(x0 + 40, y, pw - 80, 2, p.MEDIA + 'white.png', '1FEBEBF5')
+        for tone, glyph, color in (('ok', 'circle-check.png', p.GREEN), ('warn', 'triangle-exclamation.png', 'FFFF9F0A'), ('bad', 'circle-xmark.png', 'FFFF453A'), ('none', 'circle-minus.png', p.GREY)):
+            body += u.glyph(p, x0 + 48, y + 20, 34, p.ICONS + glyph, color, '<visible>String.IsEqual(Window().Property(%stone),%s)</visible>' % (k, tone))
+        body += u.text(p, x0 + 100, y, 320, rowh, u.P(k + 'label'), 'wd_body', p.WHITE)
+        body += u.text(p, x0 + 400, y, pw - 440, rowh, u.P(k + 'value'), 'wd_body', p.GREY, 'right')
+    y = y0 + 150 + 4 * rowh
+    body += p.image(x0 + 40, y, pw - 80, 2, p.MEDIA + 'white.png', '1FEBEBF5')
+    body += u.text(p, x0 + 100, y, 320, rowh, 'Connection speed', 'wd_body', p.WHITE) + u.text(p, x0 + 400, y, pw - 440, rowh, u.P('sheet.speed'), 'wd_body', p.GREY, 'right').replace('<label>', '<label>', 1)
+    body += u.text(p, x0 + 400, y, pw - 440, rowh, '\u2013', 'wd_body', p.GREY, 'right').replace('</control>', '<visible>%s</visible></control>' % u.neg(u.has('sheet.speed')), 1)
+    y += rowh
+    body += p.image(x0 + 40, y, pw - 80, 2, p.MEDIA + 'white.png', '1FEBEBF5', '<visible>%s</visible>' % u.has('sheet.watch'))
+    body += u.text(p, x0 + 100, y, 320, rowh, 'Watching now', 'wd_body', p.WHITE).replace('</control>', '<visible>%s</visible></control>' % u.has('sheet.watch'), 1)
+    body += u.text(p, x0 + 400, y, pw - 440, rowh, u.P('sheet.watch'), 'wd_body', p.GREY, 'right').replace('</control>', '<visible>%s</visible></control>' % u.has('sheet.watch'), 1)
+    y = y0 + 150 + 6 * rowh + 20
+    body += u.text(p, x0 + 40, y, pw - 80, 70, u.P('sheet.note'), 'wd_caption', p.GREY, 'center')
+    body += button(page.SHEET_PLAY, x0 + (pw - 460) // 2, y + 76, 460, 90, '\u25B6  Play this source', True,
+                   extra='<onup>%d</onup><ondown>%d</ondown>' % (page.SHEET_CLOSE, page.SHEET_AGAIN))
+    body += u.link(p, page.SHEET_AGAIN, x0 + (pw - 460) // 2, y + 176, 460, 70, 'Check again', 'center', 'wd_body')
+    return '<control type="group"><visible>%s</visible>%s</control>' % (u.has('sheet.on'), body)
 
 
 def navigation(root):

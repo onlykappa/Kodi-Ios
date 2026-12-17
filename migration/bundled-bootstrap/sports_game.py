@@ -450,6 +450,16 @@ def run(game, provider=None, clock=time.time, search=False):
             self.setProperty('sheet.note','' if probe_mod.checkable(source) else 'Check again opens this stream in the player for a few seconds, then stops it.')
             for n,(tone,label,value) in enumerate(rows):
                 self.setProperty('sheet.%d.tone' % n,tone);self.setProperty('sheet.%d.label' % n,label);self.setProperty('sheet.%d.value' % n,value)
+            result = self.check_results.get(sc.source_key(source))   # Windows sheet: the connection speed and who is watching, each only when known
+            try:
+                import sports_source_rank as rank_mod
+                import sports_source_view as sv
+                people = rank_mod.viewers(source)
+                speed = sv.speed_text(result)
+            except Exception:
+                people, speed = 0, ''
+            self.setProperty('sheet.speed',speed)
+            self.setProperty('sheet.watch','{:,} watching'.format(people) if people else '')
             self.setProperty('sheet.on','true')
 
         def close_sheet(self):
