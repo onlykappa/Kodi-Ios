@@ -871,8 +871,13 @@ class MouseWheelKeymap(unittest.TestCase):
         self.assertEqual((root.findtext('Home/mouse/wheelup'), root.findtext('Home/mouse/wheeldown')), ('Up', 'Down'))
         self.assertEqual((root.findtext('window1105/mouse/wheelup'), root.findtext('window1105/mouse/wheeldown')), ('Up', 'Down'))
         page = ui.home_xml(True)
-        self.assertEqual(page.count('type="scrollbar" id="9900"'), 1)                # one bar for the three hub columns
-        self.assertEqual(page.count('<pagecontrol>9900</pagecontrol>'), 3)
+        root = ET.fromstring(page)
+        controls = {c.get('id'): c for c in root.iter('control') if c.get('id')}
+        for offset, ident in enumerate((9000, 9010, 9020)):
+            bar = str(9900 + offset)
+            self.assertEqual(controls[str(ident)].findtext('pagecontrol'), bar)
+            self.assertEqual(controls[bar].get('type'), 'scrollbar')
+            self.assertEqual(controls[bar].findtext('visible'), controls[str(ident)].findtext('visible'))
 
     def test_enter_in_the_search_box_moves_to_the_results(self):
         """Enter opened Kodi's "Enter value" popup (PC test 2026-12-11)."""

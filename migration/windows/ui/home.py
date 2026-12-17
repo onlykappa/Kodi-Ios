@@ -107,7 +107,7 @@ MENU_ROW = 'Portrait.MenuRow'            # the row that was focused last (the lo
 MENU_SHOW = 'Portrait.MenuShow'          # set while the focused item is a show
 MENU_WIDE = 'Portrait.MenuWide'          # 1 for a row of cards (344 apart), 0 for posters (256 apart); the service adds Portrait.MenuSlot, the item's place across the row
 TAB = 'Window(Home).Property(Portrait.Tab)'
-HUB_BAR = 9900              # one slim bar for the three hub columns (only the shown one tells it its size); the keymap's wheel scrolls it with PageUp / PageDown(9900)
+HUB_BAR = 9900              # Each hub owns a bar; hidden columns must not overwrite the visible hub's range.
 SHOWN = {'home': '![String.IsEqual(%s,movies) | String.IsEqual(%s,tv)]' % (TAB, TAB),
          'movies': 'String.IsEqual(%s,movies)' % TAB, 'tv': 'String.IsEqual(%s,tv)' % TAB}
 TMDB = 'plugin://plugin.video.themoviedb.helper/?info=%s&tmdb_type=%s'
@@ -413,12 +413,13 @@ def home_xml(fixture=False, hubs=None, previews=None):
     body = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', p.BG)
     # One scrolling column per hub, as on the phone (portrait.hubs_window): each shown by Portrait.Tab; every row of all three still loads at start
     # because a row hides itself (allowhiddenfocus), not its column.
-    for key, ident in (('home', 9000), ('movies', 9010), ('tv', 9020)):
-        bar = HUB_BAR
+    for offset, (key, ident) in enumerate((('home', 9000), ('movies', 9010), ('tv', 9020))):
+        bar = HUB_BAR + offset
         body += ('<control type="grouplist" id="%d"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation>'
                  '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
                  % (ident, bar, SHOWN[key], hub(key)))
-    body += scrollbar(HUB_BAR, 130, 940) + p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
+        body += scrollbar(bar, 130, 940, SHOWN[key])
+    body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     # The hero's Play button (4001) is hidden until the hero list has loaded, so Kodi could not focus it at open ("Control 4001 in window 10000 ... can't", three times in the PC log
     # 2026-12-12) and nothing had focus: clicks and keys on the tabs were then ignored after returning to Home. The Home tab is always there; Down reaches the hero.
     return '<window><defaultcontrol>101</defaultcontrol><controls>' + body + '</controls></window>'
