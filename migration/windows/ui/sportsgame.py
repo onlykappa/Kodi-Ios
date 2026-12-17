@@ -97,7 +97,7 @@ def action_area():
     slow = button(page.AUTO_SLOW, M, 8, LW, 96, '▶  Play anyway', True)
     finding = (p.image(M, 8, LW, 96, p.MEDIA + 'pill_96.png', '2EEBEBF5', border=48) + u.text(p, M, 8, LW, 96, u.P('action.text'), 'wd_button', p.WHITE, 'center') +
                p.image(M + 40, 8 + 26, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
-    out = grp(112, play, SHOWN % ('action', 'play')) + grp(112, slow, SHOWN % ('action', 'slow')) + grp(112, finding, SHOWN % ('action', 'finding'))
+    out = grp(112, play, SHOWN % ('action', 'play') + ' + ' + LIVE) + grp(112, slow, SHOWN % ('action', 'slow') + ' + ' + LIVE) + grp(112, finding, SHOWN % ('action', 'finding') + ' + ' + LIVE)   # a game that has not started never offers a source
     out += grp(56, u.text(p, M, 0, LW, 46, u.P('action.note'), 'wd_caption', p.GREY, 'center'), u.has('action.note'))
     return out
 
@@ -158,15 +158,16 @@ def source_row(n, row_id, play_id, cond=''):
 def sources_block():
     """Sources on the page: the three best, then "Show all N sources" (which opens the whole list over the page); the ones that did not start are noted under it."""
     head = u.text(p, M + 8, 24, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 28, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
-    out = grp(90, head, STATE('ready'))
+    ready_live = STATE('ready') + ' + ' + LIVE
+    out = grp(90, head, ready_live)
     track = p.image(M, 6, LW, 8, p.MEDIA + 'white.png', '33EBEBF5')
     fills = ''.join(p.image(M, 6, max(16, LW * n // 10), 8, p.MEDIA + 'white.png', p.ACCENT,
                             '<visible>%s + %s + !%s</visible>' % (STATE('ready'), SHOWN % ('sources.bar', n), SHOWN % ('sources.bar.done', 'true'))) for n in range(1, 11))
-    out += grp(24, track + fills, STATE('ready') + ' + ' + u.has('sources.bar'))
-    out += ''.join(source_row(n, page.SOURCE + n, PLAY_SOURCE + n) for n in range(3))
+    out += grp(24, track + fills, ready_live + ' + ' + u.has('sources.bar'))
+    out += ''.join(source_row(n, page.SOURCE + n, PLAY_SOURCE + n, ' + ' + LIVE) for n in range(3))
     show = button(SHOW_ALL, M, 10, LW, 76, u.P('sources.all'), False, extra='<onclick>SetProperty(%s,true)</onclick><onclick>SetFocus(%d)</onclick>' % (ALL, page.SCROLL_SOURCE))
-    out += grp(96, show, u.has('sources.all'))
-    out += grp(50, u.text(p, M, 0, LW, 40, u.P('more.text'), 'wd_caption', p.GREY, 'center'), u.has('more.text') + ' + ' + u.has('sources.all'))
+    out += grp(96, show, u.has('sources.all') + ' + ' + LIVE)
+    out += grp(50, u.text(p, M, 0, LW, 40, u.P('more.text'), 'wd_caption', p.GREY, 'center'), u.has('more.text') + ' + ' + u.has('sources.all') + ' + ' + LIVE)
     return out
 
 
@@ -187,7 +188,7 @@ def all_sources_overlay():
 
 def empty_block():
     """No source yet. A game that has not started: the plain words and Remind me (it moves to Live Now at its start). A live game: "No source for this game yet" and Look again."""
-    soon = STATE('empty') + ' + ' + NOT_LIVE
+    soon = '[%s | %s | %s] + %s' % (STATE('empty'), STATE('ready'), STATE('searching'), NOT_LIVE)   # not started: the same plain page whatever the sources say
     live = STATE('empty') + ' + ' + LIVE
     out = grp(120, u.text(p, M, 36, LW, 56, 'This game has not started', 'wd_heading', p.WHITE, 'center'), soon)
     out += grp(110, u.text(p, M + 40, 0, LW - 80, 40, 'It moves to Live Now at the start time.', 'wd_body', p.GREY, 'center') +
@@ -201,7 +202,7 @@ def empty_block():
     out += grp(120, button(page.SEARCH_RETRY, M + (LW - 420) // 2, 8, 420, 96, 'Look again', True), live)
     searching = u.card(p, M, 0, LW, 150) + u.text(p, M, 28, LW, 50, 'Looking for sources', 'wd_heading', p.WHITE, 'center') + \
         u.text(p, M, 82, LW, 40, 'This usually takes a few seconds. They appear here as they are found.', 'wd_body', p.GREY, 'center')
-    out += grp(170, searching, STATE('searching'))
+    out += grp(170, searching, STATE('searching') + ' + ' + LIVE)
     err = u.text(p, M, 20, LW, 56, u.P('error.title'), 'wd_heading', p.WHITE, 'center') + button(page.RETRY, M + (LW - 420) // 2, 100, 420, 96, 'Try again', True)
     out += grp(240, err, u.has('error.title'))
     out += grp(90, u.text(p, M + 20, 10, LW - 40, 70, u.P('play.error'), 'wd_body', p.GREY, 'center'), u.has('play.error'))
