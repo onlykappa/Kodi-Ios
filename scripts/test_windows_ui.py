@@ -536,6 +536,18 @@ class DesktopShowPage(unittest.TestCase):
             self.assertIn('Windows_Show_%s' % key, v)
         self.assertIn('tvshow.tmdb_id', v)
 
+    def test_stale_episode_rows_do_not_hide_the_provider_container(self):
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        page = self.show.show_list(shared)
+        for ident in (60, 52):
+            node = self.show.find(page, ident)
+            self.assertTrue(node.findall('visible'))
+            self.assertTrue(all('TVShowTitle' not in (v.text or '') for v in node.findall('visible')))
+            for tag in ('itemlayout', 'focusedlayout'):
+                guard = node.find(tag).find('control')
+                self.assertIn('TVShowTitle', guard.findtext('visible'))
+                self.assertTrue(guard.findall('control'))
+
     def test_a_season_chip_without_a_number_shows_its_label_and_old_episodes_are_held_back(self):
         """PC 2026-12-12: the last La Promesa chip was blank; The Simpsons' rows showed under the next show for 3 to 5 s."""
         v = self.show.variables()

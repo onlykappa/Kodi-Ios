@@ -299,7 +299,17 @@ def show_list(shared_page):
         if ident != 50:
             restyle_list(node)
             node.find('height').text = str(TALL_LIST if ident == 60 else H - LIST_SLACK)   # the others are shorter than the page, so the grouplist's whole-child mouse rule (ISSUE-WIN-43) passes
-            node.append(ET.fromstring('<visible>%s</visible>' % (SAME_SHOW % (int(ident), int(ident)))))
+            # Keep the provider container alive while its old rows belong to
+            # another show. Hiding the container also stops its dynamic content
+            # from updating, leaving a blank list until show_watch navigates away.
+            # Hide only the rendered rows; the container can fetch the new season.
+            for layout in (node.find('itemlayout'), node.find('focusedlayout')):
+                guard = ET.Element('control', {'type': 'group'})
+                ET.SubElement(guard, 'visible').text = SAME_SHOW % (int(ident), int(ident))
+                guard.extend(list(layout))
+                for child in list(layout):
+                    layout.remove(child)
+                layout.append(guard)
             if ident == 60:                      # up from the first episode goes to the chips (or the buttons when there are none)
                 for tag in ('onup',):
                     for o in node.findall(tag):
