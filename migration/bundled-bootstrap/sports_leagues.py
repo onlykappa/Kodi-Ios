@@ -23,7 +23,13 @@ def _lines(text, width):
     return choice_sheet.lines(words,width)
 
 
-def model(leagues, updated, now, offset, state='ready', logos=None):
+def catalog():
+    """Every league the app knows, with no times: what the Windows page draws at once while the real list loads (it opened blank for ~22 s)."""
+    import sports_espn
+    return [{'code':c,'name':n,'sport':sport,'live':0,'next':None,'placeholder':True} for c,n,sport,*_ in sports_espn.LEAGUES]
+
+
+def model(leagues, updated, now, offset, state='ready', logos=None, pad=False):
     """Flat grouped rows for Kodi; order, live counts and next-game wording remain the shared helpers' decisions."""
     props = {'state':state,'subtitle':'%s · %s' % (sm.count_text(len(leagues),'league'),
              sm.updated_text(updated,now,offset).lower()) if updated else 'Updating',
@@ -32,7 +38,7 @@ def model(leagues, updated, now, offset, state='ready', logos=None):
     for sport, entries in sm.order_leagues(leagues):
         for n, league in enumerate(entries):
             live, nxt = sm.league_detail(league,now,offset)
-            plain = ' · '.join(s for s in (live,nxt) if s) or 'Nothing coming up'
+            plain = ' · '.join(s for s in (live,nxt) if s) or ('Updating times…' if league.get('placeholder') else 'Nothing coming up')
             detail = ' · '.join(s for s in ('[COLOR FFFF453A]%s[/COLOR]'%live if live else '',nxt) if s) or plain
             title_lines,detail_lines = _lines(league['name'],22),_lines(plain,30)
             form = page.FORMS.index((title_lines,detail_lines))
@@ -42,10 +48,24 @@ def model(leagues, updated, now, offset, state='ready', logos=None):
                          'logo':(logos or {}).get(league['code'],''),
                          'live':live,'next':nxt,'detail':detail,'form':str(form),
                          'pos':'only' if len(entries)==1 else 'first' if n==0 else 'last' if n==len(entries)-1 else 'mid'})
+        while pad and len(rows)%3:   # Windows: every sport starts a new line of three tiles, so a tile's column is its slot number mod 3
+            rows.append({'league':None})
+    groups,seen = [],{}
+    for n,row in enumerate(rows):   # Windows grid: three tiles to a line inside each sport (sports_filter.grid_nav); the phone page ignores these
+        if row['league'] is None:
+            continue
+        sport_of = row['league']['sport']
+        if sport_of not in seen:
+            seen[sport_of] = []
+            groups.append(seen[sport_of])
+        seen[sport_of].append(n)
+    nav = sf.grid_nav(groups)
     for n in range(page.SLOTS):
         row = rows[n] if n<len(rows) else {}
         for key in ('sport','sport.count','firstsport','code','title','logo','live','next','detail','form','pos'):
             props['row.%d.%s'%(n,key)] = row.get(key,'')
+        for key in ('col','lf','rt','up','dn'):
+            props['row.%d.%s'%(n,key)] = nav.get(n,{}).get(key,'')
     if state=='loading' and not rows:
         for n in range(3):
             props['row.%d.form'%n]='0'
@@ -112,9 +132,13 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
         def draw(self,error=None):
             if error is not None:self.failed=error
             leagues,updated = self.data if self.data is not None else ([],0)
-            props,self.rows = model(leagues,updated,clock(),sm.device_offset(clock()),
-                                   'error' if self.failed and self.data is None else 'ready' if self.data is not None else 'loading',
-                                   logos=self.logos)
+            state = 'error' if self.failed and self.data is None else 'ready' if self.data is not None else 'loading'
+            if self.data is None and state == 'loading' and os.name == 'nt':
+                try:   # Windows: the leagues and their logos are on screen at once, only the times wait (owner 2026-12-17)
+                    leagues,state = catalog(),'ready'
+                except Exception:
+                    pass
+            props,self.rows = model(leagues,updated,clock(),sm.device_offset(clock()),state,logos=self.logos,pad=os.name=='nt')
             props.update(sf.edit_state(provider))
             for key,value in props.items():self.setProperty(key,value)
 
@@ -157,7 +181,7 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
                 if sports_edit.run():self.refresh(reload=False)
             elif page.ROW<=ident<page.ROW+page.SLOTS*len(page.FORMS):
                 n=(ident-page.ROW)//len(page.FORMS)
-                with self.lock:league=self.rows[n]['league'] if n<len(self.rows) else None
+                with self.lock:league=self.rows[n]['league'] if n<len(self.rows) else None   # a padding slot (Windows) has none
                 if league is not None:on_league(league['code'],log)
 
         def onAction(self,action):
