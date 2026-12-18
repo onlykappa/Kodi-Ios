@@ -389,6 +389,9 @@ def season_rows(rows,params,lib,art_cache,key):
  for number in sorted({int(row[3].get('season') or 0) for row in rows}):
   episodes=[row for row in rows if int(row[3].get('season') or 0)==number]
   props=play_properties(episodes);art={}
+  # The show page's cast, crew, similar and videos rows and its Download button read the show's TMDb id from the season row, as on a streamed show (PC 2026-12-18:
+  # a downloaded show such as Lanterns had no cast or similar rows).
+  if metadata.get('tmdb_id'):props['tvshow.tmdb_id']=str(metadata['tmdb_id'])
   for name in ('poster','fanart','clearlogo'):
    if metadata.get(name):art[name]=metadata[name];art['tvshow.'+name]=metadata[name]
   info={'mediatype':'season','season':str(number),'tvshowtitle':show,'year':metadata.get('year') or params.get('year',''),
