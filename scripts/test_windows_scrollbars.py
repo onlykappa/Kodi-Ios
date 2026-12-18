@@ -34,6 +34,22 @@ class Scrollbars(unittest.TestCase):
         root = ET.fromstring(libraryshow.xml().split('?>', 1)[1])
         self.assertEqual(list(bound(root).values()), [str(libraryshow.BAR)])
 
+    def test_a_show_page_left_scrolled_down_is_covered_until_it_is_back_on_its_title(self):
+        """Owner 2026-12-17: the show page opened showing episodes 16-20 and slid up to the title ("bounces down then up")."""
+        page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'), heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
+        root = ET.fromstring(show.place(page))
+        unload = {n.get('condition').startswith('!['): n.text for n in root.findall('onunload')}
+        self.assertEqual(unload[True], 'SetProperty(KodiWinStale,1,videos)')
+        self.assertEqual(unload[False], 'ClearProperty(KodiWinStale,videos)')
+        loads = [n.text for n in root.findall('onload')]
+        self.assertIn('ClearProperty(KodiWinSettled,videos)', loads)
+        self.assertTrue(any('KodiWinSettle,SetProperty(KodiWinSettled,1,videos),00:05' in t for t in loads))      # lifts the cover even if the script never runs
+        scroller = next(n for n in root.iter('control') if n.get('id') == '9900')
+        cover = scroller.find('animation')
+        self.assertEqual((cover.get('effect'), cover.get('start'), cover.get('end')), ('fade', '0', '0'))
+        for part in ('KodiWinStale', 'KodiWinSettled', 'Previous(fullscreenvideo)'):
+            self.assertIn(part, cover.get('condition'))                     # never covers a fresh open, or a page coming back from the player
+
     def test_focus_alarms_do_not_run_again_when_a_video_stops(self):
         page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'), heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
         loads = [n for n in ET.fromstring(show.place(page)).findall('onload') if 'KodiWinTop' in (n.text or '') or 'showtop' in (n.text or '')]

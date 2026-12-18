@@ -43,12 +43,12 @@ class ShowTop(unittest.TestCase):
     def test_a_page_that_loads_late_is_still_moved_to_play(self):
         x = Xbmc(loaded_after=30)                                   # the page appears after about 9 s
         self.assertTrue(showtop.run(x, Monitor(), self.clock(), wait=20.0))
-        self.assertEqual(x.built, ['SetFocus(9001)', 'SetFocus(9002)'])
+        self.assertEqual(x.built, ['SetFocus(9001)', 'SetFocus(9002)', showtop.SETTLED])      # the cover is lifted after the scroll
 
     def test_a_page_already_on_the_title_block_is_left_alone(self):
         x = Xbmc(loaded_after=3, in_title=True)
         self.assertFalse(showtop.run(x, Monitor(), self.clock()))
-        self.assertEqual(x.built, [])
+        self.assertEqual(x.built, [showtop.SETTLED])                # nothing moved, the cover (if any) is lifted
 
     def test_a_page_that_never_loads_or_is_left_does_nothing(self):
         self.assertFalse(showtop.run(Xbmc(loaded_after=10 ** 6), Monitor(), self.clock(), wait=2.0))

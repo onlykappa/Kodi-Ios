@@ -372,6 +372,23 @@ def add_bars(root):
     return added
 
 
+def add_cover(root, scroller):
+    """Draws the show scroller transparent while a page left scrolled down settles. Once only: a page that already has the cover is left alone."""
+    if any(n.text == 'ClearProperty(KodiWinSettled,videos)' for n in root.findall('onload')):
+        return
+    # The bounce (owner 2026-12-17, repro with 100 ms screenshots: Naruto opened showing episodes 16-20, then slid up to the title): the page is kept in memory and its scroller keeps the
+    # offset it had when the person left it, until the alarms above move focus to Back and Play. When the page was left scrolled down (not on the title block) it is drawn fully transparent
+    # until showtop has moved focus and the scroll has finished (KodiWinSettled); a page left on its title block, or coming back from the player, is never covered. A 5 s alarm lifts the cover
+    # even if the script never runs.
+    title = 'Control.HasFocus(9001) | Control.HasFocus(9002) | Control.HasFocus(9003) | Control.HasFocus(9111) | Control.HasFocus(9112) | Control.HasFocus(61)'
+    ET.SubElement(root, 'onload').text = 'ClearProperty(KodiWinSettled,videos)'
+    ET.SubElement(root, 'onload').text = 'AlarmClock(KodiWinSettle,SetProperty(KodiWinSettled,1,videos),00:05,silent)'
+    ET.SubElement(root, 'onunload', {'condition': title}).text = 'ClearProperty(KodiWinStale,videos)'
+    ET.SubElement(root, 'onunload', {'condition': '![%s]' % title}).text = 'SetProperty(KodiWinStale,1,videos)'
+    ET.SubElement(scroller, 'animation', {'effect': 'fade', 'start': '0', 'end': '0', 'time': '0',
+                                     'condition': '!String.IsEmpty(Window(videos).Property(KodiWinStale)) + String.IsEmpty(Window(videos).Property(KodiWinSettled)) + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)'}).text = 'Conditional'
+
+
 def place(page_xml):
     """The column.py-placed MyVideoNav page with its show scroller replaced by the wide show page."""
     root = ET.fromstring(page_xml)
@@ -398,6 +415,7 @@ def place(page_xml):
     for node in root.iter('control'):                      # Back sits at the page's left edge, not inside the phone column
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
             node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)
+    add_cover(root, new)
     column[list(column).index(old)] = new
     root.find('controls').append(mouse_door())
     add_bars(root)

@@ -8,7 +8,10 @@ import time
 
 CONTENT = 'Window.IsActive(videos) + [Container.Content(seasons) | Container.Content(episodes)] + Control.IsVisible(9002)'
 IN_TITLE = 'Control.HasFocus(9001) | Control.HasFocus(9002) | Control.HasFocus(9003) | Control.HasFocus(9111) | Control.HasFocus(9112) | Control.HasFocus(61)'
-STEP = 0.3
+STEP = 0.1              # poll while the page loads
+MOVE = 0.15             # between the two focus moves
+SETTLE = 0.4            # the page's own scroll animation (0.3 s) finishes before the cover is lifted
+SETTLED = 'SetProperty(KodiWinSettled,1,videos)'   # lifts the cover the skin draws over a show page that was left scrolled down (see show.place): no visible bounce
 
 
 def run(xbmc=None, monitor=None, clock=time.monotonic, wait=20.0):
@@ -28,9 +31,12 @@ def run(xbmc=None, monitor=None, clock=time.monotonic, wait=20.0):
     else:
         return False
     if xbmc.getCondVisibility(IN_TITLE):
+        xbmc.executebuiltin(SETTLED)
         return False                       # already on the title block (the page's own alarms got there first)
     xbmc.executebuiltin('SetFocus(9001)')   # the grouplist only scrolls to Play when focus moves into it from outside
-    if monitor.waitForAbort(STEP):
+    if monitor.waitForAbort(MOVE):
         return False
     xbmc.executebuiltin('SetFocus(9002)')
+    if not monitor.waitForAbort(SETTLE):
+        xbmc.executebuiltin(SETTLED)
     return True
