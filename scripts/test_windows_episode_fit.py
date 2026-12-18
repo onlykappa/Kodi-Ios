@@ -1,7 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
 import episode_fit
@@ -20,7 +20,7 @@ class Fit(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '1' if label.endswith('NumItems') else 'season-one'
         key = episode_fit.fit_once(kodi, window, None, log)
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(232)
+        self.assertEqual(window.return_value.getControl.return_value.setHeight.call_args_list, [call(232)] * 2)
         episode_fit.fit_once(kodi, window, key, log)
         self.assertEqual(window.call_count, 1)
 
@@ -29,7 +29,7 @@ class Fit(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '12' if label.endswith('NumItems') else 'season-two'
         episode_fit.fit_once(kodi, window, ('season-one', 1), Mock())
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(min(12 * 232, episode_fit.TALL_LIST))
+        self.assertEqual(window.return_value.getControl.return_value.setHeight.call_args_list, [call(min(12 * 232, episode_fit.TALL_LIST))] * 2)
 
     def test_other_pages_never_access_video_controls(self):
         kodi, window = Mock(), Mock()
@@ -56,7 +56,7 @@ class Fit(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '1' if label.endswith('NumItems') else 'season'
         episode_fit.fit_once(kodi, Window, None, Mock())
-        self.assertEqual(sizes, [232])
+        self.assertEqual(sizes, [232, 232])
 
     def test_direct_season_page_sizes_its_native_episode_list(self):
         kodi, window = Mock(), Mock()
@@ -67,6 +67,20 @@ class Fit(unittest.TestCase):
         window.return_value.getControl.return_value.setHeight.assert_called_once_with(min(7 * 232, episode_fit.TALL_LIST))
 
 
+class Wrapper(unittest.TestCase):
+    def test_the_group_round_the_show_pages_list_is_sized_with_it(self):
+        kodi, window = Mock(), Mock()
+        kodi.getCondVisibility.return_value = True
+        kodi.getInfoLabel.side_effect = lambda label: '3' if label.endswith('NumItems') else 'three'
+        episode_fit.fit_once(kodi, window, None, Mock())
+        self.assertEqual(window.return_value.getControl.call_args_list, [call(60), call(episode_fit.WRAP)])
+
+    def test_the_wrapper_id_matches_the_generated_page(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/ui'))
+        import show
+        self.assertEqual(episode_fit.WRAP, show.EPISODES_GROUP)
+
+
 class ShortSeason(unittest.TestCase):
     def test_a_short_season_is_exactly_its_rows_with_no_gap(self):
         for rows in (1, 2, 3, 4):
@@ -74,7 +88,7 @@ class ShortSeason(unittest.TestCase):
             kodi.getCondVisibility.return_value = True
             kodi.getInfoLabel.side_effect = lambda label, rows=rows: str(rows) if label.endswith('NumItems') else 'short-%d' % rows
             episode_fit.fit_once(kodi, window, None, Mock())
-            window.return_value.getControl.return_value.setHeight.assert_called_once_with(rows * 232)
+            self.assertEqual(window.return_value.getControl.return_value.setHeight.call_args_list, [call(rows * 232)] * 2)
 
 
 class Cap(unittest.TestCase):
@@ -83,7 +97,7 @@ class Cap(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '830' if label.endswith('NumItems') else 'doraemon'
         episode_fit.fit_once(kodi, window, None, Mock())
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(episode_fit.TALL_LIST)
+        self.assertEqual(window.return_value.getControl.return_value.setHeight.call_args_list, [call(episode_fit.TALL_LIST)] * 2)
 
     def test_the_cap_matches_the_generated_page(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/ui'))

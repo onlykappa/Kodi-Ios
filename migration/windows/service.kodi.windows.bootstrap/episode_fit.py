@@ -1,6 +1,7 @@
 """Size the desktop episode block to its loaded rows, without blocking loading."""
 
 ROW_HEIGHT = 232
+WRAP = 9560      # the group round list 60 (ui/show.py): the page's grouplist spaces its children by this group's height, so it is sized with the list
 TALL_LIST = 928   # the page's own list height (ui/show.py): four rows, so the whole list fits in the window and Kodi shows its first rows when the list takes focus; longer seasons scroll inside the list
 
 
@@ -26,6 +27,8 @@ def fit_once(xbmc, window, previous, log):
     control = owner.getControl(ident)
     height = min(count * ROW_HEIGHT, TALL_LIST)
     control.setHeight(height)
+    if ident == 60:
+        owner.getControl(WRAP).setHeight(height)
     log('Kodi Windows episode fit: %d rows, %d px' % (count, height))
     return key
 

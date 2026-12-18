@@ -352,6 +352,17 @@ def show_list(shared_page):
                 node.remove(o)
             for n in range(len(SHOW_ROWS)):         # Down from the last episode goes to the first row below that has something in it
                 node.append(ET.fromstring('<ondown condition="Integer.IsGreater(Container(%d).NumItems,0)">%d</ondown>' % (SHOW_ID + n, SHOW_ID + n)))
+        if ident == 60:
+            # PC 2026-12-18 (Squid Game: Down on the last episode threw the page back to its top): a grouplist rewrites the Up / Down of each DIRECT child to
+            # its neighbours when the page loads (Kodi CGUIControlGroupList::AddControl), so list 60's own Up / Down became 50 and 52, two view lists, and
+            # Kodi sends focus on a view list to the season list 50 (the 'focus left on the hidden season list' rescues). Inside a group the list keeps them;
+            # the grouplist spaces the page by the group's height, which episode_fit sets with the list's.
+            group = ET.Element('control', {'type': 'group', 'id': str(EPISODES_GROUP)})
+            for tag, text in (('left', '0'), ('top', '0'), ('width', str(W)), ('height', str(TALL_LIST))):
+                ET.SubElement(group, tag).text = text
+            group.append(deepcopy(node.find('visible')))
+            group.append(node)
+            node = group
         lists.append(node)
     lists.extend(below())
     return lists
@@ -375,6 +386,7 @@ def mouse_door():
 BARS = ((9900, 9990), (51, 9991), (53, 9992))     # (scrolling control, its scroll bar)
 # Owner 2026-12-15 ("one smooth page"): the episodes are one tall list inside the page's scroller, so the page scrolls as a whole (title block, season chips, every episode) and the bar
 # follows the page. A list that scrolled inside the page left the title block and the bar separate from the episodes.
+EPISODES_GROUP = 9560   # the group round list 60 (episode_fit.WRAP)
 TALL_LIST = 928        # four rows (4 x 232): a list taller than the window made Kodi scroll the page to the list's bottom whenever it took focus (mouse or key), hiding the selected first row; at 928 the whole list fits, the first rows show, and longer seasons scroll inside the list (episode_fit.py sets the same cap)
 
 

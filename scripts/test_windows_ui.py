@@ -593,6 +593,16 @@ class DesktopShowPage(unittest.TestCase):
             group_visible = rows[n].findtext('visible')
             self.assertIn('Integer.IsGreater(Container(%d).NumItems,0)' % (self.show.FETCH_ID + n), group_visible)
 
+    def test_the_episode_list_keeps_its_own_up_and_down_inside_the_page_scroller(self):
+        # Kodi's grouplist rewrites Up / Down of its direct children to their neighbours; list 60 must sit in a group so Down reaches the rows below.
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        page = self.show.show_list(shared)
+        self.assertNotIn('60', [c.get('id') for c in page.findall('control')])
+        group = [c for c in page.findall('control') if c.get('id') == str(self.show.EPISODES_GROUP)][0]
+        self.assertEqual([c.get('id') for c in group.findall('control')], ['60'])
+        self.assertEqual(group.findtext('visible'), group.find('control').findtext('visible'))
+        self.assertEqual(group.findtext('height'), str(self.show.TALL_LIST))
+
     def test_the_rows_below_show_on_the_last_episode_without_a_wrapping_list_item(self):
         self.assertIn('Integer.IsEqual(Container(60).CurrentItem,Container(60).NumItems)', self.show.LATE)
         self.assertNotIn('ListItem(1)', self.show.LATE)      # wraps to the first episode on the last one
