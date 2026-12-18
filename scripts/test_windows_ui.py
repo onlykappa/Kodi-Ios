@@ -327,7 +327,7 @@ class TapTargets(unittest.TestCase):
         self.assertIn('SetFocus(9001),00:03', loads)
         self.assertIn('SetFocus(9002),00:04', loads)
         self.assertLess(int(nodes['52'].findtext('height')), 1080)      # slack for the grouplist's whole-child mouse rule
-        self.assertGreater(int(nodes['60'].findtext('height')), 1080)   # owner 2026-12-15: the episodes are one tall list, the page scrolls as one
+        self.assertLess(int(nodes['60'].findtext('height')), 1080)   # the whole list fits the window (928, four rows): Kodi showed the bottom of a taller list whenever it took focus; longer seasons scroll inside the list
         self.assertEqual(nodes['9900'].findtext('width'), '1920')
 
     def test_show_page_starts_at_its_top_and_lists_fit(self):
@@ -581,6 +581,18 @@ class DesktopShowPage(unittest.TestCase):
             self.assertIn(part, texts)
         for c in waiting:            # drawn clear, never hidden: a hidden child of the grouplist would move the page under it
             self.assertNotIn('Container.IsUpdating', ' '.join(v.text or '' for v in c.findall('visible')))
+
+    def test_the_wheel_at_either_end_of_the_episode_list_moves_on_with_the_page(self):
+        # The wheel is Up / Down to the focused list; at its first row Up goes to the season chips or Play, at its last row Down goes to the
+        # first row of cast / similar below it, so the page scrolls on instead of the list trapping the wheel.
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        page = self.show.show_list(shared)
+        episodes = self.show.find(page, 60)
+        ups = [n.text for n in episodes.findall('onup')]
+        downs = [n.text for n in episodes.findall('ondown')]
+        self.assertIn('9002', ups)
+        self.assertTrue(downs and all(n.isdigit() and int(n) >= self.show.SHOW_ID for n in downs))
+        self.assertLessEqual(self.show.TALL_LIST, 1080 - 120)   # wholly on screen: Kodi gives the mouse only to a grouplist child that fits
 
     def test_stale_episode_rows_do_not_hide_the_provider_container(self):
         shared = ET.fromstring(self.show.p.video_nav('<window/>'))
