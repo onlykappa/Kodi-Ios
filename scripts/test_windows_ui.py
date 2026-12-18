@@ -612,7 +612,7 @@ class DesktopShowPage(unittest.TestCase):
         chips = ids['61']
         self.assertEqual(chips.findtext('ondown'), '60')
         self.assertEqual(chips.findtext('onup'), '9002')
-        self.assertEqual([o.text for o in chips.findall('onclick')], ['SetFocus(50,$INFO[Container(61).Position])', 'SetFocus(60)'])
+        self.assertEqual([o.text for o in chips.findall('onclick')], ['SetFocus(50,$INFO[Container(61).Position])', 'SetFocus(61)'])   # owner 2026-12-17: picking a season keeps the page at its top
         self.assertIn('9005', ids)                                           # the shared season menu action is kept, not drawn
         self.assertIn('<visible>!Container.Content(seasons)</visible>', ET.tostring(ids['9005'], encoding='unicode'))
 

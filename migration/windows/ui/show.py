@@ -200,10 +200,10 @@ def season_row(shared):
            p.label(X, 0, 700, 56, 'Episodes', 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll><visible>Container.Content(seasons)</visible>') +
            ('<control type="list" id="%d"><left>%d</left><top>70</top><width>%d</width><height>%d</height><orientation>horizontal</orientation>'
             '<pagecontrol>6199</pagecontrol><onup>9002</onup><ondown>60</ondown><scrolltime tween="cubic" easing="out">250</scrolltime><visible>Container.Content(seasons) + Integer.IsGreater(Container(50).NumItems,1)</visible>'
-            '<onclick>SetFocus(50,$INFO[Container(%d).Position])</onclick><onclick>SetFocus(60)</onclick>'
+            '<onclick>SetFocus(50,$INFO[Container(%d).Position])</onclick><onclick>SetFocus(%d)</onclick>'
             '<itemlayout width="202" height="%d">%s</itemlayout><focusedlayout width="202" height="%d">%s</focusedlayout>'
             '<content target="videos">$INFO[Container.FolderPath]</content></control>') % (
-                CHIP_ID, X, W - X, CHIP_H + 8, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + SLIDER + '</control>')
+                CHIP_ID, X, W - X, CHIP_H + 8, CHIP_ID, CHIP_ID, CHIP_H + 8, chip(False), CHIP_H + 8, chip(True)) + SLIDER + '</control>')
     group = ET.fromstring(xml)
     if visible is not None:
         group.insert(0, deepcopy(visible))
