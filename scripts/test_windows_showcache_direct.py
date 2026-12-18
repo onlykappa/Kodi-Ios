@@ -107,5 +107,17 @@ class DeferredRefresh(unittest.TestCase):
         xbmc.executebuiltin.assert_called_once()
 
 
+class ConnectionWarm(unittest.TestCase):
+    def test_the_warm_up_ends_as_an_empty_listing_not_an_error(self):
+        # succeeded=False made Kodi log "Error getting ...ios_tls_warm...tmdb_id=0" at every start
+        from unittest import mock
+        plugin, kodi = mock.Mock(), mock.Mock()
+        with mock.patch.dict(sys.modules, {'xbmcplugin': plugin, 'xbmc': kodi}), mock.patch.object(showcache, '_get', return_value={}), \
+                mock.patch.object(showcache, '_api_key', return_value='k'), mock.patch('socket.getaddrinfo'):
+            showcache.warm_connection(7)
+        plugin.endOfDirectory.assert_called_once()
+        self.assertTrue(plugin.endOfDirectory.call_args.kwargs.get('succeeded'))
+
+
 if __name__ == '__main__':
     unittest.main()

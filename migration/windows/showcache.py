@@ -188,7 +188,7 @@ def warm_connection(handle):
     try:
         import xbmc
         import xbmcplugin
-        xbmcplugin.endOfDirectory(handle, succeeded=False)
+        xbmcplugin.endOfDirectory(handle, succeeded=True, cacheToDisc=False)   # an empty listing, not a failed one: succeeded=False made Kodi log an error at every start ("Error getting ...ios_tls_warm...tmdb_id=0")
         xbmc.log('showcache: TMDb connection ready in %.2f s (%s)' % (time.perf_counter() - began, ', '.join(steps)), xbmc.LOGINFO)
     except Exception:
         pass
