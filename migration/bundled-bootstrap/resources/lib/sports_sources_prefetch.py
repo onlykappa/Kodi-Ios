@@ -6,13 +6,15 @@ games the owner follows (the provider already applies the league filter) that ha
 page does (provider.request_game). Sources found stay with the game (sports_hybrid.found), so its page opens with them listed; a game with none is
 tried again after RETRY seconds while it is live. One search at a time, so Crew's collector is never asked twice.
 """
+import os
 import threading
 import time
 
 EVERY = 60          # seconds between looks at the live games
 RETRY = 300         # seconds before a live game that had no source is searched again (a walk is 15-66 s of Crew's pages: scanning again and again is heat and battery)
 MAX_SEARCH = 175    # the longest one search is waited for (a game page's own limit is 150)
-AFTER_SEARCH = 3    # seconds before the next game is searched when one search has just finished (owner, build 659 log 4a05fc8f: one search a minute left the NBA game with "no
+AFTER_SEARCH = 0 if os.name == 'nt' else 3    # (Windows: no wait, the next game is searched at once; the loop's own 1 s step remains)
+_AFTER_SEARCH_PHONE = 3    # seconds before the next game is searched when one search has just finished (owner, build 659 log 4a05fc8f: one search a minute left the NBA game with "no
                     # source yet" two minutes after launch, and the owner wants streams in 5-10 s: the games are now searched back to back)
 LEAGUE_FIRST = {'NFL': 0, 'NBA': 1, 'NHL': 2, 'MLB': 3, 'NCAAF': 4, 'NCAAB': 5, 'WNBA': 6, 'MLS': 7, 'EPL': 8, 'UCL': 9}   # the leagues people open first are searched first
 
@@ -41,8 +43,11 @@ def idle_for_search(seen, started, now, on_wifi):
 
 
 class Prefetch:
-    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False):
+    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False, after=None, priority=lambda: ''):
         self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
+        self.measured = set()   # game ids already handed to `after`
+        self.priority = priority   # Windows: the id of the game the person is looking at (a focused Live Now row); it is searched before every other game
+        self.after = after   # Windows only: called with the game id once its search has found sources (sizes and speeds are measured behind it); the phone passes nothing
         self.attempts = {}   # game id -> when it was last searched
         self.first_seen = {}  # game id -> when this prefetch first saw it live
         self.fresh = False   # the game the last tick searched had never been searched before (the first pass over the live games)
@@ -73,7 +78,16 @@ class Prefetch:
             def new(g):
                 return now - self.first_seen.get(g['id'], now) < NEW_LIVE_FOR   # a game that has only just gone live goes first, whatever its league
 
-            for game in sorted(games, key=lambda g: (0 if new(g) else 1, LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
+            try:
+                wanted = self.priority() or ''
+            except Exception:
+                wanted = ''
+            if self.after:   # Windows: a live game that already has sources (found earlier, or by its page) is measured once as well
+                for game in games:
+                    if game.get('sources') and game['id'] not in self.measured:
+                        self.measured.add(game['id'])
+                        self.after(game['id'])
+            for game in sorted(games, key=lambda g: (0 if g['id'] == wanted else 1, 0 if new(g) else 1, LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
                 if game.get('sources'):
                     continue
                 last = self.attempts.get(game['id'])
@@ -107,6 +121,9 @@ class Prefetch:
             found = provider.game(gid)
             count = len((found or {}).get('sources') or [])
             self.log('prefetch: %s %s: %s (search took %d s, %s s after it went live)' % (game.get('league'), gid, ('%d source(s) ready' % count) if count else 'no source yet', self.clock() - began, int(self.clock() - seen) if seen else '?'))
+            if count and self.after:
+                self.measured.add(gid)
+                self.after(gid)
         except Exception as error:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
 

@@ -37,6 +37,36 @@ ENV = 'KODIIOS_OWN_SOURCES'
 SETTING = 'own_sources'
 TIMEOUT = 12          # seconds one extractor may take in all (listing plus resolving)
 STEP = 6              # seconds one request may take
+YIELD_WHEN = None     # Windows service only (sports_prefetch sets it): returns True while the person is using the screen, so the background search lets the key handling go first
+YIELD_CAP = 4.0       # most seconds one request waits for the person to stop (the search is never abandoned: it goes on after the cap)
+YIELD_STEP = 0.05
+YIELD_PAUSE = 0.004   # a few ms between requests so Kodi's one interpreter is free for keys
+
+
+def polite():
+    """Called before each request of a background search. With no YIELD_WHEN (the phone, the game page's own search) it does nothing at all."""
+    ask = YIELD_WHEN
+    if ask is None:
+        return
+    try:
+        waited = 0.0
+        while waited < YIELD_CAP and ask():
+            time.sleep(YIELD_STEP)
+            waited += YIELD_STEP
+        time.sleep(YIELD_PAUSE)
+    except Exception:
+        pass
+
+
+def _below_normal():
+    """Windows: this scraper thread runs a notch under the others (THREAD_PRIORITY_BELOW_NORMAL) while the background search yields. Never raises."""
+    if YIELD_WHEN is None or os.name != 'nt':
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetThreadPriority(ctypes.windll.kernel32.GetCurrentThread(), -1)
+    except Exception:
+        pass
 MAX_SOURCES = 8
 PER_EXTRACTOR = 5     # streams resolved per extractor
 TWIN = 120            # two listings of one game whose starts differ by less than this are one listing seen twice
@@ -1172,6 +1202,7 @@ def _listing(extractor, game, fetch):
 def one_extractor(extractor, game, fetch, now, note, breaker=None):
     """Sources of one extractor for the game: [] on no match, ambiguity or any failure (a failure is a note, never an exception)."""
     breaker = BREAKER if breaker is None else breaker
+    _below_normal()
     if game.get('state') != 'live' and (game.get('start') or 0) - now > LIVE_SOON:
         note('%s: not live yet' % extractor.key)
         return []
@@ -1258,6 +1289,7 @@ def find(game, fetch, extractors=None, timeout=TIMEOUT, now=None, note=lambda te
                 pass
 
     def bound(url, headers=None, _fetch=fetch):
+        polite()
         return _fetch(url, headers, step)
 
     def build(finished):
