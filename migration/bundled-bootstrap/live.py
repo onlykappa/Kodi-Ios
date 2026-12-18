@@ -230,6 +230,9 @@ def _back_to_list(xbmc, monitor, reopen):
         return
     while not monitor.waitForAbort(0.3):
         if not xbmc.Player().isPlayingVideo():
+            if seen and os.name == 'nt':      # Back or Stop in the full screen picture ended the channel: the channel list is drawn again (it used to stop on Home)
+                xbmc.log('Kodi iOS live: the channel ended after full screen: back to the channel list', xbmc.LOGINFO)
+                xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,%s)' % reopen)
             return
         if xbmc.getCondVisibility('Window.IsVisible(fullscreenvideo)'):
             seen, away = True, 0

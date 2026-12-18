@@ -140,10 +140,10 @@ def _tile(focused):
               '<label>$INFO[ListItem.Property(num)]</label></control>' % (TILE - 18))
     dot = ('<control type="image"><left>%d</left><top>%d</top><width>16</width><height>16</height><texture colordiffuse="FFFF453A">special://skin/extras/portrait/dot.png</texture>'
            '<visible>!String.IsEmpty(ListItem.Property(bar))</visible></control>' % (TILE // 2 - 8, TILE - 30))
-    name = ('<control type="label"><left>0</left><top>%d</top><width>%d</width><height>40</height><font>wd_button</font><textcolor>FFFFFFFF</textcolor>'
-            '<label>$INFO[ListItem.Label]</label></control>' % (TILE + 8, TILE))
+    name = ('<control type="label"><left>0</left><top>%d</top><width>%d</width><height>40</height><font>wd_caption</font><textcolor>FFFFFFFF</textcolor>'
+            '<align>left</align><scroll>false</scroll><label>$INFO[ListItem.Label]</label></control>' % (TILE + 8, TILE))
     when = ('<control type="label"><left>0</left><top>%d</top><width>%d</width><height>34</height><font>wd_caption</font><textcolor>99EBEBF5</textcolor>'
-            '<label>$INFO[ListItem.Property(when)]</label></control>' % (TILE + 50, TILE))
+            '<align>left</align><label>$INFO[ListItem.Property(when)]</label></control>' % (TILE + 50, TILE))
     return ring + logo + initials + number + dot + name + when
 
 
