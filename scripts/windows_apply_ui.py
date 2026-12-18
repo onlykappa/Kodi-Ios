@@ -115,6 +115,7 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_favourites', ROOT / 'migration/windows/ui/favourites.py')
     favourites = importlib.util.module_from_spec(spec);spec.loader.exec_module(favourites)
     print('Favourites:', ', '.join(favourites.install(skin)))
+    print('Scroll bars on long pages:', ', '.join(wide.install_bars(skin)) or 'already placed')
     spec = importlib.util.spec_from_file_location('windows_livetabs', ROOT / 'migration/windows/ui/livetabs.py')
     livetabs = importlib.util.module_from_spec(spec);spec.loader.exec_module(livetabs)
     print('Live tabs:', ', '.join(livetabs.install(skin)))

@@ -2547,6 +2547,20 @@ class PageScrollBar(unittest.TestCase):
         self.assertEqual(bars[0].findtext('left'), '1902')
         self.assertEqual(wide.add_scrollbar(new), new)           # once only
         self.assertEqual(wide.add_scrollbar('<window><controls /></window>'), '<window><controls /></window>')   # nothing to scroll: untouched
+class LongPageBars(unittest.TestCase):
+    def test_favourites_library_and_status_pages_get_a_bar_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / '1080i').mkdir()
+            page = '<window><controls><control type="grouplist" id="9300"><top>0</top></control></controls></window>'
+            for name in wide.BAR_PAGES:
+                (Path(tmp) / '1080i' / name).write_text(page, encoding='utf-8')
+            self.assertEqual(sorted(wide.install_bars(tmp)), sorted(wide.BAR_PAGES))
+            self.assertEqual(wide.install_bars(tmp), [])
+            for name in wide.BAR_PAGES:
+                root = ET.fromstring((Path(tmp) / '1080i' / name).read_text(encoding='utf-8'))
+                self.assertEqual(sum(c.get('type') == 'scrollbar' for c in root.iter('control')), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(wide.install_bars(tmp), [])         # no pages yet: nothing happens
 class CustomisePages(unittest.TestCase):
     def test_every_page_has_a_switch_per_row_and_valid_navigation(self):
         for kind in customise.sp.PAGES:

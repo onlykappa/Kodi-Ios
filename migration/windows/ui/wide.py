@@ -709,6 +709,24 @@ def wheel_to_bar(text, list_id):
     return head + ET.tostring(root, encoding='unicode')
 
 
+BAR_PAGES = ('IOSFavourites.xml', 'IOSLibraryFiles.xml', 'IOSLibraryStatus.xml')     # long desktop pages built by their own modules (favourites, librarymanager, status): a scrolling column 9300 and no bar
+
+
+def install_bars(skin, pages=BAR_PAGES):
+    """The slim draggable bar (add_scrollbar) for the pages above, run after their own installs. A page that is not there yet is skipped; a second run changes nothing."""
+    done = []
+    for name in pages:
+        target = Path(skin) / '1080i' / name
+        if not target.is_file():
+            continue
+        text = target.read_text(encoding='utf-8')
+        new = add_scrollbar(text)
+        if new != text:
+            target.write_text(new, encoding='utf-8')
+            done.append(name)
+    return done
+
+
 def install(skin, pages=PAGES, lists=LISTS):
     done = []
     for name in lists:
