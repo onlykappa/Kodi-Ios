@@ -40,6 +40,57 @@ def _set(node, tag, value):
     child.text = str(value)
 
 
+CARD_W, CARD_H = 1100, 340                    # the Continue watching card: 972 x 547 on the phone, 1100 x 340 here (design round 4: a wide card with room beside it for Quick switch, not a full-width banner)
+CARD_FONTS = {'p_title': 'p_h3', 'p_h3': 'wd_button', 'p_cap': 'wd_caption', 'p_pill': 'wd_caption'}
+
+
+def _scaled(node, kx, ky=None):
+    ky = kx if ky is None else ky
+    for tag, k in (('left', kx), ('top', ky), ('width', kx), ('height', ky)):
+        for child in node.findall(tag):
+            text = (child.text or '').strip()
+            if text.lstrip('-').isdigit():
+                child.text = str(round(int(text) * k))
+
+
+def shrink_card(root, ident=9501, width=CARD_W, height=CARD_H, fonts=CARD_FONTS):
+    """Size the list's card layouts to width x height (the phone's card is 972 x 547), the list box and its section's height with them; the big fonts step down."""
+    lst = _ctl(root, ident)
+    if lst is None:
+        return
+    layouts = lst.findall('itemlayout') + lst.findall('focusedlayout')
+    kx, ky = width / int(layouts[0].get('width')), height / int(layouts[0].get('height'))
+    for layout in layouts:
+        layout.set('width', str(width))
+        layout.set('height', str(height))
+        for node in layout.iter('control'):
+            font = node.find('font')
+            if font is not None and font.text in fonts:
+                font.text = fonts[font.text]
+            texture = node.findtext('texture') or ''
+            if (node.get('type') == 'image' and ('pill_' in texture or 'dot.png' in texture)) or (node.get('type') == 'label' and node.findtext('label') in ('Watch', 'LIVE')):
+                _scaled(node, kx, ky)                              # a pill or dot keeps its shape: position follows the card, size follows its height
+                for tag in ('width', 'height'):
+                    for child in node.findall(tag):
+                        child.text = str(round(int(child.text) / kx * ky)) if tag == 'width' else child.text
+                if node.get('type') == 'image' and 'pill_' in texture:
+                    shape = node.find('texture')                   # the pill_72 capsule with a half-height border: its ends stay round at any size
+                    shape.text = 'special://skin/extras/portrait/pill_72.png'
+                    shape.set('border', str(int(node.findtext('height')) // 2))
+                continue
+            if node.get('type') == 'image' and 'Art(thumb)' in texture:
+                w, h = round(int(node.findtext('width')) * ky), round(int(node.findtext('height')) * ky)
+                for tag, value in (('width', w), ('height', h), ('left', (width - w) // 2), ('top', (height - h) // 2)):
+                    _set(node, tag, value)
+                continue
+            _scaled(node, kx, ky)
+    old = int(lst.findtext('height'))
+    _set(lst, 'height', height)
+    _set(lst, 'width', 1920 - 2 * M)
+    section = _parent(root, lst)
+    _set(section, 'height', int(section.findtext('height')) - (old - height))
+
+
 def place(page_xml, home_xml=None):
     """The shell on the page (livetabs.place first). `home_xml` is the generated portrait Home page the rings are copied from; without it only the pills are added."""
     if 'windows-live-shell' in page_xml:
@@ -69,6 +120,11 @@ def place(page_xml, home_xml=None):
     edit = _ctl(root, EDIT)
     edit_group = _parent(root, edit)
     _set(edit_group, 'left', 1920 - M - EDIT_W)
+    for pic in [c for c in edit_group.findall('control') if c.get('type') == 'image']:
+        edit_group.remove(pic)                                    # a plain blue word, not a pill (design round 4)
+    for word in edit_group.findall('control'):
+        if word.get('type') == 'label':
+            _set(word, 'align', 'right')
     _set(edit_group, 'top', 221)                                  # on the tab row (the body is lifted 150, the row sits at 200 to 318)
     tabs = _ctl(root, TABS)
     _set(tabs, 'width', 1920 - 2 * M - EDIT_W - 24)
@@ -83,6 +139,7 @@ def place(page_xml, home_xml=None):
     for node in edit.findall('onleft'):
         edit.remove(node)
     ET.SubElement(edit, 'onleft').text = str(TABS)
+    shrink_card(root)
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:

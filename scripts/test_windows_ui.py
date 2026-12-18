@@ -1754,6 +1754,9 @@ class LiveShell(unittest.TestCase):
         edit = next(h for h in self.root.iter() if self.ctl(9003) in list(h))
         self.assertEqual((edit.findtext('left'), edit.findtext('top')), (str(1920 - 72 - 250), '221'))
         self.assertEqual(self.ctl(9210).findtext('width'), str(1920 - 144 - 250 - 24))
+        self.assertFalse([c for c in edit.findall('control') if c.get('type') == 'image'])       # Edit is a plain blue word
+        word = next(c for c in edit.findall('control') if c.get('type') == 'label')
+        self.assertEqual((word.findtext('label'), word.findtext('align')), ('Edit', 'right'))
 
     def test_installing_twice_changes_nothing_and_needs_the_edit_pill_first(self):
         import tempfile
