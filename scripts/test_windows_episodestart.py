@@ -15,7 +15,7 @@ class FirstUnwatched(unittest.TestCase):
         self.assertEqual(es.first_unwatched(['1', '3']), 0)
         self.assertEqual(es.first_unwatched([]), 0)
 
-    def test_run_moves_the_cursor_once_and_logs_numbers_only(self):
+    def test_run_brings_a_remembered_cursor_back_to_row_one_and_logs_numbers_only(self):
         class X:
             cmds = []
             def getCondVisibility(s, n):
@@ -23,6 +23,8 @@ class FirstUnwatched(unittest.TestCase):
             def getInfoLabel(s, n):
                 if n.endswith('NumItems'):
                     return '5'
+                if n.endswith('CurrentItem'):
+                    return '4'                  # Kodi remembered row 4 from an earlier visit
                 if n.endswith('FolderPath'):
                     return 'plugin://x/?tmdb_id=9'
                 return '1' if int(n.split('(')[2].split(')')[0]) < 3 else '0'
@@ -36,8 +38,8 @@ class FirstUnwatched(unittest.TestCase):
                 return s.n > 4
         x, lines = X(), []
         es.run(x, M(), lines.append)
-        self.assertEqual(x.cmds, ['Control.Move(60,3)'])
-        self.assertEqual(lines, ['Kodi Windows episodes: 5 rows, cursor on row 4'])
+        self.assertEqual(x.cmds, ['Control.Move(60,-3)'])
+        self.assertEqual(lines, ['Kodi Windows episodes: 5 rows, opened on row 1 (was 4), first unwatched row 4'])
 
 
 if __name__ == '__main__':
