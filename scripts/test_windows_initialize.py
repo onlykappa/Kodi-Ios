@@ -12,6 +12,29 @@ spec = importlib.util.spec_from_file_location('win_service', win.ROOT / 'migrati
 service = importlib.util.module_from_spec(spec);spec.loader.exec_module(service)
 
 
+class AtomicWrite(unittest.TestCase):
+    """WIN-151: os.replace raised PermissionError for a moment while another thread had startup.json open; set-up then showed "Setup could not finish"."""
+    def test_a_brief_permission_error_is_retried(self):
+        import os
+        real, calls = os.replace, []
+
+        def flaky(a, b):
+            calls.append(1)
+            if len(calls) < 3:raise PermissionError(13, 'in use')
+            return real(a, b)
+        with tempfile.TemporaryDirectory() as tmp, patch('os.replace', flaky), patch.object(service.time, 'sleep'):
+            target = Path(tmp) / 'sub' / 'startup.json'
+            service.atomic(target, {'a': 1})
+            self.assertEqual(json.loads(target.read_text(encoding='utf-8')), {'a': 1})
+        self.assertEqual(len(calls), 3)
+
+    def test_a_lasting_permission_error_still_raises(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('os.replace', side_effect=PermissionError(13, 'locked')) as rep, patch.object(service.time, 'sleep'):
+            with self.assertRaises(PermissionError):
+                service.atomic(Path(tmp) / 'startup.json', {})
+        self.assertEqual(rep.call_count, 8)
+
+
 class ExitGuard(unittest.TestCase):
     def test_command_is_one_plain_string_without_quotes(self):
         command = service.guard_command(4321, 20)
@@ -64,7 +87,8 @@ class ExitGuard(unittest.TestCase):
         self.assertEqual(started, [service.guard_command(78)])
 
     def test_it_does_nothing_off_windows(self):
-        self.assertIsNone(service.exit_guard(None, None))
+        with patch('os.name', 'posix'):       # the guard only arms on Windows; this test used to be run on other systems only
+            self.assertIsNone(service.exit_guard(None, None))
 
 
 class Startup(unittest.TestCase):

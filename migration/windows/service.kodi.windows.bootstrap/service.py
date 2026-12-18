@@ -46,7 +46,15 @@ def atomic(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(value, sort_keys=True), encoding='utf-8')
-    os.replace(str(temp), str(path))
+    # WIN-151: on Windows os.replace raises PermissionError while another thread or a scanner has the old file open for a moment (the set-up
+    # status worker reads startup.json at the same time). The hold lasts milliseconds, so try again a few times before giving up.
+    for attempt in range(8):
+        try:
+            os.replace(str(temp), str(path))
+            return
+        except PermissionError:
+            if attempt == 7:raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def needs_full_check(profile):
